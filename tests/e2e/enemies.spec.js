@@ -33,7 +33,7 @@ test.describe('enemy framework and skeletons', () => {
       expect(inRoom.some((enemy) => enemy.kind === 'skeleton')).toBe(true);
       expect(inRoom.some((enemy) => enemy.kind === 'rat')).toBe(true);
     }
-    expect(result.beforeEnemies.enemies.every((enemy) => ['skeleton', 'rat'].includes(enemy.kind) && enemy.alive)).toBe(true);
+    expect(result.beforeEnemies.enemies.every((enemy) => ['skeleton', 'rat', 'slime'].includes(enemy.kind) && enemy.alive)).toBe(true);
 
     expect(result.afterEnemies.eventCounts.enemyAggro).toBeGreaterThan(0);
     expect(result.afterEnemies.eventCounts.enemyWindup).toBeGreaterThan(0);

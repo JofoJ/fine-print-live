@@ -46,6 +46,44 @@ export const RAT_CONFIG = Object.freeze({
   dashSpeed: 8.0,
 });
 
+export const SLIME_CONFIG = Object.freeze({
+  kind: 'slime',
+  big: {
+    radius: 0.4,
+    hp: 3,
+    speed: 1.2,
+    hopSpeed: 3.2,
+    hopDuration: 0.35,
+    hopInterval: 0.8,
+    turnRate: 3.5,
+    attackRange: 0.9,
+    attackArcHalf: Math.PI * 0.42,
+    windup: 0.45,
+    swing: 0.14,
+    recover: 0.55,
+    damage: 1,
+    attackCooldown: 0.65,
+    detectionRadius: 6.4,
+  },
+  small: {
+    radius: 0.25,
+    hp: 1,
+    speed: 1.5,
+    hopSpeed: 3.8,
+    hopDuration: 0.28,
+    hopInterval: 0.6,
+    turnRate: 5.0,
+    attackRange: 0.68,
+    attackArcHalf: Math.PI * 0.46,
+    windup: 0.34,
+    swing: 0.12,
+    recover: 0.42,
+    damage: 1,
+    attackCooldown: 0.6,
+    detectionRadius: 6.4,
+  },
+});
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -86,6 +124,7 @@ export class EnemySystem {
     this.enemies = new Map();
     this.nextId = 1;
     this.time = 0;
+    this.pendingSpawns = [];
     this.eventCounts = {
       enemyAggro: 0,
       enemyWindup: 0,
@@ -94,6 +133,7 @@ export class EnemySystem {
       blocked: 0,
       guardBroken: 0,
       enemyKilled: 0,
+      slimeSplit: 0,
     };
 
     if (events) {
@@ -115,22 +155,30 @@ export class EnemySystem {
     attackCooldown = null,
     packId = null,
     circleDir = null,
+    size = null,
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Enemy position must be finite');
-    const enemyKind = kind === 'rat' ? 'rat' : 'skeleton';
-    const cfg = enemyKind === 'rat' ? RAT_CONFIG : SKELETON_CONFIG;
+    const enemyKind = kind === 'rat' ? 'rat' : kind === 'slime' ? 'slime' : 'skeleton';
+    const slimeSize = enemyKind === 'slime' && size === 'small' ? 'small' : 'big';
+    const cfg = enemyKind === 'rat'
+      ? RAT_CONFIG
+      : enemyKind === 'slime'
+        ? SLIME_CONFIG[slimeSize]
+        : SKELETON_CONFIG;
     const maxHp = Math.max(1, Number.isFinite(Number(hp)) ? Number(hp) : cfg.hp);
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
+    // Never spawn inside a prop or wall: resolve the spawn point first.
+    const spawn = this.collision ? this.collision.resolveCircle(px, pz, cfg.radius) : { x: px, z: pz };
 
     const target = {
       id,
       kind: enemyKind,
       isEnemy: true,
-      x: px,
-      z: pz,
+      x: spawn.x,
+      z: spawn.z,
       radius: cfg.radius,
       hp: maxHp,
       maxHp,
@@ -151,8 +199,8 @@ export class EnemySystem {
       guarding: false,
       guardBrokenTimer: 0,
       attackHitDone: false,
-      homeX: px,
-      homeZ: pz,
+      homeX: spawn.x,
+      homeZ: spawn.z,
       roomId,
       speed: cfg.speed,
       moveSpeed: 0,
@@ -170,8 +218,8 @@ export class EnemySystem {
       pathIndex: 0,
       repathTimer: 0,
       direct: true,
-      lastTargetX: px,
-      lastTargetZ: pz,
+      lastTargetX: spawn.x,
+      lastTargetZ: spawn.z,
       boss: false,
       packId,
       circleDir: enemyKind === 'rat' ? (circleDir ?? (this.nextId % 2 === 0 ? 1 : -1)) : 0,
@@ -181,14 +229,24 @@ export class EnemySystem {
       retreatDirZ: 0,
       retreatTimer: 0,
       cowerTimer: 0,
+      size: enemyKind === 'slime' ? slimeSize : null,
+      canSplit: enemyKind === 'slime' && slimeSize === 'big',
+      splitDone: false,
+      hopTime: 0,
+      hopTimer: this.rng.float(0.1, 0.45),
+      hopDuration: enemyKind === 'slime' ? cfg.hopDuration : 0,
+      hopInterval: enemyKind === 'slime' ? cfg.hopInterval : 0,
+      hopSpeed: enemyKind === 'slime' ? cfg.hopSpeed : 0,
     };
 
     if (enemyKind === 'skeleton') {
       target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
+    } else if (enemyKind === 'slime' && slimeSize === 'big') {
+      target.onIncomingHit = (hit) => this.#resolveSlimeHit(target, hit);
     }
     this.combat.targets.set(id, target);
     this.enemies.set(id, target);
-    this.events?.emit('enemySpawned', { enemyId: id, kind: enemyKind, x: px, z: pz, roomId });
+    this.events?.emit('enemySpawned', { enemyId: id, kind: enemyKind, x: spawn.x, z: spawn.z, roomId });
     return this.enemyInfo(target);
   }
 
@@ -219,8 +277,47 @@ export class EnemySystem {
           attackCooldown: this.rng.float(0.15, 0.6),
         }));
       }
+      if (room.role !== 'start' && slots.length > ratCount + 1) {
+        const slot = slots[ratCount + 1];
+        spawned.push(this.spawnEnemy('slime', {
+          x: slot.x,
+          z: slot.z,
+          roomId: room.id,
+          size: 'big',
+          packId,
+          attackCooldown: this.rng.float(0.3, 0.8),
+        }));
+      }
     }
     return spawned;
+  }
+
+  #resolveSlimeHit(target, hit) {
+    if (!target.alive || target.splitDone) return null;
+    target.splitDone = true;
+    // The first strike always pops a full slime; children are queued so the
+    // current swing cannot also hit them.
+    target.hp = Math.min(target.hp, Math.max(1, hit.damage));
+    const perpX = -(hit.dirZ ?? 0) || 1;
+    const perpZ = (hit.dirX ?? 1);
+    for (const side of [-1, 1]) {
+      this.pendingSpawns.push({
+        kind: 'slime',
+        opts: {
+          x: target.x + perpX * side * 0.44,
+          z: target.z + perpZ * side * 0.44,
+          size: 'small',
+          hp: 1,
+          roomId: target.roomId,
+          packId: target.packId,
+          attackCooldown: this.rng.float(0.35, 0.7),
+          circleDir: side,
+        },
+      });
+    }
+    this.eventCounts.slimeSplit += 1;
+    this.events?.emit('slimeSplit', { parentId: target.id, x: target.x, z: target.z, count: 2 });
+    return { blocked: false, damage: hit.damage };
   }
 
   #resolveSkeletonHit(target, hit) {
@@ -583,6 +680,149 @@ export class EnemySystem {
     }
   }
 
+  #updateSlime(enemy, hero, distance, step) {
+    const cfg = SLIME_CONFIG[enemy.size ?? 'big'];
+    const dx = hero.x - enemy.x;
+    const dz = hero.z - enemy.z;
+    const targetFacing = Math.atan2(dx, dz);
+
+    switch (enemy.state) {
+      case 'chase': {
+        enemy.guarding = false;
+        enemy.telegraph = 0;
+        if (enemy.cowerTimer > 0) {
+          enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
+          enemy.moveSpeed = 0;
+          break;
+        }
+        if (enemy.hopTime > 0) {
+          enemy.hopTime = Math.max(0, enemy.hopTime - step);
+          const stopDistance = enemy.attackRange * 0.8;
+          if (distance > stopDistance) {
+            this.#moveToward(enemy, hero.x, hero.z, enemy.hopSpeed, step, stopDistance);
+          } else {
+            enemy.moveSpeed = 0;
+          }
+          enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+        } else {
+          enemy.moveSpeed = 0;
+          enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+          enemy.hopTimer -= step;
+          if (enemy.hopTimer <= 0) {
+            enemy.hopTime = enemy.hopDuration;
+            enemy.hopTimer = enemy.hopInterval;
+            this.events?.emit('slimeHop', { enemyId: enemy.id, size: enemy.size });
+          }
+        }
+        enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+        const facingError = Math.abs(angleDelta(enemy.facing, targetFacing));
+        if (distance <= enemy.attackRange + 0.05 && enemy.attackCooldown <= 0
+          && enemy.hopTime <= 0 && facingError < 0.65) {
+          enemy.state = 'windup';
+          enemy.stateTime = 0;
+          enemy.telegraph = 0;
+          enemy.attackHitDone = false;
+          enemy.swingEventEmitted = false;
+          enemy.facing = targetFacing;
+          enemy.moveSpeed = 0;
+          this.eventCounts.enemyWindup += 1;
+          this.events?.emit('enemyWindup', {
+            enemyId: enemy.id,
+            kind: enemy.kind,
+            x: enemy.x,
+            z: enemy.z,
+            facing: enemy.facing,
+            duration: enemy.windupDuration,
+          });
+        }
+        break;
+      }
+      case 'windup': {
+        enemy.stateTime += step;
+        enemy.telegraph = clamp(enemy.stateTime / enemy.windupDuration, 0, 1);
+        enemy.swingProgress = 0;
+        enemy.moveSpeed = 0;
+        if (enemy.stateTime >= enemy.windupDuration) {
+          enemy.state = 'swing';
+          enemy.stateTime = 0;
+          enemy.attackHitDone = false;
+          enemy.swingEventEmitted = false;
+          enemy.telegraph = 1;
+          enemy.facing = targetFacing;
+        }
+        break;
+      }
+      case 'swing': {
+        enemy.stateTime += step;
+        enemy.swingProgress = clamp(enemy.stateTime / enemy.swingDuration, 0, 1);
+        enemy.telegraph = 1 - enemy.swingProgress;
+        enemy.moveSpeed = 0;
+        if (!enemy.attackHitDone) {
+          const fx = Math.sin(enemy.facing);
+          const fz = Math.cos(enemy.facing);
+          const angle = distance > 1e-6
+            ? Math.acos(clamp((dx * fx + dz * fz) / distance, -1, 1))
+            : 0;
+          if (distance <= enemy.attackRange + hero.radius + 0.12 && angle <= enemy.attackArcHalf + 0.2) {
+            enemy.attackHitDone = true;
+            enemy.swingEventEmitted = true;
+            const hit = hero.takeDamage(enemy.damage, enemy.x, enemy.z, {
+              knockback: 2.0,
+              hitPause: 0.04,
+              shake: 0.16,
+            });
+            if (hit) this.eventCounts.enemyAttackHit += 1;
+            this.eventCounts.enemySwing += 1;
+            this.events?.emit('enemySwing', {
+              enemyId: enemy.id,
+              kind: enemy.kind,
+              x: enemy.x,
+              z: enemy.z,
+              facing: enemy.facing,
+              hit,
+            });
+          }
+        }
+        if (enemy.stateTime >= enemy.swingDuration) {
+          if (!enemy.swingEventEmitted) {
+            enemy.swingEventEmitted = true;
+            this.eventCounts.enemySwing += 1;
+            this.events?.emit('enemySwing', {
+              enemyId: enemy.id,
+              kind: enemy.kind,
+              x: enemy.x,
+              z: enemy.z,
+              facing: enemy.facing,
+              hit: false,
+            });
+          }
+          enemy.state = 'recover';
+          enemy.stateTime = 0;
+          enemy.swingProgress = 0;
+          enemy.telegraph = 0;
+          enemy.attackCooldown = Math.max(enemy.attackCooldown, cfg.attackCooldown);
+        }
+        break;
+      }
+      case 'recover': {
+        enemy.stateTime += step;
+        enemy.telegraph = 0;
+        enemy.moveSpeed = 0;
+        if (enemy.stateTime >= enemy.recoverDuration) {
+          enemy.state = 'chase';
+          enemy.stateTime = 0;
+          enemy.hopTimer = this.rng.float(0.08, 0.28);
+          enemy.hopTime = 0;
+        }
+        break;
+      }
+      default:
+        enemy.state = 'chase';
+        enemy.stateTime = 0;
+        break;
+    }
+  }
+
   /** Push and interrupt rats/slimes near a torch sweep. Returns hit count. */
   applyTorchRecoil({ x, z, radius, force = 6.2, source = 'hero' } = {}) {
     let count = 0;
@@ -677,8 +917,23 @@ export class EnemySystem {
     this.time = time;
     if (step <= 0) return this.getInfo();
     const hero = this.heroController;
-    const all = [...this.enemies.values()];
 
+    // Children from slime splits enter on the next fixed step, after the swing
+    // that caused them has finished iterating its targets.
+    if (this.pendingSpawns.length > 0) {
+      const pending = this.pendingSpawns.splice(0, this.pendingSpawns.length);
+      for (const request of pending) {
+        const info = this.spawnEnemy(request.kind, request.opts);
+        const child = this.enemies.get(info.id);
+        if (child) {
+          child.aggro = true;
+          child.state = 'chase';
+          child.stateTime = 0;
+        }
+      }
+    }
+
+    const all = [...this.enemies.values()];
     for (const enemy of all) {
       if (!enemy.alive) {
         if (enemy.state !== 'dead') {
@@ -711,9 +966,10 @@ export class EnemySystem {
         continue;
       }
       if (enemy.state === 'stagger') {
-        enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
+        enemy.state = enemy.kind === 'rat' ? 'circle' : enemy.kind === 'slime' ? 'chase' : 'chase';
         enemy.stateTime = 0;
         if (enemy.kind === 'rat') enemy.circleTimer = this.rng.float(0.2, 0.5);
+        if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
       const dx = hero.x - enemy.x;
@@ -741,6 +997,7 @@ export class EnemySystem {
       }
 
       if (enemy.kind === 'rat') this.#updateRat(enemy, hero, distance, step);
+      else if (enemy.kind === 'slime') this.#updateSlime(enemy, hero, distance, step);
       else this.#updateSkeleton(enemy, hero, distance, step);
     }
 
@@ -776,6 +1033,12 @@ export class EnemySystem {
       circleDir: enemy.circleDir,
       orbitRadius: Number(enemy.orbitRadius.toFixed(3)),
       cowerTimer: Number(enemy.cowerTimer.toFixed(3)),
+      size: enemy.size,
+      canSplit: enemy.canSplit,
+      splitDone: enemy.splitDone,
+      hopTime: Number(enemy.hopTime.toFixed(3)),
+      hopTimer: Number(enemy.hopTimer.toFixed(3)),
+      hopDuration: enemy.hopDuration,
     };
   }
 

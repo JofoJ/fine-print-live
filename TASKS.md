@@ -45,7 +45,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 ### M4 — Enemies, traps, bosses
 - [x] T19 — Enemy framework and skeleton
 - [x] T20 — Giant rats
-- [ ] T21 — Slimes
+- [x] T21 — Slimes
 - [ ] T22 — Torch recoil and combat feel tuning
 - [ ] T23 — Traps
 - [ ] T24 — Boss framework and Bone Colossus
