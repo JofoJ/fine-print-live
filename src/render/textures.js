@@ -487,6 +487,56 @@ function drawCloth() {
   return canvas;
 }
 
+function drawCloakCloth() {
+  const rng = new RNG('texture:cloak-cloth');
+  const size = 64;
+  const canvas = createCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = rgb(48, 59, 52);
+  ctx.fillRect(0, 0, size, size);
+
+  for (let x = 0; x < size; x += 3) {
+    ctx.fillStyle = rgb(22, 30, 26, 0.32);
+    ctx.fillRect(x, 0, 1, size);
+    ctx.fillStyle = rgb(128, 146, 126, 0.09);
+    ctx.fillRect(x + 1, 0, 1, size);
+  }
+  for (let y = 0; y < size; y += 3) {
+    ctx.fillStyle = rgb(16, 22, 20, 0.25);
+    ctx.fillRect(0, y, size, 1);
+    ctx.fillStyle = rgb(142, 160, 138, 0.06);
+    ctx.fillRect(0, y + 1, size, 1);
+  }
+
+  // Worn lighter folds and damp dark patches.
+  for (let i = 0; i < 5; i += 1) {
+    const x = rng.float(4, size - 4);
+    const y = rng.float(6, size - 10);
+    ctx.strokeStyle = rgb(120, 138, 118, rng.float(0.1, 0.22));
+    ctx.lineWidth = rng.float(1, 2.4);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + rng.float(-4, 4), y + rng.float(8, 20));
+    ctx.stroke();
+  }
+  for (let i = 0; i < 4; i += 1) {
+    const x = rng.float(0, size);
+    const y = rng.float(0, size);
+    const radius = rng.float(5, 14);
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, radius);
+    grad.addColorStop(0, rgb(18, 26, 22, 0.35));
+    grad.addColorStop(1, rgb(18, 26, 22, 0));
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, TAU);
+    ctx.fill();
+  }
+
+  addNoise(ctx, size, size, rng, 5);
+  return canvas;
+}
+
 function drawPuddle() {
   const rng = new RNG('texture:puddle');
   const size = 128;
@@ -752,6 +802,7 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
     wood: drawWood(),
     iron: drawIron(),
     cloth: drawCloth(),
+    cloakCloth: drawCloakCloth(),
     puddle: drawPuddle(),
     noise: drawNoise(),
     flame: drawFlame(),
@@ -767,10 +818,11 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
     woodBump: deriveBumpCanvas(canvases.wood, 'bump:wood', { grain: 8, contrast: 1.1 }),
     ironBump: deriveBumpCanvas(canvases.iron, 'bump:iron', { grain: 7, contrast: 1.1 }),
     clothBump: deriveBumpCanvas(canvases.cloth, 'bump:cloth', { grain: 5, contrast: 0.9 }),
+    cloakClothBump: deriveBumpCanvas(canvases.cloakCloth, 'bump:cloak-cloth', { grain: 4, contrast: 0.9 }),
   };
 
   const textures = {};
-  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'puddle']) {
+  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'cloakCloth', 'puddle']) {
     textures[key] = toTexture(canvases[key], key, { srgb: true, repeat: true, anisotropy });
   }
   for (const [key, canvas] of Object.entries(bumps)) {

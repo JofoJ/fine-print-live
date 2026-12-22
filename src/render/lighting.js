@@ -6,10 +6,11 @@ const TAU = Math.PI * 2;
 
 export const TORCH_CONFIG = Object.freeze({
   color: 0xffa24c,
-  intensity: 48,
+  intensity: 58,
   distance: 15,
   decay: 2,
   height: 1.12,
+  lightOffsetY: -0.5,
   shadowMapSize: 512,
 });
 
@@ -127,30 +128,13 @@ export class LightingRig {
   #createTorchRig() {
     this.torchRig = new THREE.Group();
     this.torchRig.name = 'HeroTorchRig';
+    this.torchAttached = false;
+    this._torchWorld = new THREE.Vector3();
 
-    // T07 placeholder torch post. T09 replaces the post with the hero model and
-    // re-parents the flame/light to the hero's torch hand.
-    const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.04, 0.055, 0.95, 8),
-      this.materials.get('wood'),
-    );
-    post.name = 'TorchPlaceholderPost';
-    post.position.y = 0.475;
-    post.castShadow = true;
-    post.receiveShadow = true;
-    this.torchRig.add(post);
-
-    const cup = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.07, 0.12, 8),
-      this.materials.get('iron'),
-    );
-    cup.name = 'TorchPlaceholderCup';
-    cup.position.y = 0.98;
-    cup.castShadow = true;
-    this.torchRig.add(cup);
-
+    // The rig is just the visible flame plus its shadow-casting light. T09
+    // attaches it to the hero's raised torch hand.
     this.torchFlame = createFlameVisual(this.materials, 1.12, 0.37);
-    this.torchFlame.group.position.y = 0.99;
+    this.torchFlame.group.position.set(0, 0, 0);
     this.torchRig.add(this.torchFlame.group);
 
     this.torchLight = new THREE.PointLight(
@@ -160,7 +144,7 @@ export class LightingRig {
       TORCH_CONFIG.decay,
     );
     this.torchLight.name = 'HeroTorchLight';
-    this.torchLight.position.set(0, TORCH_CONFIG.height, 0);
+    this.torchLight.position.set(0, TORCH_CONFIG.lightOffsetY, 0);
     this.torchLight.castShadow = true;
     this.torchLight.shadow.mapSize.set(TORCH_CONFIG.shadowMapSize, TORCH_CONFIG.shadowMapSize);
     this.torchLight.shadow.camera.near = 0.15;
@@ -171,7 +155,7 @@ export class LightingRig {
     this.torchRig.add(this.torchLight);
 
     this.scene.add(this.torchRig);
-    this.torchRig.position.set(-0.4, 0, 0.55);
+    this.setTorchPosition(-0.4, 0.55);
   }
 
   #createParticles() {
@@ -213,17 +197,39 @@ export class LightingRig {
     this.dustCloud.setPointScale(this.pointScale);
   }
 
+  /** Detached fallback positioning (used before the hero rig exists). */
   setTorchPosition(x, z) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('Torch position must be finite');
-    this.torchRig.position.set(x, 0, z);
+    if (this.torchAttached) throw new Error('Torch is attached to the hero; move the hero instead');
+    this.torchRig.position.set(x, TORCH_CONFIG.height - TORCH_CONFIG.lightOffsetY, z);
+    this.torchRig.updateWorldMatrix(true, false);
+    return this.getTorchPosition();
+  }
+
+  /**
+   * Re-parent the flame and light to an anchor (the hero's torch hand). The
+   * anchor's world position is the flame base; the light sits slightly below
+   * it so its warm pool still reaches the floor generously.
+   */
+  attachTorchTo(anchor, { lightOffsetY = TORCH_CONFIG.lightOffsetY } = {}) {
+    if (!anchor) throw new Error('attachTorchTo requires an anchor object');
+    if (this.torchRig.parent) this.torchRig.parent.remove(this.torchRig);
+    this.torchRig.position.set(0, 0, 0);
+    this.torchRig.rotation.set(0, 0, 0);
+    this.torchFlame.group.position.set(0, 0, 0);
+    this.torchLight.position.set(0, lightOffsetY, 0);
+    anchor.add(this.torchRig);
+    this.torchAttached = true;
+    this.torchRig.updateWorldMatrix(true, false);
     return this.getTorchPosition();
   }
 
   getTorchPosition() {
+    this.torchLight.getWorldPosition(this._torchWorld);
     return {
-      x: this.torchRig.position.x,
-      y: TORCH_CONFIG.height,
-      z: this.torchRig.position.z,
+      x: this._torchWorld.x,
+      y: this._torchWorld.y,
+      z: this._torchWorld.z,
     };
   }
 
@@ -420,7 +426,7 @@ export class LightingRig {
     this.torchLight.intensity = TORCH_CONFIG.intensity * torchFlicker;
     this.torchLight.position.set(
       Math.sin(time * 17.3) * 0.024 + Math.sin(time * 29.1) * 0.013,
-      TORCH_CONFIG.height + Math.sin(time * 23.7) * 0.018,
+      TORCH_CONFIG.lightOffsetY + Math.sin(time * 23.7) * 0.018,
       Math.cos(time * 15.7) * 0.024,
     );
     updateFlameVisual(this.torchFlame, time, 1.08);
@@ -475,6 +481,7 @@ export class LightingRig {
         distance: TORCH_CONFIG.distance,
         decay: TORCH_CONFIG.decay,
         castsShadow: this.torchLight.castShadow,
+        attached: this.torchAttached,
       },
       fog: false,
       bloom: false,

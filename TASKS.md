@@ -27,7 +27,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T06 — Static test room and prop kit
 - [x] T07 — Lighting pass: hero torch, room flames, cold accents
 - [x] T08 — Post-process: tilt-shift, grade, dither, vignette, grain
-- [ ] T09 — Hero model and animation rig
+- [x] T09 — Hero model and animation rig
 - [ ] T10 — Camera follow and framing calibration
 
 ### M2 — Movement, collision, dungeon

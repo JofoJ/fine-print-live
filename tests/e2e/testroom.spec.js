@@ -13,10 +13,11 @@ test.describe('static test room and prop kit', () => {
     expect(telemetry.room.staticMeshes).toBeGreaterThanOrEqual(8);
     expect(telemetry.room.staticMeshes).toBeLessThanOrEqual(14);
     expect(telemetry.room.staticTriangles).toBeGreaterThan(1500);
-    // Static props are merged; total frame calls also include shadow, flame,
-    // particle, and post passes, but stay well below a per-prop draw-call count.
+    // Static props are merged; total frame calls also include six shadow faces,
+    // the animated hero, flame sprites, particles, and post. T40 trims this
+    // further; the intermediate ceiling catches accidental per-prop meshes.
     expect(telemetry.render.stats.drawCalls).toBeGreaterThanOrEqual(telemetry.room.staticMeshes);
-    expect(telemetry.render.stats.drawCalls).toBeLessThanOrEqual(120);
+    expect(telemetry.render.stats.drawCalls).toBeLessThanOrEqual(240);
 
     await saveScreenshot(page, 'test-room-1280x720.png');
     assertClean(diag);

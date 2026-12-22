@@ -51,8 +51,9 @@ test.describe('lighting rig', () => {
     await page.waitForTimeout(250);
 
     const afterInfo = await lightingInfo(page);
-    expect(afterInfo.torch.x).toBeCloseTo(3.4, 5);
-    expect(afterInfo.torch.z).toBeCloseTo(1.8, 5);
+    // The torch light jitters by a few centimetres as part of its flicker.
+    expect(Math.abs(afterInfo.torch.x - 3.4)).toBeLessThan(0.08);
+    expect(Math.abs(afterInfo.torch.z - 1.8)).toBeLessThan(0.08);
 
     const movedShot = decodePng((await captureScreenshot(page, 'lighting-torch-right.png')).buffer);
     const movedDiff = meanAbsDiff(stillB, movedShot, { x0: 0.1, y0: 0.15, x1: 0.9, y1: 0.85 });

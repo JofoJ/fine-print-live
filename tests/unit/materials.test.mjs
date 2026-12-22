@@ -42,8 +42,10 @@ test('material library caches shared matte MeshStandardMaterial instances', () =
   assert.equal(puddle.transparent, true);
   assert.ok(puddle.roughness < 0.25, 'puddle is the one intentionally reflective surface');
 
+  // Puddle water and the sword blade are the only intentionally reflective surfaces.
+  const reflective = new Set(['puddle', 'blade']);
   for (const [name, definition] of Object.entries(MESH_DEFINITIONS)) {
-    if (name === 'puddle') continue;
+    if (reflective.has(name)) continue;
     assert.ok(definition.roughness >= 0.4, `${name} stays matte`);
   }
 
