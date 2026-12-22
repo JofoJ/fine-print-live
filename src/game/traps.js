@@ -58,6 +58,7 @@ export class TrapSystem {
     this.traps = [];
     this.eventCounts = { trapTriggered: 0, heroHit: 0, heroBlocked: 0, enemyHit: 0, enemyKilled: 0 };
     this.nextId = 1;
+    this.enabled = true;
 
     if (!dungeon || !plans) return;
 
@@ -189,7 +190,7 @@ export class TrapSystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0 || !this.enabled) return this.getInfo();
 
     for (const trap of this.traps) {
       if (trap.kind === 'spikes') {

@@ -114,6 +114,19 @@ export class ProgressionSystem {
     return { ok: false, reason: 'nothing-affordable', gold: this.game?.gold ?? 0 };
   }
 
+  /** Reset all upgrades for a brand-new run. */
+  reset() {
+    this.levels = { vitality: 0, blade: 0, torch: 0 };
+    this.totalSpent = 0;
+    this.purchases = 0;
+    this.lastPurchase = null;
+    this.heroController.maxHp = 4;
+    this.heroController.hp = Math.min(4, this.heroController.hp);
+    this.heroController.setSwordTier(0);
+    this.heroController.setTorchTier(0);
+    this.lighting?.setTorchPower(0);
+  }
+
   getInfo() {
     const nextCosts = {};
     for (const track of Object.keys(UPGRADE_TRACKS)) nextCosts[track] = this.getCost(track);

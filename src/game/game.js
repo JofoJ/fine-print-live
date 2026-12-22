@@ -143,7 +143,9 @@ export class Game {
       controlIdleSeconds: Number(this.controlIdleSeconds.toFixed(4)),
       progressAge: Number(this.progressAge.toFixed(4)),
       beats: { ...this.beats },
-      deathCard: this.deathCard ? { ...this.deathCard } : null,
+      deathCard: this.deathCard
+        ? { ...this.deathCard, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
+        : null,
       lastToast: this.lastToast,
       hasKey: this.hasKey,
       hitPause: Number(this.hitPause.toFixed(4)),

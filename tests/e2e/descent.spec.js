@@ -6,6 +6,7 @@ const HELPERS = `
   const T = () => g.telemetry();
   const advance = (seconds) => g.act('advance', { seconds });
   const comboKill = (targetId) => {
+    g.act('testSetTrapsEnabled', { enabled: false });
     const target = T().enemies.enemies.find((enemy) => enemy.id === targetId);
     if (!target) return;
     g.act('testSetEnemyCooldown', { id: targetId, cooldown: 99 });
@@ -26,7 +27,7 @@ const HELPERS = `
   const goToStairsAndDescend = () => {
     const stairs = T().interactables.stairs;
     g.act('testPlaceHero', { x: stairs.x, z: stairs.z, facing: 0 });
-    advance(0.04);
+    advance(0.15);
     return g.act('descend').result;
   };
   const unlockExitDoor = () => {
@@ -211,11 +212,13 @@ test.describe('key, locked stair door, and descent', () => {
     const bossResult = await page.evaluate(`(() => {
       ${HELPERS}
       // Move to depth 3, removing only the rooms we pass so the depth-3 boss stays.
+      g.act('testSetTrapsEnabled', { enabled: false });
       for (let depth = 1; depth < 3; depth += 1) {
         g.act('testClearEnemies');
+        g.act('testSetTrapsEnabled', { enabled: false });
         const stairs = T().interactables.stairs;
         g.act('testPlaceHero', { x: stairs.x, z: stairs.z, facing: 0 });
-        advance(0.04);
+        advance(0.15);
         const moved = g.act('descend').result;
         if (!moved.ok) return { error: 'descend failed', moved };
         advance(0.05);

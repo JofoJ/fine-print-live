@@ -113,3 +113,26 @@ test('shrine interaction auto-buys the first affordable track in priority order'
   assert.equal(none.reason, 'nothing-affordable');
   assert.equal(h.game.gold, 20);
 });
+
+test('reset clears every upgrade for a new run', () => {
+  const h = makeHarness(500);
+  h.progression.buy('vitality');
+  h.progression.buy('blade');
+  h.progression.buy('torch');
+  h.hero.hp = 2;
+  assert.equal(h.hero.maxHp, 5);
+  assert.equal(h.hero.swordTier, 1);
+  assert.equal(h.hero.torchTier, 1);
+  assert.equal(h.lighting.tier, 1);
+
+  h.progression.reset();
+  assert.deepEqual(h.progression.levels, { vitality: 0, blade: 0, torch: 0 });
+  assert.equal(h.hero.maxHp, 4);
+  assert.equal(h.hero.hp, 2);
+  assert.equal(h.hero.swordTier, 0);
+  assert.equal(h.hero.torchTier, 0);
+  assert.equal(h.lighting.tier, 0);
+  assert.equal(h.progression.purchases, 0);
+  assert.equal(h.progression.totalSpent, 0);
+  assert.equal(h.progression.getCost('blade'), 20);
+});

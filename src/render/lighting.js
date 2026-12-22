@@ -118,6 +118,7 @@ export class LightingRig {
     this.activeRoom = null;
     this.pointScale = 34;
     this.torchTier = 0;
+    this.depthMood = { darker: 0, colder: 0 };
 
     this.hemi = new THREE.HemisphereLight(AMBIENT_CONFIG.sky, AMBIENT_CONFIG.ground, AMBIENT_CONFIG.intensity);
     this.hemi.name = 'ColdHemisphere';
@@ -191,6 +192,16 @@ export class LightingRig {
       twinkle: this.rng.float(1.1, 3.2),
     }));
     this.#updateDust(0);
+  }
+
+  /** Apply cumulative depth mood: slightly dimmer and colder ambient. */
+  setDepthMood({ darker = 0, colder = 0 } = {}) {
+    this.depthMood = { darker: Math.max(0, Number(darker) || 0), colder: Math.max(0, Number(colder) || 0) };
+    this.hemi.intensity = AMBIENT_CONFIG.intensity * (1 - Math.min(0.35, this.depthMood.darker) * 0.55);
+    const sky = new THREE.Color(AMBIENT_CONFIG.sky);
+    sky.lerp(new THREE.Color(0x5c7cc0), Math.min(0.5, this.depthMood.colder));
+    this.hemi.color.copy(sky);
+    return { ...this.depthMood, ambientIntensity: this.hemi.intensity };
   }
 
   /** Torch upgrades widen the light pool and brighten the flame. */
@@ -514,8 +525,10 @@ export class LightingRig {
       dust: DUST_COUNT,
       ambient: {
         type: 'HemisphereLight',
-        intensity: AMBIENT_CONFIG.intensity,
-        sky: AMBIENT_CONFIG.sky,
+        intensity: this.hemi.intensity,
+        baseIntensity: AMBIENT_CONFIG.intensity,
+        sky: this.hemi.color.getHex(),
+        mood: { ...this.depthMood },
         ground: AMBIENT_CONFIG.ground,
       },
       torch: {

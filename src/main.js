@@ -201,6 +201,7 @@ function loadFixtureFloor() {
   const navGrid = new NavGrid({ bounds: walkable, cellSize: 0.5, collision, clearance: 0.32 });
   navGrid.buildFromCollision();
   lighting.addRoom('test-room', { flameSlots, coldAccents });
+  lighting.setDepthMood({ darker: 0, colder: 0 });
   lighting.setActiveRooms(['test-room']);
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
@@ -259,6 +260,10 @@ function loadDungeonFloor(depth) {
   const navGrid = buildNavGridForDungeon(dungeon, built.bounds);
 
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
+  lighting.setDepthMood({
+    darker: Math.min(0.22, (depth - 1) * 0.008) + (dungeon.theme.darker ?? 0),
+    colder: Math.min(0.2, (depth - 1) * 0.006) + (dungeon.theme.colder ?? 0),
+  });
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
   const interactables = new InteractableSystem({
@@ -345,6 +350,38 @@ function descendFloor() {
   return { ok: true, depth: game.depth, floorSeed: game.floorSeed };
 }
 
+function startNewRun() {
+  let nextSeed = randomSeed();
+  if (nextSeed === game.runSeed) nextSeed = deriveSeed(nextSeed, 'reroll', game.tick, game.time);
+  game.runSeed = nextSeed;
+  game.slain = 0;
+  game.gold = 0;
+  game.depth = 1;
+  game.hasKey = false;
+  game.boss = null;
+  game.hero.potions = 0;
+  game.hero.dead = false;
+  game.deathCard = null;
+  game.gameState = 'playing';
+  game.mode = 'attract';
+  game.hitPause = 0;
+  heroDemo.override = false;
+  heroDemo.action = 'idle';
+  clearIntent(game.intent);
+  progression.reset();
+  pickups.clear();
+  vfx.resetFloor();
+  combat.shake = 0;
+  combat.hitCount = 0;
+  combat.killCount = 0;
+  combat.blockedCount = 0;
+  combat.lastHit = null;
+  if (fixtureMode) loadFixtureFloor();
+  else loadDungeonFloor(1);
+  syncGameHero();
+  game.events.emit('runStarted', { seed: game.runSeed });
+}
+
 function updateActiveLighting(force = false) {
   if (!floor) return;
   const ids = floor.activeRoomIdsFor(heroController.x, heroController.z);
@@ -362,9 +399,24 @@ game.events.on('kill', (kill) => {
 game.events.on('keyDropped', ({ x, z }) => {
   if (floor && !game.hasKey && !pickups.key) pickups.spawnKey(x, z);
 });
+game.events.on('heroDied', () => {
+  if (game.gameState !== 'playing') return;
+  game.gameState = 'deathCard';
+  game.mode = 'attract';
+  game.deathCard = { depth: game.depth, slain: game.slain, timeLeft: 4.0, total: 4.0 };
+  heroDemo.override = false;
+  clearIntent(game.intent);
+});
 
 // ---- Persistent fixed-step systems ----------------------------------------
 game.addSystem((dt, time) => {
+  if (game.gameState !== 'playing') {
+    game.intent.attackPressed = false;
+    game.intent.dodgePressed = false;
+    game.intent.potionPressed = false;
+    game.intent.interactPressed = false;
+    return;
+  }
   if (heroDemo.override) {
     game.intent.attackPressed = false;
     game.intent.dodgePressed = false;
@@ -385,13 +437,13 @@ game.addSystem((dt, time) => {
 });
 
 game.addSystem((dt, time) => {
-  if (!floor) return;
+  if (!floor || game.gameState !== 'playing') return;
   floor.enemies.update(dt, time);
   game.boss = floor.enemies.getBossInfo();
 });
 
 game.addSystem((dt, time) => {
-  if (!floor) return;
+  if (!floor || game.gameState !== 'playing') return;
   floor.traps.update(dt, time);
   syncGameHero();
 });
@@ -405,7 +457,7 @@ game.addSystem((dt, time) => {
 });
 
 game.addSystem((dt) => {
-  if (!floor) return;
+  if (!floor || game.gameState !== 'playing') return;
   floor.interactables.update(
     dt,
     { x: heroController.x, z: heroController.z },
@@ -424,6 +476,12 @@ game.addSystem((dt) => {
   } else {
     floor.stairsHold = 0;
   }
+});
+
+game.addSystem((dt) => {
+  if (game.gameState !== 'deathCard' || !game.deathCard) return;
+  game.deathCard.timeLeft = Math.max(0, game.deathCard.timeLeft - dt);
+  if (game.deathCard.timeLeft <= 0) startNewRun();
 });
 
 // ---- Telemetry -------------------------------------------------------------
@@ -724,6 +782,32 @@ game.registerAction('testAuditFloor', () => {
   });
   return { fixture: false, allReachable: rooms.every((room) => room.reached), rooms };
 });
+game.registerAction('testFloorPacing', () => {
+  if (!floor?.dungeon) return { fixture: true };
+  const dungeon = floor.dungeon;
+  const start = dungeon.rooms[dungeon.startRoomId];
+  const key = dungeon.rooms[dungeon.keyRoomId];
+  const exit = dungeon.rooms[dungeon.exitRoomId];
+  const toKey = floor.navGrid.findPath({ x: start.cx, z: start.cz }, { x: key.cx, z: key.cz });
+  const toExit = floor.navGrid.findPath({ x: key.cx, z: key.cz }, { x: exit.cx, z: exit.cz });
+  const routeLength = toKey.length + toExit.length;
+  const enemyInfo = floor.enemies.getInfo();
+  const enemiesAlive = enemyInfo.aliveCount;
+  const corridorPacks = enemyInfo.enemies.filter((enemy) => enemy.roomId === null && enemy.alive).length;
+  const travelSeconds = (routeLength / 3.8) * 1.25;
+  const combatSeconds = enemiesAlive * 2.15;
+  const overhead = 6;
+  return {
+    fixture: false,
+    depth: dungeon.depth,
+    routeLength: Number(routeLength.toFixed(2)),
+    travelSeconds: Number(travelSeconds.toFixed(1)),
+    enemiesAlive,
+    corridorPacks,
+    combatSeconds: Number(combatSeconds.toFixed(1)),
+    estimatedSeconds: Number((travelSeconds + combatSeconds + overhead).toFixed(1)),
+  };
+});
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
 game.registerAction('testSetHeroAnim', ({
@@ -777,6 +861,10 @@ game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
     dead: heroController.dead,
     invulnerable: heroController.isInvulnerable(),
   };
+});
+game.registerAction('testSetTrapsEnabled', ({ enabled = true } = {}) => {
+  floor.traps.enabled = Boolean(enabled);
+  return { enabled: floor.traps.enabled };
 });
 game.registerAction('testSetHeroHp', ({ hp = 1 } = {}) => {
   const value = Math.max(0, Math.min(heroController.maxHp, Number(hp)));
