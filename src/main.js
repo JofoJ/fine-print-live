@@ -4,6 +4,7 @@ import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AIController } from './game/ai.js';
 import { installBeatTracker } from './game/beats.js';
+import { AudioSystem } from './audio/audio.js';
 import { InputController } from './game/input.js';
 import { CombatSystem } from './game/combat.js';
 import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
@@ -152,6 +153,12 @@ const ai = new AIController({
 });
 const input = new InputController({ game, ai });
 const hud = new Hud({ canvas: hudCanvas, game });
+const audio = new AudioSystem({ game });
+const soundHintButton = document.getElementById('sound-hint');
+soundHintButton?.addEventListener('click', () => {
+  audio.enable('sound-hint');
+  if (game.mode === 'attract' && game.gameState === 'playing') input.takeOver('sound-hint');
+});
 
 function syncGameHero() {
   game.hero.x = heroController.x;
@@ -728,6 +735,7 @@ game.setTelemetryProvider(() => ({
   ai: ai.getInfo(),
   input: input.getInfo(),
   hud: hud.getInfo(),
+  audio: audio.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
