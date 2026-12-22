@@ -56,6 +56,7 @@ let startPosition;
 let lightsByRoom;
 let activeRoomIdsFor;
 let worldStats;
+let cutaway = null;
 
 if (fixtureMode) {
   const room = createTestRoom(materials);
@@ -96,6 +97,7 @@ if (fixtureMode) {
     colliders: built.colliders.length,
     planSummaries: built.planSummaries,
   };
+  cutaway = built.cutaway;
 }
 pipeline.scene.add(worldGroup);
 
@@ -145,6 +147,7 @@ const cameraFollow = new CameraFollow(pipeline.isoCamera, {
 });
 cameraFollow.setBounds(cameraBounds);
 cameraFollow.snapTo(heroController.x, heroController.z);
+cutaway?.update(startPosition.x, startPosition.z, 0, { snap: true });
 
 const heroDemo = {
   override: false,
@@ -277,6 +280,7 @@ function worldTelemetry() {
       currentCorridor: null,
       dungeon: null,
       roomPlans: null,
+      cutaway: null,
     };
   }
   const currentRoom = roomAtWorld(dungeon, heroController.x, heroController.z);
@@ -290,6 +294,7 @@ function worldTelemetry() {
     currentCorridor: currentCorridor ? currentCorridor.id : null,
     dungeon: summarizeDungeon(dungeon),
     roomPlans: worldStats.planSummaries ?? null,
+    cutaway: cutaway ? cutaway.getInfo() : null,
   };
 }
 
@@ -334,7 +339,7 @@ game.registerAction('releaseMove', () => {
   clearIntentMovement();
   return { moveX: 0, moveZ: 0 };
 });
-game.registerAction('testPlaceHero', ({ x, z, facing } = {}) => {
+game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {}) => {
   const px = Number(x);
   const pz = Number(z);
   if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('testPlaceHero requires finite x and z');
@@ -346,6 +351,7 @@ game.registerAction('testPlaceHero', ({ x, z, facing } = {}) => {
   cameraFollow.snapTo(heroController.x, heroController.z);
   syncGameHero();
   updateActiveLighting();
+  if (cutaway) cutaway.update(heroController.x, heroController.z, 0, { snap: snapCutaway !== false });
   return info;
 });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
@@ -364,6 +370,7 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   cameraFollow.snapTo(heroController.x, heroController.z);
   syncGameHero();
   updateActiveLighting();
+  if (cutaway) cutaway.update(heroController.x, heroController.z, 0, { snap: true });
   return lighting.getTorchPosition();
 });
 game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true } = {}) => {
@@ -386,6 +393,7 @@ game.registerAction('testCheckPath', ({ points, clearance = 0.3 } = {}) => {
     allSegments: segments.every(Boolean),
   };
 });
+game.registerAction('testTallWalls', () => (cutaway ? cutaway.getTallWalls() : []));
 game.registerAction('testWorldAt', ({ x, z } = {}) => {
   const px = Number(x);
   const pz = Number(z);
@@ -450,6 +458,7 @@ game.registerAction('testSetHeroAnim', ({
     cameraFollow.snapTo(heroController.x, heroController.z);
     syncGameHero();
     updateActiveLighting();
+    if (cutaway) cutaway.update(heroRig.group.position.x, heroRig.group.position.z, 0, { snap: true });
     return { action: 'auto', speed: 0, facing: heroDemo.facing, moveX: 0, moveZ: 0 };
   }
 
@@ -458,6 +467,7 @@ game.registerAction('testSetHeroAnim', ({
   heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
   syncGameHero();
   updateActiveLighting();
+  if (cutaway) cutaway.update(heroRig.group.position.x, heroRig.group.position.z, 0, { snap: true });
   heroDemo.override = true;
   heroDemo.action = action;
   heroDemo.speed = action === 'walk' ? clamp(Number(speed) || 0, 0, 1) : 0;
@@ -521,6 +531,7 @@ function frame(now) {
   }
 
   updateActiveLighting();
+  if (cutaway) cutaway.update(heroRig.group.position.x, heroRig.group.position.z, dt);
 
   const lookX = heroDemo.override ? heroDemo.moveX : game.intent.moveX;
   const lookZ = heroDemo.override ? heroDemo.moveZ : game.intent.moveZ;

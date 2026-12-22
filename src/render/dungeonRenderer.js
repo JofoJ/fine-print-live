@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
 import { planRoom, summarizePlan } from '../world/templates.js';
+import { WallCutaway } from './cutaway.js';
 import { StaticMeshBuilder } from './geometry.js';
 import {
   addBanner,
@@ -21,27 +22,28 @@ function shrinkRange(min, max, shrink) {
   return [(min + max) / 2, (min + max) / 2];
 }
 
-function addWallGeometry(builder, colliders, wall, floorMap) {
-  // Far walls (north/west of a room) stand tall as backdrops. Camera-facing
-  // walls (south/east) stay low; T15 adds dynamic cut-away on top of this.
+function addWallGeometry(builder, colliders, tallWalls, wall, floorMap) {
+  // Every wall has a low, always-visible base. Far walls (north/west of a
+  // room) also get a tall instanced extension that the cut-away controller can
+  // lower when it stands between the camera and the hero.
   const hasFloorSouth = floorMap.has(tileKey(wall.x, wall.z + 1));
   const hasFloorEast = floorMap.has(tileKey(wall.x + 1, wall.z));
   const hasFloorNorth = floorMap.has(tileKey(wall.x, wall.z - 1));
   const hasFloorWest = floorMap.has(tileKey(wall.x - 1, wall.z));
   const tall = (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
-  const height = tall ? 2.6 : 0.8;
   const cx = wall.x + 0.5;
   const cz = wall.z + 0.5;
 
-  builder.addBox('stoneWall', [1, height, 1], [cx, height / 2, cz], {
-    uvScale: [0.5, tall ? 1.0 : 0.4],
+  builder.addBox('stoneWall', [1, 0.8, 1], [cx, 0.4, cz], {
+    uvScale: [0.5, 0.4],
     castShadow: true,
     receiveShadow: true,
   });
-  builder.addBox('stoneLight', [1.05, 0.1, 1.05], [cx, height + 0.05, cz], {
+  builder.addBox('stoneLight', [1.05, 0.1, 1.05], [cx, 0.85, cz], {
     castShadow: false,
     receiveShadow: true,
   });
+  if (tall) tallWalls.push({ x: wall.x, z: wall.z });
   colliders.push({
     type: 'box',
     x: cx,
@@ -61,6 +63,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
   const colliders = [];
   const lightsByRoom = new Map();
   const plans = new Map();
+  const tallWalls = [];
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
@@ -82,7 +85,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
     });
   }
 
-  for (const wall of dungeon.walls) addWallGeometry(builder, colliders, wall, dungeon.floorMap);
+  for (const wall of dungeon.walls) addWallGeometry(builder, colliders, tallWalls, wall, dungeon.floorMap);
 
   // Per-room template plans become props, lights, and gameplay slots.
   for (const room of dungeon.rooms) {
@@ -193,6 +196,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
   const { meshes } = builder.build(root, 'DungeonStatic');
+  const cutaway = new WallCutaway({ tallWalls, materials, parent: root });
 
   let staticTriangles = 0;
   for (const mesh of meshes) staticTriangles += mesh.geometry.getAttribute('position').count / 3;
@@ -207,6 +211,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
     colliders,
     lightsByRoom,
     plans,
+    cutaway,
     planSummaries: [...plans.values()].map(summarizePlan),
     bounds,
     cameraBounds: { minX: camMinX, maxX: camMaxX, minZ: camMinZ, maxZ: camMaxZ },
