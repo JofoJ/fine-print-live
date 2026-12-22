@@ -3,7 +3,7 @@ import { randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
-import { createReferenceScene } from './render/reference.js';
+import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { installTestApi } from './test/api.js';
 
@@ -21,13 +21,20 @@ const hudCanvas = document.getElementById('hud');
 const pipeline = new RenderPipeline({ canvas, hudCanvas });
 const textureLibrary = createTextureLibrary();
 const materials = createMaterialLibrary(textureLibrary);
-pipeline.scene.add(createReferenceScene(materials));
+const room = createTestRoom(materials);
+pipeline.scene.add(room);
 
 game.setTelemetryProvider(() => ({
   render: pipeline.getInfo(),
   assets: {
     textures: Object.keys(textureLibrary.textures).length,
     materials: materials.size,
+  },
+  room: {
+    staticMeshes: room.userData.staticMeshes,
+    staticTriangles: room.userData.staticTriangles,
+    propCount: room.userData.propCount,
+    colliders: room.userData.colliders.length,
   },
 }));
 
