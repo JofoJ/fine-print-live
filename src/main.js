@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createAccumulator } from './core/loop.js';
 import { randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
+import { CameraFollow } from './render/cameraFollow.js';
 import { HeroRig } from './render/heroRig.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
@@ -14,6 +15,10 @@ function initialSeed() {
   const params = new URLSearchParams(window.location.search);
   const seed = params.get('seed');
   return seed === null || seed === '' ? randomSeed() : seed;
+}
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
 }
 
 const game = new Game({ seed: initialSeed() });
@@ -43,31 +48,103 @@ const heroRig = new HeroRig(materials);
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
+const cameraFollow = new CameraFollow(pipeline.isoCamera, {
+  smoothTime: 0.22,
+  lookAheadSmoothTime: 0.16,
+  maxLookAhead: 0.85,
+  targetHeight: 0.8,
+});
+cameraFollow.setBounds(room.userData.cameraBounds);
+cameraFollow.snapTo(heroRig.group.position.x, heroRig.group.position.z);
+
 const heroDemo = {
   action: 'idle',
   speed: 0,
   facing: heroRig.facing,
   startTime: 0,
+  moveX: 0,
+  moveZ: 0,
 };
 
-function heroTelemetry() {
-  const camera = pipeline.camera;
-  camera.updateMatrixWorld();
+function projectPoint(x, y, z) {
+  pipeline.camera.updateMatrixWorld();
+  const projected = new THREE.Vector3(x, y, z).project(pipeline.camera);
+  return { x: projected.x * 0.5 + 0.5, y: projected.y * 0.5 + 0.5 };
+}
+
+function heroScreenInfo() {
   const { x, z } = heroRig.group.position;
-  const base = new THREE.Vector3(x, 0, z).project(camera);
-  const top = new THREE.Vector3(x, heroRig.height, z).project(camera);
+  const base = projectPoint(x, 0, z);
+  const top = projectPoint(x, heroRig.height, z);
+  const center = projectPoint(x, heroRig.height * 0.5, z);
+  return {
+    x: center.x,
+    y: center.y,
+    baseY: base.y,
+    topY: top.y,
+    heightFraction: Math.abs(top.y - base.y),
+  };
+}
+
+function roomScreenInfo() {
+  const bounds = room.userData.bounds;
+  let minX = Infinity;
+  let maxX = -Infinity;
+  let minY = Infinity;
+  let maxY = -Infinity;
+  for (const x of [bounds.minX, bounds.maxX]) {
+    for (const y of [bounds.floorY, bounds.wallTop]) {
+      for (const z of [bounds.minZ, bounds.maxZ]) {
+        const p = projectPoint(x, y, z);
+        minX = Math.min(minX, p.x);
+        maxX = Math.max(maxX, p.x);
+        minY = Math.min(minY, p.y);
+        maxY = Math.max(maxY, p.y);
+      }
+    }
+  }
+  const width = maxX - minX;
+  const height = maxY - minY;
+  return {
+    x0: minX,
+    y0: minY,
+    x1: maxX,
+    y1: maxY,
+    width,
+    height,
+    coverageWidth: Math.min(1, width),
+    coverageHeight: Math.min(1, height),
+  };
+}
+
+function heroTelemetry() {
+  const { x, z } = heroRig.group.position;
   const torch = lighting.getTorchPosition();
   return {
     x,
     z,
     bodyHeight: heroRig.height,
-    projectedHeightFraction: Math.abs(top.y - base.y) / 2,
+    projectedHeightFraction: heroScreenInfo().heightFraction,
+    screen: heroScreenInfo(),
     torch: {
       x: Number(torch.x.toFixed(4)),
       y: Number(torch.y.toFixed(4)),
       z: Number(torch.z.toFixed(4)),
     },
     anim: heroRig.getInfo(),
+  };
+}
+
+function cameraTelemetry() {
+  const heroScreen = heroScreenInfo();
+  return {
+    viewHeight: pipeline.isoCamera.viewHeight,
+    projection: pipeline.isoCamera.info().projection,
+    target: pipeline.isoCamera.target.toArray(),
+    follow: cameraFollow.getInfo(),
+    heroHeightFraction: heroScreen.heightFraction,
+    heroScreen: { x: heroScreen.x, y: heroScreen.y },
+    roomScreen: roomScreenInfo(),
   };
 }
 
@@ -85,9 +162,10 @@ game.setTelemetryProvider(() => ({
   },
   lighting: lighting.getInfo(),
   hero: heroTelemetry(),
+  camera: cameraTelemetry(),
 }));
 
-// Test helpers for lighting/hero presentation. They never touch combat state.
+// Test helpers for presentation. They never touch combat state.
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
   const tz = Number(z);
@@ -101,16 +179,32 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
 });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
-game.registerAction('testSetHeroAnim', ({ action = 'idle', speed = 1, facing, x, z } = {}) => {
+game.registerAction('testSetHeroAnim', ({
+  action = 'idle',
+  speed = 1,
+  facing,
+  x,
+  z,
+  moveX,
+  moveZ,
+} = {}) => {
   const allowed = ['idle', 'walk', 'roll', 'flinch'];
   if (!allowed.includes(action)) throw new RangeError(`unknown hero animation: ${action}`);
   if (Number.isFinite(Number(facing))) heroDemo.facing = Number(facing);
   if (Number.isFinite(Number(x))) heroRig.group.position.x = Number(x);
   if (Number.isFinite(Number(z))) heroRig.group.position.z = Number(z);
   heroDemo.action = action;
-  heroDemo.speed = action === 'walk' ? Math.max(0, Math.min(1, Number(speed) || 0)) : 0;
+  heroDemo.speed = action === 'walk' ? clamp(Number(speed) || 0, 0, 1) : 0;
+  heroDemo.moveX = Number.isFinite(Number(moveX)) ? clamp(Number(moveX), -1, 1) : 0;
+  heroDemo.moveZ = Number.isFinite(Number(moveZ)) ? clamp(Number(moveZ), -1, 1) : 0;
   heroDemo.startTime = performance.now() / 1000;
-  return { action: heroDemo.action, speed: heroDemo.speed, facing: heroDemo.facing };
+  return {
+    action: heroDemo.action,
+    speed: heroDemo.speed,
+    facing: heroDemo.facing,
+    moveX: heroDemo.moveX,
+    moveZ: heroDemo.moveZ,
+  };
 });
 
 function handleResize() {
@@ -155,6 +249,15 @@ function frame(now) {
     heroAnim = { speed: 0, action: 'idle', facing: heroDemo.facing };
   }
   heroRig.update(dt, seconds, heroAnim);
+
+  cameraFollow.update(
+    dt,
+    heroRig.group.position.x,
+    heroRig.group.position.z,
+    heroDemo.moveX,
+    heroDemo.moveZ,
+  );
+  pipeline.setFocusScreenY(heroScreenInfo().y);
 
   lighting.update(seconds, dt);
   pipeline.render(seconds);

@@ -151,6 +151,15 @@ export function createTestRoom(materials) {
     propCount: builder.addedCount,
     flameSlots,
     coldAccents,
+    bounds: {
+      minX: -halfW - wallThickness,
+      maxX: halfW + wallThickness,
+      minZ: -halfD - wallThickness,
+      maxZ: halfD + wallThickness,
+      floorY: 0,
+      wallTop: wallHeight + 0.12,
+    },
+    cameraBounds: { minX: -3.4, maxX: 3.4, minZ: -2.5, maxZ: 2.5 },
   };
 
   return root;

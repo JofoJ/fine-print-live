@@ -19,7 +19,7 @@ test.describe('post-processing', () => {
 
     expect(post.tiltShift).toBe(true);
     expect(post.depthAware).toBe(true);
-    expect(post.focusY).toBe(0.5);
+    expect(post.focusY).toBeCloseTo(0.5, 2);
     expect(post.bandHalf).toBeCloseTo(0.36, 5);
     expect(post.feather).toBeCloseTo(0.16, 5);
     expect(post.maxBlur).toBeCloseTo(2.4, 5);

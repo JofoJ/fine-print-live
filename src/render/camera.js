@@ -3,7 +3,7 @@ import * as THREE from 'three';
 // Classic three-quarter isometric direction: 45 degrees around Y, ~43 degrees
 // above the horizon. Orthographic projection keeps it a true isometric view.
 export const ISO_DIRECTION = Object.freeze({ x: 12, y: 16, z: 12 });
-export const DEFAULT_VIEW_HEIGHT = 10.5;
+export const DEFAULT_VIEW_HEIGHT = 11.2;
 
 export class IsoCamera {
   constructor({ viewHeight = DEFAULT_VIEW_HEIGHT } = {}) {

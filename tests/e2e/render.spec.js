@@ -26,7 +26,7 @@ test.describe('render pipeline foundation', () => {
 
     expect(info.camera.projection).toBe('orthographic');
     expect(info.camera.type).toBe('OrthographicCamera');
-    expect(info.camera.viewHeight).toBeCloseTo(10.5, 5);
+    expect(info.camera.viewHeight).toBeCloseTo(11.2, 5);
     expect(info.camera.azimuthDeg).toBeCloseTo(45, 3);
     expect(info.camera.elevationDeg).toBeGreaterThan(35);
     expect(info.camera.elevationDeg).toBeLessThan(50);
