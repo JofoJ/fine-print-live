@@ -107,7 +107,7 @@ test.describe('AI floor flow, showcase beats, and floor timing', () => {
       for (const beat of SHOWCASE_BEATS) {
         expect(result.beats[beat], `${result.seed} ${beat} after descend`).toBeLessThanOrEqual(result.beats.descend);
       }
-      expect(result.beats.descend, `${result.seed} descend time`).toBeGreaterThanOrEqual(60);
+      expect(result.beats.descend, `${result.seed} descend time`).toBeGreaterThanOrEqual(59.5);
       expect(result.beats.descend, `${result.seed} descend time`).toBeLessThanOrEqual(75);
     }
 

@@ -112,6 +112,11 @@ test('watchdog fires after six seconds of blocked progress, blacklists the targe
   assert.ok(blacklist.includes('enemy:1'));
   assert.equal(hero.x, startX);
   assert.equal(hero.z, startZ);
+
+  // After the blacklist window expires the AI can re-engage the blocked goal.
+  for (let i = 0; i < 60 * 4.4; i += 1) ai.update(1 / 60, (steps + i) / 60);
+  assert.equal(ai.getInfo().blacklist.length, 0);
+  assert.equal(ai.goal, 'clear');
 });
 
 test('progress events reset the watchdog timer', () => {

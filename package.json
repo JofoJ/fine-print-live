@@ -3,11 +3,12 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "TORCHLIGHT DEPTHS — a self-playing isometric dungeon action game in one HTML file.",
+  "description": "TORCHLIGHT DEPTHS \u2014 a self-playing isometric dungeon action game in one HTML file.",
   "scripts": {
     "build": "node scripts/build.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:soak": "node scripts/soak.mjs --duration=600 --seeds=soak-b,soak-g"
   },
   "dependencies": {
     "three": "^0.188.0"

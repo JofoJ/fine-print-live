@@ -208,6 +208,26 @@ function buildNavGridForDungeon(dungeon, bounds) {
   return navGrid;
 }
 
+function blockNavCircle(navGrid, x, z, radius) {
+  const blocked = [];
+  const reach = radius + navGrid.clearance + 0.06;
+  const minIx = Math.floor((x - reach - navGrid.minX) / navGrid.cellSize);
+  const maxIx = Math.floor((x + reach - navGrid.minX) / navGrid.cellSize);
+  const minIz = Math.floor((z - reach - navGrid.minZ) / navGrid.cellSize);
+  const maxIz = Math.floor((z + reach - navGrid.minZ) / navGrid.cellSize);
+  for (let iz = minIz; iz <= maxIz; iz += 1) {
+    for (let ix = minIx; ix <= maxIx; ix += 1) {
+      if (!navGrid.inBounds(ix, iz)) continue;
+      const center = navGrid.cellToWorld(ix, iz);
+      if (Math.hypot(center.x - x, center.z - z) > reach) continue;
+      if (navGrid.isBlocked(ix, iz)) continue;
+      navGrid.setBlocked(ix, iz, true);
+      blocked.push({ ix, iz });
+    }
+  }
+  return blocked;
+}
+
 function loadFixtureFloor() {
   clearFloorObjects();
   const room = createTestRoom(materials);
@@ -247,6 +267,7 @@ function loadFixtureFloor() {
     activeRoomIdsFor: () => ['test-room'],
     lastActiveRoomKey: 'test-room',
     stairsHold: 0,
+    chestNavBlocked: null,
     worldStats: {
       staticMeshes: room.userData.staticMeshes,
       staticTriangles: room.userData.staticTriangles,
@@ -288,8 +309,11 @@ function loadDungeonFloor(depth) {
   const interactables = new InteractableSystem({
     dungeon, collision, events: game.events, plans: built.plans,
   });
-  for (const chest of interactables.chests) navGrid.setBlockedAt(chest.x, chest.z, true);
-  if (interactables.shrine) navGrid.setBlockedAt(interactables.shrine.x, interactables.shrine.z, true);
+  const chestNavBlocked = new Map();
+  for (const chest of interactables.chests) {
+    chestNavBlocked.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
+  }
+  if (interactables.shrine) blockNavCircle(navGrid, interactables.shrine.x, interactables.shrine.z, 0.5);
   interactableView = new InteractableView({ system: interactables, materials, scene: pipeline.scene });
 
   const enemies = new EnemySystem({
@@ -340,6 +364,7 @@ function loadDungeonFloor(depth) {
     activeRoomIdsFor: (x, z) => activeRoomsAt(dungeon, x, z),
     lastActiveRoomKey: '',
     stairsHold: 0,
+    chestNavBlocked,
     worldStats: {
       staticMeshes: built.staticMeshes,
       staticTriangles: built.staticTriangles,
@@ -419,8 +444,11 @@ function updateActiveLighting(force = false) {
 game.events.on('kill', (kill) => {
   if (kill.kind !== 'dummy') game.slain += 1;
 });
-game.events.on('chestOpened', ({ x, z }) => {
-  if (floor?.navGrid) floor.navGrid.setBlockedAt(x, z, false);
+game.events.on('chestOpened', ({ chestId }) => {
+  if (!floor?.navGrid) return;
+  const cells = floor.chestNavBlocked?.get(chestId) ?? [];
+  for (const cell of cells) floor.navGrid.setBlocked(cell.ix, cell.iz, false);
+  floor.chestNavBlocked?.delete(chestId);
 });
 game.events.on('keyDropped', ({ x, z }) => {
   if (floor && !game.hasKey && !pickups.key) pickups.spawnKey(x, z);

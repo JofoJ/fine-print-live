@@ -64,7 +64,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T33 — AI combat policy
 - [x] T34 — AI economy, floor flow, first-minute showcase
 - [x] T35 — Hand-over, keyboard/gamepad/touch, return to attract
-- [ ] T36 — Attract hardening and soak
+- [x] T36 — Attract hardening and soak
 
 ### M7 — HUD, text, audio
 - [ ] T37 — Pixel font, HUD, boss bar, toasts, title, death card, sound hint

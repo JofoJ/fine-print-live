@@ -13,7 +13,7 @@ export const AI_CONFIG = Object.freeze({
   attackInterval: 0.15,
   meleeRange: 1.22,
   threatRadius: 4.8,
-  potionSafeDistance: 2.7,
+  potionSafeDistance: 2.3,
   lootRadius: 5.2,
   stuckLimit: 0.6,
   blacklistSeconds: 4,
@@ -134,6 +134,7 @@ export class AIController {
     this.lastDodgeReason = null;
     this.lastDodgeAt = -99;
     this.lastHealReason = null;
+    this.healCooldownUntil = 0;
     this.lastBranch = 'boot';
     this.lastIntent = { moveX: 0, moveZ: 0, attack: false, interact: false };
     this.lastCombatDebug = null;
@@ -383,9 +384,10 @@ export class AIController {
     const currentRoom = dungeon ? roomAtWorld(dungeon, px, pz) : null;
     const fixture = Boolean(floor.fixture);
     const threatRadius = fixture ? Infinity : AI_CONFIG.threatRadius;
-    const exitLocked = Boolean(dungeon && !game.hasKey
-      && inter?.doors?.some((door) => door.locked && door.roomId === dungeon.exitRoomId));
-    const accessibleEnemies = exitLocked
+    const exitDoorBlocked = Boolean(dungeon
+      && inter?.doors?.some((door) => door.roomId === dungeon.exitRoomId
+        && (door.locked || door.state !== 'open')));
+    const accessibleEnemies = exitDoorBlocked
       ? enemies.filter((enemy) => enemy.roomId !== dungeon.exitRoomId)
       : enemies;
 
@@ -399,8 +401,9 @@ export class AIController {
 
     // Low health: retreat from the nearest threat, then drink when safe.
     const potions = game?.hero?.potions ?? hero.potions ?? 0;
-    if (!hero.drink && hero.hp <= Math.max(1, hero.maxHp - 1) && potions > 0) {
-      const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.retreatDistance;
+    if (!hero.drink && hero.hp <= Math.max(1, hero.maxHp - 1) && potions > 0
+      && time >= this.healCooldownUntil) {
+      const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.potionSafeDistance;
       return {
         goal: 'heal',
         reason: retreat ? 'retreat' : 'low-hp',
@@ -602,7 +605,7 @@ export class AIController {
       const chestRooms = new Set(compactFloor && game.beats?.chest !== undefined
         ? []
         : (inter?.chests ?? [])
-          .filter((chest) => !chest.opened)
+          .filter((chest) => !chest.opened && !this.#isBlacklisted(`chest:${chest.id}`, time))
           .map((chest) => chest.roomId));
       const pendingRooms = dungeon.rooms.filter((room) => {
         if (room.role === 'exit') return false;
@@ -1010,6 +1013,15 @@ export class AIController {
     if (!this.path || this.path.length === 0) {
       return { moveX: 0, moveZ: 0, inRange: false };
     }
+    if (!this.pathReached && target.kind !== 'enemy') {
+      // Static target has no walkable route (e.g. chest boxed in by props):
+      // skip it for a long while instead of grinding against the obstacle.
+      this.#blacklist(this.goalKey, time + 60);
+      this.path = null;
+      this.pathIndex = 0;
+      this.pathKey = null;
+      return { moveX: 0, moveZ: 0, inRange: false };
+    }
     while (this.pathIndex < this.path.length - 1) {
       const point = this.path[this.pathIndex];
       if (distance(hero.x, hero.z, point.x, point.z) < 0.3) this.pathIndex += 1;
@@ -1082,6 +1094,7 @@ export class AIController {
     this.target = decision.target;
     let target = decision.target;
 
+    if (decision.goal !== 'heal') this.retreatTime = 0;
     if (hero.drink) {
       this.lastBranch = 'drink';
       this.#recordGoal('heal', 'drinking', 'heal', time);
@@ -1094,7 +1107,7 @@ export class AIController {
       this.lastBranch = 'heal';
       const nearest = this.#nearestEnemy(hero, enemies);
       const nearestDist = nearest ? distance(hero.x, hero.z, nearest.x, nearest.z) : Infinity;
-      if (nearestDist < AI_CONFIG.retreatDistance) {
+      if (nearestDist < AI_CONFIG.potionSafeDistance) {
         if (this.lastHealReason !== 'retreat') {
           this.potionsRetreats += 1;
           this.lastHealReason = 'retreat';
@@ -1110,10 +1123,17 @@ export class AIController {
         intent.moveX = norm.x;
         intent.moveZ = norm.z;
         this.retreatTime += dt;
+        if (this.retreatTime > 1.5) {
+          // Cornered/surrounded: stop kiting forever and fight for breathing room.
+          this.healCooldownUntil = time + 2.5;
+          this.retreatTime = 0;
+          this.lastHealReason = 'gave-up';
+        }
         this.lastPos.x = hero.x;
         this.lastPos.z = hero.z;
         return;
       }
+      this.retreatTime = 0;
       if (this.attackCooldown <= 0 && (game.hero.potions ?? hero.potions) > 0
         && (hero.action === 'idle' || hero.action === 'walk')) {
         intent.potionPressed = true;
