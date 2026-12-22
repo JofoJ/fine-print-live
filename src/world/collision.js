@@ -158,6 +158,16 @@ export class CollisionWorld {
     return this;
   }
 
+  /** Remove a previously added (normalized) collider by identity. */
+  remove(collider) {
+    const index = this.colliders.indexOf(collider);
+    if (index >= 0) {
+      this.colliders.splice(index, 1);
+      return true;
+    }
+    return false;
+  }
+
   clear() {
     this.colliders.length = 0;
   }

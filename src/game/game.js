@@ -53,6 +53,7 @@ export class Game {
     this.deathCard = null;
     this.lastToast = null;
     this.audioEnabled = false;
+    this.hasKey = false;
     this.telemetryProvider = null;
 
     this.#registerCoreActions();
@@ -129,6 +130,7 @@ export class Game {
       beats: { ...this.beats },
       deathCard: this.deathCard ? { ...this.deathCard } : null,
       lastToast: this.lastToast,
+      hasKey: this.hasKey,
       audioEnabled: this.audioEnabled,
       time: Number(this.time.toFixed(6)),
       tick: this.tick,

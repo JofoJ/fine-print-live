@@ -36,7 +36,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T13 — Seeded dungeon generator
 - [x] T14 — Room templates and prop placement
 - [x] T15 — Wall cutaway
-- [ ] T16 — Doors, chests, stairs, shrine interactions
+- [x] T16 — Doors, chests, stairs, shrine interactions
 
 ### M3 — Combat and feel
 - [ ] T17 — Combat core: combo, dodge, damage, hit-stop

@@ -4,9 +4,11 @@ import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
 import { HeroController } from './game/heroController.js';
+import { InteractableSystem } from './game/interactables.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { HeroRig } from './render/heroRig.js';
+import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
@@ -57,6 +59,7 @@ let lightsByRoom;
 let activeRoomIdsFor;
 let worldStats;
 let cutaway = null;
+let plansByRoom = null;
 
 if (fixtureMode) {
   const room = createTestRoom(materials);
@@ -98,6 +101,7 @@ if (fixtureMode) {
     planSummaries: built.planSummaries,
   };
   cutaway = built.cutaway;
+  plansByRoom = built.plans;
 }
 pipeline.scene.add(worldGroup);
 
@@ -139,6 +143,18 @@ const heroController = new HeroController({
   facing: heroRig.facing,
 });
 
+const interactables = new InteractableSystem({
+  dungeon,
+  collision,
+  events: game.events,
+  plans: plansByRoom,
+});
+const interactableView = new InteractableView({
+  system: interactables,
+  materials,
+  scene: pipeline.scene,
+});
+
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -174,6 +190,16 @@ game.addSystem((dt, time) => {
   if (heroDemo.override) return;
   heroController.update(dt, time, game.intent);
   syncGameHero();
+});
+
+game.addSystem((dt) => {
+  interactables.update(
+    dt,
+    { x: heroController.x, z: heroController.z },
+    game.intent,
+    { hasKey: game.hasKey },
+  );
+  game.intent.interactPressed = false;
 });
 
 function updateActiveLighting() {
@@ -317,6 +343,7 @@ game.setTelemetryProvider(() => ({
   intent: { ...game.intent },
   navigation: navGrid.getInfo(),
   world: worldTelemetry(),
+  interactables: interactables.getInfo(),
 }));
 
 function clearIntentMovement() {
@@ -339,6 +366,15 @@ game.registerAction('releaseMove', () => {
   clearIntentMovement();
   return { moveX: 0, moveZ: 0 };
 });
+game.registerAction('interact', () => {
+  game.intent.interactPressed = true;
+  return { interactPressed: true };
+});
+game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
+  game.hasKey = Boolean(hasKey);
+  return { hasKey: game.hasKey };
+});
+game.registerAction('testOpenAllDoors', () => interactables.openAllDoors());
 game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {}) => {
   const px = Number(x);
   const pz = Number(z);
@@ -500,6 +536,7 @@ function frame(now) {
   const seconds = now / 1000;
 
   accumulator.advance(deltaSeconds, () => game.step());
+  interactableView.sync();
 
   // Test/demo pose override for model screenshots. Normal movement and pose
   // are driven by the fixed-step HeroController system above.

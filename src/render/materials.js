@@ -92,6 +92,7 @@ export const BASIC_DEFINITIONS = Object.freeze({
   },
   moon: { color: 0x9cc4f2, toneMapped: false, transparent: true, opacity: 0.72 },
   flameCore: { color: 0xfff0c2, toneMapped: false },
+  shrineGlow: { color: 0x6fb0ff, toneMapped: false },
   emberForge: { color: 0xff7a2a, toneMapped: false },
   cobweb: {
     mapKey: 'cobweb',

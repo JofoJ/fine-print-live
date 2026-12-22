@@ -76,6 +76,8 @@ test.describe('seeded dungeon floor', () => {
       const start = byId(dungeon.startRoomId);
       const key = byId(dungeon.keyRoomId);
       const exit = byId(dungeon.exitRoomId);
+      // Path audit opens doors first; closed-door blocking is tested separately.
+      game.act('testOpenAllDoors');
       const toKey = game.act('testFindPath', { from: { x: start.cx, z: start.cz }, to: { x: key.cx, z: key.cz } });
       const toExit = game.act('testFindPath', { from: { x: start.cx, z: start.cz }, to: { x: exit.cx, z: exit.cz } });
       const keyCheck = game.act('testCheckPath', { points: toKey.result.points });
