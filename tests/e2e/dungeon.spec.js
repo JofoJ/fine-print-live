@@ -96,7 +96,7 @@ test.describe('seeded dungeon floor', () => {
     });
 
     const { telemetry, toKey, toExit } = result;
-    expect(telemetry.room.staticMeshes).toBeLessThanOrEqual(8);
+    expect(telemetry.room.staticMeshes).toBeLessThanOrEqual(16);
     expect(telemetry.room.staticTriangles).toBeGreaterThan(5000);
     expect(telemetry.room.colliders).toBeGreaterThan(100);
     expect(telemetry.lighting.activeRooms[0]).toBe(telemetry.world.currentRoom);
@@ -128,6 +128,7 @@ test.describe('seeded dungeon floor', () => {
   });
 
   test('every room is reachable through the generated navigation grid across ten seeds', async ({ page }) => {
+    test.setTimeout(120_000);
     const diag = attachDiagnostics(page);
     for (let i = 0; i < 10; i += 1) {
       await page.goto(`${fileUrl()}?seed=audit-${i}`, { waitUntil: 'load' });

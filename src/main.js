@@ -94,6 +94,7 @@ if (fixtureMode) {
     staticTriangles: built.staticTriangles,
     propCount: built.propCount,
     colliders: built.colliders.length,
+    planSummaries: built.planSummaries,
   };
 }
 pipeline.scene.add(worldGroup);
@@ -275,6 +276,7 @@ function worldTelemetry() {
       currentRoom: 0,
       currentCorridor: null,
       dungeon: null,
+      roomPlans: null,
     };
   }
   const currentRoom = roomAtWorld(dungeon, heroController.x, heroController.z);
@@ -287,6 +289,7 @@ function worldTelemetry() {
     currentRoom: currentRoom ? currentRoom.id : null,
     currentCorridor: currentCorridor ? currentCorridor.id : null,
     dungeon: summarizeDungeon(dungeon),
+    roomPlans: worldStats.planSummaries ?? null,
   };
 }
 

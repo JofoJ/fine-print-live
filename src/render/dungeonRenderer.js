@@ -1,21 +1,66 @@
 import * as THREE from 'three';
-import { addBrazier } from './props.js';
+import { RNG, deriveSeed } from '../core/rng.js';
+import { tileKey } from '../world/dungeon.js';
+import { planRoom, summarizePlan } from '../world/templates.js';
 import { StaticMeshBuilder } from './geometry.js';
+import {
+  addBanner,
+  addBarrel,
+  addBones,
+  addBrazier,
+  addCellBars,
+  addCobweb,
+  addCrate,
+  addPillar,
+  addPuddle,
+  addRubble,
+} from './props.js';
 
 function shrinkRange(min, max, shrink) {
   if (max - min > shrink * 2 + 0.5) return [min + shrink, max - shrink];
   return [(min + max) / 2, (min + max) / 2];
 }
 
+function addWallGeometry(builder, colliders, wall, floorMap) {
+  // Far walls (north/west of a room) stand tall as backdrops. Camera-facing
+  // walls (south/east) stay low; T15 adds dynamic cut-away on top of this.
+  const hasFloorSouth = floorMap.has(tileKey(wall.x, wall.z + 1));
+  const hasFloorEast = floorMap.has(tileKey(wall.x + 1, wall.z));
+  const hasFloorNorth = floorMap.has(tileKey(wall.x, wall.z - 1));
+  const hasFloorWest = floorMap.has(tileKey(wall.x - 1, wall.z));
+  const tall = (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
+  const height = tall ? 2.6 : 0.8;
+  const cx = wall.x + 0.5;
+  const cz = wall.z + 0.5;
+
+  builder.addBox('stoneWall', [1, height, 1], [cx, height / 2, cz], {
+    uvScale: [0.5, tall ? 1.0 : 0.4],
+    castShadow: true,
+    receiveShadow: true,
+  });
+  builder.addBox('stoneLight', [1.05, 0.1, 1.05], [cx, height + 0.05, cz], {
+    castShadow: false,
+    receiveShadow: true,
+  });
+  colliders.push({
+    type: 'box',
+    x: cx,
+    z: cz,
+    halfX: 0.5,
+    halfZ: 0.5,
+    tag: tall ? 'wall-tall' : 'wall-low',
+  });
+}
+
 /**
- * T13 simple-block dungeon renderer. Floors, low walls, braziers, and runes are
- * merged into a few static meshes. T14/T15 replace this with full templates,
- * props, and dynamic cut-away walls.
+ * Build the visible floor, walls, props, brazier lights, and collision shapes
+ * for a generated dungeon from the room-template plans.
  */
 export function buildDungeonWorld({ dungeon, materials }) {
   const builder = new StaticMeshBuilder(materials);
   const colliders = [];
   const lightsByRoom = new Map();
+  const plans = new Map();
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
@@ -37,87 +82,109 @@ export function buildDungeonWorld({ dungeon, materials }) {
     });
   }
 
-  // Low perimeter walls around the union of floor tiles. T15 raises and cuts
-  // these dynamically; at T13 they stay low so the whole floor is readable.
-  for (const wall of dungeon.walls) {
-    builder.addBox('stoneWall', [1, 0.8, 1], [wall.x + 0.5, 0.4, wall.z + 0.5], {
-      uvScale: [0.5, 0.4],
-      castShadow: true,
-      receiveShadow: true,
-    });
-    builder.addBox('stoneLight', [1.04, 0.1, 1.04], [wall.x + 0.5, 0.85, wall.z + 0.5], {
-      castShadow: false,
-      receiveShadow: true,
-    });
-    colliders.push({
-      type: 'box',
-      x: wall.x + 0.5,
-      z: wall.z + 0.5,
-      halfX: 0.5,
-      halfZ: 0.5,
-      tag: 'wall',
-    });
-  }
+  for (const wall of dungeon.walls) addWallGeometry(builder, colliders, wall, dungeon.floorMap);
 
-  // Two or three lit braziers per room and a cold rune in some rooms.
+  // Per-room template plans become props, lights, and gameplay slots.
   for (const room of dungeon.rooms) {
+    const plan = planRoom(room, dungeon);
+    plans.set(room.id, plan);
+    const rng = new RNG(deriveSeed(dungeon.seed, 'room-props', dungeon.depth, room.id));
     const flameSlots = [];
     const coldAccents = [];
-    const inset = 1.25;
-    const candidates = [
-      { x: room.x + inset, z: room.z + inset },
-      { x: room.x + room.width - inset, z: room.z + room.depth - inset },
-      { x: room.x + room.width - inset, z: room.z + inset },
-      { x: room.x + inset, z: room.z + room.depth - inset },
-      { x: room.cx, z: room.z + inset },
-      { x: room.cx, z: room.z + room.depth - inset },
-      { x: room.x + inset, z: room.cz },
-      { x: room.x + room.width - inset, z: room.cz },
-    ];
-    const doorCenters = dungeon.doors
-      .filter((door) => door.roomId === room.id)
-      .map((door) => ({ x: door.x, z: door.z }));
-    const distanceToNearestDoor = (spot) => {
-      let best = Infinity;
-      for (const door of doorCenters) best = Math.min(best, Math.hypot(spot.x - door.x, spot.z - door.z));
-      return best;
-    };
-    // Keep brazier colliders clear of corridor mouths so a 2-tile corridor is
-    // never pinched shut by a prop.
-    const preferredCount = room.width >= 12 && room.depth >= 9 ? 3 : 2;
-    const safe = candidates.filter((spot) => distanceToNearestDoor(spot) > 2.3);
-    const remaining = candidates
-      .filter((spot) => !safe.includes(spot))
-      .sort((a, b) => distanceToNearestDoor(b) - distanceToNearestDoor(a));
-    const spots = [...safe, ...remaining].slice(0, preferredCount);
-    for (let i = 0; i < spots.length; i += 1) {
-      const brazier = addBrazier(builder, spots[i].x, spots[i].z, {
+
+    for (let i = 0; i < plan.torchSpots.length; i += 1) {
+      const spot = plan.torchSpots[i];
+      const brazier = addBrazier(builder, spot.x, spot.z, {
         height: 0.95,
-        rotation: 0.5 + room.id * 0.63 + i * 1.1,
+        rotation: 0.4 + room.id * 0.7 + i * 1.3,
       });
       colliders.push(brazier.collider);
-      flameSlots.push(brazier.flame);
+      flameSlots.push({ ...brazier.flame, scale: brazier.flame.scale * (spot.scale ?? 1) });
     }
 
-    if (room.id === 0 || room.role === 'exit' || room.id % 2 === 0) {
-      const rx = room.x + room.width * 0.5 + Math.min(2.2, room.width * 0.2);
-      const rz = room.z + room.depth * 0.5 + Math.min(1.5, room.depth * 0.18);
-      builder.addCircle('rune', 0.62, 24, [rx, 0.022, rz], {
+    if (plan.coldAccent) {
+      builder.addCircle('rune', 0.62, 24, [plan.coldAccent.x, 0.022, plan.coldAccent.z], {
         kind: 'basic',
         rotation: [-Math.PI / 2, 0, 0],
         castShadow: false,
         receiveShadow: false,
         renderOrder: 2,
       });
-      coldAccents.push({
-        kind: 'rune',
-        x: rx,
-        y: 0.55,
-        z: rz,
-        intensity: 7.2,
-        distance: 5.5,
-        color: dungeon.theme.coldTint ?? 0x3f7dff,
-      });
+      coldAccents.push({ ...plan.coldAccent });
+    }
+
+    for (const prop of plan.props) {
+      switch (prop.type) {
+        case 'pillar': {
+          const collider = addPillar(builder, prop.x, prop.z, {
+            height: prop.height ?? 2.6,
+            size: prop.size ?? 0.8,
+          });
+          colliders.push(collider);
+          break;
+        }
+        case 'crate': {
+          const collider = addCrate(builder, prop.x, prop.z, {
+            size: prop.size ?? 1,
+            rotation: prop.rotation ?? 0,
+          });
+          if (collider) colliders.push(collider);
+          break;
+        }
+        case 'barrel': {
+          const collider = addBarrel(builder, prop.x, prop.z, {
+            scale: prop.size ?? 1,
+            rotation: prop.rotation ?? 0,
+          });
+          colliders.push(collider);
+          break;
+        }
+        case 'cell': {
+          const collider = addCellBars(builder, prop.x, prop.z, {
+            width: prop.width,
+            height: prop.height,
+            rotationY: prop.rotationY ?? 0,
+          });
+          colliders.push(collider);
+          break;
+        }
+        case 'banner':
+          addBanner(builder, prop.x, prop.y, prop.z, {
+            width: prop.width,
+            height: prop.height,
+            rotationY: prop.rotationY ?? 0,
+          });
+          break;
+        case 'cobweb':
+          addCobweb(builder, prop.x, prop.y, prop.z, {
+            size: prop.size,
+            rotationY: prop.rotationY ?? 0,
+          });
+          break;
+        case 'puddle':
+          addPuddle(builder, prop.x, prop.z, {
+            radius: prop.radius,
+            scaleX: prop.scaleX,
+            scaleZ: prop.scaleZ,
+            rotation: prop.rotation ?? 0,
+          });
+          break;
+        case 'bones':
+          addBones(builder, prop.x, prop.z, {
+            rng,
+            rotationY: prop.rotationY ?? 0,
+          });
+          break;
+        case 'rubble':
+          addRubble(builder, prop.x, prop.z, {
+            rng,
+            count: prop.count ?? 7,
+            radius: prop.radius ?? 0.6,
+          });
+          break;
+        default:
+          break;
+      }
     }
 
     lightsByRoom.set(room.id, { flameSlots, coldAccents });
@@ -139,6 +206,8 @@ export function buildDungeonWorld({ dungeon, materials }) {
     group: root,
     colliders,
     lightsByRoom,
+    plans,
+    planSummaries: [...plans.values()].map(summarizePlan),
     bounds,
     cameraBounds: { minX: camMinX, maxX: camMaxX, minZ: camMinZ, maxZ: camMaxZ },
     start: { x: startRoom.cx, z: startRoom.cz },

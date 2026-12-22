@@ -200,8 +200,16 @@ function assignRoles(rooms) {
   start.role = 'start';
   exit.role = 'exit';
   key.role = 'key';
+  let cellsAssigned = false;
   for (const room of rooms) {
-    if (room.id !== start.id && room.id !== exit.id && room.id !== key.id) room.role = 'combat';
+    if (room.id === start.id) room.template = 'start';
+    else if (room.id === exit.id) room.template = 'stair';
+    else if (room.id === key.id) room.template = 'key';
+    else {
+      room.role = 'combat';
+      room.template = cellsAssigned ? 'combat' : 'cells';
+      cellsAssigned = true;
+    }
   }
   return { startRoomId: start.id, exitRoomId: exit.id, keyRoomId: key.id };
 }
@@ -394,6 +402,7 @@ export function generateDungeon({ seed = 'torchlight', depth = 1 } = {}) {
     const startWidth = rng.int(cfg.startWidthMin, cfg.startWidthMax);
     const startDepth = rng.int(cfg.startDepthMin, cfg.startDepthMax);
     const rooms = [makeRoom(0, 0, 0, startWidth, startDepth)];
+    rooms[0].template = 'start';
     const corridors = [];
     let failed = false;
 
@@ -492,6 +501,7 @@ export function summarizeDungeon(dungeon) {
     rooms: dungeon.rooms.map((room) => ({
       id: room.id,
       role: room.role,
+      template: room.template,
       x: room.x,
       z: room.z,
       width: room.width,
