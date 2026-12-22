@@ -2,14 +2,11 @@
 
 ## Snapshot
 
-- **Implementation status:** all tasks **T00–T40** are implemented and committed. **T41** adds full acceptance coverage, the README/API docs, and the final soak verification. Only **T42** (acceptance audit + `v1.0.0` tag) remains.
-- **Final architecture docs:** see [README.md](../README.md) and [API.md](./API.md) for the current feature set, controls, build/test commands, and `window.__game` reference. Older sections below describe the T30-era runtime and remain useful for system-level details; later modules added: `src/game/ai.js`, `beats.js`, `input.js`, `src/audio/audio.js`, `src/render/pixelFont.js`, `hud.js`, `scripts/soak.mjs`.
-- **Git:** branch `main`; every task has its own commit; task checkboxes in `TASKS.md` are updated in the same commit as the task. Built `torchlight-depths.html` is included in every commit that changes runtime source.
-- **Tests at T41:**
-  - Unit: **64/64 passing** (`tests/unit/`, 17 files).
-  - E2E: **119 tests in 38 files**, all passing (full run 117 tests in 8.0 min, plus the 2 acceptance specs added at T41; acceptance spec passes).
-  - Soak: `npm run test:soak` passes — `soak-b` reaches depth 7 with a natural death/restart, `soak-g` reaches depth 8; both have 9 shrine purchases, a boss kill, zero watchdog/stuck events, bounded entity counts, and zero console errors.
-- **Next step:** **T42** — audit every acceptance row in `PLAN.md`/`SPEC.md` against the built file, write `ACCEPTANCE.md`, tag `v1.0.0`, verify clean tree and final offline/soak checks.
+- **Release status:** **v1.0.0 complete.** All tasks T00–T42 are implemented, tested, documented, and tagged. The release commit contains the final self-contained `torchlight-depths.html` (~845 KB).
+- **Audit:** see [ACCEPTANCE.md](../ACCEPTANCE.md) for the row-by-row acceptance matrix audit, final test/soak/performance measurements, scope-resolution check, and release checklist.
+- **Final docs:** [README.md](../README.md) (overview, controls, build/test), [API.md](./API.md) (`window.__game` state/actions/telemetry/events), [ARCHITECTURE.md](./ARCHITECTURE.md), [TESTING.md](./TESTING.md), [GOTCHAS.md](./GOTCHAS.md). Sections below retain the T30-era system description; later modules added: `src/game/ai.js`, `beats.js`, `input.js`, `src/audio/audio.js`, `src/render/pixelFont.js`, `hud.js`, `scripts/soak.mjs`.
+- **Final verification:** 64/64 unit tests; 119/119 E2E tests in 38 files; `npm run test:soak` passes (10-minute simulated runs on `soak-b,soak-g`, including a natural death/restart); offline boot with zero console errors and no network requests; hardware 1080p Metal GPU ~118 fps with 176 draw calls / 89,731 triangles; software-GPU adaptive fallback verified.
+- **Version:** `1.0.0` in `src/game/game.js` (`GAME_VERSION`) and `package.json`; git tag `v1.0.0` points at the final release commit.
 
 ## What the game is right now
 
