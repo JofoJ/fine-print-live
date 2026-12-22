@@ -1,0 +1,322 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const TAU = Math.PI * 2;
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+
+function transformed(geometry, { position = [0, 0, 0], rotation = [0, 0, 0], scale = [1, 1, 1] } = {}) {
+  const g = geometry.index ? geometry.toNonIndexed() : geometry.clone();
+  for (const name of Object.keys(g.attributes)) {
+    if (name !== 'position' && name !== 'normal' && name !== 'uv') g.deleteAttribute(name);
+  }
+  if (!g.getAttribute('uv')) {
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 2), 2));
+  }
+  const matrix = new THREE.Matrix4().compose(
+    new THREE.Vector3(position[0], position[1], position[2]),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0], rotation[1], rotation[2])),
+    new THREE.Vector3(scale[0], scale[1], scale[2]),
+  );
+  g.applyMatrix4(matrix);
+  return g;
+}
+
+function mergeParts(parts) {
+  const merged = mergeGeometries(parts, false);
+  for (const part of parts) part.dispose();
+  if (!merged) throw new Error('Failed to merge enemy template geometry');
+  return merged;
+}
+
+function box(size, position, options = {}) {
+  return transformed(new THREE.BoxGeometry(size[0], size[1], size[2]), { ...options, position });
+}
+
+function sphere(radius, position, options = {}) {
+  return transformed(
+    new THREE.SphereGeometry(radius, options.widthSegments ?? 8, options.heightSegments ?? 6),
+    { ...options, position },
+  );
+}
+
+function cylinder(radiusTop, radiusBottom, height, position, options = {}) {
+  return transformed(
+    new THREE.CylinderGeometry(radiusTop, radiusBottom, height, options.segments ?? 6),
+    { ...options, position },
+  );
+}
+
+function limb(start, end, radiusStart, radiusEnd, segments = 6) {
+  const from = new THREE.Vector3(start[0], start[1], start[2]);
+  const to = new THREE.Vector3(end[0], end[1], end[2]);
+  const direction = to.clone().sub(from);
+  const length = direction.length();
+  const geometry = new THREE.CylinderGeometry(radiusEnd, radiusStart, length, segments);
+  const quaternion = new THREE.Quaternion().setFromUnitVectors(Y_AXIS, direction.normalize());
+  const matrix = new THREE.Matrix4().compose(
+    from.clone().add(to).multiplyScalar(0.5),
+    quaternion,
+    new THREE.Vector3(1, 1, 1),
+  );
+  geometry.applyMatrix4(matrix);
+  return geometry.index ? geometry.toNonIndexed() : geometry;
+}
+
+function ease(t) {
+  const x = Math.max(0, Math.min(1, t));
+  return x * x * (3 - 2 * x);
+}
+
+function buildSkeletonTemplates(materials) {
+  const boneParts = [];
+  // Legs, feet, pelvis.
+  for (const side of [-1, 1]) {
+    boneParts.push(limb([side * 0.12, 0.64, 0], [side * 0.12, 0.34, 0.02], 0.06, 0.05));
+    boneParts.push(limb([side * 0.12, 0.34, 0.02], [side * 0.12, 0.08, 0], 0.05, 0.045));
+    boneParts.push(box([0.16, 0.08, 0.27], [side * 0.12, 0.04, 0.07]));
+  }
+  boneParts.push(box([0.3, 0.13, 0.2], [0, 0.67, 0]));
+  // Spine, ribs, sternum, shoulders.
+  boneParts.push(cylinder(0.045, 0.05, 0.44, [0, 0.93, 0]));
+  for (const y of [0.84, 0.96, 1.08]) boneParts.push(box([0.4, 0.06, 0.24], [0, y, 0.01]));
+  boneParts.push(box([0.065, 0.34, 0.065], [0, 0.96, 0.12]));
+  boneParts.push(box([0.5, 0.085, 0.14], [0, 1.19, 0]));
+  // Skull and jaw.
+  boneParts.push(sphere(0.17, [0, 1.39, 0], { scale: [1, 1.05, 0.95] }));
+  boneParts.push(box([0.18, 0.075, 0.15], [0, 1.25, 0.07]));
+  // Left arm (shield side) and right arm (sword side).
+  boneParts.push(limb([-0.29, 1.16, 0], [-0.42, 0.93, 0.08], 0.055, 0.045));
+  boneParts.push(limb([-0.42, 0.93, 0.08], [-0.37, 0.74, 0.24], 0.045, 0.04));
+  boneParts.push(limb([0.29, 1.16, 0], [0.43, 0.96, 0.1], 0.055, 0.045));
+  boneParts.push(limb([0.43, 0.96, 0.1], [0.36, 0.82, 0.28], 0.045, 0.04));
+
+  const gearParts = [];
+  for (const side of [-1, 1]) {
+    gearParts.push(sphere(0.115, [side * 0.3, 1.2, 0], { scale: [1.05, 0.72, 1] }));
+  }
+  gearParts.push(box([0.34, 0.06, 0.22], [0, 0.69, 0]));
+  // Round shield facing forward, with a boss.
+  gearParts.push(transformed(new THREE.CylinderGeometry(0.27, 0.27, 0.065, 12), {
+    position: [-0.38, 0.82, 0.33],
+    rotation: [Math.PI / 2, 0, 0],
+  }));
+  gearParts.push(sphere(0.075, [-0.38, 0.82, 0.38], { scale: [1, 1, 0.6] }));
+
+  const swordParts = [];
+  swordParts.push(cylinder(0.03, 0.034, 0.16, [0, -0.05, 0], { segments: 6 }));
+  swordParts.push(box([0.22, 0.05, 0.075], [0, 0.045, 0]));
+  swordParts.push(box([0.075, 0.62, 0.03], [0, 0.39, 0]));
+  swordParts.push(transformed(new THREE.ConeGeometry(0.048, 0.13, 4), {
+    position: [0, 0.765, 0],
+    rotation: [0, Math.PI / 4, 0],
+    scale: [1.08, 1, 0.38],
+  }));
+
+  const eyeParts = [];
+  for (const side of [-1, 1]) eyeParts.push(sphere(0.04, [side * 0.066, 1.41, 0.142], { widthSegments: 6, heightSegments: 4 }));
+
+  return {
+    body: mergeParts(boneParts),
+    gear: mergeParts(gearParts),
+    sword: mergeParts(swordParts),
+    eyes: mergeParts(eyeParts),
+    materials: {
+      bone: materials.get('bone'),
+      iron: materials.get('iron'),
+      blade: materials.get('blade'),
+      eyes: new THREE.MeshBasicMaterial({ color: 0xff7a33, toneMapped: false }),
+    },
+  };
+}
+
+/**
+ * Instanced-free enemy visuals built from shared merged template geometry.
+ * Each skeleton uses ~7 draw calls (body, gear, sword, eyes, rim, ring, flash)
+ * instead of dozens of per-bone meshes.
+ */
+export class EnemyView {
+  constructor({ enemies, combat, materials, textures, scene, time = 0 }) {
+    this.enemies = enemies;
+    this.combat = combat;
+    this.materials = materials;
+    this.textures = textures;
+    this.views = new Map();
+    this.group = new THREE.Group();
+    this.group.name = 'EnemyViews';
+    if (scene) scene.add(this.group);
+    this.templates = {
+      skeleton: buildSkeletonTemplates(materials),
+    };
+    this.time = time;
+  }
+
+  #createView(target) {
+    const template = this.templates.skeleton;
+    const root = new THREE.Group();
+    root.name = `EnemyView:${target.id}`;
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const bodyMesh = new THREE.Mesh(template.body, template.materials.bone);
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    bodyGroup.add(bodyMesh);
+
+    const gearMesh = new THREE.Mesh(template.gear, template.materials.iron);
+    gearMesh.castShadow = false;
+    gearMesh.receiveShadow = true;
+    bodyGroup.add(gearMesh);
+
+    const swordGroup = new THREE.Group();
+    swordGroup.position.set(0.36, 0.82, 0.28);
+    swordGroup.rotation.x = 0.55;
+    const swordMesh = new THREE.Mesh(template.sword, template.materials.blade);
+    swordMesh.castShadow = true;
+    swordMesh.receiveShadow = true;
+    swordGroup.add(swordMesh);
+    bodyGroup.add(swordGroup);
+
+    const eyes = new THREE.Mesh(template.eyes, template.materials.eyes);
+    eyes.castShadow = false;
+    bodyGroup.add(eyes);
+
+    const rimMaterial = this.materials.getSprite('glint').clone();
+    rimMaterial.color.set(0x9fc4ff);
+    rimMaterial.opacity = 0.24;
+    const rim = new THREE.Sprite(rimMaterial);
+    rim.position.set(0, 0.98, -0.05);
+    rim.scale.set(1.35, 2.0, 1);
+    rim.renderOrder = 4;
+    root.add(rim);
+
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff7a33,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.44, 0.58, 22), ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.045;
+    ring.renderOrder = 7;
+    ring.visible = false;
+    root.add(ring);
+
+    const flashMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.78, 9, 7), flashMaterial);
+    flash.position.set(0, 0.95, 0);
+    flash.castShadow = false;
+    flash.visible = false;
+    root.add(flash);
+
+    this.group.add(root);
+    return {
+      root,
+      bodyGroup,
+      swordGroup,
+      eyes,
+      rim,
+      rimMaterial,
+      ring,
+      ringMaterial,
+      flash,
+      flashMaterial,
+      phase: Math.random() * TAU,
+    };
+  }
+
+  #syncSkeleton(view, target, time) {
+    const { root, bodyGroup, swordGroup, eyes, ring, ringMaterial, flash, flashMaterial, rimMaterial } = view;
+    root.position.set(target.x, 0, target.z);
+    root.rotation.y = target.facing;
+    root.visible = target.alive;
+    if (!target.alive) return;
+
+    const phase = view.phase;
+    const moving = target.moveSpeed > 0.2;
+    bodyGroup.position.y = moving ? Math.abs(Math.sin(target.walkPhase)) * 0.045 : 0.015 * Math.sin(time * 2 + phase);
+    bodyGroup.rotation.set(moving ? 0.05 : 0, 0, 0);
+
+    let swordX = 0.55 + 0.05 * Math.sin(time * 2.2 + phase);
+    let swordZ = 0;
+    if (target.state === 'windup') {
+      const p = ease(target.stateTime / target.windupDuration);
+      swordX = 0.55 - 1.95 * p;
+      swordZ = -0.45 * p;
+      bodyGroup.rotation.x = -0.1 * p;
+    } else if (target.state === 'swing') {
+      const p = ease(target.swingProgress);
+      swordX = -1.4 + 3.25 * p;
+      swordZ = 0.3 * (1 - p);
+      bodyGroup.rotation.x = 0.12 * p;
+    } else if (target.state === 'recover') {
+      const p = ease(target.stateTime / target.recoverDuration);
+      swordX = 1.85 - 1.3 * p;
+      bodyGroup.rotation.x = 0.12 * (1 - p);
+    } else if (target.state === 'stagger') {
+      swordX = 2.1;
+      bodyGroup.rotation.z = Math.sin(target.stagger * 24) * 0.1;
+      bodyGroup.position.y = -0.02;
+    } else if (target.state === 'stagger' || target.state === 'dead') {
+      swordX = 2.1;
+    }
+    swordGroup.rotation.x = swordX;
+    swordGroup.rotation.z = swordZ;
+
+    // Cold rim fades with range so monsters read in the dark without glowing.
+    const distanceToHero = this.enemies?.heroController
+      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
+      : 3;
+    rimMaterial.opacity = 0.16 + 0.14 * Math.min(1, distanceToHero / 6);
+
+    const telegraph = target.alive && target.telegraph > 0.01 ? target.telegraph : 0;
+    ring.visible = telegraph > 0.01;
+    if (ring.visible) {
+      ringMaterial.opacity = telegraph * 0.8;
+      const pulse = 1 + 0.1 * Math.sin(time * 22 + phase);
+      ring.scale.setScalar(pulse * (0.82 + 0.24 * telegraph));
+      ring.rotation.z = time * 1.4;
+    }
+    eyes.scale.setScalar(1 + 0.45 * telegraph);
+
+    flash.visible = target.hitFlash > 0.01;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.65;
+    flash.scale.setScalar(0.86 + target.hitFlash * 0.24);
+  }
+
+  sync(time = this.time) {
+    this.time = time;
+    const seen = new Set();
+    for (const target of this.combat.targets.values()) {
+      if (target.kind === 'dummy') continue;
+      seen.add(target.id);
+      let view = this.views.get(target.id);
+      if (!view) {
+        view = this.#createView(target);
+        this.views.set(target.id, view);
+      }
+      this.#syncSkeleton(view, target, time);
+    }
+    for (const [id, view] of this.views) {
+      if (!seen.has(id)) {
+        this.group.remove(view.root);
+        view.rimMaterial.dispose();
+        view.ringMaterial.dispose();
+        view.flashMaterial.dispose();
+        view.ring.geometry.dispose();
+        view.flash.geometry.dispose();
+        this.views.delete(id);
+      }
+    }
+  }
+}

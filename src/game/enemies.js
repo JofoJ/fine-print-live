@@ -1,0 +1,561 @@
+// Enemy simulation: shared base fields, room spawning, navigation steering,
+// separation, and the skeleton guard fighter. Later tasks add rat packs,
+// slimes, and bosses on the same target/combat contract.
+
+import { RNG, deriveSeed } from '../core/rng.js';
+
+const TAU = Math.PI * 2;
+
+export const SKELETON_CONFIG = Object.freeze({
+  kind: 'skeleton',
+  radius: 0.42,
+  hp: 3,
+  speed: 1.65,
+  turnRate: 4.0,
+  attackRange: 1.25,
+  attackArcHalf: Math.PI * 0.42,
+  windup: 0.55,
+  swing: 0.16,
+  recover: 0.55,
+  damage: 1,
+  attackCooldown: 0.55,
+  detectionRadius: 6.8,
+  guardArcHalf: Math.PI * 0.6,
+  guardBrokenDuration: 1.2,
+});
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function clampStep(dt) {
+  return Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
+}
+
+function angleDelta(current, target) {
+  return Math.atan2(Math.sin(target - current), Math.cos(target - current));
+}
+
+function approachAngle(current, target, response, dt) {
+  return current + angleDelta(current, target) * (1 - Math.exp(-response * dt));
+}
+
+export class EnemySystem {
+  constructor({
+    collision,
+    navGrid,
+    combat,
+    heroController,
+    events = null,
+    game = null,
+    dungeon = null,
+    plans = null,
+    seed = 'enemies',
+  }) {
+    this.collision = collision;
+    this.navGrid = navGrid;
+    this.combat = combat;
+    this.heroController = heroController;
+    this.events = events;
+    this.game = game;
+    this.dungeon = dungeon;
+    this.plans = plans;
+    this.rng = new RNG(seed);
+    this.enemies = new Map();
+    this.nextId = 1;
+    this.time = 0;
+    this.eventCounts = {
+      enemyAggro: 0,
+      enemyWindup: 0,
+      enemySwing: 0,
+      enemyAttackHit: 0,
+      blocked: 0,
+      guardBroken: 0,
+      enemyKilled: 0,
+    };
+
+    if (events) {
+      events.on('blocked', (hit) => {
+        if (hit.kind !== 'dummy') this.eventCounts.blocked += 1;
+      });
+      events.on('kill', (kill) => {
+        if (kill.kind !== 'dummy') this.eventCounts.enemyKilled += 1;
+      });
+    }
+  }
+
+  spawnEnemy(kind = 'skeleton', {
+    x = 0,
+    z = 0,
+    hp = null,
+    roomId = null,
+    facing = 0,
+    attackCooldown = null,
+  } = {}) {
+    const px = Number(x);
+    const pz = Number(z);
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Enemy position must be finite');
+    const enemyKind = kind === 'skeleton' ? 'skeleton' : 'skeleton';
+    const cfg = SKELETON_CONFIG;
+    const maxHp = Math.max(1, Number.isFinite(Number(hp)) ? Number(hp) : cfg.hp);
+    const id = `${enemyKind}-${this.nextId}`;
+    this.nextId += 1;
+
+    const target = {
+      id,
+      kind: enemyKind,
+      isEnemy: true,
+      x: px,
+      z: pz,
+      radius: cfg.radius,
+      hp: maxHp,
+      maxHp,
+      alive: true,
+      vx: 0,
+      vz: 0,
+      hitFlash: 0,
+      stagger: 0,
+      deadTimer: 0,
+      lastHitBy: null,
+      facing,
+      state: 'idle',
+      stateTime: 0,
+      attackCooldown: Number.isFinite(Number(attackCooldown))
+        ? Number(attackCooldown)
+        : this.rng.float(0.25, 0.8),
+      aggro: false,
+      guarding: true,
+      guardBrokenTimer: 0,
+      attackHitDone: false,
+      homeX: px,
+      homeZ: pz,
+      roomId,
+      speed: cfg.speed,
+      moveSpeed: 0,
+      walkPhase: 0,
+      windupDuration: cfg.windup,
+      swingDuration: cfg.swing,
+      recoverDuration: cfg.recover,
+      attackRange: cfg.attackRange,
+      attackArcHalf: cfg.attackArcHalf,
+      damage: cfg.damage,
+      detectionRadius: cfg.detectionRadius,
+      telegraph: 0,
+      swingProgress: 0,
+      path: null,
+      pathIndex: 0,
+      repathTimer: 0,
+      direct: true,
+      lastTargetX: px,
+      lastTargetZ: pz,
+      boss: false,
+    };
+
+    target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
+    this.combat.targets.set(id, target);
+    this.enemies.set(id, target);
+    this.events?.emit('enemySpawned', { enemyId: id, kind: enemyKind, x: px, z: pz, roomId });
+    return this.enemyInfo(target);
+  }
+
+  /** Spawn two skeletons in every room using the planned spawn slots. */
+  populateFloor() {
+    if (!this.dungeon || !this.plans) return [];
+    const spawned = [];
+    for (const room of this.dungeon.rooms) {
+      const plan = this.plans.get(room.id);
+      if (!plan || plan.spawnSlots.length === 0) continue;
+      const count = Math.min(2, plan.spawnSlots.length);
+      for (let i = 0; i < count; i += 1) {
+        const slot = plan.spawnSlots[i];
+        spawned.push(this.spawnEnemy('skeleton', {
+          x: slot.x,
+          z: slot.z,
+          roomId: room.id,
+          attackCooldown: this.rng.float(0.5, 1.3),
+        }));
+      }
+    }
+    return spawned;
+  }
+
+  #resolveSkeletonHit(target, hit) {
+    if (!target.alive) return null;
+    if (target.stagger > 0 || target.guardBrokenTimer > 0) return null;
+    if (!['idle', 'chase', 'guard'].includes(target.state)) return null;
+
+    const dx = hit.x - target.x;
+    const dz = hit.z - target.z;
+    const distance = Math.hypot(dx, dz) || 1;
+    const fx = Math.sin(target.facing);
+    const fz = Math.cos(target.facing);
+    const frontal = (dx * fx + dz * fz) / distance >= Math.cos(SKELETON_CONFIG.guardArcHalf);
+    if (!frontal) return null;
+
+    if (hit.heavy) {
+      target.guardBrokenTimer = SKELETON_CONFIG.guardBrokenDuration;
+      target.state = 'stagger';
+      target.stateTime = 0;
+      target.guarding = false;
+      target.stagger = Math.max(target.stagger, 0.45);
+      this.eventCounts.guardBroken += 1;
+      this.events?.emit('guardBroken', { enemyId: target.id, kind: target.kind, x: target.x, z: target.z });
+      return { blocked: false, guardBroken: true, damage: hit.damage };
+    }
+    return { blocked: true };
+  }
+
+  clearEnemies() {
+    for (const id of this.enemies.keys()) this.combat.targets.delete(id);
+    this.enemies.clear();
+  }
+
+  #moveToward(enemy, targetX, targetZ, speed, step, stopDistance) {
+    const cfg = SKELETON_CONFIG;
+    enemy.repathTimer -= step;
+    const targetMoved = Math.hypot(targetX - enemy.lastTargetX, targetZ - enemy.lastTargetZ);
+    if (!enemy.path || enemy.repathTimer <= 0 || targetMoved > 0.6) {
+      const path = this.navGrid.findPath(
+        { x: enemy.x, z: enemy.z },
+        { x: targetX, z: targetZ },
+        { allowPartial: true, smooth: true },
+      );
+      enemy.path = path.points.length > 0 ? path.points : null;
+      enemy.pathIndex = enemy.path && enemy.path.length > 1 ? 1 : 0;
+      enemy.direct = Boolean(this.navGrid.lineOfSight(
+        { x: enemy.x, z: enemy.z },
+        { x: targetX, z: targetZ },
+        { allowHazards: true, clearance: 0.3 },
+      ));
+      enemy.repathTimer = 0.32 + this.rng.float(0, 0.18);
+      enemy.lastTargetX = targetX;
+      enemy.lastTargetZ = targetZ;
+    }
+
+    let waypoint = { x: targetX, z: targetZ };
+    if (!enemy.direct && enemy.path) {
+      while (enemy.pathIndex < enemy.path.length - 1) {
+        const candidate = enemy.path[enemy.pathIndex];
+        if (Math.hypot(candidate.x - enemy.x, candidate.z - enemy.z) < 0.36) enemy.pathIndex += 1;
+        else break;
+      }
+      waypoint = enemy.path[Math.min(enemy.pathIndex, enemy.path.length - 1)];
+    }
+
+    const dx = waypoint.x - enemy.x;
+    const dz = waypoint.z - enemy.z;
+    const distance = Math.hypot(dx, dz);
+    const targetDistance = Math.hypot(targetX - enemy.x, targetZ - enemy.z);
+    if (targetDistance <= stopDistance || distance < 1e-5) {
+      enemy.moveSpeed = 0;
+      return;
+    }
+
+    const dirX = dx / distance;
+    const dirZ = dz / distance;
+    const travel = Math.min(speed * step, Math.max(0, distance - 0.02));
+    const resolved = this.collision.resolveCircle(
+      enemy.x + dirX * travel,
+      enemy.z + dirZ * travel,
+      enemy.radius,
+    );
+    const moved = Math.hypot(resolved.x - enemy.x, resolved.z - enemy.z);
+    enemy.x = resolved.x;
+    enemy.z = resolved.z;
+    enemy.moveSpeed = moved / Math.max(step, 1e-6);
+    enemy.walkPhase += moved * 5.0;
+    const targetFacing = Math.atan2(dirX, dirZ);
+    enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+    enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+
+    if (moved < speed * step * 0.15) {
+      enemy.repathTimer = 0;
+    }
+  }
+
+  #updateSkeleton(enemy, hero, distance, step) {
+    const cfg = SKELETON_CONFIG;
+    const dx = hero.x - enemy.x;
+    const dz = hero.z - enemy.z;
+    const targetFacing = Math.atan2(dx, dz);
+
+    switch (enemy.state) {
+      case 'chase': {
+        enemy.telegraph = 0;
+        enemy.guarding = enemy.guardBrokenTimer <= 0;
+        const facingError = Math.abs(angleDelta(enemy.facing, targetFacing));
+        if (distance <= enemy.attackRange + 0.05 && facingError < 0.55 && enemy.attackCooldown <= 0) {
+          enemy.state = 'windup';
+          enemy.stateTime = 0;
+          enemy.facing = targetFacing;
+          enemy.guarding = false;
+          enemy.telegraph = 0;
+          enemy.attackHitDone = false;
+          this.eventCounts.enemyWindup += 1;
+          this.events?.emit('enemyWindup', {
+            enemyId: enemy.id,
+            kind: enemy.kind,
+            x: enemy.x,
+            z: enemy.z,
+            facing: enemy.facing,
+            duration: enemy.windupDuration,
+          });
+          return;
+        }
+
+        const stopDistance = enemy.attackRange * 0.82;
+        if (distance > stopDistance) {
+          this.#moveToward(enemy, hero.x, hero.z, enemy.speed, step, stopDistance);
+        } else {
+          enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+          enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+          enemy.moveSpeed = 0;
+        }
+        break;
+      }
+      case 'windup': {
+        enemy.guarding = false;
+        enemy.stateTime += step;
+        enemy.telegraph = clamp(enemy.stateTime / enemy.windupDuration, 0, 1);
+        enemy.swingProgress = 0;
+        if (enemy.stateTime >= enemy.windupDuration) {
+          enemy.state = 'swing';
+          enemy.stateTime = 0;
+          enemy.attackHitDone = true;
+          enemy.telegraph = 1;
+          this.eventCounts.enemySwing += 1;
+
+          const hx = hero.x - enemy.x;
+          const hz = hero.z - enemy.z;
+          const heroDistance = Math.hypot(hx, hz);
+          const fx = Math.sin(enemy.facing);
+          const fz = Math.cos(enemy.facing);
+          const angle = heroDistance > 1e-6
+            ? Math.acos(clamp((hx * fx + hz * fz) / heroDistance, -1, 1))
+            : 0;
+          let hit = false;
+          if (heroDistance <= enemy.attackRange + hero.radius && angle <= enemy.attackArcHalf) {
+            hit = hero.takeDamage(enemy.damage, enemy.x, enemy.z, {
+              knockback: 2.2,
+              hitPause: 0.05,
+              shake: 0.2,
+            });
+          }
+          if (hit) this.eventCounts.enemyAttackHit += 1;
+          this.events?.emit('enemySwing', {
+            enemyId: enemy.id,
+            kind: enemy.kind,
+            x: enemy.x,
+            z: enemy.z,
+            facing: enemy.facing,
+            hit,
+          });
+        }
+        break;
+      }
+      case 'swing': {
+        enemy.guarding = false;
+        enemy.stateTime += step;
+        enemy.swingProgress = clamp(enemy.stateTime / enemy.swingDuration, 0, 1);
+        enemy.telegraph = 1 - enemy.swingProgress;
+        if (enemy.stateTime >= enemy.swingDuration) {
+          enemy.state = 'recover';
+          enemy.stateTime = 0;
+          enemy.swingProgress = 0;
+          enemy.telegraph = 0;
+          enemy.attackCooldown = Math.max(enemy.attackCooldown, 0.35);
+        }
+        break;
+      }
+      case 'recover': {
+        enemy.guarding = false;
+        enemy.stateTime += step;
+        enemy.telegraph = 0;
+        if (enemy.stateTime >= enemy.recoverDuration) {
+          enemy.state = 'chase';
+          enemy.stateTime = 0;
+          enemy.attackCooldown = Math.max(enemy.attackCooldown, cfg.attackCooldown);
+        }
+        break;
+      }
+      default:
+        enemy.state = 'chase';
+        enemy.stateTime = 0;
+        break;
+    }
+  }
+
+  #separate(hero) {
+    const living = [...this.enemies.values()].filter((enemy) => enemy.alive);
+    // Enemy-enemy separation.
+    for (let i = 0; i < living.length; i += 1) {
+      for (let j = i + 1; j < living.length; j += 1) {
+        const a = living[i];
+        const b = living[j];
+        let dx = b.x - a.x;
+        let dz = b.z - a.z;
+        const minDistance = a.radius + b.radius;
+        const distanceSq = dx * dx + dz * dz;
+        if (distanceSq >= minDistance * minDistance) continue;
+        let distance = Math.sqrt(distanceSq);
+        if (distance < 1e-6) {
+          dx = 1;
+          dz = 0;
+          distance = 1;
+        }
+        const overlap = (minDistance - distance) * 0.5;
+        const nx = dx / distance;
+        const nz = dz / distance;
+        const ra = this.collision.resolveCircle(a.x - nx * overlap, a.z - nz * overlap, a.radius);
+        const rb = this.collision.resolveCircle(b.x + nx * overlap, b.z + nz * overlap, b.radius);
+        a.x = ra.x;
+        a.z = ra.z;
+        b.x = rb.x;
+        b.z = rb.z;
+      }
+    }
+    // Enemies cannot overlap the hero; the enemy yields.
+    for (const enemy of living) {
+      let dx = enemy.x - hero.x;
+      let dz = enemy.z - hero.z;
+      const minDistance = enemy.radius + hero.radius;
+      const distance = Math.hypot(dx, dz);
+      if (distance >= minDistance) continue;
+      if (distance < 1e-6) {
+        dx = 1;
+        dz = 0;
+      } else {
+        dx /= distance;
+        dz /= distance;
+      }
+      const push = minDistance - distance + 0.001;
+      const resolved = this.collision.resolveCircle(
+        enemy.x + dx * push,
+        enemy.z + dz * push,
+        enemy.radius,
+      );
+      enemy.x = resolved.x;
+      enemy.z = resolved.z;
+    }
+  }
+
+  update(dt, time) {
+    const step = clampStep(dt);
+    this.time = time;
+    if (step <= 0) return this.getInfo();
+    const hero = this.heroController;
+    const all = [...this.enemies.values()];
+
+    for (const enemy of all) {
+      if (!enemy.alive) {
+        if (enemy.state !== 'dead') {
+          enemy.state = 'dead';
+          enemy.stateTime = 0;
+          enemy.telegraph = 0;
+          enemy.guarding = false;
+        }
+        enemy.stateTime += step;
+        if (enemy.deadTimer > 8) {
+          this.enemies.delete(enemy.id);
+          this.combat.targets.delete(enemy.id);
+        }
+        continue;
+      }
+
+      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step);
+      enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
+
+      if (enemy.stagger > 0) {
+        if (enemy.state !== 'stagger') {
+          enemy.state = 'stagger';
+          enemy.stateTime = 0;
+        }
+        enemy.stateTime += step;
+        enemy.guarding = false;
+        enemy.telegraph = 0;
+        enemy.moveSpeed = 0;
+        continue;
+      }
+      if (enemy.state === 'stagger') {
+        enemy.state = 'chase';
+        enemy.stateTime = 0;
+      }
+
+      const dx = hero.x - enemy.x;
+      const dz = hero.z - enemy.z;
+      const distance = Math.hypot(dx, dz);
+
+      if (!enemy.aggro && !hero.dead && distance < enemy.detectionRadius) {
+        enemy.aggro = true;
+        enemy.state = 'chase';
+        enemy.stateTime = 0;
+        this.eventCounts.enemyAggro += 1;
+        this.events?.emit('enemyAggro', { enemyId: enemy.id, kind: enemy.kind });
+      }
+      if (hero.dead) {
+        enemy.aggro = false;
+        enemy.state = 'idle';
+        enemy.guarding = true;
+        enemy.moveSpeed = 0;
+        continue;
+      }
+      if (!enemy.aggro) {
+        enemy.guarding = true;
+        enemy.moveSpeed = 0;
+        continue;
+      }
+
+      this.#updateSkeleton(enemy, hero, distance, step);
+    }
+
+    this.#separate(hero);
+    return this.getInfo();
+  }
+
+  enemyInfo(enemy) {
+    return {
+      id: enemy.id,
+      kind: enemy.kind,
+      x: enemy.x,
+      z: enemy.z,
+      radius: enemy.radius,
+      hp: enemy.hp,
+      maxHp: enemy.maxHp,
+      alive: enemy.alive,
+      state: enemy.state,
+      stateTime: Number(enemy.stateTime.toFixed(3)),
+      facing: Number(enemy.facing.toFixed(4)),
+      aggro: enemy.aggro,
+      guarding: enemy.guarding,
+      guardBrokenTimer: Number(enemy.guardBrokenTimer.toFixed(3)),
+      attackCooldown: Number(enemy.attackCooldown.toFixed(3)),
+      telegraph: Number(enemy.telegraph.toFixed(3)),
+      swingProgress: Number(enemy.swingProgress.toFixed(3)),
+      roomId: enemy.roomId,
+      boss: enemy.boss,
+      moveSpeed: Number(enemy.moveSpeed.toFixed(3)),
+      walkPhase: Number(enemy.walkPhase.toFixed(3)),
+      deadTimer: Number(enemy.deadTimer.toFixed(3)),
+    };
+  }
+
+  getInfo() {
+    const list = [...this.enemies.values()];
+    const states = {};
+    let aliveCount = 0;
+    let aggroCount = 0;
+    for (const enemy of list) {
+      states[enemy.state] = (states[enemy.state] ?? 0) + 1;
+      if (enemy.alive) aliveCount += 1;
+      if (enemy.aggro) aggroCount += 1;
+    }
+    return {
+      count: list.length,
+      aliveCount,
+      aggroCount,
+      states,
+      enemies: list.map((enemy) => this.enemyInfo(enemy)),
+      eventCounts: { ...this.eventCounts },
+    };
+  }
+}

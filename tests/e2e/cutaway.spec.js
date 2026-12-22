@@ -69,6 +69,7 @@ test.describe('dynamic wall cut-away', () => {
 
     const result = await page.evaluate(() => {
       const game = window.__game;
+      game.act('testClearEnemies');
       const dungeon = game.telemetry().world.dungeon;
       const start = dungeon.rooms.find((room) => room.role === 'start');
       const attempts = [];

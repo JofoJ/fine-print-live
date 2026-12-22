@@ -70,6 +70,7 @@ test.describe('seeded dungeon floor', () => {
 
     const result = await page.evaluate(() => {
       const game = window.__game;
+      game.act('testClearEnemies');
       const telemetry = game.telemetry();
       const dungeon = telemetry.world.dungeon;
       const byId = (id) => dungeon.rooms.find((room) => room.id === id);
@@ -150,6 +151,7 @@ test.describe('seeded dungeon floor', () => {
 
     const result = await page.evaluate(() => {
       const game = window.__game;
+      game.act('testClearEnemies');
       const dungeon = game.telemetry().world.dungeon;
       const exit = dungeon.rooms.find((room) => room.role === 'exit');
       const corridor = dungeon.corridors[0];

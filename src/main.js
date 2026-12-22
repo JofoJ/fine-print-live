@@ -5,10 +5,12 @@ import { deriveSeed, randomSeed } from './core/rng.js';
 import { CombatSystem } from './game/combat.js';
 import { Game } from './game/game.js';
 import { HeroController } from './game/heroController.js';
+import { EnemySystem } from './game/enemies.js';
 import { InteractableSystem } from './game/interactables.js';
 import { PickupSystem } from './game/pickups.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { CombatView } from './render/combatView.js';
+import { EnemyView } from './render/enemyView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { HeroRig } from './render/heroRig.js';
 import { InteractableView } from './render/interactableView.js';
@@ -179,6 +181,26 @@ const vfx = new VfxSystem({
   seed: deriveSeed(game.runSeed, 'vfx', game.depth),
 });
 
+const enemies = new EnemySystem({
+  collision,
+  navGrid,
+  combat,
+  heroController,
+  events: game.events,
+  game,
+  dungeon,
+  plans: plansByRoom,
+  seed: deriveSeed(game.runSeed, 'enemies', game.depth),
+});
+if (dungeon) enemies.populateFloor();
+const enemyView = new EnemyView({
+  enemies,
+  combat,
+  materials,
+  textures: textureLibrary.textures,
+  scene: pipeline.scene,
+});
+
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -226,6 +248,10 @@ game.addSystem((dt, time) => {
 
 game.addSystem((dt, time) => {
   combat.update(dt, time);
+});
+
+game.addSystem((dt, time) => {
+  enemies.update(dt, time);
 });
 
 game.addSystem((dt, time) => {
@@ -391,6 +417,7 @@ game.setTelemetryProvider(() => ({
   combat: combat.getInfo(),
   pickups: pickups.getInfo(),
   vfx: vfx.getInfo(),
+  enemies: enemies.getInfo(),
 }));
 
 function clearIntentMovement() {
@@ -442,6 +469,19 @@ game.registerAction('testSpawnDebris', ({ kind = 'bone', x = heroController.x, z
   vfx.spawnDebris(kind, Number(x), Number(z), Number(count));
   return vfx.getInfo();
 });
+game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0 } = {}) => enemies.spawnEnemy(kind, {
+  x: Number(x),
+  z: Number(z),
+  hp,
+  attackCooldown,
+  roomId,
+  facing,
+}));
+game.registerAction('testClearEnemies', () => {
+  enemies.clearEnemies();
+  return enemies.getInfo();
+});
+game.registerAction('testPointFree', ({ x, z, r = 0.42 } = {}) => collision.isFree(Number(x), Number(z), Number(r)));
 game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
   const applied = heroController.takeDamage(
     Number(amount),
@@ -625,6 +665,7 @@ function frame(now) {
   accumulator.advance(deltaSeconds, () => game.step());
   interactableView.sync();
   combatView.sync();
+  enemyView.sync(seconds);
 
   // Test/demo pose override for model screenshots. Normal movement and pose
   // are driven by the fixed-step HeroController system above.

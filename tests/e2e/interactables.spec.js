@@ -6,6 +6,7 @@ test.describe('doors, chests, stairs, and shrine interactions', () => {
     test.setTimeout(60_000);
     const diag = await openFile(page, { query: '?seed=interact-test' });
     await page.waitForTimeout(500);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
 
     const result = await page.evaluate(() => {
       const game = window.__game;
@@ -47,6 +48,7 @@ test.describe('doors, chests, stairs, and shrine interactions', () => {
     test.setTimeout(60_000);
     const diag = await openFile(page, { query: '?seed=interact-test' });
     await page.waitForTimeout(500);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
 
     const result = await page.evaluate(() => {
       const game = window.__game;
@@ -110,6 +112,7 @@ test.describe('doors, chests, stairs, and shrine interactions', () => {
     test.setTimeout(60_000);
     const diag = await openFile(page, { query: '?seed=interact-test' });
     await page.waitForTimeout(500);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
 
     const result = await page.evaluate(() => {
       const game = window.__game;
@@ -167,6 +170,7 @@ test.describe('doors, chests, stairs, and shrine interactions', () => {
     test.setTimeout(60_000);
     const diag = await openFile(page, { query: '?seed=interact-test' });
     await page.waitForTimeout(500);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
 
     const result = await page.evaluate(() => {
       const game = window.__game;

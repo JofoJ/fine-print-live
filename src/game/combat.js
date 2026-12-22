@@ -17,6 +17,7 @@ export class CombatSystem {
     this.lastHit = null;
     this.hitCount = 0;
     this.killCount = 0;
+    this.blockedCount = 0;
   }
 
   triggerPauseAndShake(hitPause, shake) {
@@ -102,7 +103,52 @@ export class CombatSystem {
         if (angle > arcHalf) continue;
       }
 
-      const appliedDamage = Math.max(0, Number(damage) || 0);
+      let appliedDamage = Math.max(0, Number(damage) || 0);
+      let blocked = false;
+      let guardBroken = false;
+
+      // Targets (e.g. skeletons) may block frontal hits via an incoming-hit hook.
+      if (typeof target.onIncomingHit === 'function') {
+        const resolution = target.onIncomingHit({
+          x, z, facing, damage: appliedDamage, knockback, heavy, comboStep, source,
+        });
+        if (resolution) {
+          guardBroken = Boolean(resolution.guardBroken);
+          if (resolution.blocked) {
+            blocked = true;
+            appliedDamage = 0;
+          } else if (Number.isFinite(resolution.damage)) {
+            appliedDamage = Math.max(0, resolution.damage);
+          }
+        }
+      }
+
+      if (blocked) {
+        target.hitFlash = Math.max(target.hitFlash, 0.55);
+        target.vx += nx * knockback * 0.2;
+        target.vz += nz * knockback * 0.2;
+        const blockedHit = {
+          targetId: target.id,
+          kind: target.kind,
+          damage: 0,
+          blocked: true,
+          guardBroken: false,
+          x: target.x,
+          z: target.z,
+          dirX: nx,
+          dirZ: nz,
+          heavy,
+          comboStep,
+          killed: false,
+          source,
+        };
+        hits.push(blockedHit);
+        this.blockedCount += 1;
+        this.lastHit = blockedHit;
+        this.events?.emit('blocked', blockedHit);
+        continue;
+      }
+
       target.hp = Math.max(0, target.hp - appliedDamage);
       target.hitFlash = 1;
       target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
@@ -120,6 +166,8 @@ export class CombatSystem {
         targetId: target.id,
         kind: target.kind,
         damage: appliedDamage,
+        blocked: false,
+        guardBroken,
         x: target.x,
         z: target.z,
         dirX: nx,
@@ -146,9 +194,17 @@ export class CombatSystem {
       }
     }
 
-    if (hits.length > 0) {
+    const damagingHits = hits.filter((hit) => !hit.blocked);
+    if (damagingHits.length > 0) {
       this.triggerPauseAndShake(hitPause, shake);
-      this.events?.emit('swingHit', { hits: hits.length, x, z, facing, comboStep, heavy });
+      this.events?.emit('swingHit', {
+        hits: damagingHits.length, blocked: hits.length - damagingHits.length, x, z, facing, comboStep, heavy,
+      });
+    } else if (hits.length > 0) {
+      this.triggerPauseAndShake(Math.min(hitPause, 0.03), shake * 0.5);
+      this.events?.emit('swingHit', {
+        hits: 0, blocked: hits.length, x, z, facing, comboStep, heavy,
+      });
     } else {
       this.events?.emit('swingMiss', { x, z, facing, comboStep, heavy });
     }
@@ -228,6 +284,7 @@ export class CombatSystem {
       aliveTargets: [...this.targets.values()].filter((target) => target.alive).length,
       shake: Number(this.shake.toFixed(4)),
       hitCount: this.hitCount,
+      blockedCount: this.blockedCount,
       killCount: this.killCount,
       lastHit: this.lastHit ? { ...this.lastHit } : null,
       hitPause: this.game ? Number(this.game.hitPause.toFixed(4)) : 0,
