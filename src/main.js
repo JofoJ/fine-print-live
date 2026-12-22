@@ -390,6 +390,7 @@ function startNewRun() {
   combat.hitCount = 0;
   combat.killCount = 0;
   combat.blockedCount = 0;
+  combat.comboCounts = [0, 0, 0];
   combat.lastHit = null;
   if (fixtureMode) loadFixtureFloor();
   else loadDungeonFloor(1);

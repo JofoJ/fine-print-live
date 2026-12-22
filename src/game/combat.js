@@ -18,6 +18,7 @@ export class CombatSystem {
     this.hitCount = 0;
     this.killCount = 0;
     this.blockedCount = 0;
+    this.comboCounts = [0, 0, 0];
   }
 
   triggerPauseAndShake(hitPause, shake) {
@@ -180,6 +181,9 @@ export class CombatSystem {
       };
       hits.push(hit);
       this.hitCount += 1;
+      if (Number.isInteger(comboStep) && comboStep >= 0 && comboStep < this.comboCounts.length) {
+        this.comboCounts[comboStep] += 1;
+      }
       this.lastHit = hit;
       this.events?.emit('hit', hit);
       if (killed) {
@@ -287,6 +291,7 @@ export class CombatSystem {
       hitCount: this.hitCount,
       blockedCount: this.blockedCount,
       killCount: this.killCount,
+      comboCounts: [...this.comboCounts],
       lastHit: this.lastHit ? { ...this.lastHit } : null,
       hitPause: this.game ? Number(this.game.hitPause.toFixed(4)) : 0,
     };

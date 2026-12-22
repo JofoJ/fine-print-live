@@ -61,7 +61,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 
 ### M6 — Attract-mode AI and hand-over
 - [x] T32 — AI core: goal navigation, path following, watchdog
-- [ ] T33 — AI combat policy
+- [x] T33 — AI combat policy
 - [ ] T34 — AI economy, floor flow, first-minute showcase
 - [ ] T35 — Hand-over, keyboard/gamepad/touch, return to attract
 - [ ] T36 — Attract hardening and soak
