@@ -38,19 +38,24 @@ function flicker(time, phase) {
     + 0.025 * Math.sin(time * 41.1 + phase * 0.6);
 }
 
-function createFlameVisual(materials, scale, phase) {
+function createFlameVisual(materials, scale, phase, tint = null) {
   const outerMat = materials.getSprite('flame').clone();
-  outerMat.color.set(0xffd39a);
+  const innerMat = materials.getSprite('flame').clone();
+  const glowMat = materials.getSprite('glint').clone();
+  if (tint === null || tint === undefined) {
+    outerMat.color.set(0xffd39a);
+    innerMat.color.set(0xfff3cf);
+    glowMat.color.set(0xff9a45);
+  } else {
+    const base = new THREE.Color(tint);
+    outerMat.color.copy(base.clone().lerp(new THREE.Color(0xffffff), 0.28));
+    innerMat.color.copy(base.clone().lerp(new THREE.Color(0xffffff), 0.68));
+    glowMat.color.copy(base);
+  }
   outerMat.opacity = 0.96;
   outerMat.rotation = 0;
-
-  const innerMat = materials.getSprite('flame').clone();
-  innerMat.color.set(0xfff3cf);
   innerMat.opacity = 0.92;
   innerMat.rotation = 0;
-
-  const glowMat = materials.getSprite('glint').clone();
-  glowMat.color.set(0xff9a45);
   glowMat.opacity = 0.22;
 
   const group = new THREE.Group();
@@ -194,11 +199,21 @@ export class LightingRig {
     this.#updateDust(0);
   }
 
-  /** Apply cumulative depth mood: slightly dimmer and colder ambient. */
-  setDepthMood({ darker = 0, colder = 0 } = {}) {
-    this.depthMood = { darker: Math.max(0, Number(darker) || 0), colder: Math.max(0, Number(colder) || 0) };
-    this.hemi.intensity = AMBIENT_CONFIG.intensity * (1 - Math.min(0.35, this.depthMood.darker) * 0.55);
+  /** Apply theme palette and cumulative depth mood: dimmer, colder ambient. */
+  setDepthMood({ darker = 0, colder = 0, ambientTint = null, ambientScale = 1 } = {}) {
+    const scale = Number.isFinite(Number(ambientScale)) ? Math.max(0.5, Number(ambientScale)) : 1;
+    this.depthMood = {
+      darker: Math.max(0, Number(darker) || 0),
+      colder: Math.max(0, Number(colder) || 0),
+      ambientTint: ambientTint ?? null,
+      ambientScale: scale,
+    };
+    this.hemi.intensity = AMBIENT_CONFIG.intensity * scale
+      * (1 - Math.min(0.35, this.depthMood.darker) * 0.55);
     const sky = new THREE.Color(AMBIENT_CONFIG.sky);
+    if (ambientTint !== null && ambientTint !== undefined) {
+      sky.lerp(new THREE.Color(ambientTint), 0.6);
+    }
     sky.lerp(new THREE.Color(0x5c7cc0), Math.min(0.5, this.depthMood.colder));
     this.hemi.color.copy(sky);
     return { ...this.depthMood, ambientIntensity: this.hemi.intensity };
@@ -268,7 +283,7 @@ export class LightingRig {
     this.emberCloud.clear();
   }
 
-  addRoom(roomId, { flameSlots = [], coldAccents = [] } = {}) {
+  addRoom(roomId, { flameSlots = [], coldAccents = [], flameTint = null } = {}) {
     if (this.rooms.has(roomId)) return this.rooms.get(roomId);
 
     const group = new THREE.Group();
@@ -281,18 +296,20 @@ export class LightingRig {
       active: false,
       flames: [],
       coldLights: [],
+      flameTint: flameTint ?? null,
+      flameColor: flameTint ?? FLAME_CONFIG.color,
     };
 
     for (const slot of flameSlots) {
       const scale = slot.scale ?? 1;
       const phase = this.rng.float(0, TAU);
-      const visual = createFlameVisual(this.materials, scale, phase);
+      const visual = createFlameVisual(this.materials, scale, phase, room.flameTint);
       visual.group.position.set(slot.x, slot.y, slot.z);
       group.add(visual.group);
 
       const baseIntensity = FLAME_CONFIG.intensity * Math.max(0.62, Math.min(1.25, scale));
       const light = new THREE.PointLight(
-        FLAME_CONFIG.color,
+        room.flameColor,
         baseIntensity,
         FLAME_CONFIG.distance * Math.max(0.8, Math.min(1.15, scale)),
         FLAME_CONFIG.decay,
@@ -347,6 +364,8 @@ export class LightingRig {
         light,
         baseIntensity,
         phase: this.rng.float(0, TAU),
+        kind: accent.kind ?? 'rune',
+        color: accent.color ?? 0x3f7dff,
       });
     }
 
@@ -511,6 +530,7 @@ export class LightingRig {
       0,
     );
     const torch = this.getTorchPosition();
+    const primaryRoom = activeRooms[0] ?? null;
     return {
       activeRoom: this.activeRoom,
       activeRooms: [...this.activeRooms],
@@ -519,6 +539,8 @@ export class LightingRig {
       flameLights,
       activeFlames: flameLights,
       coldLights,
+      flameTint: primaryRoom?.flameTint ?? null,
+      coldKinds: activeRooms.flatMap((room) => room.coldLights.map((cold) => cold.kind)),
       shadowCasters: 1,
       shadowMapSize: TORCH_CONFIG.shadowMapSize,
       embers,
@@ -528,6 +550,8 @@ export class LightingRig {
         intensity: this.hemi.intensity,
         baseIntensity: AMBIENT_CONFIG.intensity,
         sky: this.hemi.color.getHex(),
+        tint: this.depthMood.ambientTint,
+        scale: this.depthMood.ambientScale,
         mood: { ...this.depthMood },
         ground: AMBIENT_CONFIG.ground,
       },

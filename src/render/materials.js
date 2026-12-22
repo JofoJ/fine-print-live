@@ -4,7 +4,7 @@ import * as THREE from 'three';
 // against the procedural texture library. Shared instances are cached so the
 // static room builder can merge geometry by material.
 
-export const MESH_DEFINITIONS = Object.freeze({
+const BASE_MESH_DEFINITIONS = Object.freeze({
   stoneWall: {
     mapKey: 'stoneWall',
     bumpMapKey: 'stoneWallBump',
@@ -82,7 +82,24 @@ export const MESH_DEFINITIONS = Object.freeze({
   stoneLight: { color: 0x6d6a64, roughness: 0.94, metalness: 0 },
 });
 
-export const BASIC_DEFINITIONS = Object.freeze({
+function tintedMesh(baseName, color) {
+  return { ...BASE_MESH_DEFINITIONS[baseName], color };
+}
+
+export const MESH_DEFINITIONS = Object.freeze({
+  ...BASE_MESH_DEFINITIONS,
+  stoneWallFlooded: tintedMesh('stoneWall', 0xcfe0ee),
+  stoneLightFlooded: tintedMesh('stoneLight', 0x9bb6ce),
+  flagstoneFlooded: tintedMesh('flagstone', 0xbcd0e2),
+  stoneWallCrypt: tintedMesh('stoneWall', 0xded9c2),
+  stoneLightCrypt: tintedMesh('stoneLight', 0xa6a188),
+  flagstoneCrypt: tintedMesh('flagstone', 0xcfc8b0),
+  stoneWallForge: tintedMesh('stoneWall', 0xdcbca6),
+  stoneLightForge: tintedMesh('stoneLight', 0xa47e68),
+  flagstoneForge: tintedMesh('flagstone', 0xccae98),
+});
+
+const BASE_BASIC_DEFINITIONS = Object.freeze({
   rune: {
     mapKey: 'runeSigil',
     color: 0x9fc6ff,
@@ -103,6 +120,37 @@ export const BASIC_DEFINITIONS = Object.freeze({
     opacity: 0.42,
     depthWrite: false,
     side: THREE.DoubleSide,
+  },
+});
+
+export const BASIC_DEFINITIONS = Object.freeze({
+  ...BASE_BASIC_DEFINITIONS,
+  moonPool: {
+    mapKey: 'glint',
+    color: 0x9cc4f2,
+    transparent: true,
+    opacity: 0.34,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  },
+  forgePool: {
+    mapKey: 'glint',
+    color: 0xff7a2a,
+    transparent: true,
+    opacity: 0.4,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  },
+  runeCrypt: {
+    mapKey: 'runeSigil',
+    color: 0x8ff0d2,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
   },
 });
 

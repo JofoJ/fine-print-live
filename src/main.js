@@ -263,6 +263,8 @@ function loadDungeonFloor(depth) {
   lighting.setDepthMood({
     darker: Math.min(0.22, (depth - 1) * 0.008) + (dungeon.theme.darker ?? 0),
     colder: Math.min(0.2, (depth - 1) * 0.006) + (dungeon.theme.colder ?? 0),
+    ambientTint: dungeon.theme.ambientTint,
+    ambientScale: dungeon.theme.ambientScale,
   });
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
@@ -570,6 +572,7 @@ function worldTelemetry() {
       fixture: true,
       floorSeed: game.floorSeed,
       theme: 'fixture',
+      themeData: null,
       activeRooms,
       currentRoom: 0,
       currentCorridor: null,
@@ -584,6 +587,20 @@ function worldTelemetry() {
     fixture: false,
     floorSeed: game.floorSeed,
     theme: floor.dungeon.theme.id,
+    themeData: {
+      id: floor.dungeon.theme.id,
+      name: floor.dungeon.theme.name,
+      cycle: floor.dungeon.theme.cycle,
+      darker: floor.dungeon.theme.darker,
+      colder: floor.dungeon.theme.colder,
+      crowded: floor.dungeon.theme.crowded,
+      ambientTint: floor.dungeon.theme.ambientTint,
+      ambientScale: floor.dungeon.theme.ambientScale,
+      flameTint: floor.dungeon.theme.flameTint,
+      coldTint: floor.dungeon.theme.coldTint,
+      coldKind: floor.dungeon.theme.coldKind,
+      dressing: floor.dungeon.theme.dressing,
+    },
     activeRooms,
     currentRoom: currentRoom ? currentRoom.id : null,
     currentCorridor: currentCorridor ? currentCorridor.id : null,

@@ -192,8 +192,9 @@ export function addRubble(builder, x, z, {
   rng,
   count = 9,
   radius = 0.85,
+  materials = null,
 } = {}) {
-  const materials = ['stoneWall', 'stoneDark', 'stoneLight'];
+  const palette = materials ?? ['stoneWall', 'stoneDark', 'stoneLight'];
   for (let i = 0; i < count; i += 1) {
     const angle = rng.float(0, TAU);
     const distance = radius * Math.sqrt(rng.next());
@@ -202,7 +203,7 @@ export function addRubble(builder, x, z, {
     const w = rng.float(0.16, 0.48);
     const h = rng.float(0.12, 0.36);
     const d = rng.float(0.16, 0.44);
-    builder.addBox(rng.pick(materials), [w, h, d], [px, h * 0.42, pz], {
+    builder.addBox(rng.pick(palette), [w, h, d], [px, h * 0.42, pz], {
       rotation: [rng.float(-0.25, 0.25), rng.float(0, TAU), rng.float(-0.25, 0.25)],
       uvScale: [0.6, 0.6],
     });
@@ -222,6 +223,100 @@ export function addCobweb(builder, x, y, z, {
     renderOrder: 3,
   });
   return null;
+}
+
+export function addBonePile(builder, x, z, {
+  rng,
+  rotationY = 0,
+} = {}) {
+  const offsets = [
+    [0, 0, 4],
+    [0.3, -0.16, 2],
+    [-0.24, 0.22, 2],
+  ];
+  for (let i = 0; i < offsets.length; i += 1) {
+    const [lx, lz, sticks] = offsets[i];
+    const [wx, wz] = rotateLocal(lx, lz, rotationY);
+    addBones(builder, x + wx, z + wz, {
+      rng,
+      rotationY: rotationY + i * 1.37,
+      skull: i < 2,
+      sticks,
+    });
+  }
+  return null;
+}
+
+export function addFloorGrate(builder, x, z, {
+  size = 0.95,
+  rotation = 0,
+} = {}) {
+  builder.addBox('stoneDark', [size * 0.82, 0.035, size * 0.82], [x, 0.018, z], {
+    rotation: [0, rotation, 0],
+    castShadow: false,
+    receiveShadow: true,
+  });
+  const frame = size * 0.92;
+  for (const side of [-1, 1]) {
+    const [wx, wz] = rotateLocal(0, side * frame * 0.46, rotation);
+    builder.addBox('iron', [frame, 0.055, 0.085], [x + wx, 0.045, z + wz], {
+      rotation: [0, rotation, 0],
+      castShadow: false,
+      receiveShadow: true,
+    });
+    const [hx, hz] = rotateLocal(side * frame * 0.46, 0, rotation);
+    builder.addBox('iron', [0.085, 0.055, frame], [x + hx, 0.045, z + hz], {
+      rotation: [0, rotation, 0],
+      castShadow: false,
+      receiveShadow: true,
+    });
+  }
+  const bars = 4;
+  for (let i = 1; i <= bars; i += 1) {
+    const lx = -frame * 0.5 + (frame * i) / (bars + 1);
+    const [wx, wz] = rotateLocal(lx, 0, rotation);
+    builder.addBox('iron', [0.055, 0.05, frame * 0.86], [x + wx, 0.05, z + wz], {
+      rotation: [0, rotation, 0],
+      castShadow: false,
+      receiveShadow: true,
+    });
+  }
+  return null;
+}
+
+export function addForgeBed(builder, x, z, {
+  size = 0.95,
+  rotation = 0,
+} = {}) {
+  builder.addBox('iron', [size, 0.09, size], [x, 0.045, z], {
+    rotation: [0, rotation, 0],
+    castShadow: false,
+    receiveShadow: true,
+  });
+  builder.addBox('emberForge', [size * 0.72, 0.055, size * 0.72], [x, 0.1, z], {
+    kind: 'basic',
+    rotation: [0, rotation, 0],
+    castShadow: false,
+    receiveShadow: false,
+    renderOrder: 2,
+  });
+  for (const side of [-1, 1]) {
+    const [wx, wz] = rotateLocal(0, side * size * 0.26, rotation);
+    builder.addBox('iron', [size * 0.86, 0.06, 0.085], [x + wx, 0.125, z + wz], {
+      rotation: [0, rotation, 0],
+      castShadow: false,
+      receiveShadow: true,
+    });
+  }
+  for (const side of [-1, 1]) {
+    const [wx, wz] = rotateLocal(side * size * 0.26, 0, rotation);
+    builder.addBox('iron', [0.085, 0.06, size * 0.86], [x + wx, 0.13, z + wz], {
+      rotation: [0, rotation, 0],
+      castShadow: false,
+      receiveShadow: true,
+    });
+  }
+  return { x, z, kind: 'forge' };
 }
 
 export function addBones(builder, x, z, {
