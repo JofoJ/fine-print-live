@@ -284,3 +284,28 @@ test('HeroController: damage flinches, knocks back, grants invulnerability, and 
   assert.equal(deaths.length, 1);
   assert.equal(controller.takeDamage(1, -1, 0), false);
 });
+
+test('HeroController: torch sweep fires once per swing and dodge, with radius scaling by torch tier', () => {
+  const harness = makeHarness();
+  const sweeps = [];
+  harness.controller.onTorchSweep = (payload) => sweeps.push(payload);
+  assert.equal(harness.controller.getTorchRecoilRadius(), 1.55);
+  assert.equal(harness.controller.setTorchTier(2), 2.25);
+
+  stepHarness(harness, { attackPressed: true }, 1);
+  for (let i = 0; i < 40 && sweeps.length === 0; i += 1) stepHarness(harness, {}, 1);
+  assert.equal(sweeps.length, 1);
+  assert.equal(sweeps[0].source, 'sword');
+  assert.equal(sweeps[0].step, 0);
+  assert.ok(Math.abs(sweeps[0].radius - 2.25) < 1e-9);
+  for (let i = 0; i < 80; i += 1) stepHarness(harness, {}, 1);
+  assert.equal(sweeps.length, 1, 'one sweep per swing');
+
+  harness.controller.setPosition(0, 0, 0);
+  harness.controller.update(1 / 60, 2, { dodgePressed: true, moveX: 1, moveZ: 0 });
+  assert.equal(sweeps.length, 2);
+  assert.equal(sweeps[1].source, 'dodge');
+  assert.ok(Math.abs(sweeps[1].radius - 2.25 * 0.92) < 1e-9);
+  assert.equal(harness.controller.getInfo().torchTier, 2);
+  assert.equal(harness.controller.getInfo().torchRecoilRadius, 2.25);
+});

@@ -81,6 +81,26 @@ export class VfxSystem {
     this.arc.frustumCulled = false;
     this.arc.renderOrder = 8;
     this.scene.add(this.arc);
+
+    // Short-lived warm flame trail for torch sweeps on attacks and dodge rolls.
+    this.torchTrailMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff8a2a,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.torchTrail = new THREE.Mesh(geometry, this.torchTrailMaterial);
+    this.torchTrail.name = 'TorchSweepTrail';
+    this.torchTrail.visible = false;
+    this.torchTrail.frustumCulled = false;
+    this.torchTrail.renderOrder = 8;
+    this.scene.add(this.torchTrail);
+    this.torchTrailTime = 0;
+    this.torchTrailDuration = 0.22;
+    this.torchTrailFacing = 0;
   }
 
   #buildSparks() {
@@ -194,6 +214,11 @@ export class VfxSystem {
         heavy: Boolean(hit.heavy),
       });
     });
+    events.on('torchSweep', (sweep) => {
+      this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 7);
+      this.torchTrailTime = this.torchTrailDuration;
+      this.torchTrailFacing = sweep.facing;
+    });
     events.on('kill', (kill) => {
       const kind = kill.kind ?? 'dummy';
       if (kind === 'dummy') {
@@ -236,6 +261,29 @@ export class VfxSystem {
       spark.r = 1;
       spark.g = this.rng.float(0.62, 0.9);
       spark.b = this.rng.float(0.18, 0.45);
+    }
+  }
+
+  #spawnTorchEmbers(x, z, count = 7) {
+    for (let n = 0; n < count; n += 1) {
+      const spark = this.sparks[this.sparkCursor];
+      this.sparkCursor = (this.sparkCursor + 1) % SPARK_CAPACITY;
+      const angle = this.rng.float(0, TAU);
+      const speed = this.rng.float(0.7, 2.4);
+      const life = this.rng.float(0.3, 0.62);
+      spark.active = true;
+      spark.x = x + this.rng.float(-0.16, 0.16);
+      spark.y = 1.05 + this.rng.float(-0.1, 0.2);
+      spark.z = z + this.rng.float(-0.16, 0.16);
+      spark.vx = Math.cos(angle) * speed;
+      spark.vz = Math.sin(angle) * speed;
+      spark.vy = this.rng.float(1.0, 2.8);
+      spark.life = life;
+      spark.maxLife = life;
+      spark.size = this.rng.float(0.045, 0.085);
+      spark.r = 1;
+      spark.g = this.rng.float(0.38, 0.62);
+      spark.b = this.rng.float(0.08, 0.2);
     }
   }
 
@@ -293,6 +341,25 @@ export class VfxSystem {
     this.arc.scale.set(scale, 1, scale);
     this.arcMaterial.opacity = opacity * (attack.step === 2 ? 0.95 : 0.82);
     this.arcMaterial.color.setHex(attack.step === 2 ? 0xffcf8a : attack.step === 1 ? 0xffe0b0 : 0xfff0d0);
+  }
+
+  #updateTorchTrail(step, hero) {
+    if (this.torchTrailTime <= 0) {
+      this.torchTrail.visible = false;
+      return;
+    }
+    this.torchTrailTime = Math.max(0, this.torchTrailTime - step);
+    const t = this.torchTrailTime / this.torchTrailDuration;
+    if (t <= 0 || !hero) {
+      this.torchTrail.visible = false;
+      return;
+    }
+    this.torchTrail.visible = true;
+    this.torchTrail.position.set(hero.x, 0.86, hero.z);
+    this.torchTrail.rotation.y = this.torchTrailFacing + (1 - t) * 0.9;
+    const scale = 0.7 + 0.2 * (1 - t);
+    this.torchTrail.scale.set(scale, 1, scale);
+    this.torchTrailMaterial.opacity = t * 0.58;
   }
 
   #updateSparks(step) {
@@ -426,6 +493,7 @@ export class VfxSystem {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.time = time;
     this.#updateArc(hero);
+    this.#updateTorchTrail(step, hero);
     this.#updateSparks(step);
     this.#updateDebris(step);
     this.#updatePickupViews();
@@ -442,6 +510,7 @@ export class VfxSystem {
     }
     return {
       arcVisible: this.arc.visible,
+      torchTrail: { active: this.torchTrail.visible, time: Number(this.torchTrailTime.toFixed(3)) },
       sparks: { active: this.activeSparks, capacity: SPARK_CAPACITY },
       debris,
       activeDebris,

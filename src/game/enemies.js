@@ -134,6 +134,7 @@ export class EnemySystem {
       guardBroken: 0,
       enemyKilled: 0,
       slimeSplit: 0,
+      torchRecoil: 0,
     };
 
     if (events) {
@@ -845,6 +846,7 @@ export class EnemySystem {
       enemy.cowerTimer = 0.75;
       enemy.attackCooldown = Math.max(enemy.attackCooldown, 0.65);
       count += 1;
+      this.eventCounts.torchRecoil += 1;
       this.events?.emit('torchRecoil', {
         enemyId: enemy.id,
         kind: enemy.kind,
@@ -1033,6 +1035,7 @@ export class EnemySystem {
       circleDir: enemy.circleDir,
       orbitRadius: Number(enemy.orbitRadius.toFixed(3)),
       cowerTimer: Number(enemy.cowerTimer.toFixed(3)),
+      stagger: Number(enemy.stagger.toFixed(3)),
       size: enemy.size,
       canSplit: enemy.canSplit,
       splitDone: enemy.splitDone,

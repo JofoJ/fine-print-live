@@ -4,7 +4,7 @@ import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { CombatSystem } from './game/combat.js';
 import { Game } from './game/game.js';
-import { HeroController } from './game/heroController.js';
+import { COMBO_STEPS, DODGE, HURT, HeroController } from './game/heroController.js';
 import { EnemySystem } from './game/enemies.js';
 import { InteractableSystem } from './game/interactables.js';
 import { PickupSystem } from './game/pickups.js';
@@ -193,6 +193,7 @@ const enemies = new EnemySystem({
   seed: deriveSeed(game.runSeed, 'enemies', game.depth),
 });
 if (dungeon) enemies.populateFloor();
+heroController.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
 const enemyView = new EnemyView({
   enemies,
   combat,
@@ -230,6 +231,8 @@ function syncGameHero() {
   game.hero.action = heroController.action;
   game.hero.hp = heroController.hp;
   game.hero.maxHp = heroController.maxHp;
+  game.hero.torchTier = heroController.torchTier;
+  game.hero.torchRadius = heroController.getTorchRecoilRadius();
 }
 
 syncGameHero();
@@ -418,6 +421,17 @@ game.setTelemetryProvider(() => ({
   pickups: pickups.getInfo(),
   vfx: vfx.getInfo(),
   enemies: enemies.getInfo(),
+  feel: {
+    combo: COMBO_STEPS,
+    dodge: DODGE,
+    hurt: HURT,
+    torchRecoil: {
+      baseRadius: 1.55,
+      perTier: 0.35,
+      currentRadius: Number(heroController.getTorchRecoilRadius().toFixed(4)),
+      tier: heroController.torchTier,
+    },
+  },
 }));
 
 function clearIntentMovement() {
@@ -482,6 +496,11 @@ game.registerAction('testClearEnemies', () => {
   return enemies.getInfo();
 });
 game.registerAction('testPointFree', ({ x, z, r = 0.42 } = {}) => collision.isFree(Number(x), Number(z), Number(r)));
+game.registerAction('testSetTorchTier', ({ tier = 0 } = {}) => {
+  const radius = heroController.setTorchTier(tier);
+  syncGameHero();
+  return { tier: heroController.torchTier, radius };
+});
 game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
   const applied = heroController.takeDamage(
     Number(amount),

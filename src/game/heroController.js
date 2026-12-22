@@ -19,9 +19,9 @@ export const COMBO_STEPS = Object.freeze([
     recovery: 0.17,
     range: 1.55,
     arcHalf: Math.PI * 0.38,
-    knockback: 2.2,
-    hitPause: 0.045,
-    shake: 0.18,
+    knockback: 2.3,
+    hitPause: 0.05,
+    shake: 0.2,
     lunge: 0.32,
   },
   {
@@ -32,9 +32,9 @@ export const COMBO_STEPS = Object.freeze([
     recovery: 0.19,
     range: 1.55,
     arcHalf: Math.PI * 0.42,
-    knockback: 2.3,
-    hitPause: 0.05,
-    shake: 0.2,
+    knockback: 2.4,
+    hitPause: 0.055,
+    shake: 0.22,
     lunge: 0.32,
   },
   {
@@ -45,9 +45,9 @@ export const COMBO_STEPS = Object.freeze([
     recovery: 0.28,
     range: 1.75,
     arcHalf: Math.PI * 0.5,
-    knockback: 4.2,
-    hitPause: 0.085,
-    shake: 0.34,
+    knockback: 4.4,
+    hitPause: 0.09,
+    shake: 0.38,
     lunge: 0.48,
   },
 ]);
@@ -123,6 +123,8 @@ export class HeroController {
     this.hurtInvuln = 0;
     this.flinchTime = 0;
     this.flinchDuration = HURT.flinch;
+    this.torchTier = 0;
+    this.onTorchSweep = null;
 
     this.setPosition(x, z, facing);
   }
@@ -140,6 +142,7 @@ export class HeroController {
     this.dodge = null;
     this.flinchTime = 0;
     this.hurtInvuln = 0;
+    this.dodgeCooldown = 0;
     this.comboResetTimer = 0;
     this.action = this.dead ? 'dead' : 'idle';
     this.rig.group.position.set(this.x, 0, this.z);
@@ -209,6 +212,33 @@ export class HeroController {
       this.action = 'flinch';
     }
     return true;
+  }
+
+  getTorchRecoilRadius() {
+    return 1.55 + this.torchTier * 0.35;
+  }
+
+  setTorchTier(tier) {
+    this.torchTier = Math.max(0, Math.floor(Number(tier) || 0));
+    return this.getTorchRecoilRadius();
+  }
+
+  #triggerTorchSweep(source, step) {
+    const radius = this.getTorchRecoilRadius() * (source === 'dodge' ? 0.92 : 1);
+    const fx = Math.sin(this.facing);
+    const fz = Math.cos(this.facing);
+    const payload = {
+      x: this.x + fx * 0.12,
+      z: this.z + fz * 0.12,
+      facing: this.facing,
+      radius,
+      force: source === 'dodge' ? 5.8 : 6.6,
+      source,
+      step,
+    };
+    this.onTorchSweep?.(payload);
+    this.events?.emit('torchSweep', payload);
+    return payload;
   }
 
   #startAttack(stepIndex, time) {
@@ -290,6 +320,8 @@ export class HeroController {
         heavy: attack.step === 2,
         source: 'hero',
       });
+      // The torch sweeps with every sword swing, repelling rats and slimes.
+      this.#triggerTorchSweep('sword', attack.step);
     }
 
     this.facing = attack.facing;
@@ -339,6 +371,7 @@ export class HeroController {
     this.attack = null;
     this.comboResetTimer = 0;
     this.action = 'dodge';
+    this.#triggerTorchSweep('dodge', 0);
     this.lastSpeed = 0;
     this.rig.group.position.set(this.x, 0, this.z);
     this.rig.update(0, time, {
@@ -602,6 +635,8 @@ export class HeroController {
         hitDone: this.attack.hitDone,
         queued: this.attack.queued,
       } : null,
+      torchTier: this.torchTier,
+      torchRecoilRadius: Number(this.getTorchRecoilRadius().toFixed(4)),
       dodge: this.dodge ? {
         time: Number(this.dodge.time.toFixed(4)),
         duration: this.dodge.duration,
