@@ -1452,6 +1452,34 @@ export class AIController {
     };
   }
 
+  /** Drop the current plan/path so the AI re-plans from the hero's position. */
+  resetPlan() {
+    this.goal = 'idle';
+    this.goalReason = 'handover';
+    this.goalKey = 'idle';
+    this.target = null;
+    this.targetLockUntil = 0;
+    this.path = null;
+    this.pathIndex = 0;
+    this.pathKey = null;
+    this.pathReached = false;
+    this.repathTimer = 0;
+    this.attackCooldown = 0;
+    this.dodgeCooldown = 0;
+    this.avoidTimer = 0;
+    this.avoidDir = null;
+    this.stuckTimer = 0;
+    this.stuckAnchor = { x: this.hero?.x ?? 0, z: this.hero?.z ?? 0 };
+    this.progressAge = 0;
+    this.recentGoalKeys = [];
+    this.blacklist.clear();
+    this.lastBranch = 'handover';
+    if (this.game) {
+      this.game.progressAge = 0;
+      this.game.goal = 'idle';
+    }
+  }
+
   getInfo() {
     const floor = this.getFloor?.();
     const target = this.target;

@@ -4,6 +4,7 @@ import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AIController } from './game/ai.js';
 import { installBeatTracker } from './game/beats.js';
+import { InputController } from './game/input.js';
 import { CombatSystem } from './game/combat.js';
 import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
 import { Game } from './game/game.js';
@@ -148,6 +149,7 @@ const ai = new AIController({
   enabled: () => aiEnabled,
   seed: deriveSeed(game.runSeed, 'ai'),
 });
+const input = new InputController({ game, ai });
 
 function syncGameHero() {
   game.hero.x = heroController.x;
@@ -383,6 +385,7 @@ function startNewRun() {
   game.deathCard = null;
   game.gameState = 'playing';
   game.mode = 'attract';
+  game.controlIdleSeconds = 0;
   game.hitPause = 0;
   heroDemo.override = false;
   heroDemo.action = 'idle';
@@ -426,6 +429,7 @@ game.events.on('heroDied', () => {
   if (game.gameState !== 'playing') return;
   game.gameState = 'deathCard';
   game.mode = 'attract';
+  game.controlIdleSeconds = 0;
   game.deathCard = { depth: game.depth, slain: game.slain, timeLeft: 4.0, total: 4.0 };
   heroDemo.override = false;
   clearIntent(game.intent);
@@ -436,6 +440,10 @@ game.addSystem((dt, time) => {
   if (!aiEnabled) return;
   if (game.mode !== 'attract' || game.gameState !== 'playing' || heroDemo.override) return;
   ai.update(dt, time);
+});
+
+game.addSystem((dt, time) => {
+  input.update(dt, time);
 });
 
 game.addSystem((dt, time) => {
@@ -688,6 +696,7 @@ game.setTelemetryProvider(() => ({
   loot: loot.getInfo(),
   progression: progression.getInfo(),
   ai: ai.getInfo(),
+  input: input.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
@@ -876,6 +885,14 @@ game.registerAction('testFloorPacing', () => {
     estimatedSeconds: Number((travelSeconds + combatSeconds + overhead).toFixed(1)),
   };
 });
+game.registerAction('takeOver', () => ({
+  mode: input.takeOver('api') ? 'player' : game.mode,
+  idleSeconds: game.controlIdleSeconds,
+}));
+game.registerAction('releaseControl', () => ({
+  mode: input.releaseControl('api') ? 'attract' : game.mode,
+  goal: game.goal,
+}));
 game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
   aiEnabled = Boolean(enabled);
   if (!aiEnabled) {
