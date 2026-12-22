@@ -198,6 +198,15 @@ function buildBossTemplates(materials) {
       rimColor: 0xffb070,
       ringColor: 0xffa04a,
     },
+    'flood-warden': {
+      body: materials.get('goo'),
+      armor: materials.get('steel'),
+      weapon: materials.get('blade'),
+      eyeColor: 0x8fe8ff,
+      coreColor: 0x9fe8ff,
+      rimColor: 0x5fb7ff,
+      ringColor: 0x5fb7ff,
+    },
   };
 
   const templates = {};

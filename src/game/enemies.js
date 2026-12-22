@@ -101,14 +101,30 @@ export const BOSS_CONFIGS = Object.freeze({
       { name: 'quake', type: 'radial', range: 3.3, windup: 1.0, swing: 0.32, recover: 0.9, damage: 1, cooldown: 1.2 },
     ],
   },
+  'flood-warden': {
+    name: 'Flood Warden',
+    radius: 0.72,
+    hp: 20,
+    speed: 1.35,
+    turnRate: 2.8,
+    detectionRadius: 12,
+    cooldown: 1.0,
+    scale: 1.45,
+    color: 0x5fb7ff,
+    attacks: [
+      { name: 'thrust', type: 'cone', range: 3.7, arcHalf: Math.PI * 0.14, windup: 0.65, swing: 0.24, recover: 0.65, damage: 2, cooldown: 0.9 },
+      { name: 'whirl', type: 'radial', range: 2.6, windup: 0.8, swing: 0.34, recover: 0.8, damage: 2, cooldown: 1.05 },
+      { name: 'tide-slam', type: 'radial', range: 2.3, windup: 0.75, swing: 0.28, recover: 0.75, damage: 1, cooldown: 1.0, summon: 'slime' },
+    ],
+  },
 });
 
-export const BOSS_ORDER = ['bone-colossus'];
+export const BOSS_ORDER = ['bone-colossus', 'flood-warden'];
 
 export function bossKindForDepth(depth) {
   const d = Math.max(1, Math.floor(depth));
   if (d % 3 !== 0) return null;
-  return BOSS_ORDER[0];
+  return BOSS_ORDER[((Math.floor(d / 3) - 1) % BOSS_ORDER.length + BOSS_ORDER.length) % BOSS_ORDER.length];
 }
 
 function clamp(value, min, max) {

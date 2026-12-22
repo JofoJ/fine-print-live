@@ -49,7 +49,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T22 — Torch recoil and combat feel tuning
 - [x] T23 — Traps
 - [x] T24 — Boss framework and Bone Colossus
-- [ ] T25 — Flood Warden
+- [x] T25 — Flood Warden
 - [ ] T26 — Forge Tyrant and boss rotation
 
 ### M5 — Progression and run loop

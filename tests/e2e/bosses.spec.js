@@ -106,4 +106,51 @@ test.describe('bosses', () => {
     assertClean(diag);
   });
 
+  test('Flood Warden: thrust, whirl, tide-slam summon, and phase two', async ({ page }) => {
+    test.setTimeout(90_000);
+    const diag = await openTestRoom(page);
+    await page.waitForTimeout(350);
+
+    const result = await page.evaluate(() => {
+      const g = window.__game;
+      const T = () => g.telemetry();
+      const advance = (seconds) => g.act('advance', { seconds });
+      g.act('testClearEnemies');
+      g.act('testSetHeroHp', { hp: 4 });
+      g.act('testPlaceHero', { x: 0, z: 0, facing: 0 });
+      const spawned = g.act('testSpawnEnemy', { kind: 'flood-warden', x: 0, z: 2.2, hp: 20, attackCooldown: 0 }).result;
+      const seenAttacks = [];
+      let maxSmallSlimes = 0;
+      let guard = 0;
+      while ((seenAttacks.length < 3 || maxSmallSlimes < 1) && guard < 1800) {
+        advance(0.02);
+        guard += 1;
+        const boss = T().enemies.enemies.find((enemy) => enemy.boss);
+        if (!boss) break;
+        if (boss.attackName && !seenAttacks.includes(boss.attackName)) seenAttacks.push(boss.attackName);
+        const smalls = T().enemies.enemies.filter((enemy) => enemy.kind === 'slime' && enemy.size === 'small' && enemy.alive);
+        maxSmallSlimes = Math.max(maxSmallSlimes, smalls.length);
+        if (g.state().hero.hp <= 2) g.act('testSetHeroHp', { hp: 4 });
+      }
+      const beforePhase = g.state().boss;
+      g.act('testSetEnemyHp', { id: spawned.id, hp: 10 });
+      advance(0.4);
+      const phase2 = { boss: g.state().boss, events: T().enemies.eventCounts };
+      return { spawned, seenAttacks, maxSmallSlimes, beforePhase, phase2, enemies: T().enemies };
+    });
+
+    expect(result.spawned.bossName).toBe('Flood Warden');
+    expect(result.beforePhase.maxHp).toBe(20);
+    expect(result.seenAttacks.sort()).toEqual(['thrust', 'tide-slam', 'whirl']);
+    expect(result.maxSmallSlimes).toBeGreaterThanOrEqual(1);
+    expect(result.phase2.boss.phase).toBe(2);
+    expect(result.phase2.boss.enraged).toBe(true);
+    expect(result.phase2.events.bossPhase).toBe(1);
+    expect(result.enemies.eventCounts.enemyWindup).toBeGreaterThanOrEqual(3);
+    expect(result.enemies.eventCounts.enemySwing).toBeGreaterThanOrEqual(3);
+
+    await captureScreenshot(page, 'boss-flood-warden-1280x720.png');
+    assertClean(diag);
+  });
+
 });
