@@ -33,7 +33,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 ### M2 — Movement, collision, dungeon
 - [x] T11 — Hero movement and static collision
 - [x] T12 — Navigation grid and A*
-- [ ] T13 — Seeded dungeon generator
+- [x] T13 — Seeded dungeon generator
 - [ ] T14 — Room templates and prop placement
 - [ ] T15 — Wall cutaway
 - [ ] T16 — Doors, chests, stairs, shrine interactions

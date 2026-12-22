@@ -1,12 +1,12 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, captureScreenshot, openFile } from './helpers.js';
+import { assertClean, captureScreenshot, openTestRoom } from './helpers.js';
 import { decodePng, meanAbsDiff } from './image.js';
 
 const lightingInfo = (page) => page.evaluate(() => window.__game.telemetry().lighting);
 
 test.describe('lighting rig', () => {
   test('has one shadowed hero torch, four lit room flames, a cold accent, and no fog or bloom', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(500);
 
     const info = await lightingInfo(page);
@@ -37,7 +37,7 @@ test.describe('lighting rig', () => {
   });
 
   test('moving the torch moves light and shadows across the room', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(600);
 
     const stillA = decodePng((await captureScreenshot(page, 'lighting-torch-left-a.png')).buffer);
@@ -65,7 +65,7 @@ test.describe('lighting rig', () => {
   });
 
   test('active-room culling disables room lights and restores them', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(300);
 
     const off = await page.evaluate(() => {

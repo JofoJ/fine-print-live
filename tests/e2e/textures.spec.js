@@ -1,9 +1,9 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, openFile, saveScreenshot } from './helpers.js';
+import { assertClean, openTestRoom, saveScreenshot } from './helpers.js';
 
 test.describe('procedural textures and materials', () => {
   test('builds the full texture library locally and renders the material test room', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(300);
 
     const telemetry = await page.evaluate(() => window.__game.telemetry());

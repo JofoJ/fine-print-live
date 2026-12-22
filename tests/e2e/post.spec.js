@@ -1,5 +1,5 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, captureScreenshot, openFile } from './helpers.js';
+import { assertClean, captureScreenshot, openTestRoom } from './helpers.js';
 import {
   decodePng,
   imageLumaStats,
@@ -11,7 +11,7 @@ const postInfo = (page) => page.evaluate(() => window.__game.telemetry().render.
 
 test.describe('post-processing', () => {
   test('uses a subtle 64-level Bayer dither, ACES grade, vignette, grain, and depth-aware tilt-shift', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(700);
 
     const telemetry = await page.evaluate(() => window.__game.telemetry());
@@ -50,7 +50,7 @@ test.describe('post-processing', () => {
   });
 
   test('tilt-shift softens only the top and bottom bands, leaving the hero band razor sharp', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(700);
 
     // Grain off keeps the comparison about sharpness, not film noise.
@@ -83,7 +83,7 @@ test.describe('post-processing', () => {
   });
 
   test('vignette darkens the frame edges without flattening the lit center', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(600);
 
     await page.evaluate(() => window.__game.act('testSetPost', { grain: 0, blurEnabled: false, vignette: 0 }));

@@ -1,9 +1,9 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, openFile, saveScreenshot } from './helpers.js';
+import { assertClean, openTestRoom, saveScreenshot } from './helpers.js';
 
 test.describe('static test room and prop kit', () => {
   test('merges the full prop kit into a small number of static meshes', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(350);
 
     const telemetry = await page.evaluate(() => window.__game.telemetry());
@@ -25,7 +25,7 @@ test.describe('static test room and prop kit', () => {
 
   test('frames the room close at 1920x1080', async ({ page }) => {
     await page.setViewportSize({ width: 1920, height: 1080 });
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(350);
 
     const telemetry = await page.evaluate(() => window.__game.telemetry());

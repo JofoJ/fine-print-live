@@ -2,8 +2,8 @@ import { test, expect } from 'playwright/test';
 import {
   assertClean,
   attachDiagnostics,
-  fileUrl,
-  openFile,
+  fixtureUrl,
+  openTestRoom,
 } from './helpers.js';
 
 const cameraInfo = (page) => page.evaluate(() => window.__game.telemetry().camera);
@@ -20,7 +20,7 @@ test.describe('camera follow and framing', () => {
 
     for (const viewport of viewports) {
       await page.setViewportSize(viewport);
-      await page.goto(fileUrl(), { waitUntil: 'load' });
+      await page.goto(fixtureUrl(), { waitUntil: 'load' });
       await page.waitForTimeout(450);
       const camera = await cameraInfo(page);
 
@@ -44,7 +44,7 @@ test.describe('camera follow and framing', () => {
   });
 
   test('follows smoothly with look-ahead, settles without jitter, and keeps the focus band on the hero', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(500);
 
     const start = await cameraInfo(page);
@@ -101,7 +101,7 @@ test.describe('camera follow and framing', () => {
   });
 
   test('clamps the follow target to the room camera bounds', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(400);
 
     await page.evaluate(() => window.__game.act('testSetHeroAnim', {

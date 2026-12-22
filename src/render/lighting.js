@@ -28,7 +28,7 @@ export const AMBIENT_CONFIG = Object.freeze({
 });
 
 const EMBERS_PER_FLAME = 12;
-const EMBER_MAX = 128;
+const EMBER_MAX = 256;
 const DUST_COUNT = 64;
 
 function flicker(time, phase) {
@@ -114,6 +114,7 @@ export class LightingRig {
     this.textures = textures;
     this.rng = new RNG(seed);
     this.rooms = new Map();
+    this.activeRooms = new Set();
     this.activeRoom = null;
     this.pointScale = 34;
 
@@ -331,21 +332,28 @@ export class LightingRig {
   }
 
   setActiveRoom(roomId) {
-    for (const room of this.rooms.values()) room.active = room.id === roomId;
-    this.activeRoom = this.rooms.has(roomId) ? roomId : null;
-    for (const room of this.rooms.values()) this.#applyRoomVisibility(room);
+    return this.setActiveRooms(roomId ? [roomId] : []);
+  }
 
-    if (!this.activeRoom) {
-      this.emberCloud.clear();
-    } else {
-      const room = this.rooms.get(this.activeRoom);
-      for (const flame of room.flames) {
-        if (!flame.emberInitialized) {
-          for (const ember of flame.embers) this.#respawnEmber(flame, ember, true);
-          flame.emberInitialized = true;
+  /** Enable lights, flames, and embers for a set of room ids (culling). */
+  setActiveRooms(roomIds = []) {
+    const wanted = Array.isArray(roomIds) ? roomIds : [roomIds];
+    this.activeRooms = new Set(wanted.filter((id) => this.rooms.has(id)));
+    this.activeRoom = this.activeRooms.size > 0 ? [...this.activeRooms][0] : null;
+
+    for (const room of this.rooms.values()) {
+      room.active = this.activeRooms.has(room.id);
+      this.#applyRoomVisibility(room);
+      if (room.active) {
+        for (const flame of room.flames) {
+          if (!flame.emberInitialized) {
+            for (const ember of flame.embers) this.#respawnEmber(flame, ember, true);
+            flame.emberInitialized = true;
+          }
         }
       }
     }
+    if (this.activeRooms.size === 0) this.emberCloud.clear();
     return this.getInfo();
   }
 
@@ -365,8 +373,8 @@ export class LightingRig {
     ember.driftSpeed = rng.float(1.5, 3.5);
   }
 
-  #updateEmbers(room, dt) {
-    let index = 0;
+  #updateEmbers(room, dt, startIndex = 0) {
+    let index = startIndex;
     for (const flame of room.flames) {
       for (const ember of flame.embers) {
         ember.life -= dt;
@@ -396,8 +404,7 @@ export class LightingRig {
         }
       }
     }
-    for (let i = index; i < EMBER_MAX; i += 1) this.emberCloud.alphas[i] = 0;
-    this.emberCloud.commit();
+    return index;
   }
 
   #updateDust(time) {
@@ -431,39 +438,55 @@ export class LightingRig {
     );
     updateFlameVisual(this.torchFlame, time, 1.08);
 
-    const room = this.activeRoom ? this.rooms.get(this.activeRoom) : null;
-    if (room) {
-      for (const flame of room.flames) {
-        const f = flicker(time, flame.phase);
-        flame.light.intensity = flame.baseIntensity * (0.86 + 0.2 * f);
-        flame.light.position.x = flame.slot.x + Math.sin(time * 12.9 + flame.phase) * 0.035;
-        flame.light.position.z = flame.slot.z + Math.cos(time * 11.1 + flame.phase) * 0.035;
-        flame.light.position.y = flame.slot.y + 0.3 + Math.sin(time * 19.7 + flame.phase) * 0.018;
-        updateFlameVisual(flame.visual, time, 1);
+    const activeRooms = [...this.activeRooms]
+      .map((id) => this.rooms.get(id))
+      .filter(Boolean);
+    if (activeRooms.length > 0) {
+      let emberIndex = 0;
+      for (const room of activeRooms) {
+        for (const flame of room.flames) {
+          const f = flicker(time, flame.phase);
+          flame.light.intensity = flame.baseIntensity * (0.86 + 0.2 * f);
+          flame.light.position.x = flame.slot.x + Math.sin(time * 12.9 + flame.phase) * 0.035;
+          flame.light.position.z = flame.slot.z + Math.cos(time * 11.1 + flame.phase) * 0.035;
+          flame.light.position.y = flame.slot.y + 0.3 + Math.sin(time * 19.7 + flame.phase) * 0.018;
+          updateFlameVisual(flame.visual, time, 1);
+        }
+        for (const cold of room.coldLights) {
+          cold.light.intensity = cold.baseIntensity
+            * (0.86 + 0.12 * Math.sin(time * 1.7 + cold.phase) + 0.05 * Math.sin(time * 5.3 + cold.phase * 2));
+        }
+        emberIndex = this.#updateEmbers(room, dt, emberIndex);
       }
-      for (const cold of room.coldLights) {
-        cold.light.intensity = cold.baseIntensity
-          * (0.86 + 0.12 * Math.sin(time * 1.7 + cold.phase) + 0.05 * Math.sin(time * 5.3 + cold.phase * 2));
-      }
-      this.#updateEmbers(room, dt);
+      for (let i = emberIndex; i < EMBER_MAX; i += 1) this.emberCloud.alphas[i] = 0;
+      this.emberCloud.commit();
     }
 
     this.#updateDust(time);
   }
 
   getInfo() {
-    const room = this.activeRoom ? this.rooms.get(this.activeRoom) : null;
+    const activeRooms = [...this.activeRooms]
+      .map((id) => this.rooms.get(id))
+      .filter(Boolean);
+    const flameLights = activeRooms.reduce((total, room) => total + room.flames.length, 0);
+    const coldLights = activeRooms.reduce((total, room) => total + room.coldLights.length, 0);
+    const embers = activeRooms.reduce(
+      (total, room) => total + room.flames.reduce((sum, flame) => sum + flame.embers.length, 0),
+      0,
+    );
     const torch = this.getTorchPosition();
     return {
       activeRoom: this.activeRoom,
+      activeRooms: [...this.activeRooms],
       rooms: this.rooms.size,
-      activePointLights: 1 + (room ? room.flames.length + room.coldLights.length : 0),
-      flameLights: room ? room.flames.length : 0,
-      activeFlames: room ? room.flames.length : 0,
-      coldLights: room ? room.coldLights.length : 0,
+      activePointLights: 1 + flameLights + coldLights,
+      flameLights,
+      activeFlames: flameLights,
+      coldLights,
       shadowCasters: 1,
       shadowMapSize: TORCH_CONFIG.shadowMapSize,
-      embers: room ? room.flames.reduce((total, flame) => total + flame.embers.length, 0) : 0,
+      embers,
       dust: DUST_COUNT,
       ambient: {
         type: 'HemisphereLight',

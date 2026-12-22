@@ -22,6 +22,10 @@ export function fileUrl() {
   return pathToFileURL(BUILT_FILE).href;
 }
 
+export function fixtureUrl(seed = 'fixture') {
+  return `${fileUrl()}?fixture=test-room&seed=${encodeURIComponent(seed)}`;
+}
+
 /**
  * Attach console, page-error, request, and network diagnostics to a page.
  * Call before navigating.
@@ -70,9 +74,15 @@ export function assertClean(diag) {
   expect(diag.externalRequests, 'external requests').toEqual([]);
 }
 
-export async function openFile(page) {
+export async function openFile(page, { query = '' } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(fileUrl(), { waitUntil: 'load' });
+  await page.goto(`${fileUrl()}${query}`, { waitUntil: 'load' });
+  return diag;
+}
+
+export async function openTestRoom(page, { seed = 'fixture' } = {}) {
+  const diag = attachDiagnostics(page);
+  await page.goto(fixtureUrl(seed), { waitUntil: 'load' });
   return diag;
 }
 

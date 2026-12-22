@@ -1,9 +1,9 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, openFile } from './helpers.js';
+import { assertClean, openTestRoom } from './helpers.js';
 
 test.describe('navigation grid and A*', () => {
   test('builds the walkable grid for the test room and exposes path telemetry', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(250);
 
     const result = await page.evaluate(() => {
@@ -49,7 +49,7 @@ test.describe('navigation grid and A*', () => {
   });
 
   test('routes a path around the pillar instead of through it', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     const result = await page.evaluate(() => {
       const game = window.__game;
       const path = game.act('testFindPath', { from: { x: -5.0, z: -2.5 }, to: { x: -2.5, z: -2.5 } });
@@ -77,7 +77,7 @@ test.describe('navigation grid and A*', () => {
   });
 
   test('snaps a blocked start to the nearest walkable cell', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     const result = await page.evaluate(() => {
       const game = window.__game;
       const path = game.act('testFindPath', { from: { x: -3.9, z: -2.5 }, to: { x: 0, z: 0 } });

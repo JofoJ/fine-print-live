@@ -1,10 +1,11 @@
 import * as THREE from 'three';
-import { createAccumulator } from './core/loop.js';
 import { normalizeMove } from './core/intent.js';
-import { randomSeed } from './core/rng.js';
+import { createAccumulator } from './core/loop.js';
+import { deriveSeed, randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
 import { HeroController } from './game/heroController.js';
 import { CameraFollow } from './render/cameraFollow.js';
+import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { HeroRig } from './render/heroRig.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
@@ -13,10 +14,20 @@ import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { installTestApi } from './test/api.js';
 import { CollisionWorld } from './world/collision.js';
+import {
+  activeRoomsAt,
+  corridorAtWorld,
+  floorAtWorld,
+  generateDungeon,
+  roomAtWorld,
+  summarizeDungeon,
+} from './world/dungeon.js';
 import { NavGrid } from './world/navigation.js';
 
+const params = new URLSearchParams(window.location.search);
+const fixtureMode = params.get('fixture') === 'test-room';
+
 function initialSeed() {
-  const params = new URLSearchParams(window.location.search);
   const seed = params.get('seed');
   return seed === null || seed === '' ? randomSeed() : seed;
 }
@@ -33,36 +44,95 @@ const hudCanvas = document.getElementById('hud');
 const pipeline = new RenderPipeline({ canvas, hudCanvas });
 const textureLibrary = createTextureLibrary();
 const materials = createMaterialLibrary(textureLibrary);
-const room = createTestRoom(materials);
-pipeline.scene.add(room);
+
+// ---- World setup: fixture test room or generated dungeon floor -----------
+let dungeon = null;
+let worldGroup;
+let worldColliders;
+let walkableBounds;
+let cameraBounds;
+let roomScreenBounds;
+let startPosition;
+let lightsByRoom;
+let activeRoomIdsFor;
+let worldStats;
+
+if (fixtureMode) {
+  const room = createTestRoom(materials);
+  worldGroup = room;
+  worldColliders = room.userData.colliders;
+  walkableBounds = room.userData.walkable;
+  cameraBounds = room.userData.cameraBounds;
+  roomScreenBounds = room.userData.bounds;
+  startPosition = { x: 0, z: 0 };
+  lightsByRoom = new Map([['test-room', {
+    flameSlots: room.userData.flameSlots,
+    coldAccents: room.userData.coldAccents,
+  }]]);
+  activeRoomIdsFor = () => ['test-room'];
+  worldStats = {
+    staticMeshes: room.userData.staticMeshes,
+    staticTriangles: room.userData.staticTriangles,
+    propCount: room.userData.propCount,
+    colliders: room.userData.colliders.length,
+  };
+} else {
+  const floorSeed = deriveSeed(game.runSeed, 'floor', game.depth);
+  game.floorSeed = floorSeed;
+  dungeon = generateDungeon({ seed: floorSeed, depth: game.depth });
+  const built = buildDungeonWorld({ dungeon, materials });
+  worldGroup = built.group;
+  worldColliders = built.colliders;
+  walkableBounds = built.bounds;
+  cameraBounds = built.cameraBounds;
+  roomScreenBounds = { ...dungeon.bounds, floorY: 0, wallTop: 2.72 };
+  startPosition = built.start;
+  lightsByRoom = built.lightsByRoom;
+  activeRoomIdsFor = (x, z) => activeRoomsAt(dungeon, x, z);
+  worldStats = {
+    staticMeshes: built.staticMeshes,
+    staticTriangles: built.staticTriangles,
+    propCount: built.propCount,
+    colliders: built.colliders.length,
+  };
+}
+pipeline.scene.add(worldGroup);
 
 const lighting = new LightingRig({
   scene: pipeline.scene,
   materials,
   textures: textureLibrary.textures,
 });
-lighting.addRoom('test-room', {
-  flameSlots: room.userData.flameSlots,
-  coldAccents: room.userData.coldAccents,
-});
-lighting.setActiveRoom('test-room');
+for (const [roomId, lights] of lightsByRoom) lighting.addRoom(roomId, lights);
+const initialActiveRoomIds = activeRoomIdsFor(startPosition.x, startPosition.z);
+lighting.setActiveRooms(initialActiveRoomIds);
+let lastActiveRoomKey = initialActiveRoomIds.join(',');
 lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
 const heroRig = new HeroRig(materials);
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
-const collision = new CollisionWorld({ bounds: room.userData.walkable });
-collision.addMany(room.userData.colliders);
-const navGrid = new NavGrid({ bounds: room.userData.walkable, cellSize: 0.5, collision, clearance: 0.32 });
+const collision = new CollisionWorld({ bounds: walkableBounds });
+collision.addMany(worldColliders);
+
+const navGrid = new NavGrid({ bounds: walkableBounds, cellSize: 0.5, collision, clearance: 0.32 });
 navGrid.buildFromCollision();
+if (dungeon) {
+  for (let iz = 0; iz < navGrid.rows; iz += 1) {
+    for (let ix = 0; ix < navGrid.cols; ix += 1) {
+      const center = navGrid.cellToWorld(ix, iz);
+      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
+    }
+  }
+}
 
 const heroController = new HeroController({
   rig: heroRig,
   collision,
   events: game.events,
-  x: 0,
-  z: 0,
+  x: startPosition.x,
+  z: startPosition.z,
   facing: heroRig.facing,
 });
 
@@ -72,7 +142,7 @@ const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   maxLookAhead: 0.85,
   targetHeight: 0.8,
 });
-cameraFollow.setBounds(room.userData.cameraBounds);
+cameraFollow.setBounds(cameraBounds);
 cameraFollow.snapTo(heroController.x, heroController.z);
 
 const heroDemo = {
@@ -102,6 +172,15 @@ game.addSystem((dt, time) => {
   syncGameHero();
 });
 
+function updateActiveLighting() {
+  const ids = activeRoomIdsFor(heroController.x, heroController.z);
+  const key = ids.join(',');
+  if (key !== lastActiveRoomKey) {
+    lastActiveRoomKey = key;
+    lighting.setActiveRooms(ids);
+  }
+}
+
 function projectPoint(x, y, z) {
   pipeline.camera.updateMatrixWorld();
   const projected = new THREE.Vector3(x, y, z).project(pipeline.camera);
@@ -123,13 +202,13 @@ function heroScreenInfo() {
 }
 
 function roomScreenInfo() {
-  const bounds = room.userData.bounds;
+  const bounds = roomScreenBounds;
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
   let maxY = -Infinity;
   for (const x of [bounds.minX, bounds.maxX]) {
-    for (const y of [bounds.floorY, bounds.wallTop]) {
+    for (const y of [bounds.floorY ?? 0, bounds.wallTop ?? 2.72]) {
       for (const z of [bounds.minZ, bounds.maxZ]) {
         const p = projectPoint(x, y, z);
         minX = Math.min(minX, p.x);
@@ -185,6 +264,32 @@ function cameraTelemetry() {
   };
 }
 
+function worldTelemetry() {
+  const activeRooms = lighting.getInfo().activeRooms;
+  if (!dungeon) {
+    return {
+      fixture: true,
+      floorSeed: game.floorSeed,
+      theme: 'fixture',
+      activeRooms,
+      currentRoom: 0,
+      currentCorridor: null,
+      dungeon: null,
+    };
+  }
+  const currentRoom = roomAtWorld(dungeon, heroController.x, heroController.z);
+  const currentCorridor = corridorAtWorld(dungeon, heroController.x, heroController.z);
+  return {
+    fixture: false,
+    floorSeed: game.floorSeed,
+    theme: dungeon.theme.id,
+    activeRooms,
+    currentRoom: currentRoom ? currentRoom.id : null,
+    currentCorridor: currentCorridor ? currentCorridor.id : null,
+    dungeon: summarizeDungeon(dungeon),
+  };
+}
+
 game.setTelemetryProvider(() => ({
   render: pipeline.getInfo(),
   assets: {
@@ -192,10 +297,10 @@ game.setTelemetryProvider(() => ({
     materials: materials.size,
   },
   room: {
-    staticMeshes: room.userData.staticMeshes,
-    staticTriangles: room.userData.staticTriangles,
-    propCount: room.userData.propCount,
-    colliders: room.userData.colliders.length,
+    staticMeshes: worldStats.staticMeshes,
+    staticTriangles: worldStats.staticTriangles,
+    propCount: worldStats.propCount,
+    colliders: worldStats.colliders,
   },
   lighting: lighting.getInfo(),
   hero: heroTelemetry(),
@@ -203,6 +308,7 @@ game.setTelemetryProvider(() => ({
   movement: heroController.getInfo(),
   intent: { ...game.intent },
   navigation: navGrid.getInfo(),
+  world: worldTelemetry(),
 }));
 
 function clearIntentMovement() {
@@ -236,6 +342,7 @@ game.registerAction('testPlaceHero', ({ x, z, facing } = {}) => {
   const info = heroController.setPosition(px, pz, nextFacing);
   cameraFollow.snapTo(heroController.x, heroController.z);
   syncGameHero();
+  updateActiveLighting();
   return info;
 });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
@@ -253,6 +360,7 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   heroController.setPosition(nextX, nextZ, heroController.facing);
   cameraFollow.snapTo(heroController.x, heroController.z);
   syncGameHero();
+  updateActiveLighting();
   return lighting.getTorchPosition();
 });
 game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true } = {}) => {
@@ -275,6 +383,48 @@ game.registerAction('testCheckPath', ({ points, clearance = 0.3 } = {}) => {
     allSegments: segments.every(Boolean),
   };
 });
+game.registerAction('testWorldAt', ({ x, z } = {}) => {
+  const px = Number(x);
+  const pz = Number(z);
+  if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('testWorldAt requires finite x and z');
+  if (!dungeon) {
+    return { fixture: true, floor: { type: 'room', id: 0 }, room: 0, corridor: null, activeRooms: ['test-room'] };
+  }
+  const floor = floorAtWorld(dungeon, px, pz);
+  const room = roomAtWorld(dungeon, px, pz);
+  const corridor = corridorAtWorld(dungeon, px, pz);
+  return {
+    fixture: false,
+    floor: floor ? { ...floor } : null,
+    room: room ? room.id : null,
+    corridor: corridor ? corridor.id : null,
+    activeRooms: activeRoomsAt(dungeon, px, pz),
+  };
+});
+game.registerAction('testNavCell', ({ x, z } = {}) => {
+  const px = Number(x);
+  const pz = Number(z);
+  if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('testNavCell requires finite x and z');
+  const cell = navGrid.worldToCell(px, pz);
+  const center = navGrid.cellToWorld(cell.ix, cell.iz);
+  return {
+    ix: cell.ix,
+    iz: cell.iz,
+    center,
+    blocked: navGrid.isBlocked(cell.ix, cell.iz),
+    free: collision.isFree(center.x, center.z, navGrid.clearance),
+    floor: dungeon ? Boolean(floorAtWorld(dungeon, center.x, center.z)) : true,
+  };
+});
+game.registerAction('testAuditFloor', () => {
+  if (!dungeon) return { fixture: true, allReachable: true, rooms: [] };
+  const start = dungeon.rooms[dungeon.startRoomId];
+  const rooms = dungeon.rooms.map((room) => {
+    const path = navGrid.findPath({ x: start.cx, z: start.cz }, { x: room.cx, z: room.cz });
+    return { roomId: room.id, role: room.role, reached: path.reached, length: Number(path.length.toFixed(3)) };
+  });
+  return { fixture: false, allReachable: rooms.every((room) => room.reached), rooms };
+});
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
 game.registerAction('testSetHeroAnim', ({
@@ -296,12 +446,15 @@ game.registerAction('testSetHeroAnim', ({
     heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
     cameraFollow.snapTo(heroController.x, heroController.z);
     syncGameHero();
+    updateActiveLighting();
     return { action: 'auto', speed: 0, facing: heroDemo.facing, moveX: 0, moveZ: 0 };
   }
 
   if (Number.isFinite(Number(x))) heroRig.group.position.x = Number(x);
   if (Number.isFinite(Number(z))) heroRig.group.position.z = Number(z);
   heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
+  syncGameHero();
+  updateActiveLighting();
   heroDemo.override = true;
   heroDemo.action = action;
   heroDemo.speed = action === 'walk' ? clamp(Number(speed) || 0, 0, 1) : 0;
@@ -363,6 +516,8 @@ function frame(now) {
     }
     heroRig.update(dt, seconds, heroAnim);
   }
+
+  updateActiveLighting();
 
   const lookX = heroDemo.override ? heroDemo.moveX : game.intent.moveX;
   const lookZ = heroDemo.override ? heroDemo.moveZ : game.intent.moveZ;

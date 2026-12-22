@@ -1,9 +1,9 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, captureScreenshot, openFile } from './helpers.js';
+import { assertClean, captureScreenshot, openTestRoom } from './helpers.js';
 
 test.describe('hero movement and static collision', () => {
   test('moves with real acceleration, walk gait, footsteps, and a following torch', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(400);
 
     const result = await page.evaluate(() => {
@@ -62,7 +62,7 @@ test.describe('hero movement and static collision', () => {
   });
 
   test('normalizes oversized input and never exceeds max speed', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     const result = await page.evaluate(() => {
       const game = window.__game;
       game.act('testPlaceHero', { x: 0, z: -2, facing: 0 });
@@ -83,7 +83,7 @@ test.describe('hero movement and static collision', () => {
   });
 
   test('never passes through walls, pillars, crates, or barrels and slides along walls', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     const result = await page.evaluate(() => {
       const game = window.__game;
       const run = (place, move, seconds = 1) => {
@@ -131,7 +131,7 @@ test.describe('hero movement and static collision', () => {
   });
 
   test('walks in real time with the camera following and the rig in a walk cycle', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(500);
 
     await page.evaluate(() => window.__game.act('move', { x: 1, z: 0.5 }));

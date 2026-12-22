@@ -1,11 +1,11 @@
 import { test, expect } from 'playwright/test';
-import { assertClean, captureScreenshot, openFile } from './helpers.js';
+import { assertClean, captureScreenshot, openTestRoom } from './helpers.js';
 
 const heroInfo = (page) => page.evaluate(() => window.__game.telemetry().hero);
 
 test.describe('hero model and animation rig', () => {
   test('stands in the torchlight with cloak, hood, sword, and attached torch at ~10% screen height', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(800);
 
     const telemetry = await page.evaluate(() => window.__game.telemetry());
@@ -35,7 +35,7 @@ test.describe('hero model and animation rig', () => {
   });
 
   test('plays distinct walk, roll, and flinch poses', async ({ page }) => {
-    const diag = await openFile(page);
+    const diag = await openTestRoom(page);
     await page.waitForTimeout(500);
 
     // Walk cycle advances with the step phase and swings legs / torch.
