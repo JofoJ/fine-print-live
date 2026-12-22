@@ -54,7 +54,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 
 ### M5 — Progression and run loop
 - [x] T27 — Loot, potions, gold, chests
-- [ ] T28 — Shrine upgrades
+- [x] T28 — Shrine upgrades
 - [ ] T29 — Key, locked door, and descent
 - [ ] T30 — Depth scaling, death/restart, floor pacing
 - [ ] T31 — Theme dressing: flooded cells, bone crypt, ember forge

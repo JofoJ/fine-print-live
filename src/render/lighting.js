@@ -117,6 +117,7 @@ export class LightingRig {
     this.activeRooms = new Set();
     this.activeRoom = null;
     this.pointScale = 34;
+    this.torchTier = 0;
 
     this.hemi = new THREE.HemisphereLight(AMBIENT_CONFIG.sky, AMBIENT_CONFIG.ground, AMBIENT_CONFIG.intensity);
     this.hemi.name = 'ColdHemisphere';
@@ -190,6 +191,12 @@ export class LightingRig {
       twinkle: this.rng.float(1.1, 3.2),
     }));
     this.#updateDust(0);
+  }
+
+  /** Torch upgrades widen the light pool and brighten the flame. */
+  setTorchPower(tier) {
+    this.torchTier = Math.max(0, Math.floor(Number(tier) || 0));
+    return this.getInfo().torch;
   }
 
   setPointScale(scale) {
@@ -430,13 +437,14 @@ export class LightingRig {
 
   update(time, dt) {
     const torchFlicker = Math.pow(flicker(time, 0.37), 1.55);
-    this.torchLight.intensity = TORCH_CONFIG.intensity * torchFlicker;
+    const torchPower = 1 + this.torchTier * 0.16;
+    this.torchLight.intensity = TORCH_CONFIG.intensity * torchFlicker * torchPower;
     this.torchLight.position.set(
       Math.sin(time * 17.3) * 0.024 + Math.sin(time * 29.1) * 0.013,
       TORCH_CONFIG.lightOffsetY + Math.sin(time * 23.7) * 0.018,
       Math.cos(time * 15.7) * 0.024,
     );
-    updateFlameVisual(this.torchFlame, time, 1.08);
+    updateFlameVisual(this.torchFlame, time, 1.08 + this.torchTier * 0.045);
 
     const activeRooms = [...this.activeRooms]
       .map((id) => this.rooms.get(id))
@@ -505,6 +513,8 @@ export class LightingRig {
         decay: TORCH_CONFIG.decay,
         castsShadow: this.torchLight.castShadow,
         attached: this.torchAttached,
+        tier: this.torchTier,
+        power: Number((1 + this.torchTier * 0.16).toFixed(3)),
       },
       fog: false,
       bloom: false,

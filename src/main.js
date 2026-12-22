@@ -8,6 +8,7 @@ import { COMBO_STEPS, DODGE, HURT, POTION, HeroController } from './game/heroCon
 import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
 import { InteractableSystem } from './game/interactables.js';
 import { LootSystem } from './game/loot.js';
+import { ProgressionSystem } from './game/progression.js';
 import { PickupSystem } from './game/pickups.js';
 import { TrapSystem } from './game/traps.js';
 import { CameraFollow } from './render/cameraFollow.js';
@@ -221,6 +222,13 @@ const traps = new TrapSystem({
   seed: deriveSeed(game.runSeed, 'traps', game.depth),
 });
 const trapView = new TrapView({ traps, materials, scene: pipeline.scene });
+
+const progression = new ProgressionSystem({
+  heroController,
+  game,
+  lighting,
+  events: game.events,
+});
 
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
@@ -453,6 +461,7 @@ game.setTelemetryProvider(() => ({
   enemies: enemies.getInfo(),
   traps: traps.getInfo(),
   loot: loot.getInfo(),
+  progression: progression.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
@@ -551,6 +560,17 @@ game.registerAction('testClearEnemies', () => {
   return enemies.getInfo();
 });
 game.registerAction('testPointFree', ({ x, z, r = 0.42 } = {}) => collision.isFree(Number(x), Number(z), Number(r)));
+game.registerAction('buy', ({ track } = {}) => {
+  const result = progression.buy(track, { source: 'api' });
+  syncGameHero();
+  return result;
+});
+game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
+  const value = Number(gold);
+  if (!Number.isFinite(value)) throw new TypeError('gold must be finite');
+  game.gold = Math.max(0, Math.floor(value));
+  return { gold: game.gold };
+});
 game.registerAction('testSetTorchTier', ({ tier = 0 } = {}) => {
   const radius = heroController.setTorchTier(tier);
   syncGameHero();
