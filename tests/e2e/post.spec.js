@@ -53,8 +53,12 @@ test.describe('post-processing', () => {
     const diag = await openTestRoom(page);
     await page.waitForTimeout(700);
 
-    // Grain off keeps the comparison about sharpness, not film noise.
-    await page.evaluate(() => window.__game.act('testSetPost', { grain: 0 }));
+    // Isolate the WebGL post-process from the crisp HUD overlay.
+    await page.evaluate(() => {
+      document.getElementById('hud').style.visibility = 'hidden';
+      document.getElementById('sound-hint').style.visibility = 'hidden';
+      window.__game.act('testSetPost', { grain: 0 });
+    });
     await page.waitForTimeout(150);
     const blurOn = decodePng((await captureScreenshot(page, 'post-blur-on.png')).buffer);
 
@@ -77,7 +81,11 @@ test.describe('post-processing', () => {
     expect(centerOn).toBeGreaterThan(centerOff * 0.95);
     expect(centerOn).toBeLessThan(centerOff * 1.08);
 
-    const restored = await page.evaluate(() => window.__game.act('testSetPost', { blurEnabled: true, grain: 0.022 }));
+    const restored = await page.evaluate(() => {
+      document.getElementById('hud').style.visibility = '';
+      document.getElementById('sound-hint').style.visibility = '';
+      return window.__game.act('testSetPost', { blurEnabled: true, grain: 0.022 });
+    });
     expect(restored.result.blurEnabled).toBe(true);
     assertClean(diag);
   });
@@ -86,7 +94,11 @@ test.describe('post-processing', () => {
     const diag = await openTestRoom(page);
     await page.waitForTimeout(600);
 
-    await page.evaluate(() => window.__game.act('testSetPost', { grain: 0, blurEnabled: false, vignette: 0 }));
+    await page.evaluate(() => {
+      document.getElementById('hud').style.visibility = 'hidden';
+      document.getElementById('sound-hint').style.visibility = 'hidden';
+      window.__game.act('testSetPost', { grain: 0, blurEnabled: false, vignette: 0 });
+    });
     await page.waitForTimeout(150);
     const noVignette = decodePng(await page.screenshot());
 

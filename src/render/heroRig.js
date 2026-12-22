@@ -12,12 +12,13 @@ function makeMesh(geometry, material, {
   rotation = [0, 0, 0],
   scale = [1, 1, 1],
   name = '',
+  castShadow = false,
 } = {}) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.position.set(position[0], position[1], position[2]);
   mesh.rotation.set(rotation[0], rotation[1], rotation[2]);
   mesh.scale.set(scale[0], scale[1], scale[2]);
-  mesh.castShadow = true;
+  mesh.castShadow = castShadow;
   mesh.receiveShadow = true;
   if (name) mesh.name = name;
   return mesh;
@@ -109,9 +110,9 @@ export class HeroRig {
     const buildLeg = (side) => {
       const leg = new THREE.Group();
       leg.position.set(side * 0.14, 0.62, 0);
-      addLimb(leg, mat.leather, [0, 0, 0], [0, -0.28, 0], 0.09, 0.072);
+      addLimb(leg, mat.leather, [0, 0, 0], [0, -0.28, 0], 0.09, 0.072).castShadow = true;
       addSphere(leg, mat.steel, 0.075, [0, -0.28, 0.045], { scale: [1, 0.82, 0.82] });
-      addLimb(leg, mat.leatherDark, [0, -0.28, 0], [0, -0.53, 0], 0.072, 0.062);
+      addLimb(leg, mat.leatherDark, [0, -0.28, 0], [0, -0.53, 0], 0.072, 0.062).castShadow = true;
       addBox(leg, mat.leatherDark, [0.17, 0.13, 0.29], [0, -0.555, 0.055]);
       addBox(leg, mat.iron, [0.18, 0.06, 0.1], [0, -0.59, 0.175]);
       this.body.add(leg);
@@ -128,19 +129,19 @@ export class HeroRig {
     this.cloak = makeMesh(
       new THREE.CylinderGeometry(0.22, 0.34, 0.8, 7, 1, true),
       mat.cloak,
-      { position: [0, 0.74, -0.11], scale: [1, 1, 0.62], rotation: [0, Math.PI / 7, 0], name: 'HeroCloak' },
+      { position: [0, 0.74, -0.11], scale: [1, 1, 0.62], rotation: [0, Math.PI / 7, 0], name: 'HeroCloak', castShadow: true },
     );
     this.body.add(this.cloak);
 
     this.mantle = makeMesh(
       new THREE.CylinderGeometry(0.25, 0.37, 0.24, 7, 1, true),
       mat.cloak,
-      { position: [0, 1.03, -0.05], scale: [1, 1, 0.72], rotation: [0, Math.PI / 7, 0], name: 'HeroMantle' },
+      { position: [0, 1.03, -0.05], scale: [1, 1, 0.72], rotation: [0, Math.PI / 7, 0], name: 'HeroMantle', castShadow: true },
     );
     this.body.add(this.mantle);
 
     // Armoured torso with a leather belt and gold buckle.
-    addBox(this.body, mat.steel, [0.42, 0.42, 0.27], [0, 0.9, 0]);
+    addBox(this.body, mat.steel, [0.42, 0.42, 0.27], [0, 0.9, 0], { castShadow: true });
     addBox(this.body, mat.steel, [0.33, 0.2, 0.055], [0, 0.97, 0.15]);
     addBox(this.body, mat.iron, [0.28, 0.065, 0.03], [0, 0.825, 0.16]);
     addBox(this.body, mat.cloak, [0.12, 0.31, 0.028], [0, 0.76, 0.158]);
@@ -170,7 +171,7 @@ export class HeroRig {
     }
 
     // Hood shell and drooping point.
-    addSphere(this.head, mat.cloak, 0.242, [0, 0.17, -0.075], { scale: [1.02, 1.04, 0.95] });
+    addSphere(this.head, mat.cloak, 0.242, [0, 0.17, -0.075], { scale: [1.02, 1.04, 0.95], castShadow: true });
     const tip = makeMesh(new THREE.ConeGeometry(0.13, 0.3, 7), mat.cloak, {
       position: [0, 0.37, -0.15],
       rotation: [-0.5, 0, 0],
@@ -233,7 +234,7 @@ export class HeroRig {
     }));
     addSphere(this.sword, mat.gold, 0.052, [0, -0.145, 0], { scale: [1, 0.85, 1] });
     addBox(this.sword, mat.steel, [0.25, 0.055, 0.075], [0, 0.055, 0]);
-    addBox(this.sword, mat.blade, [0.074, 0.62, 0.028], [0, 0.395, 0]);
+    addBox(this.sword, mat.blade, [0.074, 0.62, 0.028], [0, 0.395, 0], { castShadow: true });
     const bladeTip = makeMesh(new THREE.ConeGeometry(0.047, 0.13, 4), mat.blade, {
       position: [0, 0.77, 0],
       rotation: [0, Math.PI / 4, 0],

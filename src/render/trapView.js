@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 function mesh(geometry, material, position = [0, 0, 0], { rotation = [0, 0, 0], castShadow = true } = {}) {
   const m = new THREE.Mesh(geometry, material);
@@ -7,6 +8,36 @@ function mesh(geometry, material, position = [0, 0, 0], { rotation = [0, 0, 0], 
   m.castShadow = castShadow;
   m.receiveShadow = true;
   return m;
+}
+
+function mergedBoxes(specs) {
+  const geometries = specs.map(({ size, position, rotation = [0, 0, 0] }) => {
+    const geometry = new THREE.BoxGeometry(size[0], size[1], size[2]);
+    const matrix = new THREE.Matrix4().compose(
+      new THREE.Vector3(position[0], position[1], position[2]),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rotation[0], rotation[1], rotation[2])),
+      new THREE.Vector3(1, 1, 1),
+    );
+    geometry.applyMatrix4(matrix);
+    return geometry;
+  });
+  const merged = mergeGeometries(geometries, false);
+  for (const geometry of geometries) geometry.dispose();
+  return merged;
+}
+
+function buildSpikeClusterGeometry() {
+  const geometries = [];
+  for (const x of [-0.36, 0, 0.36]) {
+    for (const z of [-0.36, 0, 0.36]) {
+      const geometry = new THREE.ConeGeometry(0.075, 0.46, 5);
+      geometry.translate(x, 0.23, z);
+      geometries.push(geometry);
+    }
+  }
+  const merged = mergeGeometries(geometries, false);
+  for (const geometry of geometries) geometry.dispose();
+  return merged;
 }
 
 /**
@@ -29,6 +60,7 @@ export class TrapView {
       wood: materials.get('wood'),
     };
 
+    this.spikeClusterGeometry = buildSpikeClusterGeometry();
     for (const trap of traps?.traps ?? []) {
       if (trap.kind === 'spikes') this.views.push(this.#buildSpikes(trap, mat));
       else this.views.push(this.#buildBlade(trap, mat));
@@ -45,14 +77,10 @@ export class TrapView {
     root.add(mesh(new THREE.BoxGeometry(1.32, 0.07, 1.32), mat.stoneDark, [0, 0.035, 0], { castShadow: false }));
     root.add(mesh(new THREE.BoxGeometry(1.1, 0.03, 1.1), mat.stoneLight, [0, 0.075, 0], { castShadow: false }));
 
-    const spikes = new THREE.Group();
+    const spikes = new THREE.Mesh(this.spikeClusterGeometry, mat.blade);
     spikes.position.y = 0.07;
-    const spikeGeometry = new THREE.ConeGeometry(0.075, 0.46, 5);
-    for (const x of [-0.36, 0, 0.36]) {
-      for (const z of [-0.36, 0, 0.36]) {
-        spikes.add(mesh(spikeGeometry, mat.blade, [x, 0.23, z]));
-      }
-    }
+    spikes.castShadow = true;
+    spikes.receiveShadow = true;
     root.add(spikes);
 
     const ringMaterial = new THREE.MeshBasicMaterial({
@@ -86,9 +114,11 @@ export class TrapView {
     const arm = new THREE.Group();
     arm.position.y = 0.42;
     arm.add(mesh(new THREE.BoxGeometry(0.1, 0.1, 1.28), mat.wood, [0, 0, 0.62]));
-    arm.add(mesh(new THREE.BoxGeometry(0.18, 0.12, 0.26), mat.iron, [0, 0, -0.2]));
+    arm.add(mesh(mergedBoxes([
+      { size: [0.18, 0.12, 0.26], position: [0, 0, -0.2] },
+      { size: [0.16, 0.14, 0.2], position: [0, 0.02, 1.02] },
+    ]), mat.iron, [0, 0, 0]));
     arm.add(mesh(new THREE.BoxGeometry(0.08, 0.5, 0.72), mat.blade, [0, 0.2, 1.25]));
-    arm.add(mesh(new THREE.BoxGeometry(0.16, 0.14, 0.2), mat.iron, [0, 0.02, 1.02]));
     root.add(arm);
 
     this.group.add(root);
@@ -97,6 +127,8 @@ export class TrapView {
 
   dispose() {
     if (this.group.parent) this.group.parent.remove(this.group);
+    this.spikeClusterGeometry?.dispose();
+    this.spikeClusterGeometry = null;
     this.views = [];
   }
 

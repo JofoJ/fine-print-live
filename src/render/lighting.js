@@ -124,6 +124,7 @@ export class LightingRig {
     this.pointScale = 34;
     this.torchTier = 0;
     this.depthMood = { darker: 0, colder: 0 };
+    this.adaptiveLevel = 0;
 
     this.hemi = new THREE.HemisphereLight(AMBIENT_CONFIG.sky, AMBIENT_CONFIG.ground, AMBIENT_CONFIG.intensity);
     this.hemi.name = 'ColdHemisphere';
@@ -377,11 +378,36 @@ export class LightingRig {
   #applyRoomVisibility(room) {
     const active = room.active;
     room.group.visible = active;
-    for (const flame of room.flames) {
-      flame.light.visible = active;
-      flame.visual.group.visible = active;
+    const primary = room.id === this.activeRoom;
+    const level = this.adaptiveLevel;
+    let maxFlames = room.flames.length;
+    if (active && level === 1) maxFlames = primary ? room.flames.length : Math.min(1, room.flames.length);
+    else if (active && level >= 2) maxFlames = primary ? Math.min(2, room.flames.length) : 0;
+    for (let i = 0; i < room.flames.length; i += 1) {
+      const flame = room.flames[i];
+      const visible = active && i < maxFlames;
+      flame.light.visible = visible;
+      flame.visual.group.visible = visible;
     }
-    for (const cold of room.coldLights) cold.light.visible = active;
+    const showCold = active && (level === 0 || primary);
+    for (const cold of room.coldLights) cold.light.visible = showCold;
+  }
+
+  /** Adaptive quality: keep the active room lit, trim extra lights if slow. */
+  setAdaptiveLevel(level) {
+    const next = Math.max(0, Math.min(2, Math.floor(Number(level) || 0)));
+    if (next === this.adaptiveLevel) return this.getInfo();
+    this.adaptiveLevel = next;
+    const mapSize = next >= 2 ? 256 : TORCH_CONFIG.shadowMapSize;
+    if (this.torchLight.shadow.mapSize.x !== mapSize) {
+      this.torchLight.shadow.mapSize.set(mapSize, mapSize);
+      if (this.torchLight.shadow.map) {
+        this.torchLight.shadow.map.dispose();
+        this.torchLight.shadow.map = null;
+      }
+    }
+    for (const room of this.rooms.values()) this.#applyRoomVisibility(room);
+    return this.getInfo();
   }
 
   setActiveRoom(roomId) {
@@ -429,6 +455,7 @@ export class LightingRig {
   #updateEmbers(room, dt, startIndex = 0) {
     let index = startIndex;
     for (const flame of room.flames) {
+      if (!flame.light.visible) continue;
       for (const ember of flame.embers) {
         ember.life -= dt;
         if (ember.life <= 0) this.#respawnEmber(flame, ember);
@@ -499,6 +526,7 @@ export class LightingRig {
       let emberIndex = 0;
       for (const room of activeRooms) {
         for (const flame of room.flames) {
+          if (!flame.light.visible) continue;
           const f = flicker(time, flame.phase);
           flame.light.intensity = flame.baseIntensity * (0.86 + 0.2 * f);
           flame.light.position.x = flame.slot.x + Math.sin(time * 12.9 + flame.phase) * 0.035;
@@ -507,6 +535,7 @@ export class LightingRig {
           updateFlameVisual(flame.visual, time, 1);
         }
         for (const cold of room.coldLights) {
+          if (!cold.light.visible) continue;
           cold.light.intensity = cold.baseIntensity
             * (0.86 + 0.12 * Math.sin(time * 1.7 + cold.phase) + 0.05 * Math.sin(time * 5.3 + cold.phase * 2));
         }
@@ -523,10 +552,19 @@ export class LightingRig {
     const activeRooms = [...this.activeRooms]
       .map((id) => this.rooms.get(id))
       .filter(Boolean);
-    const flameLights = activeRooms.reduce((total, room) => total + room.flames.length, 0);
-    const coldLights = activeRooms.reduce((total, room) => total + room.coldLights.length, 0);
+    const flameLights = activeRooms.reduce(
+      (total, room) => total + room.flames.filter((flame) => flame.light.visible).length,
+      0,
+    );
+    const coldLights = activeRooms.reduce(
+      (total, room) => total + room.coldLights.filter((cold) => cold.light.visible).length,
+      0,
+    );
     const embers = activeRooms.reduce(
-      (total, room) => total + room.flames.reduce((sum, flame) => sum + flame.embers.length, 0),
+      (total, room) => total + room.flames.reduce(
+        (sum, flame) => sum + (flame.light.visible ? flame.embers.length : 0),
+        0,
+      ),
       0,
     );
     const torch = this.getTorchPosition();
@@ -542,7 +580,8 @@ export class LightingRig {
       flameTint: primaryRoom?.flameTint ?? null,
       coldKinds: activeRooms.flatMap((room) => room.coldLights.map((cold) => cold.kind)),
       shadowCasters: 1,
-      shadowMapSize: TORCH_CONFIG.shadowMapSize,
+      shadowMapSize: this.torchLight.shadow.mapSize.x,
+      adaptiveLevel: this.adaptiveLevel,
       embers,
       dust: DUST_COUNT,
       ambient: {

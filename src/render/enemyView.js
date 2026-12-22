@@ -335,7 +335,7 @@ export class EnemyView {
     swordGroup.position.set(0.36, 0.82, 0.28);
     swordGroup.rotation.x = 0.55;
     const swordMesh = new THREE.Mesh(template.sword, template.materials.blade);
-    swordMesh.castShadow = true;
+    swordMesh.castShadow = false;
     swordMesh.receiveShadow = true;
     swordGroup.add(swordMesh);
     bodyGroup.add(swordGroup);
@@ -733,7 +733,7 @@ export class EnemyView {
     weaponGroup.position.set(0.66, 0.88, 0.3);
     weaponGroup.rotation.x = 0.35;
     const weaponMesh = new THREE.Mesh(template.weapon, template.materials.weapon);
-    weaponMesh.castShadow = true;
+    weaponMesh.castShadow = false;
     weaponMesh.receiveShadow = true;
     weaponGroup.add(weaponMesh);
     bodyGroup.add(weaponGroup);

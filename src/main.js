@@ -129,6 +129,15 @@ let floor = null;
 let interactableView = null;
 let trapView = null;
 
+const perf = {
+  frames: 0,
+  avgFrameMs: 0,
+  maxFrameMs: 0,
+  lowFpsTime: 0,
+  adaptiveLevel: 0,
+  budget: { drawCalls: 240, triangles: 120000 },
+};
+
 const heroDemo = {
   override: false,
   action: 'idle',
@@ -736,6 +745,15 @@ game.setTelemetryProvider(() => ({
   input: input.getInfo(),
   hud: hud.getInfo(),
   audio: audio.getInfo(),
+  perf: {
+    frames: perf.frames,
+    avgFrameMs: Number(perf.avgFrameMs.toFixed(2)),
+    fps: perf.avgFrameMs > 0 ? Number((1000 / perf.avgFrameMs).toFixed(1)) : 0,
+    maxFrameMs: Number(perf.maxFrameMs.toFixed(2)),
+    adaptiveLevel: perf.adaptiveLevel,
+    lowFpsTime: Number(perf.lowFpsTime.toFixed(3)),
+    budget: { ...perf.budget },
+  },
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
@@ -1105,6 +1123,24 @@ function frame(now) {
   lastTime = now;
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
   const seconds = now / 1000;
+
+  // Real frame-time monitor with a conservative adaptive fallback. Tests and
+  // short interactions stay on the full-quality path; sustained slow frames on
+  // a weak/software GPU trim non-primary lights and shadow resolution while
+  // keeping the half-resolution target, sharp hero band, and dither intact.
+  const frameMs = Math.min(250, Math.max(0, deltaSeconds * 1000));
+  perf.frames += 1;
+  perf.avgFrameMs = perf.frames === 1 ? frameMs : perf.avgFrameMs * 0.92 + frameMs * 0.08;
+  perf.maxFrameMs = Math.max(perf.maxFrameMs * 0.998, frameMs);
+  if (perf.frames > 20 && floor && !floor.fixture) {
+    if (perf.avgFrameMs > 22) perf.lowFpsTime += deltaSeconds;
+    else perf.lowFpsTime = Math.max(0, perf.lowFpsTime - deltaSeconds);
+    if (perf.lowFpsTime >= 0.9 && perf.adaptiveLevel < 2) {
+      perf.adaptiveLevel += 1;
+      perf.lowFpsTime = 0;
+      lighting.setAdaptiveLevel(perf.adaptiveLevel);
+    }
+  }
 
   accumulator.advance(deltaSeconds, () => game.step());
   interactableView?.sync();
