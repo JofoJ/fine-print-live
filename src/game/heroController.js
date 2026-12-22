@@ -10,28 +10,89 @@ export const HERO_MOVE = Object.freeze({
   minMoveInput: 0.02,
 });
 
+export const COMBO_STEPS = Object.freeze([
+  {
+    name: 'slash',
+    damage: 1,
+    windup: 0.09,
+    active: 0.11,
+    recovery: 0.17,
+    range: 1.55,
+    arcHalf: Math.PI * 0.38,
+    knockback: 2.2,
+    hitPause: 0.045,
+    shake: 0.18,
+    lunge: 0.32,
+  },
+  {
+    name: 'backhand',
+    damage: 1,
+    windup: 0.08,
+    active: 0.11,
+    recovery: 0.19,
+    range: 1.55,
+    arcHalf: Math.PI * 0.42,
+    knockback: 2.3,
+    hitPause: 0.05,
+    shake: 0.2,
+    lunge: 0.32,
+  },
+  {
+    name: 'finisher',
+    damage: 2,
+    windup: 0.11,
+    active: 0.14,
+    recovery: 0.28,
+    range: 1.75,
+    arcHalf: Math.PI * 0.5,
+    knockback: 4.2,
+    hitPause: 0.085,
+    shake: 0.34,
+    lunge: 0.48,
+  },
+]);
+
+export const DODGE = Object.freeze({
+  duration: 0.36,
+  speed: 7.6,
+  iframeStart: 0.03,
+  iframeEnd: 0.27,
+  cooldown: 0.55,
+  endSpeed: 1.1,
+});
+
+export const HURT = Object.freeze({
+  invuln: 0.7,
+  flinch: 0.26,
+  knockback: 2.6,
+});
+
 function approachAngle(current, target, response, dt) {
   const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
   return current + difference * (1 - Math.exp(-response * dt));
 }
 
 /**
- * Intent-driven kinematic hero body on the XZ plane. Handles acceleration,
- * collision sliding, facing, gait phase, footstep events, and drives the hero
- * rig's walk/idle animation. Combat actions will layer on top of this in T17.
+ * Intent-driven hero body: movement, collision sliding, facing, gait, sword
+ * combo, dodge roll with i-frames, hit flinch, knockback, and the shared hit
+ * application path. Enemies will reuse the same combat rules via CombatSystem.
  */
 export class HeroController {
   constructor({
     rig,
     collision,
+    combat = null,
     events = null,
     x = 0,
     z = 0,
     facing = 0.22,
+    hp = 4,
+    maxHp = 4,
     stats = HERO_MOVE,
   }) {
     this.rig = rig;
     this.collision = collision;
+    this.combat = combat;
     this.events = events;
     this.stats = { ...stats };
     this.radius = this.stats.radius;
@@ -51,6 +112,18 @@ export class HeroController {
     this.lastContacts = 0;
     this.lastDt = 0;
 
+    this.hp = hp;
+    this.maxHp = maxHp;
+    this.dead = false;
+    this.attack = null;
+    this.dodge = null;
+    this.dodgeCooldown = 0;
+    this.comboStep = 0;
+    this.comboResetTimer = 0;
+    this.hurtInvuln = 0;
+    this.flinchTime = 0;
+    this.flinchDuration = HURT.flinch;
+
     this.setPosition(x, z, facing);
   }
 
@@ -63,10 +136,294 @@ export class HeroController {
     this.vz = 0;
     this.facing = facing;
     this.lastSpeed = 0;
-    this.action = 'idle';
+    this.attack = null;
+    this.dodge = null;
+    this.flinchTime = 0;
+    this.hurtInvuln = 0;
+    this.comboResetTimer = 0;
+    this.action = this.dead ? 'dead' : 'idle';
     this.rig.group.position.set(this.x, 0, this.z);
     this.rig.update(0, 0, { speed: 0, action: 'idle', facing: this.facing });
     return this.getInfo();
+  }
+
+  isInvulnerable() {
+    if (this.dead) return false;
+    if (this.hurtInvuln > 0) return true;
+    if (this.dodge) {
+      return this.dodge.time >= DODGE.iframeStart && this.dodge.time <= DODGE.iframeEnd;
+    }
+    return false;
+  }
+
+  /**
+   * Damage the hero from a world position. Respects dodge i-frames and the
+   * post-hit invulnerability window; returns true when damage was applied.
+   */
+  takeDamage(amount, sourceX = this.x, sourceZ = this.z - 1, {
+    knockback = HURT.knockback,
+    hitPause = 0.06,
+    shake = 0.24,
+  } = {}) {
+    const damage = Math.max(0, Number(amount) || 0);
+    if (this.dead || damage <= 0 || this.isInvulnerable()) return false;
+
+    this.hp = Math.max(0, this.hp - damage);
+    this.hurtInvuln = HURT.invuln;
+    this.flinchTime = HURT.flinch;
+    this.flinchDuration = HURT.flinch;
+    this.attack = null;
+    this.dodge = null;
+    this.comboResetTimer = 0;
+
+    let dx = this.x - sourceX;
+    let dz = this.z - sourceZ;
+    const length = Math.hypot(dx, dz);
+    if (length < 1e-6) {
+      dx = Math.sin(this.facing + Math.PI);
+      dz = Math.cos(this.facing + Math.PI);
+    } else {
+      dx /= length;
+      dz /= length;
+    }
+    this.vx = dx * knockback;
+    this.vz = dz * knockback;
+    this.lastSpeed = 0;
+    this.combat?.triggerPauseAndShake(hitPause, shake);
+    this.events?.emit('heroHit', {
+      damage,
+      hp: this.hp,
+      x: this.x,
+      z: this.z,
+      dirX: dx,
+      dirZ: dz,
+    });
+
+    if (this.hp <= 0) {
+      this.dead = true;
+      this.action = 'dead';
+      this.vx = 0;
+      this.vz = 0;
+      this.events?.emit('heroDied', { x: this.x, z: this.z });
+    } else {
+      this.action = 'flinch';
+    }
+    return true;
+  }
+
+  #startAttack(stepIndex, time) {
+    const definition = COMBO_STEPS[stepIndex];
+    this.attack = {
+      step: stepIndex,
+      time: 0,
+      hitDone: false,
+      queued: false,
+      facing: this.facing,
+      lungeRemaining: definition.lunge,
+    };
+    this.comboStep = stepIndex;
+    this.comboResetTimer = 0;
+    this.dodge = null;
+    this.vx = 0;
+    this.vz = 0;
+    this.lastSpeed = 0;
+    this.action = 'attack';
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(0, time, {
+      speed: 0,
+      action: 'attack',
+      attackIndex: stepIndex,
+      attackProgress: 0,
+      facing: this.facing,
+    });
+  }
+
+  #updateAttack(step, time, intent) {
+    const attack = this.attack;
+    const definition = COMBO_STEPS[attack.step];
+    const activeStart = definition.windup;
+    const activeEnd = definition.windup + definition.active;
+    const total = activeEnd + definition.recovery;
+
+    attack.time += step;
+    if (intent?.attackPressed) attack.queued = true;
+
+    // A dodge may cancel attack recovery, never the active swing.
+    if (intent?.dodgePressed && this.dodgeCooldown <= 0 && attack.time >= activeEnd) {
+      const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
+      const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
+      this.attack = null;
+      this.#startDodge(move, moving, time);
+      return;
+    }
+
+    // Small forward step during wind-up and active frames.
+    if (attack.time <= activeEnd + 1e-9 && attack.lungeRemaining > 0) {
+      const lungeSpeed = definition.lunge / (definition.windup + definition.active);
+      const distance = Math.min(attack.lungeRemaining, lungeSpeed * step);
+      const fx = Math.sin(attack.facing);
+      const fz = Math.cos(attack.facing);
+      const resolved = this.collision.resolveCircle(
+        this.x + fx * distance,
+        this.z + fz * distance,
+        this.radius,
+      );
+      this.x = resolved.x;
+      this.z = resolved.z;
+      this.lastContacts = resolved.contacts.length;
+      attack.lungeRemaining = Math.max(0, attack.lungeRemaining - distance);
+    }
+
+    if (!attack.hitDone && attack.time >= activeStart) {
+      attack.hitDone = true;
+      this.combat?.applySwing({
+        x: this.x,
+        z: this.z,
+        facing: attack.facing,
+        range: definition.range,
+        arcHalf: definition.arcHalf,
+        damage: definition.damage,
+        knockback: definition.knockback,
+        hitPause: definition.hitPause,
+        shake: definition.shake,
+        comboStep: attack.step,
+        heavy: attack.step === 2,
+        source: 'hero',
+      });
+    }
+
+    this.facing = attack.facing;
+    this.vx = 0;
+    this.vz = 0;
+    this.lastSpeed = 0;
+    this.action = 'attack';
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(step, time, {
+      speed: 0,
+      action: 'attack',
+      attackIndex: attack.step,
+      attackProgress: Math.min(1, attack.time / total),
+      facing: this.facing,
+    });
+
+    if (attack.time >= total) {
+      if (attack.queued) {
+        const nextStep = (attack.step + 1) % COMBO_STEPS.length;
+        this.attack = null;
+        this.#startAttack(nextStep, time);
+      } else {
+        this.attack = null;
+        this.comboResetTimer = 0.3;
+        this.action = 'idle';
+        this.rig.update(0, time, { speed: 0, action: 'idle', facing: this.facing });
+      }
+    }
+  }
+
+  #startDodge(move, moving, time) {
+    let dx;
+    let dz;
+    if (moving) {
+      dx = move.x;
+      dz = move.z;
+    } else {
+      dx = Math.sin(this.facing);
+      dz = Math.cos(this.facing);
+    }
+    const length = Math.hypot(dx, dz) || 1;
+    dx /= length;
+    dz /= length;
+    this.facing = Math.atan2(dx, dz);
+    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz };
+    this.dodgeCooldown = DODGE.cooldown;
+    this.attack = null;
+    this.comboResetTimer = 0;
+    this.action = 'dodge';
+    this.lastSpeed = 0;
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(0, time, {
+      speed: 0,
+      action: 'roll',
+      actionTime: 0,
+      rollDuration: DODGE.duration,
+      facing: this.facing,
+    });
+  }
+
+  #updateDodge(step, time) {
+    const dodge = this.dodge;
+    dodge.time += step;
+    const progress = Math.min(1, dodge.time / dodge.duration);
+    const speed = DODGE.speed * (1 - 0.35 * progress);
+    this.vx = dodge.dirX * speed;
+    this.vz = dodge.dirZ * speed;
+
+    const resolved = this.collision.resolveCircle(
+      this.x + this.vx * step,
+      this.z + this.vz * step,
+      this.radius,
+    );
+    this.x = resolved.x;
+    this.z = resolved.z;
+    this.lastContacts = resolved.contacts.length;
+    for (const contact of resolved.contacts) {
+      const into = this.vx * contact.nx + this.vz * contact.nz;
+      if (into < 0) {
+        this.vx -= into * contact.nx;
+        this.vz -= into * contact.nz;
+      }
+    }
+
+    this.lastSpeed = Math.hypot(this.vx, this.vz);
+    this.facing = Math.atan2(dodge.dirX, dodge.dirZ);
+    this.action = 'dodge';
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(step, time, {
+      speed: 0,
+      action: 'roll',
+      actionTime: Math.min(dodge.time, dodge.duration),
+      rollDuration: dodge.duration,
+      facing: this.facing,
+    });
+
+    if (dodge.time >= dodge.duration) {
+      this.dodge = null;
+      this.vx = dodge.dirX * DODGE.endSpeed;
+      this.vz = dodge.dirZ * DODGE.endSpeed;
+      this.action = 'idle';
+    }
+  }
+
+  #updateFlinch(step, time) {
+    this.flinchTime = Math.max(0, this.flinchTime - step);
+    const resolved = this.collision.resolveCircle(
+      this.x + this.vx * step,
+      this.z + this.vz * step,
+      this.radius,
+    );
+    this.x = resolved.x;
+    this.z = resolved.z;
+    this.lastContacts = resolved.contacts.length;
+    for (const contact of resolved.contacts) {
+      const into = this.vx * contact.nx + this.vz * contact.nz;
+      if (into < 0) {
+        this.vx -= into * contact.nx;
+        this.vz -= into * contact.nz;
+      }
+    }
+    const damp = Math.exp(-7 * step);
+    this.vx *= damp;
+    this.vz *= damp;
+    this.lastSpeed = Math.hypot(this.vx, this.vz);
+    this.action = 'flinch';
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(step, time, {
+      speed: 0,
+      action: 'flinch',
+      actionTime: this.flinchDuration - this.flinchTime,
+      flinchDuration: this.flinchDuration,
+      facing: this.facing,
+    });
   }
 
   update(dt, time, intent = {}) {
@@ -74,8 +431,51 @@ export class HeroController {
     this.lastDt = step;
     if (step <= 0) return this.getInfo();
 
+    this.dodgeCooldown = Math.max(0, this.dodgeCooldown - step);
+    this.hurtInvuln = Math.max(0, this.hurtInvuln - step);
+    if (!this.attack && this.comboResetTimer > 0) {
+      this.comboResetTimer = Math.max(0, this.comboResetTimer - step);
+    }
+
+    if (this.dead) {
+      this.vx = 0;
+      this.vz = 0;
+      this.lastSpeed = 0;
+      this.action = 'dead';
+      return this.getInfo();
+    }
+
+    if (this.flinchTime > 0) {
+      this.#updateFlinch(step, time);
+      return this.getInfo();
+    }
+
+    if (this.dodge) {
+      this.#updateDodge(step, time);
+      return this.getInfo();
+    }
+
+    if (this.attack) {
+      this.#updateAttack(step, time, intent);
+      return this.getInfo();
+    }
+
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
     const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
+
+    // Combat actions take priority over movement.
+    if (intent?.dodgePressed && this.dodgeCooldown <= 0) {
+      this.#startDodge(move, moving, time);
+      return this.getInfo();
+    }
+    if (intent?.attackPressed) {
+      if (moving) this.facing = Math.atan2(move.x, move.z);
+      const stepIndex = this.comboResetTimer > 0
+        ? (this.comboStep + 1) % COMBO_STEPS.length
+        : 0;
+      this.#startAttack(stepIndex, time);
+      return this.getInfo();
+    }
 
     // Accelerate toward the desired velocity, or brake to a stop.
     const targetVx = move.x * this.maxSpeed;
@@ -106,7 +506,6 @@ export class HeroController {
     this.z = resolved.z;
     this.lastContacts = resolved.contacts.length;
 
-    // Remove velocity going into a wall/prop so the remaining component slides.
     for (const contact of resolved.contacts) {
       const into = this.vx * contact.nx + this.vz * contact.nz;
       if (into < 0) {
@@ -160,6 +559,10 @@ export class HeroController {
   }
 
   getInfo() {
+    const attackDefinition = this.attack ? COMBO_STEPS[this.attack.step] : null;
+    const attackTotal = attackDefinition
+      ? attackDefinition.windup + attackDefinition.active + attackDefinition.recovery
+      : 0;
     return {
       x: this.x,
       z: this.z,
@@ -177,6 +580,33 @@ export class HeroController {
       contacts: this.lastContacts,
       move: { ...this.lastMove },
       bounds: this.collision.bounds ? { ...this.collision.bounds } : null,
+      hp: this.hp,
+      maxHp: this.maxHp,
+      dead: this.dead,
+      invulnerable: this.isInvulnerable(),
+      dodgeCooldown: Number(this.dodgeCooldown.toFixed(4)),
+      comboStep: this.comboStep,
+      comboResetTimer: Number(this.comboResetTimer.toFixed(4)),
+      hurtInvuln: Number(this.hurtInvuln.toFixed(4)),
+      flinchTime: Number(this.flinchTime.toFixed(4)),
+      attack: this.attack ? {
+        step: this.attack.step,
+        name: attackDefinition.name,
+        time: Number(this.attack.time.toFixed(4)),
+        progress: Number(Math.min(1, this.attack.time / attackTotal).toFixed(4)),
+        phase: this.attack.time < attackDefinition.windup
+          ? 'windup'
+          : this.attack.time < attackDefinition.windup + attackDefinition.active
+            ? 'active'
+            : 'recovery',
+        hitDone: this.attack.hitDone,
+        queued: this.attack.queued,
+      } : null,
+      dodge: this.dodge ? {
+        time: Number(this.dodge.time.toFixed(4)),
+        duration: this.dodge.duration,
+        progress: Number(Math.min(1, this.dodge.time / this.dodge.duration).toFixed(4)),
+      } : null,
     };
   }
 }

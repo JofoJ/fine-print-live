@@ -299,6 +299,56 @@ export class HeroRig {
     this.cloak.rotation.set(0, Math.PI / 7, 0);
     this.mantle.rotation.set(0, Math.PI / 7, 0);
 
+    if (action === 'attack') {
+      const index = Math.max(0, Math.min(2, Math.round(anim.attackIndex ?? 0)));
+      const p = clamp01(anim.attackProgress ?? 0);
+      const ease = (t) => t * t * (3 - 2 * t);
+      const w = ease(Math.min(1, p / 0.3));
+      const s = ease(clamp01((p - 0.3) / 0.28));
+      const r = ease(clamp01((p - 0.58) / 0.42));
+      let armX;
+      let swordX;
+      let armZ;
+      let yaw;
+      let lean;
+
+      if (index === 0) {
+        // Diagonal cut from high right to low left.
+        armX = -1.15 * w + 2.1 * s - 0.95 * r;
+        swordX = 2.15 - 0.55 * w + 1.05 * s - 0.5 * r;
+        armZ = -0.25 * w + 0.55 * s - 0.3 * r;
+        yaw = 0.28 * w - 0.52 * s + 0.24 * r;
+        lean = 0.06 * s;
+      } else if (index === 1) {
+        // Backhand return cut.
+        armX = -0.75 * w + 1.55 * s - 0.8 * r;
+        swordX = 2.3 - 0.8 * w + 1.25 * s - 0.45 * r;
+        armZ = 0.45 * w - 0.95 * s + 0.5 * r;
+        yaw = -0.3 * w + 0.6 * s - 0.3 * r;
+        lean = 0.05 * s;
+      } else {
+        // Heavy overhead finisher.
+        armX = -2.25 * w + 3.15 * s - 0.9 * r;
+        swordX = 1.55 - 0.45 * w + 1.3 * s - 0.85 * r;
+        armZ = -0.1 * w + 0.25 * s - 0.15 * r;
+        yaw = 0.18 * w - 0.36 * s + 0.18 * r;
+        lean = 0.16 * s - 0.04 * r;
+      }
+
+      this.swordArm.rotation.x = armX;
+      this.swordArm.rotation.z = armZ;
+      this.sword.rotation.x = swordX;
+      this.body.rotation.y = yaw * 0.7;
+      this.body.rotation.x = lean;
+      this.body.position.y = -0.62 - 0.02 * s;
+      this.torchArm.rotation.z = -0.12 * s + 0.06 * w;
+      this.torchArm.rotation.x = -0.08 * w + 0.1 * s;
+      this.leftLeg.rotation.x = 0.22 * w - 0.32 * s;
+      this.rightLeg.rotation.x = -0.16 * w + 0.24 * s;
+      this.cloak.rotation.x = -0.05 - 0.1 * s;
+      return;
+    }
+
     if (action === 'roll') {
       const duration = anim.rollDuration ?? 0.4;
       const progress = clamp01((anim.actionTime ?? 0) / duration);

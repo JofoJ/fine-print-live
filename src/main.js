@@ -2,10 +2,12 @@ import * as THREE from 'three';
 import { normalizeMove } from './core/intent.js';
 import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
+import { CombatSystem } from './game/combat.js';
 import { Game } from './game/game.js';
 import { HeroController } from './game/heroController.js';
 import { InteractableSystem } from './game/interactables.js';
 import { CameraFollow } from './render/cameraFollow.js';
+import { CombatView } from './render/combatView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { HeroRig } from './render/heroRig.js';
 import { InteractableView } from './render/interactableView.js';
@@ -134,9 +136,13 @@ if (dungeon) {
   }
 }
 
+const combat = new CombatSystem({ events: game.events, game, collision });
+const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
+
 const heroController = new HeroController({
   rig: heroRig,
   collision,
+  combat,
   events: game.events,
   x: startPosition.x,
   z: startPosition.z,
@@ -182,14 +188,26 @@ function syncGameHero() {
   game.hero.vz = heroController.vz;
   game.hero.facing = heroController.facing;
   game.hero.action = heroController.action;
+  game.hero.hp = heroController.hp;
+  game.hero.maxHp = heroController.maxHp;
 }
 
 syncGameHero();
 
 game.addSystem((dt, time) => {
-  if (heroDemo.override) return;
+  if (heroDemo.override) {
+    game.intent.attackPressed = false;
+    game.intent.dodgePressed = false;
+    return;
+  }
   heroController.update(dt, time, game.intent);
   syncGameHero();
+  game.intent.attackPressed = false;
+  game.intent.dodgePressed = false;
+});
+
+game.addSystem((dt, time) => {
+  combat.update(dt, time);
 });
 
 game.addSystem((dt) => {
@@ -344,6 +362,7 @@ game.setTelemetryProvider(() => ({
   navigation: navGrid.getInfo(),
   world: worldTelemetry(),
   interactables: interactables.getInfo(),
+  combat: combat.getInfo(),
 }));
 
 function clearIntentMovement() {
@@ -369,6 +388,36 @@ game.registerAction('releaseMove', () => {
 game.registerAction('interact', () => {
   game.intent.interactPressed = true;
   return { interactPressed: true };
+});
+game.registerAction('attack', () => {
+  heroDemo.override = false;
+  game.intent.attackPressed = true;
+  return { attackPressed: true };
+});
+game.registerAction('dodge', () => {
+  heroDemo.override = false;
+  game.intent.dodgePressed = true;
+  return { dodgePressed: true };
+});
+game.registerAction('testSpawnDummy', ({ x = 0, z = 0, hp = 6 } = {}) => combat.spawnDummy({ x, z, hp }));
+game.registerAction('testClearDummies', () => {
+  combat.clearDummies();
+  return { targetCount: combat.targets.size };
+});
+game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
+  const applied = heroController.takeDamage(
+    Number(amount),
+    Number.isFinite(Number(fromX)) ? Number(fromX) : heroController.x,
+    Number.isFinite(Number(fromZ)) ? Number(fromZ) : heroController.z - 1,
+  );
+  syncGameHero();
+  return {
+    applied,
+    hp: heroController.hp,
+    maxHp: heroController.maxHp,
+    dead: heroController.dead,
+    invulnerable: heroController.isInvulnerable(),
+  };
 });
 game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
   game.hasKey = Boolean(hasKey);
@@ -537,6 +586,7 @@ function frame(now) {
 
   accumulator.advance(deltaSeconds, () => game.step());
   interactableView.sync();
+  combatView.sync();
 
   // Test/demo pose override for model screenshots. Normal movement and pose
   // are driven by the fixed-step HeroController system above.
@@ -574,6 +624,10 @@ function frame(now) {
   const lookZ = heroDemo.override ? heroDemo.moveZ : game.intent.moveZ;
   cameraFollow.update(dt, heroRig.group.position.x, heroRig.group.position.z, lookX, lookZ);
   pipeline.setFocusScreenY(heroScreenInfo().y);
+  const shake = combat.getShakeOffset(seconds);
+  pipeline.camera.position.x += shake.x;
+  pipeline.camera.position.y += shake.y;
+  combat.decayShake(dt);
 
   lighting.update(seconds, dt);
   pipeline.render(seconds);

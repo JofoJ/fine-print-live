@@ -39,7 +39,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T16 — Doors, chests, stairs, shrine interactions
 
 ### M3 — Combat and feel
-- [ ] T17 — Combat core: combo, dodge, damage, hit-stop
+- [x] T17 — Combat core: combo, dodge, damage, hit-stop
 - [ ] T18 — Combat VFX, debris, coins, pickups
 
 ### M4 — Enemies, traps, bosses

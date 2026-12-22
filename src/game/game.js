@@ -54,6 +54,7 @@ export class Game {
     this.lastToast = null;
     this.audioEnabled = false;
     this.hasKey = false;
+    this.hitPause = 0;
     this.telemetryProvider = null;
 
     this.#registerCoreActions();
@@ -101,10 +102,24 @@ export class Game {
     }
   }
 
+  /** Freeze simulation systems briefly to sell impact (hit-stop). */
+  triggerHitPause(seconds) {
+    const value = Number(seconds);
+    if (Number.isFinite(value) && value > 0) {
+      this.hitPause = Math.max(this.hitPause, value);
+    }
+    return this.hitPause;
+  }
+
   /** One fixed simulation step. */
   step() {
     this.tick += 1;
     this.time = this.tick / 60;
+    if (this.hitPause > 0) {
+      this.hitPause = Math.max(0, this.hitPause - FIXED_STEP);
+      this.events.emit('tick', { tick: this.tick, time: this.time, paused: true });
+      return;
+    }
     for (const system of this.systems) system(FIXED_STEP, this.time, this);
     this.events.emit('tick', { tick: this.tick, time: this.time });
   }
@@ -131,6 +146,7 @@ export class Game {
       deathCard: this.deathCard ? { ...this.deathCard } : null,
       lastToast: this.lastToast,
       hasKey: this.hasKey,
+      hitPause: Number(this.hitPause.toFixed(4)),
       audioEnabled: this.audioEnabled,
       time: Number(this.time.toFixed(6)),
       tick: this.tick,
