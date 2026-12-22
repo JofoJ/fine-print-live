@@ -67,7 +67,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T36 — Attract hardening and soak
 
 ### M7 — HUD, text, audio
-- [ ] T37 — Pixel font, HUD, boss bar, toasts, title, death card, sound hint
+- [x] T37 — Pixel font, HUD, boss bar, toasts, title, death card, sound hint
 - [ ] T38 — Web Audio synth, loops, one-shots, event hookup
 - [ ] T39 — UI and audio polish
 

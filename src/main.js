@@ -23,6 +23,7 @@ import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
+import { Hud } from './render/hud.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
@@ -150,6 +151,7 @@ const ai = new AIController({
   seed: deriveSeed(game.runSeed, 'ai'),
 });
 const input = new InputController({ game, ai });
+const hud = new Hud({ canvas: hudCanvas, game });
 
 function syncGameHero() {
   game.hero.x = heroController.x;
@@ -725,6 +727,7 @@ game.setTelemetryProvider(() => ({
   progression: progression.getInfo(),
   ai: ai.getInfo(),
   input: input.getInfo(),
+  hud: hud.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
@@ -1130,6 +1133,7 @@ function frame(now) {
 
   lighting.update(seconds, dt);
   pipeline.render(seconds);
+  hud.render();
   requestAnimationFrame(frame);
 }
 

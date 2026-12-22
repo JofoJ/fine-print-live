@@ -1,0 +1,353 @@
+// Native-resolution HUD overlay: pixel-font stats, hearts, boss bar, toasts,
+// title card, death card, and the corner sound hint. No WebGL text is used.
+
+import {
+  drawPixelText,
+  pixelTextHeight,
+  pixelTextWidth,
+} from './pixelFont.js';
+
+export const HUD_CONFIG = Object.freeze({
+  titleSeconds: 2,
+  toastSeconds: 2.6,
+  heartsMax: 10,
+});
+
+const HEART_ROWS = Object.freeze([
+  '0110110',
+  '1111111',
+  '1111111',
+  '0111110',
+  '0011100',
+  '0001000',
+]);
+
+function drawHeart(ctx, x, y, scale, filled) {
+  ctx.fillStyle = filled ? '#d94b3a' : '#3a2328';
+  for (let row = 0; row < HEART_ROWS.length; row += 1) {
+    const bits = HEART_ROWS[row];
+    for (let col = 0; col < bits.length; col += 1) {
+      if (bits[col] !== '1') continue;
+      ctx.fillRect(x + col * scale, y + row * scale, scale, scale);
+    }
+  }
+  if (filled) {
+    ctx.fillStyle = '#ff8a6a';
+    ctx.fillRect(x + scale, y + scale, scale, scale);
+  } else {
+    ctx.fillStyle = '#1c1216';
+    ctx.fillRect(x + scale, y + scale, scale, scale);
+  }
+}
+
+export class Hud {
+  constructor({ canvas, game } = {}) {
+    if (!canvas) throw new Error('Hud requires a canvas');
+    if (!game) throw new Error('Hud requires a game');
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.game = game;
+    this.toast = null;
+    this.soundHint = typeof document !== 'undefined'
+      ? document.getElementById('sound-hint')
+      : null;
+    this.listeners = [];
+    this.lastLayout = { width: 0, height: 0, scale: 2, titleScale: 4 };
+    this.#subscribe();
+  }
+
+  #on(type, handler) {
+    this.game.events?.on(type, handler);
+    this.listeners.push([type, handler]);
+  }
+
+  #subscribe() {
+    this.#on('keyCollected', () => this.pushToast('KEY FOUND'));
+    this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
+    this.#on('upgradePurchased', (payload) => {
+      const track = String(payload?.track ?? '').toUpperCase();
+      if (track) this.pushToast(`UPGRADED: ${track}`);
+    });
+    this.#on('runStarted', () => {
+      this.toast = null;
+      this.game.lastToast = null;
+    });
+  }
+
+  pushToast(text) {
+    if (!text) return;
+    this.toast = {
+      text: String(text),
+      until: this.game.time + HUD_CONFIG.toastSeconds,
+    };
+    this.game.lastToast = this.toast.text;
+    return this.getInfo().toast;
+  }
+
+  #sync() {
+    if (this.toast && this.game.time >= this.toast.until) {
+      this.toast = null;
+      this.game.lastToast = null;
+    }
+    if (this.soundHint) {
+      const hidden = Boolean(this.game.audioEnabled);
+      if (this.soundHint.hidden !== hidden) this.soundHint.hidden = hidden;
+    }
+  }
+
+  #layout(width, height) {
+    const scale = width >= 1600 ? 3 : 2;
+    const titleScale = Math.max(3, Math.min(6, Math.floor(width / 280)));
+    const deathScale = Math.max(3, Math.min(5, Math.floor(width / 320)));
+    const lineHeight = pixelTextHeight(scale) + 2 * scale;
+    const margin = 16;
+    return {
+      width,
+      height,
+      scale,
+      titleScale,
+      deathScale,
+      lineHeight,
+      margin,
+      heartScale: scale,
+      heartGap: scale + 1,
+      barWidth: Math.max(140, Math.min(420, width - 260)),
+      barHeight: 12,
+    };
+  }
+
+  render() {
+    this.#sync();
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const width = Math.max(1, this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1));
+    const height = Math.max(1, this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 1));
+    const layout = this.#layout(width, height);
+    this.lastLayout = layout;
+    const state = this.game.state();
+    const scale = layout.scale;
+    ctx.clearRect(0, 0, width, height);
+    ctx.imageSmoothingEnabled = false;
+
+    // ---- Hearts (top-left) -------------------------------------------------
+    const hearts = Math.min(HUD_CONFIG.heartsMax, Math.max(0, state.hero.maxHp));
+    const heartW = 7 * layout.heartScale;
+    const heartH = 6 * layout.heartScale;
+    const heartPad = 8;
+    const heartsWidth = hearts > 0
+      ? hearts * heartW + Math.max(0, hearts - 1) * layout.heartGap
+      : 0;
+    ctx.fillStyle = 'rgba(8,10,16,0.52)';
+    ctx.fillRect(layout.margin - heartPad, layout.margin - heartPad, heartsWidth + heartPad * 2, heartH + heartPad * 2);
+    for (let i = 0; i < hearts; i += 1) {
+      drawHeart(
+        ctx,
+        layout.margin + i * (heartW + layout.heartGap),
+        layout.margin,
+        layout.heartScale,
+        i < state.hero.hp,
+      );
+    }
+
+    // ---- Gold / depth / slain (top-right) ----------------------------------
+    const stats = [
+      `GOLD ${state.gold}`,
+      `DEPTH ${state.depth}`,
+      `SLAIN ${state.slain}`,
+    ];
+    const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
+    const statsX = width - layout.margin;
+    const statsHeight = stats.length * layout.lineHeight - 2 * scale;
+    ctx.fillStyle = 'rgba(8,10,16,0.52)';
+    ctx.fillRect(
+      statsX - statsWidth - heartPad,
+      layout.margin - heartPad,
+      statsWidth + heartPad * 2,
+      statsHeight + heartPad * 2,
+    );
+    for (let i = 0; i < stats.length; i += 1) {
+      drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
+        scale,
+        align: 'right',
+        color: i === 0 ? '#f2cf7a' : '#e8e2d4',
+      });
+    }
+
+    // ---- Boss bar (top-center) --------------------------------------------
+    if (state.boss && state.gameState === 'playing') {
+      const boss = state.boss;
+      const name = String(boss.name ?? 'BOSS').toUpperCase();
+      drawPixelText(ctx, name, Math.round(width / 2), layout.margin, {
+        scale,
+        align: 'center',
+        color: boss.enraged ? '#ff9a5a' : '#f0d8b8',
+      });
+      const barW = layout.barWidth;
+      const barH = layout.barHeight;
+      const barX = Math.round((width - barW) / 2);
+      const barY = layout.margin + pixelTextHeight(scale) + 8;
+      const fraction = Math.max(0, Math.min(1, boss.hp / Math.max(1, boss.maxHp)));
+      ctx.fillStyle = 'rgba(8,10,16,0.72)';
+      ctx.fillRect(barX - 2, barY - 2, barW + 4, barH + 4);
+      ctx.fillStyle = '#2a1a1c';
+      ctx.fillRect(barX, barY, barW, barH);
+      ctx.fillStyle = boss.enraged ? '#ff7a2a' : '#c64b2e';
+      ctx.fillRect(barX, barY, Math.round(barW * fraction), barH);
+      ctx.fillStyle = 'rgba(255,230,190,0.35)';
+      ctx.fillRect(barX, barY, Math.round(barW * fraction), Math.max(1, Math.floor(barH / 3)));
+    }
+
+    // ---- Toast (bottom-center) --------------------------------------------
+    if (this.toast) {
+      const remaining = Math.max(0, this.toast.until - this.game.time);
+      const alpha = Math.min(1, remaining / 0.35);
+      const toastScale = Math.max(2, scale);
+      const textW = pixelTextWidth(this.toast.text, toastScale);
+      const toastY = height - layout.margin - pixelTextHeight(toastScale) - 26;
+      const padX = 12;
+      const padY = 8;
+      ctx.save();
+      ctx.globalAlpha = 0.7 * alpha;
+      ctx.fillStyle = '#080a10';
+      ctx.fillRect(
+        Math.round(width / 2 - textW / 2 - padX),
+        toastY - padY,
+        textW + padX * 2,
+        pixelTextHeight(toastScale) + padY * 2,
+      );
+      ctx.restore();
+      drawPixelText(ctx, this.toast.text, Math.round(width / 2), toastY, {
+        scale: toastScale,
+        align: 'center',
+        color: '#ffe0a8',
+        alpha,
+      });
+    }
+
+    // ---- Title (first two seconds) ----------------------------------------
+    const titleRemaining = HUD_CONFIG.titleSeconds - this.game.time;
+    const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
+    if (titleVisible) {
+      const alpha = Math.min(1, titleRemaining / 0.45);
+      const titleY = Math.max(44, Math.round(height * 0.22));
+      drawPixelText(ctx, 'TORCHLIGHT DEPTHS', Math.round(width / 2), titleY, {
+        scale: layout.titleScale,
+        align: 'center',
+        color: '#ffd9a0',
+        shadow: 'rgba(4,5,9,0.9)',
+        alpha,
+      });
+    }
+
+    // ---- Death card --------------------------------------------------------
+    if (state.gameState === 'deathCard' && state.deathCard) {
+      const card = state.deathCard;
+      ctx.save();
+      ctx.fillStyle = 'rgba(4,5,9,0.72)';
+      ctx.fillRect(0, 0, width, height);
+      const panelW = Math.min(460, width - 48);
+      const panelH = 210;
+      const panelX = Math.round((width - panelW) / 2);
+      const panelY = Math.round((height - panelH) / 2);
+      ctx.fillStyle = 'rgba(15,13,18,0.92)';
+      ctx.fillRect(panelX, panelY, panelW, panelH);
+      ctx.strokeStyle = 'rgba(214,160,96,0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+      ctx.restore();
+      const dScale = layout.deathScale;
+      drawPixelText(ctx, 'YOU DIED', Math.round(width / 2), panelY + 28, {
+        scale: dScale,
+        align: 'center',
+        color: '#f0d6b4',
+      });
+      drawPixelText(ctx, `DEPTH ${card.depth}`, Math.round(width / 2), panelY + 104, {
+        scale,
+        align: 'center',
+        color: '#e8e2d4',
+      });
+      drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 140, {
+        scale,
+        align: 'center',
+        color: '#e8e2d4',
+      });
+    }
+  }
+
+  getInfo() {
+    this.#sync();
+    const state = this.game.state();
+    const width = Math.max(1, this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1));
+    const height = Math.max(1, this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 1));
+    const layout = this.#layout(width, height);
+    const titleRemaining = HUD_CONFIG.titleSeconds - this.game.time;
+    const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
+    const stats = [
+      `GOLD ${state.gold}`,
+      `DEPTH ${state.depth}`,
+      `SLAIN ${state.slain}`,
+    ];
+    const toast = this.toast
+      ? {
+        text: this.toast.text,
+        timeLeft: Number(Math.max(0, this.toast.until - this.game.time).toFixed(3)),
+      }
+      : null;
+    const deathCard = state.gameState === 'deathCard' && state.deathCard
+      ? {
+        depth: state.deathCard.depth,
+        slain: state.deathCard.slain,
+        timeLeft: Number(state.deathCard.timeLeft.toFixed(3)),
+      }
+      : null;
+    const boss = state.boss && state.gameState === 'playing'
+      ? {
+        name: state.boss.name,
+        hp: state.boss.hp,
+        maxHp: state.boss.maxHp,
+        enraged: Boolean(state.boss.enraged),
+        phase: state.boss.phase,
+      }
+      : null;
+    const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
+    const visibleText = [];
+    if (titleVisible) visibleText.push('TORCHLIGHT DEPTHS');
+    visibleText.push(...stats);
+    if (boss) visibleText.push(String(boss.name).toUpperCase());
+    if (toast) visibleText.push(toast.text);
+    if (deathCard) visibleText.push('YOU DIED', `DEPTH ${deathCard.depth}`, `SLAIN ${deathCard.slain}`);
+    if (soundHintVisible) visibleText.push('click for sound');
+    return {
+      font: 'pixel-5x7',
+      layout: {
+        width,
+        height,
+        scale: layout.scale,
+        titleScale: layout.titleScale,
+        integerScale: Number.isInteger(layout.scale) && Number.isInteger(layout.titleScale),
+      },
+      hearts: {
+        hp: state.hero.hp,
+        maxHp: state.hero.maxHp,
+        shown: Math.min(HUD_CONFIG.heartsMax, Math.max(0, state.hero.maxHp)),
+      },
+      stats,
+      gold: state.gold,
+      depth: state.depth,
+      slain: state.slain,
+      titleVisible,
+      titleTimeLeft: Number(Math.max(0, titleRemaining).toFixed(3)),
+      boss,
+      toast,
+      deathCard,
+      soundHintVisible,
+      visibleText,
+      allowedTextOnly: true,
+    };
+  }
+
+  dispose() {
+    for (const [type, handler] of this.listeners) this.game.events?.off(type, handler);
+    this.listeners = [];
+  }
+}
