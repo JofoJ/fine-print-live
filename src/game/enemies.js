@@ -24,6 +24,28 @@ export const SKELETON_CONFIG = Object.freeze({
   guardBrokenDuration: 1.2,
 });
 
+export const RAT_CONFIG = Object.freeze({
+  kind: 'rat',
+  radius: 0.27,
+  hp: 1,
+  speed: 3.4,
+  turnRate: 9.0,
+  attackRange: 0.92,
+  attackArcHalf: Math.PI * 0.36,
+  windup: 0.28,
+  swing: 0.16,
+  recover: 0.1,
+  damage: 1,
+  attackCooldown: 0.55,
+  detectionRadius: 7.5,
+  orbitSpeed: 2.5,
+  orbitRadiusMin: 1.75,
+  orbitRadiusMax: 2.35,
+  retreatSpeed: 3.3,
+  retreatDuration: 0.5,
+  dashSpeed: 8.0,
+});
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -91,12 +113,14 @@ export class EnemySystem {
     roomId = null,
     facing = 0,
     attackCooldown = null,
+    packId = null,
+    circleDir = null,
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Enemy position must be finite');
-    const enemyKind = kind === 'skeleton' ? 'skeleton' : 'skeleton';
-    const cfg = SKELETON_CONFIG;
+    const enemyKind = kind === 'rat' ? 'rat' : 'skeleton';
+    const cfg = enemyKind === 'rat' ? RAT_CONFIG : SKELETON_CONFIG;
     const maxHp = Math.max(1, Number.isFinite(Number(hp)) ? Number(hp) : cfg.hp);
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
@@ -124,7 +148,7 @@ export class EnemySystem {
         ? Number(attackCooldown)
         : this.rng.float(0.25, 0.8),
       aggro: false,
-      guarding: true,
+      guarding: false,
       guardBrokenTimer: 0,
       attackHitDone: false,
       homeX: px,
@@ -149,30 +173,50 @@ export class EnemySystem {
       lastTargetX: px,
       lastTargetZ: pz,
       boss: false,
+      packId,
+      circleDir: enemyKind === 'rat' ? (circleDir ?? (this.nextId % 2 === 0 ? 1 : -1)) : 0,
+      orbitRadius: this.rng.float(RAT_CONFIG.orbitRadiusMin, RAT_CONFIG.orbitRadiusMax),
+      circleTimer: this.rng.float(0.15, 0.55),
+      retreatDirX: 0,
+      retreatDirZ: 0,
+      retreatTimer: 0,
+      cowerTimer: 0,
     };
 
-    target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
+    if (enemyKind === 'skeleton') {
+      target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
+    }
     this.combat.targets.set(id, target);
     this.enemies.set(id, target);
     this.events?.emit('enemySpawned', { enemyId: id, kind: enemyKind, x: px, z: pz, roomId });
     return this.enemyInfo(target);
   }
 
-  /** Spawn two skeletons in every room using the planned spawn slots. */
+  /** Spawn a skeleton plus a rat pack in every room using planned spawn slots. */
   populateFloor() {
     if (!this.dungeon || !this.plans) return [];
     const spawned = [];
     for (const room of this.dungeon.rooms) {
       const plan = this.plans.get(room.id);
       if (!plan || plan.spawnSlots.length === 0) continue;
-      const count = Math.min(2, plan.spawnSlots.length);
-      for (let i = 0; i < count; i += 1) {
-        const slot = plan.spawnSlots[i];
-        spawned.push(this.spawnEnemy('skeleton', {
+      const slots = plan.spawnSlots;
+      const packId = `pack-${room.id}`;
+      spawned.push(this.spawnEnemy('skeleton', {
+        x: slots[0].x,
+        z: slots[0].z,
+        roomId: room.id,
+        attackCooldown: this.rng.float(0.5, 1.3),
+      }));
+      const ratCount = Math.min(room.role === 'start' ? 1 : 2, slots.length - 1);
+      for (let i = 0; i < ratCount; i += 1) {
+        const slot = slots[i + 1];
+        spawned.push(this.spawnEnemy('rat', {
           x: slot.x,
           z: slot.z,
           roomId: room.id,
-          attackCooldown: this.rng.float(0.5, 1.3),
+          packId,
+          circleDir: i % 2 === 0 ? 1 : -1,
+          attackCooldown: this.rng.float(0.15, 0.6),
         }));
       }
     }
@@ -385,6 +429,195 @@ export class EnemySystem {
     }
   }
 
+  #updateRat(enemy, hero, distance, step) {
+    const cfg = RAT_CONFIG;
+    const dx = hero.x - enemy.x;
+    const dz = hero.z - enemy.z;
+    const targetFacing = Math.atan2(dx, dz);
+
+    switch (enemy.state) {
+      case 'circle':
+      case 'chase': {
+        enemy.guarding = false;
+        enemy.telegraph = 0;
+        if (enemy.cowerTimer > 0) {
+          enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
+          const awayX = distance > 1e-6 ? -dx / distance : Math.sin(enemy.facing + Math.PI);
+          const awayZ = distance > 1e-6 ? -dz / distance : Math.cos(enemy.facing + Math.PI);
+          this.#moveToward(enemy, enemy.x + awayX * 2.2, enemy.z + awayZ * 2.2, cfg.speed, step, 0.1);
+          enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+          break;
+        }
+        enemy.circleTimer -= step;
+        const currentAngle = Math.atan2(enemy.x - hero.x, enemy.z - hero.z);
+        const nextAngle = currentAngle + enemy.circleDir * cfg.orbitSpeed * step;
+        const orbitX = hero.x + Math.sin(nextAngle) * enemy.orbitRadius;
+        const orbitZ = hero.z + Math.cos(nextAngle) * enemy.orbitRadius;
+        this.#moveToward(enemy, orbitX, orbitZ, cfg.speed, step, 0.12);
+        enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+        enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+
+        if (enemy.circleTimer <= 0 && enemy.attackCooldown <= 0 && distance < 4.4) {
+          enemy.state = 'windup';
+          enemy.stateTime = 0;
+          enemy.telegraph = 0;
+          enemy.attackHitDone = false;
+          enemy.facing = targetFacing;
+          enemy.retreatDirX = distance > 1e-6 ? -dx / distance : 0;
+          enemy.retreatDirZ = distance > 1e-6 ? -dz / distance : 0;
+          this.eventCounts.enemyWindup += 1;
+          this.events?.emit('enemyWindup', {
+            enemyId: enemy.id,
+            kind: enemy.kind,
+            x: enemy.x,
+            z: enemy.z,
+            facing: enemy.facing,
+            duration: enemy.windupDuration,
+          });
+        }
+        break;
+      }
+      case 'windup': {
+        enemy.stateTime += step;
+        enemy.telegraph = clamp(enemy.stateTime / enemy.windupDuration, 0, 1);
+        enemy.swingProgress = 0;
+        enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate * 0.8, step);
+        enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+        enemy.moveSpeed = 0;
+        if (enemy.stateTime >= enemy.windupDuration) {
+          enemy.state = 'swing';
+          enemy.stateTime = 0;
+          enemy.attackHitDone = false;
+          enemy.swingEventEmitted = false;
+          enemy.telegraph = 1;
+          enemy.facing = targetFacing;
+        }
+        break;
+      }
+      case 'swing': {
+        enemy.stateTime += step;
+        enemy.swingProgress = clamp(enemy.stateTime / enemy.swingDuration, 0, 1);
+        enemy.telegraph = 1 - enemy.swingProgress;
+        const dash = cfg.dashSpeed * step;
+        const fx = Math.sin(enemy.facing);
+        const fz = Math.cos(enemy.facing);
+        const resolved = this.collision.resolveCircle(
+          enemy.x + fx * dash,
+          enemy.z + fz * dash,
+          enemy.radius,
+        );
+        const moved = Math.hypot(resolved.x - enemy.x, resolved.z - enemy.z);
+        enemy.x = resolved.x;
+        enemy.z = resolved.z;
+        enemy.moveSpeed = moved / Math.max(step, 1e-6);
+
+        // The bite lands when the dash carries the rat into reach.
+        if (!enemy.attackHitDone) {
+          const hx = hero.x - enemy.x;
+          const hz = hero.z - enemy.z;
+          const heroDistance = Math.hypot(hx, hz);
+          const angle = heroDistance > 1e-6
+            ? Math.acos(clamp((hx * fx + hz * fz) / heroDistance, -1, 1))
+            : 0;
+          if (heroDistance <= enemy.attackRange + hero.radius + 0.1 && angle <= enemy.attackArcHalf + 0.15) {
+            enemy.attackHitDone = true;
+            enemy.swingEventEmitted = true;
+            const hit = hero.takeDamage(enemy.damage, enemy.x, enemy.z, {
+              knockback: 1.8,
+              hitPause: 0.035,
+              shake: 0.14,
+            });
+            if (hit) this.eventCounts.enemyAttackHit += 1;
+            this.eventCounts.enemySwing += 1;
+            this.events?.emit('enemySwing', {
+              enemyId: enemy.id,
+              kind: enemy.kind,
+              x: enemy.x,
+              z: enemy.z,
+              facing: enemy.facing,
+              hit,
+            });
+          }
+        }
+
+        if (enemy.stateTime >= enemy.swingDuration) {
+          if (!enemy.swingEventEmitted) {
+            enemy.swingEventEmitted = true;
+            this.eventCounts.enemySwing += 1;
+            this.events?.emit('enemySwing', {
+              enemyId: enemy.id,
+              kind: enemy.kind,
+              x: enemy.x,
+              z: enemy.z,
+              facing: enemy.facing,
+              hit: false,
+            });
+          }
+          enemy.state = 'retreat';
+          enemy.stateTime = 0;
+          enemy.swingProgress = 0;
+          enemy.telegraph = 0;
+          enemy.attackCooldown = Math.max(enemy.attackCooldown, cfg.attackCooldown);
+        }
+        break;
+      }
+      case 'retreat': {
+        enemy.stateTime += step;
+        enemy.telegraph = 0;
+        const awayX = distance > 1e-6 ? -dx / distance : enemy.retreatDirX;
+        const awayZ = distance > 1e-6 ? -dz / distance : enemy.retreatDirZ;
+        this.#moveToward(enemy, enemy.x + awayX * 2.6, enemy.z + awayZ * 2.6, cfg.retreatSpeed, step, 0.1);
+        enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+        if (enemy.stateTime >= cfg.retreatDuration) {
+          enemy.state = 'circle';
+          enemy.stateTime = 0;
+          enemy.circleTimer = this.rng.float(0.28, 0.62);
+          enemy.circleDir *= -1;
+        }
+        break;
+      }
+      default:
+        enemy.state = 'circle';
+        enemy.stateTime = 0;
+        break;
+    }
+  }
+
+  /** Push and interrupt rats/slimes near a torch sweep. Returns hit count. */
+  applyTorchRecoil({ x, z, radius, force = 6.2, source = 'hero' } = {}) {
+    let count = 0;
+    for (const enemy of this.enemies.values()) {
+      if (!enemy.alive) continue;
+      if (enemy.kind !== 'rat' && enemy.kind !== 'slime') continue;
+      const dx = enemy.x - x;
+      const dz = enemy.z - z;
+      const distance = Math.hypot(dx, dz);
+      if (distance > radius + enemy.radius) continue;
+      const nx = distance > 1e-6 ? dx / distance : 1;
+      const nz = distance > 1e-6 ? dz / distance : 0;
+      enemy.vx += nx * force;
+      enemy.vz += nz * force;
+      enemy.stagger = Math.max(enemy.stagger, 0.35);
+      enemy.state = 'stagger';
+      enemy.stateTime = 0;
+      enemy.telegraph = 0;
+      enemy.swingProgress = 0;
+      enemy.cowerTimer = 0.75;
+      enemy.attackCooldown = Math.max(enemy.attackCooldown, 0.65);
+      count += 1;
+      this.events?.emit('torchRecoil', {
+        enemyId: enemy.id,
+        kind: enemy.kind,
+        x: enemy.x,
+        z: enemy.z,
+        nx,
+        nz,
+        source,
+      });
+    }
+    return count;
+  }
+
   #separate(hero) {
     const living = [...this.enemies.values()].filter((enemy) => enemy.alive);
     // Enemy-enemy separation.
@@ -464,6 +697,7 @@ export class EnemySystem {
 
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step);
       enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
+      if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
 
       if (enemy.stagger > 0) {
         if (enemy.state !== 'stagger') {
@@ -477,8 +711,9 @@ export class EnemySystem {
         continue;
       }
       if (enemy.state === 'stagger') {
-        enemy.state = 'chase';
+        enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
         enemy.stateTime = 0;
+        if (enemy.kind === 'rat') enemy.circleTimer = this.rng.float(0.2, 0.5);
       }
 
       const dx = hero.x - enemy.x;
@@ -487,7 +722,7 @@ export class EnemySystem {
 
       if (!enemy.aggro && !hero.dead && distance < enemy.detectionRadius) {
         enemy.aggro = true;
-        enemy.state = 'chase';
+        enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
         enemy.stateTime = 0;
         this.eventCounts.enemyAggro += 1;
         this.events?.emit('enemyAggro', { enemyId: enemy.id, kind: enemy.kind });
@@ -505,7 +740,8 @@ export class EnemySystem {
         continue;
       }
 
-      this.#updateSkeleton(enemy, hero, distance, step);
+      if (enemy.kind === 'rat') this.#updateRat(enemy, hero, distance, step);
+      else this.#updateSkeleton(enemy, hero, distance, step);
     }
 
     this.#separate(hero);
@@ -536,6 +772,10 @@ export class EnemySystem {
       moveSpeed: Number(enemy.moveSpeed.toFixed(3)),
       walkPhase: Number(enemy.walkPhase.toFixed(3)),
       deadTimer: Number(enemy.deadTimer.toFixed(3)),
+      packId: enemy.packId,
+      circleDir: enemy.circleDir,
+      orbitRadius: Number(enemy.orbitRadius.toFixed(3)),
+      cowerTimer: Number(enemy.cowerTimer.toFixed(3)),
     };
   }
 

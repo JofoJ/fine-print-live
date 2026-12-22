@@ -129,6 +129,40 @@ function buildSkeletonTemplates(materials) {
   };
 }
 
+function buildRatTemplates(materials) {
+  const bodyParts = [];
+  bodyParts.push(sphere(0.32, [0, 0.34, 0], { scale: [0.85, 0.62, 1.3] }));
+  bodyParts.push(sphere(0.2, [0, 0.38, 0.38], { scale: [0.92, 0.82, 1.0] }));
+  bodyParts.push(sphere(0.1, [0, 0.33, 0.57], { scale: [0.8, 0.7, 1.1] }));
+  for (const side of [-1, 1]) {
+    bodyParts.push(sphere(0.075, [side * 0.13, 0.55, 0.31], { scale: [0.8, 1.2, 0.5] }));
+    bodyParts.push(limb([side * 0.16, 0.25, 0.24], [side * 0.18, 0.03, 0.27], 0.04, 0.035));
+    bodyParts.push(limb([side * 0.17, 0.25, -0.22], [side * 0.2, 0.03, -0.24], 0.045, 0.04));
+  }
+  bodyParts.push(limb([0, 0.33, -0.36], [0, 0.27, -0.64], 0.035, 0.028));
+  bodyParts.push(limb([0, 0.27, -0.64], [0, 0.2, -0.92], 0.028, 0.018));
+
+  const toothParts = [];
+  for (const side of [-1, 1]) toothParts.push(box([0.035, 0.09, 0.035], [side * 0.045, 0.26, 0.64]));
+  for (const x of [-0.18, 0.18]) {
+    for (const z of [0.24, -0.22]) toothParts.push(box([0.05, 0.035, 0.08], [x, 0.025, z]));
+  }
+
+  const eyeParts = [];
+  for (const side of [-1, 1]) eyeParts.push(sphere(0.037, [side * 0.096, 0.46, 0.51], { widthSegments: 6, heightSegments: 4 }));
+
+  return {
+    body: mergeParts(bodyParts),
+    teeth: mergeParts(toothParts),
+    eyes: mergeParts(eyeParts),
+    materials: {
+      fur: materials.get('leatherDark'),
+      bone: materials.get('bone'),
+      eyes: new THREE.MeshBasicMaterial({ color: 0xff4a2a, toneMapped: false }),
+    },
+  };
+}
+
 /**
  * Instanced-free enemy visuals built from shared merged template geometry.
  * Each skeleton uses ~7 draw calls (body, gear, sword, eyes, rim, ring, flash)
@@ -146,6 +180,7 @@ export class EnemyView {
     if (scene) scene.add(this.group);
     this.templates = {
       skeleton: buildSkeletonTemplates(materials),
+      rat: buildRatTemplates(materials),
     };
     this.time = time;
   }
@@ -294,6 +329,125 @@ export class EnemyView {
     flash.scale.setScalar(0.86 + target.hitFlash * 0.24);
   }
 
+  #createRatView(target) {
+    const template = this.templates.rat;
+    const root = new THREE.Group();
+    root.name = `EnemyView:${target.id}`;
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const bodyMesh = new THREE.Mesh(template.body, template.materials.fur);
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    bodyGroup.add(bodyMesh);
+
+    const teeth = new THREE.Mesh(template.teeth, template.materials.bone);
+    teeth.castShadow = false;
+    bodyGroup.add(teeth);
+
+    const eyes = new THREE.Mesh(template.eyes, template.materials.eyes);
+    eyes.castShadow = false;
+    bodyGroup.add(eyes);
+
+    const rimMaterial = this.materials.getSprite('glint').clone();
+    rimMaterial.color.set(0xffb070);
+    rimMaterial.opacity = 0.2;
+    const rim = new THREE.Sprite(rimMaterial);
+    rim.position.set(0, 0.38, -0.05);
+    rim.scale.set(0.95, 0.95, 1);
+    rim.renderOrder = 4;
+    root.add(rim);
+
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff8a3a,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.3, 0.42, 18), ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.04;
+    ring.renderOrder = 7;
+    ring.visible = false;
+    root.add(ring);
+
+    const flashMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 6), flashMaterial);
+    flash.position.set(0, 0.36, 0.05);
+    flash.visible = false;
+    flash.castShadow = false;
+    root.add(flash);
+
+    this.group.add(root);
+    return {
+      root,
+      bodyGroup,
+      eyes,
+      rim,
+      rimMaterial,
+      ring,
+      ringMaterial,
+      flash,
+      flashMaterial,
+      phase: (target.x * 0.37 + target.z * 0.19) % TAU,
+    };
+  }
+
+  #syncRat(view, target, time) {
+    const { root, bodyGroup, eyes, ring, ringMaterial, flash, flashMaterial, rimMaterial } = view;
+    root.position.set(target.x, 0, target.z);
+    root.rotation.y = target.facing;
+    root.visible = target.alive;
+    if (!target.alive) return;
+
+    const phase = view.phase;
+    const moving = target.moveSpeed > 0.25;
+    bodyGroup.position.set(0, moving ? Math.abs(Math.sin(target.walkPhase)) * 0.045 : 0.01 * Math.sin(time * 3 + phase), 0);
+    bodyGroup.rotation.set(0, 0, 0);
+
+    if (target.state === 'windup') {
+      const p = ease(target.stateTime / target.windupDuration);
+      bodyGroup.position.y = -0.07 * p;
+      bodyGroup.rotation.x = -0.22 * p;
+    } else if (target.state === 'swing') {
+      const p = ease(target.swingProgress);
+      bodyGroup.position.z = 0.24 * Math.sin(Math.PI * p);
+      bodyGroup.rotation.x = 0.12 * p;
+    } else if (target.state === 'retreat') {
+      bodyGroup.position.y += 0.03 * Math.abs(Math.sin(target.walkPhase * 1.4));
+    } else if (target.state === 'stagger') {
+      bodyGroup.rotation.z = Math.sin(target.stagger * 26) * 0.16;
+    }
+
+    const distanceToHero = this.enemies?.heroController
+      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
+      : 3;
+    rimMaterial.opacity = 0.14 + 0.14 * Math.min(1, distanceToHero / 6);
+
+    const telegraph = target.alive && target.telegraph > 0.01 ? target.telegraph : 0;
+    ring.visible = telegraph > 0.01;
+    if (ring.visible) {
+      ringMaterial.opacity = telegraph * 0.8;
+      ring.scale.setScalar((0.85 + 0.22 * telegraph) * (1 + 0.08 * Math.sin(time * 24 + phase)));
+      ring.rotation.z = time * 1.8;
+    }
+    eyes.scale.setScalar(1 + 0.5 * telegraph);
+
+    flash.visible = target.hitFlash > 0.01;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.7;
+    flash.scale.setScalar(0.86 + target.hitFlash * 0.26);
+  }
+
   sync(time = this.time) {
     this.time = time;
     const seen = new Set();
@@ -302,10 +456,11 @@ export class EnemyView {
       seen.add(target.id);
       let view = this.views.get(target.id);
       if (!view) {
-        view = this.#createView(target);
+        view = target.kind === 'rat' ? this.#createRatView(target) : this.#createView(target);
         this.views.set(target.id, view);
       }
-      this.#syncSkeleton(view, target, time);
+      if (target.kind === 'rat') this.#syncRat(view, target, time);
+      else this.#syncSkeleton(view, target, time);
     }
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {

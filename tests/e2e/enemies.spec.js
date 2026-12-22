@@ -10,7 +10,7 @@ test.describe('enemy framework and skeletons', () => {
     const result = await page.evaluate(() => {
       const g = window.__game;
       const before = g.telemetry();
-      g.act('advance', { seconds: 3 });
+      g.act('advance', { seconds: 1.8 });
       const after = g.telemetry();
       const alive = after.enemies.enemies.filter((enemy) => enemy.alive);
       const free = alive.map((enemy) => g.act('testPointFree', { x: enemy.x, z: enemy.z, r: 0.42 }).result);
@@ -27,10 +27,13 @@ test.describe('enemy framework and skeletons', () => {
       };
     });
 
-    expect(result.beforeEnemies.count).toBe(result.rooms.length * 2);
-    const roomIds = new Set(result.beforeEnemies.enemies.map((enemy) => enemy.roomId));
-    for (const roomId of result.rooms) expect(roomIds.has(roomId)).toBe(true);
-    expect(result.beforeEnemies.enemies.every((enemy) => enemy.kind === 'skeleton' && enemy.alive)).toBe(true);
+    expect(result.beforeEnemies.count).toBeGreaterThanOrEqual(result.rooms.length * 2);
+    for (const roomId of result.rooms) {
+      const inRoom = result.beforeEnemies.enemies.filter((enemy) => enemy.roomId === roomId);
+      expect(inRoom.some((enemy) => enemy.kind === 'skeleton')).toBe(true);
+      expect(inRoom.some((enemy) => enemy.kind === 'rat')).toBe(true);
+    }
+    expect(result.beforeEnemies.enemies.every((enemy) => ['skeleton', 'rat'].includes(enemy.kind) && enemy.alive)).toBe(true);
 
     expect(result.afterEnemies.eventCounts.enemyAggro).toBeGreaterThan(0);
     expect(result.afterEnemies.eventCounts.enemyWindup).toBeGreaterThan(0);
