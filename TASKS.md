@@ -18,7 +18,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 ### M0 — Repo and harness
 - [x] T00 — Repository, spec, plan, backlog
 - [x] T01 — Single-file build pipeline
-- [ ] T02 — Browser test harness
+- [x] T02 — Browser test harness
 - [ ] T03 — Simulation loop, seeded RNG, events, test API skeleton
 
 ### M1 — Render foundation and lighting

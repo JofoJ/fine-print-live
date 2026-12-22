@@ -5,7 +5,8 @@
   "type": "module",
   "description": "TORCHLIGHT DEPTHS — a self-playing isometric dungeon action game in one HTML file.",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "three": "^0.188.0"
