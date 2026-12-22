@@ -5,7 +5,7 @@ import { deriveSeed, randomSeed } from './core/rng.js';
 import { CombatSystem } from './game/combat.js';
 import { Game } from './game/game.js';
 import { COMBO_STEPS, DODGE, HURT, HeroController } from './game/heroController.js';
-import { EnemySystem } from './game/enemies.js';
+import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
 import { InteractableSystem } from './game/interactables.js';
 import { PickupSystem } from './game/pickups.js';
 import { TrapSystem } from './game/traps.js';
@@ -270,6 +270,7 @@ game.addSystem((dt, time) => {
 
 game.addSystem((dt, time) => {
   enemies.update(dt, time);
+  game.boss = enemies.getBossInfo();
 });
 
 game.addSystem((dt, time) => {
@@ -504,14 +505,31 @@ game.registerAction('testSpawnDebris', ({ kind = 'bone', x = heroController.x, z
   vfx.spawnDebris(kind, Number(x), Number(z), Number(count));
   return vfx.getInfo();
 });
-game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0 } = {}) => enemies.spawnEnemy(kind, {
-  x: Number(x),
-  z: Number(z),
-  hp,
-  attackCooldown,
-  roomId,
-  facing,
-}));
+game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0 } = {}) => {
+  const info = enemies.spawnEnemy(kind, {
+    x: Number(x),
+    z: Number(z),
+    hp,
+    attackCooldown,
+    roomId,
+    facing,
+  });
+  game.boss = enemies.getBossInfo();
+  return info;
+});
+game.registerAction('testBossForDepth', ({ depth = 1 } = {}) => {
+  const kind = bossKindForDepth(Number(depth));
+  return { depth: Number(depth), kind, name: kind ? BOSS_CONFIGS[kind].name : null };
+});
+game.registerAction('testSetEnemyHp', ({ id = null, index = 0, hp = 1 } = {}) => {
+  const list = [...enemies.enemies.values()];
+  const target = id ? enemies.enemies.get(id) : list[Number(index) || 0];
+  if (!target) throw new RangeError('no enemy at that id/index');
+  target.hp = Math.max(0, Number(hp));
+  if (target.hp <= 0) target.alive = false;
+  game.boss = enemies.getBossInfo();
+  return enemies.enemyInfo(target);
+});
 game.registerAction('testClearEnemies', () => {
   enemies.clearEnemies();
   return enemies.getInfo();

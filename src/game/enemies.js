@@ -84,6 +84,33 @@ export const SLIME_CONFIG = Object.freeze({
   },
 });
 
+export const BOSS_CONFIGS = Object.freeze({
+  'bone-colossus': {
+    name: 'Bone Colossus',
+    radius: 0.78,
+    hp: 16,
+    speed: 1.25,
+    turnRate: 2.6,
+    detectionRadius: 12,
+    cooldown: 1.0,
+    scale: 1.5,
+    color: 0xffa04a,
+    attacks: [
+      { name: 'slam', type: 'radial', range: 2.5, windup: 0.85, swing: 0.3, recover: 0.75, damage: 2, cooldown: 1.0 },
+      { name: 'cleave', type: 'cone', range: 3.1, arcHalf: Math.PI * 0.34, windup: 0.7, swing: 0.28, recover: 0.7, damage: 2, cooldown: 1.0 },
+      { name: 'quake', type: 'radial', range: 3.3, windup: 1.0, swing: 0.32, recover: 0.9, damage: 1, cooldown: 1.2 },
+    ],
+  },
+});
+
+export const BOSS_ORDER = ['bone-colossus'];
+
+export function bossKindForDepth(depth) {
+  const d = Math.max(1, Math.floor(depth));
+  if (d % 3 !== 0) return null;
+  return BOSS_ORDER[0];
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -135,6 +162,7 @@ export class EnemySystem {
       enemyKilled: 0,
       slimeSplit: 0,
       torchRecoil: 0,
+      bossPhase: 0,
     };
 
     if (events) {
@@ -161,13 +189,12 @@ export class EnemySystem {
     const px = Number(x);
     const pz = Number(z);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Enemy position must be finite');
-    const enemyKind = kind === 'rat' ? 'rat' : kind === 'slime' ? 'slime' : 'skeleton';
+    const isBossKind = Boolean(BOSS_CONFIGS[kind]);
+    const enemyKind = isBossKind ? kind : kind === 'rat' ? 'rat' : kind === 'slime' ? 'slime' : 'skeleton';
     const slimeSize = enemyKind === 'slime' && size === 'small' ? 'small' : 'big';
-    const cfg = enemyKind === 'rat'
-      ? RAT_CONFIG
-      : enemyKind === 'slime'
-        ? SLIME_CONFIG[slimeSize]
-        : SKELETON_CONFIG;
+    const bossCfg = isBossKind ? BOSS_CONFIGS[enemyKind] : null;
+    const cfg = bossCfg
+      ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const maxHp = Math.max(1, Number.isFinite(Number(hp)) ? Number(hp) : cfg.hp);
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
@@ -221,7 +248,18 @@ export class EnemySystem {
       direct: true,
       lastTargetX: spawn.x,
       lastTargetZ: spawn.z,
-      boss: false,
+      boss: isBossKind,
+      bossName: bossCfg ? bossCfg.name : null,
+      bossColor: bossCfg ? bossCfg.color : 0xffa04a,
+      bossScale: bossCfg ? bossCfg.scale : 1,
+      phase: 1,
+      enraged: false,
+      attack: null,
+      patternIndex: 0,
+      telegraphRadius: 0,
+      telegraphType: 'radial',
+      chargeDone: false,
+      summonedThisAttack: false,
       packId,
       circleDir: enemyKind === 'rat' ? (circleDir ?? (this.nextId % 2 === 0 ? 1 : -1)) : 0,
       orbitRadius: this.rng.float(RAT_CONFIG.orbitRadiusMin, RAT_CONFIG.orbitRadiusMax),
@@ -260,6 +298,17 @@ export class EnemySystem {
       if (!plan || plan.spawnSlots.length === 0) continue;
       const slots = plan.spawnSlots;
       const packId = `pack-${room.id}`;
+      const bossKind = room.role === 'exit' ? bossKindForDepth(this.dungeon.depth) : null;
+      if (bossKind) {
+        spawned.push(this.spawnEnemy(bossKind, {
+          x: room.cx,
+          z: room.cz,
+          roomId: room.id,
+          hp: BOSS_CONFIGS[bossKind].hp,
+          attackCooldown: 0.9,
+        }));
+        continue;
+      }
       spawned.push(this.spawnEnemy('skeleton', {
         x: slots[0].x,
         z: slots[0].z,
@@ -860,6 +909,264 @@ export class EnemySystem {
     return count;
   }
 
+  #updateBoss(enemy, hero, distance, step) {
+    const cfg = BOSS_CONFIGS[enemy.kind];
+    const dx = hero.x - enemy.x;
+    const dz = hero.z - enemy.z;
+    const targetFacing = Math.atan2(dx, dz);
+    enemy.stagger = 0;
+
+    if (!enemy.enraged && enemy.hp <= enemy.maxHp * 0.5) {
+      enemy.enraged = true;
+      enemy.phase = 2;
+      this.eventCounts.bossPhase += 1;
+      this.events?.emit('bossPhase', {
+        enemyId: enemy.id,
+        kind: enemy.kind,
+        name: cfg.name,
+        phase: 2,
+        x: enemy.x,
+        z: enemy.z,
+      });
+    }
+
+    switch (enemy.state) {
+      case 'chase': {
+        enemy.guarding = false;
+        enemy.telegraph = 0;
+        enemy.telegraphRadius = 0;
+        enemy.moveSpeed = 0;
+        enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
+        enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+        const attacks = cfg.attacks;
+        const next = attacks[enemy.patternIndex % attacks.length];
+        const triggerRange = next.type === 'radial' ? next.range * 0.8 : next.range * 0.82;
+        if (distance <= triggerRange && enemy.attackCooldown <= 0) {
+          enemy.attack = { ...next, index: enemy.patternIndex % attacks.length };
+          enemy.patternIndex += 1;
+          enemy.state = 'windup';
+          enemy.stateTime = 0;
+          enemy.attackHitDone = false;
+          enemy.swingEventEmitted = false;
+          enemy.chargeDone = false;
+          enemy.summonedThisAttack = false;
+          enemy.facing = targetFacing;
+          enemy.telegraph = 0;
+          enemy.telegraphRadius = next.range;
+          enemy.telegraphType = next.type;
+          this.eventCounts.enemyWindup += 1;
+          const payload = {
+            enemyId: enemy.id,
+            kind: enemy.kind,
+            name: cfg.name,
+            attack: next.name,
+            attackType: next.type,
+            radius: next.range,
+            arcHalf: next.arcHalf ?? Math.PI,
+            facing: enemy.facing,
+            duration: next.windup * (enemy.enraged ? 0.8 : 1),
+            x: enemy.x,
+            z: enemy.z,
+          };
+          this.events?.emit('enemyWindup', payload);
+          this.events?.emit('bossWindup', payload);
+        } else if (distance > next.range * 0.62) {
+          const stop = Math.max(1.5, next.range * 0.55);
+          this.#moveToward(enemy, hero.x, hero.z, cfg.speed * (enemy.enraged ? 1.18 : 1), step, stop);
+          // Stay near the arena even if the hero flees.
+          const homeDx = enemy.x - enemy.homeX;
+          const homeDz = enemy.z - enemy.homeZ;
+          const homeDistance = Math.hypot(homeDx, homeDz);
+          if (homeDistance > 9) {
+            const clamped = this.collision.resolveCircle(
+              enemy.homeX + (homeDx / homeDistance) * 9,
+              enemy.homeZ + (homeDz / homeDistance) * 9,
+              enemy.radius,
+            );
+            enemy.x = clamped.x;
+            enemy.z = clamped.z;
+          }
+        }
+        break;
+      }
+      case 'windup': {
+        const attack = enemy.attack;
+        if (!attack) {
+          enemy.state = 'chase';
+          break;
+        }
+        const windup = attack.windup * (enemy.enraged ? 0.8 : 1);
+        enemy.stateTime += step;
+        enemy.telegraph = clamp(enemy.stateTime / windup, 0, 1);
+        enemy.telegraphRadius = attack.range;
+        enemy.telegraphType = attack.type;
+        enemy.moveSpeed = 0;
+        enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate * 0.8, step);
+        enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
+        if (enemy.stateTime >= windup) {
+          enemy.state = 'swing';
+          enemy.stateTime = 0;
+          enemy.swingProgress = 0;
+          enemy.attackHitDone = false;
+          enemy.swingEventEmitted = false;
+          enemy.telegraph = 1;
+          if (attack.type !== 'radial') enemy.facing = targetFacing;
+          if (attack.summon && !enemy.summonedThisAttack) {
+            enemy.summonedThisAttack = true;
+            for (const side of [-1, 1]) {
+              const sx = enemy.x + Math.cos(enemy.facing) * side * 0.9 - Math.sin(enemy.facing) * 0.5;
+              const sz = enemy.z - Math.sin(enemy.facing) * side * 0.9 - Math.cos(enemy.facing) * 0.5;
+              this.pendingSpawns.push({
+                kind: 'slime',
+                opts: {
+                  x: sx,
+                  z: sz,
+                  size: 'small',
+                  hp: 1,
+                  roomId: enemy.roomId,
+                  attackCooldown: this.rng.float(0.5, 0.9),
+                },
+              });
+            }
+          }
+        }
+        break;
+      }
+      case 'swing': {
+        const attack = enemy.attack;
+        if (!attack) {
+          enemy.state = 'chase';
+          break;
+        }
+        enemy.stateTime += step;
+        enemy.swingProgress = clamp(enemy.stateTime / attack.swing, 0, 1);
+        enemy.telegraph = 1 - enemy.swingProgress;
+        if (attack.type === 'charge' && !enemy.attackHitDone) {
+          const dashSpeed = attack.lunge / attack.swing;
+          const fx = Math.sin(enemy.facing);
+          const fz = Math.cos(enemy.facing);
+          const resolved = this.collision.resolveCircle(
+            enemy.x + fx * dashSpeed * step,
+            enemy.z + fz * dashSpeed * step,
+            enemy.radius,
+          );
+          const moved = Math.hypot(resolved.x - enemy.x, resolved.z - enemy.z);
+          enemy.x = resolved.x;
+          enemy.z = resolved.z;
+          enemy.moveSpeed = moved / Math.max(step, 1e-6);
+        } else {
+          enemy.moveSpeed = 0;
+        }
+        if (!enemy.attackHitDone) {
+          const hx = hero.x - enemy.x;
+          const hz = hero.z - enemy.z;
+          const heroDistance = Math.hypot(hx, hz);
+          const fx = Math.sin(enemy.facing);
+          const fz = Math.cos(enemy.facing);
+          let inRange;
+          if (attack.type === 'radial') {
+            inRange = heroDistance <= attack.range + hero.radius;
+          } else if (attack.type === 'charge') {
+            // A charge only hurts on contact during the dash, not at its start.
+            inRange = heroDistance <= enemy.radius + hero.radius + 0.35;
+          } else {
+            const angle = heroDistance > 1e-6
+              ? Math.acos(clamp((hx * fx + hz * fz) / heroDistance, -1, 1))
+              : 0;
+            inRange = heroDistance <= attack.range + hero.radius && angle <= attack.arcHalf + 0.08;
+          }
+          if (inRange) {
+            enemy.attackHitDone = true;
+            enemy.swingEventEmitted = true;
+            const hit = hero.takeDamage(attack.damage, enemy.x, enemy.z, {
+              knockback: 3.0,
+              hitPause: 0.07,
+              shake: 0.3,
+            });
+            if (hit) this.eventCounts.enemyAttackHit += 1;
+            this.eventCounts.enemySwing += 1;
+            this.events?.emit('enemySwing', {
+              enemyId: enemy.id,
+              kind: enemy.kind,
+              name: cfg.name,
+              attack: attack.name,
+              x: enemy.x,
+              z: enemy.z,
+              facing: enemy.facing,
+              hit,
+            });
+          }
+        }
+        if (enemy.stateTime >= attack.swing) {
+          if (!enemy.swingEventEmitted) {
+            enemy.swingEventEmitted = true;
+            this.eventCounts.enemySwing += 1;
+            this.events?.emit('enemySwing', {
+              enemyId: enemy.id,
+              kind: enemy.kind,
+              name: cfg.name,
+              attack: attack.name,
+              x: enemy.x,
+              z: enemy.z,
+              facing: enemy.facing,
+              hit: false,
+            });
+          }
+          enemy.state = 'recover';
+          enemy.stateTime = 0;
+          enemy.swingProgress = 0;
+          enemy.telegraph = 0;
+          enemy.telegraphRadius = 0;
+          enemy.attackCooldown = attack.cooldown * (enemy.enraged ? 0.72 : 1);
+        }
+        break;
+      }
+      case 'recover': {
+        const attack = enemy.attack;
+        const recover = (attack?.recover ?? 0.7) * (enemy.enraged ? 0.8 : 1);
+        enemy.stateTime += step;
+        enemy.telegraph = 0;
+        enemy.telegraphRadius = 0;
+        enemy.moveSpeed = 0;
+        if (enemy.stateTime >= recover) {
+          enemy.state = 'chase';
+          enemy.stateTime = 0;
+          enemy.attack = null;
+        }
+        break;
+      }
+      default:
+        enemy.state = 'chase';
+        enemy.stateTime = 0;
+        break;
+    }
+  }
+
+  getBossInfo() {
+    for (const enemy of this.enemies.values()) {
+      if (enemy.boss && enemy.alive) {
+        const cfg = BOSS_CONFIGS[enemy.kind];
+        return {
+          id: enemy.id,
+          kind: enemy.kind,
+          name: cfg.name,
+          hp: enemy.hp,
+          maxHp: enemy.maxHp,
+          phase: enemy.phase,
+          enraged: enemy.enraged,
+          alive: enemy.alive,
+          state: enemy.state,
+          attack: enemy.attack ? enemy.attack.name : null,
+          attackType: enemy.attack ? enemy.attack.type : null,
+          telegraphRadius: enemy.telegraphRadius,
+          x: enemy.x,
+          z: enemy.z,
+        };
+      }
+    }
+    return null;
+  }
+
   #separate(hero) {
     const living = [...this.enemies.values()].filter((enemy) => enemy.alive);
     // Enemy-enemy separation.
@@ -955,6 +1262,7 @@ export class EnemySystem {
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step);
       enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
+      if (enemy.boss) enemy.stagger = 0;
 
       if (enemy.stagger > 0) {
         if (enemy.state !== 'stagger') {
@@ -998,7 +1306,8 @@ export class EnemySystem {
         continue;
       }
 
-      if (enemy.kind === 'rat') this.#updateRat(enemy, hero, distance, step);
+      if (enemy.boss) this.#updateBoss(enemy, hero, distance, step);
+      else if (enemy.kind === 'rat') this.#updateRat(enemy, hero, distance, step);
       else if (enemy.kind === 'slime') this.#updateSlime(enemy, hero, distance, step);
       else this.#updateSkeleton(enemy, hero, distance, step);
     }
@@ -1042,6 +1351,13 @@ export class EnemySystem {
       hopTime: Number(enemy.hopTime.toFixed(3)),
       hopTimer: Number(enemy.hopTimer.toFixed(3)),
       hopDuration: enemy.hopDuration,
+      bossName: enemy.bossName,
+      phase: enemy.phase,
+      enraged: enemy.enraged,
+      attackName: enemy.attack ? enemy.attack.name : null,
+      attackType: enemy.attack ? enemy.attack.type : null,
+      telegraphRadius: Number(enemy.telegraphRadius.toFixed(3)),
+      telegraphType: enemy.telegraphType,
     };
   }
 

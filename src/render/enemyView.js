@@ -187,6 +187,91 @@ function buildSlimeTemplates(materials) {
   };
 }
 
+function buildBossTemplates(materials) {
+  const palettes = {
+    'bone-colossus': {
+      body: materials.get('bone'),
+      armor: materials.get('iron'),
+      weapon: materials.get('bone'),
+      eyeColor: 0xff7a33,
+      coreColor: 0x9fd0ff,
+      rimColor: 0xffb070,
+      ringColor: 0xffa04a,
+    },
+  };
+
+  const templates = {};
+  for (const [kind, palette] of Object.entries(palettes)) {
+    const bodyParts = [];
+    const armorParts = [];
+    const coreParts = [];
+    const eyeParts = [];
+
+    for (const side of [-1, 1]) {
+      bodyParts.push(limb([side * 0.22, 0.78, 0], [side * 0.24, 0.4, 0.02], 0.15, 0.13));
+      bodyParts.push(limb([side * 0.24, 0.4, 0.02], [side * 0.24, 0.08, 0], 0.13, 0.12));
+      bodyParts.push(box([0.32, 0.14, 0.46], [side * 0.24, 0.07, 0.08]));
+      armorParts.push(sphere(0.26, [side * 0.6, 1.62, 0], { scale: [1.05, 0.82, 1] }));
+      bodyParts.push(limb([side * 0.58, 1.58, 0], [side * 0.74, 1.16, 0.06], 0.14, 0.12));
+      bodyParts.push(limb([side * 0.74, 1.16, 0.06], [side * 0.66, 0.86, 0.3], 0.12, 0.105));
+      eyeParts.push(sphere(0.066, [side * 0.12, 2.07, 0.26], { widthSegments: 6, heightSegments: 4 }));
+    }
+    bodyParts.push(box([0.72, 0.82, 0.55], [0, 1.27, 0]));
+    armorParts.push(box([0.62, 0.22, 0.44], [0, 0.77, 0]));
+    armorParts.push(box([0.94, 0.42, 0.62], [0, 1.42, 0.02]));
+    armorParts.push(box([0.72, 0.12, 0.5], [0, 0.9, 0]));
+    bodyParts.push(sphere(0.31, [0, 2.03, 0], { scale: [1, 1.02, 0.96] }));
+    armorParts.push(box([0.28, 0.12, 0.22], [0, 1.85, 0.13]));
+    for (const side of [-1, 1]) {
+      armorParts.push(transformed(new THREE.ConeGeometry(0.09, 0.34, 6), {
+        position: [side * 0.22, 2.34, 0],
+        rotation: [0.1, 0, side * -0.35],
+      }));
+    }
+    coreParts.push(sphere(0.17, [0, 1.28, 0.32], { widthSegments: 8, heightSegments: 6 }));
+
+    const weaponParts = [];
+    if (kind === 'bone-colossus') {
+      weaponParts.push(cylinder(0.09, 0.12, 1.1, [0, 0.5, 0], { segments: 7 }));
+      weaponParts.push(cylinder(0.22, 0.14, 0.85, [0, 1.42, 0], { segments: 7 }));
+      for (const [x, y, z] of [[0.2, 1.55, 0], [-0.2, 1.5, 0], [0, 1.55, 0.2], [0, 1.55, -0.2]]) {
+        weaponParts.push(transformed(new THREE.ConeGeometry(0.09, 0.28, 5), {
+          position: [x, y, z],
+          rotation: [z !== 0 ? (z > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0, x !== 0 ? (x > 0 ? -Math.PI / 2 : Math.PI / 2) : 0],
+        }));
+      }
+    } else if (kind === 'flood-warden') {
+      weaponParts.push(cylinder(0.055, 0.065, 2.0, [0, 0.95, 0], { segments: 7 }));
+      weaponParts.push(box([0.58, 0.075, 0.08], [0, 1.86, 0]));
+      for (const x of [-0.25, 0, 0.25]) {
+        weaponParts.push(transformed(new THREE.ConeGeometry(0.065, 0.42, 5), { position: [x, 2.08, 0] }));
+      }
+    } else {
+      weaponParts.push(cylinder(0.075, 0.09, 1.7, [0, 0.78, 0], { segments: 7 }));
+      weaponParts.push(box([0.76, 0.48, 0.48], [0, 1.66, 0]));
+      weaponParts.push(box([0.84, 0.12, 0.56], [0, 1.66, 0]));
+    }
+
+    templates[kind] = {
+      body: mergeParts(bodyParts),
+      armor: mergeParts(armorParts),
+      weapon: mergeParts(weaponParts),
+      core: mergeParts(coreParts),
+      eyes: mergeParts(eyeParts),
+      materials: {
+        body: palette.body,
+        armor: palette.armor,
+        weapon: palette.weapon,
+        core: new THREE.MeshBasicMaterial({ color: palette.coreColor, toneMapped: false }),
+        eyes: new THREE.MeshBasicMaterial({ color: palette.eyeColor, toneMapped: false }),
+        rimColor: palette.rimColor,
+        ringColor: palette.ringColor,
+      },
+    };
+  }
+  return templates;
+}
+
 /**
  * Instanced-free enemy visuals built from shared merged template geometry.
  * Each skeleton uses ~7 draw calls (body, gear, sword, eyes, rim, ring, flash)
@@ -206,6 +291,7 @@ export class EnemyView {
       skeleton: buildSkeletonTemplates(materials),
       rat: buildRatTemplates(materials),
       slime: buildSlimeTemplates(materials),
+      ...buildBossTemplates(materials),
     };
     this.time = time;
   }
@@ -604,6 +690,162 @@ export class EnemyView {
     flash.scale.setScalar(0.86 + target.hitFlash * 0.24);
   }
 
+  #createBossView(target) {
+    const template = this.templates[target.kind] ?? this.templates['bone-colossus'];
+    const scale = target.bossScale ?? 1.5;
+    const root = new THREE.Group();
+    root.name = `BossView:${target.id}`;
+    root.scale.setScalar(scale);
+    const bodyGroup = new THREE.Group();
+    root.add(bodyGroup);
+
+    const bodyMesh = new THREE.Mesh(template.body, template.materials.body);
+    bodyMesh.castShadow = true;
+    bodyMesh.receiveShadow = true;
+    bodyGroup.add(bodyMesh);
+
+    const armorMesh = new THREE.Mesh(template.armor, template.materials.armor);
+    armorMesh.castShadow = true;
+    armorMesh.receiveShadow = true;
+    bodyGroup.add(armorMesh);
+
+    const weaponGroup = new THREE.Group();
+    weaponGroup.position.set(0.66, 0.88, 0.3);
+    weaponGroup.rotation.x = 0.35;
+    const weaponMesh = new THREE.Mesh(template.weapon, template.materials.weapon);
+    weaponMesh.castShadow = true;
+    weaponMesh.receiveShadow = true;
+    weaponGroup.add(weaponMesh);
+    bodyGroup.add(weaponGroup);
+
+    const core = new THREE.Mesh(template.core, template.materials.core);
+    core.castShadow = false;
+    bodyGroup.add(core);
+
+    const eyes = new THREE.Mesh(template.eyes, template.materials.eyes);
+    eyes.castShadow = false;
+    bodyGroup.add(eyes);
+
+    const rimMaterial = this.materials.getSprite('glint').clone();
+    rimMaterial.color.set(template.materials.rimColor);
+    rimMaterial.opacity = 0.24;
+    const rim = new THREE.Sprite(rimMaterial);
+    rim.position.set(0, 1.3, -0.1);
+    rim.scale.set(2.6, 3.4, 1);
+    rim.renderOrder = 4;
+    root.add(rim);
+
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: template.materials.ringColor,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.92, 1.04, 40), ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.06;
+    ring.renderOrder = 7;
+    ring.visible = false;
+    root.add(ring);
+
+    const flashMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      toneMapped: false,
+    });
+    const flash = new THREE.Mesh(new THREE.SphereGeometry(1.25, 10, 8), flashMaterial);
+    flash.position.set(0, 1.3, 0);
+    flash.visible = false;
+    flash.castShadow = false;
+    root.add(flash);
+
+    this.group.add(root);
+    return {
+      root,
+      bodyGroup,
+      weaponGroup,
+      core,
+      eyes,
+      rim,
+      rimMaterial,
+      ring,
+      ringMaterial,
+      flash,
+      flashMaterial,
+      scale,
+      phase: (target.x * 0.27 + target.z * 0.31) % TAU,
+    };
+  }
+
+  #syncBoss(view, target, time) {
+    const { root, bodyGroup, weaponGroup, core, eyes, ring, ringMaterial, flash, flashMaterial, rimMaterial, scale } = view;
+    root.position.set(target.x, 0, target.z);
+    root.rotation.y = target.facing;
+    root.visible = target.alive;
+    if (!target.alive) return;
+
+    const phase = view.phase;
+    const moving = target.moveSpeed > 0.2;
+    bodyGroup.position.set(0, moving ? Math.abs(Math.sin(target.walkPhase * 0.7)) * 0.07 : 0.02 * Math.sin(time * 1.8 + phase), 0);
+    bodyGroup.rotation.set(0, 0, 0);
+
+    let weaponX = 0.35 + 0.04 * Math.sin(time * 1.9 + phase);
+    let weaponZ = 0;
+    let lean = 0;
+    if (target.state === 'windup') {
+      const p = ease(target.telegraph);
+      weaponX = 0.35 - 1.9 * p;
+      weaponZ = -0.35 * p;
+      lean = -0.12 * p;
+    } else if (target.state === 'swing') {
+      const p = ease(target.swingProgress);
+      weaponX = -1.55 + 3.1 * p;
+      weaponZ = 0.3 * (1 - p);
+      lean = 0.2 * p;
+      if (target.attackType === 'charge') bodyGroup.position.z = 0.25 * Math.sin(Math.PI * p);
+    } else if (target.state === 'recover') {
+      const p = ease(Math.min(1, target.stateTime / 0.8));
+      weaponX = 1.55 - 1.2 * p;
+      lean = 0.2 * (1 - p);
+    } else if (target.enraged) {
+      weaponX += 0.06 * Math.sin(time * 5 + phase);
+    }
+    weaponGroup.rotation.x = weaponX;
+    weaponGroup.rotation.z = weaponZ;
+    bodyGroup.rotation.x = lean;
+
+    const corePulse = 1 + 0.18 * Math.sin(time * (target.enraged ? 7 : 4) + phase);
+    core.scale.setScalar(corePulse);
+    if (target.enraged) core.scale.multiplyScalar(1.15);
+    eyes.scale.setScalar(1 + 0.5 * target.telegraph);
+
+    const distanceToHero = this.enemies?.heroController
+      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
+      : 4;
+    rimMaterial.opacity = 0.18 + 0.14 * Math.min(1, distanceToHero / 8);
+
+    const telegraph = target.alive && target.telegraph > 0.01 && target.telegraphRadius > 0 ? target.telegraph : 0;
+    ring.visible = telegraph > 0.01;
+    if (ring.visible) {
+      const pulse = 1 + 0.035 * Math.sin(time * 18 + phase);
+      const worldRadius = target.telegraphRadius / scale;
+      ring.scale.setScalar(worldRadius * pulse * (0.86 + 0.14 * telegraph));
+      ringMaterial.opacity = 0.28 + 0.5 * telegraph;
+      ringMaterial.color.setHex(this.templates[target.kind]?.materials.ringColor ?? 0xffa04a);
+      ring.rotation.z = time * 0.7;
+    }
+
+    flash.visible = target.hitFlash > 0.01;
+    flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.6;
+    flash.scale.setScalar(0.88 + target.hitFlash * 0.18);
+  }
+
   sync(time = this.time) {
     this.time = time;
     const seen = new Set();
@@ -612,12 +854,14 @@ export class EnemyView {
       seen.add(target.id);
       let view = this.views.get(target.id);
       if (!view) {
-        if (target.kind === 'rat') view = this.#createRatView(target);
+        if (target.boss) view = this.#createBossView(target);
+        else if (target.kind === 'rat') view = this.#createRatView(target);
         else if (target.kind === 'slime') view = this.#createSlimeView(target);
         else view = this.#createView(target);
         this.views.set(target.id, view);
       }
-      if (target.kind === 'rat') this.#syncRat(view, target, time);
+      if (target.boss) this.#syncBoss(view, target, time);
+      else if (target.kind === 'rat') this.#syncRat(view, target, time);
       else if (target.kind === 'slime') this.#syncSlime(view, target, time);
       else this.#syncSkeleton(view, target, time);
     }

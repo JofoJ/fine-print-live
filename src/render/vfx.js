@@ -221,6 +221,13 @@ export class VfxSystem {
     });
     events.on('kill', (kill) => {
       const kind = kill.kind ?? 'dummy';
+      const isBoss = kind === 'bone-colossus';
+      if (isBoss) {
+        this.spawnDebris('bone', kill.x, kill.z, 10);
+        this.spawnDebris('goo', kill.x, kill.z, 6);
+        this.pickups?.spawnCoins(kill.x, kill.z, 8);
+        return;
+      }
       if (kind === 'dummy') {
         this.spawnDebris('wood', kill.x, kill.z, 7);
       } else if (kind === 'skeleton') {
