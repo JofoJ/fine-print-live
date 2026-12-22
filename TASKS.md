@@ -47,7 +47,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T20 — Giant rats
 - [x] T21 — Slimes
 - [x] T22 — Torch recoil and combat feel tuning
-- [ ] T23 — Traps
+- [x] T23 — Traps
 - [ ] T24 — Boss framework and Bone Colossus
 - [ ] T25 — Flood Warden
 - [ ] T26 — Forge Tyrant and boss rotation

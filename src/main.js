@@ -8,6 +8,7 @@ import { COMBO_STEPS, DODGE, HURT, HeroController } from './game/heroController.
 import { EnemySystem } from './game/enemies.js';
 import { InteractableSystem } from './game/interactables.js';
 import { PickupSystem } from './game/pickups.js';
+import { TrapSystem } from './game/traps.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { CombatView } from './render/combatView.js';
 import { EnemyView } from './render/enemyView.js';
@@ -17,6 +18,7 @@ import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
+import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -202,6 +204,18 @@ const enemyView = new EnemyView({
   scene: pipeline.scene,
 });
 
+const traps = new TrapSystem({
+  dungeon,
+  plans: plansByRoom,
+  navGrid,
+  combat,
+  heroController,
+  events: game.events,
+  game,
+  seed: deriveSeed(game.runSeed, 'traps', game.depth),
+});
+const trapView = new TrapView({ traps, materials, scene: pipeline.scene });
+
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -233,6 +247,7 @@ function syncGameHero() {
   game.hero.maxHp = heroController.maxHp;
   game.hero.torchTier = heroController.torchTier;
   game.hero.torchRadius = heroController.getTorchRecoilRadius();
+  game.hero.dead = heroController.dead;
 }
 
 syncGameHero();
@@ -255,6 +270,11 @@ game.addSystem((dt, time) => {
 
 game.addSystem((dt, time) => {
   enemies.update(dt, time);
+});
+
+game.addSystem((dt, time) => {
+  traps.update(dt, time);
+  syncGameHero();
 });
 
 game.addSystem((dt, time) => {
@@ -421,6 +441,7 @@ game.setTelemetryProvider(() => ({
   pickups: pickups.getInfo(),
   vfx: vfx.getInfo(),
   enemies: enemies.getInfo(),
+  traps: traps.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
@@ -501,6 +522,28 @@ game.registerAction('testSetTorchTier', ({ tier = 0 } = {}) => {
   syncGameHero();
   return { tier: heroController.torchTier, radius };
 });
+game.registerAction('testTriggerTrap', ({ index = 0 } = {}) => {
+  const trap = traps.traps[Number(index) || 0];
+  if (!trap) throw new RangeError('no trap at that index');
+  const result = traps.triggerTrap(trap);
+  syncGameHero();
+  return { result, trap: traps.getInfo().traps.find((entry) => entry.id === trap.id), info: traps.getInfo() };
+});
+game.registerAction('testSetHeroHp', ({ hp = 1 } = {}) => {
+  const value = Math.max(0, Math.min(heroController.maxHp, Number(hp)));
+  if (!Number.isFinite(value)) throw new TypeError('hp must be finite');
+  heroController.hp = value;
+  heroController.dead = value <= 0;
+  if (value > 0) {
+    heroController.action = 'idle';
+    heroController.flinchTime = 0;
+    heroController.hurtInvuln = 0;
+  } else {
+    heroController.action = 'dead';
+  }
+  syncGameHero();
+  return { hp: heroController.hp, dead: heroController.dead };
+});
 game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
   const applied = heroController.takeDamage(
     Number(amount),
@@ -555,11 +598,15 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   if (cutaway) cutaway.update(heroController.x, heroController.z, 0, { snap: true });
   return lighting.getTorchPosition();
 });
-game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true } = {}) => {
+game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true, allowHazards = false } = {}) => {
   if (!from || !to || !Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) {
     throw new TypeError('testFindPath requires finite from {x,z} and to {x,z}');
   }
-  return navGrid.findPath(from, to, { allowPartial: Boolean(allowPartial), smooth: Boolean(smooth) });
+  return navGrid.findPath(from, to, {
+    allowPartial: Boolean(allowPartial),
+    smooth: Boolean(smooth),
+    allowHazards: Boolean(allowHazards),
+  });
 });
 game.registerAction('testCheckPath', ({ points, clearance = 0.3 } = {}) => {
   if (!Array.isArray(points) || points.length < 2) throw new TypeError('testCheckPath requires at least two points');
@@ -594,17 +641,23 @@ game.registerAction('testWorldAt', ({ x, z } = {}) => {
     activeRooms: activeRoomsAt(dungeon, px, pz),
   };
 });
-game.registerAction('testNavCell', ({ x, z } = {}) => {
-  const px = Number(x);
-  const pz = Number(z);
-  if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('testNavCell requires finite x and z');
-  const cell = navGrid.worldToCell(px, pz);
+game.registerAction('testNavCell', ({ x, z, ix, iz } = {}) => {
+  let cell;
+  if (Number.isInteger(ix) && Number.isInteger(iz)) {
+    cell = { ix, iz };
+  } else {
+    const px = Number(x);
+    const pz = Number(z);
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('testNavCell requires finite x and z or ix and iz');
+    cell = navGrid.worldToCell(px, pz);
+  }
   const center = navGrid.cellToWorld(cell.ix, cell.iz);
   return {
     ix: cell.ix,
     iz: cell.iz,
     center,
     blocked: navGrid.isBlocked(cell.ix, cell.iz),
+    hazard: navGrid.isHazard(cell.ix, cell.iz),
     free: collision.isFree(center.x, center.z, navGrid.clearance),
     floor: dungeon ? Boolean(floorAtWorld(dungeon, center.x, center.z)) : true,
   };
@@ -685,6 +738,7 @@ function frame(now) {
   interactableView.sync();
   combatView.sync();
   enemyView.sync(seconds);
+  trapView.sync(seconds);
 
   // Test/demo pose override for model screenshots. Normal movement and pose
   // are driven by the fixed-step HeroController system above.

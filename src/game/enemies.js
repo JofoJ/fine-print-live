@@ -322,7 +322,7 @@ export class EnemySystem {
   }
 
   #resolveSkeletonHit(target, hit) {
-    if (!target.alive) return null;
+    if (!target.alive || hit.bypassGuard) return null;
     if (target.stagger > 0 || target.guardBrokenTimer > 0) return null;
     if (!['idle', 'chase', 'guard'].includes(target.state)) return null;
 

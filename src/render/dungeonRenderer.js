@@ -193,6 +193,13 @@ export function buildDungeonWorld({ dungeon, materials }) {
     lightsByRoom.set(room.id, { flameSlots, coldAccents });
   }
 
+  // Guarantee at least one swinging blade and one spike plate on every floor.
+  const allTrapSlots = [...plans.values()].flatMap((plan) => plan.trapSlots);
+  if (allTrapSlots.length > 0) {
+    if (!allTrapSlots.some((slot) => slot.type === 'blade')) allTrapSlots[0].type = 'blade';
+    if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
+  }
+
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
   const { meshes } = builder.build(root, 'DungeonStatic');

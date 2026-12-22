@@ -1,0 +1,120 @@
+import * as THREE from 'three';
+
+function mesh(geometry, material, position = [0, 0, 0], { rotation = [0, 0, 0], castShadow = true } = {}) {
+  const m = new THREE.Mesh(geometry, material);
+  m.position.set(position[0], position[1], position[2]);
+  m.rotation.set(rotation[0], rotation[1], rotation[2]);
+  m.castShadow = castShadow;
+  m.receiveShadow = true;
+  return m;
+}
+
+/**
+ * Renders spike plates (with a pulsing warning ring and rising spikes) and
+ * swinging pendulum blades from TrapSystem state.
+ */
+export class TrapView {
+  constructor({ traps, materials, scene }) {
+    this.traps = traps;
+    this.views = [];
+    this.group = new THREE.Group();
+    this.group.name = 'TrapViews';
+    if (scene) scene.add(this.group);
+
+    const mat = {
+      stoneDark: materials.get('stoneDark'),
+      stoneLight: materials.get('stoneLight'),
+      iron: materials.get('iron'),
+      blade: materials.get('blade'),
+      wood: materials.get('wood'),
+    };
+
+    for (const trap of traps?.traps ?? []) {
+      if (trap.kind === 'spikes') this.views.push(this.#buildSpikes(trap, mat));
+      else this.views.push(this.#buildBlade(trap, mat));
+    }
+    this.sync(0);
+  }
+
+  #buildSpikes(trap, mat) {
+    const root = new THREE.Group();
+    root.name = `SpikeTrap:${trap.id}`;
+    root.position.set(trap.x, 0, trap.z);
+    root.rotation.y = trap.rotation ?? 0;
+
+    root.add(mesh(new THREE.BoxGeometry(1.32, 0.07, 1.32), mat.stoneDark, [0, 0.035, 0], { castShadow: false }));
+    root.add(mesh(new THREE.BoxGeometry(1.1, 0.03, 1.1), mat.stoneLight, [0, 0.075, 0], { castShadow: false }));
+
+    const spikes = new THREE.Group();
+    spikes.position.y = 0.07;
+    const spikeGeometry = new THREE.ConeGeometry(0.075, 0.46, 5);
+    for (const x of [-0.36, 0, 0.36]) {
+      for (const z of [-0.36, 0, 0.36]) {
+        spikes.add(mesh(spikeGeometry, mat.blade, [x, 0.23, z]));
+      }
+    }
+    root.add(spikes);
+
+    const ringMaterial = new THREE.MeshBasicMaterial({
+      color: 0xff7a2a,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(0.68, 0.84, 22), ringMaterial);
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.09;
+    ring.renderOrder = 7;
+    ring.visible = false;
+    root.add(ring);
+
+    this.group.add(root);
+    return { trap, kind: 'spikes', root, spikes, ring, ringMaterial };
+  }
+
+  #buildBlade(trap, mat) {
+    const root = new THREE.Group();
+    root.name = `BladeTrap:${trap.id}`;
+    root.position.set(trap.x, 0, trap.z);
+
+    root.add(mesh(new THREE.CylinderGeometry(0.32, 0.38, 0.12, 10), mat.stoneLight, [0, 0.06, 0]));
+    root.add(mesh(new THREE.CylinderGeometry(0.1, 0.13, 0.38, 8), mat.iron, [0, 0.27, 0]));
+
+    const arm = new THREE.Group();
+    arm.position.y = 0.42;
+    arm.add(mesh(new THREE.BoxGeometry(0.1, 0.1, 1.28), mat.wood, [0, 0, 0.62]));
+    arm.add(mesh(new THREE.BoxGeometry(0.18, 0.12, 0.26), mat.iron, [0, 0, -0.2]));
+    arm.add(mesh(new THREE.BoxGeometry(0.08, 0.5, 0.72), mat.blade, [0, 0.2, 1.25]));
+    arm.add(mesh(new THREE.BoxGeometry(0.16, 0.14, 0.2), mat.iron, [0, 0.02, 1.02]));
+    root.add(arm);
+
+    this.group.add(root);
+    return { trap, kind: 'blade', root, arm };
+  }
+
+  sync(time = 0) {
+    for (const view of this.views) {
+      const trap = view.trap;
+      if (view.kind === 'spikes') {
+        const extend = Math.max(0.001, trap.extend);
+        view.spikes.scale.y = extend;
+        view.spikes.visible = trap.extend > 0.02;
+        const warning = trap.state === 'warning' || trap.state === 'retract';
+        view.ring.visible = warning;
+        if (warning) {
+          const pulse = 0.5 + 0.5 * Math.sin(time * 22 + trap.phase);
+          view.ringMaterial.opacity = trap.state === 'warning'
+            ? 0.35 + 0.5 * pulse * Math.min(1, (trap.extend + 0.1) * 2.5)
+            : 0.25 + 0.25 * pulse;
+          const scale = 1 + 0.06 * pulse;
+          view.ring.scale.set(scale, scale, 1);
+        }
+      } else {
+        view.arm.rotation.y = trap.angle;
+      }
+    }
+  }
+}

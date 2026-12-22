@@ -81,6 +81,7 @@ export class CombatSystem {
     heavy = false,
     source = 'hero',
     canHit = null,
+    bypassGuard = false,
   }) {
     const fx = Math.sin(facing);
     const fz = Math.cos(facing);
@@ -110,7 +111,7 @@ export class CombatSystem {
       // Targets (e.g. skeletons) may block frontal hits via an incoming-hit hook.
       if (typeof target.onIncomingHit === 'function') {
         const resolution = target.onIncomingHit({
-          x, z, facing, damage: appliedDamage, knockback, heavy, comboStep, source,
+          x, z, facing, damage: appliedDamage, knockback, heavy, comboStep, source, bypassGuard,
         });
         if (resolution) {
           guardBroken = Boolean(resolution.guardBroken);
