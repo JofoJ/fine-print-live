@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { createAccumulator } from './core/loop.js';
+import { normalizeMove } from './core/intent.js';
 import { randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
+import { HeroController } from './game/heroController.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { HeroRig } from './render/heroRig.js';
 import { LightingRig } from './render/lighting.js';
@@ -10,6 +12,7 @@ import { RenderPipeline } from './render/pipeline.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { installTestApi } from './test/api.js';
+import { CollisionWorld } from './world/collision.js';
 
 function initialSeed() {
   const params = new URLSearchParams(window.location.search);
@@ -48,6 +51,18 @@ const heroRig = new HeroRig(materials);
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
+const collision = new CollisionWorld({ bounds: room.userData.walkable });
+collision.addMany(room.userData.colliders);
+
+const heroController = new HeroController({
+  rig: heroRig,
+  collision,
+  events: game.events,
+  x: 0,
+  z: 0,
+  facing: heroRig.facing,
+});
+
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -55,9 +70,10 @@ const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   targetHeight: 0.8,
 });
 cameraFollow.setBounds(room.userData.cameraBounds);
-cameraFollow.snapTo(heroRig.group.position.x, heroRig.group.position.z);
+cameraFollow.snapTo(heroController.x, heroController.z);
 
 const heroDemo = {
+  override: false,
   action: 'idle',
   speed: 0,
   facing: heroRig.facing,
@@ -65,6 +81,23 @@ const heroDemo = {
   moveX: 0,
   moveZ: 0,
 };
+
+function syncGameHero() {
+  game.hero.x = heroController.x;
+  game.hero.z = heroController.z;
+  game.hero.vx = heroController.vx;
+  game.hero.vz = heroController.vz;
+  game.hero.facing = heroController.facing;
+  game.hero.action = heroController.action;
+}
+
+syncGameHero();
+
+game.addSystem((dt, time) => {
+  if (heroDemo.override) return;
+  heroController.update(dt, time, game.intent);
+  syncGameHero();
+});
 
 function projectPoint(x, y, z) {
   pipeline.camera.updateMatrixWorld();
@@ -120,12 +153,13 @@ function roomScreenInfo() {
 function heroTelemetry() {
   const { x, z } = heroRig.group.position;
   const torch = lighting.getTorchPosition();
+  const screen = heroScreenInfo();
   return {
     x,
     z,
     bodyHeight: heroRig.height,
-    projectedHeightFraction: heroScreenInfo().heightFraction,
-    screen: heroScreenInfo(),
+    projectedHeightFraction: screen.heightFraction,
+    screen,
     torch: {
       x: Number(torch.x.toFixed(4)),
       y: Number(torch.y.toFixed(4)),
@@ -163,9 +197,43 @@ game.setTelemetryProvider(() => ({
   lighting: lighting.getInfo(),
   hero: heroTelemetry(),
   camera: cameraTelemetry(),
+  movement: heroController.getInfo(),
+  intent: { ...game.intent },
 }));
 
-// Test helpers for presentation. They never touch combat state.
+function clearIntentMovement() {
+  game.intent.moveX = 0;
+  game.intent.moveZ = 0;
+}
+
+// Test helpers for movement and presentation. Combat state is untouched.
+game.registerAction('move', ({ x = 0, z = 0 } = {}) => {
+  const mx = Number(x);
+  const mz = Number(z);
+  if (!Number.isFinite(mx) || !Number.isFinite(mz)) throw new TypeError('move requires finite x and z');
+  const move = normalizeMove(mx, mz);
+  heroDemo.override = false;
+  game.intent.moveX = move.x;
+  game.intent.moveZ = move.z;
+  return { moveX: move.x, moveZ: move.z };
+});
+game.registerAction('releaseMove', () => {
+  clearIntentMovement();
+  return { moveX: 0, moveZ: 0 };
+});
+game.registerAction('testPlaceHero', ({ x, z, facing } = {}) => {
+  const px = Number(x);
+  const pz = Number(z);
+  if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('testPlaceHero requires finite x and z');
+  heroDemo.override = false;
+  heroDemo.action = 'idle';
+  clearIntentMovement();
+  const nextFacing = Number.isFinite(Number(facing)) ? Number(facing) : heroController.facing;
+  const info = heroController.setPosition(px, pz, nextFacing);
+  cameraFollow.snapTo(heroController.x, heroController.z);
+  syncGameHero();
+  return info;
+});
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
   const tz = Number(z);
@@ -173,8 +241,14 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
     throw new TypeError('testMoveTorch requires finite x and z');
   }
   const current = lighting.getTorchPosition();
-  heroRig.group.position.x += tx - current.x;
-  heroRig.group.position.z += tz - current.z;
+  const nextX = heroController.x + (tx - current.x);
+  const nextZ = heroController.z + (tz - current.z);
+  heroDemo.override = false;
+  heroDemo.action = 'idle';
+  clearIntentMovement();
+  heroController.setPosition(nextX, nextZ, heroController.facing);
+  cameraFollow.snapTo(heroController.x, heroController.z);
+  syncGameHero();
   return lighting.getTorchPosition();
 });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
@@ -188,11 +262,23 @@ game.registerAction('testSetHeroAnim', ({
   moveX,
   moveZ,
 } = {}) => {
-  const allowed = ['idle', 'walk', 'roll', 'flinch'];
+  const allowed = ['idle', 'walk', 'roll', 'flinch', 'auto'];
   if (!allowed.includes(action)) throw new RangeError(`unknown hero animation: ${action}`);
   if (Number.isFinite(Number(facing))) heroDemo.facing = Number(facing);
+
+  if (action === 'auto') {
+    heroDemo.override = false;
+    heroDemo.action = 'idle';
+    heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
+    cameraFollow.snapTo(heroController.x, heroController.z);
+    syncGameHero();
+    return { action: 'auto', speed: 0, facing: heroDemo.facing, moveX: 0, moveZ: 0 };
+  }
+
   if (Number.isFinite(Number(x))) heroRig.group.position.x = Number(x);
   if (Number.isFinite(Number(z))) heroRig.group.position.z = Number(z);
+  heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
+  heroDemo.override = true;
   heroDemo.action = action;
   heroDemo.speed = action === 'walk' ? clamp(Number(speed) || 0, 0, 1) : 0;
   heroDemo.moveX = Number.isFinite(Number(moveX)) ? clamp(Number(moveX), -1, 1) : 0;
@@ -225,38 +311,38 @@ function frame(now) {
 
   accumulator.advance(deltaSeconds, () => game.step());
 
-  let heroAnim;
-  const elapsed = Math.max(0, seconds - heroDemo.startTime);
-  if (heroDemo.action === 'walk') {
-    heroAnim = { speed: heroDemo.speed, action: 'walk', facing: heroDemo.facing };
-  } else if (heroDemo.action === 'roll') {
-    heroAnim = {
-      speed: 0,
-      action: 'roll',
-      actionTime: elapsed % 0.42,
-      rollDuration: 0.42,
-      facing: heroDemo.facing,
-    };
-  } else if (heroDemo.action === 'flinch') {
-    heroAnim = {
-      speed: 0,
-      action: 'flinch',
-      actionTime: elapsed % 0.3,
-      flinchDuration: 0.3,
-      facing: heroDemo.facing,
-    };
-  } else {
-    heroAnim = { speed: 0, action: 'idle', facing: heroDemo.facing };
+  // Test/demo pose override for model screenshots. Normal movement and pose
+  // are driven by the fixed-step HeroController system above.
+  if (heroDemo.override) {
+    let heroAnim;
+    const elapsed = Math.max(0, seconds - heroDemo.startTime);
+    if (heroDemo.action === 'walk') {
+      heroAnim = { speed: heroDemo.speed, action: 'walk', facing: heroDemo.facing };
+    } else if (heroDemo.action === 'roll') {
+      heroAnim = {
+        speed: 0,
+        action: 'roll',
+        actionTime: elapsed % 0.42,
+        rollDuration: 0.42,
+        facing: heroDemo.facing,
+      };
+    } else if (heroDemo.action === 'flinch') {
+      heroAnim = {
+        speed: 0,
+        action: 'flinch',
+        actionTime: elapsed % 0.3,
+        flinchDuration: 0.3,
+        facing: heroDemo.facing,
+      };
+    } else {
+      heroAnim = { speed: 0, action: 'idle', facing: heroDemo.facing };
+    }
+    heroRig.update(dt, seconds, heroAnim);
   }
-  heroRig.update(dt, seconds, heroAnim);
 
-  cameraFollow.update(
-    dt,
-    heroRig.group.position.x,
-    heroRig.group.position.z,
-    heroDemo.moveX,
-    heroDemo.moveZ,
-  );
+  const lookX = heroDemo.override ? heroDemo.moveX : game.intent.moveX;
+  const lookZ = heroDemo.override ? heroDemo.moveZ : game.intent.moveZ;
+  cameraFollow.update(dt, heroRig.group.position.x, heroRig.group.position.z, lookX, lookZ);
   pipeline.setFocusScreenY(heroScreenInfo().y);
 
   lighting.update(seconds, dt);

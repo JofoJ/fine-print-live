@@ -274,7 +274,9 @@ export class HeroRig {
     this.lastSpeed = speed;
     this.group.rotation.y = facing;
 
-    if (speed > 0.03 && action !== 'roll') {
+    if (Number.isFinite(anim.walkPhase)) {
+      this.walkPhase = anim.walkPhase;
+    } else if (speed > 0.03 && action !== 'roll') {
       this.walkPhase += dt * 11.5 * speed;
     }
     const phase = this.walkPhase;

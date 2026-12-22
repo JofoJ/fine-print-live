@@ -47,7 +47,8 @@ test.describe('lighting rig', () => {
 
     const moved = await page.evaluate(() => window.__game.act('testMoveTorch', { x: 3.4, z: 1.8 }));
     expect(moved.ok).toBe(true);
-    expect(moved.result.x).toBeCloseTo(3.4, 5);
+    expect(Math.abs(moved.result.x - 3.4)).toBeLessThan(0.08);
+    expect(Math.abs(moved.result.z - 1.8)).toBeLessThan(0.08);
     await page.waitForTimeout(250);
 
     const afterInfo = await lightingInfo(page);

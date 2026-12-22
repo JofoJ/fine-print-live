@@ -160,6 +160,7 @@ export function createTestRoom(materials) {
       wallTop: wallHeight + 0.12,
     },
     cameraBounds: { minX: -3.4, maxX: 3.4, minZ: -2.5, maxZ: 2.5 },
+    walkable: { minX: -halfW, maxX: halfW, minZ: -halfD, maxZ: halfD },
   };
 
   return root;

@@ -1,4 +1,5 @@
 import { EventBus } from '../core/events.js';
+import { createIntent } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed, randomSeed } from '../core/rng.js';
 
@@ -15,6 +16,8 @@ export class Game {
     this.rng = new RNG(this.runSeed);
     this.events = new EventBus();
     this.actions = new Map();
+    this.systems = [];
+    this.intent = createIntent();
 
     this.tick = 0;
     this.time = 0;
@@ -76,6 +79,16 @@ export class Game {
     return () => this.actions.delete(name);
   }
 
+  /** Register a fixed-step simulation system: fn(dt, time, game). */
+  addSystem(system) {
+    if (typeof system !== 'function') throw new TypeError('System must be a function');
+    this.systems.push(system);
+    return () => {
+      const index = this.systems.indexOf(system);
+      if (index >= 0) this.systems.splice(index, 1);
+    };
+  }
+
   act(name, args = {}) {
     const handler = this.actions.get(name);
     if (!handler) return { ok: false, error: `unknown action: ${String(name)}` };
@@ -91,6 +104,7 @@ export class Game {
   step() {
     this.tick += 1;
     this.time = this.tick / 60;
+    for (const system of this.systems) system(FIXED_STEP, this.time, this);
     this.events.emit('tick', { tick: this.tick, time: this.time });
   }
 
@@ -134,6 +148,7 @@ export class Game {
       gameState: this.gameState,
       runSeed: this.runSeed,
       actionCount: this.actions.size,
+      systemCount: this.systems.length,
       listeners: this.events.listenerCount(),
       ...extra,
     };

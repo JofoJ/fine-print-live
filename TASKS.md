@@ -31,7 +31,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T10 — Camera follow and framing calibration
 
 ### M2 — Movement, collision, dungeon
-- [ ] T11 — Hero movement and static collision
+- [x] T11 — Hero movement and static collision
 - [ ] T12 — Navigation grid and A*
 - [ ] T13 — Seeded dungeon generator
 - [ ] T14 — Room templates and prop placement
