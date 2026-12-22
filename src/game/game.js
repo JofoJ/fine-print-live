@@ -50,6 +50,7 @@ export class Game {
     this.deathCard = null;
     this.lastToast = null;
     this.audioEnabled = false;
+    this.telemetryProvider = null;
 
     this.#registerCoreActions();
   }
@@ -120,7 +121,12 @@ export class Game {
     };
   }
 
+  setTelemetryProvider(provider) {
+    this.telemetryProvider = typeof provider === 'function' ? provider : null;
+  }
+
   telemetry() {
+    const extra = this.telemetryProvider ? this.telemetryProvider() : {};
     return {
       tick: this.tick,
       time: Number(this.time.toFixed(6)),
@@ -129,6 +135,7 @@ export class Game {
       runSeed: this.runSeed,
       actionCount: this.actions.size,
       listeners: this.events.listenerCount(),
+      ...extra,
     };
   }
 }

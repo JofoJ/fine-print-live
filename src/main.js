@@ -1,7 +1,8 @@
-import * as THREE from 'three';
 import { createAccumulator } from './core/loop.js';
 import { randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
+import { RenderPipeline } from './render/pipeline.js';
+import { createReferenceScene } from './render/reference.js';
 import { installTestApi } from './test/api.js';
 
 function initialSeed() {
@@ -13,39 +14,14 @@ function initialSeed() {
 const game = new Game({ seed: initialSeed() });
 installTestApi(game);
 
-// T01/T03 placeholder scene: proves Three.js renders from the single-file
-// bundle. The real isometric render pipeline arrives in T04.
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: false,
-  powerPreference: 'high-performance',
-});
-renderer.setClearColor(0x090b10, 1);
+const hudCanvas = document.getElementById('hud');
+const pipeline = new RenderPipeline({ canvas, hudCanvas });
+pipeline.scene.add(createReferenceScene());
 
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 100);
-camera.position.set(4.5, 4.5, 5.5);
-camera.lookAt(0, 0.25, 0);
+game.setTelemetryProvider(() => ({ render: pipeline.getInfo() }));
 
-const placeholder = new THREE.Mesh(
-  new THREE.BoxGeometry(2.2, 0.8, 2.2),
-  new THREE.MeshBasicMaterial({ color: 0x7a5a36, wireframe: true }),
-);
-placeholder.position.y = 0.2;
-scene.add(placeholder);
-
-function resize() {
-  const width = Math.max(1, window.innerWidth);
-  const height = Math.max(1, window.innerHeight);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-}
-
-window.addEventListener('resize', resize);
-resize();
+window.addEventListener('resize', () => pipeline.resize());
 
 const accumulator = createAccumulator();
 let lastTime = performance.now();
@@ -55,7 +31,7 @@ function frame(now) {
   lastTime = now;
 
   accumulator.advance(deltaSeconds, () => game.step());
-  renderer.render(scene, camera);
+  pipeline.render(now / 1000);
   requestAnimationFrame(frame);
 }
 

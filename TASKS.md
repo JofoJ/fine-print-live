@@ -22,7 +22,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T03 — Simulation loop, seeded RNG, events, test API skeleton
 
 ### M1 — Render foundation and lighting
-- [ ] T04 — Renderer, isometric camera, half-res pipeline, overlay
+- [x] T04 — Renderer, isometric camera, half-res pipeline, overlay
 - [ ] T05 — Procedural textures and matte material library
 - [ ] T06 — Static test room and prop kit
 - [ ] T07 — Lighting pass: hero torch, room flames, cold accents
