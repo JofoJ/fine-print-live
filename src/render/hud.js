@@ -48,6 +48,9 @@ export class Hud {
     this.ctx = canvas.getContext('2d');
     this.game = game;
     this.toast = null;
+    this.toastQueue = [];
+    this.bossVisual = null;
+    this.lastBossTime = 0;
     this.soundHint = typeof document !== 'undefined'
       ? document.getElementById('sound-hint')
       : null;
@@ -70,24 +73,43 @@ export class Hud {
     });
     this.#on('runStarted', () => {
       this.toast = null;
+      this.toastQueue = [];
       this.game.lastToast = null;
     });
   }
 
-  pushToast(text) {
-    if (!text) return;
+  #showToast(text) {
+    const now = this.game.time;
     this.toast = {
-      text: String(text),
-      until: this.game.time + HUD_CONFIG.toastSeconds,
+      text,
+      started: now,
+      until: now + HUD_CONFIG.toastSeconds,
     };
-    this.game.lastToast = this.toast.text;
+    this.game.lastToast = text;
+  }
+
+  pushToast(text) {
+    if (!text) return this.getInfo().toast;
+    const clean = String(text);
+    if (this.toast?.text === clean) return this.getInfo().toast;
+    if (this.toastQueue.includes(clean)) return this.getInfo().toast;
+    if (!this.toast) {
+      this.#showToast(clean);
+    } else {
+      this.toastQueue.push(clean);
+      if (this.toastQueue.length > 4) this.toastQueue.shift();
+    }
     return this.getInfo().toast;
   }
 
   #sync() {
     if (this.toast && this.game.time >= this.toast.until) {
-      this.toast = null;
-      this.game.lastToast = null;
+      if (this.toastQueue.length > 0) {
+        this.#showToast(this.toastQueue.shift());
+      } else {
+        this.toast = null;
+        this.game.lastToast = null;
+      }
     }
     if (this.soundHint) {
       const hidden = Boolean(this.game.audioEnabled);
@@ -128,6 +150,23 @@ export class Hud {
     const scale = layout.scale;
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
+
+    // ---- Low-health pulse (soft red edge vignette) -------------------------
+    const lowHealthActive = state.gameState === 'playing'
+      && state.hero.hp > 0
+      && state.hero.hp <= Math.max(1, state.hero.maxHp * 0.25);
+    if (lowHealthActive) {
+      const pulse = 0.55 + 0.3 * Math.sin(this.game.time * 6.4);
+      const gradient = ctx.createRadialGradient(
+        width / 2, height / 2, Math.min(width, height) * 0.32,
+        width / 2, height / 2, Math.max(width, height) * 0.72,
+      );
+      gradient.addColorStop(0, 'rgba(180,24,20,0)');
+      gradient.addColorStop(0.55, 'rgba(180,24,20,0)');
+      gradient.addColorStop(1, `rgba(196,28,22,${(0.42 * pulse).toFixed(3)})`);
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, width, height);
+    }
 
     // ---- Hearts (top-left) -------------------------------------------------
     const hearts = Math.min(HUD_CONFIG.heartsMax, Math.max(0, state.hero.maxHp));
@@ -173,9 +212,35 @@ export class Hud {
       });
     }
 
-    // ---- Boss bar (top-center) --------------------------------------------
-    if (state.boss && state.gameState === 'playing') {
-      const boss = state.boss;
+    // ---- Boss bar (top-center, animated entrance/exit) --------------------
+    const nowSeconds = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
+    const frameDt = Math.min(0.1, Math.max(0, nowSeconds - (this.lastBossTime || nowSeconds)));
+    this.lastBossTime = nowSeconds;
+    const liveBoss = state.boss && state.gameState === 'playing' ? state.boss : null;
+    if (liveBoss) {
+      if (!this.bossVisual || this.bossVisual.name !== liveBoss.name) {
+        this.bossVisual = {
+          name: liveBoss.name,
+          hp: liveBoss.hp,
+          maxHp: liveBoss.maxHp,
+          enraged: Boolean(liveBoss.enraged),
+          alpha: 0,
+        };
+      } else {
+        this.bossVisual.hp = liveBoss.hp;
+        this.bossVisual.maxHp = liveBoss.maxHp;
+        this.bossVisual.enraged = Boolean(liveBoss.enraged);
+      }
+      this.bossVisual.alpha += (1 - this.bossVisual.alpha) * (1 - Math.exp(-11 * frameDt));
+    } else if (this.bossVisual) {
+      this.bossVisual.alpha += (0 - this.bossVisual.alpha) * (1 - Math.exp(-13 * frameDt));
+      if (this.bossVisual.alpha < 0.03) this.bossVisual = null;
+    }
+    if (this.bossVisual) {
+      const boss = this.bossVisual;
+      const bossAlpha = Math.max(0, Math.min(1, boss.alpha));
+      ctx.save();
+      ctx.globalAlpha = bossAlpha;
       const name = String(boss.name ?? 'BOSS').toUpperCase();
       drawPixelText(ctx, name, Math.round(width / 2), layout.margin, {
         scale,
@@ -195,12 +260,14 @@ export class Hud {
       ctx.fillRect(barX, barY, Math.round(barW * fraction), barH);
       ctx.fillStyle = 'rgba(255,230,190,0.35)';
       ctx.fillRect(barX, barY, Math.round(barW * fraction), Math.max(1, Math.floor(barH / 3)));
+      ctx.restore();
     }
 
     // ---- Toast (bottom-center) --------------------------------------------
     if (this.toast) {
       const remaining = Math.max(0, this.toast.until - this.game.time);
-      const alpha = Math.min(1, remaining / 0.35);
+      const elapsed = Math.max(0, this.game.time - this.toast.started);
+      const alpha = Math.min(1, remaining / 0.35, elapsed / 0.12 + 0.2);
       const toastScale = Math.max(2, scale);
       const textW = pixelTextWidth(this.toast.text, toastScale);
       const toastY = height - layout.margin - pixelTextHeight(toastScale) - 26;
@@ -228,7 +295,8 @@ export class Hud {
     const titleRemaining = HUD_CONFIG.titleSeconds - this.game.time;
     const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
     if (titleVisible) {
-      const alpha = Math.min(1, titleRemaining / 0.45);
+      const titleElapsed = Math.max(0, this.game.time - (HUD_CONFIG.titleSeconds - titleRemaining));
+      const alpha = Math.min(1, titleRemaining / 0.4, titleElapsed / 0.22 + 0.25);
       const titleY = Math.max(44, Math.round(height * 0.22));
       drawPixelText(ctx, 'TORCHLIGHT DEPTHS', Math.round(width / 2), titleY, {
         scale: layout.titleScale,
@@ -242,7 +310,10 @@ export class Hud {
     // ---- Death card --------------------------------------------------------
     if (state.gameState === 'deathCard' && state.deathCard) {
       const card = state.deathCard;
+      const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
+      const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
       ctx.save();
+      ctx.globalAlpha = cardAlpha;
       ctx.fillStyle = 'rgba(4,5,9,0.72)';
       ctx.fillRect(0, 0, width, height);
       const panelW = Math.min(460, width - 48);
@@ -260,16 +331,19 @@ export class Hud {
         scale: dScale,
         align: 'center',
         color: '#f0d6b4',
+        alpha: cardAlpha,
       });
       drawPixelText(ctx, `DEPTH ${card.depth}`, Math.round(width / 2), panelY + 104, {
         scale,
         align: 'center',
         color: '#e8e2d4',
+        alpha: cardAlpha,
       });
       drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 140, {
         scale,
         align: 'center',
         color: '#e8e2d4',
+        alpha: cardAlpha,
       });
     }
   }
@@ -293,6 +367,9 @@ export class Hud {
         timeLeft: Number(Math.max(0, this.toast.until - this.game.time).toFixed(3)),
       }
       : null;
+    const lowHealthActive = state.gameState === 'playing'
+      && state.hero.hp > 0
+      && state.hero.hp <= Math.max(1, state.hero.maxHp * 0.25);
     const deathCard = state.gameState === 'deathCard' && state.deathCard
       ? {
         depth: state.deathCard.depth,
@@ -339,6 +416,12 @@ export class Hud {
       titleTimeLeft: Number(Math.max(0, titleRemaining).toFixed(3)),
       boss,
       toast,
+      toastQueue: [...this.toastQueue],
+      lowHealth: {
+        active: lowHealthActive,
+        hp: state.hero.hp,
+        maxHp: state.hero.maxHp,
+      },
       deathCard,
       soundHintVisible,
       visibleText,

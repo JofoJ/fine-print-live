@@ -41,7 +41,7 @@ body {
 
 #sound-hint {
   position: fixed;
-  right: 14px;
+  left: 14px;
   bottom: 14px;
   z-index: 10;
   padding: 7px 10px;
@@ -64,4 +64,13 @@ body {
 
 #sound-hint[hidden] {
   display: none;
+}
+
+@media (max-width: 700px), (max-height: 500px) {
+  #sound-hint {
+    left: 10px;
+    bottom: 10px;
+    padding: 5px 7px;
+    font-size: 10px;
+  }
 }

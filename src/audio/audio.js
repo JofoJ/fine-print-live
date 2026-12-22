@@ -24,7 +24,7 @@ const THROTTLES = Object.freeze({
   slimeHop: 0.08,
   slimeSplit: 0.08,
   kill: 0.04,
-  coinCollected: 0.025,
+  coinCollected: 0.03,
   potionCollected: 0.05,
   potionDrunk: 0.1,
   potionHealed: 0.1,
@@ -162,7 +162,7 @@ export class AudioSystem {
       this.sfxBus = ctx.createGain();
       this.sfxBus.gain.value = 0.9;
       this.loopBus = ctx.createGain();
-      this.loopBus.gain.value = 0.42;
+      this.loopBus.gain.value = 0.4;
       this.sfxBus.connect(this.master);
       this.loopBus.connect(this.master);
       this.master.connect(this.compressor);
@@ -189,7 +189,7 @@ export class AudioSystem {
     try {
       // Low dungeon drone: two detuned low oscillators through a lowpass.
       const droneGain = ctx.createGain();
-      droneGain.gain.value = 0.075;
+      droneGain.gain.value = 0.06;
       const droneFilter = ctx.createBiquadFilter();
       droneFilter.type = 'lowpass';
       droneFilter.frequency.value = 170;
@@ -231,7 +231,7 @@ export class AudioSystem {
       high.type = 'highpass';
       high.frequency.value = 380;
       const crackleGain = ctx.createGain();
-      crackleGain.gain.value = 0.032;
+      crackleGain.gain.value = 0.026;
       crackle.connect(band);
       band.connect(high);
       high.connect(crackleGain);
@@ -415,7 +415,7 @@ export class AudioSystem {
 
   #playFootstep(event) {
     const speed = clamp(Number(event?.speedFraction) || 0.6, 0.25, 1);
-    const gain = 0.09 + speed * 0.07;
+    const gain = 0.075 + speed * 0.055;
     this.#noise('footstep', { event, duration: 0.07, gain, filterType: 'bandpass', freq: 210, q: 1.1 });
     this.#tone('footstep', { event, type: 'sine', freq: 92, endFreq: 58, duration: 0.06, gain: gain * 0.6 });
   }

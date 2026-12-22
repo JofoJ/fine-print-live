@@ -117,6 +117,7 @@ test.describe('pixel-font HUD, boss bar, toasts, title, death card, and sound hi
         g.act('advance', { seconds: 0.1 });
       }
       const keyToast = { ...T().hud, lastToast: g.state().lastToast };
+      g.act('advance', { seconds: 2.7 });
 
       const lockedDoor = T().interactables.doors.find((door) => door.locked);
       if (lockedDoor) {
@@ -130,6 +131,7 @@ test.describe('pixel-font HUD, boss bar, toasts, title, death card, and sound hi
         g.act('advance', { seconds: 0.2 });
       }
       const unlockToast = { ...T().hud, lastToast: g.state().lastToast };
+      g.act('advance', { seconds: 2.7 });
 
       g.act('testSetGold', { gold: 100 });
       const bought = g.act('buy', { track: 'blade' }).result;

@@ -69,7 +69,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 ### M7 — HUD, text, audio
 - [x] T37 — Pixel font, HUD, boss bar, toasts, title, death card, sound hint
 - [x] T38 — Web Audio synth, loops, one-shots, event hookup
-- [ ] T39 — UI and audio polish
+- [x] T39 — UI and audio polish
 
 ### M8 — Hardening and release
 - [ ] T40 — Performance optimization and visual QA
