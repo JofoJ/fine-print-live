@@ -5,6 +5,7 @@ import {
   addBanner,
   addBarrel,
   addBones,
+  addBrazier,
   addCellBars,
   addCobweb,
   addCrate,
@@ -13,6 +14,7 @@ import {
   addPuddle,
   addRubble,
   addWallBlock,
+  addWallTorchFixture,
 } from './props.js';
 
 export const TEST_ROOM = Object.freeze({
@@ -30,6 +32,8 @@ export function createTestRoom(materials) {
   const rng = new RNG('test-room');
   const builder = new StaticMeshBuilder(materials);
   const colliders = [];
+  const flameSlots = [];
+  const coldAccents = [];
   const { width, depth, wallHeight, wallThickness } = TEST_ROOM;
   const halfW = width / 2;
   const halfD = depth / 2;
@@ -90,6 +94,29 @@ export function createTestRoom(materials) {
   addCobweb(builder, -5.2, 2.05, -4.44, { size: 2.2 });
   addCobweb(builder, 1.35, 2.22, -4.44, { size: 1.25 });
 
+  // Lit wall torches and braziers. Their flames/lights are created by the
+  // lighting rig; the fixtures themselves are static geometry.
+  flameSlots.push(addWallTorchFixture(builder, -2.7, 1.72, -4.22).flame);
+  flameSlots.push(addWallTorchFixture(builder, 1.3, 1.72, -4.22).flame);
+
+  const leftBrazier = addBrazier(builder, -4.72, 0.3, { height: 0.95 });
+  colliders.push(leftBrazier.collider);
+  flameSlots.push(leftBrazier.flame);
+
+  const rightBrazier = addBrazier(builder, 4.72, 0.35, { height: 0.95, rotation: 0.7 });
+  colliders.push(rightBrazier.collider);
+  flameSlots.push(rightBrazier.flame);
+
+  // A cold blue rune in front of the cell, contrasting with the warm fire.
+  builder.addCircle('rune', 0.66, 24, [4.55, 0.021, -3.25], {
+    kind: 'basic',
+    rotation: [-Math.PI / 2, 0, 0],
+    castShadow: false,
+    receiveShadow: false,
+    renderOrder: 2,
+  });
+  coldAccents.push({ kind: 'rune', x: 4.55, y: 0.55, z: -3.25, intensity: 9.5, distance: 5.5, color: 0x3f7dff });
+
   // Crates, including one stacked pair.
   colliders.push(addCrate(builder, 1.55, 2.65, { size: 1.1, rotation: 0.04 }));
   addCrate(builder, 1.55, 2.65, { size: 0.8, rotation: 0.32, baseY: 1.1, collider: false });
@@ -112,18 +139,6 @@ export function createTestRoom(materials) {
 
   const { meshes } = builder.build(root, 'TestRoomStatic');
 
-  // Temporary light rig until T07 introduces the torch and lit room flames.
-  const lights = new THREE.Group();
-  lights.name = 'TemporaryLights';
-  lights.add(new THREE.AmbientLight(0x8b98b0, 2.05));
-  const key = new THREE.DirectionalLight(0xffd3a0, 4.4);
-  key.position.set(6, 10, 5);
-  lights.add(key);
-  const cold = new THREE.DirectionalLight(0x6e8fc4, 1.35);
-  cold.position.set(-7, 5, -4);
-  lights.add(cold);
-  root.add(lights);
-
   let triangles = 0;
   for (const mesh of meshes) {
     triangles += mesh.geometry.getAttribute('position').count / 3;
@@ -134,6 +149,8 @@ export function createTestRoom(materials) {
     staticMeshes: meshes.length,
     staticTriangles: triangles,
     propCount: builder.addedCount,
+    flameSlots,
+    coldAccents,
   };
 
   return root;

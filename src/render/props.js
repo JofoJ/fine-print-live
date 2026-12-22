@@ -283,6 +283,75 @@ export function addPuddle(builder, x, z, {
   return null;
 }
 
+export function addBrazier(builder, x, z, {
+  height = 0.95,
+  radius = 0.42,
+  rotation = 0,
+  material = 'iron',
+} = {}) {
+  // Tripod legs and a low brace ring.
+  for (let i = 0; i < 3; i += 1) {
+    const angle = rotation + (i / 3) * TAU;
+    builder.addCylinder(material, 0.032, 0.042, 0.66, 6, [
+      x + Math.cos(angle) * 0.24,
+      0.33,
+      z + Math.sin(angle) * 0.24,
+    ], { rotation: [0, -angle, 0.1] });
+  }
+  builder.addCylinder(material, 0.24, 0.24, 0.055, 10, [x, 0.32, z]);
+  builder.addCylinder(material, 0.065, 0.08, 0.34, 8, [x, 0.66, z]);
+
+  // Bowl and glowing coals.
+  const bowlY = height - 0.13;
+  builder.addCylinder(material, radius, radius * 0.52, 0.26, 12, [x, bowlY, z], { uvScale: [1, 1] });
+  builder.addCylinder(material, radius * 1.04, radius * 1.04, 0.055, 12, [x, height + 0.005, z], {
+    uvScale: [1, 1],
+  });
+  builder.addCylinder('emberForge', radius * 0.82, radius * 0.72, 0.06, 12, [x, height + 0.035, z], {
+    kind: 'basic',
+    castShadow: false,
+    receiveShadow: false,
+  });
+
+  return {
+    collider: { type: 'circle', x, z, radius: radius + 0.04 },
+    flame: { x, y: height + 0.1, z, kind: 'brazier', scale: 1.02 },
+  };
+}
+
+/**
+ * Iron wall bracket + wooden torch. (x, y, z) is the flame origin; the bracket
+ * extends back toward the wall along local -Z. rotationY = 0 faces +Z.
+ */
+export function addWallTorchFixture(builder, x, y, z, { rotationY = 0, scale = 0.72 } = {}) {
+  const place = (lx, ly, lz) => {
+    const [wx, wz] = rotateLocal(lx, lz, rotationY);
+    return [x + wx, ly, z + wz];
+  };
+
+  builder.addBox('iron', [0.18, 0.36, 0.06], place(0, y - 0.2, -0.24), {
+    rotation: [0, rotationY, 0],
+  });
+  builder.addBox('iron', [0.06, 0.06, 0.3], place(0, y - 0.2, -0.1), {
+    rotation: [0, rotationY, 0],
+  });
+  builder.addCylinder('iron', 0.1, 0.07, 0.13, 8, place(0, y - 0.12, -0.02), {
+    rotation: [0, rotationY, 0],
+  });
+  builder.addCylinder('wood', 0.035, 0.045, 0.42, 6, place(0, y - 0.38, -0.03), {
+    rotation: [0.18, rotationY, 0],
+    uvScale: [1, 1],
+  });
+  builder.addSphere('emberForge', 0.065, place(0, y - 0.075, -0.02), {
+    kind: 'basic',
+    castShadow: false,
+    receiveShadow: false,
+    scale: [1, 0.7, 1],
+  });
+
+  return { flame: { x, y, z, kind: 'wall', scale } };
+}
+
 export function addFloorSlab(builder, width, depth, { x = 0, z = 0, uvScale = null } = {}) {
   builder.addBox('flagstone', [width, 0.5, depth], [x, -0.25, z], {
     uvScale: uvScale ?? [width / 4, depth / 4],

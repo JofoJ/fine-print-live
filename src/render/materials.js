@@ -62,7 +62,15 @@ export const MESH_DEFINITIONS = Object.freeze({
 });
 
 export const BASIC_DEFINITIONS = Object.freeze({
-  rune: { color: 0x5b9cff, toneMapped: false },
+  rune: {
+    mapKey: 'runeSigil',
+    color: 0x9fc6ff,
+    transparent: true,
+    opacity: 0.92,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  },
   moon: { color: 0x9cc4f2, toneMapped: false, transparent: true, opacity: 0.72 },
   flameCore: { color: 0xfff0c2, toneMapped: false },
   emberForge: { color: 0xff7a2a, toneMapped: false },

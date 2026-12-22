@@ -25,7 +25,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T04 — Renderer, isometric camera, half-res pipeline, overlay
 - [x] T05 — Procedural textures and matte material library
 - [x] T06 — Static test room and prop kit
-- [ ] T07 — Lighting pass: hero torch, room flames, cold accents
+- [x] T07 — Lighting pass: hero torch, room flames, cold accents
 - [ ] T08 — Post-process: tilt-shift, grade, dither, vignette, grain
 - [ ] T09 — Hero model and animation rig
 - [ ] T10 — Camera follow and framing calibration

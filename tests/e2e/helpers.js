@@ -128,10 +128,15 @@ export async function startStaticServer() {
   };
 }
 
-export async function saveScreenshot(page, name) {
+export async function captureScreenshot(page, name) {
   await mkdir(SCREENSHOTS, { recursive: true });
   const file = path.join(SCREENSHOTS, name);
-  await page.screenshot({ path: file });
+  const buffer = await page.screenshot({ path: file });
+  return { buffer, file };
+}
+
+export async function saveScreenshot(page, name) {
+  const { file } = await captureScreenshot(page, name);
   return file;
 }
 

@@ -651,6 +651,83 @@ function drawCobweb() {
   return canvas;
 }
 
+function drawRuneSigil() {
+  const rng = new RNG('texture:rune-sigil');
+  const size = 128;
+  const canvas = createCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const c = size / 2;
+  ctx.clearRect(0, 0, size, size);
+
+  const glow = ctx.createRadialGradient(c, c, 4, c, c, size * 0.5);
+  glow.addColorStop(0, rgb(92, 154, 255, 0.42));
+  glow.addColorStop(0.55, rgb(58, 112, 236, 0.16));
+  glow.addColorStop(1, rgb(40, 80, 200, 0));
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, size, size);
+
+  ctx.save();
+  ctx.translate(c, c);
+  ctx.strokeStyle = rgb(164, 208, 255, 0.95);
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  for (const [radius, width, alpha] of [[52, 2.2, 0.9], [43, 1.2, 0.7], [25, 1.6, 0.85]]) {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.arc(0, 0, radius, 0, TAU);
+    ctx.stroke();
+  }
+
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = 1.5;
+  for (let i = 0; i < 8; i += 1) {
+    const angle = (i / 8) * TAU;
+    const inner = 25;
+    const outer = i % 2 === 0 ? 43 : 34;
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+    ctx.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+    ctx.stroke();
+  }
+
+  // Central angular sigil.
+  ctx.globalAlpha = 0.95;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  for (let i = 0; i < 6; i += 1) {
+    const angle = (i / 6) * TAU - Math.PI / 2;
+    const x = Math.cos(angle) * 23;
+    const y = Math.sin(angle) * 23;
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.closePath();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(0, -23);
+  ctx.lineTo(0, 23);
+  ctx.moveTo(-20, 11.5);
+  ctx.lineTo(20, 11.5);
+  ctx.stroke();
+
+  // Short rune ticks between the rings.
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < 18; i += 1) {
+    const angle = (i / 18) * TAU + rng.float(-0.03, 0.03);
+    const r1 = 45.5;
+    const r2 = rng.chance(0.5) ? 50 : 48.5;
+    ctx.globalAlpha = rng.float(0.45, 0.85);
+    ctx.beginPath();
+    ctx.moveTo(Math.cos(angle) * r1, Math.sin(angle) * r1);
+    ctx.lineTo(Math.cos(angle) * r2, Math.sin(angle) * r2);
+    ctx.stroke();
+  }
+  ctx.restore();
+  return canvas;
+}
+
 function toTexture(canvas, name, { srgb = true, repeat = true, anisotropy = 2 } = {}) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.name = name;
@@ -681,6 +758,7 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
     glint: drawGlint(),
     ember: drawEmber(),
     cobweb: drawCobweb(),
+    runeSigil: drawRuneSigil(),
   };
 
   const bumps = {
@@ -699,7 +777,7 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
     textures[key] = toTexture(canvas, key, { srgb: false, repeat: true, anisotropy });
   }
   textures.noise = toTexture(canvases.noise, 'noise', { srgb: false, repeat: true, anisotropy });
-  for (const key of ['flame', 'glint', 'ember', 'cobweb']) {
+  for (const key of ['flame', 'glint', 'ember', 'cobweb', 'runeSigil']) {
     textures[key] = toTexture(canvases[key], key, { srgb: true, repeat: false, anisotropy: 1 });
   }
 

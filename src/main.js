@@ -1,6 +1,7 @@
 import { createAccumulator } from './core/loop.js';
 import { randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
+import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { createTestRoom } from './render/testRoom.js';
@@ -24,6 +25,18 @@ const materials = createMaterialLibrary(textureLibrary);
 const room = createTestRoom(materials);
 pipeline.scene.add(room);
 
+const lighting = new LightingRig({
+  scene: pipeline.scene,
+  materials,
+  textures: textureLibrary.textures,
+});
+lighting.addRoom('test-room', {
+  flameSlots: room.userData.flameSlots,
+  coldAccents: room.userData.coldAccents,
+});
+lighting.setActiveRoom('test-room');
+lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
+
 game.setTelemetryProvider(() => ({
   render: pipeline.getInfo(),
   assets: {
@@ -36,9 +49,26 @@ game.setTelemetryProvider(() => ({
     propCount: room.userData.propCount,
     colliders: room.userData.colliders.length,
   },
+  lighting: lighting.getInfo(),
 }));
 
-window.addEventListener('resize', () => pipeline.resize());
+// Test helpers for lighting behavior. They only affect presentation objects.
+game.registerAction('testMoveTorch', ({ x, z } = {}) => {
+  const tx = Number(x);
+  const tz = Number(z);
+  if (!Number.isFinite(tx) || !Number.isFinite(tz)) {
+    throw new TypeError('testMoveTorch requires finite x and z');
+  }
+  return lighting.setTorchPosition(tx, tz);
+});
+game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
+
+function handleResize() {
+  pipeline.resize();
+  lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
+}
+
+window.addEventListener('resize', handleResize);
 
 const accumulator = createAccumulator();
 let lastTime = performance.now();
@@ -46,9 +76,11 @@ let lastTime = performance.now();
 function frame(now) {
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
+  const seconds = now / 1000;
 
   accumulator.advance(deltaSeconds, () => game.step());
-  pipeline.render(now / 1000);
+  lighting.update(seconds, Math.min(Math.max(deltaSeconds, 0), 0.1));
+  pipeline.render(seconds);
   requestAnimationFrame(frame);
 }
 
