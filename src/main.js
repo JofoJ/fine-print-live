@@ -6,6 +6,7 @@ import { CombatSystem } from './game/combat.js';
 import { Game } from './game/game.js';
 import { HeroController } from './game/heroController.js';
 import { InteractableSystem } from './game/interactables.js';
+import { PickupSystem } from './game/pickups.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { CombatView } from './render/combatView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
@@ -14,6 +15,7 @@ import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
+import { VfxSystem } from './render/vfx.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { installTestApi } from './test/api.js';
@@ -161,6 +163,22 @@ const interactableView = new InteractableView({
   scene: pipeline.scene,
 });
 
+const pickups = new PickupSystem({
+  events: game.events,
+  game,
+  seed: deriveSeed(game.runSeed, 'pickups', game.depth),
+});
+const vfx = new VfxSystem({
+  scene: pipeline.scene,
+  materials,
+  textures: textureLibrary.textures,
+  combat,
+  pickups,
+  heroController,
+  events: game.events,
+  seed: deriveSeed(game.runSeed, 'vfx', game.depth),
+});
+
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -208,6 +226,14 @@ game.addSystem((dt, time) => {
 
 game.addSystem((dt, time) => {
   combat.update(dt, time);
+});
+
+game.addSystem((dt, time) => {
+  pickups.update(dt, time, { x: heroController.x, z: heroController.z });
+});
+
+game.addSystem((dt, time) => {
+  vfx.update(dt, time, heroController);
 });
 
 game.addSystem((dt) => {
@@ -363,6 +389,8 @@ game.setTelemetryProvider(() => ({
   world: worldTelemetry(),
   interactables: interactables.getInfo(),
   combat: combat.getInfo(),
+  pickups: pickups.getInfo(),
+  vfx: vfx.getInfo(),
 }));
 
 function clearIntentMovement() {
@@ -403,6 +431,16 @@ game.registerAction('testSpawnDummy', ({ x = 0, z = 0, hp = 6 } = {}) => combat.
 game.registerAction('testClearDummies', () => {
   combat.clearDummies();
   return { targetCount: combat.targets.size };
+});
+game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
+game.registerAction('testSpawnPotion', ({ x, z } = {}) => pickups.spawnPotion(Number(x), Number(z)));
+game.registerAction('testClearPickups', () => {
+  pickups.clear();
+  return pickups.getInfo();
+});
+game.registerAction('testSpawnDebris', ({ kind = 'bone', x = heroController.x, z = heroController.z, count = 6 } = {}) => {
+  vfx.spawnDebris(kind, Number(x), Number(z), Number(count));
+  return vfx.getInfo();
 });
 game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
   const applied = heroController.takeDamage(

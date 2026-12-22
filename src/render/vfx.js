@@ -1,0 +1,453 @@
+import * as THREE from 'three';
+import { RNG } from '../core/rng.js';
+import { COMBO_STEPS } from '../game/heroController.js';
+import { ParticleCloud } from './particles.js';
+
+const TAU = Math.PI * 2;
+const SPARK_CAPACITY = 192;
+const COIN_CAPACITY = 48;
+const POTION_CAPACITY = 12;
+const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * Combat and pickup presentation: sword arcs, spark bursts, persistent
+ * bone/wood/goo debris, and instanced coin/potion meshes. Pools are fixed-size
+ * ring buffers so repeated kills never grow entity counts without bound.
+ */
+export class VfxSystem {
+  constructor({
+    scene,
+    materials,
+    textures,
+    combat,
+    pickups,
+    heroController,
+    events,
+    seed = 'vfx',
+  }) {
+    this.scene = scene;
+    this.materials = materials;
+    this.textures = textures;
+    this.combat = combat;
+    this.pickups = pickups;
+    this.heroController = heroController;
+    this.rng = new RNG(seed);
+    this.time = 0;
+
+    this.#buildArc();
+    this.#buildSparks();
+    this.#buildDebrisPools();
+    this.#buildPickupViews();
+    this.#bindEvents(events);
+  }
+
+  #buildArc() {
+    const segments = 22;
+    const half = Math.PI * 0.48;
+    const inner = 0.42;
+    const outer = 1.62;
+    const positions = [];
+    const indices = [];
+    for (let i = 0; i <= segments; i += 1) {
+      const angle = -half + (i / segments) * half * 2;
+      const s = Math.sin(angle);
+      const c = Math.cos(angle);
+      positions.push(s * inner, 0, c * inner, s * outer, 0, c * outer);
+      if (i < segments) {
+        const a = i * 2;
+        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    this.arcMaterial = new THREE.MeshBasicMaterial({
+      color: 0xffe8bd,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      toneMapped: false,
+    });
+    this.arc = new THREE.Mesh(geometry, this.arcMaterial);
+    this.arc.name = 'SwordArc';
+    this.arc.visible = false;
+    this.arc.frustumCulled = false;
+    this.arc.renderOrder = 8;
+    this.scene.add(this.arc);
+  }
+
+  #buildSparks() {
+    this.sparkCloud = new ParticleCloud({
+      texture: this.textures.glint,
+      max: SPARK_CAPACITY,
+      blending: THREE.AdditiveBlending,
+      renderOrder: 9,
+      name: 'SparkCloud',
+    });
+    this.scene.add(this.sparkCloud.points);
+    this.sparkCloud.clear();
+    this.sparks = Array.from({ length: SPARK_CAPACITY }, () => ({ active: false }));
+    this.sparkCursor = 0;
+    this.activeSparks = 0;
+  }
+
+  #buildDebrisPools() {
+    const definitions = {
+      bone: {
+        geometry: new THREE.BoxGeometry(0.16, 0.06, 0.085),
+        material: this.materials.get('bone'),
+        capacity: 64,
+        floorY: 0.035,
+        flatScale: 1,
+      },
+      wood: {
+        geometry: new THREE.BoxGeometry(0.2, 0.055, 0.075),
+        material: this.materials.get('wood'),
+        capacity: 64,
+        floorY: 0.035,
+        flatScale: 1,
+      },
+      goo: {
+        geometry: new THREE.SphereGeometry(0.11, 7, 5),
+        material: this.materials.get('goo'),
+        capacity: 56,
+        floorY: 0.055,
+        flatScale: 0.55,
+      },
+    };
+    this.debrisPools = {};
+    for (const [type, definition] of Object.entries(definitions)) {
+      const mesh = new THREE.InstancedMesh(definition.geometry, definition.material, definition.capacity);
+      mesh.name = `Debris:${type}`;
+      mesh.castShadow = false;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < definition.capacity; i += 1) mesh.setMatrixAt(i, ZERO_MATRIX);
+      mesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(mesh);
+      this.debrisPools[type] = {
+        type,
+        mesh,
+        capacity: definition.capacity,
+        floorY: definition.floorY,
+        flatScale: definition.flatScale,
+        items: Array.from({ length: definition.capacity }, () => ({ active: false })),
+        cursor: 0,
+        active: 0,
+        dummy: new THREE.Object3D(),
+      };
+    }
+  }
+
+  #buildPickupViews() {
+    this.coinMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.115, 0.115, 0.035, 10).rotateX(Math.PI / 2),
+      this.materials.get('gold'),
+      COIN_CAPACITY,
+    );
+    this.coinMesh.name = 'CoinInstances';
+    this.coinMesh.frustumCulled = false;
+    this.coinMesh.castShadow = false;
+    this.coinMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    for (let i = 0; i < COIN_CAPACITY; i += 1) this.coinMesh.setMatrixAt(i, ZERO_MATRIX);
+    this.coinMesh.instanceMatrix.needsUpdate = true;
+    this.scene.add(this.coinMesh);
+
+    this.potionBodyMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.085, 0.105, 0.22, 8),
+      this.materials.get('potion'),
+      POTION_CAPACITY,
+    );
+    this.potionCorkMesh = new THREE.InstancedMesh(
+      new THREE.CylinderGeometry(0.045, 0.05, 0.06, 6),
+      this.materials.get('bone'),
+      POTION_CAPACITY,
+    );
+    this.potionBodyMesh.name = 'PotionBodies';
+    this.potionCorkMesh.name = 'PotionCorks';
+    for (const mesh of [this.potionBodyMesh, this.potionCorkMesh]) {
+      mesh.frustumCulled = false;
+      mesh.castShadow = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      for (let i = 0; i < POTION_CAPACITY; i += 1) mesh.setMatrixAt(i, ZERO_MATRIX);
+      mesh.instanceMatrix.needsUpdate = true;
+      this.scene.add(mesh);
+    }
+    this.pickupDummy = new THREE.Object3D();
+  }
+
+  #bindEvents(events) {
+    if (!events) return;
+    events.on('hit', (hit) => {
+      this.spawnSparks(hit.x, 1.0, hit.z, {
+        count: hit.heavy ? 18 : 10,
+        dirX: hit.dirX ?? 0,
+        dirZ: hit.dirZ ?? 0,
+        heavy: Boolean(hit.heavy),
+      });
+    });
+    events.on('kill', (kill) => {
+      const kind = kill.kind ?? 'dummy';
+      if (kind === 'dummy') {
+        this.spawnDebris('wood', kill.x, kill.z, 7);
+      } else if (kind === 'skeleton') {
+        this.spawnDebris('bone', kill.x, kill.z, 9);
+      } else if (kind === 'rat') {
+        this.spawnDebris('bone', kill.x, kill.z, 4);
+        this.spawnDebris('goo', kill.x, kill.z, 3);
+      } else if (kind === 'slime') {
+        this.spawnDebris('goo', kill.x, kill.z, 9);
+      } else if (kind === 'boss') {
+        this.spawnDebris('bone', kill.x, kill.z, 10);
+        this.spawnDebris('goo', kill.x, kill.z, 6);
+      } else {
+        this.spawnDebris('bone', kill.x, kill.z, 6);
+      }
+      const coinCount = kind === 'boss' ? 8 : kind === 'slime' ? 2 : 4;
+      this.pickups?.spawnCoins(kill.x, kill.z, coinCount);
+    });
+  }
+
+  spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false } = {}) {
+    for (let n = 0; n < count; n += 1) {
+      const spark = this.sparks[this.sparkCursor];
+      this.sparkCursor = (this.sparkCursor + 1) % SPARK_CAPACITY;
+      const angle = this.rng.float(0, TAU);
+      const speed = this.rng.float(1.2, 4.2) * (heavy ? 1.25 : 1);
+      const life = this.rng.float(0.25, 0.55);
+      spark.active = true;
+      spark.x = x + this.rng.float(-0.12, 0.12);
+      spark.y = y + this.rng.float(-0.18, 0.18);
+      spark.z = z + this.rng.float(-0.12, 0.12);
+      spark.vx = Math.cos(angle) * speed + dirX * 1.8;
+      spark.vz = Math.sin(angle) * speed + dirZ * 1.8;
+      spark.vy = this.rng.float(1.2, 4.5);
+      spark.life = life;
+      spark.maxLife = life;
+      spark.size = this.rng.float(0.045, 0.095) * (heavy ? 1.2 : 1);
+      spark.r = 1;
+      spark.g = this.rng.float(0.62, 0.9);
+      spark.b = this.rng.float(0.18, 0.45);
+    }
+  }
+
+  spawnDebris(type, x, z, count = 6) {
+    const pool = this.debrisPools[type] ?? this.debrisPools.bone;
+    const amount = Math.max(0, Math.floor(Number(count) || 0));
+    for (let n = 0; n < amount; n += 1) {
+      const slot = pool.cursor;
+      pool.cursor = (pool.cursor + 1) % pool.capacity;
+      const item = pool.items[slot];
+      const angle = this.rng.float(0, TAU);
+      const speed = this.rng.float(0.8, 2.7);
+      const life = this.rng.float(15, 25);
+      item.active = true;
+      item.x = x + this.rng.float(-0.18, 0.18);
+      item.y = this.rng.float(0.45, 0.85);
+      item.z = z + this.rng.float(-0.18, 0.18);
+      item.vx = Math.cos(angle) * speed;
+      item.vz = Math.sin(angle) * speed;
+      item.vy = this.rng.float(2.2, 4.6);
+      item.life = life;
+      item.maxLife = life;
+      item.rotX = this.rng.float(0, TAU);
+      item.rotY = this.rng.float(0, TAU);
+      item.rotZ = this.rng.float(0, TAU);
+      item.spinX = this.rng.float(-6, 6);
+      item.spinY = this.rng.float(-6, 6);
+      item.spinZ = this.rng.float(-6, 6);
+      item.size = this.rng.float(0.72, 1.35);
+      item.settled = false;
+    }
+  }
+
+  #updateArc(hero) {
+    const attack = hero?.attack;
+    if (!attack) {
+      this.arc.visible = false;
+      return;
+    }
+    const definition = COMBO_STEPS[attack.step];
+    const local = (attack.time - definition.windup) / definition.active;
+    if (local <= 0 || local >= 1.2) {
+      this.arc.visible = false;
+      return;
+    }
+    const opacity = Math.sin(Math.PI * clamp(local, 0, 1));
+    if (opacity <= 0.015) {
+      this.arc.visible = false;
+      return;
+    }
+    this.arc.visible = true;
+    this.arc.position.set(hero.x, 0.92, hero.z);
+    this.arc.rotation.y = attack.facing;
+    const scale = attack.step === 2 ? 1.16 : 1.0;
+    this.arc.scale.set(scale, 1, scale);
+    this.arcMaterial.opacity = opacity * (attack.step === 2 ? 0.95 : 0.82);
+    this.arcMaterial.color.setHex(attack.step === 2 ? 0xffcf8a : attack.step === 1 ? 0xffe0b0 : 0xfff0d0);
+  }
+
+  #updateSparks(step) {
+    let active = 0;
+    for (let i = 0; i < SPARK_CAPACITY; i += 1) {
+      const spark = this.sparks[i];
+      if (!spark.active) {
+        this.sparkCloud.write(i, 0, -100, 0, 0, 0, 0, 0, 0);
+        continue;
+      }
+      spark.life -= step;
+      if (spark.life <= 0) {
+        spark.active = false;
+        this.sparkCloud.write(i, 0, -100, 0, 0, 0, 0, 0, 0);
+        continue;
+      }
+      active += 1;
+      spark.vy -= 9.8 * step;
+      spark.x += spark.vx * step;
+      spark.y += spark.vy * step;
+      spark.z += spark.vz * step;
+      if (spark.y < 0.04) {
+        spark.y = 0.04;
+        spark.vy = -spark.vy * 0.35;
+        spark.vx *= 0.6;
+        spark.vz *= 0.6;
+        if (Math.abs(spark.vy) < 0.3) spark.active = false;
+      }
+      const alpha = Math.pow(Math.max(0, spark.life / spark.maxLife), 0.7);
+      this.sparkCloud.write(i, spark.x, spark.y, spark.z, spark.size, spark.r, spark.g, spark.b, alpha);
+    }
+    this.activeSparks = active;
+    this.sparkCloud.commit();
+  }
+
+  #updateDebris(step) {
+    for (const pool of Object.values(this.debrisPools)) {
+      let active = 0;
+      let dirty = false;
+      for (let i = 0; i < pool.capacity; i += 1) {
+        const item = pool.items[i];
+        if (!item.active) continue;
+        item.life -= step;
+        if (item.life <= 0) {
+          item.active = false;
+          pool.mesh.setMatrixAt(i, ZERO_MATRIX);
+          dirty = true;
+          continue;
+        }
+        active += 1;
+        if (!item.settled) {
+          item.vy -= 12 * step;
+          item.x += item.vx * step;
+          item.z += item.vz * step;
+          item.y += item.vy * step;
+          item.rotX += item.spinX * step;
+          item.rotY += item.spinY * step;
+          item.rotZ += item.spinZ * step;
+          if (item.y <= pool.floorY) {
+            item.y = pool.floorY;
+            if (Math.abs(item.vy) > 0.9) {
+              item.vy = -item.vy * 0.32;
+              item.vx *= 0.6;
+              item.vz *= 0.6;
+              item.spinX *= 0.6;
+              item.spinY *= 0.6;
+              item.spinZ *= 0.6;
+            } else {
+              item.settled = true;
+              item.vy = 0;
+              item.vx = 0;
+              item.vz = 0;
+            }
+          }
+        }
+        const scale = item.size * (item.life < 1 ? Math.max(0.001, item.life) : 1);
+        pool.dummy.position.set(item.x, item.y, item.z);
+        pool.dummy.rotation.set(item.rotX, item.rotY, item.rotZ);
+        pool.dummy.scale.set(scale, scale * pool.flatScale, scale);
+        pool.dummy.updateMatrix();
+        pool.mesh.setMatrixAt(i, pool.dummy.matrix);
+        dirty = true;
+      }
+      pool.active = active;
+      if (dirty) pool.mesh.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  #updatePickupViews() {
+    if (!this.pickups) return;
+    const dummy = this.pickupDummy;
+
+    for (let i = 0; i < COIN_CAPACITY; i += 1) {
+      const coin = this.pickups.coins[i];
+      if (!coin) {
+        this.coinMesh.setMatrixAt(i, ZERO_MATRIX);
+        continue;
+      }
+      dummy.position.set(coin.x, coin.y, coin.z);
+      dummy.rotation.set(0, coin.spin, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      this.coinMesh.setMatrixAt(i, dummy.matrix);
+    }
+    this.coinMesh.instanceMatrix.needsUpdate = true;
+
+    for (let i = 0; i < POTION_CAPACITY; i += 1) {
+      const potion = this.pickups.potions[i];
+      if (!potion) {
+        this.potionBodyMesh.setMatrixAt(i, ZERO_MATRIX);
+        this.potionCorkMesh.setMatrixAt(i, ZERO_MATRIX);
+        continue;
+      }
+      const tilt = Math.sin(potion.age * 3 + potion.bob) * 0.12;
+      dummy.position.set(potion.x, potion.y + 0.12, potion.z);
+      dummy.rotation.set(0, 0, tilt);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      this.potionBodyMesh.setMatrixAt(i, dummy.matrix);
+
+      dummy.position.set(potion.x + tilt * 0.15, potion.y + 0.27, potion.z);
+      dummy.rotation.set(0, 0, tilt * 0.6);
+      dummy.updateMatrix();
+      this.potionCorkMesh.setMatrixAt(i, dummy.matrix);
+    }
+    this.potionBodyMesh.instanceMatrix.needsUpdate = true;
+    this.potionCorkMesh.instanceMatrix.needsUpdate = true;
+  }
+
+  update(dt, time, hero) {
+    const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
+    this.time = time;
+    this.#updateArc(hero);
+    this.#updateSparks(step);
+    this.#updateDebris(step);
+    this.#updatePickupViews();
+  }
+
+  getInfo() {
+    const debris = {};
+    let activeDebris = 0;
+    let debrisCapacity = 0;
+    for (const [type, pool] of Object.entries(this.debrisPools)) {
+      debris[type] = { active: pool.active, capacity: pool.capacity };
+      activeDebris += pool.active;
+      debrisCapacity += pool.capacity;
+    }
+    return {
+      arcVisible: this.arc.visible,
+      sparks: { active: this.activeSparks, capacity: SPARK_CAPACITY },
+      debris,
+      activeDebris,
+      debrisCapacity,
+      coinsShown: Math.min(COIN_CAPACITY, this.pickups?.coins.length ?? 0),
+      potionsShown: Math.min(POTION_CAPACITY, this.pickups?.potions.length ?? 0),
+    };
+  }
+}
