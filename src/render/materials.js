@@ -1,0 +1,170 @@
+import * as THREE from 'three';
+
+// Matte material definitions. Texture keys end in "Key" and are resolved
+// against the procedural texture library. Shared instances are cached so the
+// static room builder can merge geometry by material.
+
+export const MESH_DEFINITIONS = Object.freeze({
+  stoneWall: {
+    mapKey: 'stoneWall',
+    bumpMapKey: 'stoneWallBump',
+    bumpScale: 0.08,
+    roughness: 0.96,
+    metalness: 0,
+  },
+  flagstone: {
+    mapKey: 'flagstone',
+    bumpMapKey: 'flagstoneBump',
+    bumpScale: 0.06,
+    roughness: 0.93,
+    metalness: 0,
+  },
+  wood: {
+    mapKey: 'wood',
+    bumpMapKey: 'woodBump',
+    bumpScale: 0.035,
+    roughness: 0.9,
+    metalness: 0,
+  },
+  iron: {
+    mapKey: 'iron',
+    bumpMapKey: 'ironBump',
+    bumpScale: 0.03,
+    roughness: 0.64,
+    metalness: 0.42,
+    color: 0xb4bac4,
+  },
+  cloth: {
+    mapKey: 'cloth',
+    bumpMapKey: 'clothBump',
+    bumpScale: 0.02,
+    roughness: 1,
+    metalness: 0,
+    side: THREE.DoubleSide,
+  },
+  puddle: {
+    mapKey: 'puddle',
+    roughness: 0.16,
+    metalness: 0.32,
+    color: 0x9db3d2,
+    transparent: true,
+    opacity: 0.84,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  },
+  bone: { color: 0xc8bda2, roughness: 0.92, metalness: 0 },
+  gold: { color: 0xd8a23c, roughness: 0.42, metalness: 0.55 },
+  leather: { color: 0x4c3728, roughness: 0.88, metalness: 0 },
+  stoneDark: { color: 0x333740, roughness: 0.96, metalness: 0 },
+  stoneLight: { color: 0x6d6a64, roughness: 0.94, metalness: 0 },
+});
+
+export const BASIC_DEFINITIONS = Object.freeze({
+  rune: { color: 0x5b9cff, toneMapped: false },
+  moon: { color: 0x9cc4f2, toneMapped: false, transparent: true, opacity: 0.72 },
+  flameCore: { color: 0xfff0c2, toneMapped: false },
+  emberForge: { color: 0xff7a2a, toneMapped: false },
+  cobweb: {
+    mapKey: 'cobweb',
+    color: 0xa9b7c9,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  },
+});
+
+export const SPRITE_DEFINITIONS = Object.freeze({
+  flame: {
+    mapKey: 'flame',
+    color: 0xffd9a6,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.95,
+  },
+  glint: {
+    mapKey: 'glint',
+    color: 0xffd28a,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.7,
+  },
+  ember: {
+    mapKey: 'ember',
+    color: 0xffb060,
+    blending: THREE.AdditiveBlending,
+    transparent: true,
+    depthWrite: false,
+    opacity: 0.9,
+  },
+});
+
+function resolveParams(definition, textures) {
+  const params = {};
+  for (const [key, value] of Object.entries(definition)) {
+    if (key === 'mapKey') {
+      params.map = textures[value];
+    } else if (key.endsWith('MapKey')) {
+      params[`${key.slice(0, -6)}Map`] = textures[value];
+    } else if (key.endsWith('Key')) {
+      params[key.slice(0, -3)] = textures[value];
+    } else {
+      params[key] = value;
+    }
+  }
+  return params;
+}
+
+/**
+ * @param {{textures: Record<string, THREE.Texture>}} textureLibrary
+ */
+export function createMaterialLibrary(textureLibrary) {
+  const textures = textureLibrary?.textures ?? textureLibrary ?? {};
+  const cache = new Map();
+  let disposed = false;
+
+  function makeCached(kind, name, definitions, MaterialClass) {
+    const cacheKey = `${kind}:${name}`;
+    const existing = cache.get(cacheKey);
+    if (existing) return existing;
+
+    const definition = definitions[name];
+    if (!definition) throw new Error(`Unknown ${kind} material: ${name}`);
+    const material = new MaterialClass(resolveParams(definition, textures));
+    material.name = cacheKey;
+    material.userData.matte = kind === 'mesh';
+    material.userData.cacheKey = cacheKey;
+    cache.set(cacheKey, material);
+    return material;
+  }
+
+  return {
+    get(name) {
+      return makeCached('mesh', name, MESH_DEFINITIONS, THREE.MeshStandardMaterial);
+    },
+    getBasic(name) {
+      return makeCached('basic', name, BASIC_DEFINITIONS, THREE.MeshBasicMaterial);
+    },
+    getSprite(name) {
+      return makeCached('sprite', name, SPRITE_DEFINITIONS, THREE.SpriteMaterial);
+    },
+    has(name) {
+      return cache.has(`mesh:${name}`) || cache.has(`basic:${name}`) || cache.has(`sprite:${name}`);
+    },
+    get size() {
+      return cache.size;
+    },
+    dispose() {
+      for (const material of cache.values()) material.dispose();
+      cache.clear();
+      disposed = true;
+    },
+    get disposed() {
+      return disposed;
+    },
+  };
+}

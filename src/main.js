@@ -1,8 +1,10 @@
 import { createAccumulator } from './core/loop.js';
 import { randomSeed } from './core/rng.js';
 import { Game } from './game/game.js';
+import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { createReferenceScene } from './render/reference.js';
+import { createTextureLibrary } from './render/textures.js';
 import { installTestApi } from './test/api.js';
 
 function initialSeed() {
@@ -17,9 +19,17 @@ installTestApi(game);
 const canvas = document.getElementById('game');
 const hudCanvas = document.getElementById('hud');
 const pipeline = new RenderPipeline({ canvas, hudCanvas });
-pipeline.scene.add(createReferenceScene());
+const textureLibrary = createTextureLibrary();
+const materials = createMaterialLibrary(textureLibrary);
+pipeline.scene.add(createReferenceScene(materials));
 
-game.setTelemetryProvider(() => ({ render: pipeline.getInfo() }));
+game.setTelemetryProvider(() => ({
+  render: pipeline.getInfo(),
+  assets: {
+    textures: Object.keys(textureLibrary.textures).length,
+    materials: materials.size,
+  },
+}));
 
 window.addEventListener('resize', () => pipeline.resize());
 
