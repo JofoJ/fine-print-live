@@ -17,21 +17,21 @@ npx playwright test --repeat-each=3 -g "<flaky test>" --reporter=line
 - Screenshots are written to `artifacts/screenshots/` (ignored).
 - The Playwright Chromium build is installed locally (`~/Library/Caches/ms-playwright/chromium-1260`).
 
-## Current test inventory (at T30)
+## Current test inventory (at T41)
 
-- **Unit:** 56 tests passing (`tests/unit/`, 14 files):
-  `core`, `materials`, `camera`, `movement`, `navigation`, `dungeon`, `templates`, `cutaway`, `combat`, `pickups`, `loot`, `progression`, `bosses`, `depthScaling`.
-- **E2E:** 81 tests in 27 spec files (`npx playwright test --list`):
-  `api`, `smoke`, `render`, `textures`, `testroom`, `lighting`, `post`, `hero`, `camera`, `movement`, `navigation`, `dungeon`, `templates`, `cutaway`, `interactables`, `combat`, `vfx`, `torchrecoil`, `loot`, `progression`, `enemies`, `rats`, `slimes`, `traps`, `bosses`, `descent`, `run`.
+- **Unit:** **64 tests passing** (`tests/unit/`, 17 files):
+  `core`, `materials`, `camera`, `movement`, `navigation`, `dungeon`, `templates`, `themes`, `cutaway`, `combat`, `pickups`, `loot`, `progression`, `bosses`, `depthScaling`, `ai`, `ai-flow`.
+- **E2E:** **119 tests in 38 spec files** (`npx playwright test --list`), including:
+  `api`, `smoke`, `render`, `textures`, `testroom`, `lighting`, `post`, `hero`, `camera`, `movement`, `navigation`, `dungeon`, `templates`, `themes`, `cutaway`, `interactables`, `combat`, `vfx`, `torchrecoil`, `loot`, `progression`, `enemies`, `rats`, `slimes`, `traps`, `bosses`, `descent`, `run`, `ai`, `ai-combat`, `ai-flow`, `controls`, `soak`, `hud`, `audio`, `polish`, `performance`, `acceptance`.
+- **Soak:** `npm run test:soak` runs `scripts/soak.mjs` for 600 simulated seconds on `soak-b,soak-g` (or pass `--duration`, `--seeds`, `--json`). Last run: both seeds pass; `soak-b` has a natural death/restart; `soak-g` has none; both reach depth 7–8 with 9 purchases, a boss kill, zero watchdog/stuck events, bounded enemies/pickups, and zero console errors.
 
 ## Verification status
 
-- At T29, the then-full E2E suite (78 tests) passed after two test fixes.
-- T30 added `run.spec.js` (3 tests) and changed spawning, death/restart, floor mood, and trap enable/disable. At T30 the following targeted runs passed:
-  - `tests/e2e/run.spec.js` (3/3, repeated twice)
-  - `tests/e2e/descent.spec.js` (3/3, repeated twice)
-  - Regression batch `enemies`, `rats`, `slimes`, `traps`, `descent`, `interactables`, `dungeon`, `bosses`: 27 passed / 2 descent failures, both fixed and re-verified by the repeat runs above.
-- **Not yet done:** one clean full `npm run test:e2e` over all 81 tests after T30. Run it before or at the start of T31, and before T31's commit if practical.
+- At T41 the full Playwright suite passed: **117/117** before adding the 2 acceptance specs (`acceptance.spec.js`), which also pass separately; the final total is **119 tests**.
+- `npm run test:unit`: **64/64 passing**.
+- `npm run test:soak`: passing (see above).
+- Full E2E takes about 8 minutes; use targeted specs during iteration and the full suite before release tasks.
+- Note: Playwright's headless Chromium here uses SwiftShader (software rendering), so the performance spec treats adaptive quality conditionally: on slow software frames it asserts the adaptive fallback engages and trims non-primary lights/shadow resolution while keeping the half-resolution target and sharp band; on a fast GPU it asserts level 0 remains active. Budgets asserted in telemetry: draw calls ≤ 240, triangles ≤ 120k at 1080p.
 
 ## Fixture mode vs default dungeon
 

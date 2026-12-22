@@ -8,7 +8,9 @@ Read in this order:
 2. [ARCHITECTURE.md](./ARCHITECTURE.md) — how the runtime is put together and where each system lives.
 3. [TESTING.md](./TESTING.md) — commands, fixture vs default mode, test coverage, flakiness rules.
 4. [GOTCHAS.md](./GOTCHAS.md) — bugs already hit and traps to avoid.
-5. [REMAINING_WORK.md](./REMAINING_WORK.md) — implementation hints for T31–T42.
+5. [REMAINING_WORK.md](./REMAINING_WORK.md) — historical implementation hints for T31–T42.
+6. [API.md](./API.md) — final `window.__game` state/action/telemetry/event reference.
+7. [../README.md](../README.md) — user-facing overview, controls, build/test commands, and project layout.
 
 Canonical requirements and backlog:
 

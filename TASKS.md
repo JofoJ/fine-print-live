@@ -73,7 +73,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 
 ### M8 — Hardening and release
 - [x] T40 — Performance optimization and visual QA
-- [ ] T41 — Full E2E, soak, README, API docs
+- [x] T41 — Full E2E, soak, README, API docs
 - [ ] T42 — Final acceptance audit and v1.0.0
 
 ---
