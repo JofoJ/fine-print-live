@@ -3,6 +3,7 @@ import { clearIntent, normalizeMove } from './core/intent.js';
 import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AIController } from './game/ai.js';
+import { installBeatTracker } from './game/beats.js';
 import { CombatSystem } from './game/combat.js';
 import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
 import { Game } from './game/game.js';
@@ -135,6 +136,7 @@ const heroDemo = {
   moveZ: 0,
 };
 
+installBeatTracker(game);
 let aiEnabled = params.get('ai') !== '0';
 const ai = new AIController({
   game,
@@ -284,6 +286,8 @@ function loadDungeonFloor(depth) {
   const interactables = new InteractableSystem({
     dungeon, collision, events: game.events, plans: built.plans,
   });
+  for (const chest of interactables.chests) navGrid.setBlockedAt(chest.x, chest.z, true);
+  if (interactables.shrine) navGrid.setBlockedAt(interactables.shrine.x, interactables.shrine.z, true);
   interactableView = new InteractableView({ system: interactables, materials, scene: pipeline.scene });
 
   const enemies = new EnemySystem({
@@ -412,6 +416,9 @@ function updateActiveLighting(force = false) {
 game.events.on('kill', (kill) => {
   if (kill.kind !== 'dummy') game.slain += 1;
 });
+game.events.on('chestOpened', ({ x, z }) => {
+  if (floor?.navGrid) floor.navGrid.setBlockedAt(x, z, false);
+});
 game.events.on('keyDropped', ({ x, z }) => {
   if (floor && !game.hasKey && !pickups.key) pickups.spawnKey(x, z);
 });
@@ -509,6 +516,7 @@ game.addSystem((dt) => {
     { hasKey: game.hasKey },
   );
   game.intent.interactPressed = false;
+  game.intent.preferredUpgrade = null;
 
   // Standing on the stairs descends after a short, readable beat.
   if (floor.interactables.stairs?.inside && !heroController.dead) {

@@ -117,6 +117,8 @@ export class AIController {
     this.maxProgressAge = 0;
     this.watchdogTriggers = 0;
     this.stuckTime = 0;
+    this.stuckTimer = 0;
+    this.stuckAnchor = { x: hero?.x ?? 0, z: hero?.z ?? 0 };
     this.stuckEvents = 0;
     this.stuckBurst = 0;
     this.oscillationEvents = 0;
@@ -216,6 +218,8 @@ export class AIController {
     this.currentCorridorId = null;
     this.progressAge = 0;
     this.stuckTime = 0;
+    this.stuckTimer = 0;
+    this.stuckAnchor = { x: this.hero?.x ?? 0, z: this.hero?.z ?? 0 };
     this.stuckBurst = 0;
     this.recentGoalKeys = [];
     this.lastWatchdogGoal = null;
@@ -375,11 +379,17 @@ export class AIController {
     const dist = (x, z) => distance(px, pz, x, z);
     const inter = floor.interactables;
     const pickups = this.pickups?.getInfo?.() ?? { key: null, potions: [], coins: [] };
-    const currentRoom = floor.dungeon ? roomAtWorld(floor.dungeon, px, pz) : null;
+    const dungeon = floor.dungeon;
+    const currentRoom = dungeon ? roomAtWorld(dungeon, px, pz) : null;
     const fixture = Boolean(floor.fixture);
     const threatRadius = fixture ? Infinity : AI_CONFIG.threatRadius;
+    const exitLocked = Boolean(dungeon && !game.hasKey
+      && inter?.doors?.some((door) => door.locked && door.roomId === dungeon.exitRoomId));
+    const accessibleEnemies = exitLocked
+      ? enemies.filter((enemy) => enemy.roomId !== dungeon.exitRoomId)
+      : enemies;
 
-    const threats = enemies.filter((enemy) => {
+    const threats = accessibleEnemies.filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
       return fixture || enemy.aggro || d < threatRadius || (currentRoom && enemy.roomId === currentRoom.id);
     });
@@ -389,7 +399,7 @@ export class AIController {
 
     // Low health: retreat from the nearest threat, then drink when safe.
     const potions = game?.hero?.potions ?? hero.potions ?? 0;
-    if (!hero.drink && hero.hp <= Math.max(1, hero.maxHp - 2) && potions > 0) {
+    if (!hero.drink && hero.hp <= Math.max(1, hero.maxHp - 1) && potions > 0) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.retreatDistance;
       return {
         goal: 'heal',
@@ -401,11 +411,27 @@ export class AIController {
     }
 
     if (threats.length > 0) {
-      let candidates = threats.filter((enemy) => {
+      const candidates = threats.filter((enemy) => {
         const key = `enemy:${enemy.id}`;
-        return !this.#isBlacklisted(key, time) || enemy.aggro || dist(enemy.x, enemy.z) < 3.0;
+        return !this.#isBlacklisted(key, time)
+          || (enemy.aggro && dist(enemy.x, enemy.z) < 1.6);
       });
-      if (candidates.length === 0) candidates = threats;
+      if (candidates.length === 0) {
+        // Every nearby threat is blacklisted after a watchdog/stuck event:
+        // reposition to open space instead of grinding against an obstacle.
+        const dir = this.#chooseRetreatDir(floor, hero, threats);
+        return {
+          goal: 'explore',
+          reason: 'reposition',
+          key: 'reposition',
+          target: {
+            kind: 'room',
+            x: hero.x + dir.x * 2.2,
+            z: hero.z + dir.z * 2.2,
+            stop: 0.35,
+          },
+        };
+      }
 
       // Keep the current enemy target briefly so small distance changes do not
       // make the hero oscillate between two nearby monsters.
@@ -438,10 +464,43 @@ export class AIController {
       return { goal: 'idle', reason: 'fixture-idle', key: 'idle', target: null };
     }
 
-    const dungeon = floor.dungeon;
     if (!dungeon) return { goal: 'idle', reason: 'no-dungeon', key: 'idle', target: null };
 
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
+
+    // Floor-one showcase: open one chest before hunting the key so the hero
+    // has a potion for the guardian fight and the first minute stays compact.
+    if (game.depth === 1 && game.beats?.chest === undefined && inter?.chests?.length) {
+      const chests = inter.chests.filter((chest) => !chest.opened
+        && !this.#isBlacklisted(`chest:${chest.id}`, time));
+      if (chests.length > 0) {
+        const chest = [...chests].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
+        const roomEnemies = accessibleEnemies.filter((enemy) => enemy.roomId === chest.roomId);
+        if (roomEnemies.length > 0) {
+          const enemy = this.#pickEnemy(roomEnemies, hero);
+          this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
+          return {
+            goal: 'clear',
+            reason: 'showcase-chest-room',
+            key: `enemy:${enemy.id}`,
+            target: {
+              kind: 'enemy',
+              enemyId: enemy.id,
+              enemy,
+              x: enemy.x,
+              z: enemy.z,
+              stop: AI_CONFIG.meleeRange,
+            },
+          };
+        }
+        return {
+          goal: 'loot',
+          reason: 'chest',
+          key: `chest:${chest.id}`,
+          target: { kind: 'chest', id: chest.id, x: chest.x, z: chest.z, stop: 1.42, interact: true },
+        };
+      }
+    }
 
     // ---- Key and locked exit flow ------------------------------------------
     if (!game.hasKey) {
@@ -454,7 +513,7 @@ export class AIController {
         };
       }
       if (keyRoom) {
-        const keyEnemies = enemies.filter((enemy) => enemy.roomId === keyRoom.id);
+        const keyEnemies = accessibleEnemies.filter((enemy) => enemy.roomId === keyRoom.id);
         if (keyEnemies.length > 0) {
           const keyTarget = keyEnemies.find((enemy) => enemy.keyGuardian || enemy.boss) ?? keyEnemies[0];
           if (!this.#isBlacklisted(`enemy:${keyTarget.id}`, time)) {
@@ -518,10 +577,12 @@ export class AIController {
 
     // ---- Chests in cleared rooms -------------------------------------------
     if (inter?.chests?.length) {
+      const compactFloor = game.depth === 1;
       const chests = inter.chests.filter((chest) => {
         if (chest.opened) return false;
+        if (compactFloor && game.beats?.chest !== undefined) return false;
         if (this.#isBlacklisted(`chest:${chest.id}`, time)) return false;
-        if (this.#roomHasAlive(chest.roomId, enemies)) return false;
+        if (this.#roomHasAlive(chest.roomId, accessibleEnemies)) return false;
         return true;
       });
       if (chests.length > 0) {
@@ -537,13 +598,23 @@ export class AIController {
 
     // ---- Exit flow once the key is held ------------------------------------
     if (game.hasKey) {
-      const pendingRooms = dungeon.rooms.filter((room) => room.role !== 'exit'
-        && (!this.visitedRooms.has(room.id) || this.#roomHasAlive(room.id, enemies)));
+      const compactFloor = game.depth === 1;
+      const chestRooms = new Set(compactFloor && game.beats?.chest !== undefined
+        ? []
+        : (inter?.chests ?? [])
+          .filter((chest) => !chest.opened)
+          .map((chest) => chest.roomId));
+      const pendingRooms = dungeon.rooms.filter((room) => {
+        if (room.role === 'exit') return false;
+        const needsVisit = !this.visitedRooms.has(room.id) || this.#roomHasAlive(room.id, accessibleEnemies);
+        if (!needsVisit) return false;
+        return compactFloor ? chestRooms.has(room.id) : true;
+      });
       if (pendingRooms.length > 0) {
         const available = pendingRooms.filter((room) => !this.#isBlacklisted(`room:${room.id}`, time));
         const pool = available.length > 0 ? available : pendingRooms;
         const room = [...pool].sort((a, b) => dist(a.cx, a.cz) - dist(b.cx, b.cz))[0];
-        const roomEnemies = enemies.filter((enemy) => enemy.roomId === room.id);
+        const roomEnemies = accessibleEnemies.filter((enemy) => enemy.roomId === room.id);
         if (roomEnemies.length > 0) {
           const enemy = this.#pickEnemy(roomEnemies, hero);
           this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
@@ -621,7 +692,34 @@ export class AIController {
       };
     }
 
+    if (accessibleEnemies.length > 0) {
+      const dir = this.#chooseRetreatDir(floor, hero, accessibleEnemies);
+      return {
+        goal: 'explore',
+        reason: 'reposition',
+        key: 'reposition',
+        target: {
+          kind: 'room',
+          x: hero.x + dir.x * 2.2,
+          z: hero.z + dir.z * 2.2,
+          stop: 0.35,
+        },
+      };
+    }
     return { goal: 'idle', reason: 'nothing-left', key: 'idle', target: null };
+  }
+
+  #chooseUpgradeTrack() {
+    if (!this.progression || !this.game) return null;
+    const info = this.progression.getInfo();
+    const gold = this.game.gold;
+    const can = (track) => info.levels[track] < info.maxLevels[track] && gold >= info.nextCosts[track];
+    const order = [];
+    if (this.hero && this.hero.hp < this.hero.maxHp) order.push('vitality');
+    if ((info.levels.blade ?? 0) <= (info.levels.torch ?? 0)) order.push('blade', 'torch');
+    else order.push('torch', 'blade');
+    order.push('vitality');
+    return order.find(can) ?? null;
   }
 
   #nearestEnemy(hero, enemies) {
@@ -726,7 +824,7 @@ export class AIController {
       } else if (enemy.state === 'windup' && (enemy.telegraph ?? 0) >= AI_CONFIG.enemyTelegraphDodge) {
         if (enemy.kind === 'skeleton' && dist <= 1.95) consider(enemy, 'skeleton-windup', 5);
         else if (enemy.kind === 'slime' && dist <= 2.05) consider(enemy, 'slime-windup', 4);
-        else if (enemy.kind === 'rat' && dist <= 2.7) consider(enemy, 'rat-windup', 4);
+        else if (enemy.kind === 'rat' && dist > 1.72 && dist <= 2.7) consider(enemy, 'rat-windup', 4);
       } else if (enemy.kind === 'rat' && enemy.state === 'swing' && dist <= 1.55) {
         consider(enemy, 'rat-dash', 4);
       }
@@ -779,42 +877,96 @@ export class AIController {
 
   #avoidTraps(floor, hero, moveX, moveZ) {
     const traps = floor.traps?.traps ?? [];
-    if (traps.length === 0) return { x: moveX, z: moveZ };
+    const dangerous = traps.filter((trap) => trap.kind === 'spikes'
+      && (trap.state === 'warning' || trap.state === 'active'));
+    if (dangerous.length === 0) {
+      this.wasAvoidingTrap = false;
+      return { x: moveX, z: moveZ };
+    }
+    const collision = this.collision ?? floor.collision;
+    const radius = hero.radius ?? 0.26;
+    const dangerRadius = 1.32;
+    const stepDist = 0.45;
+    const clearanceAt = (x, z) => {
+      if (collision && !collision.isFree(x, z, radius)) return -Infinity;
+      let clearance = Infinity;
+      for (const trap of dangerous) {
+        clearance = Math.min(clearance, distance(x, z, trap.x, trap.z) - dangerRadius);
+      }
+      return clearance;
+    };
+    const heroClear = clearanceAt(hero.x, hero.z);
+    const nextClear = clearanceAt(hero.x + moveX * stepDist, hero.z + moveZ * stepDist);
+    if (heroClear >= 0 && nextClear >= 0) {
+      this.wasAvoidingTrap = false;
+      return { x: moveX, z: moveZ };
+    }
+
     let ax = 0;
     let az = 0;
-    let touched = false;
-    const nextX = hero.x + moveX * 0.5;
-    const nextZ = hero.z + moveZ * 0.5;
-    for (const trap of traps) {
-      const danger = this.#trapDanger(trap);
-      const margin = AI_CONFIG.trapAvoidMargin;
+    for (const trap of dangerous) {
       const dx = hero.x - trap.x;
       const dz = hero.z - trap.z;
       const d = Math.hypot(dx, dz);
-      if (d < danger + margin) {
-        const strength = (danger + margin - d) / (danger + margin);
-        if (d > 1e-4) {
-          ax += (dx / d) * strength;
-          az += (dz / d) * strength;
-          touched = true;
+      if (d < dangerRadius + 0.8 && d > 1e-4) {
+        const weight = (dangerRadius + 0.8 - d) / (dangerRadius + 0.8);
+        ax += (dx / d) * weight;
+        az += (dz / d) * weight;
+      }
+    }
+    const desired = normalize(moveX, moveZ);
+    const away = normalize(ax, az);
+    const reference = desired.length > 1e-4 ? desired : away;
+    const candidates = [];
+    if (desired.length > 1e-4) candidates.push(desired);
+    if (away.length > 1e-4) candidates.push(away);
+    for (const angle of [0.55, -0.55, 1.1, -1.1, 1.6, -1.6, 2.4, -2.4]) {
+      const dir = rotateDir(reference, angle);
+      candidates.push(normalize(dir.x, dir.z));
+    }
+    let bestSafe = null;
+    let bestSafeAlign = -Infinity;
+    for (const dir of candidates) {
+      if (dir.length < 1e-4) continue;
+      const nx = hero.x + dir.x * stepDist;
+      const nz = hero.z + dir.z * stepDist;
+      if (clearanceAt(nx, nz) >= 0) {
+        const align = dir.x * desired.x + dir.z * desired.z;
+        if (align > bestSafeAlign) {
+          bestSafeAlign = align;
+          bestSafe = dir;
         }
       }
-      const nd = Math.hypot(nextX - trap.x, nextZ - trap.z);
-      if (nd < danger && d > 1e-4) {
-        ax += (dx / d) * 1.1;
-        az += (dz / d) * 1.1;
-        touched = true;
-      }
     }
-    if (touched) {
+    if (bestSafe && (bestSafeAlign > 0.15 || heroClear < 0)) {
       if (!this.wasAvoidingTrap) this.trapAvoids += 1;
       this.wasAvoidingTrap = true;
-      moveX += ax * 1.15;
-      moveZ += az * 1.15;
-    } else {
-      this.wasAvoidingTrap = false;
+      return { x: bestSafe.x, z: bestSafe.z };
     }
-    return { x: moveX, z: moveZ };
+    if (heroClear < 0) {
+      // Standing in a firing plate: escape along the clearest direction.
+      let best = null;
+      let bestClear = -Infinity;
+      for (const dir of candidates) {
+        if (dir.length < 1e-4) continue;
+        const nx = hero.x + dir.x * stepDist;
+        const nz = hero.z + dir.z * stepDist;
+        if (collision && !collision.isFree(nx, nz, radius)) continue;
+        const clear = clearanceAt(nx, nz);
+        if (clear > bestClear) {
+          bestClear = clear;
+          best = dir;
+        }
+      }
+      if (best) {
+        if (!this.wasAvoidingTrap) this.trapAvoids += 1;
+        this.wasAvoidingTrap = true;
+        return { x: best.x, z: best.z };
+      }
+    }
+    // No safe progress right now: hold position until the spikes retract.
+    this.wasAvoidingTrap = true;
+    return { x: 0, z: 0 };
   }
 
   #refreshPath(floor, hero, target, time) {
@@ -890,6 +1042,7 @@ export class AIController {
     const intent = game.intent;
     intent.moveX = 0;
     intent.moveZ = 0;
+    intent.preferredUpgrade = null;
 
     if (hero.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -998,9 +1151,28 @@ export class AIController {
     }
 
     // Reactive dodge: late enough that telegraphs cannot re-aim, early enough
-    // for the roll i-frames to cover the swing.
+    // for the roll i-frames to cover the swing. On the first floor the demo
+    // deliberately eats one telegraphed hit while healthy and holding a potion
+    // so the showcase includes damage, retreat, and potion use before turning
+    // fully evasive.
+    const showcaseTakeHit = game.depth === 1 && game.beats?.damage === undefined
+      && hero.hp > Math.max(1, hero.maxHp - 2)
+      && (game.hero.potions ?? hero.potions ?? 0) > 0;
     if (enemies.length > 0) {
       const dodgeThreat = this.#detectDodgeThreat(floor, hero, enemies);
+      if (dodgeThreat && showcaseTakeHit) {
+        const dir = normalize(dodgeThreat.enemy.x - hero.x, dodgeThreat.enemy.z - hero.z);
+        intent.moveX = dir.x * 0.7;
+        intent.moveZ = dir.z * 0.7;
+        this.lastBranch = 'showcase-hit';
+        this.lastIntent = {
+          moveX: Number(intent.moveX.toFixed(3)),
+          moveZ: Number(intent.moveZ.toFixed(3)),
+          attack: false,
+          interact: false,
+        };
+        return;
+      }
       if (dodgeThreat && this.#canDodge(hero)) {
         this.lastBranch = `dodge:${dodgeThreat.reason}`;
         this.#startAIDodge(floor, hero, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
@@ -1072,10 +1244,15 @@ export class AIController {
         debugFacingErr = facingErr;
         if (enemy.state === 'windup' || enemy.state === 'swing') {
           allowAttack = false;
-          const away = normalize(hero.x - enemy.x, hero.z - enemy.z);
-          if (enemyDist < 1.9) {
-            moveX = away.x;
-            moveZ = away.z;
+          if (showcaseTakeHit) {
+            moveX = toEnemy.x;
+            moveZ = toEnemy.z;
+          } else {
+            const away = normalize(hero.x - enemy.x, hero.z - enemy.z);
+            if (enemyDist < 1.9) {
+              moveX = away.x;
+              moveZ = away.z;
+            }
           }
         } else if (enemy.state === 'recover' || enemy.stagger > 0 || enemy.guardBrokenTimer > 0 || !guarding) {
           allowAttack = true;
@@ -1188,6 +1365,7 @@ export class AIController {
       this.lastBranch = `nav:${target.kind}`;
       if (target.interact && !target.unlock) wantInteract = true;
       if (target.unlock) wantInteract = true;
+      if (target.kind === 'shrine') intent.preferredUpgrade = this.#chooseUpgradeTrack();
     } else {
       this.lastBranch = `nav:${target.kind}`;
       const follow = this.#followTarget(floor, hero, target, time, dt);
@@ -1219,34 +1397,44 @@ export class AIController {
     moveX = trapAdjusted.x;
     moveZ = trapAdjusted.z;
 
-    // Stuck detection and sidestep recovery.
+    // Stuck detection: compare displacement against an anchor over a short
+    // window so micro-oscillation against a prop/trap still counts as stuck.
     const desired = Math.hypot(moveX, moveZ);
     const moved = distance(this.lastPos.x, this.lastPos.z, hero.x, hero.z);
     this.lastPos.x = hero.x;
     this.lastPos.z = hero.z;
-    if (desired > 0.1 && hero.action !== 'attack' && hero.action !== 'dodge' && hero.action !== 'drink') {
-      if (moved < 0.006) this.stuckTime += dt;
-      else this.stuckTime = Math.max(0, this.stuckTime - dt * 2);
-    } else {
-      this.stuckTime = Math.max(0, this.stuckTime - dt * 2);
-    }
-    if (this.stuckTime >= AI_CONFIG.stuckLimit) {
-      this.stuckTime = 0;
-      this.stuckEvents += 1;
-      this.stuckBurst += 1;
-      const dir = normalize(moveX, moveZ);
-      const side = this.rng.chance(0.5) ? 1 : -1;
-      this.avoidDir = { x: -dir.z * side, z: dir.x * side };
-      this.avoidTimer = 0.42;
-      this.path = null;
-      this.pathKey = null;
-      this.repathTimer = 0;
-      if (this.stuckBurst >= 2) {
-        this.#blacklist(this.goalKey, time + 2.5);
-        this.stuckBurst = 0;
+    const canStuck = desired > 0.1 && hero.action !== 'attack' && hero.action !== 'dodge' && hero.action !== 'drink';
+    if (canStuck) {
+      const anchorDist = distance(this.stuckAnchor.x, this.stuckAnchor.z, hero.x, hero.z);
+      if (anchorDist > 0.2) {
+        this.stuckAnchor = { x: hero.x, z: hero.z };
+        this.stuckTimer = 0;
+      } else {
+        this.stuckTimer += dt;
       }
+      if (this.stuckTimer >= AI_CONFIG.stuckLimit) {
+        this.stuckTimer = 0;
+        this.stuckAnchor = { x: hero.x, z: hero.z };
+        this.stuckEvents += 1;
+        this.stuckBurst += 1;
+        const dir = normalize(moveX, moveZ);
+        const side = this.rng.chance(0.5) ? 1 : -1;
+        this.avoidDir = { x: -dir.z * side, z: dir.x * side };
+        this.avoidTimer = 0.42;
+        this.path = null;
+        this.pathKey = null;
+        this.repathTimer = 0;
+        if (this.stuckBurst >= 2) {
+          this.#blacklist(this.goalKey, time + 2.5);
+          this.stuckBurst = 0;
+        }
+      }
+    } else {
+      this.stuckTimer = 0;
+      this.stuckAnchor = { x: hero.x, z: hero.z };
     }
-    if (this.avoidTimer > 0 && this.avoidDir && target.kind !== 'enemy') {
+    this.stuckTime = this.stuckTimer;
+    if (this.avoidTimer > 0 && this.avoidDir) {
       moveX = this.avoidDir.x;
       moveZ = this.avoidDir.z;
     }
@@ -1316,6 +1504,7 @@ export class AIController {
       lastWatchdogGoal: this.lastWatchdogGoal,
       lastOscillation: this.lastOscillation,
       lastBranch: this.lastBranch,
+      preferredUpgrade: this.#chooseUpgradeTrack(),
       lastCombatDebug: this.lastCombatDebug,
       lastIntent: { ...this.lastIntent },
       attackPresses: this.attackPresses,

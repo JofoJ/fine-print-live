@@ -103,19 +103,45 @@ test.describe('traps', () => {
       const advance = (seconds) => g.act('advance', { seconds });
       g.act('testClearEnemies');
       const traps = T().traps.traps;
-      const bladeIndex = traps.findIndex((trap) => trap.kind === 'blade');
-      const blade = traps[bladeIndex];
-      const room = T().world.dungeon.rooms.find((candidate) => candidate.id === blade.roomId);
+      const offsets = [[2.2, 0], [0, 2.2], [1.9, 1.4], [1.9, -1.4], [2.0, 0.9], [2.0, -0.9], [1.7, 0]];
+      let chosen = null;
+      for (let index = 0; index < traps.length && !chosen; index += 1) {
+        const trap = traps[index];
+        if (trap.kind !== 'blade') continue;
+        const room = T().world.dungeon.rooms.find((candidate) => candidate.id === trap.roomId);
+        const insideRoom = (point) => point.x > room.x + 0.8 && point.x < room.x + room.width - 0.8
+          && point.z > room.z + 0.8 && point.z < room.z + room.depth - 0.8;
+        for (const [ox, oz] of offsets) {
+          const a = { x: trap.x - ox, z: trap.z - oz };
+          const b = { x: trap.x + ox, z: trap.z + oz };
+          if (insideRoom(a) && insideRoom(b)
+            && g.act('testPointFree', { x: a.x, z: a.z, r: 0.35 }).result
+            && g.act('testPointFree', { x: b.x, z: b.z, r: 0.35 }).result) {
+            chosen = { index, trap, room, from: a, to: b };
+            break;
+          }
+        }
+      }
+      if (!chosen) {
+        const index = traps.findIndex((trap) => trap.kind === 'blade');
+        const trap = traps[index];
+        const room = T().world.dungeon.rooms.find((candidate) => candidate.id === trap.roomId);
+        chosen = { index, trap, room, from: { x: room.cx, z: room.cz }, to: { x: trap.x, z: trap.z } };
+      }
+      const { index: bladeIndex, trap: blade, from, to } = chosen;
+
+      advance(0.2);
       const angles = [];
-      for (let i = 0; i < 30; i += 1) {
+      for (let i = 0; i < 100; i += 1) {
         advance(0.02);
         angles.push(T().traps.traps[bladeIndex].angle);
       }
 
-      // Stand on the blade's sweep radius.
-      let stand = { x: blade.x, z: blade.z + 1.25 };
+      // Stand on the blade's current sweep arc so the next pass connects.
+      const currentBlade = T().traps.traps[bladeIndex];
+      let stand = { x: currentBlade.bladeX, z: currentBlade.bladeZ };
       if (!g.act('testPointFree', { x: stand.x, z: stand.z, r: 0.26 }).result) {
-        stand = { x: blade.x + 1.25, z: blade.z };
+        stand = { x: blade.x + 0.9, z: blade.z };
       }
       g.act('testPlaceHero', { x: stand.x, z: stand.z, facing: 0 });
       let guard = 0;
@@ -129,24 +155,6 @@ test.describe('traps', () => {
         state: g.state(),
       };
 
-      // Pick two free points on opposite sides of the trap: the straight line
-      // between them crosses the hazard, so the avoiding path must go around.
-      const offsets = [[2.2, 0], [0, 2.2], [1.9, 1.4], [1.9, -1.4], [2.0, 0.9], [2.0, -0.9], [1.7, 0]];
-      const insideRoom = (point) => point.x > room.x + 0.8 && point.x < room.x + room.width - 0.8
-        && point.z > room.z + 0.8 && point.z < room.z + room.depth - 0.8;
-      let from = { x: room.cx, z: room.cz };
-      let to = { x: blade.x, z: blade.z };
-      for (const [ox, oz] of offsets) {
-        const a = { x: blade.x - ox, z: blade.z - oz };
-        const b = { x: blade.x + ox, z: blade.z + oz };
-        if (insideRoom(a) && insideRoom(b)
-          && g.act('testPointFree', { x: a.x, z: a.z, r: 0.35 }).result
-          && g.act('testPointFree', { x: b.x, z: b.z, r: 0.35 }).result) {
-          from = a;
-          to = b;
-          break;
-        }
-      }
       const avoid = g.act('testFindPath', { from, to, allowHazards: false }).result;
       const direct = g.act('testFindPath', { from, to, allowHazards: true }).result;
       const cellHazards = (path) => path.cells.map((cell) => g.act('testNavCell', { ix: cell.ix, iz: cell.iz }).result.hazard);

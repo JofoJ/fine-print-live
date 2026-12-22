@@ -430,6 +430,7 @@ export class HeroController {
     this.attack = null;
     this.comboResetTimer = 0;
     this.action = 'dodge';
+    this.events?.emit('dodge', { x: this.x, z: this.z, dirX: dx, dirZ: dz });
     this.#triggerTorchSweep('dodge', 0);
     this.lastSpeed = 0;
     this.rig.group.position.set(this.x, 0, this.z);

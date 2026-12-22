@@ -394,7 +394,7 @@ export function generateDungeon({ seed = 'torchlight', depth = 1 } = {}) {
   const cfg = DUNGEON_CONFIG;
   const theme = themeForDepth(level);
   const countRng = new RNG(deriveSeed(baseSeed, 'room-count', level));
-  const targetRooms = countRng.int(cfg.minRooms, cfg.maxRooms);
+  const targetRooms = level === 1 ? cfg.minRooms : countRng.int(cfg.minRooms, cfg.maxRooms);
   let lastDungeon = null;
 
   for (let attempt = 0; attempt < cfg.maxAttempts; attempt += 1) {

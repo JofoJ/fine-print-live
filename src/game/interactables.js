@@ -207,7 +207,11 @@ export class InteractableSystem {
       }
       if (interactPressed && distance < 1.9) {
         this.shrine.interactCount += 1;
-        this.#emit('shrineInteract', { x: this.shrine.x, z: this.shrine.z });
+        this.#emit('shrineInteract', {
+          x: this.shrine.x,
+          z: this.shrine.z,
+          preferredUpgrade: intent?.preferredUpgrade ?? null,
+        });
       }
     }
 

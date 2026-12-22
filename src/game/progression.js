@@ -22,7 +22,7 @@ export class ProgressionSystem {
     this.lastPurchase = null;
 
     if (events) {
-      events.on('shrineInteract', () => this.autoBuy('shrine'));
+      events.on('shrineInteract', (payload) => this.autoBuy('shrine', payload?.preferredUpgrade ?? null));
     }
   }
 
@@ -106,8 +106,11 @@ export class ProgressionSystem {
     return result;
   }
 
-  /** Buy the highest-priority affordable track (used by shrine interaction). */
-  autoBuy(source = 'shrine') {
+  /** Buy the requested track when affordable, else the highest-priority track. */
+  autoBuy(source = 'shrine', preferredTrack = null) {
+    if (preferredTrack && this.canBuy(preferredTrack)) {
+      return this.buy(preferredTrack, { source });
+    }
     for (const track of SHRINE_PRIORITY) {
       if (this.canBuy(track)) return this.buy(track, { source });
     }
