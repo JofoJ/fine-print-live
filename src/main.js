@@ -62,6 +62,7 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   return lighting.setTorchPosition(tx, tz);
 });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
+game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
 
 function handleResize() {
   pipeline.resize();

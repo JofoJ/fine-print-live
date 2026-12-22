@@ -71,6 +71,9 @@ export class RenderPipeline {
     this.sceneTarget.texture.minFilter = THREE.NearestFilter;
     this.sceneTarget.texture.magFilter = THREE.NearestFilter;
 
+    this.post.setSource(this.sceneTarget.texture, this.sceneTarget.depthTexture);
+    this.post.setDepthRange(this.camera.near, this.camera.far);
+
     this.cssWidth = 1;
     this.cssHeight = 1;
     this.dpr = 1;
@@ -109,7 +112,8 @@ export class RenderPipeline {
     this.targetScale = targetWidth / width;
     this.sceneTarget.setSize(targetWidth, targetHeight);
     this.post.setSize(targetWidth, targetHeight);
-    this.post.setSource(this.sceneTarget.texture);
+    this.post.setAspect(width / height);
+    this.post.setSource(this.sceneTarget.texture, this.sceneTarget.depthTexture);
     this.isoCamera.setViewport(width, height);
 
     if (this.hudCanvas) {
@@ -143,6 +147,14 @@ export class RenderPipeline {
     };
   }
 
+  setPostTuning(options = {}) {
+    return this.post.setTuning(options);
+  }
+
+  setFocusScreenY(y) {
+    this.post.setFocusY(y);
+  }
+
   getInfo() {
     return {
       renderer: 'webgl2',
@@ -163,6 +175,7 @@ export class RenderPipeline {
       hasDepthTexture: Boolean(this.sceneTarget.depthTexture),
       hasPostPass: Boolean(this.post?.mesh),
       shadowMapEnabled: this.renderer.shadowMap.enabled,
+      post: this.post.getInfo(),
       camera: this.isoCamera.info(),
       stats: { ...this.lastStats },
     };

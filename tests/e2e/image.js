@@ -121,6 +121,22 @@ export function meanAbsDiff(a, b, region = { x0: 0, y0: 0, x1: 1, y1: 1 }) {
   return count ? total / count : 0;
 }
 
+export function meanLumaInRegion(image, { x0 = 0, y0 = 0, x1 = 1, y1 = 1 } = {}) {
+  const left = Math.floor(x0 * image.width);
+  const top = Math.floor(y0 * image.height);
+  const right = Math.floor(x1 * image.width);
+  const bottom = Math.floor(y1 * image.height);
+  let total = 0;
+  let count = 0;
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      total += luminanceAt(image, x, y);
+      count += 1;
+    }
+  }
+  return count ? total / count : 0;
+}
+
 /**
  * Mean absolute horizontal + vertical luminance gradient in a normalized band.
  * Higher means a sharper image.
