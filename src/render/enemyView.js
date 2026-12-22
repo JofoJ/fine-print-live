@@ -207,6 +207,15 @@ function buildBossTemplates(materials) {
       rimColor: 0x5fb7ff,
       ringColor: 0x5fb7ff,
     },
+    'forge-tyrant': {
+      body: materials.get('stoneDark'),
+      armor: materials.get('iron'),
+      weapon: materials.get('iron'),
+      eyeColor: 0xffb040,
+      coreColor: 0xffb040,
+      rimColor: 0xff8a3a,
+      ringColor: 0xff7a2a,
+    },
   };
 
   const templates = {};

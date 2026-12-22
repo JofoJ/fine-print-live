@@ -117,9 +117,25 @@ export const BOSS_CONFIGS = Object.freeze({
       { name: 'tide-slam', type: 'radial', range: 2.3, windup: 0.75, swing: 0.28, recover: 0.75, damage: 1, cooldown: 1.0, summon: 'slime' },
     ],
   },
+  'forge-tyrant': {
+    name: 'Forge Tyrant',
+    radius: 0.82,
+    hp: 24,
+    speed: 1.15,
+    turnRate: 2.2,
+    detectionRadius: 12,
+    cooldown: 1.1,
+    scale: 1.6,
+    color: 0xff7a2a,
+    attacks: [
+      { name: 'hammer', type: 'radial', range: 2.4, windup: 0.85, swing: 0.3, recover: 0.8, damage: 2, cooldown: 1.05 },
+      { name: 'charge', type: 'charge', range: 4.2, arcHalf: Math.PI * 0.22, windup: 0.65, swing: 0.4, recover: 0.85, damage: 2, cooldown: 1.15, lunge: 2.8 },
+      { name: 'ember-fan', type: 'cone', range: 3.2, arcHalf: Math.PI * 0.36, windup: 0.75, swing: 0.26, recover: 0.75, damage: 1, cooldown: 1.0 },
+    ],
+  },
 });
 
-export const BOSS_ORDER = ['bone-colossus', 'flood-warden'];
+export const BOSS_ORDER = ['bone-colossus', 'flood-warden', 'forge-tyrant'];
 
 export function bossKindForDepth(depth) {
   const d = Math.max(1, Math.floor(depth));

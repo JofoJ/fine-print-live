@@ -7,16 +7,18 @@ import {
   bossKindForDepth,
 } from '../../src/game/enemies.js';
 
-test('bosses appear every third depth and alternate the available archetypes', () => {
+test('bosses appear every third depth and rotate through all three archetypes', () => {
   assert.equal(bossKindForDepth(1), null);
   assert.equal(bossKindForDepth(2), null);
   assert.equal(bossKindForDepth(3), 'bone-colossus');
   assert.equal(bossKindForDepth(4), null);
   assert.equal(bossKindForDepth(5), null);
   assert.equal(bossKindForDepth(6), 'flood-warden');
-  assert.equal(bossKindForDepth(9), 'bone-colossus');
-  assert.equal(bossKindForDepth(12), 'flood-warden');
-  assert.deepEqual(BOSS_ORDER, ['bone-colossus', 'flood-warden']);
+  assert.equal(bossKindForDepth(9), 'forge-tyrant');
+  assert.equal(bossKindForDepth(12), 'bone-colossus');
+  assert.equal(bossKindForDepth(15), 'flood-warden');
+  assert.equal(bossKindForDepth(18), 'forge-tyrant');
+  assert.deepEqual(BOSS_ORDER, ['bone-colossus', 'flood-warden', 'forge-tyrant']);
 });
 
 test('every boss has three telegraphed attacks and boss-scale stats', () => {
@@ -35,4 +37,5 @@ test('every boss has three telegraphed attacks and boss-scale stats', () => {
     }
   }
   assert.equal(BOSS_CONFIGS['flood-warden'].attacks.filter((attack) => attack.summon).length, 1);
+  assert.equal(BOSS_CONFIGS['forge-tyrant'].attacks.filter((attack) => attack.type === 'charge').length, 1);
 });

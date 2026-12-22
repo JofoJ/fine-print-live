@@ -50,7 +50,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T23 — Traps
 - [x] T24 — Boss framework and Bone Colossus
 - [x] T25 — Flood Warden
-- [ ] T26 — Forge Tyrant and boss rotation
+- [x] T26 — Forge Tyrant and boss rotation
 
 ### M5 — Progression and run loop
 - [ ] T27 — Loot, potions, gold, chests

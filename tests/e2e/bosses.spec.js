@@ -153,4 +153,59 @@ test.describe('bosses', () => {
     assertClean(diag);
   });
 
+  test('Forge Tyrant: hammer, charging attack, ember fan, phase two, and depth rotation', async ({ page }) => {
+    test.setTimeout(90_000);
+    const diag = await openTestRoom(page);
+    await page.waitForTimeout(350);
+
+    const result = await page.evaluate(() => {
+      const g = window.__game;
+      const T = () => g.telemetry();
+      const advance = (seconds) => g.act('advance', { seconds });
+      g.act('testClearEnemies');
+      g.act('testSetHeroHp', { hp: 4 });
+      g.act('testPlaceHero', { x: 0, z: -0.8, facing: 0 });
+      const spawned = g.act('testSpawnEnemy', { kind: 'forge-tyrant', x: 0, z: 2.6, hp: 24, attackCooldown: 0 }).result;
+      const seenAttacks = [];
+      let maxChargeMove = 0;
+      let chargeStart = null;
+      let guard = 0;
+      while ((seenAttacks.length < 3 || maxChargeMove < 0.8) && guard < 2000) {
+        advance(0.02);
+        guard += 1;
+        const boss = T().enemies.enemies.find((enemy) => enemy.boss);
+        if (!boss) break;
+        if (boss.attackName && !seenAttacks.includes(boss.attackName)) seenAttacks.push(boss.attackName);
+        if (boss.attackName === 'charge' && boss.state === 'swing') {
+          if (!chargeStart) chargeStart = { x: boss.x, z: boss.z };
+          maxChargeMove = Math.max(maxChargeMove, Math.hypot(boss.x - chargeStart.x, boss.z - chargeStart.z));
+        } else {
+          chargeStart = null;
+        }
+        if (g.state().hero.hp <= 2) g.act('testSetHeroHp', { hp: 4 });
+      }
+      const beforePhase = g.state().boss;
+      g.act('testSetEnemyHp', { id: spawned.id, hp: 12 });
+      advance(0.4);
+      const phase2 = { boss: g.state().boss, events: T().enemies.eventCounts };
+      const rotation = [1, 2, 3, 6, 9, 12, 15, 18].map((depth) => g.act('testBossForDepth', { depth }).result);
+      return { spawned, seenAttacks, maxChargeMove, beforePhase, phase2, rotation, enemies: T().enemies };
+    });
+
+    expect(result.spawned.bossName).toBe('Forge Tyrant');
+    expect(result.beforePhase.maxHp).toBe(24);
+    expect(result.seenAttacks.sort()).toEqual(['charge', 'ember-fan', 'hammer']);
+    expect(result.maxChargeMove).toBeGreaterThan(0.6);
+    expect(result.phase2.boss.phase).toBe(2);
+    expect(result.phase2.boss.enraged).toBe(true);
+    expect(result.phase2.events.bossPhase).toBe(1);
+    expect(result.enemies.eventCounts.enemyWindup).toBeGreaterThanOrEqual(3);
+    expect(result.enemies.eventCounts.enemySwing).toBeGreaterThanOrEqual(3);
+
+    const expectedKinds = [null, null, 'bone-colossus', 'flood-warden', 'forge-tyrant', 'bone-colossus', 'flood-warden', 'forge-tyrant'];
+    expect(result.rotation.map((entry) => entry.kind)).toEqual(expectedKinds);
+
+    await captureScreenshot(page, 'boss-forge-tyrant-1280x720.png');
+    assertClean(diag);
+  });
 });
