@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { clearIntent, normalizeMove } from './core/intent.js';
 import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
+import { AIController } from './game/ai.js';
 import { CombatSystem } from './game/combat.js';
 import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
 import { Game } from './game/game.js';
@@ -133,6 +134,18 @@ const heroDemo = {
   moveX: 0,
   moveZ: 0,
 };
+
+let aiEnabled = params.get('ai') !== '0';
+const ai = new AIController({
+  game,
+  hero: heroController,
+  getFloor: () => floor,
+  pickups,
+  progression,
+  collision,
+  enabled: () => aiEnabled,
+  seed: deriveSeed(game.runSeed, 'ai'),
+});
 
 function syncGameHero() {
   game.hero.x = heroController.x;
@@ -412,6 +425,12 @@ game.events.on('heroDied', () => {
 
 // ---- Persistent fixed-step systems ----------------------------------------
 game.addSystem((dt, time) => {
+  if (!aiEnabled) return;
+  if (game.mode !== 'attract' || game.gameState !== 'playing' || heroDemo.override) return;
+  ai.update(dt, time);
+});
+
+game.addSystem((dt, time) => {
   if (game.gameState !== 'playing') {
     game.intent.attackPressed = false;
     game.intent.dodgePressed = false;
@@ -442,6 +461,28 @@ game.addSystem((dt, time) => {
   if (!floor || game.gameState !== 'playing') return;
   floor.enemies.update(dt, time);
   game.boss = floor.enemies.getBossInfo();
+});
+
+game.addSystem(() => {
+  if (!floor) return;
+  let alive = 0;
+  const aliveByRoom = new Set();
+  for (const enemy of floor.enemies.enemies.values()) {
+    if (!enemy.alive) continue;
+    alive += 1;
+    if (enemy.roomId !== null && enemy.roomId !== undefined) aliveByRoom.add(enemy.roomId);
+  }
+  game.enemiesAlive = alive;
+  if (floor.dungeon) {
+    const room = roomAtWorld(floor.dungeon, heroController.x, heroController.z);
+    game.currentRoom = room ? room.id : null;
+    game.clearedRooms = floor.dungeon.rooms
+      .filter((roomEntry) => !aliveByRoom.has(roomEntry.id))
+      .map((roomEntry) => roomEntry.id);
+  } else {
+    game.currentRoom = 0;
+    game.clearedRooms = [];
+  }
 });
 
 game.addSystem((dt, time) => {
@@ -637,6 +678,7 @@ game.setTelemetryProvider(() => ({
   traps: floor ? floor.traps.getInfo() : null,
   loot: loot.getInfo(),
   progression: progression.getInfo(),
+  ai: ai.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
@@ -824,6 +866,15 @@ game.registerAction('testFloorPacing', () => {
     combatSeconds: Number(combatSeconds.toFixed(1)),
     estimatedSeconds: Number((travelSeconds + combatSeconds + overhead).toFixed(1)),
   };
+});
+game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
+  aiEnabled = Boolean(enabled);
+  if (!aiEnabled) {
+    game.goal = 'idle';
+    game.intent.moveX = 0;
+    game.intent.moveZ = 0;
+  }
+  return { enabled: aiEnabled };
 });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));

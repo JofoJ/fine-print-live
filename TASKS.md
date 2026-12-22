@@ -60,7 +60,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T31 — Theme dressing: flooded cells, bone crypt, ember forge
 
 ### M6 — Attract-mode AI and hand-over
-- [ ] T32 — AI core: goal navigation, path following, watchdog
+- [x] T32 — AI core: goal navigation, path following, watchdog
 - [ ] T33 — AI combat policy
 - [ ] T34 — AI economy, floor flow, first-minute showcase
 - [ ] T35 — Hand-over, keyboard/gamepad/touch, return to attract

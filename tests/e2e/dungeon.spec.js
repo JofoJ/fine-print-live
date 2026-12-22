@@ -13,19 +13,19 @@ test.describe('seeded dungeon floor', () => {
   test('same seed repeats the floor; different seeds produce different layouts', async ({ page }) => {
     const diag = attachDiagnostics(page);
 
-    await page.goto(`${fileUrl()}?seed=floor-alpha`, { waitUntil: 'load' });
+    await page.goto(`${fileUrl()}?seed=floor-alpha&ai=0`, { waitUntil: 'load' });
     await page.evaluate(() => window.__game.act('testClearEnemies'));
     await page.waitForTimeout(300);
     const alpha1 = await worldInfo(page);
     const hero1 = await page.evaluate(() => window.__game.state().hero);
     await captureScreenshot(page, 'dungeon-seed-alpha.png');
 
-    await page.goto(`${fileUrl()}?seed=floor-alpha`, { waitUntil: 'load' });
+    await page.goto(`${fileUrl()}?seed=floor-alpha&ai=0`, { waitUntil: 'load' });
     await page.evaluate(() => window.__game.act('testClearEnemies'));
     await page.waitForTimeout(300);
     const alpha2 = await worldInfo(page);
 
-    await page.goto(`${fileUrl()}?seed=floor-beta`, { waitUntil: 'load' });
+    await page.goto(`${fileUrl()}?seed=floor-beta&ai=0`, { waitUntil: 'load' });
     await page.evaluate(() => window.__game.act('testClearEnemies'));
     await page.waitForTimeout(300);
     const beta = await worldInfo(page);
@@ -137,7 +137,7 @@ test.describe('seeded dungeon floor', () => {
     test.setTimeout(120_000);
     const diag = attachDiagnostics(page);
     for (let i = 0; i < 10; i += 1) {
-      await page.goto(`${fileUrl()}?seed=audit-${i}`, { waitUntil: 'load' });
+      await page.goto(`${fileUrl()}?seed=audit-${i}&ai=0`, { waitUntil: 'load' });
       await page.waitForTimeout(180);
       const audit = await page.evaluate(() => window.__game.act('testAuditFloor').result);
       expect(audit.fixture).toBe(false);

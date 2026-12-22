@@ -74,15 +74,21 @@ export function assertClean(diag) {
   expect(diag.externalRequests, 'external requests').toEqual([]);
 }
 
-export async function openFile(page, { query = '' } = {}) {
+function withAiQuery(query, ai) {
+  if (/[?&]ai=/.test(query)) return query;
+  const separator = query.includes('?') ? '&' : '?';
+  return `${query}${separator}ai=${ai ? '1' : '0'}`;
+}
+
+export async function openFile(page, { query = '', ai = false } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(`${fileUrl()}${query}`, { waitUntil: 'load' });
+  await page.goto(`${fileUrl()}${withAiQuery(query, ai)}`, { waitUntil: 'load' });
   return diag;
 }
 
-export async function openTestRoom(page, { seed = 'fixture' } = {}) {
+export async function openTestRoom(page, { seed = 'fixture', ai = false } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(fixtureUrl(seed), { waitUntil: 'load' });
+  await page.goto(`${fixtureUrl(seed)}&ai=${ai ? '1' : '0'}`, { waitUntil: 'load' });
   return diag;
 }
 
