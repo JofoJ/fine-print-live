@@ -1,0 +1,488 @@
+// Grid navigation on the XZ floor plane: 8-neighbor A* with no corner cutting,
+// optional hazard costs (traps), and collision-checked string pulling.
+
+const SQRT2 = Math.SQRT2;
+const CARDINALS = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [1, 1, SQRT2],
+  [1, -1, SQRT2],
+  [-1, 1, SQRT2],
+  [-1, -1, SQRT2],
+];
+
+function clamp(value, min, max) {
+  return Math.max(min, Math.min(max, value));
+}
+
+class MinHeap {
+  constructor() {
+    this.items = [];
+  }
+
+  get size() {
+    return this.items.length;
+  }
+
+  push(node, priority) {
+    const item = { node, priority };
+    const items = this.items;
+    items.push(item);
+    let index = items.length - 1;
+    while (index > 0) {
+      const parent = (index - 1) >> 1;
+      if (items[parent].priority <= item.priority) break;
+      items[index] = items[parent];
+      index = parent;
+    }
+    items[index] = item;
+  }
+
+  pop() {
+    const items = this.items;
+    if (items.length === 0) return undefined;
+    const top = items[0];
+    const last = items.pop();
+    if (items.length > 0) {
+      let index = 0;
+      const length = items.length;
+      while (true) {
+        const left = index * 2 + 1;
+        const right = left + 1;
+        if (left >= length) break;
+        let smallest = left;
+        if (right < length && items[right].priority < items[left].priority) smallest = right;
+        if (items[smallest].priority >= last.priority) break;
+        items[index] = items[smallest];
+        index = smallest;
+      }
+      items[index] = last;
+    }
+    return top.node;
+  }
+}
+
+export class NavGrid {
+  constructor({
+    bounds,
+    cellSize = 0.5,
+    collision = null,
+    clearance = 0.32,
+  } = {}) {
+    if (!bounds) throw new Error('NavGrid requires bounds');
+    const { minX, maxX, minZ, maxZ } = bounds;
+    if (![minX, maxX, minZ, maxZ].every(Number.isFinite)) throw new TypeError('Invalid nav bounds');
+    this.minX = Math.min(minX, maxX);
+    this.maxX = Math.max(minX, maxX);
+    this.minZ = Math.min(minZ, maxZ);
+    this.maxZ = Math.max(minZ, maxZ);
+    this.cellSize = cellSize;
+    this.cols = Math.max(1, Math.ceil((this.maxX - this.minX) / cellSize - 1e-9));
+    this.rows = Math.max(1, Math.ceil((this.maxZ - this.minZ) / cellSize - 1e-9));
+    this.clearance = clearance;
+    this.collision = collision;
+    this.blocked = new Uint8Array(this.cols * this.rows);
+    this.hazardCost = new Float32Array(this.cols * this.rows).fill(1);
+    this.lastQuery = null;
+  }
+
+  get length() {
+    return this.cols * this.rows;
+  }
+
+  index(ix, iz) {
+    return iz * this.cols + ix;
+  }
+
+  inBounds(ix, iz) {
+    return ix >= 0 && iz >= 0 && ix < this.cols && iz < this.rows;
+  }
+
+  worldToCell(x, z) {
+    return {
+      ix: clamp(Math.floor((x - this.minX) / this.cellSize), 0, this.cols - 1),
+      iz: clamp(Math.floor((z - this.minZ) / this.cellSize), 0, this.rows - 1),
+    };
+  }
+
+  cellToWorld(ix, iz) {
+    return {
+      x: this.minX + (ix + 0.5) * this.cellSize,
+      z: this.minZ + (iz + 0.5) * this.cellSize,
+    };
+  }
+
+  isBlocked(ix, iz) {
+    if (!this.inBounds(ix, iz)) return true;
+    return this.blocked[this.index(ix, iz)] === 1;
+  }
+
+  isHazard(ix, iz) {
+    if (!this.inBounds(ix, iz)) return false;
+    return this.hazardCost[this.index(ix, iz)] > 1.01;
+  }
+
+  setBlocked(ix, iz, value = true) {
+    if (!this.inBounds(ix, iz)) return false;
+    this.blocked[this.index(ix, iz)] = value ? 1 : 0;
+    return true;
+  }
+
+  setBlockedAt(x, z, value = true) {
+    const { ix, iz } = this.worldToCell(x, z);
+    return this.setBlocked(ix, iz, value);
+  }
+
+  setHazard(ix, iz, cost = 1) {
+    if (!this.inBounds(ix, iz)) return false;
+    const value = Number.isFinite(cost) ? Math.max(1, cost) : 1;
+    this.hazardCost[this.index(ix, iz)] = value;
+    return true;
+  }
+
+  setHazardAt(x, z, cost = 1) {
+    const { ix, iz } = this.worldToCell(x, z);
+    return this.setHazard(ix, iz, cost);
+  }
+
+  /** Rebuild the blocked mask from the collision world at the given clearance. */
+  buildFromCollision(collision = this.collision, clearance = this.clearance) {
+    if (!collision) throw new Error('buildFromCollision requires a collision world');
+    this.collision = collision;
+    this.clearance = clearance;
+    this.blocked.fill(0);
+    for (let iz = 0; iz < this.rows; iz += 1) {
+      for (let ix = 0; ix < this.cols; ix += 1) {
+        const { x, z } = this.cellToWorld(ix, iz);
+        if (!collision.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
+      }
+    }
+    return this.getInfo();
+  }
+
+  /** Build an arbitrary blocked mask for tests: callback(ix, iz) -> boolean. */
+  buildFromMask(isBlockedFn) {
+    for (let iz = 0; iz < this.rows; iz += 1) {
+      for (let ix = 0; ix < this.cols; ix += 1) {
+        this.blocked[this.index(ix, iz)] = isBlockedFn(ix, iz) ? 1 : 0;
+      }
+    }
+    return this.getInfo();
+  }
+
+  #nearestWalkable(ix, iz, maxRadius = 8) {
+    if (this.inBounds(ix, iz) && !this.isBlocked(ix, iz)) return { ix, iz };
+    for (let radius = 1; radius <= maxRadius; radius += 1) {
+      let best = null;
+      let bestDistance = Infinity;
+      for (let dz = -radius; dz <= radius; dz += 1) {
+        for (let dx = -radius; dx <= radius; dx += 1) {
+          if (Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue;
+          const nx = ix + dx;
+          const nz = iz + dz;
+          if (!this.inBounds(nx, nz) || this.isBlocked(nx, nz)) continue;
+          const distance = dx * dx + dz * dz;
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            best = { ix: nx, iz: nz };
+          }
+        }
+      }
+      if (best) return best;
+    }
+    return null;
+  }
+
+  #pointIsFree(point, clearance = this.clearance) {
+    if (!point) return false;
+    if (this.collision) return this.collision.isFree(point.x, point.z, clearance);
+    const { ix, iz } = this.worldToCell(point.x, point.z);
+    return !this.isBlocked(ix, iz);
+  }
+
+  /**
+   * Collision- and hazard-checked line of sight used for string pulling.
+   * Hazard cells are treated as blocked so smoothing never cuts through traps.
+   */
+  lineOfSight(a, b, { allowHazards = false, clearance = this.clearance } = {}) {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const distance = Math.hypot(dx, dz);
+
+    // Grid traversal that visits every cell the segment touches. At an exact
+    // corner both orthogonal cells must be clear, so smoothing cannot cut a
+    // diagonal through two blocked cells.
+    const start = this.worldToCell(a.x, a.z);
+    const end = this.worldToCell(b.x, b.z);
+    const cellClear = (ix, iz) => {
+      if (this.isBlocked(ix, iz)) return false;
+      if (!allowHazards && this.isHazard(ix, iz)) return false;
+      return true;
+    };
+
+    let ix = start.ix;
+    let iz = start.iz;
+    if (!cellClear(ix, iz)) return false;
+
+    const stepX = Math.sign(dx);
+    const stepZ = Math.sign(dz);
+    const tDeltaX = dx !== 0 ? Math.abs(this.cellSize / dx) : Infinity;
+    const tDeltaZ = dz !== 0 ? Math.abs(this.cellSize / dz) : Infinity;
+    let tMaxX = Infinity;
+    let tMaxZ = Infinity;
+    if (dx > 0) tMaxX = (this.minX + (ix + 1) * this.cellSize - a.x) / dx;
+    else if (dx < 0) tMaxX = (a.x - (this.minX + ix * this.cellSize)) / -dx;
+    if (dz > 0) tMaxZ = (this.minZ + (iz + 1) * this.cellSize - a.z) / dz;
+    else if (dz < 0) tMaxZ = (a.z - (this.minZ + iz * this.cellSize)) / -dz;
+
+    let guard = 0;
+    while ((ix !== end.ix || iz !== end.iz) && guard < 4096) {
+      guard += 1;
+      if (tMaxX < tMaxZ - 1e-9) {
+        ix += stepX;
+        tMaxX += tDeltaX;
+        if (!cellClear(ix, iz)) return false;
+      } else if (tMaxZ < tMaxX - 1e-9) {
+        iz += stepZ;
+        tMaxZ += tDeltaZ;
+        if (!cellClear(ix, iz)) return false;
+      } else {
+        const nextX = ix + stepX;
+        const nextZ = iz + stepZ;
+        if (!cellClear(nextX, iz) || !cellClear(ix, nextZ)) return false;
+        ix = nextX;
+        iz = nextZ;
+        tMaxX += tDeltaX;
+        tMaxZ += tDeltaZ;
+        if (!cellClear(ix, iz)) return false;
+      }
+    }
+
+    // Geometry check along the segment (catches rounded corners and props that
+    // the grid clearance alone might miss).
+    if (this.collision) {
+      const steps = Math.max(1, Math.ceil(distance / (this.cellSize * 0.25)));
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        if (!this.collision.isFree(a.x + dx * t, a.z + dz * t, clearance)) return false;
+      }
+    }
+    return true;
+  }
+
+  /**
+   * Find a path from start to goal.
+   *
+   * @returns {{
+   *   points: {x:number,z:number}[], cells: {ix:number,iz:number}[],
+   *   cost: number, length: number, expanded: number, reached: boolean,
+   *   partial: boolean, startAdjusted: boolean, goalAdjusted: boolean
+   * }}
+   */
+  findPath(start, goal, {
+    allowPartial = false,
+    smooth = true,
+    allowHazards = false,
+    clearance = this.clearance,
+  } = {}) {
+    if (!start || !goal) throw new TypeError('findPath requires start and goal');
+    const startCell = this.worldToCell(start.x, start.z);
+    const goalCell = this.worldToCell(goal.x, goal.z);
+    const startWalkable = this.#nearestWalkable(startCell.ix, startCell.iz);
+    const goalWalkable = this.#nearestWalkable(goalCell.ix, goalCell.iz);
+    if (!startWalkable || !goalWalkable) {
+      this.lastQuery = { reached: false, partial: false, expanded: 0, length: 0, points: 0, cost: Infinity };
+      return {
+        points: [],
+        cells: [],
+        cost: Infinity,
+        length: 0,
+        expanded: 0,
+        reached: false,
+        partial: false,
+        startAdjusted: true,
+        goalAdjusted: true,
+      };
+    }
+
+    const startIdx = this.index(startWalkable.ix, startWalkable.iz);
+    const goalIdx = this.index(goalWalkable.ix, goalWalkable.iz);
+    const total = this.length;
+    const gScore = new Float32Array(total).fill(Infinity);
+    const cameFrom = new Int32Array(total).fill(-1);
+    const closed = new Uint8Array(total);
+    const open = new MinHeap();
+
+    const heuristic = (ix, iz) => {
+      const dx = Math.abs(ix - goalWalkable.ix);
+      const dz = Math.abs(iz - goalWalkable.iz);
+      return (Math.max(dx, dz) + (SQRT2 - 1) * Math.min(dx, dz)) * this.cellSize;
+    };
+
+    gScore[startIdx] = 0;
+    open.push(startIdx, heuristic(startWalkable.ix, startWalkable.iz));
+    let expanded = 0;
+    let found = false;
+    let bestIdx = startIdx;
+    let bestHeuristic = heuristic(startWalkable.ix, startWalkable.iz);
+    let endIdx = startIdx;
+
+    while (open.size > 0) {
+      const current = open.pop();
+      if (closed[current]) continue;
+      closed[current] = 1;
+      expanded += 1;
+
+      const currentX = current % this.cols;
+      const currentZ = Math.floor(current / this.cols);
+      if (current === goalIdx) {
+        found = true;
+        endIdx = current;
+        break;
+      }
+
+      const currentHeuristic = heuristic(currentX, currentZ);
+      if (currentHeuristic < bestHeuristic) {
+        bestHeuristic = currentHeuristic;
+        bestIdx = current;
+      }
+
+      for (const [dx, dz, multiplier] of CARDINALS) {
+        const nx = currentX + dx;
+        const nz = currentZ + dz;
+        if (this.isBlocked(nx, nz)) continue;
+        // No corner cutting: a diagonal step requires both orthogonal cells open.
+        if (dx !== 0 && dz !== 0) {
+          if (this.isBlocked(currentX + dx, currentZ) || this.isBlocked(currentX, currentZ + dz)) continue;
+        }
+        const nextIdx = this.index(nx, nz);
+        if (closed[nextIdx]) continue;
+
+        const hazard = allowHazards ? 1 : this.hazardCost[nextIdx];
+        const stepCost = multiplier * this.cellSize * hazard;
+        const tentative = gScore[current] + stepCost;
+        if (tentative + 1e-9 < gScore[nextIdx]) {
+          cameFrom[nextIdx] = current;
+          gScore[nextIdx] = tentative;
+          open.push(nextIdx, tentative + heuristic(nx, nz));
+        }
+      }
+    }
+
+    if (!found) {
+      if (!allowPartial) {
+        this.lastQuery = { reached: false, partial: false, expanded, length: 0, points: 0, cost: Infinity };
+        return {
+          points: [],
+          cells: [],
+          cost: Infinity,
+          length: 0,
+          expanded,
+          reached: false,
+          partial: false,
+          startAdjusted: startWalkable.ix !== startCell.ix || startWalkable.iz !== startCell.iz,
+          goalAdjusted: true,
+        };
+      }
+      endIdx = bestIdx;
+    }
+
+    const cellIndices = [];
+    for (let index = endIdx; index !== -1; index = cameFrom[index]) {
+      cellIndices.push(index);
+      if (index === startIdx) break;
+    }
+    cellIndices.reverse();
+
+    const cells = cellIndices.map((index) => ({
+      ix: index % this.cols,
+      iz: Math.floor(index / this.cols),
+    }));
+    let points = cells.map(({ ix, iz }) => this.cellToWorld(ix, iz));
+
+    // Use the real start/goal when they are valid and reachable from the cell.
+    const startAdjusted = startWalkable.ix !== startCell.ix || startWalkable.iz !== startCell.iz;
+    if (points.length > 0 && this.#pointIsFree(start, clearance)) {
+      if (points.length === 1 || this.lineOfSight(start, points[1] ?? points[0], { allowHazards, clearance })) {
+        points[0] = { x: start.x, z: start.z };
+      }
+    }
+
+    const goalAdjusted = goalWalkable.ix !== goalCell.ix || goalWalkable.iz !== goalCell.iz;
+    const lastIndex = points.length - 1;
+    if (points.length > 0 && this.#pointIsFree(goal, clearance)) {
+      const previous = lastIndex > 0 ? points[lastIndex - 1] : points[0];
+      if (lastIndex === 0 || this.lineOfSight(previous, goal, { allowHazards, clearance })) {
+        points[lastIndex] = { x: goal.x, z: goal.z };
+      }
+    }
+
+    if (smooth && points.length > 2) {
+      const simplified = [points[0]];
+      let anchor = 0;
+      while (anchor < points.length - 1) {
+        let farthest = anchor + 1;
+        for (let candidate = points.length - 1; candidate > anchor + 1; candidate -= 1) {
+          if (this.lineOfSight(points[anchor], points[candidate], { allowHazards, clearance })) {
+            farthest = candidate;
+            break;
+          }
+        }
+        simplified.push(points[farthest]);
+        anchor = farthest;
+      }
+      points = simplified;
+    }
+
+    let length = 0;
+    for (let i = 1; i < points.length; i += 1) {
+      length += Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z);
+    }
+
+    const reached = found;
+    const partial = !found;
+    const cost = gScore[endIdx];
+    this.lastQuery = {
+      reached,
+      partial,
+      expanded,
+      length: Number(length.toFixed(4)),
+      points: points.length,
+      cost: Number.isFinite(cost) ? Number(cost.toFixed(4)) : Infinity,
+    };
+
+    return {
+      points,
+      cells,
+      cost,
+      length,
+      expanded,
+      reached,
+      partial,
+      startAdjusted,
+      goalAdjusted,
+    };
+  }
+
+  getInfo() {
+    let blockedCells = 0;
+    let hazardCells = 0;
+    for (let i = 0; i < this.length; i += 1) {
+      if (this.blocked[i]) blockedCells += 1;
+      if (this.hazardCost[i] > 1.01) hazardCells += 1;
+    }
+    return {
+      cols: this.cols,
+      rows: this.rows,
+      cellSize: this.cellSize,
+      clearance: this.clearance,
+      blockedCells,
+      walkableCells: this.length - blockedCells,
+      hazardCells,
+      lastQuery: this.lastQuery ? { ...this.lastQuery } : null,
+    };
+  }
+}
+

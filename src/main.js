@@ -13,6 +13,7 @@ import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { installTestApi } from './test/api.js';
 import { CollisionWorld } from './world/collision.js';
+import { NavGrid } from './world/navigation.js';
 
 function initialSeed() {
   const params = new URLSearchParams(window.location.search);
@@ -53,6 +54,8 @@ lighting.attachTorchTo(heroRig.getTorchAnchor());
 
 const collision = new CollisionWorld({ bounds: room.userData.walkable });
 collision.addMany(room.userData.colliders);
+const navGrid = new NavGrid({ bounds: room.userData.walkable, cellSize: 0.5, collision, clearance: 0.32 });
+navGrid.buildFromCollision();
 
 const heroController = new HeroController({
   rig: heroRig,
@@ -199,6 +202,7 @@ game.setTelemetryProvider(() => ({
   camera: cameraTelemetry(),
   movement: heroController.getInfo(),
   intent: { ...game.intent },
+  navigation: navGrid.getInfo(),
 }));
 
 function clearIntentMovement() {
@@ -250,6 +254,26 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   cameraFollow.snapTo(heroController.x, heroController.z);
   syncGameHero();
   return lighting.getTorchPosition();
+});
+game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true } = {}) => {
+  if (!from || !to || !Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) {
+    throw new TypeError('testFindPath requires finite from {x,z} and to {x,z}');
+  }
+  return navGrid.findPath(from, to, { allowPartial: Boolean(allowPartial), smooth: Boolean(smooth) });
+});
+game.registerAction('testCheckPath', ({ points, clearance = 0.3 } = {}) => {
+  if (!Array.isArray(points) || points.length < 2) throw new TypeError('testCheckPath requires at least two points');
+  const free = points.map((point) => collision.isFree(Number(point.x), Number(point.z), clearance));
+  const segments = [];
+  for (let i = 1; i < points.length; i += 1) {
+    segments.push(navGrid.lineOfSight(points[i - 1], points[i], { allowHazards: true, clearance }));
+  }
+  return {
+    free,
+    segments,
+    allFree: free.every(Boolean),
+    allSegments: segments.every(Boolean),
+  };
 });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
