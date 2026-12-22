@@ -67,6 +67,12 @@ export const HURT = Object.freeze({
   knockback: 2.6,
 });
 
+export const POTION = Object.freeze({
+  duration: 0.45,
+  heal: 2,
+  maxPotions: 3,
+});
+
 function approachAngle(current, target, response, dt) {
   const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
   return current + difference * (1 - Math.exp(-response * dt));
@@ -125,6 +131,9 @@ export class HeroController {
     this.flinchDuration = HURT.flinch;
     this.torchTier = 0;
     this.onTorchSweep = null;
+    this.potions = 0;
+    this.maxPotions = POTION.maxPotions;
+    this.drink = null;
 
     this.setPosition(x, z, facing);
   }
@@ -140,6 +149,7 @@ export class HeroController {
     this.lastSpeed = 0;
     this.attack = null;
     this.dodge = null;
+    this.drink = null;
     this.flinchTime = 0;
     this.hurtInvuln = 0;
     this.dodgeCooldown = 0;
@@ -177,6 +187,7 @@ export class HeroController {
     this.flinchDuration = HURT.flinch;
     this.attack = null;
     this.dodge = null;
+    this.drink = null;
     this.comboResetTimer = 0;
 
     let dx = this.x - sourceX;
@@ -239,6 +250,37 @@ export class HeroController {
     this.onTorchSweep?.(payload);
     this.events?.emit('torchSweep', payload);
     return payload;
+  }
+
+  #startDrink(time) {
+    this.potions = Math.max(0, this.potions - 1);
+    this.drink = { time: 0, duration: POTION.duration };
+    this.attack = null;
+    this.dodge = null;
+    this.comboResetTimer = 0;
+    this.vx = 0;
+    this.vz = 0;
+    this.lastSpeed = 0;
+    this.action = 'drink';
+    this.events?.emit('potionDrunk', { hp: this.hp, potions: this.potions, x: this.x, z: this.z });
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(0, time, { speed: 0, action: 'idle', facing: this.facing });
+  }
+
+  #updateDrink(step, time) {
+    this.drink.time += step;
+    this.vx = 0;
+    this.vz = 0;
+    this.lastSpeed = 0;
+    this.action = 'drink';
+    this.rig.group.position.set(this.x, 0, this.z);
+    this.rig.update(step, time, { speed: 0, action: 'idle', facing: this.facing });
+    if (this.drink.time >= this.drink.duration) {
+      this.hp = Math.min(this.maxHp, this.hp + POTION.heal);
+      this.drink = null;
+      this.action = 'idle';
+      this.events?.emit('potionHealed', { hp: this.hp, x: this.x, z: this.z });
+    }
   }
 
   #startAttack(stepIndex, time) {
@@ -478,6 +520,11 @@ export class HeroController {
       return this.getInfo();
     }
 
+    if (this.drink) {
+      this.#updateDrink(step, time);
+      return this.getInfo();
+    }
+
     if (this.flinchTime > 0) {
       this.#updateFlinch(step, time);
       return this.getInfo();
@@ -497,6 +544,10 @@ export class HeroController {
     const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
 
     // Combat actions take priority over movement.
+    if (intent?.potionPressed && this.potions > 0 && this.hp < this.maxHp) {
+      this.#startDrink(time);
+      return this.getInfo();
+    }
     if (intent?.dodgePressed && this.dodgeCooldown <= 0) {
       this.#startDodge(move, moving, time);
       return this.getInfo();
@@ -637,6 +688,10 @@ export class HeroController {
       } : null,
       torchTier: this.torchTier,
       torchRecoilRadius: Number(this.getTorchRecoilRadius().toFixed(4)),
+      potions: this.potions,
+      maxPotions: this.maxPotions,
+      drinking: Boolean(this.drink),
+      drinkProgress: this.drink ? Number(Math.min(1, this.drink.time / this.drink.duration).toFixed(4)) : 0,
       dodge: this.dodge ? {
         time: Number(this.dodge.time.toFixed(4)),
         duration: this.dodge.duration,

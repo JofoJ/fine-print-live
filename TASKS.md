@@ -53,7 +53,7 @@ This breaks [PLAN.md](./PLAN.md) into small, ordered, commit-sized tasks. Each t
 - [x] T26 — Forge Tyrant and boss rotation
 
 ### M5 — Progression and run loop
-- [ ] T27 — Loot, potions, gold, chests
+- [x] T27 — Loot, potions, gold, chests
 - [ ] T28 — Shrine upgrades
 - [ ] T29 — Key, locked door, and descent
 - [ ] T30 — Depth scaling, death/restart, floor pacing

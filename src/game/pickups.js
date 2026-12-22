@@ -36,6 +36,14 @@ export class PickupSystem {
     this.goldCollected = 0;
   }
 
+  get coinCount() {
+    return this.coins.length;
+  }
+
+  get potionCount() {
+    return this.potions.length;
+  }
+
   spawnCoins(x, z, count = 4, { value = 1, spread = 2.4, scatter = true } = {}) {
     const spawned = [];
     const px = Number(x);

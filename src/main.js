@@ -4,9 +4,10 @@ import { createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { CombatSystem } from './game/combat.js';
 import { Game } from './game/game.js';
-import { COMBO_STEPS, DODGE, HURT, HeroController } from './game/heroController.js';
+import { COMBO_STEPS, DODGE, HURT, POTION, HeroController } from './game/heroController.js';
 import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
 import { InteractableSystem } from './game/interactables.js';
+import { LootSystem } from './game/loot.js';
 import { PickupSystem } from './game/pickups.js';
 import { TrapSystem } from './game/traps.js';
 import { CameraFollow } from './render/cameraFollow.js';
@@ -172,6 +173,11 @@ const pickups = new PickupSystem({
   game,
   seed: deriveSeed(game.runSeed, 'pickups', game.depth),
 });
+const loot = new LootSystem({
+  events: game.events,
+  pickups,
+  seed: deriveSeed(game.runSeed, 'loot', game.depth),
+});
 const vfx = new VfxSystem({
   scene: pipeline.scene,
   materials,
@@ -258,10 +264,13 @@ game.addSystem((dt, time) => {
     game.intent.dodgePressed = false;
     return;
   }
+  heroController.potions = game.hero.potions;
   heroController.update(dt, time, game.intent);
+  game.hero.potions = heroController.potions;
   syncGameHero();
   game.intent.attackPressed = false;
   game.intent.dodgePressed = false;
+  game.intent.potionPressed = false;
 });
 
 game.addSystem((dt, time) => {
@@ -443,10 +452,12 @@ game.setTelemetryProvider(() => ({
   vfx: vfx.getInfo(),
   enemies: enemies.getInfo(),
   traps: traps.getInfo(),
+  loot: loot.getInfo(),
   feel: {
     combo: COMBO_STEPS,
     dodge: DODGE,
     hurt: HURT,
+    potion: POTION,
     torchRecoil: {
       baseRadius: 1.55,
       perTier: 0.35,
@@ -489,6 +500,11 @@ game.registerAction('dodge', () => {
   heroDemo.override = false;
   game.intent.dodgePressed = true;
   return { dodgePressed: true };
+});
+game.registerAction('potion', () => {
+  heroDemo.override = false;
+  game.intent.potionPressed = true;
+  return { potionPressed: true };
 });
 game.registerAction('testSpawnDummy', ({ x = 0, z = 0, hp = 6 } = {}) => combat.spawnDummy({ x, z, hp }));
 game.registerAction('testClearDummies', () => {
