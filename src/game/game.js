@@ -1,0 +1,134 @@
+import { EventBus } from '../core/events.js';
+import { FIXED_STEP } from '../core/loop.js';
+import { RNG, normalizeSeed, randomSeed } from '../core/rng.js';
+
+export const GAME_VERSION = '0.1.0';
+
+/**
+ * Central game object. T03 only owns the clock, seed, event bus, command
+ * registry, and the state shape; later tasks register real actions and systems.
+ */
+export class Game {
+  constructor({ seed } = {}) {
+    this.version = GAME_VERSION;
+    this.runSeed = normalizeSeed(seed ?? randomSeed());
+    this.rng = new RNG(this.runSeed);
+    this.events = new EventBus();
+    this.actions = new Map();
+
+    this.tick = 0;
+    this.time = 0;
+    this.mode = 'attract';
+    this.gameState = 'playing';
+    this.goal = 'idle';
+
+    this.hero = {
+      x: 0,
+      y: 0,
+      z: 0,
+      hp: 4,
+      maxHp: 4,
+      facing: 0,
+      action: 'idle',
+      vx: 0,
+      vz: 0,
+      potions: 0,
+      torchRadius: 0,
+      swordTier: 0,
+    };
+    this.depth = 1;
+    this.gold = 0;
+    this.slain = 0;
+    this.floorSeed = null;
+    this.currentRoom = null;
+    this.clearedRooms = [];
+    this.enemiesAlive = 0;
+    this.boss = null;
+    this.controlIdleSeconds = 0;
+    this.progressAge = 0;
+    this.beats = {};
+    this.deathCard = null;
+    this.lastToast = null;
+    this.audioEnabled = false;
+
+    this.#registerCoreActions();
+  }
+
+  #registerCoreActions() {
+    this.registerAction('ping', () => 'pong');
+
+    this.registerAction('advance', ({ seconds } = {}) => {
+      const duration = Number(seconds);
+      if (!Number.isFinite(duration) || duration < 0 || duration > 3600) {
+        throw new RangeError('advance.seconds must be between 0 and 3600');
+      }
+      const steps = Math.round(duration / FIXED_STEP);
+      for (let i = 0; i < steps; i += 1) this.step();
+      return { steps, tick: this.tick, time: this.time };
+    });
+  }
+
+  registerAction(name, handler) {
+    if (typeof name !== 'string' || name.length === 0) throw new TypeError('Action name required');
+    if (typeof handler !== 'function') throw new TypeError('Action handler must be a function');
+    this.actions.set(name, handler);
+    return () => this.actions.delete(name);
+  }
+
+  act(name, args = {}) {
+    const handler = this.actions.get(name);
+    if (!handler) return { ok: false, error: `unknown action: ${String(name)}` };
+    try {
+      const result = handler(args && typeof args === 'object' ? args : {}, this);
+      return { ok: true, result };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  /** One fixed simulation step. */
+  step() {
+    this.tick += 1;
+    this.time = this.tick / 60;
+    this.events.emit('tick', { tick: this.tick, time: this.time });
+  }
+
+  state() {
+    return {
+      version: this.version,
+      hero: { ...this.hero },
+      depth: this.depth,
+      gold: this.gold,
+      slain: this.slain,
+      goal: this.goal,
+      mode: this.mode,
+      gameState: this.gameState,
+      runSeed: this.runSeed,
+      floorSeed: this.floorSeed,
+      currentRoom: this.currentRoom,
+      clearedRooms: [...this.clearedRooms],
+      enemiesAlive: this.enemiesAlive,
+      boss: this.boss ? { ...this.boss } : null,
+      controlIdleSeconds: Number(this.controlIdleSeconds.toFixed(4)),
+      progressAge: Number(this.progressAge.toFixed(4)),
+      beats: { ...this.beats },
+      deathCard: this.deathCard ? { ...this.deathCard } : null,
+      lastToast: this.lastToast,
+      audioEnabled: this.audioEnabled,
+      time: Number(this.time.toFixed(6)),
+      tick: this.tick,
+    };
+  }
+
+  telemetry() {
+    return {
+      tick: this.tick,
+      time: Number(this.time.toFixed(6)),
+      mode: this.mode,
+      gameState: this.gameState,
+      runSeed: this.runSeed,
+      actionCount: this.actions.size,
+      listeners: this.events.listenerCount(),
+    };
+  }
+}
