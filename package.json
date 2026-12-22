@@ -1,0 +1,17 @@
+{
+  "name": "torchlight-depths",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TORCHLIGHT DEPTHS — a self-playing isometric dungeon action game in one HTML file.",
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
+  }
+}
