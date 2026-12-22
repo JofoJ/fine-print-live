@@ -148,6 +148,18 @@ export class InteractableView {
     this.group.add(group);
   }
 
+  dispose() {
+    if (this.group.parent) this.group.parent.remove(this.group);
+    for (const view of this.doorViews) {
+      view.panel.traverse((object) => { if (object.geometry) object.geometry.dispose(); });
+    }
+    for (const view of this.chestViews) {
+      view.group.traverse((object) => { if (object.geometry) object.geometry.dispose(); });
+    }
+    this.doorViews = [];
+    this.chestViews = [];
+  }
+
   sync() {
     for (const view of this.doorViews) {
       const door = view.entity;

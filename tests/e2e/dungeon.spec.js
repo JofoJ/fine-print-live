@@ -14,17 +14,20 @@ test.describe('seeded dungeon floor', () => {
     const diag = attachDiagnostics(page);
 
     await page.goto(`${fileUrl()}?seed=floor-alpha`, { waitUntil: 'load' });
-    await page.waitForTimeout(450);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
+    await page.waitForTimeout(300);
     const alpha1 = await worldInfo(page);
     const hero1 = await page.evaluate(() => window.__game.state().hero);
     await captureScreenshot(page, 'dungeon-seed-alpha.png');
 
     await page.goto(`${fileUrl()}?seed=floor-alpha`, { waitUntil: 'load' });
-    await page.waitForTimeout(350);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
+    await page.waitForTimeout(300);
     const alpha2 = await worldInfo(page);
 
     await page.goto(`${fileUrl()}?seed=floor-beta`, { waitUntil: 'load' });
-    await page.waitForTimeout(450);
+    await page.evaluate(() => window.__game.act('testClearEnemies'));
+    await page.waitForTimeout(300);
     const beta = await worldInfo(page);
     await captureScreenshot(page, 'dungeon-seed-beta.png');
 

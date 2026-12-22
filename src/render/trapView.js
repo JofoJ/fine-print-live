@@ -95,6 +95,11 @@ export class TrapView {
     return { trap, kind: 'blade', root, arm };
   }
 
+  dispose() {
+    if (this.group.parent) this.group.parent.remove(this.group);
+    this.views = [];
+  }
+
   sync(time = 0) {
     for (const view of this.views) {
       const trap = view.trap;

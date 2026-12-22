@@ -437,11 +437,13 @@ export class EnemyView {
     swordGroup.rotation.x = swordX;
     swordGroup.rotation.z = swordZ;
 
-    // Cold rim fades with range so monsters read in the dark without glowing.
+    // Cold rim fades with range; the key guardian carries a warmer gold rim.
     const distanceToHero = this.enemies?.heroController
       ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
       : 3;
-    rimMaterial.opacity = 0.16 + 0.14 * Math.min(1, distanceToHero / 6);
+    rimMaterial.color.setHex(target.keyGuardian ? 0xffd27a : 0x9fc4ff);
+    rimMaterial.opacity = (target.keyGuardian ? 0.26 : 0.16) + 0.14 * Math.min(1, distanceToHero / 6);
+    root.scale.setScalar(target.keyGuardian ? 1.14 : 1);
 
     const telegraph = target.alive && target.telegraph > 0.01 ? target.telegraph : 0;
     ring.visible = telegraph > 0.01;

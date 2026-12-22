@@ -241,6 +241,22 @@ export class LightingRig {
     };
   }
 
+  /** Remove every room light set (floor change). The hero torch rig stays. */
+  resetRooms() {
+    for (const room of this.rooms.values()) {
+      if (room.group.parent) room.group.parent.remove(room.group);
+      for (const flame of room.flames) {
+        flame.visual.outerMat.dispose();
+        flame.visual.innerMat.dispose();
+        flame.visual.glowMat.dispose();
+      }
+    }
+    this.rooms.clear();
+    this.activeRooms.clear();
+    this.activeRoom = null;
+    this.emberCloud.clear();
+  }
+
   addRoom(roomId, { flameSlots = [], coldAccents = [] } = {}) {
     if (this.rooms.has(roomId)) return this.rooms.get(roomId);
 

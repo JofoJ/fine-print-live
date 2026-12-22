@@ -202,6 +202,32 @@ export class VfxSystem {
       this.scene.add(mesh);
     }
     this.pickupDummy = new THREE.Object3D();
+
+    // The floor key: a bright gold key with a soft glint so it reads across the room.
+    this.keyGroup = new THREE.Group();
+    this.keyGroup.name = 'FloorKey';
+    const gold = this.materials.get('gold');
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.045, 6, 12), gold);
+    ring.position.y = 0.1;
+    this.keyGroup.add(ring);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.36, 0.055), gold);
+    shaft.position.y = -0.16;
+    this.keyGroup.add(shaft);
+    for (const [y, length] of [[-0.3, 0.14], [-0.21, 0.1]]) {
+      const tooth = new THREE.Mesh(new THREE.BoxGeometry(length, 0.06, 0.055), gold);
+      tooth.position.set(length / 2, y, 0);
+      this.keyGroup.add(tooth);
+    }
+    const keyGlowMaterial = this.materials.getSprite('glint').clone();
+    keyGlowMaterial.color.set(0xffd27a);
+    keyGlowMaterial.opacity = 0.5;
+    const keyGlow = new THREE.Sprite(keyGlowMaterial);
+    keyGlow.scale.set(1.05, 1.05, 1);
+    keyGlow.position.set(0, 0.02, -0.02);
+    keyGlow.renderOrder = 5;
+    this.keyGroup.add(keyGlow);
+    this.keyGroup.visible = false;
+    this.scene.add(this.keyGroup);
   }
 
   #bindEvents(events) {
@@ -246,6 +272,27 @@ export class VfxSystem {
       const coinCount = kind === 'boss' ? 8 : kind === 'slime' ? 2 : 4;
       this.pickups?.spawnCoins(kill.x, kill.z, coinCount);
     });
+  }
+
+  /** Clear transient floor effects when descending to a new depth. */
+  resetFloor() {
+    for (const pool of Object.values(this.debrisPools)) {
+      for (let i = 0; i < pool.capacity; i += 1) {
+        pool.items[i].active = false;
+        pool.mesh.setMatrixAt(i, ZERO_MATRIX);
+      }
+      pool.active = 0;
+      pool.cursor = 0;
+      pool.mesh.instanceMatrix.needsUpdate = true;
+    }
+    for (const spark of this.sparks) spark.active = false;
+    this.sparkCursor = 0;
+    this.activeSparks = 0;
+    this.sparkCloud.clear();
+    this.torchTrailTime = 0;
+    this.torchTrail.visible = false;
+    this.arc.visible = false;
+    this.#updatePickupViews();
   }
 
   spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false } = {}) {
@@ -459,6 +506,15 @@ export class VfxSystem {
     if (!this.pickups) return;
     const dummy = this.pickupDummy;
 
+    if (this.pickups.key) {
+      const key = this.pickups.key;
+      this.keyGroup.visible = true;
+      this.keyGroup.position.set(key.x, 0.3 + 0.07 * Math.sin(key.age * 4 + key.bob), key.z);
+      this.keyGroup.rotation.y = key.spin;
+    } else {
+      this.keyGroup.visible = false;
+    }
+
     for (let i = 0; i < COIN_CAPACITY; i += 1) {
       const coin = this.pickups.coins[i];
       if (!coin) {
@@ -522,6 +578,7 @@ export class VfxSystem {
       debris,
       activeDebris,
       debrisCapacity,
+      keyShown: Boolean(this.pickups?.key),
       coinsShown: Math.min(COIN_CAPACITY, this.pickups?.coins.length ?? 0),
       potionsShown: Math.min(POTION_CAPACITY, this.pickups?.potions.length ?? 0),
     };

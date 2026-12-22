@@ -387,13 +387,16 @@ export function planRoom(room, dungeon) {
   while (trapCount > 0) {
     const spot = findSpot(0.55, { doorClear: 2.3, centerClear: 1.6, step: 1.1, extra: 0.35 });
     if (!spot) break;
+    const trapType = rng.chance(0.5) ? 'spikes' : 'blade';
     trapSlots.push({
       x: spot.x,
       z: spot.z,
-      type: rng.chance(0.5) ? 'spikes' : 'blade',
+      type: trapType,
       rotation: rng.float(0, Math.PI * 2),
     });
-    occupy(spot.x, spot.z, 0.55, 'trap-slot');
+    // Keep spawn slots and other props out of the blade's full sweep, not just
+    // its pivot, so monsters never spawn inside a swinging trap.
+    occupy(spot.x, spot.z, trapType === 'blade' ? 1.8 : 0.9, 'trap-slot');
     trapCount -= 1;
   }
 

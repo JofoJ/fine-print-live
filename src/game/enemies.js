@@ -198,13 +198,34 @@ export class EnemySystem {
     };
 
     if (events) {
-      events.on('blocked', (hit) => {
+      this.onBlocked = (hit) => {
         if (hit.kind !== 'dummy') this.eventCounts.blocked += 1;
-      });
-      events.on('kill', (kill) => {
-        if (kill.kind !== 'dummy') this.eventCounts.enemyKilled += 1;
-      });
+      };
+      this.onKill = (kill) => {
+        if (kill.kind === 'dummy') return;
+        this.eventCounts.enemyKilled += 1;
+        const target = this.enemies.get(kill.targetId);
+        if (target && (target.keyGuardian || target.boss)) {
+          this.events?.emit('keyDropped', {
+            x: kill.x,
+            z: kill.z,
+            enemyId: target.id,
+            source: target.boss ? 'boss' : 'guardian',
+          });
+        }
+      };
+      events.on('blocked', this.onBlocked);
+      events.on('kill', this.onKill);
     }
+  }
+
+  dispose() {
+    if (this.events) {
+      if (this.onBlocked) this.events.off('blocked', this.onBlocked);
+      if (this.onKill) this.events.off('kill', this.onKill);
+    }
+    this.clearEnemies();
+    this.pendingSpawns.length = 0;
   }
 
   spawnEnemy(kind = 'skeleton', {
@@ -227,7 +248,8 @@ export class EnemySystem {
     const bossCfg = isBossKind ? BOSS_CONFIGS[enemyKind] : null;
     const cfg = bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
-    const maxHp = Math.max(1, Number.isFinite(Number(hp)) ? Number(hp) : cfg.hp);
+    const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
+    const maxHp = Math.max(1, hasHp ? Number(hp) : cfg.hp);
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.
@@ -281,6 +303,7 @@ export class EnemySystem {
       lastTargetX: spawn.x,
       lastTargetZ: spawn.z,
       boss: isBossKind,
+      keyGuardian: false,
       bossName: bossCfg ? bossCfg.name : null,
       bossColor: bossCfg ? bossCfg.color : 0xffa04a,
       bossScale: bossCfg ? bossCfg.scale : 1,
@@ -330,23 +353,34 @@ export class EnemySystem {
       if (!plan || plan.spawnSlots.length === 0) continue;
       const slots = plan.spawnSlots;
       const packId = `pack-${room.id}`;
-      const bossKind = room.role === 'exit' ? bossKindForDepth(this.dungeon.depth) : null;
-      if (bossKind) {
-        spawned.push(this.spawnEnemy(bossKind, {
+      const floorBossKind = bossKindForDepth(this.dungeon.depth);
+      if (floorBossKind && room.role === 'key') {
+        // On boss floors the boss guards the key room; the locked stair room
+        // stays behind the boss and opens with the key it drops.
+        spawned.push(this.spawnEnemy(floorBossKind, {
           x: room.cx,
           z: room.cz,
           roomId: room.id,
-          hp: BOSS_CONFIGS[bossKind].hp,
+          hp: BOSS_CONFIGS[floorBossKind].hp,
           attackCooldown: 0.9,
         }));
         continue;
       }
-      spawned.push(this.spawnEnemy('skeleton', {
+      const guardInfo = this.spawnEnemy('skeleton', {
         x: slots[0].x,
         z: slots[0].z,
         roomId: room.id,
         attackCooldown: this.rng.float(0.5, 1.3),
-      }));
+      });
+      if (room.role === 'key') {
+        const guardian = this.enemies.get(guardInfo.id);
+        if (guardian) {
+          guardian.keyGuardian = true;
+          guardian.maxHp += 2;
+          guardian.hp = guardian.maxHp;
+        }
+      }
+      spawned.push(guardInfo);
       const ratCount = Math.min(room.role === 'start' ? 1 : 2, slots.length - 1);
       for (let i = 0; i < ratCount; i += 1) {
         const slot = slots[i + 1];
@@ -1383,6 +1417,7 @@ export class EnemySystem {
       hopTime: Number(enemy.hopTime.toFixed(3)),
       hopTimer: Number(enemy.hopTimer.toFixed(3)),
       hopDuration: enemy.hopDuration,
+      keyGuardian: enemy.keyGuardian,
       bossName: enemy.bossName,
       phase: enemy.phase,
       enraged: enemy.enraged,

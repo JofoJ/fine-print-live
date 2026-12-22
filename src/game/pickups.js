@@ -34,6 +34,8 @@ export class PickupSystem {
     this.coinsCollected = 0;
     this.potionsCollected = 0;
     this.goldCollected = 0;
+    this.key = null;
+    this.keysCollected = 0;
   }
 
   get coinCount() {
@@ -102,6 +104,25 @@ export class PickupSystem {
     this.potions.push(potion);
     this.events?.emit('potionSpawned', { id: potion.id, x: px, z: pz });
     return { id: potion.id, x: px, z: pz };
+  }
+
+  spawnKey(x, z) {
+    const px = Number(x);
+    const pz = Number(z);
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Key position must be finite');
+    this.key = {
+      id: `key-${this.nextId}`,
+      type: 'key',
+      x: px,
+      z: pz,
+      y: 0.28,
+      age: 0,
+      spin: 0,
+      bob: this.rng.float(0, TAU),
+    };
+    this.nextId += 1;
+    this.events?.emit('keySpawned', { x: px, z: pz });
+    return { x: px, z: pz };
   }
 
   #moveCoin(coin, step) {
@@ -210,6 +231,21 @@ export class PickupSystem {
       if (coin.age > coin.life) this.coins.splice(i, 1);
     }
 
+    // ---- Key ---------------------------------------------------------------
+    if (this.key) {
+      this.key.age += step;
+      this.key.spin += step * 3.2;
+      const dx = hx - this.key.x;
+      const dz = hz - this.key.z;
+      if (Math.hypot(dx, dz) < 1.15) {
+        const collected = this.key;
+        this.key = null;
+        this.keysCollected += 1;
+        if (this.game) this.game.hasKey = true;
+        this.events?.emit('keyCollected', { x: collected.x, z: collected.z, hasKey: true });
+      }
+    }
+
     // ---- Potions -----------------------------------------------------------
     for (let i = this.potions.length - 1; i >= 0; i -= 1) {
       const potion = this.potions[i];
@@ -252,6 +288,7 @@ export class PickupSystem {
   clear() {
     this.coins.length = 0;
     this.potions.length = 0;
+    this.key = null;
   }
 
   getInfo() {
@@ -277,6 +314,9 @@ export class PickupSystem {
       potionCount: this.potions.length,
       magnetRadius: this.magnetRadius,
       potionMagnetRadius: this.potionMagnetRadius,
+      key: this.key ? { x: Number(this.key.x.toFixed(3)), z: Number(this.key.z.toFixed(3)), age: Number(this.key.age.toFixed(3)) } : null,
+      keyPresent: Boolean(this.key),
+      keysCollected: this.keysCollected,
       coinsCollected: this.coinsCollected,
       potionsCollected: this.potionsCollected,
       goldCollected: this.goldCollected,
