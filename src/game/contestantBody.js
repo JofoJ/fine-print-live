@@ -109,6 +109,9 @@ export class ContestantBody {
     this.potions = 0;
     this.maxPotions = POTION.maxPotions;
     this.drink = null;
+    // Set by the casting system: null, 'rooted' or 'free', and how the cast looks.
+    this.hold = null;
+    this.castPose = null;
     this.pose = null;
     this.poseSeq = 0;
 
@@ -143,6 +146,12 @@ export class ContestantBody {
 
   get alive() {
     return !this.dead;
+  }
+
+  /** Whether something else has the body, so that no cast can start or go on. */
+  get busy() {
+    return this.dead || Boolean(this.attack || this.dodge || this.drink)
+      || this.flinchTime > 0 || hasStatus(this, 'stunned');
   }
 
   /** Work out the three maximums again, after a change of stats or level. */
@@ -265,7 +274,7 @@ export class ContestantBody {
   }
 
   /** Turn to the aim point; false if there is none to turn to. */
-  #faceAim(intent) {
+  faceAim(intent) {
     if (!intent?.hasAim) return false;
     const dx = intent.aimX - this.x;
     const dz = intent.aimZ - this.z;
@@ -367,7 +376,7 @@ export class ContestantBody {
       if (attack.queued) {
         const nextStep = (attack.step + 1) % BASIC_ATTACK.length;
         this.attack = null;
-        this.#faceAim(intent);
+        this.faceAim(intent);
         this.#startAttack(nextStep);
       } else {
         this.attack = null;
@@ -488,6 +497,19 @@ export class ContestantBody {
     });
   }
 
+  #setCastPose() {
+    this.action = 'cast';
+    this.#setPose({ action: 'cast', ...this.castPose, facing: this.facing });
+  }
+
+  /** Stand still through a rooted wind-up, whatever the Intent says. */
+  #updateRooted() {
+    this.vx = 0;
+    this.vz = 0;
+    this.lastSpeed = 0;
+    this.#setCastPose();
+  }
+
   /** Drop whatever was under way and stand still, but for being knocked back. */
   #updateStunned(step) {
     this.attack = null;
@@ -550,11 +572,17 @@ export class ContestantBody {
       return this.getInfo();
     }
 
+    if (this.hold === 'rooted') {
+      this.#updateRooted();
+      return this.getInfo();
+    }
+
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
     const moving = Math.hypot(move.x, move.z) > this.tuning.minMoveInput;
+    const casting = this.hold !== null;
 
-    // Combat actions take priority over movement.
-    if (intent?.restorativePressed && this.potions > 0 && this.hp < this.maxHp) {
+    // Combat actions take priority over movement. A cast leaves only the roll.
+    if (!casting && intent?.restorativePressed && this.potions > 0 && this.hp < this.maxHp) {
       this.#startDrink();
       return this.getInfo();
     }
@@ -562,8 +590,8 @@ export class ContestantBody {
       this.#startDodge(move, moving);
       return this.getInfo();
     }
-    if (intent?.attackPressed) {
-      if (!this.#faceAim(intent) && moving) this.facing = Math.atan2(move.x, move.z);
+    if (!casting && intent?.attackPressed) {
+      if (!this.faceAim(intent) && moving) this.facing = Math.atan2(move.x, move.z);
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % BASIC_ATTACK.length
         : 0;
@@ -612,7 +640,8 @@ export class ContestantBody {
     const speed = Math.hypot(this.vx, this.vz);
     this.lastSpeed = speed;
 
-    if (moving || speed > 0.2) {
+    // A cast keeps the facing it began with, whichever way the body walks.
+    if (!casting && (moving || speed > 0.2)) {
       const faceTarget = speed > 0.25
         ? Math.atan2(this.vx, this.vz)
         : Math.atan2(move.x, move.z);
@@ -638,9 +667,13 @@ export class ContestantBody {
     }
 
     const speedFraction = Math.min(1, speed / this.maxSpeed);
-    this.action = speedFraction > 0.04 ? 'walk' : 'idle';
     this.lastMove.x = move.x;
     this.lastMove.z = move.z;
+    if (casting) {
+      this.#setCastPose();
+      return this.getInfo();
+    }
+    this.action = speedFraction > 0.04 ? 'walk' : 'idle';
 
     this.#setPose({
       speed: speedFraction,

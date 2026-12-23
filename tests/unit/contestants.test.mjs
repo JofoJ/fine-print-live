@@ -108,6 +108,7 @@ test('state lists every contestant as plain data', () => {
     id: 'c2', x: 3, z: 0, vx: 0, vz: 0, facing: 0.22, action: 'idle',
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
+    loadout: ['pointy-end', 'walk-it-off', null, null], cooldowns: {}, cast: null,
   });
   assert.equal('hero' in state, false);
 });

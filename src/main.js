@@ -130,7 +130,8 @@ const input = new InputController({
 sim.onBeforeStep((dt) => {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
-  if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed) {
+  if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
+    || intent.skillPressed.includes(true)) {
     heroDemo.override = false;
   }
   input.update(dt);

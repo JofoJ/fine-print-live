@@ -2,13 +2,15 @@
 // shape it covers and the effects it has; `resolveAttack` turns one into hits,
 // whoever the source is. `ctx` is the sim's { game, combat, events, collision, fields }.
 
+import { deepFreeze } from '../core/freeze.js';
+import { cancelCast } from './casting.js';
 import { interruptWindup } from './enemies.js';
 import { aimPoint, inArc, inCircle } from './shapes.js';
 
 const BEHIND_COSINE = Math.cos(Math.PI / 3);
 
 function basicAttack({ id, name, times: [windup, active, recovery], range, arcHalf, base, scale, force, ...rest }) {
-  return Object.freeze({
+  return deepFreeze({
     id,
     name,
     pays: null,
@@ -59,12 +61,19 @@ function isBehind(source, target) {
   return (dx * Math.sin(target.facing) + dz * Math.cos(target.facing)) / distance <= -BEHIND_COSINE;
 }
 
+/** Stop what a target is winding up for, be it a monster's attack or a contestant's cast. */
+function interrupt(game, target) {
+  interruptWindup(target);
+  const contestant = game?.contestants.find(({ body }) => body === target);
+  if (contestant?.cast?.phase === 'windup') cancelCast(contestant);
+}
+
 /**
  * Run a record's effects on one target, in order. Returns what `combat.hurt` said
  * of its damage: null if the hit did not land, and { damage: 0 } if it deals none.
  * Effects after a hit that was blocked, did not land or killed are skipped.
  */
-export function applyEffects({ combat }, { source, target, record, from, comboStep = null }) {
+export function applyEffects({ game, combat }, { source, target, record, from, comboStep = null }) {
   let result = { damage: 0 };
   for (const effect of record.effects) {
     switch (effect.kind) {
@@ -97,7 +106,7 @@ export function applyEffects({ combat }, { source, target, record, from, comboSt
         if (!effect.seconds) target.hp = Math.min(target.maxHp, target.hp + effect.amount);
         break;
       case 'interrupt':
-        interruptWindup(target);
+        interrupt(game, target);
         break;
       default:
         throw new TypeError(`No such effect: ${effect.kind}`);

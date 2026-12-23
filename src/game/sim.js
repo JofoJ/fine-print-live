@@ -10,6 +10,7 @@ import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { installBeatTracker } from './beats.js';
+import { cancelCast, clearCasting, updateCasting } from './casting.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
 import { createContestant } from './contestants.js';
@@ -204,7 +205,9 @@ export function createSim({
     game.gameState = 'playing';
     game.mode = startingMode();
     game.controlIdleSeconds = 0;
-    for (const { body } of game.contestants) {
+    for (const contestant of game.contestants) {
+      const { body } = contestant;
+      clearCasting(contestant);
       body.potions = 0;
       combat.clearStatuses(body);
       body.setTorchTier(0);
@@ -232,7 +235,8 @@ export function createSim({
   events.on('keyDropped', ({ x, z }) => {
     if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);
   });
-  events.on('contestantDied', () => {
+  events.on('contestantDied', ({ id }) => {
+    cancelCast(game.contestants.find((contestant) => contestant.id === id));
     if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
     game.gameState = 'deathCard';
     game.mode = startingMode();
@@ -250,6 +254,11 @@ export function createSim({
   game.addSystem((dt, time) => {
     if (!ai.enabled() || game.mode !== 'attract' || game.gameState !== 'playing') return;
     ai.update(dt, time);
+  });
+
+  game.addSystem((dt) => {
+    if (game.gameState !== 'playing') return;
+    updateCasting(ctx, game.contestants, dt);
   });
 
   game.addSystem((dt, time) => {

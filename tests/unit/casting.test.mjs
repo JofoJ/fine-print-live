@@ -1,0 +1,387 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { BASIC_ATTACK, applyEffects } from '../../src/game/attacks.js';
+import { SKILLS, skillById } from '../../src/game/skills.js';
+import { hashSim } from '../../src/game/stateHash.js';
+import { hasStatus } from '../../src/game/statuses.js';
+import { InputController } from '../../src/input/input.js';
+import { local, practiceSim, press, stepFor } from './helpers.mjs';
+
+const EVENTS = ['skillCast', 'skillFailed', 'skillCancelled', 'loadoutChanged', 'commandRejected'];
+
+function withLoadout(sim, slots) {
+  const me = local(sim);
+  me.known = slots.filter(Boolean);
+  me.loadout = [...slots];
+}
+
+/** The practice room with the contestant at the origin facing +z, and what casting says of itself. */
+function setup(slots = ['make-a-scene', 'vote-of-confidence', null, null]) {
+  const sim = practiceSim();
+  const me = local(sim);
+  me.body.setPosition(0, 0, 0);
+  withLoadout(sim, slots);
+  const seen = [];
+  for (const type of EVENTS) sim.game.events.on(type, (payload) => seen.push({ ...payload, event: type }));
+  const cast = (slot = 0) => {
+    press(sim, 'skillPressed', slot);
+    sim.game.step();
+  };
+  const command = (value) => {
+    me.intent.command = value;
+    sim.game.step();
+  };
+  return { sim, me, body: me.body, seen, cast, command };
+}
+
+/** Run `fn` with an extra skill in the catalogue. */
+function withSkill(fields, fn) {
+  SKILLS['test-skill'] = { ...SKILLS['make-a-scene'], id: 'test-skill', ...fields };
+  try {
+    return fn();
+  } finally {
+    delete SKILLS['test-skill'];
+  }
+}
+
+test('a cast pays once, starts its cooldown, and lands after the wind-up', () => {
+  const sim = practiceSim();
+  const me = local(sim);
+  withLoadout(sim, ['make-a-scene', null, null, null]);
+  const dummy = sim.combat.byId(sim.combat.spawnDummy({ x: me.body.x + 2, z: me.body.z, hp: 60 }).id);
+  press(sim, 'skillPressed', 0);
+  stepFor(sim, 0.1);
+  assert.deepEqual([me.body.stamina, dummy.hp, me.cast.phase], [20, 60, 'windup']);
+  stepFor(sim, 0.1);
+  assert.equal(dummy.hp, 54);
+  assert.equal(hasStatus(dummy, 'demoralized'), true);
+  stepFor(sim, 0.5);
+  assert.equal(me.cast, null);
+  assert.ok(me.cooldowns['make-a-scene'] > 8 && me.cooldowns['make-a-scene'] < 8.5);
+  assert.equal(dummy.hp, 54);
+});
+
+test('a cast goes through its phases on time, and says so', () => {
+  const { sim, me, body, seen, cast } = setup();
+  Object.assign(me.intent, { hasAim: true, aimX: 4, aimZ: 0 });
+  cast();
+  assert.deepEqual(seen, [{
+    event: 'skillCast', id: 'c1', skillId: 'make-a-scene', slot: 0, x: 0, z: 0, aimX: 0, aimZ: 0,
+  }]);
+  assert.equal(body.facing, Math.PI / 2);
+  assert.deepEqual(me.cast, {
+    skillId: 'make-a-scene', slot: 0, phase: 'windup', time: 0, facing: Math.PI / 2, aim: { x: 0, z: 0 }, resolved: false,
+  });
+  const phases = {};
+  for (; me.cast; sim.game.step()) phases[me.cast.phase] = (phases[me.cast.phase] ?? 0) + 1;
+  assert.deepEqual(phases, { windup: 9, active: 6, recovery: 18 });
+  assert.equal(body.hold, null);
+});
+
+test('a skill with no active time lands on the step its wind-up ends', () => {
+  const { sim, me, body, cast } = setup();
+  cast(1);
+  stepFor(sim, 14 / 60);
+  assert.deepEqual([me.cast.phase, hasStatus(body, 'hyped')], ['windup', false]);
+  sim.game.step();
+  assert.deepEqual([me.cast.phase, hasStatus(body, 'hyped'), body.mp], ['recovery', true, 20]);
+});
+
+test('a skill on cooldown, unaffordable or in an empty slot fails with its reason and costs nothing', () => {
+  const { me, body, seen, cast } = setup();
+  const bars = () => [body.stamina, body.mp];
+  const failure = (slot, skillId, reason) => ({ event: 'skillFailed', id: 'c1', skillId, slot, reason });
+  const before = bars();
+  cast(2);
+  me.cooldowns['make-a-scene'] = 3;
+  cast(0);
+  assert.deepEqual(bars(), before);
+  body.mp = 11;
+  cast(1);
+  assert.equal(body.mp, 11);
+  assert.deepEqual(seen, [
+    failure(2, null, 'empty'),
+    failure(0, 'make-a-scene', 'cooldown'),
+    failure(1, 'vote-of-confidence', 'cost'),
+  ]);
+  assert.equal(me.cast, null);
+  assert.equal(me.cooldowns['vote-of-confidence'] ?? 0, 0);
+});
+
+test('a body with something else to do is too busy to cast', () => {
+  const states = {
+    attack: ({ sim }) => { press(sim, 'attackPressed'); sim.game.step(); },
+    roll: ({ sim }) => { press(sim, 'dodgePressed'); sim.game.step(); },
+    drink: ({ sim, body }) => { body.potions = 1; body.hp = 9; press(sim, 'restorativePressed'); sim.game.step(); },
+    flinch: ({ sim, body }) => sim.combat.hurt(body, { amount: 1, type: 'blunt', x: 0, z: 1 }),
+    stunned: ({ sim, body }) => sim.combat.applyStatus(body, 'stunned', 1),
+    casting: ({ cast }) => cast(0),
+  };
+  for (const [name, begin] of Object.entries(states)) {
+    const scene = setup();
+    begin(scene);
+    scene.cast(1);
+    const last = scene.seen.at(-1);
+    assert.deepEqual([last.event, last.slot, last.reason], ['skillFailed', 1, 'busy'], name);
+    assert.equal(scene.body.mp, 32, name);
+  }
+});
+
+test('two skills pressed in one step cast only the lower slot', () => {
+  const { sim, body, seen, cast } = setup();
+  press(sim, 'skillPressed', 1);
+  cast(0);
+  assert.deepEqual(seen.map(({ event, slot }) => [event, slot]), [['skillCast', 0]]);
+  assert.deepEqual([body.stamina, body.mp], [20, 32]);
+});
+
+test('a held key does not recast', () => {
+  const { sim, me, body, seen } = setup();
+  const windowTarget = new EventTarget();
+  const input = new InputController({ game: sim.game, windowTarget, navigatorTarget: {} });
+  sim.onBeforeStep((dt) => input.update(dt));
+  const keydown = (repeat) => windowTarget.dispatchEvent(
+    Object.assign(new Event('keydown', { cancelable: true }), { code: 'Digit1', repeat }),
+  );
+  keydown(false);
+  for (let i = 0; i < 60; i += 1) {
+    sim.game.step();
+    me.cooldowns['make-a-scene'] = 0;
+    body.stamina = body.maxStamina;
+    keydown(true);
+  }
+  assert.equal(me.cast, null);
+  assert.deepEqual(seen.map(({ event }) => event), ['skillCast']);
+  windowTarget.dispatchEvent(Object.assign(new Event('keyup'), { code: 'Digit1' }));
+  keydown(false);
+  sim.game.step();
+  assert.deepEqual(seen.map(({ event }) => event), ['skillCast', 'skillCast']);
+  input.dispose();
+});
+
+test('a rooted wind-up holds the contestant still; a free one does not', () => {
+  const { sim, me, body, cast } = setup();
+  me.intent.moveX = 1;
+  stepFor(sim, 0.2);
+  const x = body.x;
+  body.potions = 1;
+  body.hp = 9;
+  cast(1);
+  for (let i = 0; i < 14; i += 1) {
+    assert.equal(body.hold, 'rooted');
+    for (const field of ['attackPressed', 'dodgePressed', 'restorativePressed']) press(sim, field);
+    sim.game.step();
+  }
+  assert.deepEqual([body.x, body.z, body.potions, body.stamina], [x, 0, 1, 32]);
+  assert.deepEqual([body.attack, body.dodge, body.drink], [null, null, null]);
+  sim.game.step();
+  assert.equal(body.hold, 'free');
+  assert.ok(body.x > x, 'moves in the recovery');
+
+  const free = setup();
+  free.me.intent.moveX = 1;
+  free.cast(0);
+  assert.equal(free.body.hold, 'free');
+  for (const field of ['attackPressed', 'restorativePressed']) press(free.sim, field);
+  stepFor(free.sim, 0.1);
+  assert.ok(free.body.x > 0.1);
+  assert.deepEqual([free.body.attack, free.body.drink, free.me.cast.phase], [null, null, 'windup']);
+});
+
+test('the pose of a cast shows its kind, its progress and its facing', () => {
+  const { sim, me, body, cast } = setup();
+  me.intent.moveX = 1;
+  cast(0);
+  assert.deepEqual(body.pose, { action: 'cast', castKind: 'physical', castProgress: 0, facing: 0 });
+  stepFor(sim, 0.275);
+  assert.equal(body.action, 'cast');
+  assert.ok(Math.abs(body.pose.castProgress - 0.5) < 0.05, `${body.pose.castProgress}`);
+  assert.equal(body.pose.facing, 0, 'walking aside does not turn a cast');
+  stepFor(sim, 0.5);
+  assert.equal(body.pose.action, 'walk');
+  cast(1);
+  assert.equal(body.pose.castKind, 'spell');
+});
+
+test('a hit during the wind-up cancels the cast and keeps the cost', () => {
+  const { sim, me, body, seen, cast } = setup();
+  cast(1);
+  sim.combat.hurt(body, { amount: 5, type: 'blunt', x: 0, z: 1 });
+  stepFor(sim, 0.5);
+  assert.deepEqual(seen.slice(1), [
+    { event: 'skillCancelled', id: 'c1', skillId: 'vote-of-confidence', phase: 'windup' },
+  ]);
+  assert.deepEqual([me.cast, body.hold, body.mp], [null, null, 20]);
+  assert.ok(me.cooldowns['vote-of-confidence'] > 19);
+  assert.equal(hasStatus(body, 'hyped'), false);
+});
+
+test('being Stunned cancels a cast; a status tick does not', () => {
+  const { sim, me, body, seen, cast } = setup();
+  cast(1);
+  sim.combat.hurt(body, { amount: 3, type: 'toxic', x: 0, z: 0, dot: true });
+  sim.game.step();
+  assert.equal(me.cast.phase, 'windup');
+  sim.combat.applyStatus(body, 'stunned', 1);
+  sim.game.step();
+  assert.equal(me.cast, null);
+  assert.equal(seen.at(-1).event, 'skillCancelled');
+});
+
+test('dying cancels a cast at once, and a restart clears casts and cooldowns', () => {
+  const { sim, me, body, seen, cast } = setup();
+  cast(0);
+  sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
+  assert.deepEqual([me.cast, body.hold, seen.at(-1).event], [null, null, 'skillCancelled']);
+  assert.ok(me.cooldowns['make-a-scene'] > 0);
+  sim.restartFloor();
+  assert.deepEqual(me.cooldowns, {});
+
+  cast(0);
+  sim.restartFloor();
+  assert.deepEqual([me.cast, me.cooldowns, body.hold], [null, {}, null]);
+});
+
+test('a roll cancels a cast', () => {
+  const { sim, me, body, seen, cast } = setup();
+  const dummy = sim.combat.byId(sim.combat.spawnDummy({ x: 1, z: 0 }).id);
+  cast(0);
+  press(sim, 'dodgePressed');
+  sim.game.step();
+  assert.ok(body.dodge);
+  stepFor(sim, 0.5);
+  assert.deepEqual(seen.at(-1), { event: 'skillCancelled', id: 'c1', skillId: 'make-a-scene', phase: 'windup' });
+  assert.deepEqual([me.cast, dummy.hp], [null, 60]);
+  assert.ok(me.cooldowns['make-a-scene'] > 8);
+});
+
+test('an interrupt cancels a wind-up at once, and nothing later', () => {
+  const interrupted = (steps) => {
+    const { sim, me, body, seen, cast } = setup();
+    cast(0);
+    for (let i = 0; i < steps; i += 1) sim.game.step();
+    applyEffects(body.ctx, { source: null, target: body, record: { effects: [{ kind: 'interrupt' }] }, from: body });
+    return [me.cast?.phase ?? null, seen.at(-1).event];
+  };
+  assert.deepEqual(interrupted(3), [null, 'skillCancelled']);
+  assert.deepEqual(interrupted(10), ['active', 'skillCast']);
+  assert.deepEqual(interrupted(20), ['recovery', 'skillCast']);
+});
+
+test('Make a Scene beside a skeleton in its wind-up hurts it, Demoralizes it and stops its attack', () => {
+  const { sim, body, cast } = setup();
+  const { id } = sim.floor.enemies.spawnEnemy('skeleton', { x: 0, z: 1.2, facing: Math.PI, attackCooldown: 0 });
+  const skeleton = sim.combat.byId(id);
+  for (let i = 0; i < 60 && skeleton.state !== 'windup'; i += 1) sim.game.step();
+  assert.equal(skeleton.state, 'windup');
+  const { hp } = skeleton;
+  cast(0);
+  for (let i = 0; i < 9; i += 1) sim.game.step();
+  assert.equal(skeleton.hp, hp - 6);
+  assert.equal(hasStatus(skeleton, 'demoralized'), true);
+  assert.notEqual(skeleton.state, 'windup');
+  stepFor(sim, 0.8);
+  assert.equal(body.hp, body.maxHp);
+});
+
+test('with no aim, an aimed skill is cast along the facing at full range', () => {
+  withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
+    const { sim, me, body, seen, cast } = setup(['test-skill', null, null, null]);
+    body.setPosition(1, -2, 0);
+    const at = (x, z) => sim.combat.byId(sim.combat.spawnDummy({ x, z }).id);
+    const ahead = at(1, 3);
+    cast(0);
+    assert.equal(me.intent.hasAim, false);
+    assert.deepEqual(me.cast.aim, { x: 1, z: 3 });
+    assert.deepEqual([seen[0].aimX, seen[0].aimZ], [1, 3]);
+    stepFor(sim, 0.2);
+    assert.equal(ahead.hp, 54);
+  });
+});
+
+test('an aim beyond the range is held to it, and later mouse moves do not shift it', () => {
+  withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
+    const { sim, me, body, cast } = setup(['test-skill', null, null, null]);
+    const target = sim.combat.byId(sim.combat.spawnDummy({ x: 5, z: 0 }).id);
+    Object.assign(me.intent, { hasAim: true, aimX: 50, aimZ: 0 });
+    cast(0);
+    assert.deepEqual(me.cast.aim, { x: 5, z: 0 });
+    Object.assign(me.intent, { aimX: 0, aimZ: 50 });
+    stepFor(sim, 0.2);
+    assert.deepEqual([target.hp, body.facing], [54, Math.PI / 2]);
+  });
+});
+
+test('a skill that kills its own caster ends there', () => {
+  withSkill({ hits: 'all', effects: [{ kind: 'damage', type: 'fire', base: 999 }] }, () => {
+    const { sim, me, body, seen, cast } = setup(['test-skill', null, null, null]);
+    cast(0);
+    stepFor(sim, 0.2);
+    assert.deepEqual([body.dead, me.cast, body.hold], [true, null, null]);
+    assert.equal(seen.filter(({ event }) => event === 'skillCancelled').length, 1);
+  });
+});
+
+test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
+  const { sim, me, seen, cast, command } = setup();
+  const swapped = ['vote-of-confidence', null, 'make-a-scene', null];
+  command({ type: 'setLoadout', slots: swapped });
+  assert.deepEqual(me.loadout, swapped);
+  assert.deepEqual(seen.pop(), { event: 'loadoutChanged', id: 'c1', loadout: swapped });
+
+  const refused = (slots) => {
+    command({ type: 'setLoadout', slots });
+    assert.deepEqual(seen.pop(), { event: 'commandRejected', id: 'c1', type: 'setLoadout' });
+    assert.deepEqual(me.loadout, swapped);
+  };
+  me.known = ['make-a-scene', 'vote-of-confidence'];
+  refused(['pointy-end', null, null, null]);
+  refused(['make-a-scene', 'make-a-scene', null, null]);
+  refused(['make-a-scene', null, null]);
+  refused([undefined, null, null, null]);
+  refused(undefined);
+  cast(2);
+  refused(['make-a-scene', null, null, null]);
+  stepFor(sim, 1);
+
+  sim.game.sandbox = true;
+  me.known = [];
+  command({ type: 'setLoadout', slots: ['make-a-scene', null, null, null] });
+  assert.deepEqual(me.loadout, ['make-a-scene', null, null, null]);
+  command({ type: 'setLoadout', slots: ['no-such-skill', null, null, null] });
+  assert.deepEqual(me.loadout, ['make-a-scene', null, null, null]);
+});
+
+test('the state of the game tells of the loadout, the cooldowns and the cast', () => {
+  const { sim, cast } = setup();
+  const entry = () => sim.game.state().contestants[0];
+  assert.deepEqual([entry().cooldowns, entry().cast], [{}, null]);
+  cast(0);
+  assert.deepEqual(entry().loadout, ['make-a-scene', 'vote-of-confidence', null, null]);
+  assert.deepEqual(entry().cooldowns, { 'make-a-scene': 9 });
+  assert.deepEqual(entry().cast, { skillId: 'make-a-scene', phase: 'windup' });
+});
+
+test('the same casts give the same state', () => {
+  const run = () => {
+    const { sim, cast } = setup();
+    const hashes = [];
+    for (let i = 0; i < 40; i += 1) {
+      cast(i % 3);
+      hashes.push(hashSim(sim));
+    }
+    return hashes;
+  };
+  assert.deepEqual(run(), run());
+});
+
+test('attack records cannot be changed, all the way down', () => {
+  for (const record of [...BASIC_ATTACK, ...Object.values(SKILLS)]) {
+    const parts = [record, record.shape, record.effects, ...record.effects];
+    assert.ok(parts.every(Object.isFrozen), record.id);
+  }
+  for (const [id, record] of Object.entries(SKILLS)) assert.equal(record.id, id);
+  assert.equal(skillById('make-a-scene'), SKILLS['make-a-scene']);
+  assert.deepEqual([skillById('toString'), skillById(null)], [null, null]);
+});
