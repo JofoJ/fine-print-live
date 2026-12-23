@@ -1,9 +1,14 @@
 // The one way anything is hurt, and the bookkeeping around it: dummies and
 // monsters as targets, hit-pause, camera shake, knockback and hit flashes.
 
+import { comboFor } from './combos.js';
 import {
   DAMAGE_TYPES, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, tickStatuses, typeFactor,
 } from './statuses.js';
+
+const CONDUCT_RANGE = 3;
+const CONDUCT_SHARE = 0.5;
+const INFECTED_SECONDS = 4;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -132,7 +137,8 @@ export class CombatSystem {
   /**
    * The only way anything loses Health. `source` is the combatant that did it, or
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
-   * passes i-frames and guards, and moves nobody. Returns null if nothing happened.
+   * passes i-frames and guards, moves nobody and sets off no combo; `noCombo` asks
+   * for the last alone. Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -147,6 +153,7 @@ export class CombatSystem {
     shake = 0,
     dot = false,
     bypassGuard = false,
+    noCombo = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || !(amount > 0)) return null;
@@ -188,7 +195,11 @@ export class CombatSystem {
     }
     result.guardBroken = Boolean(guard?.guardBroken);
 
-    const dealt = Math.max(1, Math.round(amount * dealtFactor(source) * typeFactor(target, type)));
+    const combo = dot || noCombo ? null : comboFor(type, target);
+    if (combo) result.combo = combo.id;
+    if (combo?.id === 'steamed') result.noBurning = true;
+    const factor = dealtFactor(source) * typeFactor(target, type) * (combo?.factor ?? 1);
+    const dealt = Math.max(1, Math.round(amount * factor));
     result.absorbed = this.#absorb(target, dealt);
     // Only the Health that comes off. A lethal guard takes it all, once anything gets past the shield.
     const past = dealt - result.absorbed;
@@ -205,6 +216,7 @@ export class CombatSystem {
         this.clearStatuses(target);
         this.events?.emit('contestantDied', { id: target.id, x: target.x, z: target.z });
       }
+      if (combo) this.#followCombo(combo, target, result);
       return result;
     }
 
@@ -240,7 +252,25 @@ export class CombatSystem {
         heavy,
       });
     }
+    if (combo) this.#followCombo(combo, target, result);
     return result;
+  }
+
+  /** The `combo` event, and what a combo does besides its damage factor. */
+  #followCombo({ id, name, on }, target, result) {
+    const { targetId, sourceId, damage } = result;
+    const { x, z } = target;
+    this.events?.emit('combo', { id, name, targetId, sourceId, x, z });
+    if (id === 'steamed' || id === 'flare-up') this.removeStatus(target, on);
+    if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { sourceId });
+    if (id !== 'conducted') return;
+    for (const other of this.combatants()) {
+      if (other === target || !hasStatus(other, 'soaked')) continue;
+      if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
+      this.hurt(other, {
+        amount: damage * CONDUCT_SHARE, type: 'shock', source: null, x, z, noCombo: true,
+      });
+    }
   }
 
   /** Unit vector from the hit to its target; on the same spot, the way the source faces, or backwards. */
