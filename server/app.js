@@ -99,13 +99,15 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     'POST /api/login': async (req) => {
       const credentials = await readCredentials(req);
       const address = addressOf(req);
-      if (throttle.blocked(address, now())) {
+      const at = now();
+      if (throttle.blocked(address, at)) {
         throw new Refusal(429, 'rate_limited', 'Too many attempts. Try again in a minute.');
       }
       // Counted before the check is awaited, or guesses sent at once would all get through.
-      throttle.fail(address, now());
-      const result = await login(db, credentials, now());
-      if (result.ok) throttle.clear(address);
+      throttle.fail(address, at);
+      const result = await login(db, credentials, at);
+      // Only its own count: signing in to one account must not buy more guesses at another.
+      if (result.ok) throttle.forgive(address, at);
       return answerFor(result, 200);
     },
 

@@ -2,7 +2,6 @@
 // `now` is milliseconds, passed in by the caller.
 
 export function createThrottle({ limit = 5, windowMs = 60_000 } = {}) {
-  // Kept in order of each key's latest failure, so the stale keys are all at the front.
   const failures = new Map();
 
   const recent = (key, now) => (failures.get(key) ?? []).filter((time) => now - time < windowMs);
@@ -10,8 +9,7 @@ export function createThrottle({ limit = 5, windowMs = 60_000 } = {}) {
   // Keys come from a header the client sends: drop every dead one, not only the one asked about.
   function sweep(now) {
     for (const [key, times] of failures) {
-      if (now - times.at(-1) < windowMs) break;
-      failures.delete(key);
+      if (times.every((time) => now - time >= windowMs)) failures.delete(key);
     }
   }
 
@@ -22,12 +20,15 @@ export function createThrottle({ limit = 5, windowMs = 60_000 } = {}) {
     },
     fail(key, now) {
       sweep(now);
-      const times = [...recent(key, now), now];
-      failures.delete(key);
-      failures.set(key, times);
+      failures.set(key, [...recent(key, now), now]);
     },
-    clear(key) {
-      failures.delete(key);
+    /** Takes back the one failure recorded at `at`, and no other. */
+    forgive(key, at) {
+      const times = failures.get(key);
+      const found = times?.indexOf(at) ?? -1;
+      if (found < 0) return;
+      times.splice(found, 1);
+      if (!times.length) failures.delete(key);
     },
     /** How many keys are held. */
     size: () => failures.size,

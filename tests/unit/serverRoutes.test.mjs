@@ -135,13 +135,20 @@ test('the address is the first one forwarded', async (t) => {
   assert.equal((await signIn(PASSWORD)).status, 200);
 });
 
-test('a sign-in that works clears the failures before it', async (t) => {
+test('a sign-in that works leaves the failures before it', async (t) => {
   const { signUp, signIn } = await start(t);
   await signUp();
-  for (let round = 0; round < 2; round += 1) {
-    for (let i = 0; i < 4; i += 1) assert.equal((await signIn('wrong horse')).status, 401);
-    assert.equal((await signIn(PASSWORD)).status, 200);
-  }
+  await signUp('other');
+  for (let i = 0; i < 4; i += 1) assert.equal((await signIn('wrong horse')).status, 401);
+  assert.equal((await signIn(PASSWORD, { username: 'other' })).status, 200);
+  assert.equal((await signIn('wrong horse')).status, 401);
+  assertAnswer(await signIn(PASSWORD, { username: 'other' }), 429, RATE_LIMITED);
+});
+
+test('sign-ins that work are never held against the address', async (t) => {
+  const { signUp, signIn } = await start(t);
+  await signUp();
+  for (let i = 0; i < 10; i += 1) assert.equal((await signIn(PASSWORD)).status, 200);
 });
 
 test('wrong sign-ins sent at once are counted before any is checked', async (t) => {
@@ -166,8 +173,33 @@ test('the throttle keeps no key whose failures have all aged out', () => {
   assert.equal(throttle.blocked('again', 100), true);
   throttle.fail('later', 200);
   assert.equal(throttle.size(), 1);
-  throttle.clear('later');
+  throttle.forgive('later', 200);
   assert.equal(throttle.size(), 0);
+});
+
+test('the throttle forgives one failure and keeps the others', () => {
+  const throttle = createThrottle({ limit: 2, windowMs: 100 });
+  throttle.fail('address', 0);
+  throttle.fail('address', 10);
+  throttle.fail('address', 10);
+  throttle.forgive('address', 10);
+  assert.equal(throttle.blocked('address', 20), true);
+  throttle.forgive('address', 10);
+  assert.equal(throttle.blocked('address', 20), false);
+  assert.equal(throttle.size(), 1);
+  throttle.forgive('address', 5);
+  throttle.forgive('nobody', 0);
+  assert.equal(throttle.size(), 1);
+});
+
+test('a key whose latest failure was forgiven still ages out on time', () => {
+  const throttle = createThrottle({ windowMs: 100 });
+  throttle.fail('first', 0);
+  throttle.fail('second', 50);
+  throttle.fail('first', 90);
+  throttle.forgive('first', 90);
+  throttle.blocked('second', 110);
+  assert.equal(throttle.size(), 1);
 });
 
 test('an old key that failed again does not keep newer stale ones', () => {
