@@ -23,3 +23,22 @@ export function press(sim, field, index) {
   if (index === undefined) intent[field] = true;
   else intent[field][index] = true;
 }
+
+/** Give the local contestant these four slots, and know what is in them. */
+export function withLoadout(sim, slots) {
+  const me = local(sim);
+  me.known = slots.filter(Boolean);
+  me.loadout = [...slots];
+}
+
+/** An open room, 24 m across, with the contestant at the origin, facing +z. */
+export function openRoom(sim) {
+  sim.collision.clear();
+  sim.collision.setBounds({ minX: -12, maxX: 12, minZ: -12, maxZ: 12 });
+  local(sim).body.setPosition(0, 0, 0);
+}
+
+/** A dummy that lives through anything a test does to it, as the combatant itself. */
+export function dummyAt(sim, x, z, hp = 600) {
+  return sim.combat.byId(sim.combat.spawnDummy({ x, z, hp }).id);
+}

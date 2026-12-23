@@ -6,7 +6,7 @@ import { resolveAttack } from '../../src/game/attacks.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
-import { local, practiceSim, press, stepFor } from './helpers.mjs';
+import { dummyAt, local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
 const near = (actual, expected, slack = 1e-6) => {
   assert.ok(Math.abs(actual - expected) <= slack, `${actual} is not within ${slack} of ${expected}`);
@@ -22,14 +22,12 @@ function recordOf(shape, effects = [], fields = {}) {
   });
 }
 
-/** An open room, 24 m across, with the contestant at the origin, facing +z. */
+/** The open room, with what the fields say of themselves. */
 function setup() {
   const sim = practiceSim();
   const me = local(sim);
   const { body } = me;
-  sim.collision.clear();
-  sim.collision.setBounds({ minX: -12, maxX: 12, minZ: -12, maxZ: 12 });
-  body.setPosition(0, 0, 0);
+  openRoom(sim);
   const events = {};
   const record = (type) => {
     events[type] = [];
@@ -37,7 +35,7 @@ function setup() {
   };
   ['zoneSpawned', 'zoneEnded', 'projectileSpawned', 'projectileBurst', 'chain', 'blink', 'heal', 'hit',
     'skillCast', 'skillFailed', 'skillCancelled'].forEach(record);
-  const spawn = (x, z, hp = 600) => sim.combat.byId(sim.combat.spawnDummy({ x, z, hp }).id);
+  const spawn = (x, z, hp) => dummyAt(sim, x, z, hp);
   const attack = (skill, options = {}) => resolveAttack(body.ctx, {
     source: body, record: skill, origin: { x: body.x, z: body.z }, facing: body.facing, ...options,
   });

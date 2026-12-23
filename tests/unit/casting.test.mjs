@@ -6,15 +6,9 @@ import { SKILLS, skillById } from '../../src/game/skills.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { InputController } from '../../src/input/input.js';
-import { local, practiceSim, press, stepFor } from './helpers.mjs';
+import { local, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
 const EVENTS = ['skillCast', 'skillFailed', 'skillCancelled', 'loadoutChanged', 'commandRejected'];
-
-function withLoadout(sim, slots) {
-  const me = local(sim);
-  me.known = slots.filter(Boolean);
-  me.loadout = [...slots];
-}
 
 /** The practice room with the contestant at the origin facing +z, and what casting says of itself. */
 function setup(slots = ['make-a-scene', 'vote-of-confidence', null, null]) {
