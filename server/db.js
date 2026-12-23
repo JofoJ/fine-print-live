@@ -1,6 +1,7 @@
 // The server's one SQLite file. Each migration runs once, in order; `PRAGMA user_version`
 // counts how many have run. Add to the end of the list and never edit one that has shipped.
 
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 const MIGRATIONS = [
@@ -23,9 +24,16 @@ function migrate(db) {
   }
 }
 
+/** DB_PATH, or the file under `data/` in this project. */
+export function databasePath() {
+  return process.env.DB_PATH || join(import.meta.dirname, '..', 'data', 'fine-print-live.db');
+}
+
 export function openDb(path = ':memory:') {
   const db = new DatabaseSync(path);
   db.exec('PRAGMA foreign_keys = ON');
+  // The reset script is a second program on the same file: wait for its write rather than fail.
+  db.exec('PRAGMA busy_timeout = 5000');
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL');
   migrate(db);
   return db;
