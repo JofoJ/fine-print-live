@@ -1,0 +1,41 @@
+// Building blocks for the screens. Text goes in as text nodes, so a name can never be markup.
+
+/** `props` are the element's own properties, except `data`, `role` and `aria-*`. */
+export function el(tag, { data = {}, ...props } = {}, ...children) {
+  const node = document.createElement(tag);
+  Object.assign(node.dataset, data);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === 'role' || key.startsWith('aria-')) node.setAttribute(key, value);
+    else node[key] = value;
+  }
+  node.append(...children);
+  return node;
+}
+
+export function button(ui, text, props = {}) {
+  return el('button', { type: 'button', data: { ui }, ...props }, text);
+}
+
+/** A screen's heading, which can take the focus when the screen opens. */
+export function heading(...children) {
+  return el('h1', { tabIndex: -1 }, ...children);
+}
+
+/** Presses one of a row of choices and lets the others go. */
+export function pressOnly(buttons, pressed) {
+  for (const each of buttons) each.setAttribute('aria-pressed', String(each === pressed));
+}
+
+/** Turns every button on the screen off while `work` is out, so nothing is sent twice. */
+export async function whileBusy(screen, work) {
+  const focused = document.activeElement;
+  const buttons = [...screen.querySelectorAll('button')].filter(({ disabled }) => !disabled);
+  for (const each of buttons) each.disabled = true;
+  try {
+    return await work();
+  } finally {
+    for (const each of buttons) each.disabled = false;
+    // A button loses the focus when it is turned off.
+    if (screen.contains(focused)) focused.focus();
+  }
+}

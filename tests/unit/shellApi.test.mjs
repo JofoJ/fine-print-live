@@ -114,6 +114,25 @@ test('logout tells the server, and forgets the token even when that fails', asyn
   }
 });
 
+test('logout forgets the token at once, and its late answer does not undo a new sign-in', async () => {
+  let answerLogout;
+  const storage = fakeStorage({ [TOKEN_KEY]: 'old' });
+  const fetch = (url) => (url === '/api/logout'
+    ? new Promise((resolve) => { answerLogout = () => resolve(new Response('{"ok":true}')); })
+    : Promise.resolve(new Response('{"token":"new","username":"Jo"}')));
+  const api = createApi({ fetch, storage });
+
+  const leaving = api.logout();
+  assert.equal(api.hasToken(), false);
+  assert.equal(storage.map.has(TOKEN_KEY), false);
+
+  await api.login('Jo', 'pw');
+  answerLogout();
+  await leaving;
+  assert.equal(api.hasToken(), true);
+  assert.equal(storage.map.get(TOKEN_KEY), 'new');
+});
+
 test('a server that does not answer as the API is offline, and the token is kept', async () => {
   const answers = [
     new TypeError('fetch failed'),

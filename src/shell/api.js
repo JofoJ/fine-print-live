@@ -64,8 +64,10 @@ export function createApi({ fetch, storage, base = '/api' }) {
     login: (username, password) => signIn('/login', username, password),
 
     async logout() {
-      await send('POST', '/logout');
+      // Forgotten at once, or a late answer would drop the sign-in that came after it.
+      const sent = send('POST', '/logout');
       forget();
+      await sent;
     },
 
     async listContestants() {
