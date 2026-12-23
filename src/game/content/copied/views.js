@@ -3,6 +3,7 @@
 export const VIEWS = {
   "EXPOSURE_VIEWS": 1.25,
   "CHARM_VIEWS_STEP": 0.04,
+  "CLOSE_CALL_PCT": 0.2,
   "SPONSOR_MILESTONES": [
     250,
     600,

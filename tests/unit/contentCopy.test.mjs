@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildContent } from '../../scripts/copy-content.mjs';
+import { assertPlainData, buildContent } from '../../scripts/copy-content.mjs';
 
 const COPIED = fileURLToPath(new URL('../../src/game/content/copied/', import.meta.url));
 const FILES = [
@@ -42,11 +42,11 @@ test("the tables have the main game's counts", async () => {
   assert.deepEqual(Object.keys(content.COMPANIONS), ['gary']);
   assert.ok(Object.values(content.ENCOUNTERS).every((encounter) => encounter.floor === 1));
   assert.deepEqual(
-    Object.keys(content.VIEWS).filter((name) => !/^(VIEWS_|SPONSOR_|EXPOSURE_VIEWS|CHARM_VIEWS_STEP)/.test(name)),
+    Object.keys(content.VIEWS).filter((name) => !/^(VIEWS_|SPONSOR_|EXPOSURE_VIEWS|CHARM_VIEWS_STEP|CLOSE_CALL_PCT$)/.test(name)),
     [],
   );
   assert.ok(Object.values(content.VIEWS).flat().every(Number.isFinite));
-  for (const name of ['VIEWS_KILL', 'SPONSOR_MILESTONES', 'EXPOSURE_VIEWS', 'CHARM_VIEWS_STEP']) {
+  for (const name of ['VIEWS_KILL', 'SPONSOR_MILESTONES', 'EXPOSURE_VIEWS', 'CHARM_VIEWS_STEP', 'CLOSE_CALL_PCT']) {
     assert.ok(name in content.VIEWS, name);
   }
 });
@@ -83,8 +83,10 @@ test('every id a copied record refers to exists', async () => {
     if (gear.skill) need(SKILLS, gear.skill, gear.id);
     for (const id of Object.keys(gear.skillLevels ?? {})) need(SKILLS, id, gear.id);
   }
+  for (const item of Object.values(ITEMS)) if (item.teaches) need(SKILLS, item.teaches, item.id);
   for (const encounter of Object.values(ENCOUNTERS)) {
     for (const id of encounter.monsters) need(MONSTERS, id, encounter.id);
+    if (encounter.parcel) need(PARCELS, encounter.parcel, encounter.id);
   }
   for (const monster of Object.values(MONSTERS)) {
     for (const id of [...monster.skills, ...(monster.pattern ?? [])]) need(SKILLS, id, monster.id);
@@ -102,6 +104,12 @@ test('every id a copied record refers to exists', async () => {
   for (const id of COMPANIONS.gary.skills) need(SKILLS, id, 'gary');
 
   assert.deepEqual(missing, []);
+});
+
+test('a table holding a function or undefined is refused', () => {
+  assert.doesNotThrow(() => assertPlainData({ a: [1, 'two', false, null] }, 'T'));
+  assert.throws(() => assertPlainData({ a: { use: () => {} } }, 'T'), /T\.a\.use is not plain data/);
+  assert.throws(() => assertPlainData({ a: [undefined] }, 'T'), /T\.a\.0 is not plain data/);
 });
 
 /** Why the copy cannot be compared with the main game here, or false when it can. */
