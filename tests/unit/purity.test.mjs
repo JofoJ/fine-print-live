@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const RULE_FOLDERS = ['src/core', 'src/game', 'src/world'].map((folder) => join(ROOT, folder));
+/** Copied data, whose texts may say "window.": contentCopy.test.mjs holds it to data only, a stronger rule. */
+const COPIED = join('src', 'game', 'content', 'copied', sep);
 
 const IMPURE = /from\s+['"]three['"]|\bdocument\.|\bwindow\.|\bnavigator\.|requestAnimationFrame|\bMath\.random\b|\bDate\.now\b|\bperformance\.now\b|\bnew\s+Date\b|\bsetTimeout\b|\bsetInterval\b|\bcrypto\??\.|\bglobalThis\??\.|\brandomSeed\s*\(/;
 const SEED_SOURCES = /\bMath\.random\b|\bDate\.now\b|\bglobalThis\.crypto\b|\bfunction randomSeed\(/g;
@@ -16,7 +18,8 @@ const ruleFiles = RULE_FOLDERS.flatMap((folder) => readdirSync(folder, { recursi
   .map((name) => {
     const path = join(folder, name);
     return { path, name: relative(ROOT, path), lines: readFileSync(path, 'utf8').split('\n') };
-  }));
+  }))
+  .filter(({ name }) => !name.startsWith(COPIED));
 
 /** The lines of `randomSeed`, its first included, the one place a seed may come from outside. */
 function insideRandomSeed({ name, lines }, index) {
