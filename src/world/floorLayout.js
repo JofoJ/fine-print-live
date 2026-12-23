@@ -9,8 +9,9 @@ import {
   cellCollider,
   crateCollider,
   pillarCollider,
+  stationCollider,
 } from './propColliders.js';
-import { planRoom } from './templates.js';
+import { planRoom, STATION_SIZE } from './templates.js';
 
 // Hand-built fixture room. Interior spans x [-6, 6], z [-4.5, 4.5].
 export const TEST_ROOM = Object.freeze({
@@ -82,6 +83,9 @@ export function layoutFloor(dungeon) {
       const collider = PROP_COLLIDERS[prop.type];
       if (collider) colliders.push(collider(prop));
     }
+    for (const { x, z, facing } of plan.stations) {
+      colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
+    }
   }
 
   // Guarantee at least one swinging blade and one spike plate on every floor.
@@ -91,14 +95,14 @@ export function layoutFloor(dungeon) {
     if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
   }
 
-  const startRoom = dungeon.rooms[dungeon.startRoomId];
+  const { wake } = plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot');
 
   return {
     plans,
     colliders,
     tallWalls,
     bounds: { ...dungeon.bounds },
-    start: { x: startRoom.cx, z: startRoom.cz },
+    start: { ...wake },
   };
 }
 

@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { generateDungeon } from '../../src/world/dungeon.js';
+import { CollisionWorld } from '../../src/world/collision.js';
+import { floorAtWorld, generateDungeon } from '../../src/world/dungeon.js';
+import { layoutFloor } from '../../src/world/floorLayout.js';
+import { NavGrid } from '../../src/world/navigation.js';
 import { planRoom, summarizePlan, TEMPLATE_CONFIG } from '../../src/world/templates.js';
 
 function propRadius(prop) {
@@ -17,11 +20,11 @@ function propRadius(prop) {
   }
 }
 
-test('room templates assign start, cells, key, stair, and combat exactly once', () => {
+test('room templates assign safe, cells, key, stair, and combat exactly once', () => {
   for (let i = 0; i < 40; i += 1) {
     const dungeon = generateDungeon({ seed: `templates-${i}` });
     const templates = dungeon.rooms.map((room) => room.template);
-    assert.equal(templates.filter((name) => name === 'start').length, 1);
+    assert.equal(templates.filter((name) => name === 'safe').length, 2);
     assert.equal(templates.filter((name) => name === 'key').length, 1);
     assert.equal(templates.filter((name) => name === 'stair').length, 1);
     assert.equal(templates.filter((name) => name === 'cells').length, 1);
@@ -42,7 +45,10 @@ test('plans keep 2-4 lit torches, 4+ spawn slots, and clear doorways across 100 
       const doorDistance = (x, z) => Math.min(...doors.map((door) => Math.hypot(x - door.x, z - door.z)));
 
       assert.ok(plan.torchSpots.length >= 2 && plan.torchSpots.length <= 4, `${room.template}: ${plan.torchSpots.length} torches`);
-      assert.ok(plan.spawnSlots.length >= 4, `${room.template}: only ${plan.spawnSlots.length} spawn slots`);
+      if (room.template !== 'safe') {
+        assert.ok(plan.spawnSlots.length >= 4, `${room.template}: only ${plan.spawnSlots.length} spawn slots`);
+        assert.deepEqual(plan.stations, []);
+      }
 
       for (const torch of plan.torchSpots) {
         assert.ok(torch.x > room.x && torch.x < room.x + room.width);
@@ -91,7 +97,7 @@ test('plans keep 2-4 lit torches, 4+ spawn slots, and clear doorways across 100 
       assert.equal(summary.hasStairs, room.template === 'stair');
     }
   }
-  assert.deepEqual([...seenTemplates].sort(), ['cells', 'combat', 'key', 'stair', 'start']);
+  assert.deepEqual([...seenTemplates].sort(), ['cells', 'combat', 'key', 'safe', 'stair']);
 });
 
 test('plans are deterministic for the same dungeon seed', () => {
@@ -101,5 +107,74 @@ test('plans are deterministic for the same dungeon seed', () => {
     const planA = planRoom(room, a);
     const planB = planRoom(b.rooms[room.id], b);
     assert.deepEqual(planA, planB);
+  }
+});
+
+/** A nav grid as a floor builds one: nothing walkable off the floor. */
+function navGridOf(dungeon, layout) {
+  const collision = new CollisionWorld();
+  collision.setBounds(layout.bounds);
+  collision.addMany(layout.colliders);
+  const navGrid = new NavGrid({ bounds: layout.bounds, cellSize: 0.5, collision, clearance: 0.32 });
+  navGrid.buildFromCollision();
+  for (let iz = 0; iz < navGrid.rows; iz += 1) {
+    for (let ix = 0; ix < navGrid.cols; ix += 1) {
+      const center = navGrid.cellToWorld(ix, iz);
+      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
+    }
+  }
+  return { collision, navGrid };
+}
+
+test('a safe room has four stations against its walls and a free spot to wake on', () => {
+  for (let i = 0; i < 200; i += 1) {
+    const dungeon = generateDungeon({ seed: `stations-${i}` });
+    const layout = layoutFloor(dungeon);
+    const { collision, navGrid } = navGridOf(dungeon, layout);
+    const solid = layout.colliders.filter(({ tag }) => tag === 'station');
+    assert.equal(solid.length, 8);
+
+    for (const room of dungeon.rooms.filter(({ kind }) => kind === 'safe')) {
+      const where = `stations-${i} room ${room.id}`;
+      const plan = layout.plans.get(room.id);
+      assert.deepEqual([plan.spawnSlots, plan.trapSlots, plan.chestSlots], [[], [], []], where);
+      assert.deepEqual(plan.stations.map(({ kind }) => kind).sort(), ['bank', 'cot', 'locker', 'shop'], where);
+      const doors = dungeon.doors.filter((door) => door.roomId === room.id);
+
+      for (const station of plan.stations) {
+        const box = solid.find((collider) => collider.x === station.x && collider.z === station.z);
+        assert.equal(box?.type, 'box', `${where}: ${station.kind} is not solid`);
+        // Its back is on the wall it faces away from.
+        const fx = Math.round(Math.sin(station.facing));
+        const fz = Math.round(Math.cos(station.facing));
+        const gap = fx === 1 ? station.x - box.halfX - room.x
+          : fx === -1 ? room.x + room.width - station.x - box.halfX
+            : fz === 1 ? station.z - box.halfZ - room.z
+              : room.z + room.depth - station.z - box.halfZ;
+        assert.ok(Math.abs(gap) < 1e-9, `${where}: ${station.kind} is ${gap} from its wall`);
+        for (const door of doors) {
+          assert.ok(Math.hypot(station.x - door.x, station.z - door.z) >= 1.5, `${where}: ${station.kind} at a door`);
+        }
+        for (const other of plan.stations) {
+          if (other === station) continue;
+          assert.ok(Math.hypot(station.x - other.x, station.z - other.z) >= 1.5, `${where}: stations crowded`);
+        }
+      }
+
+      const cot = plan.stations.find(({ kind }) => kind === 'cot');
+      const { wake } = cot;
+      assert.ok(Math.abs(wake.x - (cot.x + Math.sin(cot.facing))) < 1e-9, where);
+      assert.ok(Math.abs(wake.z - (cot.z + Math.cos(cot.facing))) < 1e-9, where);
+      assert.equal(collision.isFree(wake.x, wake.z, 0.42), true, `${where}: wake is not free`);
+      assert.equal(collision.resolveCircle(wake.x, wake.z, 0.42).x, wake.x, where);
+      const cell = navGrid.worldToCell(wake.x, wake.z);
+      assert.equal(navGrid.isBlocked(cell.ix, cell.iz), false, where);
+      for (const door of doors) {
+        const inward = { west: [-1, 0], east: [1, 0], north: [0, -1], south: [0, 1] }[door.side];
+        const from = { x: door.x + inward[0], z: door.z + inward[1] };
+        assert.equal(navGrid.findPath(from, wake).reached, true, `${where}: wake cut off from door ${door.id}`);
+      }
+      if (room.id === dungeon.startRoomId) assert.deepEqual(layout.start, wake);
+    }
   }
 });

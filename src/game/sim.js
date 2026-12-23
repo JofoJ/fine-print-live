@@ -180,14 +180,14 @@ export function createSim({
     return new Set(ids.filter((id) => id !== null));
   }
 
-  function placeContestants({ x, z }) {
+  function placeContestants({ x, z }, facing) {
     for (const contestant of game.contestants) {
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
       body.refreshBars({ fill: true });
       clearIntent(intent);
-      body.setPosition(x, z, body.facing);
+      body.setPosition(x, z, facing);
     }
   }
 
@@ -263,12 +263,13 @@ export function createSim({
       enemies,
       traps,
       chestCells, // chest id -> nav cells to free when it opens
+      time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
       roomsToClear: [], // rooms that still hold the monsters they were loaded with
       dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     floor.roomsToClear = [...occupiedRooms()];
-    placeContestants(layout.start);
+    placeContestants(layout.start, 0);
     events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
   }
 
@@ -383,9 +384,10 @@ export function createSim({
     }
   });
 
-  game.addSystem((dt, time) => {
+  game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    floor.traps.update(dt, time);
+    floor.time += dt;
+    floor.traps.update(dt, floor.time);
   });
 
   // After everything that can kill a monster, so a room clears on that step.

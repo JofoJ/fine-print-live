@@ -6,7 +6,7 @@ import { RNG, deriveSeed, normalizeSeed } from '../core/rng.js';
 import { FLOOR_THEME } from './themes.js';
 
 export const DUNGEON_CONFIG = Object.freeze({
-  roomCount: 5,
+  roomCount: 6,
   roomWidthMin: 10,
   roomWidthMax: 13,
   roomDepthMin: 8,
@@ -199,9 +199,12 @@ function assignRoles(rooms) {
   start.role = 'start';
   exit.role = 'exit';
   key.role = 'key';
+  const safe = middleCombatRoom(rooms, start, exit, key);
+  safe.role = 'safe';
   let cellsAssigned = false;
   for (const room of rooms) {
-    if (room.id === start.id) room.template = 'start';
+    room.kind = room === start || room === safe ? 'safe' : 'sealed';
+    if (room.kind === 'safe') room.template = 'safe';
     else if (room.id === exit.id) room.template = 'stair';
     else if (room.id === key.id) room.template = 'key';
     else {
@@ -210,7 +213,25 @@ function assignRoles(rooms) {
       cellsAssigned = true;
     }
   }
-  return { startRoomId: start.id, exitRoomId: exit.id, keyRoomId: key.id };
+  return { startRoomId: start.id, safeRoomId: safe.id, exitRoomId: exit.id, keyRoomId: key.id };
+}
+
+/**
+ * The combat room nearest the middle of the path from start to exit (the nearer
+ * the start of two equally near), or with none on that path the one of lowest id.
+ */
+function middleCombatRoom(rooms, start, exit, key) {
+  const fromExit = graphDistances(rooms, exit.id);
+  const path = [start];
+  while (path.at(-1) !== exit) {
+    const here = path.at(-1);
+    path.push(rooms.find((room) => here.connections.includes(room.id)
+      && fromExit.get(room.id) === fromExit.get(here.id) - 1));
+  }
+  const isCombat = (room) => room !== start && room !== exit && room !== key;
+  const fromMiddle = (room) => Math.abs(path.indexOf(room) - (path.length - 1) / 2);
+  const onPath = path.filter(isCombat).sort((a, b) => fromMiddle(a) - fromMiddle(b));
+  return onPath[0] ?? rooms.find(isCombat);
 }
 
 function buildFloorData(rooms, corridors) {
@@ -397,7 +418,6 @@ export function generateDungeon({ seed = 'fine-print-live' } = {}) {
     const startWidth = rng.int(cfg.startWidthMin, cfg.startWidthMax);
     const startDepth = rng.int(cfg.startDepthMin, cfg.startDepthMax);
     const rooms = [makeRoom(0, 0, 0, startWidth, startDepth)];
-    rooms[0].template = 'start';
     const corridors = [];
     let failed = false;
 

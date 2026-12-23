@@ -7,6 +7,11 @@ export function practiceSim(options = {}) {
   return createSim({ seed: 'practice', fixture: true, sandbox: false, ...options });
 }
 
+/** A generated floor of six rooms. */
+export function floorSim(options = {}) {
+  return createSim({ seed: 'rooms', ...options });
+}
+
 export function stepFor(sim, seconds) {
   const outcome = sim.game.act('advance', { seconds });
   assert.equal(outcome.ok, true, outcome.error);

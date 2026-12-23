@@ -124,7 +124,7 @@ function ambushSpot(sim) {
  * faces the nearest one in sight; skills take turns, with swings between them.
  */
 function runHunt() {
-  const sim = createSim({ seed: 'hunt-2' });
+  const sim = createSim({ seed: 'hunt-9' });
   const { game } = sim;
   const { body } = game.local();
   withLoadout(sim, ['budget-fireball', 'cheap-shot', 'secondhand-lightning', 'make-a-scene']);

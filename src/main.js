@@ -153,7 +153,9 @@ sim.onBeforeStep((dt) => {
 });
 /** The labels over the combatants, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return combatLabels(combat).map(({ x, y, z, lines }) => {
+  const stations = [...(sim.floor.layout.plans?.values() ?? [])].flatMap((plan) => plan.stations)
+    .map(({ kind, x, z }) => ({ x, y: 1.2, z, lines: [{ text: kind.toUpperCase(), color: '#ffe0a8' }] }));
+  return [...combatLabels(combat), ...stations].map(({ x, y, z, lines }) => {
     const point = projectPoint(x, y, z);
     return { x: point.x, y: 1 - point.y, lines };
   });

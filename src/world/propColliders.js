@@ -35,6 +35,12 @@ export function cellCollider(x, z, { width = 3, rotationY = 0 } = {}) {
   );
 }
 
+export function stationCollider(x, z, { width, depth, facing = 0 }) {
+  const c = Math.abs(Math.cos(facing));
+  const s = Math.abs(Math.sin(facing));
+  return { ...boxCollider(x, z, (c * width + s * depth) / 2, (s * width + c * depth) / 2), tag: 'station' };
+}
+
 export function brazierCollider(x, z, { radius = 0.42 } = {}) {
   return { type: 'circle', x, z, radius: radius + 0.04 };
 }

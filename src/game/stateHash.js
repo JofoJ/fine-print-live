@@ -14,6 +14,7 @@ export function snapshotSim(sim) {
     ai: ai.snapshot(),
     floor: {
       fixture: floor.fixture,
+      time: floor.time,
       stairsHold: floor.stairsHold,
       roomsToClear: [...floor.roomsToClear],
       dummies: floor.dummies.map((dummy) => ({ ...dummy })),

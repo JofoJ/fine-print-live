@@ -4,8 +4,8 @@ import { CollisionWorld } from '../../src/world/collision.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor, TEST_ROOM } from '../../src/world/floorLayout.js';
 
-// Collider counts the renderer built before the layout moved to src/world.
-const RECORDED_FLOOR_COUNT = 253;
+// Collider counts on record: a change here means the floor of a seed has changed.
+const RECORDED_FLOOR_COUNT = 313;
 const RECORDED_FIXTURE_COUNT = 11;
 
 const dungeon = generateDungeon({ seed: 'layout-a' });

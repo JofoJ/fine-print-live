@@ -11,20 +11,20 @@ import {
   validateDungeon,
 } from '../../src/world/dungeon.js';
 
-test('generates 100 valid, connected floors with 5 rooms and short 2-wide corridors', () => {
+test('generates 100 valid, connected floors with 6 rooms and short 2-wide corridors', () => {
   let maxAttempts = 0;
   for (let i = 0; i < 100; i += 1) {
     const dungeon = generateDungeon({ seed: `seed-${i}` });
     const validation = validateDungeon(dungeon);
     assert.equal(validation.ok, true, `seed-${i}: ${validation.errors.join('; ')}`);
     assert.equal(validation.connected, true);
-    assert.equal(dungeon.rooms.length, 5);
+    assert.equal(dungeon.rooms.length, 6);
     assert.equal(dungeon.corridors.length, dungeon.rooms.length - 1);
     maxAttempts = Math.max(maxAttempts, dungeon.attempts);
 
     // Roles are unique and ordered start -> key -> exit.
     const roles = dungeon.rooms.map((room) => room.role).sort();
-    const expectedRoles = ['start', 'key', 'exit', ...Array(dungeon.rooms.length - 3).fill('combat')].sort();
+    const expectedRoles = ['start', 'key', 'exit', 'safe', ...Array(dungeon.rooms.length - 4).fill('combat')].sort();
     assert.deepEqual(roles, expectedRoles);
     assert.notEqual(dungeon.keyRoomId, dungeon.startRoomId);
     assert.notEqual(dungeon.keyRoomId, dungeon.exitRoomId);
@@ -75,6 +75,51 @@ test('generates 100 valid, connected floors with 5 rooms and short 2-wide corrid
     }
   }
   assert.ok(maxAttempts <= 120);
+});
+
+/** The room ids from the start to the exit, both included. */
+function pathToExit(dungeon) {
+  const walk = (id, from) => {
+    if (id === dungeon.exitRoomId) return [id];
+    for (const next of dungeon.rooms[id].connections) {
+      if (next === from) continue;
+      const rest = walk(next, id);
+      if (rest) return [id, ...rest];
+    }
+    return null;
+  };
+  return walk(dungeon.startRoomId, null);
+}
+
+test('two rooms of 200 floors are safe: the start and a combat room midway to the exit', () => {
+  for (let i = 0; i < 200; i += 1) {
+    const dungeon = generateDungeon({ seed: `safe-${i}` });
+    const validation = validateDungeon(dungeon);
+    assert.equal(validation.ok, true, `safe-${i}: ${validation.errors.join('; ')}`);
+    const { rooms, startRoomId, safeRoomId, keyRoomId, exitRoomId } = dungeon;
+    assert.ok(rooms.every(({ kind }) => kind === 'safe' || kind === 'sealed'));
+    assert.deepEqual(
+      rooms.filter(({ kind }) => kind === 'safe').map(({ id }) => id),
+      [startRoomId, safeRoomId].sort((a, b) => a - b),
+    );
+    assert.equal(rooms[keyRoomId].kind, 'sealed');
+    assert.equal(rooms[exitRoomId].kind, 'sealed');
+    assert.equal(rooms[safeRoomId].role, 'safe');
+    assert.deepEqual([rooms[startRoomId].template, rooms[safeRoomId].template], ['safe', 'safe']);
+
+    // It was a combat room: the one nearest the middle of the path, if the path has one.
+    const combat = rooms.filter(({ id }) => ![startRoomId, keyRoomId, exitRoomId].includes(id)).map(({ id }) => id);
+    assert.ok(combat.includes(safeRoomId));
+    const path = pathToExit(dungeon);
+    const fromMiddle = (id) => Math.abs(path.indexOf(id) - (path.length - 1) / 2);
+    const onPath = path.filter((id) => combat.includes(id));
+    if (onPath.length > 0) {
+      assert.ok(onPath.includes(safeRoomId), `safe-${i}: safe room is off the path`);
+      assert.equal(fromMiddle(safeRoomId), Math.min(...onPath.map(fromMiddle)));
+    } else {
+      assert.equal(safeRoomId, Math.min(...combat));
+    }
+  }
 });
 
 test('the same seed gives an identical floor; different seeds differ', () => {

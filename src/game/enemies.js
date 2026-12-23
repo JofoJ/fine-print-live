@@ -247,6 +247,7 @@ export class EnemySystem {
     circleDir = null,
     size = null,
     damage = null,
+    rng = this.rng,
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
@@ -290,7 +291,7 @@ export class EnemySystem {
       stateTime: 0,
       attackCooldown: Number.isFinite(Number(attackCooldown))
         ? Number(attackCooldown)
-        : this.rng.float(0.25, 0.8),
+        : rng.float(0.25, 0.8),
       aggro: false,
       guarding: false,
       guardBrokenTimer: 0,
@@ -332,8 +333,8 @@ export class EnemySystem {
       summonedThisAttack: false,
       packId,
       circleDir: enemyKind === 'rat' ? (circleDir ?? (this.nextId % 2 === 0 ? 1 : -1)) : 0,
-      orbitRadius: this.rng.float(RAT_CONFIG.orbitRadiusMin, RAT_CONFIG.orbitRadiusMax),
-      circleTimer: this.rng.float(0.15, 0.55),
+      orbitRadius: rng.float(RAT_CONFIG.orbitRadiusMin, RAT_CONFIG.orbitRadiusMax),
+      circleTimer: rng.float(0.15, 0.55),
       retreatDirX: 0,
       retreatDirZ: 0,
       retreatTimer: 0,
@@ -342,7 +343,7 @@ export class EnemySystem {
       canSplit: enemyKind === 'slime' && slimeSize === 'big',
       splitDone: false,
       hopTime: 0,
-      hopTimer: this.rng.float(0.1, 0.45),
+      hopTimer: rng.float(0.1, 0.45),
       hopDuration: enemyKind === 'slime' ? cfg.hopDuration : 0,
       hopInterval: enemyKind === 'slime' ? cfg.hopInterval : 0,
       hopSpeed: enemyKind === 'slime' ? cfg.hopSpeed : 0,
@@ -362,56 +363,63 @@ export class EnemySystem {
     return this.enemyInfo(target);
   }
 
-  /** Spawn one encounter in every room; corridors stay empty. */
+  /** Spawn one encounter in every sealed room; safe rooms and corridors stay empty. */
   populateFloor() {
     if (!this.dungeon || !this.plans) return [];
+    return this.dungeon.rooms.flatMap(({ id }) => this.populateRoom(id));
+  }
+
+  /** Fill one sealed room. Each call gives the same monsters at the same posts. */
+  populateRoom(roomId) {
+    const room = this.dungeon?.rooms[roomId];
+    const slots = this.plans?.get(roomId)?.spawnSlots;
+    if (room?.kind !== 'sealed' || !slots?.length) return [];
+    const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
     const spawned = [];
-    for (const room of this.dungeon.rooms) {
-      const plan = this.plans.get(room.id);
-      if (!plan || plan.spawnSlots.length === 0) continue;
-      const slots = plan.spawnSlots;
-      const packId = `pack-${room.id}`;
+    const packId = `pack-${room.id}`;
 
-      const guardInfo = this.spawnEnemy('skeleton', {
-        x: slots[0].x,
-        z: slots[0].z,
+    const guardInfo = this.spawnEnemy('skeleton', {
+      x: slots[0].x,
+      z: slots[0].z,
+      roomId: room.id,
+      attackCooldown: rng.float(0.5, 1.3),
+      rng,
+    });
+    if (room.role === 'key') {
+      const guardian = this.enemies.get(guardInfo.id);
+      if (guardian) {
+        guardian.keyGuardian = true;
+        guardian.maxHp += 20;
+        guardian.hp = guardian.maxHp;
+      }
+    }
+    spawned.push(guardInfo);
+
+    const ratCount = Math.min(2, slots.length - 1);
+    for (let i = 0; i < ratCount; i += 1) {
+      const slot = slots[i + 1];
+      spawned.push(this.spawnEnemy('rat', {
+        x: slot.x,
+        z: slot.z,
         roomId: room.id,
-        attackCooldown: this.rng.float(0.5, 1.3),
-      });
-      if (room.role === 'key') {
-        const guardian = this.enemies.get(guardInfo.id);
-        if (guardian) {
-          guardian.keyGuardian = true;
-          guardian.maxHp += 20;
-          guardian.hp = guardian.maxHp;
-        }
-      }
-      spawned.push(guardInfo);
+        packId,
+        circleDir: i % 2 === 0 ? 1 : -1,
+        attackCooldown: rng.float(0.15, 0.6),
+        rng,
+      }));
+    }
 
-      const ratCount = Math.min(room.role === 'start' ? 1 : 2, slots.length - 1);
-      for (let i = 0; i < ratCount; i += 1) {
-        const slot = slots[i + 1];
-        spawned.push(this.spawnEnemy('rat', {
-          x: slot.x,
-          z: slot.z,
-          roomId: room.id,
-          packId,
-          circleDir: i % 2 === 0 ? 1 : -1,
-          attackCooldown: this.rng.float(0.15, 0.6),
-        }));
-      }
-
-      if (room.role !== 'start' && slots.length > ratCount + 1) {
-        const slot = slots[ratCount + 1];
-        spawned.push(this.spawnEnemy('slime', {
-          x: slot.x,
-          z: slot.z,
-          roomId: room.id,
-          size: 'big',
-          packId,
-          attackCooldown: this.rng.float(0.3, 0.8),
-        }));
-      }
+    if (slots.length > ratCount + 1) {
+      const slot = slots[ratCount + 1];
+      spawned.push(this.spawnEnemy('slime', {
+        x: slot.x,
+        z: slot.z,
+        roomId: room.id,
+        size: 'big',
+        packId,
+        attackCooldown: rng.float(0.3, 0.8),
+        rng,
+      }));
     }
     return spawned;
   }

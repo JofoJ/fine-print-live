@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
-import { summarizePlan } from '../world/templates.js';
+import { STATION_SIZE, summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
 import { StaticMeshBuilder } from './geometry.js';
 import {
@@ -172,6 +172,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
         default:
           break;
       }
+    }
+
+    // A plain box for each station.
+    for (const { x, z, facing } of plan.stations) {
+      builder.addBox('wood', [STATION_SIZE.width, 0.8, STATION_SIZE.depth], [x, 0.4, z], {
+        rotation: [0, facing, 0],
+      });
     }
 
     lightsByRoom.set(room.id, { flameSlots, coldAccents });

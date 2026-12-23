@@ -5,8 +5,8 @@
 import { RNG, deriveSeed } from '../core/rng.js';
 
 export const TEMPLATE_CONFIG = Object.freeze({
-  start: {
-    name: 'start',
+  safe: {
+    name: 'safe',
     torches: [2, 2],
     pillars: [0, 0],
     cells: 0,
@@ -84,6 +84,13 @@ export const TEMPLATE_CONFIG = Object.freeze({
 
 const INSIDE_MARGIN = 0.5;
 const PROP_CLEARANCE = 0.22;
+
+/** What stands against the walls of a safe room. The cot is placed first. */
+const STATION_KINDS = Object.freeze(['cot', 'bank', 'shop', 'locker']);
+export const STATION_SIZE = Object.freeze({ width: 1.0, depth: 0.6 });
+const STATION_GAP = 1.5; // to the next station, and to a door
+const WAKE_AHEAD = 1.0;
+const WAKE_RADIUS = 0.42;
 
 function randIntRange(rng, range) {
   return Array.isArray(range) ? rng.int(range[0], range[1]) : range;
@@ -168,6 +175,39 @@ export function planRoom(room, dungeon) {
     ].sort((a, b) => doorDistance(b.x, b.z) - doorDistance(a.x, a.z) || centerDistance(b.x, b.z) - centerDistance(a.x, a.z));
     stairsSlot = { ...corners[0] };
     occupy(stairsSlot.x, stairsSlot.z, 1.15, 'stairs');
+  }
+
+  // ---- Stations (safe rooms) -----------------------------------------------
+  const stations = [];
+  if (room.template === 'safe') {
+    const back = STATION_SIZE.depth / 2;
+    const inset = STATION_SIZE.width / 2 + 0.3;
+    // Every half metre along each wall, facing into the room.
+    const sites = [];
+    for (let x = room.x + inset; x <= room.x + room.width - inset; x += 0.5) {
+      sites.push({ x, z: room.z + back, facing: 0 });
+      sites.push({ x, z: room.z + room.depth - back, facing: Math.PI });
+    }
+    for (let z = room.z + inset; z <= room.z + room.depth - inset; z += 0.5) {
+      sites.push({ x: room.x + back, z, facing: Math.PI / 2 });
+      sites.push({ x: room.x + room.width - back, z, facing: -Math.PI / 2 });
+    }
+    const free = rng.shuffle(sites);
+    for (const kind of STATION_KINDS) {
+      const site = free.find(({ x, z }) => doorDistance(x, z) >= STATION_GAP
+        && stations.every((other) => Math.hypot(x - other.x, z - other.z) >= STATION_GAP)
+        && !overlapsOccupied(x, z, STATION_SIZE.width / 2, 0.1));
+      const station = { kind, ...site };
+      occupy(station.x, station.z, STATION_SIZE.width / 2, 'station');
+      if (kind === 'cot') {
+        station.wake = {
+          x: station.x + Math.sin(station.facing) * WAKE_AHEAD,
+          z: station.z + Math.cos(station.facing) * WAKE_AHEAD,
+        };
+        occupy(station.wake.x, station.wake.z, WAKE_RADIUS, 'wake');
+      }
+      stations.push(station);
+    }
   }
 
   // ---- Iron-barred cell on the north wall ---------------------------------
@@ -392,7 +432,7 @@ export function planRoom(room, dungeon) {
   }
 
   // Spawn slots: a relaxed pass first, then a denser fallback if the room is
-  // crowded by pillars, cells, or braziers.
+  // crowded by pillars, cells, or braziers. Nothing spawns in a safe room.
   const spawnSlots = [];
   const keySlot = room.template === 'key' ? { x: room.cx, z: room.cz } : null;
   if (keySlot && canPlace(keySlot.x, keySlot.z, 0.4, { doorClear: 0.5, centerClear: 0, allowCenter: true, extra: 0.2 })) {
@@ -409,8 +449,10 @@ export function planRoom(room, dungeon) {
       spawnSlots.push(spot);
     }
   };
-  collectSpawns({ step: 1.35, inset: 1.35, doorClear: 2.0, extra: 0.45 });
-  if (spawnSlots.length < 4) collectSpawns({ step: 1.1, inset: 1.1, doorClear: 1.4, extra: 0.15 });
+  if (room.template !== 'safe') {
+    collectSpawns({ step: 1.35, inset: 1.35, doorClear: 2.0, extra: 0.45 });
+    if (spawnSlots.length < 4) collectSpawns({ step: 1.1, inset: 1.1, doorClear: 1.4, extra: 0.15 });
+  }
 
   return {
     roomId: room.id,
@@ -423,6 +465,7 @@ export function planRoom(room, dungeon) {
     trapSlots,
     stairsSlot,
     keySlot,
+    stations,
     doorPoints: doors,
   };
 }
