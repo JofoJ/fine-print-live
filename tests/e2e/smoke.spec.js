@@ -137,3 +137,24 @@ test('dying rebuilds the same floor with gold and kills reset', async ({ page })
   expect(after.slain).toBe(0);
   expect(after.contestants[0].hp).toBe(after.contestants[0].maxHp);
 });
+
+test('a click attacks toward the cursor', async ({ page }) => {
+  const diag = await openTestRoom(page);
+  await page.mouse.move(900, 360);
+  // Watching from before the click: a swing can be over before the next call lands.
+  const swing = page.waitForFunction(() => {
+    const { movement, intent } = window.__game.telemetry();
+    return movement.action === 'attack' ? { movement, intent } : null;
+  });
+  await page.mouse.down();
+  await page.mouse.up();
+  const { intent, movement } = await (await swing).jsonValue();
+  expect(intent.hasAim).toBe(true);
+  const wanted = Math.atan2(intent.aimX - movement.x, intent.aimZ - movement.z);
+  const off = Math.atan2(Math.sin(movement.facing - wanted), Math.cos(movement.facing - wanted));
+  expect(Math.abs(off)).toBeLessThan(0.2);
+  // Right of centre on screen is +x, -z on the floor.
+  expect(intent.aimX - movement.x).toBeGreaterThan(0.5);
+  expect(intent.aimZ - movement.z).toBeLessThan(-0.5);
+  assertClean(diag);
+});

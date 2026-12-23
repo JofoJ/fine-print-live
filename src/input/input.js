@@ -8,8 +8,6 @@ import { clearIntent, normalizeMove } from '../core/intent.js';
 export const INPUT_CONFIG = Object.freeze({
   idleReturnSeconds: 4,
   deadzone: 0.28,
-  pointerDeadzone: 8,
-  pointerRadius: 52,
 });
 
 const KEY_MOVES = Object.freeze({
@@ -24,9 +22,7 @@ const KEY_MOVES = Object.freeze({
 });
 
 const ACTION_KEYS = Object.freeze({
-  Space: 'attack',
-  ShiftLeft: 'dodge',
-  ShiftRight: 'dodge',
+  Space: 'dodge',
   KeyQ: 'restorative',
   KeyE: 'interact',
   Digit1: 'skill1',
@@ -54,7 +50,10 @@ function buttonPressed(button) {
 }
 
 export class InputController {
-  constructor({ game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false } = {}) {
+  constructor({
+    game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false,
+    aimAt = () => null,
+  } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
     this.ai = ai;
@@ -62,10 +61,11 @@ export class InputController {
     this.navigatorTarget = navigatorTarget ?? (typeof navigator !== 'undefined' ? navigator : null);
     this.onGesture = onGesture;
     this.botEnabled = botEnabled;
+    this.aimAt = aimAt; // screen point to floor point, or null off the floor
 
     this.keys = new Set();
     this.pending = new Set(); // actions pressed since the last step
-    this.pointer = { active: false, id: null, startX: 0, startY: 0, moveX: 0, moveZ: 0 };
+    this.pointer = null; // last seen screen position, { x, y }
     this.prevGamepadButtons = [false, false, false, false];
     this.gamepadSuppressed = false;
     this.handoverCount = 0;
@@ -79,7 +79,6 @@ export class InputController {
     this._onBlur = () => this.#clearTransient();
     this._onPointerDown = (event) => this.#handlePointerDown(event);
     this._onPointerMove = (event) => this.#handlePointerMove(event);
-    this._onPointerUp = (event) => this.#handlePointerUp(event);
     this._onTouchStart = (event) => this.#handleTouchStart(event);
 
     this.#listen('keydown', this._onKeyDown, { passive: false });
@@ -87,8 +86,6 @@ export class InputController {
     this.#listen('blur', this._onBlur);
     this.#listen('pointerdown', this._onPointerDown, { capture: true, passive: false });
     this.#listen('pointermove', this._onPointerMove, { passive: true });
-    this.#listen('pointerup', this._onPointerUp, { passive: true });
-    this.#listen('pointercancel', this._onPointerUp, { passive: true });
     this.#listen('touchstart', this._onTouchStart, { capture: true, passive: false });
   }
 
@@ -102,10 +99,6 @@ export class InputController {
   #clearTransient() {
     this.keys.clear();
     this.pending.clear();
-    this.pointer.active = false;
-    this.pointer.id = null;
-    this.pointer.moveX = 0;
-    this.pointer.moveZ = 0;
   }
 
   #gesture(source) {
@@ -186,7 +179,14 @@ export class InputController {
     this.keys.delete(code);
   }
 
+  #trackPointer(event) {
+    const x = event?.clientX;
+    const y = event?.clientY;
+    if (Number.isFinite(x) && Number.isFinite(y)) this.pointer = { x, y };
+  }
+
   #handlePointerDown(event) {
+    this.#trackPointer(event);
     if (!this.#canPlay()) return;
     const source = event?.pointerType === 'touch' ? 'touch' : 'pointer';
     this.#gesture(source);
@@ -198,45 +198,12 @@ export class InputController {
     this.game.controlIdleSeconds = 0;
     const target = event?.target;
     if (target && typeof target.closest === 'function' && target.closest('[data-ui]')) return;
-    if (event?.pointerType === 'touch') event.preventDefault?.();
-    this.pointer.active = true;
-    this.pointer.id = event?.pointerId ?? 'pointer';
-    this.pointer.startX = Number(event?.clientX) || 0;
-    this.pointer.startY = Number(event?.clientY) || 0;
-    this.pointer.moveX = 0;
-    this.pointer.moveZ = 0;
+    if (event?.button === 0 && source === 'pointer') this.pending.add('attack');
   }
 
   #handlePointerMove(event) {
-    if (this.game.mode !== 'player' || !this.pointer.active) return;
-    if (event?.pointerId !== undefined && this.pointer.id !== undefined
-      && event.pointerId !== this.pointer.id) return;
-    const dx = (Number(event?.clientX) || 0) - this.pointer.startX;
-    const dy = (Number(event?.clientY) || 0) - this.pointer.startY;
-    const distance = Math.hypot(dx, dy);
-    if (distance < INPUT_CONFIG.pointerDeadzone) {
-      this.pointer.moveX = 0;
-      this.pointer.moveZ = 0;
-      return;
-    }
-    const scale = Math.min(1, distance / INPUT_CONFIG.pointerRadius);
-    const sx = (dx / distance) * scale;
-    const sy = (dy / distance) * scale;
-    // Convert screen drag (right/down) into the isometric ground plane.
-    this.pointer.moveX = (sx + sy) / Math.SQRT2;
-    this.pointer.moveZ = (-sx + sy) / Math.SQRT2;
-    this.game.controlIdleSeconds = 0;
-  }
-
-  #handlePointerUp(event) {
-    if (this.pointer.active && (event?.pointerId === undefined
-      || this.pointer.id === undefined
-      || event.pointerId === this.pointer.id)) {
-      this.pointer.active = false;
-      this.pointer.id = null;
-      this.pointer.moveX = 0;
-      this.pointer.moveZ = 0;
-    }
+    this.#trackPointer(event);
+    if (this.game.mode === 'player') this.game.controlIdleSeconds = 0;
   }
 
   #handleTouchStart(event) {
@@ -374,14 +341,9 @@ export class InputController {
       moveX += padState.moveX;
       moveZ += padState.moveZ;
     }
-    if (this.pointer.active) {
-      moveX += this.pointer.moveX;
-      moveZ += this.pointer.moveZ;
-    }
     const move = normalizeMove(moveX, moveZ);
 
-    const activeInput = this.keys.size > 0 || this.pointer.active
-      || (usePad && padState.active);
+    const activeInput = this.keys.size > 0 || (usePad && padState.active);
     if (activeInput) {
       game.controlIdleSeconds = 0;
     } else {
@@ -395,6 +357,7 @@ export class InputController {
     if (!intent) return;
     intent.moveX = move.x;
     intent.moveZ = move.z;
+    this.#writeAim(intent);
     if (this.pending.has('attack') || padEdges.attack) intent.attackPressed = true;
     if (this.pending.has('dodge') || padEdges.dodge) intent.dodgePressed = true;
     if (this.pending.has('restorative') || padEdges.restorative) intent.restorativePressed = true;
@@ -406,12 +369,21 @@ export class InputController {
     this.pending.clear();
   }
 
+  /** Asked again every step: the camera moves under a pointer that is still. */
+  #writeAim(intent) {
+    if (!this.pointer) return;
+    const aim = this.aimAt(this.pointer.x, this.pointer.y);
+    intent.hasAim = Boolean(aim);
+    if (!aim) return;
+    intent.aimX = aim.x;
+    intent.aimZ = aim.z;
+  }
+
   getInfo() {
     return {
       mode: this.game?.mode ?? 'player',
       idleSeconds: Number((this.game?.controlIdleSeconds ?? 0).toFixed(4)),
       keys: [...this.keys],
-      pointerActive: this.pointer.active,
       gamepadSuppressed: this.gamepadSuppressed,
       handoverCount: this.handoverCount,
       resumeCount: this.resumeCount,

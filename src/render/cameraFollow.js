@@ -134,6 +134,24 @@ export class CameraFollow {
   }
 }
 
+const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+/**
+ * The floor point under a screen position, or null if that ray misses the floor.
+ * `rect` is where the camera's picture sits: `{ left, top, width, height }`.
+ */
+export function screenToGround(camera, rect, clientX, clientY) {
+  const ndc = new THREE.Vector2(
+    ((clientX - rect.left) / rect.width) * 2 - 1,
+    1 - ((clientY - rect.top) / rect.height) * 2,
+  );
+  camera.updateMatrixWorld();
+  const raycaster = new THREE.Raycaster();
+  raycaster.setFromCamera(ndc, camera);
+  const hit = raycaster.ray.intersectPlane(FLOOR_PLANE, new THREE.Vector3());
+  return hit ? { x: hit.x, z: hit.z } : null;
+}
+
 export function projectWorldToUv(vector, camera, target = new THREE.Vector3()) {
   target.copy(vector).project(camera);
   return { x: target.x * 0.5 + 0.5, y: target.y * 0.5 + 0.5, ndcX: target.x, ndcY: target.y };

@@ -123,6 +123,19 @@ test('the Intent has the full shape', () => {
   });
 });
 
+test('an Intent with every field set copies whole and clears to a new one', () => {
+  const source = {
+    moveX: 0.5, moveZ: -0.5, aimX: 3, aimZ: -2, hasAim: true,
+    attackPressed: true, dodgePressed: true,
+    skillPressed: [true, true, true, true],
+    restorativePressed: true, gadgetPressed: true,
+    interactPressed: true, command: { type: 'x' },
+  };
+  const target = copyIntent(createIntent(), source);
+  assert.deepEqual(target, source);
+  assert.deepEqual(clearIntent(target), createIntent());
+});
+
 test('copyIntent does not share arrays or commands', () => {
   const a = createIntent(); const b = createIntent();
   a.skillPressed[2] = true; a.command = { type: 'x', n: 1 };

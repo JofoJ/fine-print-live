@@ -466,3 +466,16 @@ test('the fixture room has no monsters', () => {
   sim.restartFloor();
   assert.equal(sim.floor.fixture, true);
 });
+
+test('the aim and skill play actions write the local Intent', () => {
+  const sim = createSim({ seed: 'aim', fixture: true });
+  const { intent } = sim.game.local();
+  assert.equal(sim.game.act('aim', { x: 2, z: -3 }).ok, true);
+  assert.deepEqual([intent.aimX, intent.aimZ, intent.hasAim], [2, -3, true]);
+  assert.equal(sim.game.act('aim', { x: 'left' }).ok, false);
+  assert.equal(sim.game.act('skill', { slot: 3 }).ok, true);
+  assert.deepEqual(intent.skillPressed, [false, false, false, true]);
+  for (const slot of [-1, 4, 1.5, undefined]) {
+    assert.equal(sim.game.act('skill', { slot }).ok, false, `slot ${slot}`);
+  }
+});

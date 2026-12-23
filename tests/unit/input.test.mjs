@@ -6,14 +6,14 @@ import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
-function makeInput({ bot = false } = {}) {
+function makeInput({ bot = false, aimAt } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
   const { intent } = game.addContestant(createContestant({ id: 'c1', body: {} }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
-    game, windowTarget, navigatorTarget: {}, botEnabled: () => bot,
+    game, windowTarget, navigatorTarget: {}, botEnabled: () => bot, aimAt,
   });
   const press = (code, modifiers = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
@@ -21,10 +21,12 @@ function makeInput({ bot = false } = {}) {
     return event;
   };
   const release = (code) => windowTarget.dispatchEvent(Object.assign(new Event('keyup'), { code }));
+  const pointer = (type, props = {}) => windowTarget
+    .dispatchEvent(Object.assign(new Event(type, { cancelable: true }), props));
   const idle = (seconds) => {
     for (let i = 0; i < seconds * 60; i += 1) input.update(1 / 60);
   };
-  return { game, intent, input, press, release, idle };
+  return { game, intent, input, press, release, pointer, idle };
 }
 
 test('with the bot off the first key acts and control never goes back', () => {
@@ -86,4 +88,86 @@ test('a key pressed with Cmd, Ctrl or Alt is left to the browser', () => {
     assert.deepEqual(intent, createIntent(), modifier);
   }
   assert.equal(press('KeyD').defaultPrevented, true);
+});
+
+test('the pointer aims, and the aim follows the camera without a new event', () => {
+  let aim = { x: 3, z: -2 };
+  const seen = [];
+  const { intent, input, pointer } = makeInput({
+    aimAt: (x, y) => { seen.push([x, y]); return aim; },
+  });
+  pointer('pointermove', { clientX: 700, clientY: 200 });
+  input.update(1 / 60);
+  assert.deepEqual([intent.aimX, intent.aimZ, intent.hasAim], [3, -2, true]);
+
+  aim = { x: 4, z: -1 };
+  input.update(1 / 60);
+  assert.deepEqual([intent.aimX, intent.aimZ, intent.hasAim], [4, -1, true]);
+  assert.deepEqual(seen.at(-1), [700, 200]);
+});
+
+test('with no floor under the pointer there is no aim', () => {
+  let aim = { x: 3, z: -2 };
+  const { intent, input, pointer } = makeInput({ aimAt: () => aim });
+  pointer('pointermove', { clientX: 10, clientY: 10 });
+  input.update(1 / 60);
+  aim = null;
+  input.update(1 / 60);
+  assert.equal(intent.hasAim, false);
+});
+
+test('before the pointer is seen, an aim set by a play action is left alone', () => {
+  const { intent, input } = makeInput({ aimAt: () => ({ x: 9, z: 9 }) });
+  Object.assign(intent, { aimX: 1, aimZ: 2, hasAim: true });
+  input.update(1 / 60);
+  assert.deepEqual([intent.aimX, intent.aimZ, intent.hasAim], [1, 2, true]);
+});
+
+test('the left button attacks once; other buttons and touches do not', () => {
+  const { intent, input, pointer } = makeInput();
+  pointer('pointerdown', { button: 0, clientX: 100, clientY: 100 });
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, true);
+  assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+
+  clearEdges(intent);
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false);
+
+  pointer('pointerdown', { button: 2 });
+  pointer('pointerdown', { button: 0, pointerType: 'touch' });
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false);
+});
+
+test('dragging the pointer does not move the contestant', () => {
+  const { intent, input, pointer } = makeInput();
+  pointer('pointerdown', { button: 0, pointerId: 1, clientX: 100, clientY: 100 });
+  pointer('pointermove', { pointerId: 1, clientX: 180, clientY: 100 });
+  input.update(1 / 60);
+  assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+});
+
+test('Space rolls and Shift does nothing', () => {
+  const { intent, input, press } = makeInput();
+  assert.equal(press('ShiftLeft').defaultPrevented, false);
+  press('ShiftRight');
+  input.update(1 / 60);
+  assert.deepEqual(intent, createIntent());
+  press('Space');
+  input.update(1 / 60);
+  assert.equal(intent.dodgePressed, true);
+  assert.equal(intent.attackPressed, false);
+});
+
+test('moving the mouse keeps control from going back to the bot', () => {
+  const { game, pointer, idle } = makeInput({ bot: true });
+  pointer('pointermove', { clientX: 1, clientY: 1 });
+  assert.equal(game.mode, 'attract');
+  pointer('pointerdown', { button: 0 });
+  assert.equal(game.mode, 'player');
+  idle(INPUT_CONFIG.idleReturnSeconds - 1);
+  pointer('pointermove', { clientX: 2, clientY: 2 });
+  idle(2);
+  assert.equal(game.mode, 'player');
 });

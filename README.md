@@ -25,12 +25,13 @@ You have control from the start. Adding `?ai=1` to the address lets a bot play i
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Move (screen-relative) | `WASD` or arrow keys | Left stick or D-pad |
-| Attack (3-hit combo) | `Space` | Button 0 (A / Cross) |
-| Dodge roll | `Shift` | Button 1 (B / Circle) |
+| Attack toward the cursor (3-hit combo) | Left mouse button | Button 0 (A / Cross) |
+| Dodge roll | `Space` | Button 1 (B / Circle) |
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact | `E` | Button 3 (Y / Triangle) |
+| Aim | Mouse | |
 
-With a mouse or touch screen, press and drag to move. The `click for sound` button in the corner turns on audio.
+The `1` to `4` (skills) and `5` (gadget) keys are read but do nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 
 ## Docs
 

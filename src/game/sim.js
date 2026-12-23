@@ -357,6 +357,19 @@ export function createSim({
     intent.moveZ = 0;
     return { moveX: 0, moveZ: 0 };
   });
+  game.registerAction('aim', ({ x, z } = {}) => {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('aim requires finite x and z');
+    Object.assign(game.local().intent, { aimX: x, aimZ: z, hasAim: true });
+    return { aimX: x, aimZ: z };
+  });
+  game.registerAction('skill', ({ slot } = {}) => {
+    const { skillPressed } = game.local().intent;
+    if (!Number.isInteger(slot) || slot < 0 || slot >= skillPressed.length) {
+      throw new RangeError(`skill requires a slot from 0 to ${skillPressed.length - 1}`);
+    }
+    skillPressed[slot] = true;
+    return { slot };
+  });
   const registerPress = (name, field) => {
     game.registerAction(name, () => {
       game.local().intent[field] = true;

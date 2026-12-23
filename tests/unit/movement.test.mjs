@@ -8,6 +8,7 @@ import {
   circleVsBox,
   circleVsCircle,
 } from '../../src/world/collision.js';
+import { local, practiceSim, press, stepFor } from './helpers.mjs';
 
 test('circleVsBox: side, corner, inside, and rotated box resolution', () => {
   const box = { type: 'box', x: 0, z: 0, halfX: 1, halfZ: 1, rotation: 0 };
@@ -155,4 +156,51 @@ test('ContestantBody ignores zero-length steps and respects analog input magnitu
   body.setPosition(0, -2);
   for (let i = 0; i < 60; i += 1) body.update(1 / 60, 2 + i / 60, { moveX: 3, moveZ: 4 });
   assert.ok(body.lastSpeed <= CONTESTANT_MOVE.maxSpeed + 1e-6);
+});
+
+const near = (actual, expected) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} != ${expected}`);
+
+test('an attack faces the aim point', () => {
+  const sim = practiceSim();
+  const { body, intent } = local(sim);
+  intent.aimX = body.x - 4; intent.aimZ = body.z; intent.hasAim = true;
+  press(sim, 'attackPressed');
+  stepFor(sim, 0.05);
+  near(body.facing, -Math.PI / 2);
+});
+
+test('the aim point wins over the move direction, and without one the move direction stands', () => {
+  for (const [hasAim, expected] of [[true, -Math.PI / 2], [false, Math.PI / 2]]) {
+    const sim = practiceSim();
+    const { body, intent } = local(sim);
+    Object.assign(intent, { moveX: 1, aimX: body.x - 4, aimZ: body.z, hasAim });
+    press(sim, 'attackPressed');
+    sim.game.step();
+    near(body.facing, expected);
+  }
+});
+
+test('a chained swing turns to where the aim is by then', () => {
+  const sim = practiceSim();
+  const { body, intent } = local(sim);
+  Object.assign(intent, { aimX: body.x - 4, aimZ: body.z, hasAim: true });
+  press(sim, 'attackPressed');
+  sim.game.step();
+  Object.assign(intent, { aimX: body.x, aimZ: body.z + 4 });
+  press(sim, 'attackPressed'); // queued: the swing under way keeps its facing
+  sim.game.step();
+  near(body.facing, -Math.PI / 2);
+  for (let i = 0; i < 60 && body.attack?.step !== 1; i += 1) sim.game.step();
+  assert.equal(body.attack?.step, 1);
+  near(body.facing, Math.atan2(intent.aimX - body.x, intent.aimZ - body.z));
+});
+
+test('an aim point on the contestant leaves the facing alone', () => {
+  const sim = practiceSim();
+  const { body, intent } = local(sim);
+  const before = body.facing;
+  Object.assign(intent, { aimX: body.x, aimZ: body.z, hasAim: true });
+  press(sim, 'attackPressed');
+  sim.game.step();
+  near(body.facing, before);
 });

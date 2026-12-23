@@ -327,6 +327,16 @@ export class ContestantBody {
     }
   }
 
+  /** Turn to the aim point; false if there is none to turn to. */
+  #faceAim(intent) {
+    if (!intent?.hasAim) return false;
+    const dx = intent.aimX - this.x;
+    const dz = intent.aimZ - this.z;
+    if (Math.hypot(dx, dz) < 1e-6) return false;
+    this.facing = Math.atan2(dx, dz);
+    return true;
+  }
+
   #startAttack(stepIndex) {
     const definition = COMBO_STEPS[stepIndex];
     this.attack = {
@@ -426,6 +436,7 @@ export class ContestantBody {
       if (attack.queued) {
         const nextStep = (attack.step + 1) % COMBO_STEPS.length;
         this.attack = null;
+        this.#faceAim(intent);
         this.#startAttack(nextStep);
       } else {
         this.attack = null;
@@ -599,7 +610,7 @@ export class ContestantBody {
       return this.getInfo();
     }
     if (intent?.attackPressed) {
-      if (moving) this.facing = Math.atan2(move.x, move.z);
+      if (!this.#faceAim(intent) && moving) this.facing = Math.atan2(move.x, move.z);
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % COMBO_STEPS.length
         : 0;

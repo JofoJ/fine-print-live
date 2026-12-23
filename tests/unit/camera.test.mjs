@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import * as THREE from 'three';
+
 import { IsoCamera } from '../../src/render/camera.js';
-import { CameraFollow, smoothDampScalar } from '../../src/render/cameraFollow.js';
+import {
+  CameraFollow, projectWorldToUv, screenToGround, smoothDampScalar,
+} from '../../src/render/cameraFollow.js';
 
 test('smoothDampScalar converges without overshooting from rest', () => {
   const state = { x: 0 };
@@ -74,4 +78,24 @@ test('camera follow clamps to bounds and snapTo clears motion', () => {
   const before = follow.current.x;
   follow.update(0, 2, 2, 1, 1);
   assert.equal(follow.current.x, before);
+});
+
+test('screenToGround finds the floor point a screen point shows', () => {
+  const iso = new IsoCamera();
+  iso.setViewport(1280, 720);
+  iso.setTarget(2.5, 0.8, -1.5);
+  const rect = { left: 10, top: 20, width: 1280, height: 720 };
+  for (const [x, z] of [[2.5, -1.5], [6, -3], [-1.2, 2.4]]) {
+    const uv = projectWorldToUv(new THREE.Vector3(x, 0, z), iso.camera);
+    const hit = screenToGround(
+      iso.camera, rect, rect.left + uv.x * rect.width, rect.top + (1 - uv.y) * rect.height,
+    );
+    assert.ok(Math.abs(hit.x - x) < 1e-3 && Math.abs(hit.z - z) < 1e-3, `${x},${z}: ${hit.x},${hit.z}`);
+  }
+});
+
+test('screenToGround is null when the ray misses the floor', () => {
+  const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 100);
+  camera.position.set(0, 5, 0); // looks level, along -z
+  assert.equal(screenToGround(camera, { left: 0, top: 0, width: 100, height: 100 }, 50, 50), null);
 });

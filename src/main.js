@@ -9,7 +9,7 @@ import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
 import { COMBO_STEPS, DODGE, HURT, POTION } from './game/contestantBody.js';
 import { createSim } from './game/sim.js';
-import { CameraFollow } from './render/cameraFollow.js';
+import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView } from './render/combatView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
@@ -118,7 +118,14 @@ const heroDemo = {
 // A posed model holds the bot still; see testSetHeroAnim.
 ai.enabled = () => aiEnabled && !heroDemo.override;
 
-const input = new InputController({ game, ai, botEnabled: ai.enabled });
+const input = new InputController({
+  game,
+  ai,
+  botEnabled: ai.enabled,
+  aimAt: (clientX, clientY) => screenToGround(
+    pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
+  ),
+});
 sim.onBeforeStep((dt) => {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
