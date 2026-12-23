@@ -542,7 +542,7 @@ export class ContestantBody {
     const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
 
     // Combat actions take priority over movement.
-    if (intent?.potionPressed && this.potions > 0 && this.hp < this.maxHp) {
+    if (intent?.restorativePressed && this.potions > 0 && this.hp < this.maxHp) {
       this.#startDrink();
       return this.getInfo();
     }

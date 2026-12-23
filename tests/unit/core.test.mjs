@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { EventBus } from '../../src/core/events.js';
 import {
+  clearEdges,
   clearIntent,
   copyIntent,
   createIntent,
@@ -110,6 +111,34 @@ test('Intent: normalize diagonal movement and copy/clear fields', () => {
   assert.equal(target.attackPressed, true);
   clearIntent(target);
   assert.deepEqual(target, createIntent());
+});
+
+test('the Intent has the full shape', () => {
+  assert.deepEqual(createIntent(), {
+    moveX: 0, moveZ: 0, aimX: 0, aimZ: 0, hasAim: false,
+    attackPressed: false, dodgePressed: false,
+    skillPressed: [false, false, false, false],
+    restorativePressed: false, gadgetPressed: false,
+    interactPressed: false, command: null,
+  });
+});
+
+test('copyIntent does not share arrays or commands', () => {
+  const a = createIntent(); const b = createIntent();
+  a.skillPressed[2] = true; a.command = { type: 'x', n: 1 };
+  copyIntent(b, a);
+  a.skillPressed[2] = false; a.command.n = 2;
+  assert.equal(b.skillPressed[2], true);
+  assert.equal(b.command.n, 1);
+});
+
+test('clearEdges drops presses and keeps move and aim', () => {
+  const i = createIntent();
+  Object.assign(i, { moveX: 1, aimX: 3, hasAim: true, attackPressed: true, gadgetPressed: true, command: { type: 'x' } });
+  i.skillPressed[0] = true;
+  clearEdges(i);
+  assert.deepEqual([i.moveX, i.aimX, i.hasAim], [1, 3, true]);
+  assert.deepEqual([i.attackPressed, i.gadgetPressed, i.skillPressed[0], i.command], [false, false, false, null]);
 });
 
 test('Accumulator: emits exact fixed steps and tracks interpolation alpha', () => {

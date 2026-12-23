@@ -1102,7 +1102,7 @@ export class AIController {
       this.retreatTime = 0;
       if (this.attackCooldown <= 0 && body.potions > 0
         && (body.action === 'idle' || body.action === 'walk')) {
-        intent.potionPressed = true;
+        intent.restorativePressed = true;
         this.potionPresses += 1;
         this.lastHealReason = 'drink';
         this.attackCooldown = 0.12;

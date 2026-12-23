@@ -27,14 +27,19 @@ const ACTION_KEYS = Object.freeze({
   Space: 'attack',
   ShiftLeft: 'dodge',
   ShiftRight: 'dodge',
-  KeyQ: 'potion',
+  KeyQ: 'restorative',
   KeyE: 'interact',
+  Digit1: 'skill1',
+  Digit2: 'skill2',
+  Digit3: 'skill3',
+  Digit4: 'skill4',
+  Digit5: 'gadget',
 });
 
 const GAMEPAD_BUTTONS = Object.freeze({
   attack: 0,
   dodge: 1,
-  potion: 2,
+  restorative: 2,
   interact: 3,
   dpadUp: 12,
   dpadDown: 13,
@@ -59,7 +64,7 @@ export class InputController {
     this.botEnabled = botEnabled;
 
     this.keys = new Set();
-    this.pending = { attack: false, dodge: false, potion: false, interact: false };
+    this.pending = new Set(); // actions pressed since the last step
     this.pointer = { active: false, id: null, startX: 0, startY: 0, moveX: 0, moveZ: 0 };
     this.prevGamepadButtons = [false, false, false, false];
     this.gamepadSuppressed = false;
@@ -96,10 +101,7 @@ export class InputController {
 
   #clearTransient() {
     this.keys.clear();
-    this.pending.attack = false;
-    this.pending.dodge = false;
-    this.pending.potion = false;
-    this.pending.interact = false;
+    this.pending.clear();
     this.pointer.active = false;
     this.pointer.id = null;
     this.pointer.moveX = 0;
@@ -169,7 +171,7 @@ export class InputController {
     this.game.controlIdleSeconds = 0;
     if (event.repeat) return;
     if (move) this.keys.add(code);
-    if (action) this.pending[action] = true;
+    if (action) this.pending.add(action);
   }
 
   #handleKeyUp(event) {
@@ -291,7 +293,7 @@ export class InputController {
     const buttons = [
       buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.attack]),
       buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dodge]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.potion]),
+      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.restorative]),
       buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.interact]),
     ];
     const anyButton = Array.from(pad.buttons ?? []).some(buttonPressed);
@@ -328,9 +330,9 @@ export class InputController {
       }
     }
     const usePad = pad && !this.gamepadSuppressed;
-    const padEdges = { attack: false, dodge: false, potion: false, interact: false };
+    const padEdges = { attack: false, dodge: false, restorative: false, interact: false };
     if (usePad) {
-      const names = ['attack', 'dodge', 'potion', 'interact'];
+      const names = ['attack', 'dodge', 'restorative', 'interact'];
       for (let i = 0; i < names.length; i += 1) {
         padEdges[names[i]] = padState.buttons[i] && !this.prevGamepadButtons[i];
       }
@@ -373,14 +375,15 @@ export class InputController {
     if (!intent) return;
     intent.moveX = move.x;
     intent.moveZ = move.z;
-    if (this.pending.attack || padEdges.attack) intent.attackPressed = true;
-    if (this.pending.dodge || padEdges.dodge) intent.dodgePressed = true;
-    if (this.pending.potion || padEdges.potion) intent.potionPressed = true;
-    if (this.pending.interact || padEdges.interact) intent.interactPressed = true;
-    this.pending.attack = false;
-    this.pending.dodge = false;
-    this.pending.potion = false;
-    this.pending.interact = false;
+    if (this.pending.has('attack') || padEdges.attack) intent.attackPressed = true;
+    if (this.pending.has('dodge') || padEdges.dodge) intent.dodgePressed = true;
+    if (this.pending.has('restorative') || padEdges.restorative) intent.restorativePressed = true;
+    if (this.pending.has('interact') || padEdges.interact) intent.interactPressed = true;
+    for (let slot = 0; slot < intent.skillPressed.length; slot += 1) {
+      if (this.pending.has(`skill${slot + 1}`)) intent.skillPressed[slot] = true;
+    }
+    if (this.pending.has('gadget')) intent.gadgetPressed = true;
+    this.pending.clear();
   }
 
   getInfo() {

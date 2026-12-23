@@ -5,30 +5,54 @@ export function createIntent() {
   return {
     moveX: 0,
     moveZ: 0,
+    aimX: 0,
+    aimZ: 0,
+    hasAim: false,
     attackPressed: false,
     dodgePressed: false,
-    potionPressed: false,
+    skillPressed: [false, false, false, false],
+    restorativePressed: false,
+    gadgetPressed: false,
     interactPressed: false,
+    // One plain object, { type, ... }, for prep and safe-room choices.
+    command: null,
   };
+}
+
+/** Drop the one-shot presses and the command once read; move and aim are held. */
+export function clearEdges(intent) {
+  intent.attackPressed = false;
+  intent.dodgePressed = false;
+  intent.skillPressed.fill(false);
+  intent.restorativePressed = false;
+  intent.gadgetPressed = false;
+  intent.interactPressed = false;
+  intent.command = null;
+  return intent;
 }
 
 export function clearIntent(intent) {
   intent.moveX = 0;
   intent.moveZ = 0;
-  intent.attackPressed = false;
-  intent.dodgePressed = false;
-  intent.potionPressed = false;
-  intent.interactPressed = false;
-  return intent;
+  intent.aimX = 0;
+  intent.aimZ = 0;
+  intent.hasAim = false;
+  return clearEdges(intent);
 }
 
 export function copyIntent(target, source) {
   target.moveX = source.moveX;
   target.moveZ = source.moveZ;
+  target.aimX = source.aimX;
+  target.aimZ = source.aimZ;
+  target.hasAim = source.hasAim;
   target.attackPressed = source.attackPressed;
   target.dodgePressed = source.dodgePressed;
-  target.potionPressed = source.potionPressed;
+  target.skillPressed = [...source.skillPressed];
+  target.restorativePressed = source.restorativePressed;
+  target.gadgetPressed = source.gadgetPressed;
   target.interactPressed = source.interactPressed;
+  target.command = structuredClone(source.command);
   return target;
 }
 

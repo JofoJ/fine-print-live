@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { clearEdges, createIntent } from '../../src/core/intent.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
-import { INPUT_CONFIG, InputController } from '../../src/game/input.js';
+import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
 function makeInput({ bot = false } = {}) {
   const windowTarget = new EventTarget();
@@ -45,4 +46,28 @@ test('with the bot on a key takes over and idling hands control back', () => {
   assert.equal(input.handoverCount, 1);
   idle(INPUT_CONFIG.idleReturnSeconds + 0.1);
   assert.equal(game.mode, 'attract');
+});
+
+test('the digit keys press the four skills and the gadget, Q the restorative', () => {
+  const { intent, input, press } = makeInput();
+  press('Digit2');
+  press('Digit4');
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [false, true, false, true]);
+  assert.equal(intent.gadgetPressed, false);
+
+  clearEdges(intent);
+  press('Digit1');
+  press('Digit3');
+  press('Digit5');
+  press('KeyQ');
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [true, false, true, false]);
+  assert.equal(intent.gadgetPressed, true);
+  assert.equal(intent.restorativePressed, true);
+
+  // One key press is one edge.
+  clearEdges(intent);
+  input.update(1 / 60);
+  assert.deepEqual(intent, createIntent());
 });

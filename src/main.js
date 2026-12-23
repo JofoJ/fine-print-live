@@ -1,11 +1,11 @@
 import * as THREE from 'three';
-import { clearIntent, normalizeMove } from './core/intent.js';
+import { clearEdges, clearIntent, copyIntent, createIntent, normalizeMove } from './core/intent.js';
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AIController } from './game/ai.js';
 import { installBeatTracker } from './game/beats.js';
 import { AudioSystem } from './audio/audio.js';
-import { InputController } from './game/input.js';
+import { InputController } from './input/input.js';
 import { CombatSystem } from './game/combat.js';
 import { EnemySystem } from './game/enemies.js';
 import { Game } from './game/game.js';
@@ -481,10 +481,11 @@ game.addSystem((dt, time) => {
   const playing = game.gameState === 'playing';
   for (const { body, intent } of game.contestants) {
     if (playing && !heroDemo.override) body.update(dt, time, intent);
-    intent.attackPressed = false;
-    intent.dodgePressed = false;
-    intent.potionPressed = false;
-    if (!playing) intent.interactPressed = false;
+    // The interactables system reads interact later in the step, so while
+    // playing that press outlives this reset.
+    const { interactPressed } = intent;
+    clearEdges(intent);
+    intent.interactPressed = playing && interactPressed;
   }
 });
 
@@ -537,7 +538,7 @@ game.addSystem((dt, time) => {
 game.addSystem((dt) => {
   if (!floor || game.gameState !== 'playing') return;
   floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
-  for (const { intent } of game.contestants) intent.interactPressed = false;
+  for (const { intent } of game.contestants) clearEdges(intent);
 
   // Standing on the stairs ends the floor after a short, readable beat.
   if (floor.interactables.stairs?.inside) {
@@ -702,7 +703,7 @@ game.setTelemetryProvider(() => ({
   hero: heroTelemetry(),
   camera: cameraTelemetry(),
   movement: game.local().body.getInfo(),
-  intent: { ...game.local().intent },
+  intent: copyIntent(createIntent(), game.local().intent),
   navigation: floor ? floor.navGrid.getInfo() : null,
   world: worldTelemetry(),
   interactables: floor ? floor.interactables.getInfo() : null,
@@ -777,8 +778,8 @@ game.registerAction('dodge', () => {
 });
 game.registerAction('potion', () => {
   heroDemo.override = false;
-  game.local().intent.potionPressed = true;
-  return { potionPressed: true };
+  game.local().intent.restorativePressed = true;
+  return { restorativePressed: true };
 });
 game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
   game.hasKey = Boolean(hasKey);
