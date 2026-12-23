@@ -1,0 +1,173 @@
+// The character sheet: the main game's record of a contestant, as plain data,
+// and the rules that change it. Pure: a function that changes a sheet returns a
+// new one and leaves the one it was given alone.
+
+import { CLASSES, GEAR, RACES, SKILLS, liveRecord } from './content/index.js';
+import { GEAR_SLOTS, derive, ownStats } from './derive.js';
+import { STAT_NAMES, createStats } from './stats.js';
+
+export { GEAR_SLOTS };
+
+const XP_PER_LEVEL = 30;
+const POINTS_PER_LEVEL = 3;
+/** The level each of a class's eight skills is learned at, in the class's order. */
+const CLASS_SKILL_LEVELS = [1, 1, 12, 13, 15, 17, 19, 22];
+
+export function xpToNext(level) {
+  return XP_PER_LEVEL * level;
+}
+
+export function pointsEarned(level) {
+  return (level - 1) * POINTS_PER_LEVEL;
+}
+
+/** A level 1 sheet that has learned nothing yet. */
+function blankSheet(raceId) {
+  if (raceId !== null && !Object.hasOwn(RACES, raceId)) throw new TypeError(`no race ${raceId}`);
+  return {
+    level: 1,
+    xp: 0,
+    race: raceId,
+    cls: null,
+    stats: createStats(),
+    unspent: 0,
+    skills: {},
+    loadout: [null, null, null, null],
+    items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 },
+    locker: {},
+    belt: { restorative: 'stale_bagel', gadget: null },
+    gold: 0,
+    banked: 0,
+    parcels: [],
+    gear: {},
+    equipped: {},
+    views: 0,
+    sponsors: [],
+    achievements: [],
+    counters: {},
+    seen: [],
+    companions: [],
+  };
+}
+
+export function newSheet(raceId = null) {
+  return learnEarned(blankSheet(raceId)).sheet;
+}
+
+/** The sheet with one more skill, in the first empty slot if it is not slotted already. */
+function withSkill(sheet, skillId) {
+  const loadout = [...sheet.loadout];
+  const empty = loadout.indexOf(null);
+  if (empty >= 0 && !loadout.includes(skillId)) loadout[empty] = skillId;
+  return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, loadout };
+}
+
+/** Every skill the sheet's level, own stats and class teach, in the order they are learned. */
+function earnedSkills(sheet) {
+  const general = Object.values(SKILLS).filter((skill) => skill.live && skill.cls === null);
+  const byLevel = general
+    .filter((skill) => skill.learnAt !== null && skill.learnAt <= sheet.level)
+    .sort((a, b) => a.learnAt - b.learnAt);
+  const stats = ownStats(sheet);
+  const byStat = general.filter((skill) => skill.learnStat && stats[skill.learnStat.stat] >= skill.learnStat.at);
+  const byClass = sheet.cls === null ? [] : CLASSES[sheet.cls].skills
+    .filter((id, index) => CLASS_SKILL_LEVELS[index] <= sheet.level && liveRecord(SKILLS, id));
+  return [...byLevel.map((skill) => skill.id), ...byStat.map((skill) => skill.id), ...byClass];
+}
+
+export function learnEarned(sheet) {
+  const learned = earnedSkills(sheet).filter((id) => !Object.hasOwn(sheet.skills, id));
+  return { sheet: learned.reduce(withSkill, sheet), learned };
+}
+
+/** For a training video. */
+export function teachSkill(sheet, skillId) {
+  if (!liveRecord(SKILLS, skillId) || Object.hasOwn(sheet.skills, skillId)) return { sheet, learned: [] };
+  return { sheet: withSkill(sheet, skillId), learned: [skillId] };
+}
+
+export function addUse(sheet, skillId) {
+  if (!Object.hasOwn(sheet.skills, skillId)) return sheet;
+  return { ...sheet, skills: { ...sheet.skills, [skillId]: sheet.skills[skillId] + 1 } };
+}
+
+/** The caller applies `xpMult` to the amount. */
+export function grantXp(sheet, amount) {
+  const gained = Math.floor(amount);
+  if (!(gained > 0 && Number.isFinite(gained))) return { sheet, levelsGained: 0, learned: [] };
+  let { level } = sheet;
+  let xp = sheet.xp + gained;
+  while (xp >= xpToNext(level)) {
+    xp -= xpToNext(level);
+    level += 1;
+  }
+  const levelsGained = level - sheet.level;
+  const unspent = sheet.unspent + levelsGained * POINTS_PER_LEVEL;
+  return { ...learnEarned({ ...sheet, level, xp, unspent }), levelsGained };
+}
+
+export function allocateStats(sheet, points) {
+  const entries = Object.entries(points ?? {});
+  const allowed = entries.every(([name, value]) => STAT_NAMES.includes(name) && Number.isInteger(value) && value >= 0);
+  if (!allowed) return null;
+  const spent = entries.reduce((sum, [, value]) => sum + value, 0);
+  if (spent < 1 || spent > sheet.unspent) return null;
+  const stats = { ...sheet.stats };
+  for (const [name, value] of entries) stats[name] += value;
+  return learnEarned({ ...sheet, stats, unspent: sheet.unspent - spent });
+}
+
+export function setLoadout(sheet, slots) {
+  if (slots.length !== sheet.loadout.length) return null;
+  const { known } = derive(sheet);
+  const filled = slots.filter((id) => id !== null);
+  if (new Set(filled).size !== filled.length || !filled.every((id) => known.includes(id))) return null;
+  return { ...sheet, loadout: [...slots] };
+}
+
+export function addGear(sheet, gearId) {
+  if (!Object.hasOwn(GEAR, gearId)) return sheet;
+  return { ...sheet, gear: { ...sheet.gear, [gearId]: (sheet.gear[gearId] ?? 0) + 1 } };
+}
+
+/** The kind of gear a slot takes: both trinket slots take a trinket. */
+const kindOf = (slot) => (slot.startsWith('trinket') ? 'trinket' : slot);
+
+export function equip(sheet, slot, gearId) {
+  if (!GEAR_SLOTS.includes(slot)) return null;
+  const equipped = { ...sheet.equipped };
+  delete equipped[slot];
+  if (gearId !== null) {
+    if (liveRecord(GEAR, gearId)?.kind !== kindOf(slot)) return null;
+    const wornElsewhere = Object.values(equipped).filter((id) => id === gearId).length;
+    if ((sheet.gear[gearId] ?? 0) <= wornElsewhere) return null;
+    equipped[slot] = gearId;
+  }
+  const next = { ...sheet, equipped };
+  const { known } = derive(next);
+  return { ...next, loadout: sheet.loadout.map((id) => (known.includes(id) ? id : null)) };
+}
+
+/**
+ * A sheet as it would stand at a level, its points unspent. Its class's skills
+ * take the slots first, and each piece of gear is worn if there is room for it.
+ */
+export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [] }) {
+  if (cls !== null && !Object.hasOwn(CLASSES, cls)) throw new TypeError(`no class ${cls}`);
+  let { sheet } = learnEarned({ ...blankSheet(race), cls, level, unspent: pointsEarned(level) });
+
+  const classSkills = cls === null ? [] : CLASSES[cls].skills;
+  const skills = Object.keys(sheet.skills);
+  const inOrder = [
+    ...classSkills.filter((id) => skills.includes(id)),
+    ...skills.filter((id) => !classSkills.includes(id)),
+  ];
+  sheet = { ...sheet, loadout: sheet.loadout.map((_, slot) => inOrder[slot] ?? null) };
+
+  for (const gearId of gear) {
+    sheet = addGear(sheet, gearId);
+    const free = GEAR_SLOTS.find((slot) => !sheet.equipped[slot] && kindOf(slot) === GEAR[gearId]?.kind);
+    if (free) sheet = equip(sheet, free, gearId) ?? sheet;
+  }
+  return sheet;
+}
