@@ -32,11 +32,11 @@ test('a new sheet', () => {
     gear: {},
     equipped: {},
     views: 0,
-    sponsors: [],
+    sponsors: 0,
     achievements: [],
     counters: {},
     seen: [],
-    companions: [],
+    companions: {},
   });
 });
 
@@ -51,7 +51,20 @@ test('a new contestant knows what their starting stats teach', () => {
 });
 
 test('an unknown race is refused', () => {
-  for (const id of ['elf', 'constructor', '__proto__']) assert.throws(() => newSheet(id), TypeError, id);
+  for (const id of ['elf', 'constructor', '__proto__', ['human']]) {
+    assert.throws(() => newSheet(id), TypeError, `${id}`);
+    assert.throws(() => sheetAtLevel({ race: id }), TypeError, `${id}`);
+  }
+});
+
+test('an array is not an id', () => {
+  assert.throws(() => sheetAtLevel({ cls: ['electrician'] }), TypeError);
+  const sheet = deepFreeze(addGear(newSheet('human'), 'ring_strength'));
+  assert.equal(equip(sheet, 'trinket1', ['ring_strength']), null);
+  assert.equal(addGear(sheet, ['ring_strength']), sheet);
+  assert.equal(addUse(sheet, ['stapler']), sheet);
+  assert.deepEqual(teachSkill(sheet, ['localized_weather']), { sheet, learned: [] });
+  assert.deepEqual(sheetAtLevel({ gear: [['ring_strength']] }), newSheet());
 });
 
 test('levels and their points', () => {
@@ -110,6 +123,10 @@ test('a stat from gear does not teach', () => {
   const worn = equip(addGear(fresh('human'), 'ring_strength'), 'trinket1', 'ring_strength');
   assert.equal(derive(worn).stats.brawn, 8);
   assert.deepEqual(learnEarned(deepFreeze(worn)), { sheet: worn, learned: [] });
+  // Reflex 8 teaches a skill that is live today.
+  const quick = equip(addGear(fresh('human'), 'two_tailed_coin'), 'trinket1', 'two_tailed_coin');
+  assert.equal(derive(quick).stats.reflex, 8);
+  assert.deepEqual(learnEarned(deepFreeze(quick)), { sheet: quick, learned: [] });
 });
 
 test('a video teaches one live skill, once', () => {
@@ -142,7 +159,8 @@ test('the loadout', () => {
     [null, 'walk_it_off', null, 'stapler']);
   const refused = [
     ['stapler', 'stapler', null, null], ['stapler', null, null, null, null], ['stapler', null, null],
-    ['phase_step', null, null, null], ['constructor', null, null, null],
+    ['phase_step', null, null, null], ['constructor', null, null, null], [['stapler'], null, null, null],
+    [undefined, null, null, null], new Array(4), null, undefined, 'abcd', { length: 4 },
   ];
   for (const slots of refused) assert.equal(setLoadout(sheet, slots), null, JSON.stringify(slots));
 });

@@ -121,7 +121,12 @@ export const SHOPS = table(copiedShops, TEXT.shops);
 export const COMPANIONS = table(copiedCompanions, TEXT.companions);
 export const VIEWS = deepFreeze(structuredClone(copiedViews));
 
+/** Whether the table itself holds this id. Only a string is one: ['stapler'] would otherwise pass for 'stapler'. */
+export function hasId(table, id) {
+  return typeof id === 'string' && Object.hasOwn(table, id);
+}
+
 /** The record with this id, when the table itself holds it and it is live, else null. */
 export function liveRecord(table, id) {
-  return Object.hasOwn(table, id) && table[id].live ? table[id] : null;
+  return hasId(table, id) && table[id].live ? table[id] : null;
 }

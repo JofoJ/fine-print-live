@@ -164,4 +164,5 @@ test('liveRecord gives only a live record the table itself holds', () => {
   assert.equal(liveRecord(SKILLS, 'stapler'), SKILLS.stapler);
   for (const id of ['constructor', '__proto__', undefined, 'nobody']) assert.equal(liveRecord(RACES, id), null, String(id));
   assert.equal(liveRecord(SKILLS, 'pep_talk'), null);
+  assert.equal(liveRecord(SKILLS, ['stapler']), null, 'an array is not an id');
 });

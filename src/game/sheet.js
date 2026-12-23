@@ -2,7 +2,7 @@
 // and the rules that change it. Pure: a function that changes a sheet returns a
 // new one and leaves the one it was given alone.
 
-import { CLASSES, GEAR, RACES, SKILLS, liveRecord } from './content/index.js';
+import { CLASSES, GEAR, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
 import { GEAR_SLOTS, derive, ownStats } from './derive.js';
 import { STAT_NAMES, createStats } from './stats.js';
 
@@ -23,7 +23,7 @@ export function pointsEarned(level) {
 
 /** A level 1 sheet that has learned nothing yet. */
 function blankSheet(raceId) {
-  if (raceId !== null && !Object.hasOwn(RACES, raceId)) throw new TypeError(`no race ${raceId}`);
+  if (raceId !== null && !hasId(RACES, raceId)) throw new TypeError(`no race ${raceId}`);
   return {
     level: 1,
     xp: 0,
@@ -42,11 +42,11 @@ function blankSheet(raceId) {
     gear: {},
     equipped: {},
     views: 0,
-    sponsors: [],
+    sponsors: 0,
     achievements: [],
     counters: {},
     seen: [],
-    companions: [],
+    companions: {},
   };
 }
 
@@ -87,7 +87,7 @@ export function teachSkill(sheet, skillId) {
 }
 
 export function addUse(sheet, skillId) {
-  if (!Object.hasOwn(sheet.skills, skillId)) return sheet;
+  if (!hasId(sheet.skills, skillId)) return sheet;
   return { ...sheet, skills: { ...sheet.skills, [skillId]: sheet.skills[skillId] + 1 } };
 }
 
@@ -118,15 +118,17 @@ export function allocateStats(sheet, points) {
 }
 
 export function setLoadout(sheet, slots) {
-  if (slots.length !== sheet.loadout.length) return null;
+  if (!Array.isArray(slots) || slots.length !== sheet.loadout.length) return null;
+  // Checked as a copy: a hole in the array becomes undefined, which is refused.
+  const loadout = [...slots];
   const { known } = derive(sheet);
-  const filled = slots.filter((id) => id !== null);
+  const filled = loadout.filter((id) => id !== null);
   if (new Set(filled).size !== filled.length || !filled.every((id) => known.includes(id))) return null;
-  return { ...sheet, loadout: [...slots] };
+  return { ...sheet, loadout };
 }
 
 export function addGear(sheet, gearId) {
-  if (!Object.hasOwn(GEAR, gearId)) return sheet;
+  if (!hasId(GEAR, gearId)) return sheet;
   return { ...sheet, gear: { ...sheet.gear, [gearId]: (sheet.gear[gearId] ?? 0) + 1 } };
 }
 
@@ -153,7 +155,7 @@ export function equip(sheet, slot, gearId) {
  * take the slots first, and each piece of gear is worn if there is room for it.
  */
 export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [] }) {
-  if (cls !== null && !Object.hasOwn(CLASSES, cls)) throw new TypeError(`no class ${cls}`);
+  if (cls !== null && !hasId(CLASSES, cls)) throw new TypeError(`no class ${cls}`);
   let { sheet } = learnEarned({ ...blankSheet(race), cls, level, unspent: pointsEarned(level) });
 
   const classSkills = cls === null ? [] : CLASSES[cls].skills;
