@@ -18,8 +18,8 @@ function drive(sim, tick) {
   i.restorativePressed = tick % 211 === 0;
 }
 
-function run(seed, { ai = false } = {}) {
-  const sim = createSim({ seed, ai });
+function run(seed, { ai = false, contestant = null } = {}) {
+  const sim = createSim({ seed, ai, contestant });
   const hashes = [];
   for (let tick = 1; tick <= 3600; tick += 1) {
     if (!ai) drive(sim, tick);
@@ -176,6 +176,13 @@ test('the same seed and inputs give the same state', () => {
 
 test('a different seed gives a different state', () => {
   assert.notDeepEqual(run('det-a'), run('det-b'));
+});
+
+test('a picked contestant is deterministic, and part of the state', () => {
+  const contestant = { name: 'Marlow', race: 'mothfolk', look: { body: 1, color: 2 } };
+  const hashes = run('det-a', { contestant });
+  assert.deepEqual(run('det-a', { contestant }), hashes);
+  assert.notDeepEqual(run('det-a'), hashes);
 });
 
 test('the bot is deterministic too', () => {

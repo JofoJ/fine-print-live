@@ -14,7 +14,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/test` | `window.__game`, the handle the browser tests use |
 | `src/main.js` | The shell: creates a sim, feeds it input, draws it, and registers the test actions |
 
-The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies.
+The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies.
 
 What belongs to one floor (navigation grid, monsters, traps, doors, chests, rooms still to clear, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor.
 

@@ -130,8 +130,11 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, body, loadout, cooldowns, cast }) => ({
+      contestants: this.contestants.map(({ id, name, race, look, body, loadout, cooldowns, cast }) => ({
         id,
+        name,
+        race,
+        look: look ? { ...look } : null,
         x: body.x,
         z: body.z,
         vx: body.vx,
