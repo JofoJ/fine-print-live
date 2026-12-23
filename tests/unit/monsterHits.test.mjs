@@ -24,10 +24,11 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
   for (const type of ['blocked', 'guardBroken', 'hit', 'enemyAggro']) {
     sim.game.events.on(type, () => seen.push(type));
   }
-  /** Cast a skill at the monster, or short of it, and step until it has been hit, blocked or not. */
-  const cast = (id, short = 0) => {
+  /** Cast a skill the way the contestant faces, at the monster, and step until it has been hit, blocked or not. */
+  const cast = (id) => {
     withLoadout(sim, [id, null, null, null]);
-    Object.assign(intent, { hasAim: true, aimX: monster.x, aimZ: monster.z - short });
+    intent.hasAim = false;
+    body.facing = Math.atan2(monster.x - body.x, monster.z - body.z);
     press(sim, 'skillPressed', 0);
     for (let i = 0; i < 180; i += 1) {
       const { guarding } = monster;
@@ -44,17 +45,17 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
 
 // ---- The guard -----------------------------------------------------------------
 
-for (const [id, z, status, short = 0] of [
+for (const [id, z, status] of [
   ['budget-fireball', 5, 'burning'],
   ['secondhand-lightning', 5, null],
   ['strongly-worded-curse', 4, 'demoralized'],
   ['tectonic-stomp', 2.5, null],
   ['make-a-scene', 2.5, 'demoralized'],
-  ['summon-anvil', 5, 'stunned', 1.5], // Where it will have walked to.
+  ['summon-anvil', 8.5, 'stunned'], // It lands at its full range, where the skeleton will have walked to.
 ]) {
   test(`${SKILLS[id].name} goes past a skeleton's guard`, () => {
     const { monster, seen, cast } = setup(z);
-    assert.equal(cast(id, short).guarding, true, 'its guard was down already');
+    assert.equal(cast(id).guarding, true, 'its guard was down already');
     assert.equal(seen.includes('blocked'), false);
     assert.ok(monster.hp < 600);
     if (status) assert.equal(hasStatus(monster, status), true);

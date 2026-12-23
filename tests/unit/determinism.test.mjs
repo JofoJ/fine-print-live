@@ -115,13 +115,13 @@ function ambushSpot(sim) {
 }
 
 /**
- * Hunt the monsters of a generated floor, from a new spot every 10 s. The aim is on
- * the nearest one in sight; skills take turns, with swings between them.
+ * Hunt the monsters of a generated floor, from a new spot every 10 s. The contestant
+ * faces the nearest one in sight; skills take turns, with swings between them.
  */
 function runHunt() {
   const sim = createSim({ seed: 'hunt-2' });
   const { game } = sim;
-  const { body, intent } = game.local();
+  const { body } = game.local();
   withLoadout(sim, ['budget-fireball', 'cheap-shot', 'secondhand-lightning', 'make-a-scene']);
   const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0 };
   game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
@@ -143,7 +143,7 @@ function runHunt() {
     }
     const target = livingMonsters(sim).filter((monster) => canReach(sim.collision, body, monster))
       .sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
-    if (target) Object.assign(intent, { hasAim: true, aimX: target.x, aimZ: target.z });
+    if (target) body.facing = Math.atan2(target.x - body.x, target.z - body.z);
     const beat = (tick - 1) % HUNT_ROOM_TICKS;
     if (beat % 60 === 0) press(sim, 'skillPressed', (beat / 60) % 4);
     if (beat > 60 && beat % 60 === 35) press(sim, 'attackPressed');
