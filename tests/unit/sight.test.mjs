@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { resolveAttack } from '../../src/game/attacks.js';
+import { castPoint, resolveAttack } from '../../src/game/attacks.js';
 import { canReach } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
@@ -64,6 +64,16 @@ test('a circle cannot be placed past a wall: it lands on the near side, and stay
   assert.equal(open.sim.fields.zones[0].z, 5);
   stepFor(open.sim, 1.1);
   assert.equal(wasHit(target), true);
+});
+
+test('a cast seeks the nearest foe in sight, not a nearer one behind a wall', () => {
+  const { body, dummy } = setup({ type: 'box', x: 0, z: 2, halfX: 0.6, halfZ: 0.25 });
+  dummy(0, 3); // Nearer, and hidden.
+  const seen = dummy(2, 4.5);
+  for (const id of ['summon-anvil', 'secondhand-lightning']) {
+    const point = castPoint(body.ctx, { source: body, record: SKILLS[id], origin: body, facing: body.facing });
+    assert.deepEqual(point, { x: seen.x, z: seen.z }, id);
+  }
 });
 
 test('a circle that lands at once is pulled back too', () => {

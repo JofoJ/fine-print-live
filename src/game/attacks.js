@@ -158,14 +158,15 @@ function nearestTo(point, targets) {
 }
 
 /**
- * Where a cast lands: on the nearest foe ahead and in range, held to the range,
+ * Where a cast lands: on the nearest foe ahead, in range and in sight, held to the range,
  * for a chain or a circle that has one; otherwise as far ahead as the shape goes.
  */
 export function castPoint(ctx, { source, record, origin, facing }) {
   const { kind, range, distance } = record.shape;
   const seeks = kind === 'chain' || (kind === 'circle' && range > 0);
   const ahead = seeks
-    ? foesOf(ctx.combat, source?.side).filter((foe) => inArc(origin, facing, range, AHEAD_HALF, foe))
+    ? foesOf(ctx.combat, source?.side)
+      .filter((foe) => inArc(origin, facing, range, AHEAD_HALF, foe) && canReach(ctx.collision, origin, foe))
     : [];
   const foe = nearestTo(origin, ahead);
   return foe ? clampToRange(origin, foe, range) : pointAhead(origin, facing, range ?? distance ?? 0);
