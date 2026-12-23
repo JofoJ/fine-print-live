@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
-import { tileKey } from '../world/dungeon.js';
-import { planRoom, summarizePlan } from '../world/templates.js';
+import { summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
 import { StaticMeshBuilder } from './geometry.js';
 import {
@@ -29,15 +28,9 @@ function shrinkRange(min, max, shrink) {
   return [(min + max) / 2, (min + max) / 2];
 }
 
-function addWallGeometry(builder, colliders, tallWalls, wall, floorMap) {
-  // Every wall has a low, always-visible base. Far walls (north/west of a
-  // room) also get a tall instanced extension that the cut-away controller can
-  // lower when it stands between the camera and the hero.
-  const hasFloorSouth = floorMap.has(tileKey(wall.x, wall.z + 1));
-  const hasFloorEast = floorMap.has(tileKey(wall.x + 1, wall.z));
-  const hasFloorNorth = floorMap.has(tileKey(wall.x, wall.z - 1));
-  const hasFloorWest = floorMap.has(tileKey(wall.x - 1, wall.z));
-  const tall = (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
+function addWallGeometry(builder, wall) {
+  // Every wall has a low, always-visible base. The tall extension on far walls
+  // belongs to the cut-away controller.
   const cx = wall.x + 0.5;
   const cz = wall.z + 0.5;
 
@@ -50,27 +43,16 @@ function addWallGeometry(builder, colliders, tallWalls, wall, floorMap) {
     castShadow: false,
     receiveShadow: true,
   });
-  if (tall) tallWalls.push({ x: wall.x, z: wall.z });
-  colliders.push({
-    type: 'box',
-    x: cx,
-    z: cz,
-    halfX: 0.5,
-    halfZ: 0.5,
-    tag: tall ? 'wall-tall' : 'wall-low',
-  });
 }
 
 /**
- * Build the visible floor, walls, props, brazier lights, and collision shapes
- * for a generated dungeon from the room-template plans.
+ * Build the visible floor, walls, props and brazier lights for a generated
+ * dungeon from its floor layout.
  */
-export function buildDungeonWorld({ dungeon, materials }) {
+export function buildDungeonWorld({ dungeon, layout, materials }) {
   const builder = new StaticMeshBuilder(materials);
-  const colliders = [];
   const lightsByRoom = new Map();
-  const plans = new Map();
-  const tallWalls = [];
+  const { plans, tallWalls, bounds } = layout;
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
@@ -92,12 +74,11 @@ export function buildDungeonWorld({ dungeon, materials }) {
     });
   }
 
-  for (const wall of dungeon.walls) addWallGeometry(builder, colliders, tallWalls, wall, dungeon.floorMap);
+  for (const wall of dungeon.walls) addWallGeometry(builder, wall);
 
-  // Per-room template plans become props, lights, and gameplay slots.
+  // Per-room template plans become props and lights.
   for (const room of dungeon.rooms) {
-    const plan = planRoom(room, dungeon);
-    plans.set(room.id, plan);
+    const plan = plans.get(room.id);
     const rng = new RNG(deriveSeed(dungeon.seed, 'room-props', dungeon.depth, room.id));
     const flameSlots = [];
     const coldAccents = [];
@@ -108,7 +89,6 @@ export function buildDungeonWorld({ dungeon, materials }) {
         height: 0.95,
         rotation: 0.4 + room.id * 0.7 + i * 1.3,
       });
-      colliders.push(brazier.collider);
       flameSlots.push({ ...brazier.flame, scale: brazier.flame.scale * (spot.scale ?? 1) });
     }
 
@@ -126,42 +106,34 @@ export function buildDungeonWorld({ dungeon, materials }) {
 
     for (const prop of plan.props) {
       switch (prop.type) {
-        case 'pillar': {
-          const collider = addPillar(builder, prop.x, prop.z, {
+        case 'pillar':
+          addPillar(builder, prop.x, prop.z, {
             height: prop.height ?? 2.6,
             size: prop.size ?? 0.8,
             material: PALETTE.wall,
             capMaterial: PALETTE.cap,
           });
-          colliders.push(collider);
           break;
-        }
-        case 'crate': {
-          const collider = addCrate(builder, prop.x, prop.z, {
+        case 'crate':
+          addCrate(builder, prop.x, prop.z, {
             size: prop.size ?? 1,
             rotation: prop.rotation ?? 0,
           });
-          if (collider) colliders.push(collider);
           break;
-        }
-        case 'barrel': {
-          const collider = addBarrel(builder, prop.x, prop.z, {
+        case 'barrel':
+          addBarrel(builder, prop.x, prop.z, {
             scale: prop.size ?? 1,
             rotation: prop.rotation ?? 0,
           });
-          colliders.push(collider);
           break;
-        }
-        case 'cell': {
-          const collider = addCellBars(builder, prop.x, prop.z, {
+        case 'cell':
+          addCellBars(builder, prop.x, prop.z, {
             width: prop.width,
             height: prop.height,
             rotationY: prop.rotationY ?? 0,
             material: PALETTE.wall,
           });
-          colliders.push(collider);
           break;
-        }
         case 'banner':
           addBanner(builder, prop.x, prop.y, prop.z, {
             width: prop.width,
@@ -205,13 +177,6 @@ export function buildDungeonWorld({ dungeon, materials }) {
     lightsByRoom.set(room.id, { flameSlots, coldAccents });
   }
 
-  // Guarantee at least one swinging blade and one spike plate on every floor.
-  const allTrapSlots = [...plans.values()].flatMap((plan) => plan.trapSlots);
-  if (allTrapSlots.length > 0) {
-    if (!allTrapSlots.some((slot) => slot.type === 'blade')) allTrapSlots[0].type = 'blade';
-    if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
-  }
-
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
   const { meshes } = builder.build(root, 'DungeonStatic');
@@ -220,21 +185,15 @@ export function buildDungeonWorld({ dungeon, materials }) {
   let staticTriangles = 0;
   for (const mesh of meshes) staticTriangles += mesh.geometry.getAttribute('position').count / 3;
 
-  const bounds = { ...dungeon.bounds };
   const [camMinX, camMaxX] = shrinkRange(bounds.minX, bounds.maxX, 2.5);
   const [camMinZ, camMaxZ] = shrinkRange(bounds.minZ, bounds.maxZ, 2);
-  const startRoom = dungeon.rooms[dungeon.startRoomId];
 
   return {
     group: root,
-    colliders,
     lightsByRoom,
-    plans,
     cutaway,
     planSummaries: [...plans.values()].map(summarizePlan),
-    bounds,
     cameraBounds: { minX: camMinX, maxX: camMaxX, minZ: camMinZ, maxZ: camMaxZ },
-    start: { x: startRoom.cx, z: startRoom.cz },
     staticMeshes: meshes.length,
     staticTriangles,
     propCount: builder.addedCount,

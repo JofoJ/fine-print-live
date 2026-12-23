@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { TEST_ROOM } from '../world/floorLayout.js';
 import { StaticMeshBuilder } from './geometry.js';
 import {
   addBanner,
@@ -17,21 +18,13 @@ import {
   addWallTorchFixture,
 } from './props.js';
 
-export const TEST_ROOM = Object.freeze({
-  width: 12,
-  depth: 9,
-  wallHeight: 2.6,
-  wallThickness: 0.45,
-});
-
 /**
  * Hand-built room used until T13 replaces it with the generated dungeon.
- * Interior spans x [-6, 6], z [-4.5, 4.5]; y = 0 is the floor surface.
+ * y = 0 is the floor surface. Solid props stand where TEST_ROOM puts them.
  */
-export function createTestRoom(materials) {
+export function createTestRoom({ layout, materials }) {
   const rng = new RNG('test-room');
   const builder = new StaticMeshBuilder(materials);
-  const colliders = [];
   const flameSlots = [];
   const coldAccents = [];
   const { width, depth, wallHeight, wallThickness } = TEST_ROOM;
@@ -82,12 +75,9 @@ export function createTestRoom(materials) {
     cap: false,
   });
 
-  // Pillars.
-  for (const [x, z] of [[-3.9, -2.5], [-3.9, 2.35], [3.9, 2.35]]) {
-    colliders.push(addPillar(builder, x, z));
-  }
-  // The back-right pillar slot is occupied by the cell instead.
-  colliders.push(addCellBars(builder, 3.75, -4.2, { width: 3.2, height: 2.05, depth: 0.46 }));
+  for (const [x, z] of TEST_ROOM.pillars) addPillar(builder, x, z);
+  const { cell } = TEST_ROOM;
+  addCellBars(builder, cell.x, cell.z, cell);
 
   // Banner and cobwebs on the back wall.
   addBanner(builder, -0.35, 1.55, -4.46, { width: 1.15, height: 1.9 });
@@ -99,13 +89,9 @@ export function createTestRoom(materials) {
   flameSlots.push(addWallTorchFixture(builder, -2.7, 1.72, -4.22).flame);
   flameSlots.push(addWallTorchFixture(builder, 1.3, 1.72, -4.22).flame);
 
-  const leftBrazier = addBrazier(builder, -4.72, 0.3, { height: 0.95 });
-  colliders.push(leftBrazier.collider);
-  flameSlots.push(leftBrazier.flame);
-
-  const rightBrazier = addBrazier(builder, 4.72, 0.35, { height: 0.95, rotation: 0.7 });
-  colliders.push(rightBrazier.collider);
-  flameSlots.push(rightBrazier.flame);
+  for (const brazier of TEST_ROOM.braziers) {
+    flameSlots.push(addBrazier(builder, brazier.x, brazier.z, brazier).flame);
+  }
 
   // A cold blue rune in front of the cell, contrasting with the warm fire.
   builder.addCircle('rune', 0.66, 24, [4.55, 0.021, -3.25], {
@@ -117,15 +103,11 @@ export function createTestRoom(materials) {
   });
   coldAccents.push({ kind: 'rune', x: 4.55, y: 0.55, z: -3.25, intensity: 9.5, distance: 5.5, color: 0x3f7dff });
 
-  // Crates, including one stacked pair.
-  colliders.push(addCrate(builder, 1.55, 2.65, { size: 1.1, rotation: 0.04 }));
-  addCrate(builder, 1.55, 2.65, { size: 0.8, rotation: 0.32, baseY: 1.1, collider: false });
-  colliders.push(addCrate(builder, 0.25, 3.0, { size: 0.9, rotation: -0.16 }));
-
-  // Barrels.
-  colliders.push(addBarrel(builder, -0.95, 3.35, { scale: 1 }));
-  colliders.push(addBarrel(builder, 2.95, 3.05, { scale: 0.9, rotation: 0.4 }));
-  colliders.push(addBarrel(builder, -4.85, 3.15, { scale: 0.82, rotation: -0.5 }));
+  // Crates, the first with a smaller one stacked on it, then barrels.
+  for (const crate of TEST_ROOM.crates) addCrate(builder, crate.x, crate.z, crate);
+  const [stack] = TEST_ROOM.crates;
+  addCrate(builder, stack.x, stack.z, { size: 0.8, rotation: 0.32, baseY: 1.1, collider: false });
+  for (const barrel of TEST_ROOM.barrels) addBarrel(builder, barrel.x, barrel.z, barrel);
 
   // Rubble, bones, and a firelight-catching puddle.
   addRubble(builder, 4.95, 3.15, { rng, count: 9, radius: 0.72 });
@@ -145,13 +127,12 @@ export function createTestRoom(materials) {
   }
 
   root.userData = {
-    colliders,
     staticMeshes: meshes.length,
     staticTriangles: triangles,
     propCount: builder.addedCount,
     flameSlots,
     coldAccents,
-    bounds: {
+    screenBounds: {
       minX: -halfW - wallThickness,
       maxX: halfW + wallThickness,
       minZ: -halfD - wallThickness,
@@ -160,7 +141,6 @@ export function createTestRoom(materials) {
       wallTop: wallHeight + 0.12,
     },
     cameraBounds: { minX: -3.4, maxX: 3.4, minZ: -2.5, maxZ: 2.5 },
-    walkable: { minX: -halfW, maxX: halfW, minZ: -halfD, maxZ: halfD },
   };
 
   return root;

@@ -1,0 +1,40 @@
+// Collision shape of each solid prop, in world-space X/Z. The renderer's prop
+// kit and the floor layout share these, so what is drawn is what blocks.
+
+function boxCollider(x, z, halfX, halfZ) {
+  return { type: 'box', x, z, halfX, halfZ };
+}
+
+export function pillarCollider(x, z, { size = 0.8 } = {}) {
+  const base = size + 0.24;
+  return boxCollider(x, z, base / 2, base / 2);
+}
+
+export function crateCollider(x, z, { size = 1, rotation = 0 } = {}) {
+  const c = Math.cos(rotation);
+  const s = Math.sin(rotation);
+  const half = (size / 2 + 0.035) * (Math.abs(c) + Math.abs(s));
+  return boxCollider(x, z, half, half);
+}
+
+export function barrelCollider(x, z, { scale = 1 } = {}) {
+  const radiusBottom = 0.4 * scale;
+  return { type: 'circle', x, z, radius: radiusBottom * 1.05 };
+}
+
+export function cellCollider(x, z, { width = 3, rotationY = 0 } = {}) {
+  const c = Math.cos(rotationY);
+  const s = Math.sin(rotationY);
+  const halfW = width / 2 + 0.15;
+  const halfD = 0.22;
+  return boxCollider(
+    x,
+    z,
+    Math.abs(c) * halfW + Math.abs(s) * halfD,
+    Math.abs(s) * halfW + Math.abs(c) * halfD,
+  );
+}
+
+export function brazierCollider(x, z, { radius = 0.42 } = {}) {
+  return { type: 'circle', x, z, radius: radius + 0.04 };
+}

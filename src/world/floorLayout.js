@@ -1,0 +1,120 @@
+// Where everything solid on a floor stands: room plans, colliders, tall walls
+// and the start point. Pure data, so it runs without a browser; the renderer
+// draws from it.
+
+import { tileKey } from './dungeon.js';
+import {
+  barrelCollider,
+  brazierCollider,
+  cellCollider,
+  crateCollider,
+  pillarCollider,
+} from './propColliders.js';
+import { planRoom } from './templates.js';
+
+// Hand-built fixture room. Interior spans x [-6, 6], z [-4.5, 4.5].
+export const TEST_ROOM = Object.freeze({
+  width: 12,
+  depth: 9,
+  wallHeight: 2.6,
+  wallThickness: 0.45,
+  // The back-right pillar slot is occupied by the cell instead.
+  pillars: [[-3.9, -2.5], [-3.9, 2.35], [3.9, 2.35]],
+  cell: { x: 3.75, z: -4.2, width: 3.2, height: 2.05, depth: 0.46 },
+  braziers: [
+    { x: -4.72, z: 0.3, height: 0.95 },
+    { x: 4.72, z: 0.35, height: 0.95, rotation: 0.7 },
+  ],
+  crates: [
+    { x: 1.55, z: 2.65, size: 1.1, rotation: 0.04 },
+    { x: 0.25, z: 3.0, size: 0.9, rotation: -0.16 },
+  ],
+  barrels: [
+    { x: -0.95, z: 3.35, scale: 1 },
+    { x: 2.95, z: 3.05, scale: 0.9, rotation: 0.4 },
+    { x: -4.85, z: 3.15, scale: 0.82, rotation: -0.5 },
+  ],
+});
+
+// Solid prop kinds in a room plan. Every other kind is decoration.
+const PROP_COLLIDERS = Object.freeze({
+  pillar: (prop) => pillarCollider(prop.x, prop.z, { size: prop.size }),
+  crate: (prop) => crateCollider(prop.x, prop.z, { size: prop.size, rotation: prop.rotation }),
+  barrel: (prop) => barrelCollider(prop.x, prop.z, { scale: prop.size }),
+  cell: (prop) => cellCollider(prop.x, prop.z, { width: prop.width, rotationY: prop.rotationY }),
+});
+
+/**
+ * A wall is tall when it is a far (north/west) wall of a room, so the cut-away
+ * can lower it when it stands between the camera and a contestant.
+ */
+function isTallWall(wall, floorMap) {
+  const hasFloorSouth = floorMap.has(tileKey(wall.x, wall.z + 1));
+  const hasFloorEast = floorMap.has(tileKey(wall.x + 1, wall.z));
+  const hasFloorNorth = floorMap.has(tileKey(wall.x, wall.z - 1));
+  const hasFloorWest = floorMap.has(tileKey(wall.x - 1, wall.z));
+  return (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
+}
+
+export function layoutFloor(dungeon) {
+  const plans = new Map();
+  const colliders = [];
+  const tallWalls = [];
+
+  for (const wall of dungeon.walls) {
+    const tall = isTallWall(wall, dungeon.floorMap);
+    if (tall) tallWalls.push({ x: wall.x, z: wall.z });
+    colliders.push({
+      type: 'box',
+      x: wall.x + 0.5,
+      z: wall.z + 0.5,
+      halfX: 0.5,
+      halfZ: 0.5,
+      tag: tall ? 'wall-tall' : 'wall-low',
+    });
+  }
+
+  for (const room of dungeon.rooms) {
+    const plan = planRoom(room, dungeon);
+    plans.set(room.id, plan);
+    for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
+    for (const prop of plan.props) {
+      const collider = PROP_COLLIDERS[prop.type];
+      if (collider) colliders.push(collider(prop));
+    }
+  }
+
+  // Guarantee at least one swinging blade and one spike plate on every floor.
+  const allTrapSlots = [...plans.values()].flatMap((plan) => plan.trapSlots);
+  if (allTrapSlots.length > 0) {
+    if (!allTrapSlots.some((slot) => slot.type === 'blade')) allTrapSlots[0].type = 'blade';
+    if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
+  }
+
+  const startRoom = dungeon.rooms[dungeon.startRoomId];
+
+  return {
+    plans,
+    colliders,
+    tallWalls,
+    bounds: { ...dungeon.bounds },
+    start: { x: startRoom.cx, z: startRoom.cz },
+  };
+}
+
+export function layoutFixtureRoom() {
+  const { width, depth, pillars, cell, braziers, crates, barrels } = TEST_ROOM;
+  const colliders = [
+    ...pillars.map(([x, z]) => pillarCollider(x, z)),
+    cellCollider(cell.x, cell.z, cell),
+    ...braziers.map((brazier) => brazierCollider(brazier.x, brazier.z)),
+    ...crates.map((crate) => crateCollider(crate.x, crate.z, crate)),
+    ...barrels.map((barrel) => barrelCollider(barrel.x, barrel.z, barrel)),
+  ];
+
+  return {
+    colliders,
+    bounds: { minX: -width / 2, maxX: width / 2, minZ: -depth / 2, maxZ: depth / 2 },
+    start: { x: 0, z: 0 },
+  };
+}

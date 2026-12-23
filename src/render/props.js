@@ -2,16 +2,20 @@
 // returns collision descriptors for the world collision layer (or null for
 // purely decorative pieces). Positions are world-space X/Z on the floor (y = 0).
 
+import {
+  barrelCollider,
+  brazierCollider,
+  cellCollider,
+  crateCollider,
+  pillarCollider,
+} from '../world/propColliders.js';
+
 const TAU = Math.PI * 2;
 
 function rotateLocal(lx, lz, rotationY) {
   const c = Math.cos(rotationY);
   const s = Math.sin(rotationY);
   return [lx * c + lz * s, -lx * s + lz * c];
-}
-
-function boxCollider(x, z, halfX, halfZ) {
-  return { type: 'box', x, z, halfX, halfZ };
 }
 
 export function addPillar(builder, x, z, {
@@ -25,7 +29,7 @@ export function addPillar(builder, x, z, {
   const shaftHeight = Math.max(0.4, height - 0.4);
   builder.addBox(material, [size, shaftHeight, size], [x, 0.2 + shaftHeight / 2, z], { uvScale: [1, 2] });
   builder.addBox(capMaterial, [base, 0.2, base], [x, height - 0.1, z], { uvScale: [1, 1] });
-  return boxCollider(x, z, base / 2, base / 2);
+  return pillarCollider(x, z, { size });
 }
 
 export function addCrate(builder, x, z, {
@@ -36,8 +40,6 @@ export function addCrate(builder, x, z, {
   bandMaterial = 'iron',
   collider = true,
 } = {}) {
-  const c = Math.cos(rotation);
-  const s = Math.sin(rotation);
   const y = baseY;
 
   builder.addBox(material, [size, size, size], [x, y + size / 2, z], {
@@ -76,8 +78,7 @@ export function addCrate(builder, x, z, {
   }
 
   if (!collider || baseY > 0.001) return null;
-  const half = (size / 2 + 0.035) * (Math.abs(c) + Math.abs(s));
-  return boxCollider(x, z, half, half);
+  return crateCollider(x, z, { size, rotation });
 }
 
 export function addBarrel(builder, x, z, {
@@ -106,7 +107,7 @@ export function addBarrel(builder, x, z, {
     height + 0.015 * scale,
     z,
   ], { rotation: [0, rotation, 0], uvScale: [1, 1] });
-  return { type: 'circle', x, z, radius: radiusBottom * 1.05 };
+  return barrelCollider(x, z, { scale });
 }
 
 export function addBanner(builder, x, y, z, {
@@ -141,8 +142,6 @@ export function addCellBars(builder, x, z, {
   material = 'stoneWall',
   ironMaterial = 'iron',
 } = {}) {
-  const c = Math.cos(rotationY);
-  const s = Math.sin(rotationY);
   const place = (lx, ly, lz) => {
     const [wx, wz] = rotateLocal(lx, lz, rotationY);
     return [x + wx, ly, z + wz];
@@ -178,14 +177,7 @@ export function addCellBars(builder, x, z, {
     });
   }
 
-  const halfW = width / 2 + 0.15;
-  const halfD = 0.22;
-  return boxCollider(
-    x,
-    z,
-    Math.abs(c) * halfW + Math.abs(s) * halfD,
-    Math.abs(s) * halfW + Math.abs(c) * halfD,
-  );
+  return cellCollider(x, z, { width, rotationY });
 }
 
 export function addRubble(builder, x, z, {
@@ -315,7 +307,7 @@ export function addBrazier(builder, x, z, {
   });
 
   return {
-    collider: { type: 'circle', x, z, radius: radius + 0.04 },
+    collider: brazierCollider(x, z, { radius }),
     flame: { x, y: height + 0.1, z, kind: 'brazier', scale: 1.02 },
   };
 }

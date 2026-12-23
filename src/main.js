@@ -38,6 +38,7 @@ import {
   roomAtWorld,
   summarizeDungeon,
 } from './world/dungeon.js';
+import { layoutFixtureRoom, layoutFloor } from './world/floorLayout.js';
 import { NavGrid } from './world/navigation.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -242,12 +243,13 @@ function blockNavCircle(navGrid, x, z, radius) {
 
 function loadFixtureFloor() {
   clearFloorObjects();
-  const room = createTestRoom(materials);
+  const layout = layoutFixtureRoom();
+  const room = createTestRoom({ layout, materials });
   pipeline.scene.add(room);
-  const { colliders, walkable, cameraBounds, bounds, flameSlots, coldAccents } = room.userData;
-  collision.setBounds(walkable);
-  collision.addMany(colliders);
-  const navGrid = new NavGrid({ bounds: walkable, cellSize: 0.5, collision, clearance: 0.32 });
+  const { cameraBounds, screenBounds, flameSlots, coldAccents } = room.userData;
+  collision.setBounds(layout.bounds);
+  collision.addMany(layout.colliders);
+  const navGrid = new NavGrid({ bounds: layout.bounds, cellSize: 0.5, collision, clearance: 0.32 });
   navGrid.buildFromCollision();
   lighting.addRoom('test-room', { flameSlots, coldAccents });
   lighting.setAmbient();
@@ -269,7 +271,7 @@ function loadFixtureFloor() {
     plans: null,
     worldGroup: room,
     cutaway: null,
-    roomScreenBounds: bounds,
+    roomScreenBounds: screenBounds,
     navGrid,
     interactables,
     enemies,
@@ -283,7 +285,7 @@ function loadFixtureFloor() {
       staticMeshes: room.userData.staticMeshes,
       staticTriangles: room.userData.staticTriangles,
       propCount: room.userData.propCount,
-      colliders: room.userData.colliders.length,
+      colliders: layout.colliders.length,
       planSummaries: null,
     },
   };
@@ -291,7 +293,7 @@ function loadFixtureFloor() {
   game.hasKey = false;
   game.boss = null;
   cameraFollow.setBounds(cameraBounds);
-  resetHeroForFloor({ x: 0, z: 0 });
+  resetHeroForFloor(layout.start);
   floor.lastActiveRoomKey = 'test-room';
   game.events.emit('floorChanged', { fixture: true });
 }
@@ -300,19 +302,20 @@ function loadDungeonFloor() {
   clearFloorObjects();
   const floorSeed = deriveSeed(game.runSeed, 'floor');
   const dungeon = generateDungeon({ seed: floorSeed });
-  const built = buildDungeonWorld({ dungeon, materials });
+  const layout = layoutFloor(dungeon);
+  const built = buildDungeonWorld({ dungeon, layout, materials });
   pipeline.scene.add(built.group);
 
-  collision.setBounds(built.bounds);
-  collision.addMany(built.colliders);
-  const navGrid = buildNavGridForDungeon(dungeon, built.bounds);
+  collision.setBounds(layout.bounds);
+  collision.addMany(layout.colliders);
+  const navGrid = buildNavGridForDungeon(dungeon, layout.bounds);
 
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
   lighting.setAmbient({ tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale });
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
   const interactables = new InteractableSystem({
-    dungeon, collision, events: game.events, plans: built.plans,
+    dungeon, collision, events: game.events, plans: layout.plans,
   });
   const chestNavBlocked = new Map();
   for (const chest of interactables.chests) {
@@ -328,7 +331,7 @@ function loadDungeonFloor() {
     events: game.events,
     game,
     dungeon,
-    plans: built.plans,
+    plans: layout.plans,
     seed: deriveSeed(game.runSeed, 'enemies'),
   });
   enemies.populateFloor();
@@ -337,7 +340,7 @@ function loadDungeonFloor() {
 
   const traps = new TrapSystem({
     dungeon,
-    plans: built.plans,
+    plans: layout.plans,
     navGrid,
     combat,
     heroController,
@@ -354,7 +357,7 @@ function loadDungeonFloor() {
   floor = {
     fixture: false,
     dungeon,
-    plans: built.plans,
+    plans: layout.plans,
     worldGroup: built.group,
     cutaway: built.cutaway,
     roomScreenBounds: { ...dungeon.bounds, floorY: 0, wallTop: 2.72 },
@@ -371,12 +374,12 @@ function loadDungeonFloor() {
       staticMeshes: built.staticMeshes,
       staticTriangles: built.staticTriangles,
       propCount: built.propCount,
-      colliders: built.colliders.length,
+      colliders: layout.colliders.length,
       planSummaries: built.planSummaries,
     },
   };
 
-  const start = built.start;
+  const { start } = layout;
   cameraFollow.setBounds(built.cameraBounds);
   resetHeroForFloor(start);
   built.cutaway.update(start.x, start.z, 0, { snap: true });

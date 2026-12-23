@@ -1,6 +1,6 @@
 // Room templates and deterministic prop/slot planning. Pure data: the
-// renderer turns plans into geometry and colliders; later tasks use the slots
-// for doors, chests, traps, stairs, key guardians, and enemy spawns.
+// floor layout turns plans into colliders, the renderer into geometry, and the
+// slots are used for doors, chests, traps, stairs, key guardians, and spawns.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 
