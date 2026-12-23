@@ -26,20 +26,52 @@ The shell hears about changes through `game.events`. It redraws the floor on `fl
 
 1. `onBeforeStep` hooks. The shell reads input here.
 2. The bot, if it has control, writes the local contestant's Intent.
-3. Contestants act on their Intents.
-4. Combat: knockback, stagger and death timers.
-5. Monsters.
-6. Room bookkeeping: monsters alive, current room, cleared rooms.
-7. Traps.
-8. Room clears: a room whose last monster died this step emits `roomCleared` and pays every living contestant MP.
-9. Pickups.
-10. Doors, chests and stairs, which read interact.
-11. The results card, where interact from any contestant restarts the floor.
-12. The death card's countdown, which restarts the floor.
+3. Casting: loadout commands, cooldowns, skill presses, and casts under way, which land here.
+4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
+5. Fields: zones, then projectiles.
+6. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
+7. Monsters.
+8. Statuses and timed heals: each counts down, and status damage that falls due is dealt.
+9. Room bookkeeping: monsters alive, current room, cleared rooms.
+10. Traps.
+11. Room clears: a room whose last monster died this step emits `roomCleared` and pays every living contestant MP.
+12. Pickups.
+13. Doors, chests and stairs, which read interact.
+14. The results card, where interact from any contestant restarts the floor.
+15. The death card's countdown, which restarts the floor.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
 
-Steps 2, 3, 5, 7, 8, 9 and 10 run only while the floor is being played.
+Steps 2, 3, 4, 5, 7, 8, 10, 11, 12 and 13 run only while the floor is being played.
+
+**Hit pause stops the whole simulation for every contestant.** One contestant's sword hit, or a monster's hit on one contestant, freezes everybody's movement, casts, monsters and timers for a few steps; only the clock moves on. With one player that is the intended weight of a hit. Co-op must decide what to do about it before it is built.
+
+## Combat
+
+Everything that attacks, contestant or monster, is a combatant with the same fields: `side`, `radius`, Health, `statuses`, `regen`, `weak` and `resist`. `combat.combatants()` lists the living ones and `combat.byId(id)` finds any of them.
+
+| What | Where, in `src/game` |
+|---|---|
+| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the three basic swings in `attacks.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
+| Shapes | `shapes.js` has the geometry. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
+| Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt. A hit that is blocked, does not land or kills ends the list |
+| Damage and healing | `hurt` and `heal` in `combat.js` |
+| Statuses | `statuses.js` has the damage types, the eight statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
+| Combos | `combos.js` is the table of seven. `combat.hurt` finds the combo and does what it does |
+| Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant |
+| Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
+
+**`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, shields, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
+
+A zone or projectile keeps its source by id only. The source's stats and statuses are worked into its damage when it is made.
+
+| Rule | Guarded by | Not guarded |
+|---|---|---|
+| Only `combat.hurt` takes Health | | That no other rule lowers `hp` |
+| Health is always whole | `fields.test.mjs`: timed heals. `statuses.test.mjs`: damage is rounded | A shield with a fractional amount, or a combatant spawned with fractional Health, would break it. No record or monster has either |
+| What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash: the state of a dash is on a contestant's cast, and `resolveAttack` throws for anyone else |
+| A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone would deal one hit more than duration / tick. Today's only lingering zone deals none |
+| `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the caster stands at landing. No such record uses it |
 
 ## Stats and bars
 
@@ -60,7 +92,7 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | Rule | Guarded by | Not guarded |
 |---|---|---|
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state |
-| 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id |
+| 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | |
-| 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play | The live objects, which still hold a few hooks and references that snapshots drop |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor and through all fourteen skills. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
+| 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |

@@ -4,6 +4,7 @@ A real-time browser game in the world of Fine Print, a dungeon-crawl game show. 
 
 - Design: `docs/superpowers/specs/2026-12-23-fine-print-live-design.md`
 - Naming and Clause's voice: `docs/THEME.md`. Read it before naming anything a player sees. Where it describes the turn-based game's screens or classes, the design wins.
+- How attacks, statuses, combos, casting and fields fit together: the Combat section of `docs/ARCHITECTURE.md`. Read it before changing anything that hurts, heals or casts.
 - `docs/upstream/` describes the original project, not this one.
 
 ## Theme

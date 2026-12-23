@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { createSim } from '../../src/game/sim.js';
+import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 
 function drive(sim, tick) {
@@ -24,6 +25,60 @@ function run(seed, { ai = false } = {}) {
     if (tick % 300 === 0) hashes.push(hashSim(sim));
   }
   return hashes;
+}
+
+const SKILL_TICKS = 3600;
+const LOADOUT_TICKS = 720;
+/** What the script puts in the slots, one loadout after another. The first replaces a sandbox's own. */
+const LOADOUTS = [
+  ['cheap-shot', 'cleave-allegedly', 'shield-bash-no-shield', 'phase-step'],
+  ['make-a-scene', 'strongly-worded-curse', 'vote-of-confidence', 'walk-it-off'],
+  ['summon-anvil', 'tectonic-stomp', 'shield-bash-no-shield', 'pointy-end'],
+  ['localized-weather', 'secondhand-lightning', 'budget-fireball', 'cheap-shot'],
+];
+
+/**
+ * One tick of the skills script. Each second presses the next slot, then attacks or
+ * rolls; the aim circles the group of dummies. The last second before a change of
+ * loadout presses nothing, as a cast would refuse the change.
+ */
+function driveSkills(sim, tick) {
+  const { intent } = sim.game.local();
+  const beat = (tick - 1) % LOADOUT_TICKS;
+  const second = Math.floor(beat / 60);
+  const change = Math.floor((tick - 1) / LOADOUT_TICKS);
+  const approaching = tick < 60;
+  intent.moveX = approaching ? 0.8 : 0.5 * Math.cos(tick * 0.02);
+  intent.moveZ = approaching ? -0.5 : 0.5 * Math.sin(tick * 0.02);
+  intent.aimX = 3.2 + 1.2 * Math.cos(tick * 0.031);
+  intent.aimZ = -2 + 0.9 * Math.sin(tick * 0.047);
+  intent.hasAim = true;
+  // A press is only ever set, never cleared: one made during a hit pause waits for the next step.
+  if (beat === 0 && change > 0) intent.command = { type: 'setLoadout', slots: LOADOUTS[change - 1] };
+  if (beat >= LOADOUT_TICKS - 60) return;
+  if (beat % 60 === 1) intent.skillPressed[second % 4] = true;
+  if (beat % 60 === 32) intent[second % 4 === 3 ? 'dodgePressed' : 'attackPressed'] = true;
+}
+
+/** Play `det-skills` through. `seen` is the ids of the skills cast and combos set off, and how often each event came. */
+function runSkills({ afterStep = () => {} } = {}) {
+  const sim = createSim({ seed: 'det-skills', fixture: true });
+  const seen = { cast: new Set(), combos: new Set(), counts: {} };
+  const count = (name) => {
+    seen.counts[name] = 0;
+    sim.game.events.on(name, () => { seen.counts[name] += 1; });
+  };
+  ['loadoutChanged', 'commandRejected', 'swingHit', 'dodge'].forEach(count);
+  sim.game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
+  sim.game.events.on('combo', ({ id }) => seen.combos.add(id));
+  const hashes = [];
+  for (let tick = 1; tick <= SKILL_TICKS; tick += 1) {
+    driveSkills(sim, tick);
+    sim.game.step();
+    afterStep(sim, tick);
+    if (tick % 60 === 0) hashes.push(hashSim(sim));
+  }
+  return { hashes, seen };
 }
 
 /** Name every value under `value` that JSON would lose or change. */
@@ -50,6 +105,18 @@ test('the bot is deterministic too', () => {
   assert.deepEqual(run('det-a', { ai: true }), run('det-a', { ai: true }));
 });
 
+test('every skill, their combos and four changes of loadout are deterministic', () => {
+  const { hashes, seen } = runSkills();
+  assert.deepEqual([...seen.cast].sort(), Object.keys(SKILLS).sort());
+  assert.equal(seen.cast.size, 14);
+  assert.ok(seen.combos.size >= 3, `combos: ${[...seen.combos]}`);
+  assert.equal(seen.counts.loadoutChanged, 4);
+  assert.equal(seen.counts.commandRejected, 0);
+  assert.ok(seen.counts.swingHit > 0, 'no basic attack hit');
+  assert.ok(seen.counts.dodge > 0, 'no roll');
+  assert.deepEqual(runSkills().hashes, hashes);
+});
+
 test('a snapshot is plain data', () => {
   const snap = snapshotSim(createSim({ seed: 'det-a' }));
   assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap);
@@ -66,6 +133,24 @@ test('a snapshot stays plain data through a minute of play', () => {
   }
 });
 
+test('a snapshot stays plain data through every skill', () => {
+  const walked = { cast: 0, dash: 0, status: 0, zone: 0, projectile: 0 };
+  runSkills({
+    afterStep(sim, tick) {
+      if (tick % 5 !== 0) return;
+      const snap = snapshotSim(sim);
+      assert.deepEqual(notPlain(snap), []);
+      const { cast } = snap.game.contestants[0];
+      walked.cast += cast ? 1 : 0;
+      walked.dash += cast?.dash ? 1 : 0;
+      walked.status += snap.combat.targets.some(({ statuses }) => Object.keys(statuses).length > 0) ? 1 : 0;
+      walked.zone += snap.fields.zones.length;
+      walked.projectile += snap.fields.projectiles.length;
+    },
+  });
+  for (const [name, times] of Object.entries(walked)) assert.ok(times > 0, `no snapshot held a ${name}`);
+});
+
 test('a snapshot does not change when the game moves on', () => {
   const sim = createSim({ seed: 'det-a', ai: true });
   sim.game.act('advance', { seconds: 10 });
@@ -76,12 +161,25 @@ test('a snapshot does not change when the game moves on', () => {
   assert.notEqual(JSON.stringify(snapshotSim(sim)), before);
 });
 
+/** Make each change in turn; every one must give a hash the last did not. */
+function assertNoticed(sim, changes) {
+  let last = hashSim(sim);
+  assert.equal(hashSim(sim), last);
+  for (const [name, change] of Object.entries(changes)) {
+    change();
+    const next = hashSim(sim);
+    assert.notEqual(next, last, name);
+    last = next;
+  }
+}
+
 test('the hash is 8 hex characters and notices the state no system owns', () => {
   const sim = createSim({ seed: 'det-a' });
   const { floor, game, collision } = sim;
   const { intent } = game.local();
   const [chestId] = floor.chestCells.keys();
-  const changes = {
+  assert.match(hashSim(sim), /^[0-9a-f]{8}$/);
+  assertNoticed(sim, {
     'time on the stairs': () => { floor.stairsHold += 0.1; },
     'a room to clear': () => { floor.roomsToClear.pop(); },
     'cells a chest frees': () => { floor.chestCells.delete(chestId); },
@@ -91,16 +189,45 @@ test('the hash is 8 hex characters and notices the state no system owns', () => 
     'an Intent': () => { intent.moveX = 0.5; },
     'the death card': () => { game.deathCard = { slain: 0, timeLeft: 4, total: 4 }; },
     'a random draw': () => { sim.loot.rng.next(); },
-  };
-  let last = hashSim(sim);
-  assert.match(last, /^[0-9a-f]{8}$/);
-  assert.equal(hashSim(sim), last);
-  for (const [name, change] of Object.entries(changes)) {
-    change();
-    const next = hashSim(sim);
-    assert.notEqual(next, last, name);
-    last = next;
-  }
+  });
+});
+
+test('the hash notices the state of combat', () => {
+  const sim = createSim({ seed: 'det-a' });
+  const { combat, fields, floor, game } = sim;
+  const me = game.local();
+  const [monster] = floor.enemies.enemies.values();
+  const { x, z } = floor.layout.start;
+  const dummy = combat.byId(combat.spawnDummy({ x: x + 1, z }).id);
+  combat.applyStatus(monster, 'soaked', 5);
+  me.cooldowns['pointy-end'] = 3;
+  const zone = fields.spawnZone({ source: me.body, record: SKILLS['localized-weather'], x, z });
+  const projectile = fields.spawnProjectile({
+    source: me.body, record: SKILLS['budget-fireball'], x, z, dirX: 1, dirZ: 0,
+  });
+  assertNoticed(sim, {
+    MP: () => { me.body.mp -= 1; },
+    'a status time on a monster': () => { monster.statuses.soaked.time -= 0.1; },
+    'a cooldown': () => { me.cooldowns['pointy-end'] -= 0.1; },
+    "a zone's remaining time": () => { zone.time += 0.1; },
+    "a projectile's position": () => { projectile.x += 0.1; },
+    'a combat target': () => { dummy.hp -= 1; },
+  });
+});
+
+test('the hash notices the state of the other systems', () => {
+  const sim = createSim({ seed: 'det-a' });
+  const { ai, floor, pickups } = sim;
+  const { x, z } = floor.layout.start;
+  const [monster] = floor.enemies.enemies.values();
+  pickups.spawnCoins(x, z, 1);
+  assertNoticed(sim, {
+    'a pickup': () => { pickups.coins[0].age += 0.1; },
+    'the bot': () => { ai.pathIndex += 1; },
+    'a trap': () => { floor.traps.traps[0].phase += 0.1; },
+    'a monster': () => { monster.x += 0.1; },
+    'an interactable': () => { floor.interactables.doors[0].openProgress += 0.1; },
+  });
 });
 
 test('the hash ignores what the HUD, audio and camera write', () => {
