@@ -6,26 +6,30 @@ import { PickupSystem } from '../../src/game/pickups.js';
 
 function makeSystem() {
   const events = new EventBus();
-  const game = { gold: 0, hero: { potions: 0 } };
+  const game = { gold: 0 };
+  const body = { x: 0, z: 0, potions: 0, dead: false };
   const pickups = new PickupSystem({ events, game, seed: 'unit-pickups' });
-  return { events, game, pickups };
+  return { events, game, body, pickups };
 }
 
-function advance(pickups, seconds, hero) {
+function advance({ pickups, body }, seconds, position) {
+  Object.assign(body, position);
+  const contestants = [{ id: 'c1', body }];
   const steps = Math.round(seconds * 60);
-  for (let i = 0; i < steps; i += 1) pickups.update(1 / 60, i / 60, hero);
+  for (let i = 0; i < steps; i += 1) pickups.update(1 / 60, i / 60, contestants);
 }
 
-test('coins scatter, settle, magnetize to a nearby hero, and add gold', () => {
-  const { events, game, pickups } = makeSystem();
+test('coins scatter, settle, magnetize to a nearby contestant, and add gold', () => {
+  const system = makeSystem();
+  const { events, game, pickups } = system;
   const collected = [];
   events.on('coinCollected', (payload) => collected.push(payload));
   const spawned = pickups.spawnCoins(2, 0, 5, { value: 2 });
   assert.equal(spawned.length, 5);
   assert.equal(pickups.coins.length, 5);
 
-  // Hero far away: coins land and stay on the floor.
-  advance(pickups, 2, { x: -8, z: -8 });
+  // Contestant far away: coins land and stay on the floor.
+  advance(system, 2, { x: -8, z: -8 });
   assert.equal(pickups.coins.length, 5);
   assert.equal(game.gold, 0);
   for (const coin of pickups.coins) {
@@ -33,8 +37,8 @@ test('coins scatter, settle, magnetize to a nearby hero, and add gold', () => {
     assert.ok(Math.abs(coin.vx) + Math.abs(coin.vz) < 3);
   }
 
-  // Hero walks close: coins are pulled in and collected.
-  advance(pickups, 2, { x: 2, z: 0 });
+  // Contestant walks close: coins are pulled in and collected.
+  advance(system, 2, { x: 2, z: 0 });
   assert.equal(pickups.coins.length, 0);
   assert.equal(collected.length, 5);
   assert.equal(game.gold, 10);
@@ -43,18 +47,19 @@ test('coins scatter, settle, magnetize to a nearby hero, and add gold', () => {
 });
 
 test('coin and potion capacity caps are enforced', () => {
-  const { pickups, game } = makeSystem();
+  const { pickups, body } = makeSystem();
   const coins = pickups.spawnCoins(0, 0, 80);
   assert.equal(coins.length, 48);
   assert.equal(pickups.coins.length, 48);
 
   for (let i = 0; i < 20; i += 1) pickups.spawnPotion(3 + i, 0);
   assert.equal(pickups.potions.length, 12);
-  assert.equal(game.hero.potions, 0);
+  assert.equal(body.potions, 0);
 });
 
 test('potions magnetize, fill up to the carry cap, and leave extras on the floor', () => {
-  const { events, game, pickups } = makeSystem();
+  const system = makeSystem();
+  const { events, body, pickups } = system;
   const collected = [];
   events.on('potionCollected', (payload) => collected.push(payload));
 
@@ -64,16 +69,16 @@ test('potions magnetize, fill up to the carry cap, and leave extras on the floor
   pickups.spawnPotion(1.4, 0.1);
   assert.equal(pickups.potions.length, 4);
 
-  advance(pickups, 2, { x: 0, z: 0 });
-  assert.equal(game.hero.potions, 3);
+  advance(system, 2, { x: 0, z: 0 });
+  assert.equal(body.potions, 3);
   assert.equal(collected.length, 3);
   assert.equal(pickups.potions.length, 1);
-  assert.equal(game.hero.potions, 3);
+  assert.equal(body.potions, 3);
 
   // After drinking (potions drop below the cap) the last one can be collected.
-  game.hero.potions = 2;
-  advance(pickups, 1.5, { x: 0, z: 0 });
-  assert.equal(game.hero.potions, 3);
+  body.potions = 2;
+  advance(system, 1.5, { x: 0, z: 0 });
+  assert.equal(body.potions, 3);
   assert.equal(pickups.potions.length, 0);
   assert.equal(collected.length, 4);
 });

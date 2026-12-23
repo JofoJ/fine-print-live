@@ -117,16 +117,19 @@ export class InteractableSystem {
     return this.getInfo();
   }
 
-  update(dt, hero, intent = {}, { hasKey = false } = {}) {
+  update(dt, contestants, { hasKey = false } = {}) {
     if (this.fixture) return this.getInfo();
     const step = clampStep(dt);
-    const interactPressed = Boolean(intent?.interactPressed);
+    const living = contestants.filter(({ body }) => !body.dead);
+    const near = (point, radius) => living.some(({ body }) => (
+      Math.hypot(body.x - point.x, body.z - point.z) < radius));
+    const interactingNear = (point, radius) => living.some(({ body, intent }) => (
+      intent.interactPressed && Math.hypot(body.x - point.x, body.z - point.z) < radius));
 
     for (const door of this.doors) {
       if (door.state === 'closed' || door.state === 'locked') {
-        const distance = Math.hypot(hero.x - door.x, hero.z - door.z);
-        const interact = interactPressed && distance < 2.2;
-        const proximity = distance < (door.locked ? 1.5 : 1.35);
+        const interact = interactingNear(door, 2.2);
+        const proximity = near(door, door.locked ? 1.5 : 1.35);
         if (interact || proximity) {
           if (door.locked) {
             if (hasKey) {
@@ -153,8 +156,7 @@ export class InteractableSystem {
 
     for (const chest of this.chests) {
       if (!chest.opened) {
-        const distance = Math.hypot(hero.x - chest.x, hero.z - chest.z);
-        if (interactPressed && distance < 1.7) {
+        if (interactingNear(chest, 1.7)) {
           chest.opened = true;
           chest.state = 'opening';
           this.#removeBlocker(chest);
@@ -167,7 +169,7 @@ export class InteractableSystem {
     }
 
     if (this.stairs) {
-      const inside = Math.hypot(hero.x - this.stairs.x, hero.z - this.stairs.z) < this.stairs.radius;
+      const inside = near(this.stairs, this.stairs.radius);
       if (inside && !this.stairs.inside) {
         this.stairs.inside = true;
         this.stairs.triggeredCount += 1;

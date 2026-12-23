@@ -2,6 +2,7 @@
 // Pure simulation state so tests can advance it with fixed steps.
 
 import { RNG } from '../core/rng.js';
+import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
 
@@ -187,11 +188,10 @@ export class PickupSystem {
     potion.z += potion.vz * step;
   }
 
-  update(dt, time, hero) {
+  /** Each pickup goes to the nearest living contestant that can take it. */
+  update(dt, time, contestants) {
     const step = clampStep(dt);
     if (step <= 0) return this.getInfo();
-    const hx = Number.isFinite(hero?.x) ? hero.x : 0;
-    const hz = Number.isFinite(hero?.z) ? hero.z : 0;
 
     // ---- Coins -------------------------------------------------------------
     for (let i = this.coins.length - 1; i >= 0; i -= 1) {
@@ -199,9 +199,10 @@ export class PickupSystem {
       coin.spin += coin.spinSpeed * step;
       this.#moveCoin(coin, step);
 
-      const dx = hx - coin.x;
-      const dz = hz - coin.z;
-      const distance = Math.hypot(dx, dz);
+      const taker = pickTarget(coin, contestants);
+      const dx = taker ? taker.x - coin.x : 0;
+      const dz = taker ? taker.z - coin.z : 0;
+      const distance = taker ? Math.hypot(dx, dz) : Infinity;
       if (coin.age > 0.2 && distance < this.magnetRadius) {
         coin.magnet = true;
         const speed = 5.5 + (1 - Math.min(1, distance / this.magnetRadius)) * 12;
@@ -213,8 +214,7 @@ export class PickupSystem {
         coin.y += (0.62 - coin.y) * Math.min(1, step * 14);
       }
 
-      const afterDistance = Math.hypot(hx - coin.x, hz - coin.z);
-      if (afterDistance < 0.5) {
+      if (taker && Math.hypot(taker.x - coin.x, taker.z - coin.z) < 0.5) {
         this.coins.splice(i, 1);
         this.coinsCollected += 1;
         this.goldCollected += coin.value;
@@ -235,9 +235,8 @@ export class PickupSystem {
     if (this.key) {
       this.key.age += step;
       this.key.spin += step * 3.2;
-      const dx = hx - this.key.x;
-      const dz = hz - this.key.z;
-      if (Math.hypot(dx, dz) < 1.15) {
+      const taker = pickTarget(this.key, contestants);
+      if (taker && Math.hypot(taker.x - this.key.x, taker.z - this.key.z) < 1.15) {
         const collected = this.key;
         this.key = null;
         this.keysCollected += 1;
@@ -247,15 +246,16 @@ export class PickupSystem {
     }
 
     // ---- Potions -----------------------------------------------------------
+    const hasRoom = ({ body }) => body.potions < this.maxPotions;
     for (let i = this.potions.length - 1; i >= 0; i -= 1) {
       const potion = this.potions[i];
       this.#movePotion(potion, step);
 
-      const dx = hx - potion.x;
-      const dz = hz - potion.z;
-      const distance = Math.hypot(dx, dz);
-      const hasRoom = !this.game || this.game.hero.potions < this.maxPotions;
-      if (potion.age > 0.25 && distance < this.potionMagnetRadius && hasRoom) {
+      const taker = pickTarget(potion, contestants.filter(hasRoom));
+      const dx = taker ? taker.x - potion.x : 0;
+      const dz = taker ? taker.z - potion.z : 0;
+      const distance = taker ? Math.hypot(dx, dz) : Infinity;
+      if (potion.age > 0.25 && distance < this.potionMagnetRadius) {
         potion.magnet = true;
         const speed = 4.5 + (1 - Math.min(1, distance / this.potionMagnetRadius)) * 9;
         const travel = Math.min(distance, speed * step);
@@ -266,16 +266,15 @@ export class PickupSystem {
         potion.y += (0.6 - potion.y) * Math.min(1, step * 12);
       }
 
-      const afterDistance = Math.hypot(hx - potion.x, hz - potion.z);
-      if (afterDistance < 0.55 && hasRoom) {
+      if (taker && Math.hypot(taker.x - potion.x, taker.z - potion.z) < 0.55) {
         this.potions.splice(i, 1);
         this.potionsCollected += 1;
-        if (this.game) this.game.hero.potions = Math.min(this.maxPotions, this.game.hero.potions + 1);
+        taker.potions += 1;
         this.events?.emit('potionCollected', {
           id: potion.id,
           x: potion.x,
           z: potion.z,
-          potions: this.game ? this.game.hero.potions : 1,
+          potions: taker.potions,
         });
         continue;
       }

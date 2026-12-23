@@ -7,17 +7,20 @@ import { PickupSystem } from '../../src/game/pickups.js';
 
 function makeHarness(seed = 'loot-unit') {
   const events = new EventBus();
-  const game = { gold: 0, hero: { potions: 0 } };
+  const game = { gold: 0 };
+  const body = { x: 0, z: 0, potions: 0, dead: false };
   const pickups = new PickupSystem({ events, game, seed: `${seed}-pickups` });
   const loot = new LootSystem({ events, pickups, seed });
-  return { events, game, pickups, loot };
+  return { events, game, body, pickups, loot };
 }
 
-function advance(pickups, seconds, hero) {
-  for (let i = 0; i < Math.round(seconds * 60); i += 1) pickups.update(1 / 60, i / 60, hero);
+function advance({ pickups, body }, seconds, position) {
+  Object.assign(body, position);
+  const contestants = [{ id: 'c1', body }];
+  for (let i = 0; i < Math.round(seconds * 60); i += 1) pickups.update(1 / 60, i / 60, contestants);
 }
 
-test('a chest bursts 9-14 coins and one potion, all collectible by a nearby hero', () => {
+test('a chest bursts 9-14 coins and one potion, all collectible by a nearby contestant', () => {
   const h = makeHarness('chest');
   h.events.emit('chestOpened', { chestId: 3, roomId: 1, x: 2, z: 2 });
   assert.ok(h.pickups.coinCount >= 9 && h.pickups.coinCount <= 14);
@@ -26,10 +29,10 @@ test('a chest bursts 9-14 coins and one potion, all collectible by a nearby hero
   assert.equal(h.loot.eventCounts.chestCoins, h.pickups.coinCount);
   assert.equal(h.loot.eventCounts.potionsDropped, 1);
 
-  advance(h.pickups, 2.5, { x: 2, z: 2 });
+  advance(h, 2.5, { x: 2, z: 2 });
   assert.ok(h.game.gold >= 9 && h.game.gold <= 14);
   assert.equal(h.pickups.coinCount, 0);
-  assert.equal(h.game.hero.potions, 1);
+  assert.equal(h.body.potions, 1);
   assert.equal(h.pickups.potionCount, 0);
 
   // Same seed gives the same chest payload.

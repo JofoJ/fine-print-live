@@ -1,12 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/game/input.js';
 
 function makeInput({ bot = false } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
+  const { intent } = game.addContestant(createContestant({ id: 'c1', body: {} }));
+  game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
     game, windowTarget, navigatorTarget: {}, botEnabled: () => bot,
@@ -16,15 +19,15 @@ function makeInput({ bot = false } = {}) {
   const idle = (seconds) => {
     for (let i = 0; i < seconds * 60; i += 1) input.update(1 / 60);
   };
-  return { game, input, press, release, idle };
+  return { game, intent, input, press, release, idle };
 }
 
 test('with the bot off the first key acts and control never goes back', () => {
-  const { game, input, press, release, idle } = makeInput();
+  const { game, intent, input, press, release, idle } = makeInput();
   assert.equal(game.mode, 'player');
   press('KeyD');
   input.update(1 / 60);
-  assert.ok(Math.hypot(game.intent.moveX, game.intent.moveZ) > 0.9);
+  assert.ok(Math.hypot(intent.moveX, intent.moveZ) > 0.9);
   assert.equal(input.handoverCount, 0);
 
   release('KeyD');

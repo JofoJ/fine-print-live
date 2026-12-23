@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { AIController, AI_CONFIG } from '../../src/game/ai.js';
+import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
 
@@ -9,9 +10,6 @@ function makeFixture({ blocked = true } = {}) {
   const seed = 'ai-unit';
   const game = new Game({ seed });
   game.mode = 'attract';
-  game.hero.hp = 4;
-  game.hero.maxHp = 4;
-  game.hero.potions = 0;
   game.gold = 0;
   game.hasKey = false;
   const dungeon = generateDungeon({ seed });
@@ -30,7 +28,7 @@ function makeFixture({ blocked = true } = {}) {
     hp: 5,
     maxHp: 5,
   };
-  const hero = {
+  const body = {
     x: start.cx,
     z: start.cz,
     facing: 0,
@@ -41,6 +39,8 @@ function makeFixture({ blocked = true } = {}) {
     action: 'idle',
     potions: 0,
   };
+  const { intent } = game.addContestant(createContestant({ id: 'c1', body }));
+  game.localId = 'c1';
   const floor = {
     fixture: false,
     dungeon,
@@ -56,22 +56,21 @@ function makeFixture({ blocked = true } = {}) {
   const pickups = { getInfo: () => ({ key: null, potions: [], coins: [] }) };
   const ai = new AIController({
     game,
-    hero,
     getFloor: () => floor,
     pickups,
     enabled: () => true,
     seed,
   });
-  return { game, hero, floor, enemy, ai, dungeon, keyRoom };
+  return { game, body, intent, floor, enemy, ai, dungeon, keyRoom };
 }
 
 test('AI writes Intent only and keeps a stable goal between progress events', () => {
-  const { game, hero, ai, dungeon, keyRoom } = makeFixture();
+  const { game, body, intent, ai, dungeon, keyRoom } = makeFixture();
   const start = dungeon.rooms[dungeon.startRoomId];
-  const before = { x: hero.x, z: hero.z };
+  const before = { x: body.x, z: body.z };
   for (let i = 0; i < 60; i += 1) ai.update(1 / 60, i / 60);
-  assert.equal(hero.x, before.x);
-  assert.equal(hero.z, before.z);
+  assert.equal(body.x, before.x);
+  assert.equal(body.z, before.z);
   assert.equal(ai.goal, 'clear');
   assert.equal(ai.getInfo().goalReason, 'key-guardian');
   assert.equal(ai.getInfo().goalSwitches, 0);
@@ -81,14 +80,14 @@ test('AI writes Intent only and keeps a stable goal between progress events', ()
   assert.equal(ai.getInfo().target.enemyId, 1);
   assert.ok(ai.getInfo().target.x === keyRoom.cx);
   assert.equal(game.goal, 'clear');
-  assert.ok(Number.isFinite(game.intent.moveX));
-  assert.ok(Number.isFinite(game.intent.moveZ));
+  assert.ok(Number.isFinite(intent.moveX));
+  assert.ok(Number.isFinite(intent.moveZ));
 });
 
 test('watchdog fires after six seconds of blocked progress, blacklists the target, and picks a new goal', () => {
-  const { game, hero, ai } = makeFixture({ blocked: true });
-  const startX = hero.x;
-  const startZ = hero.z;
+  const { game, body, ai } = makeFixture({ blocked: true });
+  const startX = body.x;
+  const startZ = body.z;
   const steps = Math.ceil((AI_CONFIG.watchdogSeconds + 0.1) * 60);
   let goalBefore = null;
   for (let i = 0; i < steps; i += 1) {
@@ -103,8 +102,8 @@ test('watchdog fires after six seconds of blocked progress, blacklists the targe
   assert.ok(ai.progressAge < 0.2, 'progress timer resets after watchdog');
   const blacklist = ai.getInfo().blacklist.map((entry) => entry.key);
   assert.ok(blacklist.includes('enemy:1'));
-  assert.equal(hero.x, startX);
-  assert.equal(hero.z, startZ);
+  assert.equal(body.x, startX);
+  assert.equal(body.z, startZ);
 
   // After the blacklist window expires the AI can re-engage the blocked goal.
   for (let i = 0; i < 60 * 4.4; i += 1) ai.update(1 / 60, (steps + i) / 60);
@@ -123,19 +122,19 @@ test('progress events reset the watchdog timer', () => {
 });
 
 test('the bot heads for the stairs with the key and is done once it stands on them', () => {
-  const { game, floor, hero, ai } = makeFixture({ blocked: false });
+  const { game, floor, body, intent, ai } = makeFixture({ blocked: false });
   floor.enemies.enemies.clear();
   game.hasKey = true;
-  const stairs = { x: hero.x + 3, z: hero.z, inside: false };
+  const stairs = { x: body.x + 3, z: body.z, inside: false };
   floor.interactables.stairs = stairs;
   ai.update(1 / 60, 0);
   assert.equal(game.goal, 'exit');
-  assert.ok(game.intent.moveX > 0);
+  assert.ok(intent.moveX > 0);
 
-  hero.x = stairs.x;
+  body.x = stairs.x;
   stairs.inside = true;
   for (let i = 1; i < (AI_CONFIG.watchdogSeconds + 1) * 60; i += 1) ai.update(1 / 60, i / 60);
   assert.equal(game.goal, 'done');
-  assert.equal(game.intent.moveX, 0);
+  assert.equal(intent.moveX, 0);
   assert.equal(ai.watchdogTriggers, 0);
 });

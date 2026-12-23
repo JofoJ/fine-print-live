@@ -47,14 +47,14 @@ export class BeatTracker {
 
   #subscribe() {
     this.#on('hit', (payload) => {
-      if (payload?.source !== 'hero') return;
+      if (payload?.source !== 'contestant') return;
       this.#record('fight');
       if ((payload.comboStep ?? 0) >= 1) this.#record('combo');
     });
     this.#on('swingHit', (payload) => {
       if (payload?.hits > 0) this.#record('fight');
     });
-    this.#on('heroHit', () => this.#record('damage'));
+    this.#on('contestantHit', () => this.#record('damage'));
     this.#on('kill', (payload) => {
       if (payload?.kind !== 'dummy') this.#record('kill');
     });
@@ -76,7 +76,7 @@ export class BeatTracker {
     this.#on('chestOpened', () => this.#record('chest'));
     this.#on('doorUnlocked', () => this.#record('unlock'));
     this.#on('bossPhase', () => this.#record('boss'));
-    this.#on('heroDied', () => this.#record('death'));
+    this.#on('contestantDied', () => this.#record('death'));
     this.#on('runStarted', () => {
       this.runs += 1;
       this.game.beats = {};

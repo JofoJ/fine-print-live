@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clearIntent, normalizeMove } from './core/intent.js';
-import { createAccumulator } from './core/loop.js';
+import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AIController } from './game/ai.js';
 import { installBeatTracker } from './game/beats.js';
@@ -9,7 +9,8 @@ import { InputController } from './game/input.js';
 import { CombatSystem } from './game/combat.js';
 import { EnemySystem } from './game/enemies.js';
 import { Game } from './game/game.js';
-import { COMBO_STEPS, DODGE, HURT, POTION, HeroController } from './game/heroController.js';
+import { COMBO_STEPS, DODGE, HURT, POTION, ContestantBody } from './game/contestantBody.js';
+import { createContestant } from './game/contestants.js';
 import { InteractableSystem } from './game/interactables.js';
 import { LootSystem } from './game/loot.js';
 import { PickupSystem } from './game/pickups.js';
@@ -74,15 +75,12 @@ lighting.attachTorchTo(heroRig.getTorchAnchor());
 const collision = new CollisionWorld();
 const combat = new CombatSystem({ events: game.events, game, collision });
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
-const heroController = new HeroController({
-  rig: heroRig,
-  collision,
-  combat,
-  events: game.events,
-  x: 0,
-  z: 0,
-  facing: heroRig.facing,
-});
+const LOCAL_ID = 'c1';
+game.addContestant(createContestant({
+  id: LOCAL_ID,
+  body: new ContestantBody({ id: LOCAL_ID, collision, combat, events: game.events }),
+}));
+game.localId = LOCAL_ID;
 
 const pickups = new PickupSystem({
   events: game.events,
@@ -100,11 +98,12 @@ const vfx = new VfxSystem({
   textures: textureLibrary.textures,
   combat,
   pickups,
-  heroController,
+  game,
   events: game.events,
   seed: deriveSeed(game.runSeed, 'vfx'),
 });
 const enemyView = new EnemyView({
+  game,
   enemies: null,
   combat,
   materials,
@@ -148,7 +147,6 @@ const startingMode = () => (aiEnabled ? 'attract' : 'player');
 game.mode = startingMode();
 const ai = new AIController({
   game,
-  hero: heroController,
   getFloor: () => floor,
   pickups,
   collision,
@@ -164,18 +162,23 @@ soundHintButton?.addEventListener('click', () => {
   if (game.mode === 'attract' && game.gameState === 'playing') input.takeOver('sound-hint');
 });
 
-function syncGameHero() {
-  game.hero.x = heroController.x;
-  game.hero.z = heroController.z;
-  game.hero.vx = heroController.vx;
-  game.hero.vz = heroController.vz;
-  game.hero.facing = heroController.facing;
-  game.hero.action = heroController.action;
-  game.hero.hp = heroController.hp;
-  game.hero.maxHp = heroController.maxHp;
-  game.hero.torchTier = heroController.torchTier;
-  game.hero.torchRadius = heroController.getTorchRecoilRadius();
-  game.hero.dead = heroController.dead;
+/** Draw the local contestant's model where and how its body stands. */
+let shownPose = null;
+function poseHeroRig(dt, time) {
+  const { body } = game.local();
+  heroRig.group.position.set(body.x, 0, body.z);
+  heroRig.update(dt, time, body.pose);
+  shownPose = body.pose;
+}
+
+/** Put the local contestant somewhere at once, with its model, camera and lights. */
+function placeLocalContestant(x, z, facing, { snapCutaway = true } = {}) {
+  const { body } = game.local();
+  body.setPosition(x, z, facing);
+  poseHeroRig(0, 0);
+  cameraFollow.snapTo(body.x, body.z);
+  updateActiveLighting();
+  floor?.cutaway?.update(body.x, body.z, 0, { snap: snapCutaway });
 }
 
 function clearFloorObjects() {
@@ -196,17 +199,22 @@ function clearFloorObjects() {
   floor = null;
 }
 
-function resetHeroForFloor(start) {
-  heroController.dead = false;
-  heroController.hp = heroController.maxHp;
-  heroController.potions = game.hero.potions;
-  heroController.drink = null;
-  heroController.hurtInvuln = 0;
-  heroController.flinchTime = 0;
-  clearIntent(game.intent);
-  heroController.setPosition(start.x, start.z, heroRig.facing);
-  cameraFollow.snapTo(heroController.x, heroController.z);
-  syncGameHero();
+function resetContestantsForFloor(start) {
+  for (const { body, intent } of game.contestants) {
+    body.dead = false;
+    body.hp = body.maxHp;
+    clearIntent(intent);
+    body.setPosition(start.x, start.z, body.facing);
+  }
+  const { body } = game.local();
+  poseHeroRig(0, 0);
+  cameraFollow.snapTo(body.x, body.z);
+}
+
+function bindTorchSweeps(enemies) {
+  for (const { body } of game.contestants) {
+    body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
+  }
 }
 
 function buildNavGridForDungeon(dungeon, bounds) {
@@ -259,11 +267,11 @@ function loadFixtureFloor() {
   const interactables = new InteractableSystem({ dungeon: null, collision, events: game.events, plans: null });
   interactableView = new InteractableView({ system: interactables, materials, scene: pipeline.scene });
   const enemies = new EnemySystem({
-    collision, navGrid, combat, heroController, events: game.events, game, dungeon: null, plans: null,
+    collision, navGrid, combat, contestants: game.contestants, events: game.events, game, dungeon: null, plans: null,
   });
-  heroController.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
+  bindTorchSweeps(enemies);
   enemyView.enemies = enemies;
-  const traps = new TrapSystem({ dungeon: null, plans: null, navGrid, combat, heroController, events: game.events, game });
+  const traps = new TrapSystem({ dungeon: null, plans: null, navGrid, combat, contestants: game.contestants, events: game.events, game });
 
   floor = {
     fixture: true,
@@ -293,7 +301,7 @@ function loadFixtureFloor() {
   game.hasKey = false;
   game.boss = null;
   cameraFollow.setBounds(cameraBounds);
-  resetHeroForFloor(layout.start);
+  resetContestantsForFloor(layout.start);
   floor.lastActiveRoomKey = 'test-room';
   game.events.emit('floorChanged', { fixture: true });
 }
@@ -327,7 +335,7 @@ function loadDungeonFloor() {
     collision,
     navGrid,
     combat,
-    heroController,
+    contestants: game.contestants,
     events: game.events,
     game,
     dungeon,
@@ -336,14 +344,14 @@ function loadDungeonFloor() {
   });
   enemies.populateFloor();
   enemyView.enemies = enemies;
-  heroController.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
+  bindTorchSweeps(enemies);
 
   const traps = new TrapSystem({
     dungeon,
     plans: layout.plans,
     navGrid,
     combat,
-    heroController,
+    contestants: game.contestants,
     events: game.events,
     game,
     seed: deriveSeed(game.runSeed, 'traps'),
@@ -381,7 +389,7 @@ function loadDungeonFloor() {
 
   const { start } = layout;
   cameraFollow.setBounds(built.cameraBounds);
-  resetHeroForFloor(start);
+  resetContestantsForFloor(start);
   built.cutaway.update(start.x, start.z, 0, { snap: true });
   const active = activeRoomsAt(dungeon, start.x, start.z);
   lighting.setActiveRooms(active);
@@ -398,8 +406,6 @@ function startNewRun() {
   game.gold = 0;
   game.hasKey = false;
   game.boss = null;
-  game.hero.potions = 0;
-  game.hero.dead = false;
   game.deathCard = null;
   game.gameState = 'playing';
   game.mode = startingMode();
@@ -407,8 +413,11 @@ function startNewRun() {
   game.hitPause = 0;
   heroDemo.override = false;
   heroDemo.action = 'idle';
-  clearIntent(game.intent);
-  heroController.setTorchTier(0);
+  for (const { body, intent } of game.contestants) {
+    clearIntent(intent);
+    body.potions = 0;
+    body.setTorchTier(0);
+  }
   lighting.setTorchPower(0);
   pickups.clear();
   vfx.resetFloor();
@@ -420,13 +429,13 @@ function startNewRun() {
   combat.lastHit = null;
   if (fixtureMode) loadFixtureFloor();
   else loadDungeonFloor();
-  syncGameHero();
   game.events.emit('runStarted', { seed: game.runSeed });
 }
 
 function updateActiveLighting(force = false) {
   if (!floor) return;
-  const ids = floor.activeRoomIdsFor(heroController.x, heroController.z);
+  const { body } = game.local();
+  const ids = floor.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
   if (force || key !== floor.lastActiveRoomKey) {
     floor.lastActiveRoomKey = key;
@@ -447,14 +456,14 @@ game.events.on('chestOpened', ({ chestId }) => {
 game.events.on('keyDropped', ({ x, z }) => {
   if (floor && !game.hasKey && !pickups.key) pickups.spawnKey(x, z);
 });
-game.events.on('heroDied', () => {
-  if (game.gameState !== 'playing') return;
+game.events.on('contestantDied', () => {
+  if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
   game.gameState = 'deathCard';
   game.mode = startingMode();
   game.controlIdleSeconds = 0;
   game.deathCard = { slain: game.slain, timeLeft: 4.0, total: 4.0 };
   heroDemo.override = false;
-  clearIntent(game.intent);
+  for (const { intent } of game.contestants) clearIntent(intent);
 });
 
 // ---- Persistent fixed-step systems ----------------------------------------
@@ -469,26 +478,14 @@ game.addSystem((dt, time) => {
 });
 
 game.addSystem((dt, time) => {
-  if (game.gameState !== 'playing') {
-    game.intent.attackPressed = false;
-    game.intent.dodgePressed = false;
-    game.intent.potionPressed = false;
-    game.intent.interactPressed = false;
-    return;
+  const playing = game.gameState === 'playing';
+  for (const { body, intent } of game.contestants) {
+    if (playing && !heroDemo.override) body.update(dt, time, intent);
+    intent.attackPressed = false;
+    intent.dodgePressed = false;
+    intent.potionPressed = false;
+    if (!playing) intent.interactPressed = false;
   }
-  if (heroDemo.override) {
-    game.intent.attackPressed = false;
-    game.intent.dodgePressed = false;
-    game.intent.potionPressed = false;
-    return;
-  }
-  heroController.potions = game.hero.potions;
-  heroController.update(dt, time, game.intent);
-  game.hero.potions = heroController.potions;
-  syncGameHero();
-  game.intent.attackPressed = false;
-  game.intent.dodgePressed = false;
-  game.intent.potionPressed = false;
 });
 
 game.addSystem((dt, time) => {
@@ -512,7 +509,8 @@ game.addSystem(() => {
   }
   game.enemiesAlive = alive;
   if (floor.dungeon) {
-    const room = roomAtWorld(floor.dungeon, heroController.x, heroController.z);
+    const { body } = game.local();
+    const room = roomAtWorld(floor.dungeon, body.x, body.z);
     game.currentRoom = room ? room.id : null;
     game.clearedRooms = floor.dungeon.rooms
       .filter((roomEntry) => !aliveByRoom.has(roomEntry.id))
@@ -526,33 +524,27 @@ game.addSystem(() => {
 game.addSystem((dt, time) => {
   if (!floor || game.gameState !== 'playing') return;
   floor.traps.update(dt, time);
-  syncGameHero();
 });
 
 game.addSystem((dt, time) => {
-  pickups.update(dt, time, { x: heroController.x, z: heroController.z });
+  pickups.update(dt, time, game.contestants);
 });
 
 game.addSystem((dt, time) => {
-  vfx.update(dt, time, heroController);
+  vfx.update(dt, time);
 });
 
 game.addSystem((dt) => {
   if (!floor || game.gameState !== 'playing') return;
-  floor.interactables.update(
-    dt,
-    { x: heroController.x, z: heroController.z },
-    game.intent,
-    { hasKey: game.hasKey },
-  );
-  game.intent.interactPressed = false;
+  floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
+  for (const { intent } of game.contestants) intent.interactPressed = false;
 
   // Standing on the stairs ends the floor after a short, readable beat.
-  if (floor.interactables.stairs?.inside && !heroController.dead) {
+  if (floor.interactables.stairs?.inside) {
     floor.stairsHold += dt;
     if (floor.stairsHold >= 0.5) {
       game.gameState = 'results';
-      clearIntent(game.intent);
+      for (const { intent } of game.contestants) clearIntent(intent);
       game.events.emit('floorCleared', { floorSeed: game.floorSeed, gold: game.gold, slain: game.slain });
     }
   } else {
@@ -566,6 +558,14 @@ game.addSystem((dt) => {
   if (game.deathCard.timeLeft <= 0) startNewRun();
 });
 
+// The rules never touch the model; it follows the body once each tick is done.
+// A pose that has not changed means the body was not stepped (dead, or the
+// floor is over), so the model holds still too.
+game.events.on('tick', ({ time, paused }) => {
+  if (paused || heroDemo.override || game.local().body.pose === shownPose) return;
+  poseHeroRig(FIXED_STEP, time);
+});
+
 // ---- Telemetry -------------------------------------------------------------
 function projectPoint(x, y, z) {
   pipeline.camera.updateMatrixWorld();
@@ -574,7 +574,7 @@ function projectPoint(x, y, z) {
 }
 
 function heroScreenInfo() {
-  const { x, z } = heroRig.group.position;
+  const { x, z } = game.local().body;
   const base = projectPoint(x, 0, z);
   const top = projectPoint(x, heroRig.height, z);
   const center = projectPoint(x, heroRig.height * 0.5, z);
@@ -661,8 +661,9 @@ function worldTelemetry() {
       cutaway: null,
     };
   }
-  const currentRoom = roomAtWorld(floor.dungeon, heroController.x, heroController.z);
-  const currentCorridor = corridorAtWorld(floor.dungeon, heroController.x, heroController.z);
+  const { body } = game.local();
+  const currentRoom = roomAtWorld(floor.dungeon, body.x, body.z);
+  const currentCorridor = corridorAtWorld(floor.dungeon, body.x, body.z);
   return {
     fixture: false,
     floorSeed: game.floorSeed,
@@ -700,8 +701,8 @@ game.setTelemetryProvider(() => ({
   lighting: lighting.getInfo(),
   hero: heroTelemetry(),
   camera: cameraTelemetry(),
-  movement: heroController.getInfo(),
-  intent: { ...game.intent },
+  movement: game.local().body.getInfo(),
+  intent: { ...game.local().intent },
   navigation: floor ? floor.navGrid.getInfo() : null,
   world: worldTelemetry(),
   interactables: floor ? floor.interactables.getInfo() : null,
@@ -732,16 +733,17 @@ game.setTelemetryProvider(() => ({
     torchRecoil: {
       baseRadius: 1.55,
       perTier: 0.35,
-      currentRadius: Number(heroController.getTorchRecoilRadius().toFixed(4)),
-      tier: heroController.torchTier,
+      currentRadius: Number(game.local().body.getTorchRecoilRadius().toFixed(4)),
+      tier: game.local().body.torchTier,
     },
   },
 }));
 
 // ---- Test / command API ----------------------------------------------------
 function clearIntentMovement() {
-  game.intent.moveX = 0;
-  game.intent.moveZ = 0;
+  const { intent } = game.local();
+  intent.moveX = 0;
+  intent.moveZ = 0;
 }
 
 game.registerAction('move', ({ x = 0, z = 0 } = {}) => {
@@ -750,8 +752,9 @@ game.registerAction('move', ({ x = 0, z = 0 } = {}) => {
   if (!Number.isFinite(mx) || !Number.isFinite(mz)) throw new TypeError('move requires finite x and z');
   const move = normalizeMove(mx, mz);
   heroDemo.override = false;
-  game.intent.moveX = move.x;
-  game.intent.moveZ = move.z;
+  const { intent } = game.local();
+  intent.moveX = move.x;
+  intent.moveZ = move.z;
   return { moveX: move.x, moveZ: move.z };
 });
 game.registerAction('releaseMove', () => {
@@ -759,22 +762,22 @@ game.registerAction('releaseMove', () => {
   return { moveX: 0, moveZ: 0 };
 });
 game.registerAction('interact', () => {
-  game.intent.interactPressed = true;
+  game.local().intent.interactPressed = true;
   return { interactPressed: true };
 });
 game.registerAction('attack', () => {
   heroDemo.override = false;
-  game.intent.attackPressed = true;
+  game.local().intent.attackPressed = true;
   return { attackPressed: true };
 });
 game.registerAction('dodge', () => {
   heroDemo.override = false;
-  game.intent.dodgePressed = true;
+  game.local().intent.dodgePressed = true;
   return { dodgePressed: true };
 });
 game.registerAction('potion', () => {
   heroDemo.override = false;
-  game.intent.potionPressed = true;
+  game.local().intent.potionPressed = true;
   return { potionPressed: true };
 });
 game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
@@ -789,29 +792,23 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
   heroDemo.override = false;
   heroDemo.action = 'idle';
   clearIntentMovement();
-  const nextFacing = Number.isFinite(Number(facing)) ? Number(facing) : heroController.facing;
-  const info = heroController.setPosition(px, pz, nextFacing);
-  cameraFollow.snapTo(heroController.x, heroController.z);
-  syncGameHero();
-  updateActiveLighting();
-  if (floor.cutaway) floor.cutaway.update(heroController.x, heroController.z, 0, { snap: snapCutaway !== false });
-  return info;
+  const { body } = game.local();
+  const nextFacing = Number.isFinite(Number(facing)) ? Number(facing) : body.facing;
+  placeLocalContestant(px, pz, nextFacing, { snapCutaway: snapCutaway !== false });
+  return body.getInfo();
 });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
   const tz = Number(z);
   if (!Number.isFinite(tx) || !Number.isFinite(tz)) throw new TypeError('testMoveTorch requires finite x and z');
   const current = lighting.getTorchPosition();
-  const nextX = heroController.x + (tx - current.x);
-  const nextZ = heroController.z + (tz - current.z);
+  const { body } = game.local();
+  const nextX = body.x + (tx - current.x);
+  const nextZ = body.z + (tz - current.z);
   heroDemo.override = false;
   heroDemo.action = 'idle';
   clearIntentMovement();
-  heroController.setPosition(nextX, nextZ, heroController.facing);
-  cameraFollow.snapTo(heroController.x, heroController.z);
-  syncGameHero();
-  updateActiveLighting();
-  if (floor.cutaway) floor.cutaway.update(heroController.x, heroController.z, 0, { snap: true });
+  placeLocalContestant(nextX, nextZ, body.facing);
   return lighting.getTorchPosition();
 });
 game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true, allowHazards = false } = {}) => {
@@ -918,8 +915,7 @@ game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
   game.mode = startingMode();
   if (!aiEnabled) {
     game.goal = 'idle';
-    game.intent.moveX = 0;
-    game.intent.moveZ = 0;
+    clearIntentMovement();
   }
   return { enabled: aiEnabled };
 });
@@ -932,23 +928,17 @@ game.registerAction('testSetHeroAnim', ({
   if (!allowed.includes(action)) throw new RangeError(`unknown hero animation: ${action}`);
   if (Number.isFinite(Number(facing))) heroDemo.facing = Number(facing);
 
+  const { body } = game.local();
   if (action === 'auto') {
     heroDemo.override = false;
     heroDemo.action = 'idle';
-    heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
-    cameraFollow.snapTo(heroController.x, heroController.z);
-    syncGameHero();
-    updateActiveLighting();
-    if (floor.cutaway) floor.cutaway.update(heroRig.group.position.x, heroRig.group.position.z, 0, { snap: true });
+    placeLocalContestant(body.x, body.z, heroDemo.facing);
     return { action: 'auto', speed: 0, facing: heroDemo.facing, moveX: 0, moveZ: 0 };
   }
 
-  if (Number.isFinite(Number(x))) heroRig.group.position.x = Number(x);
-  if (Number.isFinite(Number(z))) heroRig.group.position.z = Number(z);
-  heroController.setPosition(heroRig.group.position.x, heroRig.group.position.z, heroDemo.facing);
-  syncGameHero();
-  updateActiveLighting();
-  if (floor.cutaway) floor.cutaway.update(heroRig.group.position.x, heroRig.group.position.z, 0, { snap: true });
+  const nextX = Number.isFinite(Number(x)) ? Number(x) : body.x;
+  const nextZ = Number.isFinite(Number(z)) ? Number(z) : body.z;
+  placeLocalContestant(nextX, nextZ, heroDemo.facing);
   heroDemo.override = true;
   heroDemo.action = action;
   heroDemo.speed = action === 'walk' ? clamp(Number(speed) || 0, 0, 1) : 0;
@@ -963,18 +953,18 @@ game.registerAction('testClearDummies', () => {
   return { targetCount: combat.targets.size };
 });
 game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
-  const applied = heroController.takeDamage(
+  const { body } = game.local();
+  const applied = body.takeDamage(
     Number(amount),
-    Number.isFinite(Number(fromX)) ? Number(fromX) : heroController.x,
-    Number.isFinite(Number(fromZ)) ? Number(fromZ) : heroController.z - 1,
+    Number.isFinite(Number(fromX)) ? Number(fromX) : body.x,
+    Number.isFinite(Number(fromZ)) ? Number(fromZ) : body.z - 1,
   );
-  syncGameHero();
   return {
     applied,
-    hp: heroController.hp,
-    maxHp: heroController.maxHp,
-    dead: heroController.dead,
-    invulnerable: heroController.isInvulnerable(),
+    hp: body.hp,
+    maxHp: body.maxHp,
+    dead: body.dead,
+    invulnerable: body.isInvulnerable(),
   };
 });
 game.registerAction('testSetTrapsEnabled', ({ enabled = true } = {}) => {
@@ -982,19 +972,19 @@ game.registerAction('testSetTrapsEnabled', ({ enabled = true } = {}) => {
   return { enabled: floor.traps.enabled };
 });
 game.registerAction('testSetHeroHp', ({ hp = 1 } = {}) => {
-  const value = Math.max(0, Math.min(heroController.maxHp, Number(hp)));
+  const { body } = game.local();
+  const value = Math.max(0, Math.min(body.maxHp, Number(hp)));
   if (!Number.isFinite(value)) throw new TypeError('hp must be finite');
-  heroController.hp = value;
-  heroController.dead = value <= 0;
+  body.hp = value;
+  body.dead = value <= 0;
   if (value > 0) {
-    heroController.action = 'idle';
-    heroController.flinchTime = 0;
-    heroController.hurtInvuln = 0;
+    body.action = 'idle';
+    body.flinchTime = 0;
+    body.hurtInvuln = 0;
   } else {
-    heroController.action = 'dead';
+    body.action = 'dead';
   }
-  syncGameHero();
-  return { hp: heroController.hp, dead: heroController.dead };
+  return { hp: body.hp, dead: body.dead };
 });
 game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   const value = Number(gold);
@@ -1008,7 +998,7 @@ game.registerAction('testClearPickups', () => {
   pickups.clear();
   return pickups.getInfo();
 });
-game.registerAction('testSpawnDebris', ({ kind = 'bone', x = heroController.x, z = heroController.z, count = 6 } = {}) => {
+game.registerAction('testSpawnDebris', ({ kind = 'bone', x = game.local().body.x, z = game.local().body.z, count = 6 } = {}) => {
   vfx.spawnDebris(kind, Number(x), Number(z), Number(count));
   return vfx.getInfo();
 });
@@ -1047,16 +1037,15 @@ game.registerAction('testSetEnemyCooldown', ({ id, cooldown = 99 } = {}) => {
 });
 game.registerAction('testPointFree', ({ x, z, r = 0.42 } = {}) => collision.isFree(Number(x), Number(z), Number(r)));
 game.registerAction('testSetTorchTier', ({ tier = 0 } = {}) => {
-  const radius = heroController.setTorchTier(tier);
-  lighting.setTorchPower(heroController.torchTier);
-  syncGameHero();
-  return { tier: heroController.torchTier, radius };
+  const { body } = game.local();
+  const radius = body.setTorchTier(tier);
+  lighting.setTorchPower(body.torchTier);
+  return { tier: body.torchTier, radius };
 });
 game.registerAction('testTriggerTrap', ({ index = 0 } = {}) => {
   const trap = floor.traps.traps[Number(index) || 0];
   if (!trap) throw new RangeError('no trap at that index');
   const result = floor.traps.triggerTrap(trap);
-  syncGameHero();
   return { result, trap: floor.traps.getInfo().traps.find((entry) => entry.id === trap.id), info: floor.traps.getInfo() };
 });
 function handleResize() {
@@ -1117,12 +1106,13 @@ function frame(now) {
     heroRig.update(dt, seconds, heroAnim);
   }
 
+  const { body, intent } = game.local();
   updateActiveLighting();
-  if (floor?.cutaway) floor.cutaway.update(heroRig.group.position.x, heroRig.group.position.z, dt);
+  if (floor?.cutaway) floor.cutaway.update(body.x, body.z, dt);
 
-  const lookX = heroDemo.override ? heroDemo.moveX : game.intent.moveX;
-  const lookZ = heroDemo.override ? heroDemo.moveZ : game.intent.moveZ;
-  cameraFollow.update(dt, heroRig.group.position.x, heroRig.group.position.z, lookX, lookZ);
+  const lookX = heroDemo.override ? heroDemo.moveX : intent.moveX;
+  const lookZ = heroDemo.override ? heroDemo.moveZ : intent.moveZ;
+  cameraFollow.update(dt, body.x, body.z, lookX, lookZ);
   pipeline.setFocusScreenY(heroScreenInfo().y);
   const shake = combat.getShakeOffset(seconds);
   pipeline.camera.position.x += shake.x;

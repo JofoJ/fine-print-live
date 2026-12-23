@@ -6,31 +6,9 @@ import { CombatSystem } from '../../src/game/combat.js';
 import {
   COMBO_STEPS,
   DODGE,
-  HeroController,
-} from '../../src/game/heroController.js';
+  ContestantBody,
+} from '../../src/game/contestantBody.js';
 import { CollisionWorld } from '../../src/world/collision.js';
-
-function fakeRig() {
-  return {
-    group: {
-      position: {
-        x: 0,
-        y: 0,
-        z: 0,
-        set(x, y, z) {
-          this.x = x;
-          this.y = y;
-          this.z = z;
-        },
-      },
-      rotation: { y: 0 },
-    },
-    lastAnim: null,
-    update(_dt, _time, anim) {
-      this.lastAnim = anim;
-    },
-  };
-}
 
 function makeWorld() {
   return new CollisionWorld({ bounds: { minX: -12, maxX: 12, minZ: -12, maxZ: 12 } });
@@ -47,11 +25,11 @@ function makeHarness() {
   };
   const collision = makeWorld();
   const combat = new CombatSystem({ events, game, collision });
-  const controller = new HeroController({ rig: fakeRig(), collision, combat, events, x: 0, z: 0, facing: 0 });
-  return { events, game, collision, combat, controller };
+  const body = new ContestantBody({ id: 'c1', collision, combat, events, x: 0, z: 0, facing: 0 });
+  return { events, game, collision, combat, body };
 }
 
-/** Mimics the fixed Game loop: hit-pause freezes hero/combat simulation. */
+/** Mimics the fixed Game loop: hit-pause freezes contestant/combat simulation. */
 function stepHarness(harness, intent = {}, steps = 1) {
   const dt = 1 / 60;
   for (let i = 0; i < steps; i += 1) {
@@ -59,7 +37,7 @@ function stepHarness(harness, intent = {}, steps = 1) {
       harness.game.hitPause = Math.max(0, harness.game.hitPause - dt);
       continue;
     }
-    harness.controller.update(dt, i / 60, intent);
+    harness.body.update(dt, i / 60, intent);
     harness.combat.update(dt, i / 60);
   }
 }
@@ -136,7 +114,7 @@ test('CombatSystem: arc hits, damage, knockback, hit-pause, flash, kill, and eve
   assert.equal(combat.getInfo().killCount, 1);
 });
 
-test('HeroController: three-hit combo chains, damages a dummy, and pauses on hit', () => {
+test('ContestantBody: three-hit combo chains, damages a dummy, and pauses on hit', () => {
   const harness = makeHarness();
   const dummy = harness.combat.spawnDummy({ x: 0, z: 1.05, hp: 4 });
   const hits = [];
@@ -146,10 +124,10 @@ test('HeroController: three-hit combo chains, damages a dummy, and pauses on hit
 
   // Start the first swing.
   stepHarness(harness, { attackPressed: true }, 1);
-  assert.ok(harness.controller.attack);
-  assert.equal(harness.controller.attack.step, 0);
-  assert.equal(harness.controller.action, 'attack');
-  assert.equal(harness.controller.rig.lastAnim.action, 'attack');
+  assert.ok(harness.body.attack);
+  assert.equal(harness.body.attack.step, 0);
+  assert.equal(harness.body.action, 'attack');
+  assert.equal(harness.body.pose.action, 'attack');
 
   // Advance through the active frames; the hit pauses the loop briefly.
   let sawPause = false;
@@ -165,23 +143,23 @@ test('HeroController: three-hit combo chains, damages a dummy, and pauses on hit
   assert.equal(harness.combat.targets.get(dummy.id).hp, 3);
 
   // Let the swing finish; the combo window stays open for a short beat.
-  for (let i = 0; i < 60 && harness.controller.attack; i += 1) stepHarness(harness, {}, 1);
-  assert.equal(harness.controller.attack, null);
-  assert.ok(harness.controller.comboResetTimer > 0);
-  assert.equal(harness.controller.comboStep, 0);
+  for (let i = 0; i < 60 && harness.body.attack; i += 1) stepHarness(harness, {}, 1);
+  assert.equal(harness.body.attack, null);
+  assert.ok(harness.body.comboResetTimer > 0);
+  assert.equal(harness.body.comboStep, 0);
 
   // Second press starts step 1, then a buffered press during recovery chains step 2.
   stepHarness(harness, { attackPressed: true }, 1);
-  assert.equal(harness.controller.attack.step, 1);
+  assert.equal(harness.body.attack.step, 1);
   stepHarness(harness, {}, 10);
   stepHarness(harness, { attackPressed: true }, 1);
-  assert.equal(harness.controller.attack.queued, true);
+  assert.equal(harness.body.attack.queued, true);
   for (let i = 0; i < 120 && hits.length < 2; i += 1) stepHarness(harness, {}, 1);
   assert.equal(hits.length, 2);
   assert.equal(hits[1].comboStep, 1);
-  for (let i = 0; i < 80 && harness.controller.attack?.step !== 2; i += 1) stepHarness(harness, {}, 1);
-  assert.equal(harness.controller.attack.step, 2);
-  assert.equal(harness.controller.rig.lastAnim.attackIndex, 2);
+  for (let i = 0; i < 80 && harness.body.attack?.step !== 2; i += 1) stepHarness(harness, {}, 1);
+  assert.equal(harness.body.attack.step, 2);
+  assert.equal(harness.body.pose.attackIndex, 2);
 
   // Heavy finisher deals 2, kills the 4 HP dummy, and emits kill.
   for (let i = 0; i < 120 && kills.length === 0; i += 1) stepHarness(harness, {}, 1);
@@ -191,106 +169,107 @@ test('HeroController: three-hit combo chains, damages a dummy, and pauses on hit
   assert.equal(hits[2].damage, 2);
   assert.equal(hits[2].killed, true);
   assert.equal(kills.length, 1);
-  assert.equal(kills[0].by, 'hero');
+  assert.equal(kills[0].by, 'contestant');
   assert.equal(harness.combat.targets.get(dummy.id).alive, false);
-  assert.ok(harness.controller.z > 0, 'attacks lunge the hero forward (+Z)');
+  assert.ok(harness.body.z > 0, 'attacks lunge the contestant forward (+Z)');
 });
 
-test('HeroController: dodge rolls with i-frames, a cooldown, and ends in a short recovery', () => {
+test('ContestantBody: dodge rolls with i-frames, a cooldown, and ends in a short recovery', () => {
   const harness = makeHarness();
-  const controller = harness.controller;
+  const body = harness.body;
   const dt = 1 / 60;
 
-  // Hold movement right and dodge: the roll goes right and tumbles the rig.
-  controller.update(dt, 0, { dodgePressed: true, moveX: 1, moveZ: 0 });
-  assert.ok(controller.dodge);
-  assert.equal(controller.action, 'dodge');
-  assert.equal(controller.rig.lastAnim.action, 'roll');
-  assert.equal(controller.isInvulnerable(), false);
+  // Hold movement right and dodge: the roll goes right and tumbles the pose.
+  body.update(dt, 0, { dodgePressed: true, moveX: 1, moveZ: 0 });
+  assert.ok(body.dodge);
+  assert.equal(body.action, 'dodge');
+  assert.equal(body.pose.action, 'roll');
+  assert.equal(body.isInvulnerable(), false);
 
   let sawInvulnerable = false;
   let blockedDamage = false;
   for (let i = 0; i < 10; i += 1) {
-    controller.update(dt, i * dt, { moveX: 1, moveZ: 0 });
-    if (controller.isInvulnerable()) {
+    body.update(dt, i * dt, { moveX: 1, moveZ: 0 });
+    if (body.isInvulnerable()) {
       sawInvulnerable = true;
-      blockedDamage = controller.takeDamage(1, controller.x - 1, controller.z) === false;
+      blockedDamage = body.takeDamage(1, body.x - 1, body.z) === false;
     }
   }
   assert.equal(sawInvulnerable, true);
   assert.equal(blockedDamage, true);
-  assert.equal(controller.hp, 4);
-  assert.ok(controller.x > 0.6, `dodge did not travel: ${controller.x}`);
+  assert.equal(body.hp, 4);
+  assert.ok(body.x > 0.6, `dodge did not travel: ${body.x}`);
 
-  for (let i = 0; i < 16; i += 1) controller.update(dt, 0.2 + i * dt, {});
-  assert.equal(controller.dodge, null);
-  assert.equal(controller.action, 'idle');
-  assert.ok(controller.dodgeCooldown > 0);
-  assert.equal(controller.isInvulnerable(), false);
+  for (let i = 0; i < 16; i += 1) body.update(dt, 0.2 + i * dt, {});
+  assert.equal(body.dodge, null);
+  assert.equal(body.action, 'idle');
+  assert.ok(body.dodgeCooldown > 0);
+  assert.equal(body.isInvulnerable(), false);
 
   // A dodge cannot start again during the cooldown.
-  const before = controller.x;
-  controller.update(dt, 0.8, { dodgePressed: true, moveX: 1, moveZ: 0 });
-  assert.equal(controller.dodge, null);
-  assert.ok(Math.abs(controller.x - before) < 0.08);
+  const before = body.x;
+  body.update(dt, 0.8, { dodgePressed: true, moveX: 1, moveZ: 0 });
+  assert.equal(body.dodge, null);
+  assert.ok(Math.abs(body.x - before) < 0.08);
 
   // Dodge travels roughly speed * duration * 0.825.
   const expected = DODGE.speed * DODGE.duration * (1 - 0.35 / 2);
-  assert.ok(Math.abs(controller.x - expected) < 0.35, `dodge distance ${controller.x} vs ${expected}`);
+  assert.ok(Math.abs(body.x - expected) < 0.35, `dodge distance ${body.x} vs ${expected}`);
 });
 
-test('HeroController: damage flinches, knocks back, grants invulnerability, and kills at zero', () => {
+test('ContestantBody: damage flinches, knocks back, grants invulnerability, and kills at zero', () => {
   const harness = makeHarness();
-  const controller = harness.controller;
+  const body = harness.body;
   const hits = [];
   const deaths = [];
-  harness.events.on('heroHit', (hit) => hits.push(hit));
-  harness.events.on('heroDied', (death) => deaths.push(death));
+  harness.events.on('contestantHit', (hit) => hits.push(hit));
+  harness.events.on('contestantDied', (death) => deaths.push(death));
 
   // Attack first; being hit cancels the attack.
   stepHarness(harness, { attackPressed: true }, 1);
-  assert.ok(controller.attack);
-  const applied = controller.takeDamage(1, -1, 0);
+  assert.ok(body.attack);
+  const applied = body.takeDamage(1, -1, 0);
   assert.equal(applied, true);
-  assert.equal(controller.hp, 3);
-  assert.equal(controller.attack, null);
-  assert.equal(controller.action, 'flinch');
-  assert.equal(controller.isInvulnerable(), true);
-  assert.ok(controller.vx > 0, 'knocked away from the source');
+  assert.equal(body.hp, 3);
+  assert.equal(body.attack, null);
+  assert.equal(body.action, 'flinch');
+  assert.equal(body.isInvulnerable(), true);
+  assert.ok(body.vx > 0, 'knocked away from the source');
   assert.ok(harness.game.hitPause > 0);
   assert.equal(hits.length, 1);
+  assert.equal(hits[0].id, 'c1');
 
   // Subsequent hits during invulnerability are ignored.
-  assert.equal(controller.takeDamage(1, -1, 0), false);
-  assert.equal(controller.hp, 3);
+  assert.equal(body.takeDamage(1, -1, 0), false);
+  assert.equal(body.hp, 3);
 
   // Flinch animates once the short hit-pause clears, then returns to idle.
   stepHarness(harness, {}, 5);
-  assert.equal(controller.rig.lastAnim.action, 'flinch');
+  assert.equal(body.pose.action, 'flinch');
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  assert.equal(controller.isInvulnerable(), false);
-  assert.equal(controller.action, 'idle');
+  assert.equal(body.isInvulnerable(), false);
+  assert.equal(body.action, 'idle');
 
-  // Three more damage events (spaced past invulnerability) kill the hero.
-  controller.takeDamage(1, -1, 0);
+  // Three more damage events (spaced past invulnerability) kill the contestant.
+  body.takeDamage(1, -1, 0);
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  controller.takeDamage(1, -1, 0);
+  body.takeDamage(1, -1, 0);
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  const lethal = controller.takeDamage(1, -1, 0);
+  const lethal = body.takeDamage(1, -1, 0);
   assert.equal(lethal, true);
-  assert.equal(controller.hp, 0);
-  assert.equal(controller.dead, true);
-  assert.equal(controller.action, 'dead');
-  assert.equal(deaths.length, 1);
-  assert.equal(controller.takeDamage(1, -1, 0), false);
+  assert.equal(body.hp, 0);
+  assert.equal(body.dead, true);
+  assert.equal(body.action, 'dead');
+  assert.deepEqual(deaths.map(({ id }) => id), ['c1']);
+  assert.equal(body.takeDamage(1, -1, 0), false);
 });
 
-test('HeroController: torch sweep fires once per swing and dodge, with radius scaling by torch tier', () => {
+test('ContestantBody: torch sweep fires once per swing and dodge, with radius scaling by torch tier', () => {
   const harness = makeHarness();
   const sweeps = [];
-  harness.controller.onTorchSweep = (payload) => sweeps.push(payload);
-  assert.equal(harness.controller.getTorchRecoilRadius(), 1.55);
-  assert.equal(harness.controller.setTorchTier(2), 2.25);
+  harness.body.onTorchSweep = (payload) => sweeps.push(payload);
+  assert.equal(harness.body.getTorchRecoilRadius(), 1.55);
+  assert.equal(harness.body.setTorchTier(2), 2.25);
 
   stepHarness(harness, { attackPressed: true }, 1);
   for (let i = 0; i < 40 && sweeps.length === 0; i += 1) stepHarness(harness, {}, 1);
@@ -301,11 +280,11 @@ test('HeroController: torch sweep fires once per swing and dodge, with radius sc
   for (let i = 0; i < 80; i += 1) stepHarness(harness, {}, 1);
   assert.equal(sweeps.length, 1, 'one sweep per swing');
 
-  harness.controller.setPosition(0, 0, 0);
-  harness.controller.update(1 / 60, 2, { dodgePressed: true, moveX: 1, moveZ: 0 });
+  harness.body.setPosition(0, 0, 0);
+  harness.body.update(1 / 60, 2, { dodgePressed: true, moveX: 1, moveZ: 0 });
   assert.equal(sweeps.length, 2);
   assert.equal(sweeps[1].source, 'dodge');
   assert.ok(Math.abs(sweeps[1].radius - 2.25 * 0.92) < 1e-9);
-  assert.equal(harness.controller.getInfo().torchTier, 2);
-  assert.equal(harness.controller.getInfo().torchRecoilRadius, 2.25);
+  assert.equal(harness.body.getInfo().torchTier, 2);
+  assert.equal(harness.body.getInfo().torchRecoilRadius, 2.25);
 });

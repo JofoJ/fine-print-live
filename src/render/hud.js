@@ -40,6 +40,11 @@ function drawHeart(ctx, x, y, scale, filled) {
   }
 }
 
+/** Health of the contestant this screen belongs to. */
+function localHealth(state) {
+  return state.contestants.find(({ id }) => id === state.localId) ?? { hp: 0, maxHp: 0 };
+}
+
 export class Hud {
   constructor({ canvas, game } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
@@ -143,14 +148,15 @@ export class Hud {
     const layout = this.#layout(width, height);
     this.lastLayout = layout;
     const state = this.game.state();
+    const { hp, maxHp } = localHealth(state);
     const scale = layout.scale;
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
 
     // ---- Low-health pulse (soft red edge vignette) -------------------------
     const lowHealthActive = state.gameState === 'playing'
-      && state.hero.hp > 0
-      && state.hero.hp <= Math.max(1, state.hero.maxHp * 0.25);
+      && hp > 0
+      && hp <= Math.max(1, maxHp * 0.25);
     if (lowHealthActive) {
       const pulse = 0.55 + 0.3 * Math.sin(this.game.time * 6.4);
       const gradient = ctx.createRadialGradient(
@@ -165,7 +171,7 @@ export class Hud {
     }
 
     // ---- Hearts (top-left) -------------------------------------------------
-    const hearts = Math.min(HUD_CONFIG.heartsMax, Math.max(0, state.hero.maxHp));
+    const hearts = Math.min(HUD_CONFIG.heartsMax, Math.max(0, maxHp));
     const heartW = 7 * layout.heartScale;
     const heartH = 6 * layout.heartScale;
     const heartPad = 8;
@@ -180,7 +186,7 @@ export class Hud {
         layout.margin + i * (heartW + layout.heartGap),
         layout.margin,
         layout.heartScale,
-        i < state.hero.hp,
+        i < hp,
       );
     }
 
@@ -340,6 +346,7 @@ export class Hud {
   getInfo() {
     this.#sync();
     const state = this.game.state();
+    const { hp, maxHp } = localHealth(state);
     const width = Math.max(1, this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1));
     const height = Math.max(1, this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 1));
     const layout = this.#layout(width, height);
@@ -356,8 +363,8 @@ export class Hud {
       }
       : null;
     const lowHealthActive = state.gameState === 'playing'
-      && state.hero.hp > 0
-      && state.hero.hp <= Math.max(1, state.hero.maxHp * 0.25);
+      && hp > 0
+      && hp <= Math.max(1, maxHp * 0.25);
     const deathCard = state.gameState === 'deathCard' && state.deathCard
       ? {
         slain: state.deathCard.slain,
@@ -391,9 +398,9 @@ export class Hud {
         integerScale: Number.isInteger(layout.scale) && Number.isInteger(layout.titleScale),
       },
       hearts: {
-        hp: state.hero.hp,
-        maxHp: state.hero.maxHp,
-        shown: Math.min(HUD_CONFIG.heartsMax, Math.max(0, state.hero.maxHp)),
+        hp,
+        maxHp,
+        shown: Math.min(HUD_CONFIG.heartsMax, Math.max(0, maxHp)),
       },
       stats,
       gold: state.gold,
@@ -405,8 +412,8 @@ export class Hud {
       toastQueue: [...this.toastQueue],
       lowHealth: {
         active: lowHealthActive,
-        hp: state.hero.hp,
-        maxHp: state.hero.maxHp,
+        hp,
+        maxHp,
       },
       deathCard,
       soundHintVisible,

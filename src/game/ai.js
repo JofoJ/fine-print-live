@@ -1,10 +1,10 @@
 // Attract-mode AI. It reads simulation state and writes only Intent fields, so
 // every movement, attack, dodge, potion, and interaction runs through the same
-// hero controller, physics, collision, and combat rules as a human player.
+// contestant body, physics, collision, and combat rules as a human player.
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
-import { COMBO_STEPS } from './heroController.js';
+import { COMBO_STEPS } from './contestantBody.js';
 
 export const AI_CONFIG = Object.freeze({
   watchdogSeconds: 6,
@@ -74,7 +74,6 @@ function rotateDir(dir, angle) {
 export class AIController {
   constructor({
     game,
-    hero,
     getFloor,
     pickups = null,
     collision = null,
@@ -82,7 +81,6 @@ export class AIController {
     seed = null,
   }) {
     this.game = game;
-    this.hero = hero;
     this.getFloor = getFloor;
     this.pickups = pickups;
     this.collision = collision;
@@ -114,7 +112,7 @@ export class AIController {
     this.watchdogTriggers = 0;
     this.stuckTime = 0;
     this.stuckTimer = 0;
-    this.stuckAnchor = { x: hero?.x ?? 0, z: hero?.z ?? 0 };
+    this.stuckAnchor = this.#bodyPosition();
     this.stuckEvents = 0;
     this.stuckBurst = 0;
     this.oscillationEvents = 0;
@@ -144,7 +142,7 @@ export class AIController {
     this.lastOscillation = null;
     this.lastGoalHistory = [];
 
-    this.lastPos = { x: hero?.x ?? 0, z: hero?.z ?? 0 };
+    this.lastPos = this.#bodyPosition();
     this.lastPosTime = 0;
     this.recentGoalKeys = [];
 
@@ -193,6 +191,12 @@ export class AIController {
     }
   }
 
+  /** The bot plays the local contestant. */
+  #bodyPosition() {
+    const { x = 0, z = 0 } = this.game?.local()?.body ?? {};
+    return { x, z };
+  }
+
   #resetFloor(resetCounters = false) {
     this.goal = 'idle';
     this.goalReason = 'floor-reset';
@@ -216,11 +220,11 @@ export class AIController {
     this.progressAge = 0;
     this.stuckTime = 0;
     this.stuckTimer = 0;
-    this.stuckAnchor = { x: this.hero?.x ?? 0, z: this.hero?.z ?? 0 };
+    this.stuckAnchor = this.#bodyPosition();
     this.stuckBurst = 0;
     this.recentGoalKeys = [];
     this.lastWatchdogGoal = null;
-    this.lastPos = { x: this.hero?.x ?? 0, z: this.hero?.z ?? 0 };
+    this.lastPos = this.#bodyPosition();
     this.lastPosTime = this.game?.time ?? 0;
     if (this.game) {
       this.game.progressAge = 0;
@@ -322,8 +326,8 @@ export class AIController {
     }
   }
 
-  #enemyScore(enemy, hero) {
-    const dist = distance(hero.x, hero.z, enemy.x, enemy.z);
+  #enemyScore(enemy, body) {
+    const dist = distance(body.x, body.z, enemy.x, enemy.z);
     let score = dist;
     if (enemy.boss) score -= 2.2;
     if (enemy.keyGuardian) score -= 1.8;
@@ -347,23 +351,23 @@ export class AIController {
     return score;
   }
 
-  #pickEnemy(enemies, hero, { preferKey = false } = {}) {
+  #pickEnemy(enemies, body, { preferKey = false } = {}) {
     if (enemies.length === 0) return null;
     if (preferKey) {
       const keyed = enemies.find((enemy) => enemy.keyGuardian || enemy.boss);
       if (keyed) return keyed;
     }
-    return [...enemies].sort((a, b) => this.#enemyScore(a, hero) - this.#enemyScore(b, hero))[0];
+    return [...enemies].sort((a, b) => this.#enemyScore(a, body) - this.#enemyScore(b, body))[0];
   }
 
   #roomHasAlive(roomId, enemies) {
     return enemies.some((enemy) => enemy.roomId === roomId);
   }
 
-  #decide(floor, hero, enemies, time) {
+  #decide(floor, body, enemies, time) {
     const game = this.game;
-    const px = hero.x;
-    const pz = hero.z;
+    const px = body.x;
+    const pz = body.z;
     const dist = (x, z) => distance(px, pz, x, z);
     const inter = floor.interactables;
     const pickups = this.pickups?.getInfo?.() ?? { key: null, potions: [], coins: [] };
@@ -387,8 +391,8 @@ export class AIController {
       : null;
 
     // Low health: retreat from the nearest threat, then drink when safe.
-    const potions = game?.hero?.potions ?? hero.potions ?? 0;
-    if (!hero.drink && hero.hp <= Math.max(1, hero.maxHp - 1) && potions > 0
+    const potions = body.potions;
+    if (!body.drink && body.hp <= Math.max(1, body.maxHp - 1) && potions > 0
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.potionSafeDistance;
       return {
@@ -409,28 +413,28 @@ export class AIController {
       if (candidates.length === 0) {
         // Every nearby threat is blacklisted after a watchdog/stuck event:
         // reposition to open space instead of grinding against an obstacle.
-        const dir = this.#chooseRetreatDir(floor, hero, threats);
+        const dir = this.#chooseRetreatDir(floor, body, threats);
         return {
           goal: 'explore',
           reason: 'reposition',
           key: 'reposition',
           target: {
             kind: 'room',
-            x: hero.x + dir.x * 2.2,
-            z: hero.z + dir.z * 2.2,
+            x: body.x + dir.x * 2.2,
+            z: body.z + dir.z * 2.2,
             stop: 0.35,
           },
         };
       }
 
       // Keep the current enemy target briefly so small distance changes do not
-      // make the hero oscillate between two nearby monsters.
+      // make the bot oscillate between two nearby monsters.
       let enemy = null;
       if (this.target?.kind === 'enemy' && this.target.enemyId !== undefined && time < this.targetLockUntil) {
         const locked = candidates.find((candidate) => candidate.id === this.target.enemyId);
         if (locked) enemy = locked;
       }
-      if (!enemy) enemy = this.#pickEnemy(candidates, hero);
+      if (!enemy) enemy = this.#pickEnemy(candidates, body);
       if (enemy) {
         this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
         return {
@@ -458,7 +462,7 @@ export class AIController {
 
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
 
-    // Showcase: open one chest before hunting the key so the hero
+    // Showcase: open one chest before hunting the key so the bot
     // has a potion for the guardian fight and the first minute stays compact.
     if (game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened
@@ -467,7 +471,7 @@ export class AIController {
         const chest = [...chests].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
         const roomEnemies = accessibleEnemies.filter((enemy) => enemy.roomId === chest.roomId);
         if (roomEnemies.length > 0) {
-          const enemy = this.#pickEnemy(roomEnemies, hero);
+          const enemy = this.#pickEnemy(roomEnemies, body);
           this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
           return {
             goal: 'clear',
@@ -536,7 +540,7 @@ export class AIController {
     }
 
     // ---- Nearby pickups -----------------------------------------------------
-    if (game.hero.potions < 3 && pickups.potions?.length) {
+    if (body.potions < 3 && pickups.potions?.length) {
       const currentPotionId = this.target?.kind === 'potion' ? this.target.id : null;
       const potionPool = pickups.potions.filter((entry) => !this.#isBlacklisted(`potion:${entry.id}`, time));
       const potion = potionPool.find((entry) => entry.id === currentPotionId)
@@ -603,7 +607,7 @@ export class AIController {
         const room = [...pool].sort((a, b) => dist(a.cx, a.cz) - dist(b.cx, b.cz))[0];
         const roomEnemies = accessibleEnemies.filter((enemy) => enemy.roomId === room.id);
         if (roomEnemies.length > 0) {
-          const enemy = this.#pickEnemy(roomEnemies, hero);
+          const enemy = this.#pickEnemy(roomEnemies, body);
           this.targetLockUntil = time + AI_CONFIG.targetLockSeconds;
           return {
             goal: 'clear',
@@ -672,15 +676,15 @@ export class AIController {
     }
 
     if (accessibleEnemies.length > 0) {
-      const dir = this.#chooseRetreatDir(floor, hero, accessibleEnemies);
+      const dir = this.#chooseRetreatDir(floor, body, accessibleEnemies);
       return {
         goal: 'explore',
         reason: 'reposition',
         key: 'reposition',
         target: {
           kind: 'room',
-          x: hero.x + dir.x * 2.2,
-          z: hero.z + dir.z * 2.2,
+          x: body.x + dir.x * 2.2,
+          z: body.z + dir.z * 2.2,
           stop: 0.35,
         },
       };
@@ -688,11 +692,11 @@ export class AIController {
     return { goal: 'idle', reason: 'nothing-left', key: 'idle', target: null };
   }
 
-  #nearestEnemy(hero, enemies) {
+  #nearestEnemy(body, enemies) {
     let best = null;
     let bestDistance = Infinity;
     for (const enemy of enemies) {
-      const d = distance(hero.x, hero.z, enemy.x, enemy.z);
+      const d = distance(body.x, body.z, enemy.x, enemy.z);
       if (d < bestDistance) {
         bestDistance = d;
         best = enemy;
@@ -701,13 +705,13 @@ export class AIController {
     return best;
   }
 
-  #canDodge(hero) {
-    if (this.dodgeCooldown > 0 || hero.dodgeCooldown > 0) return false;
-    if (hero.dead || hero.action === 'dodge' || hero.action === 'drink' || hero.action === 'flinch') return false;
-    if (typeof hero.isInvulnerable === 'function' && hero.isInvulnerable()) return false;
-    if (hero.action === 'attack' && hero.attack) {
-      const def = COMBO_STEPS[hero.attack.step] ?? COMBO_STEPS[0];
-      if (hero.attack.time < def.windup + def.active - 1e-6) return false;
+  #canDodge(body) {
+    if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
+    if (body.dead || body.action === 'dodge' || body.action === 'drink' || body.action === 'flinch') return false;
+    if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
+    if (body.action === 'attack' && body.attack) {
+      const def = COMBO_STEPS[body.attack.step] ?? COMBO_STEPS[0];
+      if (body.attack.time < def.windup + def.active - 1e-6) return false;
     }
     return true;
   }
@@ -716,9 +720,9 @@ export class AIController {
     return trap.kind === 'blade' ? 2.15 : 1.1;
   }
 
-  #pointSafe(floor, hero, x, z, extraTrapMargin = 0.05) {
+  #pointSafe(floor, body, x, z, extraTrapMargin = 0.05) {
     const collision = this.collision ?? floor.collision;
-    if (collision && !collision.isFree(x, z, hero.radius ?? 0.26)) return false;
+    if (collision && !collision.isFree(x, z, body.radius ?? 0.26)) return false;
     const traps = floor.traps?.traps ?? [];
     for (const trap of traps) {
       if (distance(x, z, trap.x, trap.z) < this.#trapDanger(trap) + extraTrapMargin) return false;
@@ -726,8 +730,8 @@ export class AIController {
     return true;
   }
 
-  #chooseDodgeDir(floor, hero, enemy, reason) {
-    const away = normalize(hero.x - enemy.x, hero.z - enemy.z);
+  #chooseDodgeDir(floor, body, enemy, reason) {
+    const away = normalize(body.x - enemy.x, body.z - enemy.z);
     if (away.length < 1e-6) {
       const fx = Math.sin(enemy.facing ?? 0);
       const fz = Math.cos(enemy.facing ?? 0);
@@ -746,8 +750,8 @@ export class AIController {
       candidates = [away, perpA, perpB];
     } else if (enemy.kind === 'skeleton') {
       // Roll through/flank the skeleton so the locked swing misses and the
-      // hero ends close enough to punish the recovery.
-      const toward = normalize(enemy.x - hero.x, enemy.z - hero.z);
+      // bot ends close enough to punish the recovery.
+      const toward = normalize(enemy.x - body.x, enemy.z - body.z);
       const throughA = rotateDir(toward, 0.38);
       const throughB = rotateDir(toward, -0.38);
       candidates = [throughA, throughB, perpA, perpB, away];
@@ -761,7 +765,7 @@ export class AIController {
       if (length < 1e-6) continue;
       const nx = dir.x / length;
       const nz = dir.z / length;
-      if (this.#pointSafe(floor, hero, hero.x + nx * 1.15, hero.z + nz * 1.15)) {
+      if (this.#pointSafe(floor, body, body.x + nx * 1.15, body.z + nz * 1.15)) {
         return { x: nx, z: nz };
       }
     }
@@ -769,20 +773,20 @@ export class AIController {
     return normalize(fallback.x, fallback.z);
   }
 
-  #detectDodgeThreat(floor, hero, enemies) {
+  #detectDodgeThreat(floor, body, enemies) {
     let best = null;
     const consider = (enemy, reason, priority) => {
       if (!enemy) return;
       if (!best || priority > best.priority) best = { enemy, reason, priority };
     };
     for (const enemy of enemies) {
-      const dist = distance(hero.x, hero.z, enemy.x, enemy.z);
+      const dist = distance(body.x, body.z, enemy.x, enemy.z);
       if (dist > 5.4) continue;
       if (enemy.boss) {
         if (enemy.state === 'windup') {
           const threshold = enemy.attackType === 'charge' ? AI_CONFIG.bossChargeDodge : AI_CONFIG.bossTelegraphDodge;
           if ((enemy.telegraph ?? 0) >= threshold) {
-            const reach = (enemy.telegraphRadius ?? 3) + (hero.radius ?? 0.26)
+            const reach = (enemy.telegraphRadius ?? 3) + (body.radius ?? 0.26)
               + (enemy.attackType === 'charge' ? 1.5 : 0.7);
             if (dist <= reach) consider(enemy, `boss-${enemy.attackType ?? 'attack'}`, 6);
           }
@@ -798,8 +802,8 @@ export class AIController {
     return best;
   }
 
-  #startAIDodge(floor, hero, enemy, reason, intent, time) {
-    const dir = this.#chooseDodgeDir(floor, hero, enemy, reason);
+  #startAIDodge(floor, body, enemy, reason, intent, time) {
+    const dir = this.#chooseDodgeDir(floor, body, enemy, reason);
     intent.moveX = dir.x;
     intent.moveZ = dir.z;
     intent.dodgePressed = true;
@@ -811,20 +815,20 @@ export class AIController {
     return dir;
   }
 
-  #chooseRetreatDir(floor, hero, enemies) {
+  #chooseRetreatDir(floor, body, enemies) {
     let dx = 0;
     let dz = 0;
     for (const enemy of enemies) {
-      const d = distance(hero.x, hero.z, enemy.x, enemy.z);
+      const d = distance(body.x, body.z, enemy.x, enemy.z);
       if (d < 4.8 && d > 1e-4) {
         const weight = Math.pow((4.8 - d) / 4.8, 1.4);
-        dx += ((hero.x - enemy.x) / d) * weight;
-        dz += ((hero.z - enemy.z) / d) * weight;
+        dx += ((body.x - enemy.x) / d) * weight;
+        dz += ((body.z - enemy.z) / d) * weight;
       }
     }
     if (Math.hypot(dx, dz) < 1e-5) {
-      dx = -Math.sin(hero.facing ?? 0);
-      dz = -Math.cos(hero.facing ?? 0);
+      dx = -Math.sin(body.facing ?? 0);
+      dz = -Math.cos(body.facing ?? 0);
     }
     const base = normalize(dx, dz);
     const offsets = [0, 0.55, -0.55, 1.1, -1.1, 1.7, -1.7, 2.5, -2.5];
@@ -834,14 +838,14 @@ export class AIController {
       if (length < 1e-6) continue;
       const nx = dir.x / length;
       const nz = dir.z / length;
-      if (this.#pointSafe(floor, hero, hero.x + nx * 1.15, hero.z + nz * 1.15)) {
+      if (this.#pointSafe(floor, body, body.x + nx * 1.15, body.z + nz * 1.15)) {
         return { x: nx, z: nz };
       }
     }
     return { x: base.x, z: base.z };
   }
 
-  #avoidTraps(floor, hero, moveX, moveZ) {
+  #avoidTraps(floor, body, moveX, moveZ) {
     const traps = floor.traps?.traps ?? [];
     const dangerous = traps.filter((trap) => trap.kind === 'spikes'
       && (trap.state === 'warning' || trap.state === 'active'));
@@ -850,7 +854,7 @@ export class AIController {
       return { x: moveX, z: moveZ };
     }
     const collision = this.collision ?? floor.collision;
-    const radius = hero.radius ?? 0.26;
+    const radius = body.radius ?? 0.26;
     const dangerRadius = 1.32;
     const stepDist = 0.45;
     const clearanceAt = (x, z) => {
@@ -861,9 +865,9 @@ export class AIController {
       }
       return clearance;
     };
-    const heroClear = clearanceAt(hero.x, hero.z);
-    const nextClear = clearanceAt(hero.x + moveX * stepDist, hero.z + moveZ * stepDist);
-    if (heroClear >= 0 && nextClear >= 0) {
+    const ownClear = clearanceAt(body.x, body.z);
+    const nextClear = clearanceAt(body.x + moveX * stepDist, body.z + moveZ * stepDist);
+    if (ownClear >= 0 && nextClear >= 0) {
       this.wasAvoidingTrap = false;
       return { x: moveX, z: moveZ };
     }
@@ -871,8 +875,8 @@ export class AIController {
     let ax = 0;
     let az = 0;
     for (const trap of dangerous) {
-      const dx = hero.x - trap.x;
-      const dz = hero.z - trap.z;
+      const dx = body.x - trap.x;
+      const dz = body.z - trap.z;
       const d = Math.hypot(dx, dz);
       if (d < dangerRadius + 0.8 && d > 1e-4) {
         const weight = (dangerRadius + 0.8 - d) / (dangerRadius + 0.8);
@@ -894,8 +898,8 @@ export class AIController {
     let bestSafeAlign = -Infinity;
     for (const dir of candidates) {
       if (dir.length < 1e-4) continue;
-      const nx = hero.x + dir.x * stepDist;
-      const nz = hero.z + dir.z * stepDist;
+      const nx = body.x + dir.x * stepDist;
+      const nz = body.z + dir.z * stepDist;
       if (clearanceAt(nx, nz) >= 0) {
         const align = dir.x * desired.x + dir.z * desired.z;
         if (align > bestSafeAlign) {
@@ -904,19 +908,19 @@ export class AIController {
         }
       }
     }
-    if (bestSafe && (bestSafeAlign > 0.15 || heroClear < 0)) {
+    if (bestSafe && (bestSafeAlign > 0.15 || ownClear < 0)) {
       if (!this.wasAvoidingTrap) this.trapAvoids += 1;
       this.wasAvoidingTrap = true;
       return { x: bestSafe.x, z: bestSafe.z };
     }
-    if (heroClear < 0) {
+    if (ownClear < 0) {
       // Standing in a firing plate: escape along the clearest direction.
       let best = null;
       let bestClear = -Infinity;
       for (const dir of candidates) {
         if (dir.length < 1e-4) continue;
-        const nx = hero.x + dir.x * stepDist;
-        const nz = hero.z + dir.z * stepDist;
+        const nx = body.x + dir.x * stepDist;
+        const nz = body.z + dir.z * stepDist;
         if (collision && !collision.isFree(nx, nz, radius)) continue;
         const clear = clearanceAt(nx, nz);
         if (clear > bestClear) {
@@ -935,14 +939,14 @@ export class AIController {
     return { x: 0, z: 0 };
   }
 
-  #refreshPath(floor, hero, target, time) {
+  #refreshPath(floor, body, target, time) {
     const nav = floor.navGrid;
     if (!nav || !target) {
       this.path = null;
       return;
     }
     const result = nav.findPath(
-      { x: hero.x, z: hero.z },
+      { x: body.x, z: body.z },
       { x: target.x, z: target.z },
       { allowPartial: true, smooth: true },
     );
@@ -954,24 +958,24 @@ export class AIController {
     this.repathTimer = target.kind === 'enemy' ? AI_CONFIG.pathRefreshEnemy : AI_CONFIG.pathRefreshStatic;
   }
 
-  #followTarget(floor, hero, target, time, dt) {
+  #followTarget(floor, body, target, time, dt) {
     const nav = floor.navGrid;
-    const dx = target.x - hero.x;
-    const dz = target.z - hero.z;
+    const dx = target.x - body.x;
+    const dz = target.z - body.z;
     const distanceToTarget = Math.hypot(dx, dz);
     const stop = target.stop ?? 0.35;
     if (distanceToTarget <= stop) return { moveX: 0, moveZ: 0, inRange: true };
 
     const directKinds = new Set(['enemy', 'key', 'potion', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
-      && nav.lineOfSight({ x: hero.x, z: hero.z }, { x: target.x, z: target.z }, { allowHazards: false });
+      && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false });
     if (direct) {
       const dir = normalize(dx, dz);
       return { moveX: dir.x, moveZ: dir.z, inRange: false };
     }
 
     if (!this.path || this.pathKey !== this.goalKey || this.repathTimer <= 0 || !this.path.length) {
-      this.#refreshPath(floor, hero, target, time);
+      this.#refreshPath(floor, body, target, time);
     }
     if (!this.path || this.path.length === 0) {
       return { moveX: 0, moveZ: 0, inRange: false };
@@ -987,23 +991,24 @@ export class AIController {
     }
     while (this.pathIndex < this.path.length - 1) {
       const point = this.path[this.pathIndex];
-      if (distance(hero.x, hero.z, point.x, point.z) < 0.3) this.pathIndex += 1;
+      if (distance(body.x, body.z, point.x, point.z) < 0.3) this.pathIndex += 1;
       else break;
     }
     let point = this.path[this.pathIndex] ?? this.path[this.path.length - 1];
-    if (distance(hero.x, hero.z, point.x, point.z) < 0.12 && this.pathIndex < this.path.length - 1) {
+    if (distance(body.x, body.z, point.x, point.z) < 0.12 && this.pathIndex < this.path.length - 1) {
       this.pathIndex += 1;
       point = this.path[this.pathIndex];
     }
-    const dir = normalize(point.x - hero.x, point.z - hero.z);
+    const dir = normalize(point.x - body.x, point.z - body.z);
     return { moveX: dir.x, moveZ: dir.z, inRange: false };
   }
 
   update(dt, time) {
     if (!this.enabled()) return;
     const game = this.game;
-    const hero = this.hero;
-    if (!game || !hero) return;
+    const contestant = game?.local();
+    if (!contestant) return;
+    const { body, intent } = contestant;
     if (game.gameState !== 'playing' || game.mode !== 'attract') return;
     const floor = this.getFloor?.();
     if (!floor) return;
@@ -1014,11 +1019,10 @@ export class AIController {
     this.repathTimer = Math.max(0, this.repathTimer - dt);
     this.avoidTimer = Math.max(0, this.avoidTimer - dt);
 
-    const intent = game.intent;
     intent.moveX = 0;
     intent.moveZ = 0;
 
-    if (hero.dead) {
+    if (body.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
       game.goal = this.goal;
       return;
@@ -1026,7 +1030,7 @@ export class AIController {
 
     // Track room/corridor entry as meaningful exploration progress.
     if (floor.dungeon) {
-      const room = roomAtWorld(floor.dungeon, hero.x, hero.z);
+      const room = roomAtWorld(floor.dungeon, body.x, body.z);
       if (room && room.id !== this.currentRoomId) {
         this.currentRoomId = room.id;
         this.visitedRooms.add(room.id);
@@ -1038,7 +1042,7 @@ export class AIController {
       ? [...floor.enemies.enemies.values()].filter((enemy) => enemy.alive)
       : [];
 
-    let decision = this.#decide(floor, hero, enemies, time);
+    let decision = this.#decide(floor, body, enemies, time);
     if (decision.goal === 'idle' || decision.goal === 'done') {
       this.progressAge = 0;
       game.progressAge = 0;
@@ -1048,7 +1052,7 @@ export class AIController {
       game.progressAge = this.progressAge;
       if (this.progressAge >= AI_CONFIG.watchdogSeconds) {
         this.#triggerWatchdog(floor, time);
-        decision = this.#decide(floor, hero, enemies, time);
+        decision = this.#decide(floor, body, enemies, time);
       }
     }
     this.#recordGoal(decision.goal, decision.reason, decision.key, time);
@@ -1057,7 +1061,7 @@ export class AIController {
     let target = decision.target;
 
     if (decision.goal !== 'heal') this.retreatTime = 0;
-    if (hero.drink) {
+    if (body.drink) {
       this.lastBranch = 'drink';
       this.#recordGoal('heal', 'drinking', 'heal', time);
       game.goal = this.goal;
@@ -1067,20 +1071,20 @@ export class AIController {
 
     if (decision.goal === 'heal') {
       this.lastBranch = 'heal';
-      const nearest = this.#nearestEnemy(hero, enemies);
-      const nearestDist = nearest ? distance(hero.x, hero.z, nearest.x, nearest.z) : Infinity;
+      const nearest = this.#nearestEnemy(body, enemies);
+      const nearestDist = nearest ? distance(body.x, body.z, nearest.x, nearest.z) : Infinity;
       if (nearestDist < AI_CONFIG.potionSafeDistance) {
         if (this.lastHealReason !== 'retreat') {
           this.potionsRetreats += 1;
           this.lastHealReason = 'retreat';
         }
-        const dodgeThreat = this.#detectDodgeThreat(floor, hero, enemies);
-        if (dodgeThreat && this.#canDodge(hero)) {
-          this.#startAIDodge(floor, hero, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
+        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
+        if (dodgeThreat && this.#canDodge(body)) {
+          this.#startAIDodge(floor, body, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
           return;
         }
-        const dir = this.#chooseRetreatDir(floor, hero, enemies);
-        const avoided = this.#avoidTraps(floor, hero, dir.x, dir.z);
+        const dir = this.#chooseRetreatDir(floor, body, enemies);
+        const avoided = this.#avoidTraps(floor, body, dir.x, dir.z);
         const norm = clampMagnitude(avoided.x, avoided.z, 1);
         intent.moveX = norm.x;
         intent.moveZ = norm.z;
@@ -1091,27 +1095,27 @@ export class AIController {
           this.retreatTime = 0;
           this.lastHealReason = 'gave-up';
         }
-        this.lastPos.x = hero.x;
-        this.lastPos.z = hero.z;
+        this.lastPos.x = body.x;
+        this.lastPos.z = body.z;
         return;
       }
       this.retreatTime = 0;
-      if (this.attackCooldown <= 0 && (game.hero.potions ?? hero.potions) > 0
-        && (hero.action === 'idle' || hero.action === 'walk')) {
+      if (this.attackCooldown <= 0 && body.potions > 0
+        && (body.action === 'idle' || body.action === 'walk')) {
         intent.potionPressed = true;
         this.potionPresses += 1;
         this.lastHealReason = 'drink';
         this.attackCooldown = 0.12;
       }
-      this.lastPos.x = hero.x;
-      this.lastPos.z = hero.z;
+      this.lastPos.x = body.x;
+      this.lastPos.z = body.z;
       return;
     }
 
     if (!target) {
       this.lastBranch = 'no-target';
-      this.lastPos.x = hero.x;
-      this.lastPos.z = hero.z;
+      this.lastPos.x = body.x;
+      this.lastPos.z = body.z;
       return;
     }
 
@@ -1138,12 +1142,12 @@ export class AIController {
     // so the showcase includes damage, retreat, and potion use before turning
     // fully evasive.
     const showcaseTakeHit = game.beats?.damage === undefined
-      && hero.hp > Math.max(1, hero.maxHp - 2)
-      && (game.hero.potions ?? hero.potions ?? 0) > 0;
+      && body.hp > Math.max(1, body.maxHp - 2)
+      && body.potions > 0;
     if (enemies.length > 0) {
-      const dodgeThreat = this.#detectDodgeThreat(floor, hero, enemies);
+      const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
       if (dodgeThreat && showcaseTakeHit) {
-        const dir = normalize(dodgeThreat.enemy.x - hero.x, dodgeThreat.enemy.z - hero.z);
+        const dir = normalize(dodgeThreat.enemy.x - body.x, dodgeThreat.enemy.z - body.z);
         intent.moveX = dir.x * 0.7;
         intent.moveZ = dir.z * 0.7;
         this.lastBranch = 'showcase-hit';
@@ -1155,15 +1159,15 @@ export class AIController {
         };
         return;
       }
-      if (dodgeThreat && this.#canDodge(hero)) {
+      if (dodgeThreat && this.#canDodge(body)) {
         this.lastBranch = `dodge:${dodgeThreat.reason}`;
-        this.#startAIDodge(floor, hero, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
+        this.#startAIDodge(floor, body, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
         return;
       }
     }
 
-    const dx = target.x - hero.x;
-    const dz = target.z - hero.z;
+    const dx = target.x - body.x;
+    const dz = target.z - body.z;
     const dist = Math.hypot(dx, dz);
     const stop = target.stop ?? 0.35;
     const inRange = dist <= stop;
@@ -1176,21 +1180,21 @@ export class AIController {
     if (target.kind === 'enemy') {
       const enemy = target.enemy;
       this.lastBranch = `enemy:${enemy.kind}:${enemy.state}:${enemy.guarding ? 'guard' : 'open'}`;
-      const enemyDx = enemy.x - hero.x;
-      const enemyDz = enemy.z - hero.z;
+      const enemyDx = enemy.x - body.x;
+      const enemyDz = enemy.z - body.z;
       const enemyDist = Math.hypot(enemyDx, enemyDz);
       const toEnemy = normalize(enemyDx, enemyDz);
       let debugGuarding = null;
       let debugFacingErr = null;
       const hasLos = floor.navGrid
-        ? floor.navGrid.lineOfSight({ x: hero.x, z: hero.z }, { x: enemy.x, z: enemy.z }, { allowHazards: false })
+        ? floor.navGrid.lineOfSight({ x: body.x, z: body.z }, { x: enemy.x, z: enemy.z }, { allowHazards: false })
         : true;
       const chase = () => {
         if (hasLos) {
           moveX = toEnemy.x;
           moveZ = toEnemy.z;
         } else {
-          const follow = this.#followTarget(floor, hero, {
+          const follow = this.#followTarget(floor, body, {
             kind: 'enemy',
             x: enemy.x,
             z: enemy.z,
@@ -1205,7 +1209,7 @@ export class AIController {
       if (enemy.boss) {
         if (enemy.state === 'windup' || enemy.state === 'swing') {
           allowAttack = false;
-          const away = normalize(hero.x - enemy.x, hero.z - enemy.z);
+          const away = normalize(body.x - enemy.x, body.z - enemy.z);
           const keepOut = (enemy.telegraphRadius ?? 3) + 0.8;
           if (enemyDist < keepOut) {
             moveX = away.x;
@@ -1218,8 +1222,8 @@ export class AIController {
           moveZ = toEnemy.z * 0.18;
         }
       } else if (enemy.kind === 'skeleton') {
-        const toHeroAngle = Math.atan2(hero.x - enemy.x, hero.z - enemy.z);
-        const facingErr = Math.abs(angleDelta(enemy.facing, toHeroAngle));
+        const toBodyAngle = Math.atan2(body.x - enemy.x, body.z - enemy.z);
+        const facingErr = Math.abs(angleDelta(enemy.facing, toBodyAngle));
         const guarding = enemy.guarding && enemy.guardBrokenTimer <= 0
           && enemy.state !== 'recover' && enemy.state !== 'windup' && enemy.state !== 'swing';
         debugGuarding = guarding;
@@ -1230,7 +1234,7 @@ export class AIController {
             moveX = toEnemy.x;
             moveZ = toEnemy.z;
           } else {
-            const away = normalize(hero.x - enemy.x, hero.z - enemy.z);
+            const away = normalize(body.x - enemy.x, body.z - enemy.z);
             if (enemyDist < 1.9) {
               moveX = away.x;
               moveZ = away.z;
@@ -1276,7 +1280,7 @@ export class AIController {
         } else if (enemyDist < 1.28) {
           allowAttack = false;
           this.holdTimer = 0;
-          const away = normalize(hero.x - enemy.x, hero.z - enemy.z);
+          const away = normalize(body.x - enemy.x, body.z - enemy.z);
           moveX = away.x;
           moveZ = away.z;
         } else {
@@ -1321,13 +1325,13 @@ export class AIController {
         moveZ: Number(moveZ.toFixed(3)),
       };
       if (allowAttack && this.attackCooldown <= 0) {
-        if (hero.action === 'attack' && hero.attack) {
-          if (!hero.attack.queued) {
-            const nextStep = (hero.attack.step + 1) % COMBO_STEPS.length;
+        if (body.action === 'attack' && body.attack) {
+          if (!body.attack.queued) {
+            const nextStep = (body.attack.step + 1) % COMBO_STEPS.length;
             const nextDef = COMBO_STEPS[nextStep];
             const angleErr = Math.abs(angleDelta(
-              hero.attack.facing,
-              Math.atan2(enemy.x - hero.x, enemy.z - hero.z),
+              body.attack.facing,
+              Math.atan2(enemy.x - body.x, enemy.z - body.z),
             ));
             if (enemyDist <= nextDef.range + enemy.radius + 0.06 && angleErr <= nextDef.arcHalf * 0.92) {
               wantAttack = true;
@@ -1335,7 +1339,7 @@ export class AIController {
               this.attackCooldown = 0.07;
             }
           }
-        } else if ((hero.action === 'idle' || hero.action === 'walk')
+        } else if ((body.action === 'idle' || body.action === 'walk')
           && enemyDist <= COMBO_STEPS[0].range + enemy.radius + 0.03) {
           wantAttack = true;
           this.attackStarts += 1;
@@ -1349,7 +1353,7 @@ export class AIController {
       if (target.unlock) wantInteract = true;
     } else {
       this.lastBranch = `nav:${target.kind}`;
-      const follow = this.#followTarget(floor, hero, target, time, dt);
+      const follow = this.#followTarget(floor, body, target, time, dt);
       moveX = follow.moveX;
       moveZ = follow.moveZ;
     }
@@ -1359,8 +1363,8 @@ export class AIController {
       let avoidX = 0;
       let avoidZ = 0;
       for (const enemy of enemies) {
-        const ex = hero.x - enemy.x;
-        const ez = hero.z - enemy.z;
+        const ex = body.x - enemy.x;
+        const ez = body.z - enemy.z;
         const ed = Math.hypot(ex, ez);
         if (ed > 0.001 && ed < 0.95) {
           const strength = (0.95 - ed) / 0.95;
@@ -1374,28 +1378,28 @@ export class AIController {
       }
     }
 
-    const trapAdjusted = this.#avoidTraps(floor, hero, moveX, moveZ);
+    const trapAdjusted = this.#avoidTraps(floor, body, moveX, moveZ);
     moveX = trapAdjusted.x;
     moveZ = trapAdjusted.z;
 
     // Stuck detection: compare displacement against an anchor over a short
     // window so micro-oscillation against a prop/trap still counts as stuck.
     const desired = Math.hypot(moveX, moveZ);
-    const moved = distance(this.lastPos.x, this.lastPos.z, hero.x, hero.z);
-    this.lastPos.x = hero.x;
-    this.lastPos.z = hero.z;
-    const canStuck = desired > 0.1 && hero.action !== 'attack' && hero.action !== 'dodge' && hero.action !== 'drink';
+    const moved = distance(this.lastPos.x, this.lastPos.z, body.x, body.z);
+    this.lastPos.x = body.x;
+    this.lastPos.z = body.z;
+    const canStuck = desired > 0.1 && body.action !== 'attack' && body.action !== 'dodge' && body.action !== 'drink';
     if (canStuck) {
-      const anchorDist = distance(this.stuckAnchor.x, this.stuckAnchor.z, hero.x, hero.z);
+      const anchorDist = distance(this.stuckAnchor.x, this.stuckAnchor.z, body.x, body.z);
       if (anchorDist > 0.2) {
-        this.stuckAnchor = { x: hero.x, z: hero.z };
+        this.stuckAnchor = { x: body.x, z: body.z };
         this.stuckTimer = 0;
       } else {
         this.stuckTimer += dt;
       }
       if (this.stuckTimer >= AI_CONFIG.stuckLimit) {
         this.stuckTimer = 0;
-        this.stuckAnchor = { x: hero.x, z: hero.z };
+        this.stuckAnchor = { x: body.x, z: body.z };
         this.stuckEvents += 1;
         this.stuckBurst += 1;
         const dir = normalize(moveX, moveZ);
@@ -1412,7 +1416,7 @@ export class AIController {
       }
     } else {
       this.stuckTimer = 0;
-      this.stuckAnchor = { x: hero.x, z: hero.z };
+      this.stuckAnchor = { x: body.x, z: body.z };
     }
     this.stuckTime = this.stuckTimer;
     if (this.avoidTimer > 0 && this.avoidDir) {
@@ -1433,7 +1437,7 @@ export class AIController {
     };
   }
 
-  /** Drop the current plan/path so the AI re-plans from the hero's position. */
+  /** Drop the current plan/path so the AI re-plans from its contestant's position. */
   resetPlan() {
     this.goal = 'idle';
     this.goalReason = 'handover';
@@ -1450,7 +1454,7 @@ export class AIController {
     this.avoidTimer = 0;
     this.avoidDir = null;
     this.stuckTimer = 0;
-    this.stuckAnchor = { x: this.hero?.x ?? 0, z: this.hero?.z ?? 0 };
+    this.stuckAnchor = this.#bodyPosition();
     this.progressAge = 0;
     this.recentGoalKeys = [];
     this.blacklist.clear();

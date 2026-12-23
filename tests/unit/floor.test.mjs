@@ -19,7 +19,7 @@ function makeEnemies(seed) {
     collision,
     navGrid: new NavGrid({ bounds: dungeon.bounds, collision }),
     combat: new CombatSystem({ events: game.events, game, collision }),
-    heroController: null,
+    contestants: [],
     events: game.events,
     game,
     dungeon,

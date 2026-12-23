@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { EventBus } from '../../src/core/events.js';
-import { HERO_MOVE, HeroController } from '../../src/game/heroController.js';
+import { CONTESTANT_MOVE, ContestantBody } from '../../src/game/contestantBody.js';
 import {
   CollisionWorld,
   circleVsBox,
@@ -62,124 +62,97 @@ test('circleVsCircle and CollisionWorld bounds clamp a moving circle', () => {
   assert.equal(world.isFree(5.8, 4.24, 0.26), false);
 });
 
-function fakeRig() {
-  return {
-    group: {
-      position: {
-        x: 0,
-        y: 0,
-        z: 0,
-        set(x, y, z) {
-          this.x = x;
-          this.y = y;
-          this.z = z;
-        },
-      },
-      rotation: { y: 0 },
-    },
-    lastAnim: null,
-    update(_dt, _time, anim) {
-      this.lastAnim = anim;
-    },
-  };
-}
-
 function makeWorld() {
   const world = new CollisionWorld({ bounds: { minX: -6, maxX: 6, minZ: -4.5, maxZ: 4.5 } });
   world.add({ type: 'box', x: 0, z: 2.2, halfX: 0.5, halfZ: 0.5, tag: 'pillar' });
   return world;
 }
 
-test('HeroController accelerates, walks with a real gait, emits footsteps, and stops', () => {
-  const rig = fakeRig();
+test('ContestantBody accelerates, walks with a real gait, emits footsteps, and stops', () => {
   const events = new EventBus();
   const footstepEvents = [];
   events.on('footstep', (payload) => footstepEvents.push(payload));
-  const controller = new HeroController({ rig, collision: makeWorld(), events, x: -2, z: 0 });
+  const body = new ContestantBody({ id: 'c1', collision: makeWorld(), events, x: -2, z: 0 });
   let time = 0;
 
   for (let i = 0; i < 60; i += 1) {
     time += 1 / 60;
-    controller.update(1 / 60, time, { moveX: 1, moveZ: 0 });
+    body.update(1 / 60, time, { moveX: 1, moveZ: 0 });
   }
 
-  assert.ok(Math.abs(controller.x - 1.55) < 0.2, `unexpected distance: ${controller.x}`);
-  assert.ok(Math.abs(controller.z) < 1e-6);
-  assert.ok(Math.abs(controller.lastSpeed - HERO_MOVE.maxSpeed) < 0.05);
-  assert.ok(Math.abs(controller.facing - Math.PI / 2) < 0.02);
-  assert.equal(controller.action, 'walk');
-  assert.ok(controller.footsteps >= 4);
-  assert.equal(footstepEvents.length, controller.footsteps);
-  assert.ok(controller.walkPhase > Math.PI);
-  assert.equal(rig.lastAnim.action, 'walk');
-  assert.ok(rig.lastAnim.speed > 0.95);
-  assert.ok(Math.abs(rig.group.position.x - controller.x) < 1e-9);
-  assert.equal(rig.group.position.y, 0);
-  assert.equal(footstepEvents[0].x < controller.x, true);
+  assert.ok(Math.abs(body.x - 1.55) < 0.2, `unexpected distance: ${body.x}`);
+  assert.ok(Math.abs(body.z) < 1e-6);
+  assert.ok(Math.abs(body.lastSpeed - CONTESTANT_MOVE.maxSpeed) < 0.05);
+  assert.ok(Math.abs(body.facing - Math.PI / 2) < 0.02);
+  assert.equal(body.action, 'walk');
+  assert.ok(body.footsteps >= 4);
+  assert.equal(footstepEvents.length, body.footsteps);
+  assert.ok(body.walkPhase > Math.PI);
+  assert.equal(body.pose.action, 'walk');
+  assert.ok(body.pose.speed > 0.95);
+  assert.equal(footstepEvents[0].x < body.x, true);
 
   for (let i = 0; i < 45; i += 1) {
     time += 1 / 60;
-    controller.update(1 / 60, time, { moveX: 0, moveZ: 0 });
+    body.update(1 / 60, time, { moveX: 0, moveZ: 0 });
   }
-  assert.ok(controller.lastSpeed < 0.001);
-  assert.equal(controller.action, 'idle');
-  assert.equal(rig.lastAnim.action, 'idle');
-  const stoppedX = controller.x;
-  controller.update(1 / 60, time + 1, { moveX: 0, moveZ: 0 });
-  assert.ok(Math.abs(controller.x - stoppedX) < 1e-9);
+  assert.ok(body.lastSpeed < 0.001);
+  assert.equal(body.action, 'idle');
+  assert.equal(body.pose.action, 'idle');
+  const stoppedX = body.x;
+  body.update(1 / 60, time + 1, { moveX: 0, moveZ: 0 });
+  assert.ok(Math.abs(body.x - stoppedX) < 1e-9);
 });
 
-test('HeroController cannot pass through bounds or pillars and slides along walls', () => {
-  const rig = fakeRig();
-  const controller = new HeroController({ rig, collision: makeWorld(), x: 5.0, z: 0 });
+test('ContestantBody cannot pass through bounds or pillars and slides along walls', () => {
+  const body = new ContestantBody({ id: 'c1', collision: makeWorld(), x: 5.0, z: 0 });
   let wallContacts = 0;
   for (let i = 0; i < 60; i += 1) {
-    controller.update(1 / 60, i / 60, { moveX: 1, moveZ: 0 });
-    wallContacts = Math.max(wallContacts, controller.lastContacts);
+    body.update(1 / 60, i / 60, { moveX: 1, moveZ: 0 });
+    wallContacts = Math.max(wallContacts, body.lastContacts);
   }
-  assert.ok(controller.x <= 5.74 + 1e-6);
-  assert.ok(controller.x > 5.7);
+  assert.ok(body.x <= 5.74 + 1e-6);
+  assert.ok(body.x > 5.7);
   assert.ok(wallContacts > 0);
-  assert.ok(controller.lastSpeed < 0.01);
+  assert.ok(body.lastSpeed < 0.01);
 
   // Diagonal input into the right wall slides along +Z instead of sticking.
-  controller.setPosition(5.5, -1.5);
-  for (let i = 0; i < 60; i += 1) controller.update(1 / 60, 1 + i / 60, { moveX: 1, moveZ: 1 });
-  assert.ok(controller.x <= 5.74 + 1e-6);
-  assert.ok(controller.z > 0.2, `did not slide: z=${controller.z}`);
-  assert.ok(controller.lastSpeed > 0.5);
+  body.setPosition(5.5, -1.5);
+  for (let i = 0; i < 60; i += 1) body.update(1 / 60, 1 + i / 60, { moveX: 1, moveZ: 1 });
+  assert.ok(body.x <= 5.74 + 1e-6);
+  assert.ok(body.z > 0.2, `did not slide: z=${body.z}`);
+  assert.ok(body.lastSpeed > 0.5);
 
   // Straight into a pillar face: stops at the surface, never inside.
-  controller.setPosition(-1.6, 2.2);
+  body.setPosition(-1.6, 2.2);
   let pillarContacts = 0;
   for (let i = 0; i < 60; i += 1) {
-    controller.update(1 / 60, 2 + i / 60, { moveX: 1, moveZ: 0 });
-    pillarContacts = Math.max(pillarContacts, controller.lastContacts);
+    body.update(1 / 60, 2 + i / 60, { moveX: 1, moveZ: 0 });
+    pillarContacts = Math.max(pillarContacts, body.lastContacts);
   }
-  const limit = -0.5 - HERO_MOVE.radius;
-  assert.ok(controller.x <= limit + 1e-6, `entered pillar: x=${controller.x}`);
-  assert.ok(controller.x > limit - 0.02);
+  const limit = -0.5 - CONTESTANT_MOVE.radius;
+  assert.ok(body.x <= limit + 1e-6, `entered pillar: x=${body.x}`);
+  assert.ok(body.x > limit - 0.02);
   assert.ok(pillarContacts > 0);
 
   // setPosition also resolves out of an obstacle instead of spawning inside it.
-  const placed = controller.setPosition(0, 2.2);
-  assert.ok(placed.x >= 0.5 + HERO_MOVE.radius - 1e-6 || placed.z >= 2.2 + 0.5 + HERO_MOVE.radius - 1e-6
-    || placed.x <= -0.5 - HERO_MOVE.radius + 1e-6 || placed.z <= 2.2 - 0.5 - HERO_MOVE.radius + 1e-6);
-  assert.equal(makeWorld().isFree(placed.x, placed.z, HERO_MOVE.radius), true);
+  const placed = body.setPosition(0, 2.2);
+  assert.ok(placed.x >= 0.5 + CONTESTANT_MOVE.radius - 1e-6 || placed.z >= 2.2 + 0.5 + CONTESTANT_MOVE.radius - 1e-6
+    || placed.x <= -0.5 - CONTESTANT_MOVE.radius + 1e-6 || placed.z <= 2.2 - 0.5 - CONTESTANT_MOVE.radius + 1e-6);
+  assert.equal(makeWorld().isFree(placed.x, placed.z, CONTESTANT_MOVE.radius), true);
 });
 
-test('HeroController ignores zero-length steps and respects analog input magnitude', () => {
-  const rig = fakeRig();
-  const controller = new HeroController({ rig, collision: makeWorld(), x: 0, z: 0 });
-  const before = controller.getInfo();
-  controller.update(0, 0, { moveX: 1, moveZ: 0 });
-  assert.deepEqual(controller.getInfo(), before);
+test('ContestantBody ignores zero-length steps and respects analog input magnitude', () => {
+  const body = new ContestantBody({ id: 'c1', collision: makeWorld(), x: 0, z: 0 });
+  const before = body.getInfo();
+  body.update(0, 0, { moveX: 1, moveZ: 0 });
+  assert.deepEqual(body.getInfo(), before);
 
-  for (let i = 0; i < 60; i += 1) controller.update(1 / 60, i / 60, { moveX: 0.5, moveZ: 0 });
-  assert.ok(Math.abs(controller.lastSpeed - HERO_MOVE.maxSpeed * 0.5) < 0.05);
+  for (let i = 0; i < 60; i += 1) body.update(1 / 60, i / 60, { moveX: 0.5, moveZ: 0 });
+  assert.ok(Math.abs(body.lastSpeed - CONTESTANT_MOVE.maxSpeed * 0.5) < 0.05);
 
   // Oversized input is normalized, never faster than max speed.
-  controller.setPosition(0, -2);
-  for (let i = 0; i < 60; i += 1) controller.update(1 / 60, 2 + i / 60, { moveX: 3, moveZ: 4 });
-  assert.ok(controller.lastSpeed <= HERO_MOVE.maxSpeed + 1e-6);
+  body.setPosition(0, -2);
+  for (let i = 0; i < 60; i += 1) body.update(1 / 60, 2 + i / 60, { moveX: 3, moveZ: 4 });
+  assert.ok(body.lastSpeed <= CONTESTANT_MOVE.maxSpeed + 1e-6);
 });

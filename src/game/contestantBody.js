@@ -1,6 +1,6 @@
 import { normalizeMove } from '../core/intent.js';
 
-export const HERO_MOVE = Object.freeze({
+export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
   maxSpeed: 3.8,
   acceleration: 28,
@@ -79,13 +79,16 @@ function approachAngle(current, target, response, dt) {
 }
 
 /**
- * Intent-driven hero body: movement, collision sliding, facing, gait, sword
- * combo, dodge roll with i-frames, hit flinch, knockback, and the shared hit
- * application path. Enemies will reuse the same combat rules via CombatSystem.
+ * Intent-driven contestant body: movement, collision sliding, facing, gait,
+ * sword combo, dodge roll with i-frames, hit flinch, knockback, and the shared
+ * hit application path. Enemies reuse the same combat rules via CombatSystem.
+ *
+ * The body knows no model. `pose` describes how to draw it: a new plain object
+ * each time the body is stepped or placed, left alone once it is dead.
  */
-export class HeroController {
+export class ContestantBody {
   constructor({
-    rig,
+    id,
     collision,
     combat = null,
     events = null,
@@ -94,9 +97,9 @@ export class HeroController {
     facing = 0.22,
     hp = 4,
     maxHp = 4,
-    stats = HERO_MOVE,
+    stats = CONTESTANT_MOVE,
   }) {
-    this.rig = rig;
+    this.id = id;
     this.collision = collision;
     this.combat = combat;
     this.events = events;
@@ -139,7 +142,7 @@ export class HeroController {
   }
 
   setPosition(x, z, facing = this.facing) {
-    if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('Hero position must be finite');
+    if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('Contestant position must be finite');
     const resolved = this.collision.resolveCircle(x, z, this.radius);
     this.x = resolved.x;
     this.z = resolved.z;
@@ -155,8 +158,7 @@ export class HeroController {
     this.dodgeCooldown = 0;
     this.comboResetTimer = 0;
     this.action = this.dead ? 'dead' : 'idle';
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(0, 0, { speed: 0, action: 'idle', facing: this.facing });
+    this.pose = { speed: 0, action: 'idle', facing: this.facing };
     return this.getInfo();
   }
 
@@ -170,7 +172,7 @@ export class HeroController {
   }
 
   /**
-   * Damage the hero from a world position. Respects dodge i-frames and the
+   * Damage the contestant from a world position. Respects dodge i-frames and the
    * post-hit invulnerability window; returns true when damage was applied.
    */
   takeDamage(amount, sourceX = this.x, sourceZ = this.z - 1, {
@@ -204,7 +206,8 @@ export class HeroController {
     this.vz = dz * knockback;
     this.lastSpeed = 0;
     this.combat?.triggerPauseAndShake(hitPause, shake);
-    this.events?.emit('heroHit', {
+    this.events?.emit('contestantHit', {
+      id: this.id,
       damage,
       hp: this.hp,
       x: this.x,
@@ -218,7 +221,7 @@ export class HeroController {
       this.action = 'dead';
       this.vx = 0;
       this.vz = 0;
-      this.events?.emit('heroDied', { x: this.x, z: this.z });
+      this.events?.emit('contestantDied', { id: this.id, x: this.x, z: this.z });
     } else {
       this.action = 'flinch';
     }
@@ -239,6 +242,7 @@ export class HeroController {
     const fx = Math.sin(this.facing);
     const fz = Math.cos(this.facing);
     const payload = {
+      id: this.id,
       x: this.x + fx * 0.12,
       z: this.z + fz * 0.12,
       facing: this.facing,
@@ -252,7 +256,7 @@ export class HeroController {
     return payload;
   }
 
-  #startDrink(time) {
+  #startDrink() {
     this.potions = Math.max(0, this.potions - 1);
     this.drink = { time: 0, duration: POTION.duration };
     this.attack = null;
@@ -263,18 +267,16 @@ export class HeroController {
     this.lastSpeed = 0;
     this.action = 'drink';
     this.events?.emit('potionDrunk', { hp: this.hp, potions: this.potions, x: this.x, z: this.z });
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(0, time, { speed: 0, action: 'idle', facing: this.facing });
+    this.pose = { speed: 0, action: 'idle', facing: this.facing };
   }
 
-  #updateDrink(step, time) {
+  #updateDrink(step) {
     this.drink.time += step;
     this.vx = 0;
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'drink';
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(step, time, { speed: 0, action: 'idle', facing: this.facing });
+    this.pose = { speed: 0, action: 'idle', facing: this.facing };
     if (this.drink.time >= this.drink.duration) {
       this.hp = Math.min(this.maxHp, this.hp + POTION.heal);
       this.drink = null;
@@ -283,7 +285,7 @@ export class HeroController {
     }
   }
 
-  #startAttack(stepIndex, time) {
+  #startAttack(stepIndex) {
     const definition = COMBO_STEPS[stepIndex];
     this.attack = {
       step: stepIndex,
@@ -300,17 +302,16 @@ export class HeroController {
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'attack';
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(0, time, {
+    this.pose = {
       speed: 0,
       action: 'attack',
       attackIndex: stepIndex,
       attackProgress: 0,
       facing: this.facing,
-    });
+    };
   }
 
-  #updateAttack(step, time, intent) {
+  #updateAttack(step, intent) {
     const attack = this.attack;
     const definition = COMBO_STEPS[attack.step];
     const activeStart = definition.windup;
@@ -325,7 +326,7 @@ export class HeroController {
       const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
       const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
       this.attack = null;
-      this.#startDodge(move, moving, time);
+      this.#startDodge(move, moving);
       return;
     }
 
@@ -360,7 +361,7 @@ export class HeroController {
         shake: definition.shake,
         comboStep: attack.step,
         heavy: attack.step === 2,
-        source: 'hero',
+        source: 'contestant',
       });
       // The torch sweeps with every sword swing, repelling rats and slimes.
       this.#triggerTorchSweep('sword', attack.step);
@@ -371,30 +372,29 @@ export class HeroController {
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'attack';
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(step, time, {
+    this.pose = {
       speed: 0,
       action: 'attack',
       attackIndex: attack.step,
       attackProgress: Math.min(1, attack.time / total),
       facing: this.facing,
-    });
+    };
 
     if (attack.time >= total) {
       if (attack.queued) {
         const nextStep = (attack.step + 1) % COMBO_STEPS.length;
         this.attack = null;
-        this.#startAttack(nextStep, time);
+        this.#startAttack(nextStep);
       } else {
         this.attack = null;
         this.comboResetTimer = 0.3;
         this.action = 'idle';
-        this.rig.update(0, time, { speed: 0, action: 'idle', facing: this.facing });
+        this.pose = { speed: 0, action: 'idle', facing: this.facing };
       }
     }
   }
 
-  #startDodge(move, moving, time) {
+  #startDodge(move, moving) {
     let dx;
     let dz;
     if (moving) {
@@ -416,17 +416,16 @@ export class HeroController {
     this.events?.emit('dodge', { x: this.x, z: this.z, dirX: dx, dirZ: dz });
     this.#triggerTorchSweep('dodge', 0);
     this.lastSpeed = 0;
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(0, time, {
+    this.pose = {
       speed: 0,
       action: 'roll',
       actionTime: 0,
       rollDuration: DODGE.duration,
       facing: this.facing,
-    });
+    };
   }
 
-  #updateDodge(step, time) {
+  #updateDodge(step) {
     const dodge = this.dodge;
     dodge.time += step;
     const progress = Math.min(1, dodge.time / dodge.duration);
@@ -453,14 +452,13 @@ export class HeroController {
     this.lastSpeed = Math.hypot(this.vx, this.vz);
     this.facing = Math.atan2(dodge.dirX, dodge.dirZ);
     this.action = 'dodge';
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(step, time, {
+    this.pose = {
       speed: 0,
       action: 'roll',
       actionTime: Math.min(dodge.time, dodge.duration),
       rollDuration: dodge.duration,
       facing: this.facing,
-    });
+    };
 
     if (dodge.time >= dodge.duration) {
       this.dodge = null;
@@ -470,7 +468,7 @@ export class HeroController {
     }
   }
 
-  #updateFlinch(step, time) {
+  #updateFlinch(step) {
     this.flinchTime = Math.max(0, this.flinchTime - step);
     const resolved = this.collision.resolveCircle(
       this.x + this.vx * step,
@@ -492,14 +490,13 @@ export class HeroController {
     this.vz *= damp;
     this.lastSpeed = Math.hypot(this.vx, this.vz);
     this.action = 'flinch';
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(step, time, {
+    this.pose = {
       speed: 0,
       action: 'flinch',
       actionTime: this.flinchDuration - this.flinchTime,
       flinchDuration: this.flinchDuration,
       facing: this.facing,
-    });
+    };
   }
 
   update(dt, time, intent = {}) {
@@ -522,22 +519,22 @@ export class HeroController {
     }
 
     if (this.drink) {
-      this.#updateDrink(step, time);
+      this.#updateDrink(step);
       return this.getInfo();
     }
 
     if (this.flinchTime > 0) {
-      this.#updateFlinch(step, time);
+      this.#updateFlinch(step);
       return this.getInfo();
     }
 
     if (this.dodge) {
-      this.#updateDodge(step, time);
+      this.#updateDodge(step);
       return this.getInfo();
     }
 
     if (this.attack) {
-      this.#updateAttack(step, time, intent);
+      this.#updateAttack(step, intent);
       return this.getInfo();
     }
 
@@ -546,11 +543,11 @@ export class HeroController {
 
     // Combat actions take priority over movement.
     if (intent?.potionPressed && this.potions > 0 && this.hp < this.maxHp) {
-      this.#startDrink(time);
+      this.#startDrink();
       return this.getInfo();
     }
     if (intent?.dodgePressed && this.dodgeCooldown <= 0) {
-      this.#startDodge(move, moving, time);
+      this.#startDodge(move, moving);
       return this.getInfo();
     }
     if (intent?.attackPressed) {
@@ -558,7 +555,7 @@ export class HeroController {
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % COMBO_STEPS.length
         : 0;
-      this.#startAttack(stepIndex, time);
+      this.#startAttack(stepIndex);
       return this.getInfo();
     }
 
@@ -632,13 +629,12 @@ export class HeroController {
     this.lastMove.x = move.x;
     this.lastMove.z = move.z;
 
-    this.rig.group.position.set(this.x, 0, this.z);
-    this.rig.update(step, time, {
+    this.pose = {
       speed: speedFraction,
       action: this.action,
       facing: this.facing,
       walkPhase: this.walkPhase,
-    });
+    };
 
     return this.getInfo();
   }

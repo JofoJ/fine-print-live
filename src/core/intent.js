@@ -1,4 +1,4 @@
-// The single command structure consumed by the hero controller. Human input,
+// The single command structure consumed by a contestant's body. Human input,
 // the AI controller, and test actions all write this same shape.
 
 export function createIntent() {

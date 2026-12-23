@@ -1,5 +1,5 @@
 // Faction-neutral dungeon traps: timed spike plates and swinging pendulum
-// blades. They damage the hero (respecting i-frames) and monsters alike, and
+// blades. They damage contestants (respecting i-frames) and monsters alike, and
 // add hazard cost to the navigation grid so pathing steers around them.
 
 import { RNG } from '../core/rng.js';
@@ -43,7 +43,7 @@ export class TrapSystem {
     plans = null,
     navGrid = null,
     combat = null,
-    heroController = null,
+    contestants = [],
     events = null,
     game = null,
     seed = 'traps',
@@ -51,12 +51,12 @@ export class TrapSystem {
     this.dungeon = dungeon;
     this.navGrid = navGrid;
     this.combat = combat;
-    this.heroController = heroController;
+    this.contestants = contestants;
     this.events = events;
     this.game = game;
     this.rng = new RNG(seed);
     this.traps = [];
-    this.eventCounts = { trapTriggered: 0, heroHit: 0, heroBlocked: 0, enemyHit: 0, enemyKilled: 0 };
+    this.eventCounts = { trapTriggered: 0, contestantHit: 0, contestantBlocked: 0, enemyHit: 0, enemyKilled: 0 };
     this.nextId = 1;
     this.enabled = true;
 
@@ -81,8 +81,8 @@ export class TrapSystem {
           bladeX: slot.x,
           bladeZ: slot.z,
           hitCooldown: 0,
-          heroHits: 0,
-          heroHitsBlocked: 0,
+          contestantHits: 0,
+          contestantHitsBlocked: 0,
           enemyHits: 0,
           lastTriggeredAt: -99,
         };
@@ -110,14 +110,15 @@ export class TrapSystem {
     }
   }
 
-  #heroInRadius(x, z, radius) {
-    const hero = this.heroController;
-    if (!hero || hero.dead) return false;
-    return Math.hypot(hero.x - x, hero.z - z) <= radius + hero.radius;
+  /** Bodies of the living contestants within reach of a point. */
+  #contestantsInRadius(x, z, radius) {
+    return this.contestants
+      .map(({ body }) => body)
+      .filter((body) => !body.dead && Math.hypot(body.x - x, body.z - z) <= radius + body.radius);
   }
 
   triggerTrap(trap, { damage = null } = {}) {
-    if (!trap || !this.combat) return { heroHit: false, enemyHits: 0, blocked: false };
+    if (!trap || !this.combat) return { contestantHit: false, enemyHits: 0, blocked: false };
     const cfg = TRAP_CONFIG[trap.kind];
     const hasCustomDamage = damage !== null && damage !== undefined && Number.isFinite(Number(damage));
     const hitDamage = hasCustomDamage ? Number(damage) : cfg.damage;
@@ -125,22 +126,22 @@ export class TrapSystem {
     const sourceX = trap.kind === 'spikes' ? trap.x : trap.bladeX;
     const sourceZ = trap.kind === 'spikes' ? trap.z : trap.bladeZ;
 
-    let heroHit = false;
-    let heroBlocked = false;
-    if (this.#heroInRadius(sourceX, sourceZ, radius)) {
-      const applied = this.heroController.takeDamage(hitDamage, sourceX, sourceZ, {
+    let contestantHit = false;
+    let contestantBlocked = false;
+    for (const body of this.#contestantsInRadius(sourceX, sourceZ, radius)) {
+      const applied = body.takeDamage(hitDamage, sourceX, sourceZ, {
         knockback: trap.kind === 'spikes' ? 2.6 : 2.2,
         hitPause: 0.05,
         shake: 0.2,
       });
       if (applied) {
-        heroHit = true;
-        trap.heroHits += 1;
-        this.eventCounts.heroHit += 1;
-      } else if (this.heroController.isInvulnerable()) {
-        heroBlocked = true;
-        trap.heroHitsBlocked += 1;
-        this.eventCounts.heroBlocked += 1;
+        contestantHit = true;
+        trap.contestantHits += 1;
+        this.eventCounts.contestantHit += 1;
+      } else if (body.isInvulnerable()) {
+        contestantBlocked = true;
+        trap.contestantHitsBlocked += 1;
+        this.eventCounts.contestantBlocked += 1;
       }
     }
 
@@ -152,8 +153,8 @@ export class TrapSystem {
       arcHalf: Math.PI,
       damage: hitDamage,
       knockback: trap.kind === 'spikes' ? 2.2 : 2.0,
-      hitPause: heroHit ? 0 : 0.035,
-      shake: heroHit ? 0 : 0.12,
+      hitPause: contestantHit ? 0 : 0.035,
+      shake: contestantHit ? 0 : 0.12,
       comboStep: 0,
       heavy: false,
       source: 'trap',
@@ -174,16 +175,15 @@ export class TrapSystem {
       kind: trap.kind,
       x: sourceX,
       z: sourceZ,
-      heroHit,
-      heroBlocked,
+      contestantHit,
+      contestantBlocked,
       enemyHits: damagingHits.length,
     });
     return {
-      heroHit,
-      blocked: heroBlocked,
+      contestantHit,
+      blocked: contestantBlocked,
       enemyHits: damagingHits.length,
       hits,
-      hp: this.heroController ? this.heroController.hp : null,
     };
   }
 
@@ -217,9 +217,9 @@ export class TrapSystem {
         trap.lastState = 'active';
         if (trap.hitCooldown > 0) trap.hitCooldown = Math.max(0, trap.hitCooldown - step);
         if (trap.hitCooldown <= 0) {
-          const heroNear = this.#heroInRadius(trap.bladeX, trap.bladeZ, cfg.hitRadius);
+          const contestantNear = this.#contestantsInRadius(trap.bladeX, trap.bladeZ, cfg.hitRadius).length > 0;
           let enemyNear = false;
-          if (!heroNear && this.combat) {
+          if (!contestantNear && this.combat) {
             for (const target of this.combat.targets.values()) {
               if (!target.alive) continue;
               if (Math.hypot(target.x - trap.bladeX, target.z - trap.bladeZ) <= cfg.hitRadius + target.radius) {
@@ -228,7 +228,7 @@ export class TrapSystem {
               }
             }
           }
-          if (heroNear || enemyNear) {
+          if (contestantNear || enemyNear) {
             this.triggerTrap(trap);
             trap.hitCooldown = cfg.hitCooldown;
           }
@@ -252,8 +252,8 @@ export class TrapSystem {
         angle: Number(wrapAngle(trap.angle).toFixed(4)),
         bladeX: Number(trap.bladeX.toFixed(3)),
         bladeZ: Number(trap.bladeZ.toFixed(3)),
-        heroHits: trap.heroHits,
-        heroHitsBlocked: trap.heroHitsBlocked,
+        contestantHits: trap.contestantHits,
+        contestantHitsBlocked: trap.contestantHitsBlocked,
         enemyHits: trap.enemyHits,
       })),
       eventCounts: { ...this.eventCounts },

@@ -80,7 +80,7 @@ export class CombatSystem {
     shake = 0,
     comboStep = 0,
     heavy = false,
-    source = 'hero',
+    source = 'contestant',
     canHit = null,
     bypassGuard = false,
   }) {

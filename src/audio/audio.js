@@ -18,7 +18,7 @@ const THROTTLES = Object.freeze({
   hit: 0.025,
   blocked: 0.03,
   guardBroken: 0.08,
-  heroHit: 0.06,
+  contestantHit: 0.06,
   enemyWindup: 0.06,
   enemySwing: 0.05,
   slimeHop: 0.08,
@@ -35,7 +35,7 @@ const THROTTLES = Object.freeze({
   doorUnlocked: 0.12,
   doorLocked: 0.12,
   stairsReached: 0.2,
-  heroDied: 0.3,
+  contestantDied: 0.3,
   trapTriggered: 0.06,
   torchRecoil: 0.06,
   torchSweep: 0.06,
@@ -78,6 +78,13 @@ export class AudioSystem {
     this.subscriptions.push([type, handler]);
   }
 
+  /** For sounds that are about the listener, not about something in the room. */
+  #onLocal(type, handler) {
+    this.#on(type, (event) => {
+      if (event.id === this.game.localId) handler(event);
+    });
+  }
+
   #subscribe() {
     this.#on('userGesture', ({ source } = {}) => this.enable(source ?? 'gesture'));
     this.#on('footstep', (event) => this.#playFootstep(event));
@@ -87,7 +94,7 @@ export class AudioSystem {
     this.#on('hit', (event) => this.#playHit(event));
     this.#on('blocked', (event) => this.#playBlocked(event));
     this.#on('guardBroken', (event) => this.#playGuardBroken(event));
-    this.#on('heroHit', (event) => this.#playHeroHit(event));
+    this.#onLocal('contestantHit', (event) => this.#playContestantHit(event));
     this.#on('enemyWindup', (event) => this.#playEnemyWindup(event));
     this.#on('enemySwing', (event) => this.#playEnemySwing(event));
     this.#on('slimeHop', (event) => this.#playSlimeHop(event));
@@ -104,7 +111,7 @@ export class AudioSystem {
     this.#on('doorUnlocked', (event) => this.#playDoorUnlocked(event));
     this.#on('doorLocked', (event) => this.#playDoorLocked(event));
     this.#on('stairsReached', (event) => this.#playStairs(event));
-    this.#on('heroDied', (event) => this.#playDeath(event));
+    this.#onLocal('contestantDied', (event) => this.#playDeath(event));
     this.#on('trapTriggered', (event) => this.#playTrap(event));
     this.#on('torchRecoil', (event) => this.#playTorch(event, 'torchRecoil'));
     this.#on('torchSweep', (event) => this.#playTorch(event, 'torchSweep'));
@@ -272,9 +279,9 @@ export class AudioSystem {
     const x = Number(event?.x);
     const z = Number(event?.z);
     if (Number.isFinite(x) && Number.isFinite(z)) {
-      const hero = this.game.hero ?? { x: 0, z: 0 };
-      const dx = x - (hero.x ?? 0);
-      const dz = z - (hero.z ?? 0);
+      const listener = this.game.local()?.body ?? { x: 0, z: 0 };
+      const dx = x - listener.x;
+      const dz = z - listener.z;
       const screenRight = (dx - dz) / Math.SQRT2;
       const distance = Math.hypot(dx, dz);
       pan = clamp(screenRight / 8, -1, 1);
@@ -455,9 +462,9 @@ export class AudioSystem {
     this.#noise('guardBroken', { event, duration: 0.18, gain: 0.16, filterType: 'bandpass', freq: 1400, q: 0.9 });
   }
 
-  #playHeroHit(event) {
-    this.#noise('heroHit', { event, duration: 0.16, gain: 0.24, filterType: 'lowpass', freq: 520, q: 0.7 });
-    this.#tone('heroHit', { event, type: 'sine', freq: 96, endFreq: 52, duration: 0.2, gain: 0.24 });
+  #playContestantHit(event) {
+    this.#noise('contestantHit', { event, duration: 0.16, gain: 0.24, filterType: 'lowpass', freq: 520, q: 0.7 });
+    this.#tone('contestantHit', { event, type: 'sine', freq: 96, endFreq: 52, duration: 0.2, gain: 0.24 });
   }
 
   #playEnemyWindup(event) {
@@ -547,8 +554,8 @@ export class AudioSystem {
   }
 
   #playDeath(event) {
-    this.#tone('heroDied', { event, type: 'sawtooth', freq: 240, endFreq: 52, duration: 0.85, gain: 0.22 });
-    this.#noise('heroDied', { event, duration: 0.6, gain: 0.16, filterType: 'lowpass', freq: 480, q: 0.7 });
+    this.#tone('contestantDied', { event, type: 'sawtooth', freq: 240, endFreq: 52, duration: 0.85, gain: 0.22 });
+    this.#noise('contestantDied', { event, duration: 0.6, gain: 0.16, filterType: 'lowpass', freq: 480, q: 0.7 });
   }
 
   #playTrap(event) {

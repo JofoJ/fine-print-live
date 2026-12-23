@@ -296,7 +296,8 @@ function buildBossTemplates(materials) {
  * instead of dozens of per-bone meshes.
  */
 export class EnemyView {
-  constructor({ enemies, combat, materials, textures, scene, time = 0 }) {
+  constructor({ game, enemies, combat, materials, textures, scene, time = 0 }) {
+    this.game = game;
     this.enemies = enemies;
     this.combat = combat;
     this.materials = materials;
@@ -312,6 +313,12 @@ export class EnemyView {
       ...buildBossTemplates(materials),
     };
     this.time = time;
+  }
+
+  /** How far a monster is from the contestant this screen belongs to. */
+  #distanceToLocal(target, fallback) {
+    const body = this.game.local()?.body;
+    return body ? Math.hypot(target.x - body.x, target.z - body.z) : fallback;
   }
 
   #createView(target) {
@@ -438,11 +445,9 @@ export class EnemyView {
     swordGroup.rotation.z = swordZ;
 
     // Cold rim fades with range; the key guardian carries a warmer gold rim.
-    const distanceToHero = this.enemies?.heroController
-      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
-      : 3;
+    const viewDistance = this.#distanceToLocal(target, 3);
     rimMaterial.color.setHex(target.keyGuardian ? 0xffd27a : 0x9fc4ff);
-    rimMaterial.opacity = (target.keyGuardian ? 0.26 : 0.16) + 0.14 * Math.min(1, distanceToHero / 6);
+    rimMaterial.opacity = (target.keyGuardian ? 0.26 : 0.16) + 0.14 * Math.min(1, viewDistance / 6);
     root.scale.setScalar(target.keyGuardian ? 1.14 : 1);
 
     const telegraph = target.alive && target.telegraph > 0.01 ? target.telegraph : 0;
@@ -560,10 +565,8 @@ export class EnemyView {
       bodyGroup.rotation.z = Math.sin(target.stagger * 26) * 0.16;
     }
 
-    const distanceToHero = this.enemies?.heroController
-      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
-      : 3;
-    rimMaterial.opacity = 0.14 + 0.14 * Math.min(1, distanceToHero / 6);
+    const viewDistance = this.#distanceToLocal(target, 3);
+    rimMaterial.opacity = 0.14 + 0.14 * Math.min(1, viewDistance / 6);
 
     const telegraph = target.alive && target.telegraph > 0.01 ? target.telegraph : 0;
     ring.visible = telegraph > 0.01;
@@ -691,10 +694,8 @@ export class EnemyView {
     const corePulse = 1 + 0.14 * Math.sin(time * 4.2 + phase);
     core.scale.setScalar(corePulse);
 
-    const distanceToHero = this.enemies?.heroController
-      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
-      : 3;
-    rimMaterial.opacity = 0.14 + 0.14 * Math.min(1, distanceToHero / 6);
+    const viewDistance = this.#distanceToLocal(target, 3);
+    rimMaterial.opacity = 0.14 + 0.14 * Math.min(1, viewDistance / 6);
 
     const telegraph = target.alive && target.telegraph > 0.01 ? target.telegraph : 0;
     ring.visible = telegraph > 0.01;
@@ -845,10 +846,8 @@ export class EnemyView {
     if (target.enraged) core.scale.multiplyScalar(1.15);
     eyes.scale.setScalar(1 + 0.5 * target.telegraph);
 
-    const distanceToHero = this.enemies?.heroController
-      ? Math.hypot(target.x - this.enemies.heroController.x, target.z - this.enemies.heroController.z)
-      : 4;
-    rimMaterial.opacity = 0.18 + 0.14 * Math.min(1, distanceToHero / 8);
+    const viewDistance = this.#distanceToLocal(target, 4);
+    rimMaterial.opacity = 0.18 + 0.14 * Math.min(1, viewDistance / 8);
 
     const telegraph = target.alive && target.telegraph > 0.01 && target.telegraphRadius > 0 ? target.telegraph : 0;
     ring.visible = telegraph > 0.01;

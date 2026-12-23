@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
-import { COMBO_STEPS } from '../game/heroController.js';
+import { COMBO_STEPS } from '../game/contestantBody.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -25,7 +25,7 @@ export class VfxSystem {
     textures,
     combat,
     pickups,
-    heroController,
+    game,
     events,
     seed = 'vfx',
   }) {
@@ -34,7 +34,7 @@ export class VfxSystem {
     this.textures = textures;
     this.combat = combat;
     this.pickups = pickups;
-    this.heroController = heroController;
+    this.game = game;
     this.rng = new RNG(seed);
     this.time = 0;
 
@@ -242,6 +242,8 @@ export class VfxSystem {
     });
     events.on('torchSweep', (sweep) => {
       this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 7);
+      // The trail is drawn on the local contestant; others only throw embers.
+      if (sweep.id !== this.game.localId) return;
       this.torchTrailTime = this.torchTrailDuration;
       this.torchTrailFacing = sweep.facing;
     });
@@ -371,8 +373,8 @@ export class VfxSystem {
     }
   }
 
-  #updateArc(hero) {
-    const attack = hero?.attack;
+  #updateArc(body) {
+    const attack = body?.attack;
     if (!attack) {
       this.arc.visible = false;
       return;
@@ -389,7 +391,7 @@ export class VfxSystem {
       return;
     }
     this.arc.visible = true;
-    this.arc.position.set(hero.x, 0.92, hero.z);
+    this.arc.position.set(body.x, 0.92, body.z);
     this.arc.rotation.y = attack.facing;
     const scale = attack.step === 2 ? 1.16 : 1.0;
     this.arc.scale.set(scale, 1, scale);
@@ -397,19 +399,19 @@ export class VfxSystem {
     this.arcMaterial.color.setHex(attack.step === 2 ? 0xffcf8a : attack.step === 1 ? 0xffe0b0 : 0xfff0d0);
   }
 
-  #updateTorchTrail(step, hero) {
+  #updateTorchTrail(step, body) {
     if (this.torchTrailTime <= 0) {
       this.torchTrail.visible = false;
       return;
     }
     this.torchTrailTime = Math.max(0, this.torchTrailTime - step);
     const t = this.torchTrailTime / this.torchTrailDuration;
-    if (t <= 0 || !hero) {
+    if (t <= 0 || !body) {
       this.torchTrail.visible = false;
       return;
     }
     this.torchTrail.visible = true;
-    this.torchTrail.position.set(hero.x, 0.86, hero.z);
+    this.torchTrail.position.set(body.x, 0.86, body.z);
     this.torchTrail.rotation.y = this.torchTrailFacing + (1 - t) * 0.9;
     const scale = 0.7 + 0.2 * (1 - t);
     this.torchTrail.scale.set(scale, 1, scale);
@@ -552,11 +554,12 @@ export class VfxSystem {
     this.potionCorkMesh.instanceMatrix.needsUpdate = true;
   }
 
-  update(dt, time, hero) {
+  update(dt, time) {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.time = time;
-    this.#updateArc(hero);
-    this.#updateTorchTrail(step, hero);
+    const body = this.game.local()?.body;
+    this.#updateArc(body);
+    this.#updateTorchTrail(step, body);
     this.#updateSparks(step);
     this.#updateDebris(step);
     this.#updatePickupViews();

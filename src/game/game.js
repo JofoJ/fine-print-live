@@ -1,5 +1,4 @@
 import { EventBus } from '../core/events.js';
-import { createIntent } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed, randomSeed } from '../core/rng.js';
 
@@ -17,7 +16,8 @@ export class Game {
     this.events = new EventBus();
     this.actions = new Map();
     this.systems = [];
-    this.intent = createIntent();
+    this.contestants = [];
+    this.localId = null;
 
     this.tick = 0;
     this.time = 0;
@@ -25,19 +25,6 @@ export class Game {
     this.gameState = 'playing';
     this.goal = 'idle';
 
-    this.hero = {
-      x: 0,
-      y: 0,
-      z: 0,
-      hp: 4,
-      maxHp: 4,
-      facing: 0,
-      action: 'idle',
-      vx: 0,
-      vz: 0,
-      potions: 0,
-      torchRadius: 0,
-    };
     this.depth = 1;
     this.gold = 0;
     this.slain = 0;
@@ -78,6 +65,19 @@ export class Game {
     if (typeof handler !== 'function') throw new TypeError('Action handler must be a function');
     this.actions.set(name, handler);
     return () => this.actions.delete(name);
+  }
+
+  addContestant(contestant) {
+    if (this.contestants.some(({ id }) => id === contestant.id)) {
+      throw new Error(`Contestant id already taken: ${contestant.id}`);
+    }
+    this.contestants.push(contestant);
+    return contestant;
+  }
+
+  /** The contestant this screen plays and follows, or null. */
+  local() {
+    return this.contestants.find(({ id }) => id === this.localId) ?? null;
   }
 
   /** Register a fixed-step simulation system: fn(dt, time, game). */
@@ -126,7 +126,20 @@ export class Game {
   state() {
     return {
       version: this.version,
-      hero: { ...this.hero },
+      contestants: this.contestants.map(({ id, body }) => ({
+        id,
+        x: body.x,
+        z: body.z,
+        vx: body.vx,
+        vz: body.vz,
+        facing: body.facing,
+        action: body.action,
+        hp: body.hp,
+        maxHp: body.maxHp,
+        potions: body.potions,
+        dead: body.dead,
+      })),
+      localId: this.localId,
       depth: this.depth,
       gold: this.gold,
       slain: this.slain,

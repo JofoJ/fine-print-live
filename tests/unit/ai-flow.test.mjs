@@ -11,15 +11,15 @@ test('beat tracker records first occurrences once, resets on a new run, and igno
   assert.deepEqual(game.beats, {});
 
   game.time = 1.25;
-  game.events.emit('hit', { source: 'hero', comboStep: 0 });
+  game.events.emit('hit', { source: 'contestant', comboStep: 0 });
   assert.equal(game.beats.fight, 1.25);
   assert.equal(game.beats.combo, undefined);
 
   game.time = 2;
-  game.events.emit('hit', { source: 'hero', comboStep: 1 });
+  game.events.emit('hit', { source: 'contestant', comboStep: 1 });
   assert.equal(game.beats.combo, 2);
   game.time = 3;
-  game.events.emit('hit', { source: 'hero', comboStep: 0 });
+  game.events.emit('hit', { source: 'contestant', comboStep: 0 });
   assert.equal(game.beats.fight, 1.25, 'first occurrence is kept');
 
   game.events.emit('kill', { kind: 'dummy' });
@@ -36,7 +36,7 @@ test('beat tracker records first occurrences once, resets on a new run, and igno
   game.events.emit('keyCollected');
   game.events.emit('doorUnlocked');
   game.events.emit('bossPhase');
-  game.events.emit('heroDied');
+  game.events.emit('contestantDied');
   for (const beat of [
     'dodge', 'torchRecoil', 'pickup', 'coin', 'chest', 'potion', 'potionDrunk',
     'key', 'unlock', 'boss', 'death',

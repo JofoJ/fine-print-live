@@ -152,7 +152,8 @@ test('Game: state shape, deterministic advance, and core actions', () => {
   assert.equal(initial.gold, 0);
   assert.equal(initial.slain, 0);
   assert.equal(typeof initial.goal, 'string');
-  assert.equal(initial.hero.hp, initial.hero.maxHp);
+  assert.deepEqual(initial.contestants, []);
+  assert.equal(initial.localId, null);
   assert.equal(initial.tick, 0);
   assert.equal(initial.runSeed, normalizeSeed('unit-test'));
 

@@ -3,6 +3,7 @@
 // slimes, and bosses on the same target/combat contract.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
 
@@ -156,7 +157,7 @@ export class EnemySystem {
     collision,
     navGrid,
     combat,
-    heroController,
+    contestants = [],
     events = null,
     game = null,
     dungeon = null,
@@ -166,7 +167,7 @@ export class EnemySystem {
     this.collision = collision;
     this.navGrid = navGrid;
     this.combat = combat;
-    this.heroController = heroController;
+    this.contestants = contestants;
     this.events = events;
     this.game = game;
     this.dungeon = dungeon;
@@ -513,10 +514,10 @@ export class EnemySystem {
     }
   }
 
-  #updateSkeleton(enemy, hero, distance, step) {
+  #updateSkeleton(enemy, target, distance, step) {
     const cfg = SKELETON_CONFIG;
-    const dx = hero.x - enemy.x;
-    const dz = hero.z - enemy.z;
+    const dx = target.x - enemy.x;
+    const dz = target.z - enemy.z;
     const targetFacing = Math.atan2(dx, dz);
 
     switch (enemy.state) {
@@ -545,7 +546,7 @@ export class EnemySystem {
 
         const stopDistance = enemy.attackRange * 0.82;
         if (distance > stopDistance) {
-          this.#moveToward(enemy, hero.x, hero.z, enemy.speed, step, stopDistance);
+          this.#moveToward(enemy, target.x, target.z, enemy.speed, step, stopDistance);
         } else {
           enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
           enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
@@ -565,17 +566,17 @@ export class EnemySystem {
           enemy.telegraph = 1;
           this.eventCounts.enemySwing += 1;
 
-          const hx = hero.x - enemy.x;
-          const hz = hero.z - enemy.z;
-          const heroDistance = Math.hypot(hx, hz);
+          const hx = target.x - enemy.x;
+          const hz = target.z - enemy.z;
+          const targetDistance = Math.hypot(hx, hz);
           const fx = Math.sin(enemy.facing);
           const fz = Math.cos(enemy.facing);
-          const angle = heroDistance > 1e-6
-            ? Math.acos(clamp((hx * fx + hz * fz) / heroDistance, -1, 1))
+          const angle = targetDistance > 1e-6
+            ? Math.acos(clamp((hx * fx + hz * fz) / targetDistance, -1, 1))
             : 0;
           let hit = false;
-          if (heroDistance <= enemy.attackRange + hero.radius && angle <= enemy.attackArcHalf) {
-            hit = hero.takeDamage(enemy.damage, enemy.x, enemy.z, {
+          if (targetDistance <= enemy.attackRange + target.radius && angle <= enemy.attackArcHalf) {
+            hit = target.takeDamage(enemy.damage, enemy.x, enemy.z, {
               knockback: 2.2,
               hitPause: 0.05,
               shake: 0.2,
@@ -625,10 +626,10 @@ export class EnemySystem {
     }
   }
 
-  #updateRat(enemy, hero, distance, step) {
+  #updateRat(enemy, target, distance, step) {
     const cfg = RAT_CONFIG;
-    const dx = hero.x - enemy.x;
-    const dz = hero.z - enemy.z;
+    const dx = target.x - enemy.x;
+    const dz = target.z - enemy.z;
     const targetFacing = Math.atan2(dx, dz);
 
     switch (enemy.state) {
@@ -645,10 +646,10 @@ export class EnemySystem {
           break;
         }
         enemy.circleTimer -= step;
-        const currentAngle = Math.atan2(enemy.x - hero.x, enemy.z - hero.z);
+        const currentAngle = Math.atan2(enemy.x - target.x, enemy.z - target.z);
         const nextAngle = currentAngle + enemy.circleDir * cfg.orbitSpeed * step;
-        const orbitX = hero.x + Math.sin(nextAngle) * enemy.orbitRadius;
-        const orbitZ = hero.z + Math.cos(nextAngle) * enemy.orbitRadius;
+        const orbitX = target.x + Math.sin(nextAngle) * enemy.orbitRadius;
+        const orbitZ = target.z + Math.cos(nextAngle) * enemy.orbitRadius;
         this.#moveToward(enemy, orbitX, orbitZ, cfg.speed, step, 0.12);
         enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
         enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
@@ -709,16 +710,16 @@ export class EnemySystem {
 
         // The bite lands when the dash carries the rat into reach.
         if (!enemy.attackHitDone) {
-          const hx = hero.x - enemy.x;
-          const hz = hero.z - enemy.z;
-          const heroDistance = Math.hypot(hx, hz);
-          const angle = heroDistance > 1e-6
-            ? Math.acos(clamp((hx * fx + hz * fz) / heroDistance, -1, 1))
+          const hx = target.x - enemy.x;
+          const hz = target.z - enemy.z;
+          const targetDistance = Math.hypot(hx, hz);
+          const angle = targetDistance > 1e-6
+            ? Math.acos(clamp((hx * fx + hz * fz) / targetDistance, -1, 1))
             : 0;
-          if (heroDistance <= enemy.attackRange + hero.radius + 0.1 && angle <= enemy.attackArcHalf + 0.15) {
+          if (targetDistance <= enemy.attackRange + target.radius + 0.1 && angle <= enemy.attackArcHalf + 0.15) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = hero.takeDamage(enemy.damage, enemy.x, enemy.z, {
+            const hit = target.takeDamage(enemy.damage, enemy.x, enemy.z, {
               knockback: 1.8,
               hitPause: 0.035,
               shake: 0.14,
@@ -779,10 +780,10 @@ export class EnemySystem {
     }
   }
 
-  #updateSlime(enemy, hero, distance, step) {
+  #updateSlime(enemy, target, distance, step) {
     const cfg = SLIME_CONFIG[enemy.size ?? 'big'];
-    const dx = hero.x - enemy.x;
-    const dz = hero.z - enemy.z;
+    const dx = target.x - enemy.x;
+    const dz = target.z - enemy.z;
     const targetFacing = Math.atan2(dx, dz);
 
     switch (enemy.state) {
@@ -798,7 +799,7 @@ export class EnemySystem {
           enemy.hopTime = Math.max(0, enemy.hopTime - step);
           const stopDistance = enemy.attackRange * 0.8;
           if (distance > stopDistance) {
-            this.#moveToward(enemy, hero.x, hero.z, enemy.hopSpeed, step, stopDistance);
+            this.#moveToward(enemy, target.x, target.z, enemy.hopSpeed, step, stopDistance);
           } else {
             enemy.moveSpeed = 0;
           }
@@ -862,10 +863,10 @@ export class EnemySystem {
           const angle = distance > 1e-6
             ? Math.acos(clamp((dx * fx + dz * fz) / distance, -1, 1))
             : 0;
-          if (distance <= enemy.attackRange + hero.radius + 0.12 && angle <= enemy.attackArcHalf + 0.2) {
+          if (distance <= enemy.attackRange + target.radius + 0.12 && angle <= enemy.attackArcHalf + 0.2) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = hero.takeDamage(enemy.damage, enemy.x, enemy.z, {
+            const hit = target.takeDamage(enemy.damage, enemy.x, enemy.z, {
               knockback: 2.0,
               hitPause: 0.04,
               shake: 0.16,
@@ -923,7 +924,7 @@ export class EnemySystem {
   }
 
   /** Push and interrupt rats/slimes near a torch sweep. Returns hit count. */
-  applyTorchRecoil({ x, z, radius, force = 6.2, source = 'hero' } = {}) {
+  applyTorchRecoil({ x, z, radius, force = 6.2, source = 'contestant' } = {}) {
     let count = 0;
     for (const enemy of this.enemies.values()) {
       if (!enemy.alive) continue;
@@ -958,10 +959,10 @@ export class EnemySystem {
     return count;
   }
 
-  #updateBoss(enemy, hero, distance, step) {
+  #updateBoss(enemy, target, distance, step) {
     const cfg = BOSS_CONFIGS[enemy.kind];
-    const dx = hero.x - enemy.x;
-    const dz = hero.z - enemy.z;
+    const dx = target.x - enemy.x;
+    const dz = target.z - enemy.z;
     const targetFacing = Math.atan2(dx, dz);
     enemy.stagger = 0;
 
@@ -1021,8 +1022,8 @@ export class EnemySystem {
           this.events?.emit('bossWindup', payload);
         } else if (distance > next.range * 0.62) {
           const stop = Math.max(1.5, next.range * 0.55);
-          this.#moveToward(enemy, hero.x, hero.z, cfg.speed * (enemy.enraged ? 1.18 : 1), step, stop);
-          // Stay near the arena even if the hero flees.
+          this.#moveToward(enemy, target.x, target.z, cfg.speed * (enemy.enraged ? 1.18 : 1), step, stop);
+          // Stay near the arena even if its target flees.
           const homeDx = enemy.x - enemy.homeX;
           const homeDz = enemy.z - enemy.homeZ;
           const homeDistance = Math.hypot(homeDx, homeDz);
@@ -1107,27 +1108,27 @@ export class EnemySystem {
           enemy.moveSpeed = 0;
         }
         if (!enemy.attackHitDone) {
-          const hx = hero.x - enemy.x;
-          const hz = hero.z - enemy.z;
-          const heroDistance = Math.hypot(hx, hz);
+          const hx = target.x - enemy.x;
+          const hz = target.z - enemy.z;
+          const targetDistance = Math.hypot(hx, hz);
           const fx = Math.sin(enemy.facing);
           const fz = Math.cos(enemy.facing);
           let inRange;
           if (attack.type === 'radial') {
-            inRange = heroDistance <= attack.range + hero.radius;
+            inRange = targetDistance <= attack.range + target.radius;
           } else if (attack.type === 'charge') {
             // A charge only hurts on contact during the dash, not at its start.
-            inRange = heroDistance <= enemy.radius + hero.radius + 0.35;
+            inRange = targetDistance <= enemy.radius + target.radius + 0.35;
           } else {
-            const angle = heroDistance > 1e-6
-              ? Math.acos(clamp((hx * fx + hz * fz) / heroDistance, -1, 1))
+            const angle = targetDistance > 1e-6
+              ? Math.acos(clamp((hx * fx + hz * fz) / targetDistance, -1, 1))
               : 0;
-            inRange = heroDistance <= attack.range + hero.radius && angle <= attack.arcHalf + 0.08;
+            inRange = targetDistance <= attack.range + target.radius && angle <= attack.arcHalf + 0.08;
           }
           if (inRange) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = hero.takeDamage(attack.damage, enemy.x, enemy.z, {
+            const hit = target.takeDamage(attack.damage, enemy.x, enemy.z, {
               knockback: 3.0,
               hitPause: 0.07,
               shake: 0.3,
@@ -1216,7 +1217,7 @@ export class EnemySystem {
     return null;
   }
 
-  #separate(hero) {
+  #separate() {
     const living = [...this.enemies.values()].filter((enemy) => enemy.alive);
     // Enemy-enemy separation.
     for (let i = 0; i < living.length; i += 1) {
@@ -1245,28 +1246,30 @@ export class EnemySystem {
         b.z = rb.z;
       }
     }
-    // Enemies cannot overlap the hero; the enemy yields.
+    // Enemies cannot overlap a contestant; the enemy yields.
     for (const enemy of living) {
-      let dx = enemy.x - hero.x;
-      let dz = enemy.z - hero.z;
-      const minDistance = enemy.radius + hero.radius;
-      const distance = Math.hypot(dx, dz);
-      if (distance >= minDistance) continue;
-      if (distance < 1e-6) {
-        dx = 1;
-        dz = 0;
-      } else {
-        dx /= distance;
-        dz /= distance;
+      for (const { body } of this.contestants) {
+        let dx = enemy.x - body.x;
+        let dz = enemy.z - body.z;
+        const minDistance = enemy.radius + body.radius;
+        const distance = Math.hypot(dx, dz);
+        if (distance >= minDistance) continue;
+        if (distance < 1e-6) {
+          dx = 1;
+          dz = 0;
+        } else {
+          dx /= distance;
+          dz /= distance;
+        }
+        const push = minDistance - distance + 0.001;
+        const resolved = this.collision.resolveCircle(
+          enemy.x + dx * push,
+          enemy.z + dz * push,
+          enemy.radius,
+        );
+        enemy.x = resolved.x;
+        enemy.z = resolved.z;
       }
-      const push = minDistance - distance + 0.001;
-      const resolved = this.collision.resolveCircle(
-        enemy.x + dx * push,
-        enemy.z + dz * push,
-        enemy.radius,
-      );
-      enemy.x = resolved.x;
-      enemy.z = resolved.z;
     }
   }
 
@@ -1274,7 +1277,6 @@ export class EnemySystem {
     const step = clampStep(dt);
     this.time = time;
     if (step <= 0) return this.getInfo();
-    const hero = this.heroController;
 
     // Children from slime splits enter on the next fixed step, after the swing
     // that caused them has finished iterating its targets.
@@ -1331,23 +1333,23 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const dx = hero.x - enemy.x;
-      const dz = hero.z - enemy.z;
-      const distance = Math.hypot(dx, dz);
-
-      if (!enemy.aggro && !hero.dead && distance < enemy.detectionRadius) {
-        enemy.aggro = true;
-        enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
-        enemy.stateTime = 0;
-        this.eventCounts.enemyAggro += 1;
-        this.events?.emit('enemyAggro', { enemyId: enemy.id, kind: enemy.kind });
-      }
-      if (hero.dead) {
+      const target = pickTarget(enemy, this.contestants);
+      if (!target) {
+        // Everyone is dead: stand down.
         enemy.aggro = false;
         enemy.state = 'idle';
         enemy.guarding = true;
         enemy.moveSpeed = 0;
         continue;
+      }
+      const distance = Math.hypot(target.x - enemy.x, target.z - enemy.z);
+
+      if (!enemy.aggro && distance < enemy.detectionRadius) {
+        enemy.aggro = true;
+        enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
+        enemy.stateTime = 0;
+        this.eventCounts.enemyAggro += 1;
+        this.events?.emit('enemyAggro', { enemyId: enemy.id, kind: enemy.kind });
       }
       if (!enemy.aggro) {
         enemy.guarding = true;
@@ -1355,13 +1357,13 @@ export class EnemySystem {
         continue;
       }
 
-      if (enemy.boss) this.#updateBoss(enemy, hero, distance, step);
-      else if (enemy.kind === 'rat') this.#updateRat(enemy, hero, distance, step);
-      else if (enemy.kind === 'slime') this.#updateSlime(enemy, hero, distance, step);
-      else this.#updateSkeleton(enemy, hero, distance, step);
+      if (enemy.boss) this.#updateBoss(enemy, target, distance, step);
+      else if (enemy.kind === 'rat') this.#updateRat(enemy, target, distance, step);
+      else if (enemy.kind === 'slime') this.#updateSlime(enemy, target, distance, step);
+      else this.#updateSkeleton(enemy, target, distance, step);
     }
 
-    this.#separate(hero);
+    this.#separate();
     return this.getInfo();
   }
 

@@ -1,5 +1,5 @@
 // Human controls. Keyboard, pointer/touch, and gamepad events write the same
-// Intent shape the bot and hero controller use. While the bot is playing, the
+// Intent shape the bot and contestant bodies use. While the bot is playing, the
 // first event only takes control from it; control goes back to the bot after a
 // few idle seconds. With the bot off there is no hand-over in either direction.
 
@@ -112,6 +112,12 @@ export class InputController {
     this.onGesture?.(source, this.game);
   }
 
+  /** The keyboard, mouse and pad only ever drive the local contestant. */
+  #clearIntent() {
+    const contestant = this.game.local();
+    if (contestant) clearIntent(contestant.intent);
+  }
+
   #canPlay() {
     return this.game.gameState === 'playing';
   }
@@ -128,7 +134,7 @@ export class InputController {
     this.lastSource = source;
     this.handoverCount += 1;
     this.#clearTransient();
-    clearIntent(game.intent);
+    this.#clearIntent();
     game.events?.emit('handover', { source });
     return true;
   }
@@ -140,7 +146,7 @@ export class InputController {
     game.controlIdleSeconds = 0;
     this.#clearTransient();
     this.gamepadSuppressed = false;
-    clearIntent(game.intent);
+    this.#clearIntent();
     this.ai?.resetPlan?.();
     this.resumeCount += 1;
     game.events?.emit('attractResumed', { reason });
@@ -363,12 +369,14 @@ export class InputController {
       }
     }
 
-    game.intent.moveX = move.x;
-    game.intent.moveZ = move.z;
-    if (this.pending.attack || padEdges.attack) game.intent.attackPressed = true;
-    if (this.pending.dodge || padEdges.dodge) game.intent.dodgePressed = true;
-    if (this.pending.potion || padEdges.potion) game.intent.potionPressed = true;
-    if (this.pending.interact || padEdges.interact) game.intent.interactPressed = true;
+    const intent = game.local()?.intent;
+    if (!intent) return;
+    intent.moveX = move.x;
+    intent.moveZ = move.z;
+    if (this.pending.attack || padEdges.attack) intent.attackPressed = true;
+    if (this.pending.dodge || padEdges.dodge) intent.dodgePressed = true;
+    if (this.pending.potion || padEdges.potion) intent.potionPressed = true;
+    if (this.pending.interact || padEdges.interact) intent.interactPressed = true;
     this.pending.attack = false;
     this.pending.dodge = false;
     this.pending.potion = false;

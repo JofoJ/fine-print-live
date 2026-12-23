@@ -51,13 +51,13 @@ test.describe('boot smoke', () => {
 
 test('the first key press moves the contestant', async ({ page }) => {
   await openFile(page);
-  const before = await page.evaluate(() => window.__game.state().hero.x);
+  const before = await page.evaluate(() => window.__game.state().contestants[0].x);
   await page.keyboard.down('KeyD');
   await page.waitForTimeout(500);
   await page.keyboard.up('KeyD');
   const after = await page.evaluate(() => window.__game.state());
   expect(after.mode).toBe('player');
-  expect(Math.abs(after.hero.x - before)).toBeGreaterThan(0.3);
+  expect(Math.abs(after.contestants[0].x - before)).toBeGreaterThan(0.3);
 });
 
 test('the bot plays only when asked', async ({ page }) => {
@@ -110,5 +110,5 @@ test('dying rebuilds the same floor with gold and kills reset', async ({ page })
   expect(plans[1]).toBe(plans[0]);
   expect(after.gold).toBe(0);
   expect(after.slain).toBe(0);
-  expect(after.hero.hp).toBe(after.hero.maxHp);
+  expect(after.contestants[0].hp).toBe(after.contestants[0].maxHp);
 });

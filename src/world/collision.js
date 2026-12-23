@@ -1,6 +1,6 @@
-// 2D collision on the XZ floor plane. Hero and monsters are circles; walls and
+// 2D collision on the XZ floor plane. Contestants and monsters are circles; walls and
 // props are axis-aligned or yaw-rotated boxes, or circles. The same resolver is
-// used by the hero controller, enemies, and the navigation validator.
+// used by contestant bodies, enemies, and the navigation validator.
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
