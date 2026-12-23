@@ -3,6 +3,7 @@
 // slimes, and bosses on the same target/combat contract.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { hasStatus } from './statuses.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -253,6 +254,7 @@ export class EnemySystem {
       id,
       kind: enemyKind,
       isEnemy: true,
+      side: 'monster',
       x: spawn.x,
       z: spawn.z,
       radius: cfg.radius,
@@ -265,6 +267,9 @@ export class EnemySystem {
       stagger: 0,
       deadTimer: 0,
       lastHitBy: null,
+      statuses: {},
+      weak: [],
+      resist: [],
       facing,
       state: 'idle',
       stateTime: 0,
@@ -331,7 +336,7 @@ export class EnemySystem {
     if (enemyKind === 'skeleton') {
       target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
     } else if (enemyKind === 'slime' && slimeSize === 'big') {
-      target.onIncomingHit = (hit) => this.#resolveSlimeHit(target, hit);
+      target.onIncomingHit = () => this.#resolveSlimeHit(target);
     }
     this.combat.targets.set(id, target);
     this.enemies.set(id, target);
@@ -393,20 +398,17 @@ export class EnemySystem {
     return spawned;
   }
 
-  #resolveSlimeHit(target, hit) {
-    if (!target.alive || target.splitDone) return null;
+  #resolveSlimeHit(target) {
+    if (target.splitDone) return null;
     target.splitDone = true;
     // The first strike always pops a full slime; children are queued so the
     // current swing cannot also hit them.
-    target.hp = Math.min(target.hp, Math.max(1, hit.damage));
-    const perpX = -(hit.dirZ ?? 0) || 1;
-    const perpZ = (hit.dirX ?? 1);
     for (const side of [-1, 1]) {
       this.pendingSpawns.push({
         kind: 'slime',
         opts: {
-          x: target.x + perpX * side * 0.44,
-          z: target.z + perpZ * side * 0.44,
+          x: target.x + side * 0.44,
+          z: target.z + side * 0.44,
           size: 'small',
           hp: 10,
           roomId: target.roomId,
@@ -418,11 +420,11 @@ export class EnemySystem {
     }
     this.eventCounts.slimeSplit += 1;
     this.events?.emit('slimeSplit', { parentId: target.id, x: target.x, z: target.z, count: 2 });
-    return { blocked: false, damage: hit.damage };
+    return { lethal: true };
   }
 
   #resolveSkeletonHit(target, hit) {
-    if (!target.alive || hit.bypassGuard) return null;
+    if (hit.bypassGuard || hasStatus(target, 'stunned')) return null;
     if (target.stagger > 0 || target.guardBrokenTimer > 0) return null;
     if (!['idle', 'chase', 'guard'].includes(target.state)) return null;
 
@@ -442,7 +444,7 @@ export class EnemySystem {
       target.stagger = Math.max(target.stagger, 0.45);
       this.eventCounts.guardBroken += 1;
       this.events?.emit('guardBroken', { enemyId: target.id, kind: target.kind, x: target.x, z: target.z });
-      return { blocked: false, guardBroken: true, damage: hit.damage };
+      return { guardBroken: true };
     }
     return { blocked: true };
   }
@@ -577,11 +579,16 @@ export class EnemySystem {
             : 0;
           let hit = false;
           if (targetDistance <= enemy.attackRange + target.radius && angle <= enemy.attackArcHalf) {
-            hit = target.takeDamage(enemy.damage, enemy.x, enemy.z, {
+            hit = Boolean(this.combat.hurt(target, {
+              amount: enemy.damage,
+              type: 'sharp',
+              source: enemy,
+              x: enemy.x,
+              z: enemy.z,
               knockback: 2.2,
               hitPause: 0.05,
               shake: 0.2,
-            });
+            }));
           }
           if (hit) this.eventCounts.enemyAttackHit += 1;
           this.events?.emit('enemySwing', {
@@ -720,11 +727,16 @@ export class EnemySystem {
           if (targetDistance <= enemy.attackRange + target.radius + 0.1 && angle <= enemy.attackArcHalf + 0.15) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = target.takeDamage(enemy.damage, enemy.x, enemy.z, {
+            const hit = Boolean(this.combat.hurt(target, {
+              amount: enemy.damage,
+              type: 'sharp',
+              source: enemy,
+              x: enemy.x,
+              z: enemy.z,
               knockback: 1.8,
               hitPause: 0.035,
               shake: 0.14,
-            });
+            }));
             if (hit) this.eventCounts.enemyAttackHit += 1;
             this.eventCounts.enemySwing += 1;
             this.events?.emit('enemySwing', {
@@ -867,11 +879,16 @@ export class EnemySystem {
           if (distance <= enemy.attackRange + target.radius + 0.12 && angle <= enemy.attackArcHalf + 0.2) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = target.takeDamage(enemy.damage, enemy.x, enemy.z, {
+            const hit = Boolean(this.combat.hurt(target, {
+              amount: enemy.damage,
+              type: 'blunt',
+              source: enemy,
+              x: enemy.x,
+              z: enemy.z,
               knockback: 2.0,
               hitPause: 0.04,
               shake: 0.16,
-            });
+            }));
             if (hit) this.eventCounts.enemyAttackHit += 1;
             this.eventCounts.enemySwing += 1;
             this.events?.emit('enemySwing', {
@@ -1129,11 +1146,16 @@ export class EnemySystem {
           if (inRange) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = target.takeDamage(attack.damage, enemy.x, enemy.z, {
+            const hit = Boolean(this.combat.hurt(target, {
+              amount: attack.damage,
+              type: 'blunt',
+              source: enemy,
+              x: enemy.x,
+              z: enemy.z,
               knockback: 3.0,
               hitPause: 0.07,
               shake: 0.3,
-            });
+            }));
             if (hit) this.eventCounts.enemyAttackHit += 1;
             this.eventCounts.enemySwing += 1;
             this.events?.emit('enemySwing', {
@@ -1316,7 +1338,15 @@ export class EnemySystem {
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
       if (enemy.boss) enemy.stagger = 0;
 
-      if (enemy.stagger > 0) {
+      const stunned = hasStatus(enemy, 'stunned');
+      if (stunned) {
+        // Whatever it was about to do is lost, a boss's attack included.
+        enemy.attack = null;
+        enemy.swingProgress = 0;
+        enemy.telegraphRadius = 0;
+        enemy.hopTime = 0;
+      }
+      if (stunned || enemy.stagger > 0) {
         if (enemy.state !== 'stagger') {
           enemy.state = 'stagger';
           enemy.stateTime = 0;

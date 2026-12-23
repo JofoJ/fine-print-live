@@ -2,6 +2,7 @@ import { normalizeMove } from '../core/intent.js';
 import {
   STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
 } from './stats.js';
+import { hasStatus } from './statuses.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -82,8 +83,8 @@ function approachAngle(current, target, response, dt) {
 
 /**
  * Intent-driven contestant body: movement, collision sliding, facing, gait,
- * sword combo, dodge roll with i-frames, hit flinch, knockback, and the shared
- * hit application path. Enemies reuse the same combat rules via CombatSystem.
+ * sword combo, dodge roll with i-frames, hit flinch and knockback. What a hit
+ * does to it is worked out in CombatSystem, as for a monster.
  *
  * The body knows no model. `pose` describes how to draw it, and `poseSeq` counts
  * the poses set: the model is redrawn when it changes. Every step of a living
@@ -130,6 +131,9 @@ export class ContestantBody {
     this.staminaIdle = 0; // seconds since Stamina was last spent
     this.refreshBars({ fill: true });
     this.dead = false;
+    this.statuses = {};
+    this.weak = [];
+    this.resist = [];
     this.attack = null;
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -214,60 +218,31 @@ export class ContestantBody {
   }
 
   /**
-   * Damage the contestant from a world position. Respects dodge i-frames and the
-   * post-hit invulnerability window; returns true when damage was applied.
+   * The body's half of `CombatSystem.hurt`, the only caller: lose the Health and
+   * react to it. A `dot` hit is a status tick, which interrupts nothing.
    */
-  takeDamage(amount, sourceX = this.x, sourceZ = this.z - 1, {
-    knockback = HURT.knockback,
-    hitPause = 0.06,
-    shake = 0.24,
-  } = {}) {
-    const damage = Math.max(0, Number(amount) || 0);
-    if (this.dead || damage <= 0 || this.isInvulnerable()) return false;
-
+  takeDamage(damage, { dirX, dirZ, knockback, dot }) {
     this.hp = Math.max(0, this.hp - damage);
-    this.hurtInvuln = HURT.invuln;
-    this.flinchTime = HURT.flinch;
-    this.flinchDuration = HURT.flinch;
+    this.dead = this.hp <= 0;
+    if (!this.dead && dot) return;
+
     this.attack = null;
     this.dodge = null;
     this.drink = null;
     this.comboResetTimer = 0;
-
-    let dx = this.x - sourceX;
-    let dz = this.z - sourceZ;
-    const length = Math.hypot(dx, dz);
-    if (length < 1e-6) {
-      dx = Math.sin(this.facing + Math.PI);
-      dz = Math.cos(this.facing + Math.PI);
-    } else {
-      dx /= length;
-      dz /= length;
-    }
-    this.vx = dx * knockback;
-    this.vz = dz * knockback;
     this.lastSpeed = 0;
-    this.combat?.triggerPauseAndShake(hitPause, shake);
-    this.events?.emit('contestantHit', {
-      id: this.id,
-      damage,
-      hp: this.hp,
-      x: this.x,
-      z: this.z,
-      dirX: dx,
-      dirZ: dz,
-    });
-
-    if (this.hp <= 0) {
-      this.dead = true;
+    if (this.dead) {
       this.action = 'dead';
       this.vx = 0;
       this.vz = 0;
-      this.events?.emit('contestantDied', { id: this.id, x: this.x, z: this.z });
-    } else {
-      this.action = 'flinch';
+      return;
     }
-    return true;
+    this.action = 'flinch';
+    this.hurtInvuln = HURT.invuln;
+    this.flinchTime = HURT.flinch;
+    this.flinchDuration = HURT.flinch;
+    this.vx = dirX * knockback;
+    this.vz = dirZ * knockback;
   }
 
   getTorchRecoilRadius() {
@@ -308,7 +283,7 @@ export class ContestantBody {
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'drink';
-    this.events?.emit('potionDrunk', { hp: this.hp, potions: this.potions, x: this.x, z: this.z });
+    this.events?.emit('potionDrunk', { id: this.id, hp: this.hp, potions: this.potions, x: this.x, z: this.z });
     this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
   }
 
@@ -323,7 +298,7 @@ export class ContestantBody {
       this.hp = Math.min(this.maxHp, this.hp + POTION.heal);
       this.drink = null;
       this.action = 'idle';
-      this.events?.emit('potionHealed', { hp: this.hp, x: this.x, z: this.z });
+      this.events?.emit('potionHealed', { id: this.id, hp: this.hp, x: this.x, z: this.z });
     }
   }
 
@@ -413,7 +388,7 @@ export class ContestantBody {
         shake: definition.shake,
         comboStep: attack.step,
         heavy: attack.step === 2,
-        source: 'contestant',
+        source: this,
       });
       // The torch sweeps with every sword swing, repelling rats and slimes.
       this.#triggerTorchSweep('sword', attack.step);
@@ -471,7 +446,7 @@ export class ContestantBody {
     this.attack = null;
     this.comboResetTimer = 0;
     this.action = 'dodge';
-    this.events?.emit('dodge', { x: this.x, z: this.z, dirX: dx, dirZ: dz });
+    this.events?.emit('dodge', { id: this.id, x: this.x, z: this.z, dirX: dx, dirZ: dz });
     this.#triggerTorchSweep('dodge', 0);
     this.lastSpeed = 0;
     this.#setPose({
@@ -557,6 +532,23 @@ export class ContestantBody {
     });
   }
 
+  /** Drop whatever was under way and stand still, but for being knocked back. */
+  #updateStunned(step) {
+    this.attack = null;
+    this.dodge = null;
+    this.drink = null;
+    this.comboResetTimer = 0;
+    if (this.flinchTime > 0) {
+      this.#updateFlinch(step);
+      return;
+    }
+    this.vx = 0;
+    this.vz = 0;
+    this.lastSpeed = 0;
+    this.action = 'stunned';
+    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
+  }
+
   update(dt, time, intent = {}) {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.lastDt = step;
@@ -576,6 +568,11 @@ export class ContestantBody {
       return this.getInfo();
     }
     this.#refillStamina(step);
+
+    if (hasStatus(this, 'stunned')) {
+      this.#updateStunned(step);
+      return this.getInfo();
+    }
 
     if (this.drink) {
       this.#updateDrink(step);
@@ -675,6 +672,7 @@ export class ContestantBody {
         this.footsteps += nextStep - previousStep;
         this.lastFootstepAt = time;
         this.events?.emit('footstep', {
+          id: this.id,
           x: this.x,
           z: this.z,
           speed,

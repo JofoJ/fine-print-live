@@ -55,6 +55,7 @@ test('a body needs no model', () => {
 
 test('each step of a living body counts a new pose, and a dead one none', () => {
   const body = new ContestantBody({ id: 'c1', collision: new CollisionWorld(), x: 0, z: 0 });
+  const combat = new CombatSystem();
   body.potions = 1;
   let time = 0;
   const step = (intent = {}) => {
@@ -73,7 +74,7 @@ test('each step of a living body counts a new pose, and a dead one none', () => 
     for (let i = 0; i < 90; i += 1) assert.ok(step() > 0, `${action} tick ${i}`);
   }
   body.hp = body.maxHp;
-  body.takeDamage(1);
+  combat.hurt(body, { amount: 1, type: 'blunt', x: 1, z: 0 });
   assert.ok(step() > 0, 'flinch');
   assert.equal(body.action, 'flinch');
 
@@ -81,7 +82,7 @@ test('each step of a living body counts a new pose, and a dead one none', () => 
   body.setPosition(1, 1);
   assert.ok(body.poseSeq > placed, 'placed');
 
-  body.takeDamage(999);
+  combat.hurt(body, { amount: 999, type: 'blunt', x: 1, z: 0, dot: true });
   assert.equal(body.dead, true);
   assert.equal(step({ moveX: 1, moveZ: 0 }), 0);
 });

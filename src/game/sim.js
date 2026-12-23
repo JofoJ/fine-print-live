@@ -204,6 +204,7 @@ export function createSim({
     game.controlIdleSeconds = 0;
     for (const { body } of game.contestants) {
       body.potions = 0;
+      combat.clearStatuses(body);
       body.setTorchTier(0);
     }
     pickups.rng = new RNG(pickupSeed);
@@ -264,6 +265,12 @@ export function createSim({
   game.addSystem((dt, time) => {
     if (game.gameState !== 'playing') return;
     floor.enemies.update(dt, time);
+    game.boss = floor.enemies.getBossInfo();
+  });
+
+  game.addSystem((dt) => {
+    if (game.gameState !== 'playing') return;
+    combat.updateStatuses(dt);
     game.boss = floor.enemies.getBossInfo();
   });
 

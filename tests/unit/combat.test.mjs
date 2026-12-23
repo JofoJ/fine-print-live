@@ -29,6 +29,11 @@ function makeHarness() {
   return { events, game, collision, combat, body };
 }
 
+/** Hurt the harness's contestant from a point, as a monster's swing does. */
+function hurt({ combat, body }, amount, x, z) {
+  return combat.hurt(body, { amount, type: 'blunt', x, z, knockback: 2.6, hitPause: 0.06, shake: 0.24 });
+}
+
 /** Mimics the fixed Game loop: hit-pause freezes contestant/combat simulation. */
 function stepHarness(harness, intent = {}, steps = 1) {
   const dt = 1 / 60;
@@ -169,7 +174,7 @@ test('ContestantBody: three-hit combo chains, damages a dummy, and pauses on hit
   assert.equal(hits[2].damage, 20);
   assert.equal(hits[2].killed, true);
   assert.equal(kills.length, 1);
-  assert.equal(kills[0].by, 'contestant');
+  assert.equal(kills[0].by, 'c1');
   assert.equal(harness.combat.targets.get(dummy.id).alive, false);
   assert.ok(harness.body.z > 0, 'attacks lunge the contestant forward (+Z)');
 });
@@ -192,7 +197,7 @@ test('ContestantBody: dodge rolls with i-frames, a cooldown, and ends in a short
     body.update(dt, i * dt, { moveX: 1, moveZ: 0 });
     if (body.isInvulnerable()) {
       sawInvulnerable = true;
-      blockedDamage = body.takeDamage(16, body.x - 1, body.z) === false;
+      blockedDamage = hurt(harness, 16, body.x - 1, body.z) === null;
     }
   }
   assert.equal(sawInvulnerable, true);
@@ -228,8 +233,8 @@ test('ContestantBody: damage flinches, knocks back, grants invulnerability, and 
   // Attack first; being hit cancels the attack.
   stepHarness(harness, { attackPressed: true }, 1);
   assert.ok(body.attack);
-  const applied = body.takeDamage(16, -1, 0);
-  assert.equal(applied, true);
+  const applied = hurt(harness, 16, -1, 0);
+  assert.equal(applied.damage, 16);
   assert.equal(body.hp, 48);
   assert.equal(body.attack, null);
   assert.equal(body.action, 'flinch');
@@ -240,7 +245,7 @@ test('ContestantBody: damage flinches, knocks back, grants invulnerability, and 
   assert.equal(hits[0].id, 'c1');
 
   // Subsequent hits during invulnerability are ignored.
-  assert.equal(body.takeDamage(16, -1, 0), false);
+  assert.equal(hurt(harness, 16, -1, 0), null);
   assert.equal(body.hp, 48);
 
   // Flinch animates once the short hit-pause clears, then returns to idle.
@@ -251,17 +256,17 @@ test('ContestantBody: damage flinches, knocks back, grants invulnerability, and 
   assert.equal(body.action, 'idle');
 
   // Three more damage events (spaced past invulnerability) kill the contestant.
-  body.takeDamage(16, -1, 0);
+  hurt(harness, 16, -1, 0);
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  body.takeDamage(16, -1, 0);
+  hurt(harness, 16, -1, 0);
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  const lethal = body.takeDamage(16, -1, 0);
-  assert.equal(lethal, true);
+  const lethal = hurt(harness, 16, -1, 0);
+  assert.equal(lethal.killed, true);
   assert.equal(body.hp, 0);
   assert.equal(body.dead, true);
   assert.equal(body.action, 'dead');
   assert.deepEqual(deaths.map(({ id }) => id), ['c1']);
-  assert.equal(body.takeDamage(16, -1, 0), false);
+  assert.equal(hurt(harness, 16, -1, 0), null);
 });
 
 test('ContestantBody: torch sweep fires once per swing and dodge, with radius scaling by torch tier', () => {

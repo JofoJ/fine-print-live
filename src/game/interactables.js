@@ -1,6 +1,8 @@
 // Doors, chests, and stairs triggers. Pure simulation logic: colliders
 // and events only, so the view layer and tests can inspect plain state.
 
+import { hasStatus } from './statuses.js';
+
 function clampStep(dt) {
   return Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
 }
@@ -124,7 +126,7 @@ export class InteractableSystem {
     const near = (point, radius) => living.some(({ body }) => (
       Math.hypot(body.x - point.x, body.z - point.z) < radius));
     const interactingNear = (point, radius) => living.some(({ body, intent }) => (
-      intent.interactPressed && Math.hypot(body.x - point.x, body.z - point.z) < radius));
+      intent.interactPressed && !hasStatus(body, 'stunned') && Math.hypot(body.x - point.x, body.z - point.z) < radius));
 
     for (const door of this.doors) {
       if (door.state === 'closed' || door.state === 'locked') {

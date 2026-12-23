@@ -1,5 +1,9 @@
-// Shared combat bookkeeping: training dummies (and later enemy targets), hit
-// application, hit-pause, camera shake, knockback integration, and hit flashes.
+// The one way anything is hurt, and the bookkeeping around it: dummies and
+// monsters as targets, hit-pause, camera shake, knockback and hit flashes.
+
+import {
+  DAMAGE_TYPES, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, tickStatuses, typeFactor,
+} from './statuses.js';
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -26,7 +30,9 @@ export class CombatSystem {
     if (shake > 0) this.shake = Math.max(this.shake, shake);
   }
 
-  spawnDummy({ x = 0, z = 0, hp = 60, radius = 0.42 } = {}) {
+  spawnDummy({
+    x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], name = null,
+  } = {}) {
     const px = Number(x);
     const pz = Number(z);
     const maxHp = Math.max(1, Number(hp) || 60);
@@ -36,6 +42,8 @@ export class CombatSystem {
     const target = {
       id,
       kind: 'dummy',
+      name,
+      side: 'monster',
       x: px,
       z: pz,
       radius: Number(radius) || 0.42,
@@ -48,6 +56,9 @@ export class CombatSystem {
       stagger: 0,
       deadTimer: 0,
       lastHitBy: null,
+      statuses: {},
+      weak: [...weak],
+      resist: [...resist],
     };
     this.targets.set(id, target);
     this.events?.emit('dummySpawned', { targetId: id, x: px, z: pz });
@@ -64,9 +75,195 @@ export class CombatSystem {
     }
   }
 
+  /** Every living combatant: contestants in list order, then monsters and dummies. */
+  combatants() {
+    const bodies = (this.game?.contestants ?? []).map(({ body }) => body);
+    return [...bodies, ...this.targets.values()].filter(({ alive }) => alive);
+  }
+
+  /** The combatant with this id, alive or dead, or null. */
+  byId(id) {
+    const contestant = this.game?.contestants?.find((entry) => entry.id === id);
+    return contestant?.body ?? this.targets.get(id) ?? null;
+  }
+
+  // ---- Statuses, with their events ---------------------------------------------
+
+  applyStatus(target, id, seconds, options) {
+    const wasBurning = hasStatus(target, 'burning');
+    if (!applyStatus(target, id, seconds, options)) return false;
+    this.events?.emit('statusApplied', { targetId: target.id, id, seconds });
+    if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
+    return true;
+  }
+
+  removeStatus(target, id) {
+    if (!hasStatus(target, id)) return;
+    removeStatus(target, id);
+    this.#emitEnded(target, id);
+  }
+
+  clearStatuses(target) {
+    const ids = Object.keys(target.statuses);
+    clearStatuses(target);
+    for (const id of ids) this.#emitEnded(target, id);
+  }
+
+  #emitEnded(target, id) {
+    this.events?.emit('statusEnded', { targetId: target.id, id });
+  }
+
+  /** Count every status down, and deal the damage that falls due. */
+  updateStatuses(dt) {
+    for (const target of this.combatants()) {
+      const before = Object.keys(target.statuses);
+      const due = tickStatuses(target, dt);
+      for (const id of before) if (!hasStatus(target, id)) this.#emitEnded(target, id);
+      for (const { type, amount, sourceId } of due) {
+        this.hurt(target, {
+          amount, type, source: this.byId(sourceId), x: target.x, z: target.z, dot: true,
+        });
+      }
+    }
+  }
+
+  // ---- Damage --------------------------------------------------------------------
+
   /**
-   * Apply a melee swing to every living target inside the arc.
-   * Returns the list of hits (each includes targetId, damage, killed, ...).
+   * The only way anything loses Health. `source` is the combatant that did it, or
+   * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
+   * passes i-frames and guards, and moves nobody. Returns null if nothing happened.
+   */
+  hurt(target, {
+    amount,
+    type,
+    source = null,
+    x,
+    z,
+    knockback = 0,
+    heavy = false,
+    comboStep = null,
+    hitPause = 0,
+    shake = 0,
+    dot = false,
+    bypassGuard = false,
+  }) {
+    if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
+    if (!target.alive || !(amount > 0)) return null;
+    const isContestant = target.side === 'contestant';
+    if (isContestant && !dot && target.isInvulnerable()) return null;
+
+    const direction = this.#pushDirection(target, source, x, z);
+    const result = {
+      targetId: target.id,
+      sourceId: source?.id ?? null,
+      side: source?.side ?? null,
+      type,
+      damage: 0,
+      absorbed: 0,
+      blocked: false,
+      guardBroken: false,
+      killed: false,
+      combo: null,
+    };
+    const emit = (name) => {
+      const payload = {
+        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot,
+      };
+      this.lastHit = payload;
+      this.events?.emit(name, payload);
+    };
+
+    // A monster may block the hit, lose its guard to it, or burst whatever it deals.
+    const guard = dot ? null : target.onIncomingHit?.({ x, z, heavy, bypassGuard });
+    if (guard?.blocked) {
+      result.blocked = true;
+      target.hitFlash = Math.max(target.hitFlash, 0.55);
+      target.vx += direction.dirX * knockback * 0.2;
+      target.vz += direction.dirZ * knockback * 0.2;
+      this.blockedCount += 1;
+      this.triggerPauseAndShake(Math.min(hitPause, 0.03), shake * 0.5);
+      emit('blocked');
+      return result;
+    }
+    result.guardBroken = Boolean(guard?.guardBroken);
+
+    const dealt = Math.max(1, Math.round(amount * dealtFactor(source) * typeFactor(target, type)));
+    result.absorbed = this.#absorb(target, dealt);
+    result.damage = guard?.lethal ? Math.max(target.hp, dealt - result.absorbed) : dealt - result.absorbed;
+    if (!dot) this.triggerPauseAndShake(hitPause, shake);
+
+    if (isContestant) {
+      target.takeDamage(result.damage, { ...direction, knockback, dot });
+      result.killed = !target.alive;
+      this.events?.emit('contestantHit', {
+        id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot,
+      });
+      if (result.killed) {
+        this.clearStatuses(target);
+        this.events?.emit('contestantDied', { id: target.id, x: target.x, z: target.z });
+      }
+      return result;
+    }
+
+    target.hp = Math.max(0, target.hp - result.damage);
+    target.hitFlash = 1;
+    target.lastHitBy = result.sourceId;
+    if (!dot) {
+      target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
+      target.vx += direction.dirX * knockback;
+      target.vz += direction.dirZ * knockback;
+    }
+    result.killed = target.hp <= 0;
+    this.hitCount += 1;
+    if (comboStep !== null && comboStep < this.comboCounts.length) this.comboCounts[comboStep] += 1;
+    if (result.killed) {
+      target.alive = false;
+      target.deadTimer = 0;
+      this.killCount += 1;
+    }
+    emit('hit');
+    if (result.killed) {
+      this.clearStatuses(target);
+      this.events?.emit('kill', {
+        targetId: target.id,
+        kind: target.kind,
+        x: target.x,
+        z: target.z,
+        by: result.sourceId,
+        sourceId: result.sourceId,
+        side: result.side,
+        comboStep,
+        heavy,
+      });
+    }
+    return result;
+  }
+
+  /** Unit vector from the hit to its target; on the same spot, the way the source faces, or backwards. */
+  #pushDirection(target, source, x, z) {
+    const dx = target.x - x;
+    const dz = target.z - z;
+    const distance = Math.hypot(dx, dz);
+    if (distance > 1e-6) return { dirX: dx / distance, dirZ: dz / distance };
+    const attacker = source === target ? null : source;
+    const facing = attacker?.facing ?? (target.facing ?? 0) + Math.PI;
+    return { dirX: Math.sin(facing), dirZ: Math.cos(facing) };
+  }
+
+  /** Take what a shield can hold out of `damage`; returns how much that was. */
+  #absorb(target, damage) {
+    const shield = target.statuses.shielded;
+    if (!shield) return 0;
+    const absorbed = Math.min(shield.amount, damage);
+    shield.amount -= absorbed;
+    if (shield.amount <= 0) this.removeStatus(target, 'shielded');
+    return absorbed;
+  }
+
+  /**
+   * Swing at every living monster and dummy inside the arc. `source` is the
+   * combatant swinging, or null for a trap. Returns the result of each hit.
    */
   applySwing({
     x,
@@ -75,12 +272,13 @@ export class CombatSystem {
     range,
     arcHalf,
     damage,
+    type = 'sharp',
     knockback,
     hitPause = 0,
     shake = 0,
     comboStep = 0,
     heavy = false,
-    source = 'contestant',
+    source = null,
     canHit = null,
     bypassGuard = false,
   }) {
@@ -95,123 +293,24 @@ export class CombatSystem {
       const dz = target.z - z;
       const distance = Math.hypot(dx, dz);
       if (distance > range + target.radius) continue;
-
-      let nx = fx;
-      let nz = fz;
       if (distance > 1e-6) {
-        nx = dx / distance;
-        nz = dz / distance;
-        const angle = Math.acos(clamp(nx * fx + nz * fz, -1, 1));
+        const angle = Math.acos(clamp((dx * fx + dz * fz) / distance, -1, 1));
         if (angle > arcHalf) continue;
       }
-
-      let appliedDamage = Math.max(0, Number(damage) || 0);
-      let blocked = false;
-      let guardBroken = false;
-
-      // Targets (e.g. skeletons) may block frontal hits via an incoming-hit hook.
-      if (typeof target.onIncomingHit === 'function') {
-        const resolution = target.onIncomingHit({
-          x, z, facing, damage: appliedDamage, knockback, heavy, comboStep, source, bypassGuard,
-        });
-        if (resolution) {
-          guardBroken = Boolean(resolution.guardBroken);
-          if (resolution.blocked) {
-            blocked = true;
-            appliedDamage = 0;
-          } else if (Number.isFinite(resolution.damage)) {
-            appliedDamage = Math.max(0, resolution.damage);
-          }
-        }
-      }
-
-      if (blocked) {
-        target.hitFlash = Math.max(target.hitFlash, 0.55);
-        target.vx += nx * knockback * 0.2;
-        target.vz += nz * knockback * 0.2;
-        const blockedHit = {
-          targetId: target.id,
-          kind: target.kind,
-          damage: 0,
-          blocked: true,
-          guardBroken: false,
-          x: target.x,
-          z: target.z,
-          dirX: nx,
-          dirZ: nz,
-          heavy,
-          comboStep,
-          killed: false,
-          source,
-        };
-        hits.push(blockedHit);
-        this.blockedCount += 1;
-        this.lastHit = blockedHit;
-        this.events?.emit('blocked', blockedHit);
-        continue;
-      }
-
-      target.hp = Math.max(0, target.hp - appliedDamage);
-      target.hitFlash = 1;
-      target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
-      target.lastHitBy = source;
-      target.vx += nx * knockback;
-      target.vz += nz * knockback;
-      const killed = target.hp <= 0;
-      if (killed) {
-        target.alive = false;
-        target.deadTimer = 0;
-        this.killCount += 1;
-      }
-
-      const hit = {
-        targetId: target.id,
-        kind: target.kind,
-        damage: appliedDamage,
-        blocked: false,
-        guardBroken,
-        x: target.x,
-        z: target.z,
-        dirX: nx,
-        dirZ: nz,
-        heavy,
-        comboStep,
-        killed,
-        source,
-      };
-      hits.push(hit);
-      this.hitCount += 1;
-      if (Number.isInteger(comboStep) && comboStep >= 0 && comboStep < this.comboCounts.length) {
-        this.comboCounts[comboStep] += 1;
-      }
-      this.lastHit = hit;
-      this.events?.emit('hit', hit);
-      if (killed) {
-        this.events?.emit('kill', {
-          targetId: target.id,
-          kind: target.kind,
-          x: target.x,
-          z: target.z,
-          by: source,
-          comboStep,
-          heavy,
-        });
-      }
+      const hit = this.hurt(target, {
+        amount: damage, type, source, x, z, knockback, heavy, comboStep, hitPause, shake, bypassGuard,
+      });
+      if (hit) hits.push(hit);
     }
 
-    const damagingHits = hits.filter((hit) => !hit.blocked);
-    if (damagingHits.length > 0) {
-      this.triggerPauseAndShake(hitPause, shake);
-      this.events?.emit('swingHit', {
-        hits: damagingHits.length, blocked: hits.length - damagingHits.length, x, z, facing, comboStep, heavy,
-      });
-    } else if (hits.length > 0) {
-      this.triggerPauseAndShake(Math.min(hitPause, 0.03), shake * 0.5);
-      this.events?.emit('swingHit', {
-        hits: 0, blocked: hits.length, x, z, facing, comboStep, heavy,
-      });
+    const swing = {
+      sourceId: source?.id ?? null, side: source?.side ?? null, x, z, facing, comboStep, heavy,
+    };
+    if (hits.length > 0) {
+      const blocked = hits.filter((hit) => hit.blocked).length;
+      this.events?.emit('swingHit', { hits: hits.length - blocked, blocked, ...swing });
     } else {
-      this.events?.emit('swingMiss', { x, z, facing, comboStep, heavy });
+      this.events?.emit('swingMiss', swing);
     }
     return hits;
   }

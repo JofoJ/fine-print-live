@@ -447,7 +447,7 @@ export class AudioSystem {
 
   #playHit(event) {
     const heavy = Boolean(event?.heavy);
-    const gain = heavy ? 0.3 : 0.22;
+    const gain = event?.dot ? 0.07 : heavy ? 0.3 : 0.22;
     this.#tone('hit', { event, type: 'triangle', freq: heavy ? 170 : 210, endFreq: 85, duration: 0.12, gain });
     this.#noise('hit', { event, duration: 0.09, gain: gain * 0.65, filterType: 'lowpass', freq: 900, q: 0.7 });
   }
@@ -463,8 +463,9 @@ export class AudioSystem {
   }
 
   #playContestantHit(event) {
-    this.#noise('contestantHit', { event, duration: 0.16, gain: 0.24, filterType: 'lowpass', freq: 520, q: 0.7 });
-    this.#tone('contestantHit', { event, type: 'sine', freq: 96, endFreq: 52, duration: 0.2, gain: 0.24 });
+    const gain = event?.dot ? 0.08 : 0.24;
+    this.#noise('contestantHit', { event, duration: 0.16, gain, filterType: 'lowpass', freq: 520, q: 0.7 });
+    this.#tone('contestantHit', { event, type: 'sine', freq: 96, endFreq: 52, duration: 0.2, gain });
   }
 
   #playEnemyWindup(event) {

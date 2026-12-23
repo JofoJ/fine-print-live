@@ -234,7 +234,7 @@ export class VfxSystem {
     if (!events) return;
     events.on('hit', (hit) => {
       this.spawnSparks(hit.x, 1.0, hit.z, {
-        count: hit.heavy ? 18 : 10,
+        count: hit.dot ? 3 : hit.heavy ? 18 : 10,
         dirX: hit.dirX ?? 0,
         dirZ: hit.dirZ ?? 0,
         heavy: Boolean(hit.heavy),

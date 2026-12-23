@@ -47,12 +47,12 @@ export class BeatTracker {
 
   #subscribe() {
     this.#on('hit', (payload) => {
-      if (payload?.source !== 'contestant') return;
+      if (payload?.side !== 'contestant') return;
       this.#record('fight');
       if ((payload.comboStep ?? 0) >= 1) this.#record('combo');
     });
     this.#on('swingHit', (payload) => {
-      if (payload?.hits > 0) this.#record('fight');
+      if (payload?.side === 'contestant' && payload.hits > 0) this.#record('fight');
     });
     this.#on('contestantHit', () => this.#record('damage'));
     this.#on('kill', (payload) => {

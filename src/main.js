@@ -619,11 +619,15 @@ game.registerAction('testClearDummies', () => {
 });
 game.registerAction('testDamageHero', ({ amount = 12, fromX, fromZ } = {}) => {
   const { body } = game.local();
-  const applied = body.takeDamage(
-    Number(amount),
-    Number.isFinite(Number(fromX)) ? Number(fromX) : body.x,
-    Number.isFinite(Number(fromZ)) ? Number(fromZ) : body.z - 1,
-  );
+  const applied = Boolean(combat.hurt(body, {
+    amount: Number(amount),
+    type: 'blunt',
+    x: Number.isFinite(Number(fromX)) ? Number(fromX) : body.x,
+    z: Number.isFinite(Number(fromZ)) ? Number(fromZ) : body.z - 1,
+    knockback: HURT.knockback,
+    hitPause: 0.06,
+    shake: 0.24,
+  }));
   return {
     applied,
     hp: body.hp,

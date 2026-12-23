@@ -11,15 +11,15 @@ test('beat tracker records first occurrences once, resets on a new run, and igno
   assert.deepEqual(game.beats, {});
 
   game.time = 1.25;
-  game.events.emit('hit', { source: 'contestant', comboStep: 0 });
+  game.events.emit('hit', { side: 'contestant', comboStep: 0 });
   assert.equal(game.beats.fight, 1.25);
   assert.equal(game.beats.combo, undefined);
 
   game.time = 2;
-  game.events.emit('hit', { source: 'contestant', comboStep: 1 });
+  game.events.emit('hit', { side: 'contestant', comboStep: 1 });
   assert.equal(game.beats.combo, 2);
   game.time = 3;
-  game.events.emit('hit', { source: 'contestant', comboStep: 0 });
+  game.events.emit('hit', { side: 'contestant', comboStep: 0 });
   assert.equal(game.beats.fight, 1.25, 'first occurrence is kept');
 
   game.events.emit('kill', { kind: 'dummy' });

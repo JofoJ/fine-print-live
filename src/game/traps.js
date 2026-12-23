@@ -129,12 +129,16 @@ export class TrapSystem {
     let contestantHit = false;
     let contestantBlocked = false;
     for (const body of this.#contestantsInRadius(sourceX, sourceZ, radius)) {
-      const applied = body.takeDamage(hitDamage, sourceX, sourceZ, {
+      const hit = this.combat.hurt(body, {
+        amount: hitDamage,
+        type: 'blunt',
+        x: sourceX,
+        z: sourceZ,
         knockback: trap.kind === 'spikes' ? 2.6 : 2.2,
         hitPause: 0.05,
         shake: 0.2,
       });
-      if (applied) {
+      if (hit) {
         contestantHit = true;
         trap.contestantHits += 1;
         this.eventCounts.contestantHit += 1;
@@ -152,12 +156,12 @@ export class TrapSystem {
       range: radius,
       arcHalf: Math.PI,
       damage: hitDamage,
+      type: 'blunt',
       knockback: trap.kind === 'spikes' ? 2.2 : 2.0,
       hitPause: contestantHit ? 0 : 0.035,
       shake: contestantHit ? 0 : 0.12,
       comboStep: 0,
       heavy: false,
-      source: 'trap',
       bypassGuard: true,
     });
     const damagingHits = hits.filter((hit) => !hit.blocked);

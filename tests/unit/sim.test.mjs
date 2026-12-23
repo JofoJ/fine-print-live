@@ -35,7 +35,8 @@ function standOnStairs(sim) {
 
 function killContestant(sim) {
   const { body } = sim.game.local();
-  assert.equal(body.takeDamage(999, body.x + 1, body.z), true);
+  const hit = sim.combat.hurt(body, { amount: 999, type: 'blunt', x: body.x + 1, z: body.z });
+  assert.equal(hit.killed, true);
 }
 
 test('a floor runs in Node', () => {
