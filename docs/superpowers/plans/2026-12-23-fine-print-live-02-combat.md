@@ -600,3 +600,44 @@ Plan 1's reviews set these aside. This is the only record of them.
 - Plan 4 (Floor 1): the results card's longest line overruns its panel under about 420 px wide; a player with only a mouse or touch has no interact control; `depth`, the unused `game.rng`, the upstream boss configs and the unreachable `kind === 'boss'` branch in `src/render/vfx.js`; "hero" in camera and cutaway test names and in `src/render/cameraFollow.js`.
 - Plan 5 (bot, soak, tuning): the shell turns the bot on by writing `sim.ai.enabled` and wants a setter; `mode`, `controlIdleSeconds`, `localId`, `currentRoom` and `goal` belong to one screen but are hashed; `stateHash.js` folds `NaN` and `Infinity` to `null`; there is no `restore()` from a snapshot; determinism is proven on one JavaScript engine; `src/game/targeting.js` compares ids as strings, so `'c10'` sorts before `'c2'`.
 - Any time: prop sizes are written in both `src/world/propColliders.js` and `src/render/props.js`; `props.js` functions return colliders nobody reads; `floorLayout` tests check counts and one pillar only; the `TEST_ROOM` freeze is shallow; `tests/e2e/image.js` and `openTestRoom` in `tests/e2e/helpers.js` have no users; the slain-reset assertion in `tests/e2e/smoke.spec.js` cannot fail because nothing is killed first; the restart test in `tests/unit/sim.test.mjs` compares rooms and seed but not monsters; relative links inside `docs/upstream` are broken; `testSetHeroAnim` snaps the camera, lets a posed model separate from its body when hit, and blocks `act('interact')` while posed.
+
+## Left over from plan 2
+
+Plan 2's reviews set these aside. This is the only record of them. Plan 1's list above still stands where this plan did not touch it.
+
+**Decisions made while building, where the plan was silent or wrong.** Each is one small change to reverse.
+
+| # | Decision | If it is wrong |
+|---|---|---|
+| R1 | The `HP 64/64` browser check runs in the practice room, because the start room still holds a monster | Nothing |
+| R2 | The `hit` event carries `damage` | One field |
+| R3 | The test for a cast with no aim uses a throwaway skill record | Nothing |
+| R4 | A dash's motion lives on the contestant's `cast`, so a monster record cannot dash yet | Plan 4 moves it if a monster needs to charge |
+| R5 | Older practice-room tests pass `sandbox: false` so dummies do not disturb them | Nothing |
+| R6 | Using a pad drops the mouse aim until the pointer next moves | A pad player who nudges the mouse aims by stick until then |
+| R7 | What a monster does on death (a slime's split) happens however it died, a status tick included | One hook |
+| R8 | `damage` in a hit's result is capped at the Health the target had | Killing blows show the smaller number |
+| R9 | A shield wins over a big slime's pop | One condition |
+| R10 | A Conducted jump is credited to the first attacker, and `flat` skips their dealt factor | One option on `hurt` |
+| R11 | Make a Scene runs damage, then status, then interrupt | Nothing |
+| R12 | `inArc` keeps the fork's geometry | A narrow arc can miss a target that only overlaps its side; tuning |
+| R13 | Interrupt does nothing to a monster that is not winding up; swing events are for arcs only | Nothing seen |
+| R14, R21 | A roll pressed in the same step as a skill wins and the skill is not charged, unless the roll cannot start, in which case the skill is cast | One check |
+| R15 | The aim stored when a cast starts is final for aimed shapes | Walking during a wind-up cannot drag a circle |
+| R16 | A circle with `range: 0` is centred on the caster when it lands | Nothing |
+| R17 | Health is always a whole number; a timed heal carries its fraction | Nothing |
+| R18 | An effect lands only with a clear line from its origin. Every collider blocks, low props included; a placed circle is pulled back to the caster's last clear point; a chain can bend round a corner through a target that sees the next | Crates and torch stands may give more cover than wanted; one helper (`canReach` in `src/game/shapes.js`) |
+| R19 | A skeleton's front guard stops only melee (arc and dash shapes) that is not heavy; spells and area skills go past | One condition in `applyEffects`; Jake may prefer spells blocked or some skills marked heavy |
+| R20 | Damage or a status from a contestant wakes a monster at any distance | Plan 3's live rooms replace it |
+| R22 | The practice room has one dummy weak to shock and another that resists sharp | Nothing |
+
+Three plan-level choices also stand: MP returns a quarter when a room is cleared; the practice room refills MP and knows every skill; the fork's monsters stay until plan 4.
+
+**Open for Jake:** a caster standing in their own Localized Weather is hurt by their own Conducted (the spec says combos hit the contestant too; 12 Health was enough to die of it). Low props block swords and curses (R18). What the guard stops (R19).
+
+**Not done here. Fix when the named plan touches the file, or sooner if it bites:**
+
+- Plan 3 (rooms): the Curtain goes in `stoppedAt` in `src/game/shapes.js`, the one place every reach test passes through; add a test of casting, fields and statuses with two contestants (a probe passed, nothing is committed); a movement key or click after pad use keeps the old facing until the pointer moves; `hud.js` is over 550 lines and should be split when the room card is added.
+- Plan 4 (Floor 1): a monster record cannot dash; a boss has no name in `telemetry().combat.targets` (`combat.js` reads `name`, monsters store `bossName`); the boss bar overlaps the wider bar panel under about 750 px; a fully shielded hit still flinches, cancels a cast, knocks back and grants i-frames; a shield with a fractional amount, or a combatant spawned with fractional Health, would break whole Health; status ticks use the setter's dealt factor at tick time while zones and projectiles fix theirs at spawn, so pick one; no test for a combo on a fully shielded hit; the boss interrupt test ends in `doesNotThrow` and an interrupted rat or slime is untested; trap damage type and null source are untested.
+- Plan 5 (bot, soak, tuning): a skill pressed during a swing, flinch or roll is refused and dropped, where basic attacks buffer, and nothing on screen or in sound answers `skillFailed`; pin every shape number and effect value in `tests/unit/skills.test.mjs` before tuning; Tectonic Stomp's interrupt is untested; the 3 m Conducted boundary and weak or resist on a jump's receiver are unpinned; the white hit flash hides a dummy for a moment; sounds were never listened to; the skill bar wraps on narrow screens; the bot does not use skills.
+- Any time: a zone record with `tick: 0` would loop forever and no test guards it; a lingering zone lands at its start, every tick and its last moment, one more than duration / tick, which matters for the first damaging zone; Phase Step aimed at the caster's own feet spends MP and moves nowhere; Localized Weather re-emits `statusApplied` for each target every half second; every chain is drawn in the shock colour; a failed dummy placement throws out of `createSim`; a bad `?loadout=` fails silently; a knocked-back dummy stays where it lands; `combos.js` repeats `hasStatus`; potion heal 30 and guardian +20 are untested; no test that a click on `[data-ui]` does not attack; no test that only `combat.hurt` takes Health.
