@@ -1,25 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  BOSS_CONFIGS,
-  BOSS_ORDER,
-  bossKindForDepth,
-} from '../../src/game/enemies.js';
-
-test('bosses appear every third depth and rotate through all three archetypes', () => {
-  assert.equal(bossKindForDepth(1), null);
-  assert.equal(bossKindForDepth(2), null);
-  assert.equal(bossKindForDepth(3), 'bone-colossus');
-  assert.equal(bossKindForDepth(4), null);
-  assert.equal(bossKindForDepth(5), null);
-  assert.equal(bossKindForDepth(6), 'flood-warden');
-  assert.equal(bossKindForDepth(9), 'forge-tyrant');
-  assert.equal(bossKindForDepth(12), 'bone-colossus');
-  assert.equal(bossKindForDepth(15), 'flood-warden');
-  assert.equal(bossKindForDepth(18), 'forge-tyrant');
-  assert.deepEqual(BOSS_ORDER, ['bone-colossus', 'flood-warden', 'forge-tyrant']);
-});
+import { BOSS_CONFIGS } from '../../src/game/enemies.js';
 
 test('every boss has three telegraphed attacks and boss-scale stats', () => {
   for (const [kind, config] of Object.entries(BOSS_CONFIGS)) {

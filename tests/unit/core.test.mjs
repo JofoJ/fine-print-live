@@ -146,7 +146,7 @@ test('Accumulator: clamps long stalls and drops unbounded backlog', () => {
 test('Game: state shape, deterministic advance, and core actions', () => {
   const game = new Game({ seed: 'unit-test' });
   const initial = game.state();
-  assert.equal(initial.mode, 'attract');
+  assert.equal(initial.mode, 'player');
   assert.equal(initial.gameState, 'playing');
   assert.equal(initial.depth, 1);
   assert.equal(initial.gold, 0);

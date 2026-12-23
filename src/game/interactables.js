@@ -1,4 +1,4 @@
-// Doors, chests, stairs, and shrine triggers. Pure simulation logic: colliders
+// Doors, chests, and stairs triggers. Pure simulation logic: colliders
 // and events only, so the view layer and tests can inspect plain state.
 
 function clampStep(dt) {
@@ -14,7 +14,6 @@ export class InteractableSystem {
     this.doors = [];
     this.chests = [];
     this.stairs = null;
-    this.shrine = null;
     this.eventCounts = {};
     this.lastEvent = null;
 
@@ -89,24 +88,6 @@ export class InteractableSystem {
         inside: false,
         triggeredCount: 0,
       };
-    }
-    if (exitPlan?.shrineSlot) {
-      this.shrine = {
-        kind: 'shrine',
-        x: exitPlan.shrineSlot.x,
-        z: exitPlan.shrineSlot.z,
-        radius: 1.35,
-        inside: false,
-        interactCount: 0,
-        collider: null,
-      };
-      this.shrine.collider = collision.add({
-        type: 'circle',
-        x: this.shrine.x,
-        z: this.shrine.z,
-        radius: 0.5,
-        tag: 'shrine',
-      });
     }
   }
 
@@ -196,25 +177,6 @@ export class InteractableSystem {
       }
     }
 
-    if (this.shrine) {
-      const distance = Math.hypot(hero.x - this.shrine.x, hero.z - this.shrine.z);
-      const inside = distance < this.shrine.radius;
-      if (inside && !this.shrine.inside) {
-        this.shrine.inside = true;
-        this.#emit('shrineReached', { x: this.shrine.x, z: this.shrine.z });
-      } else if (!inside) {
-        this.shrine.inside = false;
-      }
-      if (interactPressed && distance < 1.9) {
-        this.shrine.interactCount += 1;
-        this.#emit('shrineInteract', {
-          x: this.shrine.x,
-          z: this.shrine.z,
-          preferredUpgrade: intent?.preferredUpgrade ?? null,
-        });
-      }
-    }
-
     return this.getInfo();
   }
 
@@ -251,13 +213,6 @@ export class InteractableSystem {
         radius: this.stairs.radius,
         inside: this.stairs.inside,
         triggeredCount: this.stairs.triggeredCount,
-      } : null,
-      shrine: this.shrine ? {
-        x: this.shrine.x,
-        z: this.shrine.z,
-        radius: this.shrine.radius,
-        inside: this.shrine.inside,
-        interactCount: this.shrine.interactCount,
       } : null,
       eventCounts: { ...this.eventCounts },
       lastEvent: this.lastEvent ? { ...this.lastEvent } : null,

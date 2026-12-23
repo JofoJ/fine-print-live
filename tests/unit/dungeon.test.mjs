@@ -10,21 +10,16 @@ import {
   summarizeDungeon,
   validateDungeon,
 } from '../../src/world/dungeon.js';
-import { themeForDepth, themeKeyForDepth } from '../../src/world/themes.js';
 
-test('generates 100 valid, connected floors with 5-6 rooms and short 2-wide corridors', () => {
-  let minRooms = Infinity;
-  let maxRooms = 0;
+test('generates 100 valid, connected floors with 5 rooms and short 2-wide corridors', () => {
   let maxAttempts = 0;
   for (let i = 0; i < 100; i += 1) {
-    const dungeon = generateDungeon({ seed: `seed-${i}`, depth: 1 + (i % 5) });
+    const dungeon = generateDungeon({ seed: `seed-${i}` });
     const validation = validateDungeon(dungeon);
     assert.equal(validation.ok, true, `seed-${i}: ${validation.errors.join('; ')}`);
     assert.equal(validation.connected, true);
-    assert.ok(dungeon.rooms.length >= 5 && dungeon.rooms.length <= 6);
+    assert.equal(dungeon.rooms.length, 5);
     assert.equal(dungeon.corridors.length, dungeon.rooms.length - 1);
-    minRooms = Math.min(minRooms, dungeon.rooms.length);
-    maxRooms = Math.max(maxRooms, dungeon.rooms.length);
     maxAttempts = Math.max(maxAttempts, dungeon.attempts);
 
     // Roles are unique and ordered start -> key -> exit.
@@ -79,15 +74,13 @@ test('generates 100 valid, connected floors with 5-6 rooms and short 2-wide corr
       }
     }
   }
-  assert.equal(minRooms, 5);
-  assert.equal(maxRooms, 6);
   assert.ok(maxAttempts <= 120);
 });
 
-test('same seed and depth are identical; different seeds differ', () => {
-  const a = generateDungeon({ seed: 'repeatable', depth: 2 });
-  const b = generateDungeon({ seed: 'repeatable', depth: 2 });
-  const c = generateDungeon({ seed: 'different', depth: 2 });
+test('the same seed gives an identical floor; different seeds differ', () => {
+  const a = generateDungeon({ seed: 'repeatable' });
+  const b = generateDungeon({ seed: 'repeatable' });
+  const c = generateDungeon({ seed: 'different' });
   assert.deepEqual(a, b);
   assert.notDeepEqual(summarizeDungeon(a).rooms, summarizeDungeon(c).rooms);
   assert.notDeepEqual(summarizeDungeon(a).corridors, summarizeDungeon(c).corridors);
@@ -96,7 +89,7 @@ test('same seed and depth are identical; different seeds differ', () => {
 });
 
 test('room, corridor, floor, and active-room queries agree with the tile data', () => {
-  const dungeon = generateDungeon({ seed: 'queries', depth: 1 });
+  const dungeon = generateDungeon({ seed: 'queries' });
   const start = dungeon.rooms[dungeon.startRoomId];
   assert.equal(floorAtWorld(dungeon, start.cx, start.cz).type, 'room');
   assert.equal(roomAtWorld(dungeon, start.cx, start.cz).id, start.id);
@@ -124,29 +117,9 @@ test('room, corridor, floor, and active-room queries agree with the tile data', 
   assert.equal(summary.floorTiles, dungeon.floorMap.size);
 });
 
-test('theme bands follow the depth schedule and cycle with decay', () => {
-  assert.equal(themeKeyForDepth(1), 'oldHalls');
-  assert.equal(themeKeyForDepth(2), 'oldHalls');
-  assert.equal(themeKeyForDepth(3), 'floodedCells');
-  assert.equal(themeKeyForDepth(5), 'floodedCells');
-  assert.equal(themeKeyForDepth(6), 'boneCrypt');
-  assert.equal(themeKeyForDepth(8), 'boneCrypt');
-  assert.equal(themeKeyForDepth(9), 'emberForge');
-  assert.equal(themeKeyForDepth(11), 'emberForge');
-  assert.equal(themeKeyForDepth(12), 'oldHalls');
-  assert.equal(themeKeyForDepth(15), 'floodedCells');
-  assert.equal(themeForDepth(1).cycle, 0);
-  assert.equal(themeForDepth(12).cycle, 0);
-  assert.equal(themeForDepth(15).cycle, 1);
-  assert.ok(themeForDepth(15).darker > 0);
-  assert.ok(themeForDepth(15).colder > 0);
-  assert.ok(themeForDepth(15).crowded > 0);
-  assert.equal(themeForDepth(3).id, 'floodedCells');
-});
-
-test('generation is fast enough for runtime floor changes', () => {
+test('generation is fast enough to rebuild a floor at runtime', () => {
   const started = performance.now();
-  for (let i = 0; i < 40; i += 1) generateDungeon({ seed: `speed-${i}`, depth: 1 + (i % 12) });
+  for (let i = 0; i < 40; i += 1) generateDungeon({ seed: `speed-${i}` });
   const elapsed = performance.now() - started;
   assert.ok(elapsed < 2000, `40 floors took ${elapsed.toFixed(1)}ms`);
 });

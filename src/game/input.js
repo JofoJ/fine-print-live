@@ -1,6 +1,7 @@
-// Human controls and hand-over. Real keyboard, pointer/touch, and gamepad
-// events take control of the current run without performing an action of their
-// own, then write the same Intent shape the AI and hero controller use.
+// Human controls. Keyboard, pointer/touch, and gamepad events write the same
+// Intent shape the bot and hero controller use. While the bot is playing, the
+// first event only takes control from it; control goes back to the bot after a
+// few idle seconds. With the bot off there is no hand-over in either direction.
 
 import { clearIntent, normalizeMove } from '../core/intent.js';
 
@@ -48,13 +49,14 @@ function buttonPressed(button) {
 }
 
 export class InputController {
-  constructor({ game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null } = {}) {
+  constructor({ game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
     this.ai = ai;
     this.windowTarget = windowTarget ?? (typeof window !== 'undefined' ? window : null);
     this.navigatorTarget = navigatorTarget ?? (typeof navigator !== 'undefined' ? navigator : null);
     this.onGesture = onGesture;
+    this.botEnabled = botEnabled;
 
     this.keys = new Set();
     this.pending = { attack: false, dodge: false, potion: false, interact: false };
@@ -133,7 +135,7 @@ export class InputController {
 
   releaseControl(reason = 'idle') {
     const game = this.game;
-    if (game.mode !== 'player') return false;
+    if (game.mode !== 'player' || !this.botEnabled()) return false;
     game.mode = 'attract';
     game.controlIdleSeconds = 0;
     this.#clearTransient();
@@ -356,8 +358,7 @@ export class InputController {
       game.controlIdleSeconds = 0;
     } else {
       game.controlIdleSeconds += dt;
-      if (game.controlIdleSeconds >= INPUT_CONFIG.idleReturnSeconds) {
-        this.releaseControl('idle');
+      if (game.controlIdleSeconds >= INPUT_CONFIG.idleReturnSeconds && this.releaseControl('idle')) {
         return;
       }
     }
@@ -376,7 +377,7 @@ export class InputController {
 
   getInfo() {
     return {
-      mode: this.game?.mode ?? 'attract',
+      mode: this.game?.mode ?? 'player',
       idleSeconds: Number((this.game?.controlIdleSeconds ?? 0).toFixed(4)),
       keys: [...this.keys],
       pointerActive: this.pointer.active,

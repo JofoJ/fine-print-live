@@ -33,20 +33,12 @@ function makeBox(material, size, position, { rotation = [0, 0, 0], castShadow = 
   return mesh;
 }
 
-function makeCylinder(material, radiusTop, radiusBottom, height, position, segments = 10) {
-  const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radiusTop, radiusBottom, height, segments), material);
-  mesh.position.set(position[0], position[1], position[2]);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  return mesh;
-}
-
 function easeOutCubic(t) {
   return 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
 }
 
 /**
- * Three.js view for doors, chests, stairs, and the shrine. Reads plain state
+ * Three.js view for doors, chests, and stairs. Reads plain state
  * from InteractableSystem each frame and animates open progress.
  */
 export class InteractableView {
@@ -67,13 +59,11 @@ export class InteractableView {
       stoneLight: materials.get('stoneLight'),
       stoneWall: materials.get('stoneWall'),
       stoneDark: materials.get('stoneDark'),
-      glow: materials.getBasic('shrineGlow'),
     };
 
     for (const door of system.doors) this.doorViews.push(this.#buildDoor(door, mat));
     for (const chest of system.chests) this.chestViews.push(this.#buildChest(chest, mat));
     if (system.stairs) this.#buildStairs(system.stairs, mat);
-    if (system.shrine) this.#buildShrine(system.shrine, mat);
     this.sync();
   }
 
@@ -155,25 +145,6 @@ export class InteractableView {
     lightSpecs.push({ size: [1.85, 0.12, 0.16], position: [0, 0.06, -0.9] });
     group.add(makeMergedBoxes(mat.stoneLight, lightSpecs));
     group.add(makeMergedBoxes(mat.stoneWall, wallSpecs));
-    this.group.add(group);
-  }
-
-  #buildShrine(shrine, mat) {
-    const group = new THREE.Group();
-    group.name = 'ShrineView';
-    group.position.set(shrine.x, 0, shrine.z);
-    group.add(makeCylinder(mat.stoneLight, 0.38, 0.5, 0.62, [0, 0.31, 0]));
-    group.add(makeCylinder(mat.iron, 0.34, 0.18, 0.22, [0, 0.73, 0]));
-    const orb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 12, 9), mat.glow);
-    orb.position.set(0, 0.94, 0);
-    orb.name = 'ShrineOrb';
-    group.add(orb);
-
-    const light = new THREE.PointLight(0x5fa8ff, 3.4, 3.6, 2);
-    light.position.set(0, 1.06, 0);
-    light.castShadow = false;
-    light.name = 'ShrineGlowLight';
-    group.add(light);
     this.group.add(group);
   }
 

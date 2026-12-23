@@ -67,10 +67,6 @@ export class Hud {
   #subscribe() {
     this.#on('keyCollected', () => this.pushToast('KEY FOUND'));
     this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
-    this.#on('upgradePurchased', (payload) => {
-      const track = String(payload?.track ?? '').toUpperCase();
-      if (track) this.pushToast(`UPGRADED: ${track}`);
-    });
     this.#on('runStarted', () => {
       this.toast = null;
       this.toastQueue = [];
@@ -188,10 +184,9 @@ export class Hud {
       );
     }
 
-    // ---- Gold / depth / slain (top-right) ----------------------------------
+    // ---- Gold / slain (top-right) ------------------------------------------
     const stats = [
       `GOLD ${state.gold}`,
-      `DEPTH ${state.depth}`,
       `SLAIN ${state.slain}`,
     ];
     const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
@@ -333,13 +328,7 @@ export class Hud {
         color: '#f0d6b4',
         alpha: cardAlpha,
       });
-      drawPixelText(ctx, `DEPTH ${card.depth}`, Math.round(width / 2), panelY + 104, {
-        scale,
-        align: 'center',
-        color: '#e8e2d4',
-        alpha: cardAlpha,
-      });
-      drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 140, {
+      drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 122, {
         scale,
         align: 'center',
         color: '#e8e2d4',
@@ -358,7 +347,6 @@ export class Hud {
     const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
     const stats = [
       `GOLD ${state.gold}`,
-      `DEPTH ${state.depth}`,
       `SLAIN ${state.slain}`,
     ];
     const toast = this.toast
@@ -372,7 +360,6 @@ export class Hud {
       && state.hero.hp <= Math.max(1, state.hero.maxHp * 0.25);
     const deathCard = state.gameState === 'deathCard' && state.deathCard
       ? {
-        depth: state.deathCard.depth,
         slain: state.deathCard.slain,
         timeLeft: Number(state.deathCard.timeLeft.toFixed(3)),
       }
@@ -392,7 +379,7 @@ export class Hud {
     visibleText.push(...stats);
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (toast) visibleText.push(toast.text);
-    if (deathCard) visibleText.push('YOU DIED', `DEPTH ${deathCard.depth}`, `SLAIN ${deathCard.slain}`);
+    if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
     if (soundHintVisible) visibleText.push('click for sound');
     return {
       font: 'pixel-5x7',
@@ -410,7 +397,6 @@ export class Hud {
       },
       stats,
       gold: state.gold,
-      depth: state.depth,
       slain: state.slain,
       titleVisible,
       titleTimeLeft: Number(Math.max(0, titleRemaining).toFixed(3)),

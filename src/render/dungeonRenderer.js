@@ -2,31 +2,34 @@ import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
 import { planRoom, summarizePlan } from '../world/templates.js';
-import { themeDecalFor, themeMaterialNames } from '../world/themes.js';
 import { WallCutaway } from './cutaway.js';
 import { StaticMeshBuilder } from './geometry.js';
 import {
   addBanner,
   addBarrel,
-  addBonePile,
   addBones,
   addBrazier,
   addCellBars,
   addCobweb,
   addCrate,
-  addFloorGrate,
-  addForgeBed,
   addPillar,
   addPuddle,
   addRubble,
 } from './props.js';
+
+const PALETTE = Object.freeze({
+  wall: 'stoneWall',
+  cap: 'stoneLight',
+  floor: 'flagstone',
+  rubble: ['stoneWall', 'stoneDark', 'stoneLight'],
+});
 
 function shrinkRange(min, max, shrink) {
   if (max - min > shrink * 2 + 0.5) return [min + shrink, max - shrink];
   return [(min + max) / 2, (min + max) / 2];
 }
 
-function addWallGeometry(builder, colliders, tallWalls, wall, floorMap, palette) {
+function addWallGeometry(builder, colliders, tallWalls, wall, floorMap) {
   // Every wall has a low, always-visible base. Far walls (north/west of a
   // room) also get a tall instanced extension that the cut-away controller can
   // lower when it stands between the camera and the hero.
@@ -38,12 +41,12 @@ function addWallGeometry(builder, colliders, tallWalls, wall, floorMap, palette)
   const cx = wall.x + 0.5;
   const cz = wall.z + 0.5;
 
-  builder.addBox(palette.wall, [1, 0.8, 1], [cx, 0.4, cz], {
+  builder.addBox(PALETTE.wall, [1, 0.8, 1], [cx, 0.4, cz], {
     uvScale: [0.5, 0.4],
     castShadow: true,
     receiveShadow: true,
   });
-  builder.addBox(palette.cap, [1.05, 0.1, 1.05], [cx, 0.85, cz], {
+  builder.addBox(PALETTE.cap, [1.05, 0.1, 1.05], [cx, 0.85, cz], {
     castShadow: false,
     receiveShadow: true,
   });
@@ -68,20 +71,17 @@ export function buildDungeonWorld({ dungeon, materials }) {
   const lightsByRoom = new Map();
   const plans = new Map();
   const tallWalls = [];
-  const theme = dungeon.theme;
-  const palette = themeMaterialNames(theme);
-  const roomFlameTint = theme.id === 'oldHalls' ? null : theme.flameTint;
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
-    builder.addBox(palette.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
+    builder.addBox(PALETTE.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,
       receiveShadow: true,
     });
   }
   for (const corridor of dungeon.corridors) {
-    builder.addBox(palette.floor, [corridor.width, 0.5, corridor.depth], [
+    builder.addBox(PALETTE.floor, [corridor.width, 0.5, corridor.depth], [
       corridor.x + corridor.width / 2,
       -0.25,
       corridor.z + corridor.depth / 2,
@@ -92,7 +92,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
     });
   }
 
-  for (const wall of dungeon.walls) addWallGeometry(builder, colliders, tallWalls, wall, dungeon.floorMap, palette);
+  for (const wall of dungeon.walls) addWallGeometry(builder, colliders, tallWalls, wall, dungeon.floorMap);
 
   // Per-room template plans become props, lights, and gameplay slots.
   for (const room of dungeon.rooms) {
@@ -112,26 +112,17 @@ export function buildDungeonWorld({ dungeon, materials }) {
       flameSlots.push({ ...brazier.flame, scale: brazier.flame.scale * (spot.scale ?? 1) });
     }
 
-    const addAccent = (accent) => {
-      const baseKind = accent.kind ?? 'rune';
-      const kind = theme.id !== 'oldHalls' && baseKind === 'rune' ? theme.coldKind : baseKind;
-      const decal = themeDecalFor(theme, kind);
-      builder.addCircle(decal.material, decal.radius, 24, [accent.x, 0.022, accent.z], {
+    if (plan.coldAccent) {
+      const accent = plan.coldAccent;
+      builder.addCircle('rune', 0.62, 24, [accent.x, 0.022, accent.z], {
         kind: 'basic',
         rotation: [-Math.PI / 2, 0, 0],
         castShadow: false,
         receiveShadow: false,
         renderOrder: 2,
       });
-      const lightAccent = { ...accent, kind };
-      if (theme.id !== 'oldHalls' && lightAccent.y === undefined) {
-        if (kind === 'moon') lightAccent.y = 1.2;
-        else if (kind === 'forge') lightAccent.y = 0.42;
-      }
-      coldAccents.push(lightAccent);
-    };
-    if (plan.coldAccent) addAccent(plan.coldAccent);
-    for (const accent of plan.themeAccents ?? []) addAccent(accent);
+      coldAccents.push({ ...accent });
+    }
 
     for (const prop of plan.props) {
       switch (prop.type) {
@@ -139,8 +130,8 @@ export function buildDungeonWorld({ dungeon, materials }) {
           const collider = addPillar(builder, prop.x, prop.z, {
             height: prop.height ?? 2.6,
             size: prop.size ?? 0.8,
-            material: palette.wall,
-            capMaterial: palette.cap,
+            material: PALETTE.wall,
+            capMaterial: PALETTE.cap,
           });
           colliders.push(collider);
           break;
@@ -166,7 +157,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
             width: prop.width,
             height: prop.height,
             rotationY: prop.rotationY ?? 0,
-            material: palette.wall,
+            material: PALETTE.wall,
           });
           colliders.push(collider);
           break;
@@ -203,25 +194,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
             rng,
             count: prop.count ?? 7,
             radius: prop.radius ?? 0.6,
-            materials: palette.rubble,
-          });
-          break;
-        case 'grate':
-          addFloorGrate(builder, prop.x, prop.z, {
-            size: prop.size ?? 0.95,
-            rotation: prop.rotation ?? 0,
-          });
-          break;
-        case 'bonePile':
-          addBonePile(builder, prop.x, prop.z, {
-            rng,
-            rotationY: prop.rotationY ?? 0,
-          });
-          break;
-        case 'forgeBed':
-          addForgeBed(builder, prop.x, prop.z, {
-            size: prop.size ?? 0.95,
-            rotation: prop.rotation ?? 0,
+            materials: PALETTE.rubble,
           });
           break;
         default:
@@ -229,7 +202,7 @@ export function buildDungeonWorld({ dungeon, materials }) {
       }
     }
 
-    lightsByRoom.set(room.id, { flameSlots, coldAccents, flameTint: roomFlameTint });
+    lightsByRoom.set(room.id, { flameSlots, coldAccents });
   }
 
   // Guarantee at least one swinging blade and one spike plate on every floor.
@@ -254,7 +227,6 @@ export function buildDungeonWorld({ dungeon, materials }) {
 
   return {
     group: root,
-    theme,
     colliders,
     lightsByRoom,
     plans,

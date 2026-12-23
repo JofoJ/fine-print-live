@@ -246,18 +246,6 @@ export class HeroRig {
     this.swordTip.name = 'HeroSwordTip';
     this.swordTip.position.set(0, 0.84, 0);
     this.sword.add(this.swordTip);
-
-    this.swordTier = 0;
-    const auraMaterial = this.materials.getSprite('glint').clone();
-    auraMaterial.color.set(0xffd9a0);
-    auraMaterial.opacity = 0;
-    this.swordAura = new THREE.Sprite(auraMaterial);
-    this.swordAura.name = 'HeroSwordAura';
-    this.swordAura.position.set(0, 0.46, 0);
-    this.swordAura.scale.set(1, 1.2, 1);
-    this.swordAura.visible = false;
-    this.swordAura.renderOrder = 6;
-    this.sword.add(this.swordAura);
   }
 
   /** World-space position of the sword tip (for arc trails / hit sparks later). */
@@ -311,16 +299,6 @@ export class HeroRig {
     this.head.rotation.set(0, 0, 0);
     this.cloak.rotation.set(0, Math.PI / 7, 0);
     this.mantle.rotation.set(0, Math.PI / 7, 0);
-
-    // Blade upgrades visibly lengthen the sword and add a warm aura.
-    const swordTier = Number.isFinite(anim.swordTier) ? anim.swordTier : (this.swordTier ?? 0);
-    this.swordTier = swordTier;
-    this.sword.scale.setScalar(1 + 0.075 * swordTier);
-    this.swordAura.visible = swordTier > 0;
-    if (swordTier > 0) {
-      this.swordAura.material.opacity = 0.12 + 0.05 * swordTier;
-      this.swordAura.scale.set(0.8 + 0.15 * swordTier, 1.05 + 0.18 * swordTier, 1);
-    }
 
     if (action === 'attack') {
       const index = Math.max(0, Math.min(2, Math.round(anim.attackIndex ?? 0)));
@@ -456,7 +434,6 @@ export class HeroRig {
       speed: this.lastSpeed ?? 0,
       walkPhase: Number(this.walkPhase.toFixed(4)),
       facing: Number(this.facing.toFixed(4)),
-      swordTier: this.swordTier,
       bodyHeight: this.height,
       pose: {
         rollRotationX: Number(this.rollPivot.rotation.x.toFixed(4)),

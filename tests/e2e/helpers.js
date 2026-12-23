@@ -74,10 +74,10 @@ export function assertClean(diag) {
   expect(diag.externalRequests, 'external requests').toEqual([]);
 }
 
+/** The bot is off by default; ask for it with `ai: true`. */
 function withAiQuery(query, ai) {
-  if (/[?&]ai=/.test(query)) return query;
-  const separator = query.includes('?') ? '&' : '?';
-  return `${query}${separator}ai=${ai ? '1' : '0'}`;
+  if (!ai) return query;
+  return `${query}${query.includes('?') ? '&' : '?'}ai=1`;
 }
 
 export async function openFile(page, { query = '', ai = false } = {}) {
@@ -88,7 +88,7 @@ export async function openFile(page, { query = '', ai = false } = {}) {
 
 export async function openTestRoom(page, { seed = 'fixture', ai = false } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(`${fixtureUrl(seed)}&ai=${ai ? '1' : '0'}`, { waitUntil: 'load' });
+  await page.goto(withAiQuery(fixtureUrl(seed), ai), { waitUntil: 'load' });
   return diag;
 }
 

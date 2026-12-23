@@ -1,4 +1,4 @@
-// First-occurrence beat tracker for the attract-mode showcase and HUD/tests.
+// First-occurrence beat tracker for the bot's showcase and tests.
 // Beats are timestamps (seconds) recorded once per run, keyed by mechanic.
 
 export const BEAT_NAMES = Object.freeze([
@@ -15,9 +15,6 @@ export const BEAT_NAMES = Object.freeze([
   'potionDrunk',
   'key',
   'unlock',
-  'shrine',
-  'purchase',
-  'descend',
   'boss',
   'death',
   'restart',
@@ -78,13 +75,8 @@ export class BeatTracker {
     });
     this.#on('chestOpened', () => this.#record('chest'));
     this.#on('doorUnlocked', () => this.#record('unlock'));
-    this.#on('shrineReached', () => this.#record('shrine'));
-    this.#on('upgradePurchased', () => this.#record('purchase'));
     this.#on('bossPhase', () => this.#record('boss'));
     this.#on('heroDied', () => this.#record('death'));
-    this.#on('floorChanged', (payload) => {
-      if ((payload?.depth ?? 1) > 1) this.#record('descend');
-    });
     this.#on('runStarted', () => {
       this.runs += 1;
       this.game.beats = {};

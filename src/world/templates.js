@@ -1,6 +1,6 @@
 // Room templates and deterministic prop/slot planning. Pure data: the
 // renderer turns plans into geometry and colliders; later tasks use the slots
-// for doors, chests, traps, shrines, stairs, key guardians, and enemy spawns.
+// for doors, chests, traps, stairs, key guardians, and enemy spawns.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 
@@ -156,9 +156,8 @@ export function planRoom(room, dungeon) {
     return prop;
   };
 
-  // ---- Stairs and shrine (exit room) -------------------------------------
+  // ---- Stairs (exit room) ------------------------------------------------
   let stairsSlot = null;
-  let shrineSlot = null;
   if (room.template === 'stair') {
     const inset = 1.9;
     const corners = [
@@ -169,14 +168,6 @@ export function planRoom(room, dungeon) {
     ].sort((a, b) => doorDistance(b.x, b.z) - doorDistance(a.x, a.z) || centerDistance(b.x, b.z) - centerDistance(a.x, a.z));
     stairsSlot = { ...corners[0] };
     occupy(stairsSlot.x, stairsSlot.z, 1.15, 'stairs');
-    shrineSlot = corners
-      .slice(1)
-      .find((spot) => Math.hypot(spot.x - stairsSlot.x, spot.z - stairsSlot.z) > 2.6
-        && centerDistance(spot.x, spot.z) > 2.2
-        && doorDistance(spot.x, spot.z) > 1.8)
-      ?? corners[1];
-    shrineSlot = { ...shrineSlot };
-    occupy(shrineSlot.x, shrineSlot.z, 0.85, 'shrine');
   }
 
   // ---- Iron-barred cell on the north wall ---------------------------------
@@ -279,7 +270,7 @@ export function planRoom(room, dungeon) {
   }
 
   // ---- Free-spot helper for decorative props and gameplay slots -----------
-  const findSpotUsing = (rngSource, radius, options = {}) => {
+  const findSpot = (radius, options = {}) => {
     const {
       doorClear = 1.4,
       centerClear = 1.4,
@@ -288,7 +279,7 @@ export function planRoom(room, dungeon) {
       inset = radius + 0.65,
       extra = PROP_CLEARANCE,
     } = options;
-    const spots = gridSpots(room, rngSource, { inset, step });
+    const spots = gridSpots(room, rng, { inset, step });
     for (const spot of spots) {
       if (canPlace(spot.x, spot.z, radius, {
         doorClear, centerClear, allowCenter, extra, margin: INSIDE_MARGIN,
@@ -296,7 +287,6 @@ export function planRoom(room, dungeon) {
     }
     return null;
   };
-  const findSpot = (radius, options = {}) => findSpotUsing(rng, radius, options);
 
   // ---- Cold rune accent ----------------------------------------------------
   let coldAccent = null;
@@ -309,7 +299,7 @@ export function planRoom(room, dungeon) {
         z: spot.z,
         intensity: 7.2,
         distance: 5.5,
-        color: dungeon.theme.coldTint ?? 0x3f7dff,
+        color: dungeon.theme.coldTint,
       };
       occupy(spot.x, spot.z, 0.65, 'rune');
     }
@@ -422,141 +412,15 @@ export function planRoom(room, dungeon) {
   collectSpawns({ step: 1.35, inset: 1.35, doorClear: 2.0, extra: 0.45 });
   if (spawnSlots.length < 4) collectSpawns({ step: 1.1, inset: 1.1, doorClear: 1.4, extra: 0.15 });
 
-  // ---- Theme dressing: extra props and themed accents ----------------------
-  // Uses its own PRNG so the base template/slot layout stays deterministic and
-  // unchanged for existing seeds.
-  const theme = dungeon.theme;
-  const themeAccents = [];
-  const themeDressing = theme.dressing ?? {};
-  const dressingKeys = ['puddles', 'grates', 'bones', 'bonePiles', 'cobwebs', 'forgeBeds', 'rubble'];
-  const hasDressing = theme.id !== 'oldHalls' && dressingKeys.some((key) => {
-    const range = themeDressing[key];
-    return Array.isArray(range) ? range[1] > 0 : (range ?? 0) > 0;
-  });
-
-  if (hasDressing) {
-    const dressRng = new RNG(deriveSeed(dungeon.seed, 'theme-dressing', dungeon.depth, room.id));
-    const countFor = (range) => {
-      if (Array.isArray(range)) return range[1] > 0 ? dressRng.int(range[0], range[1]) : 0;
-      return Math.max(0, range ?? 0);
-    };
-    const placeThemeProp = (type, radius, options = {}, extra = {}) => {
-      const spot = findSpotUsing(dressRng, radius, {
-        doorClear: 1.35,
-        centerClear: 1.1,
-        step: 1.05,
-        extra: 0.12,
-        ...options,
-      });
-      if (!spot) return null;
-      addProp(type, spot.x, spot.z, { ...extra });
-      occupy(spot.x, spot.z, radius, type);
-      return spot;
-    };
-
-    const forgeBeds = [];
-    for (let i = 0; i < countFor(themeDressing.forgeBeds); i += 1) {
-      const spot = placeThemeProp('forgeBed', 0.58, { step: 1.05, centerClear: 1.5 }, {
-        size: dressRng.float(0.88, 1.05),
-        rotation: dressRng.float(0, Math.PI * 2),
-      });
-      if (spot) forgeBeds.push(spot);
-    }
-
-    // Every room without a base cold rune gets one themed accent so each room
-    // carries its theme's light signature. Forge rooms reuse a coal bed when
-    // one fits; other themes search with a couple of relaxed passes.
-    if (!coldAccent) {
-      const kind = theme.coldKind === 'moon' ? 'moon' : theme.coldKind === 'forge' ? 'forge' : 'rune';
-      let spot = null;
-      if (kind === 'forge' && forgeBeds.length > 0) {
-        spot = forgeBeds[0];
-      } else {
-        const stages = [
-          {
-            radius: kind === 'moon' ? 1.0 : 0.65,
-            doorClear: 1.6,
-            centerClear: kind === 'moon' ? 1.2 : 1.7,
-            step: 1.1,
-            extra: 0.1,
-          },
-          { radius: kind === 'moon' ? 0.7 : 0.5, doorClear: 1.2, centerClear: 0.9, step: 1.0, extra: 0.05 },
-        ];
-        for (const { radius, ...options } of stages) {
-          spot = findSpotUsing(dressRng, radius, options);
-          if (spot) break;
-        }
-      }
-      if (spot) {
-        themeAccents.push({
-          kind,
-          x: spot.x,
-          z: spot.z,
-          color: theme.coldTint,
-          intensity: kind === 'moon' ? 7.4 : kind === 'forge' ? 7.0 : 7.2,
-          distance: kind === 'moon' ? 6.2 : 5.5,
-          y: kind === 'moon' ? 1.2 : kind === 'forge' ? 0.42 : 0.55,
-        });
-        occupy(spot.x, spot.z, 0.7, 'theme-accent');
-      }
-    }
-
-    for (let i = 0; i < countFor(themeDressing.puddles); i += 1) {
-      placeThemeProp('puddle', 0.85, { step: 1.15, extra: 0.06 }, {
-        radius: dressRng.float(1.0, 1.25),
-        scaleX: dressRng.float(1.25, 1.5),
-        scaleZ: dressRng.float(0.8, 1.0),
-        rotation: dressRng.float(0, Math.PI * 2),
-      });
-    }
-    for (let i = 0; i < countFor(themeDressing.grates); i += 1) {
-      placeThemeProp('grate', 0.55, { step: 1.0 }, {
-        size: dressRng.float(0.85, 1.05),
-        rotation: dressRng.float(0, Math.PI * 2),
-      });
-    }
-    for (let i = 0; i < countFor(themeDressing.bones); i += 1) {
-      placeThemeProp('bones', 0.5, { step: 1.0 }, {
-        rotationY: dressRng.float(0, Math.PI * 2),
-      });
-    }
-    for (let i = 0; i < countFor(themeDressing.bonePiles); i += 1) {
-      placeThemeProp('bonePile', 0.62, { step: 1.05, centerClear: 1.4 }, {
-        rotationY: dressRng.float(0, Math.PI * 2),
-      });
-    }
-    for (let i = 0; i < countFor(themeDressing.rubble); i += 1) {
-      placeThemeProp('rubble', 0.55, { step: 1.0 }, {
-        count: dressRng.int(5, 8),
-        radius: dressRng.float(0.5, 0.7),
-      });
-    }
-
-    // Extra cobwebs cling to the east/west walls.
-    const extraWebs = countFor(themeDressing.cobwebs);
-    for (let i = 0; i < extraWebs; i += 1) {
-      const side = i % 2 === 0 ? -1 : 1;
-      const wx = side < 0 ? room.x + 0.06 : room.x + room.width - 0.06;
-      const wz = room.z + 1.2 + (i % 2) * Math.max(0, room.depth - 2.4);
-      addProp('cobweb', wx, wz, {
-        y: 1.58,
-        size: dressRng.float(1.2, 1.55),
-        rotationY: side < 0 ? Math.PI / 2 : -Math.PI / 2,
-      });
-    }
-  }
-
   return {
     roomId: room.id,
     template: room.template,
     torchSpots,
     coldAccent,
-    themeAccents,
     props,
     spawnSlots,
     chestSlots,
     trapSlots,
-    shrineSlot,
     stairsSlot,
     keySlot,
     doorPoints: doors,
@@ -571,12 +435,10 @@ export function summarizePlan(plan) {
     template: plan.template,
     torches: plan.torchSpots.length,
     coldAccent: Boolean(plan.coldAccent),
-    themeAccents: plan.themeAccents?.length ?? 0,
     props: counts,
     spawnSlots: plan.spawnSlots.length,
     chestSlots: plan.chestSlots.length,
     trapSlots: plan.trapSlots.length,
-    hasShrine: Boolean(plan.shrineSlot),
     hasStairs: Boolean(plan.stairsSlot),
     hasKeySlot: Boolean(plan.keySlot),
   };

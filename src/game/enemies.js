@@ -135,30 +135,6 @@ export const BOSS_CONFIGS = Object.freeze({
   },
 });
 
-export const BOSS_ORDER = ['bone-colossus', 'flood-warden', 'forge-tyrant'];
-
-export function bossKindForDepth(depth) {
-  const d = Math.max(1, Math.floor(depth));
-  if (d % 3 !== 0) return null;
-  return BOSS_ORDER[((Math.floor(d / 3) - 1) % BOSS_ORDER.length + BOSS_ORDER.length) % BOSS_ORDER.length];
-}
-
-export function depthScaling(depth) {
-  const d = Math.max(1, Math.floor(depth));
-  const t = d - 1;
-  return {
-    depth: d,
-    hpBonus: Math.floor(t / 3),
-    damageBonus: Math.min(2, Math.floor(t / 5)),
-    extraRat: d >= 4 ? 1 : 0,
-    extraSkeleton: d >= 7 ? 1 : 0,
-    extraSlime: d >= 10 ? 1 : 0,
-    corridorPackChance: Math.min(0.85, 0.62 + t * 0.02),
-    corridorRats: d >= 7 ? 2 : 1,
-    bossHpBonus: Math.floor(t / 3) * 4,
-  };
-}
-
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -310,7 +286,6 @@ export class EnemySystem {
       attackRange: cfg.attackRange,
       attackArcHalf: cfg.attackArcHalf,
       damage: Number.isFinite(Number(damage)) && damage !== null ? Number(damage) : cfg.damage,
-      damageBonus: 0,
       detectionRadius: cfg.detectionRadius,
       telegraph: 0,
       swingProgress: 0,
@@ -362,48 +337,20 @@ export class EnemySystem {
     return this.enemyInfo(target);
   }
 
-  /** Spawn scaled room encounters plus rat packs in most corridors. */
+  /** Spawn one encounter in every room; corridors stay empty. */
   populateFloor() {
     if (!this.dungeon || !this.plans) return [];
     const spawned = [];
-    const scale = depthScaling(this.dungeon.depth);
-    const floorBossKind = bossKindForDepth(this.dungeon.depth);
-    const baseDamage = 1 + scale.damageBonus;
-    const ratHp = 1 + (scale.hpBonus >= 2 ? 1 : 0);
-
-    const spawnTracked = (kind, opts) => {
-      const info = this.spawnEnemy(kind, opts);
-      const target = this.enemies.get(info.id);
-      if (target) target.damageBonus = scale.damageBonus;
-      spawned.push(info);
-      return target;
-    };
-
     for (const room of this.dungeon.rooms) {
       const plan = this.plans.get(room.id);
       if (!plan || plan.spawnSlots.length === 0) continue;
       const slots = plan.spawnSlots;
       const packId = `pack-${room.id}`;
 
-      if (floorBossKind && room.role === 'key') {
-        // On boss floors the boss guards the key room; the locked stair room
-        // stays behind the boss and opens with the key it drops.
-        spawnTracked(floorBossKind, {
-          x: room.cx,
-          z: room.cz,
-          roomId: room.id,
-          hp: BOSS_CONFIGS[floorBossKind].hp + scale.bossHpBonus,
-          attackCooldown: 0.9,
-        });
-        continue;
-      }
-
       const guardInfo = this.spawnEnemy('skeleton', {
         x: slots[0].x,
         z: slots[0].z,
         roomId: room.id,
-        hp: 3 + scale.hpBonus,
-        damage: baseDamage,
         attackCooldown: this.rng.float(0.5, 1.3),
       });
       if (room.role === 'key') {
@@ -414,96 +361,31 @@ export class EnemySystem {
           guardian.hp = guardian.maxHp;
         }
       }
-      if (this.enemies.get(guardInfo.id)) this.enemies.get(guardInfo.id).damageBonus = scale.damageBonus;
       spawned.push(guardInfo);
 
       const ratCount = Math.min(room.role === 'start' ? 1 : 2, slots.length - 1);
       for (let i = 0; i < ratCount; i += 1) {
         const slot = slots[i + 1];
-        spawnTracked('rat', {
+        spawned.push(this.spawnEnemy('rat', {
           x: slot.x,
           z: slot.z,
           roomId: room.id,
           packId,
           circleDir: i % 2 === 0 ? 1 : -1,
-          hp: ratHp,
-          damage: baseDamage,
           attackCooldown: this.rng.float(0.15, 0.6),
-        });
+        }));
       }
 
       if (room.role !== 'start' && slots.length > ratCount + 1) {
         const slot = slots[ratCount + 1];
-        spawnTracked('slime', {
+        spawned.push(this.spawnEnemy('slime', {
           x: slot.x,
           z: slot.z,
           roomId: room.id,
           size: 'big',
           packId,
-          hp: 3 + scale.hpBonus,
-          damage: baseDamage,
           attackCooldown: this.rng.float(0.3, 0.8),
-        });
-      }
-
-      // Deeper floors crowd the combat rooms with extra monsters.
-      if (room.role !== 'start') {
-        let extraSlot = ratCount + 2;
-        const extraPlan = [];
-        if (scale.extraRat) extraPlan.push(['rat', ratHp]);
-        if (scale.extraSkeleton) extraPlan.push(['skeleton', 3 + scale.hpBonus]);
-        if (scale.extraSlime) extraPlan.push(['slime', 3 + scale.hpBonus]);
-        for (const [kind, hp] of extraPlan) {
-          if (extraSlot >= slots.length) break;
-          const slot = slots[extraSlot];
-          extraSlot += 1;
-          spawnTracked(kind, {
-            x: slot.x,
-            z: slot.z,
-            roomId: room.id,
-            packId,
-            size: kind === 'slime' ? 'big' : null,
-            circleDir: kind === 'rat' ? -1 : null,
-            hp,
-            damage: baseDamage,
-            attackCooldown: this.rng.float(0.25, 0.8),
-          });
-        }
-      }
-    }
-
-    // Most corridors hold a small rat pack so fights never dry up. Random
-    // rolls pick the packs, then we top up to at least 60% of corridors.
-    const corridors = this.dungeon.corridors;
-    const packedIds = new Set();
-    for (const corridor of corridors) {
-      if (this.rng.chance(scale.corridorPackChance)) packedIds.add(corridor.id);
-    }
-    const minPacks = Math.ceil(corridors.length * 0.6);
-    if (packedIds.size < minPacks) {
-      const remaining = corridors.filter((corridor) => !packedIds.has(corridor.id));
-      for (const corridor of this.rng.shuffle(remaining)) {
-        if (packedIds.size >= minPacks) break;
-        packedIds.add(corridor.id);
-      }
-    }
-    for (const corridor of corridors) {
-      if (!packedIds.has(corridor.id)) continue;
-      const horizontal = corridor.orientation === 'horizontal';
-      const cx = corridor.x + corridor.width / 2;
-      const cz = corridor.z + corridor.depth / 2;
-      for (let i = 0; i < scale.corridorRats; i += 1) {
-        const offset = (i - (scale.corridorRats - 1) / 2) * 0.55;
-        spawnTracked('rat', {
-          x: cx + (horizontal ? 0 : offset),
-          z: cz + (horizontal ? offset : 0),
-          roomId: null,
-          packId: `corridor-${corridor.id}`,
-          circleDir: i % 2 === 0 ? 1 : -1,
-          hp: ratHp,
-          damage: baseDamage,
-          attackCooldown: this.rng.float(0.2, 0.7),
-        });
+        }));
       }
     }
     return spawned;
@@ -1245,7 +1127,7 @@ export class EnemySystem {
           if (inRange) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = hero.takeDamage(attack.damage + (enemy.damageBonus ?? 0), enemy.x, enemy.z, {
+            const hit = hero.takeDamage(attack.damage, enemy.x, enemy.z, {
               knockback: 3.0,
               hitPause: 0.07,
               shake: 0.3,

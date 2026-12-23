@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { Game } from '../../src/game/game.js';
+import { INPUT_CONFIG, InputController } from '../../src/game/input.js';
+
+function makeInput({ bot = false } = {}) {
+  const windowTarget = new EventTarget();
+  const game = new Game({ seed: 'input' });
+  if (bot) game.mode = 'attract';
+  const input = new InputController({
+    game, windowTarget, navigatorTarget: {}, botEnabled: () => bot,
+  });
+  const press = (code) => windowTarget.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+  const release = (code) => windowTarget.dispatchEvent(Object.assign(new Event('keyup'), { code }));
+  const idle = (seconds) => {
+    for (let i = 0; i < seconds * 60; i += 1) input.update(1 / 60);
+  };
+  return { game, input, press, release, idle };
+}
+
+test('with the bot off the first key acts and control never goes back', () => {
+  const { game, input, press, release, idle } = makeInput();
+  assert.equal(game.mode, 'player');
+  press('KeyD');
+  input.update(1 / 60);
+  assert.ok(Math.hypot(game.intent.moveX, game.intent.moveZ) > 0.9);
+  assert.equal(input.handoverCount, 0);
+
+  release('KeyD');
+  idle(INPUT_CONFIG.idleReturnSeconds * 2);
+  assert.equal(game.mode, 'player');
+  assert.equal(input.releaseControl('api'), false);
+  assert.equal(game.mode, 'player');
+});
+
+test('with the bot on a key takes over and idling hands control back', () => {
+  const { game, input, press, release, idle } = makeInput({ bot: true });
+  press('KeyD');
+  release('KeyD');
+  assert.equal(game.mode, 'player');
+  assert.equal(input.handoverCount, 1);
+  idle(INPUT_CONFIG.idleReturnSeconds + 0.1);
+  assert.equal(game.mode, 'attract');
+});

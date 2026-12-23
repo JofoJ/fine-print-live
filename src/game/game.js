@@ -21,7 +21,7 @@ export class Game {
 
     this.tick = 0;
     this.time = 0;
-    this.mode = 'attract';
+    this.mode = 'player';
     this.gameState = 'playing';
     this.goal = 'idle';
 
@@ -37,7 +37,6 @@ export class Game {
       vz: 0,
       potions: 0,
       torchRadius: 0,
-      swordTier: 0,
     };
     this.depth = 1;
     this.gold = 0;

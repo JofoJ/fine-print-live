@@ -274,7 +274,7 @@ export class VfxSystem {
     });
   }
 
-  /** Clear transient floor effects when descending to a new depth. */
+  /** Clear transient floor effects when a floor is torn down. */
   resetFloor() {
     for (const pool of Object.values(this.debrisPools)) {
       for (let i = 0; i < pool.capacity; i += 1) {

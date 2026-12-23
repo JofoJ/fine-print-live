@@ -35,9 +35,6 @@ const THROTTLES = Object.freeze({
   doorUnlocked: 0.12,
   doorLocked: 0.12,
   stairsReached: 0.2,
-  floorChanged: 0.2,
-  upgradePurchased: 0.12,
-  purchaseFailed: 0.12,
   heroDied: 0.3,
   trapTriggered: 0.06,
   torchRecoil: 0.06,
@@ -106,12 +103,7 @@ export class AudioSystem {
     this.#on('doorOpened', (event) => this.#playDoorOpened(event));
     this.#on('doorUnlocked', (event) => this.#playDoorUnlocked(event));
     this.#on('doorLocked', (event) => this.#playDoorLocked(event));
-    this.#on('stairsReached', (event) => this.#playStairs(event, 'stairsReached'));
-    this.#on('floorChanged', (event) => {
-      if ((event?.depth ?? 1) > 1) this.#playStairs(event, 'floorChanged');
-    });
-    this.#on('upgradePurchased', (event) => this.#playUpgrade(event));
-    this.#on('purchaseFailed', (event) => this.#playPurchaseFailed(event));
+    this.#on('stairsReached', (event) => this.#playStairs(event));
     this.#on('heroDied', (event) => this.#playDeath(event));
     this.#on('trapTriggered', (event) => this.#playTrap(event));
     this.#on('torchRecoil', (event) => this.#playTorch(event, 'torchRecoil'));
@@ -549,20 +541,9 @@ export class AudioSystem {
     this.#tone('doorLocked', { event, type: 'square', freq: 160, endFreq: 110, duration: 0.12, gain: 0.12 });
   }
 
-  #playStairs(event, key = 'stairsReached') {
-    this.#tone(key, { event, type: 'sine', freq: 520, endFreq: 210, duration: 0.34, gain: 0.12 });
-    this.#noise(key, { event, duration: 0.28, gain: 0.08, filterType: 'lowpass', freq: 600, q: 0.7 });
-  }
-
-  #playUpgrade(event) {
-    const notes = [523, 659, 784];
-    for (let i = 0; i < notes.length; i += 1) {
-      this.#tone('upgradePurchased', { event, type: 'triangle', freq: notes[i], duration: 0.16, gain: 0.11, delay: i * 0.065 });
-    }
-  }
-
-  #playPurchaseFailed(event) {
-    this.#tone('purchaseFailed', { event, type: 'square', freq: 190, endFreq: 130, duration: 0.14, gain: 0.08 });
+  #playStairs(event) {
+    this.#tone('stairsReached', { event, type: 'sine', freq: 520, endFreq: 210, duration: 0.34, gain: 0.12 });
+    this.#noise('stairsReached', { event, duration: 0.28, gain: 0.08, filterType: 'lowpass', freq: 600, q: 0.7 });
   }
 
   #playDeath(event) {

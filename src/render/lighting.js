@@ -123,7 +123,7 @@ export class LightingRig {
     this.activeRoom = null;
     this.pointScale = 34;
     this.torchTier = 0;
-    this.depthMood = { darker: 0, colder: 0 };
+    this.ambient = { tint: null, scale: 1 };
     this.adaptiveLevel = 0;
 
     this.hemi = new THREE.HemisphereLight(AMBIENT_CONFIG.sky, AMBIENT_CONFIG.ground, AMBIENT_CONFIG.intensity);
@@ -200,27 +200,16 @@ export class LightingRig {
     this.#updateDust(0);
   }
 
-  /** Apply theme palette and cumulative depth mood: dimmer, colder ambient. */
-  setDepthMood({ darker = 0, colder = 0, ambientTint = null, ambientScale = 1 } = {}) {
-    const scale = Number.isFinite(Number(ambientScale)) ? Math.max(0.5, Number(ambientScale)) : 1;
-    this.depthMood = {
-      darker: Math.max(0, Number(darker) || 0),
-      colder: Math.max(0, Number(colder) || 0),
-      ambientTint: ambientTint ?? null,
-      ambientScale: scale,
-    };
-    this.hemi.intensity = AMBIENT_CONFIG.intensity * scale
-      * (1 - Math.min(0.35, this.depthMood.darker) * 0.55);
+  /** Tint and scale the ambient light for the floor's theme. */
+  setAmbient({ tint = null, scale = 1 } = {}) {
+    this.ambient = { tint, scale };
+    this.hemi.intensity = AMBIENT_CONFIG.intensity * scale;
     const sky = new THREE.Color(AMBIENT_CONFIG.sky);
-    if (ambientTint !== null && ambientTint !== undefined) {
-      sky.lerp(new THREE.Color(ambientTint), 0.6);
-    }
-    sky.lerp(new THREE.Color(0x5c7cc0), Math.min(0.5, this.depthMood.colder));
+    if (tint !== null) sky.lerp(new THREE.Color(tint), 0.6);
     this.hemi.color.copy(sky);
-    return { ...this.depthMood, ambientIntensity: this.hemi.intensity };
   }
 
-  /** Torch upgrades widen the light pool and brighten the flame. */
+  /** Higher torch tiers widen the light pool and brighten the flame. */
   setTorchPower(tier) {
     this.torchTier = Math.max(0, Math.floor(Number(tier) || 0));
     return this.getInfo().torch;
@@ -589,9 +578,8 @@ export class LightingRig {
         intensity: this.hemi.intensity,
         baseIntensity: AMBIENT_CONFIG.intensity,
         sky: this.hemi.color.getHex(),
-        tint: this.depthMood.ambientTint,
-        scale: this.depthMood.ambientScale,
-        mood: { ...this.depthMood },
+        tint: this.ambient.tint,
+        scale: this.ambient.scale,
         ground: AMBIENT_CONFIG.ground,
       },
       torch: {

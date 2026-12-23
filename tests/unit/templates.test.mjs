@@ -19,7 +19,7 @@ function propRadius(prop) {
 
 test('room templates assign start, cells, key, stair, and combat exactly once', () => {
   for (let i = 0; i < 40; i += 1) {
-    const dungeon = generateDungeon({ seed: `templates-${i}`, depth: 1 });
+    const dungeon = generateDungeon({ seed: `templates-${i}` });
     const templates = dungeon.rooms.map((room) => room.template);
     assert.equal(templates.filter((name) => name === 'start').length, 1);
     assert.equal(templates.filter((name) => name === 'key').length, 1);
@@ -34,7 +34,7 @@ test('room templates assign start, cells, key, stair, and combat exactly once', 
 test('plans keep 2-4 lit torches, 4+ spawn slots, and clear doorways across 100 floors', () => {
   const seenTemplates = new Set();
   for (let i = 0; i < 100; i += 1) {
-    const dungeon = generateDungeon({ seed: `plans-${i}`, depth: 1 });
+    const dungeon = generateDungeon({ seed: `plans-${i}` });
     for (const room of dungeon.rooms) {
       const plan = planRoom(room, dungeon);
       seenTemplates.add(room.template);
@@ -78,8 +78,7 @@ test('plans keep 2-4 lit torches, 4+ spawn slots, and clear doorways across 100 
       }
 
       if (room.template === 'stair') {
-        assert.ok(plan.stairsSlot && plan.shrineSlot);
-        assert.ok(Math.hypot(plan.stairsSlot.x - plan.shrineSlot.x, plan.stairsSlot.z - plan.shrineSlot.z) > 2);
+        assert.ok(plan.stairsSlot);
         assert.ok(doorDistance(plan.stairsSlot.x, plan.stairsSlot.z) > 1.5);
       }
       if (room.template === 'key') {
@@ -90,15 +89,14 @@ test('plans keep 2-4 lit torches, 4+ spawn slots, and clear doorways across 100 
       assert.equal(summary.torches, plan.torchSpots.length);
       assert.equal(summary.spawnSlots, plan.spawnSlots.length);
       assert.equal(summary.hasStairs, room.template === 'stair');
-      assert.equal(summary.hasShrine, room.template === 'stair');
     }
   }
   assert.deepEqual([...seenTemplates].sort(), ['cells', 'combat', 'key', 'stair', 'start']);
 });
 
 test('plans are deterministic for the same dungeon seed', () => {
-  const a = generateDungeon({ seed: 'plan-repeat', depth: 1 });
-  const b = generateDungeon({ seed: 'plan-repeat', depth: 1 });
+  const a = generateDungeon({ seed: 'plan-repeat' });
+  const b = generateDungeon({ seed: 'plan-repeat' });
   for (const room of a.rooms) {
     const planA = planRoom(room, a);
     const planB = planRoom(b.rooms[room.id], b);

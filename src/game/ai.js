@@ -38,8 +38,6 @@ const PROGRESS_EVENTS = [
   'chestOpened',
   'doorOpened',
   'doorUnlocked',
-  'upgradePurchased',
-  'shrineReached',
   'stairsReached',
   'floorChanged',
   'runStarted',
@@ -79,7 +77,6 @@ export class AIController {
     hero,
     getFloor,
     pickups = null,
-    progression = null,
     collision = null,
     enabled = () => true,
     seed = null,
@@ -88,7 +85,6 @@ export class AIController {
     this.hero = hero;
     this.getFloor = getFloor;
     this.pickups = pickups;
-    this.progression = progression;
     this.collision = collision;
     this.enabled = typeof enabled === 'function' ? enabled : () => Boolean(enabled);
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
@@ -364,15 +360,6 @@ export class AIController {
     return enemies.some((enemy) => enemy.roomId === roomId);
   }
 
-  #canAffordUpgrade() {
-    if (!this.progression || !this.game) return false;
-    const info = this.progression.getInfo();
-    for (const [track, cost] of Object.entries(info.nextCosts)) {
-      if (info.levels[track] < info.maxLevels[track] && this.game.gold >= cost) return true;
-    }
-    return false;
-  }
-
   #decide(floor, hero, enemies, time) {
     const game = this.game;
     const px = hero.x;
@@ -471,9 +458,9 @@ export class AIController {
 
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
 
-    // Floor-one showcase: open one chest before hunting the key so the hero
+    // Showcase: open one chest before hunting the key so the hero
     // has a potion for the guardian fight and the first minute stays compact.
-    if (game.depth === 1 && game.beats?.chest === undefined && inter?.chests?.length) {
+    if (game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
@@ -580,10 +567,9 @@ export class AIController {
 
     // ---- Chests in cleared rooms -------------------------------------------
     if (inter?.chests?.length) {
-      const compactFloor = game.depth === 1;
       const chests = inter.chests.filter((chest) => {
         if (chest.opened) return false;
-        if (compactFloor && game.beats?.chest !== undefined) return false;
+        if (game.beats?.chest !== undefined) return false;
         if (this.#isBlacklisted(`chest:${chest.id}`, time)) return false;
         if (this.#roomHasAlive(chest.roomId, accessibleEnemies)) return false;
         return true;
@@ -601,8 +587,7 @@ export class AIController {
 
     // ---- Exit flow once the key is held ------------------------------------
     if (game.hasKey) {
-      const compactFloor = game.depth === 1;
-      const chestRooms = new Set(compactFloor && game.beats?.chest !== undefined
+      const chestRooms = new Set(game.beats?.chest !== undefined
         ? []
         : (inter?.chests ?? [])
           .filter((chest) => !chest.opened && !this.#isBlacklisted(`chest:${chest.id}`, time))
@@ -610,8 +595,7 @@ export class AIController {
       const pendingRooms = dungeon.rooms.filter((room) => {
         if (room.role === 'exit') return false;
         const needsVisit = !this.visitedRooms.has(room.id) || this.#roomHasAlive(room.id, accessibleEnemies);
-        if (!needsVisit) return false;
-        return compactFloor ? chestRooms.has(room.id) : true;
+        return needsVisit && chestRooms.has(room.id);
       });
       if (pendingRooms.length > 0) {
         const available = pendingRooms.filter((room) => !this.#isBlacklisted(`room:${room.id}`, time));
@@ -662,18 +646,10 @@ export class AIController {
         }
       }
 
-      if (inter?.shrine && this.#canAffordUpgrade() && !this.#isBlacklisted('shrine', time)) {
-        return {
-          goal: 'shrine',
-          reason: 'upgrade',
-          key: 'shrine',
-          target: { kind: 'shrine', x: inter.shrine.x, z: inter.shrine.z, stop: 1.62, interact: true },
-        };
-      }
-
+      if (inter?.stairs?.inside) return { goal: 'done', reason: 'stairs', key: 'done', target: null };
       if (inter?.stairs && !this.#isBlacklisted('stairs', time)) {
         return {
-          goal: 'descend',
+          goal: 'exit',
           reason: 'stairs',
           key: 'stairs',
           target: { kind: 'stairs', x: inter.stairs.x, z: inter.stairs.z, stop: 0.16 },
@@ -710,19 +686,6 @@ export class AIController {
       };
     }
     return { goal: 'idle', reason: 'nothing-left', key: 'idle', target: null };
-  }
-
-  #chooseUpgradeTrack() {
-    if (!this.progression || !this.game) return null;
-    const info = this.progression.getInfo();
-    const gold = this.game.gold;
-    const can = (track) => info.levels[track] < info.maxLevels[track] && gold >= info.nextCosts[track];
-    const order = [];
-    if (this.hero && this.hero.hp < this.hero.maxHp) order.push('vitality');
-    if ((info.levels.blade ?? 0) <= (info.levels.torch ?? 0)) order.push('blade', 'torch');
-    else order.push('torch', 'blade');
-    order.push('vitality');
-    return order.find(can) ?? null;
   }
 
   #nearestEnemy(hero, enemies) {
@@ -1054,7 +1017,6 @@ export class AIController {
     const intent = game.intent;
     intent.moveX = 0;
     intent.moveZ = 0;
-    intent.preferredUpgrade = null;
 
     if (hero.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -1077,7 +1039,7 @@ export class AIController {
       : [];
 
     let decision = this.#decide(floor, hero, enemies, time);
-    if (decision.goal === 'idle') {
+    if (decision.goal === 'idle' || decision.goal === 'done') {
       this.progressAge = 0;
       game.progressAge = 0;
     } else {
@@ -1171,11 +1133,11 @@ export class AIController {
     }
 
     // Reactive dodge: late enough that telegraphs cannot re-aim, early enough
-    // for the roll i-frames to cover the swing. On the first floor the demo
+    // for the roll i-frames to cover the swing. The demo
     // deliberately eats one telegraphed hit while healthy and holding a potion
     // so the showcase includes damage, retreat, and potion use before turning
     // fully evasive.
-    const showcaseTakeHit = game.depth === 1 && game.beats?.damage === undefined
+    const showcaseTakeHit = game.beats?.damage === undefined
       && hero.hp > Math.max(1, hero.maxHp - 2)
       && (game.hero.potions ?? hero.potions ?? 0) > 0;
     if (enemies.length > 0) {
@@ -1385,7 +1347,6 @@ export class AIController {
       this.lastBranch = `nav:${target.kind}`;
       if (target.interact && !target.unlock) wantInteract = true;
       if (target.unlock) wantInteract = true;
-      if (target.kind === 'shrine') intent.preferredUpgrade = this.#chooseUpgradeTrack();
     } else {
       this.lastBranch = `nav:${target.kind}`;
       const follow = this.#followTarget(floor, hero, target, time, dt);
@@ -1552,7 +1513,6 @@ export class AIController {
       lastWatchdogGoal: this.lastWatchdogGoal,
       lastOscillation: this.lastOscillation,
       lastBranch: this.lastBranch,
-      preferredUpgrade: this.#chooseUpgradeTrack(),
       lastCombatDebug: this.lastCombatDebug,
       lastIntent: { ...this.lastIntent },
       attackPresses: this.attackPresses,

@@ -9,7 +9,6 @@ export function createIntent() {
     dodgePressed: false,
     potionPressed: false,
     interactPressed: false,
-    preferredUpgrade: null,
   };
 }
 
@@ -20,7 +19,6 @@ export function clearIntent(intent) {
   intent.dodgePressed = false;
   intent.potionPressed = false;
   intent.interactPressed = false;
-  intent.preferredUpgrade = null;
   return intent;
 }
 
@@ -31,7 +29,6 @@ export function copyIntent(target, source) {
   target.dodgePressed = source.dodgePressed;
   target.potionPressed = source.potionPressed;
   target.interactPressed = source.interactPressed;
-  target.preferredUpgrade = source.preferredUpgrade ?? null;
   return target;
 }
 

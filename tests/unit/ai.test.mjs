@@ -8,12 +8,13 @@ import { generateDungeon } from '../../src/world/dungeon.js';
 function makeFixture({ blocked = true } = {}) {
   const seed = 'ai-unit';
   const game = new Game({ seed });
+  game.mode = 'attract';
   game.hero.hp = 4;
   game.hero.maxHp = 4;
   game.hero.potions = 0;
   game.gold = 0;
   game.hasKey = false;
-  const dungeon = generateDungeon({ seed, depth: 1 });
+  const dungeon = generateDungeon({ seed });
   const start = dungeon.rooms[dungeon.startRoomId];
   const keyRoom = dungeon.rooms[dungeon.keyRoomId];
   const enemy = {
@@ -43,7 +44,7 @@ function makeFixture({ blocked = true } = {}) {
   const floor = {
     fixture: false,
     dungeon,
-    interactables: { doors: [], chests: [], stairs: null, shrine: null },
+    interactables: { doors: [], chests: [], stairs: null },
     enemies: { enemies: new Map([[enemy.id, enemy]]) },
     navGrid: {
       findPath: () => (blocked
@@ -53,19 +54,11 @@ function makeFixture({ blocked = true } = {}) {
     },
   };
   const pickups = { getInfo: () => ({ key: null, potions: [], coins: [] }) };
-  const progression = {
-    getInfo: () => ({
-      levels: { vitality: 0, blade: 0, torch: 0 },
-      maxLevels: { vitality: 3, blade: 3, torch: 3 },
-      nextCosts: { vitality: 25, blade: 20, torch: 20 },
-    }),
-  };
   const ai = new AIController({
     game,
     hero,
     getFloor: () => floor,
     pickups,
-    progression,
     enabled: () => true,
     seed,
   });
@@ -126,5 +119,23 @@ test('progress events reset the watchdog timer', () => {
   game.events.emit('hit', { targetId: 1, damage: 1 });
   assert.equal(ai.progressAge, 0);
   for (let i = 0; i < 240; i += 1) ai.update(1 / 60, (240 + i) / 60);
+  assert.equal(ai.watchdogTriggers, 0);
+});
+
+test('the bot heads for the stairs with the key and is done once it stands on them', () => {
+  const { game, floor, hero, ai } = makeFixture({ blocked: false });
+  floor.enemies.enemies.clear();
+  game.hasKey = true;
+  const stairs = { x: hero.x + 3, z: hero.z, inside: false };
+  floor.interactables.stairs = stairs;
+  ai.update(1 / 60, 0);
+  assert.equal(game.goal, 'exit');
+  assert.ok(game.intent.moveX > 0);
+
+  hero.x = stairs.x;
+  stairs.inside = true;
+  for (let i = 1; i < (AI_CONFIG.watchdogSeconds + 1) * 60; i += 1) ai.update(1 / 60, i / 60);
+  assert.equal(game.goal, 'done');
+  assert.equal(game.intent.moveX, 0);
   assert.equal(ai.watchdogTriggers, 0);
 });

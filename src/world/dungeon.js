@@ -3,11 +3,10 @@
 // generated, validated, rendered, and tested without Three.js or the DOM.
 
 import { RNG, deriveSeed, normalizeSeed } from '../core/rng.js';
-import { themeForDepth } from './themes.js';
+import { FLOOR_THEME } from './themes.js';
 
 export const DUNGEON_CONFIG = Object.freeze({
-  minRooms: 5,
-  maxRooms: 6,
+  roomCount: 5,
   roomWidthMin: 10,
   roomWidthMax: 13,
   roomDepthMin: 8,
@@ -337,8 +336,8 @@ function computeBounds(rooms, corridors) {
 export function validateDungeon(dungeon) {
   const errors = [];
   const { rooms, corridors, floorMap, wallSet, bounds } = dungeon;
-  if (rooms.length < DUNGEON_CONFIG.minRooms || rooms.length > DUNGEON_CONFIG.maxRooms) {
-    errors.push(`room count out of range: ${rooms.length}`);
+  if (rooms.length !== DUNGEON_CONFIG.roomCount) {
+    errors.push(`room count ${rooms.length} !== ${DUNGEON_CONFIG.roomCount}`);
   }
   if (corridors.length !== rooms.length - 1) {
     errors.push(`corridor count ${corridors.length} !== rooms - 1`);
@@ -388,17 +387,13 @@ export function validateDungeon(dungeon) {
   };
 }
 
-export function generateDungeon({ seed = 'fine-print-live', depth = 1 } = {}) {
+export function generateDungeon({ seed = 'fine-print-live' } = {}) {
   const baseSeed = normalizeSeed(seed);
-  const level = Math.max(1, Math.floor(depth));
   const cfg = DUNGEON_CONFIG;
-  const theme = themeForDepth(level);
-  const countRng = new RNG(deriveSeed(baseSeed, 'room-count', level));
-  const targetRooms = level === 1 ? cfg.minRooms : countRng.int(cfg.minRooms, cfg.maxRooms);
   let lastDungeon = null;
 
   for (let attempt = 0; attempt < cfg.maxAttempts; attempt += 1) {
-    const rng = new RNG(deriveSeed(baseSeed, 'layout', level, attempt));
+    const rng = new RNG(deriveSeed(baseSeed, 'layout', attempt));
     const startWidth = rng.int(cfg.startWidthMin, cfg.startWidthMax);
     const startDepth = rng.int(cfg.startDepthMin, cfg.startDepthMax);
     const rooms = [makeRoom(0, 0, 0, startWidth, startDepth)];
@@ -406,7 +401,7 @@ export function generateDungeon({ seed = 'fine-print-live', depth = 1 } = {}) {
     const corridors = [];
     let failed = false;
 
-    while (rooms.length < targetRooms) {
+    while (rooms.length < cfg.roomCount) {
       const placed = tryPlaceRoom(rng, rooms, corridors, rooms.length);
       if (!placed) {
         failed = true;
@@ -428,10 +423,9 @@ export function generateDungeon({ seed = 'fine-print-live', depth = 1 } = {}) {
     const bounds = computeBounds(rooms, corridors);
     const dungeon = {
       seed: baseSeed,
-      depth: level,
-      theme,
+      depth: 1,
+      theme: FLOOR_THEME,
       attempts: attempt + 1,
-      targetRooms,
       rooms,
       corridors,
       doors,
@@ -492,10 +486,6 @@ export function summarizeDungeon(dungeon) {
     theme: {
       id: dungeon.theme.id,
       name: dungeon.theme.name,
-      cycle: dungeon.theme.cycle,
-      darker: dungeon.theme.darker,
-      colder: dungeon.theme.colder,
-      crowded: dungeon.theme.crowded,
       ambientTint: dungeon.theme.ambientTint,
       ambientScale: dungeon.theme.ambientScale,
       flameTint: dungeon.theme.flameTint,

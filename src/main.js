@@ -7,13 +7,12 @@ import { installBeatTracker } from './game/beats.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './game/input.js';
 import { CombatSystem } from './game/combat.js';
-import { BOSS_CONFIGS, EnemySystem, bossKindForDepth } from './game/enemies.js';
+import { EnemySystem } from './game/enemies.js';
 import { Game } from './game/game.js';
 import { COMBO_STEPS, DODGE, HURT, POTION, HeroController } from './game/heroController.js';
 import { InteractableSystem } from './game/interactables.js';
 import { LootSystem } from './game/loot.js';
 import { PickupSystem } from './game/pickups.js';
-import { ProgressionSystem } from './game/progression.js';
 import { TrapSystem } from './game/traps.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { CombatView } from './render/combatView.js';
@@ -83,7 +82,6 @@ const heroController = new HeroController({
   z: 0,
   facing: heroRig.facing,
 });
-heroRig.swordTier = 0;
 
 const pickups = new PickupSystem({
   events: game.events,
@@ -104,12 +102,6 @@ const vfx = new VfxSystem({
   heroController,
   events: game.events,
   seed: deriveSeed(game.runSeed, 'vfx'),
-});
-const progression = new ProgressionSystem({
-  heroController,
-  game,
-  lighting,
-  events: game.events,
 });
 const enemyView = new EnemyView({
   enemies: null,
@@ -149,18 +141,20 @@ const heroDemo = {
 };
 
 installBeatTracker(game);
-let aiEnabled = params.get('ai') !== '0';
+// The bot is opt-in: without ?ai=1 the player has control from the first tick.
+let aiEnabled = params.get('ai') === '1';
+const startingMode = () => (aiEnabled ? 'attract' : 'player');
+game.mode = startingMode();
 const ai = new AIController({
   game,
   hero: heroController,
   getFloor: () => floor,
   pickups,
-  progression,
   collision,
   enabled: () => aiEnabled,
   seed: deriveSeed(game.runSeed, 'ai'),
 });
-const input = new InputController({ game, ai });
+const input = new InputController({ game, ai, botEnabled: () => aiEnabled });
 const hud = new Hud({ canvas: hudCanvas, game });
 const audio = new AudioSystem({ game });
 const soundHintButton = document.getElementById('sound-hint');
@@ -256,7 +250,7 @@ function loadFixtureFloor() {
   const navGrid = new NavGrid({ bounds: walkable, cellSize: 0.5, collision, clearance: 0.32 });
   navGrid.buildFromCollision();
   lighting.addRoom('test-room', { flameSlots, coldAccents });
-  lighting.setDepthMood({ darker: 0, colder: 0 });
+  lighting.setAmbient();
   lighting.setActiveRooms(['test-room']);
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
@@ -271,7 +265,6 @@ function loadFixtureFloor() {
 
   floor = {
     fixture: true,
-    depth: 1,
     dungeon: null,
     plans: null,
     worldGroup: room,
@@ -294,20 +287,19 @@ function loadFixtureFloor() {
       planSummaries: null,
     },
   };
-  game.depth = 1;
   game.floorSeed = null;
   game.hasKey = false;
   game.boss = null;
   cameraFollow.setBounds(cameraBounds);
   resetHeroForFloor({ x: 0, z: 0 });
   floor.lastActiveRoomKey = 'test-room';
-  game.events.emit('floorChanged', { depth: 1, fixture: true });
+  game.events.emit('floorChanged', { fixture: true });
 }
 
-function loadDungeonFloor(depth) {
+function loadDungeonFloor() {
   clearFloorObjects();
-  const floorSeed = deriveSeed(game.runSeed, 'floor', depth);
-  const dungeon = generateDungeon({ seed: floorSeed, depth });
+  const floorSeed = deriveSeed(game.runSeed, 'floor');
+  const dungeon = generateDungeon({ seed: floorSeed });
   const built = buildDungeonWorld({ dungeon, materials });
   pipeline.scene.add(built.group);
 
@@ -316,12 +308,7 @@ function loadDungeonFloor(depth) {
   const navGrid = buildNavGridForDungeon(dungeon, built.bounds);
 
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
-  lighting.setDepthMood({
-    darker: Math.min(0.22, (depth - 1) * 0.008) + (dungeon.theme.darker ?? 0),
-    colder: Math.min(0.2, (depth - 1) * 0.006) + (dungeon.theme.colder ?? 0),
-    ambientTint: dungeon.theme.ambientTint,
-    ambientScale: dungeon.theme.ambientScale,
-  });
+  lighting.setAmbient({ tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale });
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
   const interactables = new InteractableSystem({
@@ -331,7 +318,6 @@ function loadDungeonFloor(depth) {
   for (const chest of interactables.chests) {
     chestNavBlocked.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
   }
-  if (interactables.shrine) blockNavCircle(navGrid, interactables.shrine.x, interactables.shrine.z, 0.5);
   interactableView = new InteractableView({ system: interactables, materials, scene: pipeline.scene });
 
   const enemies = new EnemySystem({
@@ -343,7 +329,7 @@ function loadDungeonFloor(depth) {
     game,
     dungeon,
     plans: built.plans,
-    seed: deriveSeed(game.runSeed, 'enemies', depth),
+    seed: deriveSeed(game.runSeed, 'enemies'),
   });
   enemies.populateFloor();
   enemyView.enemies = enemies;
@@ -357,18 +343,16 @@ function loadDungeonFloor(depth) {
     heroController,
     events: game.events,
     game,
-    seed: deriveSeed(game.runSeed, 'traps', depth),
+    seed: deriveSeed(game.runSeed, 'traps'),
   });
   trapView = new TrapView({ traps, materials, scene: pipeline.scene });
 
-  game.depth = depth;
   game.floorSeed = floorSeed;
   game.hasKey = false;
   game.boss = enemies.getBossInfo();
 
   floor = {
     fixture: false,
-    depth,
     dungeon,
     plans: built.plans,
     worldGroup: built.group,
@@ -400,40 +384,29 @@ function loadDungeonFloor(depth) {
   lighting.setActiveRooms(active);
   floor.lastActiveRoomKey = active.join(',');
   game.events.emit('floorChanged', {
-    depth,
     floorSeed,
     theme: dungeon.theme.id,
-    boss: game.boss ? game.boss.name : null,
   });
 }
 
-function descendFloor() {
-  if (!floor || floor.fixture) return { ok: false, reason: 'no-stairs' };
-  const nextDepth = game.depth + 1;
-  loadDungeonFloor(nextDepth);
-  return { ok: true, depth: game.depth, floorSeed: game.floorSeed };
-}
-
+/** Rebuild the same floor from the same seed after a death. */
 function startNewRun() {
-  let nextSeed = randomSeed();
-  if (nextSeed === game.runSeed) nextSeed = deriveSeed(nextSeed, 'reroll', game.tick, game.time);
-  game.runSeed = nextSeed;
   game.slain = 0;
   game.gold = 0;
-  game.depth = 1;
   game.hasKey = false;
   game.boss = null;
   game.hero.potions = 0;
   game.hero.dead = false;
   game.deathCard = null;
   game.gameState = 'playing';
-  game.mode = 'attract';
+  game.mode = startingMode();
   game.controlIdleSeconds = 0;
   game.hitPause = 0;
   heroDemo.override = false;
   heroDemo.action = 'idle';
   clearIntent(game.intent);
-  progression.reset();
+  heroController.setTorchTier(0);
+  lighting.setTorchPower(0);
   pickups.clear();
   vfx.resetFloor();
   combat.shake = 0;
@@ -443,7 +416,7 @@ function startNewRun() {
   combat.comboCounts = [0, 0, 0];
   combat.lastHit = null;
   if (fixtureMode) loadFixtureFloor();
-  else loadDungeonFloor(1);
+  else loadDungeonFloor();
   syncGameHero();
   game.events.emit('runStarted', { seed: game.runSeed });
 }
@@ -474,9 +447,9 @@ game.events.on('keyDropped', ({ x, z }) => {
 game.events.on('heroDied', () => {
   if (game.gameState !== 'playing') return;
   game.gameState = 'deathCard';
-  game.mode = 'attract';
+  game.mode = startingMode();
   game.controlIdleSeconds = 0;
-  game.deathCard = { depth: game.depth, slain: game.slain, timeLeft: 4.0, total: 4.0 };
+  game.deathCard = { slain: game.slain, timeLeft: 4.0, total: 4.0 };
   heroDemo.override = false;
   clearIntent(game.intent);
 });
@@ -570,14 +543,14 @@ game.addSystem((dt) => {
     { hasKey: game.hasKey },
   );
   game.intent.interactPressed = false;
-  game.intent.preferredUpgrade = null;
 
-  // Standing on the stairs descends after a short, readable beat.
+  // Standing on the stairs ends the floor after a short, readable beat.
   if (floor.interactables.stairs?.inside && !heroController.dead) {
     floor.stairsHold += dt;
     if (floor.stairsHold >= 0.5) {
-      floor.stairsHold = 0;
-      descendFloor();
+      game.gameState = 'results';
+      clearIntent(game.intent);
+      game.events.emit('floorCleared', { floorSeed: game.floorSeed, gold: game.gold, slain: game.slain });
     }
   } else {
     floor.stairsHold = 0;
@@ -694,16 +667,11 @@ function worldTelemetry() {
     themeData: {
       id: floor.dungeon.theme.id,
       name: floor.dungeon.theme.name,
-      cycle: floor.dungeon.theme.cycle,
-      darker: floor.dungeon.theme.darker,
-      colder: floor.dungeon.theme.colder,
-      crowded: floor.dungeon.theme.crowded,
       ambientTint: floor.dungeon.theme.ambientTint,
       ambientScale: floor.dungeon.theme.ambientScale,
       flameTint: floor.dungeon.theme.flameTint,
       coldTint: floor.dungeon.theme.coldTint,
       coldKind: floor.dungeon.theme.coldKind,
-      dressing: floor.dungeon.theme.dressing,
     },
     activeRooms,
     currentRoom: currentRoom ? currentRoom.id : null,
@@ -740,7 +708,6 @@ game.setTelemetryProvider(() => ({
   enemies: floor ? floor.enemies.getInfo() : null,
   traps: floor ? floor.traps.getInfo() : null,
   loot: loot.getInfo(),
-  progression: progression.getInfo(),
   ai: ai.getInfo(),
   input: input.getInfo(),
   hud: hud.getInfo(),
@@ -806,10 +773,6 @@ game.registerAction('potion', () => {
   heroDemo.override = false;
   game.intent.potionPressed = true;
   return { potionPressed: true };
-});
-game.registerAction('descend', () => {
-  if (!floor?.interactables?.stairs?.inside) return { ok: false, reason: 'not-at-stairs' };
-  return descendFloor();
 });
 game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
   game.hasKey = Boolean(hasKey);
@@ -927,17 +890,14 @@ game.registerAction('testFloorPacing', () => {
   const routeLength = toKey.length + toExit.length;
   const enemyInfo = floor.enemies.getInfo();
   const enemiesAlive = enemyInfo.aliveCount;
-  const corridorPacks = enemyInfo.enemies.filter((enemy) => enemy.roomId === null && enemy.alive).length;
   const travelSeconds = (routeLength / 3.8) * 1.25;
   const combatSeconds = enemiesAlive * 2.15;
   const overhead = 6;
   return {
     fixture: false,
-    depth: dungeon.depth,
     routeLength: Number(routeLength.toFixed(2)),
     travelSeconds: Number(travelSeconds.toFixed(1)),
     enemiesAlive,
-    corridorPacks,
     combatSeconds: Number(combatSeconds.toFixed(1)),
     estimatedSeconds: Number((travelSeconds + combatSeconds + overhead).toFixed(1)),
   };
@@ -952,6 +912,7 @@ game.registerAction('releaseControl', () => ({
 }));
 game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
   aiEnabled = Boolean(enabled);
+  game.mode = startingMode();
   if (!aiEnabled) {
     game.goal = 'idle';
     game.intent.moveX = 0;
@@ -1082,10 +1043,6 @@ game.registerAction('testSetEnemyCooldown', ({ id, cooldown = 99 } = {}) => {
   return { id, attackCooldown: target.attackCooldown };
 });
 game.registerAction('testPointFree', ({ x, z, r = 0.42 } = {}) => collision.isFree(Number(x), Number(z), Number(r)));
-game.registerAction('testBossForDepth', ({ depth = 1 } = {}) => {
-  const kind = bossKindForDepth(Number(depth));
-  return { depth: Number(depth), kind, name: kind ? BOSS_CONFIGS[kind].name : null };
-});
 game.registerAction('testSetTorchTier', ({ tier = 0 } = {}) => {
   const radius = heroController.setTorchTier(tier);
   lighting.setTorchPower(heroController.torchTier);
@@ -1099,12 +1056,6 @@ game.registerAction('testTriggerTrap', ({ index = 0 } = {}) => {
   syncGameHero();
   return { result, trap: floor.traps.getInfo().traps.find((entry) => entry.id === trap.id), info: floor.traps.getInfo() };
 });
-game.registerAction('buy', ({ track } = {}) => {
-  const result = progression.buy(track, { source: 'api' });
-  syncGameHero();
-  return result;
-});
-
 function handleResize() {
   pipeline.resize();
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
@@ -1113,7 +1064,7 @@ window.addEventListener('resize', handleResize);
 
 // ---- Boot the first floor and start the render loop ------------------------
 if (fixtureMode) loadFixtureFloor();
-else loadDungeonFloor(1);
+else loadDungeonFloor();
 
 const accumulator = createAccumulator();
 let lastTime = performance.now();

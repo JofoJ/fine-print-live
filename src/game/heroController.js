@@ -130,7 +130,6 @@ export class HeroController {
     this.flinchTime = 0;
     this.flinchDuration = HURT.flinch;
     this.torchTier = 0;
-    this.swordTier = 0;
     this.onTorchSweep = null;
     this.potions = 0;
     this.maxPotions = POTION.maxPotions;
@@ -224,22 +223,6 @@ export class HeroController {
       this.action = 'flinch';
     }
     return true;
-  }
-
-  setSwordTier(tier) {
-    this.swordTier = Math.max(0, Math.floor(Number(tier) || 0));
-    if (this.rig) this.rig.swordTier = this.swordTier;
-    return this.swordTier;
-  }
-
-  getComboDamage(stepIndex) {
-    const base = COMBO_STEPS[stepIndex].damage;
-    const multiplier = stepIndex === 2 ? 1.5 : 1;
-    return base + Math.floor(this.swordTier * multiplier);
-  }
-
-  getComboDamages() {
-    return COMBO_STEPS.map((_, index) => this.getComboDamage(index));
   }
 
   getTorchRecoilRadius() {
@@ -371,7 +354,7 @@ export class HeroController {
         facing: attack.facing,
         range: definition.range,
         arcHalf: definition.arcHalf,
-        damage: this.getComboDamage(attack.step),
+        damage: definition.damage,
         knockback: definition.knockback,
         hitPause: definition.hitPause,
         shake: definition.shake,
@@ -706,8 +689,6 @@ export class HeroController {
       } : null,
       torchTier: this.torchTier,
       torchRecoilRadius: Number(this.getTorchRecoilRadius().toFixed(4)),
-      swordTier: this.swordTier,
-      comboDamage: this.getComboDamages(),
       potions: this.potions,
       maxPotions: this.maxPotions,
       drinking: Boolean(this.drink),
