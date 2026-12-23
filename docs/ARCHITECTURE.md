@@ -48,7 +48,7 @@ Steps 2, 3, 4, 5, 7, 8, 10, 11, 12 and 13 run only while the floor is being play
 
 ## Combat
 
-Everything that attacks, contestant or monster, is a combatant with the same fields: `side`, `radius`, Health, `statuses`, `regen`, `weak` and `resist`. `combat.combatants()` lists the living ones and `combat.byId(id)` finds any of them.
+Everything that attacks, contestant or monster, is a combatant with the same fields: `side`, `radius`, Health, `statuses`, `regen`, `weak`, `resist` and `immune`. `combat.combatants()` lists the living ones and `combat.byId(id)` finds any of them.
 
 | What | Where, in `src/game` |
 |---|---|

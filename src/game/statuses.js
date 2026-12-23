@@ -26,11 +26,12 @@ export function hasStatus(target, id) {
 
 /**
  * Give a living combatant a status. One it already has does not stack: the
- * longer time and the larger amount stay. False when nothing changed.
+ * longer time and the larger amount stay. False when nothing changed, as for one
+ * the target is immune to.
  */
 export function applyStatus(target, id, seconds, { amount = 0, sourceId = null } = {}) {
   if (!STATUS_IDS.includes(id)) throw new TypeError(`No such status: ${id}`);
-  if (!target.alive || !(seconds > 0)) return false;
+  if (!target.alive || !(seconds > 0) || target.immune.includes(id)) return false;
   if (id === 'burning' && hasStatus(target, 'soaked')) return false;
 
   const current = target.statuses[id];

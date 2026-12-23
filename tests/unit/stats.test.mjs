@@ -28,6 +28,13 @@ test('Reflex makes a dodge cheaper and quicker, down to a floor', () => {
   assert.deepEqual(at(40), [4, 0.3]);
 });
 
+test('a discount comes off the price of a dodge, below the floor too', () => {
+  assert.equal(dodgeCost({ reflex: 5 }), 10);
+  assert.equal(dodgeCost({ reflex: 7 }, 2), 7);
+  assert.equal(dodgeCost({ reflex: 30 }), 4);
+  assert.equal(dodgeCost({ reflex: 30 }, 2), 2);
+});
+
 test('a starting contestant can roll three times in a row, not four', () => {
   const sim = practiceSim();
   const { body } = local(sim);
