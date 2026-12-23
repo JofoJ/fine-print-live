@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { ContestantBody } from '../../src/game/contestantBody.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
+import { SKILLS } from '../../src/game/skills.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
 import { InputController } from '../../src/input/input.js';
 import { local, stepFor } from './helpers.mjs';
@@ -474,4 +475,97 @@ test('the aim and skill play actions write the local Intent', () => {
   for (const slot of [-1, 4, 1.5, undefined]) {
     assert.equal(sim.game.act('skill', { slot }).ok, false, `slot ${slot}`);
   }
+});
+
+// ---- The practice room --------------------------------------------------------
+
+function dummiesOf(sim) {
+  return [...sim.combat.targets.values()].filter(({ kind }) => kind === 'dummy');
+}
+
+const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function assertDummiesPlaced(sim) {
+  const dummies = dummiesOf(sim);
+  assert.deepEqual(dummies.map(({ name }) => name), ['PLAIN', 'WEAK TO FIRE', 'WEAK TO SHOCK', 'PLAIN', 'PLAIN']);
+  assert.deepEqual(dummies.map(({ weak }) => weak), [[], ['fire'], ['shock'], [], []]);
+  assert.deepEqual(dummies.map(({ resist }) => resist), [[], [], ['sharp'], [], []]);
+  for (const { x, z, hp, maxHp, radius } of dummies) {
+    assert.deepEqual([hp, maxHp], [600, 600]);
+    assert.ok(apart({ x, z }, sim.floor.layout.start) >= 3, `too near the start: ${x}, ${z}`);
+    assert.ok(sim.collision.isFree(x, z, radius), `not on free floor: ${x}, ${z}`);
+    const cell = sim.floor.navGrid.worldToCell(x, z);
+    assert.equal(sim.floor.navGrid.isBlocked(cell.ix, cell.iz), false);
+  }
+  const [, , shock, one, two] = dummies;
+  for (const [a, b] of [[shock, one], [shock, two], [one, two]]) assert.ok(apart(a, b) <= 2.5);
+  for (const a of dummies) for (const b of dummies) assert.ok(a === b || apart(a, b) >= 1, 'on top of each other');
+}
+
+test('a sandbox has five dummies, on a generated floor too', () => {
+  assertDummiesPlaced(createSim({ seed: 'practice', fixture: true }));
+  for (const seed of ['s1', 's2', 's3']) assertDummiesPlaced(createSim({ seed, sandbox: true }));
+});
+
+test('only a sandbox has dummies, every skill and a full loadout', () => {
+  const plain = createSim({ seed: 'practice', fixture: true, sandbox: false });
+  assert.equal(dummiesOf(plain).length, 0);
+  assert.deepEqual(local(plain).known, ['pointy-end', 'walk-it-off']);
+  assert.deepEqual(local(plain).loadout, ['pointy-end', 'walk-it-off', null, null]);
+
+  const sandbox = createSim({ seed: 'practice', fixture: true });
+  assert.deepEqual(local(sandbox).known, Object.keys(SKILLS));
+  assert.deepEqual(
+    local(sandbox).loadout,
+    ['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end'],
+  );
+});
+
+test('a dead dummy comes back after 3 s where it stood, as good as new', () => {
+  const sim = createSim({ seed: 'practice', fixture: true });
+  const dummy = dummiesOf(sim)[2];
+  const spot = { x: dummy.x, z: dummy.z };
+  sim.combat.applyStatus(dummy, 'soaked', 60);
+  sim.combat.heal(dummy, 50, 60);
+  dummy.x += 0.5; // It has been pushed about.
+  sim.combat.hurt(dummy, { amount: 9999, type: 'blunt', x: dummy.x - 1, z: dummy.z, knockback: 4 });
+  // Whatever a corpse was given must not come back with it.
+  dummy.statuses.bleeding = { time: 60, amount: 0, sourceId: null, tick: 0 };
+  dummy.regen = { perSecond: 1, time: 60, owed: 0 };
+
+  stepFor(sim, 2.9);
+  assert.equal(dummy.alive, false);
+  stepFor(sim, 0.2);
+  const back = sim.combat.byId(dummy.id);
+  assert.deepEqual([back.alive, back.hp, back.name], [true, 600, 'WEAK TO SHOCK']);
+  assert.deepEqual({ x: back.x, z: back.z }, spot);
+  assert.deepEqual([back.vx, back.vz, back.stagger, back.deadTimer], [0, 0, 0, 0]);
+  assert.deepEqual([back.statuses, back.regen], [{}, null]);
+  assert.equal(dummiesOf(sim).length, 5);
+
+  // And again: the timer starts over.
+  sim.combat.hurt(back, { amount: 9999, type: 'blunt', x: back.x - 1, z: back.z });
+  stepFor(sim, 2.9);
+  assert.equal(back.alive, false);
+  stepFor(sim, 0.2);
+  assert.equal(back.alive, true);
+});
+
+test('a restart sets the dummies up again', () => {
+  const sim = createSim({ seed: 'practice', fixture: true });
+  sim.combat.hurt(dummiesOf(sim)[0], { amount: 9999, type: 'blunt', x: 0, z: 0 });
+  sim.restartFloor();
+  assertDummiesPlaced(sim);
+  assert.deepEqual(snapshotSim(sim).floor.dummies, dummiesOf(sim).map(({ id, x, z }) => ({ id, x, z })));
+});
+
+test('what a target is called and suffers can be read from outside', () => {
+  const sim = createSim({ seed: 's1', sandbox: true });
+  const dummy = dummiesOf(sim)[1];
+  const [enemy] = sim.floor.enemies.enemies.values();
+  for (const target of [dummy, enemy]) sim.combat.applyStatus(target, 'soaked', 5);
+  const entry = sim.combat.getInfo().targets.find(({ id }) => id === dummy.id);
+  assert.deepEqual([entry.name, entry.statuses], ['WEAK TO FIRE', ['soaked']]);
+  const info = sim.floor.enemies.getInfo().enemies.find(({ id }) => id === enemy.id);
+  assert.deepEqual([info.name, info.statuses], [enemy.bossName, ['soaked']]);
 });

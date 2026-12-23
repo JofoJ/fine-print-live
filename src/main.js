@@ -11,9 +11,10 @@ import { BASIC_ATTACK } from './game/attacks.js';
 import { DODGE, HURT, POTION } from './game/contestantBody.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
-import { CombatView } from './render/combatView.js';
+import { CombatView, combatLabels } from './render/combatView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
+import { FieldView } from './render/fieldView.js';
 import { HeroRig } from './render/heroRig.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
@@ -41,6 +42,15 @@ function initialSeed() {
   return seed === null || seed === '' ? randomSeed() : seed;
 }
 
+/** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
+function loadoutCommand() {
+  const text = params.get('loadout');
+  if (text === null) return null;
+  const slots = text.split(',').map((id) => id.trim() || null);
+  while (slots.length < 4) slots.push(null);
+  return { type: 'setLoadout', slots };
+}
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -48,7 +58,7 @@ function clamp(value, min, max) {
 // The bot is opt-in: without ?ai=1 the player has control from the first tick.
 let aiEnabled = params.get('ai') === '1';
 const sim = createSim({ seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled });
-const { game, collision, combat, pickups, loot, ai } = sim;
+const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
 
 const canvas = document.getElementById('game');
@@ -67,6 +77,7 @@ pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
+const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene });
 const vfx = new VfxSystem({
   scene: pipeline.scene,
   materials,
@@ -127,6 +138,7 @@ const input = new InputController({
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
 });
+let bootCommand = loadoutCommand(); // goes out with the first step
 sim.onBeforeStep((dt) => {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
@@ -136,8 +148,17 @@ sim.onBeforeStep((dt) => {
   }
   input.update(dt);
   if (heroDemo.override) clearIntent(intent);
+  if (bootCommand) intent.command = bootCommand;
+  bootCommand = null;
 });
-const hud = new Hud({ canvas: hudCanvas, game });
+/** The labels over the combatants, placed in fractions of the screen from its top left corner. */
+function screenLabels() {
+  return combatLabels(combat).map(({ x, y, z, lines }) => {
+    const point = projectPoint(x, y, z);
+    return { x: point.x, y: 1 - point.y, lines };
+  });
+}
+const hud = new Hud({ canvas: hudCanvas, game, labels: screenLabels });
 const audio = new AudioSystem({ game });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
@@ -229,6 +250,7 @@ function showFloor() {
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene });
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
+  fieldView.resetFloor();
 
   heroDemo.override = false;
   heroDemo.action = 'idle';
@@ -267,6 +289,7 @@ game.events.on('tick', ({ time, paused }) => {
 });
 
 // ---- Telemetry -------------------------------------------------------------
+/** Where a point is drawn, in fractions of the screen from its bottom left corner. */
 function projectPoint(x, y, z) {
   pipeline.camera.updateMatrixWorld();
   const projected = new THREE.Vector3(x, y, z).project(pipeline.camera);
@@ -407,6 +430,8 @@ game.setTelemetryProvider(() => ({
   world: worldTelemetry(),
   interactables: floor.interactables.getInfo(),
   combat: combat.getInfo(),
+  fields: fields.getInfo(),
+  fieldView: fieldView.getInfo(),
   pickups: pickups.getInfo(),
   vfx: vfx.getInfo(),
   enemies: floor.enemies.getInfo(),
@@ -514,6 +539,7 @@ game.registerAction('testWorldAt', ({ x, z } = {}) => {
     activeRooms: activeRoomsAt(floor.dungeon, px, pz),
   };
 });
+game.registerAction('testProjectPoint', ({ x, y = 0, z } = {}) => projectPoint(Number(x), Number(y), Number(z)));
 game.registerAction('testTallWalls', () => (floorView.cutaway ? floorView.cutaway.getTallWalls() : []));
 game.registerAction('testNavCell', ({ x, z, ix, iz } = {}) => {
   let cell;
@@ -758,6 +784,7 @@ function frame(now) {
   accumulator.advance(deltaSeconds, () => game.step());
   interactableView.sync();
   combatView.sync();
+  fieldView.sync();
   enemyView.sync(seconds);
   trapView?.sync(seconds);
 

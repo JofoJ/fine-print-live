@@ -2,6 +2,8 @@
 // gesture. All sounds are generated from oscillators and filtered noise, routed
 // through a compressed master bus with per-event throttling and spatial gain.
 
+import { skillById } from '../game/skills.js';
+
 const MAX_VOICES = 28;
 const DEFAULT_THROTTLE = 0.03;
 const MIN_GAIN = 0.0001;
@@ -91,6 +93,15 @@ export class AudioSystem {
     this.#on('swingHit', (event) => this.#playSwing(event));
     this.#on('swingMiss', (event) => this.#playSwing(event));
     this.#on('dodge', (event) => this.#playDodge(event));
+    this.#on('skillCast', (event) => {
+      if (skillById(event.skillId)?.shape.kind === 'dash') this.#playDodge(event);
+    });
+    this.#on('blink', (event) => this.#playDodge(event));
+    this.#on('projectileSpawned', (event) => this.#playTorch(event, 'torchSweep'));
+    this.#on('chain', ({ points }) => this.#playTrap(points[0]));
+    this.#on('heal', ({ targetId }) => {
+      if (targetId === this.game.localId) this.#playPotionHeal(this.game.local().body);
+    });
     this.#on('hit', (event) => this.#playHit(event));
     this.#on('blocked', (event) => this.#playBlocked(event));
     this.#on('guardBroken', (event) => this.#playGuardBroken(event));

@@ -1,6 +1,9 @@
-// Native-resolution HUD overlay: pixel-font stats, three bars, boss bar, toasts,
-// title card, death card, results card, and the corner sound hint. No WebGL text is used.
+// Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
+// bar, labels over combatants, boss bar, toasts, title card, death card, results card,
+// and the corner sound hint. No WebGL text is used.
 
+import { skillById } from '../game/skills.js';
+import { STATUS_COLORS } from './combatView.js';
 import {
   drawPixelText,
   pixelTextHeight,
@@ -10,6 +13,7 @@ import {
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
   toastSeconds: 2.6,
+  comboSeconds: 1.2,
   barWidth: 140, // shared by the three bars of the local contestant
 });
 
@@ -30,6 +34,31 @@ function localBars(state) {
   ].map((bar) => ({ ...bar, text: `${bar.label} ${Math.floor(bar.value)}/${Math.floor(bar.max)}` }));
 }
 
+/**
+ * The skill bar, one entry per slot. `cooling` is the share of the cooldown left;
+ * `dim` marks a skill the contestant cannot pay for.
+ */
+function skillEntries(state) {
+  const entry = localEntry(state);
+  if (!entry) return [];
+  return entry.loadout.map((id, slot) => {
+    const skill = id === null ? null : skillById(id);
+    if (!skill) return { slot, id: null, text: `${slot + 1} -`, label: `${slot + 1} -`, cooling: 0, dim: true };
+    const label = `${slot + 1} ${skill.name.toUpperCase()}`;
+    const left = entry.cooldowns[id] ?? 0;
+    // Rounded up, so that a skill still cooling never reads 0.0.
+    const text = left > 0 ? `${label} ${(Math.ceil(left * 10 - 1e-6) / 10).toFixed(1)}` : label;
+    return { slot, id, text, label, cooling: left / skill.cooldown, dim: entry[skill.pays] < skill.cost };
+  });
+}
+
+/** One line per status on a combatant, with the whole seconds left. */
+function statusLines(body) {
+  return Object.entries(body?.statuses ?? {}).map(([id, { time }]) => ({
+    text: `${id.toUpperCase()} ${Math.ceil(time - 1e-6)}`, color: STATUS_COLORS[id],
+  }));
+}
+
 function isLowHealth(state) {
   const entry = localEntry(state);
   return Boolean(entry) && state.gameState === 'playing' && entry.hp > 0 && entry.hp <= entry.maxHp * 0.25;
@@ -47,14 +76,17 @@ function resultsLines(state) {
 }
 
 export class Hud {
-  constructor({ canvas, game } = {}) {
+  /** `labels()` returns the text over combatants: { x, y, lines }, in fractions of the screen. */
+  constructor({ canvas, game, labels = () => [] } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.game = game;
+    this.labels = labels;
     this.toast = null;
     this.toastQueue = [];
+    this.combo = null; // { text, until }: beside the toasts, so it never waits for one
     this.bossVisual = null;
     this.lastBossTime = 0;
     this.soundHint = typeof document !== 'undefined'
@@ -73,7 +105,11 @@ export class Hud {
   #subscribe() {
     this.#on('keyCollected', () => this.pushToast('KEY FOUND'));
     this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
+    this.#on('combo', ({ name }) => {
+      this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
+    });
     this.#on('runStarted', () => {
+      this.combo = null;
       this.toast = null;
       this.toastQueue = [];
       this.game.lastToast = null;
@@ -105,6 +141,7 @@ export class Hud {
   }
 
   #sync() {
+    if (this.combo && this.game.time >= this.combo.until) this.combo = null;
     if (this.toast && this.game.time >= this.toast.until) {
       if (this.toastQueue.length > 0) {
         this.#showToast(this.toastQueue.shift());
@@ -156,6 +193,52 @@ export class Hud {
     return panelY;
   }
 
+  /** The names and statuses over combatants. Each label's lines run from the bottom up. */
+  #drawLabels({ width, height, scale, lineHeight }) {
+    for (const { x, y, lines } of this.labels()) {
+      lines.forEach(({ text, color }, i) => {
+        drawPixelText(this.ctx, text, Math.round(x * width), y * height - pixelTextHeight(scale) - i * lineHeight, {
+          scale, align: 'center', color,
+        });
+      });
+    }
+  }
+
+  /** The skill bar, on as many rows as it needs; returns its top edge. */
+  #drawSkillBar(state, { width, height, scale, margin }) {
+    const { ctx } = this;
+    const pad = 4 * scale;
+    const gap = 4 * scale;
+    const boxHeight = pixelTextHeight(scale) + pad * 2;
+    const rows = [];
+    for (const entry of skillEntries(state)) {
+      // Room for the longest cooldown, so the bar does not jump about.
+      const boxWidth = pixelTextWidth(entry.id ? `${entry.label} 88.8` : entry.label, scale) + pad * 2;
+      const row = rows.at(-1);
+      if (row && row.width + gap + boxWidth <= width - margin * 2) {
+        row.width += gap + boxWidth;
+        row.boxes.push({ entry, boxWidth });
+      } else {
+        rows.push({ width: boxWidth, boxes: [{ entry, boxWidth }] });
+      }
+    }
+    const top = height - margin - rows.length * (boxHeight + gap) + gap;
+    rows.forEach((row, i) => {
+      const y = top + i * (boxHeight + gap);
+      let x = Math.round((width - row.width) / 2);
+      for (const { entry: { text, cooling, dim }, boxWidth } of row.boxes) {
+        ctx.fillStyle = 'rgba(8,10,16,0.66)';
+        ctx.fillRect(x, y, boxWidth, boxHeight);
+        ctx.fillStyle = 'rgba(214,160,96,0.28)';
+        ctx.fillRect(x, y, Math.round(boxWidth * Math.min(1, cooling)), boxHeight);
+        const color = dim ? '#6f6a66' : cooling > 0 ? '#c9b89a' : '#ffe0a8';
+        drawPixelText(ctx, text, x + pad, y + pad, { scale, color });
+        x += boxWidth + gap;
+      }
+    });
+    return top;
+  }
+
   render() {
     this.#sync();
     const ctx = this.ctx;
@@ -183,6 +266,9 @@ export class Hud {
       ctx.fillRect(0, 0, width, height);
     }
 
+    this.#drawLabels(layout);
+    const skillBarTop = this.#drawSkillBar(state, layout);
+
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;
     const bars = localBars(state);
@@ -209,6 +295,12 @@ export class Hud {
       drawPixelText(ctx, text, layout.margin + textInset, y + Math.floor((barHeight - pixelTextHeight(scale)) / 2), {
         scale, color: '#f4eee0',
       });
+    });
+
+    // ---- Statuses on the local contestant (under the bars) -----------------
+    const statusTop = layout.margin + bars.length * barStep + panelPad + 2 * scale;
+    statusLines(this.game.local()?.body).forEach(({ text, color }, i) => {
+      drawPixelText(ctx, text, layout.margin, statusTop + i * layout.lineHeight, { scale, color });
     });
 
     // ---- Gold / slain (top-right) ------------------------------------------
@@ -285,14 +377,24 @@ export class Hud {
       ctx.restore();
     }
 
-    // ---- Toast (bottom-center) --------------------------------------------
+    // ---- Toast and combo (above the skill bar) -----------------------------
+    const toastTop = skillBarTop - pixelTextHeight(Math.max(2, scale)) - 20;
+    if (this.combo) {
+      const comboScale = scale + 2;
+      drawPixelText(ctx, this.combo.text, Math.round(width / 2), toastTop - pixelTextHeight(comboScale) - 20, {
+        scale: comboScale,
+        align: 'center',
+        color: '#ffd24a',
+        alpha: Math.min(1, (this.combo.until - this.game.time) / 0.3),
+      });
+    }
     if (this.toast) {
       const remaining = Math.max(0, this.toast.until - this.game.time);
       const elapsed = Math.max(0, this.game.time - this.toast.started);
       const alpha = Math.min(1, remaining / 0.35, elapsed / 0.12 + 0.2);
       const toastScale = Math.max(2, scale);
       const textW = pixelTextWidth(this.toast.text, toastScale);
-      const toastY = height - layout.margin - pixelTextHeight(toastScale) - 26;
+      const toastY = toastTop;
       const padX = 12;
       const padY = 8;
       ctx.save();
@@ -401,11 +503,14 @@ export class Hud {
         phase: state.boss.phase,
       }
       : null;
+    const skills = skillEntries(state);
+    const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...stats);
+    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...skills.map(({ text }) => text));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
+    if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
     if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
     if (state.gameState === 'results') visibleText.push(...resultsLines(state));
@@ -420,6 +525,9 @@ export class Hud {
         integerScale: Number.isInteger(layout.scale) && Number.isInteger(layout.titleScale),
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
+      statuses,
+      skills: skills.map(({ slot, id, text, dim }) => ({ slot, id, text, dim })),
+      labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),
       stats,
       gold: state.gold,
       slain: state.slain,
@@ -428,6 +536,7 @@ export class Hud {
       boss,
       toast,
       toastQueue: [...this.toastQueue],
+      combo: this.combo?.text ?? null,
       lowHealth: isLowHealth(state),
       deathCard,
       soundHintVisible,

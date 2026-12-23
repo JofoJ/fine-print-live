@@ -1,16 +1,50 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 import { BASIC_ATTACK } from '../game/attacks.js';
+import { skillById } from '../game/skills.js';
+import { skillColor } from './fieldView.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
 const SPARK_CAPACITY = 192;
 const COIN_CAPACITY = 48;
 const POTION_CAPACITY = 12;
+const SWEEP_SECONDS = 0.2;
 const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
+}
+
+/** A flat band `half` radians to each side of +z, between two distances from the middle. */
+function arcGeometry(half, inner, outer) {
+  const segments = 22;
+  const positions = [];
+  const indices = [];
+  for (let i = 0; i <= segments; i += 1) {
+    const angle = -half + (i / segments) * half * 2;
+    const s = Math.sin(angle);
+    const c = Math.cos(angle);
+    positions.push(s * inner, 0, c * inner, s * outer, 0, c * outer);
+    if (i < segments) {
+      const a = i * 2;
+      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+/**
+ * The band that shows what a skill covers when it lands at once around its
+ * caster, or null for one that lands elsewhere, later or on the caster alone.
+ */
+function sweepGeometry({ kind, range, arcHalf, radius }) {
+  if (kind === 'arc' || kind === 'cone') return arcGeometry(arcHalf, 0.42, range);
+  return kind === 'circle' && range === 0 ? arcGeometry(Math.PI, radius * 0.55, radius) : null;
 }
 
 /**
@@ -37,6 +71,7 @@ export class VfxSystem {
     this.game = game;
     this.rng = new RNG(seed);
     this.time = 0;
+    this.landings = new Map(); // where each delayed zone is going to land, by its id
 
     this.#buildArc();
     this.#buildSparks();
@@ -46,26 +81,7 @@ export class VfxSystem {
   }
 
   #buildArc() {
-    const segments = 22;
-    const half = Math.PI * 0.48;
-    const inner = 0.42;
-    const outer = 1.62;
-    const positions = [];
-    const indices = [];
-    for (let i = 0; i <= segments; i += 1) {
-      const angle = -half + (i / segments) * half * 2;
-      const s = Math.sin(angle);
-      const c = Math.cos(angle);
-      positions.push(s * inner, 0, c * inner, s * outer, 0, c * outer);
-      if (i < segments) {
-        const a = i * 2;
-        indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-      }
-    }
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
+    const geometry = arcGeometry(Math.PI * 0.48, 0.42, 1.62);
     this.arcMaterial = new THREE.MeshBasicMaterial({
       color: 0xffe8bd,
       transparent: true,
@@ -81,6 +97,18 @@ export class VfxSystem {
     this.arc.frustumCulled = false;
     this.arc.renderOrder = 8;
     this.scene.add(this.arc);
+
+    // The same band for a skill, as wide and as long as what the skill covers.
+    this.sweepMaterial = this.arcMaterial.clone();
+    this.sweepGeometries = new Map(); // skill id -> geometry or null
+    this.sweep = new THREE.Mesh(geometry, this.sweepMaterial);
+    this.sweep.name = 'SkillSweep';
+    this.sweep.visible = false;
+    this.sweep.frustumCulled = false;
+    this.sweep.renderOrder = 8;
+    this.scene.add(this.sweep);
+    this.sweepTime = 0;
+    this.sweptCast = null; // the cast last looked at, so each is drawn once
 
     // Short-lived warm flame trail for torch sweeps on attacks and dodge rolls.
     this.torchTrailMaterial = new THREE.MeshBasicMaterial({
@@ -240,6 +268,19 @@ export class VfxSystem {
         heavy: Boolean(hit.heavy),
       });
     });
+    events.on('projectileBurst', ({ x, z }) => this.spawnSparks(x, 0.9, z, { count: 18, heavy: true }));
+    events.on('zoneSpawned', ({ id, x, z, delay }) => {
+      if (delay > 0) this.landings.set(id, { x, z });
+    });
+    events.on('zoneEnded', ({ id }) => {
+      const landing = this.landings.get(id);
+      if (landing) this.spawnSparks(landing.x, 0.3, landing.z, { count: 18, heavy: true });
+      this.landings.delete(id);
+    });
+    events.on('blink', ({ fromX, fromZ, x, z }) => {
+      this.#spawnTorchEmbers(fromX, fromZ, 14);
+      this.#spawnTorchEmbers(x, z, 14);
+    });
     events.on('torchSweep', (sweep) => {
       this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 7);
       // The trail is drawn on the local contestant; others only throw embers.
@@ -288,6 +329,9 @@ export class VfxSystem {
     this.torchTrailTime = 0;
     this.torchTrail.visible = false;
     this.arc.visible = false;
+    this.landings.clear();
+    this.sweepTime = 0;
+    this.sweep.visible = false;
     this.#updatePickupViews();
   }
 
@@ -391,6 +435,32 @@ export class VfxSystem {
     this.arc.scale.set(scale, 1, scale);
     this.arcMaterial.opacity = opacity * (attack.step === 2 ? 0.95 : 0.82);
     this.arcMaterial.color.setHex(attack.step === 2 ? 0xffcf8a : attack.step === 1 ? 0xffe0b0 : 0xfff0d0);
+  }
+
+  #sweepGeometryFor(skillId) {
+    if (!this.sweepGeometries.has(skillId)) {
+      this.sweepGeometries.set(skillId, sweepGeometry(skillById(skillId).shape));
+    }
+    return this.sweepGeometries.get(skillId);
+  }
+
+  /** Show what the local contestant's skill covered, from the step it landed on. */
+  #updateSweep(step, contestant) {
+    const cast = contestant?.cast;
+    this.sweepTime = Math.max(0, this.sweepTime - step);
+    if (cast?.resolved && cast !== this.sweptCast) {
+      this.sweptCast = cast;
+      const geometry = this.#sweepGeometryFor(cast.skillId);
+      if (geometry) {
+        this.sweepTime = SWEEP_SECONDS;
+        this.sweep.geometry = geometry;
+        this.sweep.position.set(contestant.body.x, 0.08, contestant.body.z);
+        this.sweep.rotation.y = cast.facing;
+        this.sweepMaterial.color.set(skillColor(cast.skillId));
+      }
+    }
+    this.sweep.visible = this.sweepTime > 0;
+    this.sweepMaterial.opacity = 0.35 * (this.sweepTime / SWEEP_SECONDS);
   }
 
   #updateTorchTrail(step, body) {
@@ -551,8 +621,10 @@ export class VfxSystem {
   update(dt, time) {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.time = time;
-    const body = this.game.local()?.body;
+    const contestant = this.game.local();
+    const body = contestant?.body;
     this.#updateArc(body);
+    this.#updateSweep(step, contestant);
     this.#updateTorchTrail(step, body);
     this.#updateSparks(step);
     this.#updateDebris(step);
@@ -570,6 +642,7 @@ export class VfxSystem {
     }
     return {
       arcVisible: this.arc.visible,
+      sweepVisible: this.sweep.visible,
       torchTrail: { active: this.torchTrail.visible, time: Number(this.torchTrailTime.toFixed(3)) },
       sparks: { active: this.activeSparks, capacity: SPARK_CAPACITY },
       debris,

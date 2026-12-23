@@ -1375,6 +1375,8 @@ export class EnemySystem {
     return {
       id: enemy.id,
       kind: enemy.kind,
+      name: enemy.bossName ?? null,
+      statuses: Object.keys(enemy.statuses),
       x: enemy.x,
       z: enemy.z,
       radius: enemy.radius,

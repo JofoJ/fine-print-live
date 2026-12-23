@@ -16,6 +16,7 @@ export function snapshotSim(sim) {
       fixture: floor.fixture,
       stairsHold: floor.stairsHold,
       roomsToClear: [...floor.roomsToClear],
+      dummies: floor.dummies.map((dummy) => ({ ...dummy })),
       chestCells: [...floor.chestCells].map(([chestId, cells]) => [chestId, cells.map((cell) => ({ ...cell }))]),
       interactables: floor.interactables.snapshot(),
       enemies: floor.enemies.snapshot(),

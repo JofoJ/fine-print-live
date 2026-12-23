@@ -86,9 +86,11 @@ export async function openFile(page, { query = '', ai = false } = {}) {
   return diag;
 }
 
-export async function openTestRoom(page, { seed = 'fixture', ai = false } = {}) {
+/** `loadout` is what the address bar takes: skill ids with commas, empty for an empty slot. */
+export async function openTestRoom(page, { seed = 'fixture', ai = false, loadout = null } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(withAiQuery(fixtureUrl(seed), ai), { waitUntil: 'load' });
+  const url = loadout === null ? fixtureUrl(seed) : `${fixtureUrl(seed)}&loadout=${loadout}`;
+  await page.goto(withAiQuery(url, ai), { waitUntil: 'load' });
   return diag;
 }
 
@@ -155,6 +157,19 @@ export async function captureScreenshot(page, name) {
 export async function saveScreenshot(page, name) {
   const { file } = await captureScreenshot(page, name);
   return file;
+}
+
+/** What the HUD says, one string per line of text. */
+export function visibleText(page) {
+  return page.evaluate(() => window.__game.telemetry().hud.visibleText);
+}
+
+/** Where a point on the floor is drawn, in page pixels. */
+export function floorToPage(page, x, z) {
+  return page.evaluate((point) => {
+    const { result } = window.__game.act('testProjectPoint', point);
+    return { x: result.x * window.innerWidth, y: (1 - result.y) * window.innerHeight };
+  }, { x, z });
 }
 
 export async function canvasInfo(page) {

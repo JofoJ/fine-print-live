@@ -69,6 +69,14 @@ export class CombatSystem {
     return this.targetInfo(target);
   }
 
+  /** Stand a dead target up at a spot, with full Health and nothing left of what was done to it. */
+  revive(target, { x, z }) {
+    this.clearStatuses(target);
+    Object.assign(target, {
+      x, z, vx: 0, vz: 0, hp: target.maxHp, alive: true, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null,
+    });
+  }
+
   removeTarget(id) {
     return this.targets.delete(id);
   }
@@ -388,6 +396,7 @@ export class CombatSystem {
     return {
       id: target.id,
       kind: target.kind,
+      name: target.name ?? null,
       x: target.x,
       z: target.z,
       radius: target.radius,
@@ -399,6 +408,7 @@ export class CombatSystem {
       vx: Number(target.vx.toFixed(3)),
       vz: Number(target.vz.toFixed(3)),
       deadTimer: Number(target.deadTimer.toFixed(3)),
+      statuses: Object.keys(target.statuses),
     };
   }
 

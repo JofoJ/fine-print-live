@@ -261,7 +261,7 @@ export class HeroRig {
   /**
    * Pose the rig. `anim` fields:
    *   speed      0..1 fraction of full run speed (drives gait)
-   *   action     'idle' | 'walk' | 'roll' | 'flinch'
+   *   action     'idle' | 'walk' | 'attack' | 'cast' | 'roll' | 'flinch'
    *   actionTime seconds since the action began
    *   facing     world yaw in radians (0 faces +Z)
    */
@@ -347,6 +347,37 @@ export class HeroRig {
       this.leftLeg.rotation.x = 0.22 * w - 0.32 * s;
       this.rightLeg.rotation.x = -0.16 * w + 0.24 * s;
       this.cloak.rotation.x = -0.05 - 0.1 * s;
+      return;
+    }
+
+    if (action === 'cast') {
+      const p = clamp01(anim.castProgress ?? 0);
+      const ease = (t) => t * t * (3 - 2 * t);
+      const raise = ease(clamp01(p / 0.35));
+      const release = ease(clamp01((p - 0.45) / 0.2));
+      const settle = 1 - ease(clamp01((p - 0.8) / 0.2));
+      if (anim.castKind === 'spell') {
+        // Sword straight up like a staff, both arms wide, up on the toes; then a sweep forward.
+        this.swordArm.rotation.x = (-2.7 * raise + 0.9 * release) * settle;
+        this.swordArm.rotation.z = 0.35 * raise * settle;
+        this.sword.rotation.x = 2.35 + (0.35 * raise - 0.5 * release) * settle;
+        this.torchArm.rotation.z = 0.55 * raise * settle;
+        this.body.rotation.x = (-0.22 * raise + 0.42 * release) * settle;
+        this.body.position.y = -0.62 + 0.09 * raise * (1 - release);
+        this.head.rotation.x = (-0.3 * raise + 0.3 * release) * settle;
+        this.cloak.rotation.x = (0.12 * raise - 0.3 * release) * settle;
+        return;
+      }
+      // Low and coiled with the sword drawn back; then a lunge with the point out in front.
+      this.swordArm.rotation.x = (0.85 * raise - 2.2 * release) * settle;
+      this.sword.rotation.x = 2.35 + (-1.6 * raise + 2.15 * release) * settle;
+      this.body.rotation.y = (0.6 * raise - 0.95 * release) * settle;
+      this.body.rotation.x = (0.15 * raise + 0.3 * release) * settle;
+      this.body.position.y = -0.62 - 0.12 * raise * settle;
+      this.torchArm.rotation.x = 0.5 * raise * settle;
+      this.leftLeg.rotation.x = -0.75 * raise * settle;
+      this.rightLeg.rotation.x = 0.75 * raise * settle;
+      this.cloak.rotation.x = -0.25 * release * settle;
       return;
     }
 

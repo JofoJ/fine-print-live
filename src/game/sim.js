@@ -20,6 +20,7 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
+import { SKILLS } from './skills.js';
 import { TrapSystem } from './traps.js';
 
 const LOCAL_ID = 'c1';
@@ -27,6 +28,28 @@ const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
 const ROOM_CLEAR_MP_FRACTION = 0.25;
 const SANDBOX_MP_PER_SECOND = 6;
+const SANDBOX_LOADOUT = Object.freeze(['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end']);
+
+const DUMMY_HP = 600;
+const DUMMY_RADIUS = 0.42;
+const DUMMY_RESPAWN_SECONDS = 3;
+const DUMMY_FROM_START = 3;
+const DUMMY_SPACING = 1.4;
+const DUMMY_GROUP_REACH = 2.5;
+/**
+ * The dummies of a sandbox. `dx` and `dz` are where each would like to stand,
+ * from the start. Those in the group stand close enough for a chain or a combo to
+ * jump between them.
+ */
+const SANDBOX_DUMMIES = Object.freeze([
+  { name: 'PLAIN', dx: -3.2, dz: -0.4 },
+  { name: 'WEAK TO FIRE', weak: ['fire'], dx: -1.2, dz: -3.2 },
+  { name: 'WEAK TO SHOCK', weak: ['shock'], resist: ['sharp'], dx: 3.1, dz: -0.9, group: true },
+  { name: 'PLAIN', dx: 2.3, dz: -2.7, group: true },
+  { name: 'PLAIN', dx: 4.4, dz: -2.5, group: true },
+]);
+// Many small steps do not add up exactly.
+const EPSILON = 1e-6;
 
 function buildNavGrid(collision, bounds, dungeon) {
   const navGrid = new NavGrid({ bounds, cellSize: 0.5, collision, clearance: 0.32 });
@@ -62,12 +85,42 @@ function blockNavCircle(navGrid, x, z, radius) {
   return blocked;
 }
 
+/** Where each sandbox dummy stands: the free spot nearest the one it would like. */
+function placeDummies({ start, collision, navGrid }) {
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const cells = [];
+  for (let iz = 0; iz < navGrid.rows; iz += 1) {
+    for (let ix = 0; ix < navGrid.cols; ix += 1) cells.push(navGrid.cellToWorld(ix, iz));
+  }
+  const isFree = ({ x, z }) => {
+    const { ix, iz } = navGrid.worldToCell(x, z);
+    return !navGrid.isBlocked(ix, iz) && collision.isFree(x, z, DUMMY_RADIUS);
+  };
+
+  const placed = [];
+  for (const { dx, dz, group = false, ...dummy } of SANDBOX_DUMMIES) {
+    const wish = { x: start.x + dx, z: start.z + dz };
+    let best = null;
+    for (const spot of [wish, ...cells]) {
+      if (best && gap(spot, wish) >= gap(best, wish)) continue;
+      if (gap(spot, start) < DUMMY_FROM_START) continue;
+      if (placed.some((other) => gap(spot, other) < DUMMY_SPACING)) continue;
+      if (group && placed.some((other) => other.group && gap(spot, other) > DUMMY_GROUP_REACH)) continue;
+      if (isFree(spot)) best = spot;
+    }
+    if (!best) throw new Error(`No room for the dummy ${dummy.name}`);
+    placed.push({ ...dummy, group, x: best.x, z: best.z });
+  }
+  return placed;
+}
+
 /**
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
  * `fixture` loads the hand-built test room. `ai` lets the bot play; to change
- * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself.
+ * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself, every
+ * skill is known, and five dummies stand about to be hit.
  */
 export function createSim({
   seed, fixture = false, ai: aiEnabled = false, sandbox = fixture,
@@ -82,10 +135,11 @@ export function createSim({
   const fields = new FieldSystem({ combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields };
-  game.addContestant(createContestant({
+  const contestant = game.addContestant(createContestant({
     id: LOCAL_ID,
     body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
   }));
+  if (game.sandbox) Object.assign(contestant, { known: Object.keys(SKILLS), loadout: [...SANDBOX_LOADOUT] });
   game.localId = LOCAL_ID;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
@@ -134,6 +188,22 @@ export function createSim({
       body.refreshBars({ fill: true });
       clearIntent(intent);
       body.setPosition(x, z, body.facing);
+    }
+  }
+
+  /** Set the sandbox's dummies up; returns the id and the spot of each. */
+  function spawnDummies(start, navGrid) {
+    return placeDummies({ start, collision, navGrid }).map(({ x, z, name, weak, resist }) => {
+      const { id } = combat.spawnDummy({ x, z, hp: DUMMY_HP, radius: DUMMY_RADIUS, name, weak, resist });
+      return { id, x, z };
+    });
+  }
+
+  /** Stand a dummy that has been dead long enough up again on its spot. */
+  function respawnDummies() {
+    for (const { id, x, z } of floor.dummies) {
+      const dummy = combat.byId(id);
+      if (dummy && !dummy.alive && dummy.deadTimer >= DUMMY_RESPAWN_SECONDS - EPSILON) combat.revive(dummy, { x, z });
     }
   }
 
@@ -195,6 +265,7 @@ export function createSim({
       chestCells, // chest id -> nav cells to free when it opens
       stairsHold: 0, // seconds spent on the stairs so far
       roomsToClear: [], // rooms that still hold the monsters they were loaded with
+      dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     floor.roomsToClear = [...occupiedRooms()];
     placeContestants(layout.start);
@@ -281,6 +352,7 @@ export function createSim({
 
   game.addSystem((dt, time) => {
     combat.update(dt, time);
+    respawnDummies();
   });
 
   game.addSystem((dt, time) => {

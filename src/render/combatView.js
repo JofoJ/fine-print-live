@@ -1,5 +1,36 @@
 import * as THREE from 'three';
 
+export const STATUS_COLORS = Object.freeze({
+  burning: '#ff8a2a',
+  soaked: '#5fb4ff',
+  poisoned: '#8fd44a',
+  bleeding: '#ff5a4a',
+  stunned: '#ffe14a',
+  demoralized: '#c58cff',
+  shielded: '#c8d4e0',
+  hyped: '#ffb0e0',
+});
+const NAME_COLOR = '#f4eee0';
+
+/** How far above the floor a combatant's label hangs. */
+function labelHeight({ kind, side, boss, bossScale }) {
+  if (boss) return 2.4 * (bossScale ?? 1.5);
+  if (side === 'contestant') return 2;
+  return kind === 'rat' ? 1 : 1.7;
+}
+
+/**
+ * The text over each living combatant that has any: its name if it is a dummy,
+ * and above that one line per status. Lines run from the bottom up.
+ */
+export function combatLabels(combat) {
+  return combat.combatants().map((target) => {
+    const lines = Object.keys(target.statuses).map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] }));
+    if (target.kind === 'dummy' && target.name) lines.unshift({ text: target.name, color: NAME_COLOR });
+    return { x: target.x, y: labelHeight(target), z: target.z, lines };
+  }).filter(({ lines }) => lines.length > 0);
+}
+
 function mesh(geometry, material, position = [0, 0, 0], { castShadow = true } = {}) {
   const m = new THREE.Mesh(geometry, material);
   m.position.set(position[0], position[1], position[2]);

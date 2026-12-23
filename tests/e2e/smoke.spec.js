@@ -2,10 +2,12 @@ import { test, expect } from 'playwright/test';
 import {
   assertClean,
   canvasInfo,
+  floorToPage,
   openFile,
   openHttp,
   openTestRoom,
   saveScreenshot,
+  visibleText,
 } from './helpers.js';
 
 test.describe('boot smoke', () => {
@@ -156,5 +158,57 @@ test('a click attacks toward the cursor', async ({ page }) => {
   // Right of centre on screen is +x, -z on the floor.
   expect(intent.aimX - movement.x).toBeGreaterThan(0.5);
   expect(intent.aimZ - movement.z).toBeLessThan(-0.5);
+  assertClean(diag);
+});
+
+test('the practice room casts from the keys', async ({ page }) => {
+  const diag = await openTestRoom(page, { seed: 'practice' });
+  const bar = ['1 BUDGET FIREBALL', '2 LOCALIZED WEATHER', '3 SECONDHAND LIGHTNING', '4 POINTY END'];
+  expect((await visibleText(page)).filter((line) => /^[1-4] /.test(line))).toEqual(bar);
+
+  const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
+    .find(({ name }) => name === 'WEAK TO SHOCK'));
+  const before = await shockDummy();
+  const spot = await floorToPage(page, before.x, before.z);
+  await page.mouse.move(spot.x, spot.y);
+
+  // A press waits for the next step, which `advance` takes at once.
+  await page.keyboard.press('Digit2');
+  const rain = await page.evaluate(() => {
+    window.__game.act('advance', { seconds: 0.6 });
+    return window.__game.telemetry();
+  });
+  expect(rain.fields.zones).toHaveLength(1);
+  expect(rain.combat.targets.find(({ id }) => id === before.id).statuses).toContain('soaked');
+  expect(rain.hud.visibleText.some((line) => /^2 LOCALIZED WEATHER \d+\.\d$/.test(line))).toBe(true);
+
+  await page.keyboard.press('Digit3');
+  const text = await page.evaluate(() => {
+    window.__game.act('advance', { seconds: 0.5 });
+    return window.__game.telemetry().hud.visibleText;
+  });
+  expect(text).toContain('CONDUCTED');
+  await saveScreenshot(page, 'practice-room.png');
+  expect((await shockDummy()).hp).toBeLessThanOrEqual(before.hp - 45);
+
+  // The rain is still falling when the floor starts over, and must not stay on screen.
+  const restarted = await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    const drawn = telemetry().fieldView.zones;
+    act('testDamageHero', { amount: 999 });
+    act('advance', { seconds: 4.1 });
+    const { fields, fieldView } = telemetry();
+    return { drawn, fields, fieldView };
+  });
+  expect(restarted).toEqual({
+    drawn: 1, fields: { zones: [], projectiles: [] }, fieldView: { zones: 0, projectiles: 0, chains: 0 },
+  });
+  assertClean(diag);
+});
+
+test('a loadout from the address bar', async ({ page }) => {
+  const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
+  await expect.poll(async () => (await visibleText(page)).filter((line) => /^[1-4] /.test(line)))
+    .toEqual(['1 PHASE STEP', '2 -', '3 WALK IT OFF', '4 -']);
   assertClean(diag);
 });
