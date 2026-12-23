@@ -569,8 +569,34 @@ test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
 - [ ] **Step 1: Extend the determinism tests.**
   - A new scripted run `det-skills`: a sandbox sim, 3600 ticks, the script changes the loadout by command four times so that all fourteen skills are cast at least once, moves the aim point every tick along a fixed path, and mixes in basic attacks and rolls. Assert through events that each of the fourteen `skillId`s was cast, that at least three different combos fired, and that two runs give the same hash.
   - The change-sensitivity test gains one mutation for each new piece of state: a contestant's `mp`, a status time on a monster, a cooldown, a zone's remaining time, a projectile's position, `floor.roomsToClear`. Each must change the hash.
+  - The change-sensitivity test also gains one mutation in each system plan 1 left uncovered: pickups, the bot, combat targets, traps, monsters and interactables.
   - The plain-data walk covers the `det-skills` run.
 - [ ] **Step 2: Run them.** A failure here is a finding about the rules. Find the source (iteration order, state kept outside a snapshot, a float accumulated differently) and fix it in the rules; do not loosen the test.
-- [ ] **Step 3: Update `docs/ARCHITECTURE.md`**: the step order with the new systems; a "Combat" section saying where records, shapes, effects, statuses, combos, casting and fields live and that `combat.hurt` is the only way to lose Health; the "Not guarded" column for anything this plan leaves unguarded. Update `README.md`: controls, the practice room address and the `loadout` parameter. `CLAUDE.md`: one line pointing at the Combat section.
+- [ ] **Step 3: Update `docs/ARCHITECTURE.md`**: the step order with the new systems; a "Combat" section saying where records, shapes, effects, statuses, combos, casting and fields live and that `combat.hurt` is the only way to lose Health; the "Not guarded" column for anything this plan leaves unguarded; and a note that hit pause stops the whole simulation for every contestant, which co-op must decide about. Update `README.md`: controls, the practice room address and the `loadout` parameter. `CLAUDE.md`: one line pointing at the Combat section.
 - [ ] **Step 4: Verify** — `npm run test:unit && npm run build && npm run test:e2e`, no warnings.
 - [ ] **Step 5: Commit** — `test: determinism with skills, statuses and fields`
+
+---
+
+## Left over from plan 1
+
+Plan 1's reviews set these aside. This is the only record of them.
+
+**Done in this plan:**
+
+| Item | Where |
+|---|---|
+| `body.stats` meant movement tuning | Task 1 renames it `tuning` |
+| Events without a contestant id (`hit`, `kill`, `swingHit`, `potionDrunk`, `potionHealed`, `dodge`, `footstep`) | Task 3 |
+| A monster's swing tested only its one target | Task 5 |
+| `copyIntent` and `clearIntent` had no test for aim, restorative or gadget | Task 2 |
+| Controls did not match the spec; press-and-drag movement | Task 2 |
+| The change-sensitivity test covered few systems | Task 10 |
+| Hit pause freezes every contestant, undocumented | Task 10 |
+
+**Not done here. Fix when the named plan touches the file, or sooner if it bites:**
+
+- Plan 3 (rooms): the start room holds a monster, which hits within a second of a restart; a movement key held through the death card must be pressed again; a restart does not repeat trap timing and keeps the contestant's facing; world meshes are not disposed when a floor is torn down.
+- Plan 4 (Floor 1): the results card's longest line overruns its panel under about 420 px wide; a player with only a mouse or touch has no interact control; `depth`, the unused `game.rng`, the upstream boss configs and the unreachable `kind === 'boss'` branch in `src/render/vfx.js`; "hero" in camera and cutaway test names and in `src/render/cameraFollow.js`.
+- Plan 5 (bot, soak, tuning): the shell turns the bot on by writing `sim.ai.enabled` and wants a setter; `mode`, `controlIdleSeconds`, `localId`, `currentRoom` and `goal` belong to one screen but are hashed; `stateHash.js` folds `NaN` and `Infinity` to `null`; there is no `restore()` from a snapshot; determinism is proven on one JavaScript engine; `src/game/targeting.js` compares ids as strings, so `'c10'` sorts before `'c2'`.
+- Any time: prop sizes are written in both `src/world/propColliders.js` and `src/render/props.js`; `props.js` functions return colliders nobody reads; `floorLayout` tests check counts and one pillar only; the `TEST_ROOM` freeze is shallow; `tests/e2e/image.js` and `openTestRoom` in `tests/e2e/helpers.js` have no users; the slain-reset assertion in `tests/e2e/smoke.spec.js` cannot fail because nothing is killed first; the restart test in `tests/unit/sim.test.mjs` compares rooms and seed but not monsters; relative links inside `docs/upstream` are broken; `testSetHeroAnim` snaps the camera, lets a posed model separate from its body when hit, and blocks `act('interact')` while posed.
