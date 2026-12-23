@@ -1,6 +1,5 @@
-// Loot tables: potion drops from kills and the guaranteed coin + potion burst
-// from chests. Coin drops on kills are spawned by the combat VFX layer; this
-// system adds consumables and chest rewards.
+// Loot tables: coins and the odd potion from kills, and the guaranteed coin +
+// potion burst from chests.
 
 import { RNG } from '../core/rng.js';
 
@@ -14,6 +13,15 @@ export const POTION_DROP_CHANCE = Object.freeze({
   'bone-colossus': 1,
   'flood-warden': 1,
   'forge-tyrant': 1,
+});
+
+/** Coins from a kill; any kind not listed drops COINS_PER_KILL. */
+export const COINS_PER_KILL = 4;
+export const COIN_DROPS = Object.freeze({
+  slime: 2,
+  'bone-colossus': 8,
+  'flood-warden': 8,
+  'forge-tyrant': 8,
 });
 
 export const CHEST_LOOT = Object.freeze({
@@ -43,6 +51,11 @@ export class LootSystem {
 
   #onKill(kill) {
     if (!this.pickups || !kill) return;
+    this.#dropPotion(kill);
+    this.pickups.spawnCoins(kill.x, kill.z, COIN_DROPS[kill.kind] ?? COINS_PER_KILL);
+  }
+
+  #dropPotion(kill) {
     const chance = POTION_DROP_CHANCE[kill.kind] ?? 0.08;
     if (chance <= 0) return;
     if (!this.rng.chance(chance)) return;

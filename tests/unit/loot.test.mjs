@@ -67,3 +67,15 @@ test('potion drop table: bosses always drop, regular kills sometimes, dummies ne
   }
   assert.ok(h.loot.eventCounts.potionsDropped > 0);
 });
+
+test('every kill drops coins: 8 from a boss, 2 from a slime, 4 from anything else', () => {
+  const counts = {};
+  for (const kind of ['bone-colossus', 'flood-warden', 'forge-tyrant', 'slime', 'skeleton', 'rat', 'dummy']) {
+    const h = makeHarness(`coins-${kind}`);
+    h.events.emit('kill', { kind, x: 1, z: 2 });
+    counts[kind] = h.pickups.coinCount;
+  }
+  assert.deepEqual(counts, {
+    'bone-colossus': 8, 'flood-warden': 8, 'forge-tyrant': 8, slime: 2, skeleton: 4, rat: 4, dummy: 4,
+  });
+});

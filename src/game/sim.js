@@ -1,0 +1,364 @@
+// The whole game with nothing drawn: every rule is assembled here, so a floor
+// runs in Node as well as in the browser. The shell in `main.js` creates a sim,
+// draws what it holds and writes the local contestant's Intent.
+
+import { clearEdges, clearIntent, normalizeMove } from '../core/intent.js';
+import { RNG, deriveSeed } from '../core/rng.js';
+import { CollisionWorld } from '../world/collision.js';
+import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
+import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
+import { NavGrid } from '../world/navigation.js';
+import { AIController } from './ai.js';
+import { installBeatTracker } from './beats.js';
+import { CombatSystem } from './combat.js';
+import { ContestantBody } from './contestantBody.js';
+import { createContestant } from './contestants.js';
+import { EnemySystem } from './enemies.js';
+import { Game } from './game.js';
+import { InteractableSystem } from './interactables.js';
+import { LootSystem } from './loot.js';
+import { PickupSystem } from './pickups.js';
+import { TrapSystem } from './traps.js';
+
+const LOCAL_ID = 'c1';
+const STAIRS_HOLD_SECONDS = 0.5;
+const DEATH_CARD_SECONDS = 4;
+
+function buildNavGrid(collision, bounds, dungeon) {
+  const navGrid = new NavGrid({ bounds, cellSize: 0.5, collision, clearance: 0.32 });
+  navGrid.buildFromCollision();
+  if (!dungeon) return navGrid;
+  for (let iz = 0; iz < navGrid.rows; iz += 1) {
+    for (let ix = 0; ix < navGrid.cols; ix += 1) {
+      const center = navGrid.cellToWorld(ix, iz);
+      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
+    }
+  }
+  return navGrid;
+}
+
+/** Block the free cells around a point; returns them so they can be freed. */
+function blockNavCircle(navGrid, x, z, radius) {
+  const blocked = [];
+  const reach = radius + navGrid.clearance + 0.06;
+  const minIx = Math.floor((x - reach - navGrid.minX) / navGrid.cellSize);
+  const maxIx = Math.floor((x + reach - navGrid.minX) / navGrid.cellSize);
+  const minIz = Math.floor((z - reach - navGrid.minZ) / navGrid.cellSize);
+  const maxIz = Math.floor((z + reach - navGrid.minZ) / navGrid.cellSize);
+  for (let iz = minIz; iz <= maxIz; iz += 1) {
+    for (let ix = minIx; ix <= maxIx; ix += 1) {
+      if (!navGrid.inBounds(ix, iz)) continue;
+      const center = navGrid.cellToWorld(ix, iz);
+      if (Math.hypot(center.x - x, center.z - z) > reach) continue;
+      if (navGrid.isBlocked(ix, iz)) continue;
+      navGrid.setBlocked(ix, iz, true);
+      blocked.push({ ix, iz });
+    }
+  }
+  return blocked;
+}
+
+/**
+ * Assemble a game and load its floor.
+ *
+ * `seed` is required and read as text, so 12345 and '12345' are the same run.
+ * `fixture` loads the hand-built test room. `ai` lets the bot play; to change
+ * that later, replace `sim.ai.enabled`.
+ */
+export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {}) {
+  if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
+
+  const game = new Game({ seed: String(seed) });
+  const { events } = game;
+  const collision = new CollisionWorld();
+  const combat = new CombatSystem({ events, game, collision });
+  game.addContestant(createContestant({
+    id: LOCAL_ID,
+    body: new ContestantBody({ id: LOCAL_ID, collision, combat, events }),
+  }));
+  game.localId = LOCAL_ID;
+
+  const pickupSeed = deriveSeed(game.runSeed, 'pickups');
+  const lootSeed = deriveSeed(game.runSeed, 'loot');
+  const pickups = new PickupSystem({ events, game, seed: pickupSeed });
+  const loot = new LootSystem({ events, pickups, seed: lootSeed });
+  installBeatTracker(game);
+
+  let floor = null;
+  const ai = new AIController({
+    game,
+    getFloor: () => floor,
+    pickups,
+    collision,
+    enabled: () => aiEnabled,
+    seed: deriveSeed(game.runSeed, 'ai'),
+  });
+  const startingMode = () => (ai.enabled() ? 'attract' : 'player');
+  game.mode = startingMode();
+
+  // ---- Floors ----------------------------------------------------------------
+  function disposeFloor() {
+    if (!floor) return;
+    floor.enemies.dispose();
+    pickups.clear();
+    combat.targets.clear();
+    collision.clear();
+    game.hitPause = 0;
+    floor = null;
+  }
+
+  function placeContestants({ x, z }) {
+    for (const { body, intent } of game.contestants) {
+      body.dead = false;
+      body.hp = body.maxHp;
+      clearIntent(intent);
+      body.setPosition(x, z, body.facing);
+    }
+  }
+
+  function loadFloor() {
+    disposeFloor();
+    const floorSeed = fixture ? null : deriveSeed(game.runSeed, 'floor');
+    const dungeon = fixture ? null : generateDungeon({ seed: floorSeed });
+    const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
+    const plans = layout.plans ?? null;
+
+    collision.setBounds(layout.bounds);
+    collision.addMany(layout.colliders);
+    const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
+
+    const interactables = new InteractableSystem({ dungeon, collision, events, plans });
+    const chestCells = new Map();
+    for (const chest of interactables.chests) {
+      chestCells.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
+    }
+
+    const enemies = new EnemySystem({
+      collision,
+      navGrid,
+      combat,
+      contestants: game.contestants,
+      events,
+      game,
+      dungeon,
+      plans,
+      seed: deriveSeed(game.runSeed, 'enemies'),
+    });
+    enemies.populateFloor();
+    for (const { body } of game.contestants) {
+      body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
+    }
+
+    const traps = new TrapSystem({
+      dungeon,
+      plans,
+      navGrid,
+      combat,
+      contestants: game.contestants,
+      events,
+      game,
+      seed: deriveSeed(game.runSeed, 'traps'),
+    });
+
+    game.floorSeed = floorSeed;
+    game.hasKey = false;
+    game.boss = enemies.getBossInfo();
+    floor = {
+      fixture,
+      dungeon,
+      layout,
+      navGrid,
+      interactables,
+      enemies,
+      traps,
+      chestCells, // chest id -> nav cells to free when it opens
+      stairsHold: 0, // seconds spent on the stairs so far
+    };
+    placeContestants(layout.start);
+    events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
+  }
+
+  /** Start the run again on the same floor, with the same drops. */
+  function restartFloor() {
+    disposeFloor();
+    game.slain = 0;
+    game.gold = 0;
+    game.deathCard = null;
+    game.gameState = 'playing';
+    game.mode = startingMode();
+    game.controlIdleSeconds = 0;
+    for (const { body } of game.contestants) {
+      body.potions = 0;
+      body.setTorchTier(0);
+    }
+    pickups.rng = new RNG(pickupSeed);
+    loot.rng = new RNG(lootSeed);
+    combat.shake = 0;
+    combat.hitCount = 0;
+    combat.killCount = 0;
+    combat.blockedCount = 0;
+    combat.comboCounts = [0, 0, 0];
+    combat.lastHit = null;
+    loadFloor();
+    events.emit('runStarted', { seed: game.runSeed });
+  }
+
+  // ---- Events that change state ----------------------------------------------
+  events.on('kill', (kill) => {
+    if (kill.kind !== 'dummy') game.slain += 1;
+  });
+  events.on('chestOpened', ({ chestId }) => {
+    for (const { ix, iz } of floor.chestCells.get(chestId) ?? []) floor.navGrid.setBlocked(ix, iz, false);
+    floor.chestCells.delete(chestId);
+  });
+  events.on('keyDropped', ({ x, z }) => {
+    if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);
+  });
+  events.on('contestantDied', () => {
+    if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
+    game.gameState = 'deathCard';
+    game.mode = startingMode();
+    game.controlIdleSeconds = 0;
+    game.deathCard = { slain: game.slain, timeLeft: DEATH_CARD_SECONDS, total: DEATH_CARD_SECONDS };
+    for (const { intent } of game.contestants) clearIntent(intent);
+  });
+
+  // ---- Fixed-step systems, in the order they run -----------------------------
+  const beforeStep = [];
+  game.addSystem((dt, time) => {
+    for (const fn of beforeStep) fn(dt, time);
+  });
+
+  game.addSystem((dt, time) => {
+    if (!ai.enabled() || game.mode !== 'attract' || game.gameState !== 'playing') return;
+    ai.update(dt, time);
+  });
+
+  game.addSystem((dt, time) => {
+    const playing = game.gameState === 'playing';
+    for (const { body, intent } of game.contestants) {
+      if (playing) body.update(dt, time, intent);
+      // The interactables system reads interact later in the step, so while
+      // playing that press outlives this reset.
+      const { interactPressed } = intent;
+      clearEdges(intent);
+      intent.interactPressed = playing && interactPressed;
+    }
+  });
+
+  game.addSystem((dt, time) => {
+    combat.update(dt, time);
+  });
+
+  game.addSystem((dt, time) => {
+    if (game.gameState !== 'playing') return;
+    floor.enemies.update(dt, time);
+    game.boss = floor.enemies.getBossInfo();
+  });
+
+  game.addSystem(() => {
+    let alive = 0;
+    const aliveByRoom = new Set();
+    for (const enemy of floor.enemies.enemies.values()) {
+      if (!enemy.alive) continue;
+      alive += 1;
+      if (enemy.roomId !== null && enemy.roomId !== undefined) aliveByRoom.add(enemy.roomId);
+    }
+    game.enemiesAlive = alive;
+    if (floor.dungeon) {
+      const { body } = game.local();
+      const room = roomAtWorld(floor.dungeon, body.x, body.z);
+      game.currentRoom = room ? room.id : null;
+      game.clearedRooms = floor.dungeon.rooms
+        .filter(({ id }) => !aliveByRoom.has(id))
+        .map(({ id }) => id);
+    } else {
+      game.currentRoom = 0;
+      game.clearedRooms = [];
+    }
+  });
+
+  game.addSystem((dt, time) => {
+    if (game.gameState !== 'playing') return;
+    floor.traps.update(dt, time);
+  });
+
+  // Only while playing: gold is final once floorCleared has reported it.
+  game.addSystem((dt, time) => {
+    if (game.gameState !== 'playing') return;
+    pickups.update(dt, time, game.contestants);
+  });
+
+  game.addSystem((dt) => {
+    if (game.gameState !== 'playing') return;
+    floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
+    for (const { intent } of game.contestants) clearEdges(intent);
+
+    // Standing on the stairs ends the floor after a short, readable beat.
+    if (floor.interactables.stairs?.inside) {
+      floor.stairsHold += dt;
+      if (floor.stairsHold >= STAIRS_HOLD_SECONDS) {
+        game.gameState = 'results';
+        for (const { intent } of game.contestants) clearIntent(intent);
+        events.emit('floorCleared', { floorSeed: game.floorSeed, gold: game.gold, slain: game.slain });
+      }
+    } else {
+      floor.stairsHold = 0;
+    }
+  });
+
+  game.addSystem((dt) => {
+    if (game.gameState !== 'deathCard' || !game.deathCard) return;
+    game.deathCard.timeLeft = Math.max(0, game.deathCard.timeLeft - dt);
+    if (game.deathCard.timeLeft <= 0) restartFloor();
+  });
+
+  // ---- Play actions ----------------------------------------------------------
+  game.registerAction('move', ({ x = 0, z = 0 } = {}) => {
+    const mx = Number(x);
+    const mz = Number(z);
+    if (!Number.isFinite(mx) || !Number.isFinite(mz)) throw new TypeError('move requires finite x and z');
+    const move = normalizeMove(mx, mz);
+    const { intent } = game.local();
+    intent.moveX = move.x;
+    intent.moveZ = move.z;
+    return { moveX: move.x, moveZ: move.z };
+  });
+  game.registerAction('releaseMove', () => {
+    const { intent } = game.local();
+    intent.moveX = 0;
+    intent.moveZ = 0;
+    return { moveX: 0, moveZ: 0 };
+  });
+  const registerPress = (name, field) => {
+    game.registerAction(name, () => {
+      game.local().intent[field] = true;
+      return { [field]: true };
+    });
+  };
+  registerPress('attack', 'attackPressed');
+  registerPress('dodge', 'dodgePressed');
+  registerPress('potion', 'restorativePressed');
+  registerPress('interact', 'interactPressed');
+
+  loadFloor();
+
+  return {
+    game,
+    collision,
+    combat,
+    pickups,
+    loot,
+    ai,
+    get floor() {
+      return floor;
+    },
+    loadFloor,
+    restartFloor,
+    /** Run fn(dt, time) first in every step the game is not frozen by a hit. */
+    onBeforeStep(fn) {
+      if (typeof fn !== 'function') throw new TypeError('onBeforeStep requires a function');
+      beforeStep.push(fn);
+    },
+  };
+}

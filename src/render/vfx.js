@@ -253,7 +253,6 @@ export class VfxSystem {
       if (isBoss) {
         this.spawnDebris('bone', kill.x, kill.z, 10);
         this.spawnDebris('goo', kill.x, kill.z, 6);
-        this.pickups?.spawnCoins(kill.x, kill.z, 8);
         return;
       }
       if (kind === 'dummy') {
@@ -271,8 +270,6 @@ export class VfxSystem {
       } else {
         this.spawnDebris('bone', kill.x, kill.z, 6);
       }
-      const coinCount = kind === 'boss' ? 8 : kind === 'slime' ? 2 : 4;
-      this.pickups?.spawnCoins(kill.x, kill.z, coinCount);
     });
   }
 

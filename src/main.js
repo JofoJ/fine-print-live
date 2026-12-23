@@ -1,20 +1,14 @@
+// The browser shell: it creates a sim, feeds it input and draws what it holds.
+// The rules live in `game/sim.js`.
+
 import * as THREE from 'three';
-import { clearEdges, clearIntent, copyIntent, createIntent, normalizeMove } from './core/intent.js';
+import { clearIntent, copyIntent, createIntent } from './core/intent.js';
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
-import { AIController } from './game/ai.js';
-import { installBeatTracker } from './game/beats.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
-import { CombatSystem } from './game/combat.js';
-import { EnemySystem } from './game/enemies.js';
-import { Game } from './game/game.js';
-import { COMBO_STEPS, DODGE, HURT, POTION, ContestantBody } from './game/contestantBody.js';
-import { createContestant } from './game/contestants.js';
-import { InteractableSystem } from './game/interactables.js';
-import { LootSystem } from './game/loot.js';
-import { PickupSystem } from './game/pickups.js';
-import { TrapSystem } from './game/traps.js';
+import { COMBO_STEPS, DODGE, HURT, POTION } from './game/contestantBody.js';
+import { createSim } from './game/sim.js';
 import { CameraFollow } from './render/cameraFollow.js';
 import { CombatView } from './render/combatView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
@@ -30,17 +24,13 @@ import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
 import { installTestApi } from './test/api.js';
-import { CollisionWorld } from './world/collision.js';
 import {
   activeRoomsAt,
   corridorAtWorld,
   floorAtWorld,
-  generateDungeon,
   roomAtWorld,
   summarizeDungeon,
 } from './world/dungeon.js';
-import { layoutFixtureRoom, layoutFloor } from './world/floorLayout.js';
-import { NavGrid } from './world/navigation.js';
 
 const params = new URLSearchParams(window.location.search);
 const fixtureMode = params.get('fixture') === 'test-room';
@@ -54,7 +44,10 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-const game = new Game({ seed: initialSeed() });
+// The bot is opt-in: without ?ai=1 the player has control from the first tick.
+let aiEnabled = params.get('ai') === '1';
+const sim = createSim({ seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled });
+const { game, collision, combat, pickups, loot, ai } = sim;
 installTestApi(game);
 
 const canvas = document.getElementById('game');
@@ -72,26 +65,7 @@ const heroRig = new HeroRig(materials);
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
-const collision = new CollisionWorld();
-const combat = new CombatSystem({ events: game.events, game, collision });
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
-const LOCAL_ID = 'c1';
-game.addContestant(createContestant({
-  id: LOCAL_ID,
-  body: new ContestantBody({ id: LOCAL_ID, collision, combat, events: game.events }),
-}));
-game.localId = LOCAL_ID;
-
-const pickups = new PickupSystem({
-  events: game.events,
-  game,
-  seed: deriveSeed(game.runSeed, 'pickups'),
-});
-const loot = new LootSystem({
-  events: game.events,
-  pickups,
-  seed: deriveSeed(game.runSeed, 'loot'),
-});
 const vfx = new VfxSystem({
   scene: pipeline.scene,
   materials,
@@ -117,7 +91,8 @@ const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   targetHeight: 0.8,
 });
 
-let floor = null;
+let floor = null; // the sim's floor, as last drawn
+let floorView = null; // what only the drawing of that floor needs
 let interactableView = null;
 let trapView = null;
 
@@ -140,20 +115,19 @@ const heroDemo = {
   moveZ: 0,
 };
 
-installBeatTracker(game);
-// The bot is opt-in: without ?ai=1 the player has control from the first tick.
-let aiEnabled = params.get('ai') === '1';
-const startingMode = () => (aiEnabled ? 'attract' : 'player');
-game.mode = startingMode();
-const ai = new AIController({
-  game,
-  getFloor: () => floor,
-  pickups,
-  collision,
-  enabled: () => aiEnabled,
-  seed: deriveSeed(game.runSeed, 'ai'),
+// A posed model holds the bot still; see testSetHeroAnim.
+ai.enabled = () => aiEnabled && !heroDemo.override;
+
+const input = new InputController({ game, ai, botEnabled: ai.enabled });
+sim.onBeforeStep((dt) => {
+  const { intent } = game.local();
+  // Any play action given since the last step ends the posed model.
+  if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed) {
+    heroDemo.override = false;
+  }
+  input.update(dt);
+  if (heroDemo.override) clearIntent(intent);
 });
-const input = new InputController({ game, ai, botEnabled: () => aiEnabled });
 const hud = new Hud({ canvas: hudCanvas, game });
 const audio = new AudioSystem({ game });
 const soundHintButton = document.getElementById('sound-hint');
@@ -178,117 +152,31 @@ function placeLocalContestant(x, z, facing, { snapCutaway = true } = {}) {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   updateActiveLighting();
-  floor?.cutaway?.update(body.x, body.z, 0, { snap: snapCutaway });
+  floorView.cutaway?.update(body.x, body.z, 0, { snap: snapCutaway });
 }
 
-function clearFloorObjects() {
-  if (!floor) return;
-  if (floor.worldGroup) pipeline.scene.remove(floor.worldGroup);
-  interactableView?.dispose();
+function clearFloorView() {
+  if (!floorView) return;
+  pipeline.scene.remove(floorView.worldGroup);
+  interactableView.dispose();
   interactableView = null;
   trapView?.dispose();
   trapView = null;
-  floor.enemies?.dispose();
-  enemyView.enemies = null;
   lighting.resetRooms();
-  pickups.clear();
-  vfx.resetFloor();
-  combat.targets.clear();
-  collision.clear();
-  game.hitPause = 0;
-  floor = null;
+  floorView = null;
 }
 
-function resetContestantsForFloor(start) {
-  for (const { body, intent } of game.contestants) {
-    body.dead = false;
-    body.hp = body.maxHp;
-    clearIntent(intent);
-    body.setPosition(start.x, start.z, body.facing);
-  }
-  const { body } = game.local();
-  poseHeroRig(0, 0);
-  cameraFollow.snapTo(body.x, body.z);
-}
-
-function bindTorchSweeps(enemies) {
-  for (const { body } of game.contestants) {
-    body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
-  }
-}
-
-function buildNavGridForDungeon(dungeon, bounds) {
-  const navGrid = new NavGrid({ bounds, cellSize: 0.5, collision, clearance: 0.32 });
-  navGrid.buildFromCollision();
-  for (let iz = 0; iz < navGrid.rows; iz += 1) {
-    for (let ix = 0; ix < navGrid.cols; ix += 1) {
-      const center = navGrid.cellToWorld(ix, iz);
-      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
-    }
-  }
-  return navGrid;
-}
-
-function blockNavCircle(navGrid, x, z, radius) {
-  const blocked = [];
-  const reach = radius + navGrid.clearance + 0.06;
-  const minIx = Math.floor((x - reach - navGrid.minX) / navGrid.cellSize);
-  const maxIx = Math.floor((x + reach - navGrid.minX) / navGrid.cellSize);
-  const minIz = Math.floor((z - reach - navGrid.minZ) / navGrid.cellSize);
-  const maxIz = Math.floor((z + reach - navGrid.minZ) / navGrid.cellSize);
-  for (let iz = minIz; iz <= maxIz; iz += 1) {
-    for (let ix = minIx; ix <= maxIx; ix += 1) {
-      if (!navGrid.inBounds(ix, iz)) continue;
-      const center = navGrid.cellToWorld(ix, iz);
-      if (Math.hypot(center.x - x, center.z - z) > reach) continue;
-      if (navGrid.isBlocked(ix, iz)) continue;
-      navGrid.setBlocked(ix, iz, true);
-      blocked.push({ ix, iz });
-    }
-  }
-  return blocked;
-}
-
-function loadFixtureFloor() {
-  clearFloorObjects();
-  const layout = layoutFixtureRoom();
+function buildFixtureView({ layout }) {
   const room = createTestRoom({ layout, materials });
-  pipeline.scene.add(room);
   const { cameraBounds, screenBounds, flameSlots, coldAccents } = room.userData;
-  collision.setBounds(layout.bounds);
-  collision.addMany(layout.colliders);
-  const navGrid = new NavGrid({ bounds: layout.bounds, cellSize: 0.5, collision, clearance: 0.32 });
-  navGrid.buildFromCollision();
   lighting.addRoom('test-room', { flameSlots, coldAccents });
   lighting.setAmbient();
-  lighting.setActiveRooms(['test-room']);
-  lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
-
-  const interactables = new InteractableSystem({ dungeon: null, collision, events: game.events, plans: null });
-  interactableView = new InteractableView({ system: interactables, materials, scene: pipeline.scene });
-  const enemies = new EnemySystem({
-    collision, navGrid, combat, contestants: game.contestants, events: game.events, game, dungeon: null, plans: null,
-  });
-  bindTorchSweeps(enemies);
-  enemyView.enemies = enemies;
-  const traps = new TrapSystem({ dungeon: null, plans: null, navGrid, combat, contestants: game.contestants, events: game.events, game });
-
-  floor = {
-    fixture: true,
-    dungeon: null,
-    plans: null,
+  cameraFollow.setBounds(cameraBounds);
+  return {
     worldGroup: room,
     cutaway: null,
     roomScreenBounds: screenBounds,
-    navGrid,
-    interactables,
-    enemies,
-    traps,
-    lightsByRoom: null,
     activeRoomIdsFor: () => ['test-room'],
-    lastActiveRoomKey: 'test-room',
-    stairsHold: 0,
-    chestNavBlocked: null,
     worldStats: {
       staticMeshes: room.userData.staticMeshes,
       staticTriangles: room.userData.staticTriangles,
@@ -297,87 +185,18 @@ function loadFixtureFloor() {
       planSummaries: null,
     },
   };
-  game.floorSeed = null;
-  game.hasKey = false;
-  game.boss = null;
-  cameraFollow.setBounds(cameraBounds);
-  resetContestantsForFloor(layout.start);
-  floor.lastActiveRoomKey = 'test-room';
-  game.events.emit('floorChanged', { fixture: true });
 }
 
-function loadDungeonFloor() {
-  clearFloorObjects();
-  const floorSeed = deriveSeed(game.runSeed, 'floor');
-  const dungeon = generateDungeon({ seed: floorSeed });
-  const layout = layoutFloor(dungeon);
+function buildDungeonView({ dungeon, layout }) {
   const built = buildDungeonWorld({ dungeon, layout, materials });
-  pipeline.scene.add(built.group);
-
-  collision.setBounds(layout.bounds);
-  collision.addMany(layout.colliders);
-  const navGrid = buildNavGridForDungeon(dungeon, layout.bounds);
-
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
   lighting.setAmbient({ tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale });
-  lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
-
-  const interactables = new InteractableSystem({
-    dungeon, collision, events: game.events, plans: layout.plans,
-  });
-  const chestNavBlocked = new Map();
-  for (const chest of interactables.chests) {
-    chestNavBlocked.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
-  }
-  interactableView = new InteractableView({ system: interactables, materials, scene: pipeline.scene });
-
-  const enemies = new EnemySystem({
-    collision,
-    navGrid,
-    combat,
-    contestants: game.contestants,
-    events: game.events,
-    game,
-    dungeon,
-    plans: layout.plans,
-    seed: deriveSeed(game.runSeed, 'enemies'),
-  });
-  enemies.populateFloor();
-  enemyView.enemies = enemies;
-  bindTorchSweeps(enemies);
-
-  const traps = new TrapSystem({
-    dungeon,
-    plans: layout.plans,
-    navGrid,
-    combat,
-    contestants: game.contestants,
-    events: game.events,
-    game,
-    seed: deriveSeed(game.runSeed, 'traps'),
-  });
-  trapView = new TrapView({ traps, materials, scene: pipeline.scene });
-
-  game.floorSeed = floorSeed;
-  game.hasKey = false;
-  game.boss = enemies.getBossInfo();
-
-  floor = {
-    fixture: false,
-    dungeon,
-    plans: layout.plans,
+  cameraFollow.setBounds(built.cameraBounds);
+  return {
     worldGroup: built.group,
     cutaway: built.cutaway,
     roomScreenBounds: { ...dungeon.bounds, floorY: 0, wallTop: 2.72 },
-    navGrid,
-    interactables,
-    enemies,
-    traps,
-    lightsByRoom: built.lightsByRoom,
     activeRoomIdsFor: (x, z) => activeRoomsAt(dungeon, x, z),
-    lastActiveRoomKey: '',
-    stairsHold: 0,
-    chestNavBlocked,
     worldStats: {
       staticMeshes: built.staticMeshes,
       staticTriangles: built.staticTriangles,
@@ -386,184 +205,55 @@ function loadDungeonFloor() {
       planSummaries: built.planSummaries,
     },
   };
-
-  const { start } = layout;
-  cameraFollow.setBounds(built.cameraBounds);
-  resetContestantsForFloor(start);
-  built.cutaway.update(start.x, start.z, 0, { snap: true });
-  const active = activeRoomsAt(dungeon, start.x, start.z);
-  lighting.setActiveRooms(active);
-  floor.lastActiveRoomKey = active.join(',');
-  game.events.emit('floorChanged', {
-    floorSeed,
-    theme: dungeon.theme.id,
-  });
 }
 
-/** Rebuild the same floor from the same seed after a death. */
-function startNewRun() {
-  game.slain = 0;
-  game.gold = 0;
-  game.hasKey = false;
-  game.boss = null;
-  game.deathCard = null;
-  game.gameState = 'playing';
-  game.mode = startingMode();
-  game.controlIdleSeconds = 0;
-  game.hitPause = 0;
+/** Swap everything drawn for the floor the sim has just loaded. */
+function showFloor() {
+  clearFloorView();
+  floor = sim.floor;
+  floorView = floor.fixture ? buildFixtureView(floor) : buildDungeonView(floor);
+  floorView.lastActiveRoomKey = null;
+  pipeline.scene.add(floorView.worldGroup);
+  lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
+
+  interactableView = new InteractableView({ system: floor.interactables, materials, scene: pipeline.scene });
+  if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene });
+  enemyView.enemies = floor.enemies;
+  vfx.resetFloor();
+
   heroDemo.override = false;
   heroDemo.action = 'idle';
-  for (const { body, intent } of game.contestants) {
-    clearIntent(intent);
-    body.potions = 0;
-    body.setTorchTier(0);
-  }
-  lighting.setTorchPower(0);
-  pickups.clear();
-  vfx.resetFloor();
-  combat.shake = 0;
-  combat.hitCount = 0;
-  combat.killCount = 0;
-  combat.blockedCount = 0;
-  combat.comboCounts = [0, 0, 0];
-  combat.lastHit = null;
-  if (fixtureMode) loadFixtureFloor();
-  else loadDungeonFloor();
-  game.events.emit('runStarted', { seed: game.runSeed });
+  const { body } = game.local();
+  lighting.setTorchPower(body.torchTier);
+  poseHeroRig(0, 0);
+  cameraFollow.snapTo(body.x, body.z);
+  floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
+  updateActiveLighting();
 }
 
-function updateActiveLighting(force = false) {
-  if (!floor) return;
+function updateActiveLighting() {
   const { body } = game.local();
-  const ids = floor.activeRoomIdsFor(body.x, body.z);
+  const ids = floorView.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
-  if (force || key !== floor.lastActiveRoomKey) {
-    floor.lastActiveRoomKey = key;
+  if (key !== floorView.lastActiveRoomKey) {
+    floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
   }
 }
 
-// ---- Persistent events -----------------------------------------------------
-game.events.on('kill', (kill) => {
-  if (kill.kind !== 'dummy') game.slain += 1;
-});
-game.events.on('chestOpened', ({ chestId }) => {
-  if (!floor?.navGrid) return;
-  const cells = floor.chestNavBlocked?.get(chestId) ?? [];
-  for (const cell of cells) floor.navGrid.setBlocked(cell.ix, cell.iz, false);
-  floor.chestNavBlocked?.delete(chestId);
-});
-game.events.on('keyDropped', ({ x, z }) => {
-  if (floor && !game.hasKey && !pickups.key) pickups.spawnKey(x, z);
-});
+// ---- Following the sim ------------------------------------------------------
+game.events.on('floorChanged', showFloor);
 game.events.on('contestantDied', () => {
-  if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
-  game.gameState = 'deathCard';
-  game.mode = startingMode();
-  game.controlIdleSeconds = 0;
-  game.deathCard = { slain: game.slain, timeLeft: 4.0, total: 4.0 };
-  heroDemo.override = false;
-  for (const { intent } of game.contestants) clearIntent(intent);
-});
-
-// ---- Persistent fixed-step systems ----------------------------------------
-game.addSystem((dt, time) => {
-  if (!aiEnabled) return;
-  if (game.mode !== 'attract' || game.gameState !== 'playing' || heroDemo.override) return;
-  ai.update(dt, time);
-});
-
-game.addSystem((dt, time) => {
-  input.update(dt, time);
-});
-
-game.addSystem((dt, time) => {
-  const playing = game.gameState === 'playing';
-  for (const { body, intent } of game.contestants) {
-    if (playing && !heroDemo.override) body.update(dt, time, intent);
-    // The interactables system reads interact later in the step, so while
-    // playing that press outlives this reset.
-    const { interactPressed } = intent;
-    clearEdges(intent);
-    intent.interactPressed = playing && interactPressed;
-  }
-});
-
-game.addSystem((dt, time) => {
-  combat.update(dt, time);
-});
-
-game.addSystem((dt, time) => {
-  if (!floor || game.gameState !== 'playing') return;
-  floor.enemies.update(dt, time);
-  game.boss = floor.enemies.getBossInfo();
-});
-
-game.addSystem(() => {
-  if (!floor) return;
-  let alive = 0;
-  const aliveByRoom = new Set();
-  for (const enemy of floor.enemies.enemies.values()) {
-    if (!enemy.alive) continue;
-    alive += 1;
-    if (enemy.roomId !== null && enemy.roomId !== undefined) aliveByRoom.add(enemy.roomId);
-  }
-  game.enemiesAlive = alive;
-  if (floor.dungeon) {
-    const { body } = game.local();
-    const room = roomAtWorld(floor.dungeon, body.x, body.z);
-    game.currentRoom = room ? room.id : null;
-    game.clearedRooms = floor.dungeon.rooms
-      .filter((roomEntry) => !aliveByRoom.has(roomEntry.id))
-      .map((roomEntry) => roomEntry.id);
-  } else {
-    game.currentRoom = 0;
-    game.clearedRooms = [];
-  }
-});
-
-game.addSystem((dt, time) => {
-  if (!floor || game.gameState !== 'playing') return;
-  floor.traps.update(dt, time);
-});
-
-game.addSystem((dt, time) => {
-  pickups.update(dt, time, game.contestants);
-});
-
-game.addSystem((dt, time) => {
-  vfx.update(dt, time);
-});
-
-game.addSystem((dt) => {
-  if (!floor || game.gameState !== 'playing') return;
-  floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
-  for (const { intent } of game.contestants) clearEdges(intent);
-
-  // Standing on the stairs ends the floor after a short, readable beat.
-  if (floor.interactables.stairs?.inside) {
-    floor.stairsHold += dt;
-    if (floor.stairsHold >= 0.5) {
-      game.gameState = 'results';
-      for (const { intent } of game.contestants) clearIntent(intent);
-      game.events.emit('floorCleared', { floorSeed: game.floorSeed, gold: game.gold, slain: game.slain });
-    }
-  } else {
-    floor.stairsHold = 0;
-  }
-});
-
-game.addSystem((dt) => {
-  if (game.gameState !== 'deathCard' || !game.deathCard) return;
-  game.deathCard.timeLeft = Math.max(0, game.deathCard.timeLeft - dt);
-  if (game.deathCard.timeLeft <= 0) startNewRun();
+  if (game.gameState === 'deathCard') heroDemo.override = false;
 });
 
 // The rules never touch the model; it follows the body once each tick is done.
 // A pose that has not changed means the body was not stepped (dead, or the
 // floor is over), so the model holds still too.
 game.events.on('tick', ({ time, paused }) => {
-  if (paused || heroDemo.override || game.local().body.pose === shownPose) return;
+  if (paused) return;
+  vfx.update(FIXED_STEP, time);
+  if (heroDemo.override || game.local().body.pose === shownPose) return;
   poseHeroRig(FIXED_STEP, time);
 });
 
@@ -589,7 +279,7 @@ function heroScreenInfo() {
 }
 
 function roomScreenInfo() {
-  const bounds = floor.roomScreenBounds;
+  const bounds = floorView.roomScreenBounds;
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -648,7 +338,7 @@ function cameraTelemetry() {
 
 function worldTelemetry() {
   const activeRooms = lighting.getInfo().activeRooms;
-  if (!floor || floor.fixture) {
+  if (floor.fixture) {
     return {
       fixture: true,
       floorSeed: game.floorSeed,
@@ -682,8 +372,8 @@ function worldTelemetry() {
     currentRoom: currentRoom ? currentRoom.id : null,
     currentCorridor: currentCorridor ? currentCorridor.id : null,
     dungeon: summarizeDungeon(floor.dungeon),
-    roomPlans: floor.worldStats.planSummaries ?? null,
-    cutaway: floor.cutaway ? floor.cutaway.getInfo() : null,
+    roomPlans: floorView.worldStats.planSummaries ?? null,
+    cutaway: floorView.cutaway ? floorView.cutaway.getInfo() : null,
   };
 }
 
@@ -693,25 +383,25 @@ game.setTelemetryProvider(() => ({
     textures: Object.keys(textureLibrary.textures).length,
     materials: materials.size,
   },
-  room: floor ? {
-    staticMeshes: floor.worldStats.staticMeshes,
-    staticTriangles: floor.worldStats.staticTriangles,
-    propCount: floor.worldStats.propCount,
-    colliders: floor.worldStats.colliders,
-  } : null,
+  room: {
+    staticMeshes: floorView.worldStats.staticMeshes,
+    staticTriangles: floorView.worldStats.staticTriangles,
+    propCount: floorView.worldStats.propCount,
+    colliders: floorView.worldStats.colliders,
+  },
   lighting: lighting.getInfo(),
   hero: heroTelemetry(),
   camera: cameraTelemetry(),
   movement: game.local().body.getInfo(),
   intent: copyIntent(createIntent(), game.local().intent),
-  navigation: floor ? floor.navGrid.getInfo() : null,
+  navigation: floor.navGrid.getInfo(),
   world: worldTelemetry(),
-  interactables: floor ? floor.interactables.getInfo() : null,
+  interactables: floor.interactables.getInfo(),
   combat: combat.getInfo(),
   pickups: pickups.getInfo(),
   vfx: vfx.getInfo(),
-  enemies: floor ? floor.enemies.getInfo() : null,
-  traps: floor ? floor.traps.getInfo() : null,
+  enemies: floor.enemies.getInfo(),
+  traps: floor.traps.getInfo(),
   loot: loot.getInfo(),
   ai: ai.getInfo(),
   input: input.getInfo(),
@@ -747,40 +437,6 @@ function clearIntentMovement() {
   intent.moveZ = 0;
 }
 
-game.registerAction('move', ({ x = 0, z = 0 } = {}) => {
-  const mx = Number(x);
-  const mz = Number(z);
-  if (!Number.isFinite(mx) || !Number.isFinite(mz)) throw new TypeError('move requires finite x and z');
-  const move = normalizeMove(mx, mz);
-  heroDemo.override = false;
-  const { intent } = game.local();
-  intent.moveX = move.x;
-  intent.moveZ = move.z;
-  return { moveX: move.x, moveZ: move.z };
-});
-game.registerAction('releaseMove', () => {
-  clearIntentMovement();
-  return { moveX: 0, moveZ: 0 };
-});
-game.registerAction('interact', () => {
-  game.local().intent.interactPressed = true;
-  return { interactPressed: true };
-});
-game.registerAction('attack', () => {
-  heroDemo.override = false;
-  game.local().intent.attackPressed = true;
-  return { attackPressed: true };
-});
-game.registerAction('dodge', () => {
-  heroDemo.override = false;
-  game.local().intent.dodgePressed = true;
-  return { dodgePressed: true };
-});
-game.registerAction('potion', () => {
-  heroDemo.override = false;
-  game.local().intent.restorativePressed = true;
-  return { restorativePressed: true };
-});
 game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
   game.hasKey = Boolean(hasKey);
   return { hasKey: game.hasKey };
@@ -849,7 +505,7 @@ game.registerAction('testWorldAt', ({ x, z } = {}) => {
     activeRooms: activeRoomsAt(floor.dungeon, px, pz),
   };
 });
-game.registerAction('testTallWalls', () => (floor.cutaway ? floor.cutaway.getTallWalls() : []));
+game.registerAction('testTallWalls', () => (floorView.cutaway ? floorView.cutaway.getTallWalls() : []));
 game.registerAction('testNavCell', ({ x, z, ix, iz } = {}) => {
   let cell;
   if (Number.isInteger(ix) && Number.isInteger(iz)) {
@@ -881,7 +537,7 @@ game.registerAction('testAuditFloor', () => {
   return { fixture: false, allReachable: rooms.every((room) => room.reached), rooms };
 });
 game.registerAction('testFloorPacing', () => {
-  if (!floor?.dungeon) return { fixture: true };
+  if (!floor.dungeon) return { fixture: true };
   const dungeon = floor.dungeon;
   const start = dungeon.rooms[dungeon.startRoomId];
   const key = dungeon.rooms[dungeon.keyRoomId];
@@ -913,7 +569,7 @@ game.registerAction('releaseControl', () => ({
 }));
 game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
   aiEnabled = Boolean(enabled);
-  game.mode = startingMode();
+  game.mode = aiEnabled ? 'attract' : 'player';
   if (!aiEnabled) {
     game.goal = 'idle';
     clearIntentMovement();
@@ -940,6 +596,7 @@ game.registerAction('testSetHeroAnim', ({
   const nextX = Number.isFinite(Number(x)) ? Number(x) : body.x;
   const nextZ = Number.isFinite(Number(z)) ? Number(z) : body.z;
   placeLocalContestant(nextX, nextZ, heroDemo.facing);
+  clearIntent(game.local().intent);
   heroDemo.override = true;
   heroDemo.action = action;
   heroDemo.speed = action === 'walk' ? clamp(Number(speed) || 0, 0, 1) : 0;
@@ -1055,9 +712,8 @@ function handleResize() {
 }
 window.addEventListener('resize', handleResize);
 
-// ---- Boot the first floor and start the render loop ------------------------
-if (fixtureMode) loadFixtureFloor();
-else loadDungeonFloor();
+// ---- Draw the floor the sim booted with and start the render loop ----------
+showFloor();
 
 const accumulator = createAccumulator();
 let lastTime = performance.now();
@@ -1076,7 +732,7 @@ function frame(now) {
   perf.frames += 1;
   perf.avgFrameMs = perf.frames === 1 ? frameMs : perf.avgFrameMs * 0.92 + frameMs * 0.08;
   perf.maxFrameMs = Math.max(perf.maxFrameMs * 0.998, frameMs);
-  if (perf.frames > 20 && floor && !floor.fixture) {
+  if (perf.frames > 20 && !floor.fixture) {
     if (perf.avgFrameMs > 22) perf.lowFpsTime += deltaSeconds;
     else perf.lowFpsTime = Math.max(0, perf.lowFpsTime - deltaSeconds);
     if (perf.lowFpsTime >= 0.9 && perf.adaptiveLevel < 2) {
@@ -1087,7 +743,7 @@ function frame(now) {
   }
 
   accumulator.advance(deltaSeconds, () => game.step());
-  interactableView?.sync();
+  interactableView.sync();
   combatView.sync();
   enemyView.sync(seconds);
   trapView?.sync(seconds);
@@ -1109,7 +765,7 @@ function frame(now) {
 
   const { body, intent } = game.local();
   updateActiveLighting();
-  if (floor?.cutaway) floor.cutaway.update(body.x, body.z, dt);
+  floorView.cutaway?.update(body.x, body.z, dt);
 
   const lookX = heroDemo.override ? heroDemo.moveX : intent.moveX;
   const lookZ = heroDemo.override ? heroDemo.moveZ : intent.moveZ;
