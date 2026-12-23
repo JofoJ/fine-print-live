@@ -6,14 +6,14 @@ import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
-function makeInput({ bot = false, aimAt } = {}) {
+function makeInput({ bot = false, aimAt, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
   const { intent } = game.addContestant(createContestant({ id: 'c1', body: {} }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
-    game, windowTarget, navigatorTarget: {}, botEnabled: () => bot, aimAt,
+    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt,
   });
   const press = (code, modifiers = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
@@ -170,4 +170,54 @@ test('moving the mouse keeps control from going back to the bot', () => {
   pointer('pointermove', { clientX: 2, clientY: 2 });
   idle(2);
   assert.equal(game.mode, 'player');
+});
+
+/** A pad at rest, with the aim read straight off the pointer's position. */
+function makePadInput() {
+  const pad = { axes: [0, 0], buttons: [0, 1, 2, 3].map(() => ({ pressed: false })) };
+  const made = makeInput({
+    navigatorTarget: { getGamepads: () => [pad] },
+    aimAt: (x, y) => ({ x, z: y }),
+  });
+  const aim = () => [made.intent.aimX, made.intent.aimZ, made.intent.hasAim];
+  return { ...made, pad, aim };
+}
+
+test('a pad attack drops the mouse aim until the pointer moves again', () => {
+  const { intent, input, pointer, pad, aim } = makePadInput();
+  pointer('pointermove', { clientX: 3, clientY: -2 });
+  input.update(1 / 60);
+  assert.equal(intent.hasAim, true);
+
+  pad.buttons[0].pressed = true;
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, true);
+  assert.equal(intent.hasAim, false);
+
+  pad.buttons[0].pressed = false;
+  input.update(1 / 60);
+  assert.equal(intent.hasAim, false);
+
+  pointer('pointermove', { clientX: 5, clientY: 4 });
+  input.update(1 / 60);
+  assert.deepEqual(aim(), [5, 4, true]);
+});
+
+test('a stick drops the mouse aim only once past its dead zone', () => {
+  const { intent, input, pointer, pad } = makePadInput();
+  pointer('pointermove', { clientX: 3, clientY: -2 });
+  pad.axes = [INPUT_CONFIG.deadzone / 2, 0];
+  input.update(1 / 60);
+  assert.equal(intent.hasAim, true);
+  pad.axes = [1, 0];
+  input.update(1 / 60);
+  assert.equal(intent.hasAim, false);
+});
+
+test('with no pointer yet, the pad leaves an aim set by a play action alone', () => {
+  const { intent, input, pad, aim } = makePadInput();
+  Object.assign(intent, { aimX: 1, aimZ: 2, hasAim: true });
+  pad.buttons[0].pressed = true;
+  input.update(1 / 60);
+  assert.deepEqual(aim(), [1, 2, true]);
 });

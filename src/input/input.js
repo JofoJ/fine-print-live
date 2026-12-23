@@ -66,6 +66,7 @@ export class InputController {
     this.keys = new Set();
     this.pending = new Set(); // actions pressed since the last step
     this.pointer = null; // last seen screen position, { x, y }
+    this.aimStale = false; // the pad was used since the pointer last moved
     this.prevGamepadButtons = [false, false, false, false];
     this.gamepadSuppressed = false;
     this.handoverCount = 0;
@@ -203,6 +204,7 @@ export class InputController {
 
   #handlePointerMove(event) {
     this.#trackPointer(event);
+    this.aimStale = false;
     if (this.game.mode === 'player') this.game.controlIdleSeconds = 0;
   }
 
@@ -298,6 +300,7 @@ export class InputController {
     }
     const pad = this.#readGamepad();
     const padState = this.#gamepadState(pad);
+    if (padState.active) this.aimStale = true;
     if (game.mode === 'attract') {
       this.#clearTransient();
       if (padState.active) {
@@ -372,7 +375,7 @@ export class InputController {
   /** Asked again every step: the camera moves under a pointer that is still. */
   #writeAim(intent) {
     if (!this.pointer) return;
-    const aim = this.aimAt(this.pointer.x, this.pointer.y);
+    const aim = this.aimStale ? null : this.aimAt(this.pointer.x, this.pointer.y);
     intent.hasAim = Boolean(aim);
     if (!aim) return;
     intent.aimX = aim.x;
