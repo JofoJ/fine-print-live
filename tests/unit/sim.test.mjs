@@ -487,9 +487,11 @@ const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function assertDummiesPlaced(sim) {
   const dummies = dummiesOf(sim);
-  assert.deepEqual(dummies.map(({ name }) => name), ['PLAIN', 'WEAK TO FIRE', 'WEAK TO SHOCK', 'PLAIN', 'PLAIN']);
+  assert.deepEqual(
+    dummies.map(({ name }) => name), ['PLAIN', 'WEAK TO FIRE', 'WEAK TO SHOCK', 'RESISTS SHARP', 'PLAIN'],
+  );
   assert.deepEqual(dummies.map(({ weak }) => weak), [[], ['fire'], ['shock'], [], []]);
-  assert.deepEqual(dummies.map(({ resist }) => resist), [[], [], ['sharp'], [], []]);
+  assert.deepEqual(dummies.map(({ resist }) => resist), [[], [], [], ['sharp'], []]);
   for (const { x, z, hp, maxHp, radius } of dummies) {
     assert.deepEqual([hp, maxHp], [600, 600]);
     assert.ok(apart({ x, z }, sim.floor.layout.start) >= 3, `too near the start: ${x}, ${z}`);
@@ -505,6 +507,15 @@ function assertDummiesPlaced(sim) {
 test('a sandbox has five dummies, on a generated floor too', () => {
   assertDummiesPlaced(createSim({ seed: 'practice', fixture: true }));
   for (const seed of ['s1', 's2', 's3']) assertDummiesPlaced(createSim({ seed, sandbox: true }));
+});
+
+test('a sharp hit is halved on RESISTS SHARP, and whole on WEAK TO SHOCK', () => {
+  const sim = createSim({ seed: 'practice', fixture: true });
+  const lost = (name) => {
+    const dummy = dummiesOf(sim).find((entry) => entry.name === name);
+    return sim.combat.hurt(dummy, { amount: 20, type: 'sharp', x: dummy.x - 1, z: dummy.z }).damage;
+  };
+  assert.deepEqual([lost('RESISTS SHARP'), lost('WEAK TO SHOCK')], [10, 20]);
 });
 
 test('only a sandbox has dummies, every skill and a full loadout', () => {

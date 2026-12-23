@@ -35,7 +35,7 @@ Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A 
 
 ## Practice room
 
-Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness. There MP refills by itself, every skill is available, and a dead dummy stands up again after 3 seconds.
+Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available, and a dead dummy stands up again after 3 seconds.
 
 `&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
 

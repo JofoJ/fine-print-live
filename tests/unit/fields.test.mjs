@@ -134,14 +134,14 @@ test('a zone deals what was worked out as it was cast, whatever becomes of its s
   assert.equal(body.statuses.bleeding.sourceId, null);
 });
 
-test('a blocked zone hit applies no status', () => {
+test('a zone lands past a guard', () => {
   const { sim, attack } = setup();
   const skeleton = sim.combat.byId(sim.floor.enemies.spawnEnemy('skeleton', { x: 0, z: 2, facing: Math.PI }).id);
   attack(recordOf({ kind: 'circle', radius: 1.5, range: 5, delay: 0.01 }, [
     { kind: 'damage', type: 'sharp', base: 10 }, { kind: 'status', id: 'bleeding', seconds: 5 },
   ]), { aim: { x: 0, z: 1 } });
   sim.game.step();
-  assert.deepEqual([sim.combat.blockedCount, hasStatus(skeleton, 'bleeding')], [1, false]);
+  assert.deepEqual([sim.combat.blockedCount, skeleton.hp, hasStatus(skeleton, 'bleeding')], [0, 20, true]);
 });
 
 // ---- Projectiles ---------------------------------------------------------------
@@ -352,6 +352,43 @@ test('a roll pressed with a skill wins, and the skill costs nothing', () => {
     assert.deepEqual([events.skillCast, events.skillCancelled], [[], []]);
     assert.equal(events.skillFailed[0].reason, 'busy');
   });
+});
+
+test('a roll that cannot start leaves the skill pressed with it to be cast', () => {
+  // A blink leaves the contestant free to roll in its wind-up, so nothing but the roll itself holds the roll back.
+  const record = recordOf({ kind: 'blink', distance: 3 }, [], { cost: 5, cooldown: 9, hits: 'self', windup: 0.1 });
+  const cases = {
+    'short of Stamina': ({ body }) => { body.spend('stamina', body.stamina - 4); },
+    'on cooldown': ({ body }) => { body.dodgeCooldown = 0.2; },
+  };
+  for (const [name, hinder] of Object.entries(cases)) {
+    withSkill(record, (scene) => {
+      const { sim, me, body, events, cast } = scene;
+      hinder(scene);
+      press(sim, 'dodgePressed');
+      cast();
+      assert.deepEqual([body.dodge, me.cast?.skillId, body.mp], [null, 'test-skill', body.maxMp - 5], name);
+      assert.deepEqual([events.skillCast.length, events.skillFailed.length], [1, 0], name);
+      stepFor(sim, 0.2);
+      assert.equal(events.skillCancelled.length, 0, name);
+    });
+  }
+});
+
+test('a roll that becomes possible in the very step it is pressed still wins', () => {
+  const cases = {
+    'the cooldown ends': (body) => { body.dodgeCooldown = 0.01; },
+    'the Stamina refills': (body) => { Object.assign(body, { stamina: 9.9, staminaIdle: 5 }); },
+  };
+  for (const [name, set] of Object.entries(cases)) {
+    withSkill(recordOf(DASH, [], { cost: 5 }), ({ sim, me, body, events, cast }) => {
+      set(body);
+      press(sim, 'dodgePressed');
+      cast();
+      assert.ok(body.dodge, name);
+      assert.deepEqual([me.cast, body.mp, events.skillCast], [null, body.maxMp, []], name);
+    });
+  }
 });
 
 test('loading a floor ends a cast and keeps the cooldowns', () => {

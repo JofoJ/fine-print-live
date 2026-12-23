@@ -125,6 +125,55 @@ export function circleVsCircle(x, z, radius, circle) {
   };
 }
 
+/** Where a segment enters a box centred on the origin, as a fraction of its length, or null. */
+function enterBox(x, z, dx, dz, halfX, halfZ) {
+  let enter = 0;
+  let leave = 1;
+  for (const [at, step, half] of [[x, dx, halfX], [z, dz, halfZ]]) {
+    if (step === 0) {
+      if (Math.abs(at) > half) return null;
+      continue;
+    }
+    const a = (-half - at) / step;
+    const b = (half - at) / step;
+    enter = Math.max(enter, Math.min(a, b));
+    leave = Math.min(leave, Math.max(a, b));
+  }
+  return enter <= leave ? enter : null;
+}
+
+function segmentVsBox(from, dx, dz, box) {
+  const cos = Math.cos(box.rotation ?? 0);
+  const sin = Math.sin(box.rotation ?? 0);
+  const x = from.x - box.x;
+  const z = from.z - box.z;
+  return enterBox(
+    x * cos - z * sin, x * sin + z * cos, dx * cos - dz * sin, dx * sin + dz * cos, box.halfX, box.halfZ,
+  );
+}
+
+function segmentVsCircle(from, dx, dz, circle) {
+  const x = from.x - circle.x;
+  const z = from.z - circle.z;
+  const c = x * x + z * z - circle.radius * circle.radius;
+  if (c <= 0) return 0;
+  const a = dx * dx + dz * dz;
+  const b = x * dx + z * dz;
+  const root = b * b - a * c;
+  if (b >= 0 || root < 0) return null;
+  const enter = (-b - Math.sqrt(root)) / a;
+  return enter <= 1 ? enter : null;
+}
+
+/** Where a segment leaves the bounds, as a fraction of its length, or null if it stays inside. */
+function leaveBounds(from, dx, dz, { minX, maxX, minZ, maxZ }) {
+  if (from.x < minX || from.x > maxX || from.z < minZ || from.z > maxZ) return 0;
+  let leave = Infinity;
+  if (dx !== 0) leave = Math.min(leave, ((dx > 0 ? maxX : minX) - from.x) / dx);
+  if (dz !== 0) leave = Math.min(leave, ((dz > 0 ? maxZ : minZ) - from.z) / dz);
+  return leave < 1 ? leave : null;
+}
+
 export class CollisionWorld {
   constructor({ bounds = null } = {}) {
     this.colliders = [];
@@ -226,6 +275,23 @@ export class CollisionWorld {
     }
 
     return { x: px, z: pz, contacts };
+  }
+
+  /**
+   * How far along the straight line between two points the first collider or edge
+   * of the bounds is, as a fraction from 0 to 1, or null when the line is clear.
+   */
+  firstHit(from, to) {
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    let first = this.bounds ? leaveBounds(from, dx, dz, this.bounds) : null;
+    for (const collider of this.colliders) {
+      const hit = collider.type === 'circle'
+        ? segmentVsCircle(from, dx, dz, collider)
+        : segmentVsBox(from, dx, dz, collider);
+      if (hit !== null && (first === null || hit < first)) first = hit;
+    }
+    return first;
   }
 
   /** True when a circle at (x, z) overlaps nothing. */

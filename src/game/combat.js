@@ -2,6 +2,7 @@
 // monsters as targets, hit-pause, camera shake, knockback and hit flashes.
 
 import { comboFor } from './combos.js';
+import { canReach } from './shapes.js';
 import {
   DAMAGE_TYPES, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, tickStatuses, typeFactor,
 } from './statuses.js';
@@ -106,7 +107,13 @@ export class CombatSystem {
     if (!applyStatus(target, id, seconds, options)) return false;
     this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
+    this.#provoke(target, this.byId(options?.sourceId));
     return true;
+  }
+
+  /** Let a monster know that a contestant did something to it, from however far away. */
+  #provoke(target, source) {
+    if (target.alive && source?.side === 'contestant') target.onProvoked?.();
   }
 
   removeStatus(target, id) {
@@ -186,8 +193,8 @@ export class CombatSystem {
    * The only way anything loses Health. `source` is the combatant that did it, or
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
    * passes i-frames and guards, moves nobody and sets off no combo; `noCombo` asks
-   * for the last alone. A `flat` hit skips what the source's statuses do to damage.
-   * Returns null if nothing happened.
+   * for the last alone, and `bypassGuard` passes guards alone. A `flat` hit skips
+   * what the source's statuses do to damage. Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -288,6 +295,7 @@ export class CombatSystem {
       target.onDeath?.();
     }
     emit('hit');
+    this.#provoke(target, source);
     if (result.killed) {
       this.clearStatuses(target);
       this.events?.emit('kill', {
@@ -317,8 +325,9 @@ export class CombatSystem {
     for (const other of this.combatants()) {
       if (other === target || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
+      if (!canReach(this.collision, { x, z }, other)) continue;
       this.hurt(other, {
-        amount: damage * CONDUCT_SHARE, type: 'shock', source, x, z, noCombo: true, flat: true,
+        amount: damage * CONDUCT_SHARE, type: 'shock', source, x, z, bypassGuard: true, noCombo: true, flat: true,
       });
     }
   }

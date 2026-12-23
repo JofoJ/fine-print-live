@@ -5,11 +5,15 @@
 import { deepFreeze } from '../core/freeze.js';
 import { cancelCast } from './casting.js';
 import { interruptWindup } from './enemies.js';
-import { clampToRange, directionTo, inArc, inCircle, pointAhead, travel } from './shapes.js';
+import {
+  canReach, clampToRange, directionTo, inArc, inCircle, lastInSight, pointAhead, travel,
+} from './shapes.js';
 
 const BEHIND_COSINE = Math.cos(Math.PI / 3);
 // A foe counts as ahead of a cast when it is within this angle of the facing.
 const AHEAD_HALF = Math.PI / 3;
+/** The shapes a guard can stop. A zone or a projectile in play has no shape, and goes past one. */
+const MELEE_SHAPES = Object.freeze(['arc', 'dash']);
 
 function basicAttack({ id, name, times: [windup, active, recovery], range, arcHalf, base, scale, force, ...rest }) {
   return deepFreeze({
@@ -90,6 +94,7 @@ export function applyEffects({ game, combat }, { source, target, record, from, c
           z: from.z,
           knockback: record.effects.find(({ kind }) => kind === 'knockback')?.force ?? 0,
           heavy: record.heavy,
+          bypassGuard: !MELEE_SHAPES.includes(record.shape?.kind),
           comboStep,
           hitPause: record.hitPause,
           shake: record.shake,
@@ -119,7 +124,7 @@ export function applyEffects({ game, combat }, { source, target, record, from, c
   return result;
 }
 
-/** What a shape covers: the point its hits come from, and the test for being in it. */
+/** What a shape covers: the point its hits come from, and the test for being in it, walls aside. */
 function areaOf(shape, { source, origin, facing, point }) {
   switch (shape.kind) {
     case 'arc':
@@ -175,7 +180,7 @@ function resolveChain(ctx, { source, record, origin, aim }) {
     const from = points.at(-1);
     const reach = jump === 0 ? range : jumpRange;
     const inReach = foesOf(ctx.combat, source?.side)
-      .filter((foe) => !struck.has(foe) && inCircle(from, reach, foe));
+      .filter((foe) => !struck.has(foe) && inCircle(from, reach, foe) && canReach(ctx.collision, from, foe));
     const target = nearestTo(jump === 0 ? aim : from, inReach);
     if (!target) break;
     struck.add(target);
@@ -213,7 +218,8 @@ function startDash({ game }, { source, record, facing }) {
 
 /**
  * Move a dashing source on by `dt`, and hit the first foe in its way. A foe is in
- * the way when it is ahead and within half the width. Returns whether it is over.
+ * the way when it is ahead, within half the width and not behind a wall. Returns
+ * whether it is over.
  */
 export function advanceDash(ctx, { source, record, dash, dt }) {
   const { speed, width } = record.shape;
@@ -223,7 +229,8 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
     radius: source.radius,
     collision: ctx.collision,
     touches: (point) => nearestTo(point, foes.filter((foe) => inCircle(point, width / 2, foe)
-      && (foe.x - point.x) * direction.x + (foe.z - point.z) * direction.z >= 0)),
+      && (foe.x - point.x) * direction.x + (foe.z - point.z) * direction.z >= 0
+      && canReach(ctx.collision, point, foe))),
   });
   dash.left -= path.distance;
   relocate(source, path);
@@ -234,15 +241,17 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
 /**
  * Resolve a record once, from `origin` along `facing`; a shape with a range lands
  * at `aim`, which is final, or that far ahead without one. A circle with a range
- * of 0 is centred on `origin`, whatever the aim. Returns the result for each
- * combatant it landed on: none yet for a zone, a projectile or a dash, which land
- * later. An arc is a swing, and says whether it hit anything.
+ * of 0 is centred on `origin`, whatever the aim; any other is pulled back to the
+ * last point in sight of `origin`. Returns the result for each combatant it landed
+ * on: none yet for a zone, a projectile or a dash, which land later. An arc is a
+ * swing, and says whether it hit anything.
  */
 export function resolveAttack(ctx, { source, record, origin, facing, aim = null, comboStep = null }) {
   const { shape } = record;
   const onSource = shape.kind === 'circle' && shape.range === 0;
-  const point = onSource ? { x: origin.x, z: origin.z }
+  let point = onSource ? { x: origin.x, z: origin.z }
     : aim ?? pointAhead(origin, facing, shape.range ?? shape.distance ?? 0);
+  if (shape.kind === 'circle') point = lastInSight(ctx.collision, origin, point);
   switch (shape.kind) {
     case 'circle':
       if (!shape.delay && !shape.duration) break;
@@ -264,7 +273,8 @@ export function resolveAttack(ctx, { source, record, origin, facing, aim = null,
 
   const { from, reaches } = areaOf(shape, { source, origin, facing, point });
   const results = ctx.combat.combatants()
-    .filter((target) => mayHit(record.hits, source, target) && reaches(target))
+    .filter((target) => mayHit(record.hits, source, target) && reaches(target)
+      && canReach(ctx.collision, from, target))
     .map((target) => applyEffects(ctx, { source, target, record, from, comboStep }))
     .filter((result) => result !== null);
 

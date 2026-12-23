@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import { BASIC_ATTACK, applyEffects, damageOf, resolveAttack } from '../../src/game/attacks.js';
 import { clampToRange, inArc, inCircle, pointAhead } from '../../src/game/shapes.js';
 import { applyStatus, hasStatus } from '../../src/game/statuses.js';
-import { local, practiceSim, press, stepFor } from './helpers.mjs';
+import { local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
-/** The practice room with the contestant at the origin, facing +z, and one dummy ahead. */
+/** The open room with the contestant at the origin, facing +z, and one dummy ahead. */
 function setup() {
   const sim = practiceSim();
   const me = local(sim).body;
-  me.setPosition(0, 0, 0);
+  openRoom(sim);
   const spawn = (x, z, hp = 60) => sim.combat.byId(sim.combat.spawnDummy({ x, z, hp }).id);
   const monster = (kind, options) => sim.combat.byId(sim.floor.enemies.spawnEnemy(kind, options).id);
   const attack = (record, options = {}) => resolveAttack(me.ctx, {

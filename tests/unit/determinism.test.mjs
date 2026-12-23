@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { canReach } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
+import { press, withLoadout } from './helpers.mjs';
 
 function drive(sim, tick) {
   const i = sim.game.local().intent;
@@ -86,6 +88,76 @@ function runSkills({ afterStep = () => {} } = {}) {
   return { hashes, seen };
 }
 
+const HUNT_TICKS = 3600;
+const HUNT_ROOM_TICKS = 600;
+
+const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+function livingMonsters(sim) {
+  return [...sim.floor.enemies.enemies.values()].filter(({ alive }) => alive);
+}
+
+/**
+ * A free spot from 4 to 8.6 m from a living monster and in sight of it: one that no
+ * monster would notice, if there is any, or else the first. Null with none left.
+ */
+function ambushSpot(sim) {
+  const { collision, floor: { navGrid } } = sim;
+  const monsters = livingMonsters(sim);
+  let fallback = null;
+  for (let iz = 0; iz < navGrid.rows; iz += 1) {
+    for (let ix = 0; ix < navGrid.cols; ix += 1) {
+      const spot = navGrid.cellToWorld(ix, iz);
+      if (navGrid.isBlocked(ix, iz)) continue;
+      const prey = monsters.some((monster) => gapBetween(monster, spot) > 4 && gapBetween(monster, spot) < 8.6
+        && canReach(collision, spot, monster));
+      if (!prey) continue;
+      if (monsters.every((monster) => gapBetween(monster, spot) > monster.detectionRadius + 0.2)) return spot;
+      fallback ??= spot;
+    }
+  }
+  return fallback;
+}
+
+/**
+ * Hunt the monsters of a generated floor, from a new spot every 10 s. The contestant
+ * faces the nearest one in sight; skills take turns, with swings between them.
+ */
+function runHunt() {
+  const sim = createSim({ seed: 'hunt-2' });
+  const { game } = sim;
+  const { body } = game.local();
+  withLoadout(sim, ['budget-fireball', 'cheap-shot', 'secondhand-lightning', 'make-a-scene']);
+  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0 };
+  game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
+  game.events.on('hit', ({ kind, sourceId, comboStep, dot }) => {
+    if (kind !== 'dummy' && sourceId === body.id && comboStep === null && !dot) seen.skillHits += 1;
+  });
+  game.events.on('blocked', () => { seen.blocked += 1; });
+  game.events.on('enemyAggro', ({ enemyId }) => {
+    const monster = sim.combat.byId(enemyId);
+    if (gapBetween(monster, body) > monster.detectionRadius) seen.wokenByHit += 1;
+  });
+
+  const hashes = [];
+  for (let tick = 1; tick <= HUNT_TICKS; tick += 1) {
+    if (tick % HUNT_ROOM_TICKS === 1 && game.gameState === 'playing') {
+      const spot = ambushSpot(sim);
+      if (spot) body.setPosition(spot.x, spot.z, 0);
+      body.refreshBars({ fill: true });
+    }
+    const target = livingMonsters(sim).filter((monster) => canReach(sim.collision, body, monster))
+      .sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
+    if (target) body.facing = Math.atan2(target.x - body.x, target.z - body.z);
+    const beat = (tick - 1) % HUNT_ROOM_TICKS;
+    if (beat % 60 === 0) press(sim, 'skillPressed', (beat / 60) % 4);
+    if (beat > 60 && beat % 60 === 35) press(sim, 'attackPressed');
+    game.step();
+    if (tick % 60 === 0) hashes.push(hashSim(sim));
+  }
+  return { hashes, seen };
+}
+
 /** Name every value under `value` that JSON would lose or change. */
 function notPlain(value, path = 'snapshot') {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return [];
@@ -120,6 +192,15 @@ test('every skill, their combos and four changes of loadout are deterministic', 
   assert.ok(seen.counts.swingHit > 0, 'no basic attack hit');
   assert.ok(seen.counts.dodge > 0, 'no roll');
   assert.deepEqual(runSkills().hashes, hashes);
+});
+
+test('skills against the monsters of a floor are deterministic', () => {
+  const { hashes, seen } = runHunt();
+  assert.equal(seen.cast.size, 4);
+  assert.ok(seen.skillHits > 0, 'no skill hit a monster');
+  assert.ok(seen.blocked > 0, 'no guard blocked a hit');
+  assert.ok(seen.wokenByHit > 0, 'no hit woke a monster');
+  assert.deepEqual(runHunt().hashes, hashes);
 });
 
 test('a snapshot is plain data', () => {

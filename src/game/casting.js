@@ -107,19 +107,20 @@ function advanceCast(ctx, contestant, dt) {
 }
 
 /** Why a slot cannot be cast now, or null once its cost is paid. */
-function refusal(contestant, record) {
+function refusal(contestant, record, dt) {
   const { body, cast, cooldowns, intent } = contestant;
   if (!record) return 'empty';
   if (cooldowns[record.id] > 0) return 'cooldown';
-  if (cast || body.busy || intent.dodgePressed) return 'busy'; // A roll beats a skill.
+  if (cast || body.busy) return 'busy';
+  if (intent.dodgePressed && body.canRollWithin(dt)) return 'busy'; // A roll beats a skill, if it can start.
   return body.spend(record.pays, record.cost) ? null : 'cost';
 }
 
-function tryCast(ctx, contestant, slot) {
+function tryCast(ctx, contestant, slot, dt) {
   const { id, body, intent } = contestant;
   const skillId = contestant.loadout[slot];
   const record = skillById(skillId);
-  const reason = refusal(contestant, record);
+  const reason = refusal(contestant, record, dt);
   if (reason) {
     ctx.events.emit('skillFailed', { id, skillId, slot, reason });
     return;
@@ -141,7 +142,7 @@ export function updateCasting(ctx, contestants, dt) {
     countDown(contestant.cooldowns, dt);
     const wasCasting = contestant.cast !== null;
     const slot = intent.skillPressed.indexOf(true);
-    if (slot >= 0) tryCast(ctx, contestant, slot); // Refused during a cast, even on its last step.
+    if (slot >= 0) tryCast(ctx, contestant, slot, dt); // Refused during a cast, even on its last step.
     if (!wasCasting) continue;
     if (body.busy) cancelCast(contestant);
     else advanceCast(ctx, contestant, dt);
