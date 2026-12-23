@@ -167,6 +167,22 @@ export class Game {
     };
   }
 
+  /**
+   * Everything that can change a later step, as plain data. The toast and the
+   * audio flag are left out: the HUD and the audio system write them, and no
+   * rule reads them.
+   */
+  snapshot() {
+    const {
+      events, actions, systems, telemetryProvider, lastToast, audioEnabled, rng, contestants, ...state
+    } = this;
+    return structuredClone({
+      ...state,
+      rng: rng.snapshot(),
+      contestants: contestants.map(({ id, intent, body }) => ({ id, intent, body: body.snapshot() })),
+    });
+  }
+
   setTelemetryProvider(provider) {
     this.telemetryProvider = typeof provider === 'function' ? provider : null;
   }

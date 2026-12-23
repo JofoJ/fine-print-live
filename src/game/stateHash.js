@@ -1,0 +1,44 @@
+// The whole state of a sim as plain data, and a short hash of it. Two sims with
+// the same hash are in the same state, and will stay so given the same Intents.
+
+/** Each system describes itself; what no system owns is added here. */
+export function snapshotSim(sim) {
+  const { game, collision, combat, pickups, loot, ai, floor } = sim;
+  const { navGrid } = floor;
+  return {
+    game: game.snapshot(),
+    combat: combat.snapshot(),
+    pickups: pickups.snapshot(),
+    loot: loot.snapshot(),
+    ai: ai.snapshot(),
+    floor: {
+      fixture: floor.fixture,
+      stairsHold: floor.stairsHold,
+      chestCells: [...floor.chestCells].map(([chestId, cells]) => [chestId, cells.map((cell) => ({ ...cell }))]),
+      interactables: floor.interactables.snapshot(),
+      enemies: floor.enemies.snapshot(),
+      traps: floor.traps.snapshot(),
+      // Doors and chests change both of these as they open. The order of the
+      // colliders counts: a body is pushed out of them one after another.
+      colliders: collision.colliders.map((collider) => ({ ...collider })),
+      navGrid: {
+        blocked: navGrid.blocked.join(''),
+        hazardCost: Array.from(navGrid.hazardCost),
+      },
+    },
+  };
+}
+
+/** 32-bit FNV-1a, as 8 hex characters. */
+function fnv1a(text) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, '0');
+}
+
+export function hashSim(sim) {
+  return fnv1a(JSON.stringify(snapshotSim(sim)));
+}

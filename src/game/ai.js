@@ -1465,6 +1465,23 @@ export class AIController {
     }
   }
 
+  /** The bot's whole plan as plain data. A monster it targets is kept by id. */
+  snapshot() {
+    const {
+      game, getFloor, pickups, collision, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed,
+      enabled, rng, target, blacklist, visitedRooms, ...state
+    } = this;
+    const { enemy, ...plainTarget } = target ?? {};
+    return structuredClone({
+      ...state,
+      enabled: Boolean(enabled()),
+      rng: rng.snapshot(),
+      target: target ? plainTarget : null,
+      blacklist: [...blacklist],
+      visitedRooms: [...visitedRooms],
+    });
+  }
+
   getInfo() {
     const floor = this.getFloor?.();
     const target = this.target;

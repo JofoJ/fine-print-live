@@ -639,6 +639,12 @@ export class ContestantBody {
     return this.getInfo();
   }
 
+  /** The body as plain data. `pose` is left out: it only says how to draw it. */
+  snapshot() {
+    const { collision, combat, events, onTorchSweep, pose, ...state } = this;
+    return structuredClone(state);
+  }
+
   getInfo() {
     const attackDefinition = this.attack ? COMBO_STEPS[this.attack.step] : null;
     const attackTotal = attackDefinition

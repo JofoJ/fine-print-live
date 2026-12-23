@@ -238,6 +238,12 @@ export class TrapSystem {
     return this.getInfo();
   }
 
+  /** Every trap as plain data. */
+  snapshot() {
+    const { dungeon, navGrid, combat, contestants, events, game, rng, ...state } = this;
+    return structuredClone({ ...state, rng: rng.snapshot() });
+  }
+
   getInfo() {
     return {
       count: this.traps.length,

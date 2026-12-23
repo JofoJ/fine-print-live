@@ -281,12 +281,13 @@ export class EnemySystem {
       speed: cfg.speed,
       moveSpeed: 0,
       walkPhase: 0,
-      windupDuration: cfg.windup,
-      swingDuration: cfg.swing,
-      recoverDuration: cfg.recover,
-      attackRange: cfg.attackRange,
-      attackArcHalf: cfg.attackArcHalf,
-      damage: Number.isFinite(Number(damage)) && damage !== null ? Number(damage) : cfg.damage,
+      // Null for a boss: each of its attacks has its own.
+      windupDuration: cfg.windup ?? null,
+      swingDuration: cfg.swing ?? null,
+      recoverDuration: cfg.recover ?? null,
+      attackRange: cfg.attackRange ?? null,
+      attackArcHalf: cfg.attackArcHalf ?? null,
+      damage: Number.isFinite(Number(damage)) && damage !== null ? Number(damage) : cfg.damage ?? null,
       detectionRadius: cfg.detectionRadius,
       telegraph: 0,
       swingProgress: 0,
@@ -1411,6 +1412,21 @@ export class EnemySystem {
       telegraphRadius: Number(enemy.telegraphRadius.toFixed(3)),
       telegraphType: enemy.telegraphType,
     };
+  }
+
+  /**
+   * Every monster and the spawns still queued, as plain data. `onIncomingHit`
+   * is left out: a monster's kind and size decide which hook it has.
+   */
+  snapshot() {
+    const {
+      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, rng, enemies, ...state
+    } = this;
+    return structuredClone({
+      ...state,
+      rng: rng.snapshot(),
+      enemies: [...enemies.values()].map(({ onIncomingHit, ...enemy }) => enemy),
+    });
   }
 
   getInfo() {

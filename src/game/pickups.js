@@ -290,6 +290,12 @@ export class PickupSystem {
     this.key = null;
   }
 
+  /** Everything lying on the floor and the counts so far, as plain data. */
+  snapshot() {
+    const { events, game, rng, ...state } = this;
+    return structuredClone({ ...state, rng: rng.snapshot() });
+  }
+
   getInfo() {
     return {
       coins: this.coins.map((coin) => ({

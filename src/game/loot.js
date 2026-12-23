@@ -98,6 +98,12 @@ export class LootSystem {
     });
   }
 
+  /** The drop generator and counts as plain data. */
+  snapshot() {
+    const { events, pickups, rng, ...state } = this;
+    return structuredClone({ ...state, rng: rng.snapshot() });
+  }
+
   getInfo() {
     return {
       eventCounts: { ...this.eventCounts },

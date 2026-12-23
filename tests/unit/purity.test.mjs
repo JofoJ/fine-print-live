@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const RULE_FOLDERS = ['src/core', 'src/game', 'src/world'].map((folder) => join(ROOT, folder));
+
+const IMPURE = /from\s+['"]three['"]|\bdocument\.|\bwindow\.|\bnavigator\.|requestAnimationFrame|\bMath\.random\b|\bDate\.now\b|\bperformance\.now\b/;
+const SEED_SOURCES = /\bMath\.random\b|\bDate\.now\b/g;
+const IMPORT = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
+
+const ruleFiles = RULE_FOLDERS.flatMap((folder) => readdirSync(folder, { recursive: true })
+  .filter((name) => name.endsWith('.js'))
+  .map((name) => {
+    const path = join(folder, name);
+    return { path, name: relative(ROOT, path), lines: readFileSync(path, 'utf8').split('\n') };
+  }));
+
+/** The lines of `randomSeed`, the one place a seed may come from outside. */
+function insideRandomSeed({ name, lines }, index) {
+  if (name !== join('src', 'core', 'rng.js')) return false;
+  const start = lines.findIndex((line) => line.startsWith('export function randomSeed('));
+  const end = lines.indexOf('}', start);
+  return start >= 0 && index > start && index < end;
+}
+
+test('the rules never touch the renderer, the browser, a clock or Math.random', () => {
+  assert.ok(ruleFiles.length > 0);
+  const found = [];
+  for (const file of ruleFiles) {
+    file.lines.forEach((line, index) => {
+      const checked = insideRandomSeed(file, index) ? line.replace(SEED_SOURCES, '') : line;
+      if (IMPURE.test(checked)) found.push(`${file.name}:${index + 1}: ${line.trim()}`);
+    });
+  }
+  assert.deepEqual(found, []);
+});
+
+test('the rules import only each other', () => {
+  const found = [];
+  for (const file of ruleFiles) {
+    for (const [, target] of file.lines.join('\n').matchAll(IMPORT)) {
+      const path = resolve(dirname(file.path), target);
+      const isRule = target.startsWith('.') && RULE_FOLDERS.some((folder) => path.startsWith(folder + sep));
+      if (!isRule) found.push(`${file.name}: ${target}`);
+    }
+  }
+  assert.deepEqual(found, []);
+});

@@ -182,6 +182,13 @@ export class InteractableSystem {
     return this.getInfo();
   }
 
+  /** Doors, chests and stairs as plain data; a collider becomes `blocking`. */
+  snapshot() {
+    const { dungeon, collision, events, doors, chests, ...state } = this;
+    const plain = ({ collider, ...entity }) => ({ ...entity, blocking: Boolean(collider) });
+    return structuredClone({ ...state, doors: doors.map(plain), chests: chests.map(plain) });
+  }
+
   getInfo() {
     return {
       fixture: this.fixture,

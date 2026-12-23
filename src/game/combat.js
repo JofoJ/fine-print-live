@@ -282,6 +282,18 @@ export class CombatSystem {
     };
   }
 
+  /**
+   * Hits, counts and targets as plain data. The renderer decays `shake`, so it
+   * is left out. Monsters are listed by id; EnemySystem's snapshot holds them.
+   */
+  snapshot() {
+    const { events, game, collision, shake, targets, ...state } = this;
+    return structuredClone({
+      ...state,
+      targets: [...targets.values()].map((target) => (target.isEnemy ? target.id : target)),
+    });
+  }
+
   getInfo() {
     return {
       targets: [...this.targets.values()].map((target) => this.targetInfo(target)),
