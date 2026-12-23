@@ -202,8 +202,8 @@ shop sells two upgrades to the lantern, which only show in the dark.
 | Action | Key |
 |---|---|
 | Move | WASD, relative to the screen |
-| Aim | Mouse. The contestant faces the cursor when attacking or casting. |
-| Basic attack (3-hit combo) | Left mouse button |
+| Aim | None. A swing or a cast goes the way the contestant faces. |
+| Basic attack (3-hit combo) | J, F or the left mouse button |
 | Dodge roll | Space |
 | Skills | 1, 2, 3, 4 |
 | Belt: restorative | Q |
@@ -212,8 +212,11 @@ shop sells two upgrades to the lantern, which only show in the dark.
 | Prep panel (skills, lobbing) | Tab. Not while a room is live. |
 | Pause | Esc |
 
-A skill aimed at a point is cast at the cursor the moment its key is pressed,
-clamped to its range.
+A fight plays from the keyboard alone: the mouse aims nothing. A move key held
+when a swing or a cast starts turns the contestant that way first. A circle
+with a range, or a chain, lands on the nearest foe ahead: one in range and
+within 60 degrees of the facing, chosen when the cast starts. With no such foe
+it lands at its full range ahead.
 
 ## Combat
 
@@ -221,8 +224,9 @@ clamped to its range.
 of it. It now costs Stamina, so you get about three in a row from a starting
 contestant. With no Stamina you cannot roll.
 
-**Basic attack.** The fork's three-hit combo, aimed at the cursor. Its damage
-type is sharp. The third hit is heavy and breaks a guard.
+**Basic attack.** The fork's three-hit combo. It swings the way the contestant
+faces, and each swing of a combo can turn. Its damage type is sharp. The third hit is heavy and
+breaks a guard.
 
 **Skills are data.** Each skill is one record:
 
@@ -289,7 +293,7 @@ skills are learned when a stat reaches 8 or 12 and the points are confirmed.
 | Shield Bash, No Shield | Grit 8 | Stamina | dash | Short charge, blunt, Stuns briefly, breaks a guard |
 | Tectonic Stomp | Grit 12 | Stamina | circle on self | Blunt damage and a stagger all round |
 | Cheap Shot | Reflex 8 | Stamina | arc | Fast, narrow, sharp. Extra from behind. Bleeds |
-| Phase Step | Reflex 12 | MP | blink | Blink 5 m toward the cursor, through monsters, not walls |
+| Phase Step | Reflex 12 | MP | blink | Blink 5 m ahead, through monsters, not walls |
 | Budget Fireball | Smarts 8 | MP | projectile | Bursts on impact. Fire, Burning |
 | Secondhand Lightning | Smarts 12 | MP | chain | Shock to a target, then two more nearby |
 | Strongly Worded Curse | Charm 8 | MP | cone | Emotional damage, Demoralizes |

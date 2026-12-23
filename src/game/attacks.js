@@ -5,9 +5,11 @@
 import { deepFreeze } from '../core/freeze.js';
 import { cancelCast } from './casting.js';
 import { interruptWindup } from './enemies.js';
-import { aimPoint, directionTo, inArc, inCircle, travel } from './shapes.js';
+import { clampToRange, directionTo, inArc, inCircle, pointAhead, travel } from './shapes.js';
 
 const BEHIND_COSINE = Math.cos(Math.PI / 3);
+// A foe counts as ahead of a cast when it is within this angle of the facing.
+const AHEAD_HALF = Math.PI / 3;
 
 function basicAttack({ id, name, times: [windup, active, recovery], range, arcHalf, base, scale, force, ...rest }) {
   return deepFreeze({
@@ -150,6 +152,20 @@ function nearestTo(point, targets) {
   return targets.reduce((best, target) => (best === null || gap(target) < gap(best) ? target : best), null);
 }
 
+/**
+ * Where a cast lands: on the nearest foe ahead and in range, held to the range,
+ * for a chain or a circle that has one; otherwise as far ahead as the shape goes.
+ */
+export function castPoint(ctx, { source, record, origin, facing }) {
+  const { kind, range, distance } = record.shape;
+  const seeks = kind === 'chain' || (kind === 'circle' && range > 0);
+  const ahead = seeks
+    ? foesOf(ctx.combat, source?.side).filter((foe) => inArc(origin, facing, range, AHEAD_HALF, foe))
+    : [];
+  const foe = nearestTo(origin, ahead);
+  return foe ? clampToRange(origin, foe, range) : pointAhead(origin, facing, range ?? distance ?? 0);
+}
+
 function resolveChain(ctx, { source, record, origin, aim }) {
   const { range, jumps, jumpRange } = record.shape;
   const points = [{ x: origin.x, z: origin.z }];
@@ -226,7 +242,7 @@ export function resolveAttack(ctx, { source, record, origin, facing, aim = null,
   const { shape } = record;
   const onSource = shape.kind === 'circle' && shape.range === 0;
   const point = onSource ? { x: origin.x, z: origin.z }
-    : aim ?? aimPoint(origin, facing, null, shape.range ?? shape.distance ?? 0);
+    : aim ?? pointAhead(origin, facing, shape.range ?? shape.distance ?? 0);
   switch (shape.kind) {
     case 'circle':
       if (!shape.delay && !shape.duration) break;

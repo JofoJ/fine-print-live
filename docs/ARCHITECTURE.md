@@ -58,7 +58,7 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 | Damage and healing | `hurt` and `heal` in `combat.js` |
 | Statuses | `statuses.js` has the damage types, the eight statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
 | Combos | `combos.js` is the table of seven. `combat.hurt` finds the combo and does what it does |
-| Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant |
+| Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain or a circle with a range, else as far ahead as the shape goes |
 | Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
 
 **`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, shields, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.

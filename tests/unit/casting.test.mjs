@@ -63,9 +63,9 @@ test('a cast goes through its phases on time, and says so', () => {
   assert.deepEqual(seen, [{
     event: 'skillCast', id: 'c1', skillId: 'make-a-scene', slot: 0, x: 0, z: 0, aimX: 0, aimZ: 0,
   }]);
-  assert.equal(body.facing, Math.PI / 2);
+  assert.equal(body.facing, 0); // The aim point turns nobody.
   assert.deepEqual(me.cast, {
-    skillId: 'make-a-scene', slot: 0, phase: 'windup', time: 0, facing: Math.PI / 2, aim: { x: 0, z: 0 }, resolved: false,
+    skillId: 'make-a-scene', slot: 0, phase: 'windup', time: 0, facing: 0, aim: { x: 0, z: 0 }, resolved: false,
   });
   const phases = {};
   for (; me.cast; sim.game.step()) phases[me.cast.phase] = (phases[me.cast.phase] ?? 0) + 1;
@@ -185,9 +185,9 @@ test('a rooted wind-up holds the contestant still; a free one does not', () => {
 
 test('the pose of a cast shows its kind, its progress and its facing', () => {
   const { sim, me, body, cast } = setup();
-  me.intent.moveX = 1;
   cast(0);
   assert.deepEqual(body.pose, { action: 'cast', castKind: 'physical', castProgress: 0, facing: 0 });
+  me.intent.moveX = 1;
   stepFor(sim, 0.275);
   assert.equal(body.action, 'cast');
   assert.ok(Math.abs(body.pose.castProgress - 0.5) < 0.05, `${body.pose.castProgress}`);
@@ -295,31 +295,72 @@ test('Make a Scene beside a skeleton in its wind-up hurts it, Demoralizes it and
   assert.equal(body.hp, body.maxHp);
 });
 
-test('with no aim, an aimed skill is cast along the facing at full range', () => {
+test('a skill with a range is cast along the facing at full range, wherever the aim point is', () => {
   withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
     const { sim, me, body, seen, cast } = setup(['test-skill', null, null, null]);
     body.setPosition(1, -2, 0);
     const at = (x, z) => sim.combat.byId(sim.combat.spawnDummy({ x, z }).id);
     const ahead = at(1, 3);
+    const aimedAt = at(4, -2);
+    Object.assign(me.intent, { hasAim: true, aimX: 4, aimZ: -2 });
     cast(0);
-    assert.equal(me.intent.hasAim, false);
+    assert.equal(body.facing, 0);
     assert.deepEqual(me.cast.aim, { x: 1, z: 3 });
     assert.deepEqual([seen[0].aimX, seen[0].aimZ], [1, 3]);
     stepFor(sim, 0.2);
-    assert.equal(ahead.hp, 54);
+    assert.deepEqual([ahead.hp, aimedAt.hp], [54, 60]);
   });
 });
 
-test('an aim beyond the range is held to it, and later mouse moves do not shift it', () => {
+test('a move key held when a cast starts turns the contestant that way, and the cast keeps it', () => {
   withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
     const { sim, me, body, cast } = setup(['test-skill', null, null, null]);
     const target = sim.combat.byId(sim.combat.spawnDummy({ x: 5, z: 0 }).id);
-    Object.assign(me.intent, { hasAim: true, aimX: 50, aimZ: 0 });
+    me.intent.moveX = 1;
     cast(0);
-    assert.deepEqual(me.cast.aim, { x: 5, z: 0 });
-    Object.assign(me.intent, { aimX: 0, aimZ: 50 });
+    assert.ok(Math.hypot(me.cast.aim.x - 5, me.cast.aim.z) < 1e-9, `${me.cast.aim.x}, ${me.cast.aim.z}`);
+    me.intent.moveX = 0;
+    me.intent.moveZ = 1;
     stepFor(sim, 0.2);
     assert.deepEqual([target.hp, body.facing], [54, Math.PI / 2]);
+  });
+});
+
+test('a skill with a range lands on the nearest foe ahead, not at full range', () => {
+  withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
+    const { sim, me, body, seen, cast } = setup(['test-skill', null, null, null]);
+    body.setPosition(0, -3, 0);
+    const at = (x, z) => sim.combat.byId(sim.combat.spawnDummy({ x, z }).id);
+    const near = at(1, -1);
+    const far = at(0, 1.5);
+    cast(0);
+    assert.deepEqual(me.cast.aim, { x: 1, z: -1 });
+    assert.deepEqual([seen[0].aimX, seen[0].aimZ], [1, -1]);
+    assert.equal(body.facing, 0);
+    stepFor(sim, 0.2);
+    assert.deepEqual([near.hp, far.hp], [54, 60]);
+  });
+});
+
+test('a foe more than 60 degrees off the facing, or behind, is not ahead', () => {
+  withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
+    const { sim, me, body, cast } = setup(['test-skill', null, null, null]);
+    body.setPosition(0, -3, 0);
+    for (const [x, z] of [[2, -2.5], [0, -4.4]]) sim.combat.spawnDummy({ x, z });
+    cast(0);
+    assert.deepEqual(me.cast.aim, { x: 0, z: 2 });
+  });
+});
+
+test('a foe ahead with only its edge in range is hit from as far as the range goes', () => {
+  withSkill({ shape: { kind: 'circle', radius: 1, range: 5 } }, () => {
+    const { sim, me, body, cast } = setup(['test-skill', null, null, null]);
+    body.setPosition(0, -3, 0);
+    const target = sim.combat.byId(sim.combat.spawnDummy({ x: 0, z: 2.3 }).id);
+    cast(0);
+    assert.deepEqual(me.cast.aim, { x: 0, z: 2 });
+    stepFor(sim, 0.2);
+    assert.equal(target.hp, 54);
   });
 });
 

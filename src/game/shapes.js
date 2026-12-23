@@ -33,9 +33,8 @@ export function clampToRange(origin, point, range) {
   return { x: origin.x + (dx / distance) * range, z: origin.z + (dz / distance) * range };
 }
 
-/** Where an Intent aims, held to `range`; with no aim, `range` ahead along the facing. */
-export function aimPoint(origin, facing, intent, range) {
-  if (intent?.hasAim) return clampToRange(origin, { x: intent.aimX, z: intent.aimZ }, range);
+/** The point `range` ahead of `origin` along `facing`. */
+export function pointAhead(origin, facing, range) {
   return { x: origin.x + Math.sin(facing) * range, z: origin.z + Math.cos(facing) * range };
 }
 

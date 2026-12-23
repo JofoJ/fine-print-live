@@ -25,14 +25,15 @@ const TABLE = {
   'vote-of-confidence': ['mp', 12, 20, 0.25, 0, 0.1, true],
 };
 
-/** The open room with these skills in the slots. `cast` presses one, aimed at a point. */
+/** The open room with these skills in the slots. `cast` turns the caster toward a point and presses one. */
 function setup(...ids) {
   const sim = practiceSim();
   const me = local(sim);
   openRoom(sim);
   withLoadout(sim, [0, 1, 2, 3].map((slot) => ids[slot] ?? null));
-  const cast = (slot = 0, aim = { x: 0, z: 2 }) => {
-    Object.assign(me.intent, { hasAim: true, aimX: aim.x, aimZ: aim.z });
+  const cast = (slot = 0, toward = { x: 0, z: 2 }) => {
+    const { body } = me;
+    body.setPosition(body.x, body.z, Math.atan2(toward.x - body.x, toward.z - body.z));
     press(sim, 'skillPressed', slot);
     sim.game.step();
     assert.equal(me.cast?.skillId, ids[slot], `${ids[slot]} was not cast`);
@@ -113,10 +114,12 @@ test('Walk It Off heals 24 over 4 seconds', () => {
 
 test('Localized Weather rains on a foe and its caster alike', () => {
   const { body, cast, until, dummy } = setup('localized-weather');
-  const target = dummy(0, 2);
-  cast(0, { x: 0, z: 1 });
+  const target = dummy(0, 3);
+  cast(0);
   until(() => hasStatus(target, 'soaked'), 'Soaked the dummy');
   assertStatus(target, 'soaked', 2);
+  body.setPosition(0, 2, 0); // The rain falls on the foe; the caster walks into it.
+  until(() => hasStatus(body, 'soaked'), 'Soaked the caster');
   assertStatus(body, 'soaked', 2);
   assert.deepEqual([target.hp, body.hp, body.mp], [600, body.maxHp, 24]);
 });
@@ -140,8 +143,8 @@ test('Cleave, Allegedly swings most of the way round for 18', () => {
 
 test('Summon Anvil drops a second late, for 30 and a Stun', () => {
   const { sim, cast, until, dummy } = setup('summon-anvil');
-  const target = dummy(0, 5);
-  cast(0, { x: 0, z: 5 });
+  const target = dummy(0, 3);
+  cast(0);
   until(() => sim.fields.zones.length > 0, 'called the anvil');
   stepFor(sim, 0.9);
   assert.equal(target.hp, 600);
@@ -180,7 +183,7 @@ test('Cheap Shot from behind does half as much again', () => {
   assert.equal(rat.hp, 582);
 });
 
-test('Phase Step moves the caster 5 m toward the aim', () => {
+test('Phase Step moves the caster 5 m the way it faces', () => {
   const { body, me, cast, until } = setup('phase-step');
   cast(0, { x: 9, z: 0 });
   until(() => me.cast?.resolved, 'stepped');
@@ -196,10 +199,19 @@ test('Budget Fireball bursts for 18 and sets the foe Burning', () => {
 
 test('Secondhand Lightning jumps from foe to foe for 20 each', () => {
   const { cast, until, dummy } = setup('secondhand-lightning');
-  const row = [dummy(0, 3), dummy(0, 6), dummy(0, 9), dummy(0, 11)];
-  cast(0, { x: 0, z: 3 });
+  const row = [dummy(0, 2.5), dummy(0, 5), dummy(0, 7.5), dummy(0, -1.5)];
+  cast(0);
   until(() => row[0].hp < 600, 'struck');
   assert.deepEqual(row.map(({ hp }) => hp), [580, 580, 580, 600]);
+});
+
+test('Secondhand Lightning strikes the nearest foe ahead first, not the furthest in range', () => {
+  const { cast, until, dummy } = setup('secondhand-lightning');
+  const near = dummy(0, 2);
+  const far = dummy(0, 7.9); // Too far from the first for a jump.
+  cast(0);
+  until(() => near.hp < 600 || far.hp < 600, 'struck');
+  assert.deepEqual([near.hp, far.hp], [580, 600]);
 });
 
 test('Strongly Worded Curse reaches ahead for 16 and Demoralizes', () => {
@@ -220,19 +232,20 @@ test('Vote of Confidence leaves the caster Hyped for 8 seconds', () => {
 
 test('lightning in the rain is Conducted, to the caster standing in it too', () => {
   const { sim, me, body, cast, until, dummy } = setup('localized-weather', 'secondhand-lightning');
-  const target = dummy(0, 2);
+  const target = dummy(0, 3);
   const combos = [];
   sim.game.events.on('combo', ({ id }) => combos.push(id));
-  cast(0, { x: 0, z: 1 });
+  cast(0);
   until(() => me.cast === null, 'made it rain');
-  assert.ok(hasStatus(target, 'soaked') && hasStatus(body, 'soaked'));
+  body.setPosition(0, 2, 0);
+  until(() => hasStatus(target, 'soaked') && hasStatus(body, 'soaked'), 'Soaked them both');
   cast(1);
   until(() => target.hp < 600, 'struck');
   assert.deepEqual([target.hp, body.hp, combos], [570, body.maxHp - 15, ['conducted']]);
 });
 
 test('a foe the anvil Stunned is Kicked While Down by the shield bash', () => {
-  const { sim, cast, until, dummy } = setup('summon-anvil', 'shield-bash-no-shield');
+  const { sim, body, cast, until, dummy } = setup('summon-anvil', 'shield-bash-no-shield');
   const target = dummy(0, 2);
   const combos = [];
   sim.game.events.on('combo', ({ id }) => combos.push(id));

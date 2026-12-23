@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { BASIC_ATTACK, applyEffects, damageOf, resolveAttack } from '../../src/game/attacks.js';
-import { aimPoint, clampToRange, inArc, inCircle } from '../../src/game/shapes.js';
+import { clampToRange, inArc, inCircle, pointAhead } from '../../src/game/shapes.js';
 import { applyStatus, hasStatus } from '../../src/game/statuses.js';
 import { local, practiceSim, press, stepFor } from './helpers.mjs';
 
@@ -253,13 +253,12 @@ test('the shapes measure from the edge of the target', () => {
   assert.equal(inArc(origin, Math.PI, 2, 0.1, at(1, 1)), true, 'on the same spot');
 });
 
-test('an aim point is held to the range, and falls ahead with no aim', () => {
+test('a point is held to the range, and the point ahead is that far along the facing', () => {
   const origin = { x: 1, z: 1 };
   assert.deepEqual(clampToRange(origin, { x: 2, z: 1 }, 3), { x: 2, z: 1 });
   assert.deepEqual(clampToRange(origin, { x: 11, z: 1 }, 3), { x: 4, z: 1 });
   assert.deepEqual(clampToRange(origin, { x: 11, z: 1 }, 0), { x: 1, z: 1 });
   assert.deepEqual(clampToRange(origin, { x: 1, z: 1 }, 3), { x: 1, z: 1 });
-  assert.deepEqual(aimPoint(origin, 0, { hasAim: true, aimX: 1, aimZ: -9 }, 3), { x: 1, z: -2 });
-  assert.deepEqual(aimPoint(origin, 0, { hasAim: false, aimX: 0, aimZ: 0 }, 3), { x: 1, z: 4 });
-  assert.deepEqual(aimPoint(origin, 0, null, 3), { x: 1, z: 4 });
+  assert.deepEqual(pointAhead(origin, 0, 3), { x: 1, z: 4 });
+  assert.deepEqual(pointAhead(origin, Math.PI, 3).z, -2);
 });

@@ -4,8 +4,7 @@
 // it moves, and lands where it ends. While a cast lasts, `body.hold` and
 // `body.castPose` tell the body how far it may move and how it looks.
 
-import { advanceDash, resolveAttack } from './attacks.js';
-import { aimPoint } from './shapes.js';
+import { advanceDash, castPoint, resolveAttack } from './attacks.js';
 import { skillById } from './skills.js';
 
 const LOADOUT_SLOTS = 4;
@@ -126,9 +125,8 @@ function tryCast(ctx, contestant, slot) {
     return;
   }
   contestant.cooldowns[skillId] = record.cooldown;
-  body.faceAim(intent);
-  const { range, distance } = record.shape;
-  const aim = aimPoint(body, body.facing, intent, range ?? distance ?? 0);
+  body.faceMove(intent);
+  const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   contestant.cast = { skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false };
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });

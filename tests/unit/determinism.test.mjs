@@ -39,20 +39,25 @@ const LOADOUTS = [
 
 /**
  * One tick of the skills script. Each second presses the next slot, then attacks or
- * rolls; the aim circles the group of dummies. The last second before a change of
+ * rolls, turning first toward a point that circles the group of dummies: a swing or
+ * a cast goes the way the contestant faces. The last second before a change of
  * loadout presses nothing, as a cast would refuse the change.
  */
 function driveSkills(sim, tick) {
-  const { intent } = sim.game.local();
+  const { intent, body } = sim.game.local();
   const beat = (tick - 1) % LOADOUT_TICKS;
   const second = Math.floor(beat / 60);
   const change = Math.floor((tick - 1) / LOADOUT_TICKS);
   const approaching = tick < 60;
   intent.moveX = approaching ? 0.8 : 0.5 * Math.cos(tick * 0.02);
   intent.moveZ = approaching ? -0.5 : 0.5 * Math.sin(tick * 0.02);
-  intent.aimX = 3.2 + 1.2 * Math.cos(tick * 0.031);
-  intent.aimZ = -2 + 0.9 * Math.sin(tick * 0.047);
-  intent.hasAim = true;
+  if (beat % 60 === 1 || beat % 60 === 32) {
+    const dx = 3.2 + 1.2 * Math.cos(tick * 0.031) - body.x;
+    const dz = -2 + 0.9 * Math.sin(tick * 0.047) - body.z;
+    const length = Math.hypot(dx, dz) || 1;
+    intent.moveX = (0.5 * dx) / length;
+    intent.moveZ = (0.5 * dz) / length;
+  }
   // A press is only ever set, never cleared: one made during a hit pause waits for the next step.
   if (beat === 0 && change > 0) intent.command = { type: 'setLoadout', slots: LOADOUTS[change - 1] };
   if (beat >= LOADOUT_TICKS - 60) return;

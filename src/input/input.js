@@ -22,6 +22,8 @@ const KEY_MOVES = Object.freeze({
 });
 
 const ACTION_KEYS = Object.freeze({
+  KeyJ: 'attack', // beside WASD's free hand
+  KeyF: 'attack', // beside the arrow keys' free hand
   Space: 'dodge',
   KeyQ: 'restorative',
   KeyE: 'interact',

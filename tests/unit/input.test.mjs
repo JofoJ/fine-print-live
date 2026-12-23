@@ -140,6 +140,21 @@ test('the left button attacks once; other buttons and touches do not', () => {
   assert.equal(intent.attackPressed, false);
 });
 
+test('J and F attack once per press, as the left button does', () => {
+  for (const code of ['KeyJ', 'KeyF']) {
+    const { intent, input, press } = makeInput();
+    assert.equal(press(code).defaultPrevented, true);
+    press(code, { repeat: true });
+    input.update(1 / 60);
+    assert.equal(intent.attackPressed, true);
+    assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+
+    clearEdges(intent);
+    input.update(1 / 60);
+    assert.equal(intent.attackPressed, false);
+  }
+});
+
 test('dragging the pointer does not move the contestant', () => {
   const { intent, input, pointer } = makeInput();
   pointer('pointerdown', { button: 0, pointerId: 1, clientX: 100, clientY: 100 });

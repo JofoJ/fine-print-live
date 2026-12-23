@@ -2,7 +2,6 @@ import { test, expect } from 'playwright/test';
 import {
   assertClean,
   canvasInfo,
-  floorToPage,
   openFile,
   openHttp,
   openTestRoom,
@@ -141,9 +140,10 @@ test('dying rebuilds the same floor with gold and kills reset', async ({ page })
   expect(after.contestants[0].hp).toBe(after.contestants[0].maxHp);
 });
 
-test('a click attacks toward the cursor', async ({ page }) => {
+test('a click attacks the way the contestant faces, not toward the cursor', async ({ page }) => {
   const diag = await openTestRoom(page);
   await page.mouse.move(900, 360);
+  const before = await page.evaluate(() => window.__game.telemetry().movement.facing);
   // Watching from before the click: a swing can be over before the next call lands.
   const swing = page.waitForFunction(() => {
     const { movement, intent } = window.__game.telemetry();
@@ -152,13 +152,24 @@ test('a click attacks toward the cursor', async ({ page }) => {
   await page.mouse.down();
   await page.mouse.up();
   const { intent, movement } = await (await swing).jsonValue();
+  expect(movement.facing).toBeCloseTo(before, 3);
+  // The cursor is well off that line: right of centre on screen is +x, -z on the floor.
   expect(intent.hasAim).toBe(true);
-  const wanted = Math.atan2(intent.aimX - movement.x, intent.aimZ - movement.z);
-  const off = Math.atan2(Math.sin(movement.facing - wanted), Math.cos(movement.facing - wanted));
-  expect(Math.abs(off)).toBeLessThan(0.2);
-  // Right of centre on screen is +x, -z on the floor.
-  expect(intent.aimX - movement.x).toBeGreaterThan(0.5);
-  expect(intent.aimZ - movement.z).toBeLessThan(-0.5);
+  const toCursor = Math.atan2(intent.aimX - movement.x, intent.aimZ - movement.z);
+  const off = Math.atan2(Math.sin(movement.facing - toCursor), Math.cos(movement.facing - toCursor));
+  expect(Math.abs(off)).toBeGreaterThan(0.5);
+  assertClean(diag);
+});
+
+test('J attacks from the keyboard, with no mouse', async ({ page }) => {
+  const diag = await openTestRoom(page);
+  const before = await page.evaluate(() => window.__game.telemetry().movement.facing);
+  const swing = page.waitForFunction(() => {
+    const { movement } = window.__game.telemetry();
+    return movement.action === 'attack' ? movement : null;
+  });
+  await page.keyboard.press('KeyJ');
+  expect((await (await swing).jsonValue()).facing).toBeCloseTo(before, 3);
   assertClean(diag);
 });
 
@@ -171,8 +182,8 @@ test('the practice room casts from the keys', async ({ page }) => {
   const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
     .find(({ name }) => name === 'WEAK TO SHOCK'));
   const before = await shockDummy();
-  const spot = await floorToPage(page, before.x, before.z);
-  await page.mouse.move(spot.x, spot.y);
+  // The rain falls on the nearest foe ahead, so stand nearest this one, facing it. No mouse.
+  await page.evaluate(({ x, z }) => window.__game.act('testPlaceHero', { x: x - 2, z, facing: Math.PI / 2 }), before);
 
   // A press waits for the next step, which `advance` takes at once.
   await page.keyboard.press('Digit2');

@@ -280,14 +280,10 @@ export class ContestantBody {
     }
   }
 
-  /** Turn to the aim point; false if there is none to turn to. */
-  faceAim(intent) {
-    if (!intent?.hasAim) return false;
-    const dx = intent.aimX - this.x;
-    const dz = intent.aimZ - this.z;
-    if (Math.hypot(dx, dz) < 1e-6) return false;
-    this.facing = Math.atan2(dx, dz);
-    return true;
+  /** Turn to the held move direction: a swing or a cast goes the way the contestant faces. */
+  faceMove(intent) {
+    const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
+    if (Math.hypot(move.x, move.z) > this.tuning.minMoveInput) this.facing = Math.atan2(move.x, move.z);
   }
 
   #startAttack(stepIndex) {
@@ -383,7 +379,7 @@ export class ContestantBody {
       if (attack.queued) {
         const nextStep = (attack.step + 1) % BASIC_ATTACK.length;
         this.attack = null;
-        this.faceAim(intent);
+        this.faceMove(intent);
         this.#startAttack(nextStep);
       } else {
         this.attack = null;
@@ -598,7 +594,7 @@ export class ContestantBody {
       return this.getInfo();
     }
     if (!casting && intent?.attackPressed) {
-      if (!this.faceAim(intent) && moving) this.facing = Math.atan2(move.x, move.z);
+      this.faceMove(intent);
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % BASIC_ATTACK.length
         : 0;

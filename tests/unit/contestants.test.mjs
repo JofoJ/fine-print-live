@@ -274,3 +274,26 @@ test('each contestant interacts with its own Intent, and any of them can use the
   interactables.update(STEP, contestants);
   assert.equal(chest.opened, true);
 });
+
+test('the interact key opens a door from further off than walking up, and unlocks the exit with the key', () => {
+  const { game, collision, contestants } = makeRoom([{ x: 0, z: 0 }]);
+  const door = (id, roomId, x) => ({ id, corridorId: 0, roomId, side: 'north', x, z: 2, orientation: 'horizontal', width: 2 });
+  const interactables = new InteractableSystem({
+    dungeon: { doors: [door(0, 1, 0), door(1, 2, 0.5)], exitRoomId: 2 },
+    collision,
+    events: game.events,
+    plans: new Map(),
+  });
+  const [plain, exit] = interactables.doors;
+  const [{ intent }] = contestants;
+
+  interactables.update(STEP, contestants);
+  assert.deepEqual([plain.state, exit.state], ['closed', 'locked'], 'too far to open by walking up');
+
+  intent.interactPressed = true;
+  interactables.update(STEP, contestants);
+  assert.deepEqual([plain.state, exit.state], ['opening', 'locked'], 'no key yet');
+
+  interactables.update(STEP, contestants, { hasKey: true });
+  assert.deepEqual([exit.state, exit.locked], ['opening', false]);
+});

@@ -25,12 +25,11 @@ You have control from the start. Adding `?ai=1` to the address lets a bot play i
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
 | Move (screen-relative) | `WASD` or arrow keys | Left stick or D-pad |
-| Attack toward the cursor (3-hit combo) | Left mouse button | Button 0 (A / Cross) |
+| Attack the way you face (3-hit combo) | `J`, `F` or left mouse button | Button 0 (A / Cross) |
 | Dodge roll | `Space` | Button 1 (B / Circle) |
-| Cast a skill at the cursor | `1` to `4` | |
+| Cast a skill the way you face, onto the nearest foe ahead | `1` to `4` | |
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact | `E` | Button 3 (Y / Triangle) |
-| Aim | Mouse | |
 
 Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A new contestant knows two skills: Pointy End on `1` and Walk It Off on `2`. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 

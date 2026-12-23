@@ -43,15 +43,14 @@ function setup() {
   return { sim, me, body, events, spawn, attack, steps };
 }
 
-/** Run `fn` with the record in the catalogue and in slot 0; `cast(aim)` presses it for one step. */
+/** Run `fn` with the record in the catalogue and in slot 0; `cast()` presses it for one step. */
 function withSkill(record, fn) {
   SKILLS[record.id] = record;
   try {
     const scene = setup();
     const { sim, me } = scene;
     me.loadout = [record.id, null, null, null];
-    const cast = (aim = null) => {
-      if (aim) Object.assign(me.intent, { hasAim: true, aimX: aim.x, aimZ: aim.z });
+    const cast = () => {
       press(sim, 'skillPressed', 0);
       sim.game.step();
     };
@@ -230,13 +229,13 @@ test('a dash into a wall stops short of it, and one along a wall goes on', () =>
   withSkill(recordOf(DASH), ({ sim, body, cast }) => {
     const { maxX, maxZ } = sim.collision.bounds;
     body.setPosition(0, maxZ - 1.5, 0);
-    cast({ x: 0, z: maxZ + 9 });
+    cast();
     stepFor(sim, 0.6);
     near(body.z, maxZ - body.radius, 0.1);
     assert.equal(sim.collision.isFree(body.x, body.z, body.radius), true);
 
     body.setPosition(maxX, 0, 0);
-    cast({ x: body.x, z: 9 });
+    cast();
     stepFor(sim, 0.6);
     near(body.z, 3);
   });
@@ -290,18 +289,19 @@ test('a blink stops in front of a wall', () => {
 });
 
 test('a blink passes through monsters, no further than its aim or its distance', () => {
-  withSkill(recordOf({ kind: 'blink', distance: 5 }, [{ kind: 'status', id: 'hyped', seconds: 3 }], { hits: 'self' }),
-    ({ sim, body, events, spawn, cast }) => {
+  const step = recordOf({ kind: 'blink', distance: 5 }, [{ kind: 'status', id: 'hyped', seconds: 3 }], { hits: 'self' });
+  withSkill(step,
+    ({ sim, body, events, spawn, attack, cast }) => {
       const dummy = spawn(0, 2);
-      cast({ x: 0, z: 40 });
+      cast();
       stepFor(sim, 0.4);
       near(body.z, 5);
       assert.equal(hasStatus(body, 'hyped'), true);
       const [{ z, ...blink }] = events.blink;
       assert.deepEqual(blink, { id: 'c1', fromX: 0, fromZ: 0, x: 0 });
       near(z, 5);
-      cast({ x: 0, z: 3 });
-      stepFor(sim, 0.4);
+      body.setPosition(0, 0, 0);
+      attack(step, { aim: { x: 0, z: 3 } });
       near(body.z, 3);
       assert.equal(dummy.hp, 600);
     });
@@ -317,12 +317,14 @@ test('a monster can blink too', () => {
 
 // ---- Aim -----------------------------------------------------------------------
 
-test('a circle aimed far outside the room is held to its range', () => {
-  withSkill(recordOf({ kind: 'circle', radius: 1, range: 4, duration: 1 }, [blunt(10)]), ({ sim, events, spawn, cast }) => {
+test('a circle with a range is cast that far ahead of the caster', () => {
+  withSkill(recordOf({ kind: 'circle', radius: 1, range: 4, duration: 1 }, [blunt(10)]), ({ sim, body, events, spawn, cast }) => {
     const dummy = spawn(4, 0);
-    cast({ x: 100, z: 0 });
+    body.setPosition(0, 0, Math.PI / 2);
+    cast();
     stepFor(sim, 0.2);
-    assert.deepEqual([events.zoneSpawned[0].x, events.zoneSpawned[0].z], [4, 0]);
+    near(events.zoneSpawned[0].x, 4);
+    near(events.zoneSpawned[0].z, 0);
     assert.equal(dummy.hp, 590);
   });
 });
@@ -332,8 +334,9 @@ test('walking through a wind-up does not drag the landing point', () => {
     const { sim, me, body, spawn, cast } = scene;
     const dummy = spawn(4, 0);
     const { hp } = dummy;
+    body.setPosition(0, 0, Math.PI / 2);
+    cast();
     me.intent.moveX = -1;
-    cast({ x: 100, z: 0 });
     stepFor(sim, 0.55);
     assert.ok(body.x < -1);
     assert.equal(dummy.hp, hp - 10);
