@@ -15,6 +15,7 @@ import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
 import { createContestant } from './contestants.js';
 import { EnemySystem } from './enemies.js';
+import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { LootSystem } from './loot.js';
@@ -78,8 +79,9 @@ export function createSim({
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
+  const fields = new FieldSystem({ combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
-  const ctx = { game, combat, events, collision, fields: null };
+  const ctx = { game, combat, events, collision, fields };
   game.addContestant(createContestant({
     id: LOCAL_ID,
     body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
@@ -109,6 +111,7 @@ export function createSim({
     if (!floor) return;
     floor.enemies.dispose();
     pickups.clear();
+    fields.clear();
     combat.targets.clear();
     collision.clear();
     game.hitPause = 0;
@@ -124,7 +127,9 @@ export function createSim({
   }
 
   function placeContestants({ x, z }) {
-    for (const { body, intent } of game.contestants) {
+    for (const contestant of game.contestants) {
+      const { body, intent } = contestant;
+      cancelCast(contestant);
       body.dead = false;
       body.refreshBars({ fill: true });
       clearIntent(intent);
@@ -269,6 +274,11 @@ export function createSim({
     }
   });
 
+  game.addSystem((dt) => {
+    if (game.gameState !== 'playing') return;
+    fields.update(dt, ctx);
+  });
+
   game.addSystem((dt, time) => {
     combat.update(dt, time);
   });
@@ -405,6 +415,7 @@ export function createSim({
     game,
     collision,
     combat,
+    fields,
     pickups,
     loot,
     ai,

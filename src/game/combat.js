@@ -9,6 +9,8 @@ import {
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
 const INFECTED_SECONDS = 4;
+// Many small steps do not add up exactly.
+const EPSILON = 1e-6;
 
 export class CombatSystem {
   constructor({ events = null, game = null, collision = null } = {}) {
@@ -58,6 +60,7 @@ export class CombatSystem {
       deadTimer: 0,
       lastHitBy: null,
       statuses: {},
+      regen: null,
       weak: [...weak],
       resist: [...resist],
     };
@@ -104,8 +107,10 @@ export class CombatSystem {
     this.#emitEnded(target, id);
   }
 
+  /** End every status, and a timed heal with them. */
   clearStatuses(target) {
     const ids = Object.keys(target.statuses);
+    target.regen = null;
     clearStatuses(target);
     for (const id of ids) this.#emitEnded(target, id);
   }
@@ -114,7 +119,41 @@ export class CombatSystem {
     this.events?.emit('statusEnded', { targetId: target.id, id });
   }
 
-  /** Count every status down, and deal the damage that falls due. */
+  // ---- Healing -------------------------------------------------------------------
+
+  /**
+   * Give Health back: at once, or evenly over `seconds`. Timed heals do not stack:
+   * the one with more left to give stays. The `heal` event comes once, with the
+   * Health gained at once or the whole amount a timed heal is going to offer.
+   */
+  heal(target, amount, seconds = 0) {
+    if (!target.alive) return;
+    if (seconds > 0) {
+      const { regen } = target;
+      if (regen && regen.perSecond * regen.time >= amount) return;
+      target.regen = { perSecond: amount / seconds, time: seconds };
+      this.events?.emit('heal', { targetId: target.id, amount });
+      return;
+    }
+    const gained = Math.min(target.maxHp - target.hp, amount);
+    if (!(gained > 0)) return;
+    target.hp += gained;
+    this.events?.emit('heal', { targetId: target.id, amount: gained });
+  }
+
+  #updateRegen(target, dt) {
+    const { regen } = target;
+    if (!regen) return;
+    target.hp = Math.min(target.maxHp, target.hp + regen.perSecond * Math.min(dt, regen.time));
+    regen.time -= dt;
+    if (regen.time > EPSILON) return;
+    target.regen = null;
+    // Health is whole but for a heal under way; take off what the small steps left.
+    const whole = Math.round(target.hp);
+    if (Math.abs(target.hp - whole) < EPSILON) target.hp = whole;
+  }
+
+  /** Count every status and timed heal down, and deal the damage that falls due. */
   updateStatuses(dt) {
     for (const target of this.combatants()) {
       const before = Object.keys(target.statuses);
@@ -125,6 +164,7 @@ export class CombatSystem {
           amount, type, source: this.byId(sourceId), x: target.x, z: target.z, dot: true,
         });
       }
+      this.#updateRegen(target, dt); // Gone if the damage killed it.
     }
   }
 

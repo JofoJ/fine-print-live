@@ -5,6 +5,7 @@ import { createIntent } from '../core/intent.js';
  * and what it can do. `stats` is the body's own object; the level is on the body.
  * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, slot,
  * phase, time, facing, aim, resolved }, where `time` is the seconds into the phase.
+ * A cast that dashes also has `dash`: { dirX, dirZ, left } while it moves.
  */
 export function createContestant({ id, body }) {
   return {

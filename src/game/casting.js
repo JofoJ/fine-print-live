@@ -1,12 +1,14 @@
 // Casting: what a contestant's skill presses and loadout command do. A cast is
 // plain data on the contestant and runs through three phases, landing once, on
-// the first step of the active one. While it lasts, `body.hold` and
+// the first step of the active one. A dash makes the active phase last as long as
+// it moves, and lands where it ends. While a cast lasts, `body.hold` and
 // `body.castPose` tell the body how far it may move and how it looks.
 
-import { resolveAttack } from './attacks.js';
+import { advanceDash, resolveAttack } from './attacks.js';
 import { aimPoint } from './shapes.js';
 import { skillById } from './skills.js';
 
+const LOADOUT_SLOTS = 4;
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
 // Nine steps of 1/60 do not add up to exactly 0.15.
 const EPSILON = 1e-6;
@@ -32,7 +34,7 @@ export function clearCasting(contestant) {
 }
 
 function mayEquip(game, contestant, slots) {
-  if (contestant.cast || !Array.isArray(slots) || slots.length !== contestant.loadout.length) return false;
+  if (contestant.cast || !Array.isArray(slots) || slots.length !== LOADOUT_SLOTS) return false;
   const ids = [...slots].filter((id) => id !== null);
   if (new Set(ids).size !== ids.length) return false;
   return ids.every((id) => contestant.known.includes(id) || (game.sandbox && skillById(id) !== null));
@@ -61,10 +63,11 @@ function countDown(cooldowns, dt) {
 function holdBody({ body, cast }, record) {
   const total = record.windup + record.active + record.recovery;
   const before = PHASES.slice(0, PHASES.indexOf(cast.phase)).reduce((sum, phase) => sum + record[phase], 0);
-  body.hold = record.rooted && cast.phase === 'windup' ? 'rooted' : 'free';
+  // A dash moves the body itself, so the body stands still for the Intent.
+  body.hold = cast.dash || (record.rooted && cast.phase === 'windup') ? 'rooted' : 'free';
   body.castPose = {
     castKind: record.pays === 'mp' ? 'spell' : 'physical',
-    castProgress: Math.min(1, (before + cast.time) / total),
+    castProgress: Math.min(1, (before + Math.min(cast.time, record[cast.phase])) / total),
   };
 }
 
@@ -80,6 +83,13 @@ function advanceCast(ctx, contestant, dt) {
   const { cast } = contestant;
   const record = skillById(cast.skillId);
   cast.time += dt;
+  if (cast.dash) {
+    const over = advanceDash(ctx, { source: contestant.body, record, dash: cast.dash, dt });
+    if (contestant.cast !== cast) return;
+    if (over) Object.assign(cast, { phase: 'recovery', time: 0, dash: null });
+    holdBody(contestant, record);
+    return;
+  }
   while (cast.time >= record[cast.phase] - EPSILON) {
     cast.time = Math.max(0, cast.time - record[cast.phase]);
     const next = PHASES[PHASES.indexOf(cast.phase) + 1];
@@ -91,6 +101,7 @@ function advanceCast(ctx, contestant, dt) {
     if (next === 'active') {
       resolveCast(ctx, contestant, record);
       if (contestant.cast !== cast) return; // It killed its own caster.
+      if (cast.dash) break;
     }
   }
   holdBody(contestant, record);
@@ -98,10 +109,10 @@ function advanceCast(ctx, contestant, dt) {
 
 /** Why a slot cannot be cast now, or null once its cost is paid. */
 function refusal(contestant, record) {
-  const { body, cast, cooldowns } = contestant;
+  const { body, cast, cooldowns, intent } = contestant;
   if (!record) return 'empty';
   if (cooldowns[record.id] > 0) return 'cooldown';
-  if (cast || body.busy) return 'busy';
+  if (cast || body.busy || intent.dodgePressed) return 'busy'; // A roll beats a skill.
   return body.spend(record.pays, record.cost) ? null : 'cost';
 }
 
@@ -116,7 +127,8 @@ function tryCast(ctx, contestant, slot) {
   }
   contestant.cooldowns[skillId] = record.cooldown;
   body.faceAim(intent);
-  const aim = aimPoint(body, body.facing, intent, record.shape.range ?? 0);
+  const { range, distance } = record.shape;
+  const aim = aimPoint(body, body.facing, intent, range ?? distance ?? 0);
   contestant.cast = { skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false };
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });

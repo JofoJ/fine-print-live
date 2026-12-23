@@ -112,17 +112,17 @@ test("a monster's foes are the contestants", () => {
   assert.deepEqual([me.hp, dummy.hp], [54, 60]);
 });
 
-test('a circle lands on the aim point, no further than its range, or ahead with no aim', () => {
+test('a circle lands on the aim point it is given, or at its range ahead with no aim', () => {
   const circle = recordOf({ kind: 'circle', radius: 0.5, range: 3 }, [blunt(10)]);
   const { dummy, spawn, attack } = setup();
   const side = spawn(3, 0);
   const ahead = spawn(0, 3);
   attack(circle, { aim: { x: 0, z: 1 } });
   assert.deepEqual([dummy.hp, side.hp, ahead.hp], [50, 60, 60]);
-  attack(circle, { aim: { x: 50, z: 0 } });
-  assert.deepEqual([dummy.hp, side.hp, ahead.hp], [50, 50, 60]);
+  attack(circle, { aim: { x: 5, z: 0 } });
+  assert.deepEqual([dummy.hp, side.hp, ahead.hp], [50, 60, 60], 'an aim is not held to the range again');
   attack(circle);
-  assert.deepEqual([dummy.hp, side.hp, ahead.hp], [50, 50, 50]);
+  assert.deepEqual([dummy.hp, side.hp, ahead.hp], [50, 60, 50]);
 });
 
 test('a circle pushes away from its centre', () => {

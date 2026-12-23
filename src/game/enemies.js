@@ -282,6 +282,7 @@ export class EnemySystem {
       deadTimer: 0,
       lastHitBy: null,
       statuses: {},
+      regen: null,
       weak: [],
       resist: [],
       facing,

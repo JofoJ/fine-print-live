@@ -1,5 +1,10 @@
-// The geometry of attacks: which targets a shape reaches, and where one lands.
-// Pure functions of plain points. A facing of 0 looks toward +z.
+// The geometry of attacks: which targets a shape reaches, where one lands, and
+// how far a moving one gets. Functions of plain points that change nothing. A
+// facing of 0 looks toward +z.
+
+const PATH_STEP = 0.1;
+// A body pushed back to a wall can overlap it by a rounding error, and is free to leave.
+const SKIN = 1e-6;
 
 /**
  * Whether an arc reaches a target. Its reach is measured to the edge of the
@@ -32,4 +37,33 @@ export function clampToRange(origin, point, range) {
 export function aimPoint(origin, facing, intent, range) {
   if (intent?.hasAim) return clampToRange(origin, { x: intent.aimX, z: intent.aimZ }, range);
   return { x: origin.x + Math.sin(facing) * range, z: origin.z + Math.cos(facing) * range };
+}
+
+/** Unit vector from one point to another; along the facing when they are the same. */
+export function directionTo(from, to, facing) {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance <= 1e-6) return { x: Math.sin(facing), z: Math.cos(facing) };
+  return { x: dx / distance, z: dz / distance };
+}
+
+/**
+ * Move a circle along a unit vector for up to `length`, in short pieces. It ends
+ * early at the last free spot before a wall, or where `touches(point)` first
+ * returns something. Returns the end point, the distance covered, what it touched
+ * and whether a wall stopped it.
+ */
+export function travel(from, direction, length, { radius, collision, touches = () => null }) {
+  let distance = 0;
+  let point = { x: from.x, z: from.z };
+  for (;;) {
+    const touched = touches(point) ?? null;
+    if (touched || distance >= length) return { ...point, distance, touched, blocked: false };
+    const next = Math.min(length, distance + PATH_STEP);
+    const ahead = { x: from.x + direction.x * next, z: from.z + direction.z * next };
+    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN)) return { ...point, distance, touched, blocked: true };
+    point = ahead;
+    distance = next;
+  }
 }

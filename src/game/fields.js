@@ -1,0 +1,135 @@
+// What an attack leaves in play for longer than one step: zones on the floor and
+// projectiles in the air. Each is plain data, and holds what its effects will do
+// as worked out when it was made; it knows its source by id only.
+
+import { applyEffects, damageOf, foesOf, mayHit } from './attacks.js';
+import { inCircle, travel } from './shapes.js';
+import { dealtFactor } from './statuses.js';
+
+// Sixty steps of 1/60 do not add up to exactly 1.
+const EPSILON = 1e-6;
+
+/** The effects with the source's stats and statuses worked into every damage amount. */
+function settledEffects(effects, source) {
+  return effects.map((effect) => {
+    if (effect.kind !== 'damage') return effect;
+    const { stat, scale, ...rest } = effect;
+    return { ...rest, base: damageOf(effect, source) * dealtFactor(source), flat: true };
+  });
+}
+
+export class FieldSystem {
+  constructor({ combat, collision, events = null }) {
+    this.combat = combat;
+    this.collision = collision;
+    this.events = events;
+    this.zones = [];
+    this.projectiles = [];
+    this.nextId = 1;
+  }
+
+  /** What a zone and a projectile have in common. A field stands in for its record in `applyEffects`. */
+  #fieldOf(kind, { source, record, x, z }) {
+    const id = `${kind}-${this.nextId}`;
+    this.nextId += 1;
+    return {
+      id,
+      sourceId: source?.id ?? null,
+      side: source?.side ?? null,
+      skillId: record.id,
+      x,
+      z,
+      hits: record.hits,
+      effects: settledEffects(record.effects, source),
+      heavy: record.heavy,
+      hitPause: record.hitPause,
+      shake: record.shake,
+    };
+  }
+
+  /** Put a record's circle on the floor. `time` counts up; `applied` is how often it has landed. */
+  spawnZone({ source, record, x, z }) {
+    const { radius, delay = 0, duration = 0, tick = 0.5 } = record.shape;
+    const zone = {
+      ...this.#fieldOf('zone', { source, record, x, z }), radius, delay, duration, tick, time: 0, applied: 0,
+    };
+    this.zones.push(zone);
+    this.events?.emit('zoneSpawned', { id: zone.id, x, z, radius, delay, duration, skillId: zone.skillId });
+    return zone;
+  }
+
+  /** Send a record's projectile off along a unit vector. `left` is how far it may still fly. */
+  spawnProjectile({ source, record, x, z, dirX, dirZ }) {
+    const { speed, range, radius, burst } = record.shape;
+    const projectile = {
+      ...this.#fieldOf('projectile', { source, record, x, z }), dirX, dirZ, speed, radius, burst, left: range,
+    };
+    this.projectiles.push(projectile);
+    this.events?.emit('projectileSpawned', { id: projectile.id, x, z, skillId: projectile.skillId });
+    return projectile;
+  }
+
+  /** Run a field's effects on everyone it may hit within `radius` of it, and on `touched`. */
+  #apply(ctx, field, radius, touched = null) {
+    const source = this.combat.byId(field.sourceId);
+    const from = { x: field.x, z: field.z };
+    const owner = { id: field.sourceId, side: field.side };
+    const targets = this.combat.combatants()
+      .filter((target) => mayHit(field.hits, owner, target) && (target === touched || inCircle(from, radius, target)));
+    for (const target of targets) applyEffects(ctx, { source, target, record: field, from });
+  }
+
+  /** A zone lands when its delay is over, then every tick, up to and including its last moment. */
+  #updateZone(ctx, zone, dt) {
+    zone.time += dt;
+    const age = zone.time - zone.delay + EPSILON;
+    while (zone.applied * zone.tick <= Math.min(age, zone.duration + EPSILON)) {
+      zone.applied += 1;
+      this.#apply(ctx, zone, zone.radius);
+    }
+    if (age < zone.duration) return;
+    this.zones.splice(this.zones.indexOf(zone), 1);
+    this.events?.emit('zoneEnded', { id: zone.id });
+  }
+
+  #updateProjectile(ctx, projectile, dt) {
+    const { x, z, dirX, dirZ, speed, radius, burst, left } = projectile;
+    const path = travel({ x, z }, { x: dirX, z: dirZ }, Math.min(left, speed * dt), {
+      radius,
+      collision: this.collision,
+      touches: (point) => foesOf(this.combat, projectile.side).find((foe) => inCircle(point, radius, foe)),
+    });
+    projectile.x = path.x;
+    projectile.z = path.z;
+    projectile.left -= path.distance;
+    if (!path.touched && !path.blocked && projectile.left > EPSILON) return;
+    this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
+    this.events?.emit('projectileBurst', { id: projectile.id, x: path.x, z: path.z, radius: burst });
+    this.#apply(ctx, projectile, burst, path.touched);
+  }
+
+  update(dt, ctx) {
+    for (const zone of [...this.zones]) this.#updateZone(ctx, zone, dt);
+    for (const projectile of [...this.projectiles]) this.#updateProjectile(ctx, projectile, dt);
+  }
+
+  /** Drop everything, with no effect and no event: the floor it was on is gone. */
+  clear() {
+    this.zones.length = 0;
+    this.projectiles.length = 0;
+  }
+
+  snapshot() {
+    const { combat, collision, events, ...state } = this;
+    return structuredClone(state);
+  }
+
+  getInfo() {
+    return {
+      zones: this.zones.map(({ id, skillId, x, z, radius, delay, duration, time }) => ({
+        id, skillId, x, z, radius, delay, duration, time: Number(time.toFixed(4)),
+      })),
+      projectiles: this.projectiles.map(({ id, skillId, x, z, radius }) => ({ id, skillId, x, z, radius })),
+    };
+  }
+}

@@ -1,0 +1,446 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { deepFreeze } from '../../src/core/freeze.js';
+import { resolveAttack } from '../../src/game/attacks.js';
+import { SKILLS } from '../../src/game/skills.js';
+import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
+import { hasStatus } from '../../src/game/statuses.js';
+import { local, practiceSim, press, stepFor } from './helpers.mjs';
+
+const near = (actual, expected, slack = 1e-6) => {
+  assert.ok(Math.abs(actual - expected) <= slack, `${actual} is not within ${slack} of ${expected}`);
+};
+
+const blunt = (base, fields = {}) => ({ kind: 'damage', type: 'blunt', base, ...fields });
+
+/** A skill with only what a test cares about: free, and landing on the step after the press. */
+function recordOf(shape, effects = [], fields = {}) {
+  return deepFreeze({
+    id: 'test-skill', name: 'Test', pays: 'mp', cost: 0, cooldown: 0, windup: 0, active: 0, recovery: 0.2, rooted: false,
+    shape, effects, hits: 'foes', heavy: false, hitPause: 0, shake: 0, ...fields,
+  });
+}
+
+/** An open room, 24 m across, with the contestant at the origin, facing +z. */
+function setup() {
+  const sim = practiceSim();
+  const me = local(sim);
+  const { body } = me;
+  sim.collision.clear();
+  sim.collision.setBounds({ minX: -12, maxX: 12, minZ: -12, maxZ: 12 });
+  body.setPosition(0, 0, 0);
+  const events = {};
+  const record = (type) => {
+    events[type] = [];
+    sim.game.events.on(type, (payload) => events[type].push(payload));
+  };
+  ['zoneSpawned', 'zoneEnded', 'projectileSpawned', 'projectileBurst', 'chain', 'blink', 'heal', 'hit',
+    'skillCast', 'skillFailed', 'skillCancelled'].forEach(record);
+  const spawn = (x, z, hp = 600) => sim.combat.byId(sim.combat.spawnDummy({ x, z, hp }).id);
+  const attack = (skill, options = {}) => resolveAttack(body.ctx, {
+    source: body, record: skill, origin: { x: body.x, z: body.z }, facing: body.facing, ...options,
+  });
+  const steps = (count) => { for (let i = 0; i < count; i += 1) sim.game.step(); };
+  return { sim, me, body, events, spawn, attack, steps };
+}
+
+/** Run `fn` with the record in the catalogue and in slot 0; `cast(aim)` presses it for one step. */
+function withSkill(record, fn) {
+  SKILLS[record.id] = record;
+  try {
+    const scene = setup();
+    const { sim, me } = scene;
+    me.loadout = [record.id, null, null, null];
+    const cast = (aim = null) => {
+      if (aim) Object.assign(me.intent, { hasAim: true, aimX: aim.x, aimZ: aim.z });
+      press(sim, 'skillPressed', 0);
+      sim.game.step();
+    };
+    return fn({ ...scene, cast });
+  } finally {
+    delete SKILLS[record.id];
+  }
+}
+
+// ---- Zones ---------------------------------------------------------------------
+
+test('a delayed circle lands once, when its delay is over', () => {
+  const { sim, events, spawn, attack } = setup();
+  const inside = spawn(0, 3);
+  const outside = spawn(3, 3);
+  const circle = recordOf({ kind: 'circle', radius: 1, range: 5, delay: 1 }, [blunt(10)]);
+  assert.deepEqual(attack(circle, { aim: { x: 0, z: 3 } }), []);
+  const [{ id }] = sim.fields.zones;
+  assert.deepEqual(events.zoneSpawned, [{ id, x: 0, z: 3, radius: 1, delay: 1, duration: 0, skillId: 'test-skill' }]);
+  stepFor(sim, 0.9);
+  assert.equal(inside.hp, 600);
+  stepFor(sim, 0.15);
+  assert.deepEqual([inside.hp, outside.hp], [590, 600]);
+  stepFor(sim, 2);
+  assert.deepEqual([inside.hp, outside.hp], [590, 600]);
+  assert.deepEqual([sim.fields.zones, events.zoneEnded], [[], [{ id }]]);
+});
+
+test('a lingering circle keeps what stands in it Soaked, its caster too', () => {
+  const { sim, body, events, spawn, attack } = setup();
+  const dummy = spawn(1, 0);
+  attack(recordOf(
+    { kind: 'circle', radius: 2.5, range: 7, duration: 6, tick: 0.5 },
+    [{ kind: 'status', id: 'soaked', seconds: 2 }],
+    { hits: 'all' },
+  ), { aim: { x: 0, z: 0 } });
+  for (let tick = 1; tick <= 478; tick += 1) {
+    sim.game.step();
+    assert.ok(hasStatus(dummy, 'soaked') && hasStatus(body, 'soaked'), `dry at tick ${tick}`);
+  }
+  stepFor(sim, 0.1);
+  assert.deepEqual([hasStatus(dummy, 'soaked'), hasStatus(body, 'soaked')], [false, false]);
+  assert.equal(events.zoneEnded.length, 1);
+});
+
+test('a lingering circle applies its effects at once, every tick, and as it ends', () => {
+  const { sim, events, spawn, attack } = setup();
+  const dummy = spawn(0, 3);
+  attack(recordOf({ kind: 'circle', radius: 1, range: 5, delay: 0.5, duration: 1, tick: 0.5 }, [blunt(10)]), {
+    aim: { x: 0, z: 3 },
+  });
+  const hitTicks = [];
+  for (let tick = 1; tick <= 120; tick += 1) {
+    const { hp } = dummy;
+    sim.game.step();
+    if (dummy.hp < hp) hitTicks.push(tick);
+  }
+  assert.deepEqual(hitTicks, [30, 60, 90]);
+  assert.equal(events.zoneEnded.length, 1);
+});
+
+test('a zone deals what was worked out as it was cast, whatever becomes of its source', () => {
+  const circle = recordOf({ kind: 'circle', radius: 1, range: 5, delay: 0.5 }, [
+    blunt(10, { stat: 'brawn', scale: 2 }), { kind: 'status', id: 'bleeding', seconds: 5 },
+  ]);
+  const { sim, body, events, spawn, attack } = setup();
+  const dummy = spawn(0, 3);
+  sim.combat.applyStatus(body, 'hyped', 9);
+  attack(circle, { aim: { x: 0, z: 3 } });
+  body.stats.brawn = 50;
+  stepFor(sim, 0.6);
+  assert.deepEqual([events.hit[0].damage, events.hit[0].sourceId], [25, 'c1'], '(10 + 2 x 5) x 1.25, once');
+
+  const rat = sim.combat.byId(sim.floor.enemies.spawnEnemy('rat', { x: 4, z: 4 }).id);
+  attack(circle, { source: rat, aim: { x: 0, z: 0 } });
+  sim.combat.removeTarget(rat.id);
+  const before = [body.hp, dummy.hp];
+  body.setPosition(0, 0, 0);
+  stepFor(sim, 0.6);
+  assert.deepEqual([body.hp, dummy.hp], [before[0] - 10, before[1]], 'its foes are still its foes');
+  assert.equal(body.statuses.bleeding.sourceId, null);
+});
+
+test('a blocked zone hit applies no status', () => {
+  const { sim, attack } = setup();
+  const skeleton = sim.combat.byId(sim.floor.enemies.spawnEnemy('skeleton', { x: 0, z: 2, facing: Math.PI }).id);
+  attack(recordOf({ kind: 'circle', radius: 1.5, range: 5, delay: 0.01 }, [
+    { kind: 'damage', type: 'sharp', base: 10 }, { kind: 'status', id: 'bleeding', seconds: 5 },
+  ]), { aim: { x: 0, z: 1 } });
+  sim.game.step();
+  assert.deepEqual([sim.combat.blockedCount, hasStatus(skeleton, 'bleeding')], [1, false]);
+});
+
+// ---- Projectiles ---------------------------------------------------------------
+
+const BOLT = { kind: 'projectile', speed: 12, range: 4, radius: 0.25, burst: 1.6 };
+
+test('a projectile bursts on the first foe it touches, and on what is near', () => {
+  const { sim, events, spawn, attack } = setup();
+  const [first, beside, away] = [spawn(0, 3), spawn(1, 3), spawn(3, 3)];
+  attack(recordOf({ ...BOLT, range: 9 }, [blunt(10)]), { aim: { x: 0, z: 6 } });
+  const [{ id }] = sim.fields.projectiles;
+  assert.deepEqual(events.projectileSpawned, [{ id, x: 0, z: 0, skillId: 'test-skill' }]);
+  stepFor(sim, 0.1);
+  assert.equal(first.hp, 600);
+  stepFor(sim, 0.4);
+  assert.deepEqual([first.hp, beside.hp, away.hp], [590, 590, 600]);
+  assert.equal(events.projectileBurst.length, 1);
+  const [burst] = events.projectileBurst;
+  assert.deepEqual([burst.id, burst.x, burst.radius], [id, 0, 1.6]);
+  near(burst.z, 3 - 0.42 - 0.25, 0.1);
+  assert.deepEqual(sim.fields.projectiles, []);
+});
+
+test('a projectile bursts at a wall, without going in', () => {
+  const { sim, body, events, attack } = setup();
+  const { maxZ } = sim.collision.bounds;
+  body.setPosition(0, maxZ - 2, 0);
+  attack(recordOf({ ...BOLT, range: 9 }, [blunt(10)]), { aim: { x: 0, z: maxZ + 5 } });
+  stepFor(sim, 0.5);
+  assert.deepEqual(sim.fields.projectiles, []);
+  const [burst] = events.projectileBurst;
+  near(burst.z, maxZ - 0.25, 0.1);
+  assert.equal(sim.collision.isFree(burst.x, burst.z, 0.25), true);
+});
+
+test('a projectile flies past its aim point and bursts at its full range', () => {
+  const { sim, events, attack } = setup();
+  attack(recordOf(BOLT, [blunt(10)]), { aim: { x: 0, z: 1 } });
+  stepFor(sim, 0.3);
+  assert.equal(events.projectileBurst.length, 0);
+  stepFor(sim, 0.1);
+  near(events.projectileBurst[0].z, 4);
+  assert.deepEqual(sim.fields.projectiles, []);
+});
+
+// ---- Dashes --------------------------------------------------------------------
+
+const DASH = { kind: 'dash', distance: 3, width: 0.5, speed: 12 };
+
+test('a dash stops at the first foe and hurts it alone', () => {
+  withSkill(recordOf(DASH, [blunt(10)]), ({ sim, me, body, spawn, cast }) => {
+    const [first, touching, behind] = [spawn(0, 2), spawn(0.3, 2.3), spawn(0, -0.6)];
+    cast();
+    stepFor(sim, 0.4);
+    assert.deepEqual([first.hp, touching.hp, behind.hp], [590, 600, 600]);
+    near(body.z, 2 - 0.42 - 0.25, 0.1);
+    stepFor(sim, 0.3);
+    assert.equal(me.cast, null);
+  });
+});
+
+test('a dash with nothing ahead goes its distance, unsteered, then recovers', () => {
+  withSkill(recordOf(DASH, [blunt(10)]), ({ sim, me, body, cast, steps }) => {
+    cast();
+    me.intent.moveX = 1;
+    const { stamina } = body;
+    steps(1);
+    let moving = 0;
+    while (me.cast.phase === 'active') {
+      assert.deepEqual([body.x, body.dodge, body.stamina, body.isInvulnerable()], [0, null, stamina, false]);
+      assert.deepEqual(snapshotSim(sim).game.contestants[0].cast, me.cast);
+      if (me.cast.dash.left > 0.3) press(sim, 'dodgePressed');
+      steps(1);
+      moving += 1;
+    }
+    near(moving, 15, 1);
+    near(body.z, 3);
+    assert.equal(me.cast.phase, 'recovery');
+    steps(3);
+    assert.ok(body.x > 0, 'steered again');
+  });
+});
+
+test('a dash into a wall stops short of it, and one along a wall goes on', () => {
+  withSkill(recordOf(DASH), ({ sim, body, cast }) => {
+    const { maxX, maxZ } = sim.collision.bounds;
+    body.setPosition(0, maxZ - 1.5, 0);
+    cast({ x: 0, z: maxZ + 9 });
+    stepFor(sim, 0.6);
+    near(body.z, maxZ - body.radius, 0.1);
+    assert.equal(sim.collision.isFree(body.x, body.z, body.radius), true);
+
+    body.setPosition(maxX, 0, 0);
+    cast({ x: body.x, z: 9 });
+    stepFor(sim, 0.6);
+    near(body.z, 3);
+  });
+});
+
+test('a hit in the middle of a dash ends it', () => {
+  withSkill(recordOf(DASH), ({ sim, me, body, events, cast, steps }) => {
+    cast();
+    steps(5);
+    sim.combat.hurt(body, { amount: 1, type: 'blunt', x: 0, z: 9 });
+    stepFor(sim, 0.5);
+    assert.deepEqual([me.cast, events.skillCancelled[0].phase], [null, 'active']);
+    assert.ok(body.z < 1.2);
+  });
+});
+
+test('only a cast can dash', () => {
+  assert.throws(() => setup().attack(recordOf(DASH)), TypeError);
+});
+
+// ---- Chains --------------------------------------------------------------------
+
+test('a chain hits the foe nearest the aim, then jumps to the nearest not yet hit', () => {
+  const { events, spawn, attack } = setup();
+  const row = [spawn(0, 2), spawn(0, 4.5), spawn(0, 7), spawn(0, 9)];
+  attack(recordOf({ kind: 'chain', range: 3, jumps: 2, jumpRange: 3 }, [blunt(10)]), { aim: { x: 0, z: 3 } });
+  assert.deepEqual(row.map(({ hp }) => hp), [590, 590, 590, 600]);
+  assert.deepEqual(events.chain, [{ points: [{ x: 0, z: 0 }, { x: 0, z: 2 }, { x: 0, z: 4.5 }, { x: 0, z: 7 }] }]);
+});
+
+test('a chain starts within its range, ends when no jump reaches, and needs a foe', () => {
+  const chain = recordOf({ kind: 'chain', range: 3, jumps: 5, jumpRange: 2 }, [blunt(10)]);
+  const { events, spawn, attack } = setup();
+  assert.deepEqual(attack(chain, { aim: { x: 0, z: 3 } }), []);
+  assert.deepEqual(events.chain, []);
+  const [close, atAim, lone] = [spawn(-2, 0), spawn(2, 0), spawn(6, 0)];
+  attack(chain, { aim: { x: 6, z: 0 } });
+  assert.deepEqual([close.hp, atAim.hp, lone.hp], [600, 590, 600]);
+  assert.equal(events.chain[0].points.length, 2);
+});
+
+// ---- Blinks --------------------------------------------------------------------
+
+test('a blink stops in front of a wall', () => {
+  const { sim, body, attack } = setup();
+  const { maxZ } = sim.collision.bounds;
+  body.setPosition(0, maxZ - 2, 0);
+  attack(recordOf({ kind: 'blink', distance: 5 }), { aim: { x: 0, z: maxZ + 3 } });
+  near(body.z, maxZ - body.radius, 0.1);
+  assert.equal(sim.collision.isFree(body.x, body.z, body.radius), true);
+});
+
+test('a blink passes through monsters, no further than its aim or its distance', () => {
+  withSkill(recordOf({ kind: 'blink', distance: 5 }, [{ kind: 'status', id: 'hyped', seconds: 3 }], { hits: 'self' }),
+    ({ sim, body, events, spawn, cast }) => {
+      const dummy = spawn(0, 2);
+      cast({ x: 0, z: 40 });
+      stepFor(sim, 0.4);
+      near(body.z, 5);
+      assert.equal(hasStatus(body, 'hyped'), true);
+      const [{ z, ...blink }] = events.blink;
+      assert.deepEqual(blink, { id: 'c1', fromX: 0, fromZ: 0, x: 0 });
+      near(z, 5);
+      cast({ x: 0, z: 3 });
+      stepFor(sim, 0.4);
+      near(body.z, 3);
+      assert.equal(dummy.hp, 600);
+    });
+});
+
+test('a monster can blink too', () => {
+  const { sim, body, attack } = setup();
+  const rat = sim.combat.byId(sim.floor.enemies.spawnEnemy('rat', { x: 4, z: 0 }).id);
+  attack(recordOf({ kind: 'blink', distance: 3 }), { source: rat, origin: { x: 4, z: 0 }, aim: { x: 0, z: 0 } });
+  near(rat.x, 1);
+  assert.equal(body.x, 0);
+});
+
+// ---- Aim -----------------------------------------------------------------------
+
+test('a circle aimed far outside the room is held to its range', () => {
+  withSkill(recordOf({ kind: 'circle', radius: 1, range: 4, duration: 1 }, [blunt(10)]), ({ sim, events, spawn, cast }) => {
+    const dummy = spawn(4, 0);
+    cast({ x: 100, z: 0 });
+    stepFor(sim, 0.2);
+    assert.deepEqual([events.zoneSpawned[0].x, events.zoneSpawned[0].z], [4, 0]);
+    assert.equal(dummy.hp, 590);
+  });
+});
+
+test('walking through a wind-up does not drag the landing point', () => {
+  withSkill(recordOf({ kind: 'circle', radius: 1, range: 4 }, [blunt(10)], { windup: 0.5 }), (scene) => {
+    const { sim, me, body, spawn, cast } = scene;
+    const dummy = spawn(4, 0);
+    const { hp } = dummy;
+    me.intent.moveX = -1;
+    cast({ x: 100, z: 0 });
+    stepFor(sim, 0.55);
+    assert.ok(body.x < -1);
+    assert.equal(dummy.hp, hp - 10);
+  });
+});
+
+test('a roll pressed with a skill wins, and the skill costs nothing', () => {
+  withSkill(recordOf(DASH, [], { cost: 5, cooldown: 9 }), ({ sim, me, body, events, cast }) => {
+    press(sim, 'dodgePressed');
+    cast();
+    assert.ok(body.dodge);
+    assert.deepEqual([me.cast, me.cooldowns, body.mp], [null, {}, body.maxMp]);
+    assert.deepEqual([events.skillCast, events.skillCancelled], [[], []]);
+    assert.equal(events.skillFailed[0].reason, 'busy');
+  });
+});
+
+test('loading a floor ends a cast and keeps the cooldowns', () => {
+  withSkill(recordOf({ kind: 'self' }, [], { windup: 1, cooldown: 9 }), ({ sim, me, body, cast }) => {
+    cast();
+    assert.ok(me.cast);
+    sim.loadFloor();
+    assert.deepEqual([me.cast, body.hold, me.cooldowns], [null, null, { 'test-skill': 9 }]);
+  });
+});
+
+// ---- Timed heals ---------------------------------------------------------------
+
+const healOver = (amount, seconds) => recordOf({ kind: 'self' }, [{ kind: 'heal', amount, seconds }], { hits: 'self' });
+
+test('a timed heal gives its amount evenly, and never above the maximum', () => {
+  const { sim, body, events, attack } = setup();
+  body.hp = 20;
+  attack(healOver(24, 4));
+  assert.deepEqual(body.regen, { perSecond: 6, time: 4 });
+  assert.deepEqual(events.heal, [{ targetId: 'c1', amount: 24 }]);
+  stepFor(sim, 1);
+  near(body.hp, 26);
+  stepFor(sim, 3.1);
+  assert.deepEqual([body.hp, body.regen], [44, null]);
+  body.hp = body.maxHp - 5;
+  attack(healOver(24, 4));
+  stepFor(sim, 4.1);
+  assert.equal(body.hp, body.maxHp);
+  body.hp -= 3;
+  attack(healOver(10, 0));
+  assert.deepEqual([body.hp, events.heal.at(-1)], [body.maxHp, { targetId: 'c1', amount: 3 }]);
+});
+
+test('of two timed heals the one with more left to give stays, and death ends it', () => {
+  const { sim, body, spawn, attack } = setup();
+  body.hp = 10;
+  attack(healOver(24, 4));
+  attack(healOver(8, 1));
+  assert.deepEqual(body.regen, { perSecond: 6, time: 4 });
+  stepFor(sim, 3.5);
+  attack(healOver(8, 1));
+  assert.deepEqual(body.regen, { perSecond: 8, time: 1 });
+
+  const dummy = spawn(0, 3);
+  sim.combat.heal(dummy, 12, 2);
+  sim.combat.hurt(dummy, { amount: 999, type: 'blunt', x: 0, z: 0 });
+  stepFor(sim, 1);
+  assert.deepEqual([dummy.hp, dummy.regen], [0, null]);
+});
+
+// ---- State ---------------------------------------------------------------------
+
+test('dying with fields in play leaves none of them, nor anything else, after the restart', () => {
+  const { sim, me, body, attack } = setup();
+  attack(recordOf({ kind: 'circle', radius: 1, range: 5, duration: 6 }, [blunt(1)]), { aim: { x: 5, z: 0 } });
+  attack(recordOf({ ...BOLT, speed: 0.1 }, [blunt(1)]));
+  attack(healOver(24, 4));
+  sim.combat.applyStatus(body, 'soaked', 9);
+  me.cooldowns['make-a-scene'] = 60;
+  sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
+  stepFor(sim, 1);
+  assert.equal(sim.game.gameState, 'deathCard');
+  assert.deepEqual([sim.fields.zones.length, sim.fields.projectiles.length], [1, 1]);
+  stepFor(sim, 3.1);
+  assert.equal(sim.game.gameState, 'playing');
+  assert.deepEqual([sim.fields.zones.length, sim.fields.projectiles.length], [0, 0]);
+  for (const contestant of sim.game.contestants) {
+    const { hp, maxHp, mp, maxMp, stamina, maxStamina, statuses, regen } = contestant.body;
+    assert.deepEqual([hp, mp, stamina], [maxHp, maxMp, maxStamina]);
+    assert.deepEqual([statuses, regen, contestant.cooldowns, contestant.cast], [{}, null, {}, null]);
+  }
+});
+
+test('fields are plain data in the snapshot, and count in the hash', () => {
+  const { sim, attack } = setup();
+  attack(recordOf({ kind: 'circle', radius: 1, range: 5, duration: 6 }, [blunt(1)]));
+  attack(recordOf(BOLT, [blunt(1)]));
+  const snap = snapshotSim(sim).fields;
+  assert.deepEqual(JSON.parse(JSON.stringify(snap)), snap);
+  assert.deepEqual([snap.zones.length, snap.projectiles.length], [1, 1]);
+  let last = hashSim(sim);
+  for (const change of [
+    () => { sim.fields.zones[0].time += 0.1; },
+    () => { sim.fields.projectiles[0].x += 0.1; },
+  ]) {
+    change();
+    assert.notEqual(hashSim(sim), last);
+    last = hashSim(sim);
+  }
+  const info = sim.fields.getInfo();
+  assert.deepEqual([info.zones.length, info.projectiles.length], [1, 1]);
+});

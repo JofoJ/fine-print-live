@@ -3,11 +3,12 @@
 
 /** Each system describes itself; what no system owns is added here. */
 export function snapshotSim(sim) {
-  const { game, collision, combat, pickups, loot, ai, floor } = sim;
+  const { game, collision, combat, fields, pickups, loot, ai, floor } = sim;
   const { navGrid } = floor;
   return {
     game: game.snapshot(),
     combat: combat.snapshot(),
+    fields: fields.snapshot(),
     pickups: pickups.snapshot(),
     loot: loot.snapshot(),
     ai: ai.snapshot(),

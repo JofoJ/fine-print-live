@@ -94,6 +94,7 @@ export class ContestantBody {
     this.refreshBars({ fill: true });
     this.dead = false;
     this.statuses = {};
+    this.regen = null;
     this.weak = [];
     this.resist = [];
     this.attack = null;
@@ -142,6 +143,12 @@ export class ContestantBody {
     this.action = this.dead ? 'dead' : 'idle';
     this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
     return this.getInfo();
+  }
+
+  /** Put the body on a free spot, whatever it is doing; it goes on doing it. */
+  moveTo(x, z) {
+    this.x = x;
+    this.z = z;
   }
 
   get alive() {
@@ -502,7 +509,7 @@ export class ContestantBody {
     this.#setPose({ action: 'cast', ...this.castPose, facing: this.facing });
   }
 
-  /** Stand still through a rooted wind-up, whatever the Intent says. */
+  /** Stand still through a rooted wind-up or a dash, whatever the Intent says. */
   #updateRooted() {
     this.vx = 0;
     this.vz = 0;
