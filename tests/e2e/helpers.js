@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect } from 'playwright/test';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-export const BUILT_FILE = path.join(ROOT, 'torchlight-depths.html');
+export const BUILT_FILE = path.join(ROOT, 'dist', 'fine-print-live.html');
 export const ARTIFACTS = path.join(ROOT, 'artifacts');
 export const SCREENSHOTS = path.join(ARTIFACTS, 'screenshots');
 
@@ -101,17 +101,18 @@ export async function openHttp(page) {
 }
 
 /**
- * Minimal static file server for the project root. Used by tests that need a
- * real HTTP origin (audio, fetch, or relative-path behavior).
+ * Minimal static file server for the build output folder. Used by tests that
+ * need a real HTTP origin (audio, fetch, or relative-path behavior).
  */
 export async function startStaticServer() {
   const server = createServer(async (request, response) => {
     try {
       const url = new URL(request.url, 'http://127.0.0.1');
       let relative = decodeURIComponent(url.pathname);
-      if (relative === '/') relative = '/torchlight-depths.html';
-      const filePath = path.resolve(ROOT, `.${relative}`);
-      if (filePath !== ROOT && !filePath.startsWith(`${ROOT}${path.sep}`)) {
+      if (relative === '/') relative = `/${path.basename(BUILT_FILE)}`;
+      const root = path.dirname(BUILT_FILE);
+      const filePath = path.resolve(root, `.${relative}`);
+      if (filePath !== root && !filePath.startsWith(`${root}${path.sep}`)) {
         response.writeHead(403, { 'content-type': 'text/plain; charset=utf-8' });
         response.end('forbidden');
         return;
@@ -137,7 +138,7 @@ export async function startStaticServer() {
   const origin = `http://127.0.0.1:${port}`;
   return {
     origin,
-    url: `${origin}/torchlight-depths.html`,
+    url: `${origin}/${path.basename(BUILT_FILE)}`,
     close: () => new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     }),

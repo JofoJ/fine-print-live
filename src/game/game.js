@@ -3,7 +3,7 @@ import { createIntent } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed, randomSeed } from '../core/rng.js';
 
-export const GAME_VERSION = '1.0.0';
+export const GAME_VERSION = '0.1.0';
 
 /**
  * Central game object. T03 only owns the clock, seed, event bus, command

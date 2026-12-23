@@ -298,7 +298,7 @@ export class Hud {
       const titleElapsed = Math.max(0, this.game.time - (HUD_CONFIG.titleSeconds - titleRemaining));
       const alpha = Math.min(1, titleRemaining / 0.4, titleElapsed / 0.22 + 0.25);
       const titleY = Math.max(44, Math.round(height * 0.22));
-      drawPixelText(ctx, 'TORCHLIGHT DEPTHS', Math.round(width / 2), titleY, {
+      drawPixelText(ctx, 'FINE PRINT: LIVE', Math.round(width / 2), titleY, {
         scale: layout.titleScale,
         align: 'center',
         color: '#ffd9a0',
@@ -388,7 +388,7 @@ export class Hud {
       : null;
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const visibleText = [];
-    if (titleVisible) visibleText.push('TORCHLIGHT DEPTHS');
+    if (titleVisible) visibleText.push('FINE PRINT: LIVE');
     visibleText.push(...stats);
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (toast) visibleText.push(toast.text);

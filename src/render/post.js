@@ -173,7 +173,7 @@ export function createPostPass() {
   );
 
   const material = new THREE.ShaderMaterial({
-    name: 'TorchlightPostPass',
+    name: 'FinePrintPostPass',
     glslVersion: THREE.GLSL3,
     vertexShader: POST_VERTEX,
     fragmentShader: POST_FRAGMENT,

@@ -66,7 +66,7 @@ export class RenderPipeline {
       generateMipmaps: false,
       depthTexture,
     });
-    this.sceneTarget.texture.name = 'TorchlightSceneTarget';
+    this.sceneTarget.texture.name = 'FinePrintSceneTarget';
     this.sceneTarget.texture.generateMipmaps = false;
     this.sceneTarget.texture.minFilter = THREE.NearestFilter;
     this.sceneTarget.texture.magFilter = THREE.NearestFilter;

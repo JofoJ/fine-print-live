@@ -388,7 +388,7 @@ export function validateDungeon(dungeon) {
   };
 }
 
-export function generateDungeon({ seed = 'torchlight', depth = 1 } = {}) {
+export function generateDungeon({ seed = 'fine-print-live', depth = 1 } = {}) {
   const baseSeed = normalizeSeed(seed);
   const level = Math.max(1, Math.floor(depth));
   const cfg = DUNGEON_CONFIG;

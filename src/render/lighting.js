@@ -146,22 +146,22 @@ export class LightingRig {
     this.torchFlame.group.position.set(0, 0, 0);
     this.torchRig.add(this.torchFlame.group);
 
-    this.torchLight = new THREE.PointLight(
+    this.lanternLight = new THREE.PointLight(
       TORCH_CONFIG.color,
       TORCH_CONFIG.intensity,
       TORCH_CONFIG.distance,
       TORCH_CONFIG.decay,
     );
-    this.torchLight.name = 'HeroTorchLight';
-    this.torchLight.position.set(0, TORCH_CONFIG.lightOffsetY, 0);
-    this.torchLight.castShadow = true;
-    this.torchLight.shadow.mapSize.set(TORCH_CONFIG.shadowMapSize, TORCH_CONFIG.shadowMapSize);
-    this.torchLight.shadow.camera.near = 0.15;
-    this.torchLight.shadow.camera.far = TORCH_CONFIG.distance + 1;
-    this.torchLight.shadow.bias = -0.0018;
-    this.torchLight.shadow.normalBias = 0.035;
-    this.torchLight.shadow.radius = 2;
-    this.torchRig.add(this.torchLight);
+    this.lanternLight.name = 'HeroLanternLight';
+    this.lanternLight.position.set(0, TORCH_CONFIG.lightOffsetY, 0);
+    this.lanternLight.castShadow = true;
+    this.lanternLight.shadow.mapSize.set(TORCH_CONFIG.shadowMapSize, TORCH_CONFIG.shadowMapSize);
+    this.lanternLight.shadow.camera.near = 0.15;
+    this.lanternLight.shadow.camera.far = TORCH_CONFIG.distance + 1;
+    this.lanternLight.shadow.bias = -0.0018;
+    this.lanternLight.shadow.normalBias = 0.035;
+    this.lanternLight.shadow.radius = 2;
+    this.torchRig.add(this.lanternLight);
 
     this.scene.add(this.torchRig);
     this.setTorchPosition(-0.4, 0.55);
@@ -252,7 +252,7 @@ export class LightingRig {
     this.torchRig.position.set(0, 0, 0);
     this.torchRig.rotation.set(0, 0, 0);
     this.torchFlame.group.position.set(0, 0, 0);
-    this.torchLight.position.set(0, lightOffsetY, 0);
+    this.lanternLight.position.set(0, lightOffsetY, 0);
     anchor.add(this.torchRig);
     this.torchAttached = true;
     this.torchRig.updateWorldMatrix(true, false);
@@ -260,7 +260,7 @@ export class LightingRig {
   }
 
   getTorchPosition() {
-    this.torchLight.getWorldPosition(this._torchWorld);
+    this.lanternLight.getWorldPosition(this._torchWorld);
     return {
       x: this._torchWorld.x,
       y: this._torchWorld.y,
@@ -399,11 +399,11 @@ export class LightingRig {
     if (next === this.adaptiveLevel) return this.getInfo();
     this.adaptiveLevel = next;
     const mapSize = next >= 2 ? 256 : TORCH_CONFIG.shadowMapSize;
-    if (this.torchLight.shadow.mapSize.x !== mapSize) {
-      this.torchLight.shadow.mapSize.set(mapSize, mapSize);
-      if (this.torchLight.shadow.map) {
-        this.torchLight.shadow.map.dispose();
-        this.torchLight.shadow.map = null;
+    if (this.lanternLight.shadow.mapSize.x !== mapSize) {
+      this.lanternLight.shadow.mapSize.set(mapSize, mapSize);
+      if (this.lanternLight.shadow.map) {
+        this.lanternLight.shadow.map.dispose();
+        this.lanternLight.shadow.map = null;
       }
     }
     for (const room of this.rooms.values()) this.#applyRoomVisibility(room);
@@ -511,8 +511,8 @@ export class LightingRig {
   update(time, dt) {
     const torchFlicker = Math.pow(flicker(time, 0.37), 1.55);
     const torchPower = 1 + this.torchTier * 0.16;
-    this.torchLight.intensity = TORCH_CONFIG.intensity * torchFlicker * torchPower;
-    this.torchLight.position.set(
+    this.lanternLight.intensity = TORCH_CONFIG.intensity * torchFlicker * torchPower;
+    this.lanternLight.position.set(
       Math.sin(time * 17.3) * 0.024 + Math.sin(time * 29.1) * 0.013,
       TORCH_CONFIG.lightOffsetY + Math.sin(time * 23.7) * 0.018,
       Math.cos(time * 15.7) * 0.024,
@@ -580,7 +580,7 @@ export class LightingRig {
       flameTint: primaryRoom?.flameTint ?? null,
       coldKinds: activeRooms.flatMap((room) => room.coldLights.map((cold) => cold.kind)),
       shadowCasters: 1,
-      shadowMapSize: this.torchLight.shadow.mapSize.x,
+      shadowMapSize: this.lanternLight.shadow.mapSize.x,
       adaptiveLevel: this.adaptiveLevel,
       embers,
       dust: DUST_COUNT,
@@ -598,12 +598,12 @@ export class LightingRig {
         x: Number(torch.x.toFixed(4)),
         y: torch.y,
         z: Number(torch.z.toFixed(4)),
-        intensity: Number(this.torchLight.intensity.toFixed(3)),
+        intensity: Number(this.lanternLight.intensity.toFixed(3)),
         baseIntensity: TORCH_CONFIG.intensity,
         color: TORCH_CONFIG.color,
         distance: TORCH_CONFIG.distance,
         decay: TORCH_CONFIG.decay,
-        castsShadow: this.torchLight.castShadow,
+        castsShadow: this.lanternLight.castShadow,
         attached: this.torchAttached,
         tier: this.torchTier,
         power: Number((1 + this.torchTier * 0.16).toFixed(3)),

@@ -21,7 +21,7 @@ export function normalizeSeed(seed) {
     return (Math.trunc(seed) >>> 0) || 0x9e3779b9;
   }
   if (seed === undefined || seed === null || seed === '') {
-    return hashSeed('torchlight-depths');
+    return hashSeed('fine-print-live');
   }
   return hashSeed(seed);
 }

@@ -1,11 +1,11 @@
 import { build } from 'esbuild';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = (file) => path.join(root, 'src', file);
-const outFile = path.join(root, 'torchlight-depths.html');
+const outFile = path.join(root, 'dist', 'fine-print-live.html');
 
 const [template, css, result] = await Promise.all([
   readFile(src('index.html'), 'utf8'),
@@ -38,6 +38,7 @@ const html = template
   .replace('/*__APP_CSS__*/', () => cssInline)
   .replace('/*__APP_JS__*/', () => jsInline);
 
+await mkdir(path.dirname(outFile), { recursive: true });
 await writeFile(outFile, html, 'utf8');
 
 const kb = (Buffer.byteLength(html, 'utf8') / 1024).toFixed(1);

@@ -11,6 +11,7 @@ test.describe('boot smoke', () => {
   test('loads from file:// in a full-window canvas with no console errors', async ({ page }) => {
     const diag = await openFile(page);
     await page.waitForTimeout(400);
+    expect(await page.title()).toBe('Fine Print: Live');
 
     const info = await canvasInfo(page);
     expect(info).not.toBeNull();
@@ -38,7 +39,7 @@ test.describe('boot smoke', () => {
       expect(info.rect.height).toBe(info.innerHeight);
 
       // The only request should be the single HTML document.
-      expect(diag.requests).toEqual([`${server.origin}/torchlight-depths.html`]);
+      expect(diag.requests).toEqual([`${server.origin}/fine-print-live.html`]);
 
       await saveScreenshot(page, 'smoke-http.png');
       assertClean(diag);
