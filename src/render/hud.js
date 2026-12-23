@@ -1,4 +1,4 @@
-// Native-resolution HUD overlay: pixel-font stats, hearts, boss bar, toasts,
+// Native-resolution HUD overlay: pixel-font stats, three bars, boss bar, toasts,
 // title card, death card, results card, and the corner sound hint. No WebGL text is used.
 
 import {
@@ -10,39 +10,29 @@ import {
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
   toastSeconds: 2.6,
-  heartsMax: 10,
+  barWidth: 140, // shared by the three bars of the local contestant
 });
 
-const HEART_ROWS = Object.freeze([
-  '0110110',
-  '1111111',
-  '1111111',
-  '0111110',
-  '0011100',
-  '0001000',
-]);
-
-function drawHeart(ctx, x, y, scale, filled) {
-  ctx.fillStyle = filled ? '#d94b3a' : '#3a2328';
-  for (let row = 0; row < HEART_ROWS.length; row += 1) {
-    const bits = HEART_ROWS[row];
-    for (let col = 0; col < bits.length; col += 1) {
-      if (bits[col] !== '1') continue;
-      ctx.fillRect(x + col * scale, y + row * scale, scale, scale);
-    }
-  }
-  if (filled) {
-    ctx.fillStyle = '#ff8a6a';
-    ctx.fillRect(x + scale, y + scale, scale, scale);
-  } else {
-    ctx.fillStyle = '#1c1216';
-    ctx.fillRect(x + scale, y + scale, scale, scale);
-  }
+/** The contestant this screen belongs to, or null. */
+function localEntry(state) {
+  return state.contestants.find(({ id }) => id === state.localId) ?? null;
 }
 
-/** Health of the contestant this screen belongs to. */
-function localHealth(state) {
-  return state.contestants.find(({ id }) => id === state.localId) ?? { hp: 0, maxHp: 0 };
+/** The three bars of that contestant, top to bottom. */
+function localBars(state) {
+  const entry = localEntry(state);
+  if (!entry) return [];
+  const { hp, maxHp, stamina, maxStamina, mp, maxMp } = entry;
+  return [
+    { label: 'HP', value: hp, max: maxHp, color: '#b83a2c' },
+    { label: 'ST', value: stamina, max: maxStamina, color: '#5c8a3a' },
+    { label: 'MP', value: mp, max: maxMp, color: '#3a66b8' },
+  ].map((bar) => ({ ...bar, text: `${bar.label} ${Math.floor(bar.value)}/${Math.floor(bar.max)}` }));
+}
+
+function isLowHealth(state) {
+  const entry = localEntry(state);
+  return Boolean(entry) && state.gameState === 'playing' && entry.hp > 0 && entry.hp <= entry.maxHp * 0.25;
 }
 
 /** What the results card says, top to bottom. */
@@ -143,8 +133,6 @@ export class Hud {
       deathScale,
       lineHeight,
       margin,
-      heartScale: scale,
-      heartGap: scale + 1,
       barWidth: Math.max(140, Math.min(420, width - 260)),
       barHeight: 12,
     };
@@ -177,16 +165,12 @@ export class Hud {
     const layout = this.#layout(width, height);
     this.lastLayout = layout;
     const state = this.game.state();
-    const { hp, maxHp } = localHealth(state);
     const scale = layout.scale;
     ctx.clearRect(0, 0, width, height);
     ctx.imageSmoothingEnabled = false;
 
     // ---- Low-health pulse (soft red edge vignette) -------------------------
-    const lowHealthActive = state.gameState === 'playing'
-      && hp > 0
-      && hp <= Math.max(1, maxHp * 0.25);
-    if (lowHealthActive) {
+    if (isLowHealth(state)) {
       const pulse = 0.55 + 0.3 * Math.sin(this.game.time * 6.4);
       const gradient = ctx.createRadialGradient(
         width / 2, height / 2, Math.min(width, height) * 0.32,
@@ -199,25 +183,33 @@ export class Hud {
       ctx.fillRect(0, 0, width, height);
     }
 
-    // ---- Hearts (top-left) -------------------------------------------------
-    const hearts = Math.min(HUD_CONFIG.heartsMax, Math.max(0, maxHp));
-    const heartW = 7 * layout.heartScale;
-    const heartH = 6 * layout.heartScale;
-    const heartPad = 8;
-    const heartsWidth = hearts > 0
-      ? hearts * heartW + Math.max(0, hearts - 1) * layout.heartGap
-      : 0;
-    ctx.fillStyle = 'rgba(8,10,16,0.52)';
-    ctx.fillRect(layout.margin - heartPad, layout.margin - heartPad, heartsWidth + heartPad * 2, heartH + heartPad * 2);
-    for (let i = 0; i < hearts; i += 1) {
-      drawHeart(
-        ctx,
-        layout.margin + i * (heartW + layout.heartGap),
-        layout.margin,
-        layout.heartScale,
-        i < hp,
+    // ---- Health, Stamina and MP (top-left) ---------------------------------
+    const panelPad = 8;
+    const bars = localBars(state);
+    const barStep = layout.lineHeight + 2 * scale;
+    const textInset = 2 * scale;
+    const barWidth = Math.max(HUD_CONFIG.barWidth, ...bars.map(({ text }) => pixelTextWidth(text, scale) + textInset * 2));
+    const barHeight = pixelTextHeight(scale) + textInset * 2 - scale;
+    if (bars.length > 0) {
+      ctx.fillStyle = 'rgba(8,10,16,0.52)';
+      ctx.fillRect(
+        layout.margin - panelPad,
+        layout.margin - panelPad,
+        barWidth + panelPad * 2,
+        (bars.length - 1) * barStep + barHeight + panelPad * 2,
       );
     }
+    bars.forEach(({ value, max, color, text }, i) => {
+      const y = layout.margin + i * barStep;
+      const fraction = Math.max(0, Math.min(1, value / Math.max(1, max)));
+      ctx.fillStyle = '#1c1a22';
+      ctx.fillRect(layout.margin, y, barWidth, barHeight);
+      ctx.fillStyle = color;
+      ctx.fillRect(layout.margin, y, Math.round(barWidth * fraction), barHeight);
+      drawPixelText(ctx, text, layout.margin + textInset, y + Math.floor((barHeight - pixelTextHeight(scale)) / 2), {
+        scale, color: '#f4eee0',
+      });
+    });
 
     // ---- Gold / slain (top-right) ------------------------------------------
     const stats = [
@@ -229,10 +221,10 @@ export class Hud {
     const statsHeight = stats.length * layout.lineHeight - 2 * scale;
     ctx.fillStyle = 'rgba(8,10,16,0.52)';
     ctx.fillRect(
-      statsX - statsWidth - heartPad,
-      layout.margin - heartPad,
-      statsWidth + heartPad * 2,
-      statsHeight + heartPad * 2,
+      statsX - statsWidth - panelPad,
+      layout.margin - panelPad,
+      statsWidth + panelPad * 2,
+      statsHeight + panelPad * 2,
     );
     for (let i = 0; i < stats.length; i += 1) {
       drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
@@ -378,7 +370,7 @@ export class Hud {
   getInfo() {
     this.#sync();
     const state = this.game.state();
-    const { hp, maxHp } = localHealth(state);
+    const bars = localBars(state);
     const width = Math.max(1, this.canvas.clientWidth || (typeof window !== 'undefined' ? window.innerWidth : 1));
     const height = Math.max(1, this.canvas.clientHeight || (typeof window !== 'undefined' ? window.innerHeight : 1));
     const layout = this.#layout(width, height);
@@ -394,9 +386,6 @@ export class Hud {
         timeLeft: Number(Math.max(0, this.toast.until - this.game.time).toFixed(3)),
       }
       : null;
-    const lowHealthActive = state.gameState === 'playing'
-      && hp > 0
-      && hp <= Math.max(1, maxHp * 0.25);
     const deathCard = state.gameState === 'deathCard' && state.deathCard
       ? {
         slain: state.deathCard.slain,
@@ -415,7 +404,7 @@ export class Hud {
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...stats);
+    visibleText.push(...bars.map(({ text }) => text), ...stats);
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (toast) visibleText.push(toast.text);
     if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
@@ -430,11 +419,7 @@ export class Hud {
         titleScale: layout.titleScale,
         integerScale: Number.isInteger(layout.scale) && Number.isInteger(layout.titleScale),
       },
-      hearts: {
-        hp,
-        maxHp,
-        shown: Math.min(HUD_CONFIG.heartsMax, Math.max(0, maxHp)),
-      },
+      bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       stats,
       gold: state.gold,
       slain: state.slain,
@@ -443,11 +428,7 @@ export class Hud {
       boss,
       toast,
       toastQueue: [...this.toastQueue],
-      lowHealth: {
-        active: lowHealthActive,
-        hp,
-        maxHp,
-      },
+      lowHealth: isLowHealth(state),
       deathCard,
       soundHintVisible,
       visibleText,

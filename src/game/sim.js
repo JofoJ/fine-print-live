@@ -23,6 +23,8 @@ import { TrapSystem } from './traps.js';
 const LOCAL_ID = 'c1';
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
+const ROOM_CLEAR_MP_FRACTION = 0.25;
+const SANDBOX_MP_PER_SECOND = 6;
 
 function buildNavGrid(collision, bounds, dungeon) {
   const navGrid = new NavGrid({ bounds, cellSize: 0.5, collision, clearance: 0.32 });
@@ -63,12 +65,15 @@ function blockNavCircle(navGrid, x, z, radius) {
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
  * `fixture` loads the hand-built test room. `ai` lets the bot play; to change
- * that later, replace `sim.ai.enabled`.
+ * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself.
  */
-export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {}) {
+export function createSim({
+  seed, fixture = false, ai: aiEnabled = false, sandbox = fixture,
+} = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
 
   const game = new Game({ seed: String(seed) });
+  game.sandbox = Boolean(sandbox);
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
@@ -107,10 +112,18 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
     floor = null;
   }
 
+  /** Ids of the rooms with a living monster, or one about to appear. */
+  function occupiedRooms() {
+    const { enemies, pendingSpawns } = floor.enemies;
+    const living = [...enemies.values()].filter(({ alive }) => alive);
+    const ids = [...living, ...pendingSpawns.map(({ opts }) => opts)].map(({ roomId }) => roomId ?? null);
+    return new Set(ids.filter((id) => id !== null));
+  }
+
   function placeContestants({ x, z }) {
     for (const { body, intent } of game.contestants) {
       body.dead = false;
-      body.hp = body.maxHp;
+      body.refreshBars({ fill: true });
       clearIntent(intent);
       body.setPosition(x, z, body.facing);
     }
@@ -173,7 +186,9 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
       traps,
       chestCells, // chest id -> nav cells to free when it opens
       stairsHold: 0, // seconds spent on the stairs so far
+      roomsToClear: [], // rooms that still hold the monsters they were loaded with
     };
+    floor.roomsToClear = [...occupiedRooms()];
     placeContestants(layout.start);
     events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
   }
@@ -236,7 +251,10 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
 
   game.addSystem((dt, time) => {
     if (game.gameState !== 'playing') return;
-    for (const { body, intent } of game.contestants) body.update(dt, time, intent);
+    for (const { body, intent } of game.contestants) {
+      body.update(dt, time, intent);
+      if (game.sandbox && body.alive) body.mp = Math.min(body.maxMp, body.mp + SANDBOX_MP_PER_SECOND * dt);
+    }
   });
 
   game.addSystem((dt, time) => {
@@ -250,20 +268,14 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
   });
 
   game.addSystem(() => {
-    let alive = 0;
-    const aliveByRoom = new Set();
-    for (const enemy of floor.enemies.enemies.values()) {
-      if (!enemy.alive) continue;
-      alive += 1;
-      if (enemy.roomId !== null && enemy.roomId !== undefined) aliveByRoom.add(enemy.roomId);
-    }
-    game.enemiesAlive = alive;
+    game.enemiesAlive = [...floor.enemies.enemies.values()].filter(({ alive }) => alive).length;
     if (floor.dungeon) {
       const body = game.local()?.body;
       const room = body ? roomAtWorld(floor.dungeon, body.x, body.z) : null;
       game.currentRoom = room ? room.id : null;
+      const occupied = occupiedRooms();
       game.clearedRooms = floor.dungeon.rooms
-        .filter(({ id }) => !aliveByRoom.has(id))
+        .filter(({ id }) => !occupied.has(id))
         .map(({ id }) => id);
     } else {
       game.currentRoom = 0;
@@ -274,6 +286,22 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
   game.addSystem((dt, time) => {
     if (game.gameState !== 'playing') return;
     floor.traps.update(dt, time);
+  });
+
+  // After everything that can kill a monster, so a room clears on that step.
+  game.addSystem(() => {
+    if (game.gameState !== 'playing' || floor.roomsToClear.length === 0) return;
+    const occupied = occupiedRooms();
+    const cleared = floor.roomsToClear.filter((id) => !occupied.has(id));
+    if (cleared.length === 0) return;
+    floor.roomsToClear = floor.roomsToClear.filter((id) => occupied.has(id));
+    for (const roomId of cleared) {
+      for (const { body } of game.contestants) {
+        if (!body.alive) continue;
+        body.mp = Math.min(body.maxMp, body.mp + Math.ceil(body.maxMp * ROOM_CLEAR_MP_FRACTION));
+      }
+      events.emit('roomCleared', { roomId });
+    }
   });
 
   // Only while playing: gold is final once floorCleared has reported it.

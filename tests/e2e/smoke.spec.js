@@ -4,6 +4,7 @@ import {
   canvasInfo,
   openFile,
   openHttp,
+  openTestRoom,
   saveScreenshot,
 } from './helpers.js';
 
@@ -47,6 +48,16 @@ test.describe('boot smoke', () => {
       await server.close();
     }
   });
+});
+
+test('the practice room boots with three full bars', async ({ page }) => {
+  const diag = await openTestRoom(page);
+  const text = await page.evaluate(() => window.__game.telemetry().hud.visibleText);
+  const top = text.indexOf('HP 64/64');
+  expect(text.slice(top, top + 3)).toEqual(['HP 64/64', 'ST 32/32', 'MP 32/32']);
+  await page.waitForTimeout(300);
+  await saveScreenshot(page, 'three-bars.png');
+  assertClean(diag);
 });
 
 test('the first key press moves the contestant', async ({ page }) => {

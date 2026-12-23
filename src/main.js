@@ -605,12 +605,12 @@ game.registerAction('testSetHeroAnim', ({
   heroDemo.startTime = performance.now() / 1000;
   return { action: heroDemo.action, speed: heroDemo.speed, facing: heroDemo.facing, moveX: heroDemo.moveX, moveZ: heroDemo.moveZ };
 });
-game.registerAction('testSpawnDummy', ({ x = 0, z = 0, hp = 6 } = {}) => combat.spawnDummy({ x, z, hp }));
+game.registerAction('testSpawnDummy', ({ x = 0, z = 0, hp = 60 } = {}) => combat.spawnDummy({ x, z, hp }));
 game.registerAction('testClearDummies', () => {
   combat.clearDummies();
   return { targetCount: combat.targets.size };
 });
-game.registerAction('testDamageHero', ({ amount = 1, fromX, fromZ } = {}) => {
+game.registerAction('testDamageHero', ({ amount = 12, fromX, fromZ } = {}) => {
   const { body } = game.local();
   const applied = body.takeDamage(
     Number(amount),

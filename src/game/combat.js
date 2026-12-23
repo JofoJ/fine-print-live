@@ -26,10 +26,10 @@ export class CombatSystem {
     if (shake > 0) this.shake = Math.max(this.shake, shake);
   }
 
-  spawnDummy({ x = 0, z = 0, hp = 6, radius = 0.42 } = {}) {
+  spawnDummy({ x = 0, z = 0, hp = 60, radius = 0.42 } = {}) {
     const px = Number(x);
     const pz = Number(z);
-    const maxHp = Math.max(1, Number(hp) || 6);
+    const maxHp = Math.max(1, Number(hp) || 60);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Dummy position must be finite');
     const id = `dummy-${this.nextTargetId}`;
     this.nextTargetId += 1;

@@ -1,4 +1,7 @@
 import { normalizeMove } from '../core/intent.js';
+import {
+  STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
+} from './stats.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -13,7 +16,7 @@ export const CONTESTANT_MOVE = Object.freeze({
 export const COMBO_STEPS = Object.freeze([
   {
     name: 'slash',
-    damage: 1,
+    damage: 10,
     windup: 0.09,
     active: 0.11,
     recovery: 0.17,
@@ -26,7 +29,7 @@ export const COMBO_STEPS = Object.freeze([
   },
   {
     name: 'backhand',
-    damage: 1,
+    damage: 10,
     windup: 0.08,
     active: 0.11,
     recovery: 0.19,
@@ -39,7 +42,7 @@ export const COMBO_STEPS = Object.freeze([
   },
   {
     name: 'finisher',
-    damage: 2,
+    damage: 20,
     windup: 0.11,
     active: 0.14,
     recovery: 0.28,
@@ -57,7 +60,6 @@ export const DODGE = Object.freeze({
   speed: 7.6,
   iframeStart: 0.03,
   iframeEnd: 0.27,
-  cooldown: 0.55,
   endSpeed: 1.1,
 });
 
@@ -69,7 +71,7 @@ export const HURT = Object.freeze({
 
 export const POTION = Object.freeze({
   duration: 0.45,
-  heal: 2,
+  heal: 30,
   maxPotions: 3,
 });
 
@@ -96,17 +98,18 @@ export class ContestantBody {
     x = 0,
     z = 0,
     facing = 0.22,
-    hp = 4,
-    maxHp = 4,
-    stats = CONTESTANT_MOVE,
+    stats = createStats(),
+    level = 1,
+    tuning = CONTESTANT_MOVE,
   }) {
     this.id = id;
     this.collision = collision;
     this.combat = combat;
     this.events = events;
-    this.stats = { ...stats };
-    this.radius = this.stats.radius;
-    this.maxSpeed = this.stats.maxSpeed;
+    this.side = 'contestant';
+    this.tuning = { ...tuning };
+    this.radius = this.tuning.radius;
+    this.maxSpeed = this.tuning.maxSpeed;
 
     this.x = x;
     this.z = z;
@@ -122,8 +125,10 @@ export class ContestantBody {
     this.lastContacts = 0;
     this.lastDt = 0;
 
-    this.hp = hp;
-    this.maxHp = maxHp;
+    this.stats = { ...stats };
+    this.level = level;
+    this.staminaIdle = 0; // seconds since Stamina was last spent
+    this.refreshBars({ fill: true });
     this.dead = false;
     this.attack = null;
     this.dodge = null;
@@ -168,6 +173,35 @@ export class ContestantBody {
     this.action = this.dead ? 'dead' : 'idle';
     this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
     return this.getInfo();
+  }
+
+  get alive() {
+    return !this.dead;
+  }
+
+  /** Work out the three maximums again, after a change of stats or level. */
+  refreshBars({ fill = false } = {}) {
+    this.maxHp = maxHealth(this.stats, this.level);
+    this.maxMp = maxMp(this.stats, this.level);
+    this.maxStamina = maxStamina(this.stats, this.level);
+    this.hp = fill ? this.maxHp : Math.min(this.hp, this.maxHp);
+    this.mp = fill ? this.maxMp : Math.min(this.mp, this.maxMp);
+    this.stamina = fill ? this.maxStamina : Math.min(this.stamina, this.maxStamina);
+  }
+
+  /** Pay `cost` out of a bar, 'stamina' or 'mp'. False, and nothing paid, when it is short. */
+  spend(bar, cost) {
+    if (bar !== 'stamina' && bar !== 'mp') throw new TypeError(`No such bar to spend: ${bar}`);
+    if (this[bar] < cost) return false;
+    this[bar] -= cost;
+    if (bar === 'stamina') this.staminaIdle = 0;
+    return true;
+  }
+
+  #refillStamina(step) {
+    this.staminaIdle = Math.min(STAMINA.regenDelay, this.staminaIdle + step);
+    if (this.staminaIdle < STAMINA.regenDelay) return;
+    this.stamina = Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step);
   }
 
   isInvulnerable() {
@@ -330,9 +364,9 @@ export class ContestantBody {
     if (intent?.attackPressed) attack.queued = true;
 
     // A dodge may cancel attack recovery, never the active swing.
-    if (intent?.dodgePressed && this.dodgeCooldown <= 0 && attack.time >= activeEnd) {
+    if (intent?.dodgePressed && attack.time >= activeEnd && this.#payForDodge()) {
       const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
-      const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
+      const moving = Math.hypot(move.x, move.z) > this.tuning.minMoveInput;
       this.attack = null;
       this.#startDodge(move, moving);
       return;
@@ -402,6 +436,11 @@ export class ContestantBody {
     }
   }
 
+  /** Whether a dodge can start now; if so, its Stamina is spent. */
+  #payForDodge() {
+    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats));
+  }
+
   #startDodge(move, moving) {
     let dx;
     let dz;
@@ -417,7 +456,7 @@ export class ContestantBody {
     dz /= length;
     this.facing = Math.atan2(dx, dz);
     this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz };
-    this.dodgeCooldown = DODGE.cooldown;
+    this.dodgeCooldown = dodgeCooldown(this.stats);
     this.attack = null;
     this.comboResetTimer = 0;
     this.action = 'dodge';
@@ -525,6 +564,7 @@ export class ContestantBody {
       this.action = 'dead';
       return this.getInfo();
     }
+    this.#refillStamina(step);
 
     if (this.drink) {
       this.#updateDrink(step);
@@ -547,14 +587,14 @@ export class ContestantBody {
     }
 
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
-    const moving = Math.hypot(move.x, move.z) > this.stats.minMoveInput;
+    const moving = Math.hypot(move.x, move.z) > this.tuning.minMoveInput;
 
     // Combat actions take priority over movement.
     if (intent?.restorativePressed && this.potions > 0 && this.hp < this.maxHp) {
       this.#startDrink();
       return this.getInfo();
     }
-    if (intent?.dodgePressed && this.dodgeCooldown <= 0) {
+    if (intent?.dodgePressed && this.#payForDodge()) {
       this.#startDodge(move, moving);
       return this.getInfo();
     }
@@ -573,7 +613,7 @@ export class ContestantBody {
     const deltaVx = targetVx - this.vx;
     const deltaVz = targetVz - this.vz;
     const deltaSpeed = Math.hypot(deltaVx, deltaVz);
-    const rate = moving ? this.stats.acceleration : this.stats.deceleration;
+    const rate = moving ? this.tuning.acceleration : this.tuning.deceleration;
     if (deltaSpeed > 1e-9) {
       const blend = Math.min(1, (rate * step) / deltaSpeed);
       this.vx += deltaVx * blend;
@@ -612,13 +652,13 @@ export class ContestantBody {
       const faceTarget = speed > 0.25
         ? Math.atan2(this.vx, this.vz)
         : Math.atan2(move.x, move.z);
-      this.facing = approachAngle(this.facing, faceTarget, this.stats.turnResponse, step);
+      this.facing = approachAngle(this.facing, faceTarget, this.tuning.turnResponse, step);
       this.facing = Math.atan2(Math.sin(this.facing), Math.cos(this.facing));
     }
 
     if (distance > 1e-5) {
       const previousStep = Math.floor(this.walkPhase / Math.PI);
-      this.walkPhase += distance * ((Math.PI * 2) / this.stats.strideCycle);
+      this.walkPhase += distance * ((Math.PI * 2) / this.tuning.strideCycle);
       const nextStep = Math.floor(this.walkPhase / Math.PI);
       if (nextStep > previousStep) {
         this.footsteps += nextStep - previousStep;
@@ -677,6 +717,12 @@ export class ContestantBody {
       bounds: this.collision.bounds ? { ...this.collision.bounds } : null,
       hp: this.hp,
       maxHp: this.maxHp,
+      mp: this.mp,
+      maxMp: this.maxMp,
+      stamina: this.stamina,
+      maxStamina: this.maxStamina,
+      level: this.level,
+      stats: { ...this.stats },
       dead: this.dead,
       invulnerable: this.isInvulnerable(),
       dodgeCooldown: Number(this.dodgeCooldown.toFixed(4)),

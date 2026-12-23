@@ -4,14 +4,11 @@ import assert from 'node:assert/strict';
 import { ContestantBody } from '../../src/game/contestantBody.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
+import { snapshotSim } from '../../src/game/stateHash.js';
 import { InputController } from '../../src/input/input.js';
+import { local, stepFor } from './helpers.mjs';
 
-function advance(sim, seconds) {
-  const outcome = sim.game.act('advance', { seconds });
-  assert.equal(outcome.ok, true, outcome.error);
-}
-
-/** Leave one rat with 1 hp alone on the floor, with the contestant facing it. */
+/** Leave one rat with 1 Health alone on the floor, with the contestant facing it. */
 function faceLoneRat(sim) {
   const { enemies } = sim.floor.enemies;
   const rat = [...enemies.values()].find(({ kind }) => kind === 'rat');
@@ -65,10 +62,10 @@ test('a kill pays coins and counts', () => {
   faceLoneRat(sim);
   sim.game.act('attack');
   // Look before the coins are old enough to fly to the contestant.
-  advance(sim, 0.2);
+  stepFor(sim, 0.2);
   assert.equal(sim.game.slain, 1);
   assert.equal(sim.pickups.coinCount, 4);
-  advance(sim, 1);
+  stepFor(sim, 1);
   assert.equal(sim.game.gold, 4);
   assert.equal(sim.game.slain, 1);
 });
@@ -78,9 +75,9 @@ test('the stairs end the floor once', () => {
   const cleared = [];
   sim.game.events.on('floorCleared', (payload) => cleared.push(payload));
   standOnStairs(sim);
-  advance(sim, 0.4);
+  stepFor(sim, 0.4);
   assert.equal(sim.game.gameState, 'playing');
-  advance(sim, 2);
+  stepFor(sim, 2);
   assert.equal(sim.game.gameState, 'results');
   assert.deepEqual(cleared, [{ floorSeed: sim.game.floorSeed, gold: 0, slain: 0 }]);
 });
@@ -91,7 +88,7 @@ function finishFloor(seed) {
   standOnStairs(sim);
   sim.game.gold = 7;
   sim.game.slain = 2;
-  advance(sim, 1);
+  stepFor(sim, 1);
   assert.equal(sim.game.gameState, 'results');
   return sim;
 }
@@ -117,7 +114,7 @@ test('an interact press on the results card runs the floor again', () => {
 test('the results card stays up until interact is pressed', () => {
   const sim = finishFloor('stairs');
   sim.game.act('attack');
-  advance(sim, 10);
+  stepFor(sim, 10);
   assert.equal(sim.game.gameState, 'results');
   assert.equal(sim.game.gold, 7);
   assert.equal(sim.game.slain, 2);
@@ -148,14 +145,14 @@ test('E and the pad reach the results card, and nothing else held there carries 
     press('KeyD');
     press('Space');
     press('KeyE', true); // held since before the card came up
-    advance(sim, 0.5);
+    stepFor(sim, 0.5);
     assert.equal(sim.game.gameState, 'results');
 
     if (pressInteract === 'key') press('KeyE');
     else buttons[3].pressed = true;
     sim.game.step();
     assertRestarted(sim);
-    advance(sim, 0.5);
+    stepFor(sim, 0.5);
     const { body } = sim.game.local();
     assert.equal(body.action, 'idle');
     assert.deepEqual({ x: body.x, z: body.z }, sim.floor.layout.start);
@@ -179,7 +176,7 @@ test('a press can be read by every system in the step, and is gone by the next',
 test('a sim with no local contestant still steps', () => {
   const sim = createSim({ seed: 's1' });
   sim.game.localId = 'nobody';
-  advance(sim, 1);
+  stepFor(sim, 1);
   assert.equal(sim.game.tick, 60);
   assert.equal(sim.game.currentRoom, null);
 });
@@ -187,11 +184,11 @@ test('a sim with no local contestant still steps', () => {
 test('gold does not change once the floor is cleared', () => {
   const sim = createSim({ seed: 'stairs' });
   standOnStairs(sim);
-  advance(sim, 1);
+  stepFor(sim, 1);
   assert.equal(sim.game.gameState, 'results');
   const { body } = sim.game.local();
   sim.pickups.spawnCoins(body.x, body.z, 3);
-  advance(sim, 2);
+  stepFor(sim, 2);
   assert.equal(sim.game.gold, 0);
   assert.equal(sim.pickups.coinCount, 3);
 });
@@ -205,18 +202,20 @@ test('death restarts the same floor', () => {
   sim.game.gold = 7;
   sim.game.slain = 2;
   sim.game.local().body.potions = 2;
+  local(sim).body.spend('mp', 20);
+  local(sim).body.spend('stamina', 20);
   killContestant(sim);
   assert.equal(sim.game.gameState, 'deathCard');
   assert.equal(sim.game.deathCard.slain, 2);
 
   sim.game.local().intent.attackPressed = true;
-  advance(sim, 4.1);
+  stepFor(sim, 4.1);
   const { body } = sim.game.local();
   assert.equal(sim.game.gameState, 'playing');
   assert.equal(sim.game.deathCard, null);
   assert.equal(sim.game.floorSeed, seed);
   assert.equal(JSON.stringify(sim.floor.dungeon.rooms), rooms);
-  assert.equal(body.hp, body.maxHp);
+  assert.deepEqual([body.hp, body.mp, body.stamina], [64, 32, 32]);
   assert.equal(body.dead, false);
   assert.equal(body.potions, 0);
   assert.notEqual(body.action, 'attack');
@@ -229,7 +228,7 @@ test('presses are dropped while the floor is not being played', () => {
   const sim = createSim({ seed: 'edges' });
   killContestant(sim);
   const { intent } = sim.game.local();
-  advance(sim, 0.5);
+  stepFor(sim, 0.5);
   intent.attackPressed = true;
   intent.interactPressed = true;
   intent.skillPressed[1] = true;
@@ -250,13 +249,13 @@ test('a key held on the death card does nothing on the restarted floor', () => {
 
   const bootX = body.x;
   press('KeyD');
-  advance(sim, 0.3);
+  stepFor(sim, 0.3);
   assert.ok(body.x > bootX + 0.3, 'the first key press after boot moves the contestant');
 
   killContestant(sim);
   press('KeyD');
   press('Space');
-  advance(sim, 4.2);
+  stepFor(sim, 4.2);
   assert.equal(sim.game.gameState, 'playing');
   assert.equal(body.action, 'idle');
   const { start } = sim.floor.layout;
@@ -268,7 +267,7 @@ test('a dead contestant collects nothing', () => {
   killContestant(sim);
   const { body } = sim.game.local();
   sim.pickups.spawnCoins(body.x, body.z, 3);
-  advance(sim, 2);
+  stepFor(sim, 2);
   assert.equal(sim.game.gameState, 'deathCard');
   assert.equal(sim.game.gold, 0);
   assert.equal(sim.pickups.coinCount, 3);
@@ -301,7 +300,7 @@ test('restarting does not pile up listeners', () => {
   // One kill still counts once.
   faceLoneRat(sim);
   sim.game.act('attack');
-  advance(sim, 0.2);
+  stepFor(sim, 0.2);
   assert.equal(sim.game.slain, 1);
 });
 
@@ -345,7 +344,7 @@ test('the play actions drive the local contestant', () => {
   const sim = createSim({ seed: 'acts', fixture: true });
   const { body, intent } = sim.game.local();
   assert.equal(sim.game.act('move', { x: 1, z: 0 }).ok, true);
-  advance(sim, 0.5);
+  stepFor(sim, 0.5);
   assert.ok(body.x > 0.3);
   sim.game.act('releaseMove');
   assert.equal(intent.moveX, 0);
@@ -357,14 +356,103 @@ test('the play actions drive the local contestant', () => {
   assert.equal(sim.game.act('move', { x: 'left' }).ok, false);
 });
 
+/** Kill a room's monsters where they stand. */
+function killRoom(sim, roomId) {
+  for (const enemy of sim.floor.enemies.enemies.values()) {
+    if (enemy.roomId !== roomId) continue;
+    enemy.hp = 0;
+    enemy.alive = false;
+  }
+}
+
+test('clearing a room pays a quarter of the MP bar, once', () => {
+  const sim = createSim({ seed: 'mp-room' });
+  sim.floor.traps.enabled = false;
+  const { body } = local(sim);
+  const cleared = [];
+  sim.game.events.on('roomCleared', (payload) => cleared.push(payload));
+  const roomId = sim.floor.dungeon.startRoomId;
+  assert.ok(sim.floor.roomsToClear.includes(roomId));
+  assert.ok(snapshotSim(sim).floor.roomsToClear.includes(roomId));
+
+  body.mp = 0;
+  killRoom(sim, roomId);
+  sim.game.step();
+  assert.deepEqual(cleared, [{ roomId }]);
+  assert.equal(body.mp, 8);
+  stepFor(sim, 10);
+  assert.equal(body.dead, false);
+  assert.deepEqual(cleared, [{ roomId }]);
+  assert.equal(body.mp, 8);
+
+  // The next load has the room to clear again.
+  sim.restartFloor();
+  assert.equal(body.mp, 32);
+  assert.ok(sim.floor.roomsToClear.includes(roomId));
+});
+
+test('a room is not clear until the halves of its last slime are dead', () => {
+  const sim = createSim({ seed: 'mp-room' });
+  sim.floor.traps.enabled = false;
+  const { enemies } = sim.floor.enemies;
+  const slime = [...enemies.values()].find(({ kind }) => kind === 'slime');
+  const { roomId } = slime;
+  const cleared = [];
+  sim.game.events.on('roomCleared', (payload) => cleared.push(payload));
+  killRoom(sim, roomId);
+  slime.alive = true;
+  slime.hp = 1;
+  // Killed after the monsters' turn, as a trap does it: the halves are not out yet.
+  const stop = sim.game.addSystem(() => {
+    stop();
+    sim.combat.applySwing({
+      x: slime.x, z: slime.z, facing: 0, range: 0.1, arcHalf: Math.PI, damage: 12, knockback: 0,
+      canHit: (target) => target === slime,
+    });
+  });
+  sim.game.step();
+  assert.equal(slime.alive, false);
+  stepFor(sim, 0.1);
+  assert.deepEqual(cleared, []);
+  killRoom(sim, roomId);
+  sim.game.step();
+  assert.deepEqual(cleared, [{ roomId }]);
+});
+
+test('a dead contestant gains nothing from a cleared room', () => {
+  const sim = createSim({ seed: 'mp-room' });
+  const { collision, combat, game } = sim;
+  const { x, z } = sim.floor.layout.start;
+  const body = new ContestantBody({ id: 'c2', collision, combat, events: game.events, x, z });
+  game.addContestant(createContestant({ id: 'c2', body }));
+  body.dead = true;
+  body.mp = 0;
+  local(sim).body.mp = 30;
+  killRoom(sim, sim.floor.dungeon.startRoomId);
+  game.step();
+  assert.equal(body.mp, 0);
+  assert.equal(local(sim).body.mp, 32);
+});
+
+test('the bot finishes a floor', () => {
+  const sim = createSim({ seed: 'det-a', ai: true });
+  let deaths = 0;
+  let finished = false;
+  sim.game.events.on('contestantDied', () => { deaths += 1; });
+  sim.game.events.on('floorCleared', () => { finished = true; });
+  for (let i = 0; i < 180 && !finished; i += 1) stepFor(sim, 1);
+  assert.equal(finished, true);
+  assert.equal(deaths, 0);
+});
+
 test('the bot plays only when asked', () => {
   const quiet = createSim({ seed: 'bot' });
-  advance(quiet, 1);
+  stepFor(quiet, 1);
   assert.equal(quiet.game.mode, 'player');
   assert.equal(quiet.game.goal, 'idle');
 
   const sim = createSim({ seed: 'bot', ai: true });
-  advance(sim, 1);
+  stepFor(sim, 1);
   assert.equal(sim.game.mode, 'attract');
   assert.notEqual(sim.game.goal, 'idle');
 });
@@ -374,7 +462,7 @@ test('the fixture room has no monsters', () => {
   assert.equal(sim.floor.fixture, true);
   assert.equal(sim.floor.dungeon, null);
   assert.equal(sim.floor.enemies.enemies.size, 0);
-  advance(sim, 1);
+  stepFor(sim, 1);
   sim.restartFloor();
   assert.equal(sim.floor.fixture, true);
 });

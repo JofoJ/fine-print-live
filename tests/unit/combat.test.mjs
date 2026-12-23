@@ -116,7 +116,7 @@ test('CombatSystem: arc hits, damage, knockback, hit-pause, flash, kill, and eve
 
 test('ContestantBody: three-hit combo chains, damages a dummy, and pauses on hit', () => {
   const harness = makeHarness();
-  const dummy = harness.combat.spawnDummy({ x: 0, z: 1.05, hp: 4 });
+  const dummy = harness.combat.spawnDummy({ x: 0, z: 1.05, hp: 40 });
   const hits = [];
   const kills = [];
   harness.events.on('hit', (hit) => hits.push(hit));
@@ -140,7 +140,7 @@ test('ContestantBody: three-hit combo chains, damages a dummy, and pauses on hit
   assert.equal(hits.length, 1);
   assert.equal(hits[0].comboStep, 0);
   assert.equal(hits[0].damage, COMBO_STEPS[0].damage);
-  assert.equal(harness.combat.targets.get(dummy.id).hp, 3);
+  assert.equal(harness.combat.targets.get(dummy.id).hp, 30);
 
   // Let the swing finish; the combo window stays open for a short beat.
   for (let i = 0; i < 60 && harness.body.attack; i += 1) stepHarness(harness, {}, 1);
@@ -161,12 +161,12 @@ test('ContestantBody: three-hit combo chains, damages a dummy, and pauses on hit
   assert.equal(harness.body.attack.step, 2);
   assert.equal(harness.body.pose.attackIndex, 2);
 
-  // Heavy finisher deals 2, kills the 4 HP dummy, and emits kill.
+  // Heavy finisher deals 20, kills the 40 Health dummy, and emits kill.
   for (let i = 0; i < 120 && kills.length === 0; i += 1) stepHarness(harness, {}, 1);
   assert.equal(hits.length, 3);
   assert.equal(hits[2].comboStep, 2);
   assert.equal(hits[2].heavy, true);
-  assert.equal(hits[2].damage, 2);
+  assert.equal(hits[2].damage, 20);
   assert.equal(hits[2].killed, true);
   assert.equal(kills.length, 1);
   assert.equal(kills[0].by, 'contestant');
@@ -192,12 +192,12 @@ test('ContestantBody: dodge rolls with i-frames, a cooldown, and ends in a short
     body.update(dt, i * dt, { moveX: 1, moveZ: 0 });
     if (body.isInvulnerable()) {
       sawInvulnerable = true;
-      blockedDamage = body.takeDamage(1, body.x - 1, body.z) === false;
+      blockedDamage = body.takeDamage(16, body.x - 1, body.z) === false;
     }
   }
   assert.equal(sawInvulnerable, true);
   assert.equal(blockedDamage, true);
-  assert.equal(body.hp, 4);
+  assert.equal(body.hp, 64);
   assert.ok(body.x > 0.6, `dodge did not travel: ${body.x}`);
 
   for (let i = 0; i < 16; i += 1) body.update(dt, 0.2 + i * dt, {});
@@ -228,9 +228,9 @@ test('ContestantBody: damage flinches, knocks back, grants invulnerability, and 
   // Attack first; being hit cancels the attack.
   stepHarness(harness, { attackPressed: true }, 1);
   assert.ok(body.attack);
-  const applied = body.takeDamage(1, -1, 0);
+  const applied = body.takeDamage(16, -1, 0);
   assert.equal(applied, true);
-  assert.equal(body.hp, 3);
+  assert.equal(body.hp, 48);
   assert.equal(body.attack, null);
   assert.equal(body.action, 'flinch');
   assert.equal(body.isInvulnerable(), true);
@@ -240,8 +240,8 @@ test('ContestantBody: damage flinches, knocks back, grants invulnerability, and 
   assert.equal(hits[0].id, 'c1');
 
   // Subsequent hits during invulnerability are ignored.
-  assert.equal(body.takeDamage(1, -1, 0), false);
-  assert.equal(body.hp, 3);
+  assert.equal(body.takeDamage(16, -1, 0), false);
+  assert.equal(body.hp, 48);
 
   // Flinch animates once the short hit-pause clears, then returns to idle.
   stepHarness(harness, {}, 5);
@@ -251,17 +251,17 @@ test('ContestantBody: damage flinches, knocks back, grants invulnerability, and 
   assert.equal(body.action, 'idle');
 
   // Three more damage events (spaced past invulnerability) kill the contestant.
-  body.takeDamage(1, -1, 0);
+  body.takeDamage(16, -1, 0);
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  body.takeDamage(1, -1, 0);
+  body.takeDamage(16, -1, 0);
   for (let i = 0; i < 60; i += 1) stepHarness(harness, {}, 1);
-  const lethal = body.takeDamage(1, -1, 0);
+  const lethal = body.takeDamage(16, -1, 0);
   assert.equal(lethal, true);
   assert.equal(body.hp, 0);
   assert.equal(body.dead, true);
   assert.equal(body.action, 'dead');
   assert.deepEqual(deaths.map(({ id }) => id), ['c1']);
-  assert.equal(body.takeDamage(1, -1, 0), false);
+  assert.equal(body.takeDamage(16, -1, 0), false);
 });
 
 test('ContestantBody: torch sweep fires once per swing and dodge, with radius scaling by torch tier', () => {

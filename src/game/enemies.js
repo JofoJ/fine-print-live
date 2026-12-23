@@ -10,7 +10,7 @@ const TAU = Math.PI * 2;
 export const SKELETON_CONFIG = Object.freeze({
   kind: 'skeleton',
   radius: 0.42,
-  hp: 3,
+  hp: 30,
   speed: 1.65,
   turnRate: 4.0,
   attackRange: 1.25,
@@ -18,7 +18,7 @@ export const SKELETON_CONFIG = Object.freeze({
   windup: 0.55,
   swing: 0.16,
   recover: 0.55,
-  damage: 1,
+  damage: 12,
   attackCooldown: 0.55,
   detectionRadius: 6.8,
   guardArcHalf: Math.PI * 0.6,
@@ -28,7 +28,7 @@ export const SKELETON_CONFIG = Object.freeze({
 export const RAT_CONFIG = Object.freeze({
   kind: 'rat',
   radius: 0.27,
-  hp: 1,
+  hp: 10,
   speed: 3.4,
   turnRate: 9.0,
   attackRange: 0.92,
@@ -36,7 +36,7 @@ export const RAT_CONFIG = Object.freeze({
   windup: 0.28,
   swing: 0.16,
   recover: 0.1,
-  damage: 1,
+  damage: 12,
   attackCooldown: 0.55,
   detectionRadius: 7.5,
   orbitSpeed: 2.5,
@@ -51,7 +51,7 @@ export const SLIME_CONFIG = Object.freeze({
   kind: 'slime',
   big: {
     radius: 0.4,
-    hp: 3,
+    hp: 30,
     speed: 1.2,
     hopSpeed: 3.2,
     hopDuration: 0.35,
@@ -62,13 +62,13 @@ export const SLIME_CONFIG = Object.freeze({
     windup: 0.45,
     swing: 0.14,
     recover: 0.55,
-    damage: 1,
+    damage: 12,
     attackCooldown: 0.65,
     detectionRadius: 6.4,
   },
   small: {
     radius: 0.25,
-    hp: 1,
+    hp: 10,
     speed: 1.5,
     hopSpeed: 3.8,
     hopDuration: 0.28,
@@ -79,7 +79,7 @@ export const SLIME_CONFIG = Object.freeze({
     windup: 0.34,
     swing: 0.12,
     recover: 0.42,
-    damage: 1,
+    damage: 12,
     attackCooldown: 0.6,
     detectionRadius: 6.4,
   },
@@ -89,7 +89,7 @@ export const BOSS_CONFIGS = Object.freeze({
   'bone-colossus': {
     name: 'Bone Colossus',
     radius: 0.78,
-    hp: 16,
+    hp: 160,
     speed: 1.25,
     turnRate: 2.6,
     detectionRadius: 12,
@@ -97,15 +97,15 @@ export const BOSS_CONFIGS = Object.freeze({
     scale: 1.5,
     color: 0xffa04a,
     attacks: [
-      { name: 'slam', type: 'radial', range: 2.5, windup: 0.85, swing: 0.3, recover: 0.75, damage: 2, cooldown: 1.0 },
-      { name: 'cleave', type: 'cone', range: 3.1, arcHalf: Math.PI * 0.34, windup: 0.7, swing: 0.28, recover: 0.7, damage: 2, cooldown: 1.0 },
-      { name: 'quake', type: 'radial', range: 3.3, windup: 1.0, swing: 0.32, recover: 0.9, damage: 1, cooldown: 1.2 },
+      { name: 'slam', type: 'radial', range: 2.5, windup: 0.85, swing: 0.3, recover: 0.75, damage: 24, cooldown: 1.0 },
+      { name: 'cleave', type: 'cone', range: 3.1, arcHalf: Math.PI * 0.34, windup: 0.7, swing: 0.28, recover: 0.7, damage: 24, cooldown: 1.0 },
+      { name: 'quake', type: 'radial', range: 3.3, windup: 1.0, swing: 0.32, recover: 0.9, damage: 12, cooldown: 1.2 },
     ],
   },
   'flood-warden': {
     name: 'Flood Warden',
     radius: 0.72,
-    hp: 20,
+    hp: 200,
     speed: 1.35,
     turnRate: 2.8,
     detectionRadius: 12,
@@ -113,15 +113,15 @@ export const BOSS_CONFIGS = Object.freeze({
     scale: 1.45,
     color: 0x5fb7ff,
     attacks: [
-      { name: 'thrust', type: 'cone', range: 3.7, arcHalf: Math.PI * 0.14, windup: 0.65, swing: 0.24, recover: 0.65, damage: 2, cooldown: 0.9 },
-      { name: 'whirl', type: 'radial', range: 2.6, windup: 0.8, swing: 0.34, recover: 0.8, damage: 2, cooldown: 1.05 },
-      { name: 'tide-slam', type: 'radial', range: 2.3, windup: 0.75, swing: 0.28, recover: 0.75, damage: 1, cooldown: 1.0, summon: 'slime' },
+      { name: 'thrust', type: 'cone', range: 3.7, arcHalf: Math.PI * 0.14, windup: 0.65, swing: 0.24, recover: 0.65, damage: 24, cooldown: 0.9 },
+      { name: 'whirl', type: 'radial', range: 2.6, windup: 0.8, swing: 0.34, recover: 0.8, damage: 24, cooldown: 1.05 },
+      { name: 'tide-slam', type: 'radial', range: 2.3, windup: 0.75, swing: 0.28, recover: 0.75, damage: 12, cooldown: 1.0, summon: 'slime' },
     ],
   },
   'forge-tyrant': {
     name: 'Forge Tyrant',
     radius: 0.82,
-    hp: 24,
+    hp: 240,
     speed: 1.15,
     turnRate: 2.2,
     detectionRadius: 12,
@@ -129,9 +129,9 @@ export const BOSS_CONFIGS = Object.freeze({
     scale: 1.6,
     color: 0xff7a2a,
     attacks: [
-      { name: 'hammer', type: 'radial', range: 2.4, windup: 0.85, swing: 0.3, recover: 0.8, damage: 2, cooldown: 1.05 },
-      { name: 'charge', type: 'charge', range: 4.2, arcHalf: Math.PI * 0.22, windup: 0.65, swing: 0.4, recover: 0.85, damage: 2, cooldown: 1.15, lunge: 2.8 },
-      { name: 'ember-fan', type: 'cone', range: 3.2, arcHalf: Math.PI * 0.36, windup: 0.75, swing: 0.26, recover: 0.75, damage: 1, cooldown: 1.0 },
+      { name: 'hammer', type: 'radial', range: 2.4, windup: 0.85, swing: 0.3, recover: 0.8, damage: 24, cooldown: 1.05 },
+      { name: 'charge', type: 'charge', range: 4.2, arcHalf: Math.PI * 0.22, windup: 0.65, swing: 0.4, recover: 0.85, damage: 24, cooldown: 1.15, lunge: 2.8 },
+      { name: 'ember-fan', type: 'cone', range: 3.2, arcHalf: Math.PI * 0.36, windup: 0.75, swing: 0.26, recover: 0.75, damage: 12, cooldown: 1.0 },
     ],
   },
 });
@@ -359,7 +359,7 @@ export class EnemySystem {
         const guardian = this.enemies.get(guardInfo.id);
         if (guardian) {
           guardian.keyGuardian = true;
-          guardian.maxHp += 2;
+          guardian.maxHp += 20;
           guardian.hp = guardian.maxHp;
         }
       }
@@ -408,7 +408,7 @@ export class EnemySystem {
           x: target.x + perpX * side * 0.44,
           z: target.z + perpZ * side * 0.44,
           size: 'small',
-          hp: 1,
+          hp: 10,
           roomId: target.roomId,
           packId: target.packId,
           attackCooldown: this.rng.float(0.35, 0.7),
@@ -1073,7 +1073,7 @@ export class EnemySystem {
                   x: sx,
                   z: sz,
                   size: 'small',
-                  hp: 1,
+                  hp: 10,
                   roomId: enemy.roomId,
                   attackCooldown: this.rng.float(0.5, 0.9),
                 },

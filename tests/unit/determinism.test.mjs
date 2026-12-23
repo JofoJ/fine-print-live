@@ -83,6 +83,7 @@ test('the hash is 8 hex characters and notices the state no system owns', () => 
   const [chestId] = floor.chestCells.keys();
   const changes = {
     'time on the stairs': () => { floor.stairsHold += 0.1; },
+    'a room to clear': () => { floor.roomsToClear.pop(); },
     'cells a chest frees': () => { floor.chestCells.delete(chestId); },
     'a nav cell': () => { floor.navGrid.setBlocked(0, 0, !floor.navGrid.isBlocked(0, 0)); },
     'a trap on the nav grid': () => { floor.navGrid.setHazard(1, 1, 5); },

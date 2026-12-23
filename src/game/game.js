@@ -43,6 +43,7 @@ export class Game {
     this.audioEnabled = false;
     this.hasKey = false;
     this.hitPause = 0;
+    this.sandbox = false; // a room to practise in, where MP refills
     this.telemetryProvider = null;
 
     this.#registerCoreActions();
@@ -139,6 +140,12 @@ export class Game {
         action: body.action,
         hp: body.hp,
         maxHp: body.maxHp,
+        mp: body.mp,
+        maxMp: body.maxMp,
+        stamina: body.stamina,
+        maxStamina: body.maxStamina,
+        level: body.level,
+        stats: { ...body.stats },
         potions: body.potions,
         dead: body.dead,
       })),
@@ -182,7 +189,8 @@ export class Game {
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      contestants: contestants.map(({ id, intent, body }) => ({ id, intent, body: body.snapshot() })),
+      // The body's snapshot has the stats: they are the same object.
+      contestants: contestants.map(({ body, stats, ...entry }) => ({ ...entry, body: body.snapshot() })),
     });
   }
 

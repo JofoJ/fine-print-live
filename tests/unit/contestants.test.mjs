@@ -104,7 +104,8 @@ test('state lists every contestant as plain data', () => {
   assert.deepEqual(state.contestants.map((entry) => entry.id), ['c1', 'c2']);
   assert.deepEqual(state.contestants[1], {
     id: 'c2', x: 3, z: 0, vx: 0, vz: 0, facing: 0.22, action: 'idle',
-    hp: 4, maxHp: 4, potions: 2, dead: false,
+    hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
+    stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
   });
   assert.equal('hero' in state, false);
 });
@@ -175,7 +176,7 @@ test('a trap hurts every contestant standing on it and no one else', () => {
   const traps = makeTraps(room, [{ type: 'spikes', x: 0, z: 0 }]);
   traps.triggerTrap(traps.traps[0]);
   assert.deepEqual(hurt, ['c1', 'c2']);
-  assert.deepEqual(room.contestants.map(({ body }) => body.hp), [3, 3, 4]);
+  assert.deepEqual(room.contestants.map(({ body }) => body.hp), [52, 52, 64]);
 });
 
 test('a potion goes to the contestant that picked it up, and gold is shared', () => {

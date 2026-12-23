@@ -5,6 +5,7 @@
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { COMBO_STEPS } from './contestantBody.js';
+import { dodgeCost } from './stats.js';
 
 export const AI_CONFIG = Object.freeze({
   watchdogSeconds: 6,
@@ -392,7 +393,7 @@ export class AIController {
 
     // Low health: retreat from the nearest threat, then drink when safe.
     const potions = body.potions;
-    if (!body.drink && body.hp <= Math.max(1, body.maxHp - 1) && potions > 0
+    if (!body.drink && body.hp <= body.maxHp * 0.75 && potions > 0
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.potionSafeDistance;
       return {
@@ -707,6 +708,7 @@ export class AIController {
 
   #canDodge(body) {
     if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
+    if (body.stamina < dodgeCost(body.stats)) return false;
     if (body.dead || body.action === 'dodge' || body.action === 'drink' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {
@@ -1142,7 +1144,7 @@ export class AIController {
     // so the showcase includes damage, retreat, and potion use before turning
     // fully evasive.
     const showcaseTakeHit = game.beats?.damage === undefined
-      && body.hp > Math.max(1, body.maxHp - 2)
+      && body.hp > body.maxHp * 0.5
       && body.potions > 0;
     if (enemies.length > 0) {
       const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
