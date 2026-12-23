@@ -1,0 +1,306 @@
+# Fine Print: theme guide
+
+The one place to check before naming or writing anything a player will see.
+It gathers the theme rulings that were spread across the specs. Read it before
+you name a skill, item, monster, race, screen, resource or rank, and before
+you write a line for Clause.
+
+**Keeping it current.** This is a living document. When a session makes a
+theme decision or is given one, it adds it here in the same change: a new
+naming rule, a name for a new system or resource, a ruling on a borderline
+name, a new floor's theme, a term the show now uses. Put the rule in the
+section it belongs to and add a dated line to the decision log at the bottom.
+Say whose call it was: Jake's decisions are binding, and a proposal stays a
+proposal until he confirms it.
+
+If this guide and a spec disagree, Jake's most recent word wins. Fix whichever
+is out of date.
+
+## The rule
+
+**The universe is fantasy and sci-fi. The office is only what Floor 1 looks
+like.** (Jake's decision, 2026-12-22.)
+
+The show, its audience, its catalog and what contestants can do belong to a
+world of magic and advanced tech. That is the default for anything new. An
+office joke needs a reason to be there, and the only standing reason is that
+the thing lives on Floor 1.
+
+## Does it stay on a floor, or leave it?
+
+That question settles the theme of almost everything.
+
+| The thing | Theme | Examples |
+|---|---|---|
+| Stays on a floor: maps, rooms, signs, monsters and their skills, a monster's own drops, NPCs, minor quests, bosses, loose objects | That floor's theme | An intern drops a bagel. The Regional Manager is Floor 1's boss. |
+| A companion | The floor it is recruited on, and it keeps that when it travels | Gary is a printer and casts like one on every floor. |
+| Travels with the contestant: skills, items, trinkets, gear, traps and anything else placed on the map, races, perks, knacks, statuses | Fantasy and sci-fi | Budget Fireball, Pocket Force Field, Warding Chalk |
+| Supplied by the show: Supply Crates, Parcels, shops, the "show issue" drop any monster can give | The show's catalog: fantasy, sci-fi and sponsor merchandise | Potion of Adequacy, Stim Injector, Fan Mail |
+| Systems, screens, menus, resources, ranks, grades | Named for a magic-and-tech game show, in Clause's contract voice | Rank 3, Liability. The major quest Entire Agreement. |
+
+**The check for any new name:** would it still make sense on Floor 4, in the
+library? If it only makes sense in an office, it belongs to Floor 1 or it
+needs another name.
+
+## The show's frame
+
+The frame is the contract, not the office. It is the same on every floor.
+
+- **The premise.** You clicked "I agree." Clause 9,412 of the terms enrolled
+  you as a contestant on *Fine Print*, a dungeon-crawl show streamed to an
+  audience of bored entities.
+- **Clause** is the show's contract-compliance AI and its narrator. It
+  describes what you do in passive-aggressive legalese and holds you to terms
+  you never read.
+- **What travels:** terms, clauses, liability, waivers, sponsors, the
+  audience, Parcels, Views.
+- **What does not:** meetings, memos, managers and stationery. Those are
+  Floor 1's. The contract frame is not a licence for workplace jokes.
+
+## The floors
+
+| Floor | Name | Looks like | Its monsters and boss |
+|---|---|---|---|
+| 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
+| 2 | The Food Court | A rotting mega-mall where the mascots went feral | Boss: the Combo Meal, a mascot amalgam. |
+| 3 | The Fairgrounds | A county fair stuck at midnight | Boss: the Ringmaster. Holds the Career Fair. |
+| 4 | The Archive | An infinite library whose shelves rearrange | Boss: the Head Librarian. |
+
+A floor's theme is used on that floor only. It does not leak into what the
+contestant carries or into the show's own screens.
+
+## Voice
+
+- **Sarcastic, legalistic, PG-13.** The sarcasm is constant; only its subject
+  changed when the universe did.
+- **Jokes come from the premise:** the contract, an audience that wants you
+  humiliated, sponsors, and fantasy and sci-fi done on a budget and described
+  in legalese. Humor that is only randomness is an anti-goal.
+- **How a name is made funny:** a deadpan qualifier, a bad bargain, or
+  understatement. "Budget Fireball", "Petrify, Briefly", "Small Supernova",
+  "Resurrection, Probably", "Panacea, Store Brand", "Explosive Rune,
+  Misspelled".
+- **About half the names are jokes.** A plain name beats a forced one. A menu
+  of straight-faced spell names is wrong, and so is a menu where every entry
+  strains.
+- **Clause's lines** are one short line of original text. The description is
+  where the job, the contract and the audience turn up, so the name can be a
+  clean spell or gadget. Example: Lacerate, "Itemized on the invoice as a
+  trim."
+- **The pattern in Clause's item text:** state the thing flatly, then turn it
+  on the contestant or the warranty. "Holds anything that steps on it. The
+  show notes that you have feet."
+
+## Naming rules
+
+- **22 characters at most** for a skill or item name. That is the width of
+  the battle menu.
+- **The name still says what it does.** Fire sounds like fire, a heal sounds
+  like a heal.
+- **Mostly magic,** with tech where the class's school is tech (see below).
+- **"Emotional" damage** is named as mind, dread, curse or psychic effects.
+- **No two skills share a name** anywhere in the game.
+- **Not always office related is not the same as never.** A name that is
+  already funny and is not an office object may stay: Walk It Off, Make a
+  Scene, Loophole. In a class tree, at most two of the eight skills may be
+  names like these.
+- **Every new item belongs to one of three families,** used for its name and
+  joke and nothing else:
+  - **fantasy:** potions, scrolls, bottled weather
+  - **sci-fi:** gadgets, canisters, grenades
+  - **sponsor:** merchandise and mail from the audience
+
+## Original work only
+
+Fine Print borrows genre mechanics and nothing else. No name, character,
+creature, floor concept or line of text comes from an existing book, show or
+game. Plain genre words are fine (Firebolt, Mend, Rend). A name that is one
+property's signature is not, and neither is a lightly reworded one.
+
+## The show's words
+
+Terms already in use. Reuse them; do not coin a second word for the same
+thing.
+
+| Term | Means |
+|---|---|
+| Contestant | A player's character |
+| Clause | The narrator, a contract-compliance AI |
+| Views | The audience counter on each character |
+| Parcel | A loot box from the show's fulfillment department |
+| Parcel tiers | Crumpled, Standard, Priority, Express, Certified, Notarized |
+| Sponsor Parcel | A Parcel sent at a Views milestone |
+| Supply Crate | A chest on the map, stocked by the show |
+| Show issue | A small extra drop any monster can give, paid by the show for the kill |
+| Rated room, rank | An optional boss room. Ranks 1 to 5: Nuisance, Hazard, Liability, Gross Negligence, Force Majeure |
+| Major quest | A quest the show issues about a whole floor: Substantial Performance, Entire Agreement, Viewer's Choice, Without Limitation |
+| Career Fair | Where a contestant signs for a class on Floor 3 |
+
+The rank names and the major quest names are Claude's proposals. They are in
+use and Jake has not objected, but he has not ruled on them either.
+
+## Each class's school
+
+13 of the 25 classes are fantasy or sci-fi classes and 12 are still jobs
+(Jake, 2026-12-22; class retheme design). The five categories are Vanguard,
+Arsenal, Cabal, Sanctum and Limelight. What a class casts is a school of
+magic or tech, and its eight skills are named inside its school. This is what
+keeps two classes from reading alike. A new class is fantasy or sci-fi.
+
+Ids kept the old names: `barber` is the Duelist, `trades` is Arsenal.
+
+**Vanguard**
+
+- Bouncer: stone and wards, a guardian (magic)
+- Hardlight Sentinel: hard-light barriers and force fields (tech)
+- Mech Pilot: gravity and a powered exo-rig (tech)
+- Phase Runner: blink and phase, short teleports and phase blades (tech)
+- Repo Agent: shadow, stealth and theft (magic)
+
+**Arsenal**
+
+- Line Cook: flame-blade, a spellsword (magic)
+- Duelist: blood and blades (magic)
+- Electrician: storm and plasma (tech)
+- Plaguebringer: plague and venom (magic)
+- Pyromancer: pyromancy, explosions (magic)
+
+**Cabal**
+
+- Notary: runes, seals and curses, binding magic (magic)
+- Oracle: divination, marks and true sight (magic)
+- Day Trader: fortune and chaos, luck and coin alchemy (magic)
+- Void Assassin: void, an assassin's marks and strikes (magic)
+- Temp: cantrips, a small version of every school (magic)
+
+**Sanctum**
+
+- Cleric: restoration, light and mending (magic)
+- Tidecaller: tide, water magic (magic)
+- Pharmacist: alchemy and stims (tech)
+- Psion: psionics, the mind and the soul siphon (magic)
+- Dog Walker: beast bond, a beastmaster (magic)
+
+**Limelight**
+
+- War Bard: sonics (tech)
+- Influencer: glamour, light and enchantment (magic)
+- Auctioneer: words of power and echoes (magic)
+- Stunt Double: blood magic, a berserker (magic)
+- Illusionist: trickery, illusions and mirror images (magic)
+
+## The races
+
+Every race is one of three things (Jake, 2026-12-23; race retheme design):
+
+- **A fantasy creature with a deadpan problem:** Gargoyle, Mothfolk, Bog
+  Goblin, Ratfolk, Closet Skeleton, Potted Dryad, Slushie Elemental,
+  Homunculus, Changeling, Sylph, Scarecrow, Jackalope, Bookwyrm, Overdue
+  Ghost, Possumfolk, Cloak of Ravens.
+- **A sci-fi being:** Automaton, Supply Drone, Aquanaut, Hologram, Nanite
+  Swarm.
+- **A joke about the contract or the audience,** which travels: Human,
+  Foldling, Redacted, Viewer.
+
+A race is not a floor's fixture: no mall mannequin, fair prize or parking-lot
+animal. The twist does the joking ("in a pot, by a window"; "about one breath
+of it"), so the noun can be a plain genre word. A race's picture matches its
+name. A perk or knack is named for what the race is now.
+
+Ids kept the old names: `mallrat` is the Ratfolk, `vendling` the Supply
+Drone, `balloon_animal` the Sylph.
+
+## Before and after
+
+How the rule changed real names, as a guide to the register.
+
+| Was (office) | Became |
+|---|---|
+| Stapler Strike | Pointy End |
+| Strongly Worded Letter | Strongly Worded Curse |
+| Hot Coffee | Budget Fireball |
+| Frayed Extension Cord | Secondhand Lightning |
+| Expired Yogurt | Expired Potion |
+| CPR, Probably | Resurrection, Probably |
+| Filing Cabinet | Summon Anvil |
+| Fire Drill | Uncontrolled Burn |
+| Pep Talk | Off-Key Battle Hymn |
+| Wet Floor | Localized Weather |
+| Power Walk | Phase Step |
+
+## Names that predate the rule
+
+These stay as they are unless Jake says otherwise. **They are not precedent.**
+New work does not copy their register.
+
+- The 12 classes that are still jobs (Bouncer, Notary, Temp and the rest)
+- The Career Fair and its screens
+- The Manifest, the Short List, the locker, the mail slot
+- Training videos (the items stay "Training Video: <skill>")
+- Flail, the free basic attack
+- Gear skills that belong to an item, such as Mop Slap and The Last Word
+
+## Open questions for Jake
+
+- **The Career Fair's screens.** "Human Resources: Species
+  Reclassification", "Positions Available" and Clause's "Occupation:" are
+  office wording on Floor 3. They predate the rule and stay until Jake says
+  otherwise.
+
+Settled: races grouped by floor. Jake had 12 races renamed on 2026-12-23;
+see "The races".
+
+## Decision log
+
+Newest last. One line each: the date, the ruling, whose call it was, and
+where the detail lives.
+
+- 2026-12-21. The game is original; nothing is taken from any existing work.
+  Jake. Main design, "Intent".
+- 2026-12-21. The 25 classes are jobs in five departments. Jake. Classes
+  design.
+- 2026-12-22. The universe is fantasy and sci-fi; the office is only Floor 1.
+  Jake. Main design, "Theme".
+- 2026-12-22. Skills are spells and tech, and the sarcastic names are kept.
+  Jake, the second half being his tweak. Skill theme design.
+- 2026-12-22. A monster's own drops are themed to its floor; everything the
+  show supplies comes from its catalog of fantasy, sci-fi and sponsor goods.
+  Designer's call, replacing "gear stays themed to its floor". Items and
+  trinkets design.
+- 2026-12-22. Traps and other placed items come from the show's catalog,
+  none of them office supplies. Placeables design.
+- 2026-12-22. Rank names are the show's liability ratings. Claude's proposal.
+  Boss ranks design.
+- 2026-12-22. Major quest names are contract terms; a quest that lives on a
+  floor is themed to that floor. Claude's proposal for the names. Quests
+  design.
+- 2026-12-22. This guide was made the central theme reference, to be added
+  to as decisions are made. Jake.
+- 2026-12-22. 13 of the 25 classes are fantasy or sci-fi classes and the
+  five categories are Vanguard, Arsenal, Cabal, Sanctum and Limelight. Jake
+  approved the roster and asked for the categories; the category names are
+  Claude's. Class retheme design.
+- 2026-12-23. 12 races are renamed for fantasy and sci-fi and seven are
+  redrawn; a race is a genre creature, a sci-fi being, or a joke about the
+  contract. Jake approved the roster; the ability names and the writing are
+  Claude's. Race retheme design.
+- 2026-12-23. The side panels coin no names: they use "Clause", the screens'
+  existing names and "Leave". Each thing Clause has said is marked with a
+  section sign in his record, as the handbook numbers its sections. Jake
+  asked for the panels; the section mark is Claude's. Side panels design.
+
+## Sources
+
+- `docs/superpowers/specs/2026-12-21-fine-print-rpg-design.md`: "Premise",
+  "Theme", "Anti-goals", "The four floors"
+- `docs/superpowers/specs/2026-12-21-fine-print-skill-theme-design.md`:
+  naming rules, the general pool, the schools
+- `docs/superpowers/specs/2026-12-22-fine-print-items-and-trinkets-design.md`:
+  "Where things come from", the item families
+- `docs/superpowers/specs/2026-12-21-fine-print-placeables-design.md`: "The
+  first items"
+- `docs/superpowers/specs/2026-12-22-fine-print-boss-ranks-design.md` and
+  `2026-12-22-fine-print-quests-design.md`: the show's own names
+- `docs/superpowers/specs/2026-12-21-fine-print-races-design.md`: the races
+- `docs/superpowers/specs/2026-12-22-fine-print-class-retheme-design.md` and
+  `2026-12-23-fine-print-race-retheme-design.md`: the class and race names
