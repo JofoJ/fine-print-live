@@ -92,7 +92,7 @@ export class CombatSystem {
   applyStatus(target, id, seconds, options) {
     const wasBurning = hasStatus(target, 'burning');
     if (!applyStatus(target, id, seconds, options)) return false;
-    this.events?.emit('statusApplied', { targetId: target.id, id, seconds });
+    this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
     return true;
   }
@@ -190,7 +190,9 @@ export class CombatSystem {
 
     const dealt = Math.max(1, Math.round(amount * dealtFactor(source) * typeFactor(target, type)));
     result.absorbed = this.#absorb(target, dealt);
-    result.damage = guard?.lethal ? Math.max(target.hp, dealt - result.absorbed) : dealt - result.absorbed;
+    // Only the Health that comes off. A lethal guard takes it all, once anything gets past the shield.
+    const past = dealt - result.absorbed;
+    result.damage = guard?.lethal && past > 0 ? target.hp : Math.min(past, target.hp);
     if (!dot) this.triggerPauseAndShake(hitPause, shake);
 
     if (isContestant) {

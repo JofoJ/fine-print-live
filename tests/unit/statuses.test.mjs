@@ -392,3 +392,33 @@ test('a snapshot holds the statuses of every combatant', () => {
   assert.deepEqual(snap.floor.enemies.enemies[0].statuses, sim.combat.byId(id).statuses);
   assert.equal(Object.keys(me.statuses).length, STATUS_IDS.length - 1, 'Soaked put Burning out');
 });
+
+test('a hit reports only the Health it took off', () => {
+  const { sim, me } = setup();
+  const frail = sim.combat.byId(sim.combat.spawnDummy({ x: 2, z: 0, hp: 5 }).id);
+  const seen = record(sim, 'hit', 'contestantHit');
+  assert.equal(sim.combat.hurt(frail, { amount: 99, type: 'blunt', source: me, x: 0, z: 0 }).damage, 5);
+  me.hp = 3;
+  assert.equal(sim.combat.hurt(me, { amount: 99, type: 'blunt', x: 0, z: 1 }).damage, 3);
+  assert.deepEqual(seen.map(({ damage }) => damage), [5, 3]);
+});
+
+test('a shield that holds the whole hit keeps a big slime from popping', () => {
+  const { sim, me } = setup();
+  const { id } = sim.floor.enemies.spawnEnemy('slime', { x: 0, z: 1 });
+  const slime = sim.combat.byId(id);
+  applyStatus(slime, 'shielded', 9, { amount: 200 });
+  const held = sim.combat.hurt(slime, { amount: 10, type: 'sharp', source: me, x: 0, z: 0 });
+  assert.deepEqual([held.absorbed, held.damage, held.killed, slime.alive], [10, 0, false, true]);
+  assert.equal(sim.floor.enemies.pendingSpawns.length, 0);
+});
+
+test('statusApplied reports the time the status now has', () => {
+  const { sim, dummy } = setup();
+  const seen = record(sim, 'statusApplied');
+  sim.combat.applyStatus(dummy, 'shielded', 10, { amount: 5 });
+  stepFor(sim, 0.5);
+  sim.combat.applyStatus(dummy, 'shielded', 2, { amount: 9 });
+  assert.equal(seen[1].seconds, dummy.statuses.shielded.time);
+  assert.ok(Math.abs(seen[1].seconds - 9.5) < 0.1, `seconds is ${seen[1].seconds}`);
+});
