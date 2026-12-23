@@ -382,7 +382,7 @@ Add to `tests/unit/contestants.test.mjs`: two contestants standing inside one sk
 
 | id | name | pays, cost | cooldown | wind-up, active, recovery | rooted | shape | hits | effects |
 |---|---|---|---|---|---|---|---|---|
-| `make-a-scene` | Make a Scene | stamina 12 | 9 | 0.15, 0.1, 0.3 | no | circle `{ radius: 3, range: 0 }` | foes | interrupt; damage emotional `base 2, stat charm, scale 0.8`; status demoralized 5 s |
+| `make-a-scene` | Make a Scene | stamina 12 | 9 | 0.15, 0.1, 0.3 | no | circle `{ radius: 3, range: 0 }` | foes | damage emotional `base 2, stat charm, scale 0.8`; status demoralized 5 s; interrupt |
 | `vote-of-confidence` | Vote of Confidence | mp 12 | 20 | 0.25, 0, 0.1 | yes | self | self | status hyped 8 s |
 
 - Produces, in `src/game/casting.js`: `updateCasting(ctx, contestants, dt)`, run as a system after the bot and before the bodies; `ctx` as in Task 5 plus `game`. And `cancelCast(contestant)`.
