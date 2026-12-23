@@ -191,8 +191,11 @@ keycard are kept.
 spent at a safe room and permanent once confirmed. Expect to finish the floor
 around level 7.
 
-**The light.** The contestant carries a lantern, which is the fork's torch:
-the main light and the shadow caster. The shop sells two upgrades to it.
+**The light.** The house lights light every room the same and cast the
+shadows. Braziers and the contestant's lantern, which is the fork's torch, are
+drawn but light nothing. A room can be dark: there the house lights dim and
+the lantern is the light and a second shadow caster. No room is dark yet. The
+shop sells two upgrades to the lantern, which only show in the dark.
 
 ## Controls
 

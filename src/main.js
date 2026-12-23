@@ -733,6 +733,7 @@ game.registerAction('testSetEnemyCooldown', ({ id, cooldown = 99 } = {}) => {
   return { id, attackCooldown: target.attackCooldown };
 });
 game.registerAction('testPointFree', ({ x, z, r = 0.42 } = {}) => collision.isFree(Number(x), Number(z), Number(r)));
+game.registerAction('testSetDarkness', ({ level = 0 } = {}) => lighting.setDarkness(level));
 game.registerAction('testSetTorchTier', ({ tier = 0 } = {}) => {
   const { body } = game.local();
   const radius = body.setTorchTier(tier);
@@ -810,6 +811,7 @@ function frame(now) {
   const lookX = heroDemo.override ? heroDemo.moveX : intent.moveX;
   const lookZ = heroDemo.override ? heroDemo.moveZ : intent.moveZ;
   cameraFollow.update(dt, body.x, body.z, lookX, lookZ);
+  lighting.setFocus(pipeline.isoCamera.target.x, pipeline.isoCamera.target.z);
   pipeline.setFocusScreenY(heroScreenInfo().y);
   const shake = combat.getShakeOffset(seconds);
   pipeline.camera.position.x += shake.x;
