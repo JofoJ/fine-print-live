@@ -3,6 +3,7 @@
 // add hazard cost to the navigation grid so pathing steers around them.
 
 import { RNG } from '../core/rng.js';
+import { inCircle } from './shapes.js';
 
 const TAU = Math.PI * 2;
 
@@ -149,21 +150,19 @@ export class TrapSystem {
       }
     }
 
-    const hits = this.combat.applySwing({
-      x: sourceX,
-      z: sourceZ,
-      facing: 0,
-      range: radius,
-      arcHalf: Math.PI,
-      damage: hitDamage,
-      type: 'blunt',
-      knockback: trap.kind === 'spikes' ? 2.2 : 2.0,
-      hitPause: contestantHit ? 0 : 0.035,
-      shake: contestantHit ? 0 : 0.12,
-      comboStep: 0,
-      heavy: false,
-      bypassGuard: true,
-    });
+    const hits = [...this.combat.targets.values()]
+      .filter((target) => target.alive && inCircle({ x: sourceX, z: sourceZ }, radius, target))
+      .map((target) => this.combat.hurt(target, {
+        amount: hitDamage,
+        type: 'blunt',
+        x: sourceX,
+        z: sourceZ,
+        knockback: trap.kind === 'spikes' ? 2.2 : 2.0,
+        hitPause: contestantHit ? 0 : 0.035,
+        shake: contestantHit ? 0 : 0.12,
+        bypassGuard: true,
+      }))
+      .filter((hit) => hit !== null);
     const damagingHits = hits.filter((hit) => !hit.blocked);
     if (damagingHits.length > 0) {
       trap.enemyHits += damagingHits.length;

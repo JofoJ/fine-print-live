@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { CombatSystem } from '../../src/game/combat.js';
 import { ContestantBody, POTION } from '../../src/game/contestantBody.js';
 import { createContestant } from '../../src/game/contestants.js';
-import { EnemySystem } from '../../src/game/enemies.js';
+import { BOSS_CONFIGS, EnemySystem } from '../../src/game/enemies.js';
 import { Game } from '../../src/game/game.js';
 import { InteractableSystem } from '../../src/game/interactables.js';
 import { PickupSystem } from '../../src/game/pickups.js';
@@ -21,9 +21,10 @@ function makeRoom(positions) {
   const game = new Game({ seed: 'contestants' });
   const collision = new CollisionWorld({ bounds: BOUNDS });
   const combat = new CombatSystem({ events: game.events, game, collision });
+  const ctx = { game, combat, events: game.events, collision, fields: null };
   positions.forEach(({ x, z }, index) => {
     const id = `c${index + 1}`;
-    const body = new ContestantBody({ id, collision, combat, events: game.events, x, z });
+    const body = new ContestantBody({ id, collision, ctx, events: game.events, x, z });
     game.addContestant(createContestant({ id, body }));
   });
   game.localId = 'c1';
@@ -151,6 +152,44 @@ test('a monster turns to the survivor when its target dies', () => {
   assert.ok(skeleton.x > 0.5);
 });
 
+for (const [kind, damage] of [['skeleton', 12], ['rat', 12], ['slime', 12], ['bone-colossus', 24]]) {
+  test(`one ${kind} swing hurts every contestant inside it`, () => {
+    const { game, enemies, contestants } = makeRoom([{ x: -0.05, z: 1 }, { x: 0.05, z: 1 }, { x: 0, z: 8 }]);
+    const swings = [];
+    game.events.on('enemySwing', ({ hit }) => swings.push(hit));
+    enemies.spawnEnemy(kind, { x: 0, z: 0, attackCooldown: 0 });
+    for (let i = 0; i < 300 && swings.length === 0; i += 1) enemies.update(STEP, i / 60);
+    assert.deepEqual(swings, [true]);
+    assert.deepEqual(contestants.map(({ body }) => body.hp), [64 - damage, 64 - damage, 64]);
+  });
+}
+
+for (const type of ['cone', 'charge']) {
+  test(`a boss's ${type} hurts every contestant inside it, and none behind`, () => {
+    const { game, enemies, contestants } = makeRoom([{ x: -0.05, z: 1.6 }, { x: 0.05, z: 1.6 }, { x: 0, z: -2 }]);
+    const swings = [];
+    game.events.on('enemySwing', ({ hit }) => swings.push(hit));
+    const [kind, { attacks }] = Object.entries(BOSS_CONFIGS)
+      .find(([, config]) => config.attacks.some((attack) => attack.type === type));
+    const { id } = enemies.spawnEnemy(kind, { x: 0, z: 0, attackCooldown: 0 });
+    const index = attacks.findIndex((attack) => attack.type === type);
+    enemies.enemies.get(id).patternIndex = index;
+    for (let i = 0; i < 300 && swings.length === 0; i += 1) enemies.update(STEP, i / 60);
+    const left = 64 - attacks[index].damage;
+    assert.deepEqual(swings, [true]);
+    assert.deepEqual(contestants.map(({ body }) => body.hp), [left, left, 64]);
+  });
+}
+
+test('a contestant behind a skeleton is outside its swing', () => {
+  const { game, enemies, contestants } = makeRoom([{ x: 0, z: 1 }, { x: 0, z: -1.1 }]);
+  let swung = false;
+  game.events.on('enemySwing', () => { swung = true; });
+  enemies.spawnEnemy('skeleton', { x: 0, z: 0, attackCooldown: 0 });
+  for (let i = 0; i < 300 && !swung; i += 1) enemies.update(STEP, i / 60);
+  assert.deepEqual(contestants.map(({ body }) => body.hp), [52, 64]);
+});
+
 test('with everyone dead, monsters and traps keep stepping', () => {
   const room = makeRoom([{ x: 1, z: 0 }, { x: 0, z: 1 }]);
   const { enemies, contestants } = room;
@@ -178,6 +217,18 @@ test('a trap hurts every contestant standing on it and no one else', () => {
   traps.triggerTrap(traps.traps[0]);
   assert.deepEqual(hurt, ['c1', 'c2']);
   assert.deepEqual(room.contestants.map(({ body }) => body.hp), [52, 52, 64]);
+});
+
+test('a trap hurts every monster on it, through a guard', () => {
+  const room = makeRoom([{ x: 8, z: 0 }]);
+  const spawn = (x) => room.enemies.enemies.get(room.enemies.spawnEnemy('skeleton', { x, z: 0, facing: 0 }).id);
+  const [near, far] = [spawn(0), spawn(3)];
+  const swings = [];
+  for (const type of ['swingHit', 'swingMiss']) room.game.events.on(type, () => swings.push(type));
+  const traps = makeTraps(room, [{ type: 'spikes', x: 0, z: 0.3 }]);
+  assert.equal(traps.triggerTrap(traps.traps[0]).enemyHits, 1);
+  assert.deepEqual([near.hp, far.hp], [near.maxHp - 12, far.maxHp]);
+  assert.deepEqual(swings, [], 'a trap does not swing');
 });
 
 test('a potion goes to the contestant that picked it up, and gold is shared', () => {

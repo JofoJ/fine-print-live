@@ -4,6 +4,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { hasStatus } from './statuses.js';
+import { inArc, inCircle } from './shapes.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -137,6 +138,8 @@ export const BOSS_CONFIGS = Object.freeze({
   },
 });
 
+const INTERRUPT_COOLDOWN = 1;
+
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
@@ -151,6 +154,17 @@ function angleDelta(current, target) {
 
 function approachAngle(current, target, response, dt) {
   return current + angleDelta(current, target) * (1 - Math.exp(-response * dt));
+}
+
+/** Cancel the attack a monster is winding up for, and hold the next one back a second. */
+export function interruptWindup(target) {
+  if (!target.isEnemy || !target.alive || target.state !== 'windup') return;
+  target.state = 'idle';
+  target.stateTime = 0;
+  target.attack = null;
+  target.telegraph = 0;
+  target.telegraphRadius = 0;
+  target.attackCooldown = Math.max(target.attackCooldown, INTERRUPT_COOLDOWN);
 }
 
 export class EnemySystem {
@@ -516,6 +530,17 @@ export class EnemySystem {
     }
   }
 
+  /** Bodies of the living contestants an attack reaches. */
+  #contestantsIn(reaches) {
+    return this.contestants.map(({ body }) => body).filter((body) => !body.dead && reaches(body));
+  }
+
+  /** Deal one attack's hit to every body it reached; true if it hurt any. */
+  #hurtEach(enemy, bodies, hit) {
+    const { x, z } = enemy;
+    return bodies.map((body) => this.combat.hurt(body, { ...hit, source: enemy, x, z })).some(Boolean);
+  }
+
   #updateSkeleton(enemy, target, distance, step) {
     const cfg = SKELETON_CONFIG;
     const dx = target.x - enemy.x;
@@ -568,27 +593,12 @@ export class EnemySystem {
           enemy.telegraph = 1;
           this.eventCounts.enemySwing += 1;
 
-          const hx = target.x - enemy.x;
-          const hz = target.z - enemy.z;
-          const targetDistance = Math.hypot(hx, hz);
-          const fx = Math.sin(enemy.facing);
-          const fz = Math.cos(enemy.facing);
-          const angle = targetDistance > 1e-6
-            ? Math.acos(clamp((hx * fx + hz * fz) / targetDistance, -1, 1))
-            : 0;
-          let hit = false;
-          if (targetDistance <= enemy.attackRange + target.radius && angle <= enemy.attackArcHalf) {
-            hit = Boolean(this.combat.hurt(target, {
-              amount: enemy.damage,
-              type: 'sharp',
-              source: enemy,
-              x: enemy.x,
-              z: enemy.z,
-              knockback: 2.2,
-              hitPause: 0.05,
-              shake: 0.2,
-            }));
-          }
+          const reached = this.#contestantsIn((body) => inArc(
+            enemy, enemy.facing, enemy.attackRange, enemy.attackArcHalf, body,
+          ));
+          const hit = this.#hurtEach(enemy, reached, {
+            amount: enemy.damage, type: 'sharp', knockback: 2.2, hitPause: 0.05, shake: 0.2,
+          });
           if (hit) this.eventCounts.enemyAttackHit += 1;
           this.events?.emit('enemySwing', {
             enemyId: enemy.id,
@@ -717,25 +727,15 @@ export class EnemySystem {
 
         // The bite lands when the dash carries the rat into reach.
         if (!enemy.attackHitDone) {
-          const hx = target.x - enemy.x;
-          const hz = target.z - enemy.z;
-          const targetDistance = Math.hypot(hx, hz);
-          const angle = targetDistance > 1e-6
-            ? Math.acos(clamp((hx * fx + hz * fz) / targetDistance, -1, 1))
-            : 0;
-          if (targetDistance <= enemy.attackRange + target.radius + 0.1 && angle <= enemy.attackArcHalf + 0.15) {
+          const reached = this.#contestantsIn((body) => inArc(
+            enemy, enemy.facing, enemy.attackRange + 0.1, enemy.attackArcHalf + 0.15, body,
+          ));
+          if (reached.length > 0) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = Boolean(this.combat.hurt(target, {
-              amount: enemy.damage,
-              type: 'sharp',
-              source: enemy,
-              x: enemy.x,
-              z: enemy.z,
-              knockback: 1.8,
-              hitPause: 0.035,
-              shake: 0.14,
-            }));
+            const hit = this.#hurtEach(enemy, reached, {
+              amount: enemy.damage, type: 'sharp', knockback: 1.8, hitPause: 0.035, shake: 0.14,
+            });
             if (hit) this.eventCounts.enemyAttackHit += 1;
             this.eventCounts.enemySwing += 1;
             this.events?.emit('enemySwing', {
@@ -870,24 +870,15 @@ export class EnemySystem {
         enemy.telegraph = 1 - enemy.swingProgress;
         enemy.moveSpeed = 0;
         if (!enemy.attackHitDone) {
-          const fx = Math.sin(enemy.facing);
-          const fz = Math.cos(enemy.facing);
-          const angle = distance > 1e-6
-            ? Math.acos(clamp((dx * fx + dz * fz) / distance, -1, 1))
-            : 0;
-          if (distance <= enemy.attackRange + target.radius + 0.12 && angle <= enemy.attackArcHalf + 0.2) {
+          const reached = this.#contestantsIn((body) => inArc(
+            enemy, enemy.facing, enemy.attackRange + 0.12, enemy.attackArcHalf + 0.2, body,
+          ));
+          if (reached.length > 0) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = Boolean(this.combat.hurt(target, {
-              amount: enemy.damage,
-              type: 'blunt',
-              source: enemy,
-              x: enemy.x,
-              z: enemy.z,
-              knockback: 2.0,
-              hitPause: 0.04,
-              shake: 0.16,
-            }));
+            const hit = this.#hurtEach(enemy, reached, {
+              amount: enemy.damage, type: 'blunt', knockback: 2.0, hitPause: 0.04, shake: 0.16,
+            });
             if (hit) this.eventCounts.enemyAttackHit += 1;
             this.eventCounts.enemySwing += 1;
             this.events?.emit('enemySwing', {
@@ -1125,36 +1116,18 @@ export class EnemySystem {
           enemy.moveSpeed = 0;
         }
         if (!enemy.attackHitDone) {
-          const hx = target.x - enemy.x;
-          const hz = target.z - enemy.z;
-          const targetDistance = Math.hypot(hx, hz);
-          const fx = Math.sin(enemy.facing);
-          const fz = Math.cos(enemy.facing);
-          let inRange;
-          if (attack.type === 'radial') {
-            inRange = targetDistance <= attack.range + target.radius;
-          } else if (attack.type === 'charge') {
+          const reached = this.#contestantsIn((body) => {
+            if (attack.type === 'radial') return inCircle(enemy, attack.range, body);
             // A charge only hurts on contact during the dash, not at its start.
-            inRange = targetDistance <= enemy.radius + target.radius + 0.35;
-          } else {
-            const angle = targetDistance > 1e-6
-              ? Math.acos(clamp((hx * fx + hz * fz) / targetDistance, -1, 1))
-              : 0;
-            inRange = targetDistance <= attack.range + target.radius && angle <= attack.arcHalf + 0.08;
-          }
-          if (inRange) {
+            if (attack.type === 'charge') return inCircle(enemy, enemy.radius + 0.35, body);
+            return inArc(enemy, enemy.facing, attack.range, attack.arcHalf + 0.08, body);
+          });
+          if (reached.length > 0) {
             enemy.attackHitDone = true;
             enemy.swingEventEmitted = true;
-            const hit = Boolean(this.combat.hurt(target, {
-              amount: attack.damage,
-              type: 'blunt',
-              source: enemy,
-              x: enemy.x,
-              z: enemy.z,
-              knockback: 3.0,
-              hitPause: 0.07,
-              shake: 0.3,
-            }));
+            const hit = this.#hurtEach(enemy, reached, {
+              amount: attack.damage, type: 'blunt', knockback: 3.0, hitPause: 0.07, shake: 0.3,
+            });
             if (hit) this.eventCounts.enemyAttackHit += 1;
             this.eventCounts.enemySwing += 1;
             this.events?.emit('enemySwing', {

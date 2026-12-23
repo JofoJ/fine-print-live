@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
-import { COMBO_STEPS } from '../game/contestantBody.js';
+import { BASIC_ATTACK } from '../game/attacks.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -373,7 +373,7 @@ export class VfxSystem {
       this.arc.visible = false;
       return;
     }
-    const definition = COMBO_STEPS[attack.step];
+    const definition = BASIC_ATTACK[attack.step];
     const local = (attack.time - definition.windup) / definition.active;
     if (local <= 0 || local >= 1.2) {
       this.arc.visible = false;

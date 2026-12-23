@@ -10,10 +10,6 @@ const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
 const INFECTED_SECONDS = 4;
 
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
-
 export class CombatSystem {
   constructor({ events = null, game = null, collision = null } = {}) {
     this.events = events;
@@ -294,60 +290,6 @@ export class CombatSystem {
     shield.amount -= absorbed;
     if (shield.amount <= 0) this.removeStatus(target, 'shielded');
     return absorbed;
-  }
-
-  /**
-   * Swing at every living monster and dummy inside the arc. `source` is the
-   * combatant swinging, or null for a trap. Returns the result of each hit.
-   */
-  applySwing({
-    x,
-    z,
-    facing,
-    range,
-    arcHalf,
-    damage,
-    type = 'sharp',
-    knockback,
-    hitPause = 0,
-    shake = 0,
-    comboStep = 0,
-    heavy = false,
-    source = null,
-    canHit = null,
-    bypassGuard = false,
-  }) {
-    const fx = Math.sin(facing);
-    const fz = Math.cos(facing);
-    const hits = [];
-
-    for (const target of this.targets.values()) {
-      if (!target.alive) continue;
-      if (canHit && !canHit(target)) continue;
-      const dx = target.x - x;
-      const dz = target.z - z;
-      const distance = Math.hypot(dx, dz);
-      if (distance > range + target.radius) continue;
-      if (distance > 1e-6) {
-        const angle = Math.acos(clamp((dx * fx + dz * fz) / distance, -1, 1));
-        if (angle > arcHalf) continue;
-      }
-      const hit = this.hurt(target, {
-        amount: damage, type, source, x, z, knockback, heavy, comboStep, hitPause, shake, bypassGuard,
-      });
-      if (hit) hits.push(hit);
-    }
-
-    const swing = {
-      sourceId: source?.id ?? null, side: source?.side ?? null, x, z, facing, comboStep, heavy,
-    };
-    if (hits.length > 0) {
-      const blocked = hits.filter((hit) => hit.blocked).length;
-      this.events?.emit('swingHit', { hits: hits.length - blocked, blocked, ...swing });
-    } else {
-      this.events?.emit('swingMiss', swing);
-    }
-    return hits;
   }
 
   update(dt, time) {

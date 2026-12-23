@@ -123,8 +123,8 @@ test('the results card stays up until interact is pressed', () => {
 
 test('any contestant can run the floor again', () => {
   const sim = finishFloor('stairs');
-  const { collision, combat, game } = sim;
-  const body = new ContestantBody({ id: 'c2', collision, combat, events: game.events });
+  const { collision, game } = sim;
+  const body = new ContestantBody({ id: 'c2', collision, ctx: local(sim).body.ctx, events: game.events });
   const { intent } = game.addContestant(createContestant({ id: 'c2', body }));
   intent.interactPressed = true;
   game.step();
@@ -323,9 +323,7 @@ test('opening a chest frees the ground it stood on', () => {
 test('the key guardian drops the key', () => {
   const sim = createSim({ seed: 's1' });
   const guardian = [...sim.floor.enemies.enemies.values()].find((enemy) => enemy.keyGuardian);
-  sim.combat.applySwing({
-    x: guardian.x, z: guardian.z, facing: 0, range: 0.1, arcHalf: Math.PI, damage: 99, knockback: 0, bypassGuard: true,
-  });
+  sim.combat.hurt(guardian, { amount: 99, type: 'sharp', x: guardian.x, z: guardian.z, bypassGuard: true });
   assert.ok(sim.pickups.key);
 });
 
@@ -406,10 +404,7 @@ test('a room is not clear until the halves of its last slime are dead', () => {
   // Killed after the monsters' turn, as a trap does it: the halves are not out yet.
   const stop = sim.game.addSystem(() => {
     stop();
-    sim.combat.applySwing({
-      x: slime.x, z: slime.z, facing: 0, range: 0.1, arcHalf: Math.PI, damage: 12, knockback: 0,
-      canHit: (target) => target === slime,
-    });
+    sim.combat.hurt(slime, { amount: 12, type: 'sharp', x: slime.x, z: slime.z });
   });
   sim.game.step();
   assert.equal(slime.alive, false);
@@ -422,9 +417,9 @@ test('a room is not clear until the halves of its last slime are dead', () => {
 
 test('a dead contestant gains nothing from a cleared room', () => {
   const sim = createSim({ seed: 'mp-room' });
-  const { collision, combat, game } = sim;
+  const { collision, game } = sim;
   const { x, z } = sim.floor.layout.start;
-  const body = new ContestantBody({ id: 'c2', collision, combat, events: game.events, x, z });
+  const body = new ContestantBody({ id: 'c2', collision, ctx: local(sim).body.ctx, events: game.events, x, z });
   game.addContestant(createContestant({ id: 'c2', body }));
   body.dead = true;
   body.mp = 0;

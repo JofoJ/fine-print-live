@@ -2,9 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { EventBus } from '../../src/core/events.js';
+import { resolveAttack } from '../../src/game/attacks.js';
 import { CombatSystem } from '../../src/game/combat.js';
 import {
-  COMBO_STEPS,
   DODGE,
   ContestantBody,
 } from '../../src/game/contestantBody.js';
@@ -25,7 +25,8 @@ function makeHarness() {
   };
   const collision = makeWorld();
   const combat = new CombatSystem({ events, game, collision });
-  const body = new ContestantBody({ id: 'c1', collision, combat, events, x: 0, z: 0, facing: 0 });
+  const ctx = { game, combat, events, collision, fields: null };
+  const body = new ContestantBody({ id: 'c1', collision, ctx, events, x: 0, z: 0, facing: 0 });
   return { events, game, collision, combat, body };
 }
 
@@ -47,7 +48,7 @@ function stepHarness(harness, intent = {}, steps = 1) {
   }
 }
 
-test('CombatSystem: arc hits, damage, knockback, hit-pause, flash, kill, and events', () => {
+test('resolveAttack: arc hits, damage, knockback, hit-pause, flash, kill, and events', () => {
   const events = new EventBus();
   const seen = [];
   for (const type of ['hit', 'kill', 'swingHit', 'swingMiss']) {
@@ -61,13 +62,28 @@ test('CombatSystem: arc hits, damage, knockback, hit-pause, flash, kill, and eve
   };
   const collision = makeWorld();
   const combat = new CombatSystem({ events, game, collision });
+  const ctx = { game, combat, events, collision, fields: null };
+  const swing = ({ z = 0, facing = 0, comboStep, range, arcHalf, damage, force, ...rest }) => resolveAttack(ctx, {
+    source: null,
+    origin: { x: 0, z },
+    facing,
+    comboStep,
+    record: {
+      shape: { kind: 'arc', range, arcHalf },
+      effects: [{ kind: 'damage', type: 'sharp', base: damage }, { kind: 'knockback', force }],
+      hits: 'foes',
+      heavy: false,
+      hitPause: 0,
+      shake: 0,
+      ...rest,
+    },
+  });
   const dummy = combat.spawnDummy({ x: 0, z: 1.2, hp: 3 });
   assert.equal(dummy.hp, 3);
   assert.equal(dummy.alive, true);
 
-  const hits = combat.applySwing({
-    x: 0, z: 0, facing: 0, range: 1.5, arcHalf: Math.PI / 3,
-    damage: 1, knockback: 3, hitPause: 0.05, shake: 0.2, comboStep: 0,
+  const hits = swing({
+    range: 1.5, arcHalf: Math.PI / 3, damage: 1, force: 3, hitPause: 0.05, shake: 0.2, comboStep: 0,
   });
   assert.equal(hits.length, 1);
   assert.equal(hits[0].damage, 1);
@@ -84,9 +100,8 @@ test('CombatSystem: arc hits, damage, knockback, hit-pause, flash, kill, and eve
   assert.equal(seen.filter((entry) => entry.type === 'swingHit').length, 1);
 
   // Swinging the other way misses.
-  const misses = combat.applySwing({
-    x: 0, z: 0, facing: Math.PI, range: 1.5, arcHalf: Math.PI / 3,
-    damage: 1, knockback: 3, hitPause: 0.05, shake: 0.2, comboStep: 1,
+  const misses = swing({
+    facing: Math.PI, range: 1.5, arcHalf: Math.PI / 3, damage: 1, force: 3, hitPause: 0.05, shake: 0.2, comboStep: 1,
   });
   assert.equal(misses.length, 0);
   assert.equal(seen.filter((entry) => entry.type === 'swingMiss').length, 1);
@@ -103,18 +118,16 @@ test('CombatSystem: arc hits, damage, knockback, hit-pause, flash, kill, and eve
   assert.equal(target.vz, 0);
 
   // Lethal hit emits kill and removes the target from living checks.
-  const lethal = combat.applySwing({
-    x: 0, z: target.z - 0.8, facing: 0, range: 1.5, arcHalf: Math.PI / 2,
-    damage: 5, knockback: 4, hitPause: 0.08, shake: 0.3, comboStep: 2, heavy: true,
+  const lethal = swing({
+    z: target.z - 0.8, range: 1.5, arcHalf: Math.PI / 2, damage: 5, force: 4, hitPause: 0.08, shake: 0.3, comboStep: 2, heavy: true,
   });
   assert.equal(lethal.length, 1);
   assert.equal(lethal[0].killed, true);
   assert.equal(target.alive, false);
   assert.equal(target.hp, 0);
   assert.equal(seen.filter((entry) => entry.type === 'kill').length, 1);
-  assert.equal(combat.applySwing({
-    x: 0, z: target.z - 0.8, facing: 0, range: 2, arcHalf: Math.PI,
-    damage: 1, knockback: 1, comboStep: 0,
+  assert.equal(swing({
+    z: target.z - 0.8, range: 2, arcHalf: Math.PI, damage: 1, force: 1, comboStep: 0,
   }).length, 0);
   assert.equal(combat.getInfo().killCount, 1);
 });
@@ -144,7 +157,7 @@ test('ContestantBody: three-hit combo chains, damages a dummy, and pauses on hit
   assert.equal(sawPause, true);
   assert.equal(hits.length, 1);
   assert.equal(hits[0].comboStep, 0);
-  assert.equal(hits[0].damage, COMBO_STEPS[0].damage);
+  assert.equal(hits[0].damage, 10);
   assert.equal(harness.combat.targets.get(dummy.id).hp, 30);
 
   // Let the swing finish; the combo window stays open for a short beat.

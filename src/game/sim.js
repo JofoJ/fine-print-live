@@ -77,9 +77,11 @@ export function createSim({
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
+  /** What an attack needs to resolve. The same object goes to everything that attacks. */
+  const ctx = { game, combat, events, collision, fields: null };
   game.addContestant(createContestant({
     id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, combat, events }),
+    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
   }));
   game.localId = LOCAL_ID;
 

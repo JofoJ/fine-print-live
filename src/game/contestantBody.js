@@ -1,4 +1,5 @@
 import { normalizeMove } from '../core/intent.js';
+import { BASIC_ATTACK, resolveAttack } from './attacks.js';
 import {
   STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
 } from './stats.js';
@@ -14,47 +15,8 @@ export const CONTESTANT_MOVE = Object.freeze({
   minMoveInput: 0.02,
 });
 
-export const COMBO_STEPS = Object.freeze([
-  {
-    name: 'slash',
-    damage: 10,
-    windup: 0.09,
-    active: 0.11,
-    recovery: 0.17,
-    range: 1.55,
-    arcHalf: Math.PI * 0.38,
-    knockback: 2.3,
-    hitPause: 0.05,
-    shake: 0.2,
-    lunge: 0.32,
-  },
-  {
-    name: 'backhand',
-    damage: 10,
-    windup: 0.08,
-    active: 0.11,
-    recovery: 0.19,
-    range: 1.55,
-    arcHalf: Math.PI * 0.42,
-    knockback: 2.4,
-    hitPause: 0.055,
-    shake: 0.22,
-    lunge: 0.32,
-  },
-  {
-    name: 'finisher',
-    damage: 20,
-    windup: 0.11,
-    active: 0.14,
-    recovery: 0.28,
-    range: 1.75,
-    arcHalf: Math.PI * 0.5,
-    knockback: 4.4,
-    hitPause: 0.09,
-    shake: 0.38,
-    lunge: 0.48,
-  },
-]);
+/** How far each swing of the basic attack steps forward. */
+const LUNGE = Object.freeze([0.32, 0.32, 0.48]);
 
 export const DODGE = Object.freeze({
   duration: 0.36,
@@ -94,7 +56,7 @@ export class ContestantBody {
   constructor({
     id,
     collision,
-    combat = null,
+    ctx = null,
     events = null,
     x = 0,
     z = 0,
@@ -105,7 +67,7 @@ export class ContestantBody {
   }) {
     this.id = id;
     this.collision = collision;
-    this.combat = combat;
+    this.ctx = ctx;
     this.events = events;
     this.side = 'contestant';
     this.tuning = { ...tuning };
@@ -313,14 +275,13 @@ export class ContestantBody {
   }
 
   #startAttack(stepIndex) {
-    const definition = COMBO_STEPS[stepIndex];
     this.attack = {
       step: stepIndex,
       time: 0,
       hitDone: false,
       queued: false,
       facing: this.facing,
-      lungeRemaining: definition.lunge,
+      lungeRemaining: LUNGE[stepIndex],
     };
     this.comboStep = stepIndex;
     this.comboResetTimer = 0;
@@ -340,7 +301,7 @@ export class ContestantBody {
 
   #updateAttack(step, intent) {
     const attack = this.attack;
-    const definition = COMBO_STEPS[attack.step];
+    const definition = BASIC_ATTACK[attack.step];
     const activeStart = definition.windup;
     const activeEnd = definition.windup + definition.active;
     const total = activeEnd + definition.recovery;
@@ -359,7 +320,7 @@ export class ContestantBody {
 
     // Small forward step during wind-up and active frames.
     if (attack.time <= activeEnd + 1e-9 && attack.lungeRemaining > 0) {
-      const lungeSpeed = definition.lunge / (definition.windup + definition.active);
+      const lungeSpeed = LUNGE[attack.step] / activeEnd;
       const distance = Math.min(attack.lungeRemaining, lungeSpeed * step);
       const fx = Math.sin(attack.facing);
       const fz = Math.cos(attack.facing);
@@ -376,20 +337,15 @@ export class ContestantBody {
 
     if (!attack.hitDone && attack.time >= activeStart) {
       attack.hitDone = true;
-      this.combat?.applySwing({
-        x: this.x,
-        z: this.z,
-        facing: attack.facing,
-        range: definition.range,
-        arcHalf: definition.arcHalf,
-        damage: definition.damage,
-        knockback: definition.knockback,
-        hitPause: definition.hitPause,
-        shake: definition.shake,
-        comboStep: attack.step,
-        heavy: attack.step === 2,
-        source: this,
-      });
+      if (this.ctx) {
+        resolveAttack(this.ctx, {
+          source: this,
+          record: definition,
+          origin: { x: this.x, z: this.z },
+          facing: attack.facing,
+          comboStep: attack.step,
+        });
+      }
       // The torch sweeps with every sword swing, repelling rats and slimes.
       this.#triggerTorchSweep('sword', attack.step);
     }
@@ -409,7 +365,7 @@ export class ContestantBody {
 
     if (attack.time >= total) {
       if (attack.queued) {
-        const nextStep = (attack.step + 1) % COMBO_STEPS.length;
+        const nextStep = (attack.step + 1) % BASIC_ATTACK.length;
         this.attack = null;
         this.#faceAim(intent);
         this.#startAttack(nextStep);
@@ -609,7 +565,7 @@ export class ContestantBody {
     if (intent?.attackPressed) {
       if (!this.#faceAim(intent) && moving) this.facing = Math.atan2(move.x, move.z);
       const stepIndex = this.comboResetTimer > 0
-        ? (this.comboStep + 1) % COMBO_STEPS.length
+        ? (this.comboStep + 1) % BASIC_ATTACK.length
         : 0;
       this.#startAttack(stepIndex);
       return this.getInfo();
@@ -698,12 +654,12 @@ export class ContestantBody {
 
   /** The body as plain data. The pose and its count only say how to draw it. */
   snapshot() {
-    const { collision, combat, events, onTorchSweep, pose, poseSeq, ...state } = this;
+    const { collision, ctx, events, onTorchSweep, pose, poseSeq, ...state } = this;
     return structuredClone(state);
   }
 
   getInfo() {
-    const attackDefinition = this.attack ? COMBO_STEPS[this.attack.step] : null;
+    const attackDefinition = this.attack ? BASIC_ATTACK[this.attack.step] : null;
     const attackTotal = attackDefinition
       ? attackDefinition.windup + attackDefinition.active + attackDefinition.recovery
       : 0;
@@ -741,7 +697,7 @@ export class ContestantBody {
       flinchTime: Number(this.flinchTime.toFixed(4)),
       attack: this.attack ? {
         step: this.attack.step,
-        name: attackDefinition.name,
+        name: attackDefinition.id,
         time: Number(this.attack.time.toFixed(4)),
         progress: Number(Math.min(1, this.attack.time / attackTotal).toFixed(4)),
         phase: this.attack.time < attackDefinition.windup
