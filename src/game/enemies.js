@@ -4,7 +4,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { hasStatus } from './statuses.js';
-import { inArc, inCircle } from './shapes.js';
+import { canReach, inArc, inCircle } from './shapes.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -348,6 +348,7 @@ export class EnemySystem {
       hopSpeed: enemyKind === 'slime' ? cfg.hopSpeed : 0,
     };
 
+    target.onProvoked = () => this.#notice(target);
     if (enemyKind === 'skeleton') {
       target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
     } else if (enemyKind === 'slime' && slimeSize === 'big') {
@@ -437,6 +438,19 @@ export class EnemySystem {
     this.events?.emit('slimeSplit', { parentId: target.id, x: target.x, z: target.z, count: 2 });
   }
 
+  /** Wake a monster that has seen a contestant, or been hurt or cursed by one. */
+  #notice(enemy) {
+    if (enemy.aggro) return;
+    enemy.aggro = true;
+    if (enemy.state === 'idle') {
+      enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
+      enemy.stateTime = 0;
+    }
+    this.eventCounts.enemyAggro += 1;
+    this.events?.emit('enemyAggro', { enemyId: enemy.id, kind: enemy.kind });
+  }
+
+  /** A raised guard stops a melee hit from the front, unless it is heavy: then it breaks. */
   #resolveSkeletonHit(target, hit) {
     if (hit.bypassGuard || hasStatus(target, 'stunned')) return null;
     if (target.stagger > 0 || target.guardBrokenTimer > 0) return null;
@@ -531,9 +545,10 @@ export class EnemySystem {
     }
   }
 
-  /** Bodies of the living contestants an attack reaches. */
-  #contestantsIn(reaches) {
-    return this.contestants.map(({ body }) => body).filter((body) => !body.dead && reaches(body));
+  /** Bodies of the living contestants in a monster's attack, and not behind a wall from it. */
+  #contestantsIn(enemy, reaches) {
+    return this.contestants.map(({ body }) => body)
+      .filter((body) => !body.dead && reaches(body) && canReach(this.collision, enemy, body));
   }
 
   /** Deal one attack's hit to every body it reached; true if it hurt any. */
@@ -594,7 +609,7 @@ export class EnemySystem {
           enemy.telegraph = 1;
           this.eventCounts.enemySwing += 1;
 
-          const reached = this.#contestantsIn((body) => inArc(
+          const reached = this.#contestantsIn(enemy, (body) => inArc(
             enemy, enemy.facing, enemy.attackRange, enemy.attackArcHalf, body,
           ));
           const hit = this.#hurtEach(enemy, reached, {
@@ -728,7 +743,7 @@ export class EnemySystem {
 
         // The bite lands when the dash carries the rat into reach.
         if (!enemy.attackHitDone) {
-          const reached = this.#contestantsIn((body) => inArc(
+          const reached = this.#contestantsIn(enemy, (body) => inArc(
             enemy, enemy.facing, enemy.attackRange + 0.1, enemy.attackArcHalf + 0.15, body,
           ));
           if (reached.length > 0) {
@@ -871,7 +886,7 @@ export class EnemySystem {
         enemy.telegraph = 1 - enemy.swingProgress;
         enemy.moveSpeed = 0;
         if (!enemy.attackHitDone) {
-          const reached = this.#contestantsIn((body) => inArc(
+          const reached = this.#contestantsIn(enemy, (body) => inArc(
             enemy, enemy.facing, enemy.attackRange + 0.12, enemy.attackArcHalf + 0.2, body,
           ));
           if (reached.length > 0) {
@@ -942,6 +957,7 @@ export class EnemySystem {
       const dz = enemy.z - z;
       const distance = Math.hypot(dx, dz);
       if (distance > radius + enemy.radius) continue;
+      if (!canReach(this.collision, { x, z }, enemy)) continue;
       const nx = distance > 1e-6 ? dx / distance : 1;
       const nz = distance > 1e-6 ? dz / distance : 0;
       enemy.vx += nx * force;
@@ -1117,7 +1133,7 @@ export class EnemySystem {
           enemy.moveSpeed = 0;
         }
         if (!enemy.attackHitDone) {
-          const reached = this.#contestantsIn((body) => {
+          const reached = this.#contestantsIn(enemy, (body) => {
             if (attack.type === 'radial') return inCircle(enemy, attack.range, body);
             // A charge only hurts on contact during the dash, not at its start.
             if (attack.type === 'charge') return inCircle(enemy, enemy.radius + 0.35, body);
@@ -1348,13 +1364,7 @@ export class EnemySystem {
       }
       const distance = Math.hypot(target.x - enemy.x, target.z - enemy.z);
 
-      if (!enemy.aggro && distance < enemy.detectionRadius) {
-        enemy.aggro = true;
-        enemy.state = enemy.kind === 'rat' ? 'circle' : 'chase';
-        enemy.stateTime = 0;
-        this.eventCounts.enemyAggro += 1;
-        this.events?.emit('enemyAggro', { enemyId: enemy.id, kind: enemy.kind });
-      }
+      if (distance < enemy.detectionRadius) this.#notice(enemy);
       if (!enemy.aggro) {
         enemy.guarding = true;
         enemy.moveSpeed = 0;
@@ -1430,7 +1440,7 @@ export class EnemySystem {
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, ...enemy }) => enemy),
+      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, onProvoked, ...enemy }) => enemy),
     });
   }
 

@@ -6,15 +6,15 @@ import { SKILLS, skillById } from '../../src/game/skills.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { InputController } from '../../src/input/input.js';
-import { local, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
+import { local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
 const EVENTS = ['skillCast', 'skillFailed', 'skillCancelled', 'loadoutChanged', 'commandRejected'];
 
-/** The practice room with the contestant at the origin facing +z, and what casting says of itself. */
+/** The open room with the contestant at the origin facing +z, and what casting says of itself. */
 function setup(slots = ['make-a-scene', 'vote-of-confidence', null, null]) {
   const sim = practiceSim();
   const me = local(sim);
-  me.body.setPosition(0, 0, 0);
+  openRoom(sim);
   withLoadout(sim, slots);
   const seen = [];
   for (const type of EVENTS) sim.game.events.on(type, (payload) => seen.push({ ...payload, event: type }));

@@ -167,7 +167,7 @@ test('the practice room casts from the keys', async ({ page }) => {
   expect((await visibleText(page)).filter((line) => /^[1-4] /.test(line))).toEqual(bar);
 
   const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
-    .find(({ name }) => name === 'WEAK TO SHOCK'));
+    .find(({ name }) => name === 'WEAK SHOCK, RESISTS SHARP'));
   const before = await shockDummy();
   const spot = await floorToPage(page, before.x, before.z);
   await page.mouse.move(spot.x, spot.y);

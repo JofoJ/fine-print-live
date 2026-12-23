@@ -5,6 +5,8 @@
 const PATH_STEP = 0.1;
 // A body pushed back to a wall can overlap it by a rounding error, and is free to leave.
 const SKIN = 1e-6;
+// A point stopped by a wall stays this far short of it, so that it can see along the wall.
+const WALL_GAP = 0.01;
 
 /**
  * Whether an arc reaches a target. Its reach is measured to the edge of the
@@ -66,4 +68,31 @@ export function travel(from, direction, length, { radius, collision, touches = (
     point = ahead;
     distance = next;
   }
+}
+
+/**
+ * How far along the line from one point to another an effect gets before something
+ * solid stops it, as a fraction, or null when nothing does. This is the one place
+ * that says what stops an effect: every collider and the edge of the floor.
+ * Combatants are not colliders, so they never do.
+ */
+function stoppedAt(collision, from, to) {
+  return collision?.firstHit(from, to) ?? null;
+}
+
+/** Whether an effect at a point reaches a combatant: is the straight line to its centre clear? */
+export function canReach(collision, from, target) {
+  return stoppedAt(collision, from, target) === null;
+}
+
+/** The point itself, or the last spot toward it that an effect from `origin` can get to. */
+export function lastInSight(collision, origin, point) {
+  const stop = stoppedAt(collision, origin, point);
+  if (stop === null) return { x: point.x, z: point.z };
+  const dx = point.x - origin.x;
+  const dz = point.z - origin.z;
+  const distance = Math.hypot(dx, dz);
+  if (distance === 0) return { x: origin.x, z: origin.z };
+  const share = Math.max(0, stop - WALL_GAP / distance);
+  return { x: origin.x + dx * share, z: origin.z + dz * share };
 }

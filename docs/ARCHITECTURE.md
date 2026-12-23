@@ -53,7 +53,7 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 | What | Where, in `src/game` |
 |---|---|
 | Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the three basic swings in `attacks.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
-| Shapes | `shapes.js` has the geometry. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
+| Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
 | Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt. A hit that is blocked, does not land or kills ends the list |
 | Damage and healing | `hurt` and `heal` in `combat.js` |
 | Statuses | `statuses.js` has the damage types, the eight statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
@@ -63,6 +63,24 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 
 **`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, shields, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
 
+**No attack reaches through something solid.** Every test of whether an effect reaches a combatant also asks `canReach` in `shapes.js`: is the straight line from where the effect comes from to the target's centre clear? Everything with a collider blocks it, low or tall: walls, pillars, barred cells, closed and locked doors, unopened chests, crates, barrels and torch stands, and the edge of the floor. An open doorway, a door from the moment it starts to open, decoration and combatants never block. These are the same things that stop a projectile. It reads the collision world, which is refilled for each floor, not the navigation grid, whose cells beside a wall count as blocked. Anything new that should stop attacks goes in `stoppedAt`, beside it.
+
+| Effect | Sight is from |
+|---|---|
+| Arc, cone, circle with a `range` of 0 | The attacker, as it lands |
+| Dash | The attacker, where the dash has got to |
+| Placed circle, at once or lingering | Its centre, at every landing. `lastInSight` first pulls the centre back to the last point the attacker can see |
+| Projectile's burst | Where it burst, on the near side of what stopped it |
+| Chain | The attacker for the first link, then the foe before |
+| Conducted | The foe that was struck |
+| A monster's own attack, and the torch sweep that goes with a swing or a roll | The monster; the torch |
+
+Status ticks and traps do not ask.
+
+**A skeleton's guard stops melee only.** A record is melee when its shape is `arc` or `dash`. From the front, a raised guard blocks a melee hit, and a `heavy` one breaks it. Every other shape, and a Conducted jump, goes past the guard with `bypassGuard`. A record cannot choose for itself.
+
+**A monster that is hit wakes up.** Damage or a status from a contestant makes a monster notice at once, from any distance, through the `onProvoked` hook that `combat.hurt` and `combat.applyStatus` call. It wakes that monster alone: nothing alerts a pack.
+
 A zone or projectile keeps its source by id only. The source's stats and statuses are worked into its damage when it is made.
 
 | Rule | Guarded by | Not guarded |
@@ -71,6 +89,8 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 | Health is always whole | `fields.test.mjs`: timed heals. `statuses.test.mjs`: damage is rounded | A shield with a fractional amount, or a combatant spawned with fractional Health, would break it. No record or monster has either |
 | What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash: the state of a dash is on a contestant's cast, and `resolveAttack` throws for anyone else |
 | A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone would deal one hit more than duration / tick. Today's only lingering zone deals none |
+| No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |
+| A guard stops melee only, and a hit wakes a monster | `monsterHits.test.mjs` | |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the caster stands at landing. No such record uses it |
 
 ## Stats and bars
@@ -94,5 +114,5 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state |
 | 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor and through all fourteen skills. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor, through all fourteen skills, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |

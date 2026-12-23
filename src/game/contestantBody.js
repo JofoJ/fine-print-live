@@ -180,10 +180,16 @@ export class ContestantBody {
     return true;
   }
 
-  #refillStamina(step) {
-    this.staminaIdle = Math.min(STAMINA.regenDelay, this.staminaIdle + step);
-    if (this.staminaIdle < STAMINA.regenDelay) return;
-    this.stamina = Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step);
+  /** The Stamina there will be after `step` more seconds of not spending any, and how long that makes it. */
+  #refilledStamina(step) {
+    const staminaIdle = Math.min(STAMINA.regenDelay, this.staminaIdle + step);
+    if (staminaIdle < STAMINA.regenDelay) return { staminaIdle, stamina: this.stamina };
+    return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step) };
+  }
+
+  /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
+  canRollWithin(dt) {
+    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats);
   }
 
   isInvulnerable() {
@@ -552,7 +558,7 @@ export class ContestantBody {
       this.action = 'dead';
       return this.getInfo();
     }
-    this.#refillStamina(step);
+    Object.assign(this, this.#refilledStamina(step));
 
     if (hasStatus(this, 'stunned')) {
       this.#updateStunned(step);

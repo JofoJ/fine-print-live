@@ -487,7 +487,7 @@ const apart = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 function assertDummiesPlaced(sim) {
   const dummies = dummiesOf(sim);
-  assert.deepEqual(dummies.map(({ name }) => name), ['PLAIN', 'WEAK TO FIRE', 'WEAK TO SHOCK', 'PLAIN', 'PLAIN']);
+  assert.deepEqual(dummies.map(({ name }) => name), ['PLAIN', 'WEAK TO FIRE', 'WEAK SHOCK, RESISTS SHARP', 'PLAIN', 'PLAIN']);
   assert.deepEqual(dummies.map(({ weak }) => weak), [[], ['fire'], ['shock'], [], []]);
   assert.deepEqual(dummies.map(({ resist }) => resist), [[], [], ['sharp'], [], []]);
   for (const { x, z, hp, maxHp, radius } of dummies) {
@@ -537,7 +537,7 @@ test('a dead dummy comes back after 3 s where it stood, as good as new', () => {
   assert.equal(dummy.alive, false);
   stepFor(sim, 0.2);
   const back = sim.combat.byId(dummy.id);
-  assert.deepEqual([back.alive, back.hp, back.name], [true, 600, 'WEAK TO SHOCK']);
+  assert.deepEqual([back.alive, back.hp, back.name], [true, 600, 'WEAK SHOCK, RESISTS SHARP']);
   assert.deepEqual({ x: back.x, z: back.z }, spot);
   assert.deepEqual([back.vx, back.vz, back.stagger, back.deadTimer], [0, 0, 0, 0]);
   assert.deepEqual([back.statuses, back.regen], [{}, null]);

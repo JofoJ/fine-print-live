@@ -3,7 +3,7 @@
 // as worked out when it was made; it knows its source by id only.
 
 import { applyEffects, damageOf, foesOf, mayHit } from './attacks.js';
-import { inCircle, travel } from './shapes.js';
+import { canReach, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
 
 // Sixty steps of 1/60 do not add up to exactly 1.
@@ -69,13 +69,14 @@ export class FieldSystem {
     return projectile;
   }
 
-  /** Run a field's effects on everyone it may hit within `radius` of it, and on `touched`. */
+  /** Run a field's effects on everyone it may hit within `radius` and sight of it, and on `touched`. */
   #apply(ctx, field, radius, touched = null) {
     const source = this.combat.byId(field.sourceId);
     const from = { x: field.x, z: field.z };
     const owner = { id: field.sourceId, side: field.side };
     const targets = this.combat.combatants()
-      .filter((target) => mayHit(field.hits, owner, target) && (target === touched || inCircle(from, radius, target)));
+      .filter((target) => mayHit(field.hits, owner, target) && (target === touched
+        || (inCircle(from, radius, target) && canReach(this.collision, from, target))));
     for (const target of targets) applyEffects(ctx, { source, target, record: field, from });
   }
 

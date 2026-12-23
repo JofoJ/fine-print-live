@@ -3,13 +3,13 @@ import assert from 'node:assert/strict';
 
 import { COMBOS, comboFor } from '../../src/game/combos.js';
 import { applyStatus, hasStatus } from '../../src/game/statuses.js';
-import { local, practiceSim, stepFor } from './helpers.mjs';
+import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
 
-/** The contestant at the origin, a 60-Health dummy 2 m away, and the combo events. */
+/** The open room with the contestant at the origin, a 60-Health dummy 2 m away, and the combo events. */
 function setup() {
   const sim = practiceSim();
   const me = local(sim).body;
-  me.setPosition(0, 0, 0);
+  openRoom(sim);
   const spawn = (x, z, hp = 60) => sim.combat.byId(sim.combat.spawnDummy({ x, z, hp }).id);
   const dummy = spawn(0, 2);
   const combos = [];

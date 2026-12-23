@@ -52,7 +52,6 @@ const RECORDS = [
     cooldown: 9,
     times: [0.15, 0.1, 0.3],
     shape: { kind: 'circle', radius: 3, range: 0 },
-    // The interrupt is last: a skeleton whose wind-up is gone would block the damage.
     effects: [
       { kind: 'damage', type: 'emotional', base: 2, stat: 'charm', scale: 0.8 },
       { kind: 'status', id: 'demoralized', seconds: 5 },
