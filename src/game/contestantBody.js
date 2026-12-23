@@ -83,8 +83,9 @@ function approachAngle(current, target, response, dt) {
  * sword combo, dodge roll with i-frames, hit flinch, knockback, and the shared
  * hit application path. Enemies reuse the same combat rules via CombatSystem.
  *
- * The body knows no model. `pose` describes how to draw it: a new plain object
- * each time the body is stepped or placed, left alone once it is dead.
+ * The body knows no model. `pose` describes how to draw it, and `poseSeq` counts
+ * the poses set: the model is redrawn when it changes. Every step of a living
+ * body must set a pose, through `#setPose`; a step of a dead one sets none.
  */
 export class ContestantBody {
   constructor({
@@ -137,8 +138,15 @@ export class ContestantBody {
     this.potions = 0;
     this.maxPotions = POTION.maxPotions;
     this.drink = null;
+    this.pose = null;
+    this.poseSeq = 0;
 
     this.setPosition(x, z, facing);
+  }
+
+  #setPose(pose) {
+    this.pose = pose;
+    this.poseSeq += 1;
   }
 
   setPosition(x, z, facing = this.facing) {
@@ -158,7 +166,7 @@ export class ContestantBody {
     this.dodgeCooldown = 0;
     this.comboResetTimer = 0;
     this.action = this.dead ? 'dead' : 'idle';
-    this.pose = { speed: 0, action: 'idle', facing: this.facing };
+    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
     return this.getInfo();
   }
 
@@ -267,7 +275,7 @@ export class ContestantBody {
     this.lastSpeed = 0;
     this.action = 'drink';
     this.events?.emit('potionDrunk', { hp: this.hp, potions: this.potions, x: this.x, z: this.z });
-    this.pose = { speed: 0, action: 'idle', facing: this.facing };
+    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
   }
 
   #updateDrink(step) {
@@ -276,7 +284,7 @@ export class ContestantBody {
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'drink';
-    this.pose = { speed: 0, action: 'idle', facing: this.facing };
+    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
     if (this.drink.time >= this.drink.duration) {
       this.hp = Math.min(this.maxHp, this.hp + POTION.heal);
       this.drink = null;
@@ -302,13 +310,13 @@ export class ContestantBody {
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'attack';
-    this.pose = {
+    this.#setPose({
       speed: 0,
       action: 'attack',
       attackIndex: stepIndex,
       attackProgress: 0,
       facing: this.facing,
-    };
+    });
   }
 
   #updateAttack(step, intent) {
@@ -372,13 +380,13 @@ export class ContestantBody {
     this.vz = 0;
     this.lastSpeed = 0;
     this.action = 'attack';
-    this.pose = {
+    this.#setPose({
       speed: 0,
       action: 'attack',
       attackIndex: attack.step,
       attackProgress: Math.min(1, attack.time / total),
       facing: this.facing,
-    };
+    });
 
     if (attack.time >= total) {
       if (attack.queued) {
@@ -389,7 +397,7 @@ export class ContestantBody {
         this.attack = null;
         this.comboResetTimer = 0.3;
         this.action = 'idle';
-        this.pose = { speed: 0, action: 'idle', facing: this.facing };
+        this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
       }
     }
   }
@@ -416,13 +424,13 @@ export class ContestantBody {
     this.events?.emit('dodge', { x: this.x, z: this.z, dirX: dx, dirZ: dz });
     this.#triggerTorchSweep('dodge', 0);
     this.lastSpeed = 0;
-    this.pose = {
+    this.#setPose({
       speed: 0,
       action: 'roll',
       actionTime: 0,
       rollDuration: DODGE.duration,
       facing: this.facing,
-    };
+    });
   }
 
   #updateDodge(step) {
@@ -452,13 +460,13 @@ export class ContestantBody {
     this.lastSpeed = Math.hypot(this.vx, this.vz);
     this.facing = Math.atan2(dodge.dirX, dodge.dirZ);
     this.action = 'dodge';
-    this.pose = {
+    this.#setPose({
       speed: 0,
       action: 'roll',
       actionTime: Math.min(dodge.time, dodge.duration),
       rollDuration: dodge.duration,
       facing: this.facing,
-    };
+    });
 
     if (dodge.time >= dodge.duration) {
       this.dodge = null;
@@ -490,13 +498,13 @@ export class ContestantBody {
     this.vz *= damp;
     this.lastSpeed = Math.hypot(this.vx, this.vz);
     this.action = 'flinch';
-    this.pose = {
+    this.#setPose({
       speed: 0,
       action: 'flinch',
       actionTime: this.flinchDuration - this.flinchTime,
       flinchDuration: this.flinchDuration,
       facing: this.facing,
-    };
+    });
   }
 
   update(dt, time, intent = {}) {
@@ -629,19 +637,19 @@ export class ContestantBody {
     this.lastMove.x = move.x;
     this.lastMove.z = move.z;
 
-    this.pose = {
+    this.#setPose({
       speed: speedFraction,
       action: this.action,
       facing: this.facing,
       walkPhase: this.walkPhase,
-    };
+    });
 
     return this.getInfo();
   }
 
-  /** The body as plain data. `pose` is left out: it only says how to draw it. */
+  /** The body as plain data. The pose and its count only say how to draw it. */
   snapshot() {
-    const { collision, combat, events, onTorchSweep, pose, ...state } = this;
+    const { collision, combat, events, onTorchSweep, pose, poseSeq, ...state } = this;
     return structuredClone(state);
   }
 

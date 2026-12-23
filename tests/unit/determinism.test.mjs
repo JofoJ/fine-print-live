@@ -38,7 +38,8 @@ function notPlain(value, path = 'snapshot') {
 }
 
 test('the same seed and inputs give the same state', () => {
-  assert.deepEqual(run('det-a'), run('det-a'));
+  // The contestant lives through det-a, and dies and restarts in det-b.
+  for (const seed of ['det-a', 'det-b']) assert.deepEqual(run(seed), run(seed), seed);
 });
 
 test('a different seed gives a different state', () => {

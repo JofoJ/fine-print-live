@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { ContestantBody } from '../../src/game/contestantBody.js';
+import { createContestant } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 import { InputController } from '../../src/input/input.js';
 
@@ -81,6 +83,105 @@ test('the stairs end the floor once', () => {
   advance(sim, 2);
   assert.equal(sim.game.gameState, 'results');
   assert.deepEqual(cleared, [{ floorSeed: sim.game.floorSeed, gold: 0, slain: 0 }]);
+});
+
+/** A sim on the results card, with gold and kills to lose. */
+function finishFloor(seed) {
+  const sim = createSim({ seed });
+  standOnStairs(sim);
+  sim.game.gold = 7;
+  sim.game.slain = 2;
+  advance(sim, 1);
+  assert.equal(sim.game.gameState, 'results');
+  return sim;
+}
+
+function assertRestarted(sim) {
+  const { body } = sim.game.local();
+  assert.equal(sim.game.gameState, 'playing');
+  assert.deepEqual({ x: body.x, z: body.z }, sim.floor.layout.start);
+  assert.equal(sim.game.gold, 0);
+  assert.equal(sim.game.slain, 0);
+}
+
+test('an interact press on the results card runs the floor again', () => {
+  const sim = finishFloor('stairs');
+  const { floorSeed } = sim.game;
+  sim.game.local().intent.interactPressed = true;
+  sim.game.step();
+  assertRestarted(sim);
+  assert.equal(sim.game.floorSeed, floorSeed);
+  assert.equal(sim.game.local().intent.interactPressed, false);
+});
+
+test('the results card stays up until interact is pressed', () => {
+  const sim = finishFloor('stairs');
+  sim.game.act('attack');
+  advance(sim, 10);
+  assert.equal(sim.game.gameState, 'results');
+  assert.equal(sim.game.gold, 7);
+  assert.equal(sim.game.slain, 2);
+});
+
+test('any contestant can run the floor again', () => {
+  const sim = finishFloor('stairs');
+  const { collision, combat, game } = sim;
+  const body = new ContestantBody({ id: 'c2', collision, combat, events: game.events });
+  const { intent } = game.addContestant(createContestant({ id: 'c2', body }));
+  intent.interactPressed = true;
+  game.step();
+  assertRestarted(sim);
+});
+
+test('E and the pad reach the results card, and nothing else held there carries over', () => {
+  for (const pressInteract of ['key', 'pad']) {
+    const sim = finishFloor('stairs');
+    const windowTarget = new EventTarget();
+    const buttons = [0, 1, 2, 3].map(() => ({ pressed: false }));
+    const input = new InputController({
+      game: sim.game, windowTarget, navigatorTarget: { getGamepads: () => [{ axes: [0, 0], buttons }] },
+    });
+    sim.onBeforeStep((dt) => input.update(dt));
+    const press = (code, repeat = false) => windowTarget
+      .dispatchEvent(Object.assign(new Event('keydown'), { code, repeat }));
+
+    press('KeyD');
+    press('Space');
+    press('KeyE', true); // held since before the card came up
+    advance(sim, 0.5);
+    assert.equal(sim.game.gameState, 'results');
+
+    if (pressInteract === 'key') press('KeyE');
+    else buttons[3].pressed = true;
+    sim.game.step();
+    assertRestarted(sim);
+    advance(sim, 0.5);
+    const { body } = sim.game.local();
+    assert.equal(body.action, 'idle');
+    assert.deepEqual({ x: body.x, z: body.z }, sim.floor.layout.start);
+  }
+});
+
+test('a press can be read by every system in the step, and is gone by the next', () => {
+  const sim = createSim({ seed: 'skills', fixture: true });
+  const { intent } = sim.game.local();
+  const atStart = [];
+  const afterBody = [];
+  sim.onBeforeStep(() => atStart.push(intent.skillPressed[0]));
+  sim.game.addSystem(() => afterBody.push(intent.skillPressed[0]));
+  intent.skillPressed[0] = true;
+  sim.game.step();
+  sim.game.step();
+  assert.deepEqual(atStart, [true, false]);
+  assert.deepEqual(afterBody, [true, false]);
+});
+
+test('a sim with no local contestant still steps', () => {
+  const sim = createSim({ seed: 's1' });
+  sim.game.localId = 'nobody';
+  advance(sim, 1);
+  assert.equal(sim.game.tick, 60);
+  assert.equal(sim.game.currentRoom, null);
 });
 
 test('gold does not change once the floor is cleared', () => {

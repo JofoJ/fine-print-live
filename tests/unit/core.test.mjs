@@ -208,3 +208,9 @@ test('Game: state shape, deterministic advance, and core actions', () => {
   game.act('advance', { seconds: 0.5 });
   assert.equal(ticks, 30);
 });
+
+test('a Game needs a seed', () => {
+  assert.throws(() => new Game(), TypeError);
+  for (const seed of [undefined, null, '']) assert.throws(() => new Game({ seed }), TypeError);
+  assert.doesNotThrow(() => new Game({ seed: 0 }));
+});

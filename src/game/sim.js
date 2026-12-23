@@ -2,7 +2,7 @@
 // runs in Node as well as in the browser. The shell in `main.js` creates a sim,
 // draws what it holds and writes the local contestant's Intent.
 
-import { clearEdges, clearIntent, normalizeMove } from '../core/intent.js';
+import { clearIntent, normalizeMove } from '../core/intent.js';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
@@ -235,15 +235,8 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
   });
 
   game.addSystem((dt, time) => {
-    const playing = game.gameState === 'playing';
-    for (const { body, intent } of game.contestants) {
-      if (playing) body.update(dt, time, intent);
-      // The interactables system reads interact later in the step, so while
-      // playing that press outlives this reset.
-      const { interactPressed } = intent;
-      clearEdges(intent);
-      intent.interactPressed = playing && interactPressed;
-    }
+    if (game.gameState !== 'playing') return;
+    for (const { body, intent } of game.contestants) body.update(dt, time, intent);
   });
 
   game.addSystem((dt, time) => {
@@ -266,8 +259,8 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
     }
     game.enemiesAlive = alive;
     if (floor.dungeon) {
-      const { body } = game.local();
-      const room = roomAtWorld(floor.dungeon, body.x, body.z);
+      const body = game.local()?.body;
+      const room = body ? roomAtWorld(floor.dungeon, body.x, body.z) : null;
       game.currentRoom = room ? room.id : null;
       game.clearedRooms = floor.dungeon.rooms
         .filter(({ id }) => !aliveByRoom.has(id))
@@ -292,7 +285,6 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
-    for (const { intent } of game.contestants) clearEdges(intent);
 
     // Standing on the stairs ends the floor after a short, readable beat.
     if (floor.interactables.stairs?.inside) {
@@ -305,6 +297,13 @@ export function createSim({ seed, fixture = false, ai: aiEnabled = false } = {})
     } else {
       floor.stairsHold = 0;
     }
+  });
+
+  // The results card waits for anyone to press interact. The press that is held
+  // as the floor ends does not count: the system above has just cleared it.
+  game.addSystem(() => {
+    if (game.gameState !== 'results') return;
+    if (game.contestants.some(({ intent }) => intent.interactPressed)) restartFloor();
   });
 
   game.addSystem((dt) => {

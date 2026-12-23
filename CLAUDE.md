@@ -16,7 +16,7 @@ No Torchlight Depths name appears in anything a player sees.
 
 ## The path to co-op
 
-Co-op is not built. These rules are, and each has a test. Some describe code that is still being reshaped.
+Co-op is not built. These rules are. Each has a test, and `docs/ARCHITECTURE.md` lists what each test does not guard. Some describe code that is still being reshaped.
 
 1. **Rules and pictures are separate.** Everything that decides an outcome lives under `src/core`, `src/game` and `src/world`, imports nothing from Three.js or the DOM, and runs in Node. The renderer, HUD and audio read state and listen to events. They never change state.
 2. **Contestants are a list.** `game.contestants` holds one entry today. Each has an id, an `Intent`, a body, stats, bars, a loadout and a belt. No rule refers to "the hero". Monsters choose a target through one function that takes the list. The camera follows the local contestant's id.

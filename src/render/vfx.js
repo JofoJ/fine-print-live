@@ -264,9 +264,6 @@ export class VfxSystem {
         this.spawnDebris('goo', kill.x, kill.z, 3);
       } else if (kind === 'slime') {
         this.spawnDebris('goo', kill.x, kill.z, 9);
-      } else if (kind === 'boss') {
-        this.spawnDebris('bone', kill.x, kill.z, 10);
-        this.spawnDebris('goo', kill.x, kill.z, 6);
       } else {
         this.spawnDebris('bone', kill.x, kill.z, 6);
       }

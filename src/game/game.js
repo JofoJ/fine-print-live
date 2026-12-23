@@ -1,17 +1,19 @@
 import { EventBus } from '../core/events.js';
+import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
-import { RNG, normalizeSeed, randomSeed } from '../core/rng.js';
+import { RNG, normalizeSeed } from '../core/rng.js';
 
 export const GAME_VERSION = '0.1.0';
 
 /**
- * Central game object. T03 only owns the clock, seed, event bus, command
- * registry, and the state shape; later tasks register real actions and systems.
+ * Central game object: the clock, seed, event bus, command registry, contestants
+ * and run state. `sim.js` registers the play actions and the systems.
  */
 export class Game {
   constructor({ seed } = {}) {
+    if (seed === undefined || seed === null || seed === '') throw new TypeError('Game requires a seed');
     this.version = GAME_VERSION;
-    this.runSeed = normalizeSeed(seed ?? randomSeed());
+    this.runSeed = normalizeSeed(seed);
     this.rng = new RNG(this.runSeed);
     this.events = new EventBus();
     this.actions = new Map();
@@ -110,7 +112,7 @@ export class Game {
     return this.hitPause;
   }
 
-  /** One fixed simulation step. */
+  /** One fixed simulation step. Every system can read a press; then it is gone. */
   step() {
     this.tick += 1;
     this.time = this.tick / 60;
@@ -120,6 +122,7 @@ export class Game {
       return;
     }
     for (const system of this.systems) system(FIXED_STEP, this.time, this);
+    for (const { intent } of this.contestants) clearEdges(intent);
     this.events.emit('tick', { tick: this.tick, time: this.time });
   }
 

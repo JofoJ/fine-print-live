@@ -15,7 +15,11 @@ function makeInput({ bot = false } = {}) {
   const input = new InputController({
     game, windowTarget, navigatorTarget: {}, botEnabled: () => bot,
   });
-  const press = (code) => windowTarget.dispatchEvent(Object.assign(new Event('keydown'), { code }));
+  const press = (code, modifiers = {}) => {
+    const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
+    windowTarget.dispatchEvent(event);
+    return event;
+  };
   const release = (code) => windowTarget.dispatchEvent(Object.assign(new Event('keyup'), { code }));
   const idle = (seconds) => {
     for (let i = 0; i < seconds * 60; i += 1) input.update(1 / 60);
@@ -70,4 +74,16 @@ test('the digit keys press the four skills and the gadget, Q the restorative', (
   clearEdges(intent);
   input.update(1 / 60);
   assert.deepEqual(intent, createIntent());
+});
+
+test('a key pressed with Cmd, Ctrl or Alt is left to the browser', () => {
+  const { intent, input, press } = makeInput();
+  for (const modifier of ['metaKey', 'ctrlKey', 'altKey']) {
+    for (const code of ['KeyD', 'Digit1', 'Digit5', 'KeyE']) {
+      assert.equal(press(code, { [modifier]: true }).defaultPrevented, false, `${modifier} ${code}`);
+    }
+    input.update(1 / 60);
+    assert.deepEqual(intent, createIntent(), modifier);
+  }
+  assert.equal(press('KeyD').defaultPrevented, true);
 });

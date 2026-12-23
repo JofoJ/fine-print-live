@@ -9,8 +9,7 @@ function mesh(geometry, material, position = [0, 0, 0], { castShadow = true } = 
 }
 
 /**
- * Visuals for combat targets (T17 training dummies). T19 extends this with
- * skeletons, rats, slimes, and bosses.
+ * Visuals for training dummies. `EnemyView` draws the monsters.
  */
 export class CombatView {
   constructor({ combat, materials, scene }) {

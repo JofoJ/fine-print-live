@@ -20,7 +20,7 @@ Open `dist/fine-print-live.html` in a desktop browser with WebGL2. It runs from 
 
 ## Controls
 
-The game starts by playing itself. The first key, click, tap or gamepad input hands the current run to you without doing anything else, and after 4 seconds with no input it takes over again.
+You have control from the start. Adding `?ai=1` to the address lets a bot play instead. It is a test tool: your first key, click, tap or gamepad input takes over from the bot, and it resumes after 4 seconds with no input.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ The game starts by playing itself. The first key, click, tap or gamepad input ha
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact | `E` | Button 3 (Y / Triangle) |
 
-With a mouse or touch screen, once you have control, press and drag to move. The `click for sound` button in the corner turns on audio.
+With a mouse or touch screen, press and drag to move. The `click for sound` button in the corner turns on audio.
 
 ## Docs
 

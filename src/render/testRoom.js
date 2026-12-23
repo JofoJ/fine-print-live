@@ -19,7 +19,7 @@ import {
 } from './props.js';
 
 /**
- * Hand-built room used until T13 replaces it with the generated dungeon.
+ * Hand-built room, drawn for the test fixture instead of a generated floor.
  * y = 0 is the floor surface. Solid props stand where TEST_ROOM puts them.
  */
 export function createTestRoom({ layout, materials }) {
@@ -55,8 +55,8 @@ export function createTestRoom({ layout, materials }) {
     rotationY: Math.PI / 2,
   });
 
-  // Camera-facing walls are low stubs so the room is always visible. T15
-  // replaces these with dynamic cut-away segments for generated rooms.
+  // Camera-facing walls are low stubs so the room is always visible.
+  // Generated rooms use dynamic cut-away segments instead.
   addWallBlock(builder, {
     x: wallX,
     z: 0,

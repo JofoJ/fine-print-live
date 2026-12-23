@@ -1,6 +1,7 @@
 /**
  * The nearest living contestant's body, or null when there is none. A tie goes
- * to the lower id, so the choice never depends on the order of the list.
+ * to the lower id, so the choice never depends on the order of the list. Ids
+ * compare as strings, so 'c10' sorts before 'c2'.
  */
 export function pickTarget(from, contestants) {
   let best = null;

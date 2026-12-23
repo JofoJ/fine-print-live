@@ -18,24 +18,27 @@ The first three are the rules. They import only each other and run in Node. `cre
 
 What belongs to one floor (navigation grid, monsters, traps, doors, chests, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor.
 
-The shell hears about changes through `game.events`. It redraws the floor on `floorChanged` and moves the model after each `tick`.
+The shell hears about changes through `game.events`. It redraws the floor on `floorChanged`, and after each `tick` moves the model if `body.poseSeq` has changed.
 
 ## One step
 
-`game.step()` advances the clock. While a hit has the game frozen (`hitPause`), nothing else happens. Otherwise the systems run in this order, set in `sim.js`:
+`game.step()` advances the clock. While a hit has the game frozen (`hitPause`), nothing else happens, and presses wait. Otherwise the systems run in this order, set in `sim.js`:
 
 1. `onBeforeStep` hooks. The shell reads input here.
 2. The bot, if it has control, writes the local contestant's Intent.
-3. Contestants act on their Intents. Presses are then cleared, except interact.
+3. Contestants act on their Intents.
 4. Combat: knockback, stagger and death timers.
 5. Monsters.
 6. Room bookkeeping: monsters alive, current room, cleared rooms.
 7. Traps.
 8. Pickups.
-9. Doors, chests and stairs, which read interact. All presses are then cleared.
-10. The death card's countdown, which restarts the floor.
+9. Doors, chests and stairs, which read interact.
+10. The results card, where interact from any contestant restarts the floor.
+11. The death card's countdown, which restarts the floor.
 
-Steps 2, 5, 7, 8 and 9 run only while the floor is being played. On the death or results card, step 3 only clears presses.
+After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
+
+Steps 2, 3, 5, 7, 8 and 9 run only while the floor is being played.
 
 ## State and its hash
 
@@ -43,7 +46,7 @@ Each system has a `snapshot()` that returns its state as plain data. `snapshotSi
 
 A snapshot takes every field of its object except the ones it names, so a new field is included without further work. Two kinds need handling in `snapshot()`: name a reference to another system so it is left out, and turn a Map or Set into an array. `determinism.test.mjs` fails on a function, a Map or a Set, but a stray reference can be copied without a failure.
 
-Left out: `game.lastToast`, `game.audioEnabled` and `combat.shake`, which the shell writes and no rule reads, and `body.pose`, which only says how to draw the body.
+Left out: `game.lastToast`, `game.audioEnabled` and `combat.shake`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
 
 ## The co-op rules and their tests
 
@@ -54,5 +57,5 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state |
 | 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes. `purity.test.mjs`: no clock or `Math.random` | |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play | The live objects, which still hold a few hooks and references that snapshots drop |

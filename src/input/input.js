@@ -156,10 +156,16 @@ export class InputController {
   }
 
   #handleKeyDown(event) {
+    // Browser and system shortcuts are not game keys.
+    if (event?.metaKey || event?.ctrlKey || event?.altKey) return;
     const code = event?.code;
     const move = KEY_MOVES[code];
     const action = ACTION_KEYS[code];
     if (move || action) event.preventDefault?.();
+    if (this.game.gameState === 'results') {
+      if (action === 'interact' && !event.repeat) this.pending.add(action);
+      return;
+    }
     if (!this.#canPlay()) return;
     this.#gesture('keyboard');
     if (this.game.mode === 'attract') {
@@ -302,9 +308,23 @@ export class InputController {
     return { active, moveX: move.x, moveZ: move.z, buttons };
   }
 
+  /** On the results card only a fresh interact press gets through. */
+  #updateResults() {
+    const { buttons } = this.#gamepadState(this.#readGamepad());
+    const padInteract = buttons[GAMEPAD_BUTTONS.interact] && !this.prevGamepadButtons[GAMEPAD_BUTTONS.interact];
+    this.prevGamepadButtons = buttons;
+    const intent = this.game.local()?.intent;
+    if (intent && (this.pending.has('interact') || padInteract)) intent.interactPressed = true;
+    this.#clearTransient();
+  }
+
   update(dt) {
     const game = this.game;
     if (!game) return;
+    if (game.gameState === 'results') {
+      this.#updateResults();
+      return;
+    }
     if (game.gameState !== 'playing') {
       this.#clearTransient();
       return;

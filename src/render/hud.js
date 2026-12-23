@@ -1,5 +1,5 @@
 // Native-resolution HUD overlay: pixel-font stats, hearts, boss bar, toasts,
-// title card, death card, and the corner sound hint. No WebGL text is used.
+// title card, death card, results card, and the corner sound hint. No WebGL text is used.
 
 import {
   drawPixelText,
@@ -43,6 +43,17 @@ function drawHeart(ctx, x, y, scale, filled) {
 /** Health of the contestant this screen belongs to. */
 function localHealth(state) {
   return state.contestants.find(({ id }) => id === state.localId) ?? { hp: 0, maxHp: 0 };
+}
+
+/** What the results card says, top to bottom. */
+function resultsLines(state) {
+  return [
+    'FLOOR CLEARED',
+    `GOLD ${state.gold}`,
+    `SLAIN ${state.slain}`,
+    'FLOOR 2 IS UNDER CONSTRUCTION.',
+    'PRESS E TO RUN IT AGAIN',
+  ];
 }
 
 export class Hud {
@@ -137,6 +148,24 @@ export class Hud {
       barWidth: Math.max(140, Math.min(420, width - 260)),
       barHeight: 12,
     };
+  }
+
+  /** Dim the screen and draw a card's panel in the middle; returns its top edge. */
+  #drawCardPanel(width, height, panelW, panelH, alpha = 1) {
+    const { ctx } = this;
+    const panelX = Math.round((width - panelW) / 2);
+    const panelY = Math.round((height - panelH) / 2);
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = 'rgba(4,5,9,0.72)';
+    ctx.fillRect(0, 0, width, height);
+    ctx.fillStyle = 'rgba(15,13,18,0.92)';
+    ctx.fillRect(panelX, panelY, panelW, panelH);
+    ctx.strokeStyle = 'rgba(214,160,96,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+    ctx.restore();
+    return panelY;
   }
 
   render() {
@@ -313,20 +342,7 @@ export class Hud {
       const card = state.deathCard;
       const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
       const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
-      ctx.save();
-      ctx.globalAlpha = cardAlpha;
-      ctx.fillStyle = 'rgba(4,5,9,0.72)';
-      ctx.fillRect(0, 0, width, height);
-      const panelW = Math.min(460, width - 48);
-      const panelH = 210;
-      const panelX = Math.round((width - panelW) / 2);
-      const panelY = Math.round((height - panelH) / 2);
-      ctx.fillStyle = 'rgba(15,13,18,0.92)';
-      ctx.fillRect(panelX, panelY, panelW, panelH);
-      ctx.strokeStyle = 'rgba(214,160,96,0.55)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
-      ctx.restore();
+      const panelY = this.#drawCardPanel(width, height, Math.min(460, width - 48), 210, cardAlpha);
       const dScale = layout.deathScale;
       drawPixelText(ctx, 'YOU DIED', Math.round(width / 2), panelY + 28, {
         scale: dScale,
@@ -339,6 +355,22 @@ export class Hud {
         align: 'center',
         color: '#e8e2d4',
         alpha: cardAlpha,
+      });
+    }
+
+    // ---- Results card ------------------------------------------------------
+    if (state.gameState === 'results') {
+      const [title, ...lines] = resultsLines(state);
+      const dScale = layout.deathScale;
+      const widest = Math.max(pixelTextWidth(title, dScale), ...lines.map((line) => pixelTextWidth(line, scale)));
+      const lineStep = pixelTextHeight(scale) + 14;
+      const linesTop = 28 + pixelTextHeight(dScale) + 28;
+      const panelW = Math.min(Math.max(460, widest + 56), width - 48);
+      const panelY = this.#drawCardPanel(width, height, panelW, linesTop + lines.length * lineStep + 14);
+      const centerX = Math.round(width / 2);
+      drawPixelText(ctx, title, centerX, panelY + 28, { scale: dScale, align: 'center', color: '#f0d6b4' });
+      lines.forEach((line, i) => {
+        drawPixelText(ctx, line, centerX, panelY + linesTop + i * lineStep, { scale, align: 'center', color: '#e8e2d4' });
       });
     }
   }
@@ -387,6 +419,7 @@ export class Hud {
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (toast) visibleText.push(toast.text);
     if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
+    if (state.gameState === 'results') visibleText.push(...resultsLines(state));
     if (soundHintVisible) visibleText.push('click for sound');
     return {
       font: 'pixel-5x7',

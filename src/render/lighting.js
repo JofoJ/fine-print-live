@@ -140,8 +140,8 @@ export class LightingRig {
     this.torchAttached = false;
     this._torchWorld = new THREE.Vector3();
 
-    // The rig is just the visible flame plus its shadow-casting light. T09
-    // attaches it to the hero's raised torch hand.
+    // The rig is just the visible flame plus its shadow-casting light.
+    // `attachTorchTo` puts it in the hero's raised torch hand.
     this.torchFlame = createFlameVisual(this.materials, 1.12, 0.37);
     this.torchFlame.group.position.set(0, 0, 0);
     this.torchRig.add(this.torchFlame.group);

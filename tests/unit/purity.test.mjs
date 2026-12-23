@@ -7,8 +7,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const RULE_FOLDERS = ['src/core', 'src/game', 'src/world'].map((folder) => join(ROOT, folder));
 
-const IMPURE = /from\s+['"]three['"]|\bdocument\.|\bwindow\.|\bnavigator\.|requestAnimationFrame|\bMath\.random\b|\bDate\.now\b|\bperformance\.now\b/;
-const SEED_SOURCES = /\bMath\.random\b|\bDate\.now\b/g;
+const IMPURE = /from\s+['"]three['"]|\bdocument\.|\bwindow\.|\bnavigator\.|requestAnimationFrame|\bMath\.random\b|\bDate\.now\b|\bperformance\.now\b|\bnew\s+Date\b|\bsetTimeout\b|\bsetInterval\b|\bcrypto\??\.|\bglobalThis\??\.|\brandomSeed\s*\(/;
+const SEED_SOURCES = /\bMath\.random\b|\bDate\.now\b|\bglobalThis\.crypto\b|\bfunction randomSeed\(/g;
 const IMPORT = /\b(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 
 const ruleFiles = RULE_FOLDERS.flatMap((folder) => readdirSync(folder, { recursive: true })
@@ -18,13 +18,22 @@ const ruleFiles = RULE_FOLDERS.flatMap((folder) => readdirSync(folder, { recursi
     return { path, name: relative(ROOT, path), lines: readFileSync(path, 'utf8').split('\n') };
   }));
 
-/** The lines of `randomSeed`, the one place a seed may come from outside. */
+/** The lines of `randomSeed`, its first included, the one place a seed may come from outside. */
 function insideRandomSeed({ name, lines }, index) {
   if (name !== join('src', 'core', 'rng.js')) return false;
   const start = lines.findIndex((line) => line.startsWith('export function randomSeed('));
   const end = lines.indexOf('}', start);
-  return start >= 0 && index > start && index < end;
+  return start >= 0 && index >= start && index < end;
 }
+
+test('the purity check notices every forbidden use', () => {
+  const uses = [
+    "import * as THREE from 'three';", 'document.title', 'window.name', 'navigator.language',
+    'requestAnimationFrame(fn)', 'Math.random()', 'Date.now()', 'performance.now()', 'new Date()',
+    'setTimeout(fn, 1)', 'setInterval(fn, 1)', 'crypto.randomUUID()', 'globalThis.name', 'seed ?? randomSeed()',
+  ];
+  assert.deepEqual(uses.filter((line) => !IMPURE.test(line)), []);
+});
 
 test('the rules never touch the renderer, the browser, a clock or Math.random', () => {
   assert.ok(ruleFiles.length > 0);

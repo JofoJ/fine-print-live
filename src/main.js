@@ -136,13 +136,13 @@ soundHintButton?.addEventListener('click', () => {
   if (game.mode === 'attract' && game.gameState === 'playing') input.takeOver('sound-hint');
 });
 
+let shownPoseSeq = 0; // the body's pose count when the model was last drawn
 /** Draw the local contestant's model where and how its body stands. */
-let shownPose = null;
 function poseHeroRig(dt, time) {
   const { body } = game.local();
   heroRig.group.position.set(body.x, 0, body.z);
   heroRig.update(dt, time, body.pose);
-  shownPose = body.pose;
+  shownPoseSeq = body.poseSeq;
 }
 
 /** Put the local contestant somewhere at once, with its model, camera and lights. */
@@ -248,12 +248,12 @@ game.events.on('contestantDied', () => {
 });
 
 // The rules never touch the model; it follows the body once each tick is done.
-// A pose that has not changed means the body was not stepped (dead, or the
-// floor is over), so the model holds still too.
+// No new pose means the body was not stepped (dead, or the floor is over), so
+// the model holds still too.
 game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
-  if (heroDemo.override || game.local().body.pose === shownPose) return;
+  if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
 });
 

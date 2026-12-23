@@ -53,6 +53,39 @@ test('a body needs no model', () => {
   assert.equal(typeof body.pose.action, 'string');
 });
 
+test('each step of a living body counts a new pose, and a dead one none', () => {
+  const body = new ContestantBody({ id: 'c1', collision: new CollisionWorld(), x: 0, z: 0 });
+  body.potions = 1;
+  let time = 0;
+  const step = (intent = {}) => {
+    const before = body.poseSeq;
+    time += STEP;
+    body.update(STEP, time, intent);
+    return body.poseSeq - before;
+  };
+  const presses = { attack: 'attackPressed', dodge: 'dodgePressed', drink: 'restorativePressed' };
+  assert.ok(step() > 0, 'idle');
+  assert.ok(step({ moveX: 1, moveZ: 0 }) > 0, 'walk');
+  for (const [action, field] of Object.entries(presses)) {
+    body.hp = 1;
+    assert.ok(step({ [field]: true }) > 0, `${action} starts`);
+    assert.equal(body.action, action);
+    for (let i = 0; i < 90; i += 1) assert.ok(step() > 0, `${action} tick ${i}`);
+  }
+  body.hp = body.maxHp;
+  body.takeDamage(1);
+  assert.ok(step() > 0, 'flinch');
+  assert.equal(body.action, 'flinch');
+
+  const placed = body.poseSeq;
+  body.setPosition(1, 1);
+  assert.ok(body.poseSeq > placed, 'placed');
+
+  body.takeDamage(999);
+  assert.equal(body.dead, true);
+  assert.equal(step({ moveX: 1, moveZ: 0 }), 0);
+});
+
 test('the game finds the local contestant by id, not by position in the list', () => {
   const { game } = makeRoom([{ x: 0, z: 0 }, { x: 3, z: 0 }]);
   assert.equal(game.local().id, 'c1');

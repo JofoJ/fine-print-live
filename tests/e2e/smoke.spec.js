@@ -72,21 +72,35 @@ test('the bot plays only when asked', async ({ page }) => {
 
 test('standing on the stairs ends the floor', async ({ page }) => {
   await openFile(page, { query: '?seed=stairs' });
-  const { before, brief, after } = await page.evaluate(() => {
+  const { before, brief, after, text } = await page.evaluate(() => {
     const { act, state, telemetry } = window.__game;
     act('testClearEnemies');
     act('testOpenAllDoors');
     const { x, z } = telemetry().interactables.stairs;
+    act('testSetGold', { gold: 7 });
     const start = state();
     act('testPlaceHero', { x, z });
     act('advance', { seconds: 0.3 });
     const early = state();
     act('advance', { seconds: 5 });
-    return { before: start, brief: early, after: state() };
+    return { before: start, brief: early, after: state(), text: telemetry().hud.visibleText };
   });
   expect(brief.gameState).toBe('playing');
   expect(after.gameState).toBe('results');
   expect(after.floorSeed).toBe(before.floorSeed);
+  const card = ['FLOOR CLEARED', 'GOLD 7', 'SLAIN 0', 'FLOOR 2 IS UNDER CONSTRUCTION.', 'PRESS E TO RUN IT AGAIN'];
+  const top = text.indexOf(card[0]);
+  expect(text.slice(top, top + card.length)).toEqual(card);
+  await page.waitForTimeout(200);
+  await saveScreenshot(page, 'results-card.png');
+
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => page.evaluate(() => window.__game.state().gameState)).toBe('playing');
+  const again = await page.evaluate(() => ({
+    gold: window.__game.state().gold, text: window.__game.telemetry().hud.visibleText,
+  }));
+  expect(again.gold).toBe(0);
+  expect(again.text).not.toContain('FLOOR CLEARED');
 });
 
 test('dying rebuilds the same floor with gold and kills reset', async ({ page }) => {
