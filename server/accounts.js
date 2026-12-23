@@ -18,11 +18,18 @@ function hashToken(token) {
   return createHash('sha256').update(token).digest('hex');
 }
 
-function signIn(db, accountId, username, now) {
+function wrongCredentials() {
+  return fail('bad_credentials', 'Wrong username or password.');
+}
+
+/** Only while the account still has the hash that was checked: a reset can land during the check. */
+function signIn(db, { id, username, passwordHash }, now) {
   const token = randomBytes(32).toString('hex');
-  db.prepare('INSERT INTO sessions (token_hash, account_id, expires_at) VALUES (?, ?, ?)')
-    .run(hashToken(token), accountId, now + SESSION_TTL_MS);
-  return { ok: true, value: { token, username } };
+  // One statement, so it holds against a reset run by another program.
+  const added = db.prepare(`INSERT INTO sessions (token_hash, account_id, expires_at)
+    SELECT ?, id, ? FROM accounts WHERE id = ? AND password_hash = ?`)
+    .run(hashToken(token), now + SESSION_TTL_MS, id, passwordHash);
+  return added.changes ? { ok: true, value: { token, username } } : wrongCredentials();
 }
 
 export async function register(db, { username, password }, now) {
@@ -38,7 +45,7 @@ export async function register(db, { username, password }, now) {
     if (error.errcode !== SQLITE_CONSTRAINT_UNIQUE) throw error;
     return fail('username_taken', 'That username is already taken.');
   }
-  return signIn(db, added.lastInsertRowid, username, now);
+  return signIn(db, { id: added.lastInsertRowid, username, passwordHash }, now);
 }
 
 export async function login(db, { username, password }, now) {
@@ -48,8 +55,8 @@ export async function login(db, { username, password }, now) {
   // An unknown username costs one check too, so the time taken does not give it away.
   const matches = await verifyPassword(typeof password === 'string' ? password : '',
     account?.password_hash ?? DUMMY_HASH);
-  if (!account || !matches) return fail('bad_credentials', 'Wrong username or password.');
-  return signIn(db, account.id, account.username, now);
+  if (!account || !matches) return wrongCredentials();
+  return signIn(db, { id: account.id, username: account.username, passwordHash: account.password_hash }, now);
 }
 
 export function logout(db, token) {
@@ -72,10 +79,20 @@ export function accountForToken(db, token, now) {
 
 /** For the reset script. The caller checks the new password first. */
 export async function setPassword(db, username, password) {
+  if (typeof username !== 'string' || typeof password !== 'string') return false;
   const passwordHash = await hashPassword(password);
-  const account = db.prepare('SELECT id FROM accounts WHERE username = ?').get(username);
-  if (!account) return false;
-  db.prepare('UPDATE accounts SET password_hash = ? WHERE id = ?').run(passwordHash, account.id);
-  db.prepare('DELETE FROM sessions WHERE account_id = ?').run(account.id);
-  return true;
+  // Together or not at all: a changed password must never leave the old sign-ins working.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const account = db.prepare('SELECT id FROM accounts WHERE username = ?').get(username);
+    if (account) {
+      db.prepare('UPDATE accounts SET password_hash = ? WHERE id = ?').run(passwordHash, account.id);
+      db.prepare('DELETE FROM sessions WHERE account_id = ?').run(account.id);
+    }
+    db.exec('COMMIT');
+    return Boolean(account);
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
 }

@@ -128,6 +128,36 @@ test('a new password replaces the old one and ends every sign-in', async () => {
   assert.equal(await setPassword(db, 'nobody', 'battery staple'), false);
 });
 
+test('a sign-in that overlaps a reset gets no token for the old password', async () => {
+  const { db } = await signedUp();
+  const newHash = await hashPassword('battery staple');
+  // `login` has read the old hash and is checking it. The reset lands now, as the reset script's
+  // would from its own process.
+  const pending = login(db, { username: 'jake', password: PASSWORD }, NOW);
+  db.prepare('UPDATE accounts SET password_hash = ?').run(newHash);
+  db.prepare('DELETE FROM sessions').run();
+  assert.deepEqual(await pending, WRONG);
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 0);
+});
+
+test('a reset that cannot end the sign-ins changes nothing', async () => {
+  const { db, token } = await signedUp();
+  db.exec("CREATE TRIGGER stuck BEFORE DELETE ON sessions BEGIN SELECT RAISE(ABORT, 'stuck'); END");
+  await assert.rejects(setPassword(db, 'jake', 'battery staple'), /stuck/);
+  assert.equal(accountForToken(db, token, NOW).username, 'jake');
+  assert.equal((await login(db, { username: 'jake', password: PASSWORD }, NOW)).ok, true);
+});
+
+test('resetting with a username or password that is not a string does nothing', async () => {
+  const { db, token } = await signedUp();
+  for (const value of [undefined, null, 5, {}, ['jake']]) {
+    assert.equal(await setPassword(db, value, 'battery staple'), false);
+    assert.equal(await setPassword(db, 'jake', value), false);
+  }
+  assert.equal(accountForToken(db, token, NOW).username, 'jake');
+  assert.equal((await login(db, { username: 'jake', password: PASSWORD }, NOW)).ok, true);
+});
+
 test('a database file is kept in WAL mode and opens again as it was', async (t) => {
   const folder = mkdtempSync(join(tmpdir(), 'fpl-db-'));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
