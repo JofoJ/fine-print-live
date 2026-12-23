@@ -336,7 +336,9 @@ export class EnemySystem {
     if (enemyKind === 'skeleton') {
       target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
     } else if (enemyKind === 'slime' && slimeSize === 'big') {
-      target.onIncomingHit = () => this.#resolveSlimeHit(target);
+      // The first strike always pops a full slime, whatever it deals.
+      target.onIncomingHit = () => ({ lethal: true });
+      target.onDeath = () => this.#splitSlime(target);
     }
     this.combat.targets.set(id, target);
     this.enemies.set(id, target);
@@ -398,11 +400,9 @@ export class EnemySystem {
     return spawned;
   }
 
-  #resolveSlimeHit(target) {
-    if (target.splitDone) return null;
+  /** Queue the halves of a dead slime, so the swing that killed it cannot hit them too. */
+  #splitSlime(target) {
     target.splitDone = true;
-    // The first strike always pops a full slime; children are queued so the
-    // current swing cannot also hit them.
     for (const side of [-1, 1]) {
       this.pendingSpawns.push({
         kind: 'slime',
@@ -420,7 +420,6 @@ export class EnemySystem {
     }
     this.eventCounts.slimeSplit += 1;
     this.events?.emit('slimeSplit', { parentId: target.id, x: target.x, z: target.z, count: 2 });
-    return { lethal: true };
   }
 
   #resolveSkeletonHit(target, hit) {
@@ -1445,8 +1444,8 @@ export class EnemySystem {
   }
 
   /**
-   * Every monster and the spawns still queued, as plain data. `onIncomingHit`
-   * is left out: a monster's kind and size decide which hook it has.
+   * Every monster and the spawns still queued, as plain data. The hooks
+   * are left out: a monster's kind and size decide which it has.
    */
   snapshot() {
     const {
@@ -1455,7 +1454,7 @@ export class EnemySystem {
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      enemies: [...enemies.values()].map(({ onIncomingHit, ...enemy }) => enemy),
+      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, ...enemy }) => enemy),
     });
   }
 

@@ -221,6 +221,7 @@ export class CombatSystem {
       target.alive = false;
       target.deadTimer = 0;
       this.killCount += 1;
+      target.onDeath?.();
     }
     emit('hit');
     if (result.killed) {

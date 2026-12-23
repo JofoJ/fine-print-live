@@ -247,7 +247,7 @@ test('a restart clears statuses', () => {
   assert.deepEqual(me.statuses, {});
 });
 
-test('a big slime always pops on the first hit, but a tick does not split it', () => {
+test('a big slime always pops on the first hit, but a tick only lowers its Health', () => {
   const { sim, me } = setup();
   applyStatus(me, 'demoralized', 9);
   const { id } = sim.floor.enemies.spawnEnemy('slime', { x: 0, z: 1 });
@@ -280,6 +280,36 @@ test('fork monsters hurt with their own type, less when Demoralized', () => {
     const [hit] = seen;
     assert.deepEqual([hit.type, hit.sourceId, hit.side, hit.damage], [type, id, 'monster', kind === 'bone-colossus' ? 18 : 9], kind);
   }
+});
+
+test('a big slime killed by a status splits, and its room waits for the halves', () => {
+  const sim = createSim({ seed: 'mp-room' });
+  const slime = [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'slime');
+  leaveOnly(sim, slime);
+  const { roomId } = slime;
+  sim.floor.roomsToClear = [roomId];
+  const seen = record(sim, 'kill', 'slimeSplit', 'roomCleared');
+  slime.hp = 4;
+  applyStatus(slime, 'burning', 4, { sourceId: 'c1' });
+  stepFor(sim, 1);
+  assert.equal(slime.alive, false);
+  assert.equal(sim.floor.enemies.pendingSpawns.length, 2);
+  assert.deepEqual(seen.map(({ event }) => event), ['slimeSplit', 'kill']);
+  assert.equal(seen[1].by, 'c1');
+  assert.equal(sim.game.slain, 1);
+
+  stepFor(sim, 0.1);
+  const halves = sim.combat.combatants().filter(({ side }) => side === 'monster');
+  assert.deepEqual(halves.map(({ size, roomId: room }) => [size, room]), [['small', roomId], ['small', roomId]]);
+  const kill = (target) => sim.combat.hurt(target, { amount: 99, type: 'blunt', x: 0, z: 0 });
+  kill(halves[0]);
+  sim.game.step();
+  assert.equal(seen.filter(({ event }) => event === 'roomCleared').length, 0);
+  kill(halves[1]);
+  sim.game.step();
+  assert.equal(seen.filter(({ event }) => event === 'roomCleared').length, 1);
+  assert.equal(seen.filter(({ event }) => event === 'slimeSplit').length, 1);
+  assert.equal(sim.game.slain, 3);
 });
 
 test('combatants are the living, contestants first, and are found by id', () => {
