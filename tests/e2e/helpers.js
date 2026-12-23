@@ -164,6 +164,11 @@ export function visibleText(page) {
   return page.evaluate(() => window.__game.telemetry().hud.visibleText);
 }
 
+/** The skill bar, one entry per slot: { slot, id, key, name, cooldown, dim, hovered }. */
+export function skillBar(page) {
+  return page.evaluate(() => window.__game.telemetry().hud.skills);
+}
+
 /** Where a point on the floor is drawn, in page pixels. */
 export function floorToPage(page, x, z) {
   return page.evaluate((point) => {

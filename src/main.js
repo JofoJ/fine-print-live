@@ -158,7 +158,19 @@ function screenLabels() {
     return { x: point.x, y: 1 - point.y, lines };
   });
 }
-const hud = new Hud({ canvas: hudCanvas, game, labels: screenLabels });
+/** Where the mouse is in the window, or null: a touch, or a mouse that has left. */
+let mouseAt = null;
+window.addEventListener('pointermove', (event) => {
+  mouseAt = event.pointerType === 'touch' ? null : { x: event.clientX, y: event.clientY };
+}, { passive: true });
+document.documentElement.addEventListener('pointerleave', () => { mouseAt = null; });
+/** The same place, measured from the HUD's top left corner. */
+function hudPointer() {
+  if (!mouseAt) return null;
+  const { left, top } = hudCanvas.getBoundingClientRect();
+  return { x: mouseAt.x - left, y: mouseAt.y - top };
+}
+const hud = new Hud({ canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer });
 const audio = new AudioSystem({ game });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {

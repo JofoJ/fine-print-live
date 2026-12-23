@@ -7,6 +7,7 @@ import {
   openHttp,
   openTestRoom,
   saveScreenshot,
+  skillBar,
   visibleText,
 } from './helpers.js';
 
@@ -163,8 +164,9 @@ test('a click attacks toward the cursor', async ({ page }) => {
 
 test('the practice room casts from the keys', async ({ page }) => {
   const diag = await openTestRoom(page, { seed: 'practice' });
-  const bar = ['1 BUDGET FIREBALL', '2 LOCALIZED WEATHER', '3 SECONDHAND LIGHTNING', '4 POINTY END'];
-  expect((await visibleText(page)).filter((line) => /^[1-4] /.test(line))).toEqual(bar);
+  const bar = ['BUDGET FIREBALL', 'LOCALIZED WEATHER', 'SECONDHAND LIGHTNING', 'POINTY END'];
+  expect((await skillBar(page)).map(({ name }) => name)).toEqual(bar);
+  expect((await skillBar(page)).map(({ key }) => key)).toEqual(['1', '2', '3', '4']);
 
   const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
     .find(({ name }) => name === 'WEAK TO SHOCK'));
@@ -180,7 +182,9 @@ test('the practice room casts from the keys', async ({ page }) => {
   });
   expect(rain.fields.zones).toHaveLength(1);
   expect(rain.combat.targets.find(({ id }) => id === before.id).statuses).toContain('soaked');
-  expect(rain.hud.visibleText.some((line) => /^2 LOCALIZED WEATHER \d+\.\d$/.test(line))).toBe(true);
+  // The seconds left are on the icon, and nowhere else.
+  expect(rain.hud.skills.map(({ cooldown }) => cooldown)).toEqual([null, expect.stringMatching(/^\d\.\d$/), null, null]);
+  expect(rain.hud.visibleText).toContain(rain.hud.skills[1].cooldown);
 
   await page.keyboard.press('Digit3');
   const text = await page.evaluate(() => {
@@ -208,7 +212,29 @@ test('the practice room casts from the keys', async ({ page }) => {
 
 test('a loadout from the address bar', async ({ page }) => {
   const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
-  await expect.poll(async () => (await visibleText(page)).filter((line) => /^[1-4] /.test(line)))
-    .toEqual(['1 PHASE STEP', '2 -', '3 WALK IT OFF', '4 -']);
+  await expect.poll(async () => (await skillBar(page)).map(({ id }) => id))
+    .toEqual(['phase-step', null, 'walk-it-off', null]);
+  assertClean(diag);
+});
+
+test('a skill names itself under the mouse', async ({ page }) => {
+  const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
+  const slots = await page.evaluate(() => window.__game.telemetry().hud.skillSlots);
+  const over = ({ x, y, size }) => page.mouse.move(x + size / 2, y + size / 2);
+  expect(await visibleText(page)).not.toContain('PHASE STEP');
+
+  await over(slots[0]);
+  await expect.poll(() => visibleText(page)).toContain('PHASE STEP');
+  await page.waitForTimeout(200);
+  await saveScreenshot(page, 'skill-bar.png');
+
+  // An empty slot has no name to give.
+  await over(slots[1]);
+  await expect.poll(async () => (await skillBar(page)).some(({ hovered }) => hovered)).toBe(false);
+
+  await over(slots[2]);
+  await expect.poll(() => visibleText(page)).toContain('WALK IT OFF');
+  await page.mouse.move(10, 10);
+  await expect.poll(() => visibleText(page)).not.toContain('WALK IT OFF');
   assertClean(diag);
 });

@@ -1,6 +1,6 @@
 // Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
-// bar, labels over combatants, boss bar, toasts, title card, death card, results card,
-// and the corner sound hint. No WebGL text is used.
+// bar of icons, labels over combatants, boss bar, toasts, title card, death card,
+// results card, and the corner sound hint. No WebGL text is used.
 
 import { skillById } from '../game/skills.js';
 import { STATUS_COLORS } from './combatView.js';
@@ -9,6 +9,7 @@ import {
   pixelTextHeight,
   pixelTextWidth,
 } from './pixelFont.js';
+import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
@@ -34,22 +35,66 @@ function localBars(state) {
   ].map((bar) => ({ ...bar, text: `${bar.label} ${Math.floor(bar.value)}/${Math.floor(bar.max)}` }));
 }
 
+/** The frame round a skill slot, by what the slot is doing. */
+const SLOT_FRAME = Object.freeze({
+  ready: '#d6a060',
+  cooling: '#8a6a44',
+  dim: '#4a4640',
+  hovered: '#ffe0a8',
+});
+
+/** The seconds left on a cooldown as the icon shows them, or null when there are none. */
+function cooldownText(left) {
+  if (left <= 0) return null;
+  // Rounded up, so that a skill still cooling never reads 0.0. Whole seconds from ten
+  // up, so that the number fits on the icon.
+  const tenths = Math.ceil(left * 10 - 1e-6);
+  return tenths >= 100 ? String(Math.ceil(tenths / 10)) : (tenths / 10).toFixed(1);
+}
+
 /**
- * The skill bar, one entry per slot. `cooling` is the share of the cooldown left;
- * `dim` marks a skill the contestant cannot pay for.
+ * The skill bar, one entry per slot. `cooldown` is the text on the icon and `cooling`
+ * the share of the cooldown left; `dim` marks a skill the contestant cannot pay for.
  */
 function skillEntries(state) {
   const entry = localEntry(state);
   if (!entry) return [];
   return entry.loadout.map((id, slot) => {
     const skill = id === null ? null : skillById(id);
-    if (!skill) return { slot, id: null, text: `${slot + 1} -`, label: `${slot + 1} -`, cooling: 0, dim: true };
-    const label = `${slot + 1} ${skill.name.toUpperCase()}`;
+    const key = String(slot + 1);
+    if (!skill) return { slot, id: null, key, name: null, cooldown: null, cooling: 0, dim: true };
     const left = entry.cooldowns[id] ?? 0;
-    // Rounded up, so that a skill still cooling never reads 0.0.
-    const text = left > 0 ? `${label} ${(Math.ceil(left * 10 - 1e-6) / 10).toFixed(1)}` : label;
-    return { slot, id, text, label, cooling: left / skill.cooldown, dim: entry[skill.pays] < skill.cost };
+    return {
+      slot,
+      id,
+      key,
+      name: skill.name.toUpperCase(),
+      cooldown: cooldownText(left),
+      cooling: left / skill.cooldown,
+      dim: entry[skill.pays] < skill.cost,
+    };
   });
+}
+
+/**
+ * Where `count` square slots sit along the bottom of the screen. `cell` is the size of
+ * one icon pixel: as large as the HUD's scale allows, and smaller in a narrow window.
+ */
+function skillBarSlots(count, { width, height, scale, margin }) {
+  const frame = scale;
+  const gap = 2 * scale;
+  const sizeAt = (cell) => ICON_SIZE * cell + frame * 2;
+  const widthAt = (cell) => count * sizeAt(cell) + (count - 1) * gap;
+  let cell = scale + 1;
+  while (cell > 1 && widthAt(cell) > width - margin * 2) cell -= 1;
+  const size = sizeAt(cell);
+  const left = Math.round((width - widthAt(cell)) / 2);
+  const y = height - margin - size;
+  return {
+    cell,
+    frame,
+    slots: Array.from({ length: count }, (_, i) => ({ x: left + i * (size + gap), y, size })),
+  };
 }
 
 /** One line per status on a combatant, with the whole seconds left. */
@@ -76,14 +121,19 @@ function resultsLines(state) {
 }
 
 export class Hud {
-  /** `labels()` returns the text over combatants: { x, y, lines }, in fractions of the screen. */
-  constructor({ canvas, game, labels = () => [] } = {}) {
+  /**
+   * `labels()` returns the text over combatants: { x, y, lines }, in fractions of the
+   * screen. `pointer()` returns where the mouse is, { x, y } in pixels from the top left
+   * corner of the canvas, or null.
+   */
+  constructor({ canvas, game, labels = () => [], pointer = () => null } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.game = game;
     this.labels = labels;
+    this.pointer = pointer;
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
@@ -204,38 +254,65 @@ export class Hud {
     }
   }
 
-  /** The skill bar, on as many rows as it needs; returns its top edge. */
-  #drawSkillBar(state, { width, height, scale, margin }) {
+  /** Each slot of the skill bar: what is in it, where it is, and whether the mouse is on it. */
+  #skillBar(state, layout) {
+    const entries = skillEntries(state);
+    const { cell, frame, slots } = skillBarSlots(entries.length, layout);
+    const at = this.pointer();
+    const under = at
+      ? slots.findIndex(({ x, y, size }) => at.x >= x && at.x < x + size && at.y >= y && at.y < y + size)
+      : -1;
+    return {
+      cell,
+      frame,
+      slots: entries.map((entry, i) => ({ ...entry, ...slots[i], hovered: i === under && entry.name !== null })),
+    };
+  }
+
+  /** The skill bar, and the name of the skill under the mouse; returns its top edge. */
+  #drawSkillBar(state, layout) {
     const { ctx } = this;
-    const pad = 4 * scale;
-    const gap = 4 * scale;
-    const boxHeight = pixelTextHeight(scale) + pad * 2;
-    const rows = [];
-    for (const entry of skillEntries(state)) {
-      // Room for the longest cooldown, so the bar does not jump about.
-      const boxWidth = pixelTextWidth(entry.id ? `${entry.label} 88.8` : entry.label, scale) + pad * 2;
-      const row = rows.at(-1);
-      if (row && row.width + gap + boxWidth <= width - margin * 2) {
-        row.width += gap + boxWidth;
-        row.boxes.push({ entry, boxWidth });
-      } else {
-        rows.push({ width: boxWidth, boxes: [{ entry, boxWidth }] });
+    const { width, height, scale, margin } = layout;
+    const { cell, frame, slots } = this.#skillBar(state, layout);
+    const textScale = Math.min(scale, cell);
+    let top = height - margin;
+    for (const { x, y, size, id, key, cooldown, cooling, dim, hovered } of slots) {
+      top = Math.min(top, y);
+      ctx.fillStyle = SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
+      ctx.fillRect(x, y, size, size);
+      // An empty slot, or a skill nobody has drawn yet, is a dark square.
+      if (!drawSkillIcon(ctx, id, x + frame, y + frame, cell, { grey: dim, cooling })) {
+        ctx.fillStyle = '#0c0e14';
+        ctx.fillRect(x + frame, y + frame, size - frame * 2, size - frame * 2);
+      }
+      ctx.fillStyle = 'rgba(8,10,16,0.8)';
+      ctx.fillRect(
+        x + frame,
+        y + frame,
+        pixelTextWidth(key, textScale) + textScale * 2,
+        pixelTextHeight(textScale) + textScale * 2,
+      );
+      drawPixelText(ctx, key, x + frame + textScale, y + frame + textScale, {
+        scale: textScale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
+      });
+      if (cooldown) {
+        drawPixelText(ctx, cooldown, x + size / 2, y + (size - pixelTextHeight(textScale)) / 2, {
+          scale: textScale, align: 'center', color: '#fff4d6', shadow: 'rgba(0,0,0,0.9)',
+        });
       }
     }
-    const top = height - margin - rows.length * (boxHeight + gap) + gap;
-    rows.forEach((row, i) => {
-      const y = top + i * (boxHeight + gap);
-      let x = Math.round((width - row.width) / 2);
-      for (const { entry: { text, cooling, dim }, boxWidth } of row.boxes) {
-        ctx.fillStyle = 'rgba(8,10,16,0.66)';
-        ctx.fillRect(x, y, boxWidth, boxHeight);
-        ctx.fillStyle = 'rgba(214,160,96,0.28)';
-        ctx.fillRect(x, y, Math.round(boxWidth * Math.min(1, cooling)), boxHeight);
-        const color = dim ? '#6f6a66' : cooling > 0 ? '#c9b89a' : '#ffe0a8';
-        drawPixelText(ctx, text, x + pad, y + pad, { scale, color });
-        x += boxWidth + gap;
-      }
-    });
+    const named = slots.find(({ hovered }) => hovered);
+    if (named) {
+      const pad = 3 * scale;
+      const panelW = pixelTextWidth(named.name, scale) + pad * 2;
+      const panelH = pixelTextHeight(scale) + pad * 2;
+      // Over its slot, and never off the side of the screen.
+      const panelX = Math.max(margin, Math.min(width - margin - panelW, Math.round(named.x + named.size / 2 - panelW / 2)));
+      top = named.y - 2 * scale - panelH;
+      ctx.fillStyle = 'rgba(8,10,16,0.86)';
+      ctx.fillRect(panelX, top, panelW, panelH);
+      drawPixelText(ctx, named.name, panelX + pad, top + pad, { scale, color: '#ffe0a8' });
+    }
     return top;
   }
 
@@ -503,12 +580,16 @@ export class Hud {
         phase: state.boss.phase,
       }
       : null;
-    const skills = skillEntries(state);
+    const skills = this.#skillBar(state, layout).slots;
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...skills.map(({ text }) => text));
+    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats);
+    // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
+    for (const { key, cooldown, name, hovered } of skills) {
+      visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [name] : []));
+    }
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
@@ -526,7 +607,10 @@ export class Hud {
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
-      skills: skills.map(({ slot, id, text, dim }) => ({ slot, id, text, dim })),
+      skills: skills.map(({ slot, id, key, name, cooldown, dim, hovered }) => ({
+        slot, id, key, name, cooldown, dim, hovered,
+      })),
+      skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),
       stats,
       gold: state.gold,
