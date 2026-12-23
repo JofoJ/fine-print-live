@@ -122,35 +122,39 @@ export class CombatSystem {
   // ---- Healing -------------------------------------------------------------------
 
   /**
-   * Give Health back: at once, or evenly over `seconds`. Timed heals do not stack:
-   * the one with more left to give stays. The `heal` event comes once, with the
-   * Health gained at once or the whole amount a timed heal is going to offer.
+   * Give Health back: at once, or evenly over `seconds`. The amount is rounded, as
+   * Health is always whole. Timed heals do not stack: the one with more left to give
+   * stays. The `heal` event comes once, with the Health gained at once or the whole
+   * amount a timed heal is going to offer.
    */
   heal(target, amount, seconds = 0) {
-    if (!target.alive) return;
+    const whole = Math.round(amount);
+    if (!target.alive || !(whole > 0)) return;
     if (seconds > 0) {
       const { regen } = target;
-      if (regen && regen.perSecond * regen.time >= amount) return;
-      target.regen = { perSecond: amount / seconds, time: seconds };
-      this.events?.emit('heal', { targetId: target.id, amount });
+      if (regen && regen.perSecond * regen.time >= whole) return;
+      target.regen = { perSecond: whole / seconds, time: seconds, owed: regen?.owed ?? 0 };
+      this.events?.emit('heal', { targetId: target.id, amount: whole });
       return;
     }
-    const gained = Math.min(target.maxHp - target.hp, amount);
+    const gained = Math.min(target.maxHp - target.hp, whole);
     if (!(gained > 0)) return;
     target.hp += gained;
     this.events?.emit('heal', { targetId: target.id, amount: gained });
   }
 
+  /** Pay out a timed heal in whole points. `owed` is the fraction of one it has yet to give. */
   #updateRegen(target, dt) {
     const { regen } = target;
     if (!regen) return;
-    target.hp = Math.min(target.maxHp, target.hp + regen.perSecond * Math.min(dt, regen.time));
+    const over = regen.time - dt <= EPSILON;
+    regen.owed += regen.perSecond * (over ? regen.time : dt);
+    const points = Math.floor(regen.owed + EPSILON);
+    regen.owed = Math.max(0, regen.owed - points);
     regen.time -= dt;
-    if (regen.time > EPSILON) return;
-    target.regen = null;
-    // Health is whole but for a heal under way; take off what the small steps left.
-    const whole = Math.round(target.hp);
-    if (Math.abs(target.hp - whole) < EPSILON) target.hp = whole;
+    target.hp = Math.min(target.maxHp, target.hp + points);
+    if (target.hp >= target.maxHp) regen.owed = 0;
+    if (over) target.regen = null;
   }
 
   /** Count every status and timed heal down, and deal the damage that falls due. */

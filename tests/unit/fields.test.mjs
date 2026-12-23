@@ -370,10 +370,10 @@ test('a timed heal gives its amount evenly, and never above the maximum', () => 
   const { sim, body, events, attack } = setup();
   body.hp = 20;
   attack(healOver(24, 4));
-  assert.deepEqual(body.regen, { perSecond: 6, time: 4 });
+  assert.deepEqual(body.regen, { perSecond: 6, time: 4, owed: 0 });
   assert.deepEqual(events.heal, [{ targetId: 'c1', amount: 24 }]);
   stepFor(sim, 1);
-  near(body.hp, 26);
+  assert.equal(body.hp, 26);
   stepFor(sim, 3.1);
   assert.deepEqual([body.hp, body.regen], [44, null]);
   body.hp = body.maxHp - 5;
@@ -390,16 +390,67 @@ test('of two timed heals the one with more left to give stays, and death ends it
   body.hp = 10;
   attack(healOver(24, 4));
   attack(healOver(8, 1));
-  assert.deepEqual(body.regen, { perSecond: 6, time: 4 });
+  assert.deepEqual(body.regen, { perSecond: 6, time: 4, owed: 0 });
   stepFor(sim, 3.5);
   attack(healOver(8, 1));
-  assert.deepEqual(body.regen, { perSecond: 8, time: 1 });
+  assert.deepEqual(body.regen, { perSecond: 8, time: 1, owed: 0 });
 
   const dummy = spawn(0, 3);
   sim.combat.heal(dummy, 12, 2);
   sim.combat.hurt(dummy, { amount: 999, type: 'blunt', x: 0, z: 0 });
   stepFor(sim, 1);
   assert.deepEqual([dummy.hp, dummy.regen], [0, null]);
+});
+
+/** Step on, seeing whole Health after every step. */
+function stepWhole(sim, target, count) {
+  for (let i = 0; i < count; i += 1) {
+    sim.game.step();
+    assert.ok(Number.isInteger(target.hp), `${target.hp} after ${i + 1} steps`);
+  }
+}
+
+test('Health stays whole at every step of a timed heal, which gives its amount rounded', () => {
+  for (const [amount, seconds, total] of [[25, 3.1, 25], [24, 4, 24], [7, 1.7, 7], [10.4, 2, 10], [10.6, 0.33, 11]]) {
+    const { sim, body, spawn } = setup();
+    const dummy = spawn(0, 3);
+    dummy.hp = 100;
+    body.hp = 10;
+    for (const target of [body, dummy]) sim.combat.heal(target, amount, seconds);
+    for (let i = 0; i < Math.ceil(seconds * 60) + 1; i += 1) {
+      stepWhole(sim, body, 1);
+      assert.ok(Number.isInteger(dummy.hp));
+    }
+    assert.deepEqual([body.hp, dummy.hp, body.regen], [10 + total, 100 + total, null], `${amount} over ${seconds} s`);
+  }
+});
+
+test('a timed heal replaced by another partway leaves whole Health, and hands on its fraction', () => {
+  const { sim, body } = setup();
+  body.hp = 10;
+  sim.combat.heal(body, 25, 3.1);
+  stepWhole(sim, body, 100);
+  const { owed } = body.regen;
+  assert.ok(owed > 0 && owed < 1, `owed ${owed}`);
+  const { hp } = body;
+  sim.combat.heal(body, 20, 1.3);
+  assert.equal(body.regen.owed, owed);
+  stepWhole(sim, body, 90);
+  assert.deepEqual([body.hp, body.regen], [hp + 20, null]);
+  sim.combat.hurt(body, { amount: 5, type: 'toxic', x: 0, z: 0, dot: true });
+  assert.equal(body.hp, hp + 15);
+});
+
+test('a timed heal that reaches the maximum keeps no fraction, and a hit then leaves whole Health', () => {
+  const { sim, body } = setup();
+  body.hp = body.maxHp - 5;
+  sim.combat.heal(body, 25, 3.1);
+  stepWhole(sim, body, 90);
+  assert.deepEqual([body.hp, body.regen.owed], [body.maxHp, 0]);
+  const { damage } = sim.combat.hurt(body, { amount: 30, type: 'blunt', x: 0, z: 9 });
+  assert.deepEqual([damage, body.hp], [30, body.maxHp - 30]);
+  stepWhole(sim, body, 120);
+  assert.equal(body.regen, null);
 });
 
 // ---- State ---------------------------------------------------------------------
