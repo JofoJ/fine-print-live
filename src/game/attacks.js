@@ -217,13 +217,16 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
 
 /**
  * Resolve a record once, from `origin` along `facing`; a shape with a range lands
- * at `aim`, which is final, or that far ahead without one. Returns the result for
- * each combatant it landed on: none yet for a zone, a projectile or a dash, which
- * land later. An arc is a swing, and says whether it hit anything.
+ * at `aim`, which is final, or that far ahead without one. A circle with a range
+ * of 0 is centred on `origin`, whatever the aim. Returns the result for each
+ * combatant it landed on: none yet for a zone, a projectile or a dash, which land
+ * later. An arc is a swing, and says whether it hit anything.
  */
 export function resolveAttack(ctx, { source, record, origin, facing, aim = null, comboStep = null }) {
   const { shape } = record;
-  const point = aim ?? aimPoint(origin, facing, null, shape.range ?? shape.distance ?? 0);
+  const onSource = shape.kind === 'circle' && shape.range === 0;
+  const point = onSource ? { x: origin.x, z: origin.z }
+    : aim ?? aimPoint(origin, facing, null, shape.range ?? shape.distance ?? 0);
   switch (shape.kind) {
     case 'circle':
       if (!shape.delay && !shape.duration) break;

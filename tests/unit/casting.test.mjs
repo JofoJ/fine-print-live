@@ -269,6 +269,22 @@ test('an interrupt cancels a wind-up at once, and nothing later', () => {
   assert.deepEqual(interrupted(20), ['recovery', 'skillCast']);
 });
 
+test('a circle on the caster goes where the caster has walked to by the time it lands', () => {
+  const { sim, me, body, cast } = setup();
+  me.intent.moveX = 1;
+  stepFor(sim, 0.2);
+  const pressedAt = body.x;
+  const { radius } = SKILLS['make-a-scene'].shape;
+  const at = (x) => sim.combat.byId(sim.combat.spawnDummy({ x, z: 0 }).id);
+  const ahead = at(pressedAt + radius + 0.42 + 0.3);
+  const behind = at(pressedAt - radius - 0.42 + 0.3);
+  cast(0);
+  for (let i = 0; i < 30 && !me.cast.resolved; i += 1) sim.game.step();
+  assert.equal(me.cast.resolved, true);
+  assert.ok(body.x > pressedAt + 0.35, `walked ${body.x - pressedAt}`);
+  assert.deepEqual([ahead.hp, behind.hp], [54, 60]);
+});
+
 test('Make a Scene beside a skeleton in its wind-up hurts it, Demoralizes it and stops its attack', () => {
   const { sim, body, cast } = setup();
   const { id } = sim.floor.enemies.spawnEnemy('skeleton', { x: 0, z: 1.2, facing: Math.PI, attackCooldown: 0 });
