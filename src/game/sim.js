@@ -44,8 +44,8 @@ const DUMMY_GROUP_REACH = 2.5;
 const SANDBOX_DUMMIES = Object.freeze([
   { name: 'PLAIN', dx: -3.2, dz: -0.4 },
   { name: 'WEAK TO FIRE', weak: ['fire'], dx: -1.2, dz: -3.2 },
-  { name: 'WEAK SHOCK, RESISTS SHARP', weak: ['shock'], resist: ['sharp'], dx: 3.1, dz: -0.9, group: true },
-  { name: 'PLAIN', dx: 2.3, dz: -2.7, group: true },
+  { name: 'WEAK TO SHOCK', weak: ['shock'], dx: 3.1, dz: -0.9, group: true },
+  { name: 'RESISTS SHARP', resist: ['sharp'], dx: 2.3, dz: -2.7, group: true },
   { name: 'PLAIN', dx: 4.4, dz: -2.5, group: true },
 ]);
 // Many small steps do not add up exactly.
