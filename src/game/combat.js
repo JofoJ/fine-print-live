@@ -138,7 +138,8 @@ export class CombatSystem {
    * The only way anything loses Health. `source` is the combatant that did it, or
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
    * passes i-frames and guards, moves nobody and sets off no combo; `noCombo` asks
-   * for the last alone. Returns null if nothing happened.
+   * for the last alone. A `flat` hit skips what the source's statuses do to damage.
+   * Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -154,6 +155,7 @@ export class CombatSystem {
     dot = false,
     bypassGuard = false,
     noCombo = false,
+    flat = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || !(amount > 0)) return null;
@@ -198,7 +200,7 @@ export class CombatSystem {
     const combo = dot || noCombo ? null : comboFor(type, target);
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
-    const factor = dealtFactor(source) * typeFactor(target, type) * (combo?.factor ?? 1);
+    const factor = (flat ? 1 : dealtFactor(source)) * typeFactor(target, type) * (combo?.factor ?? 1);
     const dealt = Math.max(1, Math.round(amount * factor));
     result.absorbed = this.#absorb(target, dealt);
     // Only the Health that comes off. A lethal guard takes it all, once anything gets past the shield.
@@ -216,7 +218,7 @@ export class CombatSystem {
         this.clearStatuses(target);
         this.events?.emit('contestantDied', { id: target.id, x: target.x, z: target.z });
       }
-      if (combo) this.#followCombo(combo, target, result);
+      if (combo) this.#followCombo(combo, target, result, source);
       return result;
     }
 
@@ -252,12 +254,12 @@ export class CombatSystem {
         heavy,
       });
     }
-    if (combo) this.#followCombo(combo, target, result);
+    if (combo) this.#followCombo(combo, target, result, source);
     return result;
   }
 
   /** The `combo` event, and what a combo does besides its damage factor. */
-  #followCombo({ id, name, on }, target, result) {
+  #followCombo({ id, name, on }, target, result, source) {
     const { targetId, sourceId, damage } = result;
     const { x, z } = target;
     this.events?.emit('combo', { id, name, targetId, sourceId, x, z });
@@ -268,7 +270,7 @@ export class CombatSystem {
       if (other === target || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
       this.hurt(other, {
-        amount: damage * CONDUCT_SHARE, type: 'shock', source: null, x, z, noCombo: true,
+        amount: damage * CONDUCT_SHARE, type: 'shock', source, x, z, noCombo: true, flat: true,
       });
     }
   }

@@ -51,7 +51,7 @@ test('Conducted hits half again and jumps to every other Soaked combatant within
   assert.ok([dummy, near, far, me].every((target) => hasStatus(target, 'soaked')));
   assert.deepEqual(combos, announced('conducted', 'Conducted', dummy.id));
   assert.deepEqual(hits.map(({ targetId, sourceId, type, combo }) => [targetId, sourceId, type, combo]), [
-    [dummy.id, 'c1', 'shock', 'conducted'], [near.id, null, 'shock', null],
+    [dummy.id, 'c1', 'shock', 'conducted'], [near.id, 'c1', 'shock', null],
   ]);
 });
 
@@ -63,6 +63,32 @@ test('a Conducted jump is half of the Health the first target lost', () => {
   applyStatus(near, 'soaked', 9);
   assert.equal(hit('shock', frail).damage, 10);
   assert.equal(near.hp, 55);
+});
+
+test('a kill by a Conducted jump is credited to the attacker', () => {
+  const { sim, dummy, spawn, hit } = setup();
+  const frail = spawn(0, 4, 5);
+  applyStatus(dummy, 'soaked', 9);
+  applyStatus(frail, 'soaked', 9);
+  const kills = [];
+  sim.game.events.on('kill', (kill) => kills.push(kill));
+
+  hit('shock');
+
+  assert.equal(kills.length, 1);
+  assert.deepEqual(
+    [kills[0].targetId, kills[0].by, kills[0].sourceId, kills[0].side],
+    [frail.id, 'c1', 'c1', 'contestant'],
+  );
+});
+
+test('a jump takes the attacker\'s own factor once, and can hurt the attacker', () => {
+  const { me, dummy, spawn, hit } = setup();
+  const near = spawn(0, 4);
+  for (const target of [dummy, near, me]) applyStatus(target, 'soaked', 9);
+  applyStatus(me, 'hyped', 9);
+  assert.equal(hit('shock').damage, 38);
+  assert.deepEqual([near.hp, me.hp], [60 - 19, 64 - 19]);
 });
 
 test('Steamed hits for less, ends Soaked and forbids Burning', () => {
