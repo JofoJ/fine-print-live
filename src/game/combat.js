@@ -15,6 +15,7 @@ import {
 const OVERKILL_FACTOR = 2;
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
+const CONDUCT_OWN_SHARE = 0.1; // To the attacker's own side: a monster has several times a contestant's Health.
 const INFECTED_SECONDS = 9;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
@@ -410,11 +411,12 @@ export class CombatSystem {
     if (id === 'steamed' || id === 'flare_up') this.removeStatus(target, on);
     if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { source });
     if (id !== 'conducted') return;
-    const share = CONDUCT_SHARE * (source?.mods?.spreadMult ?? 1);
+    const spread = source?.mods?.spreadMult ?? 1;
     for (const other of this.combatants()) {
       if (other === target || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
       if (!canReach(this.collision, { x, z }, other)) continue;
+      const share = other.side === source?.side ? CONDUCT_OWN_SHARE : CONDUCT_SHARE * spread;
       this.hurt(other, {
         amount: damage * share, type: 'shock', source, x, z, bypassGuard: true, spread: true,
       });

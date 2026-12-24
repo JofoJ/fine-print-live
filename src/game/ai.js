@@ -491,7 +491,7 @@ export class AIController {
 
     if (this.person) {
       const goal = this.person.nextGoal({
-        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber,
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed,
       });
       if (goal) return goal;
     }
@@ -1091,7 +1091,7 @@ export class AIController {
   /** Between fights, a person sees to its gear, its points and its shopping. */
   #prepare(floor, contestant) {
     if (contestant.intent.command || contestant.cast || floor.interactables?.doors?.some(({ barred }) => barred)) return;
-    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber });
+    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber, runSeed: this.game.runSeed });
   }
 
   update(dt, time) {

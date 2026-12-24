@@ -190,7 +190,7 @@ test('And Now brings on an act at a time, a different one each time', () => {
     for (const each of on) sim.combat.hurt(each, { amount: 1e6, type: 'blunt', x: 0, z: 0 });
     stepFor(sim, 0.2);
   }
-  assert.deepEqual(acts, [['fried_thing', 'fried_thing'], ['carousel_horse'], ['stilt_walker']]);
+  assert.deepEqual(acts, [['carousel_horse'], ['fried_thing', 'fried_thing'], ['stilt_walker']]);
 });
 
 test('Center Ring spares whoever is in the ring, which is a walk away', () => {
@@ -223,7 +223,7 @@ test('an Intermission mends him, unless he is hurt enough to fall off his chair'
 });
 
 test('a boss makes its first move first, and its signature at half Health', () => {
-  for (const [kind, opens, signature] of [['ride_operator', 'pull_lever', 'faster'], ['ringmaster', 'and_now', 'intermission']]) {
+  for (const [kind, opens, signature] of [['ride_operator', 'pull_lever', 'faster'], ['ringmaster', 'spotlight', 'intermission']]) {
     assert.deepEqual([LIVE_MONSTERS[kind].opens, LIVE_MONSTERS[kind].signature], [opens, signature]);
     const { sim, spawn } = duel('fried_thing', { gap: 9 });
     const boss = spawn(kind, { x: 0, z: -3 });
