@@ -19,6 +19,7 @@ import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
 import { MonsterView } from './render/monsterView.js';
+import { LiveDropView } from './render/liveDropView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
 import { InteractableView } from './render/interactableView.js';
@@ -146,6 +147,7 @@ let trapView = null;
 let curtainView = null;
 let stationView = null;
 let speakerView = null;
+let liveDropView = null;
 
 const perf = {
   frames: 0,
@@ -252,6 +254,7 @@ function clearFloorView() {
   curtainView.dispose();
   stationView.dispose();
   speakerView.dispose();
+  liveDropView.dispose();
   interactableView.dispose();
   interactableView = null;
   trapView?.dispose();
@@ -321,6 +324,7 @@ function showFloor() {
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
   stationView = new StationView(pipeline.scene);
+  liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
   showSeenRooms();
   enemyView.enemies = floor.enemies;
@@ -578,6 +582,14 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
   const nextFacing = Number.isFinite(Number(facing)) ? Number(facing) : body.facing;
   placeLocalContestant(px, pz, nextFacing, { snapCutaway: snapCutaway !== false });
   return body.getInfo();
+});
+/** Put the show in a state it takes a floor to reach: `sheet` is laid over the local contestant's own. */
+game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null } = {}) => {
+  const contestant = game.local();
+  changeSheet(contestant.body.ctx, contestant, { ...contestant.sheet, ...sheet });
+  if (viewers !== null) contestant.audience.viewers = Number(viewers);
+  if (health !== null) contestant.body.hp = contestant.body.maxHp * Number(health);
+  return { sheet: structuredClone(contestant.sheet), drops: structuredClone(sim.sponsors.drops) };
 });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
@@ -895,6 +907,7 @@ function frame(now) {
   speakerView.sync(game.local().body, seconds, dt);
   syncSpeech();
   trapView?.sync(seconds);
+  liveDropView.sync(sim.sponsors.drops, seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 

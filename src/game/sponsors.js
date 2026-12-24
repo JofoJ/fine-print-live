@@ -22,7 +22,7 @@ const FAVOR = Object.freeze({ least: 0.5, most: 3, first: 5, next: 10 });
 const SPONSOR_TIERS = Object.freeze(['priority', 'express', 'certified']);
 const LIKED = Object.freeze({ hurt: 0.15, desperate: 0.5, bigHit: 1 / 3, crowd: 2, goldEach: 50 });
 
-const DROP = Object.freeze({ health: 0.3, viewers: 1500, seconds: 0.9, reach: 1.1, blast: 3.2, push: 7 });
+const DROP = Object.freeze({ health: 0.3, viewers: 1500, seconds: 0.9, settle: 0.25, reach: 1.1, blast: 3.2, push: 7 });
 /** What a crate does where it lands, besides pushing. It hurts nobody. */
 const LANDING = Object.freeze({
   id: 'live_drop', hits: 'foes', effects: Object.freeze([{ kind: 'interrupt' }, { kind: 'slow', seconds: 1.5 }]),
@@ -122,7 +122,7 @@ export class SponsorSystem {
     this.seen = {}; // "contestant room sponsor" -> how often it has been pleased there
     this.thrown = []; // "contestant sponsor" for each live drop of this floor
     this.dropRooms = []; // "contestant room" for each room one has fallen in
-    this.drops = []; // { id, contestantId, sponsorId, entry, x, z, left }: `left` is the fall
+    this.drops = []; // { id, contestantId, sponsorId, entry, x, z, left }: `left` is the fall, and below 0 how long it has lain
     this.lent = {}; // contestant id -> { slot, was, itemId }: a belt a drop has taken over
   }
 
@@ -229,11 +229,10 @@ export class SponsorSystem {
       if (lent && countOf(contestant.sheet.items, lent.itemId) === 0) this.#giveBackBelt(contestant);
     }
     for (const drop of [...this.drops]) {
-      if (drop.left > 0) {
-        drop.left = Math.max(0, drop.left - dt);
-        if (drop.left === 0) this.#land(drop);
-      }
-      if (drop.left === 0) this.#take(drop);
+      const falling = drop.left > 0;
+      drop.left = Math.max(-DROP.settle, drop.left - dt);
+      if (falling && drop.left <= 0) this.#land(drop);
+      if (drop.left <= -DROP.settle) this.#take(drop);
     }
   }
 

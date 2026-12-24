@@ -224,7 +224,7 @@ test('in trouble with enough watching, the sponsor with the most favor throws so
   assert.deepEqual([thrown[0].sponsorId, thrown[0].entry], ['vex', { kind: 'item', itemId: 'force_field', count: 1 }]);
   stepFor(sim, 0.5);
   assert.equal(taken.length, 0, 'still falling');
-  stepFor(sim, 0.6);
+  stepFor(sim, 0.7);
   assert.equal(taken.length, 1);
   assert.equal(me.sheet.items.force_field, 1);
   assert.equal(me.sheet.belt.gadget, 'force_field', 'one key away');
@@ -236,7 +236,7 @@ test('the belt goes back once it is used, or the room is over', () => {
   for (const ending of ['used', 'won', 'died']) {
     const { sim, me, monsters } = inTrouble({ name: 'Cubicle Farm, Row A' });
     const was = me.sheet.belt.restorative;
-    stepFor(sim, 1.1);
+    stepFor(sim, 1.3);
     assert.equal(me.sheet.belt.restorative, 'healing_potion');
     if (ending === 'used') edit(sim, { items: {} });
     if (ending === 'won') for (const monster of monsters) strike(sim, monster, monster.hp);

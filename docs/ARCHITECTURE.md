@@ -215,6 +215,15 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 - **Subscribers are on the sheet** and only go up, so a death and a new floor keep them. A new floor numbers its rooms afresh, so `floorChanged` clears what is keyed by room.
 - **Milestones** (`subscriberPerks.js`) at 100, 400, 1,000, 2,500 and 5,000 each offer one of two perks for good, in any order, by the `pickPerk` command at a cot. Passing one sends `milestoneReached`. The ten are records in `content/live/subscriberPerks.js`, joined into `PERKS`, and act through `derive` like any other perk.
 
+## Parcels and sponsors
+
+- **A Parcel is sealed.** `sheet.parcels` holds `{ id, tier, from }` and nothing of what is inside. `parcels.js` rolls that as it opens, from the run's seed, the contestant and the Parcel's number, so the order they open in changes nothing. `grantParcel` is the only way to give one. Thirty are held at most; `parcelRefused` tells of one turned away. A cleared mini-boss, boss or rated room pays everyone standing.
+- **Sponsors** are records in `content/live/sponsors.js`. `like` names what one counts, and `sponsors.js` has a listener for each kind. Five a room count, for interest and for favor alike, and the count is by contestant and room, so dying and going back in earns nothing more. A like is worth the viewers in thousands, 0.5 to 3, times the sponsor's `worth`, which is higher for what is done less often.
+- `sheet` has the contracts, offers, interest and who was let go: a death and a new floor keep them. What has been seen in this floor's rooms, what has been thrown and what is in the air are the system's own, in its `snapshot()`.
+- **`roomWon { id, roomId }`** is sent for each contestant paid for a room, after its subscribers. Deliveries go out then, never in a fight.
+- **The live drop** lands where the contestant stood, and interrupts, slows and pushes what is near without hurting it. The item takes its place on the belt until it is used or the fight is over, and then the belt is as it was. A sponsor throws the first of its `drops` whose needs the contestant meets, so every sponsor has one with none.
+- `showCommands.js` has `pickPerk` at a cot, and `openParcel`, `signSponsor` and `dropSponsor` at a mail slot. `showLines.js` has Clause's line for each event, `liveDropView.js` draws the crate, and `audio/crowd.js` says how loud the crowd is and what it cheers.
+
 ## Perks that act at a moment
 
 `src/game/perkRules.js` has the perks that do something at a room going live, a hit, a kill or a last breath: `startGauge`, `pickpocket`, `killCooldown`, `killHeal` and `standUp`. `steady` and `rollMult` are read by the contestant's body, and `previewRooms` by `screening.js`. None asks what race or class anyone is. A kill or a first hit on an unpaid monster, one sent in or split off, earns nothing.

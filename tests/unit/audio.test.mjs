@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
+import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
 import { EventBus } from '../../src/core/events.js';
 import { SKILLS } from '../../src/game/skills.js';
 
@@ -47,7 +48,7 @@ function listen() {
     return audio.getInfo().recent.slice(audio.getInfo().recent.length - added)
       .map(({ key, gain }, i) => ({ key, gain, pan: panners[made + i].pan.value }));
   };
-  return { land };
+  return { land, audio, game, wait: (seconds) => { context.currentTime += seconds; } };
 }
 
 test('a skill with no damage and no heal is heard at whoever cast it', () => {
@@ -79,4 +80,50 @@ test('a cleanse or a strip that comes with damage or a heal is not heard again e
       delete SKILLS['test-both'];
     }
   }
+});
+
+test('the crowd is louder the more are watching, and quiet at rest', () => {
+  assert.deepEqual([0, 200, 300, 6000, 90_000].map(crowdLevel), [0, 0, 0, 1, 1]);
+  assert.ok(crowdLevel(1000) > 0.3 && crowdLevel(1000) < crowdLevel(2500));
+  const { audio, game } = listen();
+  const settle = (viewers) => {
+    game.contestants[0].audience = { viewers };
+    for (let i = 0; i < 600; i += 1) game.events.emit('tick', {});
+    return audio.getInfo().crowd;
+  };
+  const [none, some, many] = [200, 1500, 5000].map(settle);
+  assert.equal(none, 0);
+  assert.ok(many > some && some > 0);
+  assert.ok(settle(200) < 0.01, 'and it goes home');
+  assert.ok(audio.getInfo().loops.includes('crowd'));
+});
+
+test('a highlight is cheered by those it is about, if enough are there to see it', () => {
+  assert.equal(cheerFor('kill', 2000), 0);
+  assert.ok(cheerFor('combo', 2000) > cheerFor('overkill', 2000));
+  assert.ok(cheerFor('combo', 5000) > cheerFor('combo', 1500));
+  assert.equal(cheerFor('death', 9000), 0, 'nobody cheers that');
+  const { audio, game, wait } = listen();
+  const cheers = () => audio.getInfo().soundCounts.cheer ?? 0;
+  game.contestants[0].audience = { viewers: 3000 };
+  game.events.emit('highlight', { id: 'c1', kind: 'combo' });
+  assert.equal(cheers(), 1);
+  game.events.emit('highlight', { id: 'c1', kind: 'combo' });
+  assert.equal(cheers(), 1, 'one roar at a time');
+  wait(1);
+  game.events.emit('highlight', { id: 'c2', kind: 'combo' });
+  assert.equal(cheers(), 1, 'somebody else has their own crowd');
+  assert.equal(audio.getInfo().errors, 0);
+});
+
+test('a Parcel, a sponsor and a live drop are heard', () => {
+  const { audio, game } = listen();
+  game.contestants[0].audience = { viewers: 3000 };
+  game.events.emit('parcelOpened', { id: 'c1', contents: [{ kind: 'gold', amount: 5 }] });
+  game.events.emit('milestoneReached', { id: 'c1', at: 100 });
+  game.events.emit('liveDrop', { id: 'c1', x: 0, z: 0, seconds: 0.9 });
+  game.events.emit('liveDropLanded', { id: 'c1', x: 0, z: 0 });
+  const { soundCounts, errors } = audio.getInfo();
+  assert.equal(errors, 0);
+  for (const key of ['parcelOpened2', 'milestone3', 'liveDrop', 'liveDropLanded']) assert.equal(soundCounts[key], 1, key);
 });
