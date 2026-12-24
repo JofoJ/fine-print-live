@@ -9,10 +9,11 @@ import { deepFreeze } from '../../src/core/freeze.js';
 import { CLASSES } from '../../src/game/content/index.js';
 import { resolveAttack } from '../../src/game/attacks.js';
 import { cancelCast } from '../../src/game/castState.js';
+import { changeSheet } from '../../src/game/contestants.js';
 import { NO_MODS } from '../../src/game/power.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS, skillById } from '../../src/game/skills.js';
-import { learnEarned, newSheet } from '../../src/game/sheet.js';
+import { learnEarned, newSheet, usesForLevel } from '../../src/game/sheet.js';
 import { createStats } from '../../src/game/stats.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
@@ -254,11 +255,11 @@ test('Localized Weather Soaks a foe inside it, and never its caster', () => {
   assert.deepEqual([hasStatus(body, 'soaked'), hasStatus(target, 'soaked'), body.mp], [false, true, 24]);
 });
 
-test('Make a Scene Shields its caster for 9 seconds, foes or none', () => {
+test('Make a Scene Shields its caster for 4 seconds, foes or none', () => {
   const { body, seen, cast, until } = setup('make_a_scene');
   cast();
   until(() => hasStatus(body, 'shielded'), 'Shielded');
-  assertStatus(body, 'shielded', 9);
+  assertStatus(body, 'shielded', 4);
   assert.deepEqual(seen.effectsLanded, []);
 });
 
@@ -344,13 +345,13 @@ test('Cheap Shot from behind does half as much again', () => {
   assert.equal(rat.hp, 582);
 });
 
-test('Phase Step moves the caster 5 m, Shields it for 3 s and takes 2.5 s off its cooldowns, for Stamina', () => {
+test('Phase Step moves the caster 5 m, Shields it for 1 s and takes 2.5 s off its cooldowns, for Stamina', () => {
   const { body, me, seen, cast, until } = setup('phase_step');
   cast(0, { x: 9, z: 0 });
   const steps = until(() => me.cast?.resolved, 'stepped');
   assert.ok(Math.abs(body.x - 5) <= 1e-6 && Math.abs(body.z) <= 1e-6, `at ${body.x}, ${body.z}`);
   assert.deepEqual([body.stamina, body.mp], [24, 32]);
-  assertStatus(body, 'shielded', 3);
+  assertStatus(body, 'shielded', 1);
   near(me.cooldowns.phase_step, 6 - 2.5 - steps * STEP, 1e-6);
   assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'phase_step', hits: 1 }]);
 });
@@ -753,7 +754,7 @@ test('potency raises healing and Hastened, and healing has the healMult too', ()
   step.cast();
   step.until(() => step.me.cast?.resolved, 'stepped');
   assert.deepEqual(step.seen.hastened, [{ id: 'c1', seconds: 3 }]);
-  assertStatus(step.body, 'shielded', 3.6);
+  assertStatus(step.body, 'shielded', 1.2);
 });
 
 test('potency leaves Slowed as it is', () => {
@@ -783,6 +784,32 @@ test('a zone that heals gives what was worked out as it was cast', () => {
     stepFor(sim, 0.6);
     assert.equal(beside.hp, 151, '17 x 1.5 x 2');
   });
+});
+
+// ---- Shielded for Stamina ------------------------------------------------------
+
+// Stamina comes back by itself, so a Shield bought with it must still run out.
+test('no skill paid in Stamina keeps its caster Shielded all the time', () => {
+  const shielding = [];
+  for (const { id } of Object.values(SKILLS).filter(({ pays }) => pays === 'stamina')) {
+    const { sim, me, body } = setup(id);
+    sim.game.sandbox = true; // So that a skill held to a live room can be cast too.
+    changeSheet(body.ctx, me, { ...me.sheet, skills: { [id]: usesForLevel(10) } });
+    assert.equal(me.derived.skillLevels[id], 10, id);
+    let shielded = false;
+    let gaps = 0;
+    for (let step = 0; step < 120 / STEP; step += 1) {
+      // Pressed whenever it is ready, its own Hastened counted: a press while cooling or busy does nothing.
+      if (!me.cast && !(me.cooldowns[id] > 0)) press(sim, 'skillPressed', 0);
+      sim.game.step();
+      if (hasStatus(body, 'shielded')) shielded = true;
+      else if (shielded) gaps += 1;
+    }
+    if (!shielded) continue;
+    shielding.push(id);
+    assert.ok(gaps > 0, `${id} never let its Shield run out`);
+  }
+  assert.deepEqual(shielding.sort(), ['last_one_standing', 'make_a_scene', 'phase_step']);
 });
 
 // ---- Allies --------------------------------------------------------------------

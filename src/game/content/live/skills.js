@@ -39,6 +39,8 @@ export const LIVE_SKILLS = {
     times: [0.15, 0.1, 0.3],
     shape: { kind: 'circle', radius: 3, range: 0 },
     extras: [{ kind: 'interrupt' }],
+    // The rule's 9 s of Shielded equals the cooldown, and Stamina refills: it would never run out.
+    seconds: { shielded: 4 },
   },
   cleave_allegedly: {
     cost: 12,
@@ -80,6 +82,8 @@ export const LIVE_SKILLS = {
     times: [0.05, 0, 0.1],
     shape: { kind: 'blink', distance: 5 },
     hits: 'self',
+    // Its Hastened shortens its own cooldown to about 3.5 s, so the rule's 3 s of Shielded would not run out.
+    seconds: { shielded: 1 },
   },
   hot_coffee: {
     cost: 10,

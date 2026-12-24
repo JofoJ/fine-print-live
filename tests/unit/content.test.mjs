@@ -69,7 +69,7 @@ test('the join', () => {
   assert.deepEqual(SKILLS.make_a_scene.effects, [
     { kind: 'interrupt' },
     { kind: 'status', id: 'taunted', seconds: 6, to: 'target' },
-    { kind: 'status', id: 'shielded', seconds: 9, to: 'self' },
+    { kind: 'status', id: 'shielded', seconds: 4, to: 'self' },
   ]);
   assert.equal(SKILLS.make_a_scene.aoe, true);
   assert.deepEqual(SKILLS.tectonic_stomp.effects.map((effect) => effect.kind), ['damage', 'knockback', 'interrupt', 'slow']);
