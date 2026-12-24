@@ -33,11 +33,11 @@ export const RIDER_IDS = Object.freeze(Object.keys(RIDERS));
 
 /** What a rider does to any monster, and what the monster is then worth: how many times the usual. */
 export const RIDER_TUNING = deepFreeze({
-  health: 1.5,
+  health: 1.3,
   xp: 2,
   gold: 3,
   /** How many of a floor's rooms have one: the least and the most. */
-  rooms: { 1: [1, 2], 2: [2, 3], 3: [3, 3] },
+  rooms: { 1: [1, 1], 2: [2, 2], 3: [2, 3] },
   cover: { again: 1.5, seconds: 600 },
   copies: { count: 2, share: 0.35 },
   blast: { radius: 2.3, delay: 1.1, base: 13, perLevel: 1.3, toMonsters: 8 },

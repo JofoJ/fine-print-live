@@ -22,6 +22,7 @@ export const FLOOR_GEAR = deepFreeze({
     exit: [
       'warm_sword', 'opinion_horn', 'ogre_helm', 'sponsor_plate',
       'dragonscale_fob', 'left_earbud', 'laminated_clover', 'medic_badge',
+      'occupied_boots', 'undertow_sandals',
     ],
     shop: ['support_rock', 'preheated_gauntlets', 'spare_battery'],
   },

@@ -34,6 +34,7 @@ import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
+import { OddPerks } from './oddPerks.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
@@ -48,6 +49,7 @@ import { SKILLS } from './skills.js';
 import { SegmentSystem } from './segments.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
+import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
@@ -261,6 +263,7 @@ export function createSim({
   const ctx = { game, combat, events, collision, fields, rooms };
   contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
     const id = idAt(index);
+    picked.sheet = { ...picked.sheet, formats: dealFormats(game.runSeed, id) };
     if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
     if (kit === 'all') picked.sheet = withKit(picked.sheet);
     game.addContestant(createContestant({
@@ -288,6 +291,7 @@ export function createSim({
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
+  const oddPerks = new OddPerks(ctx);
   const perkSeed = deriveSeed(game.runSeed, 'perks');
   combat.rng = new RNG(perkSeed);
 
@@ -589,6 +593,7 @@ export function createSim({
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
     gearPowers.update(dt);
+    oddPerks.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -767,6 +772,7 @@ export function createSim({
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
     gearPowers,
+    oddPerks,
     gearDrops,
     segments,
     ai,

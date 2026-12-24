@@ -643,6 +643,9 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .panel-frame .milestone > p { grid-column: 1 / -1; color: var(--muted); }
 .panel-frame .milestone > p.open { color: var(--arc); font-weight: 700; }
 .panel-frame .milestone button:enabled { border-color: var(--arc); }
+.panel-frame .milestone button.format { grid-column: 1 / -1; }
+.panel-frame .milestone button.format:enabled { border-color: var(--gold); }
+.panel-frame .milestone button.format small { display: block; color: var(--gold); font-weight: 700; }
 .panel-frame .had { display: grid; gap: 0.2em; color: var(--muted); font-size: var(--small); }
 
 .panel-frame .tabs .dot { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.5em; border-radius: 50%; background: #ff6a4a; }

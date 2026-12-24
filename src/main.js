@@ -41,6 +41,7 @@ import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { CameraShake } from './render/shake.js';
+import { OddPerkView } from './render/oddPerkView.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
@@ -159,6 +160,9 @@ const enemyView = new EnemyView({
 });
 const monsterView = new MonsterView({ scene: pipeline.scene, isHidden });
 const riderView = new RiderView({ scene: pipeline.scene, isHidden });
+const oddPerkView = new OddPerkView({
+  game, combat, oddPerks: sim.oddPerks, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
+});
 const segmentView = new SegmentView({ scene: pipeline.scene, isHidden });
 const telegraphView = new TelegraphView({
   scene: pipeline.scene,
@@ -492,6 +496,7 @@ game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
   skillFx.update(FIXED_STEP, time);
+  oddPerkView.update(FIXED_STEP, time);
   partnerView.update(FIXED_STEP, time);
   if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
