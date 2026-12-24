@@ -4,7 +4,7 @@
 // copy of the mods.
 
 import { foesOf, targetsFor } from './attacks.js';
-import { applyEffects, castLanded, hitCount } from './effects.js';
+import { applyEffects, castLanded, landedOn } from './effects.js';
 import { modsOf, settle } from './power.js';
 import { canReach, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
@@ -55,12 +55,16 @@ export class FieldSystem {
     };
   }
 
-  /** Put a record's circle on the floor. `time` counts up; `applied` is how often it has landed. */
+  /**
+   * Put a record's circle on the floor. `time` counts up; `applied` is how often
+   * it has landed. A lobbed one keeps where it was thrown from, for the picture.
+   */
   spawnZone({ source, record, x, z, castId = null }) {
     const { radius, delay = 0, duration = 0, tick = 0.5 } = record.shape;
     const zone = {
       ...this.#fieldOf('zone', { source, record, x, z, castId }), radius, delay, duration, tick, time: 0, applied: 0,
     };
+    if (record.shape.lobbed && source) Object.assign(zone, { throwX: source.x, throwZ: source.z });
     this.zones.push(zone);
     this.events?.emit('zoneSpawned', { id: zone.id, x, z, radius, delay, duration, skillId: zone.skillId });
     return zone;
@@ -86,7 +90,7 @@ export class FieldSystem {
       .filter((target) => target === touched
         || (inCircle(from, radius, target) && canReach(this.collision, from, target)));
     const results = targets.map((target) => applyEffects(ctx, { source, target, record: field, from }));
-    castLanded(ctx, field, { source, record: field, hits: hitCount(results) });
+    castLanded(ctx, field, { source, record: field, struck: landedOn(targets, results) });
   }
 
   /** A zone lands when its delay is over, then every tick, up to and including its last moment. */

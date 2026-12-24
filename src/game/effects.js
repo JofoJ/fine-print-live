@@ -71,7 +71,7 @@ export function applyEffects(ctx, {
           source,
           x: from.x,
           z: from.z,
-          knockback: record.effects.find(({ kind }) => kind === 'knockback')?.force ?? 0,
+          knockback: effects.find(({ kind }) => kind === 'knockback')?.force ?? 0,
           heavy: record.heavy,
           bypassGuard: !MELEE_SHAPES.includes(record.shape?.kind),
           comboStep,
@@ -116,24 +116,24 @@ export function applyEffects(ctx, {
   return result;
 }
 
-/** How many of these results are hits that landed: not null and not blocked. A kill counts. */
-export function hitCount(results) {
-  return results.filter((result) => result !== null && !result.blocked).length;
+/** The targets whose hit landed, given each one's result: not null and not blocked. A kill counts. */
+export function landedOn(targets, results) {
+  return targets.filter((_, i) => results[i] !== null && !results[i].blocked);
 }
 
 /**
- * A cast has landed on `hits` of its targets. `state` is what stays with the cast
- * while it can still land, a zone, a projectile or a dash: its `castId`, null for
- * what is no cast, and what it has done already.
+ * A cast has landed, on those in `struck`. `state` is what stays with the cast
+ * while it can still land, the cast itself, a zone, a projectile or a dash: its
+ * `castId`, null for what is no cast, and what it has done already.
  *
  * Effects `to: 'self'` are run once, on the caster, when the skill first lands,
  * hit or not; Hastened from a skill that hits foes waits for a foe to be hit.
- * `effectsLanded` is told once: for such a skill at its first hit, for any other
- * as it lands.
+ * `effectsLanded` is told once: for such a skill at its first hit on a foe, for
+ * any other as it lands. Its `hits` counts everyone struck.
  */
-export function castLanded(ctx, state, { source, record, hits }) {
+export function castLanded(ctx, state, { source, record, struck }) {
   const atFoes = record.hits === 'foes' || record.hits === 'all';
-  const tells = !state.reported && (!atFoes || hits > 0);
+  const tells = !state.reported && (!atFoes || struck.some(({ side }) => side !== source?.side));
   const due = record.effects.filter((effect) => effect.to === 'self'
     && (atFoes && effect.kind === 'hasten' ? tells : !state.landed));
   state.landed = true;
@@ -145,6 +145,6 @@ export function castLanded(ctx, state, { source, record, hits }) {
   state.reported = true;
   if (state.castId === null) return;
   ctx.events?.emit('effectsLanded', {
-    id: source.id, castId: state.castId, skillId: record.skillId ?? record.id, hits,
+    id: source.id, castId: state.castId, skillId: record.skillId ?? record.id, hits: struck.length,
   });
 }

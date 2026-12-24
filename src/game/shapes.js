@@ -3,6 +3,8 @@
 // facing of 0 looks toward +z.
 
 const PATH_STEP = 0.1;
+// The pieces a line is stepped back in, to find where a body fits.
+const FIT_STEP = 0.05;
 // A body pushed back to a wall can overlap it by a rounding error, and is free to leave.
 const SKIN = 1e-6;
 // A point stopped by a wall stays this far short of it, so that it can see along the wall.
@@ -67,6 +69,22 @@ export function travel(from, direction, length, { radius, collision, touches = (
     point = ahead;
     distance = next;
   }
+}
+
+/**
+ * The point itself, or the last spot toward it, on the line from `origin`, that a
+ * circle of this radius fits. `origin` always counts as fitting.
+ */
+export function lastFit(collision, origin, point, radius) {
+  const dx = point.x - origin.x;
+  const dz = point.z - origin.z;
+  const distance = Math.hypot(dx, dz);
+  for (let left = distance; left > 0; left -= FIT_STEP) {
+    const share = left / distance;
+    const spot = { x: origin.x + dx * share, z: origin.z + dz * share };
+    if (collision.isFree(spot.x, spot.z, radius - SKIN)) return spot;
+  }
+  return { x: origin.x, z: origin.z };
 }
 
 /**

@@ -29,7 +29,6 @@ function run(seed, { ai = false, contestant = null } = {}) {
   return hashes;
 }
 
-const SKILL_TICKS = 3600;
 const LOADOUT_TICKS = 720;
 /** What the script puts in the slots, one loadout after another. The first replaces a sandbox's own. */
 const LOADOUTS = [
@@ -37,7 +36,19 @@ const LOADOUTS = [
   ['make_a_scene', 'strongly_worded', 'vote_of_confidence', 'walk_it_off'],
   ['filing_cabinet', 'tectonic_stomp', 'shield_bash', 'stapler'],
   ['localized_weather', 'extension_cord', 'hot_coffee', 'cheap_shot'],
+  ['gravity_assist', 'meteor_hand_thrown', 'second_wind', 'last_one_standing'],
+  ['sudden_floor', 'two_for_one', 'before_you_blink', 'expired_yogurt'],
+  ['fire_drill', 'charm_offensive', 'loophole', 'damp_smite'],
+  ['cpr_probably', 'gravity_assist', 'two_for_one', 'loophole'],
 ];
+const SKILL_TICKS = (LOADOUTS.length + 1) * LOADOUT_TICKS;
+
+/** A stand-in ally, down beside the contestant, for the skill that stands one up. */
+function downAnAlly({ combat, game }) {
+  const { x, z } = game.local().body;
+  const { id } = combat.spawnDummy({ x, z, side: 'contestant' });
+  combat.hurt(combat.byId(id), { amount: 999, type: 'blunt', x, z });
+}
 
 /**
  * One tick of the skills script. Each second presses the next slot, then attacks or
@@ -63,7 +74,10 @@ function driveSkills(sim, tick) {
   // A press is only ever set, never cleared: one made during a hit pause waits for the next step.
   if (beat === 0 && change > 0) intent.command = { type: 'setLoadout', slots: LOADOUTS[change - 1] };
   if (beat >= LOADOUT_TICKS - 60) return;
-  if (beat % 60 === 1) intent.skillPressed[second % 4] = true;
+  if (beat % 60 === 1) {
+    if (sim.game.local().loadout[second % 4] === 'cpr_probably') downAnAlly(sim);
+    intent.skillPressed[second % 4] = true;
+  }
   if (beat % 60 === 32) intent[second % 4 === 3 ? 'dodgePressed' : 'attackPressed'] = true;
 }
 
@@ -189,12 +203,12 @@ test('the bot is deterministic too', () => {
   assert.deepEqual(run('det-a', { ai: true }), run('det-a', { ai: true }));
 });
 
-test('every skill, their combos and four changes of loadout are deterministic', () => {
+test('every skill, their combos and eight changes of loadout are deterministic', () => {
   const { hashes, seen } = runSkills();
   assert.deepEqual([...seen.cast].sort(), Object.keys(SKILLS).sort());
-  assert.equal(seen.cast.size, 14);
+  assert.equal(seen.cast.size, 27);
   assert.ok(seen.combos.size >= 3, `combos: ${[...seen.combos]}`);
-  assert.equal(seen.counts.loadoutChanged, 4);
+  assert.equal(seen.counts.loadoutChanged, 8);
   assert.equal(seen.counts.commandRejected, 0);
   assert.ok(seen.counts.swingHit > 0, 'no basic attack hit');
   assert.ok(seen.counts.dodge > 0, 'no roll');
@@ -227,7 +241,7 @@ test('a snapshot stays plain data through a minute of play', () => {
 });
 
 test('a snapshot stays plain data through every skill', () => {
-  const walked = { cast: 0, dash: 0, status: 0, zone: 0, projectile: 0 };
+  const walked = { cast: 0, dash: 0, leap: 0, status: 0, zone: 0, projectile: 0 };
   runSkills({
     afterStep(sim, tick) {
       if (tick % 5 !== 0) return;
@@ -236,6 +250,7 @@ test('a snapshot stays plain data through every skill', () => {
       const { cast } = snap.game.contestants[0];
       walked.cast += cast ? 1 : 0;
       walked.dash += cast?.dash ? 1 : 0;
+      walked.leap += cast?.leap ? 1 : 0;
       walked.status += snap.combat.targets.some(({ statuses }) => Object.keys(statuses).length > 0) ? 1 : 0;
       walked.zone += snap.fields.zones.length;
       walked.projectile += snap.fields.projectiles.length;

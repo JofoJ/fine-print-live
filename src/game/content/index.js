@@ -55,14 +55,38 @@ function liveEffects(record, { extras = [], seconds = {}, healSeconds = 0, share
   return { effects: [...damage, ...extras, ...rest], recovery };
 }
 
-function joinSkill(record) {
-  if (!Object.hasOwn(LIVE_SKILLS, record.id)) return { ...record, live: false };
-  const entry = LIVE_SKILLS[record.id];
+/** The shapes that cover an area, the only ones that can reach the downed. */
+const AREA_SHAPES = Object.freeze(['arc', 'cone', 'circle', 'self']);
+
+/** Throw, naming the skill, on an entry that cannot mean anything with these effects. */
+function checkEntry(id, { shape, hits, seconds = {}, behind = null, strikes = null }, effects) {
+  const refuse = (why) => {
+    throw new Error(`${id}: ${why}`);
+  };
+  const damage = effects.filter(({ kind }) => kind === 'damage').length;
+  for (const status of Object.keys(seconds)) {
+    if (!effects.some((effect) => effect.kind === 'status' && effect.id === status)) {
+      refuse(`seconds for ${status}, a status it does not have`);
+    }
+  }
+  if (behind !== null && damage === 0) refuse('behind, with no damage effect');
+  if (hits === 'downed' && !AREA_SHAPES.includes(shape.kind)) refuse(`a ${shape.kind} cannot reach the downed`);
+  if (!strikes) return;
+  if (strikes.length !== damage) refuse(`${strikes.length} strikes for ${damage} damage effects`);
+  if (['projectile', 'leap', 'dash'].includes(shape.kind) || shape.delay || shape.duration) {
+    refuse('strikes need a shape that lands at once');
+  }
+}
+
+/** A copied skill joined to its entry, or marked as not live. */
+export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) ? LIVE_SKILLS[record.id] : null) {
+  if (!entry) return { ...record, live: false };
   const {
     cost, cooldown, times: [windup, active, recovery], shape, rooted = false, hits = 'foes', heavy = false,
     hitPause = 0, shake = 0, strikes = null, needs = null,
   } = entry;
   const { effects, recovery: extraRecovery } = liveEffects(record, entry);
+  checkEntry(record.id, entry, effects);
   return {
     id: record.id,
     name: record.name,

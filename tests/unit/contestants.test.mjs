@@ -117,15 +117,15 @@ test('state lists every contestant as plain data', () => {
 
 test('a stat of 16 teaches both of its skills', () => {
   assert.deepEqual(startingSkills(createStats({ brawn: 16 })), {
-    known: ['stapler', 'walk_it_off', 'filing_cabinet', 'cleave_allegedly'],
-    loadout: ['stapler', 'walk_it_off', 'filing_cabinet', 'cleave_allegedly'],
+    known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'cleave_allegedly'],
+    loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
   });
 });
 
 test('a skill learned with every slot taken is only known', () => {
   assert.deepEqual(startingSkills(createStats({ brawn: 12, grit: 8, reflex: 8 })), {
-    known: ['stapler', 'walk_it_off', 'filing_cabinet', 'shield_bash', 'cheap_shot'],
-    loadout: ['stapler', 'walk_it_off', 'filing_cabinet', 'shield_bash'],
+    known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'shield_bash', 'cheap_shot'],
+    loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
   });
 });
 

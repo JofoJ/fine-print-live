@@ -7,8 +7,10 @@ import { fileURLToPath } from 'node:url';
 
 import { deepFreeze } from '../../src/core/freeze.js';
 import { resolveAttack } from '../../src/game/attacks.js';
+import { cancelCast } from '../../src/game/casting.js';
 import { startingSkills } from '../../src/game/contestants.js';
 import { NO_MODS } from '../../src/game/power.js';
+import { createSim } from '../../src/game/sim.js';
 import { SKILLS, skillById } from '../../src/game/skills.js';
 import { createStats } from '../../src/game/stats.js';
 import { hasStatus } from '../../src/game/statuses.js';
@@ -32,7 +34,23 @@ const TABLE = {
   'extension_cord': ['mp', 14, 7, 0.3, 0, 0.25, true],
   'strongly_worded': ['mp', 9, 6, 0.3, 0, 0.2, true],
   'vote_of_confidence': ['mp', 12, 20, 0.25, 0, 0.1, true],
+  'cpr_probably': ['mp', 14, 20, 0.6, 0, 0.2, true],
+  'gravity_assist': ['stamina', 12, 7, 0.15, 0.4, 0.3, false],
+  'meteor_hand_thrown': ['stamina', 20, 16, 0.5, 0, 0.7, false],
+  'second_wind': ['stamina', 14, 15, 0.3, 0, 0.1, true],
+  'last_one_standing': ['stamina', 20, 16, 0.45, 0.15, 0.4, false],
+  'sudden_floor': ['stamina', 10, 9, 0.25, 0, 0.2, false],
+  'two_for_one': ['stamina', 10, 5, 0.1, 0.3, 0.15, false],
+  'before_you_blink': ['stamina', 16, 9, 0.08, 0.25, 0.15, false],
+  'expired_yogurt': ['mp', 9, 6, 0.3, 0, 0.2, false],
+  'fire_drill': ['mp', 16, 12, 0.4, 0.1, 0.3, true],
+  'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, false],
+  'loophole': ['mp', 13, 8, 0.3, 0, 0.2, true],
+  'damp_smite': ['stamina', 10, 6, 0.2, 0.1, 0.25, false],
 };
+
+/** Spells that do not root: the plan gives neither of them `rooted`. */
+const SPELLS_ON_THE_MOVE = ['expired_yogurt', 'charm_offensive'];
 
 /** The open room with these skills in the slots. `cast` turns the caster toward a point and presses one. */
 function setup(...ids) {
@@ -101,7 +119,7 @@ function withRecords(records, fn) {
   }
 }
 
-test('there are fourteen skills, each named to fit and paid for one way', () => {
+test('there are twenty-seven skills, each named to fit and paid for one way', () => {
   const records = Object.values(SKILLS);
   assert.deepEqual(Object.keys(SKILLS).sort(), Object.keys(TABLE).sort());
   for (const record of records) {
@@ -110,29 +128,29 @@ test('there are fourteen skills, each named to fit and paid for one way', () => 
     assert.ok(pays === 'stamina' || pays === 'mp', `${id} pays ${pays}`);
     assert.ok(cost > 0, `${id} is free`);
     assert.deepEqual([pays, cost, cooldown, windup, active, recovery, rooted], TABLE[id], id);
-    if (pays === 'mp' && windup >= 0.25) assert.equal(rooted, true, `${id} is a spell cast on the move`);
+    if (pays === 'mp' && windup >= 0.25 && !SPELLS_ON_THE_MOVE.includes(id)) assert.equal(rooted, true, `${id} is a spell cast on the move`);
     const has = (kind) => effects.some((effect) => effect.kind === kind);
     if (has('knockback')) assert.ok(has('damage'), `${id} pushes without a hit to carry it`);
     if (effects.some(({ behind }) => behind !== undefined)) assert.equal(shape.kind, 'arc', `${id} hits from behind`);
   }
 });
 
-test('every skill is learned one way: by level, by a stat, or only from a training video', () => {
+test('every skill is learned by level or by a stat, or else from a training video or a class', () => {
   const records = Object.values(SKILLS);
-  assert.deepEqual(records.map(({ learnAt }) => learnAt).filter(Boolean).sort(), [1, 1, 4]);
+  assert.deepEqual(records.map(({ learnAt }) => learnAt).filter(Boolean).sort(), [1, 1, 4, 7]);
   const byStat = records.filter(({ learnStat }) => learnStat)
     .map(({ learnStat: { stat, at } }) => `${stat} ${at}`).sort();
-  assert.deepEqual(byStat, [
-    'brawn 12', 'brawn 16', 'charm 12', 'charm 8', 'grit 16', 'grit 8', 'reflex 8', 'smarts 12', 'smarts 8',
-  ]);
-  const videoOnly = records.filter(({ learnAt, learnStat }) => !learnAt && !learnStat);
-  assert.deepEqual(videoOnly.map(({ id, video }) => [id, video]).sort(), [['localized_weather', true], ['phase_step', true]]);
+  assert.deepEqual(byStat, ['brawn', 'charm', 'grit', 'reflex', 'smarts']
+    .flatMap((stat) => [8, 12, 16, 20].map((at) => `${stat} ${at}`)).sort());
+  const others = records.filter(({ learnAt, learnStat }) => !learnAt && !learnStat);
+  assert.deepEqual(others.map(({ id, video }) => [id, video]).sort(),
+    [['damp_smite', false], ['localized_weather', true], ['phase_step', true]]);
 });
 
 test('a new contestant knows what level 1 and its stats give', () => {
   assert.deepEqual(startingSkills(createStats()).known, ['stapler', 'walk_it_off']);
   assert.deepEqual(startingSkills(createStats({ brawn: 16 })).known,
-    ['stapler', 'walk_it_off', 'filing_cabinet', 'cleave_allegedly']);
+    ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'cleave_allegedly']);
 });
 
 test('a skill is looked up by an id of the catalogue only', () => {
@@ -174,6 +192,17 @@ const AT_A_FOE = {
   hot_coffee: [{ x: 0, z: 5 }, 17, { burning: 1.8 }],
   extension_cord: [{ x: 0, z: 2 }, 24, { stunned: 0.75 }],
   strongly_worded: [{ x: 0, z: 4 }, 26, { demoralized: 2.4 }],
+  gravity_assist: [{ x: 0, z: 3 }, 29, {}],
+  meteor_hand_thrown: [{ x: 0, z: 3 }, 48, { stunned: 1.05 }],
+  last_one_standing: [{ x: 0, z: 2 }, 34, {}],
+  sudden_floor: [{ x: 0, z: 3 }, 3, {}],
+  two_for_one: [{ x: 0, z: 1.5 }, 12, {}],
+  before_you_blink: [{ x: 0, z: 2 }, 22, {}],
+  expired_yogurt: [{ x: 0, z: 3 }, 14, { poisoned: 6.3 }],
+  fire_drill: [{ x: 0, z: 4 }, 14, { burning: 1.8 }],
+  charm_offensive: [{ x: 0, z: 2 }, 12, { demoralized: 1.8 }],
+  loophole: [{ x: 0, z: 5 }, 32, {}],
+  damp_smite: [{ x: 0, z: 1.5 }, 17, { soaked: 9 }],
 };
 
 for (const [id, [at, damage, statuses]] of Object.entries(AT_A_FOE)) {
@@ -277,6 +306,23 @@ test('Cheap Shot that hits takes 1.25 s off the cooldowns, and one that misses d
   assert.deepEqual([seen.hastened, seen.effectsLanded], [[], []]);
 });
 
+test('Secondhand Lightning strikes three foes in a row for 24 each, but not a fourth behind', () => {
+  const { cast, until, dummy } = setup('extension_cord');
+  const row = [dummy(0, 2.5), dummy(0, 5), dummy(0, 7.5), dummy(0, -1.5)];
+  cast();
+  until(() => row[0].hp < 600, 'struck');
+  assert.deepEqual(row.map(({ hp }) => hp), [576, 576, 576, 600]);
+});
+
+test('Secondhand Lightning strikes the nearest foe ahead first, not the furthest in range', () => {
+  const { cast, until, dummy } = setup('extension_cord');
+  const nearer = dummy(0, 2);
+  const far = dummy(0, 7.9); // Too far from the first for a jump.
+  cast();
+  until(() => nearer.hp < 600 || far.hp < 600, 'struck');
+  assert.deepEqual([nearer.hp, far.hp], [576, 600]);
+});
+
 test('Cheap Shot from behind does half as much again', () => {
   const { sim, cast, until } = setup('cheap_shot');
   const { id } = sim.floor.enemies.spawnEnemy('rat', { x: 0, z: 1.2, facing: 0, hp: 600 });
@@ -310,7 +356,261 @@ test('Vote of Confidence Shields and Hastens you and an ally', () => {
   assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'vote_of_confidence', hits: 2 }]);
 });
 
+// ---- The rest of the general pool ----------------------------------------------
+
+/** Every hit on a dummy, status ticks aside, with the game time it came at. */
+function hitsOn(sim) {
+  const hits = [];
+  sim.game.events.on('hit', ({ damage, dot }) => {
+    if (!dot) hits.push({ damage, time: sim.game.time });
+  });
+  return hits;
+}
+
+test('Resurrection, Probably stands a downed ally of 600 Health up at 180', () => {
+  const { sim, body, seen, cast, until, ally } = setup('cpr_probably');
+  const downed = ally(2, 0);
+  sim.combat.hurt(downed, { amount: 999, type: 'blunt', x: 0, z: 0 });
+  cast();
+  until(() => downed.alive, 'stood up');
+  assert.deepEqual([downed.hp, body.mp], [180, 18]);
+  assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'cpr_probably', hits: 1 }]);
+});
+
+test('Resurrection, Probably with nobody down is refused and costs nothing', () => {
+  const { sim, me, body, ally } = setup('cpr_probably');
+  ally(2, 0, 100);
+  const failed = [];
+  sim.game.events.on('skillFailed', ({ reason }) => failed.push(reason));
+  press(sim, 'skillPressed', 0);
+  sim.game.step();
+  assert.deepEqual([failed, me.cast, body.mp, me.cooldowns], [['nobody'], null, 32, {}]);
+});
+
+test('Second Wind heals 17 over 2 seconds', () => {
+  const { sim, body, seen, cast, until } = setup('second_wind');
+  sim.game.sandbox = true; // Anywhere is a live room.
+  body.hp = 10;
+  cast();
+  until(() => body.regen !== null, 'began to heal');
+  near(body.regen.time, 2);
+  assert.equal(body.stamina, 18);
+  stepFor(sim, 2.2);
+  assert.deepEqual([body.hp, body.regen], [27, null]);
+  assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'second_wind', hits: 1 }]);
+});
+
+test('Second Wind in a room with nothing left to fight is refused and costs nothing', () => {
+  const sim = createSim({ seed: 'second-wind' });
+  const me = local(sim);
+  withLoadout(sim, ['second_wind', null, null, null]);
+  me.body.hp = 10;
+  sim.floor.roomsToClear = []; // As the room is once it is cleared.
+  const failed = [];
+  sim.game.events.on('skillFailed', ({ reason }) => failed.push(reason));
+  press(sim, 'skillPressed', 0);
+  sim.game.step();
+  assert.deepEqual([failed, me.cast, me.body.stamina, me.body.mp, me.cooldowns], [['not_live'], null, 32, 32, {}]);
+});
+
+test('Gravity Assist leaps onto its foe and knocks it back', () => {
+  const { sim, body, target } = castAtDummy('gravity_assist', { x: 0, z: 3 });
+  near(body.z, 3, 1e-9);
+  assert.equal(body.stamina, 20);
+  stepFor(sim, 0.2);
+  assert.ok(target.z > 3.3, `knocked back to ${target.z}`);
+});
+
+test('Meteor, Hand-Thrown comes down late and takes 0.7 s to recover from', () => {
+  const { sim, me, body, cast, until, dummy } = setup('meteor_hand_thrown');
+  const target = dummy(0, 3);
+  cast();
+  assert.equal(body.stamina, 12);
+  until(() => me.cast?.phase === 'recovery', 'threw it');
+  assert.equal(target.hp, 600);
+  let recovery = 0;
+  for (; me.cast; sim.game.step()) recovery += 1;
+  assert.equal(recovery, 42);
+  until(() => target.hp < 600, 'landed');
+});
+
+test('Last One Standing Shields you for 6 seconds, and knocks back what it hits', () => {
+  const { sim, body, target } = castAtDummy('last_one_standing');
+  assertStatus(body, 'shielded', 6);
+  assert.equal(hasStatus(target, 'shielded'), false);
+  stepFor(sim, 0.2);
+  assert.ok(target.z > 2.4, `knocked back to ${target.z}`);
+});
+
+test('Sudden Floor lands four times, a second apart, for 3 and 2.5 s of Slow each', () => {
+  const { sim, seen, cast, dummy } = setup('sudden_floor');
+  const target = dummy(0, 3);
+  const hits = hitsOn(sim);
+  cast();
+  stepFor(sim, 4);
+  assert.deepEqual(hits.map(({ damage }) => damage), [3, 3, 3, 3]);
+  hits.forEach(({ time }, i) => near(time - hits[0].time, i));
+  assert.deepEqual(seen.slowed, Array(4).fill({ targetId: target.id, seconds: 2.5 }));
+  assert.equal(sim.fields.zones.length, 0);
+  assert.equal(seen.effectsLanded.length, 1);
+});
+
+test('Two-for-One Strike cuts twice, 0.18 s apart, and Bleeds with the second', () => {
+  const { sim, seen, cast, until, dummy } = setup('two_for_one');
+  const target = dummy(0, 1.5);
+  const hits = hitsOn(sim);
+  cast();
+  until(() => hits.length === 1, 'struck once');
+  assert.equal(hasStatus(target, 'bleeding'), false);
+  until(() => hits.length === 2, 'struck twice');
+  assertStatus(target, 'bleeding', 2.4);
+  assert.deepEqual(hits.map(({ damage }) => damage), [12, 12]);
+  near(hits[1].time - hits[0].time, 0.18);
+  stepFor(sim, 1);
+  assert.equal(hits.length, 2);
+  assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'two_for_one', hits: 1 }]);
+});
+
+test('each strike is cut from where the caster stands then, and the last effects go to whom it hits', () => {
+  const { sim, body, seen, cast, until, dummy } = setup('two_for_one');
+  const first = dummy(0, 1.5);
+  const second = dummy(5, 1.5);
+  cast();
+  until(() => first.hp < 600, 'struck');
+  body.setPosition(5, 0, 0);
+  stepFor(sim, 0.5);
+  assert.deepEqual([first.hp, second.hp], [588, 588]);
+  assert.deepEqual([hasStatus(first, 'bleeding'), hasStatus(second, 'bleeding')], [false, true]);
+  assert.equal(seen.effectsLanded.length, 1);
+});
+
+test('a second strike that misses, or is cut short, does not land', () => {
+  const { sim, me, seen, cast, until, dummy } = setup('two_for_one');
+  const target = dummy(0, 1.5);
+  cast();
+  until(() => target.hp < 600, 'struck');
+  cancelCast(me);
+  stepFor(sim, 0.5);
+  assert.deepEqual([target.hp, hasStatus(target, 'bleeding'), seen.effectsLanded.length], [588, false, 1]);
+});
+
+test('a cast that only its second strike hits reports then', () => {
+  const { sim, body, seen, cast, until, dummy, me } = setup('two_for_one');
+  const target = dummy(5, 1.5);
+  cast();
+  until(() => me.cast.resolved, 'cut the air');
+  assert.deepEqual(seen.effectsLanded, []);
+  body.setPosition(5, 0, 0);
+  stepFor(sim, 0.5);
+  assert.equal(target.hp, 588);
+  assert.equal(seen.effectsLanded.length, 1);
+});
+
+test('Before You Blink goes through its foe and takes 2 s off the cooldowns', () => {
+  const { sim, me, body, seen, target } = castAtDummy('before_you_blink');
+  assert.deepEqual(seen.hastened, [{ id: 'c1', seconds: 2 }]);
+  stepFor(sim, 0.4);
+  assert.ok(body.z > 4.9, `stopped at ${body.z}`);
+  assert.equal(target.hp, 578);
+  assert.equal(me.cast, null);
+});
+
+test('Loophole Slows for 3 seconds', () => {
+  const { seen, target } = castAtDummy('loophole', { x: 0, z: 5 });
+  near(target.slowed, 3);
+  assert.deepEqual(seen.slowed, [{ targetId: target.id, seconds: 3 }]);
+});
+
 // ---- When a cast has landed ----------------------------------------------------
+
+test('a skill that hits everyone does not count its caster as a foe hit, and counts it in its hits', () => {
+  const burst = {
+    id: 'test-burst',
+    cooldown: 9,
+    shape: { kind: 'circle', radius: 2, range: 0 },
+    hits: 'all',
+    effects: [{ kind: 'status', id: 'soaked', seconds: 1, to: 'target' }, { kind: 'hasten', seconds: 3, to: 'self' }],
+  };
+  withRecords([burst], () => {
+    for (const foes of [0, 1]) {
+      const { sim, me, body, seen, cast, dummy } = setup('test-burst');
+      if (foes) dummy(0, 1.5);
+      cast();
+      stepFor(sim, 0.1);
+      assert.equal(hasStatus(body, 'soaked'), true);
+      assert.deepEqual(seen.hastened, foes ? [{ id: 'c1', seconds: 3 }] : [], `${foes} foes`);
+      assert.deepEqual(seen.effectsLanded,
+        foes ? [{ id: 'c1', castId: 1, skillId: 'test-burst', hits: 2 }] : [], `${foes} foes`);
+      assert.ok(me.cooldowns['test-burst'] < (foes ? 6 : 9));
+    }
+  });
+});
+
+test('a kill counts as landed', () => {
+  const { sim, seen, cast } = setup('cheap_shot');
+  const target = dummyAt(sim, 0, 1.2, 1);
+  cast(0, { x: 0, z: 1.2 });
+  stepFor(sim, 0.3);
+  assert.equal(target.alive, false);
+  assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'cheap_shot', hits: 1 }]);
+});
+
+test('a caster who dies before a projectile or a zone lands still hears of it once, and gets nothing', () => {
+  const effects = [
+    { kind: 'damage', type: 'blunt', amount: 5 },
+    { kind: 'status', id: 'shielded', seconds: 9, to: 'self' },
+    { kind: 'hasten', seconds: 3, to: 'self' },
+  ];
+  const stone = { id: 'test-stone', cooldown: 9, effects, shape: { kind: 'projectile', speed: 12, range: 9, radius: 0.25, burst: 1 } };
+  const late = { id: 'test-late', cooldown: 9, effects, shape: { kind: 'circle', radius: 1, range: 5, delay: 0.5 } };
+  withRecords([stone, late], () => {
+    for (const id of ['test-stone', 'test-late']) {
+      const { sim, me, body, seen, cast, until, dummy } = setup(id);
+      const target = dummy(0, 4);
+      cast();
+      until(() => sim.fields.zones.length + sim.fields.projectiles.length > 0, 'let go');
+      body.dead = true; // Not through `hurt`, which would end the run and stop the fields.
+      for (let i = 0; i < 120; i += 1) sim.fields.update(STEP, body.ctx);
+      assert.equal(target.hp, 595, id);
+      assert.deepEqual([body.statuses, me.cooldowns[id] > 8], [{}, true], id);
+      assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: id, hits: 1 }]);
+      assert.deepEqual(seen.hastened, []);
+    }
+  });
+});
+
+test('a dash cancelled midway reports nothing', () => {
+  const { sim, me, seen, cast, until, dummy } = setup('stapler');
+  const target = dummy(0, 2.9);
+  cast(0, { x: 0, z: 2.9 });
+  until(() => me.cast?.dash, 'set off');
+  sim.game.step();
+  cancelCast(me);
+  stepFor(sim, 1);
+  assert.deepEqual([target.hp, seen.effectsLanded], [600, []]);
+});
+
+test('two casts in flight keep their own numbers and flags', () => {
+  const later = {
+    id: 'test-later',
+    shape: { kind: 'circle', radius: 1, range: 4, delay: 1 },
+    effects: [{ kind: 'damage', type: 'blunt', amount: 5 }, { kind: 'hasten', seconds: 1, to: 'self' }],
+  };
+  const sooner = { ...later, id: 'test-sooner', shape: { ...later.shape, delay: 0.2 } };
+  withRecords([later, sooner], () => {
+    const { sim, seen, cast, dummy } = setup('test-later', 'test-sooner');
+    dummy(0, 4);
+    cast(0, { x: 0, z: 4 });
+    stepFor(sim, 0.3);
+    cast(1, { x: 0, z: 4 });
+    stepFor(sim, 1.5);
+    assert.deepEqual(seen.effectsLanded, [
+      { id: 'c1', castId: 2, skillId: 'test-sooner', hits: 1 },
+      { id: 'c1', castId: 1, skillId: 'test-later', hits: 1 },
+    ]);
+    assert.equal(seen.hastened.length, 2);
+  });
+});
 
 test('a zone over two foes reports once, however often it lands', () => {
   const { sim, seen, cast, dummy } = setup('localized_weather');
@@ -331,7 +631,10 @@ test('each cast has a number of its own', () => {
 });
 
 test('a skill that hits foes and misses reports nothing', () => {
-  for (const id of ['stapler', 'cleave_allegedly', 'filing_cabinet', 'hot_coffee', 'extension_cord']) {
+  for (const id of [
+    'stapler', 'cleave_allegedly', 'filing_cabinet', 'hot_coffee', 'extension_cord', 'gravity_assist',
+    'meteor_hand_thrown', 'sudden_floor', 'two_for_one', 'before_you_blink', 'expired_yogurt', 'loophole',
+  ]) {
     const { sim, seen, cast } = setup(id);
     cast();
     stepFor(sim, 3);

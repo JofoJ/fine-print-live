@@ -1,6 +1,7 @@
-// Draws what an attack leaves in play: zones on the floor, projectiles in the
-// air, and the line of a chain. Zones and projectiles are read from the
-// FieldSystem each frame, so whatever it drops is gone from the screen as well.
+// Draws what an attack leaves in play: zones on the floor, what is lobbed at
+// one, projectiles in the air, and the line of a chain or a beam. Zones and
+// projectiles are read from the FieldSystem each frame, so whatever it drops is
+// gone from the screen as well.
 
 import * as THREE from 'three';
 import { skillById } from '../game/skills.js';
@@ -15,6 +16,9 @@ const DEFAULT_COLOR = '#f0e6d2';
 const FLIGHT_HEIGHT = 0.9;
 const BALL_RADIUS = 0.15;
 const CHAIN_WIDTH = 0.08;
+const BEAM_THICKNESS = 2; // times a chain's
+const LOB_ARC = 2.2; // how far over the straight line a lobbed ball flies
+const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 
 /** The colour of a skill: that of its first damage type, or else of its first status. */
 export function skillColor(skillId) {
@@ -39,15 +43,20 @@ export class FieldView {
     this.discGeometry = new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2);
     this.rimGeometry = new THREE.RingGeometry(0.95, 1, 40).rotateX(-Math.PI / 2);
     this.ballGeometry = new THREE.SphereGeometry(BALL_RADIUS, 8, 6);
+    this.rockGeometry = new THREE.DodecahedronGeometry(BALL_RADIUS);
     this.boltGeometry = new THREE.BoxGeometry(CHAIN_WIDTH, CHAIN_WIDTH, 1);
     this.zones = new Map(); // zone id -> its drawing
     this.projectiles = new Map(); // projectile id -> its drawing
-    this.chains = []; // { root, material, born }, where `born` is a game time
-    game.events.on('chain', ({ points }) => this.#addChain(points));
+    this.chains = []; // { root, material, born }, of a chain or a beam, where `born` is a game time
+    game.events.on('chain', ({ points }) => this.#addBolts(points, TYPE_COLORS.shock));
+    game.events.on('beam', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), BEAM_THICKNESS));
   }
 
-  #createZone({ skillId, delay }) {
+  #createZone({ skillId, delay, radius, throwX }) {
     const root = new THREE.Group();
+    const floor = new THREE.Group(); // sized to the circle
+    floor.scale.set(radius, 1, radius);
+    root.add(floor);
     const color = skillColor(skillId);
     // A delayed circle is the shadow of something on its way down.
     const discMaterial = overlayMaterial({ color: delay > 0 ? '#000000' : color, opacity: 0.2 });
@@ -57,9 +66,25 @@ export class FieldView {
     ]) {
       const mesh = new THREE.Mesh(geometry, material);
       mesh.renderOrder = order;
-      root.add(mesh);
+      floor.add(mesh);
     }
-    return { root, discMaterial, owned: [discMaterial, rimMaterial] };
+    const view = { root, discMaterial, owned: [discMaterial, rimMaterial] };
+    if (throwX === undefined) return view;
+    view.ball = this.#createThrown(skillId);
+    view.ball.scale.setScalar(radius * 1.2); // The bigger the crater, the bigger the thing.
+    root.add(view.ball);
+    view.owned.push(view.ball.material);
+    return view;
+  }
+
+  /** What is lobbed: a solid thing, unlike what is shot. A heavy one is a rock. */
+  #createThrown(skillId) {
+    const heavy = Boolean(skillById(skillId)?.heavy);
+    const color = heavy ? ROCK_COLOR : skillColor(skillId);
+    const material = new THREE.MeshStandardMaterial({
+      color, emissive: color, emissiveIntensity: 0.35, roughness: 0.8, flatShading: true,
+    });
+    return new THREE.Mesh(heavy ? this.rockGeometry : this.ballGeometry, material);
   }
 
   #createProjectile({ skillId }) {
@@ -76,16 +101,16 @@ export class FieldView {
     return { root, owned: [ballMaterial, glowMaterial] };
   }
 
-  #addChain(points) {
+  #addBolts(points, color, thickness = 1) {
     const root = new THREE.Group();
-    const material = overlayMaterial({ color: TYPE_COLORS.shock });
+    const material = overlayMaterial({ color });
     for (let i = 1; i < points.length; i += 1) {
       const from = new THREE.Vector3(points[i - 1].x, FLIGHT_HEIGHT, points[i - 1].z);
       const to = new THREE.Vector3(points[i].x, FLIGHT_HEIGHT, points[i].z);
       const bolt = new THREE.Mesh(this.boltGeometry, material);
       bolt.position.lerpVectors(from, to, 0.5);
       bolt.lookAt(to);
-      bolt.scale.z = from.distanceTo(to);
+      bolt.scale.set(thickness, thickness, from.distanceTo(to));
       bolt.renderOrder = 9;
       root.add(bolt);
     }
@@ -118,11 +143,18 @@ export class FieldView {
   sync() {
     const { zones, projectiles } = this.fields;
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
-    for (const { id, x, z, radius, delay, time } of zones) {
-      const { root, discMaterial } = this.zones.get(id);
+    for (const { id, x, z, delay, time, throwX, throwZ } of zones) {
+      const { root, discMaterial, ball } = this.zones.get(id);
       root.position.set(x, 0.05, z);
-      root.scale.set(radius, 1, radius);
-      if (delay > 0) discMaterial.opacity = 0.2 + 0.6 * Math.min(1, time / delay);
+      if (!(delay > 0)) continue;
+      const along = Math.min(1, time / delay);
+      discMaterial.opacity = 0.2 + 0.6 * along;
+      // From the thrower's hand to the middle of the shadow, turning as it goes.
+      ball?.rotation.set(along * 9, along * 5, 0);
+      ball?.position.set(
+        (throwX - x) * (1 - along), FLIGHT_HEIGHT * (1 - along) + LOB_ARC * 4 * along * (1 - along),
+        (throwZ - z) * (1 - along),
+      );
     }
 
     this.#match(this.projectiles, projectiles, (projectile) => this.#createProjectile(projectile));

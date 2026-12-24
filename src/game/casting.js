@@ -1,11 +1,14 @@
 // Casting: what a contestant's skill presses and loadout command do. A cast is
-// plain data on the contestant and runs through three phases, landing once, on
-// the first step of the active one. A dash makes the active phase last as long as
-// it moves, and lands where it ends. While a cast lasts, `body.hold` and
-// `body.castPose` tell the body how far it may move and how it looks.
+// plain data on the contestant and runs through three phases, landing on the
+// first step of the active one; a record with `strikes` lands at each of those
+// times after it. A dash makes the active phase last as long as it moves, and
+// lands where it ends. A leap moves the body over the whole active phase and
+// lands as that ends. While a cast lasts, `body.hold` and `body.castPose` tell
+// the body how far it may move and how it looks.
 
 import { roomAtWorld } from '../world/dungeon.js';
-import { advanceDash, castPoint, reachesDowned, resolveAttack } from './attacks.js';
+import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
+import { lastFit } from './shapes.js';
 import { skillById } from './skills.js';
 
 const LOADOUT_SLOTS = 4;
@@ -19,10 +22,20 @@ function letGo(contestant) {
   contestant.body.castPose = null;
 }
 
-/** Drop a cast in progress. Its cost and its cooldown stay. */
+/** Where a leap has got to, on its line. */
+function inTheAir({ fromX, fromZ, x, z, share }) {
+  return { x: fromX + (x - fromX) * share, z: fromZ + (z - fromZ) * share };
+}
+
+/** Drop a cast in progress. Its cost and its cooldown stay. A leap comes down at the last spot on its line that fits. */
 export function cancelCast(contestant) {
   if (!contestant.cast) return;
-  const { skillId, phase } = contestant.cast;
+  const { skillId, phase, leap } = contestant.cast;
+  if (leap) {
+    const { body } = contestant;
+    const spot = lastFit(body.collision, { x: leap.fromX, z: leap.fromZ }, inTheAir(leap), body.radius);
+    body.moveTo(spot.x, spot.z);
+  }
   letGo(contestant);
   contestant.body.events?.emit('skillCancelled', { id: contestant.id, skillId, phase });
 }
@@ -63,19 +76,45 @@ function countDown(cooldowns, dt) {
 function holdBody({ body, cast }, record) {
   const total = record.windup + record.active + record.recovery;
   const before = PHASES.slice(0, PHASES.indexOf(cast.phase)).reduce((sum, phase) => sum + record[phase], 0);
-  // A dash moves the body itself, so the body stands still for the Intent.
-  body.hold = cast.dash || (record.rooted && cast.phase === 'windup') ? 'rooted' : 'free';
+  // A dash and a leap move the body themselves, so it stands still for the Intent.
+  body.hold = cast.dash || cast.leap || (record.rooted && cast.phase === 'windup') ? 'rooted' : 'free';
   body.castPose = {
     castKind: record.pays === 'mp' ? 'spell' : 'physical',
     castProgress: Math.min(1, (before + Math.min(cast.time, record[cast.phase])) / total),
+    ...(cast.leap && { leap: cast.leap.share }),
   };
 }
 
-function resolveCast(ctx, { body, cast }, record) {
+function resolveCast(ctx, { body, cast }, record, strike = null) {
   cast.resolved = true;
   resolveAttack(ctx, {
     source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
+    state: cast, strike,
   });
+}
+
+/** Land the strikes that are due, `since` seconds after the active phase began. */
+function landStrikes(ctx, contestant, record, since) {
+  const { cast } = contestant;
+  while (contestant.cast === cast && cast.strikes < record.strikes.length
+    && since >= record.strikes[cast.strikes] - EPSILON) {
+    cast.strikes += 1;
+    resolveCast(ctx, contestant, record, cast.strikes - 1);
+  }
+}
+
+/** Carry the body along its leap, as far as the active phase has gone. */
+function fly({ body, cast }, record) {
+  cast.leap.share = Math.min(1, cast.time / record.active);
+  const { x, z } = inTheAir(cast.leap);
+  body.moveTo(x, z);
+}
+
+/** Put a leaping body down at the leap's end, and land it there. */
+function comeDown(ctx, { body, cast }, record) {
+  body.moveTo(cast.leap.x, cast.leap.z);
+  cast.leap = null;
+  landLeap(ctx, { source: body, record, state: cast });
 }
 
 /** Move a cast on by `dt`, through as many phases as that ends. */
@@ -90,6 +129,11 @@ function advanceCast(ctx, contestant, dt) {
     holdBody(contestant, record);
     return;
   }
+  if (cast.leap) fly(contestant, record);
+  if (record.strikes && cast.phase !== 'windup') {
+    landStrikes(ctx, contestant, record, (cast.phase === 'recovery' ? record.active : 0) + cast.time);
+    if (contestant.cast !== cast) return;
+  }
   while (cast.time >= record[cast.phase] - EPSILON) {
     cast.time = Math.max(0, cast.time - record[cast.phase]);
     const next = PHASES[PHASES.indexOf(cast.phase) + 1];
@@ -99,9 +143,13 @@ function advanceCast(ctx, contestant, dt) {
     }
     cast.phase = next;
     if (next === 'active') {
-      resolveCast(ctx, contestant, record);
+      if (record.strikes) landStrikes(ctx, contestant, record, cast.time);
+      else resolveCast(ctx, contestant, record);
       if (contestant.cast !== cast) return; // It killed its own caster.
       if (cast.dash) break;
+    } else if (cast.leap) {
+      comeDown(ctx, contestant, record);
+      if (contestant.cast !== cast) return;
     }
   }
   holdBody(contestant, record);
@@ -146,7 +194,10 @@ function tryCast(ctx, contestant, slot, dt) {
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
   ctx.game.nextCastId += 1;
-  contestant.cast = { skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId };
+  contestant.cast = {
+    skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
+    ...(record.strikes && { strikes: 0 }),
+  };
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
 }

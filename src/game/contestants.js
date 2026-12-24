@@ -26,7 +26,10 @@ export function contestantOf(game, body) {
  * `name`, `race` and `look` are who was picked, each null if no one was.
  * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, slot,
  * phase, time, facing, aim, resolved, castId }, where `time` is the seconds into the phase.
- * A cast that dashes also has `dash`: { dirX, dirZ, left, castId } while it moves.
+ * Once it has landed it also holds `landed` and `reported`; effects.js says what
+ * those mean. A cast that dashes has `dash`: { dirX, dirZ, left, castId, struck }
+ * while it moves; one that leaps has `leap`: { fromX, fromZ, x, z, share } while
+ * it is in the air; one with strikes counts those landed in `strikes`.
  */
 export function createContestant({ id, body, name = null, race = null, look = null }) {
   return {

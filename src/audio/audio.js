@@ -94,11 +94,15 @@ export class AudioSystem {
     this.#on('swingMiss', (event) => this.#playSwing(event));
     this.#on('dodge', (event) => this.#playDodge(event));
     this.#on('skillCast', (event) => {
-      if (skillById(event.skillId)?.shape.kind === 'dash') this.#playDodge(event);
+      if (['dash', 'leap'].includes(skillById(event.skillId)?.shape.kind)) this.#playDodge(event);
     });
     this.#on('blink', (event) => this.#playDodge(event));
     this.#on('projectileSpawned', (event) => this.#playTorch(event, 'torchSweep'));
     this.#on('chain', ({ points }) => this.#playTrap(points[0]));
+    this.#on('beam', ({ points }) => this.#playTrap(points[0]));
+    this.#on('zoneSpawned', (event) => {
+      if (skillById(event.skillId)?.shape.lobbed) this.#playTorch(event, 'torchSweep');
+    });
     this.#on('heal', ({ targetId }) => {
       if (targetId === this.game.localId) this.#playPotionHeal(this.game.local().body);
     });

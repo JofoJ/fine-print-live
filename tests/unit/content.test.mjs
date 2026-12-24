@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as content from '../../src/game/content/index.js';
 import { GEAR as copiedGear } from '../../src/game/content/copied/gear.js';
+import { SKILLS as copiedSkills } from '../../src/game/content/copied/skills.js';
 import { TEXT } from '../../src/game/content/live/text.js';
 import { LIVE_SKILLS } from '../../src/game/content/live/skills.js';
 
-const { RACES, CLASSES, PERKS, SKILLS, ITEMS, GEAR, ACHIEVEMENTS, LIVE_PERK_KINDS, liveRecord } = content;
+const { RACES, CLASSES, PERKS, SKILLS, ITEMS, GEAR, ACHIEVEMENTS, LIVE_PERK_KINDS, joinSkill, liveRecord } = content;
 
 const TABLES = [
   'RACES', 'CLASSES', 'DEPTS', 'PERKS', 'KNACKS', 'SKILLS', 'ITEMS', 'GEAR', 'MONSTERS', 'ENCOUNTERS', 'PARCELS',
@@ -13,9 +14,11 @@ const TABLES = [
 ];
 const liveIds = (table) => Object.values(table).filter((record) => record.live).map((record) => record.id);
 
-const FOURTEEN = [
+const LIVE = [
   'stapler', 'walk_it_off', 'localized_weather', 'make_a_scene', 'cleave_allegedly', 'filing_cabinet', 'shield_bash',
   'tectonic_stomp', 'cheap_shot', 'phase_step', 'hot_coffee', 'extension_cord', 'strongly_worded', 'vote_of_confidence',
+  'cpr_probably', 'gravity_assist', 'meteor_hand_thrown', 'second_wind', 'last_one_standing', 'sudden_floor',
+  'two_for_one', 'before_you_blink', 'expired_yogurt', 'fire_drill', 'charm_offensive', 'loophole', 'damp_smite',
 ];
 const ENTRY_KEYS = [
   'cost', 'cooldown', 'times', 'shape', 'rooted', 'hits', 'heavy', 'hitPause', 'shake', 'extras', 'seconds',
@@ -23,7 +26,8 @@ const ENTRY_KEYS = [
 ];
 
 test('the live skills are the ones with an entry', () => {
-  assert.deepEqual(liveIds(SKILLS).sort(), [...FOURTEEN].sort());
+  assert.equal(LIVE.length, 27);
+  assert.deepEqual(liveIds(SKILLS).sort(), [...LIVE].sort());
 });
 
 test('the join', () => {
@@ -156,7 +160,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
   for (const trinket of trinkets) assert.equal(trinket.live, true, trinket.id);
   assert.equal(GEAR.map_scrap.live, false);
   assert.equal(GEAR.rain_whistle.live, true, 'its skill is live');
-  assert.equal(GEAR.tide_staff.live, false, 'its skill is not');
+  assert.equal(GEAR.tide_staff.live, true, 'its skill is live');
   for (const name of TABLES.filter((table) => !['RACES', 'CLASSES', 'PERKS', 'SKILLS', 'GEAR'].includes(table))) {
     assert.ok(Object.values(content[name]).every((record) => record.live === false), name);
   }
@@ -173,6 +177,33 @@ test('every entry in live/ names a copied record', () => {
       assert.deepEqual(Object.keys(words).filter((key) => !['name', 'text'].includes(key)), [], id);
     }
   }
+});
+
+test('an entry that cannot mean anything is refused, naming the skill', () => {
+  const copied = (id) => ({ ...copiedSkills[id] });
+  const entry = (id, over) => ({ ...LIVE_SKILLS[id], ...over });
+  const zone = { kind: 'circle', radius: 1, range: 4, delay: 1 };
+  const bad = {
+    'seconds for a status it lacks': ['stapler', { seconds: { stunned: 1 } }],
+    'behind with no damage': ['walk_it_off', { behind: 1.5 }],
+    'too few strikes': ['two_for_one', { strikes: [0] }],
+    'too many strikes': ['stapler', { strikes: [0, 0.1], shape: LIVE_SKILLS.cheap_shot.shape }],
+    'strikes of a delayed circle': ['stapler', { strikes: [0], shape: zone }],
+    'strikes of a lingering circle': ['stapler', { strikes: [0], shape: { kind: 'circle', radius: 1, range: 4, duration: 2 } }],
+    'strikes of a projectile': ['stapler', { strikes: [0], shape: LIVE_SKILLS.hot_coffee.shape }],
+    'strikes of a leap': ['stapler', { strikes: [0], shape: LIVE_SKILLS.gravity_assist.shape }],
+    'strikes of a dash': ['stapler', { strikes: [0] }],
+    ...Object.fromEntries(['dash', 'leap', 'beam', 'projectile', 'chain', 'blink'].map((kind) => [
+      `the downed by a ${kind}`, ['cpr_probably', { shape: { kind } }],
+    ])),
+  };
+  for (const [what, [id, over]] of Object.entries(bad)) {
+    assert.throws(() => joinSkill(copied(id), entry(id, over)), new RegExp(`^Error: ${id}: `), what);
+  }
+  for (const kind of ['arc', 'cone', 'circle', 'self']) {
+    assert.doesNotThrow(() => joinSkill(copied('cpr_probably'), entry('cpr_probably', { shape: { kind } })), kind);
+  }
+  assert.doesNotThrow(() => joinSkill(copied('stapler'), entry('stapler', { seconds: { bleeding: 1 } })));
 });
 
 test('the live words replace the copied ones', () => {

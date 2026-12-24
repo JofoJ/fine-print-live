@@ -345,3 +345,16 @@ test('it disposes what it made and never the shared materials', () => {
     assert.equal(count, shared ? 0 : 1, resource.name || resource.type);
   }
 });
+
+test("a leap is the roll's pose, raised 1 m at its middle", () => {
+  const rig = rigFor();
+  const pose = (leap) => {
+    rig.update(0, 0, { action: 'cast', castKind: 'physical', castProgress: 0.5, leap, facing: 0 });
+    return [rig.rollPivot.position.y, rig.rollPivot.rotation.x].map((value) => Number(value.toFixed(4)));
+  };
+  assert.deepEqual(pose(0), [0.62, 0]);
+  assert.deepEqual(pose(0.5), [1.62, Number(Math.PI.toFixed(4))]);
+  assert.deepEqual(pose(0.25), [1.37, Number((Math.PI / 2).toFixed(4))]);
+  rig.update(0, 0, { action: 'idle', facing: 0 });
+  assert.equal(rig.rollPivot.position.y, 0.62);
+});

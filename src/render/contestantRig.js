@@ -64,6 +64,8 @@ const BUILDS = [[0.9, 1.06, 0.9], [1.2, 0.97, 1.2], [1.18, 1, 1], [0.86, 0.86, 0
 const HEIGHT = 1.64;
 /** A head a little large for its body: faces, hair and hats are what tell contestants apart from above. */
 const HEAD_SCALE = 1.14;
+/** How high a leap is drawn at its middle. */
+const LEAP_HEIGHT = 1;
 const PARTS = ['build', 'hair', 'hat', 'top', 'legs', 'extra', 'race'];
 
 /** `update()` turns the cloak and the mantle by this much, as it did the seven-sided ones they were made for. */
@@ -396,6 +398,14 @@ export class ContestantRig {
       return;
     }
 
+    // A leap under way: the rules say how far along it is, and the height is only drawn.
+    if (action === 'cast' && Number.isFinite(anim.leap)) {
+      const p = clamp01(anim.leap);
+      this.#tumble(p);
+      this.rollPivot.position.y += LEAP_HEIGHT * 4 * p * (1 - p);
+      return;
+    }
+
     if (action === 'cast') {
       const p = clamp01(anim.castProgress ?? 0);
       const ease = (t) => t * t * (3 - 2 * t);
@@ -429,18 +439,7 @@ export class ContestantRig {
 
     if (action === 'roll') {
       const duration = anim.rollDuration ?? 0.4;
-      const progress = clamp01((anim.actionTime ?? 0) / duration);
-      this.rollPivot.rotation.x = progress * TAU;
-      this.body.position.y = -0.48;
-      this.body.scale.set(1.04, 0.68, 1.04);
-      this.body.rotation.x = 0.12;
-      this.leftLeg.rotation.x = 0.5;
-      this.rightLeg.rotation.x = -0.35;
-      this.torchArm.rotation.z = -0.28;
-      this.torchArm.rotation.x = -0.15;
-      this.swordArm.rotation.x = 0.35;
-      this.sword.rotation.x = 2.85;
-      this.cloak.rotation.x = -0.16;
+      this.#tumble(clamp01((anim.actionTime ?? 0) / duration));
       return;
     }
 
@@ -503,6 +502,21 @@ export class ContestantRig {
     this.sword.rotation.x = 2.35 + 0.03 * Math.sin(time * 1.5);
     this.head.rotation.z = 0.025 * Math.sin(time * 0.9 + 0.5);
     this.cloak.rotation.x = -0.018 + 0.012 * Math.sin(time * 1.4);
+  }
+
+  /** Curled up and turned over, `progress` of the way round. */
+  #tumble(progress) {
+    this.rollPivot.rotation.x = progress * TAU;
+    this.body.position.y = -0.48;
+    this.body.scale.set(1.04, 0.68, 1.04);
+    this.body.rotation.x = 0.12;
+    this.leftLeg.rotation.x = 0.5;
+    this.rightLeg.rotation.x = -0.35;
+    this.torchArm.rotation.z = -0.28;
+    this.torchArm.rotation.x = -0.15;
+    this.swordArm.rotation.x = 0.35;
+    this.sword.rotation.x = 2.85;
+    this.cloak.rotation.x = -0.16;
   }
 
   getInfo() {

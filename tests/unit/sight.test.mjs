@@ -186,6 +186,20 @@ test('a dash neither hits nor stops for a foe behind a thin wall beside its way'
   });
 });
 
+for (const [what, id] of [
+  ['a leap', 'gravity_assist'], ['a beam', 'loophole'], ['a dash through', 'before_you_blink'],
+]) {
+  test(`${what} does not reach through a wall`, () => {
+    onlyInTheOpen([across(2.75, 0.1)], ({ sim, dummy }) => {
+      withLoadout(sim, [id, null, null, null]);
+      const target = dummy(0, 4);
+      press(sim, 'skillPressed', 0);
+      stepFor(sim, 1.2);
+      return wasHit(target);
+    });
+  });
+}
+
 test("a monster's attack and a torch sweep stop at a wall too", () => {
   onlyInTheOpen([across(0.52, 0.2)], ({ sim, body, monster }) => {
     const skeleton = monster('skeleton', { x: 0, z: 1.2, facing: Math.PI });

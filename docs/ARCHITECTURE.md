@@ -59,13 +59,13 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 
 | What | Where, in `src/game` |
 |---|---|
-| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The skills are the live records of `content/`, which `skills.js` holds by id; the basic attack's three swings for each kind of weapon in `swings.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
-| Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
-| Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt, hasten, slow, cleanse, strip, revive. A hit that is blocked, does not land or kills ends the list. Effects `to: 'self'` are the caster's: `castLanded` runs them once a cast and emits `effectsLanded` |
+| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The skills are the live records of `content/`, which `skills.js` holds by id, and `content/index.js` refuses an entry that could not mean anything; the basic attack's three swings for each kind of weapon in `swings.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
+| Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on. A leap lands a circle where it comes down, and a beam takes the first foe on its line or all of them |
+| Effects | `applyEffects` in `effects.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt, hasten, slow, cleanse, strip, revive. A hit that is blocked, does not land or kills ends the list. Effects `to: 'self'` are the caster's: `castLanded` runs them once a cast and emits `effectsLanded` |
 | Damage and healing | `hurt` and `heal` in `combat.js` |
 | Statuses | `statuses.js` has the damage types, the eleven statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events. `pace.js` has Hastened and Slowed, which are not statuses |
 | Combos | `combos.js` is the table of eight. `combat.hurt` finds the combo and does what it does |
-| Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain or a circle with a range, else as far ahead as the shape goes |
+| Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain, a leap or a circle with a range, else as far ahead as the shape goes. A record with `strikes` lands its damage effects one at a time, at those seconds after the cast turns active; the other effects go with the last. A leap ends where the contestant can stand, and is over that way for all of the active time |
 | Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
 
 **`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, Shielded and Flagged, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
@@ -75,7 +75,9 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 | Effect | Sight is from |
 |---|---|
 | Arc, cone, circle with a `range` of 0 | The attacker, as it lands |
-| Dash | The attacker, where the dash has got to |
+| Dash, and a dash `through` foes | The attacker, where the dash has got to. Something solid stops either |
+| Leap | Where it may come down is `lastInSight` of the aim, then back until the body fits (`lastFit`); its circle is from the attacker, once down |
+| Beam | The attacker: it stops where a projectile would |
 | Placed circle, at once or lingering | Its centre, at every landing. `lastInSight` first pulls the centre back to the last point the attacker can see |
 | Projectile's burst | Where it burst, on the near side of what stopped it |
 | Chain | The attacker for the first link, then the foe before |
@@ -84,7 +86,7 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 
 Status ticks and traps do not ask.
 
-**A skeleton's guard stops melee only.** A record is melee when its shape is `arc` or `dash`. From the front, a raised guard blocks a melee hit, and a `heavy` one breaks it. Every other shape, and a Conducted jump, goes past the guard with `bypassGuard`. A record cannot choose for itself.
+**A skeleton's guard stops melee only.** A record is melee when its shape is `arc` or `dash` (`MELEE_SHAPES` in `effects.js`), so a beam and a leap's landing are not. From the front, a raised guard blocks a melee hit, and a `heavy` one breaks it. Every other shape, and a Conducted jump, goes past the guard with `bypassGuard`. A record cannot choose for itself.
 
 **A monster that is hit wakes up.** Damage or a status from a contestant makes a monster notice at once, from any distance, through the `onProvoked` hook that `combat.hurt` and `combat.applyStatus` call. It wakes that monster alone: nothing alerts a pack.
 
@@ -96,8 +98,8 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 |---|---|---|
 | Only `combat.hurt` takes Health | | That no other rule lowers `hp` |
 | Health is always whole | `fields.test.mjs`: timed heals. `statuses.test.mjs`: damage is rounded, and damage over time is paid in whole points | A combatant spawned with fractional Health would break it. No record or monster has any |
-| What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash: the state of a dash is on a contestant's cast, and `resolveAttack` throws for anyone else |
-| A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone would deal one hit more than duration / tick. Today's only lingering zone deals none |
+| What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash or leap: the state of either is on a contestant's cast, and `resolveAttack` throws for anyone else |
+| A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone deals one hit more than duration / tick. Sudden Floor deals four, each at a `share` of a quarter |
 | No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |
 | A guard stops melee only, and a hit wakes a monster | `monsterHits.test.mjs` | |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the effect comes from. No such record uses it |
