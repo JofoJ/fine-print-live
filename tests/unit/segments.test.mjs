@@ -300,3 +300,21 @@ test('one is played the same twice', () => {
     assert.equal(hashes[0], hashes[1], id);
   }
 });
+
+test('whoever plays one starts it and ends it with full Health, and a deal mends nobody', () => {
+  const { sim } = atSign('marks', { two: true });
+  const hurt = () => { for (const { body } of sim.game.contestants) body.hp = 10; };
+  const full = () => sim.game.contestants.every(({ body }) => body.hp === body.maxHp);
+  hurt();
+  press(sim);
+  assert.ok(full());
+  hurt();
+  run(sim, 40, () => { if (sim.game.segment) hurt(); });
+  assert.equal(sim.game.segment, null);
+  assert.ok(full());
+  const deal = atSign('liability');
+  const { body } = deal.sim.game.contestants[0];
+  body.hp = 10;
+  press(deal.sim);
+  assert.equal(body.hp, 10);
+});

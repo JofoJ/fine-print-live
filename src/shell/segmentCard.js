@@ -6,13 +6,14 @@ import { el } from './dom.js';
 
 const NEAR = 4.5; // metres off its sign that the card is up
 
-/** What the card at the sign says to this contestant, or null: { segment, name, offer, risk, press }. */
+/** What the card at the sign says to this contestant, or null: { segment, name, offer, risk, care, press }. */
 export function offerCard({ sign, floor, contestant: { id, body, sheet } }) {
   if (!sign || body.dead || sign.closedTo.includes(id) || Math.hypot(body.x - sign.x, body.z - sign.z) > NEAR) return null;
   const { name, offer, risk } = segmentWords(sign.segment, floor);
   const broke = sign.segment === 'wager' && sheet.gold < TUNING.wager.stake[floor];
   return {
     segment: sign.segment, name, offer, risk: broke ? `${risk} You are short: it takes what you have.` : risk,
+    care: SEGMENTS[sign.segment].deal ? null : 'You are patched up before and after.',
     press: SEGMENTS[sign.segment].deal ? 'Sign' : 'Start',
   };
 }
@@ -52,7 +53,7 @@ export function createSegmentCard(parent) {
         if (offered) {
           offer.style.setProperty('--own', SEGMENTS[offered.segment].color);
           offer.replaceChildren(
-            el('h2', {}, offered.name), el('p', {}, offered.offer), el('p', { className: 'risk' }, offered.risk),
+            el('h2', {}, offered.name), el('p', {}, offered.offer), el('p', { className: 'risk' }, offered.risk), ...(offered.care ? [el('p', {}, offered.care)] : []),
             el('p', { className: 'tip' }, el('kbd', {}, 'E'), ` ${offered.press}. Or walk on.`));
         }
       }

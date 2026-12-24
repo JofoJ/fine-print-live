@@ -111,7 +111,11 @@ export function installRiders({ events, enemies, sendIn, ctx }) {
   const heard = {
     kill({ targetId }) {
       const enemy = enemies.get(targetId);
-      if (enemy?.rider) AT_DEATH[enemy.rider]?.({ ctx, enemies, sendIn }, enemy);
+      if (!enemy?.rider) return;
+      AT_DEATH[enemy.rider]?.({ ctx, enemies, sendIn }, enemy);
+      for (const { body } of ctx.game.contestants) {
+        if (ctx.rooms.roomAt(body)?.id === enemy.roomId) ctx.combat.heal(body, RIDER_TUNING.mends * body.maxHp);
+      }
     },
     contestantHit({ id, sourceId, dot }) {
       const enemy = enemies.get(sourceId);

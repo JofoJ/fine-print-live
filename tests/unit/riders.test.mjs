@@ -11,7 +11,7 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { createSim } from '../../src/game/sim.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { worthOf } from '../../src/game/roomPay.js';
-import { local, stepFor } from './helpers.mjs';
+import { floorSim, local, stepFor } from './helpers.mjs';
 import { STEP, duel } from './monsterHelpers.mjs';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => `rider-${i}`);
@@ -178,4 +178,18 @@ test('every rider is named within 22 letters and explained in a few words', () =
   for (const { name, terms, does } of Object.values(RIDERS)) {
     assert.ok(name.length <= 22 && terms.length <= 24 && does.length <= 90, `${name}: ${terms} ${does}`);
   }
+});
+
+test('settling with a rider mends everybody in the room a little', () => {
+  const sim = floorSim({ map: 'office', floor: 1, seed: 'a', contestants: [null, null] });
+  const { id: roomId } = sim.floor.dungeon.rooms.find(({ role }) => role === 'combat');
+  const { cx, cz } = sim.floor.dungeon.rooms[roomId];
+  const [a, b] = sim.game.contestants.map(({ body }) => body);
+  a.setPosition(cx, cz);
+  Object.assign(a, { hp: 10 });
+  Object.assign(b, { hp: 10 });
+  const enemy = sim.floor.enemies.spawnEnemy('intern', { x: cx + 5, z: cz, roomId, rider: 'penalty' });
+  kill(sim, sim.floor.enemies.enemies.get(enemy.id));
+  assert.equal(a.hp, 10 + Math.round(a.maxHp * RIDER_TUNING.mends));
+  assert.equal(b.hp, 10, 'one outside is not');
 });

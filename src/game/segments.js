@@ -132,8 +132,14 @@ export class SegmentSystem {
       return;
     }
     this.now = { id, roomId, x: sign.x, z: sign.z, phase: 'ready', left: TUNING.ready, total: TUNING.ready, next: null, ...this.#setUp(id, roomId) };
+    this.#mend();
     events.emit('segmentStarted', started);
     rooms.encore(roomId, game.contestants);
+  }
+
+  /** Medical is on the show: whoever takes part starts one, and ends one, with full Health. */
+  #mend() {
+    for (const { body } of this.ctx.game.contestants) this.ctx.combat.heal(body, body.maxHp);
   }
 
   // ---- Those that are over at once -------------------------------------------------
@@ -316,6 +322,7 @@ export class SegmentSystem {
       hold: won ? TUNING.hold.gold[floor] : 0,
     }[id];
     const parcel = won && id !== 'wager';
+    if (!abandoned) this.#mend();
     this.now = null;
     if (rooms.byId(roomId)?.encore) rooms.endEncore(roomId);
     for (const contestant of game.contestants) {
