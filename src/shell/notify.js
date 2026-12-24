@@ -1,7 +1,11 @@
 // Which events are worth a notice, and what each says.
 
 import { ITEMS, SKILLS } from '../game/content/index.js';
-import { nameOf, parcelIcon, skillIcon } from './panels/kit.js';
+import { itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
+import { gearLines } from './panels/words.js';
+
+/** Where a piece of gear is chosen with its facts in view, so that a notice would only repeat them. */
+const SEEN_ALREADY = Object.freeze(['choice', 'shop']);
 
 const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
 
@@ -25,6 +29,10 @@ export function listenForNews({ game, notices, isMe }) {
   }));
   on('skillLevelUp', ({ skillId, level }) => ({
     kind: 'practice', title: `${SKILLS[skillId].name} is level ${level}`, icon: () => skillIcon(skillId), text: 'Practice counts here. So does everything else.',
+  }));
+  on('gearGained', ({ gearId, worn, from }) => (SEEN_ALREADY.includes(from) ? null : {
+    kind: 'gear', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: 3.4,
+    text: `${gearLines(gearId).join(' \u00b7 ')}. ${worn ? 'You have it on.' : 'Press Tab to try it on.'}`,
   }));
   // The ceremony has shown the class's first two skills already.
   on('classSigned', () => { notices.drop('skill'); });

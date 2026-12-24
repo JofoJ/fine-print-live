@@ -537,7 +537,10 @@
 
 .panel-frame:is(.bank, .shop, .locker, .mail) .panel-body { flex-direction: column; gap: 0.8em; }
 .panel-frame:is(.shop, .locker, .mail) { width: 60em; }
-.panel-frame header .clause { flex: 1; }
+/* Where there is little room Clause gives way: first to two lines, then altogether. */
+.panel-frame header .clause { flex: 1; min-width: 0; }
+.panel-frame header > :not(.clause) { flex: none; white-space: nowrap; }
+@media (max-width: 760px) { .panel-frame header .clause { visibility: hidden; height: 0; } }
 .panel-frame .gold { color: var(--gold); white-space: nowrap; }
 .panel-frame h3 small { margin-left: 0.8em; letter-spacing: 0; text-transform: none; }
 

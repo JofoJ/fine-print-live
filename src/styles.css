@@ -676,6 +676,7 @@ body {
 
 #screens .stage .beam {
   position: absolute;
+  pointer-events: none;
   inset: 0;
   background: linear-gradient(180deg, rgba(255, 224, 168, 0.5), transparent 90%);
   clip-path: polygon(38% 0, 62% 0, 105% 100%, -5% 100%);
@@ -780,6 +781,10 @@ body {
     z-index: 1;
     padding: 8px 0;
     background: #2a2832;
+  }
+
+  #screens .new-contestant .beam {
+    display: none;
   }
 
   #screens .stage canvas {
@@ -1095,6 +1100,7 @@ body {
   #screens .places {
     grid-template-columns: minmax(0, 1fr);
   }
+}
 
 /* Playing with a friend */
 

@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Hud } from '../../src/render/hud.js';
+import { listenForNews } from '../../src/shell/notify.js';
 import { verdict } from '../../src/shell/resultsCard.js';
 import { local, practiceSim } from './helpers.mjs';
 
@@ -54,4 +55,21 @@ test('the verdict names the contestant, and changes with the following', () => {
   const said = [0, 100, 1000].map((subscribers) => verdict('Marlow', subscribers));
   assert.equal(new Set(said).size, 3);
   for (const line of said) assert.match(line, /Marlow/);
+});
+
+test('gear that is found is told with what it does; gear just chosen or bought is not told twice', () => {
+  const sim = practiceSim();
+  const { id } = local(sim);
+  const told = [];
+  listenForNews({ game: sim.game, notices: { push: (notice) => told.push(notice), drop() {} }, isMe: (event) => event.id === id });
+  const gain = (event) => sim.game.events.emit('gearGained', { id, gearId: 'warm_sword', worn: false, slot: null, from: 'crate', ...event });
+  gain({});
+  gain({ worn: true, slot: 'weapon' });
+  gain({ from: 'choice' });
+  gain({ from: 'shop' });
+  gain({ id: 'somebody else' });
+  assert.equal(told.length, 2);
+  assert.equal(told[0].title, 'Sword, Still Warm');
+  assert.match(told[0].text, /fire.*\+3 Brawn.*Tab/);
+  assert.match(told[1].text, /have it on/);
 });

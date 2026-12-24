@@ -136,7 +136,7 @@ test('from an open door, a click past the Curtain lobs what was picked', async (
   await panel(page, 'prep').locator('[data-lob="warding_chalk"]').click();
   await expect(page.locator('.lobbing')).toBeVisible();
   const spot = await page.evaluate(() => window.__game.act('testProjectPoint', window.inside).result);
-  await page.mouse.click(spot.x, spot.y);
+  await page.mouse.click(spot.x * 1280, (1 - spot.y) * 720); // It comes as parts of the screen, from the bottom left.
   await expect.poll(async () => (await sheet(page)).items.warding_chalk).toBe(1);
   // It is on the card at the door, with the monsters.
   await expect(page.locator('#room-card')).toContainText('Warding Chalk');
