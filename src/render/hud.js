@@ -229,6 +229,7 @@ export class Hud {
     this.#drawLabels(layout);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
+    this.skillBarTop = this.skillBar.slots(state, layout).slots[0]?.y ?? height; // for what stands over it in HTML
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;

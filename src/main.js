@@ -31,6 +31,7 @@ import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createFloorUi } from './shell/floorUi.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -212,6 +213,7 @@ const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden,
 });
 const audio = new AudioSystem({ game });
+const floorUi = createFloorUi({ sim, input, hud, play: (sound) => audio.ui?.(sound) });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -523,6 +525,7 @@ game.setTelemetryProvider(() => ({
   ai: ai.getInfo(),
   input: input.getInfo(),
   hud: hud.getInfo(),
+  ui: floorUi.getInfo(),
   audio: audio.getInfo(),
   perf: {
     frames: perf.frames,
@@ -875,7 +878,7 @@ function frame(now) {
     }
   }
 
-  accumulator.advance(deltaSeconds, () => game.step());
+  if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
   showSeenRooms();
   interactableView.sync();
   combatView.sync();
@@ -921,6 +924,7 @@ function frame(now) {
   lighting.update(seconds, dt);
   pipeline.render(seconds);
   hud.render();
+  floorUi.sync();
   requestAnimationFrame(frame);
 }
 
