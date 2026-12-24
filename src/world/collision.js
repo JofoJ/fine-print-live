@@ -323,6 +323,28 @@ export class CollisionWorld {
     return { x: px, z: pz, contacts };
   }
 
+  /** How deep a circle at (x, z) is in whatever it is deepest in, or 0. */
+  #deepest(x, z, radius, as) {
+    let deepest = 0;
+    for (const collider of this.colliders) {
+      if (isSolidTo(collider, as)) deepest = Math.max(deepest, overlapOf(x, z, radius, collider)?.depth ?? 0);
+    }
+    return deepest;
+  }
+
+  /**
+   * As resolveCircle, for one that goes from one place to another. In a gap too narrow for it the pushes
+   * never settle, and can end inside what they push from: it then stays where it was, unless that is worse.
+   */
+  moveCircle(from, to, radius, options = {}) {
+    const resolved = this.resolveCircle(to.x, to.z, radius, options);
+    if (resolved.contacts.length < (options.maxIterations ?? 5)) return resolved;
+    const { as = null } = options;
+    const depth = this.#deepest(resolved.x, resolved.z, radius, as);
+    if (depth <= this.#deepest(from.x, from.z, radius, as) + TOUCHING) return resolved;
+    return { x: from.x, z: from.z, contacts: resolved.contacts };
+  }
+
   /**
    * How far along the straight line between two points the first collider or edge
    * of the bounds is, as a fraction from 0 to 1, or null when the line is clear.
