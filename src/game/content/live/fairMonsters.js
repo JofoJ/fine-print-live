@@ -103,13 +103,13 @@ export const FAIR_KINDS = {
         windup: 0.8, recovery: 0.4, cooldown: 13, to: 20, share: 0.2,
         shape: hazard('hunt', { looks: 'spotlight', count: 1, more: 1, radius: 1.15, speed: 2.4, dwell: 0.75, life: 10 }),
       },
-      crack_whip: { shape: line(8.5, 0.8), share: 0.26, windup: 0.6, recovery: 0.6, to: 8, then: { move: 'encore', phase: 2 } },
+      crack_whip: { shape: line(8.5, 0.8), share: 0.23, windup: 0.6, recovery: 0.6, to: 8, then: { move: 'encore', phase: 2 } },
       encore: {
         name: 'Encore', shape: line(9, 0.8, { angles: [-Math.PI / 4, Math.PI / 4], through: true }), share: 0.3, windup: 0.6, recovery: 0.8, to: 0,
         effects: [damage('sharp', 1.1, 'brawn'), status('bleeding', 3)],
       },
       take_a_bow: {
-        name: 'Take a Bow', shape: arc(2.8, 1.1), share: 0.28, windup: 0.6, recovery: 0.7, cooldown: 2, to: 2.5, force: 7,
+        name: 'Take a Bow', shape: arc(2.8, 1.1), share: 0.25, windup: 0.6, recovery: 0.7, cooldown: 2, to: 2.5, force: 7,
         effects: [damage('blunt', 1, 'brawn')],
       },
       // The second half of the show has guests: the first has only him and whoever stood by him.
@@ -118,7 +118,7 @@ export const FAIR_KINDS = {
       },
       // Out of the ring is where the audience is throwing.
       center_ring: {
-        shape: { ...ring(1.9, 12), range: 20, placed: 3.2 }, share: 0.3, windup: 1.7, recovery: 0.7, cooldown: 11, to: 14,
+        shape: { ...ring(1.9, 12), range: 20, placed: 3.2 }, share: 0.26, windup: 1.7, recovery: 0.7, cooldown: 11, to: 14,
       },
       // He sits down. Hurt him enough and he falls off the chair.
       intermission: {

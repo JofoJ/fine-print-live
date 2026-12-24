@@ -24,7 +24,7 @@ export const SHIP_KINDS = {
     radius: 0.46, speed: 1.6, keep: 5, rest: 1.6, scale: 1.1, potionChance: 0.2, spills: { radius: 1.8, duration: 8 },
     moves: {
       splash: {
-        shape: circle(8, 1.25, { delay: 0.8, lobbed: true }), windup: 0.5, recovery: 0.5, to: 8, leaves: { radius: 1.6, duration: 9 },
+        shape: circle(8, 1.25, { delay: 0.8, lobbed: true }), share: 0.85, windup: 0.5, recovery: 0.5, to: 8, leaves: { radius: 1.6, duration: 9 },
       },
       ice_chunk: { shape: bolt(8.5, 10, 0.26, 0.6), share: 0.55, windup: 0.95, recovery: 0.6, cooldown: 5, to: 9, force: 7 },
     },
@@ -51,7 +51,7 @@ export const SHIP_KINDS = {
     radius: 0.6, speed: 2.2, rest: 1.3, scale: 1.3, poise: true, folds: { near: 3.4, seconds: 9, opens: 'turndown_service' }, potionChance: 0.35,
     moves: {
       bear_hug: {
-        shape: arc(2.4, 0.95), share: 0.4, windup: 0.8, recovery: 1, to: 2.1,
+        shape: arc(2.4, 0.95), share: 0.32, windup: 0.8, recovery: 1, to: 2.1,
         effects: [damage('blunt', 3, 'brawn'), status('stunned', 0.8)],
       },
       salt: {
@@ -73,7 +73,7 @@ export const SHIP_KINDS = {
         name: 'Second Helping', shape: cone(6, 0.45), windup: 0.9, recovery: 0.2, cooldown: 7, from: 2.2, to: 5.6, force: -14,
         effects: [damage('toxic', 0.25, 'brawn')], then: { move: 'engulf' },
       },
-      engulf: { shape: around(2.5), share: 0.38, windup: 1.05, recovery: 1.1, cooldown: 2, to: 2.2 },
+      engulf: { shape: around(2.5), share: 0.33, windup: 1.05, recovery: 1.1, cooldown: 2, to: 2.2 },
     },
   },
   side_order: {

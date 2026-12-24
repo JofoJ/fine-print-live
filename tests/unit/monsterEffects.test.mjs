@@ -45,7 +45,7 @@ function use(sim, enemy, moveId) {
 // the floor was tuned to with the bots of botPerson.js. Two follow a status of the move's own: a trail Reopens, and a
 // cloud Overdoses from its second hit on.
 const DEALT = {
-  paper_cut: [2, [8]],
+  paper_cut: [2, [6]],
   synergy: [5, [19]],
   notify: [1.2, [12]],
   per_my_last: [5, [13]],
@@ -56,12 +56,12 @@ const DEALT = {
   low_ink: [5, [23]],
   hold_please: [1.2, [11]],
   schedule_conflict: [4, [18]],
-  needs_improvement: [3, [27]],
+  needs_improvement: [3, [24]],
   paper_trail: [4, [12, 10, 10, 10]],
   action_items: [4, [13]],
-  circle_back: [4, [12, 12]],
-  restructure: [4, [13]],
-  quarterly_targets: [4, [20]],
+  circle_back: [4, [9, 9]],
+  restructure: [4, [10]],
+  quarterly_targets: [4, [13]],
   noted: [3, [15]],
   mind_the_slot: [3, [23]],
   team_spirit: [3, [17]],

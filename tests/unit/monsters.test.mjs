@@ -65,12 +65,12 @@ test('every move is a copied skill or has a name of its own, and warns for 0.4 s
   }
 });
 
-test("a move deals the main game's damage, for a starting contestant's Grit", () => {
+test("a move deals the main game's damage at its own share, for a starting contestant's Grit", () => {
   const { sim, body, enemy } = duel('intern');
   windUp(sim, enemy, 'paper_cut');
   finish(sim, enemy, 1);
-  // 0.8 × (6 + 2 × 3 Brawn + level 1) × 0.8
-  assert.equal(body.maxHp - body.hp, Math.round(0.8 * 13 * 0.8));
+  // 0.8 × (6 + 2 × 3 Brawn + level 1) × 0.8, of which it deals 0.7.
+  assert.equal(body.maxHp - body.hp, Math.round(0.8 * 13 * 0.8 * 0.7));
 });
 
 // How far off each move is used from here, and a step aside that is out of it.
