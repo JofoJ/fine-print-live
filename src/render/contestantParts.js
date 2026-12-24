@@ -70,7 +70,7 @@ function dome(y, halfWidth, height, halfDepth = halfWidth, z = 0) {
   return rings([...list, list.at(-1), [y, 0, 0, z]]);
 }
 
-function ball(position, radius, scale = [1, 1, 1], segments = 10) {
+function ball(position, radius, scale = [1, 1, 1], segments = 8) {
   return new THREE.SphereGeometry(radius, segments, Math.max(5, Math.round(segments * 0.7)))
     .scale(...scale).translate(...position);
 }
@@ -79,13 +79,13 @@ function block(size, position) {
   return new THREE.BoxGeometry(...size).translate(...position);
 }
 
-/** A tapered cylinder or a cone from one point to another. */
-function limb(from, to, radiusFrom, radiusTo, segments = 9) {
+/** A tapered cylinder or a cone from one point to another. An `open` one has no ends: they are inside something. */
+function limb(from, to, radiusFrom, radiusTo, segments = 8, open = false) {
   const start = new THREE.Vector3(...from);
   const along = new THREE.Vector3(...to).sub(start);
   const length = along.length();
   const turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), along.normalize());
-  return new THREE.CylinderGeometry(radiusTo, radiusFrom, length, segments)
+  return new THREE.CylinderGeometry(radiusTo, radiusFrom, length, segments, 1, open)
     .translate(0, length / 2, 0).applyQuaternion(turn).translate(...from);
 }
 
@@ -107,6 +107,18 @@ function tube(points, radiusAt, { segments = 6, steps = 14 } = {}) {
 function plate(outline, thickness) {
   const shape = new THREE.Shape(outline.map(([x, y]) => new THREE.Vector2(x, y)));
   return new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false }).translate(0, 0, -thickness / 2);
+}
+
+/** The same piece on the other side of the body. */
+function mirrorPiece(piece) {
+  const geometry = piece.clone().scale(-1, 1, 1);
+  const index = geometry.getIndex();
+  for (let corner = 0; corner < index.count; corner += 3) {
+    const first = index.getX(corner);
+    index.setX(corner, index.getX(corner + 1));
+    index.setX(corner + 1, first);
+  }
+  return geometry;
 }
 
 // ---- The torso, and what lies on it ----------------------------------------
@@ -198,14 +210,19 @@ function onHead(top, bottom, from, to, out, { columns = 13, sag = 0 } = {}) {
  * Hair over the head, down to `edgeAt(angle from the front)`. Below its widest
  * it follows the head, or hangs straight as `fall` goes to 1. Under a covering
  * hat, all of it above the hat's edge lies flat on the head and the rest widens
- * from there. A headband (`banded`) draws it in all round.
+ * from there. A headband (`banded`) draws it in all round. Above the edge of
+ * either, every column has its rows at the same heights, so the hair closes in
+ * evenly on all sides.
  */
 function headOfHair({ width, depth, z = 0, edgeAt, fall = 0, covered, banded, ...hair }) {
-  const { y = HEAD.y, height } = covered ? HEAD : hair;
   const columns = 24;
-  const rows = 16;
+  // The rows down to the edge of what is worn over the hair: under a hat few are seen.
+  const above = covered ? 5 : 11;
+  const rows = covered || banded ? above + 5 : 11;
   const quarter = Math.PI * 0.5;
+  const wornEdge = covered ? HAT_LINE : HEADBAND.y - HEADBAND.half;
   const clear = 0.018;
+  const { y = HEAD.y, height } = covered ? { height: HEAD.height + clear } : hair;
   /** The furthest out hair may reach at a height, on a side where the head is `size` wide. */
   const limitAt = (at, size) => {
     if (covered) return size * headShare(at) + clear + Math.max(0, HAT_LINE - at) * 1.5;
@@ -216,17 +233,23 @@ function headOfHair({ width, depth, z = 0, edgeAt, fall = 0, covered, banded, ..
   return surface(columns, rows + 1, (column, row) => {
     const angle = (column / columns) * TAU;
     const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
-    const edge = edgeAt(Math.min(angle, TAU - angle));
+    const wanted = edgeAt(Math.min(angle, TAU - angle));
+    const edge = covered || banded ? Math.min(wanted, wornEdge) : wanted;
     const arc = edge >= y ? Math.acos(Math.min(1, (edge - y) / height)) : quarter;
     const hanging = Math.max(0, y - edge) / height;
     const travelled = Math.min(1, row / (rows - 1)) * (arc + hanging);
-    const at = travelled <= arc ? y + Math.cos(travelled) * height : y - (travelled - arc) * height;
+    const heightAt = () => {
+      if (!covered && !banded) return travelled <= arc ? y + Math.cos(travelled) * height : y - (travelled - arc) * height;
+      if (row <= above) return y + Math.cos((row / above) * Math.acos((wornEdge - y) / height)) * height;
+      return mix(wornEdge, edge, Math.min(1, (row - above) / (rows - 1 - above)));
+    };
+    const at = heightAt();
     const round = Math.sqrt(Math.max(0, 1 - ((at - y) / height) ** 2));
     if (row === 0) return [0, at, z];
     const share = at < y ? mix(round, 1, fall) : round;
     const onSkin = [HEAD.width, HEAD.depth].map((size) => size * Math.max(headShare(at), at < HEAD.y ? 0.45 : 0));
     if (row === rows) return [sin * (onSkin[0] - 0.01), at, cos * (onSkin[1] - 0.01)]; // the edge turns in to the head
-    const reach = (wanted, skin, size) => Math.max(skin + clear, Math.min(Math.abs(wanted), limitAt(at, size)));
+    const reach = (hairWidth, skin, size) => Math.max(skin + clear, Math.min(Math.abs(hairWidth), limitAt(at, size)));
     return [
       sin * reach(width * share, onSkin[0], HEAD.width),
       at,
@@ -242,6 +265,8 @@ const SWORD_ARM = { elbow: [0.12, -0.22, 0.08], hand: [0.15, -0.42, 0.18] };
 const ARMS = [['torchArm', TORCH_ARM], ['swordArm', SWORD_ARM]];
 /** Races whose own ears take the place of a head's. */
 const OWN_EARS = ['mallrat', 'bog_goblin'];
+/** Hair that hangs over the ears: long and big. */
+const OVER_EARS = [2, 5];
 
 /** Dark eyes, or pale ones on a skin too dark to show them. */
 function eyeColor(skin) {
@@ -249,28 +274,32 @@ function eyeColor(skin) {
   return r * 0.2126 + g * 0.7152 + b * 0.0722 < 0.1 ? PALE : DARK;
 }
 
-function addBody(add, { skin, race }) {
-  const ears = OWN_EARS.includes(race) ? [] : [-1, 1].map((side) => (
+function addBody(add, { skin, race, hair }) {
+  const ears = OWN_EARS.includes(race) || OVER_EARS.includes(hair) ? [] : [-1, 1].map((side) => (
     ball([side * 0.185, 0.185, -0.005], 0.045, [0.6, 1, 0.8], 7)
   ));
   add('build', 'head', skin, [
-    ball([0, HEAD.y, 0], 1, [HEAD.width, HEAD.height, HEAD.depth], 16),
-    limb([0, -0.06, 0], [0, 0.06, 0], 0.075, 0.075),
+    ball([0, HEAD.y, 0], 1, [HEAD.width, HEAD.height, HEAD.depth], 14),
+    limb([0, -0.06, 0], [0, 0.06, 0], 0.075, 0.075, 8, true),
     ball([0, 0.15, 0.178], 0.026, [1, 1, 0.9], 7),
     ...ears,
-  ], { castShadow: true });
+  ]);
   add('build', 'head', eyeColor(skin), [-1, 1].map((side) => (
-    ball([side * 0.07, 0.205, 0.158], 0.03, [0.85, 1.35, 0.7], 8)
+    ball([side * 0.07, 0.205, 0.158], 0.03, [0.85, 1.35, 0.7], 7)
   )));
-  for (const [arm, { hand }] of ARMS) add('build', arm, skin, [ball(hand, 0.07)]);
+  for (const [arm, { hand }] of ARMS) add('build', arm, skin, [ball(hand, 0.068)]);
+  // A coarse head inside the head, only for its shadow.
+  add('build', 'head', skin, [
+    ball([0, HEAD.y, 0], 0.97, [HEAD.width, HEAD.height, HEAD.depth]),
+  ], { castShadow: true });
 }
 
 function addLegs(add, { legs }) {
   for (const leg of ['leftLeg', 'rightLeg']) {
     add('legs', leg, legs, [
       ball([0, -0.01, 0], 0.098),
-      limb([0, 0, 0], [0, -0.29, 0], 0.098, 0.085),
-      limb([0, -0.28, 0], [0, -0.52, 0], 0.085, 0.078),
+      limb([0, 0, 0], [0, -0.29, 0], 0.098, 0.085, 8, true),
+      limb([0, -0.28, 0], [0, -0.52, 0], 0.085, 0.078, 8, true),
     ], { castShadow: true });
     add('legs', leg, SHOE, [ball([0, -0.555, 0.045], 0.1, [0.85, 0.65, 1.5])]);
   }
@@ -294,18 +323,22 @@ function addTop(add, look, worn) {
   for (const [arm, { elbow, hand }] of ARMS) {
     const shoulder = ball([0, -0.01, 0], 0.098);
     if (short) {
-      add('top', arm, worn.color, [shoulder, armBand({ elbow }, 0, 0.72, 0.092)], { castShadow: true });
+      add('top', arm, worn.color, [shoulder, armBand({ elbow }, 0, 0.72, 0.092)]);
       add('top', arm, worn.skin, [
         armBand({ elbow }, 0.6, 1, 0.062), ball(elbow, 0.062), limb(elbow, hand, 0.06, 0.05),
       ]);
     } else {
+      // The cuff is wider than the hand and stops short of it, so that the hand comes out of it.
+      const cuff = elbow.map((value, axis) => mix(value, hand[axis], 0.78));
       add('top', arm, worn.color, [
-        shoulder, limb([0, 0, 0], elbow, 0.092, 0.08), ball(elbow, 0.08), limb(elbow, hand, 0.08, 0.07),
-      ], { castShadow: true });
+        shoulder, limb([0, 0, 0], elbow, 0.092, 0.08), ball(elbow, 0.08), limb(elbow, cuff, 0.08, 0.076),
+      ]);
     }
   }
   const torso = top === jacket ? PALE : worn.color;
-  add('top', 'body', torso, [wrapTorso(TORSO[0][0], 0.64, { rows: 12 })], { castShadow: true });
+  add('top', 'body', torso, [wrapTorso(TORSO[0][0], 0.64, { columns: 20, rows: 9 })]);
+  // And a coarse torso inside the torso.
+  add('top', 'body', torso, [wrapTorso(TORSO[0][0], 0.64, { columns: 10, rows: 5 })], { castShadow: true });
   top(add, worn);
 }
 
@@ -328,7 +361,7 @@ function stripedShirt(add, { accent }) {
 
 function jacket(add, { color, accent }) {
   const open = (down) => mix(0.3, 0.62, down);
-  add('top', 'body', color, [wrapTorso(1.15, 0.6, { out: 0.03, gapAt: open, rows: 7 })], { castShadow: true });
+  add('top', 'body', color, [wrapTorso(1.15, 0.6, { out: 0.03, gapAt: open, rows: 7 })]);
   add('top', 'body', accent, [
     // A stand-up collar, open at the throat.
     surface(14, 5, (column, row) => {
@@ -355,7 +388,7 @@ function overalls(add, { legs, accent }) {
     onChest([[1.0, -0.14, 0.14], [0.9, -0.14, 0.14], [0.78, -0.17, 0.17]], 0.018),
     onChest([[0.92, -0.11, 0.11], [0.78, -0.17, 0.17]], 0.018, -1),
     ...[1, -1].flatMap((side) => [strap, mirrored(strap)].map((rows) => onChest(rows, 0.022, side))),
-  ], { castShadow: true });
+  ]);
   add('top', 'body', accent, [-1, 1].map((side) => (
     ball([side * 0.1, 0.985, chestDepth(0.1, 0.985, 0.022)], 0.024, [1, 1, 0.6], 8)
   )));
@@ -399,7 +432,7 @@ function spikes({ covered }) {
     const at = (reach) => [out[0] * reach, HEAD.y + out[1] * reach * 1.1, out[2] * reach];
     return { from: at(0.14), to: at(0.33) };
   })).filter(({ from, to }) => !covered || Math.max(from[1], to[1]) < HAT_LINE - 0.05)
-    .map(({ from, to }) => limb(from, to, 0.088, 0.006, 7));
+    .map(({ from, to }) => limb(from, to, 0.088, 0.006, 7, true));
 }
 
 // ---- Hats ------------------------------------------------------------------
@@ -413,13 +446,13 @@ const HATS = [
   function cap(add, { accent }) {
     add('hat', 'head', accent, [
       dome(HAT_LINE, 0.215, 0.2, 0.215, -0.01), ball([0, 0.485, -0.01], 0.024, [1, 0.6, 1], 7),
-    ], { castShadow: true });
+    ]);
     add('hat', 'head', shade(accent, 0.62), [
       rings([[0.312, 0, 0, 0.16], [0.306, 0.15, 0.2, 0.19], [0.292, 0.155, 0.205, 0.19], [0.288, 0, 0, 0.16]]),
     ]);
   },
   function beanie(add, { accent }) {
-    add('hat', 'head', accent, [dome(HAT_LINE + 0.02, 0.208, 0.22, 0.208, -0.01)], { castShadow: true });
+    add('hat', 'head', accent, [dome(HAT_LINE + 0.02, 0.208, 0.22, 0.208, -0.01)]);
     add('hat', 'head', shade(accent, 0.62), [rings([
       [0.365, 0.19, 0.19, -0.01], [0.36, 0.222, 0.225, -0.01], [0.3, 0.226, 0.23, -0.01], [0.286, 0.2, 0.2, -0.01],
     ])]);
@@ -430,7 +463,7 @@ const HATS = [
       rings([[0.31, 0.17, 0.18], [0.31, 0.226, 0.3], [0.31, 0.226, 0.3], [0.287, 0.226, 0.3],
         [0.287, 0.226, 0.3], [0.287, 0.15, 0.15]], 18),
       rings([[0.66, 0, 0], [0.66, 0.198, 0.198], [0.66, 0.198, 0.198], [0.31, 0.178, 0.185]], 16),
-    ], { castShadow: true });
+    ]);
     add('hat', 'head', DARK, [
       rings([[0.385, 0.17, 0.17], [0.385, 0.19, 0.194], [0.312, 0.187, 0.193], [0.312, 0.16, 0.16]], 16),
     ]);
@@ -439,7 +472,7 @@ const HATS = [
     add('hat', 'head', accent, [
       dome(0.3, 0.213, 0.19, 0.228, -0.005),
       rings([[0.312, 0.2, 0.2], [0.302, 0.226, 0.29, 0.02], [0.288, 0.226, 0.29, 0.02], [0.288, 0.17, 0.17]], 18),
-    ], { castShadow: true });
+    ]);
     // The ridge, front to back over the top.
     add('hat', 'head', shade(accent, 1.25), [surface(4, 11, (column, row) => {
       const angle = mix(-1.35, 1.35, row / 10);
@@ -469,7 +502,7 @@ const HATS = [
       const out = (inside ? size - 0.022 : size) + (row === 0 ? 0.012 : 0);
       return [Math.sin(angle) * out, row === 0 ? topAt(place) : HAT_LINE, Math.cos(angle) * out];
     }, true);
-    add('hat', 'head', accent, [wall(false), wall(true)], { castShadow: true });
+    add('hat', 'head', accent, [wall(false), wall(true)]);
     add('hat', 'head', PALE, Array.from({ length: points }, (_, point) => {
       const angle = (point / points) * TAU;
       return ball([Math.sin(angle) * size, 0.512, Math.cos(angle) * size], 0.028, [1, 1, 1], 7);
@@ -481,7 +514,7 @@ const HATS = [
     const band = (y) => rings([
       [y + 0.05, at(y + 0.05) - 0.01], [y + 0.05, at(y + 0.05) + 0.007], [y, at(y) + 0.007], [y, at(y) - 0.01],
     ]);
-    add('hat', 'head', accent, [rings([[tip, 0.004], [base, wide], [base, wide], [base, 0]])], { castShadow: true });
+    add('hat', 'head', accent, [rings([[tip, 0.004], [base, wide], [base, wide], [base, 0]])]);
     add('hat', 'head', PALE, [ball([0, tip, 0], 0.055), band(0.34), band(0.5)]);
   },
 ];
@@ -498,13 +531,13 @@ const EXTRAS = [
     add('extra', 'body', accent, [
       new THREE.TorusGeometry(0.135, 0.058, 8, 16).rotateX(Math.PI / 2).scale(1.12, 1, 1).translate(0, 1.165, 0.005),
       onChest([[1.12, 0.03, 0.13], [0.95, 0.05, 0.15], [0.76, 0.055, 0.165]], 0.04),
-    ], { castShadow: true });
+    ]);
     add('extra', 'body', shade(accent, 0.62), [onChest([[0.81, 0.052, 0.163], [0.73, 0.055, 0.167]], 0.046)]);
   },
   function cape(add, { accent }) {
-    const cloth = (inside) => surface(17, 9, (column, row) => {
+    const cloth = (inside) => surface(17, 4, (column, row) => {
       const across = mix(-1, 1, column / 16) * (inside ? 1 : -1);
-      const down = row / 8;
+      const down = row / 3;
       const angle = across * 1.3;
       const fold = Math.cos(across * 11) * 0.016 * down;
       const clear = inside ? -0.012 : 0;
@@ -516,15 +549,16 @@ const EXTRAS = [
     });
     add('extra', 'cloak', accent, [cloth(false)], { castShadow: true });
     add('extra', 'cloak', shade(accent, 0.62), [cloth(true)]);
-    // The collar goes over the shoulders and fastens at the throat.
-    add('extra', 'mantle', accent, [surface(18, 5, (column, row) => {
-      const angle = mix(0.42, TAU - 0.42, column / 17);
-      const [y, halfWidth, halfDepth] = [
-        [0.09, 0.1, 0.095], [0.1, 0.125, 0.12], [0.055, 0.2, 0.15], [-0.01, 0.285, 0.18], [-0.05, 0.29, 0.185],
+    // The collar goes over the shoulders. Its halves meet at the throat, under the clasp, and part below it.
+    add('extra', 'mantle', accent, [surface(22, 5, (column, row) => {
+      const [y, halfWidth, halfDepth, gap] = [
+        [0.09, 0.1, 0.095, 0], [0.115, 0.14, 0.14, 0], [0.055, 0.215, 0.205, 0],
+        [-0.01, 0.295, 0.232, 0.24], [-0.05, 0.3, 0.236, 0.42],
       ][row];
-      return [Math.sin(angle) * halfWidth, y, Math.cos(angle) * halfDepth];
+      const angle = mix(gap, TAU - gap, column / 21);
+      return [Math.sin(angle) * halfWidth, y - 0.035 * Math.max(0, Math.cos(angle)), Math.cos(angle) * halfDepth];
     })]);
-    add('extra', 'body', PALE, [ball([0, 1.1, 0.15], 0.034, [1, 1, 0.6], 8)]);
+    add('extra', 'body', PALE, [ball([0, 1.09, 0.216], 0.045, [1, 1, 0.55], 10)]);
   },
   function lanyard(add, { accent }) {
     const strap = [[1.14, 0.075, 0.115], [0.92, -0.012, 0.03]];
@@ -549,21 +583,21 @@ const RACE_PIECES = {
   mallrat(add, { main, shade: dark }) {
     const radius = 0.15;
     for (const side of [-1, 1]) {
-      const disc = (size, depth, z) => ball([0, 0, 0], 1, [size, size, depth], 14)
+      const disc = (size, depth, z) => ball([0, 0, 0], 1, [size, size, depth], 11)
         .rotateY(side * 0.2).translate(side * (HAT_REACH + radius), 0.31, -0.06 + z);
-      add('race', 'head', main, [disc(radius, 0.038, 0)], { castShadow: true });
+      add('race', 'head', main, [disc(radius, 0.038, 0)]);
       add('race', 'head', dark, [disc(0.1, 0.02, 0.026)]);
-      add('race', 'head', main, [ball([side * 0.225, 0.16, -0.055], 1, [0.125, 0.09, 0.034], 12)]);
+      add('race', 'head', main, [ball([side * 0.225, 0.16, -0.055], 1, [0.125, 0.09, 0.034], 9)]);
     }
-    // Down from the hips, out under the hem of a cape, and up again at the tip.
+    // Close down the back of the legs, and out only below the hem of a cape.
     const path = [
-      [0, 0.62, -0.13], [0.03, 0.4, -0.27], [0.1, 0.16, -0.45],
-      [0.26, 0.09, -0.62], [0.42, 0.2, -0.68], [0.45, 0.38, -0.66],
+      [0, 0.62, -0.12], [0, 0.48, -0.155], [0, 0.34, -0.17], [0.01, 0.2, -0.21], [0.06, 0.1, -0.33],
+      [0.2, 0.065, -0.5], [0.38, 0.09, -0.6], [0.52, 0.17, -0.58], [0.56, 0.24, -0.5],
     ];
-    add('race', 'body', main, [tube(path, (along) => mix(0.04, 0.018, along))], { castShadow: true });
+    add('race', 'body', main, [tube(path, (along) => mix(0.04, 0.018, along), { steps: 20 })]);
   },
   gargoyle(add, { main, shade: dark }) {
-    add('race', 'head', main, [onHead(0.257, 0.226, -0.85, 0.85, 0.062, { sag: 0.018 })], { castShadow: true });
+    add('race', 'head', main, [onHead(0.257, 0.226, -0.85, 0.85, 0.062, { sag: 0.018 })]);
     const outline = [
       [0, 0], [0.12, 0.2], [0.34, 0.36], [0.46, 0.3], [0.5, 0.1],
       [0.41, 0.14], [0.36, -0.03], [0.26, 0.05], [0.18, -0.13], [0.09, -0.05],
@@ -580,33 +614,37 @@ const RACE_PIECES = {
     }
   },
   mothfolk(add, { main, shade: dark }) {
-    // Each antenna is a stem with barbs, longest in the middle: the outline goes up one side and down the other.
-    const stem = new THREE.CatmullRomCurve3([[0.265, 0.25, 0], [0.33, 0.42, 0], [0.43, 0.55, 0], [0.56, 0.6, 0]]
-      .map((point) => new THREE.Vector3(...point)));
-    const barbs = Array.from({ length: 11 }, (_, place) => {
-      const along = place / 10;
+    // Each antenna leaves the forehead under a hat's edge, then turns up beside the hat. The stem starts
+    // well inside the root, so that the two read as one.
+    const stem = new THREE.CatmullRomCurve3([
+      [0.255, 0.236, 0.088], [0.29, 0.239, 0.086], [0.33, 0.3, 0.084], [0.37, 0.43, 0.08],
+      [0.45, 0.57, 0.072], [0.6, 0.65, 0.06],
+    ].map((point) => new THREE.Vector3(...point)));
+    /** A blade of the feather, `across` it from the stem: long barbs with notches between, seen from both sides. */
+    const blade = (across) => [1, -1].map((face) => surface(3, 11, (column, row) => {
+      const along = mix(0.24, 1, row / 10);
       const [at, onward] = [stem.getPointAt(along), stem.getTangentAt(along)];
-      const reach = place % 2 ? 0.05 + Math.sin(along * Math.PI) * 0.07 : 0.04;
-      return [1, -1].map((way) => [
-        at.x + reach * (onward.x * 0.5 - onward.y * way), at.y + reach * (onward.y * 0.5 + onward.x * way),
-      ]);
-    });
-    const feather = [...barbs.map(([left]) => left), ...barbs.map(([, right]) => right).reverse()]
-      .map(([x, y]) => [Math.max(x, HAT_REACH + 0.005), y]);
+      const barb = row % 2 ? 0.075 + Math.sin((row / 10) * Math.PI) * 0.06 : 0.035;
+      const out = across(onward).multiplyScalar((column - 1) * face * barb);
+      at.add(out).addScaledVector(onward, column === 1 ? 0 : barb * 0.5);
+      return [Math.max(at.x, HAT_REACH + 0.005), at.y, at.z];
+    }));
     for (const side of [-1, 1]) {
-      const sided = ([x, y]) => [x * side, y];
-      add('race', 'head', dark, [limb([side * 0.12, 0.2, 0.1], [side * 0.275, 0.235, 0.075], 0.022, 0.02, 6)]);
-      add('race', 'head', dark, [
-        tube(stem.getPoints(4).map(({ x, y }) => [...sided([x, y]), 0.075]), () => 0.018, { steps: 8, segments: 5 }),
-      ]);
-      add('race', 'head', main, [plate(feather.map(sided), 0.02).translate(0, 0, 0.075)], { castShadow: true });
+      const sided = (pieces) => (side > 0 ? pieces : pieces.map(mirrorPiece));
+      add('race', 'head', dark, sided([limb([0.11, 0.235, 0.1], [0.3, 0.238, 0.087], 0.019, 0.019, 8)]));
+      add('race', 'head', dark, sided([
+        tube(stem.getPoints(12).map((point) => point.toArray()), (along) => mix(0.021, 0.014, along), { steps: 14 }),
+      ]));
+      add('race', 'head', main, sided([
+        ...blade((onward) => new THREE.Vector3(-onward.y, onward.x, 0)), ...blade(() => new THREE.Vector3(0, 0, 1)),
+      ]));
     }
     const tuft = (count, reach, y, size) => Array.from({ length: count }, (_, place) => {
       const angle = (place / count) * TAU;
-      return ball([Math.sin(angle) * reach * 1.15, y, Math.cos(angle) * reach], size, [1, 0.8, 1], 7);
+      return ball([Math.sin(angle) * reach * 1.15, y, Math.cos(angle) * reach], size, [1, 0.8, 1], 6);
     });
     add('race', 'body', dark, tuft(10, 0.195, 1.045, 0.08));
-    add('race', 'body', main, tuft(9, 0.17, 1.1, 0.088), { castShadow: true });
+    add('race', 'body', main, tuft(9, 0.17, 1.1, 0.088));
   },
   bog_goblin(add, { main, shade: dark }) {
     for (const side of [-1, 1]) {
@@ -625,14 +663,17 @@ const RACE_PIECES = {
 /**
  * Everything one contestant wears and is, piece by piece:
  * `add(part, limb, hex, geometries, { castShadow })` makes one mesh of the geometries.
+ * In a dark room each mesh that casts a shadow is drawn several times more, so
+ * only a few simple ones do: the legs, a coarse head and torso, a cape, wings
+ * and a goblin's ears.
  */
 export function buildParts(look, race, add) {
   const worn = Object.fromEntries(Object.entries(COLORS).map(([key, colors]) => [key, colors[look[key]]]));
-  addBody(add, { skin: worn.skin, race });
+  addBody(add, { skin: worn.skin, race, hair: look.hair });
   addLegs(add, worn);
   addTop(add, look, worn);
   const hair = HAIRS[look.hair]({ covered: COVERING[look.hat], banded: look.hat === HEADBAND.choice });
-  if (hair.length) add('hair', 'head', worn.hairColor, hair, { castShadow: true });
+  if (hair.length) add('hair', 'head', worn.hairColor, hair);
   HATS[look.hat](add, worn);
   EXTRAS[look.extra](add, worn);
   const tones = raceById(race)?.tones;

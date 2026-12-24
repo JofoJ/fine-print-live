@@ -12,6 +12,10 @@ const OTHER_RACES = ['mallrat', 'gargoyle', 'mothfolk', 'bog_goblin'];
 const HATS = [1, 2, 3, 4, 5, 6, 7];
 const COVERING_HATS = [1, 2, 3, 4, 6, 7];
 const CAPE = 3;
+const LONG = 2;
+const BIG = 5;
+const HEADBAND = 5;
+const CROWN = 6;
 
 function materialLibrary() {
   const textures = new Proxy({}, { get: (_target, key) => ({ isTexture: true, name: String(key) }) });
@@ -106,6 +110,89 @@ test('a race sits clear of every hat', () => {
           assert.equal(box(piece).intersectsBox(hatBox), false, `${race}, hat ${hat}, race mesh ${index}`);
         }
       });
+    }
+  }
+});
+
+/** The part whose surface a ray meets first, coming in toward a point from `from`. */
+function firstPartHit(rig, from, toward) {
+  const ray = new THREE.Raycaster(from, toward.clone().sub(from).normalize());
+  const [hit] = ray.intersectObjects(['build', 'hair', 'hat'].map((part) => rig.parts[part]), true);
+  let node = hit?.object;
+  while (node && !Object.values(rig.parts).includes(node)) node = node.parent;
+  return node?.name;
+}
+
+test('the antennae grow from the forehead, each in one length', () => {
+  const { parts } = rigFor({}, 'mothfolk');
+  const [, eyes] = meshesIn(parts.build);
+  const eyeLine = box(eyes).getCenter(new THREE.Vector3()).y;
+  const { shade } = RACES.mothfolk.tones;
+  const stems = meshesIn(parts.race).filter((mesh) => (
+    `#${mesh.material.color.getHexString()}` === shade && box(mesh).min.y > eyeLine - 0.05
+  ));
+  for (const side of [-1, 1]) {
+    const [root, stem] = stems.map(box).filter((bounds) => Math.sign(bounds.min.x) === side && Math.sign(bounds.max.x) === side)
+      .sort((a, b) => a.max.y - b.max.y);
+    assert.ok(root.getCenter(new THREE.Vector3()).y > eyeLine + 0.03, 'the root is above the eyes');
+    const joint = root.clone().intersect(stem).getSize(new THREE.Vector3());
+    assert.ok(!root.clone().intersect(stem).isEmpty(), 'the root and the stem meet');
+    assert.ok(Math.min(...joint.toArray()) > 0.03, `the joint is ${joint.toArray()} thick`);
+  }
+});
+
+test('a tail stays inside a cape as far down as the hem', () => {
+  const rig = rigFor({ extra: CAPE }, 'mallrat');
+  for (const time of [0, 1, 2, 3, 4]) {
+    rig.update(0, time, { action: 'idle', facing: 0 });
+    rig.group.updateWorldMatrix(true, true);
+    const tail = meshesIn(rig.parts.race).find((mesh) => box(mesh).max.y < rig.head.getWorldPosition(new THREE.Vector3()).y);
+    const place = tail.geometry.getAttribute('position');
+    for (let index = 0; index < place.count; index += 1) {
+      const at = new THREE.Vector3().fromBufferAttribute(place, index).applyMatrix4(tail.matrixWorld);
+      // Outside is behind the cloth: looking forward from there, the cape is in the way. Below the hem nothing is.
+      const ahead = new THREE.Raycaster(at, new THREE.Vector3(0, 0, 1)).intersectObject(rig.cloak, true);
+      assert.equal(ahead.length, 0, `outside the cape at ${at.toArray().map((value) => value.toFixed(3))}`);
+    }
+  }
+});
+
+test('a headband goes over big hair all the way round', () => {
+  const rig = rigFor({ hair: BIG, hat: HEADBAND });
+  const { min, max } = box(meshesIn(rig.parts.hat)[0]);
+  const middle = (min.y + max.y) / 2;
+  for (let degrees = 0; degrees < 360; degrees += 5) {
+    const angle = THREE.MathUtils.degToRad(degrees);
+    const from = new THREE.Vector3(Math.sin(angle) * 2, middle, Math.cos(angle) * 2);
+    assert.equal(firstPartHit(rig, from, new THREE.Vector3(0, middle, 0)), 'hat', `${degrees} degrees from the front`);
+  }
+});
+
+test('no ear shows through long or big hair', () => {
+  for (const hair of [LONG, BIG]) {
+    const rig = rigFor({ hair });
+    const [head] = meshesIn(rig.parts.build).map(box);
+    const { y } = head.getCenter(new THREE.Vector3());
+    for (const side of [-1, 1]) {
+      for (let up = -0.06; up <= 0.06; up += 0.01) {
+        for (let z = -0.06; z <= 0.04; z += 0.01) {
+          const from = new THREE.Vector3(side * 2, y + up, z);
+          assert.equal(firstPartHit(rig, from, new THREE.Vector3(0, y + up, z)), 'hair', `hair ${hair}, side ${side}`);
+        }
+      }
+    }
+  }
+});
+
+test('no scalp shows through the hair in an open crown', () => {
+  for (const hair of [1, 2, 3, 4, 5]) {
+    const rig = rigFor({ hair, hat: CROWN });
+    const { x, z } = box(meshesIn(rig.parts.build)[0]).getCenter(new THREE.Vector3());
+    for (let right = -0.12; right <= 0.12; right += 0.02) {
+      for (let front = -0.12; front <= 0.12; front += 0.02) {
+        const from = new THREE.Vector3(x + right, 4, z + front);
+        assert.equal(firstPartHit(rig, from, from.clone().setY(0)), 'hair', `hair ${hair}, ${right}, ${front}`);
+      }
     }
   }
 });
