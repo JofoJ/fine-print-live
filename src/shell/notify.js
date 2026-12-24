@@ -7,7 +7,7 @@ import { gearLines } from './panels/words.js';
 /** Where a piece of gear is chosen with its facts in view, so that a notice would only repeat them. */
 const SEEN_ALREADY = Object.freeze(['choice', 'shop']);
 
-const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press Tab, then Gear, to change.`;
+const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press Tab to change.`;
 
 const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
 

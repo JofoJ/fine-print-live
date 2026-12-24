@@ -97,8 +97,8 @@ const PERKS = {
     text: 'When you are healed, enemies near you are hurt by it. They were hoping it would go the other way.',
   },
   and_another_thing: {
-    name: 'And Another Thing', perStatus: 0.08,
-    text: 'You deal 8% more for each ailment on your target. It is reading from a list.',
+    name: 'And Another Thing', perStatus: 0.06,
+    text: 'You deal 6% more for each ailment on your target. It is reading from a list.',
   },
   return_to_sender: {
     name: 'Return to Sender', guardMult: 0.25, guardGauge: 0.2,
@@ -117,8 +117,8 @@ const PERKS = {
     text: 'Your first hit on an enemy deals 35% more, and hits on one below 30% Health deal 20% more. The middle is left to you.',
   },
   plenty_more: {
-    name: 'Plenty More', itemMult: 1.3, itemSave: 0.25,
-    text: 'Items you use do 30% more, and 25% of them are not used up. Nobody has asked where they come from.',
+    name: 'Plenty More', itemMult: 1.2, itemSave: 0.15,
+    text: 'Items you use do 20% more, and 15% of them are not used up. Nobody has asked where they come from.',
   },
   missed_me: {
     name: 'Missed Me', onDodge: 0.3,
@@ -129,7 +129,7 @@ const PERKS = {
     text: 'Your Burning, Bleeding and Poisoned deal 15% more, and Poisoned moves on when its host goes down. Travel broadens the cough.',
   },
   loose_storms: {
-    name: 'Loose Storms', triggers: [{ on: 'cast', type: 'shock', power: 0.45, radius: 7, bolts: 3, every: 0.8 }],
+    name: 'Loose Storms', triggers: [{ on: 'cast', type: 'shock', power: 0.25, radius: 7, bolts: 3, every: 1 }],
     text: 'Each skill you use also throws lightning at the 3 nearest enemies. The mantle calls this delegating.',
   },
   growing_pains: {

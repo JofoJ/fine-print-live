@@ -14,7 +14,8 @@ import { STAT_NAMES } from './stats.js';
 const DELAY = Object.freeze({ dodge: 0.08, kill: 0.16, cast: 0.14, heal: 0 });
 /** How many bursts may follow from one kill, each from the kill of the one before. */
 const MOST_IN_A_ROW = 5;
-const PUSH = 2.5;
+/** Only a burst the wearer meant to set off pushes and staggers. One a second would hold a room still. */
+const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0 });
 const PLAIN_TYPE = 'blunt';
 
 /** The first damage type a class deals. */
@@ -78,8 +79,8 @@ export class GearPowers {
     this.row = row;
     for (const foe of struck) {
       combat.hurt(foe, {
-        amount: amount * gritFactor(foe), type, source: body, ...from, knockback: bolts ? 0 : PUSH,
-        bypassGuard: true, spread: true, proc: true,
+        amount: amount * gritFactor(foe), type, source: body, ...from, knockback: PUSH[trigger.on],
+        bypassGuard: true, spread: true, proc: true, soft: PUSH[trigger.on] === 0,
       });
     }
     this.row = 0;
