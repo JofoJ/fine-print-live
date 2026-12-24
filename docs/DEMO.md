@@ -27,6 +27,10 @@ On the first screen choose **Play now, sign nothing**. Pick a race and a name. A
 | Indoor Fireworks, a Pyromancer | The Ride Operator, Floor 3 | One very large number |
 | Not on the List, a Bouncer | The Ringmaster, Floor 3 | Wins by being hit |
 
+**Each of the three starts outside a closed door. Press E to open it, then hold A to walk in.** The fight starts once you are through the Curtain; a skill pressed before that is wasted. Then face the boss, by walking at them, and press what "Try this" says.
+
+Played by key presses alone, and not cleverly, on the build of 24 December: the Stunt Double won in 11 seconds, the Pyromancer in 22 with one hit of 530, and the Bouncer had the Ringmaster nearly beaten after a minute.
+
 **Tab** opens skills, gear and belt, but not during a fight. Change a skill there to show that a build is a choice.
 
 ## 3. Signing a class (1 minute)
@@ -45,7 +49,7 @@ Say it plainly: three floors and two players today. `docs/ONLINE.md` lists what 
 
 ## Handing over the keyboard
 
-Tell them four things: move with **WASD**, attack with **click**, dodge with **Space**, use with **E**. The game teaches the rest. **Escape** pauses and lists every key.
+Tell them four things: move with **WASD**, attack with **J** or a click, dodge with **Space**, use with **E**. Say this one aloud: **you hit whatever you are facing; the mouse does not aim.** Anybody used to point-and-click games will stand still and click past a monster, and take it for a bug. The game teaches the rest. **Escape** pauses and lists every key.
 
 ## If something goes wrong
 

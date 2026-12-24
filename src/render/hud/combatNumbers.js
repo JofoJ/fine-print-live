@@ -9,7 +9,7 @@ const LIFE = Object.freeze({ small: 0.6, plain: 0.8, big: 1, large: 1.25 });
 const DOTS = Object.freeze({ small: -1, plain: 1, big: 2, large: 3 });
 const POP = Object.freeze({ small: 0, plain: 1, big: 2, large: 2 });
 const POP_SECONDS = 0.1;
-const PARTNERS = 0.55; // how solid a number is that somebody else dealt
+export const PARTNERS = 0.55; // how solid what somebody else did is, beside your own
 const TYPE_COLORS = Object.freeze({
   fire: '#ff9a4a', shock: '#8accff', toxic: '#9fe05a', emotional: '#f08ae6', sharp: '#ffe8bd', blunt: '#f0e2c4',
 });
