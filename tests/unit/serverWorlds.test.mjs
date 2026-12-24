@@ -333,6 +333,39 @@ test('leaving deletes the sheet, frees the number and drops it from the offers; 
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM worlds').get().n, 0);
 });
 
+/** The parts of a world that name member `number`: an offer, a cot and a coin's owner. */
+const naming = (number) => ({
+  offers: [{ room: 'Suggestions', pieces: [Object.keys(GEAR)[0]], for: [1, number], taken: [number] }],
+  cots: [{ number, room: 'Suggestions' }],
+  gold: [{ room: null, x: 1, z: 2, value: 5, owner: number }],
+});
+const namesNobodyElse = (world) => {
+  assert.deepEqual([world.offers[0].for, world.offers[0].taken], [[1], []]);
+  assert.deepEqual(world.cots, []);
+  assert.equal(world.gold[0].owner, null);
+};
+
+test('a late save does not write back somebody who has left', async () => {
+  const { db, jake, ben, code } = await setUp();
+  join_(db, ben, code);
+  const visit = visitOf(db, jake, code);
+  assert.equal(leaveWorld(db, ben.id, { code }, NOW + HOUR).ok, true);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 1, naming(2)), NOW + HOUR).ok, true);
+  namesNobodyElse(stored(db, code));
+});
+
+test('a newcomer takes nothing from whoever had the number before', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const eve = await person(db, 'eve_account', 'Wren');
+  join_(db, ben, code);
+  put(db, code, { ...newWorld('7'), ...naming(2) });
+  db.prepare('DELETE FROM world_members WHERE account_id = ?').run(ben.id);
+  assert.equal(join_(db, eve, code).ok, true);
+  assert.equal(numberOf(db, eve), 2);
+  namesNobodyElse(stored(db, code));
+  assert.equal(listWorlds(db, jake.id, NOW).length, 1);
+});
+
 test('nobody leaves a world that is in use', async () => {
   const { db, jake, ben, code } = await setUp();
   join_(db, ben, code);

@@ -93,9 +93,24 @@ function otherInside(row, members, accountId, now) {
   return members.find((each) => each.account_id !== accountId && inside.includes(each.account_id))?.name ?? null;
 }
 
+const storeWorld = (db, worldId, world) => db.prepare('UPDATE worlds SET save = ? WHERE id = ?')
+  .run(JSON.stringify(world), worldId);
+
 const closeVisit = (db, worldId) => db.prepare(
   'UPDATE worlds SET visit_key = NULL, visit_accounts = NULL, visit_until = NULL WHERE id = ?',
 ).run(worldId);
+
+/**
+ * The world with every number that no member has taken out of it. A visit that loaded it before
+ * somebody left still names them, and the next to join is given their number.
+ */
+function onlyMembers(world, members) {
+  let so = world;
+  for (let number = 1; number <= MAX_MEMBERS; number += 1) {
+    if (!members.some((each) => each.number === number)) so = withoutMember(so, number);
+  }
+  return so;
+}
 
 /** Why this account cannot take on another world with this contestant, or null. */
 function cannotSign(db, accountId, contestant) {
@@ -178,6 +193,9 @@ export function joinWorld(db, accountId, { code, contestant }, now) {
     if (no) return no;
     let number = 1;
     while (members.some((each) => each.number === number)) number += 1;
+    // Whoever had it before may still be named. A record this server cannot read is left as it is.
+    const world = readSave(parsed(row.save));
+    if (world) storeWorld(db, row.id, withoutMember(world, number));
     addMember(db, row.id, accountId, contestant, number, now);
     return done({ code: row.code });
   });
@@ -199,10 +217,7 @@ export function leaveWorld(db, accountId, { code }, now) {
     if (visitors(row).includes(accountId)) closeVisit(db, row.id);
     // A record this server cannot read is left as it is.
     const world = readSave(parsed(row.save));
-    if (world) {
-      db.prepare('UPDATE worlds SET save = ? WHERE id = ?')
-        .run(JSON.stringify(withoutMember(world, me.number)), row.id);
-    }
+    if (world) storeWorld(db, row.id, withoutMember(world, me.number));
     return done();
   });
 }
@@ -269,7 +284,7 @@ function write(db, { row, members }, save, now) {
     sheets.push([JSON.stringify(sheet), row.id, member.number]);
   }
   db.prepare('UPDATE worlds SET save = ?, saves = ?, played_at = ? WHERE id = ?')
-    .run(JSON.stringify(world), world.saves, now, row.id);
+    .run(JSON.stringify(onlyMembers(world, members)), world.saves, now, row.id);
   const update = db.prepare('UPDATE world_members SET sheet = ? WHERE world_id = ? AND number = ?');
   for (const values of sheets) update.run(...values);
   renew(db, row.id, now);
