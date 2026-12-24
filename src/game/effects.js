@@ -39,10 +39,11 @@ function onTargets(record) {
   return record.effects.filter(({ to }) => to !== 'self');
 }
 
-/** Hastened: time off the cooldowns of a contestant. Nothing else has any. */
+/** Hastened: time off the cooldowns of a contestant at once, or a quicker monster for so long. */
 function quicken({ game, events }, target, seconds) {
   const contestant = contestantOf(game, target);
   if (contestant) hasten(contestant, seconds);
+  else if (target.isEnemy) target.hastened = Math.max(target.hastened ?? 0, seconds);
   events?.emit('hastened', { id: target.id, seconds });
 }
 

@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MONSTERS, SKILLS } from '../../src/game/content/index.js';
-import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { LIVE_MONSTERS, monstersOfFloor } from '../../src/game/content/live/monsters.js';
+import { tuningOf } from '../../src/game/content/live/monsterTuning.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
 
@@ -36,25 +37,27 @@ function finish(sim, enemy, seconds = 4) {
   stepFor(sim, seconds);
 }
 
-test('all fourteen monsters of the floor are live, with the copied numbers', () => {
-  assert.equal(KINDS.length, 14);
+test('every monster of the three floors is live, with the copied numbers and its Health tuned', () => {
+  assert.deepEqual([1, 2, 3].map((floor) => monstersOfFloor(floor).length), [14, 9, 9]);
   for (const kind of KINDS) {
     const live = LIVE_MONSTERS[kind];
     const copied = MONSTERS[kind];
-    for (const key of ['name', 'level', 'hp', 'stats', 'xp', 'gold', 'weak', 'resist']) assert.deepEqual(live[key], copied[key], `${kind}.${key}`);
+    for (const key of ['name', 'level', 'stats', 'xp', 'gold', 'weak', 'resist']) assert.deepEqual(live[key], copied[key], `${kind}.${key}`);
     const { enemy } = duel(kind);
-    assert.equal(enemy.maxHp, copied.hp);
+    assert.equal(enemy.maxHp, Math.round(copied.hp * tuningOf(kind, live.floor, live.boss).health));
     assert.deepEqual(enemy.weak, copied.weak);
     assert.deepEqual(enemy.resist, copied.resist);
     assert.equal(enemy.name, copied.name);
   }
 });
 
-test('every move is one of the copied skills, and warns for 0.4 seconds or more', () => {
+test('every move is a copied skill or has a name of its own, and warns for 0.4 seconds or more', () => {
   for (const kind of KINDS) {
     for (const move of LIVE_MONSTERS[kind].moves) {
-      assert.ok(MONSTERS[kind].skills.includes(move.id), `${kind}: ${move.id}`);
-      assert.equal(move.name, SKILLS[move.id].name);
+      const copied = MONSTERS[kind].skills.includes(move.id);
+      assert.equal(copied, Object.hasOwn(SKILLS, move.id), `${kind}: ${move.id}`);
+      if (copied) assert.equal(move.name, SKILLS[move.id].name);
+      assert.ok(move.name.length > 0 && move.name.length <= 26, `${kind}: ${move.name}`);
       const haste = LIVE_MONSTERS[kind].enrage ?? 1;
       assert.ok(move.windup / haste + (move.shape.delay ?? 0) >= 0.4 - 1e-9, `${kind}: ${move.id}`);
     }

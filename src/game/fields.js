@@ -5,6 +5,7 @@
 
 import { foesOf, targetsFor } from './attacks.js';
 import { applyEffects, castLanded, landedOn } from './effects.js';
+import { hazardIsOver, layOut, stepHazard } from './hazards.js';
 import { modsOf, settle } from './power.js';
 import { canReach, directionTo, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
@@ -30,6 +31,7 @@ export class FieldSystem {
     this.zones = [];
     this.waves = [];
     this.projectiles = [];
+    this.hazards = [];
     this.nextId = 1;
   }
 
@@ -60,14 +62,15 @@ export class FieldSystem {
    * Put a record's circle on the floor. `time` counts up; `applied` is how often
    * it has landed. `wait` is added to the record's delay. A `harmless` one looks the
    * part, and does nothing. The marks of one circle share a `volley`, the first one's
-   * id. A lobbed one keeps where it was thrown from, for the picture.
+   * id. A lobbed one keeps where it was thrown from, for the picture. `lit` is the time
+   * from which it is drawn.
    */
-  spawnZone({ source, record, x, z, castId = null, volley = null, harmless = false, wait = 0 }) {
+  spawnZone({ source, record, x, z, castId = null, volley = null, harmless = false, wait = 0, lit = 0 }) {
     const { radius, delay: warning = 0, duration = 0, tick = 0.5 } = record.shape;
     const delay = warning + wait;
     const field = this.#fieldOf('zone', { source, record, x, z, castId });
     const zone = {
-      ...field, volley: volley ?? field.id, radius, delay, duration, tick, time: 0, applied: 0, harmless,
+      ...field, volley: volley ?? field.id, radius, delay, duration, tick, time: 0, applied: 0, harmless, lit,
     };
     if (record.shape.lobbed && source) Object.assign(zone, { throwX: source.x, throwZ: source.z });
     this.zones.push(zone);
@@ -75,11 +78,15 @@ export class FieldSystem {
     return zone;
   }
 
-  /** Start a ring that spreads from a point. `struck` are the ids it has passed. */
+  /**
+   * Start a ring that spreads from a point. `struck` are the ids it has passed. One with a
+   * `pause` stands still for so many seconds once it is `at` that radius.
+   */
   spawnWave({ source, record, x, z, castId = null }) {
-    const { radius, speed, width } = record.shape;
+    const { radius, speed, width, pause = null } = record.shape;
     const wave = {
       ...this.#fieldOf('wave', { source, record, x, z, castId }), reach: radius, speed, width, radius: 0, struck: [],
+      pauseAt: pause?.at ?? null, hold: pause?.seconds ?? 0,
     };
     this.waves.push(wave);
     this.events?.emit('waveSpawned', { id: wave.id, x, z, skillId: wave.skillId });
@@ -88,17 +95,32 @@ export class FieldSystem {
 
   /**
    * Send a record's projectile off along a unit vector. `left` is how far it may still
-   * fly, and `turn` how sharply it bends toward the nearest foe, in radians a second.
+   * fly, and `turn` how sharply it bends toward the nearest foe, in radians a second. One
+   * that `returns` goes through whoever it hits, and comes back to who threw it.
    */
   spawnProjectile({ source, record, x, z, dirX, dirZ, castId = null }) {
-    const { speed, range, radius, burst, turn = 0 } = record.shape;
+    const { speed, range, radius, burst, turn = 0, returns = false } = record.shape;
     const projectile = {
       ...this.#fieldOf('projectile', { source, record, x, z, castId }), dirX, dirZ, speed, radius, burst, turn,
-      left: range,
+      left: range, returns, back: false, struck: [],
     };
     this.projectiles.push(projectile);
     this.events?.emit('projectileSpawned', { id: projectile.id, x, z, skillId: projectile.skillId });
     return projectile;
+  }
+
+  /** Set a record's hazard moving from a point. */
+  spawnHazard({ source, record, x, z, facing, fit = null, count }) {
+    const {
+      kind, count: usual, more, orbit, ...shape
+    } = record.shape;
+    const hazard = {
+      ...this.#fieldOf('hazard', { source, record, x, z, castId: null }), dwell: 0, ...shape, time: 0, struck: {}, dwelt: {},
+      ...layOut(record.shape, { x, z, facing, fit, count }),
+    };
+    this.hazards.push(hazard);
+    this.events?.emit('hazardStarted', { id: hazard.id, x, z, skillId: hazard.skillId });
+    return hazard;
   }
 
   /**
@@ -146,7 +168,8 @@ export class FieldSystem {
    * is passed. It lands at its first hit, or as it ends.
    */
   #updateWave(ctx, wave, dt) {
-    wave.radius += wave.speed * dt;
+    if (wave.pauseAt !== null && wave.radius >= wave.pauseAt && wave.hold > 0) wave.hold -= dt;
+    else wave.radius += wave.speed * dt;
     const met = this.#targetsOf(wave, (target) => !wave.struck.includes(target.id)
       && Math.abs(Math.hypot(target.x - wave.x, target.z - wave.z) - wave.radius) <= wave.width / 2 + target.radius);
     wave.struck.push(...met.map(({ id }) => id));
@@ -170,7 +193,41 @@ export class FieldSystem {
     projectile.dirZ = Math.cos(turned);
   }
 
+  /** Take one that returns out and back again. It hits each it meets once each way. */
+  #updateReturning(ctx, projectile, dt) {
+    const thrower = this.combat.byId(projectile.sourceId);
+    const { speed, radius } = projectile;
+    if (projectile.back && thrower) {
+      const { x, z } = directionTo(projectile, thrower, 0);
+      Object.assign(projectile, { dirX: x, dirZ: z });
+    }
+    const from = { x: projectile.x, z: projectile.z };
+    const length = projectile.back ? speed * dt : Math.min(projectile.left, speed * dt);
+    const path = travel(from, { x: projectile.dirX, z: projectile.dirZ }, length, { radius: radius / 2, collision: this.collision });
+    Object.assign(projectile, { x: path.x, z: path.z });
+    projectile.left -= path.distance;
+    const met = this.#targetsOf(projectile, (target) => !projectile.struck.includes(target.id) && inCircle(projectile, radius, target));
+    projectile.struck.push(...met.map(({ id }) => id));
+    if (met.length > 0) this.#land(ctx, projectile, met);
+    const caught = projectile.back
+      && (!thrower?.alive || path.blocked || inCircle(projectile, radius, thrower));
+    if (caught) this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
+    else if (!projectile.back && (path.blocked || projectile.left <= EPSILON)) Object.assign(projectile, { back: true, struck: [] });
+  }
+
+  #updateHazard(ctx, hazard, dt) {
+    for (const { target, body } of stepHazard(hazard, this, dt)) {
+      Object.assign(hazard, { x: body.x, z: body.z });
+      this.#land(ctx, hazard, [target]);
+    }
+    if (hazardIsOver(hazard, this.combat)) this.hazards.splice(this.hazards.indexOf(hazard), 1);
+  }
+
   #updateProjectile(ctx, projectile, dt) {
+    if (projectile.returns) {
+      this.#updateReturning(ctx, projectile, dt);
+      return;
+    }
     if (projectile.turn > 0) this.#steer(projectile, dt);
     const { x, z, dirX, dirZ, speed, radius, burst, left } = projectile;
     const path = travel({ x, z }, { x: dirX, z: dirZ }, Math.min(left, speed * dt), {
@@ -191,6 +248,7 @@ export class FieldSystem {
     for (const zone of [...this.zones]) this.#updateZone(ctx, zone, dt);
     for (const wave of [...this.waves]) this.#updateWave(ctx, wave, dt);
     for (const projectile of [...this.projectiles]) this.#updateProjectile(ctx, projectile, dt);
+    for (const hazard of [...this.hazards]) this.#updateHazard(ctx, hazard, dt);
   }
 
   /** Drop everything, with no effect and no event: the floor it was on is gone. */
@@ -198,6 +256,7 @@ export class FieldSystem {
     this.zones.length = 0;
     this.waves.length = 0;
     this.projectiles.length = 0;
+    this.hazards.length = 0;
   }
 
   snapshot() {

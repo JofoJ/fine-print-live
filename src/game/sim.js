@@ -12,6 +12,7 @@ import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { AudienceSystem, createAudience } from './audience.js';
 import { installBeatTracker } from './beats.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { CombatSystem } from './combat.js';
@@ -186,6 +187,7 @@ function sandboxSheet(sheet) {
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
  * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
+ * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
@@ -194,12 +196,15 @@ function sandboxSheet(sheet) {
  */
 export function createSim({
   seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  foes = [],
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
   if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
     throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
+
+  if (foes.length > MAX_MONSTERS || !foes.every((kind) => hasId(LIVE_MONSTERS, kind))) throw new TypeError(`No such foes: ${foes}`);
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
@@ -310,7 +315,8 @@ export function createSim({
     });
     enemies.populateFloor();
     if (fixture) {
-      for (const spot of ROOM_MONSTERS.slice(0, monsters)) enemies.spawnEnemy('skeleton', spot);
+      const kinds = foes.length > 0 ? foes : Array(monsters).fill('skeleton');
+      kinds.forEach((kind, i) => enemies.spawnEnemy(kind, ROOM_MONSTERS[i]));
     }
     for (const { body } of game.contestants) {
       body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
@@ -341,7 +347,7 @@ export function createSim({
       chestCells, // chest id -> nav cells to free when it opens
       time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
-      dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
+      dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
     placeContestants(layout.start, 0);

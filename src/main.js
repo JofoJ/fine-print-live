@@ -73,6 +73,7 @@ const sim = createSim({
   ai: aiEnabled,
   contestant: boot.contestant,
   monsters: boot.monsters,
+  foes: boot.foes,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
@@ -882,7 +883,7 @@ function frame(now) {
   fieldView.sync();
   enemyView.sync(seconds);
   monsterView.sync(floor.enemies.enemies, seconds);
-  telegraphView.sync(floor.enemies.enemies);
+  telegraphView.sync(floor.enemies.enemies, seconds);
   speakerView.sync(game.local().body, seconds, dt);
   syncSpeech();
   trapView?.sync(seconds);

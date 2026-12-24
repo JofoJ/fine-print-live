@@ -1,44 +1,89 @@
 // Where a monster of the live content is about to hit, while it winds up. The renderer
 // draws these areas and the bot steps out of them, so both know what a player knows.
 
-import { moveOf } from './content/live/monsters.js';
-import { inArc, inCircle, inLine, linesOf, marksOf } from './shapes.js';
+import { HELPING, moveOf } from './content/live/monsters.js';
+import { inArc, inCircle, inLine, linesOf, marksOf, pointAhead } from './shapes.js';
+
+/** The move a monster is making or made last, with the shape it has borrowed for it, or null. */
+export function moveNow(enemy) {
+  const move = moveOf(enemy.kind, enemy.move);
+  return move && enemy.borrowed ? { ...move, shape: enemy.borrowed } : move;
+}
+
+/** The circle a `loop` runs: through where it starts and through its aim, as near as its size allows. */
+export function loopOf({ least, most }, from, aim) {
+  const gap = Math.hypot(aim.x - from.x, aim.z - from.z);
+  const radius = Math.max(least, Math.min(most, gap / 2));
+  return { ...pointAhead(from, gap > 1e-6 ? Math.atan2(aim.x - from.x, aim.z - from.z) : from.facing, radius), radius };
+}
+
+function hazardAreas({ path, radius }, { fit }, aim) {
+  if (path === 'orbit') return [{ kind: 'donut', band: true, ...aim, inner: Math.max(0, fit - radius), radius: fit + radius }];
+  return [{ kind: 'disc', ...aim, radius: path === 'train' ? radius * 1.6 : radius }];
+}
+
+function areasOf(move, enemy) {
+  const { shape } = move;
+  const { x, z, facing } = enemy;
+  const aim = { x: enemy.aimX, z: enemy.aimZ };
+  switch (shape.kind) {
+    case 'arc':
+    case 'cone':
+      return [{ kind: 'sector', x, z, facing, range: shape.range, arcHalf: shape.arcHalf }];
+    case 'line':
+    case 'sweep':
+      return linesOf(shape, enemy, facing, aim).map((line) => ({ kind: 'strip', ...line }));
+    case 'charge':
+      return [{ kind: 'strip', x, z, facing, length: shape.distance + shape.width / 2, width: shape.width }];
+    case 'loop': {
+      const { radius, ...centre } = loopOf(shape, enemy, aim);
+      return [{ kind: 'donut', band: true, ...centre, inner: radius - shape.width / 2, radius: radius + shape.width / 2 }];
+    }
+    case 'projectile':
+      return (shape.angles ?? [0]).map((angle) => ({
+        kind: 'strip', x, z, facing: facing + angle, length: shape.range, width: shape.radius * 2,
+      }));
+    case 'wave':
+      return [{ kind: 'ring', x, z, radius: shape.radius }];
+    case 'circle': {
+      const marks = marksOf(shape, shape.range > 0 ? aim : enemy, facing);
+      if (shape.inner) return marks.map((mark) => ({ kind: 'donut', ...mark, inner: shape.inner, radius: shape.radius }));
+      return marks.map((mark) => ({ kind: 'disc', ...mark, radius: shape.radius }));
+    }
+    case 'summon':
+      return [{ kind: 'disc', x, z, radius: enemy.radius + 0.9 }];
+    case 'hazard':
+      return hazardAreas(shape, enemy, aim);
+    default:
+      return [];
+  }
+}
 
 /**
- * The areas a monster warns of now: { kind: 'sector' | 'disc' | 'strip' | 'ring', helps, … }.
+ * The areas a monster warns of now: { kind: 'sector' | 'disc' | 'strip' | 'ring' | 'donut', helps, … }.
  * A move with a delay is drawn by the zones it leaves, and one that goes to an ally by
  * the ally, so neither is here.
  */
 export function telegraphOf(enemy) {
-  const move = enemy.state === 'windup' ? moveOf(enemy.kind, enemy.move) : null;
+  const move = enemy.state === 'windup' ? moveNow(enemy) : null;
   if (!move || move.shape.delay || move.shape.kind === 'aid') return [];
-  const { shape } = move;
-  const { x, z, facing } = enemy;
-  const aim = { x: enemy.aimX, z: enemy.aimZ };
-  const helps = move.hits === 'allies';
-  switch (shape.kind) {
-    case 'arc':
-    case 'cone':
-      return [{ kind: 'sector', helps, x, z, facing, range: shape.range, arcHalf: shape.arcHalf }];
-    case 'line':
-      return linesOf(shape, enemy, facing, aim).map((line) => ({ kind: 'strip', helps, ...line }));
-    case 'charge':
-      return [{ kind: 'strip', helps, x, z, facing, length: shape.distance + shape.width / 2, width: shape.width }];
-    case 'projectile':
-      return [{ kind: 'strip', helps, x, z, facing, length: shape.range, width: shape.radius * 2 }];
-    case 'wave':
-      return [{ kind: 'ring', helps, x, z, radius: shape.radius }];
-    case 'circle':
-      return marksOf(shape, shape.range > 0 ? aim : enemy, facing)
-        .map((mark) => ({ kind: 'disc', helps, ...mark, radius: shape.radius }));
-    default:
-      return [];
-  }
+  const helps = HELPING.includes(move.hits) || move.shape.kind === 'summon';
+  return areasOf(move, enemy).map((area) => ({ ...area, helps }));
+}
+
+/** The strips that are turning round a monster now, which hurt whoever they reach. */
+export function sweepsOf(enemy) {
+  const move = enemy.state === 'swing' && enemy.sweep ? moveNow(enemy) : null;
+  return move ? areasOf(move, enemy) : [];
 }
 
 /** Whether a body stands in an area that hits all at once. A ring's edge takes time to come. */
 export function covers(area, body) {
   if (area.kind === 'sector') return inArc(area, area.facing, area.range, area.arcHalf, body);
   if (area.kind === 'strip') return inLine(area, body);
+  if (area.kind === 'donut') {
+    const gap = Math.hypot(body.x - area.x, body.z - area.z);
+    return gap > area.inner - (area.band ? body.radius : 0) && gap <= area.radius + body.radius;
+  }
   return area.kind === 'disc' && inCircle(area, area.radius, body);
 }
