@@ -5,10 +5,13 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
+import { UI_SOUNDS, comboSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
 import { EventBus } from '../../src/core/events.js';
+import { COMBOS } from '../../src/game/combos.js';
 import { SKILLS } from '../../src/game/skills.js';
+import { DAMAGE_TYPES } from '../../src/game/statuses.js';
 
-const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
+const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, setTargetAtTime() {} });
 const node = (extra) => ({ connect() {}, disconnect() {}, start() {}, stop() {}, ...extra });
 
 /** An audio system that is on, and the panners it has made, with two contestants in the room. */
@@ -54,10 +57,10 @@ function listen() {
 test('a skill with no damage and no heal is heard at whoever cast it', () => {
   const { land } = listen();
   const near = land('c1', 'handheld_emp');
-  assert.deepEqual(near.map(({ key, pan }) => [key, pan]), [['trapTriggered', 0]]);
+  assert.deepEqual(near.map(({ key, pan }) => [key, pan]), [['trapTriggered', 0], ['trapTriggered', 0]]);
   // 11.3 m away and to the right of the screen: quieter, and panned that way.
   const far = land('c2', 'jump_start');
-  assert.deepEqual(far.map(({ key, pan }) => [key, pan]), [['trapTriggered', 1]]);
+  assert.deepEqual(far.map(({ key, pan }) => [key, pan]), [['trapTriggered', 1], ['trapTriggered', 1]]);
   far.forEach(({ gain }, i) => assert.ok(gain < near[i].gain / 2, `${gain} against ${near[i].gain}`));
 });
 
@@ -125,5 +128,53 @@ test('a Parcel, a sponsor and a live drop are heard', () => {
   game.events.emit('liveDropLanded', { id: 'c1', x: 0, z: 0 });
   const { soundCounts, errors } = audio.getInfo();
   assert.equal(errors, 0);
-  for (const key of ['parcelOpened2', 'milestone3', 'liveDrop', 'liveDropLanded']) assert.equal(soundCounts[key], 1, key);
+  for (const key of ['parcelOpened', 'milestoneReached', 'liveDrop', 'liveDropLanded']) assert.equal(soundCounts[key], 1, key);
+});
+
+test('each weapon, damage type and combo has a sound of its own', () => {
+  const unlike = (sounds, what) => assert.equal(new Set(sounds.map((sound) => JSON.stringify(sound))).size, sounds.length, what);
+  for (const heavy of [false, true]) {
+    unlike(['fists', 'blade', 'heavy', 'spear', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
+    unlike(DAMAGE_TYPES.map((type) => hitSound({ type, heavy })), 'hits');
+  }
+  unlike(COMBOS.map(({ id }) => comboSound(id)), 'combos');
+  for (const { id } of COMBOS) assert.ok(comboSound(id).length > 3, `${id} is more than its three notes`);
+});
+
+test('the more a blow is worth, the louder it is', () => {
+  const loud = (layers) => layers.reduce((sum, { gain }) => sum + gain, 0);
+  const [tick, hit, heavy, crit] = [{ dot: true }, {}, { heavy: true }, { heavy: true, crit: true }]
+    .map((how) => loud(hitSound({ type: 'blunt', ...how })));
+  const [kill, overkill, boss] = [{}, { overkill: true }, { boss: true }].map((how) => loud(killSound(how)));
+  assert.ok(tick < hit && hit < heavy && heavy < crit, [tick, hit, heavy, crit].join());
+  assert.ok(hit < kill && kill < overkill && overkill < boss * 1.3, [hit, kill, overkill, boss].join());
+});
+
+test('every layer of a sound is heard, and a crowded fight is not a wall of noise', () => {
+  const { audio, game, wait } = listen();
+  const blow = { type: 'fire', sourceId: 'c1', targetId: 'm1', kind: 'intern', x: 0, z: 0, damage: 5 };
+  game.events.emit('hit', blow);
+  assert.equal(audio.getInfo().totalVoices, hitSound(blow).length);
+  // Nothing in this context ever ends, so the voices only add up.
+  for (let i = 0; i < 40; i += 1) {
+    wait(0.1);
+    for (const type of ['hit', 'kill', 'combo', 'footstep']) game.events.emit(type, { ...blow, id: 'steamed' });
+  }
+  const { mostVoices, maxVoices, soundCounts } = audio.getInfo();
+  assert.ok(mostVoices < maxVoices + 8, `${mostVoices} voices`);
+  assert.ok(!(soundCounts.footstep > 0), 'nobody hears a footstep in that');
+});
+
+test('the panels ask for sounds by name, and one nobody made is silent', () => {
+  const { audio, wait } = listen();
+  for (const name of ['press', 'open', 'close', 'refused', 'slot', 'stamp', 'coins', 'pen', 'cheer', 'parcel', 'prize', 'jackpot']) {
+    assert.ok(UI_SOUNDS[name]().length > 0, name);
+  }
+  audio.ui('stamp');
+  audio.ui('toString');
+  audio.ui('nothing of the kind');
+  wait(0.33);
+  audio.ui('prize');
+  assert.deepEqual(audio.getInfo().soundCounts, { 'ui:stamp': 1, 'ui:prize': 1 });
+  assert.equal(audio.getInfo().errors, 0);
 });

@@ -60,7 +60,8 @@ export class Hud {
    * screen. `pointer()` returns where the mouse is, { x, y } in pixels from the top left
    * corner of the canvas, or null. `doorHint()` returns where to say that a press opens
    * the door at hand, { x, y } in fractions of the screen, or null. `isHidden` tells whether a point { x, z } is in a
-   * room nobody has seen.
+   * room nobody has seen. `project(x, y, z)` puts a point of the floor on the screen,
+   * in fractions from its bottom left; without it no hit throws up a number.
    */
   constructor({
     canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null,

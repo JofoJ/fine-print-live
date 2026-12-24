@@ -1,0 +1,78 @@
+// What to do next, in one line, for one contestant. Everything here is read from the state
+// and nothing is kept, so it is the same on every screen and after a descent. It never
+// gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
+
+const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
+const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
+/** "the Lifeguard", whether or not its name has a "The" of its own. */
+const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
+
+/** The parts of a sim an objective goes by, as plain data. */
+export function objectiveFacts(sim, contestantId = sim.game.localId) {
+  const { game, floor, rooms, pickups } = sim;
+  const { dungeon, interactables, enemies } = floor;
+  return {
+    playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
+    floorNumber: game.floorNumber,
+    hasKey: game.hasKey,
+    keyAt: at(pickups.key),
+    contestants: game.contestants.map(({ id, body, sheet }) => ({
+      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, cls: sheet.cls,
+    })),
+    contestantId,
+    rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
+    doors: interactables.doors.map(({ id, roomId, x, z, locked, collider }) => ({ id, roomId, x, z, locked, shut: Boolean(collider) })),
+    stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
+    stairs: at(interactables.stairs),
+    monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
+      roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
+      hasKey: Boolean(monster.keyGuardian), name: monster.name ?? monster.bossName ?? null,
+    })),
+  };
+}
+
+/**
+ * The objective: { id, text, target }, or null when there is none. `target` is where it is,
+ * { x, z }, or null in a fight, when nobody needs telling where.
+ */
+export function objectiveOf(facts) {
+  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, floorNumber } = facts;
+  const me = contestants.find(({ id }) => id === contestantId);
+  if (!playing || !me) return null;
+  const say = (id, text, target = null) => ({ id, text, target: at(target) });
+  const inRoom = (room, test) => monsters.find((monster) => monster.roomId === room?.id && test(monster)) ?? null;
+  const doorTo = (room) => nearest(me, doors.filter(({ roomId }) => roomId === room.id));
+  const exit = rooms.find(({ role }) => role === 'exit');
+  const keyRoom = rooms.find(({ role }) => role === 'key');
+  const boss = inRoom(exit, (monster) => monster.boss);
+  const keeper = inRoom(keyRoom, (monster) => monster.hasKey);
+
+  if (me.dead) return say('down', 'You are down. You get up when the fight is over');
+
+  const live = rooms.find(({ state }) => state === 'live');
+  if (live) {
+    if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
+    if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);
+    return say('fight', 'Clear this room. The doors open when you do');
+  }
+  if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);
+
+  const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));
+  const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
+  const careers = floorNumber > 1 && !me.cls ? stationOf('careers') : null;
+  if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
+  const mail = me.parcels > 0 ? stationOf('mail') : null;
+  if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
+
+  if (keyAt) return say('take', 'Pick up the key', keyAt);
+  const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
+  if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
+  if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
+  if (keyRoom?.seen && keeper?.name) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`, doorTo(keyRoom));
+
+  const toClear = rooms.filter(({ state }) => state === 'unseen' || state === 'hold').map(({ id }) => id);
+  const nextDoor = nearest(me, doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));
+  if (!rooms.some(({ state }) => state === 'cleared')) return say('first', 'Clear a room. Any door will do', nextDoor);
+  return say('key', 'Find the key. Somebody on this floor has it', nextDoor);
+}

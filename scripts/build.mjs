@@ -7,10 +7,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = (file) => path.join(root, 'src', file);
 const outFile = path.join(root, 'dist', 'fine-print-live.html');
 
-const [template, css, uiCss, result] = await Promise.all([
+const [template, css, uiCss, guideCss, result] = await Promise.all([
   readFile(src('index.html'), 'utf8'),
   readFile(src('styles.css'), 'utf8'),
   readFile(src('shell/ui.css'), 'utf8'),
+  readFile(src('shell/guide.css'), 'utf8'),
   build({
     entryPoints: [src('boot.js')],
     bundle: true,
@@ -28,7 +29,7 @@ const [template, css, uiCss, result] = await Promise.all([
 
 const js = result.outputFiles[0].text;
 const escapeClosingTag = (text) => text.replace(/<\/script/gi, '<\\/script');
-const cssInline = escapeClosingTag(`${css}\n${uiCss}`);
+const cssInline = escapeClosingTag(`${css}\n${uiCss}\n${guideCss}`);
 const jsInline = escapeClosingTag(js);
 
 if (!template.includes('/*__APP_CSS__*/') || !template.includes('/*__APP_JS__*/')) {

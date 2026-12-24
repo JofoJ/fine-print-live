@@ -243,6 +243,10 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #pause .keys { display: grid; gap: 0.45em; }
 #pause .keys li { display: grid; grid-template-columns: 10em 1fr; align-items: center; }
 #pause .keys span { display: flex; gap: 0.25em; }
+#pause .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1em; align-items: center; }
+#pause .sound label { display: flex; align-items: center; gap: 0.6em; }
+#pause .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
+#pause .sound button { display: flex; align-items: center; justify-content: center; gap: 0.5em; min-width: 7.2em; }
 #pause .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
 #pause button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
 #pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }

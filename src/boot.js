@@ -9,6 +9,7 @@ import { runFriendScreens } from './shell/friendScreens.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
+import { pageStorage } from './shell/storage.js';
 
 const params = new URLSearchParams(window.location.search);
 const practice = params.get('fixture') === 'test-room';
@@ -17,15 +18,6 @@ const reel = params.get('reel') === '1';
 const root = document.getElementById('screens');
 /** This page again, with another address: `''` is the first screen. */
 const goTo = (query) => window.location.assign(`${window.location.pathname}${query}`);
-
-/** With storage blocked, even naming it throws. The client then keeps the sign-in to itself. */
-function pageStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}
 
 /** A guest, who in the practice room is whatever the address asks for. */
 function asGuest() {
