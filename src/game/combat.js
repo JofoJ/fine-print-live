@@ -103,17 +103,12 @@ export class CombatSystem {
   // ---- Statuses, with their events ---------------------------------------------
 
   applyStatus(target, id, seconds, options) {
+    if (target.held) return false;
     const wasBurning = hasStatus(target, 'burning');
     if (!applyStatus(target, id, seconds, options)) return false;
     this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
-    this.#provoke(target, this.byId(options?.sourceId));
     return true;
-  }
-
-  /** Let a monster know that a contestant did something to it, from however far away. */
-  #provoke(target, source) {
-    if (target.alive && source?.side === 'contestant') target.onProvoked?.();
   }
 
   removeStatus(target, id) {
@@ -194,7 +189,8 @@ export class CombatSystem {
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
    * passes i-frames and guards, moves nobody and sets off no combo; `noCombo` asks
    * for the last alone, and `bypassGuard` passes guards alone. A `flat` hit skips
-   * what the source's statuses do to damage. Returns null if nothing happened.
+   * what the source's statuses do to damage. Nothing hurts a monster that is `held`.
+   * Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -213,7 +209,7 @@ export class CombatSystem {
     flat = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
-    if (!target.alive || !(amount > 0)) return null;
+    if (!target.alive || target.held || !(amount > 0)) return null;
     const isContestant = target.side === 'contestant';
     if (isContestant && !dot && target.isInvulnerable()) return null;
 
@@ -295,7 +291,6 @@ export class CombatSystem {
       target.onDeath?.();
     }
     emit('hit');
-    this.#provoke(target, source);
     if (result.killed) {
       this.clearStatuses(target);
       this.events?.emit('kill', {

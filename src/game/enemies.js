@@ -295,6 +295,7 @@ export class EnemySystem {
         ? Number(attackCooldown)
         : rng.float(0.25, 0.8),
       aggro: false,
+      held: false, // Its room is not live yet: it does nothing, and nothing is done to it.
       guarding: false,
       guardBrokenTimer: 0,
       attackHitDone: false,
@@ -351,7 +352,6 @@ export class EnemySystem {
       hopSpeed: enemyKind === 'slime' ? cfg.hopSpeed : 0,
     };
 
-    target.onProvoked = () => this.#notice(target);
     if (enemyKind === 'skeleton') {
       target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
     } else if (enemyKind === 'slime' && slimeSize === 'big') {
@@ -371,7 +371,7 @@ export class EnemySystem {
     return this.dungeon.rooms.flatMap(({ id }) => this.populateRoom(id));
   }
 
-  /** Fill one sealed room. Each call gives the same monsters at the same posts. */
+  /** Fill one sealed room with held monsters. Each call gives the same ones at the same posts. */
   populateRoom(roomId) {
     const room = this.dungeon?.rooms[roomId];
     const slots = this.plans?.get(roomId)?.spawnSlots;
@@ -423,7 +423,27 @@ export class EnemySystem {
         rng,
       }));
     }
+    for (const { id } of spawned) this.enemies.get(id).held = true;
     return spawned;
+  }
+
+  /** Let the monsters of a room go, all awake: it is live. */
+  release(roomId) {
+    for (const enemy of this.enemies.values()) {
+      if (enemy.roomId !== roomId || !enemy.held) continue;
+      enemy.held = false;
+      this.#notice(enemy);
+    }
+  }
+
+  /** Take every monster of a room away, dead or alive, and those about to appear. */
+  removeRoom(roomId) {
+    for (const enemy of [...this.enemies.values()]) {
+      if (enemy.roomId !== roomId) continue;
+      this.enemies.delete(enemy.id);
+      this.combat.targets.delete(enemy.id);
+    }
+    this.pendingSpawns = this.pendingSpawns.filter(({ opts }) => opts.roomId !== roomId);
   }
 
   /** Queue the halves of a dead slime, so the swing that killed it cannot hit them too. */
@@ -448,7 +468,7 @@ export class EnemySystem {
     this.events?.emit('slimeSplit', { parentId: target.id, x: target.x, z: target.z, count: 2 });
   }
 
-  /** Wake a monster that has seen a contestant, or been hurt or cursed by one. */
+  /** Wake a monster whose room has gone live, or that has seen a contestant in the practice room. */
   #notice(enemy) {
     if (enemy.aggro) return;
     enemy.aggro = true;
@@ -963,7 +983,7 @@ export class EnemySystem {
   applyTorchRecoil({ x, z, radius, force = 6.2, source = 'contestant' } = {}) {
     let count = 0;
     for (const enemy of this.enemies.values()) {
-      if (!enemy.alive) continue;
+      if (!enemy.alive || enemy.held) continue;
       if (enemy.kind !== 'rat' && enemy.kind !== 'slime') continue;
       const dx = enemy.x - x;
       const dz = enemy.z - z;
@@ -1244,7 +1264,7 @@ export class EnemySystem {
   }
 
   #separate() {
-    const living = [...this.enemies.values()].filter((enemy) => enemy.alive);
+    const living = [...this.enemies.values()].filter((enemy) => enemy.alive && !enemy.held);
     // Enemy-enemy separation.
     for (let i = 0; i < living.length; i += 1) {
       for (let j = i + 1; j < living.length; j += 1) {
@@ -1322,6 +1342,7 @@ export class EnemySystem {
 
     const all = [...this.enemies.values()];
     for (const enemy of all) {
+      if (enemy.held) continue;
       if (!enemy.alive) {
         if (enemy.state !== 'dead') {
           enemy.state = 'dead';
@@ -1379,7 +1400,8 @@ export class EnemySystem {
       }
       const distance = Math.hypot(target.x - enemy.x, target.z - enemy.z);
 
-      if (distance < enemy.detectionRadius) this.#notice(enemy);
+      // On a floor, a room's monsters wake when it goes live.
+      if (!this.dungeon && distance < enemy.detectionRadius) this.#notice(enemy);
       if (!enemy.aggro) {
         enemy.guarding = true;
         enemy.moveSpeed = 0;
@@ -1412,6 +1434,7 @@ export class EnemySystem {
       stateTime: Number(enemy.stateTime.toFixed(3)),
       facing: Number(enemy.facing.toFixed(4)),
       aggro: enemy.aggro,
+      held: enemy.held,
       guarding: enemy.guarding,
       guardBrokenTimer: Number(enemy.guardBrokenTimer.toFixed(3)),
       attackCooldown: Number(enemy.attackCooldown.toFixed(3)),
@@ -1455,7 +1478,7 @@ export class EnemySystem {
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, onProvoked, ...enemy }) => enemy),
+      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, ...enemy }) => enemy),
     });
   }
 

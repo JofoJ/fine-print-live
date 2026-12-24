@@ -5,7 +5,7 @@ import { canReach } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
-import { press, withLoadout } from './helpers.mjs';
+import { enterRoom, press, withLoadout } from './helpers.mjs';
 
 function drive(sim, tick) {
   const i = sim.game.local().intent;
@@ -18,15 +18,18 @@ function drive(sim, tick) {
   i.restorativePressed = tick % 211 === 0;
 }
 
+/** Play a minute out. `seen` counts the rooms fought in and the deaths. */
 function run(seed, { ai = false } = {}) {
   const sim = createSim({ seed, ai });
+  const seen = { roomLive: 0, roomCleared: 0, contestantDied: 0, runStarted: 0 };
+  for (const name of Object.keys(seen)) sim.game.events.on(name, () => { seen[name] += 1; });
   const hashes = [];
   for (let tick = 1; tick <= 3600; tick += 1) {
     if (!ai) drive(sim, tick);
     sim.game.step();
     if (tick % 300 === 0) hashes.push(hashSim(sim));
   }
-  return hashes;
+  return { hashes, seen };
 }
 
 const SKILL_TICKS = 3600;
@@ -98,37 +101,16 @@ function livingMonsters(sim) {
 }
 
 /**
- * A free spot from 4 to 8.6 m from a living monster and in sight of it: one that no
- * monster would notice, if there is any, or else the first. Null with none left.
- */
-function ambushSpot(sim) {
-  const { collision, floor: { navGrid } } = sim;
-  const monsters = livingMonsters(sim);
-  let fallback = null;
-  for (let iz = 0; iz < navGrid.rows; iz += 1) {
-    for (let ix = 0; ix < navGrid.cols; ix += 1) {
-      const spot = navGrid.cellToWorld(ix, iz);
-      if (navGrid.isBlocked(ix, iz)) continue;
-      const prey = monsters.some((monster) => gapBetween(monster, spot) > 4 && gapBetween(monster, spot) < 8.6
-        && canReach(collision, spot, monster));
-      if (!prey) continue;
-      if (monsters.every((monster) => gapBetween(monster, spot) > monster.detectionRadius + 0.2)) return spot;
-      fallback ??= spot;
-    }
-  }
-  return fallback;
-}
-
-/**
- * Hunt the monsters of a generated floor, from a new spot every 10 s. The contestant
- * faces the nearest one in sight; skills take turns, with swings between them.
+ * Hunt the monsters of a generated floor, a room at a time, looking for the next every
+ * 10 s. The contestant stands inside the door and faces the nearest monster in sight;
+ * skills take turns, with swings between them.
  */
 function runHunt() {
   const sim = createSim({ seed: 'hunt-9' });
   const { game } = sim;
   const { body } = game.local();
   withLoadout(sim, ['budget-fireball', 'cheap-shot', 'secondhand-lightning', 'make-a-scene']);
-  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0 };
+  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenFar: 0 };
   game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
   game.events.on('hit', ({ kind, sourceId, comboStep, dot }) => {
     if (kind !== 'dummy' && sourceId === body.id && comboStep === null && !dot) seen.skillHits += 1;
@@ -136,14 +118,14 @@ function runHunt() {
   game.events.on('blocked', () => { seen.blocked += 1; });
   game.events.on('enemyAggro', ({ enemyId }) => {
     const monster = sim.combat.byId(enemyId);
-    if (gapBetween(monster, body) > monster.detectionRadius) seen.wokenByHit += 1;
+    if (gapBetween(monster, body) > monster.detectionRadius) seen.wokenFar += 1;
   });
 
   const hashes = [];
   for (let tick = 1; tick <= HUNT_TICKS; tick += 1) {
     if (tick % HUNT_ROOM_TICKS === 1 && game.gameState === 'playing') {
-      const spot = ambushSpot(sim);
-      if (spot) body.setPosition(spot.x, spot.z, 0);
+      const next = sim.rooms.rooms.find(({ state }) => state === 'unseen');
+      if (next && !sim.rooms.isLive(body)) enterRoom(sim, next.id);
       body.refreshBars({ fill: true });
     }
     const target = livingMonsters(sim).filter((monster) => canReach(sim.collision, body, monster))
@@ -170,16 +152,26 @@ function notPlain(value, path = 'snapshot') {
 }
 
 test('the same seed and inputs give the same state', () => {
-  // The contestant lives through det-a, and dies and restarts in det-b.
-  for (const seed of ['det-a', 'det-b']) assert.deepEqual(run(seed), run(seed), seed);
+  // The contestant clears a room in det-11, and dies in one and restarts in det-29.
+  const played = {
+    'det-11': { roomLive: 1, roomCleared: 1, contestantDied: 0, runStarted: 0 },
+    'det-29': { roomLive: 1, roomCleared: 0, contestantDied: 1, runStarted: 1 },
+  };
+  for (const [seed, seen] of Object.entries(played)) {
+    const first = run(seed);
+    assert.deepEqual(first.seen, seen, seed);
+    assert.deepEqual(run(seed), first, seed);
+  }
 });
 
 test('a different seed gives a different state', () => {
-  assert.notDeepEqual(run('det-a'), run('det-b'));
+  assert.notDeepEqual(run('det-a').hashes, run('det-b').hashes);
 });
 
 test('the bot is deterministic too', () => {
-  assert.deepEqual(run('det-a', { ai: true }), run('det-a', { ai: true }));
+  const first = run('det-a', { ai: true });
+  assert.ok(first.seen.roomCleared >= 2, `cleared ${first.seen.roomCleared} rooms`);
+  assert.deepEqual(run('det-a', { ai: true }), first);
 });
 
 test('every skill, their combos and four changes of loadout are deterministic', () => {
@@ -199,7 +191,7 @@ test('skills against the monsters of a floor are deterministic', () => {
   assert.equal(seen.cast.size, 4);
   assert.ok(seen.skillHits > 0, 'no skill hit a monster');
   assert.ok(seen.blocked > 0, 'no guard blocked a hit');
-  assert.ok(seen.wokenByHit > 0, 'no hit woke a monster');
+  assert.ok(seen.wokenFar > 0, 'no room woke a monster too far off to notice anyone');
   assert.deepEqual(runHunt().hashes, hashes);
 });
 
@@ -211,7 +203,9 @@ test('a snapshot is plain data', () => {
 test('a snapshot stays plain data through a minute of play', () => {
   const sim = createSim({ seed: 'det-a', ai: true });
   const { x, z } = sim.floor.layout.start;
-  sim.floor.enemies.spawnEnemy('bone-colossus', { x: x + 2, z });
+  // Nothing wakes a monster on a floor but its room going live, and this one has no room.
+  const { id } = sim.floor.enemies.spawnEnemy('bone-colossus', { x: x + 2, z });
+  sim.combat.byId(id).aggro = true;
   sim.combat.spawnDummy({ x: x - 1, z });
   for (let tick = 0; tick < 3600; tick += 1) {
     sim.game.step();
@@ -267,7 +261,7 @@ test('the hash is 8 hex characters and notices the state no system owns', () => 
   assert.match(hashSim(sim), /^[0-9a-f]{8}$/);
   assertNoticed(sim, {
     'time on the stairs': () => { floor.stairsHold += 0.1; },
-    'a room to clear': () => { floor.roomsToClear.pop(); },
+    "a room's state": () => { sim.rooms.byId(floor.dungeon.exitRoomId).state = 'cleared'; },
     'cells a chest frees': () => { floor.chestCells.delete(chestId); },
     'a nav cell': () => { floor.navGrid.setBlocked(0, 0, !floor.navGrid.isBlocked(0, 0)); },
     'a trap on the nav grid': () => { floor.navGrid.setHazard(1, 1, 5); },
@@ -283,6 +277,7 @@ test('the hash notices the state of combat', () => {
   const { combat, fields, floor, game } = sim;
   const me = game.local();
   const [monster] = floor.enemies.enemies.values();
+  floor.enemies.release(monster.roomId);
   const { x, z } = floor.layout.start;
   const dummy = combat.byId(combat.spawnDummy({ x: x + 1, z }).id);
   combat.applyStatus(monster, 'soaked', 5);

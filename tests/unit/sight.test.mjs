@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { castPoint, resolveAttack } from '../../src/game/attacks.js';
-import { canReach } from '../../src/game/shapes.js';
+import { canReach, travel } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hasStatus } from '../../src/game/statuses.js';
@@ -210,8 +210,10 @@ test('neither an open doorway nor a combatant in the way blocks', () => {
 
 test('a closed door blocks until it opens, on whatever floor is loaded', () => {
   const sim = createSim({ seed: 'doors' });
+  // A safe room's: the doorway of a sealed one gets a Curtain, which blocks too.
   const sides = () => {
-    const [{ x, z, orientation }] = sim.floor.interactables.doors;
+    const { interactables, dungeon } = sim.floor;
+    const { x, z, orientation } = interactables.doors.find(({ roomId }) => roomId === dungeon.safeRoomId);
     const [dx, dz] = orientation === 'vertical' ? [0.8, 0] : [0, 0.8];
     return [{ x: x - dx, z: z - dz }, { x: x + dx, z: z + dz }];
   };
@@ -260,6 +262,25 @@ function castAt(walls, id, from, to) {
   stepFor(sim, 2.5);
   return wasHit(target) || Object.keys(target.statuses).length > 0;
 }
+
+test('a circle that overlaps something as it sets off may leave it, and go along it, but not further in', () => {
+  const world = new CollisionWorld();
+  world.add({ ...boxAcross(['effect', 'monster']), halfX: 1 });
+  world.add({ type: 'box', x: 1.5, z: 0, halfX: 0.5, halfZ: 3 }); // A wall down the right of the way.
+  const go = (z, x, dirX, dirZ) => travel({ x, z }, { x: dirX, z: dirZ }, 3, { radius: 0.26, collision: world });
+  // Touching it, a little into it, and just short of its middle, from where the far side is nearer than a step.
+  for (const z of [1.5, 1.8, 1.97]) {
+    const away = go(z, 0, 0, -1);
+    assert.deepEqual([away.distance, away.blocked], [3, false], `away from ${z}`);
+    const further = go(z, 0, 0, 1);
+    assert.deepEqual([further.distance, further.blocked], [0, true], `into it from ${z}`);
+    // The wall it comes to on its way out, or along, still stops it.
+    for (const [dirX, dirZ] of [[1, 0], [0.8, -0.6]]) {
+      const { x, blocked } = go(z, 0, dirX, dirZ);
+      assert.ok(blocked && x > 0.6 && x < 0.75, `ended at ${x} from ${z}`);
+    }
+  }
+});
 
 for (const [name, stops] of BOXES) {
   test(`no skill in the table gets past ${name}`, () => {

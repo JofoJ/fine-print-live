@@ -224,7 +224,7 @@ export class TrapSystem {
           let enemyNear = false;
           if (!contestantNear && this.combat) {
             for (const target of this.combat.targets.values()) {
-              if (!target.alive) continue;
+              if (!target.alive || target.held) continue;
               if (Math.hypot(target.x - trap.bladeX, target.z - trap.bladeZ) <= cfg.hitRadius + target.radius) {
                 enemyNear = true;
                 break;

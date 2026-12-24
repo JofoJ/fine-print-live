@@ -20,13 +20,13 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
+import { RoomSystem } from './rooms.js';
 import { SKILLS } from './skills.js';
 import { TrapSystem } from './traps.js';
 
 const LOCAL_ID = 'c1';
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
-const ROOM_CLEAR_MP_FRACTION = 0.25;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end']);
 
@@ -133,8 +133,9 @@ export function createSim({
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
+  const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
-  const ctx = { game, combat, events, collision, fields };
+  const ctx = { game, combat, events, collision, fields, rooms };
   const contestant = game.addContestant(createContestant({
     id: LOCAL_ID,
     body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
@@ -170,14 +171,6 @@ export function createSim({
     collision.clear();
     game.hitPause = 0;
     floor = null;
-  }
-
-  /** Ids of the rooms with a living monster, or one about to appear. */
-  function occupiedRooms() {
-    const { enemies, pendingSpawns } = floor.enemies;
-    const living = [...enemies.values()].filter(({ alive }) => alive);
-    const ids = [...living, ...pendingSpawns.map(({ opts }) => opts)].map(({ roomId }) => roomId ?? null);
-    return new Set(ids.filter((id) => id !== null));
   }
 
   function placeContestants({ x, z }, facing) {
@@ -265,10 +258,9 @@ export function createSim({
       chestCells, // chest id -> nav cells to free when it opens
       time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
-      roomsToClear: [], // rooms that still hold the monsters they were loaded with
       dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
-    floor.roomsToClear = [...occupiedRooms()];
+    rooms.load({ dungeon, interactables, enemies });
     placeContestants(layout.start, 0);
     events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
   }
@@ -346,6 +338,11 @@ export function createSim({
     }
   });
 
+  game.addSystem(() => {
+    if (game.gameState !== 'playing') return;
+    rooms.updateCrossings(game.contestants);
+  });
+
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     fields.update(dt, ctx);
@@ -374,13 +371,8 @@ export function createSim({
       const body = game.local()?.body;
       const room = body ? roomAtWorld(floor.dungeon, body.x, body.z) : null;
       game.currentRoom = room ? room.id : null;
-      const occupied = occupiedRooms();
-      game.clearedRooms = floor.dungeon.rooms
-        .filter(({ id }) => !occupied.has(id))
-        .map(({ id }) => id);
     } else {
       game.currentRoom = 0;
-      game.clearedRooms = [];
     }
   });
 
@@ -392,18 +384,11 @@ export function createSim({
 
   // After everything that can kill a monster, so a room clears on that step.
   game.addSystem(() => {
-    if (game.gameState !== 'playing' || floor.roomsToClear.length === 0) return;
-    const occupied = occupiedRooms();
-    const cleared = floor.roomsToClear.filter((id) => !occupied.has(id));
-    if (cleared.length === 0) return;
-    floor.roomsToClear = floor.roomsToClear.filter((id) => occupied.has(id));
-    for (const roomId of cleared) {
-      for (const { body } of game.contestants) {
-        if (!body.alive) continue;
-        body.mp = Math.min(body.maxMp, body.mp + Math.ceil(body.maxMp * ROOM_CLEAR_MP_FRACTION));
-      }
-      events.emit('roomCleared', { roomId });
-    }
+    if (game.gameState === 'playing') rooms.updateClears(game.contestants);
+    // The rooms with nothing in them to fight, safe ones included.
+    game.clearedRooms = rooms.rooms
+      .filter(({ state }) => state === 'safe' || state === 'cleared')
+      .map(({ id }) => id);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.
@@ -414,7 +399,10 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
+    floor.interactables.update(dt, game.contestants, {
+      hasKey: game.hasKey,
+      stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
+    });
 
     // Standing on the stairs ends the floor after a short, readable beat.
     if (floor.interactables.stairs?.inside) {
@@ -490,6 +478,7 @@ export function createSim({
     collision,
     combat,
     fields,
+    rooms,
     pickups,
     loot,
     ai,

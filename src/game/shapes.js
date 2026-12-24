@@ -52,8 +52,9 @@ export function directionTo(from, to, facing) {
 /**
  * Move a circle along a unit vector for up to `length`, in short pieces. It ends
  * early at the last free spot before a wall, or where `touches(point)` first
- * returns something. Returns the end point, the distance covered, what it touched
- * and whether a wall stopped it.
+ * returns something. What it overlaps as it starts, as a body does that leans on
+ * the Curtain, stops it only on the way further in. Returns the end point, the
+ * distance covered, what it touched and whether a wall stopped it.
  */
 export function travel(from, direction, length, { radius, collision, touches = () => null }) {
   let distance = 0;
@@ -63,7 +64,7 @@ export function travel(from, direction, length, { radius, collision, touches = (
     if (touched || distance >= length) return { ...point, distance, touched, blocked: false };
     const next = Math.min(length, distance + PATH_STEP);
     const ahead = { x: from.x + direction.x * next, z: from.z + direction.z * next };
-    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN, { as: 'effect' })) {
+    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN, { as: 'effect', from })) {
       return { ...point, distance, touched, blocked: true };
     }
     point = ahead;

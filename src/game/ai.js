@@ -26,6 +26,7 @@ export const AI_CONFIG = Object.freeze({
   bossTelegraphDodge: 0.68,
   bossChargeDodge: 0.72,
   trapAvoidMargin: 0.7,
+  doorReach: 1.35, // It opens a shut door this near, as any on its way will be.
 });
 
 const PROGRESS_EVENTS = [
@@ -376,12 +377,14 @@ export class AIController {
     const currentRoom = dungeon ? roomAtWorld(dungeon, px, pz) : null;
     const fixture = Boolean(floor.fixture);
     const threatRadius = fixture ? Infinity : AI_CONFIG.threatRadius;
-    const exitDoorBlocked = Boolean(dungeon
-      && inter?.doors?.some((door) => door.roomId === dungeon.exitRoomId
-        && (door.locked || door.state !== 'open')));
-    const accessibleEnemies = exitDoorBlocked
-      ? enemies.filter((enemy) => enemy.roomId !== dungeon.exitRoomId)
-      : enemies;
+    // Barred in, it fights what is in with it; otherwise a locked exit is out of reach.
+    const barredIn = Boolean(currentRoom
+      && inter?.doors?.some((door) => door.roomId === currentRoom.id && door.barred));
+    const exitLocked = Boolean(dungeon
+      && inter?.doors?.some((door) => door.roomId === dungeon.exitRoomId && door.locked));
+    const accessibleEnemies = enemies.filter((enemy) => (barredIn
+      ? enemy.roomId === currentRoom.id
+      : !exitLocked || enemy.roomId !== dungeon.exitRoomId));
 
     const threats = accessibleEnemies.filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
@@ -1208,7 +1211,11 @@ export class AIController {
       };
       let allowAttack = true;
 
-      if (enemy.boss) {
+      if (enemy.held) {
+        // Nothing reaches it from out here: walk in.
+        allowAttack = false;
+        chase();
+      } else if (enemy.boss) {
         if (enemy.state === 'windup' || enemy.state === 'swing') {
           allowAttack = false;
           const away = normalize(body.x - enemy.x, body.z - enemy.z);
@@ -1430,13 +1437,20 @@ export class AIController {
     intent.moveX = clamped.x;
     intent.moveZ = clamped.z;
     if (wantAttack) intent.attackPressed = true;
-    if (wantInteract) intent.interactPressed = true;
+    if (wantInteract || this.#atShutDoor(floor, body)) intent.interactPressed = true;
     this.lastIntent = {
       moveX: Number(intent.moveX.toFixed(3)),
       moveZ: Number(intent.moveZ.toFixed(3)),
       attack: Boolean(intent.attackPressed),
       interact: Boolean(intent.interactPressed),
     };
+  }
+
+  /** Whether a door that would open is in the way, or beside it. */
+  #atShutDoor(floor, body) {
+    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred
+      && (!door.locked || this.game.hasKey)
+      && distance(body.x, body.z, door.x, door.z) < AI_CONFIG.doorReach));
   }
 
   /** Drop the current plan/path so the AI re-plans from its contestant's position. */

@@ -315,19 +315,26 @@ export class CollisionWorld {
     return first;
   }
 
-  /** True when a circle at (x, z) overlaps nothing. */
-  isFree(x, z, radius, { as = null } = {}) {
+  /**
+   * True when a circle at (x, z) overlaps nothing. One that comes from `from` may
+   * still overlap what it did there, so long as it has not moved further in.
+   */
+  isFree(x, z, radius, { as = null, from = null } = {}) {
     if (this.bounds) {
       if (x - radius < this.bounds.minX || x + radius > this.bounds.maxX) return false;
       if (z - radius < this.bounds.minZ || z + radius > this.bounds.maxZ) return false;
     }
+    const overlap = (collider, at) => (collider.type === 'circle'
+      ? circleVsCircle(at.x, at.z, radius, collider)
+      : circleVsBox(at.x, at.z, radius, collider));
     for (const collider of this.colliders) {
       if (!isSolidTo(collider, as)) continue;
-      const hit = collider.type === 'circle'
-        ? circleVsCircle(x, z, radius, collider)
-        : circleVsBox(x, z, radius, collider);
+      const hit = overlap(collider, { x, z });
       // Exact surface contact (zero depth) counts as free.
-      if (hit && hit.depth > 1e-7) return false;
+      if (!hit || hit.depth <= 1e-7) continue;
+      // Every collider is convex: a way that starts out of one never turns back in.
+      const before = from && overlap(collider, from);
+      if (!before || (x - from.x) * before.nx + (z - from.z) * before.nz < -1e-9) return false;
     }
     return true;
   }

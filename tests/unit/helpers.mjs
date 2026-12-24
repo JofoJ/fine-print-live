@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { ContestantBody } from '../../src/game/contestantBody.js';
+import { createContestant } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
@@ -46,4 +48,68 @@ export function openRoom(sim) {
 /** A dummy that lives through anything a test does to it, as the combatant itself. */
 export function dummyAt(sim, x, z, hp = 600) {
   return sim.combat.byId(sim.combat.spawnDummy({ x, z, hp }).id);
+}
+
+/** Unit vector from a door into its room. */
+export function inwardOf(sim, door) {
+  const { cx, cz } = sim.floor.dungeon.rooms[door.roomId];
+  return door.orientation === 'vertical'
+    ? { x: Math.sign(cx - door.x), z: 0 }
+    : { x: 0, z: Math.sign(cz - door.z) };
+}
+
+/** Another contestant, standing at a spot. */
+export function joinAt(sim, id, x, z) {
+  const { ctx } = local(sim).body;
+  const body = new ContestantBody({ id, collision: sim.collision, ctx, events: sim.game.events, x, z });
+  return sim.game.addContestant(createContestant({ id, body }));
+}
+
+/**
+ * Stand the contestant in the corridor 0.8 m from a door of the room, the first unless
+ * given, and press Interact. It has the key if the door needs one. Returns the door.
+ */
+export function openDoorOf(sim, roomId, door = sim.floor.interactables.doors.find((entry) => entry.roomId === roomId)) {
+  const inward = inwardOf(sim, door);
+  local(sim).body.setPosition(door.x - inward.x * 0.8, door.z - inward.z * 0.8, Math.atan2(inward.x, inward.z));
+  if (door.locked) sim.game.hasKey = true;
+  press(sim, 'interactPressed');
+  sim.game.step();
+  return door;
+}
+
+/** Open a door of the room and walk in, up to the step that brings the contestant inside. Returns the door. */
+export function enterRoom(sim, roomId, door) {
+  const { body, intent } = local(sim);
+  const entry = openDoorOf(sim, roomId, door);
+  const inward = inwardOf(sim, entry);
+  for (let i = 0; i < 120 && sim.rooms.roomAt(body)?.id !== roomId; i += 1) {
+    Object.assign(intent, { moveX: inward.x, moveZ: inward.z });
+    sim.game.step();
+  }
+  Object.assign(intent, { moveX: 0, moveZ: 0 });
+  assert.equal(sim.rooms.roomAt(body)?.id, roomId, 'the contestant never got in');
+  return entry;
+}
+
+/** The living monsters of a room. */
+export function monstersIn(sim, roomId) {
+  return [...sim.floor.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === roomId);
+}
+
+/** Kill every living monster of a room at once. A big slime leaves its halves for the next step. */
+export function killMonsters(sim, roomId) {
+  for (const monster of monstersIn(sim, roomId)) {
+    sim.combat.hurt(monster, { amount: 9999, type: 'blunt', x: monster.x, z: monster.z, bypassGuard: true });
+  }
+}
+
+/** Enter the room and kill everything in it. */
+export function clearRoom(sim, roomId, door) {
+  enterRoom(sim, roomId, door);
+  for (let i = 0; i < 5 && sim.rooms.byId(roomId).state !== 'cleared'; i += 1) {
+    killMonsters(sim, roomId);
+    sim.game.step();
+  }
+  assert.equal(sim.rooms.byId(roomId).state, 'cleared');
 }

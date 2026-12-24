@@ -33,6 +33,7 @@ export class Game {
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
+    this.rooms = []; // RoomSystem's own list
     this.enemiesAlive = 0;
     this.boss = null;
     this.controlIdleSeconds = 0;
@@ -163,6 +164,7 @@ export class Game {
       floorSeed: this.floorSeed,
       currentRoom: this.currentRoom,
       clearedRooms: [...this.clearedRooms],
+      rooms: this.rooms.map(({ id, kind, state, seen }) => ({ id, kind, state, seen })),
       enemiesAlive: this.enemiesAlive,
       boss: this.boss ? { ...this.boss } : null,
       controlIdleSeconds: Number(this.controlIdleSeconds.toFixed(4)),
@@ -183,11 +185,11 @@ export class Game {
   /**
    * Everything that can change a later step, as plain data. The toast and the
    * audio flag are left out: the HUD and the audio system write them, and no
-   * rule reads them.
+   * rule reads them. The rooms are in RoomSystem's snapshot.
    */
   snapshot() {
     const {
-      events, actions, systems, telemetryProvider, lastToast, audioEnabled, rng, contestants, ...state
+      events, actions, systems, telemetryProvider, lastToast, audioEnabled, rng, contestants, rooms, ...state
     } = this;
     return structuredClone({
       ...state,

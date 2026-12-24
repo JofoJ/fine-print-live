@@ -16,7 +16,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 
 The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies.
 
-What belongs to one floor (navigation grid, monsters, traps, doors, chests, rooms still to clear, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor.
+What belongs to one floor (navigation grid, monsters, traps, doors, chests, stations, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor. `sim.rooms` is the one exception: it lives as long as the sim, and `load` starts it on each new floor.
 
 The shell hears about changes through `game.events`. It redraws the floor on `floorChanged`, and after each `tick` moves the model if `body.poseSeq` has changed.
 
@@ -28,23 +28,45 @@ The shell hears about changes through `game.events`. It redraws the floor on `fl
 2. The bot, if it has control, writes the local contestant's Intent.
 3. Casting: loadout commands, cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
-5. Fields: zones, then projectiles.
-6. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
-7. Monsters.
-8. Statuses and timed heals: each counts down, and status damage that falls due is dealt.
-9. Room bookkeeping: monsters alive, current room, cleared rooms.
-10. Traps.
-11. Room clears: a room whose last monster died this step emits `roomCleared` and pays every living contestant MP.
-12. Pickups.
-13. Doors, chests and stairs, which read interact.
-14. The results card, where interact from any contestant restarts the floor.
-15. The death card's countdown, which restarts the floor.
+5. Crossings: a room on hold that a contestant has just walked into goes live.
+6. Fields: zones, then projectiles.
+7. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
+8. Monsters.
+9. Statuses and timed heals: each counts down, and status damage that falls due is dealt.
+10. Bookkeeping: monsters alive, current room.
+11. Traps.
+12. Room clears: a live room whose last monster died this step is cleared.
+13. Pickups.
+14. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
+15. The results card, where interact from any contestant restarts the floor.
+16. The death card's countdown, which restarts the floor.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
 
-Steps 2, 3, 4, 5, 7, 8, 10, 11, 12 and 13 run only while the floor is being played.
+Steps 2, 3, 4, 5, 6, 8, 9, 11, 12, 13 and 14 run only while the floor is being played.
 
 **Hit pause stops the whole simulation for every contestant.** One contestant's sword hit, or a monster's hit on one contestant, freezes everybody's movement, casts, monsters and timers for a few steps; only the clock moves on. With one player that is the intended weight of a hit. Co-op must decide what to do about it before it is built.
+
+## Rooms
+
+`src/game/rooms.js` holds the state of every room and is the only thing that changes one.
+
+| State | Its doors | Its monsters | Next |
+|---|---|---|---|
+| `safe` | Open to Interact | None | Never changes |
+| `unseen` | Shut | Held | A door of it opens: `hold` |
+| `hold` | Those opened have a Curtain in them | Held | A living contestant's centre is inside: `live` |
+| `live` | Shut and barred | Awake, all of them | None living and none about to appear: `cleared` |
+| `cleared` | Open for good | None | Never changes |
+
+- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A station does nothing with it yet. The start room's doors are open from the start.
+- **The Curtain** is a collider that fills the doorway and stops effects and monsters. The box is the shut door's own, so the one takes over from the other with no gap.
+- **A held monster** does nothing and nothing is done to it: `enemies.update` skips it, `foesOf` leaves it out, and `combat.hurt` and `combat.applyStatus` refuse it.
+- **A room is cleared after everything in the step that can kill**, traps included, and only while a contestant lives. Trading last blows clears nothing.
+- The stairs work once their room is cleared.
+- A floor with no dungeon, the practice room, has no rooms. `rooms.countsAsLive(body)` is true there and `rooms.isLive(body)` is not.
+
+One contestant sets a room off and shuts the others out. Co-op must decide whether it should.
 
 ## Combat
 
@@ -63,7 +85,7 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 
 **`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, shields, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
 
-**No attack reaches through something solid.** Every test of whether an effect reaches a combatant also asks `canReach` in `shapes.js`: is the straight line from where the effect comes from to the target's centre clear? Everything with a collider blocks it, low or tall: walls, pillars, barred cells, closed and locked doors, unopened chests, crates, barrels and torch stands, and the edge of the floor. An open doorway, a door from the moment it starts to open, decoration and combatants never block. These are the same things that stop a projectile. The one exception is a collider with `stops`, a list from `effect`, `monster` and `contestant`: it is solid only to what it names, and the navigation grid ignores it. It reads the collision world, which is refilled for each floor, not the navigation grid, whose cells beside a wall count as blocked. Anything new that should stop attacks goes in `stoppedAt`, beside it.
+**No attack reaches through something solid.** Every test of whether an effect reaches a combatant also asks `canReach` in `shapes.js`: is the straight line from where the effect comes from to the target's centre clear? Everything with a collider blocks it, low or tall: walls, pillars, barred cells, shut doors, unopened chests, crates, barrels and torch stands, and the edge of the floor. An open doorway without a Curtain, decoration and combatants never block. These are the same things that stop a projectile. The one exception is a collider with `stops`, a list from `effect`, `monster` and `contestant`: it is solid only to what it names, and the navigation grid ignores it. It reads the collision world, which is refilled for each floor, not the navigation grid, whose cells beside a wall count as blocked. Anything new that should stop attacks goes in `stoppedAt`, beside it.
 
 | Effect | Sight is from |
 |---|---|
@@ -79,7 +101,7 @@ Status ticks and traps do not ask.
 
 **A skeleton's guard stops melee only.** A record is melee when its shape is `arc` or `dash`. From the front, a raised guard blocks a melee hit, and a `heavy` one breaks it. Every other shape, and a Conducted jump, goes past the guard with `bypassGuard`. A record cannot choose for itself.
 
-**A monster that is hit wakes up.** Damage or a status from a contestant makes a monster notice at once, from any distance, through the `onProvoked` hook that `combat.hurt` and `combat.applyStatus` call. It wakes that monster alone: nothing alerts a pack.
+**A room wakes its monsters, not a hit.** When a room goes live, `enemies.release` wakes every monster in it, however far off. On a floor nothing else does. In the practice room a monster wakes when a contestant comes within its notice.
 
 A zone or projectile keeps its source by id only. The source's stats and statuses are worked into its damage when it is made.
 
@@ -90,7 +112,8 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 | What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash: the state of a dash is on a contestant's cast, and `resolveAttack` throws for anyone else |
 | A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone would deal one hit more than duration / tick. Today's only lingering zone deals none |
 | No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |
-| A guard stops melee only, and a hit wakes a monster | `monsterHits.test.mjs` | |
+| A guard stops melee only | `monsterHits.test.mjs` | |
+| Nothing is done to a held monster | `rooms.test.mjs`: every skill from the doorway, a direct hit and status, a torch sweep, a trap | `combat.heal`, which no record aims at a foe |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the caster stands at landing. No such record uses it |
 
 ## Stats and bars
@@ -99,7 +122,7 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 
 ## State and its hash
 
-Each system has a `snapshot()` that returns its state as plain data. `snapshotSim(sim)` in `src/game/stateHash.js` joins them and adds what no system owns: time on the stairs, the rooms still to clear, the cells each chest frees, the colliders and the navigation grid. `hashSim(sim)` reduces that to 8 hex characters.
+Each system has a `snapshot()` that returns its state as plain data. `snapshotSim(sim)` in `src/game/stateHash.js` joins them and adds what no system owns: time on the stairs, the cells each chest frees, the colliders and the navigation grid. `hashSim(sim)` reduces that to 8 hex characters.
 
 A snapshot takes every field of its object except the ones it names, so a new field is included without further work. Two kinds need handling in `snapshot()`: name a reference to another system so it is left out, and turn a Map or Set into an array. `determinism.test.mjs` fails on a function, a Map or a Set, but a stray reference can be copied without a failure.
 

@@ -1,4 +1,4 @@
-// What a hit from a contestant does to a monster besides damage: which a guard stops, and that it wakes.
+// What a hit from a contestant does to a monster besides damage: which a guard stops, and that it wakes nothing.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,7 +7,9 @@ import { BASIC_ATTACK, resolveAttack } from '../../src/game/attacks.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { NavGrid } from '../../src/world/navigation.js';
-import { local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
+import {
+  enterRoom, floorSim, local, monstersIn, openRoom, practiceSim, press, stepFor, withLoadout,
+} from './helpers.mjs';
 
 /** The open room, a monster `z` ahead that faces the contestant and will not attack, and its events. */
 function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
@@ -40,7 +42,7 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
   const swing = (step) => resolveAttack(body.ctx, {
     source: body, record: BASIC_ATTACK[step], origin: { x: body.x, z: body.z }, facing: 0, comboStep: step,
   });
-  return { sim, body, monster, seen, spawn, cast, swing };
+  return { sim, body, monster, seen, cast, swing };
 }
 
 // ---- The guard -----------------------------------------------------------------
@@ -98,44 +100,44 @@ test('a Conducted jump goes past a guard', () => {
 
 // ---- Waking --------------------------------------------------------------------
 
+test('the monsters of a live room come for the contestant from further off than their own notice', () => {
+  const far = new Set();
+  for (let i = 0; i < 10 && far.size < 2; i += 1) {
+    const sim = floorSim({ seed: `far-${i}` });
+    sim.floor.traps.enabled = false;
+    const { body } = local(sim);
+    const gap = ({ x, z }) => Math.hypot(x - body.x, z - body.z);
+    for (const { id, kind } of sim.floor.dungeon.rooms) {
+      if (kind !== 'sealed') continue;
+      enterRoom(sim, id);
+      const distant = monstersIn(sim, id)
+        .filter((monster) => monster.kind !== 'slime' && gap(monster) > monster.detectionRadius)
+        .map((monster) => ({ monster, before: gap(monster) }));
+      stepFor(sim, 0.7);
+      for (const { monster, before } of distant) {
+        far.add(monster.kind);
+        assert.ok(gap(monster) < before - 0.5, `${monster.id} went from ${before} to ${gap(monster)}`);
+      }
+      // On to the next room, whatever is left in this one.
+      sim.floor.enemies.removeRoom(id);
+      sim.game.step();
+      body.refreshBars({ fill: true });
+    }
+  }
+  assert.deepEqual([...far].sort(), ['rat', 'skeleton']);
+});
+
 for (const kind of ['skeleton', 'rat']) {
-  test(`a ${kind} hit from outside its notice comes for the contestant`, () => {
-    const { sim, monster, seen, cast } = setup(8.5, { kind });
-    stepFor(sim, 0.5);
-    assert.deepEqual([monster.aggro, monster.state, monster.z], [false, 'idle', 8.5]);
+  test(`in the practice room, a ${kind} hit from outside its notice waits until it sees the contestant`, () => {
+    const { sim, body, monster, seen, cast } = setup(8.5, { kind });
     cast('budget-fireball');
-    assert.equal(monster.aggro, true);
-    assert.deepEqual(seen, ['hit', 'enemyAggro']);
-    // Past the stagger and the push of the hit.
-    stepFor(sim, 0.4);
+    sim.combat.applyStatus(monster, 'soaked', 5, { sourceId: body.id });
+    stepFor(sim, 1);
+    assert.deepEqual([monster.aggro, hasStatus(monster, 'soaked'), seen], [false, true, ['hit']]);
+    body.setPosition(0, monster.z - monster.detectionRadius + 0.1, 0);
     const { z } = monster;
-    assert.ok(z > monster.detectionRadius, `already at ${z}`);
     stepFor(sim, 0.5);
+    assert.deepEqual([monster.aggro, seen], [true, ['hit', 'enemyAggro']]);
     assert.ok(monster.z < z - 0.3, `went from ${z} to ${monster.z}`);
-    assert.equal(seen.filter((type) => type === 'enemyAggro').length, 1);
   });
 }
-
-test('a status alone wakes a monster, and only the one it lands on', () => {
-  const { sim, monster, seen, spawn } = setup(8.5);
-  const other = spawn('skeleton', { x: 8, z: 8.5 });
-  withLoadout(sim, ['localized-weather', null, null, null]);
-  Object.assign(local(sim).intent, { hasAim: true, aimX: 0, aimZ: 8.5 });
-  press(sim, 'skillPressed', 0);
-  stepFor(sim, 1);
-  assert.ok(hasStatus(monster, 'soaked'));
-  assert.deepEqual([monster.hp, monster.aggro, other.aggro], [600, true, false]);
-  assert.deepEqual(seen, ['enemyAggro']);
-  assert.ok(monster.z < 8.2, `still at ${monster.z}`);
-});
-
-test('what no contestant did wakes nothing, and nor does a killing blow', () => {
-  const { sim, body, monster } = setup(8.5);
-  const { combat } = sim;
-  combat.hurt(monster, { amount: 10, type: 'blunt', x: 0, z: 0, bypassGuard: true });
-  combat.applyStatus(monster, 'soaked', 5);
-  combat.applyStatus(monster, 'bleeding', 5, { sourceId: monster.id });
-  assert.equal(monster.aggro, false);
-  combat.hurt(monster, { amount: 9999, type: 'blunt', source: body, x: 0, z: 0, bypassGuard: true });
-  assert.deepEqual([monster.alive, monster.aggro], [false, false]);
-});

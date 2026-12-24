@@ -146,9 +146,9 @@ export function mayHit(hits, source, target) {
   return target.side !== source?.side;
 }
 
-/** Every living combatant that is not on this side. */
+/** Every living combatant that is not on this side, but for the monsters of a room not yet live. */
 export function foesOf(combat, side) {
-  return combat.combatants().filter((target) => target.side !== side);
+  return combat.combatants().filter((target) => target.side !== side && !target.held);
 }
 
 /** The target nearest a point, by their centres, or null. */
