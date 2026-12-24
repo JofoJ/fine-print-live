@@ -28,6 +28,7 @@ function only(enemy, moveId = null) {
 
 /** Have the monster use a move once, and let everything it leaves play out. */
 function use(sim, enemy, moveId) {
+  enemy.queued = null; // Not the first move it has promised.
   only(enemy, moveId);
   for (let i = 0; i < 600 && enemy.state !== 'windup'; i += 1) stepFor(sim, STEP);
   assert.equal(enemy.move, moveId);
@@ -61,8 +62,8 @@ const DEALT = {
   circle_back: [4, [12, 12]],
   restructure: [4, [13]],
   quarterly_targets: [4, [20]],
-  noted: [3, [16]],
-  mind_the_slot: [3, [31]],
+  noted: [3, [15]],
+  mind_the_slot: [3, [23]],
   team_spirit: [3, [17]],
   trust_fall: [4, [24]],
   two_truths: [4, [16]],

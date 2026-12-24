@@ -114,10 +114,11 @@ const OFFICE_KINDS = {
     },
   },
   suggestion_box: {
-    radius: 0.6, speed: 1.7, rest: 1.3, poise: true, scale: 1.3, potionChance: 1,
+    // The charge is the hard one, and this can be anybody's second room: it is never the first thing seen.
+    radius: 0.6, speed: 1.7, rest: 1.3, poise: true, scale: 1.3, opens: 'noted', potionChance: 1,
     moves: {
-      noted: { shape: cone(4.2, 0.8), share: 0.42, windup: 0.9, recovery: 0.7, to: 3.6 },
-      mind_the_slot: { shape: charge(4.2, 1.2, 10), share: 0.6, windup: 0.8, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
+      noted: { shape: cone(4.2, 0.8), share: 0.38, windup: 0.9, recovery: 0.7, to: 3.6 },
+      mind_the_slot: { shape: charge(4.2, 1.2, 10), share: 0.45, windup: 1, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
     },
   },
   fun_coordinator: {

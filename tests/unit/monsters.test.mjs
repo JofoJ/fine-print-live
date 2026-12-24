@@ -24,6 +24,7 @@ function duel(kind, { gap = 2, hp = 5000, seed = 'practice' } = {}) {
 
 /** Let only this move be picked, and step until the wind-up starts. */
 function windUp(sim, enemy, moveId) {
+  enemy.queued = null; // Not the first move it has promised.
   for (const { id } of LIVE_MONSTERS[enemy.kind].moves) enemy.cooldowns[id] = id === moveId ? 0 : 99;
   enemy.attackCooldown = 0;
   for (let i = 0; i < 600 && enemy.state !== 'windup'; i += 1) stepFor(sim, STEP);
@@ -288,4 +289,13 @@ test('a fight with one of each plays the same twice, and its state is plain', ()
     return hashSim(sim);
   };
   assert.equal(run(), run());
+});
+
+test('the Suggestion Box takes a note before it charges, however near its foe stands', () => {
+  for (const gap of [2, 3, 4, 6]) {
+    const { sim, enemy } = duel('suggestion_box', { gap, seed: `box ${gap}` });
+    enemy.attackCooldown = 0;
+    for (let i = 0; i < 300 && enemy.lastMove === null; i += 1) sim.game.step();
+    assert.equal(enemy.lastMove, 'noted', `from ${gap} m`);
+  }
 });
