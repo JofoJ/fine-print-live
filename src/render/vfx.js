@@ -5,6 +5,7 @@ import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { recordById } from '../game/items.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
+import { PARTNERS } from './hud/combatNumbers.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -14,6 +15,7 @@ const ITEM_CAPACITY = 24;
 /** The glow of an item on the floor, by how it is used. */
 const ITEM_COLORS = { restorative: 0xff8f7a, gadget: 0x7ad7ff, placed: 0xffd27a, video: 0xc79bff };
 const SWEEP_SECONDS = 0.2;
+const SWEEP_OPACITY = 0.62;
 const STRIKE_TILT = 0.5;
 // The ring round a caster who used a skill on themselves: longer, as it is all there is to see.
 const SELF_SECONDS = 0.5;
@@ -112,20 +114,9 @@ export class VfxSystem {
     this.arc.renderOrder = 8;
     this.scene.add(this.arc);
 
-    // The same band for a skill, as wide and as long as what the skill covers.
-    this.sweepMaterial = this.arcMaterial.clone();
     this.arcGeometries = new Map(); // kind of weapon and step -> geometry
     this.sweepGeometries = new Map(); // skill id -> geometry or null
-    this.sweep = new THREE.Mesh(geometry, this.sweepMaterial);
-    this.sweep.name = 'SkillSweep';
-    this.sweep.visible = false;
-    this.sweep.frustumCulled = false;
-    this.sweep.renderOrder = 8;
-    this.scene.add(this.sweep);
-    this.sweepTime = 0;
-    this.sweepSeconds = SWEEP_SECONDS;
-    this.sweptCast = null; // the cast last looked at, so each of its landings is drawn once
-    this.sweptStrikes = 0;
+    this.sweeps = new Map(); // contestant id -> the band of the skill it uses, as #sweepOf makes it
 
     // Short-lived warm flame trail for torch sweeps on attacks and dodge rolls.
     this.torchTrailMaterial = new THREE.MeshBasicMaterial({
@@ -357,8 +348,7 @@ export class VfxSystem {
     this.torchTrail.visible = false;
     this.arc.visible = false;
     this.landings.clear();
-    this.sweepTime = 0;
-    this.sweep.visible = false;
+    for (const sweep of this.sweeps.values()) Object.assign(sweep, { time: 0 }).mesh.visible = false;
     this.#updatePickupViews();
   }
 
@@ -479,34 +469,51 @@ export class VfxSystem {
     return this.sweepGeometries.get(skillId);
   }
 
-  /** Show what the local contestant's skill covered, from each step it landed on; a leap once it is down. */
+  /** The same band as a swing's for a skill, as wide and as long as what the skill covers. */
+  #sweepOf(id) {
+    if (!this.sweeps.has(id)) {
+      const mesh = new THREE.Mesh(this.arc.geometry, this.arcMaterial.clone());
+      mesh.name = 'SkillSweep';
+      mesh.visible = false;
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 8;
+      this.scene.add(mesh);
+      // `cast` is the one last looked at, so that each of its landings is drawn once.
+      this.sweeps.set(id, { mesh, time: 0, seconds: SWEEP_SECONDS, cast: null, strikes: 0 });
+    }
+    return this.sweeps.get(id);
+  }
+
+  /** Show what a contestant's skill covered, from each step it landed on; a leap once it is down. A partner's is fainter. */
   #updateSweep(step, contestant) {
-    const cast = contestant?.cast;
-    this.sweepTime = Math.max(0, this.sweepTime - step);
+    const { id: contestantId, body, cast } = contestant;
+    const sweep = this.#sweepOf(contestantId);
+    const { mesh } = sweep;
+    sweep.time = Math.max(0, sweep.time - step);
     const strikes = cast?.strikes ?? 0;
-    if (cast?.resolved && !cast.leap && (cast !== this.sweptCast || strikes !== this.sweptStrikes)) {
-      this.sweptCast = cast;
-      this.sweptStrikes = strikes;
+    if (cast?.resolved && !cast.leap && (cast !== sweep.cast || strikes !== sweep.strikes)) {
+      Object.assign(sweep, { cast, strikes });
       const id = cast.itemId ?? cast.skillId;
       const geometry = this.#sweepGeometryFor(id);
       if (geometry) {
-        this.sweepSeconds = recordById(id).shape.kind === 'self' ? SELF_SECONDS : SWEEP_SECONDS;
-        this.sweepTime = this.sweepSeconds;
-        this.sweep.geometry = geometry;
-        this.sweep.position.set(contestant.body.x, 0.08, contestant.body.z);
+        sweep.seconds = recordById(id).shape.kind === 'self' ? SELF_SECONDS : SWEEP_SECONDS;
+        sweep.time = sweep.seconds;
+        mesh.geometry = geometry;
+        mesh.position.set(body.x, 0.08, body.z);
         // Strikes are cut from one side and then the other, so that two read as two.
-        this.sweep.rotation.y = cast.facing + (strikes ? (strikes % 2 ? -1 : 1) * STRIKE_TILT : 0);
+        mesh.rotation.y = cast.facing + (strikes ? (strikes % 2 ? -1 : 1) * STRIKE_TILT : 0);
         // What is for the caster alone, and of no class, has no damage or status to take a color from.
         const own = recordById(id).shape.kind === 'self' && !recordById(id).cls;
-        this.sweepMaterial.color.set(own ? SELF_COLOR : skillColor(id));
+        mesh.material.color.set(own ? SELF_COLOR : skillColor(id));
       }
     }
-    this.sweep.visible = this.sweepTime > 0;
-    const left = this.sweepTime / this.sweepSeconds;
-    this.sweepMaterial.opacity = 0.62 * left;
+    const isPartner = contestantId !== this.game.localId;
+    mesh.visible = sweep.time > 0 && !(isPartner && this.isHidden(mesh.position));
+    const left = sweep.time / sweep.seconds;
+    mesh.material.opacity = SWEEP_OPACITY * (isPartner ? PARTNERS : 1) * left;
     // It opens outward as it fades.
     const scale = 1 - 0.35 * left ** 2;
-    this.sweep.scale.set(scale, 1, scale);
+    mesh.scale.set(scale, 1, scale);
   }
 
   #updateTorchTrail(step, body) {
@@ -670,7 +677,8 @@ export class VfxSystem {
     const contestant = this.game.local();
     const body = contestant?.body;
     this.#updateArc(body);
-    this.#updateSweep(step, contestant);
+    for (const each of this.game.contestants) this.#updateSweep(step, each);
+    for (const [id, { mesh }] of this.sweeps) if (!this.game.contestants.some((each) => each.id === id)) mesh.visible = false;
     this.#updateTorchTrail(step, body);
     this.#updateSparks(step);
     this.#updateDebris(step);
@@ -688,7 +696,8 @@ export class VfxSystem {
     }
     return {
       arcVisible: this.arc.visible,
-      sweepVisible: this.sweep.visible,
+      sweepVisible: Boolean(this.sweeps.get(this.game.localId)?.mesh.visible),
+      partnerSweeps: [...this.sweeps].filter(([id, { mesh }]) => id !== this.game.localId && mesh.visible).length,
       torchTrail: { active: this.torchTrail.visible, time: Number(this.torchTrailTime.toFixed(3)) },
       sparks: { active: this.activeSparks, capacity: SPARK_CAPACITY },
       debris,
