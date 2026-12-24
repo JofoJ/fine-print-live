@@ -63,7 +63,7 @@ test('the bank takes gold and gives it back', async ({ page }) => {
 });
 
 test('the shop says what gear would change, sells it, buys it back, and refuses what is too dear', async ({ page }) => {
-  const diag = await at(page, 'shop', { gold: 100, gear: { starter_club: 1 }, equipped: { weapon: 'starter_club' } });
+  const diag = await at(page, 'shop', { gold: 100, gear: { starter_club: 1, targeting_visor: 1 }, equipped: { weapon: 'starter_club', head: 'targeting_visor' } });
   const shop = panel(page, 'shop');
   await expect(shop.locator('[data-buy="rental_helm"]')).toContainText('Grit');
   await expect(shop.locator('[data-buy="rental_helm"] .up').first()).toBeVisible();

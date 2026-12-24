@@ -1,6 +1,7 @@
 // The shop: what a floor has for sale, and what things cost. Commands are safeRooms.js's.
 
 import { GEAR, ITEMS, SHOPS, liveRecord } from './content/index.js';
+import { FLOOR_GEAR } from './content/live/floorGear.js';
 
 /** On sale on the first floor too, so that a skill can be bought before any gear is. */
 const ALWAYS = Object.freeze(['video_localized_weather', 'video_phase_step']);
@@ -29,5 +30,8 @@ export function priceFor({ derived }, { price }) {
 export function shopStock(floorNumber) {
   const { items, gear } = SHOPS[floorNumber] ?? SHOPS[1];
   const sold = (table) => (id) => Number.isFinite(liveRecord(table, id)?.price);
-  return { items: [...new Set([...items, ...ALWAYS])].filter(sold(ITEMS)), gear: gear.filter(sold(GEAR)) };
+  return {
+    items: [...new Set([...items, ...ALWAYS])].filter(sold(ITEMS)),
+    gear: [...gear, ...(FLOOR_GEAR[floorNumber]?.shop ?? [])].filter(sold(GEAR)),
+  };
 }

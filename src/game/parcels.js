@@ -9,7 +9,7 @@ import { GEAR, ITEMS, PARCELS, hasId, liveRecord } from './content/index.js';
 import { PARCEL_GEAR } from './content/live/parcelGear.js';
 import { shelfOf } from './sponsorShelf.js';
 import { addItem } from './pack.js';
-import { addGear } from './sheet.js';
+import { addGear, wearNew } from './sheet.js';
 
 export const MAX_PARCELS = 30;
 export const PARCEL_TIERS = Object.freeze(Object.keys(PARCELS));
@@ -87,7 +87,10 @@ export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, e
 /** The sheet with one entry added, and the entry with what to say of it. */
 function unpack(sheet, entry) {
   if (entry.kind === 'gold') return { sheet: { ...sheet, gold: sheet.gold + entry.amount }, entry };
-  if (entry.kind === 'gear') return { sheet: addGear(sheet, entry.gearId), entry: { ...entry, rarity: GEAR[entry.gearId].rarity } };
+  if (entry.kind === 'gear') {
+    const { sheet: next, slot } = wearNew(addGear(sheet, entry.gearId), entry.gearId);
+    return { sheet: next, entry: { ...entry, rarity: GEAR[entry.gearId].rarity, worn: slot !== null } };
+  }
   const { sheet: next, to } = addItem(sheet, entry.itemId);
   return { sheet: next, entry: { ...entry, to } };
 }

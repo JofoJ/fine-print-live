@@ -50,6 +50,7 @@ export function createResultsCard({ parent, game, press, again }) {
       won ? el('p', { className: 'verdict' }, el('b', {}, 'Clause'), ` ${verdict(name, audience.subscribers)}`) : null,
       won ? el('p', { className: 'legal' }, 'Floor 4 is with Legal.') : null,
       next ? el('p', { className: 'next' }, 'Next: ', el('strong', {}, `Floor ${next.number}, ${next.name}`)) : null,
+      next && !sheet.cls ? el('p', { className: 'next' }, 'The Career Fair is at the foot of the stairs. ', el('strong', {}, 'Have a pen ready.')) : null,
       el('div', { className: 'actions' }, on, other)));
     root.hidden = false;
     on.focus({ preventScroll: true });
