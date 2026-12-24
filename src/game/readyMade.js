@@ -1,0 +1,87 @@
+// A contestant that starts part of the way in: a sheet with its choices made already, and
+// a start at a boss's door. The choices pass the checks a player's own would. The way to
+// the door is open and empty, and nobody is paid for it: no room there was won.
+
+import { ITEMS, hasId, liveRecord } from './content/index.js';
+import { MAX_CARRIED } from './pack.js';
+import { allocateStats, setLoadout, usesForLevel } from './sheet.js';
+
+/** Where a run may begin on its first floor. The keeper has the key to the boss's door. */
+export const STARTS = Object.freeze(['entrance', 'keeper', 'boss']);
+const OUTSIDE = 1.2; // How far from the door, in metres.
+
+const refuse = (what) => { throw new TypeError(`A ready-made sheet cannot have ${what}`); };
+const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
+
+/** What each field does to a sheet. They run in this order, whatever order they are given in. */
+const FIELDS = {
+  /** Stat points spent, by stat. */
+  points: (sheet, points) => allocateStats(sheet, points)?.sheet ?? refuse('those stat points'),
+  loadout: (sheet, slots) => setLoadout(sheet, slots) ?? refuse('those skills on its keys'),
+  /** The level every skill it knows has been used up to. */
+  trained: (sheet, level) => {
+    if (!Number.isInteger(level) || level < 1) refuse(`skills of level ${level}`);
+    const uses = Object.keys(sheet.skills).map((id) => [id, Math.max(sheet.skills[id], usesForLevel(level))]);
+    return { ...sheet, skills: Object.fromEntries(uses) };
+  },
+  /** What it carries, in place of what everybody starts with. */
+  items: (sheet, items) => {
+    for (const [id, count] of Object.entries(items)) {
+      if (!liveRecord(ITEMS, id) || !isCount(count) || count < 1 || count > MAX_CARRIED) refuse(`${count} of ${id}`);
+    }
+    return { ...sheet, items: { ...items } };
+  },
+  belt: (sheet, { restorative = null, gadget = null }) => {
+    const fits = (id, use) => id === null || (hasId(ITEMS, id) && ITEMS[id].use === use && hasId(sheet.items, id));
+    if (!fits(restorative, 'restorative') || !fits(gadget, 'gadget')) refuse('that on its belt');
+    return { ...sheet, belt: { restorative, gadget } };
+  },
+  gold: (sheet, gold) => (isCount(gold) ? { ...sheet, gold } : refuse(`${gold} gold`)),
+  subscribers: (sheet, subscribers) => (isCount(subscribers) ? { ...sheet, subscribers } : refuse(`${subscribers} subscribers`)),
+};
+
+/** The sheet with these fields' choices made on it. Throws at one no contestant could have. */
+export function readySheet(sheet, fields) {
+  for (const name of Object.keys(fields)) if (!Object.hasOwn(FIELDS, name)) refuse(name);
+  return Object.keys(FIELDS).filter((name) => fields[name] !== undefined)
+    .reduce((so, name) => FIELDS[name](so, fields[name]), sheet);
+}
+
+/** The rooms to walk through from one to another, both ends included, by the fewest doors. */
+function wayBetween({ rooms }, fromId, toId) {
+  const cameFrom = new Map([[fromId, null]]);
+  for (const id of cameFrom.keys()) {
+    for (const next of rooms[id].connections) if (!cameFrom.has(next)) cameFrom.set(next, id);
+  }
+  const way = [];
+  for (let id = toId; id !== null && id !== undefined; id = cameFrom.get(id)) way.unshift(id);
+  return way;
+}
+
+/**
+ * Open the way from the entrance to a boss's door, and return the { x, z, facing } just
+ * outside it. The floor has to be filled first. Rooms on the way are as good as cleared,
+ * with nothing paid; the boss's own door is shut, and opens to whoever has the key.
+ */
+export function openWayTo(startAt, { game, rooms, floor }) {
+  const { dungeon, interactables, enemies } = floor;
+  const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId;
+  const way = wayBetween(dungeon, dungeon.startRoomId, targetId);
+  for (const id of way.slice(0, -1)) {
+    const room = rooms.byId(id);
+    room.seen = true;
+    if (room.kind !== 'safe') {
+      room.state = 'cleared';
+      enemies.removeRoom(id);
+    }
+    interactables.openRoom(id);
+  }
+  game.hasKey = startAt === 'boss';
+  game.boss = enemies.getBossInfo();
+
+  const corridor = dungeon.corridors.find(({ rooms: ends }) => ends.includes(targetId) && ends.includes(way.at(-2)));
+  const door = interactables.doors.find(({ corridorId, roomId }) => corridorId === corridor.id && roomId === targetId);
+  const { cx, cz } = dungeon.rooms[targetId];
+  const inward = door.orientation === 'vertical' ? { x: Math.sign(cx - door.x), z: 0 } : { x: 0, z: Math.sign(cz - door.z) };
+  return { x: door.x - inward.x * OUTSIDE, z: door.z - inward.z * OUTSIDE, facing: Math.atan2(inward.x, inward.z) };
+}
