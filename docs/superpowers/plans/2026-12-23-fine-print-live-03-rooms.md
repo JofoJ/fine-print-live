@@ -16,6 +16,8 @@
 
 **Built in two parts.** On 2026-12-23 Jake chose to build **Tasks 1, 2, 3 and 6 first**, in that order, from `floor-1` at `b6725c1`, before stage 1 is merged: they need none of it. **Before Task 4**, the branch `contestants-and-content` must be merged into `floor-1` and `floor-1` merged into this one. If it is not, **stop and tell Jake**. That merge also makes `inLiveRoom` in `casting.js` return `rooms.countsAsLive(body)`, or true in a sandbox; stage 1's version reads `floor.roomsToClear`, which Task 3 removes.
 
+**Built so far:** Tasks 1, 2, 3 and 6, on 2026-12-23, with a review after each and one of the whole branch.
+
 **Not in this plan:** the office map and look, the office monsters, hazards as attack records, furniture, people and signs, knacks (stage 3); Parcels, Views, Gary, rated rooms, saving, the results card's new lines (stage 4); touch.
 
 ## Calls for Jake to check
@@ -117,11 +119,11 @@ Tasks 1, 2, 3 and 6 use none of it.
 - Test helper `floorSim(options = {})` = `createSim({ seed: 'rooms', ...options })`.
 
 - [x] **Step 1:** moved to "What this needs from stage 1", for after the merge.
-- [ ] **Step 2: Write the failing tests.** For 200 seeds: `validateDungeon` is ok; exactly two rooms have `kind: 'safe'`, the start room among them; the key and exit rooms are sealed; each safe plan has the four stations, no spawn, trap or chest slots, and a `wake` that is free for a radius of 0.42 and reachable on the nav grid from each door. In `sim.test.mjs`: no monster has a safe room's `roomId` or stands in a corridor; emptying a room and calling `populateRoom` twice gives equal lists of `{ kind, x, z }`; a sim run 5 s, then `restartFloor()`, has the same trap state 1 s later as a new sim 1 s after loading, and `body.facing === 0`.
-- [ ] **Step 3: Run** `node --test tests/unit/dungeon.test.mjs tests/unit/templates.test.mjs tests/unit/sim.test.mjs`. Expected: the new tests FAIL.
-- [ ] **Step 4: Implement.** `placeContestants` takes a facing and `loadFloor` passes 0. Draw each station as a plain labelled box for now, in the shell's existing `screenLabels`.
-- [ ] **Step 5: Run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS.
-- [ ] **Step 6: Commit**: `feat: a floor of six rooms, two of them safe`.
+- [x] **Step 2: Write the failing tests.** For 200 seeds: `validateDungeon` is ok; exactly two rooms have `kind: 'safe'`, the start room among them; the key and exit rooms are sealed; each safe plan has the four stations, no spawn, trap or chest slots, and a `wake` that is free for a radius of 0.42 and reachable on the nav grid from each door. In `sim.test.mjs`: no monster has a safe room's `roomId` or stands in a corridor; emptying a room and calling `populateRoom` twice gives equal lists of `{ kind, x, z }`; a sim run 5 s, then `restartFloor()`, has the same trap state 1 s later as a new sim 1 s after loading, and `body.facing === 0`.
+- [x] **Step 3: Run** `node --test tests/unit/dungeon.test.mjs tests/unit/templates.test.mjs tests/unit/sim.test.mjs`. Expected: the new tests FAIL.
+- [x] **Step 4: Implement.** `placeContestants` takes a facing and `loadFloor` passes 0. Draw each station as a plain labelled box for now, in the shell's existing `screenLabels`.
+- [x] **Step 5: Run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS.
+- [x] **Step 6: Commit**: `feat: a floor of six rooms, two of them safe`.
 
 ---
 
@@ -137,16 +139,16 @@ Tasks 1, 2, 3 and 6 use none of it.
 - `shapes.js` passes `as: 'effect'` in `stoppedAt` and in `travel`, so arcs, circles, chains, projectiles, dashes and blinks all obey it. Monster movement and knockback pass `as: 'monster'`; a contestant's walking, rolling and knockback pass `as: 'contestant'`.
 - The nav grid is built with `as` null, so a Curtain never blocks a path.
 
-- [ ] **Step 1: Write the failing tests.** In an open room with a box at z = 2 spanning x −3 to 3, `stops: ['effect', 'monster']`:
+- [x] **Step 1: Write the failing tests.** In an open room with a box at z = 2 spanning x −3 to 3, `stops: ['effect', 'monster']`:
   - `firstHit` across it is `null` with no `as`, and a number with `as: 'effect'`.
   - A contestant walking at it ends beyond it; rolling, the same. A monster told to chase through it stays on its side for 5 s.
   - From z = 0, each skill shape in `SKILLS` aimed at a dummy at z = 3 does no damage, and the same from z = 3 at a dummy at z = 0.
   - A `dash` and a `blink` toward it end short of z = 2.
   - A box without `stops` still stops all of these.
-- [ ] **Step 2: Run** `node --test tests/unit/collision.test.mjs tests/unit/sight.test.mjs`. Expected: FAIL.
-- [ ] **Step 3: Implement.** `normalizeCollider` keeps `stops` as a frozen copy, or `null`, so it is in the state's hash.
-- [ ] **Step 4: Run** `npm run test:unit`. Expected: PASS.
-- [ ] **Step 5: Commit**: `feat: a collider can stop effects and monsters and let a contestant by`.
+- [x] **Step 2: Run** `node --test tests/unit/collision.test.mjs tests/unit/sight.test.mjs`. Expected: FAIL.
+- [x] **Step 3: Implement.** `normalizeCollider` keeps `stops` as a frozen copy, or `null`, so it is in the state's hash.
+- [x] **Step 4: Run** `npm run test:unit`. Expected: PASS.
+- [x] **Step 5: Commit**: `feat: a collider can stop effects and monsters and let a contestant by`.
 
 ---
 
@@ -193,7 +195,7 @@ export class RoomSystem {
 - `onProvoked` waking at any distance goes; release replaces it. Detection by distance stays for the practice room only.
 - The stairs work only when their room is cleared.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
   - On load: safe rooms `'safe'`, the rest `'unseen'`; only the start room is `seen`.
   - Standing 0.5 m from a shut door for 2 s leaves it shut. `openDoorOf` gives `'hold'`. A press within reach of a door and a station uses only the nearer.
   - On hold for 10 s, no monster moves, attacks or changes state. Every skill shape cast from the doorway into the room leaves every monster at full Health with no status, and `combat.hurt(monster, …)` changes nothing.
@@ -202,10 +204,10 @@ export class RoomSystem {
   - A slime's halves keep the room live until both die. Clearing opens every door of the room and pays 25% MP once.
   - `isLive` is false in a cleared room and in the practice room; `countsAsLive` is true in the practice room.
   - Standing on the stairs of an uncleared exit room for 2 s does not end the floor.
-- [ ] **Step 2: Run** `node --test tests/unit/rooms.test.mjs`. Expected: FAIL, no `rooms.js`.
-- [ ] **Step 3: Implement.** Run `rooms.update` after `body.update` for crossing and after traps for clearing, as two methods if that reads better. Replace door-by-proximity in the bot with a press of Interact so the existing bot tests stay green.
-- [ ] **Step 4: Run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS; tests that relied on doors opening by themselves now press Interact.
-- [ ] **Step 5: Commit**: `feat: rooms are unseen, on hold, live and cleared`.
+- [x] **Step 2: Run** `node --test tests/unit/rooms.test.mjs`. Expected: FAIL, no `rooms.js`.
+- [x] **Step 3: Implement.** Run `rooms.update` after `body.update` for crossing and after traps for clearing, as two methods if that reads better. Replace door-by-proximity in the bot with a press of Interact so the existing bot tests stay green.
+- [x] **Step 4: Run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS; tests that relied on doors opening by themselves now press Interact.
+- [x] **Step 5: Commit**: `feat: rooms are unseen, on hold, live and cleared`.
 
 ---
 
@@ -231,6 +233,9 @@ export class RoomSystem {
 - A kill in a live room adds its XP, a gold roll in the record's range times the killer's `derived.goldMult`, rounded, and its item drops by chance. A summoned monster adds nothing. An item that is not live is left out.
 - At `roomCleared`: every contestant gets the XP through `awardXp`, coins and items fall where each monster died, and the key falls where its guardian did. Nothing on the floor expires any more.
 - A crate opens with Interact, only in a cleared room. On this floor it holds 9–14 gold, two items drawn evenly from the live belt items and one from the live placed items, from `loot.rng`. An early press emits `chestRefused { chestId }`.
+
+**Carried from the first four tasks:**
+- Before this task: merge, recheck every `as` that movers pass to `resolveCircle`, `firstHit` and `isFree` in the merged code, and look for uses of `onProvoked`, `roomsToClear` and doors that open by themselves. All three are gone.
 
 - [ ] **Step 1: Write the failing tests:**
   - Kill all but one monster: XP, gold and pickups are unchanged. Kill the last: a guest's XP equals the sum of the records' `xp` for monsters not summoned (a human's is that × 1.1, rounded), coins fallen add up to `room.pay`'s gold, each within its record's range, and `room.pay` is empty.
@@ -258,6 +263,10 @@ export class RoomSystem {
 - `restartFloor()` stays for the results card and starts the run again: the contestant's sheet as it was when the sim was made.
 
 **Rules for waking:** every contestant stands at the `wake` spot of their own `restRoomId` with full bars, no statuses, no cast, no cooldowns; carried gold is 0; `banked`, items, level, XP, points and the key are as they were. Each live room is `reset`: unseen, `seen: false`, doors shut, monsters replaced by `populateRoom`, `pay` emptied, `revived` emptied. Cleared rooms, rooms on hold, open crates and pickups lying about are left alone. Fields are cleared.
+
+**Carried from the first four tasks:**
+- Test that a reset room is dark again on the screen. The renderer reads `seen` each frame, so it should need no work there.
+- With two contestants, one dying inside a live room while the other is outside leaves it live and barred, with nobody able to get in. The reset must cover that.
 
 - [ ] **Step 1: Write the failing tests:**
   - Clear one room, enter the second, use one bagel's worth of `sheet.items`, set gold 30 and banked 50, die, wait 4 s: position is the wake spot, bars are full, gold 0, banked 50, the item still gone, `game.deaths === 1`. Room one is cleared; room two is unseen with the same monsters at the same posts, all held and at full Health.
@@ -292,12 +301,12 @@ export class RoomSystem {
 - Cot, bank window, shop counter and locker get simple shapes that read as what they are at the game's camera distance.
 - `clearFloorView()` disposes the geometries and materials the floor made.
 
-- [ ] **Step 1: Write the failing tests.** Unit: a wall whose neighbours are all one room's tiles carries that `roomId`, one touching a corridor carries `null`, and the cut-away raises no wall of an unseen room. Browser: on load `hiddenRooms` is every room but the start; after opening a door it no longer lists that room, and `world.drawnEnemies` goes from 0 to that room's count; ten restarts leave `renderer.geometries` within 5 of its value after the first.
-- [ ] **Step 2: Run** `node --test tests/unit/cutaway.test.mjs && npm run build && npx playwright test tests/e2e/rooms.spec.js`. Expected: FAIL.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS.
-- [ ] **Step 5: Look at it.** Screenshot a shut door, a room on hold through the Curtain from a door on each side, a live room and each station. Nothing of an unseen room shows; monsters are plain through the Curtain.
-- [ ] **Step 6: Commit**: `feat: unseen rooms are dark and the Curtain hangs in the door`.
+- [x] **Step 1: Write the failing tests.** Unit: a wall whose neighbours are all one room's tiles carries that `roomId`, one touching a corridor carries `null`, and the cut-away raises no wall of an unseen room. Browser: on load `hiddenRooms` is every room but the start; after opening a door it no longer lists that room, and `world.drawnEnemies` goes from 0 to that room's count; ten restarts leave `renderer.geometries` within 5 of its value after the first.
+- [x] **Step 2: Run** `node --test tests/unit/cutaway.test.mjs && npm run build && npx playwright test tests/e2e/rooms.spec.js`. Expected: FAIL.
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS.
+- [x] **Step 5: Look at it.** Screenshot a shut door, a room on hold through the Curtain from a door on each side, a live room and each station. Nothing of an unseen room shows; monsters are plain through the Curtain.
+- [x] **Step 6: Commit**: `feat: unseen rooms are dark and the Curtain hangs in the door`.
 
 ---
 
@@ -325,6 +334,11 @@ export class RoomSystem {
 | `reviveUsed` | "Resuscitation successful. Clause is as surprised as you are." |
 | `rested` | "You may sleep here. Clause will watch, as a service." |
 | `deposited` | "Funds received. The Show holds them in trust and in contempt." |
+
+**Carried from the first four tasks:**
+- The hint `E  OPEN` and the toasts `LOCKED. SOMEONE HERE HAS THE KEY.` and `BARRED UNTIL THIS ROOM IS CLEAR.` exist with provisional words. This task writes the final ones.
+- Measure the first door opening on a real GPU. On software GL it stalls up to about a second while shaders compile. If it shows, compile them at load.
+- The first four tests of `rooms.spec.js` take 12 to 14 s of a 30 s limit with the unit tests beside them. Put new browser tests in a file of their own.
 
 - [ ] **Step 1: Split `hud.js`; run** `npm run test:unit && npm run build && npm run test:e2e`. Expected: PASS unchanged. Commit.
 - [ ] **Step 2: Write the failing tests.** Unit: a room with a skeleton, two rats and a slime gives foes `Feral Swivel Chair ×2` (weak blunt, resists emotional), `Reply-All Swarm ×1` (weak blunt, resists sharp), `Unpaid Intern ×1` (weak emotional); a room with a blade lists it; every line in `CLAUSE_LINES` uses only characters in `PIXEL_FONT`. Browser: `visibleText` has no card on load, has `UNPAID INTERN` and `WEAK EMOTIONAL` at an open door, and loses them when the room goes live, when a `roomLive` line shows.
@@ -501,6 +515,9 @@ export class PlacedSystem {
 
 Times start when the room goes live and stop if it goes back on hold. A clear or a reset removes everything in the room, and unloading the floor removes everything; a removed chalk line frees its collider and cells.
 
+**Carried from the first four tasks:**
+- Draw calls reached 237 with every door open, against the 240 noted in `src/main.js`. Placed items will pass it: merge more, or decide on a new number.
+
 - [ ] **Step 1: Write the failing tests:**
   - One test per row, with the values above; for the rune also a contestant within 2 m is hurt and one at 2.5 m is not; for the puddle a fourth step does nothing and a Slowed contestant walks 60% as far in 1 s; for the banner Shielded lasts 6 s after stepping out.
   - On hold for 60 s, a rune beside a monster does nothing and a decoy's `timeLeft` is 20.
@@ -541,6 +558,10 @@ Times start when the room goes live and stop if it goes back on hold. A clear or
 Carried gold pays, banked gold does not. A bought item goes through `addItem`, so a fourth bagel goes to the locker. Watching a video uses it up and teaches the skill its `teaches` names. A sandbox may `spendPoints` anywhere, as stage 1's practice room does. Gear can be sold only when you own more of it than you wear. `equip` (Task 8) works at the cot like anywhere else that is not live.
 
 Rooms now pay XP and the shop has prices, so Human and Ratfolk come off the `pending` list in `races.js` and their cards lose the "not yet in effect" line. Bog Goblin keeps it until stage 3's monsters poison.
+
+**Carried from the first four tasks:**
+- A station is chosen by distance alone, so one can be pressed through a wall from the corridor (175 of 400 floors), and can take a press meant for a door (up to 16% of spots 1.75 to 2 m from one). Stations must need the same room, and a shut door in reach must win. Change the Task 3 test that fixes the nearer one.
+- A cot on a wall nearest the camera is mostly hidden. Jake decides: a taller cot, or cots on far walls only.
 
 - [ ] **Step 1: Write the failing tests:**
   - Prices: `buyPrice(10, 5) === 10`, `buyPrice(120, 8) === 117`, `buyPrice(14, 1) === 15`, `buyPrice(100, 60) === 70`; `sellPrice(10) === 4`, `sellPrice(32) === 12`.
