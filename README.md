@@ -59,6 +59,12 @@ Settle two things before deploying:
 1. **The wrong-password limit can be got round.** After 5 failed sign-ins in a minute from one address, the server refuses more from that address. It takes the address from the first entry of the `x-forwarded-for` header, which a client can write itself. Check what Render and Vercel put there, on a request through Vercel and on one sent straight to Render.
 2. **New accounts have no limit.** Anyone who can reach the server can make any number of them.
 
+## Playing with a friend
+
+Run the server, open its address and choose "Play with a friend". One player starts a game and sends the link or the 5-character code; the other opens it. Neither needs an account, and nothing from a game for two is saved to one.
+
+Both players must use the server's own address. A page opened from disk has no relay, and neither does a host that serves only the page.
+
 ## Controls
 
 You have control as soon as the floor starts. Adding `?ai=1` to the address lets a bot play instead. It is a test tool: your first key, click, tap or gamepad input takes over from the bot, and it resumes after 4 seconds with no input.

@@ -2,6 +2,7 @@
 // bar for each under the HUD's own. Reads state and changes none.
 
 import { ContestantRig } from './contestantRig.js';
+import { requireIsHidden } from './hidden.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from './pixelFont.js';
 
 const NAME_COLOR = '#8fd0ff';
@@ -9,7 +10,8 @@ const LABEL_HEIGHT = 2;
 const BAR_WIDTH = 60; // in the font's dots
 
 export class PartnerView {
-  constructor({ game, materials, scene }) {
+  constructor({ game, materials, scene, isHidden }) {
+    this.isHidden = requireIsHidden(isHidden, 'PartnerView');
     this.game = game;
     this.materials = materials;
     this.scene = scene;
@@ -30,6 +32,7 @@ export class PartnerView {
         this.rigs.set(id, view);
         this.scene.add(view.rig.group);
       }
+      view.rig.group.visible = !this.isHidden(body);
       if (view.seq === body.poseSeq) continue;
       view.seq = body.poseSeq;
       view.rig.group.position.set(body.x, 0, body.z);

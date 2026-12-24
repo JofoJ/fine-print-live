@@ -104,7 +104,7 @@ const lighting = new LightingRig({
 const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().sheet.race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
-const partnerView = new PartnerView({ game, materials, scene: pipeline.scene });
+const partnerView = new PartnerView({ game, materials, scene: pipeline.scene, isHidden });
 
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
 const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden });
