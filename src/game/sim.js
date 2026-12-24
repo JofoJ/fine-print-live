@@ -6,7 +6,7 @@ import { clearIntent, normalizeMove } from '../core/intent.js';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
-import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
+import { layoutFixtureRoom, layoutFloor, wakeSpot } from '../world/floorLayout.js';
 import { FLOORS } from '../world/floors/index.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
@@ -325,9 +325,11 @@ export function createSim({
     return spots.find((spot) => collision.isFree(spot.x, spot.z, radius)) ?? { x, z };
   }
 
-  function placeContestants({ x, z }, facing) {
+  /** Stand everyone up, each at the { x, z } that `spotOf` gives for them, or beside it. */
+  function placeContestants(spotOf, facing) {
     for (const [index, contestant] of game.contestants.entries()) {
       const { body, intent } = contestant;
+      const { x, z } = spotOf(contestant);
       cancelCast(contestant);
       body.dead = false;
       body.slowed = 0;
@@ -427,7 +429,8 @@ export function createSim({
     rooms.load({ dungeon, interactables, enemies });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
       : openWayTo(startAt, { game, rooms, floor });
-    placeContestants(start, start.facing ?? 0);
+    for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
+    placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
     });
@@ -490,9 +493,10 @@ export function createSim({
   }
 
   /**
-   * After a death: everyone stands up in the safe room the floor starts from. The rooms
-   * they were fighting in are as if never opened; cleared ones stay cleared, and what
-   * lies about stays there. Carried gold and unopened Parcels are gone, and nothing else.
+   * After a death: everyone stands up by the last cot they used on this floor, or the one
+   * it starts from. The rooms they were fighting in are as if never opened; cleared ones
+   * stay cleared, and what lies about stays there. Carried gold and unopened Parcels are
+   * gone, and nothing else.
    */
   function wake() {
     if (fixture) {
@@ -514,8 +518,11 @@ export function createSim({
       endFight(contestant.audience);
       changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, parcels: [] });
     }
-    placeContestants(floor.layout.start, 0);
-    events.emit('contestantsWoke', { roomId: floor.dungeon.startRoomId });
+    const roomOf = ({ cotRoomId }) => cotRoomId ?? floor.dungeon.startRoomId;
+    placeContestants((contestant) => wakeSpot(floor.layout.plans, roomOf(contestant)), 0);
+    events.emit('contestantsWoke', {
+      rooms: Object.fromEntries(game.contestants.map((contestant) => [contestant.id, roomOf(contestant)])),
+    });
   }
 
   // ---- Events that change state ----------------------------------------------
@@ -537,8 +544,8 @@ export function createSim({
     const level = contestant.derived.skillLevels[skillId];
     if (level > before) events.emit('skillLevelUp', { id, skillId, level });
   });
-  events.on('stationUsed', ({ id, station }) => {
-    useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
+  events.on('stationUsed', ({ id, station, roomId }) => {
+    useStation(ctx, game.contestants.find((contestant) => contestant.id === id), { station, roomId });
   });
   events.on('contestantLeft', () => {
     const count = game.contestants.length;

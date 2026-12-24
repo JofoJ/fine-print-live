@@ -70,6 +70,11 @@ function isTallWall(wall, floorMap) {
   return (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
 }
 
+/** The { x, z } where one wakes by the cot of a safe room. */
+export function wakeSpot(plans, roomId) {
+  return { ...plans.get(roomId).stations.find(({ kind }) => kind === 'cot').wake };
+}
+
 /** The rooms a wall tile touches, corners included; none if it touches a corridor. */
 function roomsRoundWall(wall, floorMap) {
   const ids = new Set();
@@ -130,15 +135,13 @@ export function layoutFloor(dungeon) {
     if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
   }
 
-  const { wake } = plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot');
-
   return {
     plans,
     colliders,
     walls,
     tallWalls,
     bounds: { ...dungeon.bounds },
-    start: { ...wake },
+    start: wakeSpot(plans, dungeon.startRoomId),
   };
 }
 
