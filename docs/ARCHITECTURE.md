@@ -10,11 +10,16 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/world` | Floor generation, room layout, collision, the navigation grid |
 | `src/game` | The rules. `sim.js` assembles them, `game.js` holds the clock and run state, and each system has its own file |
 | `src/input` | Keyboard, pointer and gamepad, written to the local contestant's Intent |
-| `src/render`, `src/audio` | Drawing, HUD and sound |
+| `src/render`, `src/audio` | Drawing, HUD and sound. `contestantRig.js` is the contestant's model and its poses; `contestantParts.js` has the pieces it is built from, out of a look and a race |
+| `src/boot.js` | The page's entry. It runs the screens, then loads `main.js`. With `?guest=1` or `?fixture=test-room` it skips the screens |
+| `src/shell` | The screens before the floor (Sign in, Contestants on File, New Contestant), their client for `/api`, and `modelPreview.js`, which draws the same model on them with a small renderer of its own |
+| `server` | A Node program: accounts, sign-ins and contestants at `/api`, kept in one SQLite file, and the built page at `/` |
 | `src/test` | `window.__game`, the handle the browser tests use |
-| `src/main.js` | The shell: creates a sim, feeds it input, draws it, and registers the test actions |
+| `src/main.js` | The floor's shell: creates a sim, feeds it input, draws it, and registers the test actions. It starts as it loads, so nothing loads it before a contestant is picked |
 
-The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies.
+The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look }`, checked before use; a null race is a guest's, and with no contestant at all nothing changes.
+
+`src/game/races.js`, `looks.js` and `validation.js` are used by the screens and the server as well as by the rules, so all of them refuse the same names, races and looks in the same words. The server imports them from `src/game`.
 
 What belongs to one floor (navigation grid, monsters, traps, doors, chests, rooms still to clear, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor.
 
@@ -97,9 +102,15 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 
 `src/game/stats.js` turns the five stats and the level into the maximums of Health, MP and Stamina and the price of a dodge. The body holds `stats`, `level` and the bars; `contestant.stats` is the same object as `body.stats`. After changing either, call `body.refreshBars()`. `body.tuning` is how the body moves, which is not a stat.
 
+A race, from `races.js`, changes the starting stats and has a perk. The perk can add to the body's `resist`, `weak` and `immune`, and take something off the price of a dodge (`body.dodgeDiscount`, taken off after the price's floor of 4). A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it.
+
+A new contestant knows the two starting skills and every skill in `LEARNED` whose stat it already meets, each in the next free slot: `startingSkills` in `contestants.js`. Nothing teaches a skill after that yet. `xpMult` and `priceMult` are on the perk, and no rule reads them until there is XP and a shop.
+
 ## State and its hash
 
 Each system has a `snapshot()` that returns its state as plain data. `snapshotSim(sim)` in `src/game/stateHash.js` joins them and adds what no system owns: time on the stairs, the rooms still to clear, the cells each chest frees, the colliders and the navigation grid. `hashSim(sim)` reduces that to 8 hex characters.
+
+A contestant's `name`, `race` and `look` are plain data on its entry in `game.contestants`, so they are in the snapshot and the hash.
 
 A snapshot takes every field of its object except the ones it names, so a new field is included without further work. Two kinds need handling in `snapshot()`: name a reference to another system so it is left out, and turn a Map or Set into an array. `determinism.test.mjs` fails on a function, a Map or a Set, but a stray reference can be copied without a failure.
 
@@ -111,8 +122,10 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 
 | Rule | Guarded by | Not guarded |
 |---|---|---|
-| 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state |
+| 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import, in `races.js`, `looks.js` and `validation.js` as in every rule file. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state. A bare `fetch` or `localStorage` in a rule would pass |
 | 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor, through all fourteen skills, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor, with a picked contestant of a race, through all fourteen skills, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |
+
+The page and the server agree on what a contestant may be only because both call the checks in `validation.js`. No test compares the two.

@@ -135,9 +135,13 @@ thing.
 | Rated room, rank | An optional boss room. Ranks 1 to 5: Nuisance, Hazard, Liability, Gross Negligence, Force Majeure |
 | Major quest | A quest the show issues about a whole floor: Substantial Performance, Entire Agreement, Viewer's Choice, Without Limitation |
 | Career Fair | Where a contestant signs for a class on Floor 3 |
+| Contestants on File | The screen that lists an account's contestants |
+| New Contestant | The screen where a contestant is made |
+| Sign here | The button that starts the floor with the picked contestant |
 
 The rank names and the major quest names are Claude's proposals. They are in
-use and Jake has not objected, but he has not ruled on them either.
+use and Jake has not objected, but he has not ruled on them either. Contestants
+on File, New Contestant and "Sign here" are Claude's proposals too.
 
 ## Each class's school
 
@@ -288,6 +292,9 @@ where the detail lives.
   existing names and "Leave". Each thing Clause has said is marked with a
   section sign in his record, as the handbook numbers its sections. Jake
   asked for the panels; the section mark is Claude's. Side panels design.
+- 2026-12-23. Fine Print: Live's screens before the floor are Contestants on
+  File and New Contestant, and "Sign here" starts the floor. Claude's
+  proposals. Accounts and contestants design.
 
 ## Sources
 
