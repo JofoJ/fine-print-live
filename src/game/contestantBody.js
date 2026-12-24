@@ -37,6 +37,9 @@ export const POTION = Object.freeze({
   maxPotions: 3,
 });
 
+/** Each bar and its maximum. */
+const BARS = Object.freeze([['hp', 'maxHp'], ['mp', 'maxMp'], ['stamina', 'maxStamina']]);
+
 function approachAngle(current, target, response, dt) {
   const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
   return current + difference * (1 - Math.exp(-response * dt));
@@ -168,21 +171,35 @@ export class ContestantBody {
   }
 
   /**
-   * What the contestant's sheet gives the body, and the only way these change. A
-   * bar moves as far as its maximum does, so gear put on and taken off heals
-   * nothing; `fill` fills all three. A swing under way keeps its own record.
+   * Move a maximum, and its bar as far. A living body's Health stops at 1 and any
+   * other bar at 0; what that cuts off is `owed`, and comes out of the bar's next
+   * rise. A bar that stands at its maximum as the change comes owes nothing.
+   */
+  #moveMaximum(bar, max, next) {
+    const change = next - this[max];
+    if (change === 0) return;
+    if (this[bar] >= this[max]) this.owed[bar] = 0;
+    const paid = Math.max(0, Math.min(this.owed[bar], change));
+    const value = this[bar] + change - paid;
+    const floor = bar === 'hp' ? 1 : 0;
+    this.owed[bar] += Math.max(0, floor - value) - paid;
+    this[bar] = Math.max(floor, value);
+    this[max] = next;
+  }
+
+  /**
+   * What the contestant's sheet gives the body, and the only way these change.
+   * The bars move with their maximums; `fill` fills all three. A swing under way
+   * keeps its own record.
    */
   applyDerived(derived, level, { fill = false } = {}) {
-    const moved = [['hp', 'maxHp'], ['mp', 'maxMp'], ['stamina', 'maxStamina']].map(([bar, max]) => {
-      const value = this[bar] + derived[max] - this[max];
-      this[max] = derived[max];
-      return [bar, Math.max(0, value)];
-    });
-    Object.assign(this, Object.fromEntries(moved));
+    for (const [bar, max] of BARS) this.#moveMaximum(bar, max, derived[max]);
     this.refreshBars({ fill });
-    // A change of maximum neither kills nor raises the dead.
-    if (this.dead) this.hp = 0;
-    else this.hp = Math.max(1, this.hp);
+    // A change of maximum does not raise the dead, and they owe nothing.
+    if (this.dead) {
+      this.hp = 0;
+      this.owed = { hp: 0, mp: 0, stamina: 0 };
+    }
 
     this.level = level;
     this.stats = { ...derived.stats };
@@ -194,8 +211,9 @@ export class ContestantBody {
     this.swings = swingsFor(derived.attack);
   }
 
-  /** Fill the three bars, or only hold them to their maximums. */
+  /** Fill the three bars, and owe nothing on them, or only hold them to their maximums. */
   refreshBars({ fill = false } = {}) {
+    if (fill) this.owed = { hp: 0, mp: 0, stamina: 0 };
     this.hp = fill ? this.maxHp : Math.min(this.hp, this.maxHp);
     this.mp = fill ? this.maxMp : Math.min(this.mp, this.maxMp);
     this.stamina = fill ? this.maxStamina : Math.min(this.stamina, this.maxStamina);

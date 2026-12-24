@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { awardXp } from '../../src/game/contestants.js';
+import { awardXp, changeSheet } from '../../src/game/contestants.js';
+import { equip } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { swingsFor } from '../../src/game/swings.js';
@@ -255,6 +256,113 @@ test('taking gear off leaves a living body 1 Health at least', () => {
   assert.equal(body.hp, 1);
 });
 
+/** A practice room wearing these trinkets or robe, and a way to take one off and put it back. */
+function wearing(...gear) {
+  const scene = setup({ gear });
+  const slotOf = (gearId) => Object.entries(scene.me.sheet.equipped).find(([, id]) => id === gearId)?.[0];
+  const slots = Object.fromEntries(gear.map((id) => [id, slotOf(id)]));
+  const off = (slot) => scene.command({ type: 'equip', slot, gearId: null });
+  const on = (slot, gearId) => scene.command({ type: 'equip', slot, gearId });
+  return { ...scene, slot: slots[gear[0]], off, on };
+}
+
+/** Each bar with a piece that raises it, and what a sandbox gives it back in the step of a command. */
+const SWAPS = [
+  { bar: 'hp', gearId: 'support_rock', floor: 1, perStep: 0 },
+  { bar: 'mp', gearId: 'starweave_robe', floor: 0, perStep: 6 / 60 },
+  { bar: 'stamina', gearId: 'spare_lung', floor: 0, perStep: 0 },
+];
+
+const near = (actual, expected, label) => assert.ok(Math.abs(actual - expected) < 1e-9, `${label}: ${actual}, not ${expected}`);
+
+test('taking gear off and putting it back gives a bar nothing, however often', () => {
+  for (const { bar, gearId, floor, perStep } of SWAPS) {
+    for (const above of [0, 3]) {
+      const { body, slot, off, on } = wearing(gearId);
+      body[bar] = floor + above;
+      body.staminaIdle = 0; // no Stamina comes back for a while
+      for (let swap = 1; swap <= 10; swap += 1) {
+        off(slot);
+        on(slot, gearId);
+        near(body[bar], floor + above + perStep * 2 * swap, `${bar} from ${floor + above}, swap ${swap}`);
+      }
+    }
+  }
+});
+
+test('what the floor cuts off comes out of the next rise', () => {
+  const { body, slot, off, on, bars } = wearing('support_rock');
+  body.hp = 10;
+  off(slot);
+  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [1, 70, 7]);
+  on(slot, 'support_rock');
+  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [10, 86, 0]);
+});
+
+test('Stamina got back while the gear is off is kept, and no more', () => {
+  const { sim, body, slot, off, on } = wearing('spare_lung');
+  body.stamina = 0;
+  off(slot);
+  stepFor(sim, 1);
+  const got = body.stamina;
+  assert.ok(got > 1 && got < 12, `${got}`);
+  on(slot, 'spare_lung');
+  near(body.stamina, got + 14 / 60, 'what was got back, and one more step of it');
+});
+
+test('a bar cut off twice before it rises owes both', () => {
+  const { body, off, on, bars } = wearing('support_rock', 'support_rock');
+  body.hp = 5;
+  off('trinket1');
+  off('trinket2');
+  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [1, 70, 28]);
+  on('trinket1', 'support_rock');
+  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [1, 86, 12]);
+  on('trinket2', 'support_rock');
+  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [5, 102, 0]);
+});
+
+test('a fill clears what a bar owes', () => {
+  const { me, body, slot, off, on } = wearing('support_rock');
+  body.hp = 1;
+  off(slot);
+  assert.equal(body.owed.hp, 16);
+  awardXp(body.ctx, me, 100); // two levels, which fill the bars
+  assert.deepEqual(body.owed, { hp: 0, mp: 0, stamina: 0 });
+  body.hp = 5;
+  on(slot, 'support_rock');
+  assert.equal(body.hp, 5 + 16);
+});
+
+test('a bar back at its maximum owes nothing', () => {
+  const { sim, body, slot, off, on, bars } = wearing('support_rock');
+  body.hp = 10;
+  off(slot);
+  sim.combat.heal(body, 100);
+  on(slot, 'support_rock');
+  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [86, 86, 0]);
+});
+
+test('the dead owe nothing and stay at 0 Health', () => {
+  const { sim, me, body, slot } = wearing('support_rock');
+  sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
+  const rock = me.sheet;
+  changeSheet(body.ctx, me, equip(me.sheet, slot, null));
+  assert.deepEqual([body.hp, body.owed], [0, { hp: 0, mp: 0, stamina: 0 }]);
+  changeSheet(body.ctx, me, rock);
+  assert.deepEqual([body.hp, body.maxHp, body.owed.hp], [0, 86, 0]);
+});
+
+test('what a bar owes is part of the state', () => {
+  const { sim, body, slot, off } = wearing('support_rock');
+  body.hp = 1;
+  off(slot);
+  assert.equal(snapshotSim(sim).game.contestants[0].body.owed.hp, 16);
+  const hash = hashSim(sim);
+  body.owed.hp = 0;
+  assert.notEqual(hashSim(sim), hash);
+});
+
 test('a skill that gear gives goes with the gear, cast or cooling', () => {
   for (const wait of ['windup', 'cooling']) {
     const { sim, me, body, seen, command } = setup({ gear: ['tide_staff'] });
@@ -334,6 +442,8 @@ test('a command that is not allowed changes nothing and is refused', () => {
     { type: 'setLoadout', slots: [['stapler'], null, null, null] },
     { type: 'setLoadout', slots: ['__proto__', null, null, null] },
     { type: 'setLoadout', slots: ['attack', null, null, null] },
+    // Plain JSON that cannot be read as a string.
+    { type: 'setLoadout', slots: [{ toString: 1, valueOf: 1 }, null, null, null] },
   ];
   const { me, seen, command } = setup({ level: 3, gear: ['support_rock'] });
   const before = structuredClone(me.sheet);
@@ -343,6 +453,15 @@ test('a command that is not allowed changes nothing and is refused', () => {
     assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: value.type }], JSON.stringify(value));
     assert.deepEqual(me.sheet, before, JSON.stringify(value));
   }
+});
+
+test('a slot that cannot be read as a string is refused once, and the game goes on', () => {
+  const { sim, me, seen, command } = setup();
+  command(JSON.parse('{"type":"setLoadout","slots":[{"toString":1,"valueOf":1},null,null,null]}'));
+  const { tick } = sim.game;
+  sim.game.step();
+  assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: 'setLoadout' }]);
+  assert.deepEqual([sim.game.tick, me.intent.command], [tick + 1, null]);
 });
 
 test('outside a sandbox no points are spent and no gear changed', () => {
