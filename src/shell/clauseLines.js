@@ -13,6 +13,31 @@ export const CLAUSE_LINES = Object.freeze({
     'Hostilities commence now. Initial here, here, and over there.',
     'Contestants are reminded that this encounter is billed as a learning opportunity.',
   ],
+  riderLive: [
+    'One party in this room has a Rider attached: {monster}. The terms are over its head.',
+    'Please note the Rider, {monster}. It was added after you signed. It pays accordingly.',
+    'A Rider applies in here: {monster}. Clause recommends reading it before it reads you.',
+  ],
+  segmentOffered: [
+    'A segment has opened in this room. Taking part is voluntary. The sign says what else it is.',
+    'We have some airtime to fill, {name}. The sign is lit. Nobody is making you.',
+    'Bonus content is available at the sign. The bonus is defined in the small print.',
+  ],
+  segmentStarted: [
+    'Thank you for volunteering. Clause has it in writing.',
+    'Participation confirmed. The clock is ours, and the consequences are yours.',
+    'We are rolling. Do try to look as if you read it.',
+  ],
+  segmentWon: [
+    'Paid in full. The audience would like its money back and will not get it.',
+    'A win for {name}. Clause is reviewing the footage for irregularities.',
+    'That went well, which was not budgeted for.',
+  ],
+  segmentLost: [
+    'And we are out of time. The sign did mention time.',
+    'No award on this occasion. Your enthusiasm has been noted and filed.',
+    'We cut away before the end, {name}. It was kinder.',
+  ],
   bossLive: [
     '{monster} will see you now, {name}. The exits have been informed.',
     'The audience asked for {monster}. {name} was included at no extra charge.',

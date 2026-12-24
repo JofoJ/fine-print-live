@@ -28,6 +28,7 @@ import { LIVE_ITEMS } from './live/items.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
 import { RACE_LIVE } from './live/races.js';
+import { FORMATS, ODD_KEYS } from './live/formats.js';
 import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
 import { TEXT } from './live/text.js';
 
@@ -39,7 +40,7 @@ export const LIVE_PERK_KINDS = deepFreeze([
   'dotSpread', 'statusTurns', 'perStatus', 'swing', 'opener', 'execute', 'loadout', 'generalMult', 'mpRegen', 'itemSave',
   'partyLeech', 'freeCast', 'momentum', 'echo', 'cheatDeath', 'lowHpDealt', 'onDodge',
   'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
-  'triggers', 'leaves',
+  'triggers', 'leaves', ...ODD_KEYS,
   'firstHit', 'healTaken', 'staminaMult', 'doubleTap', 'startStatus', 'killStatus', 'roomStand', 'thornSlow', 'regen',
   'walkMult', 'wearsHide', 'bareTaken', 'dodgeHaunt',
 ]);
@@ -183,7 +184,7 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
 
 export const SKILLS = table(copiedSkills, TEXT.skills, joinSkill);
 
-export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => {
+export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...FORMATS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => {
   // Live's half drops what it does not want of the copied perk by giving it as undefined.
   const kept = Object.fromEntries(Object.entries(perk).filter(([, value]) => value !== undefined));
   return { ...kept, live: Object.keys(kept).every((key) => PERK_WORDS.includes(key) || LIVE_PERK_KINDS.includes(key)) };

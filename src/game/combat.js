@@ -37,6 +37,8 @@ export class CombatSystem {
      * (contestant, { dot }) => the share of maximum Health to stand at, or 0.
      */
     this.lastStands = [];
+    /** Asked of every hit, but not of a status's: (source, target) => what it is worth, 1 for as it is. */
+    this.terms = [];
     this.nextTargetId = 1;
     this.time = 0;
     this.lastHit = null;
@@ -320,6 +322,7 @@ export class CombatSystem {
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
       const strike = strikeOf(this, source, target, { crit });
       scaled *= strike.factor;
+      for (const term of this.terms) scaled *= term(source, target);
       result.crit = strike.crit;
     }
     const worth = Math.max(1, Math.round(scaled + EPSILON));
@@ -493,7 +496,7 @@ export class CombatSystem {
    * snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, targets, lastStands, rng, ...state } = this;
+    const { events, game, collision, targets, lastStands, terms, rng, ...state } = this;
     return structuredClone({
       ...state,
       rng: rng?.snapshot() ?? null,

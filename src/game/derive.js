@@ -5,6 +5,7 @@
 import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
+import { ODD_KEYS } from './content/live/formats.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -45,6 +46,9 @@ function countedStats(sheet, gear) {
     return [name, Math.max(1, total)];
   }));
 }
+
+/** The skill of a One-Trick Contract: key 1 of the first bar, whichever bar is at hand. */
+export const trickOf = ({ bar, loadout, spare }) => (bar === 0 ? loadout : spare)[0];
 
 /** Race and class counted, gear not. */
 export function ownStats(sheet) {
@@ -129,6 +133,15 @@ export function derive(sheet) {
     return [id, ((19 + level) / 20) * (foreign ? product('generalMult') : 1)];
   }));
 
+  // What oddPerks.js acts on: the first perk with a key gives it.
+  const odd = {};
+  for (const key of ODD_KEYS) {
+    const from = records.find((perk) => perk[key]);
+    if (from) odd[key] = from[key];
+  }
+  const trick = trickOf(sheet);
+  if (odd.solo && potency[trick]) potency[trick] *= odd.solo.potency;
+
   return {
     stats,
     maxHp: Math.round((maxHealth(stats, sheet.level) + worn('hp')) * product('hpMult')),
@@ -144,6 +157,7 @@ export function derive(sheet) {
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
     itemSave: Math.min(MOST.itemSave, added('itemSave')),
+    odd,
     triggers: listed('triggers'), // what gearPowers.js sets off
     // What perkRules.js, the body and the show act on.
     startGauge: added('startGauge'),

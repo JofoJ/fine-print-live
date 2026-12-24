@@ -73,6 +73,7 @@ test('everything a guest has', () => {
     staminaMult: 1,
     parcelItems: 0,
     steady: false,
+    odd: {},
     triggers: [],
     previewRooms: false,
     rollMult: 1,

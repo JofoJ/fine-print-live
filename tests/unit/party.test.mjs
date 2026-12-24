@@ -73,6 +73,21 @@ test('one who leaves in the middle of a fight leaves nothing broken behind', () 
   assert.equal(game.contestants.length, 1);
 });
 
+for (const [name, left] of [['still falling', 0.5], ['on the floor', -5]]) {
+  test(`one who leaves with a live drop ${name} takes it with them, and the other plays on`, () => {
+    const sim = createSim({ seed: 'leaver', fixture: true, contestants: [null, null] });
+    const { game, sponsors } = sim;
+    const entry = { kind: 'item', itemId: 'healing_potion', count: 1 };
+    const dropFor = (contestantId) => ({ id: `drop_${contestantId}`, contestantId, sponsorId: 'grubb', entry, x: 50, z: 50, left });
+    sponsors.drops.push(dropFor('c1'), dropFor('c2'));
+    sponsors.lent.c2 = { slot: 'restorative', was: null, itemId: 'healing_potion' };
+    game.removeContestant('c2');
+    step(sim, 10);
+    assert.deepEqual(sponsors.drops.map(({ id }) => id), ['drop_c1'], 'only the drop of the one who stays');
+    assert.deepEqual(sponsors.lent, {});
+  });
+}
+
 test('one who is down when the other takes the stairs comes along, on their feet', () => {
   const sim = simFor(2);
   const { game, floor, rooms, combat } = sim;

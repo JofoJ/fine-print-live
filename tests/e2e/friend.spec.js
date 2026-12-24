@@ -152,3 +152,40 @@ test('two prepare, take the stairs together and are in one game on Floor 2', asy
     for (const [a, b] of await sharedHashes(pages, arrived)) expect(a).toBe(b);
   });
 });
+
+test('a segment starts when both have agreed, and each sees who it waits for', async ({ browser }) => {
+  await withTwo(browser, async ({ ana, ben }) => {
+    const pages = [ana, ben];
+    await bothReady(pages);
+    const onBoth = async (change) => {
+      const tick = Math.max(...(await Promise.all(pages.map(duoOf))).map((duo) => duo.tick)) + 90;
+      await Promise.all(pages.map((page) => page.evaluate((timed) => window.__game.act('testAtTick', timed), { tick, ...change })));
+    };
+    const room = await ana.evaluate(() => window.__game.telemetry().world.dungeon.rooms.filter(({ role }) => role === 'combat')[1]);
+    const signAt = (page) => page.evaluate(() => window.__game.telemetry().interactables.sign);
+    await onBoth({ segment: { roomId: room.id, id: 'wager' }, sheets: { c1: { gold: 50 }, c2: { gold: 50 } } });
+    await expect.poll(() => signAt(ana)).not.toBeNull();
+    const { x, z } = await signAt(ana);
+    await onBoth({ places: { c1: { x: x + 1, z } } });
+    await expect(ui(ana, 'segment-offer')).toContainText('It starts when you and Ben agree.');
+
+    await ana.bringToFront();
+    await ana.keyboard.press('KeyE');
+    await expect(ui(ana, 'segment-offer')).toContainText('You are in. Waiting for Ben.');
+    await expect(ui(ben, 'notice')).toContainText('Ana is in. Are you?');
+    await saveScreenshot(ana, 'segment-waiting.png');
+    await saveScreenshot(ben, 'segment-notice.png');
+    const golds = (page) => page.evaluate(() => window.__game.state().contestants.map(({ gold }) => gold));
+    expect(await golds(ana)).toEqual([50, 50]);
+
+    await onBoth({ places: { c2: { x: x - 1, z } } });
+    await expect(ui(ben, 'segment-offer')).toContainText('Ana is in. Waiting for you.');
+    await saveScreenshot(ben, 'segment-asked.png');
+    await ben.bringToFront();
+    await ben.keyboard.press('KeyE');
+    for (const page of pages) await expect(ui(page, 'segment')).toContainText('Double or Nothing');
+    for (const page of pages) expect(await golds(page)).toEqual([35, 35]);
+    const { tick } = await duoOf(ana);
+    for (const [a, b] of await sharedHashes(pages, tick)) expect(a).toBe(b);
+  });
+});

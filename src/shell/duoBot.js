@@ -1,6 +1,8 @@
 // For testing a game for two: the bot as a player at the keyboard (`?play=friend&ai=1`),
 // and changes that both pages make on the same tick, so that they stay one game.
 
+import { RNG } from '../core/rng.js';
+import { attachRider } from '../game/riders.js';
 import { AIController } from '../game/ai.js';
 import { applySheet } from '../game/contestants.js';
 
@@ -24,10 +26,12 @@ export function createDuoBot(sim, contestant) {
 }
 
 /**
- * `testAtTick({ tick, sheets, places, finish, cleared })`, to be called on both pages with a tick
+ * `testAtTick({ tick, sheets, places, finish, cleared, segment, crowd })`, to be called on both pages with a tick
  * neither has reached. `sheets` and `places` are by contestant id: parts of a sheet, and
  * { x, z }. `finish` kills whatever lives in a room being fought in, and
- * `cleared` lists rooms to have been cleared already.
+ * `cleared` lists rooms to have been cleared already. `segment` is { roomId, id }: that room is
+ * cleared too, with the sign of that one up. `crowd` is { spots, roomId, rider }: monsters that walk
+ * into it, the first with a rider.
  */
 export function installTestAtTick(sim) {
   const { game, combat, rooms } = sim;
@@ -38,9 +42,9 @@ export function installTestAtTick(sim) {
   });
   const ctx = { game, combat, rooms, events: game.events };
   sim.onBeforeStep(() => {
-    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [] } of due) {
+    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], segment = null, crowd = null } of due) {
       if (tick !== game.tick) continue;
-      for (const roomId of cleared) {
+      for (const roomId of [...cleared, ...(segment ? [segment.roomId] : [])]) {
         Object.assign(rooms.byId(roomId), { state: 'cleared', seen: true });
         sim.floor.enemies.removeRoom(roomId);
         sim.floor.interactables.openRoom(roomId);
@@ -49,6 +53,15 @@ export function installTestAtTick(sim) {
         const { id, body, sheet } = contestant;
         if (sheets[id]) applySheet(ctx, contestant, { ...sheet, ...sheets[id] });
         if (places[id]) body.setPosition(places[id].x, places[id].z, body.facing);
+      }
+      if (segment) {
+        rooms.byId(segment.roomId).entryDoorId = sim.floor.interactables.doors.find(({ roomId }) => roomId === segment.roomId).id;
+        sim.segments.open(segment.roomId, segment.id);
+      }
+      if (crowd) {
+        sim.floor.enemies.walkIn(crowd.roomId, crowd.spots, new RNG(tick));
+        const first = [...sim.floor.enemies.enemies.values()].find(({ alive, roomId }) => alive && roomId === crowd.roomId);
+        if (crowd.rider && first) attachRider(first, crowd.rider);
       }
       if (!finish) continue;
       for (const enemy of [...sim.floor.enemies.enemies.values()]) {

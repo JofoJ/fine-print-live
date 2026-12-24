@@ -68,3 +68,19 @@ test('it clears rooms with its skills, spends its points at a cot, and plays the
   assert.ok(first.did.skills >= 3 && first.did.points >= 1 && first.did.dodges >= 1, JSON.stringify(first.did));
   assert.deepEqual(play('person').hashes, first.hashes);
 });
+
+test('with company it agrees at a sign once, waits a while, and gives up; or will not have it', () => {
+  const sign = { segment: 'hold', roomId: 0, x: 0, z: 0, closedTo: [], agreed: [] };
+  const floor = { interactables: { sign, chests: [], stations: [] }, dungeon: { rooms: [], keyRoomId: 1, exitRoomId: 2 } };
+  const contestant = { body: { id: 'c1', x: 0, z: 0, hp: 1, maxHp: 1 }, sheet: { unspent: 0 } };
+  const goalAt = (person, time, alone = false) => person.nextGoal({ contestant, floor, cleared: [], pickups: {}, blocked: () => false, floorNumber: 1, runSeed: 'a', time, alone });
+  const willing = new PersonHabits(new RNG('a'), { ...PERSON, refuses: 0 });
+  assert.equal(goalAt(willing, 1).target.interact, true);
+  sign.agreed = ['c1'];
+  assert.equal(goalAt(willing, 2).target.interact, false, 'a second press would take it back');
+  assert.equal(goalAt(willing, 2 + PERSON.waits + 1), null);
+  sign.agreed = [];
+  const unwilling = new PersonHabits(new RNG('a'), { ...PERSON, refuses: 1 });
+  assert.equal(goalAt(unwilling, 1), null);
+  assert.equal(goalAt(unwilling, 1, true).target.interact, true, 'alone it always has a go');
+});

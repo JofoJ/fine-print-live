@@ -70,6 +70,7 @@ test('a floor loads with its safe rooms safe, the rest unseen, and only the star
       entryDoorId: null,
       barred: false,
       gathering: null,
+      encore: false,
       pay: { xp: 0, gold: [], items: [], key: null },
       revived: [],
     });

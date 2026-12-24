@@ -4,6 +4,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { RIDER_TUNING } from './content/live/riders.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
@@ -11,6 +12,7 @@ import { paceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
+import { installRiders, ridersOf, updateRider } from './riders.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -248,6 +250,9 @@ export class EnemySystem {
         this.dropTraits = installTraits({
           events, enemies: this.enemies, interrupt: interruptWindup, lastSkills: this.lastSkills, ctx,
         });
+        this.dropRiders = installRiders({
+          events, enemies: this.enemies, sendIn: (...args) => this.#sendIn(...args), ctx,
+        });
       }
     }
   }
@@ -257,6 +262,7 @@ export class EnemySystem {
       if (this.onBlocked) this.events.off('blocked', this.onBlocked);
       if (this.onKill) this.events.off('kill', this.onKill);
       this.dropTraits?.();
+      this.dropRiders?.();
     }
     this.clearEnemies();
     this.pendingSpawns.length = 0;
@@ -274,6 +280,7 @@ export class EnemySystem {
     size = null,
     damage = null,
     unpaid = false,
+    rider = null,
     rng = this.rng,
   } = {}) {
     const px = Number(x);
@@ -287,7 +294,8 @@ export class EnemySystem {
     const cfg = live ?? bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
-    const maxHp = Math.max(1, hasHp ? Number(hp) : Math.round(cfg.hp * healthFactor(this.contestants.length)));
+    const maxHp = Math.max(1, hasHp ? Number(hp)
+      : Math.round(Math.round(cfg.hp * (rider ? RIDER_TUNING.health : 1)) * healthFactor(this.contestants.length)));
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.
@@ -412,6 +420,9 @@ export class EnemySystem {
         watched: false,
         folded: Boolean(live.folds) && !unpaid,
         foldedFor: 0,
+        rider, // The id of the terms the show has attached to it, or null.
+        coverIn: 0,
+        taken: 0, // Gold it has off contestants.
       });
     }
 
@@ -441,8 +452,10 @@ export class EnemySystem {
     if (room?.kind !== 'sealed' || !slots?.length) return [];
     const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
     if (room.monsters) {
+      const riding = ridersOf(this.game.runSeed, this.game.floorNumber, this.dungeon.rooms).get(roomId);
       return room.monsters.map((kind, i) => {
-        const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });
+        const rider = riding?.post === i ? riding.rider : null;
+        const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rider, rng });
         const enemy = this.enemies.get(info.id);
         enemy.held = true;
         enemy.keyGuardian = room.role === 'key' && i === 0; // The first on its list has the key.
@@ -505,6 +518,14 @@ export class EnemySystem {
       if (enemy.roomId !== roomId || !enemy.held) continue;
       enemy.held = false;
       this.#notice(enemy);
+    }
+  }
+
+  /** Have monsters walk into a room that is live, each at its spot { kind, x, z } and awake. They are worth nothing. */
+  walkIn(roomId, spots, rng) {
+    for (const { kind, x, z } of spots) {
+      const { id } = this.spawnEnemy(kind, { x, z, roomId, attackCooldown: rng.float(0.8, 1.8), unpaid: true, rng });
+      this.#notice(this.enemies.get(id));
     }
   }
 
@@ -1502,6 +1523,7 @@ export class EnemySystem {
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
       if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;
       this.#brace(enemy);
+      if (enemy.rider && enemy.aggro) updateRider(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
       const stunned = hasStatus(enemy, 'stunned');
@@ -1574,6 +1596,7 @@ export class EnemySystem {
       id: enemy.id,
       kind: enemy.kind,
       name: enemy.name ?? enemy.bossName ?? null,
+      rider: enemy.rider ?? null,
       statuses: Object.keys(enemy.statuses),
       x: enemy.x,
       z: enemy.z,
@@ -1624,7 +1647,7 @@ export class EnemySystem {
    */
   snapshot() {
     const {
-      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, dropTraits, rng, enemies, ctx, den, ...state
+      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, dropTraits, dropRiders, rng, enemies, ctx, den, ...state
     } = this;
     return structuredClone({
       ...state,

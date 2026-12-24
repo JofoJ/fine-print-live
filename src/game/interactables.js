@@ -5,7 +5,7 @@ import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
-const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5 });
+const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2 });
 /** How much further off than that a contestant may drift before a speaker stops. */
 const EARSHOT = 0.6;
 const DOOR_SECONDS = 0.35;
@@ -32,6 +32,7 @@ export class InteractableSystem {
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
     this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, takenBy }
+    this.sign = null; // where a segment is started: { id, kind, segment, roomId, x, z, closedTo, agreed } (segments.js)
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -208,6 +209,7 @@ export class InteractableSystem {
       ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
       ...this.offers.filter((offer) => !this.hasChosen(offer.roomId, body.id)),
+      ...(this.sign && !this.sign.closedTo.includes(body.id) ? [this.sign] : []),
     ];
     for (const thing of things) {
       const distance = Math.hypot(x - thing.x, z - thing.z);
@@ -327,13 +329,15 @@ export class InteractableSystem {
       if (thing?.lines) this.#listen(id, thing);
       if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
     }
+    // Two at once start it once: it is over for the second, or asked again.
+    for (const { id, thing } of targets) if (thing?.kind === 'sign-up') this.#emit('segmentChosen', { id, roomId: thing.roomId });
     for (const { id, thing } of targets) {
       if (thing?.kind !== 'offer') continue;
       thing.takenBy.push(id);
       this.#emit('offerTaken', { id, roomId: thing.roomId, gearId: thing.gearId });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'offer', 'sign-up'].includes(thing.kind)) this.#use(thing, { hasKey });
     }
     this.#dropLines(contestants);
 
@@ -385,6 +389,7 @@ export class InteractableSystem {
   getInfo() {
     return {
       fixture: this.fixture,
+      sign: this.sign && structuredClone(this.sign),
       doors: this.doors.map((door) => ({
         id: door.id,
         roomId: door.roomId,
