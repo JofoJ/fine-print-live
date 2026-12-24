@@ -111,7 +111,9 @@ test('state lists every contestant as plain data', () => {
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
     loadout: ['stapler', 'walk_it_off', null, null], cooldowns: {}, cast: null,
-    name: null, race: null, look: null, cls: null, xp: 0, unspent: 0, known: ['stapler', 'walk_it_off'],
+    name: null, race: null, look: null, cls: null, xp: 0, unspent: 0,
+    gold: 0, banked: 0, items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 }, locker: {},
+    belt: { restorative: 'stale_bagel', gadget: null }, gear: {}, equipped: {}, known: ['stapler', 'walk_it_off'],
     skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },
     audience: { viewers: 200, resting: 200, subscribers: 0, pending: 0, peak: 200 },
   });
@@ -284,21 +286,21 @@ test('a trap hurts every monster on it, through a guard', () => {
   assert.deepEqual(swings, [], 'a trap does not swing');
 });
 
-test('a potion goes to the contestant that picked it up, and gold is shared', () => {
+test('potions and gold go to the contestant that picked them up', () => {
   const { game, contestants } = makeRoom([{ x: -5, z: 0 }, { x: 5, z: 0 }]);
-  const pickups = new PickupSystem({ events: game.events, game });
+  const pickups = new PickupSystem({ events: game.events, ctx: { game, events: game.events } });
   pickups.spawnPotion(5, 0);
   pickups.spawnCoins(-5, 0, 2, { value: 1 });
   pickups.spawnCoins(5, 0, 3, { value: 1 });
   for (let i = 0; i < 120; i += 1) pickups.update(STEP, i / 60, contestants);
   assert.deepEqual(contestants.map(({ body }) => body.potions), [0, 1]);
-  assert.equal(game.gold, 5);
+  assert.deepEqual(contestants.map(({ sheet }) => sheet.gold), [2, 3]);
 });
 
 test('a contestant with full potions does not keep one from the next', () => {
   const { game, contestants } = makeRoom([{ x: 0.3, z: 0 }, { x: 1.5, z: 0 }]);
   contestants[0].body.potions = POTION.maxPotions;
-  const pickups = new PickupSystem({ events: game.events, game });
+  const pickups = new PickupSystem({ events: game.events, ctx: { game, events: game.events } });
   pickups.spawnPotion(0, 0);
   for (let i = 0; i < 120; i += 1) pickups.update(STEP, i / 60, contestants);
   assert.deepEqual(contestants.map(({ body }) => body.potions), [POTION.maxPotions, 1]);

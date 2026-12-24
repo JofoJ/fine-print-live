@@ -9,7 +9,6 @@
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { ECHO_SECONDS } from './classPerks.js';
-import { applyCommand } from './commands.js';
 import { changeSheet } from './contestants.js';
 import { canPay, pay } from './costs.js';
 import { hasten, rechargeOf } from './pace.js';
@@ -199,7 +198,6 @@ export function updateCasting(ctx, contestants, dt) {
   for (const contestant of contestants) {
     const { body, intent } = contestant;
     if (!body.alive) continue;
-    applyCommand(ctx, contestant);
     countDown(contestant.cooldowns, dt * rechargeOf(body));
     const wasCasting = contestant.cast !== null;
     const slot = intent.skillPressed.indexOf(true);

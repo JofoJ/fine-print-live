@@ -16,7 +16,14 @@ export const TEXT = {
     left_earbud: { name: 'Left Earbud, Noise-Proof' },
     laminated_clover: { name: 'Laminated Four-Leaf Clover' },
   },
-  items: videoNames,
+  items: {
+    ...videoNames,
+    stim_injector: { text: 'One poke, and everything you were waiting on arrives much sooner.' },
+    hourglass: { text: 'Your whole side waits less. The owner has not noticed yet.' },
+    canned_quagmire: { text: 'A swamp in a tin. One enemy wades, and takes its time about it.' },
+    gravity_marble: { text: 'Drags every enemy down and slows them there. Heavier than it has any right to be.' },
+    kettle_corn: { text: 'Everything you were waiting on arrives sooner. Sweet, salty, and still popping on the way down.' },
+  },
   achievements: {
     first_chest: { name: 'Finders, Keepers, Audited' },
   },

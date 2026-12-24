@@ -116,18 +116,23 @@ test('a press does one thing, to whatever is nearest', () => {
   const roomId = sim.floor.dungeon.safeRoomId;
   const [door] = doorsOf(sim, roomId);
   const inward = inwardOf(sim, door);
-  /** A door 1 m one way and a station the other, at this distance. */
-  const pressBeside = (gap) => {
-    body.setPosition(door.x - inward.x, door.z - inward.z);
-    interactables.stations = [{
-      kind: 'station', station: 'cot', roomId, x: body.x - inward.x * gap, z: body.z - inward.z * gap,
-    }];
+  const seen = record(sim, 'stationUsed', 'doorOpened');
+  /** This far into the safe room from its shut door, with a station nearer. */
+  const pressAt = (depth) => {
+    interactables.shutRoom(roomId);
+    body.setPosition(door.x + inward.x * depth, door.z + inward.z * depth);
+    interactables.stations = [{ kind: 'station', station: 'bank', roomId, x: body.x + inward.x * 0.3, z: body.z + inward.z * 0.3 }];
     press(sim, 'interactPressed');
     sim.game.step();
-    return door.state;
+    return seen.splice(0).map(({ type }) => type);
   };
-  assert.equal(pressBeside(0.8), 'closed', 'the station had the press');
-  assert.equal(pressBeside(1.2), 'opening', 'the door had it');
+  assert.deepEqual(pressAt(1.5), ['doorOpened'], 'a shut door in reach has the press');
+  assert.deepEqual(pressAt(2.4), ['stationUsed']);
+  body.setPosition(door.x - inward.x * 2.3, door.z - inward.z * 2.3);
+  Object.assign(interactables.stations[0], { x: body.x, z: body.z });
+  press(sim, 'interactPressed');
+  sim.game.step();
+  assert.deepEqual(seen, [], 'a station of a room the contestant is not in');
 
   const crateSim = quietSim();
   const [crate] = crateSim.floor.interactables.chests;
@@ -165,7 +170,7 @@ test('the door the hint is for is the one a press would act on', () => {
   assert.equal(interactables.doorInReach(body), null);
   body.dead = false;
 
-  // A crate or a station that is nearer has the press.
+  // A crate that is nearer has the press, and a station has not.
   const [crate] = interactables.chests;
   const crateWas = { x: crate.x, z: crate.z };
   Object.assign(crate, { x: body.x, z: body.z });
@@ -174,7 +179,7 @@ test('the door the hint is for is the one a press would act on', () => {
   const [station] = interactables.stations;
   const stationWas = { x: station.x, z: station.z };
   Object.assign(station, { x: body.x, z: body.z });
-  assert.equal(interactables.doorInReach(body), null, 'the station is nearer');
+  assert.equal(interactables.doorInReach(body), door, 'a door comes before a station');
   Object.assign(station, stationWas);
 
   const [locked] = doorsOf(sim, dungeon.exitRoomId);
@@ -684,13 +689,13 @@ test('on a floor, nothing wakes a monster by standing near it', () => {
   assert.deepEqual([monster.held, monster.aggro], [false, false]);
 });
 
-test('the loadout can still be changed in a live room', () => {
+test('the loadout cannot be changed in a live room', () => {
   const sim = quietSim();
   enterRoom(sim, sealedRoom(sim));
   const seen = record(sim, 'loadoutChanged', 'commandRejected');
   local(sim).intent.command = { type: 'setLoadout', slots: ['walk_it_off', 'stapler', null, null] };
   sim.game.step();
-  assert.deepEqual(seen.map(({ type }) => type), ['loadoutChanged']);
+  assert.deepEqual(seen.map(({ reason }) => reason), ['live']);
 });
 
 test('nobody is caught in a door as it shuts, whichever side it is on', () => {

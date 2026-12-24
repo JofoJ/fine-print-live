@@ -69,7 +69,8 @@ export function newSheet(raceId = null) {
 /** The sheet with one more skill, in the first empty slot if it is not slotted already. */
 function withSkill(sheet, skillId) {
   const loadout = [...sheet.loadout];
-  const empty = loadout.indexOf(null);
+  // One that only helps the downed is chosen, not given: alone, there is nobody for it.
+  const empty = SKILLS[skillId].hits === 'downed' ? -1 : loadout.indexOf(null);
   if (empty >= 0 && !loadout.includes(skillId)) loadout[empty] = skillId;
   return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, loadout };
 }

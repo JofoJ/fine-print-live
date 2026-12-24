@@ -26,6 +26,7 @@ import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
 import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
+import { LIVE_ITEMS } from './live/items.js';
 import { TEXT } from './live/text.js';
 
 /** The perk effects Live has rules for. A perk with any other is not live. */
@@ -193,7 +194,25 @@ export const GEAR = table({ ...copiedGear, ...LIVE_GEAR }, TEXT.gear, joinGear);
 
 export const DEPTS = table(copiedDepts, TEXT.depts);
 export const KNACKS = table(copiedKnacks, TEXT.knacks);
-export const ITEMS = table(copiedItems, TEXT.items);
+
+/**
+ * An item with its entry in live/items.js, or marked as not live. One for the belt becomes
+ * a record that is cast like a skill's.
+ */
+function joinItem(record) {
+  const entry = Object.hasOwn(LIVE_ITEMS, record.id) ? LIVE_ITEMS[record.id] : null;
+  if (!entry) return { ...record, live: false };
+  if (!entry.times) return { ...record, live: true, use: entry.use };
+  const {
+    use, times: [windup, active, recovery], shape, hits, rooted = false, fragile = false, hitPause = 0, shake = 0,
+  } = entry;
+  return {
+    ...record, live: true, use, pays: 'mp', windup, active, recovery, shape, hits, rooted, fragile, heavy: false,
+    hitPause, shake, aoe: record.target === 'all_enemies', effects: convertEffects(record.effects),
+  };
+}
+
+export const ITEMS = table(copiedItems, TEXT.items, joinItem);
 export const MONSTERS = table(copiedMonsters, TEXT.monsters);
 export const ENCOUNTERS = table(copiedEncounters, TEXT.encounters);
 export const PARCELS = table(copiedParcels, TEXT.parcels);
