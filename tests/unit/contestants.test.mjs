@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 
 import { CombatSystem } from '../../src/game/combat.js';
 import { ContestantBody, POTION } from '../../src/game/contestantBody.js';
-import { createContestant } from '../../src/game/contestants.js';
+import { createContestant, startingSkills } from '../../src/game/contestants.js';
 import { BOSS_CONFIGS, EnemySystem } from '../../src/game/enemies.js';
 import { Game } from '../../src/game/game.js';
 import { InteractableSystem } from '../../src/game/interactables.js';
 import { PickupSystem } from '../../src/game/pickups.js';
+import { createStats } from '../../src/game/stats.js';
 import { pickTarget } from '../../src/game/targeting.js';
 import { TrapSystem } from '../../src/game/traps.js';
 import { CollisionWorld } from '../../src/world/collision.js';
@@ -109,8 +110,23 @@ test('state lists every contestant as plain data', () => {
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
     loadout: ['pointy-end', 'walk-it-off', null, null], cooldowns: {}, cast: null,
+    name: null, race: null, look: null,
   });
   assert.equal('hero' in state, false);
+});
+
+test('a stat of 12 teaches both of its skills', () => {
+  assert.deepEqual(startingSkills(createStats({ brawn: 12 })), {
+    known: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'summon-anvil'],
+    loadout: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'summon-anvil'],
+  });
+});
+
+test('a skill learned with every slot taken is only known', () => {
+  assert.deepEqual(startingSkills(createStats({ brawn: 8, grit: 8, reflex: 8 })), {
+    known: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'shield-bash-no-shield', 'cheap-shot'],
+    loadout: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'shield-bash-no-shield'],
+  });
 });
 
 test('pickTarget takes the nearest living contestant', () => {

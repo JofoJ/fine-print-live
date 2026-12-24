@@ -711,7 +711,7 @@ export class AIController {
 
   #canDodge(body) {
     if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
-    if (body.stamina < dodgeCost(body.stats)) return false;
+    if (body.stamina < dodgeCost(body.stats, body.dodgeDiscount)) return false;
     if (body.dead || body.action === 'dodge' || body.action === 'drink' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {

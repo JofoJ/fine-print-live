@@ -35,6 +35,13 @@ function leaveOnly(sim, keep) {
   }
 }
 
+test('a status a combatant is immune to is never applied', () => {
+  const target = { alive: true, statuses: {}, weak: [], resist: [], immune: ['bleeding'] };
+  assert.equal(applyStatus(target, 'bleeding', 5), false);
+  assert.equal(hasStatus(target, 'bleeding'), false);
+  assert.equal(applyStatus(target, 'poisoned', 5), true);
+});
+
 test('weak takes half again, resist takes half', () => {
   const { sim, me } = setup();
   const weak = sim.combat.spawnDummy({ x: 2, z: 0, hp: 60, weak: ['fire'] });
@@ -318,7 +325,7 @@ test('combatants are the living, contestants first, and are found by id', () => 
   const { id } = sim.floor.enemies.spawnEnemy('rat', { x: 5, z: 5 });
   assert.deepEqual(sim.combat.combatants().map((entry) => entry.id), ['c1', dummy.id, id]);
   for (const entry of sim.combat.combatants()) {
-    assert.deepEqual([entry.statuses, entry.weak, entry.resist], [{}, [], []]);
+    assert.deepEqual([entry.statuses, entry.weak, entry.resist, entry.immune], [{}, [], [], []]);
   }
   assert.deepEqual([me.side, dummy.side, sim.combat.byId(id).side], ['contestant', 'monster', 'monster']);
   assert.equal(sim.combat.byId('c1'), me);

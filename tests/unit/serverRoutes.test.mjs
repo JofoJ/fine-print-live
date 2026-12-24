@@ -1,0 +1,404 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
+import {
+  existsSync, mkdtempSync, rmSync, statSync, writeFileSync,
+} from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { SESSION_TTL_MS, login, register } from '../../server/accounts.js';
+import { createApp } from '../../server/app.js';
+import { openDb } from '../../server/db.js';
+import { createThrottle } from '../../server/throttle.js';
+
+const ROOT = join(import.meta.dirname, '..', '..');
+const PASSWORD = 'correct horse';
+const LOOK = {
+  body: 1, skin: 5, hair: 2, hairColor: 3, hat: 4, top: 1, color: 2, legs: 6, extra: 3, accent: 7,
+};
+const CREDENTIALS_REQUIRED = { error: 'invalid', message: 'Username and password are required.' };
+const BAD_TOKEN = { error: 'bad_token', message: 'Sign in again.' };
+const NOT_FOUND = { error: 'not_found', message: 'No such route.' };
+const RATE_LIMITED = { error: 'rate_limited', message: 'Too many attempts. Try again in a minute.' };
+
+async function start(t, { pagePath = null, db = openDb() } = {}) {
+  const clock = { now: 1_800_000_000_000 };
+  const server = createServer(createApp({ db, pagePath, now: () => clock.now }));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  /** A string body is sent as it is, anything else as JSON. */
+  async function call(method, path, { body, token, headers = {} } = {}) {
+    const response = await fetch(base + path, {
+      method,
+      headers: { ...headers, ...(token && { authorization: `Bearer ${token}` }) },
+      body: body === undefined || typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const text = await response.text();
+    const type = response.headers.get('content-type');
+    return {
+      status: response.status,
+      headers: response.headers,
+      body: type?.startsWith('application/json') && text ? JSON.parse(text) : text,
+    };
+  }
+
+  async function signUp(username = 'jake') {
+    const result = await call('POST', '/api/register', { body: { username, password: PASSWORD } });
+    assert.equal(result.status, 201, result.body.message);
+    return result.body.token;
+  }
+
+  const signIn = (password, { username = 'jake', from } = {}) => call('POST', '/api/login', {
+    body: { username, password },
+    headers: from ? { 'x-forwarded-for': from } : {},
+  });
+
+  return { call, signUp, signIn, clock, db };
+}
+
+function tempFolder(t) {
+  const folder = mkdtempSync(join(tmpdir(), 'fpl-routes-'));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  return folder;
+}
+
+function assertAnswer(result, status, body) {
+  assert.equal(result.status, status);
+  assert.deepEqual(result.body, body);
+}
+
+test('health answers', async (t) => {
+  const { call } = await start(t);
+  assertAnswer(await call('GET', '/api/health'), 200, { ok: true });
+});
+
+test('registering gives a token that lists no contestants', async (t) => {
+  const { call } = await start(t);
+  const made = await call('POST', '/api/register', { body: { username: 'jake', password: PASSWORD } });
+  assert.equal(made.status, 201);
+  assert.match(made.body.token, /^[0-9a-f]{64}$/);
+  assert.equal(made.body.username, 'jake');
+  assertAnswer(await call('GET', '/api/contestants', { token: made.body.token }),
+    200, { username: 'jake', contestants: [] });
+});
+
+test('registering refuses a taken name, a bad one and a missing one', async (t) => {
+  const { call, signUp } = await start(t);
+  await signUp();
+  const register_ = (body) => call('POST', '/api/register', { body });
+  assertAnswer(await register_({ username: 'JAKE', password: PASSWORD }),
+    409, { error: 'username_taken', message: 'That username is already taken.' });
+  assertAnswer(await register_({ username: 'ab', password: PASSWORD }),
+    400, { error: 'invalid', message: 'Username must be 3–20 letters, digits or underscores.' });
+  assertAnswer(await register_({ username: 5 }), 400, CREDENTIALS_REQUIRED);
+  assertAnswer(await register_({ username: 'other' }), 400, CREDENTIALS_REQUIRED);
+});
+
+test('signing in does not say which half was wrong', async (t) => {
+  const { signUp, signIn, call } = await start(t);
+  await signUp();
+  const good = await signIn(PASSWORD);
+  assert.equal(good.status, 200);
+  assert.match(good.body.token, /^[0-9a-f]{64}$/);
+  assert.equal(good.body.username, 'jake');
+  const wrong = await signIn('wrong horse');
+  const unknown = await signIn(PASSWORD, { username: 'nobody' });
+  assertAnswer(wrong, 401, { error: 'bad_credentials', message: 'Wrong username or password.' });
+  assertAnswer(unknown, 401, wrong.body);
+  assertAnswer(await call('POST', '/api/login', { body: { username: 'jake', password: 5 } }),
+    400, CREDENTIALS_REQUIRED);
+});
+
+test('five wrong sign-ins block that address for a minute', async (t) => {
+  const { signUp, signIn, clock } = await start(t);
+  await signUp();
+  for (let i = 0; i < 5; i += 1) assert.equal((await signIn('wrong horse')).status, 401);
+  assertAnswer(await signIn(PASSWORD), 429, RATE_LIMITED);
+  assert.equal((await signIn(PASSWORD, { from: '203.0.113.9' })).status, 200);
+  clock.now += 59_999;
+  assert.equal((await signIn(PASSWORD)).status, 429);
+  clock.now += 1;
+  assert.equal((await signIn(PASSWORD)).status, 200);
+});
+
+test('the address is the first one forwarded', async (t) => {
+  const { signUp, signIn } = await start(t);
+  await signUp();
+  for (let i = 0; i < 5; i += 1) await signIn('wrong horse', { from: '203.0.113.9, 10.0.0.1' });
+  assert.equal((await signIn(PASSWORD, { from: '203.0.113.9, 10.0.0.2' })).status, 429);
+  assert.equal((await signIn(PASSWORD)).status, 200);
+});
+
+test('a sign-in that works leaves the failures before it', async (t) => {
+  const { signUp, signIn } = await start(t);
+  await signUp();
+  await signUp('other');
+  for (let i = 0; i < 4; i += 1) assert.equal((await signIn('wrong horse')).status, 401);
+  assert.equal((await signIn(PASSWORD, { username: 'other' })).status, 200);
+  assert.equal((await signIn('wrong horse')).status, 401);
+  assertAnswer(await signIn(PASSWORD, { username: 'other' }), 429, RATE_LIMITED);
+});
+
+test('sign-ins that work are never held against the address', async (t) => {
+  const { signUp, signIn } = await start(t);
+  await signUp();
+  for (let i = 0; i < 10; i += 1) assert.equal((await signIn(PASSWORD)).status, 200);
+});
+
+test('wrong sign-ins sent at once are counted before any is checked', async (t) => {
+  const { signUp, signIn } = await start(t);
+  await signUp();
+  const results = await Promise.all(Array.from({ length: 20 }, () => signIn('wrong horse')));
+  const statuses = results.map(({ status }) => status);
+  assert.ok(statuses.filter((status) => status === 401).length <= 5, String(statuses));
+  assert.ok(statuses.every((status) => status === 401 || status === 429), String(statuses));
+});
+
+test('the throttle keeps no key whose failures have all aged out', () => {
+  const throttle = createThrottle({ limit: 2, windowMs: 100 });
+  for (let i = 0; i < 50; i += 1) throttle.fail(`address ${i}`, 0);
+  throttle.fail('again', 0);
+  throttle.fail('again', 60);
+  assert.equal(throttle.size(), 51);
+  assert.equal(throttle.blocked('someone else', 100), false);
+  assert.equal(throttle.size(), 1);
+  assert.equal(throttle.blocked('again', 100), false);
+  throttle.fail('again', 100);
+  assert.equal(throttle.blocked('again', 100), true);
+  throttle.fail('later', 200);
+  assert.equal(throttle.size(), 1);
+  throttle.forgive('later', 200);
+  assert.equal(throttle.size(), 0);
+});
+
+test('the throttle forgives one failure and keeps the others', () => {
+  const throttle = createThrottle({ limit: 2, windowMs: 100 });
+  throttle.fail('address', 0);
+  throttle.fail('address', 10);
+  throttle.fail('address', 10);
+  throttle.forgive('address', 10);
+  assert.equal(throttle.blocked('address', 20), true);
+  throttle.forgive('address', 10);
+  assert.equal(throttle.blocked('address', 20), false);
+  assert.equal(throttle.size(), 1);
+  throttle.forgive('address', 5);
+  throttle.forgive('nobody', 0);
+  assert.equal(throttle.size(), 1);
+});
+
+test('a key whose latest failure was forgiven still ages out on time', () => {
+  const throttle = createThrottle({ windowMs: 100 });
+  throttle.fail('first', 0);
+  throttle.fail('second', 50);
+  throttle.fail('first', 90);
+  throttle.forgive('first', 90);
+  throttle.blocked('second', 110);
+  assert.equal(throttle.size(), 1);
+});
+
+test('an old key that failed again does not keep newer stale ones', () => {
+  const throttle = createThrottle({ windowMs: 100 });
+  throttle.fail('first', 0);
+  throttle.fail('second', 10);
+  throttle.fail('first', 90);
+  throttle.blocked('first', 150);
+  assert.equal(throttle.size(), 1);
+});
+
+test('contestants need a live token', async (t) => {
+  const { call, signUp, clock } = await start(t);
+  const token = await signUp();
+  assertAnswer(await call('GET', '/api/contestants'), 401, BAD_TOKEN);
+  assertAnswer(await call('GET', '/api/contestants', { token: 'nope' }), 401, BAD_TOKEN);
+  assertAnswer(await call('POST', '/api/contestants', { body: {} }), 401, BAD_TOKEN);
+  clock.now += SESSION_TTL_MS;
+  assertAnswer(await call('GET', '/api/contestants', { token }), 401, BAD_TOKEN);
+});
+
+test('signing out ends the token, and needs none', async (t) => {
+  const { call, signUp } = await start(t);
+  const token = await signUp();
+  assertAnswer(await call('POST', '/api/logout', { token }), 200, { ok: true });
+  assertAnswer(await call('GET', '/api/contestants', { token }), 401, BAD_TOKEN);
+  assertAnswer(await call('POST', '/api/logout'), 200, { ok: true });
+  assertAnswer(await call('POST', '/api/logout', { token: 'nope' }), 200, { ok: true });
+});
+
+test('contestants are made, listed, limited and private', async (t) => {
+  const { call, signUp } = await start(t);
+  const token = await signUp();
+  const add = (name) => call('POST', '/api/contestants', {
+    token, body: { name, race: 'human', look: LOOK },
+  });
+  const first = await add('Ada');
+  assert.equal(first.status, 201);
+  assert.equal(first.body.contestant.name, 'Ada');
+  assert.equal(first.body.contestant.race, 'human');
+  assert.deepEqual(first.body.contestant.look, LOOK);
+  assertAnswer(await call('GET', '/api/contestants', { token }),
+    200, { username: 'jake', contestants: [first.body.contestant] });
+  for (let i = 2; i <= 8; i += 1) assert.equal((await add(`Ada ${i}`)).status, 201);
+  assertAnswer(await add('Ada 9'),
+    409, { error: 'contestant_limit', message: 'That account already has 8 contestants.' });
+  const other = await signUp('other');
+  assertAnswer(await call('GET', '/api/contestants', { token: other }),
+    200, { username: 'other', contestants: [] });
+});
+
+test('a bad body is refused and the server carries on', async (t) => {
+  const { call, signUp } = await start(t);
+  const token = await signUp();
+  const cases = [
+    ['not json', 400, { error: 'invalid', message: 'Request body must be valid JSON.' }],
+    ['', 400, { error: 'invalid', message: 'Request body must be valid JSON.' }],
+    ['[1]', 400, { error: 'invalid', message: 'Request body must be a JSON object.' }],
+    ['null', 400, { error: 'invalid', message: 'Request body must be a JSON object.' }],
+    ['x'.repeat(11_000), 413, { error: 'too_large', message: 'Request body is too large.' }],
+    [JSON.stringify({ name: 'A', race: '__proto__', look: { body: 0, color: 0 } }),
+      400, { error: 'invalid', message: 'Pick a race.' }],
+  ];
+  for (const [body, status, answer] of cases) {
+    assertAnswer(await call('POST', '/api/contestants', { token, body }), status, answer);
+    assert.equal((await call('GET', '/api/health')).status, 200);
+  }
+});
+
+test('a body of exactly 10240 bytes is read', async (t) => {
+  const { call } = await start(t);
+  const body = JSON.stringify({ username: 'jake', password: PASSWORD }).padEnd(10_240, ' ');
+  assert.equal((await call('POST', '/api/register', { body })).status, 201);
+  assert.equal((await call('POST', '/api/login', { body: `${body} ` })).status, 413);
+});
+
+test('anything else is not a route', async (t) => {
+  const { call } = await start(t);
+  assertAnswer(await call('GET', '/nope'), 404, NOT_FOUND);
+  assertAnswer(await call('DELETE', '/api/contestants'), 404, NOT_FOUND);
+});
+
+test('the page is served as it is on disk, with or without a query', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, '<p>hi</p>');
+  const { call } = await start(t, { pagePath });
+  for (const path of ['/', '/fine-print-live.html', '/?guest=1']) {
+    const page = await call('GET', path);
+    assertAnswer(page, 200, '<p>hi</p>');
+    assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
+    assert.equal(page.headers.get('cache-control'), 'no-store');
+  }
+  const head = await call('HEAD', '/');
+  assert.equal(head.status, 200);
+  assert.equal(head.headers.get('content-type'), 'text/html; charset=utf-8');
+  writeFileSync(pagePath, '<p>new</p>');
+  assertAnswer(await call('GET', '/'), 200, '<p>new</p>');
+  rmSync(pagePath);
+  assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
+});
+
+test('with no page there is nothing at the root', async (t) => {
+  const { call } = await start(t);
+  assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
+});
+
+test('a failure inside is logged and not told to the client', async (t) => {
+  const logged = t.mock.method(console, 'error', () => {});
+  const { call, db } = await start(t);
+  db.exec('DROP TABLE accounts');
+  assertAnswer(await call('POST', '/api/login', { body: { username: 'jake', password: PASSWORD } }),
+    500, { error: 'server_error', message: 'Something went wrong.' });
+  assert.equal(logged.mock.callCount(), 1);
+  assert.match(String(logged.mock.calls[0].arguments[0]), /accounts/);
+});
+
+test('the database waits for another program that is writing', () => {
+  assert.equal(openDb().prepare('PRAGMA busy_timeout').get().timeout, 5000);
+});
+
+test('the program makes a private folder, drops old sign-ins and logs no secrets', async (t) => {
+  const folder = join(tempFolder(t), 'data');
+  const env = { ...process.env, PORT: '0', DB_PATH: join(folder, 'live.db') };
+
+  async function run() {
+    const child = spawn(process.execPath, ['server/index.js'], { cwd: ROOT, env });
+    t.after(() => child.kill());
+    let output = '';
+    child.stdout.on('data', (chunk) => { output += chunk; });
+    const until = async (pattern) => {
+      while (!pattern.test(output)) await once(child.stdout, 'data');
+      return output.match(pattern);
+    };
+    const [, port] = await until(/localhost:(\d+)\n/);
+    const stop = async () => { child.kill(); await once(child, 'exit'); };
+    return { base: `http://127.0.0.1:${port}`, until, stop, output: () => output };
+  }
+
+  const first = await run();
+  assert.equal(statSync(folder).mode & 0o777, 0o700);
+  const db = openDb(env.DB_PATH);
+  t.after(() => db.close());
+  await register(db, { username: 'jake', password: PASSWORD }, Date.now() - SESSION_TTL_MS - 1000);
+  await login(db, { username: 'jake', password: PASSWORD }, Date.now());
+
+  const response = await fetch(`${first.base}/api/contestants?password=secret`, {
+    headers: { authorization: 'Bearer hush' },
+  });
+  assert.equal(response.status, 401);
+  await first.until(/GET \/api\/contestants 401\n/);
+  assert.doesNotMatch(first.output(), /secret|hush/);
+  await first.stop();
+
+  const second = await run();
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 1);
+  await second.stop();
+});
+
+function reset(args, { input = '', path }) {
+  return spawnSync(process.execPath, ['server/reset-password.js', ...args], {
+    cwd: ROOT, input, encoding: 'utf8', env: { ...process.env, DB_PATH: path },
+  });
+}
+
+test('the reset script takes the new password from stdin and never prints it', async (t) => {
+  const path = join(tempFolder(t), 'live.db');
+  const db = openDb(path);
+  t.after(() => db.close());
+  await register(db, { username: 'jake', password: PASSWORD }, 0);
+
+  const usage = reset([], { path });
+  assert.equal(usage.status, 1);
+  assert.match(usage.stderr, /Usage: node server\/reset-password\.js <username>/);
+
+  const extra = reset(['jake', 'battery staple'], { path });
+  assert.equal(extra.status, 1);
+  assert.doesNotMatch(extra.stdout + extra.stderr, /battery/);
+
+  const short = reset(['jake'], { input: 'short\n', path });
+  assert.equal(short.status, 1);
+  assert.match(short.stderr, /Password must be 8–72 characters\./);
+  assert.doesNotMatch(short.stdout + short.stderr, /short\b/);
+
+  const nobody = reset(['nobody'], { input: 'battery staple\n', path });
+  assert.equal(nobody.status, 1);
+  assert.match(nobody.stderr, /No account named nobody\./);
+  assert.doesNotMatch(nobody.stdout + nobody.stderr, /battery/);
+
+  const done = reset(['JAKE'], { input: 'battery staple\n', path });
+  assert.equal(done.status, 0, done.stderr);
+  assert.match(done.stdout, /Password changed for JAKE\./);
+  assert.doesNotMatch(done.stdout + done.stderr, /battery/);
+  assert.equal((await login(db, { username: 'jake', password: 'battery staple' }, 0)).ok, true);
+});
+
+test('the reset script makes no database where there is none', (t) => {
+  const path = join(tempFolder(t), 'missing', 'live.db');
+  const result = reset(['jake'], { input: 'battery staple\n', path });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /No database at /);
+  assert.equal(existsSync(path), false);
+});

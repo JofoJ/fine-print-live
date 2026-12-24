@@ -19,8 +19,8 @@ function drive(sim, tick) {
 }
 
 /** Play a minute out. `seen` counts the rooms fought in and the deaths. */
-function run(seed, { ai = false } = {}) {
-  const sim = createSim({ seed, ai });
+function run(seed, { ai = false, contestant = null } = {}) {
+  const sim = createSim({ seed, ai, contestant });
   const seen = { roomLive: 0, roomCleared: 0, contestantDied: 0, runStarted: 0 };
   for (const name of Object.keys(seen)) sim.game.events.on(name, () => { seen[name] += 1; });
   const hashes = [];
@@ -164,6 +164,13 @@ test('the same seed and inputs give the same state', () => {
 
 test('a different seed gives a different state', () => {
   assert.notDeepEqual(run('det-a').hashes, run('det-b').hashes);
+});
+
+test('a picked contestant is deterministic, and part of the state', () => {
+  const contestant = { name: 'Marlow', race: 'mothfolk', look: { body: 1, color: 2 } };
+  const { hashes } = run('det-a', { contestant });
+  assert.deepEqual(run('det-a', { contestant }).hashes, hashes);
+  assert.notDeepEqual(run('det-a').hashes, hashes);
 });
 
 test('the bot is deterministic too', () => {

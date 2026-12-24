@@ -73,3 +73,604 @@ body {
     font-size: 10px;
   }
 }
+
+/* ---- The screens before the floor --------------------------------------- */
+
+#screens {
+  --ink: #e8e2d4;
+  --muted: #a89f8e;
+  --gold: #ffe0a8;
+  --brass: #d6a060;
+  --line: #5b4630;
+  --panel: rgba(18, 16, 22, 0.94);
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
+  overflow: hidden auto;
+  /* So a choice reached by keyboard is not left under New Contestant's bar. */
+  scroll-padding-bottom: 170px;
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 108%, rgba(214, 120, 40, 0.24), transparent 70%),
+    radial-gradient(ellipse 60% 50% at 50% -10%, rgba(58, 102, 184, 0.16), transparent 70%),
+    #090b10;
+  color: var(--ink);
+  font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  touch-action: pan-y;
+}
+
+#screens[hidden] {
+  display: none;
+}
+
+/* The section sign Clause numbers everything with, cut into the dark. */
+#screens::before {
+  content: '§' / '';
+  position: fixed;
+  right: -2vw;
+  bottom: -20vh;
+  color: rgba(214, 160, 96, 0.05);
+  font: 110vh/1 var(--serif);
+  pointer-events: none;
+}
+
+/* Auto margins center a short screen and let a tall one scroll from its top. */
+#screens > * {
+  position: relative;
+  width: 100%;
+  margin: auto;
+}
+
+#screens p,
+#screens h1,
+#screens h2,
+#screens ul {
+  margin: 0;
+  padding: 0;
+}
+
+#screens h1 {
+  color: var(--gold);
+  font-size: 28px;
+  line-height: 1.15;
+  letter-spacing: 0.08em;
+  text-shadow: 3px 3px 0 #000;
+  outline: none;
+}
+
+#screens h2,
+#screens .field-label {
+  color: var(--brass);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+#screens .panel {
+  padding: 18px;
+  border: 2px solid var(--line);
+  background: var(--panel);
+  box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.45);
+}
+
+#screens button {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #1c1a22;
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+#screens button:enabled:hover {
+  border-color: var(--brass);
+}
+
+#screens button.primary {
+  border-color: var(--gold);
+  background: var(--brass);
+  color: #17110a;
+  font-weight: 700;
+}
+
+#screens button.primary:enabled:hover {
+  background: var(--gold);
+}
+
+#screens button.quiet {
+  min-height: 32px;
+  margin-right: -10px;
+  padding: 2px 8px;
+  border-color: transparent;
+  background: none;
+  color: var(--brass);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+#screens button.quiet:enabled:hover {
+  color: var(--gold);
+}
+
+#screens button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: #4a3418;
+  color: var(--gold);
+}
+
+#screens button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+#screens button:focus-visible,
+#screens input:focus-visible {
+  outline: 2px solid #8fb4ff;
+  outline-offset: 2px;
+}
+
+#screens label {
+  display: block;
+}
+
+#screens input {
+  display: block;
+  width: 100%;
+  min-height: 42px;
+  margin-top: 4px;
+  padding: 6px 10px;
+  border: 2px solid var(--line);
+  border-radius: 0;
+  background: #080a10;
+  color: #fff4d6;
+  /* Below 16px, a phone zooms the page in on a field. */
+  font: 16px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+#screens input::placeholder {
+  color: #8a8172;
+  font-size: 14px;
+}
+
+#screens .message {
+  min-height: 1.5em;
+  color: #ff9a7a;
+}
+
+#screens [role='alert'].message:empty {
+  display: none;
+}
+
+#screens .message[role='status'] {
+  color: #a8d08a;
+}
+
+#screens .empty {
+  color: var(--muted);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-style: italic;
+}
+
+#screens .fine-print {
+  color: var(--muted);
+  font-size: 12px;
+  text-wrap: balance;
+}
+
+#screens .screen-note {
+  max-width: 34em;
+  color: var(--gold);
+  font-size: 16px;
+  text-align: center;
+}
+
+/* Sign in */
+
+#screens .sign-in {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  max-width: 580px;
+  text-align: center;
+}
+
+#screens .sign-in > :not(header) {
+  width: 100%;
+  max-width: 440px;
+}
+
+#screens .sign-in h1 {
+  font-size: 44px;
+}
+
+#screens .on-air {
+  display: inline-block;
+  padding: 0 0.2em 0 0.28em;
+  background: #b83a2c;
+  color: #fff4d6;
+  box-shadow: 3px 3px 0 #000;
+  text-shadow: none;
+}
+
+#screens .tagline {
+  margin-top: 14px;
+  font-family: var(--serif);
+  font-size: 18px;
+  font-style: italic;
+}
+
+#screens .sign-in .panel {
+  display: grid;
+  gap: 16px;
+  padding: 24px;
+  text-align: left;
+}
+
+#screens .field small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#screens .actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+/* Contestants on File */
+
+#screens .roster {
+  display: grid;
+  gap: 18px;
+  max-width: 720px;
+}
+
+#screens .roster header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+}
+
+#screens .account {
+  color: var(--muted);
+}
+
+#screens .contestants {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+#screens .contestants li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px 0 0;
+  border: 2px solid var(--line);
+  border-left: 8px solid var(--top-color);
+  background: #15131a;
+}
+
+#screens .contestants li:hover,
+#screens .contestants li:has([aria-pressed='true']) {
+  border-color: var(--gold) var(--gold) var(--gold) var(--top-color);
+}
+
+#screens .contestants li:has([aria-pressed='true']) {
+  background: #2b2013;
+}
+
+#screens .contestants img {
+  align-self: stretch;
+  width: 64px;
+  min-height: 64px;
+  object-fit: cover;
+  background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+}
+
+#screens .contestant-name {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+/* The whole row picks. */
+#screens [data-ui='pick']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+#screens [data-ui='pick'][aria-pressed='true']::before {
+  content: '✓ ' / '';
+}
+
+#screens .roster-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+#screens .roster-foot span {
+  color: var(--muted);
+}
+
+#screens .signing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+#screens .signing label {
+  flex: 3 1 240px;
+}
+
+#screens .signing button {
+  min-height: 42px;
+}
+
+#screens [data-ui='sign-here'] {
+  flex: 1 1 200px;
+}
+
+/* New Contestant */
+
+#screens .new-contestant {
+  max-width: 1232px;
+}
+
+#screens .new-contestant form {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 14px;
+  margin-top: 14px;
+}
+
+#screens .races {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+  margin: 10px 0 16px;
+}
+
+/* Three to a row, and the last two share theirs. */
+#screens .races button {
+  grid-column: span 2;
+}
+
+#screens .races button:nth-child(n + 4) {
+  grid-column: span 3;
+}
+
+#screens .race-card {
+  display: grid;
+  gap: 10px;
+}
+
+#screens .card-name {
+  color: var(--gold);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+#screens .card-stats {
+  color: #fff4d6;
+  font-weight: 700;
+  white-space: pre-wrap;
+}
+
+#screens .card-pending {
+  color: #f0b070;
+}
+
+#screens .card-clause {
+  padding-left: 12px;
+  border-left: 2px solid var(--brass);
+  font-family: var(--serif);
+  font-size: 17px;
+  font-style: italic;
+}
+
+#screens .look-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: -7px;
+}
+
+/* The model, and the rows that change it beside it. */
+#screens .look-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+}
+
+#screens .stage canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 220px;
+  height: 300px;
+  /* A lit wall, and the model's shadow on the floor: some looks are as dark as the panel. */
+  background:
+    radial-gradient(ellipse 28% 4% at 50% 87%, rgba(0, 0, 0, 0.5), transparent),
+    radial-gradient(ellipse 85% 65% at 50% 45%, #5d5a68, #2a2832);
+}
+
+#screens .part {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 12px;
+  padding: 3px 0;
+}
+
+#screens .part-label {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+#screens .part-chosen {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#screens .choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+#screens .choices button {
+  min-height: 30px;
+  padding: 2px 8px;
+  font-size: 13px;
+}
+
+#screens .choices .swatch {
+  width: 34px;
+  padding: 0;
+  border-color: #090b10;
+  background: var(--swatch);
+}
+
+#screens .choices .swatch:hover {
+  border-color: var(--brass);
+}
+
+#screens .choices .swatch[aria-pressed='true'] {
+  background: var(--swatch);
+  box-shadow: 0 0 0 3px var(--gold);
+}
+
+/* Create, Back and what is wrong stay in reach however far the look is scrolled. */
+#screens .new-contestant .signing {
+  position: sticky;
+  bottom: -24px;
+  grid-column: 1 / -1;
+  padding: 12px 18px;
+  background: #121016;
+}
+
+#screens .new-contestant .message {
+  flex-basis: 100%;
+}
+
+/* Too narrow for the race, the model and the rows side by side. */
+@media (max-width: 1100px) {
+  #screens .new-contestant form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 860px) {
+  #screens {
+    padding: 16px 12px;
+  }
+
+  #screens:has(.stage) {
+    scroll-padding-top: 210px;
+  }
+
+  #screens h1 {
+    font-size: 21px;
+  }
+
+  #screens .sign-in h1 {
+    font-size: 32px;
+  }
+
+  #screens .panel,
+  #screens .sign-in .panel {
+    padding: 14px;
+  }
+
+  #screens .look-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* The model stays in sight over the rows as they scroll. */
+  #screens .stage {
+    position: sticky;
+    top: -16px;
+    z-index: 1;
+    margin: 0 -14px;
+    padding: 8px 0;
+    background: #121016;
+  }
+
+  #screens .stage canvas {
+    position: static;
+    width: 132px;
+    height: 180px;
+    margin: auto;
+  }
+
+  #screens .part {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px 0;
+  }
+
+  #screens .part-label {
+    display: flex;
+    gap: 8px;
+  }
+
+  #screens .choices button {
+    min-height: 40px;
+  }
+
+  /* All eight on one line. */
+  #screens .choices .swatch {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: 44px;
+  }
+
+  #screens .new-contestant .signing {
+    bottom: -16px;
+    padding: 10px 14px;
+  }
+
+  #screens .new-contestant .signing button {
+    flex: 1 1 auto;
+  }
+}
+
+/* A phone on its side has no height to spare for a fixed bar. */
+@media (max-height: 480px) {
+  #screens,
+  #screens:has(.stage) {
+    scroll-padding-block: 0;
+  }
+
+  #screens .stage {
+    position: static;
+  }
+
+  #screens .new-contestant .signing {
+    position: static;
+  }
+}

@@ -1,4 +1,5 @@
-// The browser shell: it creates a sim, feeds it input and draws what it holds.
+// The floor's shell: it creates a sim, feeds it input and draws what it holds.
+// It starts as it loads, and `boot.js` loads it once a contestant is picked.
 // The rules live in `game/sim.js`.
 
 import * as THREE from 'three';
@@ -13,10 +14,10 @@ import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
+import { ContestantRig } from './render/contestantRig.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
-import { HeroRig } from './render/heroRig.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
@@ -27,6 +28,7 @@ import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
+import { boot } from './shell/bootOptions.js';
 import { installTestApi } from './test/api.js';
 import {
   activeRoomsAt,
@@ -39,9 +41,9 @@ import {
 const params = new URLSearchParams(window.location.search);
 const fixtureMode = params.get('fixture') === 'test-room';
 
+/** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {
-  const seed = params.get('seed');
-  return seed === null || seed === '' ? randomSeed() : seed;
+  return (boot.seed ?? params.get('seed')) || randomSeed();
 }
 
 /** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
@@ -59,7 +61,9 @@ function clamp(value, min, max) {
 
 // The bot is opt-in: without ?ai=1 the player has control from the first tick.
 let aiEnabled = params.get('ai') === '1';
-const sim = createSim({ seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled });
+const sim = createSim({
+  seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled, contestant: boot.contestant,
+});
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
 /** Whether a point is in a room nobody has opened. No view draws what is there. */
@@ -77,7 +81,7 @@ const lighting = new LightingRig({
   textures: textureLibrary.textures,
   isHidden,
 });
-const heroRig = new HeroRig(materials);
+const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 

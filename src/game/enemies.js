@@ -288,6 +288,7 @@ export class EnemySystem {
       regen: null,
       weak: [],
       resist: [],
+      immune: [],
       facing,
       state: 'idle',
       stateTime: 0,

@@ -24,8 +24,9 @@ export function maxStamina({ grit }, level) {
   return 10 + 4 * grit + 2 * level;
 }
 
-export function dodgeCost({ reflex }) {
-  return Math.max(4, 10 - 0.5 * (reflex - STARTING_STAT));
+/** A `discount` comes off after the floor, so it can take the price below it. */
+export function dodgeCost({ reflex }, discount = 0) {
+  return Math.max(4, 10 - 0.5 * (reflex - STARTING_STAT)) - discount;
 }
 
 /** Seconds from the start of one dodge to the next. */
