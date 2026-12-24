@@ -251,7 +251,7 @@ Two browsers each run the whole simulation from the same seed and the same two c
 - **The clock.** `net/lockstep.js` runs a tick once it has both Intents for it. A page's own Intent is held back by a few ticks, more on a slower connection, and rounded as it is for the wire (`net/wire.js`), so both pages use the same numbers. A page that has no Intent for a tick waits. It never guesses.
 - **Coming apart.** Once a second the pages compare a hash of the state (`net/digest.js`). If they differ, the game stops and says so, and the console names the first tick and the part of the state that differs.
 - **Leaving.** The relay names the tick at which one who left stands down, and `game.removeContestant` takes them out. The other plays on.
-- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every contestant alive and standing on them. Nothing pauses.
+- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses.
 
 A new Intent field must be added to `net/wire.js`. `wire.test.mjs` fails until it is.
 

@@ -307,9 +307,9 @@ export class InteractableSystem {
       const occupied = near(this.stairs, this.stairs.radius);
       if (!stairsOpen) this.stairs.ready = false;
       else if (!occupied) this.stairs.ready = true;
-      // They take everybody or nobody: one who is dead or elsewhere keeps the rest here.
+      // They take everybody who is alive, or nobody.
       const inside = this.stairs.ready && occupied && contestants.every(({ body }) => (
-        !body.dead && Math.hypot(body.x - this.stairs.x, body.z - this.stairs.z) < this.stairs.radius));
+        body.dead || Math.hypot(body.x - this.stairs.x, body.z - this.stairs.z) < this.stairs.radius));
       const waiting = this.stairs.ready && occupied && !inside;
       if (waiting && !this.stairs.waiting) this.#emit('stairsWaiting', { x: this.stairs.x, z: this.stairs.z });
       this.stairs.waiting = waiting;

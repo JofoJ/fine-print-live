@@ -33,7 +33,9 @@ async function sharedHashes(pages, tick) {
 
 test('two browsers meet by a code, see each other move, and play one game', async ({ browser }) => {
   const server = await startGameServer();
-  const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+  // Small, as both pages draw at once.
+  const viewport = { width: 800, height: 450 };
+  const contexts = await Promise.all([browser.newContext({ viewport }), browser.newContext({ viewport })]);
   const [ana, ben] = await Promise.all(contexts.map((context) => context.newPage()));
   const diags = [ana, ben].map((page) => attachDiagnostics(page));
   try {
@@ -77,7 +79,8 @@ test('two browsers meet by a code, see each other move, and play one game', asyn
     // A dropped connection comes back by itself, to the same game.
     await ben.evaluate(() => window.__game.act('testDropConnection'));
     const dropped = await duoOf(ben);
-    for (const [a, b] of await sharedHashes([ana, ben], dropped.tick + 120)) expect(a).toBe(b);
+    // Later than anything that was on its way when it dropped.
+    for (const [a, b] of await sharedHashes([ana, ben], dropped.tick + 20)) expect(a).toBe(b);
 
     await ben.close();
     await expect(ui(ana, 'duo')).toContainText('Ben has left');

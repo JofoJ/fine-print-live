@@ -102,13 +102,22 @@ test('two pages stay in one state through a minute of Floor 1, a cleared room an
   two.pages[0].sim.game.events.on('roomCleared', () => { seen.cleared += 1; });
   two.pages[0].sim.game.events.on('contestantDied', () => { seen.died += 1; });
   for (const { sim } of two.pages) {
-    // Ben dies in his first fight after ten seconds, at one tick in both.
-    let done = false;
+    // At one tick in both: Ben dies in his first fight after ten seconds, and at twenty that
+    // fight is won, however the bots were doing.
+    const killed = { amount: 10_000, type: 'blunt', knockback: 1 };
+    const { body } = sim.game.contestants[1];
+    let died = false;
+    let won = false;
     sim.onBeforeStep((dt, time) => {
-      const { body } = sim.game.contestants[1];
-      if (done || time < 10 || !body.alive || !sim.rooms.isLive(body)) return;
-      done = true;
-      sim.combat.hurt(body, { amount: 10_000, type: 'blunt', x: body.x + 1, z: body.z, knockback: 1 });
+      if (!died && time > 10 && body.alive && sim.rooms.isLive(body)) {
+        died = true;
+        sim.combat.hurt(body, { ...killed, x: body.x + 1, z: body.z });
+      } else if (died && !won && time > 20) {
+        won = true;
+        const { id } = sim.rooms.roomAt(body);
+        const there = [...sim.floor.enemies.enemies.values()].filter(({ alive, roomId }) => alive && roomId === id);
+        for (const enemy of there) sim.combat.hurt(enemy, { ...killed, x: enemy.x + 1, z: enemy.z });
+      }
     });
   }
   two.run(60);

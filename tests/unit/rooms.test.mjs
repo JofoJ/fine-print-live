@@ -988,7 +988,7 @@ test('the stairs wait for their room to be cleared', () => {
   assert.deepEqual(seen.map(({ type }) => type), ['stairsReached', 'floorCleared']);
 });
 
-test('after the clear, the stairs wait for every living contestant to be off them', () => {
+test('after the clear, the stairs wait for every living contestant to be off them, and then on them', () => {
   const sim = quietSim();
   const { interactables } = sim.floor;
   enterRoom(sim, sim.floor.dungeon.exitRoomId);
@@ -1007,6 +1007,10 @@ test('after the clear, the stairs wait for every living contestant to be off the
   other.setPosition(x + 1.6, z);
   sim.game.step();
   body.setPosition(x, z);
+  sim.game.step();
+  assert.equal(interactables.stairs.inside, false, 'the stairs take both');
+  other.setPosition(x + 0.3, z);
+  corpse.setPosition(x - 3, z);
   sim.game.step();
   assert.equal(interactables.stairs.inside, true, 'the dead do not count');
 });
