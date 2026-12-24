@@ -94,3 +94,17 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await expect(page.getByRole('heading', { name: 'NEW CONTESTANT' })).toBeVisible();
   assertClean(diag);
 });
+
+test('somebody new is told one key at a time, and each is gone once it has been pressed', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=new', map: 'office' });
+  await expect(ui(page, 'prompt')).toContainText('Walk');
+  await page.keyboard.down('KeyS');
+  await expect(ui(page, 'prompt')).toContainText('Swing');
+  await page.keyboard.up('KeyS');
+  await page.keyboard.press('KeyJ');
+  await expect(ui(page, 'prompt')).toContainText('Dodge');
+  await page.keyboard.press('Space');
+  await expect(ui(page, 'prompt')).toBeHidden();
+  assertClean(diag);
+});

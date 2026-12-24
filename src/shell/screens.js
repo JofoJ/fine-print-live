@@ -91,10 +91,10 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
     }
 
     /** To the floor, with nothing sent to the server. */
-    function goOn({ seed: chosen, contestant }) {
+    function goOn({ seed: chosen, contestant, known = false }) {
       step.end();
       preview?.dispose(); // the floor has a renderer of its own
-      resolve({ seed: chosen, contestant });
+      resolve({ seed: chosen, contestant, known });
     }
 
     function showSignIn(message = '') {
@@ -104,7 +104,7 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         message,
         last,
         portrait,
-        onAgain: () => goOn({ seed: null, contestant: last }),
+        onAgain: () => goOn({ seed: null, contestant: last, known: true }),
         onPlay: walkOnAnew,
         onReel,
         onFriend,

@@ -2,7 +2,9 @@
 // and the pause card. The canvas HUD draws what changes every frame; this is what is read.
 // It reads state, listens to events and queues commands. It never changes state.
 
+import { countOf } from '../game/pack.js';
 import { roomCard } from '../game/roomCard.js';
+import { roomToRead } from '../game/screening.js';
 import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
@@ -17,6 +19,7 @@ import { createPanelHost } from './panels/host.js';
 import { prepPanel } from './panels/prep.js';
 import { createPauseCard } from './pauseCard.js';
 import { portraitOf } from './portraits.js';
+import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
 
@@ -24,7 +27,7 @@ import { createRoomCardView } from './roomCardView.js';
 const STATION_PANELS = Object.freeze({ cot: 'cot', careers: 'careers' });
 
 /** `again` is the way to somebody else, { text, go }, or null when there is none. */
-export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null }) {
+export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null, teach = false }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -44,7 +47,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   });
   const pause = createPauseCard({ parent: root, two });
 
-  const doorOnHold = () => (sim.rooms.onHoldNear ? sim.rooms.onHoldNear(game.local().body) : null);
+  const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
   const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
   const panels = createPanelHost({
     parent: root, sim, input, play, toast: (text) => hud.pushToast(text),
@@ -73,6 +76,18 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
   }
   listenForNews({ game, notices, isMe });
+  const prompts = teach ? createPrompts({ parent: lower, game, isMe }) : null;
+  /** What the prompts go by, or null once the contestant is past needing any. */
+  function lesson() {
+    const { body, sheet } = game.local();
+    if (game.sandbox || game.mode !== 'player' || game.gameState !== 'playing' || panels.name || pause.paused) return null;
+    if (game.floorNumber > 1 || sheet.level > 2) return null;
+    const { restorative } = sheet.belt;
+    return {
+      live: sim.rooms.isLive(body), atCurtain: Boolean(doorOnHold()),
+      health: body.hp / body.maxHp, hasFood: Boolean(restorative) && countOf(sheet.items, restorative) > 0,
+    };
+  }
   game.events.on('runStarted', () => {
     clause.clear();
     notices.clear();
@@ -103,7 +118,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   });
 
   function syncRoomCard() {
-    const near = game.gameState === 'playing' && !panels.modal ? doorOnHold() : null;
+    const near = game.gameState === 'playing' && !panels.modal ? roomToRead(sim.rooms, game.local()) : null;
     const room = near?.room;
     card.sync(
       room ? roomCard({ floor: sim.floor, placed: sim.placedIn?.(room.id) ?? [] }, room) : null,
@@ -134,11 +149,12 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
       notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && !sim.rooms.isLive(game.local().body));
       results.sync(state);
+      prompts?.sync(lesson());
       root.classList.toggle('panel-open', Boolean(panels.name));
       root.classList.toggle('over', results.shown);
     },
     getInfo: () => ({
-      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused,
+      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused,
     }),
   };
 }

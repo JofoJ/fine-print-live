@@ -222,7 +222,7 @@ const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
 });
 const audio = new AudioSystem({ game });
-const floorUi = createFloorUi({ sim, input, hud, two: Boolean(boot.two), play: (sound) => audio.ui?.(sound), again: boot.again ?? null });
+const floorUi = createFloorUi({ sim, input, hud, two: Boolean(boot.two), play: (sound) => audio.ui?.(sound), again: boot.again, teach: !boot.known });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');

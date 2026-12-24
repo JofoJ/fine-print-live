@@ -518,3 +518,9 @@
 }
 @keyframes stamp-down { from { opacity: 0; transform: rotate(-6deg) scale(2.6); } }
 #results.won .stamp-mark { border-color: #2f7a3a; color: #2f7a3a; }
+
+/* ---- What to press, for somebody new */
+
+#prompt { display: flex; gap: 0.35em; align-items: center; padding: 0.45em 1em 0.5em; border: 1px solid var(--arc); background: rgba(8, 14, 22, 0.92); color: #dff3ff; animation: open-up 0.16s ease-out; }
+#prompt span { margin-left: 0.4em; font-weight: 700; }
+#ui.over #prompt { visibility: hidden; }
