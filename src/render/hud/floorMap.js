@@ -9,7 +9,7 @@ const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO
 const MARGIN = 2.5; // metres round what is shown
 const COLORS = Object.freeze({
   line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f',
-  shut: '#ffe0a8', locked: '#ff5a45', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
+  shut: '#ffe0a8', locked: '#d48cff', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
 });
 
 /** Where a point of the floor is on the map, in metres across and down. */

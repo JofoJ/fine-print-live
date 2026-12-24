@@ -102,3 +102,12 @@ test('a real Parcel sends them to a real mail slot', () => {
   assert.equal(id, 'parcels');
   assert.ok(sim.floor.interactables.stations.some(({ station, x, z }) => station === 'mail' && x === target.x && z === target.z));
 });
+
+test('whoever will not sign, or has the key, is sent on and not back across the floor', () => {
+  const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 1, cls: null };
+  const cleared = { state: 'cleared', seen: true };
+  const contestants = [{ ...me, parcels: 0 }];
+  assert.equal(objectiveOf(facts({ top: { contestants, floorNumber: 2 } })).id, 'careers');
+  assert.equal(objectiveOf(facts({ rooms: { 1: cleared }, top: { contestants, floorNumber: 2 } })).id, 'key');
+  assert.equal(objectiveOf(facts({ rooms: { 1: cleared, 2: cleared }, top: { contestants: [me], floorNumber: 2, hasKey: true } })).id, 'unlock');
+});

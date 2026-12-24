@@ -35,6 +35,19 @@ test('a click makes the map large, and is no attack', async ({ page }) => {
   assertClean(problems);
 });
 
+test('in a fight, a click where the map is goes to the floor under it', async ({ page }) => {
+  const problems = await open(page);
+  await act(page, 'testPlaceHero', { x: 23, z: 6 });
+  await act(page, 'advance', { seconds: 0.5 });
+  await expect(page.locator('#guide')).toHaveClass(/fight/);
+  const under = await page.evaluate(() => {
+    const { x, y, width, height } = document.querySelector('#guide .map').getBoundingClientRect();
+    return document.elementFromPoint(x + width / 2, y + height / 2).closest('#guide') === null;
+  });
+  expect(under).toBe(true);
+  assertClean(problems);
+});
+
 test('it points the way after 20 seconds with nothing done, until something is', async ({ page }) => {
   const problems = await open(page);
   expect((await guide(page)).pointing).toBe(false);

@@ -60,19 +60,21 @@ export function objectiveOf(facts) {
 
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));
   const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
-  const careers = floorNumber > 1 && !me.cls ? stationOf('careers') : null;
+  // Who clears a room unsigned has seen the desk and thought better of it.
+  const begun = rooms.some(({ state }) => state === 'cleared');
+  const careers = floorNumber > 1 && !me.cls && !begun ? stationOf('careers') : null;
   if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
+  if (keyAt) return say('take', 'Pick up the key', keyAt);
+  const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
+  if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
   const mail = me.parcels > 0 ? stationOf('mail') : null;
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
 
-  if (keyAt) return say('take', 'Pick up the key', keyAt);
-  const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
   if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
-  if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
   if (keyRoom?.seen && keeper?.name) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`, doorTo(keyRoom));
 
   const toClear = rooms.filter(({ state }) => state === 'unseen' || state === 'hold').map(({ id }) => id);
   const nextDoor = nearest(me, doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));
-  if (!rooms.some(({ state }) => state === 'cleared')) return say('first', 'Clear a room. Any door will do', nextDoor);
+  if (!begun) return say('first', 'Clear a room. Any door will do', nextDoor);
   return say('key', 'Find the key. Somebody on this floor has it', nextDoor);
 }
