@@ -29,9 +29,9 @@ const HARMLESS_COLOR = '#dff4ff';
 
 export const typeColor = (type) => TYPE_COLORS[type] ?? DEFAULT_COLOR;
 
-/** The colour of a skill: its class's. One of no class, or a monster's move, has that of its first damage type, or else of its first status. */
+/** The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type, or else of its first status. */
 export function skillColor(skillId) {
-  const skill = skillById(skillId);
+  const skill = recordById(skillId);
   if (skill?.cls && CLASSES[skill.cls].color) return CLASSES[skill.cls].color;
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
@@ -109,8 +109,7 @@ export class FieldView {
       floor.add(mesh);
     }
     const view = { root, discMaterial, color, landed: false, owned: [discMaterial, rimMaterial] };
-    const view = { root, discMaterial, rimMaterial, owned: [discMaterial, rimMaterial] };
-    if (duration > 0 && skillById(skillId)) {
+    if (duration > 0 && recordById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
       const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
@@ -162,7 +161,7 @@ export class FieldView {
     return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
   }
 
-  #createProjectile({ skillId, returns }) {
+  #createProjectile({ skillId, returns, wall = 0, dirX, dirZ }) {
     if (returns) return this.#createTube();
     const root = new THREE.Group();
     const color = skillColor(skillId);
@@ -176,7 +175,7 @@ export class FieldView {
     glow.scale.setScalar(BALL_RADIUS * 8);
     glow.renderOrder = 8;
     root.add(new THREE.Mesh(this.ballGeometry, ballMaterial), glow);
-    if (!skillById(skillId)) return { root, owned: [ballMaterial, glowMaterial] };
+    if (!recordById(skillId)) return { root, owned: [ballMaterial, glowMaterial] };
     // A skill's leaves a tail behind it, so that where it is going shows.
     const tailMaterial = overlayMaterial({ color, opacity: 0.65, blending: THREE.AdditiveBlending });
     const tail = new THREE.Mesh(this.tailGeometry, tailMaterial);
@@ -245,7 +244,7 @@ export class FieldView {
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
     for (const { id, x, z, delay, duration, time, harmless, throwX, throwZ, lit = 0 } of zones) {
       const view = this.zones.get(id);
-      const { root, discMaterial, ball } = view;
+      const { root, discMaterial, ball, turning, turnSpeed } = view;
       root.visible = time >= lit && !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
       if (turning) {
@@ -255,13 +254,15 @@ export class FieldView {
       // A harmless one never fills in: that is how to tell.
       if (harmless) discMaterial.opacity = 0.06;
       if (harmless || !(delay > 0)) continue;
-      if (time >= delay && turning) { // It is down, and stays: the shadow becomes what cast it.
-        discMaterial.color.copy(rimMaterial.color);
-        discMaterial.opacity = 0.24;
+      if (time >= delay && duration > 0) {
+        // It has landed, and what is left of it lies there.
+        if (!view.landed) discMaterial.color.set(view.color);
+        view.landed = true;
+        discMaterial.opacity = (turning ? 0.24 : 0.34) * Math.min(1, (delay + duration - time) * 2);
         if (ball) ball.visible = false;
         continue;
       }
-      const along = Math.min(1, time / delay);
+      const along = Math.min(1, (time - lit) / Math.max(1e-6, delay - lit));
       discMaterial.opacity = 0.2 + 0.6 * along;
       // From the thrower's hand to the middle of the shadow, turning as it goes.
       ball?.rotation.set(along * 9, along * 5, 0);
