@@ -64,7 +64,7 @@ export const SHIP_KINDS = {
     },
   },
   fryer_sludge: {
-    radius: 0.7, speed: 1.25, rest: 1.4, scale: 1.35, poise: true, feeds: 1.2, potionChance: 0.4,
+    radius: 0.7, speed: 1.25, rest: 1.4, scale: 1.35, poise: true, feeds: 0.6, potionChance: 0.4,
     moves: {
       grease_splash: {
         shape: circle(8, 1.5, { delay: 0.85, duration: 4, tick: 1, lobbed: true }), share: 0.35, windup: 0.7, recovery: 0.6, cooldown: 6, from: 2, to: 8,
