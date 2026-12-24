@@ -44,10 +44,15 @@ It asks for the new password, and ends that account's sign-ins.
 
 ### Deploying
 
-**Nothing is deployed yet.** The Render service costs money: a starter plan and a disk. Check Vercel's current pricing before creating the project there. Both are the owner's to start.
+**Nothing is deployed yet.** One free service on Render is enough: it serves the page, the accounts and games for two from one address. [`render.yaml`](render.yaml) describes it: Node 22, the free plan, no disk.
 
-- **Render** runs the server, as described in [`render.yaml`](render.yaml): Node 22 on the starter plan, with a 1 GB disk at `/var/data` for the database.
-- **Vercel** builds and serves the page, as described in [`vercel.json`](vercel.json), and forwards `/api` to `https://fine-print-live-server.onrender.com`. If Render gives the service another address, change it in `vercel.json`.
+What the free plan costs a player:
+
+- **Accounts do not last.** The database is a temporary file. Every account and contestant is gone when the service restarts, is deployed again or goes to sleep. Playing as a guest (`?guest=1`) or with a friend needs no account, and nothing about a run is saved in either case, so a guest loses nothing. To keep accounts, use a paid plan with a disk and point `DB_PATH` at it.
+- **It sleeps after 15 minutes with nobody on it** and takes about a minute to wake. Open the page a few minutes before showing it to anybody. A game for two keeps it awake.
+- **A restart ends games for two.** They are held in memory only. Both players may carry on alone from where they were.
+
+Render sends WebSockets to the service with nothing more to set up. [`vercel.json`](vercel.json) can serve the page from Vercel instead and forwards `/api` to `https://fine-print-live-server.onrender.com`, but Vercel does not forward WebSockets, so playing with a friend works only from the server's own address.
 
 Settle two things before deploying:
 
