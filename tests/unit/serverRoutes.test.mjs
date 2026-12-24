@@ -135,6 +135,26 @@ test('the address is the first one forwarded', async (t) => {
   assert.equal((await signIn(PASSWORD)).status, 200);
 });
 
+test('an address made up for each guess does not buy more than 20 guesses at one account', async (t) => {
+  const { signUp, signIn, clock } = await start(t);
+  await signUp();
+  for (let i = 0; i < 20; i += 1) {
+    assert.equal((await signIn('wrong horse', { from: `203.0.113.${i}`, username: i % 2 ? 'jake' : 'JAKE' })).status, 401);
+  }
+  assertAnswer(await signIn(PASSWORD, { from: '203.0.113.99' }), 429, RATE_LIMITED);
+  clock.now += 60_000;
+  assert.equal((await signIn(PASSWORD, { from: '203.0.113.99' })).status, 200);
+});
+
+test('the server makes at most 30 accounts a minute', async (t) => {
+  const { call, signUp, clock } = await start(t);
+  for (let i = 0; i < 30; i += 1) await signUp(`player${i}`);
+  const register = () => call('POST', '/api/register', { body: { username: 'late', password: PASSWORD } });
+  assertAnswer(await register(), 429, RATE_LIMITED);
+  clock.now += 60_000;
+  assert.equal((await register()).status, 201);
+});
+
 test('a sign-in that works leaves the failures before it', async (t) => {
   const { signUp, signIn } = await start(t);
   await signUp();
