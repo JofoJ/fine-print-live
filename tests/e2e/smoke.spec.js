@@ -222,14 +222,14 @@ test('the practice room casts from the keys', async ({ page }) => {
 });
 
 test('a loadout from the address bar', async ({ page }) => {
-  const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
+  const diag = await openTestRoom(page, { loadout: 'phase_step,,walk_it_off,' });
   await expect.poll(async () => (await skillBar(page)).map(({ id }) => id))
-    .toEqual(['phase-step', null, 'walk-it-off', null]);
+    .toEqual(['phase_step', null, 'walk_it_off', null]);
   assertClean(diag);
 });
 
 test('a skill names itself under the mouse', async ({ page }) => {
-  const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
+  const diag = await openTestRoom(page, { loadout: 'phase_step,,walk_it_off,' });
   const slots = await page.evaluate(() => window.__game.telemetry().hud.skillSlots);
   const over = ({ x, y, size }) => page.mouse.move(x + size / 2, y + size / 2);
   expect(await visibleText(page)).not.toContain('PHASE STEP');

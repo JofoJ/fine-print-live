@@ -105,11 +105,11 @@ test('a sandbox refills MP, and Health never refills by itself', () => {
 test('a snapshot covers what a contestant knows, carries and is casting', () => {
   const sim = practiceSim();
   const contestant = local(sim);
-  contestant.cooldowns['pointy-end'] = 1.5;
+  contestant.cooldowns['stapler'] = 1.5;
   const [snap] = snapshotSim(sim).game.contestants;
-  assert.deepEqual(snap.known, ['pointy-end', 'walk-it-off']);
-  assert.deepEqual(snap.loadout, ['pointy-end', 'walk-it-off', null, null]);
-  assert.deepEqual(snap.cooldowns, { 'pointy-end': 1.5 });
+  assert.deepEqual(snap.known, ['stapler', 'walk_it_off']);
+  assert.deepEqual(snap.loadout, ['stapler', 'walk_it_off', null, null]);
+  assert.deepEqual(snap.cooldowns, { 'stapler': 1.5 });
   assert.equal(snap.cast, null);
   assert.deepEqual(snap.body.stats, contestant.stats);
 });

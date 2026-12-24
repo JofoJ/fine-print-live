@@ -36,7 +36,7 @@ function onlyInTheOpen(walls, happens) {
 }
 
 for (const [shape, id] of [
-  ['an arc', 'cleave-allegedly'], ['a cone', 'strongly-worded-curse'], ['a circle on the caster', 'make-a-scene'],
+  ['an arc', 'cleave_allegedly'], ['a cone', 'strongly_worded'], ['a circle on the caster', 'make_a_scene'],
 ]) {
   test(`${shape} does not reach through a wall`, () => {
     onlyInTheOpen([across(0.75)], ({ use, dummy }) => {
@@ -52,7 +52,7 @@ test('a circle cannot be placed past a wall: it lands on the near side, and stay
   const near = dummy(0, 1.5);
   const beyond = dummy(0, 3.5);
   const aimedAt = dummy(0, 5);
-  use('summon-anvil', { x: 0, z: 5 });
+  use('filing_cabinet', { x: 0, z: 5 });
   const [{ x, z }] = sim.fields.zones;
   assert.ok(x === 0 && z < 2.5 && z > 2.45, `landed at ${x}, ${z}`);
   stepFor(sim, 1.1);
@@ -60,7 +60,7 @@ test('a circle cannot be placed past a wall: it lands on the near side, and stay
 
   const open = setup();
   const target = open.dummy(0, 5);
-  open.use('summon-anvil', { x: 0, z: 5 });
+  open.use('filing_cabinet', { x: 0, z: 5 });
   assert.equal(open.sim.fields.zones[0].z, 5);
   stepFor(open.sim, 1.1);
   assert.equal(wasHit(target), true);
@@ -70,14 +70,14 @@ test('a cast seeks the nearest foe in sight, not a nearer one behind a wall', ()
   const { body, dummy } = setup({ type: 'box', x: 0, z: 2, halfX: 0.6, halfZ: 0.25 });
   dummy(0, 3); // Nearer, and hidden.
   const seen = dummy(2, 4.5);
-  for (const id of ['summon-anvil', 'secondhand-lightning']) {
+  for (const id of ['filing_cabinet', 'extension_cord']) {
     const point = castPoint(body.ctx, { source: body, record: SKILLS[id], origin: body, facing: body.facing });
     assert.deepEqual(point, { x: seen.x, z: seen.z }, id);
   }
 });
 
 test('a circle that lands at once is pulled back too', () => {
-  const record = { ...SKILLS['summon-anvil'], shape: { kind: 'circle', radius: 1, range: 7 } };
+  const record = { ...SKILLS['filing_cabinet'], shape: { kind: 'circle', radius: 1, range: 7 } };
   onlyInTheOpen([across(2.75)], ({ use, dummy }) => {
     const target = dummy(0, 5);
     use(record, { x: 0, z: 5 });
@@ -88,7 +88,7 @@ test('a circle that lands at once is pulled back too', () => {
 test('a circle aimed out of the room stays inside it', () => {
   const { sim, body, use } = setup();
   body.setPosition(0, 9, 0);
-  use('localized-weather', { x: 0, z: 15 });
+  use('localized_weather', { x: 0, z: 15 });
   const [{ z }] = sim.fields.zones;
   assert.ok(z < 12 && z > 11.9, `landed at ${z}`);
 });
@@ -96,14 +96,14 @@ test('a circle aimed out of the room stays inside it', () => {
 test('a lingering zone looks again at every landing', () => {
   onlyInTheOpen([across(2.25)], ({ sim, use, dummy }) => {
     const target = dummy(0, 3.2);
-    use('localized-weather', { x: 0, z: 1.5 });
+    use('localized_weather', { x: 0, z: 1.5 });
     stepFor(sim, 1);
     return hasStatus(target, 'soaked');
   });
 
   const { sim, use, dummy } = setup(across(2.25));
   const target = dummy(0, 3.2);
-  use('localized-weather', { x: 0, z: 1.5 });
+  use('localized_weather', { x: 0, z: 1.5 });
   stepFor(sim, 1);
   target.z = 1.2;
   stepFor(sim, 0.6);
@@ -118,7 +118,7 @@ test('the splash of a projectile does not pass a wall', () => {
   onlyInTheOpen([{ type: 'box', x: 0.9, z: 4, halfX: 0.1, halfZ: 0.5 }], ({ sim, use, dummy }) => {
     const target = dummy(0, 4);
     const bystander = dummy(1.5, 4);
-    use('budget-fireball');
+    use('hot_coffee');
     stepFor(sim, 0.5);
     assert.equal(wasHit(target), true);
     return wasHit(bystander);
@@ -129,7 +129,7 @@ test('a projectile that bursts on a wall hurts nothing behind it', () => {
   onlyInTheOpen([across(4.25)], ({ sim, use, dummy }) => {
     const beside = dummy(1.2, 3.5);
     const behind = dummy(0, 4.95);
-    use('budget-fireball');
+    use('hot_coffee');
     stepFor(sim, 0.6);
     assert.equal(wasHit(beside), true);
     return wasHit(behind);
@@ -139,7 +139,7 @@ test('a projectile that bursts on a wall hurts nothing behind it', () => {
 test('the first link of a chain needs sight of its foe from the caster', () => {
   onlyInTheOpen([across(2)], ({ use, dummy }) => {
     const target = dummy(0, 4);
-    use('secondhand-lightning');
+    use('extension_cord');
     return wasHit(target);
   });
 });
@@ -148,7 +148,7 @@ test('a jump of a chain needs sight from the foe before', () => {
   onlyInTheOpen([across(4.5)], ({ use, dummy }) => {
     const first = dummy(0, 3);
     const second = dummy(0, 6);
-    use('secondhand-lightning', { x: 0, z: 3 });
+    use('extension_cord', { x: 0, z: 3 });
     assert.equal(wasHit(first), true);
     return wasHit(second);
   });
@@ -160,7 +160,7 @@ test('a chain may go round a corner, foe by foe', () => {
   const first = dummy(0, 4);
   const second = dummy(2.5, 3);
   assert.equal(canReach(body.collision, body, second), false);
-  use('secondhand-lightning', { x: 2.5, z: 3 });
+  use('extension_cord', { x: 2.5, z: 3 });
   assert.deepEqual([wasHit(first), wasHit(second)], [true, true]);
 });
 
@@ -177,7 +177,7 @@ test('a Conducted jump needs sight from the foe that was struck', () => {
 
 test('a dash neither hits nor stops for a foe behind a thin wall beside its way', () => {
   onlyInTheOpen([{ type: 'box', x: 0.3, z: 1.5, halfX: 0.03, halfZ: 1.5 }], ({ sim, body, dummy }) => {
-    withLoadout(sim, ['shield-bash-no-shield', null, null, null]);
+    withLoadout(sim, ['shield_bash', null, null, null]);
     const target = dummy(0.76, 1.2);
     press(sim, 'skillPressed', 0);
     stepFor(sim, 0.4);
@@ -204,7 +204,7 @@ test('neither an open doorway nor a combatant in the way blocks', () => {
   const wall = (x) => ({ type: 'box', x, z: 1.8, halfX: 5, halfZ: 0.25 });
   const { use, dummy } = setup(wall(-5.7), wall(5.7));
   const row = [dummy(0, 1), dummy(0, 2.6), dummy(0, 4)];
-  use('strongly-worded-curse');
+  use('strongly_worded');
   assert.deepEqual(row.map(wasHit), [true, true, true]);
 });
 

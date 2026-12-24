@@ -76,7 +76,7 @@ Add `?fixture=test-room` to the address for a closed room with five dummies, two
 `&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
 
 ```
-fine-print-live.html?fixture=test-room&loadout=summon-anvil,shield-bash-no-shield,cheap-shot,phase-step
+fine-print-live.html?fixture=test-room&loadout=filing_cabinet,shield_bash,cheap_shot,phase_step
 ```
 
 Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/skills.js`](src/game/skills.js). Outside the practice room only skills the contestant knows are accepted.

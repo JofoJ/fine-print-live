@@ -521,14 +521,14 @@ test('a sharp hit is halved on RESISTS SHARP, and whole on WEAK TO SHOCK', () =>
 test('only a sandbox has dummies, every skill and a full loadout', () => {
   const plain = createSim({ seed: 'practice', fixture: true, sandbox: false });
   assert.equal(dummiesOf(plain).length, 0);
-  assert.deepEqual(local(plain).known, ['pointy-end', 'walk-it-off']);
-  assert.deepEqual(local(plain).loadout, ['pointy-end', 'walk-it-off', null, null]);
+  assert.deepEqual(local(plain).known, ['stapler', 'walk_it_off']);
+  assert.deepEqual(local(plain).loadout, ['stapler', 'walk_it_off', null, null]);
 
   const sandbox = createSim({ seed: 'practice', fixture: true });
   assert.deepEqual(local(sandbox).known, Object.keys(SKILLS));
   assert.deepEqual(
     local(sandbox).loadout,
-    ['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end'],
+    ['hot_coffee', 'localized_weather', 'extension_cord', 'stapler'],
   );
 });
 

@@ -31,7 +31,7 @@ const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
 const ROOM_CLEAR_MP_FRACTION = 0.25;
 const SANDBOX_MP_PER_SECOND = 6;
-const SANDBOX_LOADOUT = Object.freeze(['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end']);
+const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
 const DUMMY_HP = 600;
 const DUMMY_RADIUS = 0.42;

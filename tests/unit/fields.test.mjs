@@ -551,7 +551,7 @@ test('dying with fields in play leaves none of them, nor anything else, after th
   attack(recordOf({ ...BOLT, speed: 0.1 }, [blunt(1)]));
   attack(healOver(24, 4));
   sim.combat.applyStatus(body, 'soaked', 9);
-  me.cooldowns['make-a-scene'] = 60;
+  me.cooldowns['make_a_scene'] = 60;
   sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
   stepFor(sim, 1);
   assert.equal(sim.game.gameState, 'deathCard');

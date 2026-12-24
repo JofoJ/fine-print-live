@@ -33,10 +33,10 @@ const SKILL_TICKS = 3600;
 const LOADOUT_TICKS = 720;
 /** What the script puts in the slots, one loadout after another. The first replaces a sandbox's own. */
 const LOADOUTS = [
-  ['cheap-shot', 'cleave-allegedly', 'shield-bash-no-shield', 'phase-step'],
-  ['make-a-scene', 'strongly-worded-curse', 'vote-of-confidence', 'walk-it-off'],
-  ['summon-anvil', 'tectonic-stomp', 'shield-bash-no-shield', 'pointy-end'],
-  ['localized-weather', 'secondhand-lightning', 'budget-fireball', 'cheap-shot'],
+  ['cheap_shot', 'cleave_allegedly', 'shield_bash', 'phase_step'],
+  ['make_a_scene', 'strongly_worded', 'vote_of_confidence', 'walk_it_off'],
+  ['filing_cabinet', 'tectonic_stomp', 'shield_bash', 'stapler'],
+  ['localized_weather', 'extension_cord', 'hot_coffee', 'cheap_shot'],
 ];
 
 /**
@@ -127,7 +127,7 @@ function runHunt() {
   const sim = createSim({ seed: 'hunt-2' });
   const { game } = sim;
   const { body } = game.local();
-  withLoadout(sim, ['budget-fireball', 'cheap-shot', 'secondhand-lightning', 'make-a-scene']);
+  withLoadout(sim, ['hot_coffee', 'cheap_shot', 'extension_cord', 'make_a_scene']);
   const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0 };
   game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
   game.events.on('hit', ({ kind, sourceId, comboStep, dot }) => {
@@ -293,15 +293,15 @@ test('the hash notices the state of combat', () => {
   const { x, z } = floor.layout.start;
   const dummy = combat.byId(combat.spawnDummy({ x: x + 1, z }).id);
   combat.applyStatus(monster, 'soaked', 5);
-  me.cooldowns['pointy-end'] = 3;
-  const zone = fields.spawnZone({ source: me.body, record: SKILLS['localized-weather'], x, z });
+  me.cooldowns['stapler'] = 3;
+  const zone = fields.spawnZone({ source: me.body, record: SKILLS['localized_weather'], x, z });
   const projectile = fields.spawnProjectile({
-    source: me.body, record: SKILLS['budget-fireball'], x, z, dirX: 1, dirZ: 0,
+    source: me.body, record: SKILLS['hot_coffee'], x, z, dirX: 1, dirZ: 0,
   });
   assertNoticed(sim, {
     MP: () => { me.body.mp -= 1; },
     'a status time on a monster': () => { monster.statuses.soaked.time -= 0.1; },
-    'a cooldown': () => { me.cooldowns['pointy-end'] -= 0.1; },
+    'a cooldown': () => { me.cooldowns['stapler'] -= 0.1; },
     "a zone's remaining time": () => { zone.time += 0.1; },
     "a projectile's position": () => { projectile.x += 0.1; },
     'a combat target': () => { dummy.hp -= 1; },

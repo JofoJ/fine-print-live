@@ -28,7 +28,7 @@ function icon(back, rows) {
 }
 
 export const SKILL_ICONS = Object.freeze({
-  'pointy-end': icon('#3b2a20', [
+  stapler: icon('#3b2a20', [
     '................',
     '.............ww.',
     '............wsw.',
@@ -46,7 +46,7 @@ export const SKILL_ICONS = Object.freeze({
     '.e..............',
     '................',
   ]),
-  'walk-it-off': icon('#1f3a24', [
+  walk_it_off: icon('#1f3a24', [
     '................',
     '.....eeee.......',
     '.....tttt....l..',
@@ -64,7 +64,7 @@ export const SKILL_ICONS = Object.freeze({
     '................',
     '................',
   ]),
-  'localized-weather': icon('#1c2c4a', [
+  localized_weather: icon('#1c2c4a', [
     '................',
     '................',
     '......www.......',
@@ -82,7 +82,7 @@ export const SKILL_ICONS = Object.freeze({
     '...c...c...c....',
     '................',
   ]),
-  'make-a-scene': icon('#4a2038', [
+  make_a_scene: icon('#4a2038', [
     '................',
     '................',
     '................',
@@ -100,7 +100,7 @@ export const SKILL_ICONS = Object.freeze({
     '................',
     '................',
   ]),
-  'cleave-allegedly': icon('#3a2420', [
+  cleave_allegedly: icon('#3a2420', [
     '................',
     '..........tt....',
     '...ww.....tt....',
@@ -118,7 +118,7 @@ export const SKILL_ICONS = Object.freeze({
     '..........ee....',
     '................',
   ]),
-  'summon-anvil': icon('#2a2a3a', [
+  filing_cabinet: icon('#2a2a3a', [
     '................',
     '...y....y....y..',
     '...y....y....y..',
@@ -136,7 +136,7 @@ export const SKILL_ICONS = Object.freeze({
     '..kkkkkkkkkkkk..',
     '................',
   ]),
-  'shield-bash-no-shield': icon('#3a3020', [
+  shield_bash: icon('#3a3020', [
     '................',
     '..ss.ss..ss.ss..',
     '..s..........s..',
@@ -154,7 +154,7 @@ export const SKILL_ICONS = Object.freeze({
     '.......ss.......',
     '................',
   ]),
-  'tectonic-stomp': icon('#3a2c1c', [
+  tectonic_stomp: icon('#3a2c1c', [
     '................',
     '......oooo......',
     '......oooo......',
@@ -172,7 +172,7 @@ export const SKILL_ICONS = Object.freeze({
     'tttttttttttttttt',
     'tttttttttttttttt',
   ]),
-  'cheap-shot': icon('#2a1c2c', [
+  cheap_shot: icon('#2a1c2c', [
     '................',
     '.......ee.......',
     '.......tt.......',
@@ -190,7 +190,7 @@ export const SKILL_ICONS = Object.freeze({
     '...........r....',
     '................',
   ]),
-  'phase-step': icon('#241c3c', [
+  phase_step: icon('#241c3c', [
     '................',
     '................',
     '................',
@@ -208,7 +208,7 @@ export const SKILL_ICONS = Object.freeze({
     '................',
     '................',
   ]),
-  'budget-fireball': icon('#3c1c14', [
+  hot_coffee: icon('#3c1c14', [
     '................',
     '..........r.....',
     '.....r...rr.....',
@@ -226,7 +226,7 @@ export const SKILL_ICONS = Object.freeze({
     '......rrrrr.....',
     '................',
   ]),
-  'secondhand-lightning': icon('#1a2040', [
+  extension_cord: icon('#1a2040', [
     '................',
     '........yyyy....',
     '.......yyyy.....',
@@ -244,7 +244,7 @@ export const SKILL_ICONS = Object.freeze({
     '................',
     '................',
   ]),
-  'strongly-worded-curse': icon('#2c1c3c', [
+  strongly_worded: icon('#2c1c3c', [
     '................',
     '................',
     '..wwwwwwwwwwww..',
@@ -262,7 +262,7 @@ export const SKILL_ICONS = Object.freeze({
     '................',
     '................',
   ]),
-  'vote-of-confidence': icon('#3a3214', [
+  vote_of_confidence: icon('#3a3214', [
     '................',
     '................',
     '..wwwwwwwwwwww..',

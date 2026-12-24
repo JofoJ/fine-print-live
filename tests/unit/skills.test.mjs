@@ -9,20 +9,20 @@ const STEP = 1 / 60;
 
 /** Each skill's cost, cooldown and times, as the plan has them: pays, cost, cooldown, wind-up, active, recovery, rooted. */
 const TABLE = {
-  'pointy-end': ['stamina', 8, 3, 0.1, 0.22, 0.2, false],
-  'walk-it-off': ['mp', 10, 12, 0.4, 0, 0.1, true],
-  'localized-weather': ['mp', 8, 10, 0.35, 0, 0.15, true],
-  'make-a-scene': ['stamina', 12, 9, 0.15, 0.1, 0.3, false],
-  'cleave-allegedly': ['stamina', 12, 5, 0.22, 0.14, 0.35, false],
-  'summon-anvil': ['stamina', 16, 14, 0.3, 0, 0.3, false],
-  'shield-bash-no-shield': ['stamina', 10, 6, 0.08, 0.18, 0.25, false],
-  'tectonic-stomp': ['stamina', 14, 10, 0.35, 0.1, 0.4, false],
-  'cheap-shot': ['stamina', 6, 4, 0.06, 0.08, 0.16, false],
-  'phase-step': ['mp', 8, 6, 0.05, 0, 0.1, false],
-  'budget-fireball': ['mp', 10, 4, 0.35, 0, 0.2, true],
-  'secondhand-lightning': ['mp', 14, 7, 0.3, 0, 0.25, true],
-  'strongly-worded-curse': ['mp', 9, 6, 0.3, 0, 0.2, true],
-  'vote-of-confidence': ['mp', 12, 20, 0.25, 0, 0.1, true],
+  'stapler': ['stamina', 8, 3, 0.1, 0.22, 0.2, false],
+  'walk_it_off': ['mp', 10, 12, 0.4, 0, 0.1, true],
+  'localized_weather': ['mp', 8, 10, 0.35, 0, 0.15, true],
+  'make_a_scene': ['stamina', 12, 9, 0.15, 0.1, 0.3, false],
+  'cleave_allegedly': ['stamina', 12, 5, 0.22, 0.14, 0.35, false],
+  'filing_cabinet': ['stamina', 16, 14, 0.3, 0, 0.3, false],
+  'shield_bash': ['stamina', 10, 6, 0.08, 0.18, 0.25, false],
+  'tectonic_stomp': ['stamina', 14, 10, 0.35, 0.1, 0.4, false],
+  'cheap_shot': ['stamina', 6, 4, 0.06, 0.08, 0.16, false],
+  'phase_step': ['mp', 8, 6, 0.05, 0, 0.1, false],
+  'hot_coffee': ['mp', 10, 4, 0.35, 0, 0.2, true],
+  'extension_cord': ['mp', 14, 7, 0.3, 0, 0.25, true],
+  'strongly_worded': ['mp', 9, 6, 0.3, 0, 0.2, true],
+  'vote_of_confidence': ['mp', 12, 20, 0.25, 0, 0.1, true],
 };
 
 /** The open room with these skills in the slots. `cast` turns the caster toward a point and presses one. */
@@ -95,14 +95,14 @@ test('every skill is learned one way: four by level, the rest at 8 and 12 of a s
 // ---- One cast each -------------------------------------------------------------
 
 test('Pointy End dashes into a foe for 16', () => {
-  const { body, target } = castAtDummy('pointy-end');
+  const { body, target } = castAtDummy('stapler');
   assert.equal(target.hp, 584);
   assert.ok(body.z > 1, `dashed only to ${body.z}`);
   assert.equal(body.stamina, 24);
 });
 
 test('Walk It Off heals 24 over 4 seconds', () => {
-  const { sim, body, cast, until } = setup('walk-it-off');
+  const { sim, body, cast, until } = setup('walk_it_off');
   body.hp = 20;
   cast();
   until(() => body.regen !== null, 'began to heal');
@@ -113,7 +113,7 @@ test('Walk It Off heals 24 over 4 seconds', () => {
 });
 
 test('Localized Weather rains on a foe and its caster alike', () => {
-  const { body, cast, until, dummy } = setup('localized-weather');
+  const { body, cast, until, dummy } = setup('localized_weather');
   const target = dummy(0, 3);
   cast(0);
   until(() => hasStatus(target, 'soaked'), 'Soaked the dummy');
@@ -125,13 +125,13 @@ test('Localized Weather rains on a foe and its caster alike', () => {
 });
 
 test('Make a Scene hurts a foe beside the caster for 6 and Demoralizes it', () => {
-  const { target } = castAtDummy('make-a-scene', { x: 2, z: 0 });
+  const { target } = castAtDummy('make_a_scene', { x: 2, z: 0 });
   assert.equal(target.hp, 594);
   assertStatus(target, 'demoralized', 5);
 });
 
 test('Cleave, Allegedly swings most of the way round for 18', () => {
-  const { sim, body, cast, until, dummy } = setup('cleave-allegedly');
+  const { sim, body, cast, until, dummy } = setup('cleave_allegedly');
   const beside = dummy(2, -0.5);
   const behind = dummy(0, -2);
   cast();
@@ -142,7 +142,7 @@ test('Cleave, Allegedly swings most of the way round for 18', () => {
 });
 
 test('Summon Anvil drops a second late, for 30 and a Stun', () => {
-  const { sim, cast, until, dummy } = setup('summon-anvil');
+  const { sim, cast, until, dummy } = setup('filing_cabinet');
   const target = dummy(0, 3);
   cast(0);
   until(() => sim.fields.zones.length > 0, 'called the anvil');
@@ -154,27 +154,27 @@ test('Summon Anvil drops a second late, for 30 and a Stun', () => {
 });
 
 test('Shield Bash, No Shield charges a foe for 12 and a Stun', () => {
-  const { target } = castAtDummy('shield-bash-no-shield');
+  const { target } = castAtDummy('shield_bash');
   assert.equal(target.hp, 588);
   assertStatus(target, 'stunned', 1);
-  assert.equal(SKILLS['shield-bash-no-shield'].heavy, true);
+  assert.equal(SKILLS['shield_bash'].heavy, true);
 });
 
 test('Tectonic Stomp shakes everything around the caster for 18', () => {
-  const { sim, target } = castAtDummy('tectonic-stomp', { x: 0, z: -3 });
+  const { sim, target } = castAtDummy('tectonic_stomp', { x: 0, z: -3 });
   assert.equal(target.hp, 582);
   stepFor(sim, 0.2);
   assert.ok(target.z < -3.3, 'knocked back');
 });
 
 test('Cheap Shot stabs for 12 and leaves the foe Bleeding', () => {
-  const { target } = castAtDummy('cheap-shot', { x: 0, z: 1.5 });
+  const { target } = castAtDummy('cheap_shot', { x: 0, z: 1.5 });
   assert.equal(target.hp, 588);
   assertStatus(target, 'bleeding', 5);
 });
 
 test('Cheap Shot from behind does half as much again', () => {
-  const { sim, cast, until } = setup('cheap-shot');
+  const { sim, cast, until } = setup('cheap_shot');
   const { id } = sim.floor.enemies.spawnEnemy('rat', { x: 0, z: 1.2, facing: 0, hp: 600 });
   const rat = sim.combat.byId(id);
   sim.combat.applyStatus(rat, 'stunned', 2); // So that it keeps its back turned.
@@ -184,7 +184,7 @@ test('Cheap Shot from behind does half as much again', () => {
 });
 
 test('Phase Step moves the caster 5 m the way it faces', () => {
-  const { body, me, cast, until } = setup('phase-step');
+  const { body, me, cast, until } = setup('phase_step');
   cast(0, { x: 9, z: 0 });
   until(() => me.cast?.resolved, 'stepped');
   assert.ok(Math.abs(body.x - 5) <= 1e-6 && Math.abs(body.z) <= 1e-6, `at ${body.x}, ${body.z}`);
@@ -192,13 +192,13 @@ test('Phase Step moves the caster 5 m the way it faces', () => {
 });
 
 test('Budget Fireball bursts for 18 and sets the foe Burning', () => {
-  const { target } = castAtDummy('budget-fireball', { x: 0, z: 5 });
+  const { target } = castAtDummy('hot_coffee', { x: 0, z: 5 });
   assert.equal(target.hp, 582);
   assertStatus(target, 'burning', 4);
 });
 
 test('Secondhand Lightning jumps from foe to foe for 20 each', () => {
-  const { cast, until, dummy } = setup('secondhand-lightning');
+  const { cast, until, dummy } = setup('extension_cord');
   const row = [dummy(0, 2.5), dummy(0, 5), dummy(0, 7.5), dummy(0, -1.5)];
   cast(0);
   until(() => row[0].hp < 600, 'struck');
@@ -206,7 +206,7 @@ test('Secondhand Lightning jumps from foe to foe for 20 each', () => {
 });
 
 test('Secondhand Lightning strikes the nearest foe ahead first, not the furthest in range', () => {
-  const { cast, until, dummy } = setup('secondhand-lightning');
+  const { cast, until, dummy } = setup('extension_cord');
   const near = dummy(0, 2);
   const far = dummy(0, 7.9); // Too far from the first for a jump.
   cast(0);
@@ -215,13 +215,13 @@ test('Secondhand Lightning strikes the nearest foe ahead first, not the furthest
 });
 
 test('Strongly Worded Curse reaches ahead for 16 and Demoralizes', () => {
-  const { target } = castAtDummy('strongly-worded-curse', { x: 0, z: 4 });
+  const { target } = castAtDummy('strongly_worded', { x: 0, z: 4 });
   assert.equal(target.hp, 584);
   assertStatus(target, 'demoralized', 6);
 });
 
 test('Vote of Confidence leaves the caster Hyped for 8 seconds', () => {
-  const { body, cast, until } = setup('vote-of-confidence');
+  const { body, cast, until } = setup('vote_of_confidence');
   cast();
   until(() => hasStatus(body, 'hyped'), 'Hyped');
   assertStatus(body, 'hyped', 8);
@@ -231,7 +231,7 @@ test('Vote of Confidence leaves the caster Hyped for 8 seconds', () => {
 // ---- Set pieces ----------------------------------------------------------------
 
 test('lightning in the rain is Conducted, to the caster standing in it too', () => {
-  const { sim, me, body, cast, until, dummy } = setup('localized-weather', 'secondhand-lightning');
+  const { sim, me, body, cast, until, dummy } = setup('localized_weather', 'extension_cord');
   const target = dummy(0, 3);
   const combos = [];
   sim.game.events.on('combo', ({ id }) => combos.push(id));
@@ -245,7 +245,7 @@ test('lightning in the rain is Conducted, to the caster standing in it too', () 
 });
 
 test('a foe the anvil Stunned is Kicked While Down by the shield bash', () => {
-  const { sim, body, cast, until, dummy } = setup('summon-anvil', 'shield-bash-no-shield');
+  const { sim, body, cast, until, dummy } = setup('filing_cabinet', 'shield_bash');
   const target = dummy(0, 2);
   const combos = [];
   sim.game.events.on('combo', ({ id }) => combos.push(id));
@@ -258,7 +258,7 @@ test('a foe the anvil Stunned is Kicked While Down by the shield bash', () => {
 });
 
 test('a fireball on a Soaked foe is Steamed, and leaves it neither Soaked nor Burning', () => {
-  const { sim, cast, until, dummy } = setup('budget-fireball');
+  const { sim, cast, until, dummy } = setup('hot_coffee');
   const target = dummy(0, 5);
   sim.combat.applyStatus(target, 'soaked', 9);
   cast(0, { x: 0, z: 5 });

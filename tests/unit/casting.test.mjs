@@ -12,7 +12,7 @@ import { local, openRoom, practiceSim, press, stepFor, withLoadout } from './hel
 const EVENTS = ['skillCast', 'skillFailed', 'skillCancelled', 'loadoutChanged', 'commandRejected'];
 
 /** The open room with the contestant at the origin facing +z, and what casting says of itself. */
-function setup(slots = ['make-a-scene', 'vote-of-confidence', null, null]) {
+function setup(slots = ['make_a_scene', 'vote_of_confidence', null, null]) {
   const sim = practiceSim();
   const me = local(sim);
   openRoom(sim);
@@ -32,7 +32,7 @@ function setup(slots = ['make-a-scene', 'vote-of-confidence', null, null]) {
 
 /** Run `fn` with an extra skill in the catalogue. */
 function withSkill(fields, fn) {
-  SKILLS['test-skill'] = { ...SKILLS['make-a-scene'], id: 'test-skill', ...fields };
+  SKILLS['test-skill'] = { ...SKILLS['make_a_scene'], id: 'test-skill', ...fields };
   try {
     return fn();
   } finally {
@@ -43,7 +43,7 @@ function withSkill(fields, fn) {
 test('a cast pays once, starts its cooldown, and lands after the wind-up', () => {
   const sim = practiceSim();
   const me = local(sim);
-  withLoadout(sim, ['make-a-scene', null, null, null]);
+  withLoadout(sim, ['make_a_scene', null, null, null]);
   const dummy = sim.combat.byId(sim.combat.spawnDummy({ x: me.body.x + 2, z: me.body.z, hp: 60 }).id);
   press(sim, 'skillPressed', 0);
   stepFor(sim, 0.1);
@@ -53,7 +53,7 @@ test('a cast pays once, starts its cooldown, and lands after the wind-up', () =>
   assert.equal(hasStatus(dummy, 'demoralized'), true);
   stepFor(sim, 0.5);
   assert.equal(me.cast, null);
-  assert.ok(me.cooldowns['make-a-scene'] > 8 && me.cooldowns['make-a-scene'] < 8.5);
+  assert.ok(me.cooldowns['make_a_scene'] > 8 && me.cooldowns['make_a_scene'] < 8.5);
   assert.equal(dummy.hp, 54);
 });
 
@@ -62,11 +62,11 @@ test('a cast goes through its phases on time, and says so', () => {
   Object.assign(me.intent, { hasAim: true, aimX: 4, aimZ: 0 });
   cast();
   assert.deepEqual(seen, [{
-    event: 'skillCast', id: 'c1', skillId: 'make-a-scene', slot: 0, x: 0, z: 0, aimX: 0, aimZ: 0,
+    event: 'skillCast', id: 'c1', skillId: 'make_a_scene', slot: 0, x: 0, z: 0, aimX: 0, aimZ: 0,
   }]);
   assert.equal(body.facing, 0); // The aim point turns nobody.
   assert.deepEqual(me.cast, {
-    skillId: 'make-a-scene', slot: 0, phase: 'windup', time: 0, facing: 0, aim: { x: 0, z: 0 }, resolved: false,
+    skillId: 'make_a_scene', slot: 0, phase: 'windup', time: 0, facing: 0, aim: { x: 0, z: 0 }, resolved: false,
   });
   const phases = {};
   for (; me.cast; sim.game.step()) phases[me.cast.phase] = (phases[me.cast.phase] ?? 0) + 1;
@@ -89,7 +89,7 @@ test('a skill on cooldown, unaffordable or in an empty slot fails with its reaso
   const failure = (slot, skillId, reason) => ({ event: 'skillFailed', id: 'c1', skillId, slot, reason });
   const before = bars();
   cast(2);
-  me.cooldowns['make-a-scene'] = 3;
+  me.cooldowns['make_a_scene'] = 3;
   cast(0);
   assert.deepEqual(bars(), before);
   body.mp = 11;
@@ -97,11 +97,11 @@ test('a skill on cooldown, unaffordable or in an empty slot fails with its reaso
   assert.equal(body.mp, 11);
   assert.deepEqual(seen, [
     failure(2, null, 'empty'),
-    failure(0, 'make-a-scene', 'cooldown'),
-    failure(1, 'vote-of-confidence', 'cost'),
+    failure(0, 'make_a_scene', 'cooldown'),
+    failure(1, 'vote_of_confidence', 'cost'),
   ]);
   assert.equal(me.cast, null);
-  assert.equal(me.cooldowns['vote-of-confidence'] ?? 0, 0);
+  assert.equal(me.cooldowns['vote_of_confidence'] ?? 0, 0);
 });
 
 test('a body with something else to do is too busy to cast', () => {
@@ -142,7 +142,7 @@ test('a held key does not recast', () => {
   keydown(false);
   for (let i = 0; i < 60; i += 1) {
     sim.game.step();
-    me.cooldowns['make-a-scene'] = 0;
+    me.cooldowns['make_a_scene'] = 0;
     body.stamina = body.maxStamina;
     keydown(true);
   }
@@ -205,10 +205,10 @@ test('a hit during the wind-up cancels the cast and keeps the cost', () => {
   sim.combat.hurt(body, { amount: 5, type: 'blunt', x: 0, z: 1 });
   stepFor(sim, 0.5);
   assert.deepEqual(seen.slice(1), [
-    { event: 'skillCancelled', id: 'c1', skillId: 'vote-of-confidence', phase: 'windup' },
+    { event: 'skillCancelled', id: 'c1', skillId: 'vote_of_confidence', phase: 'windup' },
   ]);
   assert.deepEqual([me.cast, body.hold, body.mp], [null, null, 20]);
-  assert.ok(me.cooldowns['vote-of-confidence'] > 19);
+  assert.ok(me.cooldowns['vote_of_confidence'] > 19);
   assert.equal(hasStatus(body, 'hyped'), false);
 });
 
@@ -229,7 +229,7 @@ test('dying cancels a cast at once, and a restart clears casts and cooldowns', (
   cast(0);
   sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
   assert.deepEqual([me.cast, body.hold, seen.at(-1).event], [null, null, 'skillCancelled']);
-  assert.ok(me.cooldowns['make-a-scene'] > 0);
+  assert.ok(me.cooldowns['make_a_scene'] > 0);
   sim.restartFloor();
   assert.deepEqual(me.cooldowns, {});
 
@@ -246,9 +246,9 @@ test('a roll cancels a cast', () => {
   sim.game.step();
   assert.ok(body.dodge);
   stepFor(sim, 0.5);
-  assert.deepEqual(seen.at(-1), { event: 'skillCancelled', id: 'c1', skillId: 'make-a-scene', phase: 'windup' });
+  assert.deepEqual(seen.at(-1), { event: 'skillCancelled', id: 'c1', skillId: 'make_a_scene', phase: 'windup' });
   assert.deepEqual([me.cast, dummy.hp], [null, 60]);
-  assert.ok(me.cooldowns['make-a-scene'] > 8);
+  assert.ok(me.cooldowns['make_a_scene'] > 8);
 });
 
 test('an interrupt cancels a wind-up at once, and nothing later', () => {
@@ -269,7 +269,7 @@ test('a circle on the caster goes where the caster has walked to by the time it 
   me.intent.moveX = 1;
   stepFor(sim, 0.2);
   const pressedAt = body.x;
-  const { radius } = SKILLS['make-a-scene'].shape;
+  const { radius } = SKILLS['make_a_scene'].shape;
   const at = (x) => sim.combat.byId(sim.combat.spawnDummy({ x, z: 0 }).id);
   const ahead = at(pressedAt + radius + 0.42 + 0.3);
   const behind = at(pressedAt - radius - 0.42 + 0.3);
@@ -377,7 +377,7 @@ test('a skill that kills its own caster ends there', () => {
 
 test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
   const { sim, me, seen, cast, command } = setup();
-  const swapped = ['vote-of-confidence', null, 'make-a-scene', null];
+  const swapped = ['vote_of_confidence', null, 'make_a_scene', null];
   command({ type: 'setLoadout', slots: swapped });
   assert.deepEqual(me.loadout, swapped);
   assert.deepEqual(seen.pop(), { event: 'loadoutChanged', id: 'c1', loadout: swapped });
@@ -387,22 +387,22 @@ test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
     assert.deepEqual(seen.pop(), { event: 'commandRejected', id: 'c1', type: 'setLoadout' });
     assert.deepEqual(me.loadout, swapped);
   };
-  me.known = ['make-a-scene', 'vote-of-confidence'];
-  refused(['pointy-end', null, null, null]);
-  refused(['make-a-scene', 'make-a-scene', null, null]);
-  refused(['make-a-scene', null, null]);
+  me.known = ['make_a_scene', 'vote_of_confidence'];
+  refused(['stapler', null, null, null]);
+  refused(['make_a_scene', 'make_a_scene', null, null]);
+  refused(['make_a_scene', null, null]);
   refused([undefined, null, null, null]);
   refused(undefined);
   cast(2);
-  refused(['make-a-scene', null, null, null]);
+  refused(['make_a_scene', null, null, null]);
   stepFor(sim, 1);
 
   sim.game.sandbox = true;
   me.known = [];
-  command({ type: 'setLoadout', slots: ['make-a-scene', null, null, null] });
-  assert.deepEqual(me.loadout, ['make-a-scene', null, null, null]);
+  command({ type: 'setLoadout', slots: ['make_a_scene', null, null, null] });
+  assert.deepEqual(me.loadout, ['make_a_scene', null, null, null]);
   command({ type: 'setLoadout', slots: ['no-such-skill', null, null, null] });
-  assert.deepEqual(me.loadout, ['make-a-scene', null, null, null]);
+  assert.deepEqual(me.loadout, ['make_a_scene', null, null, null]);
 });
 
 test('the state of the game tells of the loadout, the cooldowns and the cast', () => {
@@ -410,9 +410,9 @@ test('the state of the game tells of the loadout, the cooldowns and the cast', (
   const entry = () => sim.game.state().contestants[0];
   assert.deepEqual([entry().cooldowns, entry().cast], [{}, null]);
   cast(0);
-  assert.deepEqual(entry().loadout, ['make-a-scene', 'vote-of-confidence', null, null]);
-  assert.deepEqual(entry().cooldowns, { 'make-a-scene': 9 });
-  assert.deepEqual(entry().cast, { skillId: 'make-a-scene', phase: 'windup' });
+  assert.deepEqual(entry().loadout, ['make_a_scene', 'vote_of_confidence', null, null]);
+  assert.deepEqual(entry().cooldowns, { 'make_a_scene': 9 });
+  assert.deepEqual(entry().cast, { skillId: 'make_a_scene', phase: 'windup' });
 });
 
 test('the same casts give the same state', () => {
@@ -434,6 +434,6 @@ test('attack records cannot be changed, all the way down', () => {
     assert.ok(parts.every(Object.isFrozen), record.id);
   }
   for (const [id, record] of Object.entries(SKILLS)) assert.equal(record.id, id);
-  assert.equal(skillById('make-a-scene'), SKILLS['make-a-scene']);
+  assert.equal(skillById('make_a_scene'), SKILLS['make_a_scene']);
   assert.deepEqual([skillById('toString'), skillById(null)], [null, null]);
 });

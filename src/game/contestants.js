@@ -1,7 +1,7 @@
 import { createIntent } from '../core/intent.js';
 import { LEARNED } from './skills.js';
 
-const STARTING_SKILLS = Object.freeze(['pointy-end', 'walk-it-off']);
+const STARTING_SKILLS = Object.freeze(['stapler', 'walk_it_off']);
 const SLOTS = 4;
 
 /**

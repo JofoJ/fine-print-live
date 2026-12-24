@@ -40,12 +40,12 @@ test('Drawn to the Light is weak to fire and dodges for 2 less', () => {
 
 test('a race\'s stats teach its skill at creation', () => {
   const loadout = (race) => local(sim(race)).loadout;
-  assert.deepEqual(loadout('mothfolk'), ['pointy-end', 'walk-it-off', 'budget-fireball', null]);
-  assert.deepEqual(loadout('mallrat'), ['pointy-end', 'walk-it-off', 'cheap-shot', null]);
-  assert.deepEqual(loadout('gargoyle'), ['pointy-end', 'walk-it-off', 'shield-bash-no-shield', null]);
-  assert.deepEqual(loadout('human'), ['pointy-end', 'walk-it-off', null, null]);
-  assert.deepEqual(loadout('bog_goblin'), ['pointy-end', 'walk-it-off', null, null]);
-  assert.deepEqual(local(sim('mothfolk')).known, ['pointy-end', 'walk-it-off', 'budget-fireball']);
+  assert.deepEqual(loadout('mothfolk'), ['stapler', 'walk_it_off', 'hot_coffee', null]);
+  assert.deepEqual(loadout('mallrat'), ['stapler', 'walk_it_off', 'cheap_shot', null]);
+  assert.deepEqual(loadout('gargoyle'), ['stapler', 'walk_it_off', 'shield_bash', null]);
+  assert.deepEqual(loadout('human'), ['stapler', 'walk_it_off', null, null]);
+  assert.deepEqual(loadout('bog_goblin'), ['stapler', 'walk_it_off', null, null]);
+  assert.deepEqual(local(sim('mothfolk')).known, ['stapler', 'walk_it_off', 'hot_coffee']);
 });
 
 test('the name, race and full look are on the entry and in the state', () => {
@@ -65,7 +65,7 @@ test('with no contestant nothing changes', () => {
   const me = local(practiceSim());
   assert.deepEqual([me.name, me.race, me.look], [null, null, null]);
   assert.deepEqual(me.body.stats, createStats());
-  assert.deepEqual(me.loadout, ['pointy-end', 'walk-it-off', null, null]);
+  assert.deepEqual(me.loadout, ['stapler', 'walk_it_off', null, null]);
   assert.deepEqual([me.body.weak, me.body.resist, me.body.immune, me.body.dodgeDiscount], [[], [], [], 0]);
 });
 

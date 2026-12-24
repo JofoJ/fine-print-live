@@ -50,8 +50,8 @@ test('an icon draws its back and its cells inside its square', () => {
     fillStyle: null,
     fillRect(x, y, w, h) { rects.push({ x, y, w, h, color: this.fillStyle }); },
   };
-  assert.equal(drawSkillIcon(ctx, 'pointy-end', 10, 20, 3), true);
-  assert.deepEqual(rects[0], { x: 10, y: 20, w: 48, h: 48, color: SKILL_ICONS['pointy-end'].back });
+  assert.equal(drawSkillIcon(ctx, 'stapler', 10, 20, 3), true);
+  assert.deepEqual(rects[0], { x: 10, y: 20, w: 48, h: 48, color: SKILL_ICONS['stapler'].back });
   for (const { x, y, w, h } of rects) {
     assert.ok(x >= 10 && y >= 20 && x + w <= 58 && y + h <= 68);
   }
@@ -63,7 +63,7 @@ test('a grey icon has no colour in it', () => {
     set fillStyle(value) { colors.add(value); },
     fillRect() {},
   };
-  drawSkillIcon(ctx, 'budget-fireball', 0, 0, 1, { grey: true });
+  drawSkillIcon(ctx, 'hot_coffee', 0, 0, 1, { grey: true });
   for (const color of colors) {
     const [, r, g, b] = /^#(..)(..)(..)$/.exec(color);
     assert.ok(r === g && g === b, color);

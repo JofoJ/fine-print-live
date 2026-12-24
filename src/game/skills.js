@@ -11,7 +11,7 @@ function skill({ times: [windup, active, recovery], ...fields }) {
 
 const RECORDS = [
   skill({
-    id: 'pointy-end',
+    id: 'stapler',
     name: 'Pointy End',
     pays: 'stamina',
     cost: 8,
@@ -21,7 +21,7 @@ const RECORDS = [
     effects: [{ kind: 'damage', type: 'sharp', amount: 16 }],
   }),
   skill({
-    id: 'walk-it-off',
+    id: 'walk_it_off',
     name: 'Walk It Off',
     pays: 'mp',
     cost: 10,
@@ -33,7 +33,7 @@ const RECORDS = [
     effects: [{ kind: 'heal', amount: 24, seconds: 4 }],
   }),
   skill({
-    id: 'localized-weather',
+    id: 'localized_weather',
     name: 'Localized Weather',
     pays: 'mp',
     cost: 8,
@@ -45,7 +45,7 @@ const RECORDS = [
     effects: [{ kind: 'status', id: 'soaked', seconds: 2 }],
   }),
   skill({
-    id: 'make-a-scene',
+    id: 'make_a_scene',
     name: 'Make a Scene',
     pays: 'stamina',
     cost: 12,
@@ -59,7 +59,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'cleave-allegedly',
+    id: 'cleave_allegedly',
     name: 'Cleave, Allegedly',
     pays: 'stamina',
     cost: 12,
@@ -72,7 +72,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'summon-anvil',
+    id: 'filing_cabinet',
     name: 'Summon Anvil',
     pays: 'stamina',
     cost: 16,
@@ -85,7 +85,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'shield-bash-no-shield',
+    id: 'shield_bash',
     name: 'Shield Bash, No Shield',
     pays: 'stamina',
     cost: 10,
@@ -99,7 +99,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'tectonic-stomp',
+    id: 'tectonic_stomp',
     name: 'Tectonic Stomp',
     pays: 'stamina',
     cost: 14,
@@ -113,7 +113,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'cheap-shot',
+    id: 'cheap_shot',
     name: 'Cheap Shot',
     pays: 'stamina',
     cost: 6,
@@ -126,7 +126,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'phase-step',
+    id: 'phase_step',
     name: 'Phase Step',
     pays: 'mp',
     cost: 8,
@@ -137,7 +137,7 @@ const RECORDS = [
     effects: [],
   }),
   skill({
-    id: 'budget-fireball',
+    id: 'hot_coffee',
     name: 'Budget Fireball',
     pays: 'mp',
     cost: 10,
@@ -151,7 +151,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'secondhand-lightning',
+    id: 'extension_cord',
     name: 'Secondhand Lightning',
     pays: 'mp',
     cost: 14,
@@ -162,7 +162,7 @@ const RECORDS = [
     effects: [{ kind: 'damage', type: 'shock', amount: 20 }],
   }),
   skill({
-    id: 'strongly-worded-curse',
+    id: 'strongly_worded',
     name: 'Strongly Worded Curse',
     pays: 'mp',
     cost: 9,
@@ -176,7 +176,7 @@ const RECORDS = [
     ],
   }),
   skill({
-    id: 'vote-of-confidence',
+    id: 'vote_of_confidence',
     name: 'Vote of Confidence',
     pays: 'mp',
     cost: 12,
@@ -193,20 +193,20 @@ export const SKILLS = Object.fromEntries(RECORDS.map((record) => [record.id, rec
 
 /** How a contestant comes to know each skill: at a level, or with a stat at a value. */
 export const LEARNED = deepFreeze({
-  'pointy-end': { level: 1 },
-  'walk-it-off': { level: 1 },
-  'localized-weather': { level: 2 },
-  'make-a-scene': { level: 4 },
-  'cleave-allegedly': { stat: 'brawn', at: 8 },
-  'summon-anvil': { stat: 'brawn', at: 12 },
-  'shield-bash-no-shield': { stat: 'grit', at: 8 },
-  'tectonic-stomp': { stat: 'grit', at: 12 },
-  'cheap-shot': { stat: 'reflex', at: 8 },
-  'phase-step': { stat: 'reflex', at: 12 },
-  'budget-fireball': { stat: 'smarts', at: 8 },
-  'secondhand-lightning': { stat: 'smarts', at: 12 },
-  'strongly-worded-curse': { stat: 'charm', at: 8 },
-  'vote-of-confidence': { stat: 'charm', at: 12 },
+  'stapler': { level: 1 },
+  'walk_it_off': { level: 1 },
+  'localized_weather': { level: 2 },
+  'make_a_scene': { level: 4 },
+  'cleave_allegedly': { stat: 'brawn', at: 8 },
+  'filing_cabinet': { stat: 'brawn', at: 12 },
+  'shield_bash': { stat: 'grit', at: 8 },
+  'tectonic_stomp': { stat: 'grit', at: 12 },
+  'cheap_shot': { stat: 'reflex', at: 8 },
+  'phase_step': { stat: 'reflex', at: 12 },
+  'hot_coffee': { stat: 'smarts', at: 8 },
+  'extension_cord': { stat: 'smarts', at: 12 },
+  'strongly_worded': { stat: 'charm', at: 8 },
+  'vote_of_confidence': { stat: 'charm', at: 12 },
 });
 
 /** The record with this id, or null. */

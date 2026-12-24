@@ -47,12 +47,12 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
 // ---- The guard -----------------------------------------------------------------
 
 for (const [id, z, status] of [
-  ['budget-fireball', 5, 'burning'],
-  ['secondhand-lightning', 5, null],
-  ['strongly-worded-curse', 4, 'demoralized'],
-  ['tectonic-stomp', 2.5, null],
-  ['make-a-scene', 2.5, 'demoralized'],
-  ['summon-anvil', 8.5, 'stunned'], // It lands at its full range, where the skeleton will have walked to.
+  ['hot_coffee', 5, 'burning'],
+  ['extension_cord', 5, null],
+  ['strongly_worded', 4, 'demoralized'],
+  ['tectonic_stomp', 2.5, null],
+  ['make_a_scene', 2.5, 'demoralized'],
+  ['filing_cabinet', 8.5, 'stunned'], // It lands at its full range, where the skeleton will have walked to.
 ]) {
   test(`${SKILLS[id].name} goes past a skeleton's guard`, () => {
     const { monster, seen, cast } = setup(z);
@@ -63,7 +63,7 @@ for (const [id, z, status] of [
   });
 }
 
-for (const id of ['pointy-end', 'cleave-allegedly', 'cheap-shot']) {
+for (const id of ['stapler', 'cleave_allegedly', 'cheap_shot']) {
   test(`${SKILLS[id].name} is stopped by a skeleton's guard, and its statuses with it`, () => {
     const { monster, seen, cast } = setup(1.7);
     cast(id);
@@ -84,7 +84,7 @@ test('a skeleton blocks the first two swings from the front, and the third break
 
 test('Shield Bash, No Shield breaks a guard', () => {
   const { monster, seen, cast } = setup(1.7);
-  cast('shield-bash-no-shield');
+  cast('shield_bash');
   assert.deepEqual(seen.filter((type) => type !== 'enemyAggro'), ['guardBroken', 'hit']);
   assert.ok(monster.hp < 600 && monster.guardBrokenTimer > 0 && hasStatus(monster, 'stunned'));
 });
@@ -104,7 +104,7 @@ for (const kind of ['skeleton', 'rat']) {
     const { sim, monster, seen, cast } = setup(8.5, { kind });
     stepFor(sim, 0.5);
     assert.deepEqual([monster.aggro, monster.state, monster.z], [false, 'idle', 8.5]);
-    cast('budget-fireball');
+    cast('hot_coffee');
     assert.equal(monster.aggro, true);
     assert.deepEqual(seen, ['hit', 'enemyAggro']);
     // Past the stagger and the push of the hit.
@@ -120,7 +120,7 @@ for (const kind of ['skeleton', 'rat']) {
 test('a status alone wakes a monster, and only the one it lands on', () => {
   const { sim, monster, seen, spawn } = setup(8.5);
   const other = spawn('skeleton', { x: 8, z: 8.5 });
-  withLoadout(sim, ['localized-weather', null, null, null]);
+  withLoadout(sim, ['localized_weather', null, null, null]);
   Object.assign(local(sim).intent, { hasAim: true, aimX: 0, aimZ: 8.5 });
   press(sim, 'skillPressed', 0);
   stepFor(sim, 1);

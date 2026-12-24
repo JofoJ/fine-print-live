@@ -33,9 +33,9 @@ test('a card names the skill the race starts with in slot 2', () => {
   const nameOf = (id) => SKILLS[id].name;
   assert.deepEqual(Object.fromEntries(RACE_IDS.map((id) => [id, raceCard(id).skillName])), {
     human: null,
-    mallrat: nameOf('cheap-shot'),
-    gargoyle: nameOf('shield-bash-no-shield'),
-    mothfolk: nameOf('budget-fireball'),
+    mallrat: nameOf('cheap_shot'),
+    gargoyle: nameOf('shield_bash'),
+    mothfolk: nameOf('hot_coffee'),
     bog_goblin: null,
   });
 });
