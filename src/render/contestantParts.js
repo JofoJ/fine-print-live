@@ -131,23 +131,30 @@ const TORSO = [
 const TORSO_CORNER = 2.7;
 
 function torsoSize(y) {
-  const below = Math.max(1, TORSO.findIndex(([height]) => height <= y));
+  const found = TORSO.findIndex(([height]) => height <= y);
+  const below = found < 0 ? TORSO.length - 1 : Math.max(1, found); // under the last one it goes straight down
   const [[topY, topWidth, topDepth], [lowY, lowWidth, lowDepth]] = [TORSO[below - 1], TORSO[below]];
   const t = THREE.MathUtils.clamp((topY - y) / (topY - lowY), 0, 1);
   return [mix(topWidth, lowWidth, t), mix(topDepth, lowDepth, t)];
 }
 
+/** Every height between two at which the torso changes slope. A layer with rows at them all keeps clear of the torso. */
+const torsoHeights = (top, bottom) => TORSO.map(([y]) => y).filter((y) => y < top && y > bottom);
+
 /**
- * A layer over the torso from one height to another, `out` clear of it.
+ * The torso from one height to another, or a layer over it, `out` clear of it (inside it, below 0).
  * `gapAt` opens it at the front by an angle each side.
  */
-function wrapTorso(top, bottom, { out = 0, gapAt = null, columns = 24, rows = 6 } = {}) {
-  const hem = out ? 1 : 0; // a layer's edges turn in to meet the torso
+function wrapTorso(top, bottom, {
+  out = 0, gapAt = null, columns = 20, heights = [top, ...torsoHeights(top, bottom), bottom],
+} = {}) {
+  const rows = heights.length;
+  const hem = out > 0 ? 1 : 0; // a layer's edges turn in to meet the torso
   const power = 2 / TORSO_CORNER;
   const bend = (value) => Math.sign(value) * Math.abs(value) ** power;
   return surface(columns, rows + hem * 2, (column, row) => {
-    const down = THREE.MathUtils.clamp((row - hem) / (rows - 1), 0, 1);
-    const y = mix(top, bottom, down);
+    const y = heights[THREE.MathUtils.clamp(row - hem, 0, rows - 1)];
+    const down = (top - y) / (top - bottom);
     const side = gapAt && (column === 0 || column === columns - 1);
     const turnedIn = hem && (row === 0 || row === rows + 1 || side);
     const [halfWidth, halfDepth] = torsoSize(y).map((size) => size + (turnedIn ? -0.01 : out));
@@ -165,8 +172,17 @@ function chestDepth(x, y, out) {
   return halfDepth * (1 - across ** TORSO_CORNER) ** (1 / TORSO_CORNER);
 }
 
-/** A flat piece lying on the chest: rows of [y, left x, right x] from the top down. `side` -1 puts it on the back. */
-function onChest(rows, out, side = 1) {
+/** A flat piece lying on the chest: corners as rows of [y, left x, right x] from the top down. `side` -1 puts it on the back. */
+function onChest(corners, out, side = 1) {
+  const rows = corners.flatMap((corner, index) => {
+    const next = corners[index + 1];
+    if (!next) return [corner];
+    const between = torsoHeights(corner[0], next[0]).map((y) => {
+      const t = (corner[0] - y) / (corner[0] - next[0]);
+      return corner.map((value, place) => mix(value, next[place], t));
+    });
+    return [corner, ...between];
+  });
   const across = [0, 0, 0.33, 0.67, 1, 1];
   const down = [0, ...rows.keys(), rows.length - 1];
   return surface(across.length, down.length, (column, row) => {
@@ -336,9 +352,11 @@ function addTop(add, look, worn) {
     }
   }
   const torso = top === jacket ? PALE : worn.color;
-  add('top', 'body', torso, [wrapTorso(TORSO[0][0], 0.64, { columns: 20, rows: 9 })]);
+  add('top', 'body', torso, [wrapTorso(TORSO[0][0], 0.64)]);
   // And a coarse torso inside the torso.
-  add('top', 'body', torso, [wrapTorso(TORSO[0][0], 0.64, { columns: 10, rows: 5 })], { castShadow: true });
+  add('top', 'body', torso, [
+    wrapTorso(TORSO[0][0], 0.64, { out: -0.01, columns: 10, heights: [1.165, 1.095, 1.02, 0.76, 0.64] }),
+  ], { castShadow: true });
   top(add, worn);
 }
 
@@ -352,7 +370,7 @@ function tee(add, { accent }) {
 
 function stripedShirt(add, { accent }) {
   add('top', 'body', accent, [[1.05, 0.985], [0.915, 0.85], [0.78, 0.715]].map(([top, bottom]) => (
-    wrapTorso(top, bottom, { out: 0.009, rows: 3 })
+    wrapTorso(top, bottom, { out: 0.009 })
   )));
   for (const [arm, bones] of ARMS) {
     add('top', arm, accent, [armBand(bones, 0.45, 0.72, 0.096)]);
@@ -361,7 +379,7 @@ function stripedShirt(add, { accent }) {
 
 function jacket(add, { color, accent }) {
   const open = (down) => mix(0.3, 0.62, down);
-  add('top', 'body', color, [wrapTorso(1.15, 0.6, { out: 0.03, gapAt: open, rows: 7 })]);
+  add('top', 'body', color, [wrapTorso(1.15, 0.6, { out: 0.03, gapAt: open, columns: 24 })]);
   add('top', 'body', accent, [
     // A stand-up collar, open at the throat.
     surface(14, 5, (column, row) => {
@@ -384,7 +402,7 @@ function suitAndTie(add, { color, accent }) {
 function overalls(add, { legs, accent }) {
   const strap = [[1.14, 0.075, 0.125], [1.0, 0.075, 0.125]];
   add('top', 'body', legs, [
-    wrapTorso(0.8, 0.62, { out: 0.016, rows: 4 }),
+    wrapTorso(0.8, 0.62, { out: 0.016 }),
     onChest([[1.0, -0.14, 0.14], [0.9, -0.14, 0.14], [0.78, -0.17, 0.17]], 0.018),
     onChest([[0.92, -0.11, 0.11], [0.78, -0.17, 0.17]], 0.018, -1),
     ...[1, -1].flatMap((side) => [strap, mirrored(strap)].map((rows) => onChest(rows, 0.022, side))),
@@ -534,7 +552,7 @@ const EXTRAS = [
     ]);
     add('extra', 'body', shade(accent, 0.62), [onChest([[0.81, 0.052, 0.163], [0.73, 0.055, 0.167]], 0.046)]);
   },
-  function cape(add, { accent }) {
+  function cape(add, { accent }, race) {
     const cloth = (inside) => surface(17, 4, (column, row) => {
       const across = mix(-1, 1, column / 16) * (inside ? 1 : -1);
       const down = row / 3;
@@ -549,6 +567,11 @@ const EXTRAS = [
     });
     add('extra', 'cloak', accent, [cloth(false)], { castShadow: true });
     add('extra', 'cloak', shade(accent, 0.62), [cloth(true)]);
+    // A Mothfolk's ruff takes the place of the collar, and the clasp sits on the ruff.
+    if (race === 'mothfolk') {
+      add('extra', 'body', PALE, [ball([0, 1.06, 0.28], 0.045, [1, 1, 0.55], 10)]);
+      return;
+    }
     // The collar goes over the shoulders. Its halves meet at the throat, under the clasp, and part below it.
     add('extra', 'mantle', accent, [surface(22, 5, (column, row) => {
       const [y, halfWidth, halfDepth, gap] = [
@@ -570,7 +593,7 @@ const EXTRAS = [
     ]);
   },
   function belt(add, { accent }) {
-    add('extra', 'body', accent, [wrapTorso(0.735, 0.66, { out: 0.036, rows: 3 })]);
+    add('extra', 'body', accent, [wrapTorso(0.735, 0.66, { out: 0.036 })]);
     add('extra', 'body', PALE, [block([0.12, 0.1, 0.03], [0, 0.695, chestDepth(0, 0.695, 0.045)])]);
     add('extra', 'body', DARK, [block([0.06, 0.045, 0.012], [0, 0.695, chestDepth(0, 0.695, 0.062)])]);
   },
@@ -675,7 +698,7 @@ export function buildParts(look, race, add) {
   const hair = HAIRS[look.hair]({ covered: COVERING[look.hat], banded: look.hat === HEADBAND.choice });
   if (hair.length) add('hair', 'head', worn.hairColor, hair);
   HATS[look.hat](add, worn);
-  EXTRAS[look.extra](add, worn);
+  EXTRAS[look.extra](add, worn, race);
   const tones = raceById(race)?.tones;
   if (tones) RACE_PIECES[race](add, tones);
 }

@@ -16,6 +16,7 @@ const LONG = 2;
 const BIG = 5;
 const HEADBAND = 5;
 const CROWN = 6;
+const LAYERED_TOPS = { 'striped shirt': 1, jacket: 2, 'suit and tie': 3, overalls: 4, 'contestant bib': 5 };
 
 function materialLibrary() {
   const textures = new Proxy({}, { get: (_target, key) => ({ isTexture: true, name: String(key) }) });
@@ -122,6 +123,81 @@ function firstPartHit(rig, from, toward) {
   while (node && !Object.values(rig.parts).includes(node)) node = node.parent;
   return node?.name;
 }
+
+/** What is on the trunk itself: the torso, the torso inside it for its shadow, and what lies over them. */
+function trunkOf(rig) {
+  const [torso, shadow, ...layers] = rig.parts.top.children.filter(({ isMesh }) => isMesh);
+  return { torso, shadow, layers };
+}
+
+/** How far from the middle of the body the outside of `meshes` is, at a height and an angle from the front: 0 for nothing on that side. */
+function reachOf(meshes, y, degrees) {
+  const angle = THREE.MathUtils.degToRad(degrees);
+  const out = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
+  const from = out.clone().multiplyScalar(2).setY(y);
+  const [hit] = new THREE.Raycaster(from, out.negate()).intersectObjects(meshes, false);
+  return hit ? Math.max(0, 2 - hit.distance) : 0;
+}
+
+test('the torso never shows through what lies over it', () => {
+  for (const [name, top] of Object.entries(LAYERED_TOPS)) {
+    const rig = rigFor({ top });
+    const { torso, layers } = trunkOf(rig);
+    const { min, max } = box(torso);
+    let checked = 0;
+    for (let y = min.y + 0.005; y < max.y; y += 0.01) {
+      for (let degrees = 0; degrees < 360; degrees += 3) {
+        // A layer turns in to the torso at its edges, so only what has more of it all round counts.
+        const inside = [[-0.015, 0], [0.015, 0], [0, -6], [0, 6]]
+          .every(([up, round]) => reachOf(layers, y + up, degrees + round) > 0);
+        if (!inside) continue;
+        checked += 1;
+        const clear = reachOf(layers, y, degrees) - reachOf([torso], y, degrees);
+        assert.ok(clear > 0, `${name}: ${clear.toFixed(4)} at ${y.toFixed(3)} up, ${degrees} degrees from the front`);
+      }
+    }
+    assert.ok(checked > 50, `${name}: ${checked} places checked`);
+  }
+});
+
+test('a jacket hangs clear of the shirt down to its hem', () => {
+  const rig = rigFor({ top: LAYERED_TOPS.jacket });
+  const { torso, layers: [jacket] } = trunkOf(rig);
+  const hem = box(torso).min.y + 0.002;
+  assert.ok(box(jacket).min.y < hem - 0.02, 'the jacket is longer than the shirt');
+  for (let degrees = 60; degrees <= 300; degrees += 5) {
+    const clear = reachOf([jacket], hem, degrees) - reachOf([torso], hem, degrees);
+    assert.ok(clear > 0.005, `${clear.toFixed(4)} clear at ${degrees} degrees from the front`);
+  }
+});
+
+test('the torso made for its shadow is inside the torso', () => {
+  const { torso, shadow } = trunkOf(rigFor());
+  const { min, max } = box(torso);
+  for (let y = min.y + 0.005; y < max.y; y += 0.01) {
+    for (let degrees = 0; degrees < 360; degrees += 3) {
+      const clear = reachOf([torso], y, degrees) - reachOf([shadow], y, degrees);
+      assert.ok(clear > 0.002, `${clear.toFixed(4)} inside at ${y.toFixed(3)} up, ${degrees} degrees from the front`);
+    }
+  }
+});
+
+test('from the front a ruff hides all of a cape but the clasp', () => {
+  const rig = rigFor({ extra: CAPE }, 'mothfolk');
+  const clasp = meshesIn(rig.parts.extra).at(-1);
+  const ruff = meshesIn(rig.parts.race).filter((mesh) => box(mesh).max.y < box(clasp).max.y + 0.1);
+  assert.equal(ruff.length, 2);
+  const cape = meshesIn(rig.cloakMirror);
+  for (let { y } = box(ruff[0]).getCenter(new THREE.Vector3()); y < box(ruff[1]).max.y; y += 0.01) {
+    for (let degrees = -90; degrees <= 90; degrees += 3) {
+      const over = reachOf(cape, y, degrees) - reachOf(ruff, y, degrees);
+      assert.ok(over <= 0, `the cape is ${over.toFixed(3)} outside the ruff at ${y.toFixed(3)} up, ${degrees} degrees`);
+    }
+  }
+  const { x, y } = box(clasp).getCenter(new THREE.Vector3());
+  const [first] = new THREE.Raycaster(new THREE.Vector3(x, y, 2), new THREE.Vector3(0, 0, -1)).intersectObject(rig.group, true);
+  assert.equal(first.object, clasp);
+});
 
 test('the antennae grow from the forehead, each in one length', () => {
   const { parts } = rigFor({}, 'mothfolk');
