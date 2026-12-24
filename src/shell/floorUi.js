@@ -35,9 +35,9 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
 /**
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
  * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
- * makes one of the panels' sounds.
+ * makes one of the panels' sounds. `arrived` is whether the page starts as if from the stairs.
  */
-export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false }) {
+export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -133,6 +133,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     fairCall.arrive();
   });
   announceFloor();
+  if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS.includes(station)) return;
     if (station === 'careers' && game.local().sheet.cls) {

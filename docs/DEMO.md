@@ -11,7 +11,7 @@ A path through Fine Print: Live for a pitch of about ten minutes, then the keybo
 
 ## 1. The first minute (2 minutes)
 
-On the first screen choose **Play now, sign nothing**. Pick a race and a name. Any of the three will do; a Gargoyle forgives the most.
+On the first screen choose **Play now, sign nothing**. Pick a race and a name. Any of the five will do; a Gargoyle forgives the most.
 
 - Clear the first room. It pays, you gain a level, and three weapons appear. **E** takes one and the others vanish.
 - Point out the audience, top right. Viewers rise when you play well, and sponsors follow them.
@@ -19,18 +19,18 @@ On the first screen choose **Play now, sign nothing**. Pick a race and a name. A
 
 ## 2. Builds (4 minutes)
 
-Escape, then back to the first screen and **The Highlight Reel**: finished contestants, each started at any floor's door, mini-boss or boss. Its "Try this" line tells you what to press. A good pair, because nothing about them is alike:
+**Escape**, **Leave the run**, then **The Highlight Reel**: finished contestants, each started at any floor's door, mini-boss or boss. Its "Try this" line tells you what to press. A good pair, because nothing about them is alike:
 
 | Who | Where | Why |
 |---|---|---|
 | Already Behind You, a Phase Runner | The Lifeguard, Floor 2 | Never stands still |
 | Indoor Fireworks, a Pyromancer | The Ringmaster, Floor 3 | One very large number |
 
-**Tab** opens skills, gear and belt. Change a skill there to show that a build is a choice.
+**Tab** opens skills, gear and belt, but not during a fight. Change a skill there to show that a build is a choice.
 
 ## 3. Signing a class (1 minute)
 
-Classes are signed after Floor 1, at the Career Fair, from five contracts. To show it without playing Floor 1, choose **Nobody, Yet** in the Reel and start at The Career Fair on Floor 3, or carry on the run from step 1 if there is time.
+Classes are signed after Floor 1, at the Career Fair, from five contracts. To show it without playing Floor 1, choose **Nobody, Yet** in the Reel, then **The Career Fair** under Floor 3, then **Roll it**. The contracts open by themselves after about three seconds.
 
 ## 4. Two players (2 minutes)
 
