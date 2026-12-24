@@ -189,6 +189,11 @@ with `src/main.js`: they are not rules and not the HUD.
 The five starting races, with the main game's ids, names, texts and stat
 changes. A stat change is added to the starting 5.
 
+> The five now come from the content copied out of the main game
+> (`src/game/content/`), by `2026-12-23-systems-and-floor-1-design.md`.
+> `src/game/races.js` builds them from it; only their tones and which perks are
+> still pending are written by hand. The table records what they were made to.
+
 | Id | Name | Brawn | Reflex | Grit | Smarts | Charm | Perk |
 |---|---|---|---|---|---|---|---|
 | `human` | Human | +1 | +1 | +1 | +1 | +1 | Read the Terms |
@@ -215,6 +220,12 @@ each have a half that works now (the blunt resistance, the cheaper dodge) and
 their cards are not marked. Every perk's rule is built and unit-tested
 whether or not the floor can trigger it. The card text for Drawn to the Light
 is rewritten for the new effect.
+
+> When the line comes off, by the stages of
+> `2026-12-23-systems-and-floor-1-design.md`: Five-Finger Discount's in stage
+> 2, which builds the shop; Swamp Gut's in stage 3, whose monsters poison; Read
+> the Terms' with whichever of those two stages first pays XP. Each race's
+> knack goes on its card when stage 3 builds it.
 
 **Stat skills.** A race's stats teach skills at creation, as in the main
 game. `LEARNED` in `src/game/skills.js` already says which stat teaches what

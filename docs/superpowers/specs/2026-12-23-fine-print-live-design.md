@@ -2,6 +2,13 @@
 
 Date: 2026-12-23. Status: awaiting Jake's approval.
 
+> `2026-12-23-systems-and-floor-1-design.md` (approved 2026-12-23) replaces
+> this document where the two differ: its non-goals (races, classes,
+> companions, Parcels, gear, trinkets, Views, achievements), "The floor",
+> "Starting skills", "Items", "Shielded", the basic attack's damage type, XP
+> for clearing a room, and stages 3 to 5 of its order of work. Its "Rooms",
+> controls, combat rules, look, theme and co-op rules stand.
+
 Lines marked **(Jake)** are his decisions. Everything else is Claude's call
 and can be overruled.
 

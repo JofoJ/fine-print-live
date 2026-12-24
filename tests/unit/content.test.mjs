@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import * as content from '../../src/game/content/index.js';
 import { GEAR as copiedGear } from '../../src/game/content/copied/gear.js';
 import { SKILLS as copiedSkills } from '../../src/game/content/copied/skills.js';
 import { TEXT } from '../../src/game/content/live/text.js';
 import { LIVE_SKILLS } from '../../src/game/content/live/skills.js';
+import { SKILLS as RUNNING } from '../../src/game/skills.js';
 
 const { RACES, CLASSES, PERKS, SKILLS, ITEMS, GEAR, ACHIEVEMENTS, LIVE_PERK_KINDS, joinSkill, liveRecord } = content;
 
@@ -267,4 +269,10 @@ test('liveRecord gives only a live record the table itself holds', () => {
   for (const id of ['constructor', '__proto__', undefined, 'nobody']) assert.equal(liveRecord(RACES, id), null, String(id));
   assert.equal(liveRecord(SKILLS, 'pep_talk'), null);
   assert.equal(liveRecord(SKILLS, ['stapler']), null, 'an array is not an id');
+});
+
+test('the number of live skills in the architecture document is the number there are', () => {
+  const text = readFileSync(new URL('../../docs/ARCHITECTURE.md', import.meta.url), 'utf8');
+  const counts = [...text.matchAll(/(\d+) skills are live/g)].map(([, count]) => Number(count));
+  assert.deepEqual(counts, [Object.keys(RUNNING).length]);
 });

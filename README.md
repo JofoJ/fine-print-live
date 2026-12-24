@@ -67,7 +67,7 @@ You have control as soon as the floor starts. Adding `?ai=1` to the address lets
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact | `E` | Button 3 (Y / Triangle) |
 
-Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`: a Ratfolk with Cheap Shot, a Gargoyle with Shield Bash, No Shield and a Mothfolk with Budget Fireball. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
+Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. Hold the mouse over a skill on the bar to read its name, and its level from 2 on. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`: a Ratfolk with Cheap Shot, a Gargoyle with Shield Bash, No Shield and a Mothfolk with Budget Fireball. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 
 ## Practice room
 
@@ -76,7 +76,7 @@ Add `?fixture=test-room` to the address for a closed room with five dummies, two
 `&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
 
 ```
-fine-print-live.html?fixture=test-room&loadout=filing_cabinet,shield_bash,cheap_shot,phase_step
+fine-print-live.html?fixture=test-room&loadout=bolt_from_the_blue,sudden_floor,gravity_assist,phase_step
 ```
 
 Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/content/live/skills.js`](src/game/content/live/skills.js). Outside the practice room only skills the contestant knows are accepted.
@@ -92,7 +92,7 @@ The address can also say who you are and what else is in the room:
 | `monsters` | 0 to 4 skeletons, so that Slow and Taunt have something to act on. They stand again when the floor restarts |
 
 ```
-fine-print-live.html?fixture=test-room&race=human&class=electrician&level=22&monsters=2
+fine-print-live.html?fixture=test-room&race=human&class=electrician&level=22&gear=ember_charm,static_keychain&monsters=2
 ```
 
 An id that is not in the game is ignored. Given any of race, class, gear or a level above 1, the contestant knows only what it has earned, though `loadout` still takes any skill and teaches it.
