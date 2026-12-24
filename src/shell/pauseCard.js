@@ -10,14 +10,15 @@ const KEYS = Object.freeze([
   [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'],
 ]);
 
-export function createPauseCard({ parent, goesOn = false }) {
+/** `two` is a game for two, which goes on behind the card. */
+export function createPauseCard({ parent, two = false }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
-  const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': goesOn ? 'Keys' : 'Paused', data: { ui: 'pause' } },
+  const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
     el('section', {},
-      el('h2', {}, goesOn ? 'Not paused' : 'Paused'),
-      el('p', { className: 'clause' }, goesOn
-        ? 'A recess needs both signatures. The show goes on behind this card.'
+      el('h2', {}, two ? 'Not paused' : 'Paused'),
+      el('p', { className: 'clause' }, two
+        ? 'There are two of you, so there is no recess. The dungeon is still working.'
         : 'A recess has been granted. The dungeon was not consulted.'),
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
       el('div', { className: 'actions' }, resume, leave)));
@@ -32,12 +33,12 @@ export function createPauseCard({ parent, goesOn = false }) {
   resume.addEventListener('click', () => set(false));
   leave.addEventListener('click', () => {
     // A friend's link leads to a game that is over once one has left it.
-    if (goesOn) window.location.assign(window.location.pathname);
+    if (two) window.location.assign(window.location.pathname);
     else window.location.reload();
   });
   return {
     get shown() { return shown; },
-    get paused() { return shown && !goesOn; },
+    get paused() { return shown && !two; },
     toggle: () => set(!shown),
     set,
   };

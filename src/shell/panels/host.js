@@ -192,6 +192,12 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
 const REFUSALS = Object.freeze({
   live: 'Not while the room is live.',
   casting: 'Finish the cast first.',
+  slots: 'That is not something you can put there.',
+  gear: 'You do not have that to wear.',
+  signed: 'You have already signed.',
+  class: 'There is no such position.',
+  not_offered: 'That one was not offered to you.',
+  no_such: 'There is no such thing on file.',
   away: 'You have to be standing at it.',
   points: 'There are not that many points to spend.',
   amount: 'There is not that much gold.',
