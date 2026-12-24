@@ -212,8 +212,11 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .side { display: flex; flex: 1; flex-direction: column; gap: 0.7em; min-width: 0; }
 .panel-frame .tabs { display: flex; gap: 0.3em; border-bottom: 2px solid var(--line); }
 .panel-frame .tabs [role='tab'] { min-width: 6.5em; margin-bottom: -2px; font-weight: 700; text-align: center; }
-.panel-frame .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5em; }
-.panel-frame .slots button { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.5em; align-items: center; min-height: 4.4em; padding: 0.4em; font-size: var(--small); line-height: 1.2; }
+.panel-frame .bar-row { display: grid; gap: 0.25em; }
+.panel-frame .bar-name { display: flex; gap: 0.7em; align-items: center; font-size: var(--small); line-height: 1.5; }
+.panel-frame .bar-name small { color: var(--muted); }
+.panel-frame .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5em; }
+.panel-frame .slots button { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.5em; align-items: center; min-height: 3.8em; padding: 0.4em; font-size: var(--small); line-height: 1.2; }
 .panel-frame .slots kbd { position: absolute; top: -2px; left: -2px; z-index: 1; }
 .panel-frame .gear { display: grid; flex: 1; grid-template-columns: 15em 1fr; gap: 0.9em; min-height: 0; }
 .panel-frame .gear-slots { display: grid; align-content: start; gap: 0.4em; }

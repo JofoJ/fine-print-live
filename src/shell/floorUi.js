@@ -109,9 +109,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   function lesson() {
     const { body, sheet } = game.local();
     if (game.sandbox || game.mode !== 'player' || game.gameState !== 'playing' || panels.name || pause.paused) return null;
-    if (game.floorNumber > 1 || sheet.level > 2) return null;
     const { restorative } = sheet.belt;
     return {
+      basics: game.floorNumber === 1 && sheet.level <= 2, hasSpare: sheet.spare.some(Boolean),
       live: sim.rooms.isLive(body), inTheRed: aboutToHurt(body), atCurtain: Boolean(doorOnHold()),
       health: body.hp / body.maxHp, hasFood: Boolean(restorative) && countOf(sheet.items, restorative) > 0,
     };

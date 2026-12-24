@@ -117,20 +117,24 @@ export function atCareerFair({ game, rooms }, { body }) {
 /**
  * The sheet signed for a class, its first two skills on the keys, with the slots they are
  * in and all that was `learned`. An empty slot goes first, then the last ones give way.
- * What gives way stays known. Whatever else signing teaches takes what is left.
+ * What gives way goes to the other bar if there is room, and stays known if there is none. Whatever else signing teaches takes what is left.
  */
 function signedSheet(sheet, cls) {
   const signed = CLASSES[cls].skills.slice(0, 2);
   const loadout = [...sheet.loadout];
+  const spare = sheet.spare.map((id) => (signed.includes(id) ? null : id));
   for (const skillId of signed) {
     if (loadout.includes(skillId)) continue;
     const empty = loadout.indexOf(null);
-    loadout[empty >= 0 ? empty : loadout.findLastIndex((id) => !signed.includes(id))] = skillId;
+    const slot = empty >= 0 ? empty : loadout.findLastIndex((id) => !signed.includes(id));
+    const room = spare.indexOf(null);
+    if (loadout[slot] && room >= 0 && !spare.includes(loadout[slot])) spare[room] = loadout[slot];
+    loadout[slot] = skillId;
   }
   const slots = signed.map((skillId) => loadout.indexOf(skillId)).sort((a, b) => a - b);
   slots.forEach((slot, i) => { loadout[slot] = signed[i]; });
   const skills = { ...Object.fromEntries(signed.map((id) => [id, 0])), ...sheet.skills };
-  const taught = learnEarned({ ...sheet, cls, skills, loadout });
+  const taught = learnEarned({ ...sheet, cls, skills, loadout, spare });
   return { sheet: taught.sheet, learned: [...signed, ...taught.learned], slots };
 }
 

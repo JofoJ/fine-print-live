@@ -18,6 +18,8 @@ const FIELDS = {
   /** Stat points spent, by stat. */
   points: (sheet, points) => allocateStats(sheet, points)?.sheet ?? refuse('those stat points'),
   loadout: (sheet, slots) => setLoadout(sheet, slots) ?? refuse('those skills on its keys'),
+  /** The other bar. */
+  spare: (sheet, slots) => setLoadout(sheet, sheet.loadout, slots) ?? refuse('those skills on its other bar'),
   /** The level every skill it knows has been used up to. */
   trained: (sheet, level) => {
     if (!Number.isInteger(level) || level < 1) refuse(`skills of level ${level}`);

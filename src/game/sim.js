@@ -44,6 +44,7 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
+import { answerSwap } from './skillBars.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
@@ -589,7 +590,10 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    for (const contestant of game.contestants) holdPresses(contestant, dt);
+    for (const contestant of game.contestants) {
+      answerSwap(ctx, contestant);
+      holdPresses(contestant, dt);
+    }
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
     gearPowers.update(dt);
@@ -753,6 +757,7 @@ export function createSim({
   registerPress('dodge', 'dodgePressed');
   registerPress('potion', 'restorativePressed');
   registerPress('interact', 'interactPressed');
+  registerPress('swap', 'swapPressed');
 
   loadFloor();
 

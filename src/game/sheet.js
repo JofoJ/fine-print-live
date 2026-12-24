@@ -38,7 +38,9 @@ function blankSheet(raceId) {
     stats: createStats(),
     unspent: 0,
     skills: {},
-    loadout: Array(SKILL_SLOTS).fill(null),
+    loadout: Array(SKILL_SLOTS).fill(null), // The bar at hand: see skillBars.js.
+    spare: Array(SKILL_SLOTS).fill(null),
+    bar: 0,
     items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 },
     locker: {},
     belt: { restorative: 'stale_bagel', gadget: null },
@@ -69,12 +71,13 @@ export function newSheet(raceId = null) {
 /** Whether a skill takes no slot by itself: one that only helps the downed is of no use to one alone. */
 const isChosen = (skillId) => SKILLS[skillId].hits === 'downed';
 
-/** The sheet with one more skill, in the first empty slot if it is not slotted already. */
+/** The sheet with one more skill, in the first empty slot of the bar at hand, or else of the other, if it is on neither. */
 function withSkill(sheet, skillId) {
-  const loadout = [...sheet.loadout];
-  const empty = isChosen(skillId) ? -1 : loadout.indexOf(null);
-  if (empty >= 0 && !loadout.includes(skillId)) loadout[empty] = skillId;
-  return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, loadout };
+  const bars = { loadout: [...sheet.loadout], spare: [...sheet.spare] };
+  const slotted = Object.values(bars).some((slots) => slots.includes(skillId));
+  const open = slotted || isChosen(skillId) ? null : Object.values(bars).find((slots) => slots.includes(null));
+  if (open) open[open.indexOf(null)] = skillId;
+  return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, ...bars };
 }
 
 /** Every skill the sheet's level, own stats and class teach, in the order they are learned. */
@@ -134,14 +137,20 @@ export function allocateStats(sheet, points) {
   return learnEarned({ ...sheet, stats, unspent: sheet.unspent - spent });
 }
 
-export function setLoadout(sheet, slots) {
-  if (!Array.isArray(slots) || slots.length !== sheet.loadout.length) return null;
+/** One bar as it was asked for, or null. A skill is on it once at most. */
+function checkedBar(slots, known) {
+  if (!Array.isArray(slots) || slots.length !== SKILL_SLOTS) return null;
   // Checked as a copy: a hole in the array becomes undefined, which is refused.
-  const loadout = [...slots];
+  const bar = [...slots];
+  const filled = bar.filter((id) => id !== null);
+  return new Set(filled).size === filled.length && filled.every((id) => known.includes(id)) ? bar : null;
+}
+
+/** The sheet with these skills at hand, and those on the other bar if `spare` is given; or null. */
+export function setLoadout(sheet, slots, spare = sheet.spare) {
   const { known } = derive(sheet);
-  const filled = loadout.filter((id) => id !== null);
-  if (new Set(filled).size !== filled.length || !filled.every((id) => known.includes(id))) return null;
-  return { ...sheet, loadout };
+  const bars = { loadout: checkedBar(slots, known), spare: checkedBar(spare, known) };
+  return bars.loadout && bars.spare ? { ...sheet, ...bars } : null;
 }
 
 export function addGear(sheet, gearId, count = 1) {
@@ -178,7 +187,8 @@ export function equip(sheet, slot, gearId) {
   }
   const next = { ...sheet, equipped };
   const { known } = derive(next);
-  return { ...next, loadout: sheet.loadout.map((id) => (known.includes(id) ? id : null)) };
+  const kept = (slots) => slots.map((id) => (known.includes(id) ? id : null));
+  return { ...next, loadout: kept(sheet.loadout), spare: kept(sheet.spare) };
 }
 
 /**
@@ -196,7 +206,8 @@ export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fi
     ...classSkills.filter((id) => skills.includes(id)),
     ...skills.filter((id) => !classSkills.includes(id)),
   ].filter((id) => !isChosen(id));
-  sheet = { ...sheet, loadout: sheet.loadout.map((_, slot) => inOrder[slot] ?? null) };
+  const barFrom = (first) => Array.from({ length: SKILL_SLOTS }, (_, slot) => inOrder[first + slot] ?? null);
+  sheet = { ...sheet, loadout: barFrom(0), spare: barFrom(SKILL_SLOTS) };
   // Added after the slots are filled: the attack takes none.
   if (fisticuffs > 1) sheet = { ...sheet, skills: { ...sheet.skills, [ATTACK_ID]: usesForLevel(fisticuffs) } };
 

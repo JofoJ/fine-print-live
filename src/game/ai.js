@@ -4,7 +4,7 @@
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
-import { PLAYERS, PersonHabits } from './botPerson.js';
+import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
@@ -1461,6 +1461,7 @@ export class AIController {
         ? this.person.skillFor(contestant, enemyDist - enemy.radius, time, free) : -1;
       // With a skill to use it swings no more until the one it is in is over.
       if (slot >= 0 && !free) wantAttack = false;
+      if (slot === SWAP) intent.swapPressed = true;
       if (slot >= 0 && free) {
         intent.skillPressed[slot] = true;
         wantAttack = false;
@@ -1555,7 +1556,9 @@ export class AIController {
         || floor.navGrid.lineOfSight({ x: body.x, z: body.z }, { x: enemy.x, z: enemy.z }, { allowHazards: true })))
       : [];
     const skill = this.person ? null : chooseSkill(contestant, seen, this.skillUses);
-    if (skill) {
+    if (skill?.swap) {
+      intent.swapPressed = true;
+    } else if (skill) {
       wantAttack = false;
       if (!body.busy) {
         intent.skillPressed[skill.slot] = true;

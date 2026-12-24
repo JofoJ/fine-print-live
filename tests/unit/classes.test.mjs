@@ -59,7 +59,7 @@ test('the same seed plays every class the same way twice', () => {
 
 test('the bot leaves alone a skill that could do nothing, and takes the one it left longest', () => {
   const body = { alive: true, x: 0, z: 0, hp: 100, maxHp: 100, stamina: 50, mp: 50 };
-  const contestant = { body, cast: null, cooldowns: {}, sheet: { gold: 0, loadout: ['blink_strike', 'mend_sort_of', 'lacerate', null] } };
+  const contestant = { body, cast: null, cooldowns: {}, sheet: { gold: 0, loadout: ['blink_strike', 'mend_sort_of', 'lacerate', null], spare: [null, null, null, null] } };
   const near = [{ x: 0, z: 2, radius: 0.4 }];
   assert.equal(chooseSkill(contestant, [], {}), null, 'nobody there');
   assert.equal(chooseSkill(contestant, [{ x: 0, z: 30, radius: 0.4 }], {}), null, 'out of reach');

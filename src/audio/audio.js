@@ -10,7 +10,7 @@ import { recordById } from '../game/items.js';
 import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
-import { castSound, noteOf, refusedSound } from './skillSounds.js';
+import { castSound, noteOf, refusedSound, swapSound } from './skillSounds.js';
 import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
@@ -197,6 +197,7 @@ export class AudioSystem {
       if (skill) this.#play('skillCast', castSound(skill), event);
     });
     this.#on('blink', (event) => this.#play('dodge', SOUNDS.dodge(), event));
+    this.#onLocal('barSwapped', ({ bar }) => this.#play('barSwapped', swapSound(bar), this.game.local().body));
     // Busy is no refusal to be told of: the key was only pressed early.
     this.#onLocal('skillFailed', ({ reason }) => {
       if (reason !== 'busy') this.#play('skillFailed', refusedSound(reason), this.game.local().body);

@@ -14,6 +14,7 @@ export function createIntent() {
     attackPressed: false,
     dodgePressed: false,
     skillPressed: Array(SKILL_SLOTS).fill(false),
+    swapPressed: false,
     restorativePressed: false,
     gadgetPressed: false,
     interactPressed: false,
@@ -27,6 +28,7 @@ export function clearEdges(intent) {
   intent.attackPressed = false;
   intent.dodgePressed = false;
   intent.skillPressed.fill(false);
+  intent.swapPressed = false;
   intent.restorativePressed = false;
   intent.gadgetPressed = false;
   intent.interactPressed = false;
@@ -52,6 +54,7 @@ export function copyIntent(target, source) {
   target.attackPressed = source.attackPressed;
   target.dodgePressed = source.dodgePressed;
   target.skillPressed = [...source.skillPressed];
+  target.swapPressed = source.swapPressed;
   target.restorativePressed = source.restorativePressed;
   target.gadgetPressed = source.gadgetPressed;
   target.interactPressed = source.interactPressed;
