@@ -60,11 +60,10 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
     panels.close({ quiet: true });
   });
   game.events.on('floorChanged', () => panels.close({ quiet: true }));
-  game.events.on('stationUsed', ({ id, station }) => {
-    const kind = typeof station === 'string' ? station : station.kind;
-    if (id !== game.localId || !STATION_PANELS[kind]) return;
-    const { x, z } = game.local().body;
-    panels.show(STATION_PANELS[kind], { station: station.x === undefined ? { x, z } : station });
+  game.events.on('stationUsed', ({ id, roomId, station }) => {
+    if (id !== game.localId || !STATION_PANELS[station]) return;
+    const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
+    panels.show(STATION_PANELS[station], { station: at });
   });
 
   window.addEventListener('keydown', (event) => {

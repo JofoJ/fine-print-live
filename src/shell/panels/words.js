@@ -2,7 +2,7 @@
 // `does` wins; what is written here is made from its effects, so it is never out of date.
 
 import { GEAR, ITEMS, PERKS, SKILLS, hasId } from '../../game/content/index.js';
-import { convertEffects } from '../../game/content/convert.js';
+import { TURN_SECONDS } from '../../game/content/convert.js';
 import { derive } from '../../game/derive.js';
 import { equip } from '../../game/sheet.js';
 import { STAT_NAMES } from '../../game/stats.js';
@@ -86,11 +86,9 @@ function itemEffectWords(effect, toSelf) {
   }
   if (effect.kind === 'escape') return 'gets you out of a live room';
   if (effect.kind === 'damage' && effect.amount) return `${effect.amount} ${effect.type} damage`;
-  try {
-    return effectWords(convertEffects([effect])[0], toSelf);
-  } catch {
-    return effect.kind;
-  }
+  // A placed item's statuses are still the main game's, in turns.
+  if (effect.status) return effectWords({ kind: 'status', id: effect.status, seconds: effect.turns * TURN_SECONDS });
+  return effectWords(effect, toSelf);
 }
 
 function placedWords({ effects = [], trigger, hits }) {
@@ -102,20 +100,17 @@ export function itemDoes(id) {
   const item = hasId(ITEMS, id) ? ITEMS[id] : null;
   if (!item) return '';
   if (item.does) return item.does;
-  if (item.teaches) return `Teaches ${SKILLS[item.teaches].name}. Watched at a locker.`;
-  if (item.place) return placedWords(item.place);
-  const forSelf = !['enemy', 'all_enemies'].includes(item.target);
+  if (item.use === 'video') return `Teaches ${SKILLS[item.teaches].name}. Watch it at a locker.`;
+  if (item.use === 'placed') return placedWords(item.place);
+  const forSelf = item.use === 'restorative';
   const parts = item.effects.map((effect) => itemEffectWords(effect, forSelf)).filter(Boolean);
   return parts.length ? `${capital(list(parts))}.` : item.text;
 }
 
 /** Which belt slot an item fits, if it fits one. */
 export function beltSlotOf(id) {
-  const item = hasId(ITEMS, id) ? ITEMS[id] : null;
-  if (!item || item.place || item.teaches || item.effects.length === 0) return null;
-  if (item.target === 'enemy' || item.target === 'all_enemies' || item.target === 'self') return 'gadget';
-  const heals = item.effects.some(({ kind }) => ['restore', 'revive', 'cleanse'].includes(kind));
-  return heals ? 'restorative' : 'gadget';
+  const use = hasId(ITEMS, id) ? ITEMS[id].use : null;
+  return use === 'restorative' || use === 'gadget' ? use : null;
 }
 
 /** What a perk does without the joke, which is its text's last sentence. */

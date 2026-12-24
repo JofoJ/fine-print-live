@@ -112,8 +112,8 @@ export function prepPanel({
   // ---- Belt and what is lobbed --------------------------------------------------
   function beltTab({ items, belt, door }) {
     const fits = (which) => items.filter(({ id }) => beltSlotOf(id) === which);
-    const placed = items.filter(({ id }) => ITEMS[id].place);
-    const rest = items.filter(({ id }) => !beltSlotOf(id) && !ITEMS[id].place);
+    const placed = items.filter(({ id }) => ITEMS[id].use === 'placed');
+    const rest = items.filter(({ id }) => !beltSlotOf(id) && ITEMS[id].use !== 'placed');
     const itemButton = ({ id, count }, extra, props) => el('button', {
       type: 'button', className: 'row', ...props, data: { item: id, key: `item-${id}`, ...props.data },
     }, itemIcon(id), el('span', { className: 'words' }, el('strong', {}, nameOf(id), el('em', {}, ` ×${count}`)), el('span', { className: 'does' }, itemDoes(id))), ...extra);
