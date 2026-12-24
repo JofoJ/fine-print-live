@@ -2,6 +2,8 @@
 // Pure simulation state so tests can advance it with fixed steps.
 
 import { RNG } from '../core/rng.js';
+import { changeSheet } from './contestants.js';
+import { changeGold } from './pack.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -13,7 +15,7 @@ function clampStep(dt) {
 export class PickupSystem {
   constructor({
     events = null,
-    game = null,
+    ctx = null,
     seed = 'pickups',
     coinCapacity = 48,
     potionCapacity = 12,
@@ -22,7 +24,7 @@ export class PickupSystem {
     maxPotions = 3,
   } = {}) {
     this.events = events;
-    this.game = game;
+    this.ctx = ctx; // what a change of a sheet needs
     this.rng = new RNG(seed);
     this.coins = [];
     this.potions = [];
@@ -218,13 +220,15 @@ export class PickupSystem {
         this.coins.splice(i, 1);
         this.coinsCollected += 1;
         this.goldCollected += coin.value;
-        if (this.game) this.game.gold += coin.value;
+        const contestant = contestants.find(({ body }) => body === taker);
+        changeSheet(this.ctx, contestant, changeGold(contestant.sheet, coin.value));
         this.events?.emit('coinCollected', {
-          id: coin.id,
+          id: contestant.id,
+          coinId: coin.id,
           value: coin.value,
           x: coin.x,
           z: coin.z,
-          gold: this.game ? this.game.gold : this.goldCollected,
+          gold: contestant.sheet.gold,
         });
         continue;
       }
@@ -240,8 +244,8 @@ export class PickupSystem {
         const collected = this.key;
         this.key = null;
         this.keysCollected += 1;
-        if (this.game) this.game.hasKey = true;
-        this.events?.emit('keyCollected', { x: collected.x, z: collected.z, hasKey: true });
+        if (this.ctx?.game) this.ctx.game.hasKey = true;
+        this.events?.emit('keyCollected', { id: contestants.find(({ body }) => body === taker).id, x: collected.x, z: collected.z, hasKey: true });
       }
     }
 
@@ -292,7 +296,7 @@ export class PickupSystem {
 
   /** Everything lying on the floor and the counts so far, as plain data. */
   snapshot() {
-    const { events, game, rng, ...state } = this;
+    const { events, ctx, rng, ...state } = this;
     return structuredClone({ ...state, rng: rng.snapshot() });
   }
 
