@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fixturesOf } from '../../src/render/fixtures.js';
-import { FIGURE_NAMES } from '../../src/render/officeFigures.js';
+import { FIGURE_NAMES } from '../../src/render/monsterFigures.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';

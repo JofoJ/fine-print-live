@@ -10,7 +10,7 @@ import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
 import { FLOORS } from '../world/floors/index.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
-import { AudienceSystem, createAudience } from './audience.js';
+import { AudienceSystem, createAudience, endFight } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
@@ -479,7 +479,7 @@ export function createSim({
       contestant.downTime = 0;
       combat.clearStatuses(contestant.body);
       // The fight they were being watched in is over, and pays nothing.
-      Object.assign(contestant.audience, { roomId: null, pending: 0, combos: [], idle: 0 });
+      endFight(contestant.audience);
       changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, parcels: [] });
     }
     placeContestants(floor.layout.start, 0);
