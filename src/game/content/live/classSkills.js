@@ -518,7 +518,7 @@ const ORACLE = {
 
 const TRADER = {
   lucky_guess: {
-    does: 'A cruel remark. It takes 5 gold off each enemy the first time it lands.',
+    does: 'A guess, thrown hard. It takes 5 gold off each enemy the first time it lands.',
     cost: 6, cooldown: 1.8, times: [0.12, 0, 0.1], shape: { kind: 'projectile', speed: 15, range: 9, radius: 0.25, burst: 0.8 },
     extras: [{ kind: 'steal' }],
   },
