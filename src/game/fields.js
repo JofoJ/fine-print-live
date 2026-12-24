@@ -11,12 +11,14 @@ import { dealtFactor } from './statuses.js';
 
 // Sixty steps of 1/60 do not add up to exactly 1.
 const EPSILON = 1e-6;
+// A wide thing that goes through people fits through a doorway by its middle.
+const WALL_CORE = 0.3;
 
 /** The record's effects, with the source's power worked into every amount, and its statuses into damage. */
 function settledEffects(record, source) {
   return record.effects.map((effect) => {
     if (effect.kind === 'heal') return settle(effect, { source, record });
-    if (effect.kind !== 'damage') return effect;
+    if (effect.kind !== 'damage' || effect.flat) return effect; // Settled already, for a trail.
     const settled = settle(effect, { source, record });
     return { ...settled, amount: settled.amount * dealtFactor(source), flat: true };
   });
@@ -199,7 +201,7 @@ export class FieldSystem {
     if (projectile.turn > 0) this.#steer(projectile, dt);
     const { x, z, dirX, dirZ, speed, radius, burst, left, pierce } = projectile;
     const path = travel({ x, z }, { x: dirX, z: dirZ }, Math.min(left, speed * dt), {
-      radius,
+      radius: pierce ? Math.min(radius, WALL_CORE) : radius,
       collision: this.collision,
       touches: pierce ? undefined
         : (point) => foesOf(this.combat, projectile.side).find((foe) => inCircle(point, radius, foe)),
@@ -223,7 +225,8 @@ export class FieldSystem {
   /** Hit whoever a piercing projectile is on that it has not hit yet, from behind it, so that it carries them along. */
   #runThrough(ctx, projectile) {
     const met = foesOf(this.combat, projectile.side)
-      .filter((foe) => !projectile.struck.includes(foe.id) && inCircle(projectile, projectile.radius, foe));
+      .filter((foe) => !projectile.struck.includes(foe.id) && inCircle(projectile, projectile.radius, foe)
+        && canReach(this.collision, projectile, foe));
     if (met.length === 0) return;
     projectile.struck.push(...met.map(({ id }) => id));
     const at = { x: projectile.x, z: projectile.z };

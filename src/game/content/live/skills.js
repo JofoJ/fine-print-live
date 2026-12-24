@@ -2,7 +2,7 @@
 // entry here is not live. index.js joins these to the copied records.
 //
 // An entry, with defaults in brackets: cost, cooldown, times: [windup, active,
-// recovery], shape, rooted [false], hits ['foes'], heavy [false], hitPause [0],
+// recovery], shape, does [null], rooted [false], hits ['foes'], heavy [false], hitPause [0],
 // shake [0], extras [[]], seconds [{}], healSeconds [0], share [1],
 // strikes [null], needs [null], behind [null].
 //   extras   Live's own effects (knockback, interrupt), put after the damage
@@ -12,12 +12,14 @@
 
 export const LIVE_SKILLS = {
   stapler: {
+    does: 'A short lunge into the nearest enemy ahead. It bleeds.',
     cost: 8,
     cooldown: 3,
     times: [0.1, 0.22, 0.2],
     shape: { kind: 'dash', distance: 3, width: 0.5, speed: 14 },
   },
   walk_it_off: {
+    does: 'Heals you and allies near you over 4 seconds.',
     cost: 10,
     cooldown: 12,
     times: [0.4, 0, 0.1],
@@ -27,6 +29,7 @@ export const LIVE_SKILLS = {
     healSeconds: 4,
   },
   localized_weather: {
+    does: 'Rain on a spot for 6 seconds. Whoever is under it is soaked.',
     cost: 8,
     cooldown: 10,
     times: [0.35, 0, 0.15],
@@ -34,6 +37,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'circle', radius: 2.5, range: 7, duration: 6, tick: 0.5 },
   },
   make_a_scene: {
+    does: 'Interrupts everyone close and turns them on you. You are Shielded for 4 seconds.',
     cost: 12,
     cooldown: 9,
     times: [0.15, 0.1, 0.3],
@@ -43,6 +47,7 @@ export const LIVE_SKILLS = {
     seconds: { shielded: 4 },
   },
   cleave_allegedly: {
+    does: 'One swing all the way round. Pushes them off and leaves them bleeding.',
     cost: 12,
     cooldown: 5,
     times: [0.22, 0.14, 0.35],
@@ -50,12 +55,14 @@ export const LIVE_SKILLS = {
     extras: [{ kind: 'knockback', force: 6 }],
   },
   filing_cabinet: {
+    does: 'A second after you point, an anvil lands there.',
     cost: 16,
     cooldown: 14,
     times: [0.3, 0, 0.3],
     shape: { kind: 'circle', radius: 1.6, range: 7, delay: 1 },
   },
   shield_bash: {
+    does: 'A short, heavy shove that stuns.',
     cost: 10,
     cooldown: 6,
     times: [0.08, 0.18, 0.25],
@@ -63,6 +70,7 @@ export const LIVE_SKILLS = {
     heavy: true,
   },
   tectonic_stomp: {
+    does: 'Stamps on everyone round you: pushed off, interrupted and slowed.',
     cost: 14,
     cooldown: 10,
     times: [0.35, 0.1, 0.4],
@@ -70,6 +78,7 @@ export const LIVE_SKILLS = {
     extras: [{ kind: 'knockback', force: 5 }, { kind: 'interrupt' }],
   },
   cheap_shot: {
+    does: 'A quick stab. Half as hard again from behind, and your other skills recharge sooner.',
     cost: 6,
     cooldown: 4,
     times: [0.06, 0.08, 0.16],
@@ -77,6 +86,7 @@ export const LIVE_SKILLS = {
     behind: 1.5,
   },
   phase_step: {
+    does: 'Five metres in an instant, Shielded for a second as you arrive.',
     cost: 8,
     cooldown: 6,
     times: [0.05, 0, 0.1],
@@ -86,6 +96,7 @@ export const LIVE_SKILLS = {
     seconds: { shielded: 1 },
   },
   hot_coffee: {
+    does: 'A slow ball of fire that bursts and sets them burning.',
     cost: 10,
     cooldown: 4,
     times: [0.35, 0, 0.2],
@@ -93,6 +104,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'projectile', speed: 12, range: 9, radius: 0.25, burst: 1.6 },
   },
   extension_cord: {
+    does: 'Lightning that jumps to three of them. On the soaked, it spreads.',
     cost: 14,
     cooldown: 7,
     times: [0.3, 0, 0.25],
@@ -100,6 +112,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'chain', range: 8, jumps: 2, jumpRange: 4 },
   },
   strongly_worded: {
+    does: 'Hurts everyone in front of you and takes the heart out of them.',
     cost: 9,
     cooldown: 6,
     times: [0.3, 0, 0.2],
@@ -107,6 +120,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'cone', range: 4.5, arcHalf: Math.PI * 0.22 },
   },
   vote_of_confidence: {
+    does: 'Shields you and allies near you for 6 seconds, and takes time off your cooldowns.',
     cost: 12,
     cooldown: 20,
     times: [0.25, 0, 0.1],
@@ -115,6 +129,7 @@ export const LIVE_SKILLS = {
     hits: 'allies',
   },
   cpr_probably: {
+    does: 'Stands up everyone near you who is down. Of no use to one alone.',
     cost: 14,
     cooldown: 20,
     times: [0.6, 0, 0.2],
@@ -123,6 +138,7 @@ export const LIVE_SKILLS = {
     hits: 'downed',
   },
   gravity_assist: {
+    does: 'Leap up to 5 metres and land on them.',
     cost: 12,
     cooldown: 7,
     times: [0.15, 0.4, 0.3],
@@ -130,6 +146,7 @@ export const LIVE_SKILLS = {
     extras: [{ kind: 'knockback', force: 4 }],
   },
   meteor_hand_thrown: {
+    does: 'A lobbed rock that hits very hard and stuns.',
     cost: 20,
     cooldown: 16,
     times: [0.5, 0, 0.3],
@@ -137,6 +154,7 @@ export const LIVE_SKILLS = {
     heavy: true,
   },
   second_wind: {
+    does: 'Heals you over 2 seconds. Only in a fight.',
     cost: 14,
     cooldown: 15,
     times: [0.3, 0, 0.1],
@@ -147,6 +165,7 @@ export const LIVE_SKILLS = {
     needs: 'live_room',
   },
   last_one_standing: {
+    does: 'A wide, very heavy swing, and you are Shielded for 6 seconds.',
     cost: 20,
     cooldown: 16,
     times: [0.45, 0.15, 0.4],
@@ -155,6 +174,7 @@ export const LIVE_SKILLS = {
     extras: [{ kind: 'knockback', force: 6 }],
   },
   sudden_floor: {
+    does: 'Broken ground for 3 seconds that hurts and slows whoever stands on it.',
     cost: 10,
     cooldown: 9,
     times: [0.25, 0, 0.2],
@@ -162,6 +182,7 @@ export const LIVE_SKILLS = {
     share: 0.25, // It lands four times.
   },
   two_for_one: {
+    does: 'Two quick cuts. They bleed.',
     cost: 10,
     cooldown: 5,
     times: [0.1, 0.3, 0.15],
@@ -169,12 +190,14 @@ export const LIVE_SKILLS = {
     strikes: [0, 0.18],
   },
   before_you_blink: {
+    does: 'Dash 5 metres through everyone in the way, and recharge sooner.',
     cost: 16,
     cooldown: 9,
     times: [0.08, 0.25, 0.15],
     shape: { kind: 'dash', distance: 5, width: 0.7, speed: 20, through: true },
   },
   expired_yogurt: {
+    does: 'A lobbed bottle that poisons whoever it breaks on.',
     cost: 9,
     cooldown: 6,
     times: [0.3, 0, 0.2],
@@ -182,6 +205,7 @@ export const LIVE_SKILLS = {
     rooted: true,
   },
   fire_drill: {
+    does: 'A wide wave of flame ahead of you.',
     cost: 16,
     cooldown: 12,
     times: [0.4, 0.1, 0.3],
@@ -189,6 +213,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'cone', range: 6, arcHalf: Math.PI * 0.3 },
   },
   charm_offensive: {
+    does: 'Hurts everyone round you and takes the heart out of them.',
     cost: 12,
     cooldown: 8,
     times: [0.25, 0.1, 0.25],
@@ -196,6 +221,7 @@ export const LIVE_SKILLS = {
     rooted: true,
   },
   loophole: {
+    does: 'A line of argument that hits the first enemy on it, hard, and slows it.',
     cost: 13,
     cooldown: 8,
     times: [0.3, 0, 0.2],
@@ -203,6 +229,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'beam', range: 9, width: 0.4 },
   },
   damp_smite: {
+    does: 'A blow that soaks. Lightning is next.',
     cost: 10,
     cooldown: 6,
     times: [0.2, 0.1, 0.25],
@@ -210,13 +237,16 @@ export const LIVE_SKILLS = {
   },
   // ---- Electrician -------------------------------------------------------------
   bolt_from_the_blue: {
+    does: 'A small bolt on a spot 8 metres off. On the soaked, it spreads.',
     cost: 9,
-    cooldown: 4,
+    cooldown: 3.2,
     times: [0.3, 0, 0.2],
     rooted: true,
     shape: { kind: 'circle', radius: 1, range: 8, delay: 0.35 },
+    share: 0.75, // A skeleton outlives the first one.
   },
   static_cling: {
+    does: 'A crackling ball that clings to whoever it bursts on.',
     cost: 9,
     cooldown: 6,
     times: [0.25, 0, 0.15],
@@ -224,6 +254,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'projectile', speed: 14, range: 9, radius: 0.25, burst: 0.6 },
   },
   forked_lightning: {
+    does: 'Lightning that jumps through six of them.',
     cost: 14,
     cooldown: 8,
     times: [0.35, 0, 0.25],
@@ -231,6 +262,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'chain', range: 8, jumps: 5, jumpRange: 5 },
   },
   jump_start: {
+    does: 'Takes time off the cooldowns of you and allies near you.',
     cost: 12,
     cooldown: 14,
     times: [0.2, 0, 0.1],
@@ -239,6 +271,7 @@ export const LIVE_SKILLS = {
     hits: 'allies',
   },
   plasma_lance: {
+    does: 'A lance of light through everyone in a 10-metre line.',
     cost: 16,
     cooldown: 9,
     times: [0.4, 0, 0.3],
@@ -246,6 +279,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'beam', range: 10, width: 0.4, pierce: true },
   },
   handheld_emp: {
+    does: 'A pulse ahead of you that takes away what protects them.',
     cost: 14,
     cooldown: 10,
     times: [0.25, 0.1, 0.2],
@@ -253,6 +287,7 @@ export const LIVE_SKILLS = {
     shape: { kind: 'cone', range: 4, arcHalf: Math.PI * 0.2 },
   },
   unsafe_voltage: {
+    does: 'Everything you have, into one of them. It stuns you for a second too.',
     cost: 20,
     cooldown: 14,
     times: [0.35, 0, 0.2],
@@ -262,6 +297,7 @@ export const LIVE_SKILLS = {
     seconds: { stunned: 1 },
   },
   ion_storm: {
+    does: 'A storm over everything within 5 metres.',
     cost: 30,
     cooldown: 24,
     times: [0.5, 0.1, 0.4],

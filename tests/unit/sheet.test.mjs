@@ -86,7 +86,8 @@ test('XP carries on over several levels', () => {
   assert.equal(sheet.unspent, 18);
   const expected = ['make_a_scene', ...live('cpr_probably')];
   assert.deepEqual(learned, expected);
-  assert.deepEqual(sheet.loadout, ['stapler', 'walk_it_off', ...expected, null, null].slice(0, 4));
+  // The skill for the downed takes no slot by itself.
+  assert.deepEqual(sheet.loadout, ['stapler', 'walk_it_off', 'make_a_scene', null]);
   assert.equal(sheet.skills.make_a_scene, 0);
 });
 
@@ -260,7 +261,7 @@ test('a sheet at a level', () => {
   assert.equal(sheet.unspent, 18);
   const expected = ['stapler', 'walk_it_off', 'make_a_scene', ...live('cpr_probably')];
   assert.deepEqual(Object.keys(sheet.skills), expected);
-  assert.deepEqual(sheet.loadout, [...expected, null].slice(0, 4));
+  assert.deepEqual(sheet.loadout, ['stapler', 'walk_it_off', 'make_a_scene', null]);
   assert.deepEqual(sheetAtLevel({}), newSheet());
 });
 

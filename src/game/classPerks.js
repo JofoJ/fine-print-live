@@ -59,7 +59,7 @@ export class ClassPerks {
 
   /** A new fight: momentum and what is stored are gone, and the once-a-fight perks are back. */
   #renew() {
-    for (const { body } of this.ctx.game.contestants) Object.assign(body, { momentum: 0, charge: 0, cheated: false });
+    for (const { body } of this.ctx.game.contestants) Object.assign(body, { momentum: 0, stored: 0, cheated: false });
   }
 
   /** Momentum, for a kill or a combo. */
@@ -83,7 +83,7 @@ export class ClassPerks {
     if (dot || !body.alive) return;
     const { thorns, guardGauge } = modsOf(body);
     if (hasStatus(body, 'shielded')) {
-      body.charge = Math.min(body.maxHp, body.charge + damage * CHARGE_PER_POINT);
+      body.stored = Math.min(body.maxHp, body.stored + damage * CHARGE_PER_POINT);
       if (guardGauge > 0) hasten(contestant, guardGauge * GUARD_GAUGE_SECONDS);
     }
     const attacker = this.ctx.combat.byId(sourceId);

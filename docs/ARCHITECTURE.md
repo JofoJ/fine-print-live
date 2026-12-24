@@ -45,7 +45,7 @@ The rest of the game reads the joined tables through `index.js` (`convert.js` al
 
 | Record | Live when |
 |---|---|
-| Skill | It has an entry in `live/skills.js`. 35 skills are live, not counting the basic attack, which is `swings.js`'s |
+| Skill | It has an entry in `live/skills.js`, or for a class in `live/classSkills.js`. 219 skills are live, not counting the basic attack, which is `swings.js`'s |
 | Perk | Every field it has besides `id`, `name` and `text` is a kind in `LIVE_PERK_KINDS` |
 | Race | Its perk is live. That is not the same as playable: a contestant's race is one of the five starters (`raceById` in `races.js`) |
 | Class | Its perk, its promotion and all eight of its skills are live |

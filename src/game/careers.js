@@ -113,17 +113,37 @@ function atCareerFair(ctx, contestant) {
   return ctx.game.sandbox || stationNear(ctx, contestant, 'careers');
 }
 
+/**
+ * The sheet signed for a class, its first two skills on the keys, with the slots they are
+ * in and all that was `learned`. An empty slot goes first, then the last ones give way.
+ * What gives way stays known. Whatever else signing teaches takes what is left.
+ */
+function signedSheet(sheet, cls) {
+  const signed = CLASSES[cls].skills.slice(0, 2);
+  const loadout = [...sheet.loadout];
+  for (const skillId of signed) {
+    if (loadout.includes(skillId)) continue;
+    const empty = loadout.indexOf(null);
+    loadout[empty >= 0 ? empty : loadout.findLastIndex((id) => !signed.includes(id))] = skillId;
+  }
+  const slots = signed.map((skillId) => loadout.indexOf(skillId)).sort((a, b) => a - b);
+  slots.forEach((slot, i) => { loadout[slot] = signed[i]; });
+  const skills = { ...Object.fromEntries(signed.map((id) => [id, 0])), ...sheet.skills };
+  const taught = learnEarned({ ...sheet, cls, skills, loadout });
+  return { sheet: taught.sheet, learned: [...signed, ...taught.learned], slots };
+}
+
 export const CAREER_COMMANDS = {
-  /** Sign for a class, once and for good: its bonus, its perk and its first skills come at once. */
+  /** Sign for a class, once and for good: its bonus, its perk and its first skills, on the keys, come at once. */
   signClass: (ctx, contestant, { cls }) => {
     const { sheet } = contestant;
     if (!atCareerFair(ctx, contestant)) return 'away';
     if (sheet.cls !== null) return 'signed';
     if (!hasId(CLASSES, cls) || !liveRecord(CLASSES, cls)) return 'class';
     if (!ctx.game.sandbox && !classOffer(sheet).some((offer) => offer.cls === cls)) return 'not_offered';
-    const signed = learnEarned({ ...sheet, cls });
-    applySheet(ctx, contestant, signed.sheet, { learned: signed.learned });
-    ctx.events.emit('classSigned', { id: contestant.id, cls });
+    const { sheet: signed, learned, slots } = signedSheet(sheet, cls);
+    applySheet(ctx, contestant, signed, { learned });
+    ctx.events.emit('classSigned', { id: contestant.id, cls, slots });
     return null;
   },
 };
