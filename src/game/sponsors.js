@@ -38,7 +38,7 @@ export function favorNeeded({ deliveries }) {
   return deliveries === 0 ? FAVOR.first : FAVOR.next;
 }
 
-/** What a thing a sponsor likes is worth, in front of this many. */
+/** The favor in one thing a sponsor likes, in front of this many. Its own `worth` multiplies it. */
 export function favorFor(viewers) {
   return Math.min(FAVOR.most, Math.max(FAVOR.least, viewers / VIEWERS_PER_FAVOR));
 }
@@ -56,7 +56,7 @@ export function withOffers(sheet, { runSeed, contestantId }) {
   const rng = new RNG(deriveSeed(runSeed, 'offers', contestantId, sheet.offersDrawn));
   const left = rng.shuffle(Object.keys(SPONSORS).filter((id) => !gone.includes(id)));
   if (left.length === 0) return null;
-  const interest = (id) => sheet.interest[id] ?? 0;
+  const interest = (id) => (sheet.interest[id] ?? 0) * SPONSORS[id].worth;
   const keenest = left.reduce((best, id) => (interest(id) > interest(best) ? id : best));
   const offers = [keenest, ...left.filter((id) => id !== keenest)].slice(0, OFFERS)
     .map((id) => ({ id, liked: id === keenest && interest(id) > 0 }));
@@ -137,14 +137,14 @@ export class SponsorSystem {
   /** A contestant did something of this kind in a live room: every sponsor that likes it takes note. */
   #like(contestant, like, times = 1, room = contestant && this.audience.liveRoomOf(contestant)) {
     if (!contestant || !room) return;
-    for (const { id, like: wanted } of Object.values(SPONSORS)) {
+    for (const { id, like: wanted, worth } of Object.values(SPONSORS)) {
       if (wanted !== like || contestant.sheet.dropped.includes(id)) continue;
       const key = `${contestant.id} ${room.id} ${id}`;
       const counted = Math.min(times, LIKES_PER_ROOM - (this.seen[key] ?? 0));
       if (counted <= 0) continue;
       this.seen[key] = (this.seen[key] ?? 0) + counted;
       const { sheet, audience } = contestant;
-      const favor = counted * favorFor(audience.viewers);
+      const favor = counted * worth * favorFor(audience.viewers);
       changeSheet(this.ctx, contestant, {
         ...sheet,
         interest: { ...sheet.interest, [id]: (sheet.interest[id] ?? 0) + counted },

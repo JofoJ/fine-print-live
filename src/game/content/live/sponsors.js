@@ -1,7 +1,8 @@
 // The sponsors: characters who back a contestant for fighting in the way they like. Whole
-// records. `like` is what sponsors.js counts, `likes` says so on the contract, and `shelf`
-// is what they send: each entry is one gift, as the lines of an opened Parcel. `drops` is
-// what they throw into a fight, best first: the first whose needs the contestant meets.
+// records. `like` is what sponsors.js counts, `likes` says it on the contract, and `worth`
+// is higher for what is done less often. `shelf` is what they send: each entry is one gift,
+// as the lines of an opened Parcel. `drops` is what they throw into a fight, best first:
+// the first whose needs the contestant meets.
 
 const item = (itemId, count = 1) => Array.from({ length: count }, () => ({ kind: 'item', itemId }));
 
@@ -11,6 +12,7 @@ export const SPONSORS = {
     name: 'Grubb & Daughter, Potions',
     who: 'Goblin alchemists. The daughter does the labels, and most of the work.',
     like: 'desperate',
+    worth: 1.25,
     likes: 'Kills and combos while you are under half Health.',
     shelf: [item('healing_potion'), item('recovery_gel')],
     drops: ['healing_potion', 'recovery_gel'],
@@ -22,6 +24,7 @@ export const SPONSORS = {
     name: 'Madame Ossuary',
     who: 'A lich with a second-hand shop. Every item has had exactly one previous owner.',
     like: 'overkill',
+    worth: 0.75,
     likes: 'Overkills: a last hit worth twice the Health it had left.',
     shelf: [item('summoning_circle'), [{ kind: 'gear', gearId: 'whetstone_pendant' }]],
     drops: ['stim_injector', 'green_vial'],
@@ -33,6 +36,7 @@ export const SPONSORS = {
     name: 'The Kindly Void',
     who: 'A hole in the universe with lovely manners. It worries about you.',
     like: 'survive',
+    worth: 1.5,
     likes: 'Taking a hit of 15% of your Health or more, and living.',
     shelf: [item('gravity_marble'), item('hourglass')],
     drops: ['gravity_marble', 'hourglass'],
@@ -44,6 +48,7 @@ export const SPONSORS = {
     name: 'Vex Halloran, Retired',
     who: 'Won an arena season that nobody else survived. Has notes on your footwork.',
     like: 'dodge',
+    worth: 1.5,
     likes: 'Dodging through an attack that would have hit you.',
     shelf: [item('smoke_pellet'), item('force_field')],
     drops: ['force_field'],
@@ -55,6 +60,7 @@ export const SPONSORS = {
     name: 'Brazen Choir Armaments',
     who: 'Twelve enchanted cannons that sing in harmony and invoice separately.',
     like: 'big_hit',
+    worth: 0.75,
     likes: "One hit worth a third of a monster's Health.",
     shelf: [item('frag_grenade'), item('explosive_rune')],
     drops: ['frag_grenade', 'shirt_cannon'],
@@ -66,6 +72,7 @@ export const SPONSORS = {
     name: 'The Duchess of Static',
     who: 'Storm fae, old money. Has never touched a door handle.',
     like: 'chemistry',
+    worth: 1.25,
     likes: 'Combos, and killing anything that is suffering from an ailment.',
     shelf: [item('pocket_storm'), item('rain_cloud')],
     drops: ['pocket_storm', 'flashbang'],
@@ -77,6 +84,7 @@ export const SPONSORS = {
     name: 'Unit 7, Bulk Division',
     who: 'A warehouse golem that is unable to ship one of anything.',
     like: 'crowd',
+    worth: 1,
     likes: 'Kills while two or more other monsters are still up.',
     shelf: [item('throwing_knife', 3), item('canned_quagmire', 2)],
     drops: ['throwing_knife'],
@@ -89,6 +97,7 @@ export const SPONSORS = {
     name: 'Murn, Tolls & Holdings',
     who: 'A bridge troll who moved into finance. The bridge is still involved.',
     like: 'carry_gold',
+    worth: 1,
     likes: 'Clearing a room with gold on you. Every 50 you carry counts again.',
     shelf: [[{ kind: 'gold', amount: 60 }], [{ kind: 'gear', gearId: 'two_tailed_coin' }]],
     drops: ['gumption_elixir'],

@@ -82,6 +82,8 @@ test('three offers: the one most interested, and two by the seed', () => {
     .flat().map(({ id }) => id));
   assert.equal(met.size, 8, 'and other runs meet them all');
   assert.equal(withOffers({ ...sheet, offers }, seeds), null, 'three at a time');
+  const often = { ...sheet, interest: { ossuary: 5, vex: 4 } };
+  assert.equal(withOffers(often, seeds).offers[0].id, 'vex', 'what is done less often counts for more');
   assert.ok(withOffers({ ...sheet, interest: {} }, seeds).offers.every(({ liked }) => !liked), 'nobody has seen anything');
 });
 
@@ -178,7 +180,7 @@ test('nothing pleases a sponsor outside a live room, and in one it counts five t
   const room = inRoom({ sponsors: ['vex'] });
   for (let i = 0; i < 9; i += 1) room.sim.game.events.emit('evaded', { id: 'c1' });
   assert.equal(interest(room.sim).vex, 5);
-  assert.equal(room.me.sheet.sponsors[0].favor, 5);
+  assert.equal(room.me.sheet.sponsors[0].favor, 7.5, 'one a thousand watching, by what the like is worth');
 });
 
 test('favor is by the thousand watching, and 5 then 10 brings a delivery', () => {
