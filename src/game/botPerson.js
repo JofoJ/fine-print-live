@@ -3,7 +3,7 @@
 // habits it is late, misses half, presses its skills when they are ready, heals when it is nearly
 // too late, takes the rooms in order and goes back to a cot to spend its points.
 
-import { GEAR } from './content/index.js';
+import { CLASSES, GEAR } from './content/index.js';
 import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
@@ -49,10 +49,10 @@ function reachOfSkill({ kind, range = 0, radius = 0, distance = 0 }) {
 }
 
 /** The stat its class leans on, or Brawn with no class. */
-function mainStat({ sheet, derived }) {
-  if (sheet.cls === null) return 'brawn';
-  const own = (name) => derived.stats[name] - sheet.stats[name];
-  return STAT_NAMES.reduce((best, name) => (own(name) > own(best) ? name : best), 'brawn');
+function mainStat({ sheet: { cls } }) {
+  if (cls === null) return 'brawn';
+  const { stats } = CLASSES[cls];
+  return STAT_NAMES.reduce((best, name) => ((stats[name] ?? 0) > (stats[best] ?? 0) ? name : best), 'brawn');
 }
 
 /** What a piece of gear is worth to it: a weapon what it would hit for, anything else its price. */
