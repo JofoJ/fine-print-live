@@ -4,6 +4,7 @@
 
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
+import { castSound, refusedSound } from './skillSounds.js';
 
 const MAX_VOICES = 28;
 const DEFAULT_THROTTLE = 0.03;
@@ -95,9 +96,18 @@ export class AudioSystem {
     this.#on('swingMiss', (event) => this.#playSwing(event));
     this.#on('dodge', (event) => this.#playDodge(event));
     this.#on('skillCast', (event) => {
-      if (['dash', 'leap'].includes(skillById(event.skillId)?.shape.kind)) this.#playDodge(event);
+      const skill = skillById(event.skillId);
+      if (['dash', 'leap'].includes(skill?.shape.kind)) this.#playDodge(event);
+      if (skill) this.#playLayers('skillCast', castSound(skill), event);
     });
     this.#on('blink', (event) => this.#playDodge(event));
+    this.#on('swingShot', (event) => this.#playSwingShot(event));
+    // Busy is no refusal to be told of: the key was only pressed early.
+    this.#onLocal('skillFailed', ({ reason }) => {
+      if (reason !== 'busy') this.#playLayers('skillFailed', refusedSound(reason), this.game.local().body);
+    });
+    this.#on('decoyBurst', (event) => this.#playGuardBroken(event));
+    this.#onLocal('classSigned', () => this.#playSigned(this.game.local().body));
     // A cleanse and a strip make no hit and no heal, so such a skill is heard as it lands, at its caster.
     this.#on('effectsLanded', ({ id, skillId }) => {
       const kinds = skillById(skillId)?.effects.map(({ kind }) => kind) ?? [];
@@ -435,6 +445,29 @@ export class AudioSystem {
     }
   }
 
+  /** Several sounds that make one. Each layer keeps its own time, or the first would silence the rest. */
+  #playLayers(key, layers, event) {
+    layers.forEach(({ noise, ...sound }, i) => {
+      const name = i === 0 ? key : `${key}:${i}`;
+      if (noise) this.#noise(name, { event, ...sound });
+      else this.#tone(name, { event, ...sound });
+    });
+  }
+
+  #playSwingShot(event) {
+    const heavy = Boolean(event?.heavy);
+    this.#playLayers('swingShot', [
+      { type: 'triangle', freq: heavy ? 520 : 720, endFreq: heavy ? 180 : 300, duration: heavy ? 0.16 : 0.1, gain: heavy ? 0.16 : 0.12 },
+      { noise: true, filterType: 'bandpass', freq: 1700, endFreq: 700, q: 1.3, duration: 0.09, gain: 0.08 },
+    ], event);
+  }
+
+  #playSigned(event) {
+    this.#playLayers('classSigned', [262, 330, 392, 523].map((freq, i) => ({
+      type: 'triangle', freq, duration: i === 3 ? 0.6 : 0.18, gain: 0.16, delay: i * 0.11,
+    })), event);
+  }
+
   #playFootstep(event) {
     const speed = clamp(Number(event?.speedFraction) || 0.6, 0.25, 1);
     const gain = 0.075 + speed * 0.055;
@@ -473,6 +506,8 @@ export class AudioSystem {
     const gain = event?.dot ? 0.07 : heavy ? 0.3 : 0.22;
     this.#tone('hit', { event, type: 'triangle', freq: heavy ? 170 : 210, endFreq: 85, duration: 0.12, gain });
     this.#noise('hit', { event, duration: 0.09, gain: gain * 0.65, filterType: 'lowpass', freq: 900, q: 0.7 });
+    if (!event?.crit) return;
+    this.#tone('hitCrit', { event, type: 'triangle', freq: 1900, endFreq: 2700, duration: 0.14, gain: 0.13 });
   }
 
   #playBlocked(event) {

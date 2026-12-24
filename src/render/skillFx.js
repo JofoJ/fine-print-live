@@ -1,0 +1,363 @@
+// The show of skills: what marks a cast, a blink, a blow from behind, a critical hit, a
+// pull, a decoy, a Shield with a debt in it. All in the caster's class colour. It reads
+// state and listens to events, and changes neither. Shapes that stay in play (zones,
+// waves, projectiles) are fieldView.js's.
+
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { CLASSES } from '../game/content/index.js';
+import { decoysOf } from '../game/decoyTargets.js';
+import { skillById } from '../game/skills.js';
+import { hasStatus } from '../game/statuses.js';
+import { skillColor } from './fieldView.js';
+import { requireIsHidden } from './hidden.js';
+import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
+
+/** The cost from which a skill is one of the big ones, and gets a pillar of light. */
+const BIG_COST = 20;
+const MAX_FLASHES = 48;
+const GHOST_EVERY = 0.07; // seconds between the after-images of someone rushed
+const SIGN_SECONDS = 0.75;
+const SIGN_HEIGHT = 2.25;
+const SIGN_SIZE = 0.62;
+const PLAIN = '#dfe8f5';
+const GOLD = '#ffd84a';
+const UP = Math.PI / 2;
+
+function glow(color, opacity) {
+  return new THREE.MeshBasicMaterial({
+    color, opacity, transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+  });
+}
+
+/** Someone's outline, for after-images and decoys. */
+function figureGeometry() {
+  const pieces = [
+    new THREE.CapsuleGeometry(0.24, 0.42, 3, 9).translate(0, 0.83, 0),
+    new THREE.SphereGeometry(0.23, 10, 8).translate(0, 1.4, 0),
+    new THREE.CylinderGeometry(0.085, 0.085, 0.55, 7).translate(-0.13, 0.28, 0),
+    new THREE.CylinderGeometry(0.085, 0.085, 0.55, 7).translate(0.13, 0.28, 0),
+  ];
+  return mergeGeometries(pieces, false);
+}
+
+/** A thin sliver, long along x: one cut of a blade. */
+function slashGeometry() {
+  const shape = new THREE.Shape([[-1, 0], [0, 0.07], [1, 0], [0, -0.07]].map(([x, y]) => new THREE.Vector2(x, y)));
+  return new THREE.ShapeGeometry(shape);
+}
+
+export class SkillFx {
+  /** `sparks(x, y, z, options)` throws sparks; `isHidden` tells whether a point is in a room nobody has seen. */
+  constructor({ game, combat, scene, isHidden, sparks }) {
+    this.game = game;
+    this.combat = combat;
+    this.sparks = sparks;
+    this.isHidden = requireIsHidden(isHidden, 'SkillFx');
+    this.group = new THREE.Group();
+    this.group.name = 'SkillFx';
+    scene.add(this.group);
+    this.ring = new THREE.RingGeometry(0.9, 1, 44).rotateX(-UP);
+    this.pillar = new THREE.CylinderGeometry(1, 1, 1, 22, 1, true).translate(0, 0.5, 0);
+    this.streak = new THREE.BoxGeometry(1, 1, 1);
+    this.slash = slashGeometry();
+    this.figure = figureGeometry();
+    this.bubble = new THREE.SphereGeometry(0.95, 18, 12);
+    this.flashes = []; // { mesh, material, age, seconds, opacity, from, to, spin, rise }
+    this.decoys = new Map(); // decoy id -> { mesh, material }
+    this.marks = new Map(); // contestant id -> what stands round it
+    this.landings = new Map(); // zone id -> where a delayed one comes down
+    this.icons = new Map(); // skill id -> texture
+    this.signs = new Map(); // contestant id -> the picture over it
+    this.sinceGhost = 0;
+    this.#listen(game.events);
+  }
+
+  #classColor(id) {
+    const cls = this.game.contestants.find((entry) => entry.id === id)?.sheet.cls;
+    return (cls && CLASSES[cls].color) || PLAIN;
+  }
+
+  #flash(geometry, color, { x, y = 0.09, z, seconds = 0.3, opacity = 0.8, from = [1, 1, 1], to = from, turn = [0, 0, 0], spin = 0 }) {
+    if (this.isHidden({ x, z })) return;
+    if (this.flashes.length >= MAX_FLASHES) this.#drop(this.flashes.shift());
+    const material = glow(color, opacity);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(...turn);
+    mesh.scale.set(...from);
+    mesh.renderOrder = 9;
+    this.group.add(mesh);
+    this.flashes.push({ mesh, material, age: 0, seconds, opacity, from, to, spin });
+  }
+
+  #drop({ mesh, material }) {
+    this.group.remove(mesh);
+    material.dispose();
+  }
+
+  #ringOut(point, radius, color, { seconds = 0.35, from = 0.2, opacity = 0.9 } = {}) {
+    this.#flash(this.ring, color, { ...point, seconds, opacity, from: [from, 1, from], to: [radius, 1, radius] });
+  }
+
+  #ringIn(point, radius, color) {
+    this.#flash(this.ring, color, { ...point, seconds: 0.4, opacity: 0.9, from: [radius, 1, radius], to: [0.5, 1, 0.5] });
+  }
+
+  #pillarOf(point, radius, color, height = 5) {
+    this.#flash(this.pillar, color, {
+      ...point, y: 0, seconds: 0.55, opacity: 0.5, from: [radius, height, radius], to: [radius * 0.15, height * 1.3, radius * 0.15],
+    });
+  }
+
+  #ghost({ x, z }, facing, color, seconds = 0.32) {
+    this.#flash(this.figure, color, { x, y: 0, z, seconds, opacity: 0.42, turn: [0, facing, 0] });
+  }
+
+  /** Two cuts across a target, standing up in the air and facing the camera's corner. */
+  #cross({ x, z }, color, size = 0.95, y = 0.95) {
+    for (const lean of [0.75, -0.75]) {
+      this.#flash(this.slash, color, {
+        x, y, z, seconds: 0.2, opacity: 1, turn: [0, Math.PI / 4, lean], from: [size * 0.3, 1.6, 1], to: [size, 0.5, 1],
+      });
+    }
+  }
+
+  #iconOf(skillId) {
+    if (!this.icons.has(skillId)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = ICON_SIZE;
+      canvas.height = ICON_SIZE;
+      drawSkillIcon(canvas.getContext('2d'), skillId, 0, 0, 1);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.magFilter = THREE.NearestFilter;
+      texture.minFilter = THREE.NearestFilter;
+      texture.colorSpace = THREE.SRGBColorSpace;
+      this.icons.set(skillId, texture);
+    }
+    return this.icons.get(skillId);
+  }
+
+  /** The skill's own picture, over whoever cast it: what it was can be told from across the room. */
+  #announce(id, skillId, { x, z }) {
+    let sign = this.signs.get(id);
+    if (!sign) {
+      const material = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false, toneMapped: false });
+      sign = { sprite: new THREE.Sprite(material), material, age: 0 };
+      sign.sprite.renderOrder = 12;
+      this.group.add(sign.sprite);
+      this.signs.set(id, sign);
+    }
+    sign.material.map = this.#iconOf(skillId);
+    sign.material.needsUpdate = true;
+    sign.age = 0;
+    sign.sprite.position.set(x, SIGN_HEIGHT, z);
+  }
+
+  #updateSigns(dt) {
+    for (const [id, sign] of this.signs) {
+      const { sprite, material } = sign;
+      sign.age += dt;
+      const body = this.game.contestants.find((entry) => entry.id === id)?.body;
+      const left = 1 - sign.age / SIGN_SECONDS;
+      sprite.visible = left > 0 && Boolean(body?.alive) && !this.isHidden(body);
+      if (!sprite.visible) continue;
+      const pop = Math.min(1, sign.age / 0.09);
+      sprite.scale.setScalar(SIGN_SIZE * (0.5 + 0.5 * pop + 0.25 * Math.sin(pop * Math.PI)));
+      sprite.position.set(body.x, SIGN_HEIGHT + 0.35 * (1 - left), body.z);
+      material.opacity = Math.min(1, left * 3);
+    }
+  }
+
+  #burst({ x, z }, color, count = 12, heavy = false) {
+    this.sparks(x, 0.9, z, { count, heavy, color });
+  }
+
+  #listen(events) {
+    const at = (id) => this.game.contestants.find((entry) => entry.id === id)?.body;
+    events.on('skillCast', ({ id, skillId, x, z }) => {
+      const skill = skillById(skillId);
+      if (!skill) return;
+      const color = skillColor(skillId);
+      this.#announce(id, skillId, { x, z });
+      this.#ringIn({ x, z }, 1.1, color);
+      this.#burst({ x, z }, color, 6);
+      if (skill.cost < BIG_COST) return;
+      this.#pillarOf({ x, z }, 0.75, color);
+      this.#ringOut({ x, z }, 2.4, this.#classColor(id), { seconds: 0.5 });
+    });
+    events.on('effectsLanded', ({ id, skillId }) => {
+      const skill = skillById(skillId);
+      const body = at(id);
+      if (!skill || !body) return;
+      const pulls = [skill, skill.also].find((record) => record?.effects.some(({ kind }) => kind === 'pull'));
+      if (pulls && !pulls.shape.range) this.#ringIn(body, pulls.shape.radius ?? 3, skillColor(skillId));
+    });
+    events.on('blink', ({ fromX, fromZ, x, z, id, skillId }) => {
+      const color = skillId ? skillColor(skillId) : this.#classColor(id);
+      const length = Math.hypot(x - fromX, z - fromZ);
+      const facing = Math.atan2(x - fromX, z - fromZ);
+      this.#ghost({ x: fromX, z: fromZ }, facing, color, 0.4);
+      if (length < 0.2) return;
+      this.#flash(this.streak, color, {
+        x: (x + fromX) / 2, y: 0.8, z: (z + fromZ) / 2, seconds: 0.24, opacity: 0.8,
+        turn: [0, facing, 0], from: [0.34, 0.5, length], to: [0.02, 0.05, length],
+      });
+      this.#burst({ x, z }, color, 8);
+    });
+    events.on('shadowStrike', ({ skillId, x, z }) => this.#cross({ x, z }, skillColor(skillId), 1.15));
+    events.on('hit', ({ crit, x, z }) => {
+      if (!crit) return;
+      this.#cross({ x, z }, '#fff3b0', 1.5, 1.1);
+      this.#burst({ x, z }, GOLD, 14, true);
+    });
+    events.on('zoneSpawned', ({ id, skillId, x, z, radius, delay }) => {
+      if (delay > 0 && skillById(skillId)) this.landings.set(id, { x, z, radius, color: skillColor(skillId), delay });
+    });
+    events.on('decoySpawned', ({ x, z, skillId }) => this.#ringOut({ x, z }, 0.9, skillColor(skillId)));
+    events.on('decoyBurst', ({ x, z, skillId, radius }) => {
+      this.#ringOut({ x, z }, radius, skillColor(skillId));
+      this.#pillarOf({ x, z }, radius * 0.5, skillColor(skillId), 2.4);
+      this.#burst({ x, z }, skillColor(skillId), 18, true);
+    });
+    events.on('echoed', ({ x, z, skillId }) => {
+      for (const radius of [1.4, 2.1]) this.#ringOut({ x, z }, radius, skillColor(skillId), { seconds: radius * 0.22 });
+    });
+    events.on('freeCast', ({ x, z }) => { this.#burst({ x, z }, GOLD, 16); this.#ringOut({ x, z }, 1.2, GOLD); });
+    events.on('refunded', ({ id }) => {
+      const body = at(id);
+      if (!body) return;
+      this.#ringOut(body, 1.3, '#ffffff');
+      this.#burst(body, this.#classColor(id), 10);
+    });
+    events.on('rushed', ({ id }) => { const body = at(id); if (body) this.#ringOut(body, 1.5, this.#classColor(id)); });
+    events.on('stolen', ({ x, z }) => this.#burst({ x, z }, GOLD, 16));
+    events.on('restored', ({ id }) => { const body = at(id); if (body) this.#burst(body, '#7cb4ff', 7); });
+    events.on('poisonSpread', ({ fromX, fromZ, x, z }) => {
+      this.#flash(this.streak, '#9fe04a', {
+        x: (x + fromX) / 2, y: 0.7, z: (z + fromZ) / 2, seconds: 0.35, opacity: 0.8,
+        turn: [0, Math.atan2(x - fromX, z - fromZ), 0], from: [0.14, 0.14, Math.hypot(x - fromX, z - fromZ)],
+      });
+    });
+    events.on('classSigned', ({ id }) => {
+      const body = at(id);
+      if (!body) return;
+      const color = this.#classColor(id);
+      this.#pillarOf(body, 1.1, color, 7);
+      for (const radius of [1.6, 2.8, 4]) this.#ringOut(body, radius, color, { seconds: radius * 0.25 });
+      this.#burst(body, color, 30, true);
+    });
+  }
+
+  /** A delayed blow comes down: a pillar as wide as its circle. The moment is read off the wait. */
+  #updateLandings(dt) {
+    for (const [id, landing] of this.landings) {
+      landing.delay -= dt;
+      if (landing.delay > 0) continue;
+      this.landings.delete(id);
+      this.#pillarOf(landing, landing.radius * 0.8, landing.color, 4);
+      this.#ringOut(landing, landing.radius * 1.1, landing.color, { from: landing.radius * 0.4 });
+    }
+  }
+
+  #updateFlashes(dt) {
+    this.flashes = this.flashes.filter((flash) => {
+      flash.age += dt;
+      const along = flash.age / flash.seconds;
+      if (along >= 1) { this.#drop(flash); return false; }
+      const eased = 1 - (1 - along) ** 2;
+      flash.mesh.scale.set(...flash.from.map((from, i) => Math.max(0.001, from + (flash.to[i] - from) * eased)));
+      flash.mesh.rotation.y += flash.spin * dt;
+      flash.material.opacity = flash.opacity * (1 - along);
+      return true;
+    });
+  }
+
+  #updateDecoys(time) {
+    const live = decoysOf(this.combat);
+    for (const [id, view] of this.decoys) {
+      if (live.some((decoy) => decoy.id === id)) continue;
+      this.#drop(view);
+      this.decoys.delete(id);
+    }
+    for (const decoy of live) {
+      let view = this.decoys.get(decoy.id);
+      if (!view) {
+        const material = glow(skillColor(decoy.skillId), 0.6);
+        view = { material, mesh: new THREE.Mesh(this.figure, material) };
+        this.group.add(view.mesh);
+        this.decoys.set(decoy.id, view);
+      }
+      view.mesh.visible = !this.isHidden(decoy);
+      view.mesh.position.set(decoy.x, 0.03 * Math.sin(time * 5), decoy.z);
+      view.mesh.rotation.y = decoy.facing + 0.25 * Math.sin(time * 3);
+      // It flickers as it runs out.
+      view.material.opacity = decoy.left < 0.8 ? 0.25 + 0.35 * Math.abs(Math.sin(time * 18)) : 0.55;
+    }
+  }
+
+  #marksOf(contestant) {
+    if (!this.marks.has(contestant.id)) {
+      const make = (geometry) => {
+        const mesh = new THREE.Mesh(geometry, glow(PLAIN, 0));
+        mesh.renderOrder = 7;
+        this.group.add(mesh);
+        return mesh;
+      };
+      this.marks.set(contestant.id, { feet: make(this.ring), shield: make(this.bubble), vow: make(this.ring) });
+    }
+    return this.marks.get(contestant.id);
+  }
+
+  /** What stands round each contestant: its class's ring, its Shield and what that has soaked up, a vow. */
+  #updateMarks(dt, time) {
+    this.sinceGhost += dt;
+    const ghosts = this.sinceGhost >= GHOST_EVERY;
+    if (ghosts) this.sinceGhost = 0;
+    for (const contestant of this.game.contestants) {
+      const { body, sheet } = contestant;
+      const { feet, shield, vow } = this.#marksOf(contestant);
+      const color = this.#classColor(contestant.id);
+      const seen = body.alive && !this.isHidden(body);
+      feet.visible = seen && sheet.cls !== null;
+      feet.material.color.set(color);
+      feet.material.opacity = 0.55;
+      feet.position.set(body.x, 0.06, body.z);
+      feet.scale.setScalar(0.5);
+
+      shield.visible = seen && hasStatus(body, 'shielded');
+      const debt = Math.min(1, (body.stored ?? 0) / Math.max(1, body.maxHp * 0.4));
+      shield.material.color.set(color).lerp(new THREE.Color('#ffffff'), debt * 0.6);
+      shield.material.opacity = 0.13 + 0.3 * debt + 0.03 * Math.sin(time * (4 + 10 * debt));
+      shield.position.set(body.x, 0.85, body.z);
+      shield.scale.setScalar(1 + 0.12 * debt);
+
+      vow.visible = seen && Boolean(body.vow);
+      vow.material.color.set(color).lerp(new THREE.Color('#ffffff'), 0.4);
+      vow.material.opacity = 0.7 + 0.3 * Math.sin(time * 8);
+      vow.position.set(body.x, 0.07, body.z);
+      vow.scale.setScalar(0.9 + 0.08 * Math.sin(time * 8));
+
+      if (ghosts && seen && body.rush > 0 && body.lastSpeed > 0.5) this.#ghost(body, body.facing, color, 0.28);
+    }
+  }
+
+  update(dt, time) {
+    this.#updateLandings(dt);
+    this.#updateFlashes(dt);
+    this.#updateDecoys(time);
+    this.#updateSigns(dt);
+    this.#updateMarks(dt, time);
+  }
+
+  resetFloor() {
+    for (const flash of this.flashes) this.#drop(flash);
+    this.flashes = [];
+    this.landings.clear();
+  }
+
+  getInfo() {
+    return { flashes: this.flashes.length, decoys: this.decoys.size };
+  }
+}

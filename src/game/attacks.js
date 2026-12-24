@@ -343,6 +343,11 @@ export function resolveAttack(ctx, {
         const dir = count > 1 ? { dirX: Math.sin(angle), dirZ: Math.cos(angle) } : { dirX: ahead.x, dirZ: ahead.z };
         volley = ctx.fields.spawnProjectile({ source, record, x: origin.x, z: origin.z, ...dir, castId, volley }).volley;
       }
+      if (record.swing) {
+        ctx.events?.emit('swingShot', {
+          sourceId: source.id, side: source.side, x: origin.x, z: origin.z, facing, comboStep, heavy: record.heavy,
+        });
+      }
       return [];
     }
     case 'dash':
