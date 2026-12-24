@@ -25,7 +25,7 @@ const friendSection = (screen, ...parts) => el('section', { className: 'friend',
 /** Start a game, or type a friend's code. */
 function doorScreen({ code, problem, onStart, onJoin, onBack }) {
   const field = el('input', {
-    name: 'code', value: code, maxLength: CODE_LENGTH, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: '5 letters',
+    name: 'code', value: code, maxLength: CODE_LENGTH, autocomplete: 'off', autocapitalize: 'characters', spellcheck: false, placeholder: 'e.g. K7PXM',
   });
   const note = el('p', { className: 'message', role: 'alert', data: { ui: 'message' } }, problem);
   const start = button('start-table', 'Start a game', { className: 'primary' });

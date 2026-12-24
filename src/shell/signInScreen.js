@@ -1,5 +1,6 @@
 // Sign in: one form for both an old account and a new one.
 
+import { boot } from './bootOptions.js';
 import { button, el, heading, whileBusy } from './dom.js';
 
 function field({ label, hint, ...input }) {
@@ -35,7 +36,7 @@ export function signInScreen({ message, onSubmit }) {
       createAccount),
     note);
 
-  const friend = button('play-friend', 'Play with a friend', { className: 'quiet' });
+  const friend = button('play-friend', 'Play with a friend', { className: 'quiet', hidden: !boot.friends });
   const section = el('section', { className: 'sign-in', data: { screen: 'sign-in' } },
     el('header', {},
       heading('FINE PRINT: ', el('span', { className: 'on-air' }, 'LIVE')),
