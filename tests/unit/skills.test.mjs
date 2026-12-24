@@ -49,10 +49,10 @@ const TABLE = {
   'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, true],
   'loophole': ['mp', 13, 8, 0.3, 0, 0.2, true],
   'damp_smite': ['stamina', 10, 6, 0.2, 0.1, 0.25, false],
-  'bolt_from_the_blue': ['mp', 9, 3.2, 0.3, 0, 0.2, true],
-  'static_cling': ['mp', 9, 6, 0.25, 0, 0.15, true],
-  'forked_lightning': ['mp', 14, 8, 0.35, 0, 0.25, true],
-  'jump_start': ['mp', 12, 14, 0.2, 0, 0.1, true],
+  'bolt_from_the_blue': ['mp', 6, 2, 0.3, 0, 0.2, true],
+  'static_cling': ['mp', 7, 4, 0.25, 0, 0.15, true],
+  'forked_lightning': ['mp', 11, 5, 0.35, 0, 0.25, true],
+  'jump_start': ['mp', 8, 14, 0.2, 0, 0.1, true],
   'plasma_lance': ['mp', 16, 9, 0.4, 0, 0.3, true],
   'handheld_emp': ['mp', 14, 10, 0.25, 0.1, 0.2, true],
   'unsafe_voltage': ['mp', 20, 14, 0.35, 0, 0.2, true],
@@ -820,8 +820,8 @@ test('no skill paid in Stamina keeps its caster Shielded all the time', () => {
     assert.ok(gaps > 0, `${id} never let its Shield run out`);
   }
   assert.deepEqual(shielding.sort(), [
-    'attention_beacon', 'bulwark', 'last_one_standing', 'make_a_scene', 'phase_step',
-    'safe_passage', 'scar_tissue', 'several_of_me', 'stand_there', 'volunteer_target',
+    'attention_beacon', 'blink_strike', 'bulwark', 'last_one_standing', 'lie_in_wait', 'make_a_scene', 'phase_step',
+    'safe_passage', 'scar_tissue', 'several_of_me', 'shadowstep', 'stand_there', 'stoke', 'volunteer_target', 'wrong_dimension',
   ]);
 });
 

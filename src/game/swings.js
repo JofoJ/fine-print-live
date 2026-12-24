@@ -10,7 +10,7 @@ import { deepFreeze } from '../core/freeze.js';
 export const SWING_POWERS = Object.freeze([0.6, 0.6, 1.2]);
 
 /** MP a second that landing basic attacks gives back, once a swing: every kind of weapon returns the same. */
-export const ATTACK_MP_PER_SECOND = 3;
+export const ATTACK_MP_PER_SECOND = 4;
 
 /** The blade's three steps. */
 const STEPS = deepFreeze([

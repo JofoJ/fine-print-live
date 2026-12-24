@@ -58,6 +58,9 @@ test('every look and every style of room is made of materials that there are', (
     }
     known(look.corridor);
     if (look.around) known(look.around.material);
+    Object.values(look.around?.towers ?? look.around?.ship ?? {}).forEach(known);
+    for (const { rug } of Object.values(look.styles ?? {})) if (rug) known(rug.material);
+    for (const { props } of dungeon.plans.values()) for (const { halo } of props) if (halo?.glow) known(halo.glow);
   }
 });
 

@@ -8,6 +8,7 @@
 //   f  the dry fountain (4 by 4)   h  the lifeguard's chair   q  bridge console
 //   m  cabin bed (2 by 1)          W  the pool (9 by 5)       H  the ship's wheel
 //   v  bench (2 by 1)              r  life ring stand         t  the Captain's table (4 by 2)
+//   l  deck lamp
 //
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks and nothing that flies.
@@ -22,13 +23,13 @@ const ROOMS = Object.freeze([
       '1b.T.$...L.P..2',
       '...............',
       '...............',
-      'p.............G',
+      'l.............G',
       'C....f___......',
       '.....____......',
       '.....____......',
       '.....____......',
       '...............',
-      'p.............p',
+      'p.............l',
       '...v_.....v_...',
       '...............',
     ],
@@ -37,7 +38,7 @@ const ROOMS = Object.freeze([
     name: 'The Dining Room', x: 23, z: 22, style: 'dining', monsters: ['sample_pusher', 'hawker', 'sample_pusher'],
     loot: { gold: 30, items: { healing_potion: 1, fruit_basket: 1 } },
     rows: [
-      'p..............p',
+      'l..............l',
       '..o_........o_..',
       '..__........__..',
       '........*.......',
@@ -48,7 +49,7 @@ const ROOMS = Object.freeze([
       '.......*........',
       '..o_........o_..',
       '..__...*....__..',
-      'p.............Xp',
+      'p.............Xl',
     ],
   },
   {
@@ -68,7 +69,7 @@ const ROOMS = Object.freeze([
       '..sssss..sssss..',
       '................',
       '................',
-      'p..............X',
+      'l..............X',
     ],
   },
   {
@@ -101,7 +102,7 @@ const ROOMS = Object.freeze([
       '..............*.....',
       '...*.....*..........',
       '....................',
-      'p..................p',
+      'l..................l',
     ],
   },
   {
@@ -115,7 +116,7 @@ const ROOMS = Object.freeze([
       '...........',
       '..........D',
       '...........',
-      'p...v_....p',
+      'l...v_....p',
     ],
   },
   {
@@ -138,7 +139,7 @@ const ROOMS = Object.freeze([
     name: 'The Pool Bar', x: 58, z: 20, style: 'deck', monsters: ['hawker', 'neon_sign', 'slush', 'slush'],
     loot: { gold: 40, items: { lemonade: 1, explosive_rune: 1 }, gear: ['haste_boots'] },
     rows: [
-      'p...........a.a',
+      'l...........a.a',
       '............_._',
       '...............',
       '.....ccccc.....',
@@ -149,14 +150,14 @@ const ROOMS = Object.freeze([
       '......*.....u_.',
       '.u_.........__.',
       '.__.....*......',
-      'pX............p',
+      'pX............l',
     ],
   },
   {
     name: 'Adult Swim', x: 56, z: 37, role: 'key', style: 'deck', monsters: ['mall_cop'],
     loot: { gold: 60, items: { panacea: 1 }, gear: ['grip_boots'] },
     rows: [
-      'p.a.a.a......a.a.a..p',
+      'l.a.a.a......a.a.a..l',
       '.._._._......_._._...',
       '.....................',
       '.....................',
@@ -172,7 +173,7 @@ const ROOMS = Object.freeze([
       '..........*.....*....',
       '..u_..............u_.',
       '..__..............__.',
-      'p.......r...r.....X.p',
+      'p.......r...r.....X.l',
     ],
   },
   {
@@ -193,7 +194,7 @@ const ROOMS = Object.freeze([
       '......*....____.....',
       '....................',
       '....................',
-      'p.X................p',
+      'l.X................l',
     ],
   },
 ]);
@@ -295,18 +296,19 @@ const FURNITURE = Object.freeze({
   o: { type: 'diningTable', width: 2, depth: 2, solid: { radius: 0.92 }, low: true },
   n: { type: 'buffet', joins: true, solid: { halfX: 0.5, halfZ: 0.42 } },
   s: { type: 'theaterSeat', joins: true, solid: { halfX: 0.5, halfZ: 0.34 }, low: true },
-  y: { type: 'stage', width: 12, depth: 4 },
-  f: { type: 'fountain', width: 4, depth: 4, solid: { radius: 1.8 } },
+  y: { type: 'stage', width: 12, depth: 4, halo: { pool: 13 } },
+  f: { type: 'fountain', width: 4, depth: 4, solid: { radius: 1.8 }, halo: { pool: 8, glow: 'poolGlow' } },
   m: { type: 'cabinBed', width: 2, depth: 1, solid: { halfX: 0.96, halfZ: 0.46 }, low: true },
   v: { type: 'bench', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.34 }, low: true },
   a: { type: 'lounger', width: 1, depth: 2, solid: { halfX: 0.4, halfZ: 0.92 }, low: true },
   u: { type: 'parasol', width: 2, depth: 2, solid: { radius: 0.72 }, low: true },
   p: { type: 'palm', solid: { radius: 0.32 } },
-  c: { type: 'barCounter', joins: true, solid: { halfX: 0.5, halfZ: 0.5 } },
+  l: { type: 'deckLamp', solid: { radius: 0.32 }, halo: { y: 1.55 } },
+  c: { type: 'barCounter', joins: true, solid: { halfX: 0.5, halfZ: 0.5 }, halo: { pool: 3.6, glow: 'neonGlow' } },
   h: { type: 'lifeguardChair', solid: { halfX: 0.46, halfZ: 0.46 } },
   W: {
     type: 'pool', width: 9, depth: 5, solid: { halfX: 4.5, halfZ: 2.5 }, low: true,
-    light: { color: 0x3ad8ff, intensity: 34, distance: 11, y: 1.6 },
+    halo: { pool: 17, glow: 'poolGlow', y: 0.4 },
   },
   r: { type: 'lifeRing', solid: { radius: 0.3 }, low: true },
   w: { type: 'washer', solid: { halfX: 0.48, halfZ: 0.46 } },

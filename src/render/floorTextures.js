@@ -167,6 +167,29 @@ function porthole(ctx, x, y, glass) {
   }
 }
 
+/** The side of the ship, from its deck down to the water, four metres of it. With `on`, only the light in its portholes. */
+function hullSide(on) {
+  const rng = new RNG('texture:hull-side');
+  const size = 128;
+  const [canvas, ctx] = canvasOf(size);
+  for (const [from, height, color] of on ? [[0, size, [0, 0, 0]]] : [[0, size, [30, 52, 84]], [0, 12, [224, 216, 196]], [104, 6, [224, 216, 196]], [110, 18, [140, 44, 40]]]) {
+    ctx.fillStyle = css(color);
+    ctx.fillRect(0, from, size, height);
+  }
+  for (const y of [36, 72]) {
+    for (let x = 16; x < size; x += 32) {
+      const bright = rng.chance(0.6);
+      for (const [radius, color] of on ? [[6, bright ? [255, 186, 104] : [0, 0, 0]]] : [[9, [176, 134, 66]], [6, [16, 22, 40]]]) {
+        ctx.fillStyle = css(color);
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  return canvas;
+}
+
 /** The same picture in black but for what is lit. */
 function lit(draw) {
   const size = 128;
@@ -395,9 +418,12 @@ export function drawFloorSurfaces() {
     bridgePlanks: planks('bridge', [98, 62, 42], { boards: 12 }),
     // Chosen so that nothing spilled on it can ever be found.
     shipCarpet: diamonds('ship-carpet', [38, 46, 78], [[24, [92, 78, 96]], [21, [38, 46, 78]], [13, [44, 96, 110]], [5, [176, 146, 92]]]),
+    cabinCarpet: diamonds('cabin-carpet', [30, 84, 92], [[24, [198, 150, 96]], [21, [30, 84, 92]], [12, [46, 112, 116]], [5, [214, 112, 92]]]),
     galleyTile: checks('galley', [196, 204, 204], [70, 96, 108], 8),
     marble: checks('marble', [196, 190, 178], [122, 104, 108], 4, { grout: 0.3 }),
     parquet: checks('parquet', [142, 90, 52], [116, 70, 42], 8),
+    hullSide: hullSide(false),
+    hullLit: hullSide(true),
     sea: sea(),
     shipWall: panel('ship-wall', SHIP_WALL),
     portholeWall: panel('ship-wall', { ...SHIP_WALL, extra: twice(porthole, [40, 76, 128]) }),

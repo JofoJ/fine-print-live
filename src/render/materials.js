@@ -103,6 +103,7 @@ export const MESH_DEFINITIONS = Object.freeze({
   // The ship.
   deckPlanks: { mapKey: 'deckPlanks', roughness: 0.8, metalness: 0 },
   bridgePlanks: { mapKey: 'bridgePlanks', roughness: 0.75, metalness: 0 },
+  cabinCarpet: { mapKey: 'cabinCarpet', roughness: 1, metalness: 0 },
   shipCarpet: { mapKey: 'shipCarpet', roughness: 1, metalness: 0 },
   galleyTile: { mapKey: 'galleyTile', roughness: 0.5, metalness: 0 },
   marble: { mapKey: 'marble', roughness: 0.5, metalness: 0 },
@@ -114,6 +115,8 @@ export const MESH_DEFINITIONS = Object.freeze({
   bridgeWall: { mapKey: 'bridgeWall', roughness: 0.8, metalness: 0 },
   windowWall: { mapKey: 'windowWall', emissiveMapKey: 'windowLit', emissive: 0xffffff, roughness: 0.8, metalness: 0 },
   theaterCurtain: { mapKey: 'theaterCurtain', roughness: 1, metalness: 0 },
+  lowerDeck: { mapKey: 'deckPlanks', color: 0x9aa4c0, roughness: 0.9, metalness: 0 },
+  hullSide: { mapKey: 'hullSide', emissiveMapKey: 'hullLit', emissive: 0xffffff, roughness: 0.7, metalness: 0 },
   hull: { color: 0x24405f, roughness: 0.7, metalness: 0.1 },
   shipTrim: { color: 0xe6dcc4, roughness: 0.6, metalness: 0 },
   brassTrim: { color: 0x7a5636, roughness: 0.6, metalness: 0 },
@@ -147,6 +150,12 @@ export const BASIC_DEFINITIONS = Object.freeze({
   // Light that is only painted: a pool of it on the floor and a halo in the air.
   lampGlow: {
     mapKey: 'lampGlow', color: 0xffa550, transparent: true, opacity: 0.55, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  },
+  poolGlow: {
+    mapKey: 'lampGlow', color: 0x38c8ff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  },
+  neonGlow: {
+    mapKey: 'lampGlow', color: 0xff4f9a, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   },
   moon: { color: 0x9cc4f2, toneMapped: false, transparent: true, opacity: 0.72 },
   flameCore: { color: 0xfff0c2, toneMapped: false },

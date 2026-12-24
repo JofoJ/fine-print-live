@@ -11,7 +11,8 @@ const LOOK_SECONDS = 0.1; // between two looks at what the map and the objective
 const PATH_SECONDS = 0.4;
 const AHEAD = 7; // how far along the way the arrow points, in metres
 const LEGEND = Object.freeze([
-  ['unfought', 'Not cleared'], ['cleared', 'Cleared'], ['safe', 'Safe'], ['shut', 'Shut door'], ['locked', 'Locked'],
+  ['unfought', 'Not cleared'], ['cleared', 'Cleared'], ['live', 'Fighting'], ['safe', 'Safe'],
+  ['shut', 'Shut door'], ['locked', 'Locked door'],
 ]);
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -73,6 +74,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     const { doors, stairs, chests } = sim.floor.interactables;
     const facts = objectiveFacts(sim);
     objective = objectiveOf(facts);
+    // Whoever is under the map in a fight must be seen, and hit by a click on them.
+    root.classList.toggle('fight', facts.rooms.some(({ state }) => state === 'live'));
     if (words.textContent !== (objective?.text ?? '')) words.textContent = objective?.text ?? '';
     const { sheet } = game.local();
     doing = objective?.target && game.mode === 'player' ? JSON.stringify([
@@ -138,7 +141,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
       return { x: at.x * width, y: (1 - at.y) * height };
     };
     const { x, y, angle } = arrowTo(onScreen(objective.target), onScreen(alongPath(body, path.points, AHEAD)), {
-      width, height, margin: { side: width * 0.24, top: height * 0.16, bottom: height * 0.24, over: height * 0.07 },
+      width, height, // Clear of the notices, the card at a door and the map.
+      margin: { side: width * 0.29, top: height * 0.24, bottom: height * 0.24, over: height * 0.07 },
     });
     arrow.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) rotate(${angle.toFixed(3)}rad)`;
   }

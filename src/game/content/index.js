@@ -22,7 +22,7 @@ import { VIEWS as copiedViews } from './copied/views.js';
 import { convertEffects } from './convert.js';
 import { BUILD_GEAR, BUILD_PERKS } from './live/buildGear.js';
 import { CLASS_LIVE } from './live/classes.js';
-import { CLASS_SKILLS } from './live/classSkills.js';
+import { CLASS_SKILLS, CLASS_WEIGHT } from './live/classSkills.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
 import { LIVE_ITEMS } from './live/items.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
@@ -56,7 +56,7 @@ function table(copied, words = {}, join = (record) => ({ ...record, live: false 
 function liveEffects(record, {
   extras = [], seconds = {}, healSeconds = 0, share = 1, behind = null, without = [], onSelf = false, merge = false,
   repeat = 1, bonus = {},
-}) {
+}, weight = 1) {
   const converted = convertEffects(record.effects).filter(({ kind }) => !without.includes(kind)).map((effect) => {
     if (effect.kind === 'damage') return { ...effect, power: share === 1 ? effect.power : round(effect.power * share), ...bonus };
     const placed = onSelf ? { ...effect, to: 'self' } : effect;
@@ -75,17 +75,27 @@ function liveEffects(record, {
   const recovery = converted.filter((effect) => effect.kind === 'recovery').reduce((sum, effect) => sum + effect.seconds, 0);
   // What a Shield has soaked up goes out once.
   const spent = damage.some(({ release }) => release) ? [{ kind: 'discharge', to: 'self' }] : [];
-  return { effects: [...damage, ...extras, ...rest, ...spent], recovery };
+  return { effects: weighed([...damage, ...extras, ...rest, ...spent], weight), recovery };
 }
 
 /** To three places, so that three times 0.6 is 1.8. */
 const round = (value) => Math.round(value * 1000) / 1000;
 
+/** Effects with their damage alone made this much more or less, to balance one class against another. */
+function weighed(effects, weight) {
+  if (weight === 1) return effects;
+  return effects.map((effect) => {
+    if (effect.kind === 'decoy') return { ...effect, burst: weighed(effect.burst, weight) };
+    return effect.kind === 'damage' ? { ...effect, power: round(effect.power * weight) } : effect;
+  });
+}
+
 /** What lands beside a skill, under its id: a second record, for the other side or along a dash. */
-function besideOf(record, entry) {
+function besideOf(record, entry, weight = 1) {
   if (!entry) return null;
   return {
     id: record.id, name: record.name, hits: 'foes', heavy: false, hitPause: 0, shake: 0, aoe: true, strikes: null, ...entry,
+    effects: weighed(entry.effects ?? [], weight),
   };
 }
 
@@ -130,7 +140,8 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
     cost, cooldown, times: [windup, active, recovery], shape, rooted = false, hits = 'foes', heavy = false,
     hitPause = 0, shake = 0, strikes = null, needs = null, does = null, also = null, trail = null, safe = false,
   } = entry;
-  const { effects, recovery: extraRecovery } = liveEffects(record, entry);
+  const weight = CLASS_WEIGHT[record.cls] ?? 1;
+  const { effects, recovery: extraRecovery } = liveEffects(record, entry, weight);
   const fullRecovery = Math.round((recovery + extraRecovery) * 1000) / 1000;
   checkEntry(record.id, entry, effects, active + fullRecovery);
   return {
@@ -159,8 +170,8 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
     aoe: record.target === 'all_enemies',
     strikes,
     needs,
-    also: besideOf(record, also),
-    trail: besideOf(record, trail),
+    also: besideOf(record, also, weight),
+    trail: besideOf(record, trail, weight),
     safe,
   };
 }

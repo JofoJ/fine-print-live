@@ -102,3 +102,23 @@ test('a real Parcel sends them to a real mail slot', () => {
   assert.equal(id, 'parcels');
   assert.ok(sim.floor.interactables.stations.some(({ station, x, z }) => station === 'mail' && x === target.x && z === target.z));
 });
+
+test('whoever will not sign, or has the key, is sent on and not back across the floor', () => {
+  const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 1, cls: null };
+  const cleared = { state: 'cleared', seen: true };
+  const contestants = [{ ...me, parcels: 0 }];
+  assert.equal(objectiveOf(facts({ top: { contestants, floorNumber: 2 } })).id, 'careers');
+  assert.equal(objectiveOf(facts({ rooms: { 1: cleared }, top: { contestants, floorNumber: 2 } })).id, 'key');
+  assert.equal(objectiveOf(facts({ rooms: { 1: cleared, 2: cleared }, top: { contestants: [me], floorNumber: 2, hasKey: true } })).id, 'unlock');
+});
+
+test('once the locked door is open, it is where to go, whatever waits elsewhere', () => {
+  const rooms = { 1: cleared, 2: cleared };
+  const doors = { 3: { locked: false } };
+  const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 2, cls: null };
+  const top = { contestants: [me], floorNumber: 2, hasKey: true };
+  assert.equal(objectiveOf(facts({ rooms: { ...rooms, 3: seen }, doors, top })).text, 'Beat the Manager');
+  // Walked away from, the room behind it is unseen again.
+  const left = objectiveOf(facts({ rooms, doors, top }));
+  assert.deepEqual([left.id, left.text, left.target.x], ['enter', 'Go through the door you unlocked', 30]);
+});

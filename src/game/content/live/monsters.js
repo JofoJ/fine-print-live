@@ -49,8 +49,8 @@ const OFFICE_KINDS = {
   reply_all: {
     radius: 0.32, speed: 3.1, orbit: 3, rest: 1.6, splits: true, potionChance: 0.12,
     moves: {
-      notify: { shape: around(1.5), windup: 0.5, recovery: 0.35, to: 1.6 },
-      per_my_last: { shape: bolt(4.4, 10, 0.18, 0.5, { turn: 1.5 }), windup: 0.6, recovery: 0.5, cooldown: 5, from: 2.4, to: 8 },
+      notify: { shape: around(1.5), share: 1.6, windup: 0.5, recovery: 0.35, to: 1.6 },
+      per_my_last: { shape: bolt(4.4, 10, 0.18, 0.5, { turn: 1.5 }), share: 1.5, windup: 0.6, recovery: 0.5, cooldown: 5, from: 2.4, to: 8 },
     },
   },
   shredder: {
@@ -78,34 +78,34 @@ const OFFICE_KINDS = {
   executive_assistant: {
     radius: 0.36, speed: 3.2, rest: 1.4, potionChance: 0.3,
     moves: {
-      hold_please: { shape: arc(1.6, 0.6), windup: 0.5, recovery: 0.6, cooldown: 3, to: 1.5 },
+      hold_please: { shape: arc(1.6, 0.6), share: 0.85, windup: 0.5, recovery: 0.6, cooldown: 6, to: 1.5 },
       schedule_conflict: {
         shape: line(9, 0.8, { angles: [-Math.PI / 4, Math.PI / 4], through: true }),
-        windup: 0.9, recovery: 0.5, cooldown: 4, from: 2, to: 8,
+        share: 0.8, windup: 0.9, recovery: 0.5, cooldown: 4, from: 2, to: 8,
       },
     },
   },
   performance_review: {
-    radius: 0.75, speed: 1.6, rest: 1.1, boss: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
+    radius: 0.75, speed: 1.6, rest: 1.5, boss: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
     moves: {
-      needs_improvement: { shape: cone(4.4, 0.6), windup: 0.9, recovery: 0.8, to: 3.8 },
+      needs_improvement: { shape: cone(4.4, 0.6), share: 0.55, windup: 0.9, recovery: 0.8, to: 3.8 },
       paper_trail: {
-        shape: line(9, 1.3), windup: 0.85, recovery: 0.7, to: 8, trail: { radius: 0.65, duration: 3, tick: 1, share: 0.4 },
+        shape: line(9, 1.3), share: 0.62, windup: 0.85, recovery: 0.7, to: 8, trail: { radius: 0.65, duration: 3, tick: 1, share: 0.4 },
       },
       action_items: {
-        shape: circle(9, 1.4, { delay: 0.7, marks: 3, spread: 2.4 }), windup: 0.5, recovery: 0.8, to: 9,
+        shape: circle(9, 1.4, { delay: 0.7, marks: 3, spread: 2.4 }), share: 0.55, windup: 0.5, recovery: 0.8, to: 9,
         // In the main game it only shields itself.
         effects: [{ kind: 'damage', type: 'emotional', power: 1.1, stat: 'smarts' }],
       },
     },
   },
   regional_manager: {
-    radius: 0.7, speed: 2, rest: 1.1, boss: true, scale: 1.7, color: 0xd8a23c, enrage: 1.25, potionChance: 1,
+    radius: 0.7, speed: 2, rest: 1.8, boss: true, scale: 1.7, color: 0xd8a23c, enrage: 1.25, potionChance: 1,
     moves: {
-      circle_back: { shape: charge(8, 1.4, 10, { returns: true }), windup: 0.8, recovery: 0.8, cooldown: 4, to: 7 },
-      restructure: { shape: wave(9, 6, 0.8), windup: 0.8, recovery: 0.8, cooldown: 5, to: 6 },
+      circle_back: { shape: charge(8, 1.4, 10, { returns: true }), share: 0.33, windup: 0.8, recovery: 0.8, cooldown: 4, to: 7 },
+      restructure: { shape: wave(9, 6, 0.8), share: 0.33, windup: 0.8, recovery: 0.8, cooldown: 5, to: 6 },
       quarterly_targets: {
-        shape: circle(9, 1.3, { delay: 0.6, marks: 4, spread: 2.2, gap: 0.3 }), windup: 0.5, recovery: 1, cooldown: 5, to: 9,
+        shape: circle(9, 1.3, { delay: 0.6, marks: 4, spread: 2.2, gap: 0.3 }), share: 0.26, windup: 0.5, recovery: 1, cooldown: 5, to: 9,
       },
       delegate: {
         shape: aid(12, { only: 'executive_assistant', sendsIn: { kind: 'intern', count: 2, times: 2 } }),
@@ -114,17 +114,17 @@ const OFFICE_KINDS = {
     },
   },
   suggestion_box: {
-    radius: 0.6, speed: 1.7, rest: 1, poise: true, scale: 1.3, potionChance: 1,
+    radius: 0.6, speed: 1.7, rest: 1.3, poise: true, scale: 1.3, potionChance: 1,
     moves: {
-      noted: { shape: cone(4.2, 0.8), windup: 0.9, recovery: 0.7, to: 3.6 },
-      mind_the_slot: { shape: charge(4.2, 1.2, 10), windup: 0.8, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
+      noted: { shape: cone(4.2, 0.8), share: 0.38, windup: 0.9, recovery: 0.7, to: 3.6 },
+      mind_the_slot: { shape: charge(4.2, 1.2, 10), share: 0.6, windup: 0.8, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
     },
   },
   fun_coordinator: {
     radius: 0.42, speed: 2.6, rest: 1.2, poise: true, scale: 1.15, potionChance: 1,
     moves: {
       team_spirit: { shape: wave(7, 5, 0.7), windup: 0.75, recovery: 0.7, cooldown: 4, to: 4.5 },
-      trust_fall: { shape: circle(8, 1.7), leaps: true, windup: 1.1, recovery: 1, cooldown: 3.5, to: 8 },
+      trust_fall: { shape: circle(8, 1.7), leaps: true, share: 0.6, windup: 1.1, recovery: 1, cooldown: 3.5, to: 8 },
     },
   },
   icebreaker: {
@@ -137,7 +137,7 @@ const OFFICE_KINDS = {
     radius: 0.5, speed: 1.9, keep: 4.5, rest: 1, poise: true, scale: 1.35, potionChance: 1,
     moves: {
       itemized_deductions: { shape: line(9, 0.7, { angles: [-0.5, 0, 0.5] }), windup: 0.75, recovery: 0.6, to: 8 },
-      findings: { shape: line(13, 1.6), windup: 1.2, recovery: 0.9, cooldown: 6, to: 11 },
+      findings: { shape: line(13, 1.6), share: 0.45, windup: 1.2, recovery: 0.9, cooldown: 6, to: 11 },
       red_flag: { shape: circle(10, 1.3, { delay: 0.6 }), windup: 0.45, recovery: 0.4, cooldown: 7, to: 10 },
       reconcile: { shape: aid(10, { only: 'discrepancy' }), windup: 1.2, recovery: 0.6, cooldown: 9 },
     },
@@ -187,7 +187,7 @@ function joinMove(id, { share, trail = null, leaves = null, force = null, name =
     shake: 0.2,
     ...move,
     effects: shared(effects, (share ?? 1) * tuning.damage)
-      .map((effect) => (effect.kind === 'heal' && tuning.health !== 1 ? { ...effect, power: effect.power * tuning.health } : effect)),
+      .map((effect) => (effect.kind === 'heal' ? { ...effect, power: effect.power * (move.hits === 'self' ? tuning.health : tuning.helps) } : effect)),
   };
   if (record.effects.some(({ kind }) => kind === 'damage')) {
     record.effects.push({ kind: 'knockback', force: force ?? (['charge', 'wave', 'loop'].includes(move.shape.kind) ? 5 : 3) });
