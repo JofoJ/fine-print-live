@@ -36,7 +36,7 @@ export const LIVE_PERKS = {
   right_of_way: { text: 'A dodge leaves you Shielded for 1.6 seconds. The plating is under warranty review.' },
   hand_signals: { text: 'Each hit you take while Shielded takes 2 seconds off your cooldowns. Every hit you stop is kept, and spent.' },
   certified: { hpMult: 1.4, text: 'Your swings reach a third further, and your max Health is 40% higher. The off switch was extra.' },
-  residual: { hpMult: 0.8, text: 'Burning, poison and bleeding you cause deal 50% more. Your max Health is 20% lower. It is very loyal.' },
+  residual: { hpMult: 0.75, text: 'Burning, poison and bleeding you cause deal 50% more. Your max Health is 25% lower. It is very loyal.' },
   mise_en_place: { hpMult: 1.45, text: 'Your fire and sharp damage are 15% higher, and your max Health by 45%. You taste as you go.' },
   same_day: { hpMult: 1.4, text: 'You move and recharge 15% faster, and have 40% more max Health. You skip the parts of the room that are in the way.' },
   tips_appreciated: { text: 'Each kill takes 2.5 seconds off your cooldowns. You leave through the gap they left.' },

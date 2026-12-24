@@ -342,12 +342,12 @@ const PLAGUE = {
   quagmire: {
     does: 'A bog, for 4 seconds and a half. It holds them where the poison is.',
     cost: 9, cooldown: 12, times: [0.25, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 4.5, tick: 1 },
-    share: 0.4, without: ['slow'], extras: [pull(0.5, 0.4)],
+    share: 0.4, without: ['slow'], extras: [pull(0.3, 0.4)],
   },
   wasting_curse: {
     does: 'A curse that finds its own way to somebody, and poisons and demoralizes everyone near.',
     cost: 11, cooldown: 8, times: [0.2, 0, 0.15],
-    shape: { kind: 'projectile', speed: 6.5, range: 16, radius: 0.35, burst: 1.8, turn: 6 }, seconds: { demoralized: 1.5 },
+    shape: { kind: 'projectile', speed: 6.5, range: 16, radius: 0.35, burst: 1.8, turn: 6 }, seconds: { demoralized: 1 },
   },
   plague_cloud: {
     does: 'You walk about in a cloud for 6 seconds. Nobody else enjoys it.',
@@ -646,12 +646,12 @@ const CLERIC = {
   },
   cleansing_touch: {
     does: 'A burst of light. Clears your ailments, heals you and pushes everyone else off.',
-    cost: 8, cooldown: 6.5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.16,
+    cost: 8, cooldown: 6.5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.12,
     also: { shape: round(3), shake: 0.2, effects: [damage('fire', 0.9, 'smarts'), knock(5)] },
   },
   not_yet: {
-    does: 'For 25 seconds, a hit that would end you or an ally near you leaves half your Health instead.',
-    cost: 14, cooldown: 45, times: [0.3, 0, 0.1], shape: round(5), hits: 'allies', without: ['revive'], extras: [vow(0.5, 25)],
+    does: 'For 25 seconds, a hit that would end you or an ally near you leaves 30% of your Health instead.',
+    cost: 14, cooldown: 45, times: [0.3, 0, 0.1], shape: round(5), hits: 'allies', without: ['revive'], extras: [vow(0.3, 25)],
     also: { hits: 'downed', shape: round(5), effects: [{ kind: 'revive', share: 0.5 }] },
   },
   radiance: {
