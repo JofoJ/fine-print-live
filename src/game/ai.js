@@ -4,6 +4,7 @@
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
+import { PERSON, PersonHabits } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -100,6 +101,7 @@ export class AIController {
     fields = null,
     enabled = () => true,
     seed = null,
+    person = false, // Whether it plays as a person does: see botPerson.js.
   }) {
     this.game = game;
     this.getFloor = getFloor;
@@ -108,6 +110,7 @@ export class AIController {
     this.fields = fields;
     this.enabled = typeof enabled === 'function' ? enabled : () => Boolean(enabled);
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
+    this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person'))) : null;
 
     this.goal = 'idle';
     this.goalReason = 'boot';
@@ -182,6 +185,7 @@ export class AIController {
     };
     this._onRunStarted = (event) => {
       this.rng = new RNG(deriveSeed(this.game.runSeed, 'ai'));
+      this.person?.restart(new RNG(deriveSeed(this.game.runSeed, 'person')));
       this.watchdogTriggers = 0;
       this.stuckEvents = 0;
       this.oscillationEvents = 0;
@@ -416,7 +420,7 @@ export class AIController {
       : null;
 
     // Low health: retreat from the nearest threat, then use an item when safe.
-    if (!game.local().cast?.itemId && body.hp <= body.maxHp * 0.75 && canHeal(game.local())
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? PERSON.healsAt : 0.75) && canHeal(game.local())
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
@@ -484,11 +488,18 @@ export class AIController {
 
     if (!dungeon) return { goal: 'idle', reason: 'no-dungeon', key: 'idle', target: null };
 
+    if (this.person) {
+      const goal = this.person.nextGoal({
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber,
+      });
+      if (goal) return goal;
+    }
+
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
 
     // Showcase: open one chest before hunting the key so the bot
     // has an item for the guardian fight and the first minute stays compact.
-    if (game.beats?.chest === undefined && inter?.chests?.length) {
+    if (!this.person && game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
@@ -806,10 +817,10 @@ export class AIController {
     return normalize(fallback.x, fallback.z);
   }
 
-  #detectDodgeThreat(floor, body, enemies) {
+  #detectDodgeThreat(floor, body, enemies, time) {
     let best = null;
-    const consider = (enemy, reason, priority) => {
-      if (!enemy) return;
+    const consider = (enemy, reason, priority, key = reason, warned = null) => {
+      if (!enemy || (this.person && !this.person.reacts(key, time, warned))) return;
       if (!best || priority > best.priority) best = { enemy, reason, priority };
     };
     for (const field of this.fields?.waves ?? []) {
@@ -827,10 +838,10 @@ export class AIController {
     const spot = safeSpot(body, enemies);
     for (const enemy of enemies) {
       if (LIVE_MONSTERS[enemy.kind]) {
-        const warned = enemy.telegraph >= AI_CONFIG.enemyTelegraphDodge
+        const warned = enemy.telegraph >= (this.person ? 1e-3 : AI_CONFIG.enemyTelegraphDodge)
           && telegraphOf(enemy).some((area) => !area.helps && covers(area, body));
         const inward = spot && normalize(spot.x - body.x, spot.z - body.z);
-        if (warned) consider(inward ? { x: enemy.x, z: enemy.z, dirs: [inward] } : enemy, 'telegraph', enemy.boss ? 6 : 5);
+        if (warned) consider(inward ? { x: enemy.x, z: enemy.z, dirs: [inward] } : enemy, 'telegraph', enemy.boss ? 6 : 5, spot ? 'spot' : `${enemy.id}:${enemy.move}`, enemy.telegraph);
         continue;
       }
       const dist = distance(body.x, body.z, enemy.x, enemy.z);
@@ -1064,6 +1075,12 @@ export class AIController {
     if (itemId) intent.command = { type: 'setBelt', restorative: itemId, gadget: sheet.belt.gadget };
   }
 
+  /** Between fights, a person sees to its gear, its points and its shopping. */
+  #prepare(floor, contestant) {
+    if (contestant.intent.command || contestant.cast || floor.interactables?.doors?.some(({ barred }) => barred)) return;
+    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber });
+  }
+
   update(dt, time) {
     if (!this.enabled()) return;
     const game = this.game;
@@ -1084,6 +1101,7 @@ export class AIController {
     intent.moveZ = 0;
 
     this.#fillBelt(floor, contestant);
+    if (this.person && !body.dead) this.#prepare(floor, contestant);
 
     if (body.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -1113,7 +1131,7 @@ export class AIController {
       this.progressAge += dt;
       if (this.progressAge > this.maxProgressAge) this.maxProgressAge = this.progressAge;
       game.progressAge = this.progressAge;
-      if (this.progressAge >= AI_CONFIG.watchdogSeconds) {
+      if (this.progressAge >= (this.person ? PERSON.watchdogSeconds : AI_CONFIG.watchdogSeconds)) {
         this.#triggerWatchdog(floor, time);
         decision = this.#decide(floor, body, enemies, time);
       }
@@ -1141,7 +1159,7 @@ export class AIController {
           this.healRetreats += 1;
           this.lastHealReason = 'retreat';
         }
-        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
+        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
         if (dodgeThreat && this.#canDodge(body)) {
           this.#startAIDodge(floor, body, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
           return;
@@ -1204,11 +1222,11 @@ export class AIController {
     // deliberately eats one telegraphed hit while healthy and holding something to heal with
     // so the showcase includes damage, retreat, and item use before turning
     // fully evasive.
-    const showcaseTakeHit = game.beats?.damage === undefined
+    const showcaseTakeHit = !this.person && game.beats?.damage === undefined
       && body.hp > body.maxHp * 0.5
       && canHeal(contestant);
     if (enemies.length > 0) {
-      const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
+      const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
       if (dodgeThreat && showcaseTakeHit) {
         const dir = normalize(dodgeThreat.enemy.x - body.x, dodgeThreat.enemy.z - body.z);
         intent.moveX = dir.x * 0.7;
@@ -1230,7 +1248,7 @@ export class AIController {
     }
 
     const spot = safeSpot(body, enemies);
-    if (spot) {
+    if (spot && (!this.person || this.person.reacts('spot', time, 1))) {
       const dir = normalize(spot.x - body.x, spot.z - body.z);
       this.lastBranch = 'safe-spot';
       if (!spot.inside || dir.length > 0.5) Object.assign(intent, { moveX: dir.x, moveZ: dir.z });
@@ -1420,6 +1438,14 @@ export class AIController {
           this.attackStarts += 1;
           this.attackCooldown = 0.07;
         }
+      }
+      const slot = this.person && hasLos && !enemy.held && (body.action === 'idle' || body.action === 'walk')
+        ? this.person.skillFor(contestant, enemyDist - enemy.radius, time) : -1;
+      if (slot >= 0) {
+        intent.skillPressed[slot] = true;
+        wantAttack = false;
+        moveX = toEnemy.x;
+        moveZ = toEnemy.z;
       }
       if (wantAttack) this.attackPresses += 1;
     } else if (inRange) {

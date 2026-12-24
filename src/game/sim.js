@@ -219,7 +219,7 @@ function sandboxSheet(sheet) {
  * nothing below it. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
- * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
+ * `ai` lets the bot play, and 'person' has it play as a person does, for measuring; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
  * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
@@ -287,8 +287,9 @@ export function createSim({
     pickups,
     collision,
     fields,
-    enabled: () => aiEnabled,
+    enabled: () => Boolean(aiEnabled),
     seed: deriveSeed(game.runSeed, 'ai'),
+    person: aiEnabled === 'person',
   });
   const startingMode = () => (ai.enabled() ? 'attract' : 'player');
   game.mode = startingMode();

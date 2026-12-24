@@ -1,0 +1,183 @@
+// How a person plays, for tests and for measuring how hard a floor is: `createSim({ ai: 'person' })`.
+// The bot in ai.js sees and dodges nearly everything and has no use for skills or points. With these
+// habits it is late, misses half, presses its skills when they are ready, heals when it is nearly
+// too late, takes the rooms in order and goes back to a cot to spend its points.
+
+import { GEAR } from './content/index.js';
+import { GEAR_SLOTS } from './derive.js';
+import { itemById } from './items.js';
+import { countOf } from './pack.js';
+import { priceFor, shopStock } from './shop.js';
+import { skillById } from './skills.js';
+import { STAT_NAMES } from './stats.js';
+
+export const PERSON = Object.freeze({
+  reaction: 0.25, // seconds from the first sight of a danger to doing something about it
+  dodges: 0.5, // the share of dangers it does something about
+  dodgesFrom: 0.5, // how far a wind-up has gone before it rolls, however early it saw it
+  forgets: 0.3, // seconds out of sight before the same danger is a new one
+  healsAt: 0.4, // of its Health
+  healSkillAt: 0.6,
+  restsAt: 0.6,
+  skillPause: Object.freeze([0.4, 1]), // seconds between one skill and the next
+  pointsTrip: 6, // points in hand worth a walk to a cot
+  cotNear: 8,
+  lootNear: 9,
+  bravest: 1, // the highest rating on a door that it will try
+  healsHeld: 3,
+  watchdogSeconds: 30, // It walks back across a floor, which is no progress until it gets there.
+});
+
+const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const sum = (values) => values.reduce((total, value) => total + value, 0);
+
+/** How far off a skill can be pressed at a foe with some hope of hitting it. */
+function reachOfSkill({ kind, range = 0, radius = 0, distance = 0 }) {
+  if (kind === 'dash') return distance;
+  if (kind === 'circle' && range === 0) return radius;
+  return range;
+}
+
+/** The stat its class leans on, or Brawn with no class. */
+function mainStat({ sheet, derived }) {
+  if (sheet.cls === null) return 'brawn';
+  const own = (name) => derived.stats[name] - sheet.stats[name];
+  return STAT_NAMES.reduce((best, name) => (own(name) > own(best) ? name : best), 'brawn');
+}
+
+/** What a piece of gear is worth to it: a weapon what it would hit for, anything else its price. */
+function worth({ derived: { stats } }, id) {
+  const { attack, price } = GEAR[id];
+  return attack ? (attack.power / (attack.pace ?? 1)) * (6 + 2 * Math.max(stats.brawn, stats[attack.stat])) : price ?? 0;
+}
+
+const slotsFor = (kind) => GEAR_SLOTS.filter((slot) => slot.replace(/\d$/, '') === kind);
+
+/** The slot this piece would improve, or null. */
+function slotToImprove(contestant, id) {
+  const { equipped } = contestant.sheet;
+  if (Object.values(equipped).includes(id)) return null;
+  return slotsFor(GEAR[id].kind).find((slot) => {
+    const now = equipped[slot] ? worth(contestant, equipped[slot]) : slot === 'weapon' ? 6 + 2 * contestant.derived.stats.brawn : 0;
+    return worth(contestant, id) > now;
+  }) ?? null;
+}
+
+export class PersonHabits {
+  constructor(rng) {
+    this.restart(rng);
+  }
+
+  restart(rng) {
+    this.rng = rng;
+    this.dangers = new Map(); // key -> { since, seen, acts }
+    this.nextSkillAt = 0;
+    this.bound = null; // the room of the cot it is on its way to
+  }
+
+  /**
+   * Whether it does something about a danger now. It makes up its mind once for each, when it
+   * first sees it. `warned` is how far along a wind-up is; what has been in sight for a while has none.
+   */
+  reacts(key, time, warned = null) {
+    for (const [old, { seen }] of this.dangers) if (time - seen > PERSON.forgets) this.dangers.delete(old);
+    if (!this.dangers.has(key)) this.dangers.set(key, { since: time, seen: time, acts: this.rng.chance(PERSON.dodges) });
+    const danger = this.dangers.get(key);
+    danger.seen = time;
+    return danger.acts && (warned === null || (warned >= PERSON.dodgesFrom && time - danger.since >= PERSON.reaction));
+  }
+
+  /** The slot of the skill to press now, or -1. `gap` is from its middle to the foe's edge. */
+  skillFor(contestant, gap, time) {
+    const { body, sheet, cooldowns, cast } = contestant;
+    if (cast || time < this.nextSkillAt) return -1;
+    const slot = sheet.loadout.findIndex((id) => {
+      const record = skillById(id);
+      if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
+      if (record.effects.some(({ kind }) => kind === 'heal') && record.hits !== 'foes') return body.hp < body.maxHp * PERSON.healSkillAt;
+      if (record.hits === 'self' || record.hits === 'allies') return record.shape.kind !== 'blink' && gap < 4;
+      return gap <= reachOfSkill(record.shape) * 0.9;
+    });
+    if (slot >= 0) this.nextSkillAt = time + this.rng.float(...PERSON.skillPause);
+    return slot;
+  }
+
+  /** All its points at once: two in three on what its class leans on, the rest on Grit. */
+  #points(contestant) {
+    const { unspent } = contestant.sheet;
+    const grit = Math.floor(unspent / 3);
+    return { [mainStat(contestant)]: unspent - grit, ...(grit > 0 && { grit }) };
+  }
+
+  /** What it would buy with the gold it carries, as a command, or null. */
+  #purchase(contestant, floorNumber) {
+    const stock = shopStock(floorNumber);
+    const { gold, items } = contestant.sheet;
+    const afforded = (table) => ({ id }) => priceFor(contestant, table(id)) <= gold;
+    const gear = stock.gear.map((id) => ({ id, slot: slotToImprove(contestant, id) }))
+      .filter(({ slot }) => slot).filter(afforded((id) => GEAR[id]))
+      .sort((a, b) => (b.slot === 'weapon') - (a.slot === 'weapon') || GEAR[b.id].price - GEAR[a.id].price)[0];
+    if (gear) return { type: 'buy', gearId: gear.id };
+    const heals = (id) => itemById(id)?.use === 'restorative' && itemById(id).effects.some(({ kind, hp }) => kind === 'restore' && hp > 0);
+    if (sum(Object.keys(items).filter(heals).map((id) => countOf(items, id))) >= PERSON.healsHeld) return null;
+    const heal = stock.items.filter(heals).map((id) => ({ id })).filter(afforded(itemById)).at(-1);
+    return heal ? { type: 'buy', itemId: heal.id } : null;
+  }
+
+  /** What it can do where it stands, between fights, as a command: put on better gear, spend, buy. */
+  prepare(contestant, { stations, floorNumber }) {
+    const { sheet, body } = contestant;
+    for (const id of Object.keys(sheet.gear)) {
+      const slot = slotToImprove(contestant, id);
+      if (slot) return { type: 'equip', slot, gearId: id };
+    }
+    const at = (kind) => stations.some((each) => each.station === kind && gapBetween(each, body) < 1.6);
+    if (sheet.unspent > 0 && at('cot')) return { type: 'spendPoints', points: this.#points(contestant) };
+    return at('shop') ? this.#purchase(contestant, floorNumber) : null;
+  }
+
+  /**
+   * Where to go with nobody to fight, as a goal for ai.js, or null for the key and the stairs, which
+   * it finds as the bot does. Rooms are taken in the order they are drawn.
+   */
+  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber }) {
+    const { body, sheet } = contestant;
+    const goTo = (goal, reason, key, target) => ({ goal, reason, key, target });
+    const nearest = (list) => [...list].sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
+
+    const things = [['item', pickups.items ?? []], ['coin', pickups.coins ?? []]];
+    for (const [kind, list] of things) {
+      const thing = nearest(list.filter((each) => gapBetween(each, body) < PERSON.lootNear && !blocked(`${kind}:${each.id}`)));
+      if (thing) return goTo('loot', kind, `${kind}:${thing.id}`, { kind, id: thing.id, x: thing.x, z: thing.z, stop: 0.22, pickup: true });
+    }
+    const chest = nearest((floor.interactables?.chests ?? [])
+      .filter(({ id, opened, roomId }) => !opened && cleared.includes(roomId) && !blocked(`chest:${id}`)));
+    if (chest) return goTo('loot', 'chest', `chest:${chest.id}`, { kind: 'chest', id: chest.id, x: chest.x, z: chest.z, stop: 1.42, interact: true });
+
+    // One of the weapons a room offers: whichever it would hit hardest with.
+    const { offers = [] } = floor.interactables ?? {};
+    const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && !floor.interactables.hasChosen(roomId, body.id))
+      .sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
+    if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
+
+    const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
+    const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= PERSON.bravest);
+    const next = ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];
+
+    const stations = floor.interactables?.stations ?? [];
+    const near = (kind) => nearest(stations.filter(({ station, roomId }) => station === kind && cleared.includes(roomId) && !blocked(`station:${kind}:${roomId}`)));
+    const station = (each) => goTo('explore', each.station, `station:${each.station}:${each.roomId}`, {
+      kind: 'station', x: each.x, z: each.z, stop: 1.4, interact: each.station === 'cot',
+    });
+    const shop = near('shop');
+    if (shop && gapBetween(shop, body) < PERSON.cotNear && this.#purchase(contestant, floorNumber)) return station(shop);
+    const cot = stations.find(({ station: kind, roomId }) => kind === 'cot' && roomId === this.bound) ?? near('cot');
+    const big = !next || next.id === keyRoomId || next.id === exitRoomId;
+    const points = sheet.unspent >= PERSON.pointsTrip || (sheet.unspent > 0 && (big || (cot && gapBetween(cot, body) < PERSON.cotNear)));
+    this.bound = cot && (points || body.hp < body.maxHp * (this.bound === null ? PERSON.restsAt : 1)) ? cot.roomId : null;
+    if (this.bound !== null) return station(cot);
+
+    if (!next || next.id === keyRoomId || next.id === exitRoomId || blocked(`room:${next.id}`)) return null;
+    return goTo('explore', 'next-room', `room:${next.id}`, { kind: 'room', id: next.id, x: next.cx, z: next.cz, stop: 0.3 });
+  }
+}
