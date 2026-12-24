@@ -141,8 +141,10 @@ export class CombatSystem {
 
   applyStatus(target, id, seconds, options) {
     if (target.held) return false;
+    const longer = id !== 'stunned' && options?.source && options.source.side !== target.side
+      ? options.source.mods?.statusSeconds ?? 0 : 0;
     const wasBurning = hasStatus(target, 'burning');
-    if (!applyStatus(target, id, seconds, options)) return false;
+    if (!applyStatus(target, id, seconds + longer, options)) return false;
     this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
     return true;

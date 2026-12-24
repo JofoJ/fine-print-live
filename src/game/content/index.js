@@ -59,6 +59,8 @@ function liveEffects(record, {
     const placed = onSelf ? { ...effect, to: 'self' } : effect;
     if (effect.kind === 'status') return { ...placed, seconds: seconds[effect.id] ?? effect.seconds };
     if (effect.kind === 'heal') return { ...placed, power: effect.power * share, seconds: healSeconds };
+    // A skill costs about twice in Live what it does in the main game, so it gives back twice.
+    if (effect.kind === 'restore') return { ...placed, mp: effect.mp * 2, sp: effect.sp * 2 };
     return placed;
   });
   let damage = converted.filter((effect) => effect.kind === 'damage');
@@ -68,7 +70,9 @@ function liveEffects(record, {
   // A recovery is no effect on anyone: it lengthens the skill's own recovery.
   const rest = converted.filter((effect) => effect.kind !== 'damage' && effect.kind !== 'recovery');
   const recovery = converted.filter((effect) => effect.kind === 'recovery').reduce((sum, effect) => sum + effect.seconds, 0);
-  return { effects: [...damage, ...extras, ...rest], recovery };
+  // What a Shield has soaked up goes out once.
+  const spent = damage.some(({ release }) => release) ? [{ kind: 'discharge', to: 'self' }] : [];
+  return { effects: [...damage, ...extras, ...rest, ...spent], recovery };
 }
 
 /** To three places, so that three times 0.6 is 1.8. */
@@ -111,7 +115,7 @@ function checkEntry(id, { shape, hits, seconds = {}, behind = null, strikes = nu
   if (strikes.some((time, i) => !(time >= (strikes[i - 1] ?? 0) && time <= activeAndRecovery + 1e-6))) {
     refuse(`strikes at ${strikes.join(', ')} are out of order or outside the cast`);
   }
-  if (['projectile', 'leap', 'dash'].includes(shape.kind) || shape.delay || shape.duration) {
+  if (['projectile', 'leap', 'dash', 'wave'].includes(shape.kind) || shape.delay || shape.duration) {
     refuse('strikes need a shape that lands at once');
   }
 }

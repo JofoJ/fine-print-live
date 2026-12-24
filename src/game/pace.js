@@ -6,6 +6,7 @@
 // any combatant: it is not a status, so no cleanse or combo sees it.
 
 import { SLOW_PACE } from './content/convert.js';
+import { modsOf } from './power.js';
 
 /** What a rush does to walking, and to how fast cooldowns run. */
 const RUSH_PACE = 1.35;
@@ -26,12 +27,13 @@ export function slow(target, seconds) {
 
 /** The share of its pace a combatant moves at, and a monster winds up at. */
 export function paceOf(target) {
-  return (target.slowed > 0 ? SLOW_PACE : 1) * (target.rush > 0 ? RUSH_PACE : 1);
+  return (target.slowed > 0 ? SLOW_PACE : 1) * (target.rush > 0 ? RUSH_PACE : 1)
+    * modsOf(target).speedMult;
 }
 
 /** How many seconds of cooldown a second takes off. */
 export function rechargeOf(target) {
-  return target.rush > 0 ? RUSH_RECHARGE : 1;
+  return (target.rush > 0 ? RUSH_RECHARGE : 1) * modsOf(target).speedMult;
 }
 
 /** Count a Slow and a rush down. Nothing else does. */

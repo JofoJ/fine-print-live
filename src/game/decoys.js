@@ -3,20 +3,12 @@
 // it, or the end of its time, and it bursts among whoever is round it.
 
 import { resolveAttack } from './attacks.js';
+import { decoysOf } from './decoyTargets.js';
 import { lastFit } from './shapes.js';
 import { STATUS_IDS } from './statuses.js';
 
 const RADIUS = 0.3;
 const BURST_SHAPE = Object.freeze({ kind: 'circle', radius: 2.2, range: 0 });
-/** How near a monster must be to a decoy to be taken in by it. */
-export const FOOLED_WITHIN = 9;
-
-export const isDecoy = ({ kind }) => kind === 'decoy';
-
-export function decoysOf(combat) {
-  return [...combat.targets.values()].filter(isDecoy);
-}
-
 /** Stand `count` decoys in a ring round a point, for `seconds`, each with the record of its burst. */
 export function spawnDecoys({ game, combat, collision, events }, caster, { count, seconds, spread = 0, burst }, { from, skillId }) {
   const contestant = game.contestants.find(({ body }) => body === caster);

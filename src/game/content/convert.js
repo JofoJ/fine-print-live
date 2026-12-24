@@ -36,10 +36,10 @@ const CONVERSIONS = {
   revive: { fields: ['hpPct'], convert: ({ hpPct }) => ({ kind: 'revive', share: hpPct }) },
   row: { fields: ['to'], convert: ({ to }) => (to === 'front' ? { kind: 'pull', reach: PULL_REACH } : { kind: 'shove', force: SHOVE_FORCE }) },
   steal: { fields: [], convert: () => ({ kind: 'steal' }) },
-  // Live's costs in MP and Stamina are about twice the main game's.
+  // `share` is a share of maximum Health.
   restore: {
-    fields: ['mp', 'sp', 'hpPct'],
-    convert: ({ mp = 0, sp = 0, hpPct = 0 }) => ({ kind: 'restore', mp: mp * 2, stamina: sp * 2, hp: hpPct }),
+    fields: ['hp', 'mp', 'sp', 'hpPct'],
+    convert: ({ hp = 0, mp = 0, sp = 0, hpPct = 0 }) => ({ kind: 'restore', hp, mp, sp, ...(hpPct && { share: hpPct }) }),
   },
 };
 

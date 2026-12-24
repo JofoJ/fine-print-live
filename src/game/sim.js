@@ -13,6 +13,7 @@ import { AIController } from './ai.js';
 import { AudienceSystem, createAudience } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
@@ -239,6 +240,9 @@ export function createSim({
   installBeatTracker(game);
   const audience = new AudienceSystem({ ctx, game, rooms, events });
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  const classPerks = new ClassPerks(ctx, { pickups });
+  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  combat.rng = new RNG(perkSeed);
 
   let floor = null;
   const ai = new AIController({
@@ -415,6 +419,8 @@ export function createSim({
     }
     pickups.rng = new RNG(pickupSeed);
     loot.rng = new RNG(lootSeed);
+    combat.rng = new RNG(perkSeed);
+    combat.openings = {};
     combat.shake = 0;
     combat.hitCount = 0;
     combat.killCount = 0;
@@ -471,6 +477,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     updateCasting(ctx, game.contestants, dt);
+    classPerks.update(dt);
   });
 
   game.addSystem((dt, time) => {

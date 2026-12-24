@@ -4,7 +4,8 @@
 // the size of a hit is in perkFactors.js.
 
 import { resolveAttack } from './attacks.js';
-import { decoysOf, updateDecoys } from './decoys.js';
+import { decoysOf } from './decoyTargets.js';
+import { updateDecoys } from './decoys.js';
 import { hasten } from './pace.js';
 import { modsOf } from './power.js';
 import { skillById } from './skills.js';

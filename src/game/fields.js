@@ -60,14 +60,16 @@ export class FieldSystem {
    * Put a record's circle on the floor. `time` counts up; `applied` is how often
    * it has landed. `wait` is added to the record's delay. A `harmless` one looks the
    * part, and does nothing. The marks of one circle share a `volley`, the first one's
-   * id. A lobbed one keeps where it was thrown from, for the picture.
+   * id. A lobbed one keeps where it was thrown from, for the picture. One that follows
+   * goes where its source goes, and ends when that is dead; `blades` is how many are drawn round it.
    */
   spawnZone({ source, record, x, z, castId = null, volley = null, harmless = false, wait = 0 }) {
-    const { radius, delay: warning = 0, duration = 0, tick = 0.5 } = record.shape;
+    const { radius, delay: warning = 0, duration = 0, tick = 0.5, follow = false, blades = 0 } = record.shape;
     const delay = warning + wait;
     const field = this.#fieldOf('zone', { source, record, x, z, castId });
     const zone = {
       ...field, volley: volley ?? field.id, radius, delay, duration, tick, time: 0, applied: 0, harmless,
+      ...(follow && { follow, blades }),
     };
     if (record.shape.lobbed && source) Object.assign(zone, { throwX: source.x, throwZ: source.z });
     this.zones.push(zone);
@@ -88,17 +90,27 @@ export class FieldSystem {
 
   /**
    * Send a record's projectile off along a unit vector. `left` is how far it may still
-   * fly, and `turn` how sharply it bends toward the nearest foe, in radians a second.
+   * fly, and `turn` how sharply it bends toward the nearest foe, in radians a second. One
+   * that pierces goes through whoever it meets and hits each once; `wall` is how wide it
+   * is drawn. A `trail` is what it leaves on the floor where it bursts. Those that are shot
+   * together share a `volley`, the first one's id.
    */
-  spawnProjectile({ source, record, x, z, dirX, dirZ, castId = null }) {
-    const { speed, range, radius, burst, turn = 0 } = record.shape;
+  spawnProjectile({ source, record, x, z, dirX, dirZ, castId = null, volley = null }) {
+    const { speed, range, radius, burst, turn = 0, pierce = false, wall = 0 } = record.shape;
+    const field = this.#fieldOf('projectile', { source, record, x, z, castId });
     const projectile = {
-      ...this.#fieldOf('projectile', { source, record, x, z, castId }), dirX, dirZ, speed, radius, burst, turn,
-      left: range,
+      ...field, volley: volley ?? field.id, dirX, dirZ, speed, radius, burst, turn, left: range,
+      ...(pierce && { pierce, struck: [], wall }),
+      ...(record.trail && { trail: this.#trailOf(record.trail, source) }),
     };
     this.projectiles.push(projectile);
     this.events?.emit('projectileSpawned', { id: projectile.id, x, z, skillId: projectile.skillId });
     return projectile;
+  }
+
+  /** A record for later, its amounts worked out now: its source may be gone by then. */
+  #trailOf(trail, source) {
+    return { ...trail, effects: settledEffects(trail, source) };
   }
 
   /**
@@ -120,17 +132,30 @@ export class FieldSystem {
     castLanded(ctx, field, { source, record: field, struck: landedOn(targets, results) });
   }
 
+  /** What one of a volley has settled for its cast is settled for the rest. */
+  #settle(fields, { volley, landed, reported }) {
+    for (const other of fields) if (other.volley === volley) Object.assign(other, { landed, reported });
+  }
+
   /** Land a zone once. What that settles for its cast is settled for the rest of its volley. */
   #landZone(ctx, zone) {
     if (zone.harmless) return;
     this.#land(ctx, zone, this.#targetsOf(zone, (target) => inCircle(zone, zone.radius, target)));
-    const { landed, reported } = zone;
-    for (const other of this.zones) if (other.volley === zone.volley) Object.assign(other, { landed, reported });
+    this.#settle(this.zones, zone);
   }
 
   /** A zone lands when its delay is over, then every tick, up to and including its last moment. */
   #updateZone(ctx, zone, dt) {
     zone.time += dt;
+    if (zone.follow) {
+      const source = this.combat.byId(zone.sourceId);
+      if (!source?.alive) {
+        this.zones.splice(this.zones.indexOf(zone), 1);
+        this.events?.emit('zoneEnded', { id: zone.id });
+        return;
+      }
+      Object.assign(zone, { x: source.x, z: source.z });
+    }
     const age = zone.time - zone.delay + EPSILON;
     while (zone.applied * zone.tick <= Math.min(age, zone.duration + EPSILON)) {
       zone.applied += 1;
@@ -172,19 +197,39 @@ export class FieldSystem {
 
   #updateProjectile(ctx, projectile, dt) {
     if (projectile.turn > 0) this.#steer(projectile, dt);
-    const { x, z, dirX, dirZ, speed, radius, burst, left } = projectile;
+    const { x, z, dirX, dirZ, speed, radius, burst, left, pierce } = projectile;
     const path = travel({ x, z }, { x: dirX, z: dirZ }, Math.min(left, speed * dt), {
       radius,
       collision: this.collision,
-      touches: (point) => foesOf(this.combat, projectile.side).find((foe) => inCircle(point, radius, foe)),
+      touches: pierce ? undefined
+        : (point) => foesOf(this.combat, projectile.side).find((foe) => inCircle(point, radius, foe)),
     });
     projectile.x = path.x;
     projectile.z = path.z;
     projectile.left -= path.distance;
+    if (pierce) this.#runThrough(ctx, projectile);
     if (!path.touched && !path.blocked && projectile.left > EPSILON) return;
     this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
     this.events?.emit('projectileBurst', { id: projectile.id, x: path.x, z: path.z, radius: burst });
+    if (projectile.trail) {
+      const source = { id: projectile.sourceId, side: projectile.side, mods: projectile.mods };
+      this.spawnZone({ source, record: projectile.trail, x: path.x, z: path.z });
+    }
+    if (pierce) return;
     this.#land(ctx, projectile, this.#targetsOf(projectile, (target) => inCircle(projectile, burst, target), path.touched));
+    this.#settle(this.projectiles, projectile);
+  }
+
+  /** Hit whoever a piercing projectile is on that it has not hit yet, from behind it, so that it carries them along. */
+  #runThrough(ctx, projectile) {
+    const met = foesOf(this.combat, projectile.side)
+      .filter((foe) => !projectile.struck.includes(foe.id) && inCircle(projectile, projectile.radius, foe));
+    if (met.length === 0) return;
+    projectile.struck.push(...met.map(({ id }) => id));
+    const at = { x: projectile.x, z: projectile.z };
+    Object.assign(projectile, { x: at.x - projectile.dirX * 1.5, z: at.z - projectile.dirZ * 1.5 });
+    this.#land(ctx, projectile, met);
+    Object.assign(projectile, at);
   }
 
   update(dt, ctx) {
