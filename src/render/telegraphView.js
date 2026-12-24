@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { moveOf } from '../game/content/live/monsters.js';
 import { sweepsOf, telegraphOf } from '../game/telegraph.js';
 import { requireIsHidden } from './hidden.js';
+import { createEdges, fitEdges } from './roomEdges.js';
 
 const HARM = '#ff4326';
 const HELP = '#54f0a0';
@@ -39,15 +40,16 @@ export function clipStrip(strip, isWall) {
 }
 
 export class TelegraphView {
-  /** `isWall(x, z)` tells whether a wall stands at a point of the floor that is loaded. */
-  constructor({ scene, isHidden, isWall }) {
+  /** `isWall(x, z)` tells whether a wall stands at a point of the floor that is loaded, and `roomAt(x, z)` which room it is in. */
+  constructor({ scene, isHidden, isWall, roomAt = () => null }) {
     this.isWall = isWall;
+    this.roomAt = roomAt;
     this.isHidden = requireIsHidden(isHidden, 'TelegraphView');
     this.group = new THREE.Group();
     this.group.name = 'Telegraphs';
     scene.add(this.group);
     this.shapes = new Map();
-    this.pool = []; // { root, area, fill }, used from the first each frame
+    this.pool = []; // { root, base, fill, edges }, used from the first each frame
     this.shown = 0;
     this.warned = new Map(); // monster id -> { areas, landed }, the areas it warned of last
   }
@@ -63,14 +65,15 @@ export class TelegraphView {
 
   #next() {
     if (this.shown === this.pool.length) {
+      const edges = createEdges();
       const layer = (order) => {
         const mesh = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({
-          transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide,
+          transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, clippingPlanes: edges,
         }));
         mesh.renderOrder = order;
         return mesh;
       };
-      const entry = { root: new THREE.Group(), base: layer(5), fill: layer(6) };
+      const entry = { root: new THREE.Group(), base: layer(5), fill: layer(6), edges };
       entry.root.add(entry.base, entry.fill);
       this.group.add(entry.root);
       this.pool.push(entry);
@@ -81,7 +84,8 @@ export class TelegraphView {
 
   /** Draw an area, `progress` of the way to landing. `flash` is what is left of the light of one that has. */
   #draw(area, progress, { flash = 0, color = area.helps ? HELP : HARM } = {}) {
-    const { root, base, fill } = this.#next();
+    const { root, base, fill, edges } = this.#next();
+    fitEdges(edges, this.roomAt(area.x, area.z));
     const across = area.kind === 'strip' ? area.width : area.range ?? area.radius;
     const along = area.kind === 'strip' ? area.length : across;
     root.visible = true;

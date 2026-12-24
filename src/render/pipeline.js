@@ -33,6 +33,7 @@ export class RenderPipeline {
       powerPreference: 'high-performance',
     });
     this.renderer.autoClear = true;
+    this.renderer.localClippingEnabled = true; // for roomEdges.js
     this.renderer.info.autoReset = false;
     this.renderer.setPixelRatio(1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;

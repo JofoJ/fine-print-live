@@ -113,7 +113,14 @@ lighting.attachTorchTo(heroRig.getTorchAnchor());
 const partnerView = new PartnerView({ game, materials, scene: pipeline.scene, isHidden });
 
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
-const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden });
+/** The room at a point of the floor that is loaded, or null. The practice room is all there is of its floor. */
+function roomAt(x, z) {
+  if (!floor) return null;
+  if (floor.dungeon) return roomAtWorld(floor.dungeon, x, z);
+  const { minX, maxX, minZ, maxZ } = floor.layout.bounds;
+  return { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
+}
+const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden, roomAt });
 const vfx = new VfxSystem({
   scene: pipeline.scene,
   materials,
@@ -142,6 +149,7 @@ const telegraphView = new TelegraphView({
   scene: pipeline.scene,
   isHidden,
   isWall: (x, z) => Boolean(floor.dungeon?.wallSet.has(tileKey(Math.floor(x), Math.floor(z)))),
+  roomAt,
 });
 const speech = createSpeech(document.body);
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {

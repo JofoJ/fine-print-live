@@ -10,6 +10,7 @@ import { recordById } from '../game/items.js';
 import { STATUS_COLORS } from './combatView.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
+import { createEdges, fitEdges } from './roomEdges.js';
 
 export const CHAIN_FADE_SECONDS = 0.15;
 
@@ -26,6 +27,7 @@ const LOB_ARC = 2.2; // how far over the straight line a lobbed ball flies
 const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 const WAVE_SEGMENTS = 64;
 const HARMLESS_COLOR = '#dff4ff';
+const WARNING_COLOR = '#ff4326';
 
 export const typeColor = (type) => TYPE_COLORS[type] ?? DEFAULT_COLOR;
 
@@ -64,9 +66,10 @@ function sizeRing(geometry, inner, outer) {
 }
 
 export class FieldView {
-  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ fields, game, materials, scene, isHidden }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen, and `roomAt(x, z)` which room it is in. */
+  constructor({ fields, game, materials, scene, isHidden, roomAt = () => null }) {
     this.fields = fields;
+    this.roomAt = roomAt;
     this.isHidden = requireIsHidden(isHidden, 'FieldView');
     this.game = game;
     this.materials = materials;
@@ -92,15 +95,24 @@ export class FieldView {
     game.events.on('beam', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), BEAM_THICKNESS));
   }
 
-  #createZone({ skillId, delay, duration, radius, harmless, throwX, blades = 0 }) {
+  /** The edges of the room a mark lies in, which it is cut off at. */
+  #edgesAt(x, z) {
+    const edges = createEdges();
+    fitEdges(edges, this.roomAt(x, z));
+    return edges;
+  }
+
+  #createZone({ skillId, x, z, delay, duration, radius, harmless, throwX, blades = 0 }) {
     const root = new THREE.Group();
     const floor = new THREE.Group(); // sized to the circle
     floor.scale.set(radius, 1, radius);
     root.add(floor);
     const color = harmless ? HARMLESS_COLOR : skillColor(skillId);
-    // A delayed circle is the shadow of something on its way down.
-    const discMaterial = overlayMaterial({ color: delay > 0 ? '#000000' : color, opacity: 0.2 });
-    const rimMaterial = overlayMaterial({ color, opacity: 0.75 });
+    // A delayed circle is the shadow of something on its way down, and red like any warning if a monster sent it.
+    const shadow = recordById(skillId) ? '#000000' : WARNING_COLOR;
+    const clippingPlanes = this.#edgesAt(x, z);
+    const discMaterial = overlayMaterial({ color: delay > 0 ? shadow : color, opacity: 0.2, clippingPlanes });
+    const rimMaterial = overlayMaterial({ color, opacity: 0.75, clippingPlanes });
     for (const [geometry, material, order] of [
       [this.discGeometry, discMaterial, 5], [this.rimGeometry, rimMaterial, 6],
     ]) {
@@ -108,11 +120,11 @@ export class FieldView {
       mesh.renderOrder = order;
       floor.add(mesh);
     }
-    const view = { root, discMaterial, color, landed: false, owned: [discMaterial, rimMaterial] };
+    const view = { root, discMaterial, edges: clippingPlanes, color, landed: false, owned: [discMaterial, rimMaterial] };
     if (duration > 0 && recordById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
-      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
+      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
       const count = blades || 6;
       for (let i = 0; i < count; i += 1) {
         const arm = new THREE.Group();
@@ -146,8 +158,8 @@ export class FieldView {
     return new THREE.Mesh(heavy ? this.rockGeometry : this.ballGeometry, material);
   }
 
-  #createWave({ skillId }) {
-    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.7, side: THREE.DoubleSide });
+  #createWave({ skillId, x, z }) {
+    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.7, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
     const geometry = ringGeometry();
     const root = new THREE.Mesh(geometry, material);
     root.frustumCulled = false;
@@ -247,6 +259,7 @@ export class FieldView {
       const { root, discMaterial, ball, turning, turnSpeed } = view;
       root.visible = time >= lit && !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
+      fitEdges(view.edges, this.roomAt(x, z)); // One that follows somebody may go from room to room.
       if (turning) {
         turning.rotation.y = this.game.time * turnSpeed;
         turning.visible = time >= delay;
