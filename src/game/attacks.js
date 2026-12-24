@@ -5,6 +5,7 @@
 
 import { contestantOf } from './contestants.js';
 import { applyEffects, castLanded, landedOn } from './effects.js';
+import { modsOf } from './power.js';
 import {
   CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, pointAhead,
   travel,
@@ -12,11 +13,16 @@ import {
 
 // A foe counts as ahead of a cast when it is within this angle of the facing.
 const AHEAD_HALF = Math.PI / 3;
+// Who steps out of nothing beside a foe stands this far from touching it.
+const BESIDE_GAP = 0.15;
 
 /** What a shape covers: the point its hits come from, and the test for being in it, walls aside. */
 function areaOf(shape, { source, origin, facing, point }) {
   switch (shape.kind) {
-    case 'arc':
+    case 'arc': {
+      const range = shape.range * modsOf(source).reach;
+      return { from: origin, reaches: (target) => inArc(origin, facing, range, shape.arcHalf, target) };
+    }
     case 'cone':
       return { from: origin, reaches: (target) => inArc(origin, facing, shape.range, shape.arcHalf, target) };
     case 'circle':
@@ -86,13 +92,13 @@ function nearestTo(point, targets) {
 }
 
 /**
- * Where a cast lands. For a chain, a leap or a circle that has a range, it is on
+ * Where a cast lands. For a chain, a leap, a shadow or a circle that has a range, it is on
  * the nearest foe ahead (for the downed, the nearest of them) that is in range and in
  * sight, held to the range. Otherwise it is as far ahead as the shape goes.
  */
 export function castPoint(ctx, { source, record, origin, facing }) {
   const { kind, range, distance } = record.shape;
-  const seeks = kind === 'chain' || kind === 'leap' || (kind === 'circle' && range > 0);
+  const seeks = kind === 'chain' || kind === 'leap' || kind === 'shadow' || (kind === 'circle' && range > 0);
   const sought = () => (record.hits === 'downed' ? ctx.combat.downed(source?.side) : foesOf(ctx.combat, source?.side));
   const ahead = seeks
     ? sought().filter((foe) => inArc(origin, facing, range, AHEAD_HALF, foe) && canReach(ctx.collision, origin, foe))
@@ -117,7 +123,7 @@ function resolveChain(ctx, { source, record, origin, aim, effects }) {
     points.push({ x: target.x, z: target.z });
     results.push(applyEffects(ctx, { source, target, record, from, effects }));
   }
-  if (struck.size > 0) ctx.events?.emit('chain', { points });
+  if (struck.size > 0) ctx.events?.emit('chain', { points, skillId: record.skillId ?? record.id });
   return { targets: [...struck], results };
 }
 
@@ -162,6 +168,45 @@ function resolveBlink(ctx, { source, record, origin, facing, aim, effects }) {
 }
 
 /**
+ * Step out of nothing behind a foe within range, facing its back, and do to it what the
+ * record says. The strikes of one cast go from foe to foe, each to the nearest it has not
+ * been to, and round again when it has been to all; with `same` they stay with the first,
+ * a quarter of the way round it each time. With no foe in range it steps `miss` metres ahead.
+ */
+function resolveShadow(ctx, { source, record, origin, facing, aim, effects, state }) {
+  const { range, miss = 0, same = false } = record.shape;
+  const visited = state.visited ?? [];
+  const inReach = foesOf(ctx.combat, source.side)
+    .filter((foe) => inCircle(origin, range, foe) && canReach(ctx.collision, origin, foe));
+  const fresh = inReach.filter(({ id }) => !visited.includes(id));
+  const foe = (same && inReach.find(({ id }) => id === visited[0]))
+    || nearestTo(visited.length ? origin : aim, fresh.length ? fresh : inReach);
+  const turns = same ? visited.length : 0;
+  state.visited = fresh.includes(foe) || same ? [...visited, foe?.id] : foe ? [foe.id] : [];
+  let to;
+  let turned = facing;
+  if (foe) {
+    const back = (Number.isFinite(foe.facing) ? foe.facing + Math.PI : Math.atan2(foe.x - origin.x, foe.z - origin.z))
+      + (turns * Math.PI) / 2;
+    const beside = pointAhead(foe, back, foe.radius + source.radius + BESIDE_GAP);
+    to = lastFit(ctx.collision, foe, beside, source.radius);
+    if (to.x === foe.x && to.z === foe.z) to = origin;
+    const toward = directionTo(to, foe, facing);
+    turned = Math.atan2(toward.x, toward.z);
+  } else {
+    to = travel(origin, directionTo(origin, aim, facing), miss, { radius: source.radius, collision: ctx.collision, as: CARRIED });
+  }
+  relocate(source, to);
+  source.facing = turned;
+  const cast = contestantOf(ctx.game, source)?.cast;
+  if (cast) cast.facing = turned;
+  ctx.events?.emit('blink', { id: source.id, fromX: origin.x, fromZ: origin.z, x: to.x, z: to.z, skillId: record.id });
+  if (!foe) return { targets: [], results: [] };
+  ctx.events?.emit('shadowStrike', { id: source.id, skillId: record.id, targetId: foe.id, x: foe.x, z: foe.z, facing: turned });
+  return { targets: [foe], results: [applyEffects(ctx, { source, target: foe, record, from: { x: to.x, z: to.z }, effects })] };
+}
+
+/**
  * Set the cast that a leap belongs to off; the casting system moves it and calls
  * `landLeap`. It ends at the aim, or short of it: at the last point in sight, and from
  * there the last spot that the body fits. Out of a Curtain it can go, but not into one.
@@ -185,8 +230,19 @@ export function landLeap(ctx, { source, record, state }) {
 function startDash({ game }, { source, record, facing, castId }) {
   const cast = contestantOf(game, source)?.cast;
   if (!cast) throw new TypeError('Only a cast can dash');
-  cast.dash = { dirX: Math.sin(facing), dirZ: Math.cos(facing), left: record.shape.distance, castId, struck: [] };
+  cast.dash = {
+    dirX: Math.sin(facing), dirZ: Math.cos(facing), left: record.shape.distance, castId, struck: [],
+    ...(record.trail && { bare: 0 }), // the metres since it last left something behind
+  };
   return [];
+}
+
+/** Drop a record's `trail` behind a dash, once for every `every` metres, the first at its start. */
+function leaveTrail(ctx, { source, record, dash, distance }) {
+  dash.bare -= distance;
+  if (dash.bare > 0) return;
+  dash.bare += record.trail.shape.every;
+  ctx.fields.spawnZone({ source, record: record.trail, x: source.x, z: source.z });
 }
 
 /**
@@ -220,6 +276,7 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
   if (path.touched) met.push({ target: path.touched, from: { x: path.x, z: path.z } });
   dash.left -= path.distance;
   relocate(source, path);
+  if (record.trail) leaveTrail(ctx, { source, record, dash, distance: path.distance });
   const results = met.map(({ target, from }) => applyEffects(ctx, { source, target, record, from }));
   const over = path.touched !== null || path.blocked || dash.left <= 1e-6;
   if (over || met.length > 0) {
@@ -235,7 +292,7 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
 function strikeEffects(record, strike) {
   const damage = record.effects.filter(({ kind }) => kind === 'damage');
   const rest = strike === record.strikes.length - 1
-    ? record.effects.filter(({ kind, to }) => kind !== 'damage' && to !== 'self')
+    ? record.effects.filter(({ kind, to, when }) => kind !== 'damage' && to !== 'self' && !when)
     : [];
   return [damage[strike], ...rest];
 }
@@ -277,8 +334,15 @@ export function resolveAttack(ctx, {
       ctx.fields.spawnWave({ source, record, x: origin.x, z: origin.z, castId });
       return [];
     case 'projectile': {
-      const { x: dirX, z: dirZ } = directionTo(origin, point, facing);
-      ctx.fields.spawnProjectile({ source, record, x: origin.x, z: origin.z, dirX, dirZ, castId });
+      const { count = 1, fan = 0 } = shape;
+      const ahead = directionTo(origin, point, facing);
+      const middle = Math.atan2(ahead.x, ahead.z);
+      let volley = null;
+      for (let i = 0; i < count; i += 1) {
+        const angle = middle + (count > 1 ? fan * (i / (count - 1) - 0.5) : 0);
+        const dir = count > 1 ? { dirX: Math.sin(angle), dirZ: Math.cos(angle) } : { dirX: ahead.x, dirZ: ahead.z };
+        volley = ctx.fields.spawnProjectile({ source, record, x: origin.x, z: origin.z, ...dir, castId, volley }).volley;
+      }
       return [];
     }
     case 'dash':
@@ -289,10 +353,11 @@ export function resolveAttack(ctx, {
   }
 
   const effects = strike === null ? undefined : strikeEffects(record, strike);
-  const given = { source, record, origin, facing, aim: point, effects };
+  const given = { source, record, origin, facing, aim: point, effects, state };
   let met;
   if (shape.kind === 'chain') met = resolveChain(ctx, given);
   else if (shape.kind === 'blink') met = resolveBlink(ctx, given);
+  else if (shape.kind === 'shadow') met = resolveShadow(ctx, given);
   else if (shape.kind === 'beam') met = resolveBeam(ctx, given);
   else met = applyIn(ctx, { source, record, area: areaOf(shape, { source, origin, facing, point }), comboStep, effects });
   const struck = landedOn(met.targets, met.results);

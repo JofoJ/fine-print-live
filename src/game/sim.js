@@ -13,6 +13,7 @@ import { AIController } from './ai.js';
 import { AudienceSystem, createAudience } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
@@ -26,6 +27,7 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
@@ -238,7 +240,11 @@ export function createSim({
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   const loot = new LootSystem({ events, pickups, seed: lootSeed });
   installBeatTracker(game);
-  const audience = new AudienceSystem({ game, rooms, events });
+  const audience = new AudienceSystem({ ctx, game, rooms, events });
+  const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  const classPerks = new ClassPerks(ctx, { pickups });
+  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  combat.rng = new RNG(perkSeed);
 
   let floor = null;
   const ai = new AIController({
@@ -415,6 +421,8 @@ export function createSim({
     }
     pickups.rng = new RNG(pickupSeed);
     loot.rng = new RNG(lootSeed);
+    combat.rng = new RNG(perkSeed);
+    combat.openings = {};
     combat.shake = 0;
     combat.hitCount = 0;
     combat.killCount = 0;
@@ -474,6 +482,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     updateCasting(ctx, game.contestants, dt);
+    classPerks.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -638,6 +647,7 @@ export function createSim({
     combat,
     fields,
     rooms,
+    perks,
     pickups,
     loot,
     ai,

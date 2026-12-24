@@ -153,7 +153,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 40);
+  assert.equal(liveIds(PERKS).length, 54);
   const starters = Object.values(RACES).filter((race) => race.starter);
   assert.equal(starters.length, 5);
   for (const race of starters) assert.equal(race.live, true, race.id);
@@ -225,7 +225,8 @@ test('the live words replace the copied ones', () => {
   assert.ok(Object.values(ITEMS).every((item) => !item.name.startsWith('Training Video')));
   assert.equal(ACHIEVEMENTS.first_chest.name, 'Finders, Keepers, Audited');
   assert.equal(content.COMPANIONS.gary.name, 'Gary, a sentient printer');
-  assert.equal(PERKS.drawn_to_light.text, 'Dodging costs 2 less Stamina. Fire hurts more.');
+  assert.equal(PERKS.drawn_to_light.text, 'Your dodge carries you 35% further and costs 2 less Stamina. Fire hurts more.');
+  assert.ok(Object.values(PERKS).every(({ live, text }) => !live || !/\bViews\b/.test(text)), 'viewers, in Live');
   assert.equal(PERKS.lucky.text, 'Dodging costs a little less Stamina. Past luck does not guarantee future limbs.');
   assert.equal(PERKS.barrel_man.text, 'Dodging costs less Stamina. It hit the one of you that was not.');
 });

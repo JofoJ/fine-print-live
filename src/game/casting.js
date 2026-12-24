@@ -8,11 +8,19 @@
 
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
+import { ECHO_SECONDS } from './classPerks.js';
+import { changeSheet } from './contestants.js';
+import { canPay, pay } from './costs.js';
+import { hasten, rechargeOf } from './pace.js';
+import { modsOf } from './power.js';
 import { skillById } from './skills.js';
 
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
 // Nine steps of 1/60 do not add up to exactly 0.15.
 const EPSILON = 1e-6;
+/** What a perk for variety takes off every cooldown for a skill that is not the last one again. */
+const VARIETY_SECONDS = 1;
+const CARRYING = Object.freeze(['dash', 'leap', 'blink', 'shadow', 'self']);
 
 function countDown(cooldowns, dt) {
   for (const id of Object.keys(cooldowns)) {
@@ -40,6 +48,15 @@ function resolveCast(ctx, { body, cast }, record, strike = null) {
     source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
     state: cast, strike,
   });
+  if (!cast.dash && !cast.leap && !strike) landBeside(ctx, body, cast, record);
+}
+
+/** Land what a skill does beside its own effects, for the other side say: where its caster is now, or at the aim. */
+function landBeside(ctx, body, { facing, aim, fromX, fromZ }, record) {
+  const { also } = record;
+  if (!also || !body.alive) return;
+  const origin = also.at === 'start' ? { x: fromX, z: fromZ } : { x: body.x, z: body.z };
+  resolveAttack(ctx, { source: body, record: also, origin, facing: body.facing ?? facing, aim: also.at === 'aim' ? aim : null });
 }
 
 /** Land the strikes that are due, `since` seconds after the active phase began. */
@@ -64,6 +81,7 @@ function comeDown(ctx, { body, cast }, record) {
   body.moveTo(cast.leap.x, cast.leap.z);
   cast.leap = null;
   landLeap(ctx, { source: body, record, state: cast });
+  landBeside(ctx, body, cast, record);
 }
 
 /** Move a cast on by `dt`, through as many phases as that ends. */
@@ -74,7 +92,10 @@ function advanceCast(ctx, contestant, dt) {
   if (cast.dash) {
     const over = advanceDash(ctx, { source: contestant.body, record, dash: cast.dash, dt });
     if (contestant.cast !== cast) return;
-    if (over) Object.assign(cast, { phase: 'recovery', time: 0, dash: null });
+    if (over) {
+      Object.assign(cast, { phase: 'recovery', time: 0, dash: null });
+      landBeside(ctx, contestant.body, cast, record);
+    }
     holdBody(contestant, record);
     return;
   }
@@ -120,7 +141,30 @@ function refusal(ctx, contestant, record, dt) {
     source: body, record, origin: body, facing: body.moveFacing(intent),
   })) return 'nobody';
   if (record.needs === 'live_room' && !inLiveRoom(ctx, contestant)) return 'not_live';
-  return body.spend(record.pays, record.cost) ? null : 'cost';
+  if (!canPay(record, contestant)) return 'cost';
+  payFor(ctx, contestant, record);
+  return null;
+}
+
+/** Take a skill's cost and start its cooldown, unless this one is free. A perk may hurry the others along. */
+function payFor(ctx, contestant, record) {
+  const { id, body, sheet, cooldowns } = contestant;
+  const { freeCast, variety } = modsOf(body);
+  if (freeCast > 0 && ctx.combat.rng?.chance(freeCast)) {
+    ctx.events.emit('freeCast', { id, skillId: record.id, x: body.x, z: body.z });
+    return;
+  }
+  pay(record, contestant, (gold) => {
+    changeSheet(ctx, contestant, { ...sheet, gold: sheet.gold - gold });
+  });
+  if (variety && contestant.lastSkill && contestant.lastSkill !== record.id) hasten(contestant, VARIETY_SECONDS);
+  contestant.lastSkill = record.id;
+  cooldowns[record.id] = record.cooldown;
+}
+
+/** Whether a skill may be said twice: one aimed at a single enemy, that does not carry its caster off. */
+function mayEcho(record) {
+  return !record.aoe && record.hits === 'foes' && !CARRYING.includes(record.shape.kind);
 }
 
 function tryCast(ctx, contestant, slot, dt) {
@@ -132,15 +176,19 @@ function tryCast(ctx, contestant, slot, dt) {
     ctx.events.emit('skillFailed', { id, skillId, slot, reason });
     return;
   }
-  contestant.cooldowns[skillId] = record.cooldown;
   body.faceMove(intent);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
   ctx.game.nextCastId += 1;
   contestant.cast = {
     skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
+    fromX: body.x, fromZ: body.z,
     ...(record.strikes && { strikes: 0 }),
   };
+  const { echo } = modsOf(body);
+  if (echo > 0 && mayEcho(record) && ctx.combat.rng?.chance(echo)) {
+    contestant.echo = { skillId, facing: body.facing, aim, time: record.windup + ECHO_SECONDS };
+  }
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
 }
@@ -150,7 +198,7 @@ export function updateCasting(ctx, contestants, dt) {
   for (const contestant of contestants) {
     const { body, intent } = contestant;
     if (!body.alive) continue;
-    countDown(contestant.cooldowns, dt);
+    countDown(contestant.cooldowns, dt * rechargeOf(body));
     const wasCasting = contestant.cast !== null;
     const slot = intent.skillPressed.indexOf(true);
     if (slot >= 0) tryCast(ctx, contestant, slot, dt); // Refused during a cast, even on its last step.

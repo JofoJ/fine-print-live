@@ -17,6 +17,7 @@ export const DOT_SHARE = Object.freeze({ burning: 0.08, poisoned: 0.06, bleeding
 
 const DOT_TYPE = Object.freeze({ burning: 'fire', poisoned: 'toxic', bleeding: 'sharp' });
 const DOT_SECONDS = 3;
+const LOW_HEALTH = 0.5;
 // What a boss, the mini-boss among them, takes of a damage status.
 const BOSS_DOT = 1 / 3;
 
@@ -109,10 +110,12 @@ export function tickStatuses(target, dt) {
   return due;
 }
 
-/** What a source's own statuses do to the damage it deals. */
+/** What a source's own statuses do to the damage it deals, its momentum and its being badly hurt with them. */
 export function dealtFactor(source) {
   if (!source) return 1;
-  return (hasStatus(source, 'demoralized') ? 0.75 : 1) * (hasStatus(source, 'hyped') ? 1.25 : 1);
+  const low = source.hp < source.maxHp * LOW_HEALTH ? source.mods?.lowHpDealt ?? 1 : 1;
+  return (hasStatus(source, 'demoralized') ? 0.75 : 1) * (hasStatus(source, 'hyped') ? 1.25 : 1)
+    * (1 + (source.momentum ?? 0)) * low;
 }
 
 /** What a target's own statuses do to the damage it takes. */

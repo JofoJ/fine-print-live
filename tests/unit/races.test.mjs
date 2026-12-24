@@ -20,13 +20,12 @@ test('each perk carries its numbers', () => {
   assert.deepEqual([RACES.gargoyle.perk.resist, RACES.gargoyle.perk.immune], [['blunt'], ['bleeding']]);
   assert.deepEqual([RACES.mothfolk.perk.weak, RACES.mothfolk.perk.dodgeDiscount], [['fire'], 2]);
   assert.deepEqual([RACES.bog_goblin.perk.resist, RACES.bog_goblin.perk.immune], [['toxic'], ['poisoned']]);
-  assert.deepEqual(RACE_IDS.filter((id) => RACES[id].perk.pending), ['human', 'mallrat', 'bog_goblin']);
 });
 
 test('a perk field that a race does not use is its default', () => {
   const { id, name, text, ...numbers } = RACES.human.perk;
   assert.deepEqual(numbers, {
-    resist: [], weak: [], immune: [], dodgeDiscount: 0, xpMult: 1.1, priceMult: 1, pending: true,
+    resist: [], weak: [], immune: [], dodgeDiscount: 0, xpMult: 1.1, priceMult: 1,
   });
 });
 
