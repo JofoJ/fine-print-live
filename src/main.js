@@ -40,6 +40,7 @@ import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
+import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -62,6 +63,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
+  if (boot.two) return { floor: 1 }; // Both must start on the same one.
   if (boot.start) return boot.start;
   const asked = params.get('floor');
   if (asked === 'generated') return { map: 'generated' };
@@ -81,7 +83,8 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-// The bot is opt-in: without ?ai=1 the player has control from the first tick. It plays in no game for two.
+// The bot is opt-in: without ?ai=1 the player has control from the first tick. In a game for two it is a player like
+// the other, and no part of the rules.
 let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
   seed: initialSeed(),
@@ -209,8 +212,19 @@ function readControls(dt) {
   bootCommand = null;
 }
 // In a game for two the Intent goes through the lockstep, which reads it a little ahead of its tick.
-const duo = boot.two && createDuo({ sim, table: boot.two.table, seat: boot.two.seat, readLocal: readControls });
-if (!duo) sim.onBeforeStep(readControls);
+const duoBot = boot.two && createDuoBot(sim, game.local());
+let duoBotOn = params.get('ai') === '1';
+const duo = boot.two && createDuo({
+  sim,
+  table: boot.two.table,
+  seat: boot.two.seat,
+  readLocal(dt) {
+    readControls(dt);
+    if (duoBotOn) duoBot(dt);
+  },
+});
+if (duo) installTestAtTick(sim);
+else sim.onBeforeStep(readControls);
 /** The labels over the combatants, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
   return partnerView.addNames(combatLabels(combat)).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
@@ -758,6 +772,7 @@ game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
   }
   return { enabled: aiEnabled };
 });
+game.registerAction('testSetDuoBot', ({ enabled = true } = {}) => { duoBotOn = Boolean(enabled); });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
 game.registerAction('testSetHeroAnim', ({

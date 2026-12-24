@@ -1,4 +1,5 @@
-// Paused: the floor stands still, and the keys are written down.
+// Paused: the floor stands still, and the keys are written down. With a friend on the floor
+// it does not stand still, and the card says so.
 
 import { button, el } from './dom.js';
 import { key } from './panels/kit.js';
@@ -13,7 +14,7 @@ const KEYS = Object.freeze([
 export function createPauseCard({ parent, two = false }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
-  const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': 'Paused', data: { ui: 'pause' } },
+  const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
     el('section', {},
       el('h2', {}, two ? 'Not paused' : 'Paused'),
       el('p', { className: 'clause' }, two
@@ -22,18 +23,23 @@ export function createPauseCard({ parent, two = false }) {
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
       el('div', { className: 'actions' }, resume, leave)));
   parent.append(root);
-  let paused = false;
+  let shown = false;
   function set(next) {
-    paused = next;
+    shown = next;
     root.hidden = !next;
     if (next) resume.focus();
     else document.activeElement?.blur?.();
   }
   resume.addEventListener('click', () => set(false));
-  leave.addEventListener('click', () => window.location.reload());
+  leave.addEventListener('click', () => {
+    // A friend's link leads to a game that is over once one has left it.
+    if (two) window.location.assign(window.location.pathname);
+    else window.location.reload();
+  });
   return {
-    get paused() { return paused; },
-    toggle: () => set(!paused),
+    get shown() { return shown; },
+    get paused() { return shown && !two; },
+    toggle: () => set(!shown),
     set,
   };
 }

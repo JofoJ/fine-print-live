@@ -86,7 +86,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  game.events.on('combo', (event) => { if (!event.by || event.by === game.localId) say('combo'); });
+  game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
   }
@@ -167,6 +167,8 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
         root.dataset.barTop = String(top);
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
       }
+      // Nobody reads a list of keys with something coming at them.
+      if (two && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
       clause.sync(game.time);
       syncRoomCard();
       fairCall.sync();

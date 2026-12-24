@@ -33,6 +33,7 @@ function botFor(sim, seat) {
 function twoPages({ seed = 'two', map = 'office', delay = 0.05, jitter = 0.03, readers = [botFor, botFor], ...options } = {}) {
   const rng = new RNG('network');
   let now = 0;
+  let stalledUntil = 0;
   let mail = [];
   const reports = [];
   const pages = [0, 1].map((seat) => {
@@ -40,7 +41,7 @@ function twoPages({ seed = 'two', map = 'office', delay = 0.05, jitter = 0.03, r
     const lockstep = new Lockstep({
       sim,
       seat,
-      send: (text) => mail.push({ at: now + delay + rng.next() * jitter, to: 1 - seat, text }),
+      send: (text) => mail.push({ at: Math.max(stalledUntil, now + delay + rng.next() * jitter), to: 1 - seat, text }),
       readLocal: readers[seat](sim, seat),
       onDesync: (report) => reports.push(report),
     });
@@ -62,6 +63,8 @@ function twoPages({ seed = 'two', map = 'office', delay = 0.05, jitter = 0.03, r
       }
     },
     drop: () => { mail = []; },
+    /** Nothing arrives for so long, and then everything at once, as after a lost packet. */
+    stall(seconds) { stalledUntil = now + seconds; },
   };
 }
 
@@ -160,6 +163,16 @@ test('the delay follows the network, up and down, and is no more than it needs',
   assertOneGame(far);
 });
 
+test('one stall of the network does not make every press after it slow', () => {
+  const two = twoPages({ readers: [walk(1, 0), walk(0, 1)], fixture: true });
+  two.run(6);
+  const settled = two.pages.map(({ lockstep }) => lockstep.delay);
+  two.stall(0.7);
+  two.run(3);
+  two.pages.forEach(({ lockstep }, i) => assert.ok(lockstep.delay <= settled[i] + 3, `${settled[i]} to ${lockstep.delay}`));
+  assertOneGame(two);
+});
+
 test('a press and a command are played once, in both, however many ticks a page runs at a time', () => {
   const heard = [[], []];
   const press = (sim, seat) => {
@@ -187,6 +200,21 @@ test('a press and a command are played once, in both, however many ticks a page 
   two.run(5);
   assert.equal(heard[0].length, 3);
   assert.deepEqual(heard[0], heard[1]);
+  assertOneGame(two);
+});
+
+test('a command put on the Intent by the page is not lost when the delay has just come down', () => {
+  const two = twoPages({ readers: [walk(1, 0), walk(0, 1)], fixture: true });
+  const heard = [0, 0];
+  two.pages.forEach(({ sim }, page) => sim.onBeforeStep(() => {
+    if (sim.game.contestants[0].intent.command) heard[page] += 1;
+  }));
+  two.run(3);
+  const [{ sim, lockstep }] = two.pages;
+  lockstep.delay -= 3; // Now the next few ticks read no player.
+  sim.game.contestants[0].intent.command = { type: 'setLoadout', slots: ['stapler', null, null, null] };
+  two.run(1);
+  assert.deepEqual(heard, [1, 1]);
   assertOneGame(two);
 });
 
