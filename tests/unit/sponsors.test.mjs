@@ -183,9 +183,9 @@ test('nothing pleases a sponsor outside a live room, and in one it counts five t
   assert.equal(room.me.sheet.sponsors[0].favor, 7.5, 'one a thousand watching, by what the like is worth');
 });
 
-test('favor is by the thousand watching, and 5 then 10 brings a delivery', () => {
+test('favor is by the thousand watching, and 3 then 6 brings a delivery', () => {
   assert.deepEqual([0, 200, 1000, 2500, 90_000].map(favorFor), [0.5, 0.5, 1, 2.5, 3]);
-  assert.deepEqual([0, 1, 7].map((deliveries) => favorNeeded({ deliveries })), [5, 10, 10]);
+  assert.deepEqual([0, 1, 7].map((deliveries) => favorNeeded({ deliveries })), [3, 6, 6]);
   assert.deepEqual([0, 1, 2, 3, 4, 5, 6, 7].map(deliveryTier), [
     'standard', 'priority', 'standard', 'express', 'standard', 'certified', 'standard', 'certified',
   ]);
@@ -193,7 +193,7 @@ test('favor is by the thousand watching, and 5 then 10 brings a delivery', () =>
 
 test('deliveries come when the room is won, sealed, and what is left over is kept', () => {
   const { sim, me, monsters } = inRoom({ sponsors: ['vex'], name: 'Cubicle Farm, Row A' });
-  edit(sim, { sponsors: [{ id: 'vex', favor: 16, deliveries: 0 }] });
+  edit(sim, { sponsors: [{ id: 'vex', favor: 10, deliveries: 0 }] });
   const sent = listen(sim, 'sponsorDelivery');
   stepFor(sim, 0.5);
   assert.deepEqual(sent, [], 'not in the fight');

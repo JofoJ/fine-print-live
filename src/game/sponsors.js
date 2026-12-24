@@ -18,7 +18,7 @@ const OFFERS = 3;
 /** Of one sponsor, in one room, for interest and for favor alike. */
 const LIKES_PER_ROOM = 5;
 const VIEWERS_PER_FAVOR = 1000;
-const FAVOR = Object.freeze({ least: 0.5, most: 3, first: 5, next: 10 });
+const FAVOR = Object.freeze({ least: 0.5, most: 3, first: 3, next: 6 });
 const SPONSOR_TIERS = Object.freeze(['priority', 'express', 'certified']);
 const LIKED = Object.freeze({ hurt: 0.15, desperate: 0.5, bigHit: 1 / 3, crowd: 2, goldEach: 50 });
 
