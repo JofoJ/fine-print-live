@@ -256,7 +256,7 @@ function buildFloorData(rooms, corridors) {
   return { floorMap, errors };
 }
 
-function buildWalls(floorMap) {
+export function buildWalls(floorMap) {
   const wallSet = new Set();
   for (const key of floorMap.keys()) {
     const [tx, tz] = key.split(',').map(Number);
@@ -338,7 +338,7 @@ function buildDoors(corridors, rooms) {
   return doors;
 }
 
-function computeBounds(rooms, corridors) {
+export function computeBounds(rooms, corridors) {
   let minX = Infinity;
   let maxX = -Infinity;
   let minZ = Infinity;
@@ -354,13 +354,14 @@ function computeBounds(rooms, corridors) {
   return { minX, maxX, minZ, maxZ, width: maxX - minX, depth: maxZ - minZ };
 }
 
+/** `drawn` floors are laid out by hand: their corridors branch, and they may have any number of rooms. */
 export function validateDungeon(dungeon) {
   const errors = [];
-  const { rooms, corridors, floorMap, wallSet, bounds } = dungeon;
-  if (rooms.length !== DUNGEON_CONFIG.roomCount) {
+  const { rooms, corridors, floorMap, wallSet, bounds, drawn = false } = dungeon;
+  if (!drawn && rooms.length !== DUNGEON_CONFIG.roomCount) {
     errors.push(`room count ${rooms.length} !== ${DUNGEON_CONFIG.roomCount}`);
   }
-  if (corridors.length !== rooms.length - 1) {
+  if (!drawn && corridors.length !== rooms.length - 1) {
     errors.push(`corridor count ${corridors.length} !== rooms - 1`);
   }
   for (const room of rooms) {
@@ -374,7 +375,7 @@ export function validateDungeon(dungeon) {
     }
   }
   for (const corridor of corridors) {
-    if (corridor.width !== 2 && corridor.depth !== 2) errors.push(`corridor ${corridor.id} is not 2 tiles wide`);
+    if (!drawn && corridor.width !== 2 && corridor.depth !== 2) errors.push(`corridor ${corridor.id} is not 2 tiles wide`);
   }
   const roles = rooms.map((room) => room.role);
   for (const role of ['start', 'key', 'exit']) {
@@ -493,7 +494,7 @@ export function activeRoomsAt(dungeon, x, z) {
   const room = roomAtWorld(dungeon, x, z);
   if (room) return [room.id, ...room.connections];
   const corridor = corridorAtWorld(dungeon, x, z);
-  if (corridor) return [corridor.from, corridor.to];
+  if (corridor) return corridor.rooms ? [...corridor.rooms] : [corridor.from, corridor.to];
   return [dungeon.startRoomId];
 }
 

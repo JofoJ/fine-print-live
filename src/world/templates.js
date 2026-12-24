@@ -95,7 +95,7 @@ const PROP_CLEARANCE = 0.22;
 const STATION_KINDS = Object.freeze(['cot', 'bank', 'shop', 'locker']);
 export const STATION_SIZE = Object.freeze({ width: 1.0, depth: 0.6 });
 const STATION_GAP = 1.5; // to the next station, and to a door
-const WAKE_AHEAD = 1.0;
+export const WAKE_AHEAD = 1.0;
 const WAKE_RADIUS = 0.42;
 
 /** Whether a collider reaches into a box. Touching an edge does not count. */

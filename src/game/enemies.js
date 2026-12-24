@@ -3,6 +3,8 @@
 // slimes, and bosses on the same target/combat contract.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { updateMonster } from './monsterBrain.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { pickTarget } from './targeting.js';
@@ -139,6 +141,8 @@ export const BOSS_CONFIGS = Object.freeze({
 });
 
 const INTERRUPT_COOLDOWN = 1;
+/** The monster that carries the key to the last room of a drawn floor. */
+const KEYHOLDER = 'performance_review';
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -178,6 +182,7 @@ export class EnemySystem {
     dungeon = null,
     plans = null,
     seed = 'enemies',
+    ctx = null,
   }) {
     this.collision = collision;
     this.navGrid = navGrid;
@@ -188,10 +193,19 @@ export class EnemySystem {
     this.dungeon = dungeon;
     this.plans = plans;
     this.rng = new RNG(seed);
+    this.ctx = ctx; // What an attack needs to resolve.
     this.enemies = new Map();
     this.nextId = 1;
     this.time = 0;
     this.pendingSpawns = [];
+    /** What the live monsters' brain needs of this system. */
+    this.den = {
+      ctx,
+      rng: this.rng,
+      enemies: this.enemies,
+      moveToward: (...args) => this.#moveToward(...args),
+      sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
+    };
     this.eventCounts = {
       enemyAggro: 0,
       enemyWindup: 0,
@@ -213,7 +227,7 @@ export class EnemySystem {
         if (kill.kind === 'dummy') return;
         this.eventCounts.enemyKilled += 1;
         const target = this.enemies.get(kill.targetId);
-        if (target && (target.keyGuardian || target.boss)) {
+        if (target && (target.keyGuardian || (target.boss && !LIVE_MONSTERS[target.kind]))) {
           this.events?.emit('keyDropped', {
             x: kill.x,
             z: kill.z,
@@ -247,16 +261,18 @@ export class EnemySystem {
     circleDir = null,
     size = null,
     damage = null,
+    unpaid = false,
     rng = this.rng,
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Enemy position must be finite');
-    const isBossKind = Boolean(BOSS_CONFIGS[kind]);
-    const enemyKind = isBossKind ? kind : kind === 'rat' ? 'rat' : kind === 'slime' ? 'slime' : 'skeleton';
+    const live = LIVE_MONSTERS[kind] ?? null;
+    const isBossKind = live ? live.boss : Boolean(BOSS_CONFIGS[kind]);
+    const enemyKind = live || isBossKind ? kind : kind === 'rat' ? 'rat' : kind === 'slime' ? 'slime' : 'skeleton';
     const slimeSize = enemyKind === 'slime' && size === 'small' ? 'small' : 'big';
-    const bossCfg = isBossKind ? BOSS_CONFIGS[enemyKind] : null;
-    const cfg = bossCfg
+    const bossCfg = isBossKind && !live ? BOSS_CONFIGS[enemyKind] : null;
+    const cfg = live ?? bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
     const maxHp = Math.max(1, hasHp ? Number(hp) : cfg.hp);
@@ -286,8 +302,8 @@ export class EnemySystem {
       lastHitBy: null,
       statuses: {},
       regen: null,
-      weak: [],
-      resist: [],
+      weak: [...(live?.weak ?? [])],
+      resist: [...(live?.resist ?? [])],
       immune: [],
       facing,
       state: 'idle',
@@ -324,9 +340,9 @@ export class EnemySystem {
       lastTargetZ: spawn.z,
       boss: isBossKind,
       keyGuardian: false,
-      bossName: bossCfg ? bossCfg.name : null,
-      bossColor: bossCfg ? bossCfg.color : 0xffa04a,
-      bossScale: bossCfg ? bossCfg.scale : 1,
+      bossName: isBossKind ? cfg.name : null,
+      bossColor: isBossKind ? cfg.color : 0xffa04a,
+      bossScale: isBossKind ? cfg.scale : 1,
       phase: 1,
       enraged: false,
       attack: null,
@@ -336,7 +352,7 @@ export class EnemySystem {
       chargeDone: false,
       summonedThisAttack: false,
       packId,
-      circleDir: enemyKind === 'rat' ? (circleDir ?? (this.nextId % 2 === 0 ? 1 : -1)) : 0,
+      circleDir: enemyKind === 'rat' || live ? (circleDir ?? (this.nextId % 2 === 0 ? 1 : -1)) : 0,
       orbitRadius: rng.float(RAT_CONFIG.orbitRadiusMin, RAT_CONFIG.orbitRadiusMax),
       circleTimer: rng.float(0.15, 0.55),
       retreatDirX: 0,
@@ -353,7 +369,30 @@ export class EnemySystem {
       hopSpeed: enemyKind === 'slime' ? cfg.hopSpeed : 0,
     };
 
-    if (enemyKind === 'skeleton') {
+    if (live) {
+      Object.assign(target, {
+        name: live.name,
+        level: live.level,
+        stats: { ...live.stats },
+        keyGuardian: kind === KEYHOLDER,
+        unpaid, // Sent in or split off: it is worth nothing.
+        slowed: 0,
+        size: size ?? 'big',
+        canSplit: live.splits && size !== 'small',
+        move: null, // The id of the move it is making, or made last.
+        lastMove: null,
+        cooldowns: {}, // move id -> seconds
+        aimX: spawn.x,
+        aimZ: spawn.z,
+        allyId: null,
+        lie: null,
+        struck: [],
+        charge: null,
+        sentIn: 0,
+      });
+    }
+
+    if (enemyKind === 'skeleton' || live?.armoured) {
       target.onIncomingHit = (hit) => this.#resolveSkeletonHit(target, hit);
     } else if (enemyKind === 'slime' && slimeSize === 'big') {
       // The first strike always pops a full slime, whatever it deals.
@@ -378,6 +417,13 @@ export class EnemySystem {
     const slots = this.plans?.get(roomId)?.spawnSlots;
     if (room?.kind !== 'sealed' || !slots?.length) return [];
     const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
+    if (room.monsters) {
+      return room.monsters.map((kind, i) => {
+        const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });
+        this.enemies.get(info.id).held = true;
+        return info;
+      });
+    }
     const spawned = [];
     const packId = `pack-${room.id}`;
 
@@ -457,6 +503,38 @@ export class EnemySystem {
       radius, collision: this.collision, as: 'monster',
     });
     return blocked ? { x, z } : { x: enemy.x + dx, z: enemy.z + dz };
+  }
+
+  /** Send another monster in beside this one, on its left or its right. It is worth nothing. */
+  #sendIn(enemy, kind, side, more = {}) {
+    const { radius } = LIVE_MONSTERS[kind];
+    const reach = enemy.radius + radius + 0.2;
+    const across = enemy.facing + side * Math.PI / 2;
+    this.pendingSpawns.push({
+      kind,
+      opts: {
+        ...this.#spotBeside(enemy, Math.sin(across) * reach, Math.cos(across) * reach, radius),
+        roomId: enemy.roomId,
+        facing: enemy.facing,
+        attackCooldown: this.rng.float(0.5, 1),
+        circleDir: side,
+        unpaid: true,
+        ...more,
+      },
+    });
+  }
+
+  /** The first hit that does not kill a swarm splits it: each half has half of what is left. */
+  #splitSwarm(enemy) {
+    enemy.canSplit = false;
+    if (enemy.hp < 2) return;
+    const other = Math.floor(enemy.hp / 2);
+    enemy.hp -= other;
+    enemy.maxHp = enemy.hp;
+    enemy.size = 'small';
+    this.#sendIn(enemy, enemy.kind, 1, { hp: other, size: 'small' });
+    this.eventCounts.slimeSplit += 1;
+    this.events?.emit('slimeSplit', { parentId: enemy.id, x: enemy.x, z: enemy.z, count: 2 });
   }
 
   /** Queue the halves of a dead slime, so the swing that killed it cannot hit them too. */
@@ -1251,12 +1329,11 @@ export class EnemySystem {
 
   getBossInfo() {
     for (const enemy of this.enemies.values()) {
-      if (enemy.boss && enemy.alive) {
-        const cfg = BOSS_CONFIGS[enemy.kind];
+      if (enemy.boss && enemy.alive && !enemy.held) {
         return {
           id: enemy.id,
           kind: enemy.kind,
-          name: cfg.name,
+          name: enemy.bossName,
           hp: enemy.hp,
           maxHp: enemy.maxHp,
           phase: enemy.phase,
@@ -1289,7 +1366,8 @@ export class EnemySystem {
   }
 
   #separate() {
-    const living = [...this.enemies.values()].filter((enemy) => enemy.alive && !enemy.held);
+    // A monster in the middle of a charge runs through everybody.
+    const living = [...this.enemies.values()].filter((enemy) => enemy.alive && !enemy.held && !enemy.charge);
     // Enemy-enemy separation.
     for (let i = 0; i < living.length; i += 1) {
       for (let j = i + 1; j < living.length; j += 1) {
@@ -1375,7 +1453,8 @@ export class EnemySystem {
       enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step);
       enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
-      if (enemy.boss) enemy.stagger = 0;
+      if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;
+      if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
       const stunned = hasStatus(enemy, 'stunned');
       if (stunned) {
@@ -1394,6 +1473,7 @@ export class EnemySystem {
         enemy.guarding = false;
         enemy.telegraph = 0;
         enemy.moveSpeed = 0;
+        if (enemy.charge) enemy.charge = null;
         continue;
       }
       if (enemy.state === 'stagger') {
@@ -1422,7 +1502,8 @@ export class EnemySystem {
         continue;
       }
 
-      if (enemy.boss) this.#updateBoss(enemy, target, distance, step);
+      if (LIVE_MONSTERS[enemy.kind]) updateMonster(this.den, enemy, target, distance, step);
+      else if (enemy.boss) this.#updateBoss(enemy, target, distance, step);
       else if (enemy.kind === 'rat') this.#updateRat(enemy, target, distance, step);
       else if (enemy.kind === 'slime') this.#updateSlime(enemy, target, distance, step);
       else this.#updateSkeleton(enemy, target, distance, step);
@@ -1436,7 +1517,7 @@ export class EnemySystem {
     return {
       id: enemy.id,
       kind: enemy.kind,
-      name: enemy.bossName ?? null,
+      name: enemy.name ?? enemy.bossName ?? null,
       statuses: Object.keys(enemy.statuses),
       x: enemy.x,
       z: enemy.z,
@@ -1487,7 +1568,7 @@ export class EnemySystem {
    */
   snapshot() {
     const {
-      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, rng, enemies, ...state
+      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, rng, enemies, ctx, den, ...state
     } = this;
     return structuredClone({
       ...state,

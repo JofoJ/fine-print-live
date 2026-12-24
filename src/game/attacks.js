@@ -5,8 +5,9 @@
 import { deepFreeze } from '../core/freeze.js';
 import { cancelCast } from './casting.js';
 import { interruptWindup } from './enemies.js';
+import { slow } from './pace.js';
 import {
-  canReach, clampToRange, directionTo, inArc, inCircle, lastInSight, pointAhead, travel,
+  canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel,
 } from './shapes.js';
 
 const BEHIND_COSINE = Math.cos(Math.PI / 3);
@@ -114,6 +115,10 @@ export function applyEffects({ game, combat }, { source, target, record, from, c
       case 'heal':
         combat.heal(target, effect.amount, effect.seconds);
         break;
+      case 'slow':
+        slow(target, effect.seconds);
+        combat.events?.emit('slowed', { targetId: target.id, seconds: effect.seconds });
+        break;
       case 'interrupt':
         interrupt(game, target);
         break;
@@ -132,6 +137,10 @@ function areaOf(shape, { source, origin, facing, point }) {
       return { from: origin, reaches: (target) => inArc(origin, facing, shape.range, shape.arcHalf, target) };
     case 'circle':
       return { from: point, reaches: (target) => inCircle(point, shape.radius, target) };
+    case 'line': {
+      const lines = linesOf(shape, origin, facing, point);
+      return { from: origin, reaches: (target) => lines.some((line) => inLine(line, target)) };
+    }
     case 'self':
       return { from: origin, reaches: (target) => target === source };
     default:
@@ -143,6 +152,7 @@ function areaOf(shape, { source, origin, facing, point }) {
 export function mayHit(hits, source, target) {
   if (hits === 'all') return true;
   if (hits === 'self') return target.id === source?.id;
+  if (hits === 'allies') return target.side === source?.side;
   return target.side !== source?.side;
 }
 
@@ -244,10 +254,13 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
  * at `aim`, which is final, or that far ahead without one. A circle with a range
  * of 0 is centred on `origin`, whatever the aim; any other is pulled back to the
  * last point in sight of `origin`. Returns the result for each combatant it landed
- * on: none yet for a zone, a projectile or a dash, which land later. An arc is a
- * swing, and says whether it hit anything.
+ * on: none yet for a zone, a wave, a projectile or a dash, which land later. An arc
+ * is a swing, and says whether it hit anything. A circle with `marks` lands in that many
+ * places, and the one numbered `harmless` does nothing.
  */
-export function resolveAttack(ctx, { source, record, origin, facing, aim = null, comboStep = null }) {
+export function resolveAttack(ctx, {
+  source, record, origin, facing, aim = null, comboStep = null, harmless = null,
+}) {
   const { shape } = record;
   const onSource = shape.kind === 'circle' && shape.range === 0;
   let point = onSource ? { x: origin.x, z: origin.z }
@@ -256,7 +269,13 @@ export function resolveAttack(ctx, { source, record, origin, facing, aim = null,
   switch (shape.kind) {
     case 'circle':
       if (!shape.delay && !shape.duration) break;
-      ctx.fields.spawnZone({ source, record, x: point.x, z: point.z });
+      marksOf(shape, point, facing).forEach((mark, i) => {
+        const { x, z } = i === 0 ? mark : lastInSight(ctx.collision, origin, mark);
+        ctx.fields.spawnZone({ source, record, x, z, harmless: i === harmless, wait: i * (shape.gap ?? 0) });
+      });
+      return [];
+    case 'wave':
+      ctx.fields.spawnWave({ source, record, x: origin.x, z: origin.z });
       return [];
     case 'projectile': {
       const { x: dirX, z: dirZ } = directionTo(origin, point, facing);

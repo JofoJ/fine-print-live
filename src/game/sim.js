@@ -7,6 +7,7 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
+import { buildOffice } from '../world/office.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { installBeatTracker } from './beats.js';
@@ -74,6 +75,9 @@ function buildNavGrid(collision, bounds, dungeon) {
   }
   return navGrid;
 }
+
+/** The floors a sim can be asked for: one made from the seed, or the drawn office. */
+const MAPS = Object.freeze({ generated: generateDungeon, office: buildOffice });
 
 /** Block the free cells around a point; returns them so they can be freed. */
 function blockNavCircle(navGrid, x, z, radius) {
@@ -149,15 +153,16 @@ function contestantOptions(picked) {
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `fixture` loads the hand-built test room. `ai` lets the bot play; to change
+ * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room. `ai` lets the bot play; to change
  * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself, every
  * skill is known, and five dummies stand about to be hit. `contestant` is the
  * { name, race, look } a player picked, for the local contestant.
  */
 export function createSim({
-  seed, fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null,
+  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
+  if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
@@ -237,7 +242,7 @@ export function createSim({
   function loadFloor() {
     disposeFloor();
     const floorSeed = fixture ? null : deriveSeed(game.runSeed, 'floor');
-    const dungeon = fixture ? null : generateDungeon({ seed: floorSeed });
+    const dungeon = fixture ? null : MAPS[map]({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
 
@@ -261,6 +266,7 @@ export function createSim({
       dungeon,
       plans,
       seed: deriveSeed(game.runSeed, 'enemies'),
+      ctx,
     });
     enemies.populateFloor();
     for (const { body } of game.contestants) {

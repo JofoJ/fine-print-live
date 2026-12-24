@@ -26,6 +26,34 @@ export function inCircle(center, radius, target) {
   return Math.hypot(target.x - center.x, target.z - center.z) <= radius + target.radius;
 }
 
+/**
+ * The strips a line shape covers, as { x, z, facing, length, width }, each from its near
+ * end: one for each of its `angles` from the facing, out of the origin, or through the aim.
+ */
+export function linesOf({ length, width, angles = [0], through = false }, origin, facing, aim) {
+  return angles.map((angle) => {
+    const along = facing + angle;
+    const start = through ? pointAhead(aim, along, -length / 2) : { x: origin.x, z: origin.z };
+    return { ...start, facing: along, length, width };
+  });
+}
+
+/** Whether a target's centre is beside the strip, and any of it is within the width. */
+export function inLine({ x, z, facing, length, width }, target) {
+  const dx = target.x - x;
+  const dz = target.z - z;
+  const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
+  const aside = Math.abs(dx * Math.cos(facing) - dz * Math.sin(facing));
+  return ahead >= 0 && ahead <= length && aside <= width / 2 + target.radius;
+}
+
+/** Where each of a circle's `marks` lands: the first on the aim, the rest spaced evenly round it. */
+export function marksOf({ marks = 1, spread = 0 }, aim, facing) {
+  const round = Array.from({ length: marks - 1 }, (_, i) => (
+    pointAhead(aim, facing + Math.PI / 2 + (i * Math.PI * 2) / (marks - 1), spread)));
+  return [{ x: aim.x, z: aim.z }, ...round];
+}
+
 /** The point itself, or the furthest point toward it that is within `range`. */
 export function clampToRange(origin, point, range) {
   const dx = point.x - origin.x;

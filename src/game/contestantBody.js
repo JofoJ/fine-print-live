@@ -4,6 +4,7 @@ import {
   STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
 } from './stats.js';
 import { hasStatus } from './statuses.js';
+import { paceOf } from './pace.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -99,6 +100,7 @@ export class ContestantBody {
     this.dead = false;
     this.statuses = {};
     this.regen = null;
+    this.slowed = 0;
     this.weak = [...weak];
     this.resist = [...resist];
     this.immune = [...immune];
@@ -618,8 +620,9 @@ export class ContestantBody {
     }
 
     // Accelerate toward the desired velocity, or brake to a stop.
-    const targetVx = move.x * this.maxSpeed;
-    const targetVz = move.z * this.maxSpeed;
+    const topSpeed = this.maxSpeed * paceOf(this);
+    const targetVx = move.x * topSpeed;
+    const targetVz = move.z * topSpeed;
     const deltaVx = targetVx - this.vx;
     const deltaVz = targetVz - this.vz;
     const deltaSpeed = Math.hypot(deltaVx, deltaVz);
