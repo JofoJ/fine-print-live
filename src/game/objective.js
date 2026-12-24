@@ -67,10 +67,13 @@ export function objectiveOf(facts) {
   if (keyAt) return say('take', 'Pick up the key', keyAt);
   const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
   if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
+  if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
+  // Left alone, a room is unseen again, but its door stays unlocked.
+  const lastDoor = exit && !lockedDoor ? doorTo(exit) : null;
+  if (lastDoor) return say('enter', 'Go through the door you unlocked', lastDoor);
   const mail = me.parcels > 0 ? stationOf('mail') : null;
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
 
-  if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
   if (keyRoom?.seen && keeper?.name) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`, doorTo(keyRoom));
 
   const toClear = rooms.filter(({ state }) => state === 'unseen' || state === 'hold').map(({ id }) => id);
