@@ -63,7 +63,9 @@ export function travel(from, direction, length, { radius, collision, touches = (
     if (touched || distance >= length) return { ...point, distance, touched, blocked: false };
     const next = Math.min(length, distance + PATH_STEP);
     const ahead = { x: from.x + direction.x * next, z: from.z + direction.z * next };
-    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN)) return { ...point, distance, touched, blocked: true };
+    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN, { as: 'effect' })) {
+      return { ...point, distance, touched, blocked: true };
+    }
     point = ahead;
     distance = next;
   }
@@ -72,11 +74,11 @@ export function travel(from, direction, length, { radius, collision, touches = (
 /**
  * How far along the line from one point to another an effect gets before something
  * solid stops it, as a fraction, or null when nothing does. This is the one place
- * that says what stops an effect: every collider and the edge of the floor.
- * Combatants are not colliders, so they never do.
+ * that says what stops an effect: every collider, unless its `stops` leaves effects
+ * out, and the edge of the floor. Combatants are not colliders, so they never do.
  */
 function stoppedAt(collision, from, to) {
-  return collision?.firstHit(from, to) ?? null;
+  return collision?.firstHit(from, to, { as: 'effect' }) ?? null;
 }
 
 /** Whether an effect at a point reaches a combatant: is the straight line to its centre clear? */

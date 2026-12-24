@@ -263,7 +263,9 @@ export class EnemySystem {
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.
-    const spawn = this.collision ? this.collision.resolveCircle(px, pz, cfg.radius) : { x: px, z: pz };
+    const spawn = this.collision
+      ? this.collision.resolveCircle(px, pz, cfg.radius, { as: 'monster' })
+      : { x: px, z: pz };
 
     const target = {
       id,
@@ -538,6 +540,7 @@ export class EnemySystem {
       enemy.x + dirX * travel,
       enemy.z + dirZ * travel,
       enemy.radius,
+      { as: 'monster' },
     );
     const moved = Math.hypot(resolved.x - enemy.x, resolved.z - enemy.z);
     enemy.x = resolved.x;
@@ -743,6 +746,7 @@ export class EnemySystem {
           enemy.x + fx * dash,
           enemy.z + fz * dash,
           enemy.radius,
+          { as: 'monster' },
         );
         const moved = Math.hypot(resolved.x - enemy.x, resolved.z - enemy.z);
         enemy.x = resolved.x;
@@ -1065,6 +1069,7 @@ export class EnemySystem {
               enemy.homeX + (homeDx / homeDistance) * 9,
               enemy.homeZ + (homeDz / homeDistance) * 9,
               enemy.radius,
+              { as: 'monster' },
             );
             enemy.x = clamped.x;
             enemy.z = clamped.z;
@@ -1132,6 +1137,7 @@ export class EnemySystem {
             enemy.x + fx * dashSpeed * step,
             enemy.z + fz * dashSpeed * step,
             enemy.radius,
+            { as: 'monster' },
           );
           const moved = Math.hypot(resolved.x - enemy.x, resolved.z - enemy.z);
           enemy.x = resolved.x;
@@ -1258,8 +1264,8 @@ export class EnemySystem {
         const overlap = (minDistance - distance) * 0.5;
         const nx = dx / distance;
         const nz = dz / distance;
-        const ra = this.collision.resolveCircle(a.x - nx * overlap, a.z - nz * overlap, a.radius);
-        const rb = this.collision.resolveCircle(b.x + nx * overlap, b.z + nz * overlap, b.radius);
+        const ra = this.collision.resolveCircle(a.x - nx * overlap, a.z - nz * overlap, a.radius, { as: 'monster' });
+        const rb = this.collision.resolveCircle(b.x + nx * overlap, b.z + nz * overlap, b.radius, { as: 'monster' });
         a.x = ra.x;
         a.z = ra.z;
         b.x = rb.x;
@@ -1286,6 +1292,7 @@ export class EnemySystem {
           enemy.x + dx * push,
           enemy.z + dz * push,
           enemy.radius,
+          { as: 'monster' },
         );
         enemy.x = resolved.x;
         enemy.z = resolved.z;

@@ -361,7 +361,9 @@ export class CombatSystem {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
-          const resolved = this.collision.resolveCircle(nx, nz, target.radius);
+          const resolved = this.collision.resolveCircle(nx, nz, target.radius, {
+            as: target.side === 'contestant' ? 'contestant' : 'monster',
+          });
           nx = resolved.x;
           nz = resolved.z;
           for (const contact of resolved.contacts) {

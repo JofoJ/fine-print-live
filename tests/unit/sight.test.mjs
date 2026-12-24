@@ -245,3 +245,47 @@ test('firstHit is how far along a segment the nearest solid thing is', () => {
   world.add({ type: 'box', x: 7.5, z: -5.5, halfX: 0.5, halfZ: 0.5 });
   near(hit([6, -5], [8, -7]), 0.5);
 });
+
+/** A box across the way at z = 2, 6 m wide, that stops only what it names, or everything. */
+const boxAcross = (stops) => ({ type: 'box', x: 0, z: 2, halfX: 3, halfZ: 0.25, stops });
+const BOXES = [['one that stops effects and monsters', ['effect', 'monster']], ['a plain one', undefined]];
+
+/** Cast a skill from one spot with a dummy at another; whether it did anything to the dummy. */
+function castAt(walls, id, from, to) {
+  const { sim, body, dummy } = setup(...walls);
+  withLoadout(sim, [id, null, null, null]);
+  body.setPosition(0, from, to > from ? 0 : Math.PI);
+  const target = dummy(0, to);
+  press(sim, 'skillPressed', 0);
+  stepFor(sim, 2.5);
+  return wasHit(target) || Object.keys(target.statuses).length > 0;
+}
+
+for (const [name, stops] of BOXES) {
+  test(`no skill in the table gets past ${name}`, () => {
+    for (const { id, hits } of Object.values(SKILLS)) {
+      // The longer pair is out of some skills' reach even in the open; the shorter is out of none.
+      for (const [from, to] of [[0, 3], [3, 0], [1.3, 2.7], [2.7, 1.3]]) {
+        assert.equal(castAt([boxAcross(stops)], id, from, to), false, `${id} from ${from} to ${to}`);
+      }
+      if (hits === 'self') continue;
+      assert.equal(castAt([], id, 1.3, 2.7), true, `${id} in the open`);
+      assert.equal(castAt([], id, 2.7, 1.3), true, `${id} in the open, the other way`);
+    }
+  });
+
+  test(`a dash and a blink stop short of ${name}`, () => {
+    for (const id of ['pointy-end', 'phase-step']) {
+      const endsAt = (walls) => {
+        const { sim, body } = setup(...walls);
+        withLoadout(sim, [id, null, null, null]);
+        press(sim, 'skillPressed', 0);
+        stepFor(sim, 1);
+        return body.z;
+      };
+      assert.ok(endsAt([]) > 2.5, `${id} in the open`);
+      const z = endsAt([boxAcross(stops)]);
+      assert.ok(z > 1 && z < 2, `${id} ended at ${z}`);
+    }
+  });
+}

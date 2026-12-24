@@ -126,7 +126,7 @@ export class ContestantBody {
 
   setPosition(x, z, facing = this.facing) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('Contestant position must be finite');
-    const resolved = this.collision.resolveCircle(x, z, this.radius);
+    const resolved = this.collision.resolveCircle(x, z, this.radius, { as: 'contestant' });
     this.x = resolved.x;
     this.z = resolved.z;
     this.vx = 0;
@@ -346,6 +346,7 @@ export class ContestantBody {
         this.x + fx * distance,
         this.z + fz * distance,
         this.radius,
+        { as: 'contestant' },
       );
       this.x = resolved.x;
       this.z = resolved.z;
@@ -444,6 +445,7 @@ export class ContestantBody {
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
+      { as: 'contestant' },
     );
     this.x = resolved.x;
     this.z = resolved.z;
@@ -481,6 +483,7 @@ export class ContestantBody {
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
+      { as: 'contestant' },
     );
     this.x = resolved.x;
     this.z = resolved.z;
@@ -632,6 +635,7 @@ export class ContestantBody {
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
+      { as: 'contestant' },
     );
     this.x = resolved.x;
     this.z = resolved.z;
