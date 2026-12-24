@@ -223,7 +223,8 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 /* A name wraps before the badge in its corner. */
 .panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
 .panel-frame .worn { position: absolute; top: 0; right: 0; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
-.panel-frame .list { display: grid; flex: 1; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
+/* Rows as tall as their words: a button's min-height would let an auto row squash to it before the list scrolled. */
+.panel-frame .list { display: grid; flex: 1; grid-auto-rows: max-content; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
 .panel-frame .two { grid-template-columns: 1fr 1fr; }
 .panel-frame .choices { display: grid; gap: 0.4em; }
 .panel-frame .tip { color: var(--muted); }
@@ -651,7 +652,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 
 .panel-frame .tabs .dot { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.5em; border-radius: 50%; background: #ff6a4a; }
 .panel-frame .post { display: grid; flex: 1; grid-template-columns: 19em 1fr; gap: 1.1em; min-height: 0; }
-.panel-frame .pile-of { display: grid; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .pile-of { display: grid; grid-auto-rows: max-content; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
 .panel-frame .parcel-art { border: 0; background: none; }
 .panel-frame .bench { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 0.5em; min-height: 0; padding: 1em; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 22%, rgba(255, 224, 168, 0.2), transparent 60%), var(--well); }
 .panel-frame .bench .box .icon { width: 10em; height: 10em; transform-origin: 50% 90%; }

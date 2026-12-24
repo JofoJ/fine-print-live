@@ -97,6 +97,16 @@ test('the locker keeps, gives back, and plays a video that teaches its skill', a
   assertClean(diag);
 });
 
+test('a pile of Parcels too tall for its panel scrolls, and none is squashed under its own words', async ({ page }) => {
+  const parcels = Array.from({ length: 16 }, (_, i) => ({ id: `p${i}`, tier: 'standard', from: 'rated' }));
+  const diag = await at(page, 'mail', { parcels, parcelsGiven: parcels.length });
+  await expect.poll(() => panel(page, 'mail').locator('.pile-of').evaluate((node) => ({
+    squashed: [...node.querySelectorAll('.row')].filter((row) => row.scrollHeight > row.clientHeight + 1).length,
+    scrolls: node.scrollHeight > node.clientHeight,
+  }))).toEqual({ squashed: 0, scrolls: true });
+  assertClean(diag);
+});
+
 test('Parcels open one at a time with the best on show, and a sponsor signs', async ({ page }) => {
   const diag = await at(page, 'mail', {
     subscribers: 640, parcelsGiven: 2,
