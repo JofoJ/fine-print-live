@@ -37,6 +37,7 @@ import { TrapView } from './render/trapView.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
 import { createSpeech } from './shell/speech.js';
@@ -239,6 +240,7 @@ const hud = new Hud({
 });
 const audio = new AudioSystem({ game });
 const floorUi = createFloorUi({ sim, input, hud, play: (sound) => audio.ui?.(sound) });
+const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -365,6 +367,8 @@ function showFloor() {
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   updateActiveLighting();
+  // Or the first dark room of the floor stops the game for a third of a second.
+  if (floor.dungeon?.rooms.some(({ dark }) => dark)) lighting.inTheDark(() => pipeline.warm());
 }
 
 /** Draw each room that has been seen, and none of the rest. */
@@ -575,6 +579,7 @@ game.setTelemetryProvider(() => ({
   duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   ui: floorUi.getInfo(),
+  guide: guide.getInfo(),
   audio: audio.getInfo(),
   perf: {
     frames: perf.frames,
@@ -991,6 +996,7 @@ function frame(now) {
   pipeline.render(seconds);
   hud.render();
   floorUi.sync();
+  guide.sync();
   partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }
