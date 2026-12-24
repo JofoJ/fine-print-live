@@ -1,20 +1,22 @@
 // What an attack leaves in play for longer than one step: zones on the floor and
 // projectiles in the air. Each is plain data, and holds what its effects will do
-// as worked out when it was made; it knows its source by id only.
+// as worked out when it was made; of its source it keeps the id, the side and a
+// copy of the mods.
 
-import { applyEffects, damageOf, foesOf, mayHit } from './attacks.js';
+import { applyEffects, foesOf, mayHit } from './attacks.js';
+import { modsOf, settle } from './power.js';
 import { canReach, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
 
 // Sixty steps of 1/60 do not add up to exactly 1.
 const EPSILON = 1e-6;
 
-/** The effects with the source's stats and statuses worked into every damage amount. */
-function settledEffects(effects, source) {
-  return effects.map((effect) => {
+/** The record's effects, with the source's power and statuses worked into every damage amount. */
+function settledEffects(record, source) {
+  return record.effects.map((effect) => {
     if (effect.kind !== 'damage') return effect;
-    const { stat, scale, ...rest } = effect;
-    return { ...rest, base: damageOf(effect, source) * dealtFactor(source), flat: true };
+    const settled = settle(effect, { source, record });
+    return { ...settled, amount: settled.amount * dealtFactor(source), flat: true };
   });
 }
 
@@ -36,11 +38,12 @@ export class FieldSystem {
       id,
       sourceId: source?.id ?? null,
       side: source?.side ?? null,
+      mods: structuredClone(modsOf(source)),
       skillId: record.id,
       x,
       z,
       hits: record.hits,
-      effects: settledEffects(record.effects, source),
+      effects: settledEffects(record, source),
       heavy: record.heavy,
       hitPause: record.hitPause,
       shake: record.shake,
@@ -71,11 +74,11 @@ export class FieldSystem {
 
   /** Run a field's effects on everyone it may hit within `radius` and sight of it, and on `touched`. */
   #apply(ctx, field, radius, touched = null) {
-    const source = this.combat.byId(field.sourceId);
     const from = { x: field.x, z: field.z };
-    const owner = { id: field.sourceId, side: field.side };
+    // Not the caster itself, who may be dead, gone or holding something else by now.
+    const source = { id: field.sourceId, side: field.side, mods: field.mods };
     const targets = this.combat.combatants()
-      .filter((target) => mayHit(field.hits, owner, target) && (target === touched
+      .filter((target) => mayHit(field.hits, source, target) && (target === touched
         || (inCircle(from, radius, target) && canReach(this.collision, from, target))));
     for (const target of targets) applyEffects(ctx, { source, target, record: field, from });
   }

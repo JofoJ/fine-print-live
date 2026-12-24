@@ -154,7 +154,6 @@ test('the source\'s comboMult raises a combo\'s hit and not a plain one', () => 
   me.mods = { comboMult: 1.5 };
   assert.equal(hit('blunt').damage, 20);
   applyStatus(dummy, 'stunned', 9);
-  assert.equal(hit('blunt', dummy, { noCombo: true }).damage, 20);
   dummy.hp = 60;
   assert.equal(hit('blunt').damage, 45);
 });
@@ -200,7 +199,7 @@ test('a combo lands on a contestant as on anything else', () => {
   assert.deepEqual(combos.map(({ targetId, sourceId }) => [targetId, sourceId]), [['c1', null]]);
 });
 
-test('no combo from a status tick, a blocked hit or a hit that asks for none', () => {
+test('no combo from a status tick, a blocked hit or what Conducted passes on', () => {
   const { sim, me, dummy, hit, combos } = setup();
   applyStatus(dummy, 'poisoned', 9);
   applyStatus(dummy, 'burning', 4);
@@ -209,7 +208,7 @@ test('no combo from a status tick, a blocked hit or a hit that asks for none', (
   assert.equal(dummy.hp, 60 - 1 - 1);
   assert.equal(hasStatus(dummy, 'poisoned'), true);
 
-  assert.deepEqual([hit('fire', dummy, { noCombo: true }).combo, dummy.hp], [null, 38]);
+  assert.deepEqual([hit('fire', dummy, { spread: true }).combo, dummy.hp], [null, 38]);
 
   const { id } = sim.floor.enemies.spawnEnemy('skeleton', { x: 0, z: 1.2, facing: Math.PI });
   const skeleton = sim.combat.byId(id);

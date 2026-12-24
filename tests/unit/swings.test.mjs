@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BASIC_ATTACK } from '../../src/game/attacks.js';
 import { GEAR } from '../../src/game/content/index.js';
 import { ATTACK_ID, derive } from '../../src/game/derive.js';
 import { newSheet, pointsEarned, sheetAtLevel } from '../../src/game/sheet.js';
@@ -17,12 +16,17 @@ const frozenThrough = (value) => value === null || typeof value !== 'object'
 
 test('a blade is today\'s swing', () => {
   const blade = swingsOfKind('blade');
-  assert.equal(blade.length, BASIC_ATTACK.length);
-  for (const [step, today] of BASIC_ATTACK.entries()) {
-    for (const key of [...TIMES, 'shape', 'heavy', 'hitPause', 'shake']) {
-      assert.deepEqual(blade[step][key], today[key], `${key}, step ${step}`);
-    }
-    assert.equal(force(blade[step]), force(today), `knockback, step ${step}`);
+  const today = [
+    { times: [0.09, 0.11, 0.17], range: 1.55, arcHalf: Math.PI * 0.38, force: 2.3, heavy: false, hitPause: 0.05, shake: 0.2 },
+    { times: [0.08, 0.11, 0.19], range: 1.55, arcHalf: Math.PI * 0.42, force: 2.4, heavy: false, hitPause: 0.055, shake: 0.22 },
+    { times: [0.11, 0.14, 0.28], range: 1.75, arcHalf: Math.PI * 0.5, force: 4.4, heavy: true, hitPause: 0.09, shake: 0.38 },
+  ];
+  assert.equal(blade.length, today.length);
+  for (const [step, { times, range, arcHalf, force: knockback, ...rest }] of today.entries()) {
+    assert.deepEqual(TIMES.map((key) => blade[step][key]), times, `times, step ${step}`);
+    assert.deepEqual(blade[step].shape, { kind: 'arc', range, arcHalf }, `shape, step ${step}`);
+    assert.equal(force(blade[step]), knockback, `knockback, step ${step}`);
+    for (const [key, value] of Object.entries(rest)) assert.equal(blade[step][key], value, `${key}, step ${step}`);
   }
   assert.deepEqual(blade.map((record) => record.lunge), [0.32, 0.32, 0.48]);
 });

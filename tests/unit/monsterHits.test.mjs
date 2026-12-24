@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASIC_ATTACK, resolveAttack } from '../../src/game/attacks.js';
+import { resolveAttack } from '../../src/game/attacks.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hasStatus } from '../../src/game/statuses.js';
+import { BARE_SWINGS } from '../../src/game/swings.js';
 import { NavGrid } from '../../src/world/navigation.js';
 import { local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
@@ -38,7 +39,7 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
     return assert.fail(`${id} never landed`);
   };
   const swing = (step) => resolveAttack(body.ctx, {
-    source: body, record: BASIC_ATTACK[step], origin: { x: body.x, z: body.z }, facing: 0, comboStep: step,
+    source: body, record: BARE_SWINGS[step], origin: { x: body.x, z: body.z }, facing: 0, comboStep: step,
   });
   return { sim, body, monster, seen, spawn, cast, swing };
 }

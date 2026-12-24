@@ -8,7 +8,6 @@ import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
-import { BASIC_ATTACK } from './game/attacks.js';
 import { DODGE, HURT, POTION } from './game/contestantBody.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
@@ -467,7 +466,7 @@ game.setTelemetryProvider(() => ({
     budget: { ...perf.budget },
   },
   feel: {
-    combo: BASIC_ATTACK,
+    combo: game.local().body.swings,
     dodge: DODGE,
     hurt: HURT,
     potion: POTION,

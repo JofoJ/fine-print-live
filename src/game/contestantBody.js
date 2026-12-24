@@ -1,9 +1,10 @@
 import { normalizeMove } from '../core/intent.js';
-import { BASIC_ATTACK, resolveAttack } from './attacks.js';
+import { resolveAttack } from './attacks.js';
 import {
   STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
 } from './stats.js';
 import { hasStatus } from './statuses.js';
+import { BARE_SWINGS } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -14,9 +15,6 @@ export const CONTESTANT_MOVE = Object.freeze({
   strideCycle: 1.55,
   minMoveInput: 0.02,
 });
-
-/** How far each swing of the basic attack steps forward. */
-const LUNGE = Object.freeze([0.32, 0.32, 0.48]);
 
 export const DODGE = Object.freeze({
   duration: 0.36,
@@ -45,8 +43,8 @@ function approachAngle(current, target, response, dt) {
 
 /**
  * Intent-driven contestant body: movement, collision sliding, facing, gait,
- * sword combo, dodge roll with i-frames, hit flinch and knockback. What a hit
- * does to it is worked out in CombatSystem, as for a monster.
+ * the basic attack's combo, dodge roll with i-frames, hit flinch and knockback.
+ * What a hit does to it is worked out in CombatSystem, as for a monster.
  *
  * The body knows no model. `pose` describes how to draw it, and `poseSeq` counts
  * the poses set: the model is redrawn when it changes. Every step of a living
@@ -103,6 +101,8 @@ export class ContestantBody {
     this.resist = [...resist];
     this.immune = [...immune];
     this.dodgeDiscount = dodgeDiscount;
+    /** The three swings of what is in hand. `attack.record` is the one being swung, which may no longer be here. */
+    this.swings = BARE_SWINGS;
     this.attack = null;
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -299,13 +299,15 @@ export class ContestantBody {
   }
 
   #startAttack(stepIndex) {
+    const record = this.swings[stepIndex];
     this.attack = {
+      record,
       step: stepIndex,
       time: 0,
       hitDone: false,
       queued: false,
       facing: this.facing,
-      lungeRemaining: LUNGE[stepIndex],
+      lungeRemaining: record.lunge,
     };
     this.comboStep = stepIndex;
     this.comboResetTimer = 0;
@@ -325,7 +327,7 @@ export class ContestantBody {
 
   #updateAttack(step, intent) {
     const attack = this.attack;
-    const definition = BASIC_ATTACK[attack.step];
+    const definition = attack.record;
     const activeStart = definition.windup;
     const activeEnd = definition.windup + definition.active;
     const total = activeEnd + definition.recovery;
@@ -344,7 +346,7 @@ export class ContestantBody {
 
     // Small forward step during wind-up and active frames.
     if (attack.time <= activeEnd + 1e-9 && attack.lungeRemaining > 0) {
-      const lungeSpeed = LUNGE[attack.step] / activeEnd;
+      const lungeSpeed = definition.lunge / activeEnd;
       const distance = Math.min(attack.lungeRemaining, lungeSpeed * step);
       const fx = Math.sin(attack.facing);
       const fz = Math.cos(attack.facing);
@@ -370,7 +372,7 @@ export class ContestantBody {
           comboStep: attack.step,
         });
       }
-      // The torch sweeps with every sword swing, repelling rats and slimes.
+      // The torch sweeps with every swing, repelling rats and slimes.
       this.#triggerTorchSweep('sword', attack.step);
     }
 
@@ -389,7 +391,7 @@ export class ContestantBody {
 
     if (attack.time >= total) {
       if (attack.queued) {
-        const nextStep = (attack.step + 1) % BASIC_ATTACK.length;
+        const nextStep = (attack.step + 1) % this.swings.length;
         this.attack = null;
         this.faceMove(intent);
         this.#startAttack(nextStep);
@@ -608,7 +610,7 @@ export class ContestantBody {
     if (!casting && intent?.attackPressed) {
       this.faceMove(intent);
       const stepIndex = this.comboResetTimer > 0
-        ? (this.comboStep + 1) % BASIC_ATTACK.length
+        ? (this.comboStep + 1) % this.swings.length
         : 0;
       this.#startAttack(stepIndex);
       return this.getInfo();
@@ -707,7 +709,7 @@ export class ContestantBody {
   }
 
   getInfo() {
-    const attackDefinition = this.attack ? BASIC_ATTACK[this.attack.step] : null;
+    const attackDefinition = this.attack?.record ?? null;
     const attackTotal = attackDefinition
       ? attackDefinition.windup + attackDefinition.active + attackDefinition.recovery
       : 0;

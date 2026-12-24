@@ -59,7 +59,7 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 
 | What | Where, in `src/game` |
 |---|---|
-| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the three basic swings in `attacks.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
+| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the basic attack's three swings for each kind of weapon in `swings.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
 | Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
 | Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt. A hit that is blocked, does not land or kills ends the list |
 | Damage and healing | `hurt` and `heal` in `combat.js` |
@@ -88,7 +88,7 @@ Status ticks and traps do not ask.
 
 **A monster that is hit wakes up.** Damage or a status from a contestant makes a monster notice at once, from any distance, through the `onProvoked` hook that `combat.hurt` and `combat.applyStatus` call. It wakes that monster alone: nothing alerts a pack.
 
-A zone or projectile keeps its source by id only. The source's stats and statuses are worked into its damage when it is made.
+A damage effect is a `power` that grows with a stat and the level and is cut by the target's Grit, or a fixed `amount` that neither touches; `power.js` has both. A zone or projectile keeps of its source the id, the side and a copy of its perks' `mods`. The source's stats, perks and statuses are worked into its damage when it is made.
 
 A damage status takes a share of its target's maximum Health, and its ticks feel weakness and resistance only. Conducted's spread is worked out from the Health the struck target lost, and nothing about whom it reaches changes it.
 
@@ -100,7 +100,7 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 | A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone would deal one hit more than duration / tick. Today's only lingering zone deals none |
 | No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |
 | A guard stops melee only, and a hit wakes a monster | `monsterHits.test.mjs` | |
-| `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the caster stands at landing. No such record uses it |
+| `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the effect comes from. No such record uses it |
 
 ## Stats and bars
 

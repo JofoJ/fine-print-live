@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
-import { BASIC_ATTACK } from '../game/attacks.js';
 import { skillById } from '../game/skills.js';
 import { skillColor } from './fieldView.js';
 import { ParticleCloud } from './particles.js';
@@ -417,7 +416,7 @@ export class VfxSystem {
       this.arc.visible = false;
       return;
     }
-    const definition = BASIC_ATTACK[attack.step];
+    const definition = attack.record;
     const local = (attack.time - definition.windup) / definition.active;
     if (local <= 0 || local >= 1.2) {
       this.arc.visible = false;

@@ -18,7 +18,7 @@ const RECORDS = [
     cooldown: 3,
     times: [0.1, 0.22, 0.2],
     shape: { kind: 'dash', distance: 3, width: 0.5, speed: 14 },
-    effects: [{ kind: 'damage', type: 'sharp', base: 6, stat: 'brawn', scale: 2 }],
+    effects: [{ kind: 'damage', type: 'sharp', amount: 16 }],
   }),
   skill({
     id: 'walk-it-off',
@@ -53,7 +53,7 @@ const RECORDS = [
     times: [0.15, 0.1, 0.3],
     shape: { kind: 'circle', radius: 3, range: 0 },
     effects: [
-      { kind: 'damage', type: 'emotional', base: 2, stat: 'charm', scale: 0.8 },
+      { kind: 'damage', type: 'emotional', amount: 6 },
       { kind: 'status', id: 'demoralized', seconds: 5 },
       { kind: 'interrupt' },
     ],
@@ -67,7 +67,7 @@ const RECORDS = [
     times: [0.22, 0.14, 0.35],
     shape: { kind: 'arc', range: 2.2, arcHalf: Math.PI * 0.8 },
     effects: [
-      { kind: 'damage', type: 'sharp', base: 6, stat: 'brawn', scale: 2.4 },
+      { kind: 'damage', type: 'sharp', amount: 18 },
       { kind: 'knockback', force: 6 },
     ],
   }),
@@ -80,7 +80,7 @@ const RECORDS = [
     times: [0.3, 0, 0.3],
     shape: { kind: 'circle', radius: 1.6, range: 7, delay: 1 },
     effects: [
-      { kind: 'damage', type: 'blunt', base: 10, stat: 'brawn', scale: 4 },
+      { kind: 'damage', type: 'blunt', amount: 30 },
       { kind: 'status', id: 'stunned', seconds: 2 },
     ],
   }),
@@ -94,7 +94,7 @@ const RECORDS = [
     shape: { kind: 'dash', distance: 1.8, width: 0.7, speed: 12 },
     heavy: true,
     effects: [
-      { kind: 'damage', type: 'blunt', base: 4, stat: 'grit', scale: 1.6 },
+      { kind: 'damage', type: 'blunt', amount: 12 },
       { kind: 'status', id: 'stunned', seconds: 1 },
     ],
   }),
@@ -107,7 +107,7 @@ const RECORDS = [
     times: [0.35, 0.1, 0.4],
     shape: { kind: 'circle', radius: 2.8, range: 0 },
     effects: [
-      { kind: 'damage', type: 'blunt', base: 6, stat: 'grit', scale: 2.4 },
+      { kind: 'damage', type: 'blunt', amount: 18 },
       { kind: 'knockback', force: 5 },
       { kind: 'interrupt' },
     ],
@@ -121,7 +121,7 @@ const RECORDS = [
     times: [0.06, 0.08, 0.16],
     shape: { kind: 'arc', range: 1.5, arcHalf: Math.PI * 0.2 },
     effects: [
-      { kind: 'damage', type: 'sharp', base: 4, stat: 'reflex', scale: 1.6, behind: 1.5 },
+      { kind: 'damage', type: 'sharp', amount: 12, behind: 1.5 },
       { kind: 'status', id: 'bleeding', seconds: 5 },
     ],
   }),
@@ -146,7 +146,7 @@ const RECORDS = [
     rooted: true,
     shape: { kind: 'projectile', speed: 12, range: 9, radius: 0.25, burst: 1.6 },
     effects: [
-      { kind: 'damage', type: 'fire', base: 6, stat: 'smarts', scale: 2.4 },
+      { kind: 'damage', type: 'fire', amount: 18 },
       { kind: 'status', id: 'burning', seconds: 4 },
     ],
   }),
@@ -159,7 +159,7 @@ const RECORDS = [
     times: [0.3, 0, 0.25],
     rooted: true,
     shape: { kind: 'chain', range: 8, jumps: 2, jumpRange: 4 },
-    effects: [{ kind: 'damage', type: 'shock', base: 6, stat: 'smarts', scale: 2.8 }],
+    effects: [{ kind: 'damage', type: 'shock', amount: 20 }],
   }),
   skill({
     id: 'strongly-worded-curse',
@@ -171,7 +171,7 @@ const RECORDS = [
     rooted: true,
     shape: { kind: 'cone', range: 4.5, arcHalf: Math.PI * 0.22 },
     effects: [
-      { kind: 'damage', type: 'emotional', base: 4, stat: 'charm', scale: 2.4 },
+      { kind: 'damage', type: 'emotional', amount: 16 },
       { kind: 'status', id: 'demoralized', seconds: 6 },
     ],
   }),

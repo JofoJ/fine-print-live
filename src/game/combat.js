@@ -208,10 +208,9 @@ export class CombatSystem {
    * The only way anything loses Health. `source` is the combatant that did it, or
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
    * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
-   * and resistance change its amount; `noCombo` asks for no combo alone, and
-   * `bypassGuard` passes guards alone. A `flat` hit skips what the source's statuses
-   * do to damage. A `spread` hit is Conducted's: its amount is only rounded, and it
-   * sets off no combo. Returns null if nothing happened.
+   * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
+   * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
+   * amount is only rounded, and it sets off no combo. Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -226,7 +225,6 @@ export class CombatSystem {
     shake = 0,
     dot = false,
     bypassGuard = false,
-    noCombo = false,
     flat = false,
     spread = false,
   }) {
@@ -269,7 +267,7 @@ export class CombatSystem {
     }
     result.guardBroken = Boolean(guard?.guardBroken);
 
-    const combo = dot || spread || noCombo ? null : comboFor(type, target);
+    const combo = dot || spread ? null : comboFor(type, target);
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
     let scaled = amount;
@@ -279,7 +277,7 @@ export class CombatSystem {
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
     }
     // Only the Health that comes off. A lethal guard takes it all.
-    result.damage = guard?.lethal ? target.hp : Math.min(Math.max(1, Math.round(scaled)), target.hp);
+    result.damage = guard?.lethal ? target.hp : Math.min(Math.max(1, Math.round(scaled + EPSILON)), target.hp);
     if (!dot) this.triggerPauseAndShake(hitPause, shake);
 
     if (isContestant) {

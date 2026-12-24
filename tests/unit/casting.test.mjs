@@ -1,10 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASIC_ATTACK, applyEffects } from '../../src/game/attacks.js';
+import { applyEffects } from '../../src/game/attacks.js';
 import { SKILLS, skillById } from '../../src/game/skills.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
+import { BARE_SWINGS } from '../../src/game/swings.js';
 import { InputController } from '../../src/input/input.js';
 import { local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
@@ -365,7 +366,7 @@ test('a foe ahead with only its edge in range is hit from as far as the range go
 });
 
 test('a skill that kills its own caster ends there', () => {
-  withSkill({ hits: 'all', effects: [{ kind: 'damage', type: 'fire', base: 999 }] }, () => {
+  withSkill({ hits: 'all', effects: [{ kind: 'damage', type: 'fire', amount: 999 }] }, () => {
     const { sim, me, body, seen, cast } = setup(['test-skill', null, null, null]);
     cast(0);
     stepFor(sim, 0.2);
@@ -428,7 +429,7 @@ test('the same casts give the same state', () => {
 });
 
 test('attack records cannot be changed, all the way down', () => {
-  for (const record of [...BASIC_ATTACK, ...Object.values(SKILLS)]) {
+  for (const record of [...BARE_SWINGS, ...Object.values(SKILLS)]) {
     const parts = [record, record.shape, record.effects, ...record.effects];
     assert.ok(parts.every(Object.isFrozen), record.id);
   }

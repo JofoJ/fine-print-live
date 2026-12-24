@@ -72,7 +72,7 @@ test('resolveAttack: arc hits, damage, knockback, hit-pause, flash, kill, and ev
     comboStep,
     record: {
       shape: { kind: 'arc', range, arcHalf },
-      effects: [{ kind: 'damage', type: 'sharp', base: damage }, { kind: 'knockback', force }],
+      effects: [{ kind: 'damage', type: 'sharp', amount: damage }, { kind: 'knockback', force }],
       hits: 'foes',
       heavy: false,
       hitPause: 0,
@@ -355,4 +355,11 @@ test('a contestant keeps its own copy of the lists, and pays for a dodge less th
   body.update(1 / 60, 0, { dodgePressed: true });
   assert.equal(body.action, 'dodge');
   assert.equal(body.stamina, 0);
+});
+
+test('an exact half rounds up, however floating point leaves it', () => {
+  const combat = new CombatSystem({});
+  const dummy = combat.byId(combat.spawnDummy({ hp: 100 }).id);
+  combat.applyStatus(dummy, 'shielded', 9);
+  assert.equal(combat.hurt(dummy, { amount: 45, type: 'blunt', x: 0, z: 1 }).damage, 32, '45 x 0.7');
 });

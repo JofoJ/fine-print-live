@@ -2,9 +2,9 @@
 // shape it covers and the effects it has; `resolveAttack` turns one into hits,
 // whoever the source is. `ctx` is the sim's { game, combat, events, collision, fields }.
 
-import { deepFreeze } from '../core/freeze.js';
 import { cancelCast } from './casting.js';
 import { interruptWindup } from './enemies.js';
+import { damageOf, gritFactor } from './power.js';
 import {
   canReach, clampToRange, directionTo, inArc, inCircle, lastInSight, pointAhead, travel,
 } from './shapes.js';
@@ -15,53 +15,16 @@ const AHEAD_HALF = Math.PI / 3;
 /** The shapes a guard can stop. A zone or a projectile in play has no shape, and goes past one. */
 const MELEE_SHAPES = Object.freeze(['arc', 'dash']);
 
-function basicAttack({ id, name, times: [windup, active, recovery], range, arcHalf, base, scale, force, ...rest }) {
-  return deepFreeze({
-    id,
-    name,
-    pays: null,
-    cost: 0,
-    cooldown: 0,
-    windup,
-    active,
-    recovery,
-    rooted: true,
-    shape: { kind: 'arc', range, arcHalf },
-    effects: [
-      { kind: 'damage', type: 'sharp', base, stat: 'brawn', scale },
-      { kind: 'knockback', force },
-    ],
-    hits: 'foes',
-    heavy: false,
-    ...rest,
-  });
-}
-
-/** The three swings of the basic attack, in the order they chain. */
-export const BASIC_ATTACK = Object.freeze([
-  basicAttack({
-    id: 'slash', name: 'Slash', times: [0.09, 0.11, 0.17], range: 1.55, arcHalf: Math.PI * 0.38,
-    base: 2, scale: 1.6, force: 2.3, hitPause: 0.05, shake: 0.2,
-  }),
-  basicAttack({
-    id: 'backhand', name: 'Backhand', times: [0.08, 0.11, 0.19], range: 1.55, arcHalf: Math.PI * 0.42,
-    base: 2, scale: 1.6, force: 2.4, hitPause: 0.055, shake: 0.22,
-  }),
-  basicAttack({
-    id: 'finisher', name: 'Finisher', times: [0.11, 0.14, 0.28], range: 1.75, arcHalf: Math.PI * 0.5,
-    base: 4, scale: 3.2, force: 4.4, hitPause: 0.09, shake: 0.38, heavy: true,
-  }),
-]);
-
-export function damageOf(effect, source) {
-  return effect.base + (effect.scale ?? 0) * (source?.stats?.[effect.stat] ?? 0);
-}
-
-/** Whether the source stands within 60 degrees of directly behind the way the target faces. */
-function isBehind(source, target) {
+/**
+ * Whether a hit comes from within 60 degrees of directly behind the way the target
+ * faces: from where the source stands, or for a field's source, which stands
+ * nowhere, from where the effect comes from.
+ */
+function isBehind(source, from, target) {
   if (!source || !Number.isFinite(target.facing)) return false;
-  const dx = source.x - target.x;
-  const dz = source.z - target.z;
+  const at = Number.isFinite(source.x) ? source : from;
+  const dx = at.x - target.x;
+  const dz = at.z - target.z;
   const distance = Math.hypot(dx, dz);
   if (distance <= 1e-6) return false;
   return (dx * Math.sin(target.facing) + dz * Math.cos(target.facing)) / distance <= -BEHIND_COSINE;
@@ -78,16 +41,17 @@ function interrupt(game, target) {
  * Run a record's effects on one target, in order. Returns what `combat.hurt` said
  * of its damage: null if the hit did not land, and { damage: 0 } if it deals none.
  * Effects after a hit that was blocked, did not land or killed are skipped. A
- * `flat` damage effect has the source's statuses worked into its base already.
+ * `flat` damage effect has the source's statuses worked into its amount already.
  */
 export function applyEffects({ game, combat }, { source, target, record, from, comboStep = null }) {
   let result = { damage: 0 };
   for (const effect of record.effects) {
     switch (effect.kind) {
       case 'damage': {
-        const factor = isBehind(source, target) ? effect.behind ?? 1 : 1;
+        const behind = isBehind(source, from, target) ? effect.behind ?? 1 : 1;
+        const grit = effect.grit ?? effect.amount === undefined ? gritFactor(target) : 1;
         result = combat.hurt(target, {
-          amount: damageOf(effect, source) * factor,
+          amount: damageOf(effect, { source, record }) * behind * grit,
           type: effect.type,
           source,
           x: from.x,

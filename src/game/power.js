@@ -1,0 +1,42 @@
+// What a damage effect is worth. An effect is { type, power, stat }, which grows
+// with its source and is cut by its target's Grit, or { type, amount }, which is
+// fixed. Pure functions; nothing here is random.
+
+import { deepFreeze } from '../core/freeze.js';
+
+/** What the perks of a combatant that has none change: nothing. */
+export const NO_MODS = deepFreeze({
+  dealt: {}, spreadMult: 1, healMult: 1, dotMult: 1, comboMult: 1, aoeMult: 1, potency: {},
+});
+
+export function modsOf(combatant) {
+  return combatant?.mods ?? NO_MODS;
+}
+
+/** A power-based effect's worth from this source, for the skill it is part of. */
+export function powerOf(effect, source, skillId) {
+  const stat = source?.stats?.[effect.stat] ?? 0;
+  return effect.power * (6 + 2 * stat + (source?.level ?? 1)) * (modsOf(source).potency[skillId] ?? 1);
+}
+
+/** The share of a power-based hit that gets past the target's Grit. */
+export function gritFactor(target) {
+  return 20 / (20 + (target.stats?.grit ?? 0));
+}
+
+/** What an effect of a record deals, before Grit. A fixed amount is only itself. */
+export function damageOf(effect, { source, record }) {
+  if (effect.amount !== undefined) return effect.amount;
+  const mods = modsOf(source);
+  return powerOf(effect, source, record.id) * (mods.dealt[effect.type] ?? 1) * (record.aoe ? mods.aoeMult : 1);
+}
+
+/**
+ * A damage effect as a field holds it, worked out while its source is at hand.
+ * A power-based one becomes an amount that Grit still cuts; a fixed one stays.
+ */
+export function settle(effect, { source, record }) {
+  if (effect.amount !== undefined) return effect;
+  const { power, stat, ...rest } = effect;
+  return { ...rest, amount: damageOf(effect, { source, record }), grit: true };
+}
