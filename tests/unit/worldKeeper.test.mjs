@@ -1,0 +1,237 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
+
+const CODE = 'ABCDEF';
+const KEY = 'secret';
+const OK = { ok: true, value: {} };
+const no = (error) => ({ ok: false, error, message: error });
+
+const settle = () => new Promise(setImmediate);
+
+/** Timers that run only when the test moves the time on. */
+function fakeTimers() {
+  const due = new Map();
+  let now = 0;
+  let last = 0;
+  return {
+    due,
+    setTimer: (run, ms) => {
+      last += 1;
+      due.set(last, { at: now + ms, run });
+      return last;
+    },
+    clearTimer: (id) => due.delete(id),
+    async pass(ms) {
+      const end = now + ms;
+      for (;;) {
+        const [id, next] = [...due].sort((a, b) => a[1].at - b[1].at)[0] ?? [];
+        if (!next || next.at > end) break;
+        due.delete(id);
+        now = next.at;
+        next.run();
+        await settle();
+      }
+      now = end;
+    },
+  };
+}
+
+/** Saves wait for the test to answer them; keeping and ending are answered at once. */
+function setUp({ keep = OK, end = OK } = {}) {
+  const sent = [];
+  const ended = [];
+  const states = [];
+  const waiting = [];
+  const counts = { kept: 0 };
+  const api = {
+    saveVisit: ({ code, key, save }) => {
+      assert.deepEqual([code, key], [CODE, KEY]);
+      sent.push(save);
+      return new Promise((resolve) => waiting.push(resolve));
+    },
+    keepVisit: async ({ code, key }) => {
+      assert.deepEqual([code, key], [CODE, KEY]);
+      counts.kept += 1;
+      return keep;
+    },
+    endVisit: (body) => {
+      ended.push(body);
+      return Promise.resolve(end);
+    },
+  };
+  const timers = fakeTimers();
+  const keeper = createWorldKeeper({
+    api, code: CODE, key: KEY, onChange: (state) => states.push(state),
+    setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  const answer = async (result = OK) => {
+    assert.ok(waiting.length, 'no save is out');
+    waiting.shift()(result);
+    await settle();
+  };
+  return { keeper, sent, ended, states, counts, timers, answer };
+}
+
+test('one request is out at a time, and the newest record goes next', async () => {
+  const { keeper, sent, states, answer } = setUp();
+  assert.equal(keeper.state, 'filed');
+  keeper.save(1);
+  keeper.save(2);
+  keeper.save(3);
+  assert.deepEqual(sent, [1]);
+  await answer();
+  assert.deepEqual(sent, [1, 3]);
+  assert.equal(keeper.state, 'filing');
+  await answer();
+  assert.deepEqual(sent, [1, 3]);
+  assert.deepEqual(states, ['filing', 'filed']);
+});
+
+test('a failed save is tried again after 10 seconds with the newest', async () => {
+  for (const error of ['offline', 'server_error', 'bad_token', 'invalid', 'newer', 'too_large', 'rate_limited', 'odd']) {
+    const { keeper, sent, states, timers, answer } = setUp();
+    keeper.save(1);
+    keeper.save(2);
+    await timers.pass(5_000);
+    await answer(no(error));
+    assert.equal(keeper.state, 'failing', error);
+    await timers.pass(9_999);
+    assert.deepEqual(sent, [1], error);
+    await timers.pass(1);
+    assert.deepEqual(sent, [1, 2], error);
+    await answer();
+    assert.deepEqual(states, ['filing', 'failing', 'filing', 'filed'], error);
+  }
+});
+
+test('a save made while failing is sent at once, and the timer sends nothing more', async () => {
+  const { keeper, sent, timers, answer } = setUp();
+  keeper.save(1);
+  await answer(no('offline'));
+  keeper.save(2);
+  keeper.save(3);
+  assert.deepEqual(sent, [1, 2]);
+  await timers.pass(10_000);
+  assert.deepEqual(sent, [1, 2]);
+  await answer();
+  await answer();
+  assert.deepEqual(sent, [1, 2, 3]);
+  assert.equal(keeper.state, 'filed');
+});
+
+test('"old" is as good as filed', async () => {
+  const { keeper, sent, timers, answer } = setUp();
+  keeper.save(1);
+  await answer(no('old'));
+  assert.equal(keeper.state, 'filed');
+  await timers.pass(10_000);
+  assert.deepEqual(sent, [1]);
+});
+
+test('"replaced" and "no_world" are the end of it, whether a save or speaking finds out', async () => {
+  for (const error of ['replaced', 'no_world']) {
+    for (const found of ['save', 'keep']) {
+      const { keeper, sent, ended, states, counts, timers, answer } = setUp({ keep: found === 'keep' ? no(error) : OK });
+      keeper.save(1);
+      keeper.save(2);
+      if (found === 'save') await answer(no(error));
+      else {
+        await timers.pass(30_000);
+        await answer(); // A late answer to the save that was out changes nothing.
+      }
+      assert.equal(keeper.state, 'lost', `${error} by ${found}`);
+      keeper.save(3);
+      const spoken = counts.kept;
+      await timers.pass(60_000);
+      assert.deepEqual(sent, [1]);
+      assert.equal(counts.kept, spoken);
+      assert.equal(timers.due.size, 0);
+      assert.deepEqual(states, ['filing', 'lost']);
+      assert.deepEqual(await keeper.close(4), no(error));
+      assert.deepEqual(ended, []);
+    }
+  }
+});
+
+test('it speaks every 30 seconds, and a failure to is not a lost world', async () => {
+  const { keeper, states, counts, timers } = setUp({ keep: no('offline') });
+  await timers.pass(29_999);
+  assert.equal(counts.kept, 0);
+  await timers.pass(30_001);
+  assert.equal(counts.kept, 2);
+  assert.equal(keeper.state, 'filed');
+  assert.deepEqual(states, []);
+});
+
+// A save that is turned away renews no visit, so the retries must not put the speaking off.
+test('it goes on speaking while a save keeps failing', async () => {
+  const { keeper, counts, timers, answer } = setUp();
+  keeper.save(1);
+  for (let tries = 0; tries < 6; tries += 1) {
+    await answer(no('invalid'));
+    await timers.pass(10_000);
+  }
+  assert.equal(counts.kept, 2);
+});
+
+test('close sends the last record with the end of the visit, once', async () => {
+  const { keeper, ended, timers } = setUp();
+  const first = keeper.close(9);
+  assert.equal(ended.length, 1, 'sent in the same turn');
+  assert.equal(keeper.close(10), first);
+  assert.deepEqual(ended, [{ code: CODE, key: KEY, save: 9 }]);
+  assert.deepEqual(await first, OK);
+  assert.equal(timers.due.size, 0);
+});
+
+test('close without a record sends the newest one not yet filed, or null', async () => {
+  const cases = [
+    [async () => {}, null],
+    [async ({ keeper, answer }) => { keeper.save(1); await answer(); }, null],
+    [async ({ keeper }) => { keeper.save(1); }, 1],
+    [async ({ keeper }) => { keeper.save(1); keeper.save(2); }, 2],
+    [async ({ keeper, answer }) => { keeper.save(1); await answer(no('offline')); }, 1],
+  ];
+  for (const [before, save] of cases) {
+    const made = setUp();
+    await before(made);
+    await made.keeper.close();
+    assert.deepEqual(made.ended, [{ code: CODE, key: KEY, save }]);
+    assert.equal(made.timers.due.size, 0);
+  }
+});
+
+test('after close, nothing more is sent or said', async () => {
+  for (const late of [OK, no('offline'), no('replaced')]) {
+    const { keeper, sent, states, counts, timers, answer } = setUp();
+    keeper.save(1);
+    keeper.save(2);
+    keeper.close();
+    await answer(late);
+    keeper.save(3);
+    await timers.pass(60_000);
+    assert.deepEqual(sent, [1]);
+    assert.equal(counts.kept, 0);
+    assert.equal(timers.due.size, 0);
+    assert.deepEqual(states, ['filing']);
+  }
+});
+
+test('closing from inside onChange leaves no timer', async () => {
+  const timers = fakeTimers();
+  const api = {
+    saveVisit: async () => no('offline'),
+    keepVisit: async () => OK,
+    endVisit: async () => OK,
+  };
+  const keeper = createWorldKeeper({
+    api, code: CODE, key: KEY,
+    onChange: (state) => { if (state === 'failing') keeper.close(); },
+    setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  keeper.save(1);
+  await settle();
+  assert.equal(timers.due.size, 0);
+});

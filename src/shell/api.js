@@ -35,8 +35,11 @@ export function createApi({ fetch, storage, base = '/api' }) {
     });
   }
 
-  /** The value is the whole answer; each call checks it has what it should. */
-  async function send(method, path, body) {
+  /**
+   * The value is the whole answer; each call checks it has what it should. Nothing is awaited before
+   * `fetch`, so a call made as the page closes is under way when it returns.
+   */
+  async function send(method, path, body, options) {
     const sentWith = token;
     const headers = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
@@ -45,7 +48,7 @@ export function createApi({ fetch, storage, base = '/api' }) {
     let answer;
     try {
       response = await fetch(base + path, {
-        method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS),
+        method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS), ...options,
       });
       answer = await response.json();
     } catch {
@@ -56,6 +59,12 @@ export function createApi({ fetch, storage, base = '/api' }) {
     if (!error || !message) return offline();
     if (error === 'bad_token') forget(sentWith);
     return { ok: false, error, message };
+  }
+
+  /** A call whose answer is the value, so long as `has` finds in it what it should. */
+  async function ask(method, path, body, has = () => true, options) {
+    const result = await send(method, path, body, options);
+    return !result.ok || has(result.value) ? result : offline();
   }
 
   async function signIn(path, username, password) {
@@ -93,5 +102,20 @@ export function createApi({ fetch, storage, base = '/api' }) {
       const { contestant } = result.value;
       return contestant ? { ok: true, value: contestant } : offline();
     },
+
+    listWorlds: () => ask('GET', '/worlds', undefined,
+      ({ username, worlds }) => username && Array.isArray(worlds)),
+    createWorld: ({ contestant, seed }) => ask('POST', '/worlds', { contestant, seed }, ({ code }) => code),
+    lookUpWorld: (code) => ask('POST', '/worlds/look', { code }, (world) => world.code && world.floor !== undefined
+      && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'),
+    joinWorld: ({ code, contestant }) => ask('POST', '/worlds/join', { code, contestant }, (world) => world.code),
+    leaveWorld: (code) => ask('POST', '/worlds/leave', { code }),
+    enterWorld: (code) => ask('POST', '/worlds/enter', { code }, (visit) => visit.code && visit.key && visit.world
+      && Array.isArray(visit.members) && Number.isInteger(visit.local)),
+
+    keepVisit: ({ code, key }) => ask('POST', '/worlds/keep', { code, key }),
+    saveVisit: ({ code, key, save }) => ask('POST', '/worlds/save', { code, key, save }),
+    // `keepalive`, so that it outlives the page.
+    endVisit: ({ code, key, save }) => ask('POST', '/worlds/end', { code, key, save }, undefined, { keepalive: true }),
   };
 }
