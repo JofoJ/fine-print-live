@@ -232,8 +232,14 @@ test('two sims of one save count alike', () => {
 
 /** `saved` goes in the record, `rebuilt` is made again from it or from the seed, `let go` starts afresh. */
 const SIM = {
-  game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'rebuilt',
+  game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'let go', // `advised`, so advice may be given again
   loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
+};
+const SPONSORS = {
+  drops: 'saved', lent: 'saved', // both in the sheet: the items, and the belt as it was
+  nextDropId: 'let go', // only tells drops apart
+  seen: 'let go', // the cap on favor in a room of this floor: an unfinished room is begun again
+  thrown: 'let go', dropRooms: 'let go', // after coming back a sponsor may throw again on this floor: accepted
 };
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
@@ -259,7 +265,9 @@ const CONTESTANT = {
   firstSheet: 'rebuilt', derived: 'rebuilt',
   body: 'rebuilt', // stood at the entrance with full bars
   intent: 'let go', cooldowns: 'let go', cast: 'let go', held: 'let go', downTime: 'let go',
-  audience: 'let go', // the crowd and an unpaid room: the subscribers it paid are on the sheet
+  // The crowd and an unpaid room; the subscribers it paid are on the sheet. `kinds` and `diedIn` start
+  // afresh too, so a first kill or first death may pay subscribers again: accepted.
+  audience: 'let go',
   lastSkill: 'let go', echo: 'let go', // of the last cast
 };
 /** Fields a contestant has only once it has cast. */
@@ -269,6 +277,8 @@ test('every part of the state is saved, rebuilt or let go', () => {
   const snapshot = snapshotSim(worldSim());
   const names = (table) => Object.keys(table).sort();
   assert.deepEqual(Object.keys(snapshot).sort(), names(SIM));
+  assert.deepEqual(Object.keys(snapshot.sponsors).sort(), names(SPONSORS));
+  assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
   assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
   const [contestant] = snapshot.game.contestants;
   const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);

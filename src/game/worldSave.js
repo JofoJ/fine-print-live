@@ -340,14 +340,21 @@ function floorRecord({ game, rooms, floor, pickups }) {
   };
 }
 
-/** A contestant's sheet with what it has only lent out: its belt, and what it lobbed into a room nobody has entered. */
+/**
+ * A contestant's sheet with what is out of it for now: the belt place a live drop has borrowed, what
+ * it lobbed into a room nobody has entered, and what was thrown to it and is not yet picked up.
+ */
 function sheetRecord({ game, rooms, placed, sponsors }, { id, sheet }) {
   const lent = sponsors.lent[id];
   const own = lent && sheet.belt[lent.slot] === lent.itemId
     ? { ...sheet, belt: { ...sheet.belt, [lent.slot]: lent.was } } : sheet;
   if (game.gameState === 'results') return own; // What lies on a finished floor is left there.
-  return placed.items.filter(({ ownerId, roomId }) => ownerId === id && rooms.byId(roomId)?.state === 'hold')
+  const lobbed = placed.items.filter(({ ownerId, roomId }) => ownerId === id && rooms.byId(roomId)?.state === 'hold')
     .reduce((so, { itemId }) => addItem(so, itemId).sheet, own);
+  const thrown = sponsors.drops.filter(({ contestantId }) => contestantId === id)
+    .flatMap(({ entry }) => Array(entry.count).fill(entry.itemId))
+    .reduce((so, itemId) => addItem(so, itemId).sheet, lobbed);
+  return { ...thrown, belt: lobbed.belt }; // Nothing was picked up, so nothing goes on the belt.
 }
 
 /**

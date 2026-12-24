@@ -10,7 +10,7 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
-  MEMBERS, clearRoom, enterRoom, joinAt, local, monstersIn, openDoorOf, press, reloaded, send, settle, stepFor, worldSim,
+  MEMBERS, clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, openDoorOf, press, reloaded, send, settle, stepFor, worldSim,
 } from './helpers.mjs';
 
 const BREAK_ROOM = 7; // Floor 1's second safe room.
@@ -319,6 +319,57 @@ test('an item lobbed into a room on hold is still in the pack that is saved', ()
   assert.equal(answer.event, 'commandDone', answer.reason);
   assert.equal(local(sim).sheet.items.stasis_plate, undefined);
   assert.equal(saveOf(sim).members[0].sheet.items.stasis_plate, 1);
+});
+
+/** A crate thrown to somebody in trouble, with the room cleared and the crate not picked up. `falling` leaves it in the air. */
+function withDropLeft({ falling = false } = {}) {
+  const sim = worldSim();
+  const me = local(sim);
+  enterRoom(sim, 1);
+  change(sim, { sponsors: [{ id: 'unit_7', favor: 0, deliveries: 0 }], items: { throwing_knife: 1 } });
+  me.audience.viewers = 5000;
+  me.body.hp = me.body.maxHp * 0.25;
+  sim.game.step();
+  const [drop] = sim.sponsors.drops;
+  assert.deepEqual(drop.entry, { kind: 'item', itemId: 'throwing_knife', count: 3 });
+  const { x, z, width, depth } = sim.floor.dungeon.rooms[1];
+  const far = [[x + 1, z + 1], [x + width - 1, z + depth - 1]]
+    .find(([atX, atZ]) => Math.hypot(atX - drop.x, atZ - drop.z) > 3);
+  me.body.setPosition(...far, 0);
+  killMonsters(sim, 1);
+  sim.game.step();
+  if (!falling) stepFor(sim, 2);
+  assert.equal(sim.rooms.byId(1).state, 'cleared');
+  assert.equal(sim.sponsors.drops.length, 1);
+  assert.equal(drop.left > 0, falling);
+  return sim;
+}
+
+for (const falling of [false, true]) {
+  test(`a live drop ${falling ? 'still falling' : 'left lying'} is in the pack that is saved, and only there`, () => {
+    const sim = withDropLeft({ falling });
+    const { sheet } = local(sim);
+    const [{ sheet: saved }] = saveOf(sim).members;
+    assert.deepEqual([saved.items.throwing_knife, saved.locker.throwing_knife], [3, 1]);
+    assert.deepEqual(saved.belt, sheet.belt);
+    assert.equal(local(sim).sheet, sheet);
+    assert.equal(sheet.items.throwing_knife, 1);
+    const again = reloaded(sim);
+    const thrown = [];
+    again.game.events.on('liveDrop', (drop) => thrown.push(drop));
+    stepFor(again, 2);
+    assert.deepEqual([thrown, again.sponsors.drops], [[], []]);
+    assert.deepEqual([local(again).sheet.items.throwing_knife, local(again).sheet.locker.throwing_knife], [3, 1]);
+    assert.deepEqual(saveOf(again).members, saveOf(sim).members);
+  });
+}
+
+test('a live drop left on a finished floor is left there', () => {
+  const sim = withDropLeft();
+  finishFloor(sim);
+  assert.equal(sim.sponsors.drops.length, 1);
+  const [{ sheet }] = saveOf(sim).members;
+  assert.deepEqual([sheet.items.throwing_knife, sheet.locker.throwing_knife], [1, undefined]);
 });
 
 test('what was done is counted on', () => {
