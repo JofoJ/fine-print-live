@@ -128,6 +128,25 @@ test('two pages stay in one state through a minute of Floor 1, a cleared room an
 
 const walk = (moveX, moveZ) => (sim, seat) => () => Object.assign(sim.game.contestants[seat].intent, { moveX, moveZ });
 
+test('two go down the stairs together, on the word of either, and stay in one state', () => {
+  const still = () => () => {};
+  const press = (sim, seat) => () => {
+    if (sim.game.gameState === 'results' && sim.game.tick % 30 === 0) sim.game.contestants[seat].intent.interactPressed = true;
+  };
+  const two = twoPages({ map: undefined, floor: 1, readers: [still, press] });
+  for (const { sim } of two.pages) {
+    sim.onBeforeStep(() => {
+      if (sim.game.tick === 60) sim.rooms.byId(sim.floor.dungeon.exitRoomId).state = 'cleared';
+      if (sim.game.tick !== 90) return;
+      const { x, z } = sim.floor.interactables.stairs;
+      sim.game.contestants.forEach(({ body }, i) => body.setPosition(x + i * 0.6 - 0.3, z, 0));
+    });
+  }
+  two.run(8);
+  assertOneGame(two);
+  assert.deepEqual(two.pages.map(({ sim }) => [sim.game.floorNumber, sim.game.gameState]), [[2, 'playing'], [2, 'playing']]);
+});
+
 test('the delay follows the network, up and down, and is no more than it needs', () => {
   const near = twoPages({ readers: [walk(1, 0), walk(0, 1)], delay: 0.005, jitter: 0.002, fixture: true });
   near.run(12);
