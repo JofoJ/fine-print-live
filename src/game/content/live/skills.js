@@ -175,6 +175,7 @@ export const LIVE_SKILLS = {
     cooldown: 6,
     times: [0.3, 0, 0.2],
     shape: { kind: 'circle', radius: 1.4, range: 7, delay: 0.5, lobbed: true },
+    rooted: true,
   },
   fire_drill: {
     cost: 16,
@@ -188,6 +189,7 @@ export const LIVE_SKILLS = {
     cooldown: 8,
     times: [0.25, 0.1, 0.25],
     shape: { kind: 'circle', radius: 3, range: 0 },
+    rooted: true,
   },
   loophole: {
     cost: 13,

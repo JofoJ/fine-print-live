@@ -42,15 +42,12 @@ const TABLE = {
   'sudden_floor': ['stamina', 10, 9, 0.25, 0, 0.2, false],
   'two_for_one': ['stamina', 10, 5, 0.1, 0.3, 0.15, false],
   'before_you_blink': ['stamina', 16, 9, 0.08, 0.25, 0.15, false],
-  'expired_yogurt': ['mp', 9, 6, 0.3, 0, 0.2, false],
+  'expired_yogurt': ['mp', 9, 6, 0.3, 0, 0.2, true],
   'fire_drill': ['mp', 16, 12, 0.4, 0.1, 0.3, true],
-  'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, false],
+  'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, true],
   'loophole': ['mp', 13, 8, 0.3, 0, 0.2, true],
   'damp_smite': ['stamina', 10, 6, 0.2, 0.1, 0.25, false],
 };
-
-/** Spells that do not root: the plan gives neither of them `rooted`. */
-const SPELLS_ON_THE_MOVE = ['expired_yogurt', 'charm_offensive'];
 
 /** The open room with these skills in the slots. `cast` turns the caster toward a point and presses one. */
 function setup(...ids) {
@@ -128,7 +125,7 @@ test('there are twenty-seven skills, each named to fit and paid for one way', ()
     assert.ok(pays === 'stamina' || pays === 'mp', `${id} pays ${pays}`);
     assert.ok(cost > 0, `${id} is free`);
     assert.deepEqual([pays, cost, cooldown, windup, active, recovery, rooted], TABLE[id], id);
-    if (pays === 'mp' && windup >= 0.25 && !SPELLS_ON_THE_MOVE.includes(id)) assert.equal(rooted, true, `${id} is a spell cast on the move`);
+    if (pays === 'mp' && windup >= 0.25) assert.equal(rooted, true, `${id} is a spell cast on the move`);
     const has = (kind) => effects.some((effect) => effect.kind === kind);
     if (has('knockback')) assert.ok(has('damage'), `${id} pushes without a hit to carry it`);
     if (effects.some(({ behind }) => behind !== undefined)) assert.equal(shape.kind, 'arc', `${id} hits from behind`);
