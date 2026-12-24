@@ -14,6 +14,7 @@ import { AudienceSystem, createAudience } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { cancelCast, clearCasting } from './castState.js';
 import { inLiveRoom, updateCasting } from './casting.js';
+import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
 import { CLASSES, GEAR, hasId, liveRecord } from './content/index.js';
@@ -27,6 +28,7 @@ import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
+import { useStation } from './safeRooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
 import { standInFor } from './standIns.js';
@@ -233,7 +235,7 @@ export function createSim({
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
   const lootSeed = deriveSeed(game.runSeed, 'loot');
-  const pickups = new PickupSystem({ events, game, seed: pickupSeed });
+  const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   const loot = new LootSystem({ events, pickups, seed: lootSeed });
   installBeatTracker(game);
   const audience = new AudienceSystem({ game, rooms, events });
@@ -398,7 +400,6 @@ export function createSim({
   function restartFloor() {
     disposeFloor();
     game.slain = 0;
-    game.gold = 0;
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();
@@ -408,6 +409,7 @@ export function createSim({
       clearCasting(contestant);
       contestant.audience = createAudience();
       body.potions = 0;
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0 });
       combat.clearStatuses(body);
       body.setTorchTier(0);
     }
@@ -441,6 +443,9 @@ export function createSim({
     changeSheet(ctx, contestant, sheet);
     const level = contestant.derived.skillLevels[skillId];
     if (level > before) events.emit('skillLevelUp', { id, skillId, level });
+  });
+  events.on('stationUsed', ({ id, station }) => {
+    useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
   });
   events.on('keyDropped', ({ x, z }) => {
     if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);
@@ -482,6 +487,8 @@ export function createSim({
   game.addSystem(() => {
     if (game.gameState !== 'playing') return;
     rooms.updateCrossings(game.contestants);
+    // Once the rooms know who has walked in: what is asked for on that step is asked for in a live room.
+    for (const contestant of game.contestants) runCommand(ctx, contestant);
   });
 
   game.addSystem((dt) => {
@@ -558,7 +565,7 @@ export function createSim({
         for (const { intent } of game.contestants) clearIntent(intent);
         game.nextFloor = map === 'office' && FLOORS[game.floorNumber + 1] ? game.floorNumber + 1 : null;
         events.emit('floorCleared', {
-          floor: game.floorNumber, nextFloor: game.nextFloor, floorSeed: game.floorSeed, gold: game.gold, slain: game.slain,
+          floor: game.floorNumber, nextFloor: game.nextFloor, floorSeed: game.floorSeed, slain: game.slain,
         });
       }
     } else {
