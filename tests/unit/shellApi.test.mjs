@@ -133,6 +133,76 @@ test('logout forgets the token at once, and its late answer does not undo a new 
   assert.equal(storage.map.get(TOKEN_KEY), 'new');
 });
 
+test('two tabs on two accounts: signing out in one leaves the other tab\'s sign-in', async () => {
+  const { fetch, calls } = fakeFetch(
+    [200, { token: 'first', username: 'Jo' }],
+    [200, { token: 'second', username: 'Al' }],
+    [200, { ok: true }],
+    [200, { username: 'Al', contestants: [] }],
+  );
+  const storage = fakeStorage();
+  const [one, two] = [createApi({ fetch, storage }), createApi({ fetch, storage })];
+  await one.login('Jo', 'pw');
+  await two.login('Al', 'pw');
+  await one.logout();
+  assert.equal(calls[2].init.headers.authorization, 'Bearer first');
+  assert.equal(one.hasToken(), false);
+  assert.equal(two.hasToken(), true);
+  assert.equal(storage.map.get(TOKEN_KEY), 'second');
+  assert.equal((await two.listContestants()).ok, true);
+});
+
+test('a late bad token answer drops only the token it was sent with', async () => {
+  const body = { error: 'bad_token', message: 'Sign in again.' };
+  let answerList;
+  const storage = fakeStorage({ [TOKEN_KEY]: 'old' });
+  const fetch = (url) => (url === '/api/contestants'
+    ? new Promise((resolve) => { answerList = () => resolve(new Response(JSON.stringify(body), { status: 401 })); })
+    : Promise.resolve(new Response('{"token":"new","username":"Jo"}')));
+  const api = createApi({ fetch, storage });
+
+  const listing = api.listContestants();
+  await api.login('Jo', 'pw');
+  answerList();
+  assert.deepEqual(await listing, { ok: false, ...body });
+  assert.equal(api.hasToken(), true);
+  assert.equal(storage.map.get(TOKEN_KEY), 'new');
+});
+
+test('a bad token is forgotten whichever call finds it out', async () => {
+  const body = { error: 'bad_token', message: 'Sign in again.' };
+  const { api, storage } = signedInApi([401, body]);
+  assert.deepEqual(await api.createContestant({}), { ok: false, ...body });
+  assert.equal(api.hasToken(), false);
+  assert.equal(storage.map.has(TOKEN_KEY), false);
+});
+
+test('a request that is never answered ends after 15 seconds, as offline', async (t) => {
+  const waits = [];
+  const alarms = [];
+  t.mock.method(AbortSignal, 'timeout', (ms) => {
+    waits.push(ms);
+    const alarm = new AbortController();
+    alarms.push(alarm);
+    return alarm.signal;
+  });
+  const until = (signal) => new Promise((resolve, reject) => {
+    signal.addEventListener('abort', () => reject(signal.reason));
+  });
+  const silent = (url, { signal }) => until(signal);
+  // The status can arrive and the rest of the answer not.
+  const stalled = async (url, { signal }) => ({ ok: true, json: () => until(signal) });
+  for (const fetch of [silent, stalled]) {
+    const storage = fakeStorage({ [TOKEN_KEY]: 'abc' });
+    const listing = createApi({ fetch, storage }).listContestants();
+    await new Promise(setImmediate);
+    alarms.at(-1)?.abort(new DOMException('too slow', 'TimeoutError'));
+    assert.deepEqual(await listing, OFFLINE);
+    assert.equal(storage.map.get(TOKEN_KEY), 'abc');
+  }
+  assert.deepEqual(waits, [15_000, 15_000]);
+});
+
 test('a server that does not answer as the API is offline, and the token is kept', async () => {
   const answers = [
     new TypeError('fetch failed'),

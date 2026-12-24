@@ -47,6 +47,7 @@ function partRow({ key, label, kind, names, colors }, onChoose) {
 
 /**
  * `onCreate({ name, race, look })` gives a promise of the message to show, or null.
+ * `onBack` gives a promise that settles once another screen is up.
  * `preview` draws the model, and is null where it cannot be drawn.
  */
 export function newContestantScreen({ preview, onCreate, onBack }) {
@@ -82,7 +83,7 @@ export function newContestantScreen({ preview, onCreate, onBack }) {
   });
   const note = el('p', { className: 'message', role: 'alert', data: { ui: 'message' } });
   const back = button('back', 'Back');
-  back.addEventListener('click', onBack);
+  back.addEventListener('click', () => whileBusy(section, onBack));
 
   const title = heading('NEW CONTESTANT');
   const form = el('form', { noValidate: true },

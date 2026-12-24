@@ -3,6 +3,8 @@
 
 export const TOKEN_KEY = 'fine-print-live.token';
 
+const TIMEOUT_MS = 15_000;
+
 function offline() {
   return { ok: false, error: 'offline', message: 'The server cannot be reached.' };
 }
@@ -25,27 +27,35 @@ export function createApi({ fetch, storage, base = '/api' }) {
     attempt(() => storage.setItem(TOKEN_KEY, fresh));
   }
 
-  function forget() {
-    token = null;
-    attempt(() => storage.removeItem(TOKEN_KEY));
+  /** Drops one sign-in and no other: this page may have a newer one by now, and another tab may have stored its own. */
+  function forget(old) {
+    if (token === old) token = null;
+    attempt(() => {
+      if (storage.getItem(TOKEN_KEY) === old) storage.removeItem(TOKEN_KEY);
+    });
   }
 
   /** The value is the whole answer; each call checks it has what it should. */
   async function send(method, path, body) {
+    const sentWith = token;
     const headers = {};
     if (body !== undefined) headers['content-type'] = 'application/json';
-    if (token) headers.authorization = `Bearer ${token}`;
+    if (sentWith) headers.authorization = `Bearer ${sentWith}`;
     let response;
     let answer;
     try {
-      response = await fetch(base + path, { method, headers, body: JSON.stringify(body) });
+      response = await fetch(base + path, {
+        method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
       answer = await response.json();
     } catch {
       return offline();
     }
     if (response.ok) return answer ? { ok: true, value: answer } : offline();
     const { error, message } = answer ?? {};
-    return error && message ? { ok: false, error, message } : offline();
+    if (!error || !message) return offline();
+    if (error === 'bad_token') forget(sentWith);
+    return { ok: false, error, message };
   }
 
   async function signIn(path, username, password) {
@@ -66,16 +76,13 @@ export function createApi({ fetch, storage, base = '/api' }) {
     async logout() {
       // Forgotten at once, or a late answer would drop the sign-in that came after it.
       const sent = send('POST', '/logout');
-      forget();
+      forget(token);
       await sent;
     },
 
     async listContestants() {
       const result = await send('GET', '/contestants');
-      if (!result.ok) {
-        if (result.error === 'bad_token') forget();
-        return result;
-      }
+      if (!result.ok) return result;
       const { username, contestants } = result.value;
       return username && Array.isArray(contestants) ? { ok: true, value: { username, contestants } } : offline();
     },

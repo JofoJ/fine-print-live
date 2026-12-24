@@ -149,9 +149,10 @@ export async function startStaticServer() {
   return { origin, url: `${origin}/${path.basename(BUILT_FILE)}`, close };
 }
 
-/** The real server on a free port, with a database that lives as long as it does. */
+/** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
 export async function startGameServer() {
-  return listen(createServer(createApp({ db: openDb(), pagePath: BUILT_FILE })));
+  const db = openDb();
+  return { db, ...await listen(createServer(createApp({ db, pagePath: BUILT_FILE }))) };
 }
 
 async function listen(server) {
