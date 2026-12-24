@@ -19,8 +19,7 @@ export const LIVE_GEAR = {
   preheated_gauntlets: {
     id: 'preheated_gauntlets',
     name: 'Gauntlets, Preheated',
-    // The last full stop is escaped, or purity.test.mjs takes the word before it for the browser global.
-    text: 'Preheated for your comfort. Comfort is defined in a separate document\u002E',
+    text: 'Preheated for your comfort. Comfort is defined in a separate agreement.',
     kind: 'weapon',
     rarity: 'uncommon',
     floor: 1,

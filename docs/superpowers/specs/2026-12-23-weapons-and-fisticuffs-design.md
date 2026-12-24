@@ -144,7 +144,7 @@ copied data, never in it.
 | Gauntlets, Preheated (`preheated_gauntlets`) | fists | fire | Brawn | 1.25 | Brawn 1 | uncommon, 90 |
 
 - Knuckles: "Assayed at sixty percent brass. The rest declined to be identified."
-- Gauntlets: "Preheated for your comfort. Comfort is defined in a separate document."
+- Gauntlets: "Preheated for your comfort. Comfort is defined in a separate agreement."
 
 Fist weapons multiply damage and do not add Fisticuffs levels, so they are
 still worth wearing at level 10.

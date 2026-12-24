@@ -123,7 +123,7 @@ test("Live's own weapons", () => {
     },
     preheated_gauntlets: {
       name: 'Gauntlets, Preheated',
-      text: 'Preheated for your comfort. Comfort is defined in a separate document.',
+      text: 'Preheated for your comfort. Comfort is defined in a separate agreement.',
       rarity: 'uncommon', floor: 1, price: 90, stats: { brawn: 1 }, live: true,
     },
   };
