@@ -131,8 +131,10 @@ export class Lockstep {
   /** With nobody looking, keep level with the other so that it need not wait. Gives how many ticks ran. */
   keepUp() {
     this.#measure();
+    // Where the other should be by now: what it last said, and half the way there and back since.
+    const now = this.theirAt + (this.lead + this.theirLead) / 2;
     let ran = 0;
-    while (ran < LOCKSTEP.catchUp && this.tick < this.theirAt && this.#step()) ran += 1;
+    while (ran < LOCKSTEP.catchUp && this.tick < now && this.#step()) ran += 1;
     this.#flush();
     return ran;
   }

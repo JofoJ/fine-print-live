@@ -1,9 +1,11 @@
 // The page's entry: the screens first, then the floor. A guest goes straight to the floor.
 
+import { forTwo } from './net/firstOfAll.js';
 import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
+import { runFriendScreens } from './shell/friendScreens.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runScreens } from './shell/screens.js';
 
@@ -32,6 +34,12 @@ function asGuest() {
 async function choose() {
   if (guest) return asGuest();
   root.hidden = false;
+  if (forTwo) {
+    const { seed, ...two } = await runFriendScreens({
+      root, code: params.get('join'), seed: params.get('seed'), location: window.location,
+    });
+    return { seed, two };
+  }
   return runScreens({
     root,
     api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),

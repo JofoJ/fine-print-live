@@ -26,12 +26,14 @@ import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
+import { PartnerView } from './render/partnerView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createDuo } from './shell/duo.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -72,14 +74,14 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-// The bot is opt-in: without ?ai=1 the player has control from the first tick.
-let aiEnabled = params.get('ai') === '1';
+// The bot is opt-in: without ?ai=1 the player has control from the first tick. It plays in no game for two.
+let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
   seed: initialSeed(),
   ...whichFloor(),
   fixture: fixtureMode,
   ai: aiEnabled,
-  contestant: boot.contestant,
+  ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
   monsters: boot.monsters,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
@@ -102,6 +104,7 @@ const lighting = new LightingRig({
 const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().sheet.race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
+const partnerView = new PartnerView({ game, materials, scene: pipeline.scene });
 
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
 const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden });
@@ -178,7 +181,8 @@ const input = new InputController({
   ),
 });
 let bootCommand = loadoutCommand(); // goes out with the first step
-sim.onBeforeStep((dt) => {
+/** Write what the player is doing now to the local contestant's Intent. */
+function readControls(dt) {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
@@ -189,10 +193,13 @@ sim.onBeforeStep((dt) => {
   if (heroDemo.override) clearIntent(intent);
   if (bootCommand) intent.command = bootCommand;
   bootCommand = null;
-});
+}
+// In a game for two the Intent goes through the lockstep, which reads it a little ahead of its tick.
+const duo = boot.two && createDuo({ sim, table: boot.two.table, seat: boot.two.seat, readLocal: readControls });
+if (!duo) sim.onBeforeStep(readControls);
 /** The labels over the combatants, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return combatLabels(combat).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  return partnerView.addNames(combatLabels(combat)).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
     const point = projectPoint(x, y, z);
     return { x: point.x, y: 1 - point.y, lines };
   });
@@ -370,6 +377,7 @@ game.events.on('contestantDied', () => {
 game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
+  partnerView.update(FIXED_STEP, time);
   if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
 });
@@ -530,6 +538,7 @@ game.setTelemetryProvider(() => ({
   loot: loot.getInfo(),
   ai: ai.getInfo(),
   input: input.getInfo(),
+  duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   audio: audio.getInfo(),
   perf: {
@@ -884,7 +893,8 @@ function frame(now) {
     }
   }
 
-  accumulator.advance(deltaSeconds, () => game.step());
+  if (duo) duo.advance(deltaSeconds);
+  else accumulator.advance(deltaSeconds, () => game.step());
   showSeenRooms();
   interactableView.sync();
   combatView.sync();
@@ -930,6 +940,7 @@ function frame(now) {
   lighting.update(seconds, dt);
   pipeline.render(seconds);
   hud.render();
+  partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }
 

@@ -3,5 +3,10 @@
 /**
  * `seed` is null for a guest, who has no seed field, and '' for a field left blank.
  * `monsters` is how many the practice room's address asks to stand in it.
+ * `two` is a game with a friend: { contestants, seat, table }, or null.
+ * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
-export const boot = { seed: null, contestant: null, monsters: 0 };
+export const boot = {
+  seed: null, contestant: null, monsters: 0, two: null,
+  friends: /^https?:/.test(globalThis.location?.protocol),
+};
