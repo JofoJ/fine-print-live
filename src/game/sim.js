@@ -26,6 +26,7 @@ import { updateDowned } from './downed.js';
 import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
+import { holdPresses } from './heldPress.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
@@ -577,6 +578,7 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
+    for (const contestant of game.contestants) holdPresses(contestant, dt);
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
   });
