@@ -22,10 +22,9 @@ function fight(kind, level, { grit = 0.7, most = 180 } = {}) {
   const { sheet, body } = contestant;
   const more = Math.floor(sheet.unspent * grit);
   changeSheet(body.ctx, contestant, {
-    ...sheet, unspent: 0, stats: { ...sheet.stats, grit: sheet.stats.grit + more, brawn: sheet.stats.brawn + sheet.unspent - more },
+    ...sheet, unspent: 0, items: { healing_potion: 3 }, belt: { restorative: 'healing_potion', gadget: null }, stats: { ...sheet.stats, grit: sheet.stats.grit + more, brawn: sheet.stats.brawn + sheet.unspent - more },
   });
   body.hp = body.maxHp;
-  body.potions = 3;
   body.setPosition(0, 6, Math.PI);
   const boss = sim.combat.byId(sim.floor.enemies.spawnEnemy(kind, { x: 0, z: 0 }).id);
   let seconds = 0;

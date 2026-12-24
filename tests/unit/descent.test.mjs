@@ -54,7 +54,6 @@ test('the stairs show the card, and Interact there goes down with everything car
   finishFloor(sim);
   assert.equal(sim.game.state().nextFloor, 2);
   changeSheet(me.body.ctx, me, { ...me.sheet, gold: 41, subscribers: 120 });
-  me.body.potions = 2;
   me.body.hp = 3;
   me.body.mp = 0;
   me.body.statuses.slowed = { time: 5 };
@@ -71,7 +70,7 @@ test('the stairs show the card, and Interact there goes down with everything car
   assert.equal(sim.floor.dungeon.theme.id, 'lido_deck');
   assert.equal(sim.rooms.roomAt(me.body).id, sim.floor.dungeon.startRoomId);
   assert.equal(me.sheet, sheet);
-  assert.deepEqual([me.sheet.gold, me.body.potions, me.sheet.subscribers, sim.game.slain], [41, 2, 120, slain]);
+  assert.deepEqual([me.sheet.gold, me.sheet.subscribers, sim.game.slain], [41, 120, slain]);
   assert.deepEqual([me.body.hp, me.body.mp, me.body.stamina], [me.body.maxHp, me.body.maxMp, me.body.maxStamina]);
   assert.deepEqual([me.body.statuses, me.cooldowns, sim.game.hasKey], [{}, {}, false]);
   assert.deepEqual(events, [['floorCleared', 1], ['floorChanged', 2]]);

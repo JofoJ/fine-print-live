@@ -54,10 +54,7 @@ What the free plan costs a player:
 
 Render sends WebSockets to the service with nothing more to set up. [`vercel.json`](vercel.json) can serve the page from Vercel instead and forwards `/api` to `https://fine-print-live-server.onrender.com`, but Vercel does not forward WebSockets, so playing with a friend works only from the server's own address.
 
-Settle two things before deploying:
-
-1. **The wrong-password limit can be got round.** After 5 failed sign-ins in a minute from one address, the server refuses more from that address. It takes the address from the first entry of the `x-forwarded-for` header, which a client can write itself. Check what Render and Vercel put there, on a request through Vercel and on one sent straight to Render.
-2. **New accounts have no limit.** Anyone who can reach the server can make any number of them.
+The address a sign-in comes from is read from a header that a client can write itself, so the limit of 5 wrong passwords a minute for one address can be got round. Two limits do not depend on it: 20 wrong passwords a minute for one username, and 30 new accounts a minute for the whole server.
 
 ## Playing with a friend
 
