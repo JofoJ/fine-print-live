@@ -32,11 +32,13 @@ import { SKILLS } from './skills.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
-const LOCAL_ID = 'c1';
+/** The id of the contestant at each place in the list, from 0. */
+const idAt = (index) => `c${index + 1}`;
 /** The highest level a contestant may be given. */
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
+const START_APART = 1.2;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
@@ -191,9 +193,12 @@ function sandboxSheet(sheet) {
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
  * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
  * level and gear knows every live skill; any other contestant knows what it has earned.
+ * For more than one, give `contestants`, a list of the same, and `local`, the place in it
+ * of the one this screen plays. The place changes no rule.
  */
 export function createSim({
   seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  contestants = [contestant], local = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
@@ -210,14 +215,16 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  const { bare, ...picked } = pickedContestant(contestant);
-  if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
-  game.addContestant(createContestant({
-    id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
-    ...picked,
-  }));
-  game.localId = LOCAL_ID;
+  contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
+    const id = idAt(index);
+    if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
+    game.addContestant(createContestant({
+      id,
+      body: new ContestantBody({ id, collision, ctx, events }),
+      ...picked,
+    }));
+  });
+  game.localId = idAt(local);
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
   const lootSeed = deriveSeed(game.runSeed, 'loot');
@@ -251,15 +258,22 @@ export function createSim({
     floor = null;
   }
 
+  /** Where each stands when there are several: side by side, or on the spot itself where there is no room. */
+  function besideStart(index, { x, z }) {
+    const spot = { x: x + (index - (game.contestants.length - 1) / 2) * START_APART, z };
+    return collision.isFree(spot.x, spot.z, game.contestants[index].body.radius) ? spot : { x, z };
+  }
+
   function placeContestants({ x, z }, facing) {
-    for (const contestant of game.contestants) {
+    for (const [index, contestant] of game.contestants.entries()) {
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
       body.slowed = 0;
       body.refreshBars({ fill: true });
       clearIntent(intent);
-      body.setPosition(x, z, facing);
+      const beside = game.contestants.length > 1 ? besideStart(index, { x, z }) : { x, z };
+      body.setPosition(beside.x, beside.z, facing);
     }
   }
 
