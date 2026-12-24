@@ -39,7 +39,7 @@ test('a death wakes you in the start room, with what you had but the gold you ca
   stepFor(sim, 4.1);
 
   assert.deepEqual([sim.game.gameState, sim.game.deathCard], ['playing', null]);
-  assert.deepEqual(seen, [['contestantsWoke', { roomId: sim.floor.dungeon.startRoomId }]]);
+  assert.deepEqual(seen, [['contestantsWoke', { rooms: { c1: sim.floor.dungeon.startRoomId } }]]);
   const { start } = sim.floor.layout;
   assert.ok(Math.hypot(me.body.x - start.x, me.body.z - start.z) < 0.01);
   assert.deepEqual([me.body.hp, me.body.mp, me.body.stamina], [me.body.maxHp, me.body.maxMp, me.body.maxStamina]);
@@ -60,6 +60,86 @@ test('a death wakes you in the start room, with what you had but the gold you ca
     assert.deepEqual([Boolean(door.collider), door.barred, sim.rooms.curtains.has(door.id)], [true, false, false]);
   }
   clearRoom(sim, second); // It can be fought and won after all.
+});
+
+const cotOf = (sim, roomId) => sim.floor.layout.plans.get(roomId).stations.find(({ kind }) => kind === 'cot');
+/** Stand a contestant where one wakes by the cot of this room, and press Interact. */
+function restIn(sim, roomId, { body, intent } = local(sim)) {
+  const { wake } = cotOf(sim, roomId);
+  body.setPosition(wake.x, wake.z);
+  intent.interactPressed = true;
+  sim.game.step();
+}
+/** Everyone goes down, and the card runs out. */
+function dieAndWake(sim) {
+  for (const contestant of sim.game.contestants) kill(sim, contestant);
+  assert.equal(sim.game.gameState, 'deathCard');
+  stepFor(sim, 4.1);
+  assert.equal(sim.game.gameState, 'playing');
+}
+const metresFrom = ({ body }, { wake }) => Math.hypot(body.x - wake.x, body.z - wake.z);
+
+for (const options of [{ map: 'generated' }, { floor: 1 }, { floor: 2 }, { floor: 3 }]) {
+  test(`you wake by the last cot you used, on ${options.floor ? `Floor ${options.floor}` : 'a generated floor'}`, () => {
+    const sim = floorSim(options);
+    sim.floor.traps.enabled = false;
+    const me = local(sim);
+    const { startRoomId, safeRoomId } = sim.floor.dungeon;
+    const woke = [];
+    sim.game.events.on('contestantsWoke', ({ rooms }) => woke.push(rooms.c1));
+    for (const roomId of [safeRoomId, startRoomId]) {
+      restIn(sim, roomId);
+      for (let deaths = 0; deaths < 2; deaths += 1) { // It is still that cot the second time.
+        enterRoom(sim, fights(sim)[0]);
+        dieAndWake(sim);
+        assert.ok(metresFrom(me, cotOf(sim, roomId)) < 0.01);
+        assert.equal(sim.rooms.roomAt(me.body).id, roomId);
+      }
+    }
+    assert.deepEqual(woke, [safeRoomId, safeRoomId, startRoomId, startRoomId]);
+  });
+}
+
+test('a safe room whose cot you did not use is not where you wake', () => {
+  const sim = deathSim();
+  const me = local(sim);
+  const { startRoomId, safeRoomId } = sim.floor.dungeon;
+  const { wake } = cotOf(sim, safeRoomId);
+  me.body.setPosition(wake.x, wake.z);
+  stepFor(sim, 0.2);
+  dieAndWake(sim);
+  assert.ok(metresFrom(me, cotOf(sim, startRoomId)) < 0.01);
+});
+
+test('each contestant wakes by the cot they used themselves', () => {
+  const sim = deathSim();
+  const me = local(sim);
+  const other = joinAt(sim, 'c2', me.body.x, me.body.z);
+  const { startRoomId, safeRoomId } = sim.floor.dungeon;
+  const wokeIn = () => sim.game.contestants.map(({ body }) => sim.rooms.roomAt(body)?.id);
+  restIn(sim, safeRoomId, other);
+  dieAndWake(sim);
+  assert.deepEqual(wokeIn(), [startRoomId, safeRoomId]);
+  restIn(sim, safeRoomId, me);
+  dieAndWake(sim);
+  assert.deepEqual(wokeIn(), [safeRoomId, safeRoomId]);
+  assert.ok(Math.hypot(me.body.x - other.body.x, me.body.z - other.body.z) > 1, 'side by side');
+});
+
+test('a cot used on one floor, or in one run, is not where you wake in the next', () => {
+  const sim = floorSim({ floor: 1 });
+  const me = local(sim);
+  const wakesAtTheStart = () => {
+    sim.floor.traps.enabled = false;
+    dieAndWake(sim);
+    assert.ok(metresFrom(me, cotOf(sim, sim.floor.dungeon.startRoomId)) < 0.01);
+  };
+  restIn(sim, sim.floor.dungeon.safeRoomId);
+  sim.goToFloor(2);
+  wakesAtTheStart();
+  restIn(sim, sim.floor.dungeon.safeRoomId);
+  sim.restartFloor();
+  wakesAtTheStart();
 });
 
 test('dying loses the pay of the room, so that two tries pay as one', () => {

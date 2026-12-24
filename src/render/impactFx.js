@@ -10,7 +10,7 @@ import { shotColor, skillColor, typeColor } from './fieldView.js';
 import { SHAPES, SpriteBatch } from './spriteBatch.js';
 
 const SPRITES = 640;
-const MARKS = 48;
+const MARKS = 96;
 /** The most bursts drawn in one tick. A skill that hits a whole room at once needs no more to be seen. */
 const BURSTS_A_TICK = 8;
 /** Square metres of floor for each sprite a second that a zone gives off, and the most of them a second. */
@@ -123,7 +123,7 @@ export class ImpactFx {
     // The end of a boss goes on: three rings, one after another, and more of it in the air.
     const color = '#ffd68a';
     for (const [i, wide] of [2.4, 3.8, 5.4].entries()) {
-      this.air.add({ x, y: 0.09, z, shape: SHAPES.floorRing, ...lit(color, 1.4), size: wide * 0.25, grow: 4, life: 0.55, age: -0.16 * i, opacity: 0.9, hold: 0.2 });
+      this.floor.add({ x, y: 0.09, z, shape: SHAPES.floorRing, ...lit(color, 1.4), size: wide * 0.25, grow: 4, life: 0.55, age: -0.16 * i, opacity: 0.9, hold: 0.2 });
     }
     this.recipes.streaks(x, 1.1, z, color, 26, { speed: 8, size: 0.11, up: 6, life: 0.6 });
     this.recipes.puffs(x, 0.3, z, 12, { size: 0.55, speed: 3.6, rise: 1.2, life: 0.8 });
@@ -153,8 +153,10 @@ export class ImpactFx {
     for (const shot of projectiles) {
       const { family, color } = this.shots.get(shot.id) ?? lookOfShot(shot);
       if (shot.wall > 0) { // As wide as a wall, it sheds along the whole of it.
-        const off = this.rng.float(-0.5, 0.5) * shot.wall;
-        this.recipes.trail(family, { x: shot.x + shot.dirZ * off, z: shot.z - shot.dirX * off, y: this.rng.float(0.2, 1.4), dirX: shot.dirX, dirZ: shot.dirZ, color }, this.ticks);
+        for (let i = 0; i < 2; i += 1) {
+          const off = this.rng.float(-0.5, 0.5) * shot.wall;
+          this.recipes.crest(family, { x: shot.x + shot.dirZ * off, z: shot.z - shot.dirX * off, dirX: shot.dirX, dirZ: shot.dirZ, color });
+        }
       } else this.recipes.trail(family, { x: shot.x, z: shot.z, dirX: shot.dirX, dirZ: shot.dirZ, color }, this.ticks);
     }
     if (this.shots.size > projectiles.length) {

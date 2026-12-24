@@ -128,7 +128,7 @@ From Floor 2 on, gear leans toward the class (`gearFit.js`). A piece suits a cla
 
 **Pay** (`roomPay.js`, `loot.js`). A kill in a live room adds its worth to `room.pay`. The clear pays it: the XP to every contestant, gold, items and the key onto the floor where they were earned. A death loses it. Crates of sealed rooms are sealed until the clear. A crate's gold and items fall on the floor, for whoever picks them up; its gear goes to every contestant. The audience is built before `LootSystem` so that it judges a clear by the Health of the fight, before a level can fill the bars.
 
-**Death** is `wake()` in `sim.js`, once the card has run and everyone is down. Live rooms are as if never opened (`rooms.reset`), cleared ones stay cleared, and one that was opened but not entered stays open. Everyone stands up in the floor's first safe room without the gold they carried and without unopened Parcels. All else on the sheet stays. A test that wants a new floor calls `sim.restartFloor()`, or `testRestartFloor` in the browser: dying no longer gives one.
+**Death** is `wake()` in `sim.js`, once the card has run and everyone is down. Live rooms are as if never opened (`rooms.reset`), cleared ones stay cleared, and one that was opened but not entered stays open. Each contestant stands up by the last cot they used on this floor (`contestant.cotRoomId`, set in `useStation`, null again on every floor load), or by the starting safe room's if they have used none, without the gold they carried and without unopened Parcels. All else on the sheet stays. A test that wants a new floor calls `sim.restartFloor()`, or `testRestartFloor` in the browser: dying no longer gives one.
 
 `containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
 
@@ -244,6 +244,9 @@ A damage status takes a share of its target's maximum Health (half of it from a 
 - **A swing that lands gives back MP**, `ATTACK_MP_PER_SECOND` in `swings.js` times how long the swing takes, once a swing.
 - `botSkills.js` picks the bot's skill from the same records. A new skill needs nothing there.
 - Pictures and sound: `render/skillFx.js`, `render/contestantKit.js` (weapon and garb) and `audio/skillSounds.js`, all by shape, weapon kind and class colour. A refused press is `skillFailed { id, skillId, slot, reason }`; a ranged swing is `swingShot`.
+- What a blow, a shot, a zone or a death throws off is `render/impactFx.js`, which listens and reads the fields. `render/fxFamilies.js` has how each kind looks (fire, shock, toxic and the rest, by damage type or by skill), and `render/spriteBatch.js` draws every piece in one call. A new skill needs nothing there. `sweepMaterial.js` is a swing's wake and `rimMaterial.js` a Shield, which is bright only at its edge so whoever is inside can be seen.
+- **Red on the floor is a monster's.** Every color of the contestants' side goes through `ours` in `render/sides.js`, which turns what is near the warning red to amber or pink, and what they leave on the floor is drawn under the warnings and the aim mark. `sides.test.mjs` checks each skill, class and damage type; a color written into a view by hand is not checked.
+- Words and numbers over a fight are placed by `render/hud/textRoom.js`, so that none lies on another: statuses first, then the numbers, newest first.
 
 ## The pack, the belt and the safe room
 
@@ -283,7 +286,7 @@ A damage status takes a share of its target's maximum Health (half of it from a 
 All of it is made in code. `src/audio` listens to events, reads state, and has its own noise: it never touches a seeded generator.
 
 - **`audio.js`** plays sounds. `sounds.js` has them as data, a list of layers for each event, and `skillSounds.js` has the skills'. To give an event a sound, add it to `SOUNDS` and to a `#hear` list. A sound is throttled and counted once, however many layers it has. No sound starts with 18 voices going, and none of the `SMALL` ones with 9.
-- **`songs.js`** has the music as notes. Each floor has two pieces of two layers: `calm` and `live`, `boss` and `last`. The second of each is laid over the first: `live` while a room is live, `last` once a boss is at half Health. `scene.js` reads which is wanted off the state, once a frame.
+- **`songs.js`** has the music as notes. Each floor has two pieces: `calm`, `live` and `heat`, and `boss` and `last`. Each layer is laid over the ones before it: `live` while a room is live, `heat` while five monsters stand in it, `last` once a boss is at half Health. `scene.js` reads which is wanted off the state, once a frame.
 - **`synth.js`** draws a layer into an array with no Web Audio, so `music.test.mjs` hears what a player does. What rings past the end is added to the beginning, which is why a loop has no seam. `music.js` draws a few notes between frames and plays the result.
 - **How loud** is in `settings.js`, kept in `localStorage` as `fine-print-live.sound`. N mutes, and the pause card has two sliders.
 

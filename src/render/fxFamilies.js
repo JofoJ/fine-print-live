@@ -154,7 +154,7 @@ export class Recipes {
   }
 
   ring(x, z, radius, color, { life = 0.3, from = 0.3, opacity = 0.9, y = 0.08 } = {}) {
-    this.air.add({ x, y, z, shape: SHAPES.floorRing, ...lit(color, 1.3), glow: 0.9, size: radius * from, grow: 1 / from, life, opacity, hold: 0.2 });
+    this.floor.add({ x, y, z, shape: SHAPES.floorRing, ...lit(color, 1.3), glow: 0.9, size: radius * from, grow: 1 / from, life, opacity, hold: 0.2 });
   }
 
   /** What is left on the floor for a while: a burn, a crack, a stain. */
@@ -230,6 +230,17 @@ export class Recipes {
     else if (family === 'water') this.drops(back.x, y, back.z, 1, { speed: 0.7, up: 0.8 });
     else if (family === 'mind' || family === 'help') this.motes(back.x, y, back.z, 1, { color, spread: 0.14, rise: 0.3, life: 0.35 });
     else this.streaks(back.x, y, back.z, color, 1, { speed: 1.3, size: 0.04, up: 0.5, life: 0.2 });
+  }
+
+  /** One piece of the front of something as wide as a wall: it stands up, and topples the way it goes. */
+  crest(family, { x, z, dirX, dirZ, color }) {
+    const y = this.rng.float(0.15, 1.35);
+    if (family === 'fire') this.flames(x, y - 0.2, z, 1, { spread: 0.05, size: 0.34, rise: 1.6, life: 0.32, dirX, dirZ });
+    else if (family === 'shock') this.bolts(x, y, z, 1, { reach: 0.8, size: 0.18, life: 0.1, color });
+    else {
+      this.air.add({ x, y, z, shape: SHAPES.puff, ...lit(color, 1.1), glow: 0.35, opacity: 0.75, size: this.rng.float(0.2, 0.36), grow: 1.4, vx: dirX * 2.5, vz: dirZ * 2.5, vy: 0.8, gravity: 5, life: 0.3, hold: 0.4, turn: this.rng.float(0, TAU) });
+      if (family === 'water') this.drops(x, y, z, 1, { speed: 1.6, up: 2.4, dirX, dirZ });
+    }
   }
 
   /** A shot leaves the hand. */

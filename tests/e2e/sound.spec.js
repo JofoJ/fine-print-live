@@ -37,7 +37,7 @@ test('a crowded fight with everything turned up does not clip, and a blow is hea
       });
       audio.enable();
       audio.sync();
-      while (part && audio.getInfo().music.ready.length < 4) await new Promise((done) => { setTimeout(done, 20); });
+      while (part && audio.getInfo().music.ready.length < 5) await new Promise((done) => { setTimeout(done, 20); });
       for (const at of new Set(script.map(([second]) => second))) {
         ctx.suspend(at).then(() => {
           for (const [second, type, payload] of script) {
@@ -73,6 +73,7 @@ test('a crowded fight with everything turned up does not clip, and a blow is hea
     }).flat();
     return {
       fight: await render(5, fight, { part: 'last', sound: 1, music: 1 }),
+      crowd: await render(5, fight, { part: 'heat', sound: 1, music: 1 }),
       music: await render(5, [], { part: 'live' }),
       hit: await render(1, [[0.1, 'hit', { type: 'blunt' }]]),
       kill: await render(1, [[0.1, 'kill', { kind: 'intern' }]]),

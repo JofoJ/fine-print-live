@@ -7,8 +7,9 @@ import { moveOf } from '../game/content/live/monsters.js';
 import { sweepsOf, telegraphOf } from '../game/telegraph.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
+import { DANGER } from './sides.js';
 
-const HARM = '#ff4326';
+const HARM = DANGER;
 const HELP = '#54f0a0';
 const SAFE = '#fff2c0';
 const HEIGHT = 0.045;

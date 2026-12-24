@@ -11,7 +11,7 @@ A path through Fine Print: Live for a pitch of about ten minutes, then the keybo
    ```
 
    Open http://localhost:8787 in Chrome. Click once in the page, or there is no sound. The right build says **The Highlight Reel** on its first screen.
-2. Open https://fine-print-live-server.onrender.com a few minutes early. The free server sleeps after 15 quiet minutes and takes about a minute to wake.
+2. Open https://fine-print-live-server.onrender.com and check that it loads. The server does not sleep.
 3. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
 4. Close what else is running on the machine. The game wants the graphics card to itself.
 
