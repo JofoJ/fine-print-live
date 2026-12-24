@@ -20,6 +20,7 @@ import { FieldView } from './render/fieldView.js';
 import { MonsterView } from './render/monsterView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
+import { lookOf } from './render/floorLooks.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
@@ -286,7 +287,9 @@ function buildFixtureView({ layout }) {
 function buildDungeonView({ dungeon, layout }) {
   const built = buildDungeonWorld({ dungeon, layout, materials });
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
-  lighting.setAmbient({ tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale });
+  lighting.setAmbient({
+    tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale, ...lookOf(dungeon.theme).light,
+  });
   cameraFollow.setBounds(built.cameraBounds);
   return {
     worldGroup: built.group,
@@ -294,6 +297,7 @@ function buildDungeonView({ dungeon, layout }) {
     stations: built.stations,
     setRoomSeen: built.setRoomSeen,
     hiddenRooms: built.hiddenRooms,
+    animate: built.animate,
     dispose: built.dispose,
     roomScreenBounds: { ...dungeon.bounds, floorY: 0, wallTop: 2.72 },
     activeRoomIdsFor: (x, z) => activeRoomsAt(dungeon, x, z),
@@ -316,7 +320,9 @@ function showFloor() {
   pipeline.scene.add(floorView.worldGroup);
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
-  interactableView = new InteractableView({ system: floor.interactables, materials, scene: pipeline.scene, isHidden });
+  interactableView = new InteractableView({
+    system: floor.interactables, materials, scene: pipeline.scene, isHidden, look: floor.dungeon?.theme.look,
+  });
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
   stationView = new StationView(pipeline.scene);
@@ -891,6 +897,7 @@ function frame(now) {
   monsterView.sync(floor.enemies.enemies, seconds);
   telegraphView.sync(floor.enemies.enemies);
   speakerView.sync(game.local().body, seconds, dt);
+  floorView.animate?.(seconds);
   syncSpeech();
   trapView?.sync(seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);

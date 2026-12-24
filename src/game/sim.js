@@ -86,7 +86,9 @@ function buildNavGrid(collision, bounds, dungeon) {
   for (let iz = 0; iz < navGrid.rows; iz += 1) {
     for (let ix = 0; ix < navGrid.cols; ix += 1) {
       const center = navGrid.cellToWorld(ix, iz);
-      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
+      const open = floorAtWorld(dungeon, center.x, center.z)
+        && collision.isFree(center.x, center.z, navGrid.clearance, { as: 'monster' }); // Nobody walks over low furniture.
+      if (!open) navGrid.setBlocked(ix, iz, true);
     }
   }
   return navGrid;

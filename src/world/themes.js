@@ -30,7 +30,7 @@ export const LIDO_THEME = Object.freeze({
   id: 'lido_deck',
   name: 'The Lido Deck',
   look: 'lido',
-  ambientTint: 0xffc9a0,
+  ambientTint: 0xb07ae8,
   coldTint: 0x45e0ff,
 });
 

@@ -1,0 +1,118 @@
+// Doors, supply crates and the way down, as painted shapes, for the show's own floors.
+// A door runs along +x from its hinge and is 2 m high. A crate and its lid face +z, the
+// lid hinged at its back edge. Stairs stand round the origin.
+
+import * as THREE from 'three';
+import { ball, box, merged, paint, rod } from './paint.js';
+
+const STEEL = 0x9aa6ac;
+const STEEL_DARK = 0x59636b;
+const BRASS = 0xc99a3e;
+const WHITE = 0xece6d8;
+const DARK = 0x15161c;
+const THICK = 0.14;
+
+/** Two leaves that move as one, each drawn by `leaf(middle, width)`. */
+const leaves = (width, leaf) => [0.25, 0.75].flatMap((share) => leaf((width - 0.1) * share, (width - 0.1) / 2));
+/** The same part on both faces of a door. */
+const faces = (part) => [part(THICK / 2 + 0.012, 1), part(-THICK / 2 - 0.012, -1)];
+
+const DOORS = {
+  office: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x8d6a48, [w - 0.02, 2, THICK], [x, 1, 0]),
+      ...faces((z) => box(STEEL, [w - 0.1, 0.22, 0.02], [x, 0.16, z])),
+      ...faces((z) => box(STEEL, [w - 0.2, 0.06, 0.05], [x, 0.98, z])),
+      ...faces((z) => box(0xb8d4d8, [0.22, 0.6, 0.02], [x, 1.5, z])),
+    ]),
+    glow: [],
+  }),
+  lido: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(WHITE, [w - 0.02, 2, THICK], [x, 1, 0]), box(0x24405f, [w - 0.02, 0.5, THICK + 0.01], [x, 0.25, 0]),
+      ...faces((z) => box(BRASS, [w - 0.02, 0.04, 0.02], [x, 0.52, z])),
+      ...faces((z) => paint(new THREE.TorusGeometry(0.21, 0.045, 6, 16), BRASS, [x, 1.4, z])),
+      ...faces((z) => box(BRASS, [0.05, 0.26, 0.06], [x + w * 0.36, 0.98, z])),
+    ]),
+    glow: leaves(width, (x) => faces((z, way) => (
+      paint(new THREE.CircleGeometry(0.19, 16), 0xffc27a, [x, 1.4, z], [0, way > 0 ? 0 : Math.PI, 0])))),
+  }),
+  fair: (width) => ({
+    solid: [
+      ...Array.from({ length: 8 }, (_, i) => box(i % 2 ? 0xe8dcc0 : 0xb0282e, [(width - 0.1) / 8, 1.86, THICK - 0.04 * (i % 2)], [((i + 0.5) * (width - 0.1)) / 8, 0.99, 0])),
+      box(0x6e4a2e, [width - 0.1, 0.1, THICK + 0.05], [(width - 0.1) / 2, 1.95, 0]), box(0x6e4a2e, [width - 0.1, 0.08, THICK + 0.05], [(width - 0.1) / 2, 0.06, 0]),
+    ],
+    glow: Array.from({ length: 6 }, (_, i) => ball(0xffd27a, 0.05, [((i + 0.5) * (width - 0.1)) / 6, 1.95, 0.1])),
+  }),
+};
+
+/** Dropped by the show, so the same on every floor. */
+const CRATE = {
+  base: () => ({
+    solid: [
+      box(0x33406e, [0.88, 0.5, 0.6], [0, 0.29, 0]), box(0x222b4c, [0.94, 0.08, 0.66], [0, 0.08, 0]),
+      ...[-0.42, 0.42].map((x) => box(BRASS, [0.09, 0.52, 0.65], [x, 0.29, 0])),
+      box(0x8a5cff, [0.36, 0.2, 0.02], [0, 0.28, 0.305]),
+    ],
+    glow: [box(0x6af0ff, [0.68, 0.035, 0.63], [0, 0.5, 0]), box(0xfff0a8, [0.18, 0.05, 0.02], [0, 0.28, 0.32]), box(0xfff0a8, [0.05, 0.13, 0.02], [0, 0.28, 0.321])],
+  }),
+  lid: () => ({
+    solid: [
+      box(0x3d4c82, [0.92, 0.15, 0.64], [0, 0.1, 0.31]), box(0x33406e, [0.7, 0.07, 0.46], [0, 0.2, 0.31]),
+      ...[-0.42, 0.42].map((x) => box(BRASS, [0.09, 0.18, 0.67], [x, 0.1, 0.31])), box(BRASS, [0.18, 0.13, 0.05], [0, 0.06, 0.65]),
+    ],
+    glow: [box(0x6af0ff, [0.3, 0.02, 0.2], [0, 0.24, 0.31])],
+  }),
+};
+
+/** A well with steps going down in it, away from the camera, between two sides. */
+function well(step, side) {
+  return [
+    box(DARK, [1.72, 0.04, 1.72], [0, 0.02, 0]),
+    ...[0, 1, 2, 3, 4].map((i) => box(i % 2 ? step : new THREE.Color(step).multiplyScalar(0.82), [1.55, 0.09, 0.31], [0, 0.4 - i * 0.082, 0.62 - i * 0.31])),
+    ...[-0.92, 0.92].map((x) => box(side, [0.12, 0.6, 1.84], [x, 0.3, 0])),
+  ];
+}
+
+const STAIRS = {
+  office: () => ({
+    solid: [
+      ...well(0x9a9c94, 0xc8b84a), ...[-0.92, 0.92].flatMap((x) => [rod(STEEL_DARK, 0.03, 0.5, [x, 0.85, 0.85]), rod(STEEL_DARK, 0.03, 0.5, [x, 0.85, -0.85]), box(STEEL_DARK, [0.05, 0.05, 1.8], [x, 1.1, 0])]),
+      ...[-0.6, 0.6].map((x) => box(STEEL_DARK, [0.05, 2, 0.05], [x, 1, -0.95])), box(0x1f3a2c, [1.3, 0.42, 0.08], [0, 1.92, -0.95]),
+    ],
+    glow: [
+      // EXIT, in strokes.
+      ...[[-0.44, 0.07, 0.26, -0.06], [-0.37, 0.18, 0.05, 0.1], [-0.37, 0.18, 0.05, 0], [-0.37, 0.18, 0.05, -0.1]].map(([x, w, h, y]) => box(0x7dffb0, [w, h > 0.1 ? 0.25 : h, 0.02], [x, 1.92 + (h > 0.1 ? 0 : y), -0.9])),
+      ...[0.7, -0.7].map((turn) => box(0x7dffb0, [0.05, 0.28, 0.02], [-0.12, 1.92, -0.9], [0, 0, turn])),
+      box(0x7dffb0, [0.06, 0.25, 0.02], [0.12, 1.92, -0.9]), box(0x7dffb0, [0.06, 0.25, 0.02], [0.38, 1.92, -0.9]), box(0x7dffb0, [0.24, 0.05, 0.02], [0.38, 2.02, -0.9]),
+    ],
+  }),
+  lido: () => ({
+    solid: [
+      ...well(0xb88a58, WHITE),
+      ...[-0.92, 0.92].flatMap((x) => [...[-0.85, 0, 0.85].map((z) => rod(BRASS, 0.035, 0.6, [x, 0.9, z])), box(0x7a4a2a, [0.07, 0.06, 1.84], [x, 1.2, 0])]),
+      box(0x24405f, [1.9, 0.4, 0.08], [0, 1.7, -0.92]), ...[-0.9, 0.9].map((x) => rod(BRASS, 0.05, 1.9, [x, 0.95, -0.92])),
+    ],
+    glow: [box(0xffc45a, [1.2, 0.06, 0.02], [0, 1.7, -0.87]), box(0xffc45a, [0.06, 0.24, 0.02], [-0.5, 1.7, -0.86], [0, 0, 0.75]), box(0xffc45a, [0.06, 0.24, 0.02], [-0.5, 1.7, -0.855], [0, 0, -0.75])],
+  }),
+  fair: () => ({
+    solid: [
+      ...well(0xa87a4a, 0xb0282e), ...[-0.92, 0.92].map((x) => box(0x6e4a2e, [0.12, 2.1, 0.12], [x, 1.05, -0.92])),
+      ...Array.from({ length: 6 }, (_, i) => box(i % 2 ? 0xe8dcc0 : 0xb0282e, [0.34, 0.34, 0.1], [(i - 2.5) * 0.34, 2.05, -0.92])),
+    ],
+    glow: Array.from({ length: 8 }, (_, i) => ball(0xffd27a, 0.055, [(i - 3.5) * 0.26, 1.84, -0.86])),
+  }),
+};
+
+const spent = ({ solid, glow }) => ({ solid: merged(solid), glow: glow.length ? merged(glow) : null });
+
+/** What to draw for a look, as functions giving { solid, glow }, or null for the dungeon's own wood and stone. */
+export function fixturesOf(look) {
+  if (!DOORS[look]) return null;
+  return {
+    door: (width) => spent(DOORS[look](width)),
+    crate: () => spent(CRATE.base()),
+    lid: () => spent(CRATE.lid()),
+    stairs: () => spent(STAIRS[look]()),
+  };
+}

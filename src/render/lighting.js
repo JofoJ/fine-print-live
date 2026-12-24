@@ -140,6 +140,7 @@ export class LightingRig {
     this.pointScale = 34;
     this.torchTier = 0;
     this.ambient = { tint: null, scale: 1 };
+    this.keyPower = 1;
     this.adaptiveLevel = 0;
     this.darkness = 0;
     this.darknessTarget = 0;
@@ -214,7 +215,7 @@ export class LightingRig {
 
   #applyDarkness(lanternFlicker) {
     const dark = this.darkness;
-    this.keyLight.intensity = HOUSE_CONFIG.intensity * (1 - dark * (1 - HOUSE_CONFIG.darkScale));
+    this.keyLight.intensity = HOUSE_CONFIG.intensity * this.keyPower * (1 - dark * (1 - HOUSE_CONFIG.darkScale));
     this.hemi.intensity = AMBIENT_CONFIG.intensity * this.ambient.scale * (1 - dark * (1 - AMBIENT_CONFIG.darkScale));
     // The lantern only lights (and only costs a shadow pass) in the dark.
     this.lanternLight.visible = dark > 0;
@@ -288,9 +289,11 @@ export class LightingRig {
     this.#updateDust(0);
   }
 
-  /** Tint and scale the ambient light for the floor's theme. */
-  setAmbient({ tint = null, scale = 1 } = {}) {
+  /** Tint and scale the ambient light for the floor's theme. `key` and `power` are the key light's colour and share. */
+  setAmbient({ tint = null, scale = 1, key = HOUSE_CONFIG.color, power = 1 } = {}) {
     this.ambient = { tint, scale };
+    this.keyPower = power;
+    this.keyLight.color.set(key);
     this.#applyDarkness(1);
     const sky = new THREE.Color(AMBIENT_CONFIG.sky);
     if (tint !== null) sky.lerp(new THREE.Color(tint), 0.35);
