@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { castPoint, resolveAttack } from '../../src/game/attacks.js';
-import { canReach } from '../../src/game/shapes.js';
+import { canReach, travel } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hasStatus } from '../../src/game/statuses.js';
@@ -224,8 +224,10 @@ test('neither an open doorway nor a combatant in the way blocks', () => {
 
 test('a closed door blocks until it opens, on whatever floor is loaded', () => {
   const sim = createSim({ seed: 'doors' });
+  // A safe room's: the doorway of a sealed one gets a Curtain, which blocks too.
   const sides = () => {
-    const [{ x, z, orientation }] = sim.floor.interactables.doors;
+    const { interactables, dungeon } = sim.floor;
+    const { x, z, orientation } = interactables.doors.find(({ roomId }) => roomId === dungeon.safeRoomId);
     const [dx, dz] = orientation === 'vertical' ? [0.8, 0] : [0, 0.8];
     return [{ x: x - dx, z: z - dz }, { x: x + dx, z: z + dz }];
   };
@@ -259,3 +261,70 @@ test('firstHit is how far along a segment the nearest solid thing is', () => {
   world.add({ type: 'box', x: 7.5, z: -5.5, halfX: 0.5, halfZ: 0.5 });
   near(hit([6, -5], [8, -7]), 0.5);
 });
+
+/** A box across the way at z = 2, 6 m wide, that stops only what it names, or everything. */
+const boxAcross = (stops) => ({ type: 'box', x: 0, z: 2, halfX: 3, halfZ: 0.25, stops });
+const BOXES = [['one that stops effects and monsters', ['effect', 'monster']], ['a plain one', undefined]];
+
+/** Cast a skill from one spot with a dummy at another; whether it did anything to the dummy. */
+function castAt(walls, id, from, to) {
+  const { sim, body, dummy } = setup(...walls);
+  withLoadout(sim, [id, null, null, null]);
+  body.setPosition(0, from, to > from ? 0 : Math.PI);
+  const target = dummy(0, to);
+  press(sim, 'skillPressed', 0);
+  let touched = false;
+  for (let i = 0; i < 150; i += 1) {
+    sim.game.step();
+    touched ||= wasHit(target) || Object.keys(target.statuses).length > 0;
+  }
+  return touched;
+}
+
+test('a circle that overlaps something as it sets off may leave it, and go along it, but not further in', () => {
+  const world = new CollisionWorld();
+  world.add({ ...boxAcross(['effect', 'monster']), halfX: 1 });
+  world.add({ type: 'box', x: 1.5, z: 0, halfX: 0.5, halfZ: 3 }); // A wall down the right of the way.
+  const go = (z, x, dirX, dirZ) => travel({ x, z }, { x: dirX, z: dirZ }, 3, { radius: 0.26, collision: world });
+  // Touching it, a little into it, and just short of its middle, from where the far side is nearer than a step.
+  for (const z of [1.5, 1.8, 1.97]) {
+    const away = go(z, 0, 0, -1);
+    assert.deepEqual([away.distance, away.blocked], [3, false], `away from ${z}`);
+    const further = go(z, 0, 0, 1);
+    assert.deepEqual([further.distance, further.blocked], [0, true], `into it from ${z}`);
+    // The wall it comes to on its way out, or along, still stops it.
+    for (const [dirX, dirZ] of [[1, 0], [0.8, -0.6]]) {
+      const { x, blocked } = go(z, 0, dirX, dirZ);
+      assert.ok(blocked && x > 0.6 && x < 0.75, `ended at ${x} from ${z}`);
+    }
+  }
+});
+
+for (const [name, stops] of BOXES) {
+  test(`no skill in the table gets past ${name}`, () => {
+    for (const { id, hits } of Object.values(SKILLS)) {
+      // The longer pair is out of some skills' reach even in the open; the shorter is out of none.
+      for (const [from, to] of [[0, 3], [3, 0], [1.3, 2.7], [2.7, 1.3]]) {
+        assert.equal(castAt([boxAcross(stops)], id, from, to), false, `${id} from ${from} to ${to}`);
+      }
+      if (hits !== 'foes') continue;
+      assert.equal(castAt([], id, 1.3, 2.7), true, `${id} in the open`);
+      assert.equal(castAt([], id, 2.7, 1.3), true, `${id} in the open, the other way`);
+    }
+  });
+
+  test(`a dash, a leap and a blink stop short of ${name}`, () => {
+    for (const id of ['stapler', 'before_you_blink', 'gravity_assist', 'phase_step']) {
+      const endsAt = (walls) => {
+        const { sim, body } = setup(...walls);
+        withLoadout(sim, [id, null, null, null]);
+        press(sim, 'skillPressed', 0);
+        stepFor(sim, 1);
+        return body.z;
+      };
+      assert.ok(endsAt([]) > 2.5, `${id} in the open`);
+      const z = endsAt([boxAcross(stops)]);
+      assert.ok(z > 1 && z < 2, `${id} ended at ${z}`);
+    }
+  });
+}

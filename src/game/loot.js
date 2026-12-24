@@ -2,6 +2,7 @@
 // potion burst from chests.
 
 import { RNG } from '../core/rng.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
 
 const TAU = Math.PI * 2;
 
@@ -49,14 +50,30 @@ export class LootSystem {
     }
   }
 
+  /** Throw down this much gold, in `most` coins or fewer. */
+  #spillGold(x, z, gold, { most, spread }) {
+    const each = Math.floor(gold / most);
+    const odd = gold - each * most;
+    return [
+      ...(each > 0 ? this.pickups.spawnCoins(x, z, most - odd, { value: each, spread }) : []),
+      ...this.pickups.spawnCoins(x, z, odd, { value: each + 1, spread }),
+    ];
+  }
+
   #onKill(kill) {
-    if (!this.pickups || !kill) return;
+    if (!this.pickups || !kill || kill.unpaid) return;
+    const record = LIVE_MONSTERS[kill.kind];
+    if (record) {
+      this.#dropPotion(kill);
+      this.#spillGold(kill.x, kill.z, this.rng.int(...record.gold), { most: 8, spread: 2.4 });
+      return;
+    }
     this.#dropPotion(kill);
     this.pickups.spawnCoins(kill.x, kill.z, COIN_DROPS[kill.kind] ?? COINS_PER_KILL);
   }
 
   #dropPotion(kill) {
-    const chance = POTION_DROP_CHANCE[kill.kind] ?? 0.08;
+    const chance = LIVE_MONSTERS[kill.kind]?.potionChance ?? POTION_DROP_CHANCE[kill.kind] ?? 0.08;
     if (chance <= 0) return;
     if (!this.rng.chance(chance)) return;
     const angle = this.rng.float(0, TAU);
@@ -75,9 +92,14 @@ export class LootSystem {
 
   #onChest(chest) {
     if (!this.pickups || !chest) return;
-    const coinCount = this.rng.int(CHEST_LOOT.coinsMin, CHEST_LOOT.coinsMax);
-    const coins = this.pickups.spawnCoins(chest.x, chest.z, coinCount, { value: 1, spread: 2.8 });
-    for (let i = 0; i < CHEST_LOOT.potions; i += 1) {
+    const { loot } = chest;
+    const coins = loot ? this.#spillGold(chest.x, chest.z, loot.gold, { most: 14, spread: 2.8 })
+      : this.pickups.spawnCoins(
+        chest.x, chest.z, this.rng.int(CHEST_LOOT.coinsMin, CHEST_LOOT.coinsMax), { value: 1, spread: 2.8 },
+      );
+    // Its other items wait for a pack to go in.
+    const potions = loot ? loot.items.healing_potion ?? 0 : CHEST_LOOT.potions;
+    for (let i = 0; i < potions; i += 1) {
       const angle = this.rng.float(0, TAU);
       const potion = this.pickups.spawnPotion(chest.x, chest.z, {
         vx: Math.cos(angle) * 1.1,

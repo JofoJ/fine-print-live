@@ -49,7 +49,8 @@ function quicken({ game, events }, target, seconds) {
 /**
  * Run a record's effects on one target, in order. Returns what `combat.hurt` said
  * of its damage: null if the hit did not land, and { damage: 0 } if it deals none.
- * Effects after a hit that was blocked, did not land or killed are skipped. A
+ * Effects after a hit that was blocked, did not land or killed are skipped, and
+ * all of them on a monster that is `held`, whose room is not live yet. A
  * `flat` damage effect has the source's statuses worked into its amount already.
  * Potency is that of the skill cast; a field names it `skillId`.
  */
@@ -57,6 +58,7 @@ export function applyEffects(ctx, {
   source, target, record, from, comboStep = null, effects = onTargets(record),
 }) {
   const { game, combat, events } = ctx;
+  if (target.held) return null;
   const skillId = record.skillId ?? record.id;
   const potency = modsOf(source).potency[skillId] ?? 1;
   let result = { damage: 0 };
@@ -98,7 +100,8 @@ export function applyEffects(ctx, {
         quicken(ctx, target, effect.seconds * potency);
         break;
       case 'slow':
-        if (slow(target, effect.seconds)) events?.emit('slowed', { targetId: target.id, seconds: effect.seconds });
+        slow(target, effect.seconds);
+        events?.emit('slowed', { targetId: target.id, seconds: effect.seconds });
         break;
       case 'cleanse':
         combat.cleanse(target);
@@ -123,7 +126,7 @@ export function landedOn(targets, results) {
 
 /**
  * A cast has landed, on those in `struck`. `state` is what stays with the cast
- * while it can still land, the cast itself, a zone, a projectile or a dash: its
+ * while it can still land, the cast itself, a zone, a wave, a projectile or a dash: its
  * `castId`, null for what is no cast, and what it has done already.
  *
  * Effects `to: 'self'` are run once, on the caster, when the skill first lands,

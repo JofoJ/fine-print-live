@@ -9,7 +9,7 @@ function createRig() {
   const scene = new THREE.Scene();
   const materials = { getSprite: () => new THREE.SpriteMaterial() };
   const textures = { ember: new THREE.Texture(), glint: new THREE.Texture() };
-  const rig = new LightingRig({ scene, materials, textures });
+  const rig = new LightingRig({ isHidden: () => false, scene, materials, textures });
   return { scene, rig };
 }
 

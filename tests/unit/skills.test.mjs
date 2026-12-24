@@ -412,12 +412,11 @@ test('Second Wind heals 17 over 2 seconds', () => {
   assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'second_wind', hits: 1 }]);
 });
 
-test('Second Wind in a room with nothing left to fight is refused and costs nothing', () => {
+test('Second Wind where there is nothing to fight is refused and costs nothing', () => {
   const sim = createSim({ seed: 'second-wind' });
   const me = local(sim);
   withLoadout(sim, ['second_wind', null, null, null]);
   me.body.hp = 10;
-  sim.floor.roomsToClear = []; // As the room is once it is cleared.
   const failed = [];
   sim.game.events.on('skillFailed', ({ reason }) => failed.push(reason));
   press(sim, 'skillPressed', 0);

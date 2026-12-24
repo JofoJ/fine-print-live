@@ -320,15 +320,10 @@ test('a dummy immune to Poisoned never takes it, by hand or from Infected', () =
   assert.deepEqual(Object.keys(dummy.statuses), ['bleeding']);
 });
 
-test('a status from a contestant wakes a monster, whatever stands in for its source', () => {
+test('a status keeps the id of its source, whatever stands in for it', () => {
   const { combat } = makeHarness();
   const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2 }).id);
-  let woken = 0;
-  dummy.onProvoked = () => { woken += 1; };
-  combat.applyStatus(dummy, 'taunted', 5, { source: { id: 'trap', side: null } });
-  assert.equal(woken, 0);
   combat.applyStatus(dummy, 'flagged', 5, { source: { id: 'c9', side: 'contestant' } });
-  assert.equal(woken, 1);
   assert.equal(dummy.statuses.flagged.sourceId, 'c9');
 });
 

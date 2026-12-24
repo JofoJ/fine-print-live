@@ -163,8 +163,8 @@ test('a Taunted monster goes for the farther contestant who did it, and for the 
   const spawn = () => enemies.enemies.get(enemies.spawnEnemy('skeleton', { x: 0, z: 0 }).id);
   const run = (monster, steps = 60) => { for (let i = 0; i < steps; i += 1) enemies.update(STEP, i / 60); return monster; };
   const skeleton = spawn();
+  skeleton.aggro = true; // A status wakes nothing.
   combat.applyStatus(skeleton, 'taunted', 30, { source: contestants[1].body });
-  assert.equal(skeleton.aggro, true);
   assert.ok(run(skeleton).x > 0.5, `at ${skeleton.x}, ${skeleton.z}`);
 
   contestants[1].body.dead = true;
@@ -314,6 +314,10 @@ test('each contestant interacts with its own Intent, and any of them can use the
     }]]),
   });
   const [chest] = interactables.chests;
+  // Nobody is on the stairs yet.
+  contestants[1].body.z = 3;
+  interactables.update(STEP, contestants);
+  contestants[1].body.z = 0;
 
   contestants[0].intent.interactPressed = true;
   interactables.update(STEP, contestants);
@@ -326,7 +330,7 @@ test('each contestant interacts with its own Intent, and any of them can use the
   assert.equal(chest.opened, true);
 });
 
-test('the interact key opens a door from further off than walking up, and unlocks the exit with the key', () => {
+test('the interact key opens a door from 2 m off, one to a press, and unlocks the exit with the key', () => {
   const { game, collision, contestants } = makeRoom([{ x: 0, z: 0 }]);
   const door = (id, roomId, x) => ({ id, corridorId: 0, roomId, side: 'north', x, z: 2, orientation: 'horizontal', width: 2 });
   const interactables = new InteractableSystem({
@@ -339,11 +343,14 @@ test('the interact key opens a door from further off than walking up, and unlock
   const [{ intent }] = contestants;
 
   interactables.update(STEP, contestants);
-  assert.deepEqual([plain.state, exit.state], ['closed', 'locked'], 'too far to open by walking up');
+  assert.deepEqual([plain.state, exit.state], ['closed', 'locked'], 'no press');
 
   intent.interactPressed = true;
   interactables.update(STEP, contestants);
-  assert.deepEqual([plain.state, exit.state], ['opening', 'locked'], 'no key yet');
+  assert.deepEqual([plain.state, exit.state], ['opening', 'locked'], 'the nearer one');
+
+  interactables.update(STEP, contestants);
+  assert.deepEqual([exit.state, interactables.eventCounts.doorLocked], ['locked', 1], 'no key yet');
 
   interactables.update(STEP, contestants, { hasKey: true });
   assert.deepEqual([exit.state, exit.locked], ['opening', false]);

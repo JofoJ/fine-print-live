@@ -6,11 +6,17 @@ import { tileKey } from './dungeon.js';
 import {
   barrelCollider,
   brazierCollider,
+  cabinetCollider,
   cellCollider,
+  copierCollider,
   crateCollider,
+  deskCollider,
+  partitionCollider,
   pillarCollider,
+  roundCollider,
+  stationCollider,
 } from './propColliders.js';
-import { planRoom } from './templates.js';
+import { planRoom, STATION_SIZE } from './templates.js';
 
 // Hand-built fixture room. Interior spans x [-6, 6], z [-4.5, 4.5].
 export const TEST_ROOM = Object.freeze({
@@ -42,6 +48,13 @@ const PROP_COLLIDERS = Object.freeze({
   crate: (prop) => crateCollider(prop.x, prop.z, { size: prop.size, rotation: prop.rotation }),
   barrel: (prop) => barrelCollider(prop.x, prop.z, { scale: prop.size }),
   cell: (prop) => cellCollider(prop.x, prop.z, { width: prop.width, rotationY: prop.rotationY }),
+  desk: (prop) => deskCollider(prop.x, prop.z),
+  table: (prop) => deskCollider(prop.x, prop.z),
+  partition: (prop) => partitionCollider(prop.x, prop.z, { runs: prop.runs }),
+  cabinet: (prop) => cabinetCollider(prop.x, prop.z),
+  copier: (prop) => copierCollider(prop.x, prop.z),
+  plant: (prop) => roundCollider(prop.x, prop.z),
+  cooler: (prop) => roundCollider(prop.x, prop.z),
 });
 
 /**
@@ -56,14 +69,32 @@ function isTallWall(wall, floorMap) {
   return (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
 }
 
+/** The rooms a wall tile touches, corners included; none if it touches a corridor. */
+function roomsRoundWall(wall, floorMap) {
+  const ids = new Set();
+  for (let dz = -1; dz <= 1; dz += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const tile = floorMap.get(tileKey(wall.x + dx, wall.z + dz));
+      if (tile?.type === 'corridor') return [];
+      if (tile) ids.add(tile.id);
+    }
+  }
+  return [...ids];
+}
+
 export function layoutFloor(dungeon) {
   const plans = new Map();
   const colliders = [];
+  const walls = [];
   const tallWalls = [];
 
   for (const wall of dungeon.walls) {
     const tall = isTallWall(wall, dungeon.floorMap);
-    if (tall) tallWalls.push({ x: wall.x, z: wall.z });
+    // `rooms` is empty beside a corridor. `roomId` is the one room it belongs to, or null.
+    const rooms = roomsRoundWall(wall, dungeon.floorMap);
+    const placed = { x: wall.x, z: wall.z, roomId: rooms.length === 1 ? rooms[0] : null, rooms };
+    walls.push(placed);
+    if (tall) tallWalls.push(placed);
     colliders.push({
       type: 'box',
       x: wall.x + 0.5,
@@ -75,30 +106,38 @@ export function layoutFloor(dungeon) {
   }
 
   for (const room of dungeon.rooms) {
-    const plan = planRoom(room, dungeon);
+    const plan = dungeon.plans?.get(room.id) ?? planRoom(room, dungeon);
     plans.set(room.id, plan);
     for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
     for (const prop of plan.props) {
       const collider = PROP_COLLIDERS[prop.type];
       if (collider) colliders.push(collider(prop));
     }
+    for (const { x, z, facing } of plan.stations) {
+      colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
+    }
   }
 
-  // Guarantee at least one swinging blade and one spike plate on every floor.
+  for (const { kind, x, z } of dungeon.speakers ?? []) {
+    if (kind === 'person') colliders.push(roundCollider(x, z));
+  }
+
+  // Guarantee at least one swinging blade and one spike plate on every generated floor.
   const allTrapSlots = [...plans.values()].flatMap((plan) => plan.trapSlots);
-  if (allTrapSlots.length > 0) {
+  if (!dungeon.drawn && allTrapSlots.length > 0) {
     if (!allTrapSlots.some((slot) => slot.type === 'blade')) allTrapSlots[0].type = 'blade';
     if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
   }
 
-  const startRoom = dungeon.rooms[dungeon.startRoomId];
+  const { wake } = plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot');
 
   return {
     plans,
     colliders,
+    walls,
     tallWalls,
     bounds: { ...dungeon.bounds },
-    start: { x: startRoom.cx, z: startRoom.cz },
+    start: { ...wake },
   };
 }
 

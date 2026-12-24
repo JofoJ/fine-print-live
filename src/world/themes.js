@@ -1,4 +1,4 @@
-// The one floor's look: its name, palette, and light tints.
+// The floor's look: its name, palette, and light tints.
 
 export const FLOOR_THEME = Object.freeze({
   id: 'orientation',
@@ -13,4 +13,13 @@ export const FLOOR_THEME = Object.freeze({
   coldKind: 'rune',
   decal: 'rune',
   fog: null,
+});
+
+/** The drawn office: daylight tubes in place of flames. */
+export const OFFICE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  look: 'office',
+  ambientTint: 0xc4d2dc,
+  flameTint: 0xdff4ff,
+  coldTint: 0x9fe8ff,
 });

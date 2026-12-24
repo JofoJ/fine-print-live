@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
 import { skillColor } from './fieldView.js';
+import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -58,6 +60,7 @@ function sweepGeometry({ kind, range, arcHalf, radius }) {
  * ring buffers so repeated kills never grow entity counts without bound.
  */
 export class VfxSystem {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
   constructor({
     scene,
     materials,
@@ -67,7 +70,9 @@ export class VfxSystem {
     game,
     events,
     seed = 'vfx',
+    isHidden,
   }) {
+    this.isHidden = requireIsHidden(isHidden, 'VfxSystem');
     this.scene = scene;
     this.materials = materials;
     this.textures = textures;
@@ -160,6 +165,13 @@ export class VfxSystem {
         material: this.materials.get('bone'),
         capacity: 64,
         floorY: 0.035,
+        flatScale: 1,
+      },
+      paper: {
+        geometry: new THREE.BoxGeometry(0.2, 0.012, 0.26),
+        material: this.materials.get('officeTrim'),
+        capacity: 72,
+        floorY: 0.02,
         flatScale: 1,
       },
       wood: {
@@ -298,6 +310,10 @@ export class VfxSystem {
     events.on('kill', (kill) => {
       const kind = kill.kind ?? 'dummy';
       const isBoss = kind === 'bone-colossus' || kind === 'flood-warden' || kind === 'forge-tyrant';
+      if (LIVE_MONSTERS[kind]) {
+        this.spawnDebris('paper', kill.x, kill.z, LIVE_MONSTERS[kind].boss ? 22 : 9);
+        return;
+      }
       if (isBoss) {
         this.spawnDebris('bone', kill.x, kill.z, 10);
         this.spawnDebris('goo', kill.x, kill.z, 6);
@@ -521,7 +537,7 @@ export class VfxSystem {
         spark.vz *= 0.6;
         if (Math.abs(spark.vy) < 0.3) spark.active = false;
       }
-      const alpha = Math.pow(Math.max(0, spark.life / spark.maxLife), 0.7);
+      const alpha = this.isHidden(spark) ? 0 : Math.pow(Math.max(0, spark.life / spark.maxLife), 0.7);
       this.sparkCloud.write(i, spark.x, spark.y, spark.z, spark.size, spark.r, spark.g, spark.b, alpha);
     }
     this.activeSparks = active;
@@ -573,7 +589,7 @@ export class VfxSystem {
         pool.dummy.rotation.set(item.rotX, item.rotY, item.rotZ);
         pool.dummy.scale.set(scale, scale * pool.flatScale, scale);
         pool.dummy.updateMatrix();
-        pool.mesh.setMatrixAt(i, pool.dummy.matrix);
+        pool.mesh.setMatrixAt(i, this.isHidden(item) ? ZERO_MATRIX : pool.dummy.matrix);
         dirty = true;
       }
       pool.active = active;
@@ -587,7 +603,7 @@ export class VfxSystem {
 
     if (this.pickups.key) {
       const key = this.pickups.key;
-      this.keyGroup.visible = true;
+      this.keyGroup.visible = !this.isHidden(key);
       this.keyGroup.position.set(key.x, 0.3 + 0.07 * Math.sin(key.age * 4 + key.bob), key.z);
       this.keyGroup.rotation.y = key.spin;
     } else {
@@ -596,7 +612,7 @@ export class VfxSystem {
 
     for (let i = 0; i < COIN_CAPACITY; i += 1) {
       const coin = this.pickups.coins[i];
-      if (!coin) {
+      if (!coin || this.isHidden(coin)) {
         this.coinMesh.setMatrixAt(i, ZERO_MATRIX);
         continue;
       }
@@ -610,7 +626,7 @@ export class VfxSystem {
 
     for (let i = 0; i < POTION_CAPACITY; i += 1) {
       const potion = this.pickups.potions[i];
-      if (!potion) {
+      if (!potion || this.isHidden(potion)) {
         this.potionBodyMesh.setMatrixAt(i, ZERO_MATRIX);
         this.potionCorkMesh.setMatrixAt(i, ZERO_MATRIX);
         continue;

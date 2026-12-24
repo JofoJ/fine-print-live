@@ -3,10 +3,16 @@
 // slots are used for doors, chests, traps, stairs, key guardians, and spawns.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import {
+  barrelCollider,
+  brazierCollider,
+  crateCollider,
+  stationCollider,
+} from './propColliders.js';
 
 export const TEMPLATE_CONFIG = Object.freeze({
-  start: {
-    name: 'start',
+  safe: {
+    name: 'safe',
     torches: [2, 2],
     pillars: [0, 0],
     cells: 0,
@@ -84,6 +90,23 @@ export const TEMPLATE_CONFIG = Object.freeze({
 
 const INSIDE_MARGIN = 0.5;
 const PROP_CLEARANCE = 0.22;
+
+/** What stands against the walls of a safe room. The cot is placed first. */
+const STATION_KINDS = Object.freeze(['cot', 'bank', 'shop', 'locker']);
+export const STATION_SIZE = Object.freeze({ width: 1.0, depth: 0.6 });
+const STATION_GAP = 1.5; // to the next station, and to a door
+export const WAKE_AHEAD = 1.0;
+const WAKE_RADIUS = 0.42;
+
+/** Whether a collider reaches into a box. Touching an edge does not count. */
+function intrudes(collider, box) {
+  const dx = Math.abs(collider.x - box.x);
+  const dz = Math.abs(collider.z - box.z);
+  if (collider.type === 'circle') {
+    return Math.hypot(Math.max(0, dx - box.halfX), Math.max(0, dz - box.halfZ)) < collider.radius;
+  }
+  return dx < collider.halfX + box.halfX && dz < collider.halfZ + box.halfZ;
+}
 
 function randIntRange(rng, range) {
   return Array.isArray(range) ? rng.int(range[0], range[1]) : range;
@@ -170,6 +193,54 @@ export function planRoom(room, dungeon) {
     occupy(stairsSlot.x, stairsSlot.z, 1.15, 'stairs');
   }
 
+  // ---- Stations (safe rooms) -----------------------------------------------
+  const stations = [];
+  // Boxes nothing solid may reach into: each station, and the way from the cot to
+  // 0.42 past its wake. Other rooms have none.
+  const keepClear = [];
+  const clears = (collider) => keepClear.every((box) => !intrudes(collider, box));
+  if (room.template === 'safe') {
+    const back = STATION_SIZE.depth / 2;
+    const inset = STATION_SIZE.width / 2 + 0.3;
+    // Every half metre along each wall, facing into the room.
+    const sites = [];
+    for (let x = room.x + inset; x <= room.x + room.width - inset; x += 0.5) {
+      sites.push({ x, z: room.z + back, facing: 0 });
+      sites.push({ x, z: room.z + room.depth - back, facing: Math.PI });
+    }
+    for (let z = room.z + inset; z <= room.z + room.depth - inset; z += 0.5) {
+      sites.push({ x: room.x + back, z, facing: Math.PI / 2 });
+      sites.push({ x: room.x + room.width - back, z, facing: -Math.PI / 2 });
+    }
+    const free = rng.shuffle(sites);
+    for (const kind of STATION_KINDS) {
+      const site = free.find(({ x, z, facing }) => doorDistance(x, z) >= STATION_GAP
+        && stations.every((other) => Math.hypot(x - other.x, z - other.z) >= STATION_GAP)
+        && !overlapsOccupied(x, z, STATION_SIZE.width / 2, 0.1)
+        && clears(stationCollider(x, z, { ...STATION_SIZE, facing })));
+      if (!site) throw new Error(`No place for the ${kind} in safe room ${room.id}`);
+      const station = { kind, ...site };
+      keepClear.push(stationCollider(station.x, station.z, { ...STATION_SIZE, facing: station.facing }));
+      occupy(station.x, station.z, STATION_SIZE.width / 2, 'station');
+      if (kind === 'cot') {
+        station.wake = {
+          x: station.x + Math.sin(station.facing) * WAKE_AHEAD,
+          z: station.z + Math.cos(station.facing) * WAKE_AHEAD,
+        };
+        occupy(station.wake.x, station.wake.z, WAKE_RADIUS, 'wake');
+        const front = STATION_SIZE.depth / 2;
+        const length = WAKE_AHEAD + WAKE_RADIUS - front;
+        const middle = front + length / 2;
+        keepClear.push(stationCollider(
+          station.x + Math.sin(station.facing) * middle,
+          station.z + Math.cos(station.facing) * middle,
+          { width: WAKE_RADIUS * 2, depth: length, facing: station.facing },
+        ));
+      }
+      stations.push(station);
+    }
+  }
+
   // ---- Iron-barred cell on the north wall ---------------------------------
   if (cfg.cells > 0) {
     const cellWidth = Math.min(3.0, Math.max(2.4, room.width - 6));
@@ -233,6 +304,7 @@ export function planRoom(room, dungeon) {
       if (torchSpots.length >= torchCount) break;
       if (torchSpots.some((existing) => Math.hypot(existing.x - spot.x, existing.z - spot.z) < 0.6)) continue;
       if (!canPlace(spot.x, spot.z, 0.55, stage)) continue;
+      if (!clears(brazierCollider(spot.x, spot.z))) continue;
       const slot = { x: spot.x, z: spot.z, kind: 'brazier', scale: rng.float(0.92, 1.05) };
       torchSpots.push(slot);
       occupy(spot.x, spot.z, 0.55, 'torch');
@@ -261,10 +333,13 @@ export function planRoom(room, dungeon) {
     const size = rng.float(0.88, 1.05);
     const radius = type === 'crate' ? 0.55 * size + 0.08 : 0.46 * size;
     if (!canPlace(spot.x, spot.z, radius, { doorClear: 1.8, centerClear: 2.0 })) continue;
-    addProp(type, spot.x, spot.z, {
-      size,
-      rotation: rng.float(-0.35, 0.35),
-    });
+    const rotation = rng.float(-0.35, 0.35);
+    // A turned crate blocks more ground than the radius reserved for it.
+    const collider = type === 'crate'
+      ? crateCollider(spot.x, spot.z, { size, rotation })
+      : barrelCollider(spot.x, spot.z, { scale: size });
+    if (!clears(collider)) continue;
+    addProp(type, spot.x, spot.z, { size, rotation });
     occupy(spot.x, spot.z, radius, type);
     containersPlaced += 1;
   }
@@ -392,7 +467,7 @@ export function planRoom(room, dungeon) {
   }
 
   // Spawn slots: a relaxed pass first, then a denser fallback if the room is
-  // crowded by pillars, cells, or braziers.
+  // crowded by pillars, cells, or braziers. Nothing spawns in a safe room.
   const spawnSlots = [];
   const keySlot = room.template === 'key' ? { x: room.cx, z: room.cz } : null;
   if (keySlot && canPlace(keySlot.x, keySlot.z, 0.4, { doorClear: 0.5, centerClear: 0, allowCenter: true, extra: 0.2 })) {
@@ -409,20 +484,28 @@ export function planRoom(room, dungeon) {
       spawnSlots.push(spot);
     }
   };
-  collectSpawns({ step: 1.35, inset: 1.35, doorClear: 2.0, extra: 0.45 });
-  if (spawnSlots.length < 4) collectSpawns({ step: 1.1, inset: 1.1, doorClear: 1.4, extra: 0.15 });
+  if (room.template !== 'safe') {
+    collectSpawns({ step: 1.35, inset: 1.35, doorClear: 2.0, extra: 0.45 });
+    if (spawnSlots.length < 4) collectSpawns({ step: 1.1, inset: 1.1, doorClear: 1.4, extra: 0.15 });
+  }
+
+  // Whatever would hang over a station is left out here, after every draw from
+  // the generator, so the rest of the room stays as it was.
+  const hangsClear = ({ type, x, z, width, size }) => !['banner', 'cobweb'].includes(type)
+    || clears({ type: 'box', x, z, halfX: (width ?? size) / 2, halfZ: 0.05 });
 
   return {
     roomId: room.id,
     template: room.template,
     torchSpots,
     coldAccent,
-    props,
+    props: props.filter(hangsClear),
     spawnSlots,
     chestSlots,
     trapSlots,
     stairsSlot,
     keySlot,
+    stations,
     doorPoints: doors,
   };
 }

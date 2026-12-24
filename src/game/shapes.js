@@ -28,6 +28,34 @@ export function inCircle(center, radius, target) {
   return Math.hypot(target.x - center.x, target.z - center.z) <= radius + target.radius;
 }
 
+/**
+ * The strips a line shape covers, as { x, z, facing, length, width }, each from its near
+ * end: one for each of its `angles` from the facing, out of the origin, or through the aim.
+ */
+export function linesOf({ length, width, angles = [0], through = false }, origin, facing, aim) {
+  return angles.map((angle) => {
+    const along = facing + angle;
+    const start = through ? pointAhead(aim, along, -length / 2) : { x: origin.x, z: origin.z };
+    return { ...start, facing: along, length, width };
+  });
+}
+
+/** Whether a target's centre is beside the strip, and any of it is within the width. */
+export function inLine({ x, z, facing, length, width }, target) {
+  const dx = target.x - x;
+  const dz = target.z - z;
+  const ahead = dx * Math.sin(facing) + dz * Math.cos(facing);
+  const aside = Math.abs(dx * Math.cos(facing) - dz * Math.sin(facing));
+  return ahead >= 0 && ahead <= length && aside <= width / 2 + target.radius;
+}
+
+/** Where each of a circle's `marks` lands: the first on the aim, the rest spaced evenly round it. */
+export function marksOf({ marks = 1, spread = 0 }, aim, facing) {
+  const round = Array.from({ length: marks - 1 }, (_, i) => (
+    pointAhead(aim, facing + Math.PI / 2 + (i * Math.PI * 2) / (marks - 1), spread)));
+  return [{ x: aim.x, z: aim.z }, ...round];
+}
+
 /** The point itself, or the furthest point toward it that is within `range`. */
 export function clampToRange(origin, point, range) {
   const dx = point.x - origin.x;
@@ -42,6 +70,14 @@ export function pointAhead(origin, facing, range) {
   return { x: origin.x + Math.sin(facing) * range, z: origin.z + Math.cos(facing) * range };
 }
 
+/** What a body counts as, where a collider's `stops` tells movers apart, when it walks or is pushed. */
+export function moverOf({ side }) {
+  return side === 'contestant' ? 'contestant' : 'monster';
+}
+
+/** What it counts as when a skill moves it: a leap, a blink or a dash goes no further than the skill does. */
+export const CARRIED = 'effect';
+
 /** Unit vector from one point to another; along the facing when they are the same. */
 export function directionTo(from, to, facing) {
   const dx = to.x - from.x;
@@ -54,10 +90,12 @@ export function directionTo(from, to, facing) {
 /**
  * Move a circle along a unit vector for up to `length`, in short pieces. It ends
  * early at the last free spot before a wall, or where `touches(point)` first
- * returns something. Returns the end point, the distance covered, what it touched
- * and whether a wall stopped it.
+ * returns something. What it overlaps as it starts, as a body does that leans on
+ * the Curtain, stops it only on the way further in. `as` says what is moving, for
+ * colliders with `stops`. Returns the end point, the distance covered, what it
+ * touched and whether a wall stopped it.
  */
-export function travel(from, direction, length, { radius, collision, touches = () => null }) {
+export function travel(from, direction, length, { radius, collision, as = 'effect', touches = () => null }) {
   let distance = 0;
   let point = { x: from.x, z: from.z };
   for (;;) {
@@ -65,7 +103,9 @@ export function travel(from, direction, length, { radius, collision, touches = (
     if (touched || distance >= length) return { ...point, distance, touched, blocked: false };
     const next = Math.min(length, distance + PATH_STEP);
     const ahead = { x: from.x + direction.x * next, z: from.z + direction.z * next };
-    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN)) return { ...point, distance, touched, blocked: true };
+    if (!collision.isFree(ahead.x, ahead.z, radius - SKIN, { as, from })) {
+      return { ...point, distance, touched, blocked: true };
+    }
     point = ahead;
     distance = next;
   }
@@ -73,7 +113,7 @@ export function travel(from, direction, length, { radius, collision, touches = (
 
 /**
  * The point itself, or the last spot toward it, on the line from `origin`, that a
- * circle of this radius fits. `origin` always counts as fitting.
+ * body that a skill moves fits. `origin` always counts as fitting.
  */
 export function lastFit(collision, origin, point, radius) {
   const dx = point.x - origin.x;
@@ -82,7 +122,7 @@ export function lastFit(collision, origin, point, radius) {
   for (let left = distance; left > 0; left -= FIT_STEP) {
     const share = left / distance;
     const spot = { x: origin.x + dx * share, z: origin.z + dz * share };
-    if (collision.isFree(spot.x, spot.z, radius - SKIN)) return spot;
+    if (collision.isFree(spot.x, spot.z, radius - SKIN, { as: CARRIED })) return spot;
   }
   return { x: origin.x, z: origin.z };
 }
@@ -90,11 +130,11 @@ export function lastFit(collision, origin, point, radius) {
 /**
  * How far along the line from one point to another an effect gets before something
  * solid stops it, as a fraction, or null when nothing does. This is the one place
- * that says what stops an effect: every collider and the edge of the floor.
- * Combatants are not colliders, so they never do.
+ * that says what stops an effect: every collider, unless its `stops` leaves effects
+ * out, and the edge of the floor. Combatants are not colliders, so they never do.
  */
-function stoppedAt(collision, from, to) {
-  return collision?.firstHit(from, to) ?? null;
+function stoppedAt(collision, from, to, leaving = false) {
+  return collision?.firstHit(from, to, { as: 'effect', leaving }) ?? null;
 }
 
 /** Whether an effect at a point reaches a combatant: is the straight line to its centre clear? */
@@ -102,9 +142,12 @@ export function canReach(collision, from, target) {
   return stoppedAt(collision, from, target) === null;
 }
 
-/** The point itself, or the last spot toward it that an effect from `origin` can get to. */
-export function lastInSight(collision, origin, point) {
-  const stop = stoppedAt(collision, origin, point);
+/**
+ * The point itself, or the last spot toward it that an effect from `origin` can get
+ * to. With `leaving`, what `origin` is inside of does not stop a line on its way out.
+ */
+export function lastInSight(collision, origin, point, { leaving = false } = {}) {
+  const stop = stoppedAt(collision, origin, point, leaving);
   if (stop === null) return { x: point.x, z: point.z };
   const dx = point.x - origin.x;
   const dz = point.z - origin.z;

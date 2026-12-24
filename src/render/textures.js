@@ -537,6 +537,73 @@ function drawCloakCloth() {
   return canvas;
 }
 
+/** Painted plaster above a wooden skirting, two metres to a side. */
+function drawOfficeWall() {
+  const size = 128;
+  const canvas = createCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = rgb(150, 156, 146);
+  ctx.fillRect(0, 0, size, size);
+  ctx.fillStyle = rgb(112, 122, 118);
+  for (const y of [0, 64]) ctx.fillRect(0, y + 44, size, 20);
+  ctx.fillStyle = rgb(84, 92, 90);
+  for (const y of [0, 64]) ctx.fillRect(0, y + 42, size, 2);
+  addNoise(ctx, size, size, new RNG('texture:office-wall'), 7);
+  return canvas;
+}
+
+/** Carpet tiles, a metre to a side, laid with the pile turned on every other one. */
+function drawCarpet() {
+  const rng = new RNG('texture:carpet');
+  const size = 256;
+  const canvas = createCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const tile = size / 4;
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      const [r, g, b] = vary(rng, (row + column) % 2 ? [66, 82, 92] : [58, 73, 84], 4);
+      ctx.fillStyle = rgb(r, g, b);
+      ctx.fillRect(column * tile, row * tile, tile, tile);
+      ctx.fillStyle = rgb(0, 0, 0, 0.16);
+      ctx.fillRect(column * tile, row * tile, tile, 1);
+      ctx.fillRect(column * tile, row * tile, 1, tile);
+    }
+  }
+  for (let i = 0; i < 260; i += 1) {
+    ctx.fillStyle = rng.chance(0.5) ? rgb(150, 160, 150, 0.22) : rgb(20, 28, 36, 0.3);
+    ctx.fillRect(rng.int(0, size - 3), rng.int(0, size - 3), 2, 2);
+  }
+  addNoise(ctx, size, size, rng, 9);
+  return canvas;
+}
+
+/** The hard floor of the corridors: pale squares, half a metre to a side, and scuffed. */
+function drawLinoleum() {
+  const rng = new RNG('texture:linoleum');
+  const size = 256;
+  const canvas = createCanvas(size, size);
+  const ctx = canvas.getContext('2d');
+  const tile = size / 8;
+  for (let row = 0; row < 8; row += 1) {
+    for (let column = 0; column < 8; column += 1) {
+      const [r, g, b] = vary(rng, (row + column) % 2 ? [122, 124, 112] : [98, 104, 98], 5);
+      ctx.fillStyle = rgb(r, g, b);
+      ctx.fillRect(column * tile, row * tile, tile, tile);
+    }
+  }
+  ctx.strokeStyle = rgb(40, 44, 42, 0.2);
+  for (let i = 0; i < 14; i += 1) {
+    const x = rng.int(0, size);
+    const y = rng.int(0, size);
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + rng.int(-26, 26), y + rng.int(-10, 10));
+    ctx.stroke();
+  }
+  addNoise(ctx, size, size, rng, 7);
+  return canvas;
+}
+
 function drawPuddle() {
   const rng = new RNG('texture:puddle');
   const size = 128;
@@ -804,6 +871,9 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
     cloth: drawCloth(),
     cloakCloth: drawCloakCloth(),
     puddle: drawPuddle(),
+    officeWall: drawOfficeWall(),
+    carpet: drawCarpet(),
+    linoleum: drawLinoleum(),
     noise: drawNoise(),
     flame: drawFlame(),
     glint: drawGlint(),
@@ -822,7 +892,7 @@ export function createTextureLibrary({ anisotropy = 2 } = {}) {
   };
 
   const textures = {};
-  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'cloakCloth', 'puddle']) {
+  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'cloakCloth', 'puddle', 'officeWall', 'carpet', 'linoleum']) {
     textures[key] = toTexture(canvases[key], key, { srgb: true, repeat: true, anisotropy });
   }
   for (const [key, canvas] of Object.entries(bumps)) {

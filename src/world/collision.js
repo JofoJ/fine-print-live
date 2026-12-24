@@ -6,6 +6,22 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
+const STOPPABLE = ['effect', 'monster', 'contestant'];
+
+/** A frozen copy of a collider's `stops`, or null when it stops everything. */
+function normalizeStops(stops) {
+  if (stops === undefined || stops === null) return null;
+  if (!Array.isArray(stops) || !stops.every((word) => STOPPABLE.includes(word))) {
+    throw new TypeError(`Collider stops must be a list from ${STOPPABLE.join(', ')}`);
+  }
+  return Object.freeze([...stops]);
+}
+
+/** Whether a collider is solid to `as`. One with `stops` is solid only to what it names. */
+function isSolidTo(collider, as) {
+  return collider.stops === null || collider.stops.includes(as);
+}
+
 function normalizeCollider(collider) {
   if (!collider || !Number.isFinite(collider.x) || !Number.isFinite(collider.z)) {
     throw new TypeError('Collider needs finite x and z');
@@ -19,6 +35,7 @@ function normalizeCollider(collider) {
       z: collider.z,
       radius,
       tag: collider.tag ?? null,
+      stops: normalizeStops(collider.stops),
     };
   }
   if (collider.type === 'box') {
@@ -33,6 +50,7 @@ function normalizeCollider(collider) {
       halfZ,
       rotation: Number.isFinite(collider.rotation) ? collider.rotation : 0,
       tag: collider.tag ?? null,
+      stops: normalizeStops(collider.stops),
     };
   }
   throw new TypeError(`Unknown collider type: ${collider.type}`);
@@ -224,9 +242,10 @@ export class CollisionWorld {
   /**
    * Push a circle out of every obstacle and the walkable bounds. Returns the
    * corrected position and contact normals (pointing away from the obstacle),
-   * which callers use to slide velocity along walls.
+   * which callers use to slide velocity along walls. `as` says what is moving,
+   * for colliders with `stops`; here and in the queries below.
    */
-  resolveCircle(x, z, radius, { maxIterations = 5 } = {}) {
+  resolveCircle(x, z, radius, { maxIterations = 5, as = null } = {}) {
     let px = x;
     let pz = z;
     const contacts = [];
@@ -260,6 +279,7 @@ export class CollisionWorld {
       }
 
       for (const collider of this.colliders) {
+        if (!isSolidTo(collider, as)) continue;
         const hit = collider.type === 'circle'
           ? circleVsCircle(px, pz, radius, collider)
           : circleVsBox(px, pz, radius, collider);
@@ -280,32 +300,48 @@ export class CollisionWorld {
   /**
    * How far along the straight line between two points the first collider or edge
    * of the bounds is, as a fraction from 0 to 1, or null when the line is clear.
+   * With `leaving`, a collider it starts inside of does not count on the shorter way out.
    */
-  firstHit(from, to) {
+  firstHit(from, to, { as = null, leaving = false } = {}) {
     const dx = to.x - from.x;
     const dz = to.z - from.z;
     let first = this.bounds ? leaveBounds(from, dx, dz, this.bounds) : null;
     for (const collider of this.colliders) {
+      if (!isSolidTo(collider, as)) continue;
       const hit = collider.type === 'circle'
         ? segmentVsCircle(from, dx, dz, collider)
         : segmentVsBox(from, dx, dz, collider);
+      if (leaving && hit === 0) {
+        const inside = collider.type === 'circle'
+          ? circleVsCircle(from.x, from.z, 0, collider)
+          : circleVsBox(from.x, from.z, 0, collider);
+        if (inside && dx * inside.nx + dz * inside.nz >= 0) continue;
+      }
       if (hit !== null && (first === null || hit < first)) first = hit;
     }
     return first;
   }
 
-  /** True when a circle at (x, z) overlaps nothing. */
-  isFree(x, z, radius) {
+  /**
+   * True when a circle at (x, z) overlaps nothing. One that comes from `from` may
+   * still overlap what it did there, so long as it has not moved further in.
+   */
+  isFree(x, z, radius, { as = null, from = null } = {}) {
     if (this.bounds) {
       if (x - radius < this.bounds.minX || x + radius > this.bounds.maxX) return false;
       if (z - radius < this.bounds.minZ || z + radius > this.bounds.maxZ) return false;
     }
+    const overlap = (collider, at) => (collider.type === 'circle'
+      ? circleVsCircle(at.x, at.z, radius, collider)
+      : circleVsBox(at.x, at.z, radius, collider));
     for (const collider of this.colliders) {
-      const hit = collider.type === 'circle'
-        ? circleVsCircle(x, z, radius, collider)
-        : circleVsBox(x, z, radius, collider);
+      if (!isSolidTo(collider, as)) continue;
+      const hit = overlap(collider, { x, z });
       // Exact surface contact (zero depth) counts as free.
-      if (hit && hit.depth > 1e-7) return false;
+      if (!hit || hit.depth <= 1e-7) continue;
+      // Every collider is convex: a way that starts out of one never turns back in.
+      const before = from && overlap(collider, from);
+      if (!before || (x - from.x) * before.nx + (z - from.z) * before.nz < -1e-9) return false;
     }
     return true;
   }

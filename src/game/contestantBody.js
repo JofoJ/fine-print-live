@@ -4,6 +4,7 @@ import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
+import { paceOf } from './pace.js';
 import { swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
@@ -94,6 +95,7 @@ export class ContestantBody {
     this.dead = false;
     this.statuses = {};
     this.regen = null;
+    this.slowed = 0;
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -125,7 +127,7 @@ export class ContestantBody {
 
   setPosition(x, z, facing = this.facing) {
     if (!Number.isFinite(x) || !Number.isFinite(z)) throw new TypeError('Contestant position must be finite');
-    const resolved = this.collision.resolveCircle(x, z, this.radius);
+    const resolved = this.collision.resolveCircle(x, z, this.radius, { as: 'contestant' });
     this.x = resolved.x;
     this.z = resolved.z;
     this.vx = 0;
@@ -391,6 +393,7 @@ export class ContestantBody {
         this.x + fx * distance,
         this.z + fz * distance,
         this.radius,
+        { as: 'contestant' },
       );
       this.x = resolved.x;
       this.z = resolved.z;
@@ -489,6 +492,7 @@ export class ContestantBody {
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
+      { as: 'contestant' },
     );
     this.x = resolved.x;
     this.z = resolved.z;
@@ -526,6 +530,7 @@ export class ContestantBody {
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
+      { as: 'contestant' },
     );
     this.x = resolved.x;
     this.z = resolved.z;
@@ -654,8 +659,9 @@ export class ContestantBody {
     }
 
     // Accelerate toward the desired velocity, or brake to a stop.
-    const targetVx = move.x * this.maxSpeed;
-    const targetVz = move.z * this.maxSpeed;
+    const topSpeed = this.maxSpeed * paceOf(this);
+    const targetVx = move.x * topSpeed;
+    const targetVz = move.z * topSpeed;
     const deltaVx = targetVx - this.vx;
     const deltaVz = targetVz - this.vz;
     const deltaSpeed = Math.hypot(deltaVx, deltaVz);
@@ -677,6 +683,7 @@ export class ContestantBody {
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
+      { as: 'contestant' },
     );
     this.x = resolved.x;
     this.z = resolved.z;

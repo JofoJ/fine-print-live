@@ -35,6 +35,34 @@ export function cellCollider(x, z, { width = 3, rotationY = 0 } = {}) {
   );
 }
 
+export function stationCollider(x, z, { width, depth, facing = 0 }) {
+  const c = Math.abs(Math.cos(facing));
+  const s = Math.abs(Math.sin(facing));
+  return { ...boxCollider(x, z, (c * width + s * depth) / 2, (s * width + c * depth) / 2), tag: 'station' };
+}
+
 export function brazierCollider(x, z, { radius = 0.42 } = {}) {
   return { type: 'circle', x, z, radius: radius + 0.04 };
+}
+
+/** Office furniture, each piece on a tile of its own. A partition `runs` along 'x' or 'z'. */
+export function deskCollider(x, z) {
+  return boxCollider(x, z, 0.5, 0.5);
+}
+
+export function partitionCollider(x, z, { runs = 'x' } = {}) {
+  return runs === 'x' ? boxCollider(x, z, 0.5, 0.12) : boxCollider(x, z, 0.12, 0.5);
+}
+
+export function cabinetCollider(x, z) {
+  return boxCollider(x, z, 0.5, 0.36);
+}
+
+export function copierCollider(x, z) {
+  return boxCollider(x, z, 0.46, 0.4);
+}
+
+/** Anything that stands on a round foot: a plant, a water cooler, a person. */
+export function roundCollider(x, z, { radius = 0.34 } = {}) {
+  return { type: 'circle', x, z, radius };
 }

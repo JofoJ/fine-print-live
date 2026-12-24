@@ -6,7 +6,9 @@ import { equip } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { swingsFor } from '../../src/game/swings.js';
-import { dummyAt, local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
+import {
+  dummyAt, enterRoom, killMonsters, local, openDoorOf, openRoom, practiceSim, press, stepFor,
+} from './helpers.mjs';
 
 const LOOK = { body: 1, color: 2 };
 const EVENTS = ['levelUp', 'skillLearned', 'skillLevelUp', 'loadoutChanged', 'commandRejected', 'skillCancelled'];
@@ -228,46 +230,40 @@ test('a miss is no use, and neither is a basic attack', () => {
   assert.equal(me.sheet.skills.attack, undefined);
 });
 
-test('outside a live room nothing is a use', () => {
-  const { sim, me } = setup({}, { sandbox: false });
-  dummyAt(sim, 0, 1.5);
-  let landed = 0;
-  sim.game.events.on('effectsLanded', () => { landed += 1; });
-  castFromStart(sim, 0);
-  assert.deepEqual([landed, uses(me, 'stapler')], [1, 0]);
-});
-
-test('on a floor, a skill is a use in a room still to clear and none once it is cleared', () => {
-  const sim = createSim({ seed: 'uses', sandbox: false });
+test('in the office a skill is a use in a live room, and nowhere else', () => {
+  const sim = createSim({ seed: 'uses', map: 'office' });
   const me = local(sim);
   let landed = 0;
   sim.game.events.on('effectsLanded', () => { landed += 1; });
-  const { dungeon, roomsToClear, enemies } = sim.floor;
-  const room = dungeon.rooms.find(({ id }) => roomsToClear.includes(id));
-  const monster = [...enemies.enemies.values()].find(({ roomId }) => roomId === room.id);
-  /** Walk It Off, which lands on its caster with no foe near, from where a monster of the room stands. */
-  const spot = { x: monster.x, z: monster.z };
-  const castThere = () => {
+  /** Walk It Off, which lands on its caster with no foe near. Whether it landed, and the uses so far. */
+  const cast = () => {
+    const before = landed;
     for (const id of Object.keys(me.cooldowns)) delete me.cooldowns[id];
-    me.body.setPosition(spot.x, spot.z, 0);
-    me.body.hp = me.body.maxHp;
-    me.body.stamina = me.body.maxStamina;
+    me.body.refreshBars({ fill: true });
     press(sim, 'skillPressed', me.sheet.loadout.indexOf('walk_it_off'));
-    stepFor(sim, 1);
+    for (let i = 0; i < 60; i += 1) sim.game.step();
+    return [landed - before, uses(me, 'walk_it_off')];
   };
+  const { id } = sim.floor.dungeon.rooms.find(({ kind }) => kind === 'sealed');
 
-  castThere();
-  assert.deepEqual([landed, uses(me, 'walk_it_off')], [1, 1]);
-
-  for (let tries = 0; sim.floor.roomsToClear.includes(room.id); tries += 1) {
-    assert.ok(tries < 20, 'the room never cleared');
-    for (const enemy of [...enemies.enemies.values()].filter(({ roomId, alive }) => alive && roomId === room.id)) {
-      sim.combat.hurt(sim.combat.byId(enemy.id), { amount: 1e6, type: 'blunt', x: enemy.x, z: enemy.z + 1, bypassGuard: true });
-    }
-    stepFor(sim, 1);
+  assert.deepEqual(cast(), [1, 0], 'in the lobby');
+  openDoorOf(sim, id);
+  assert.deepEqual([sim.rooms.roomAt(me.body), sim.rooms.byId(id).state], [null, 'hold']);
+  assert.deepEqual(cast(), [1, 0], 'in the corridor, at a room on hold');
+  enterRoom(sim, id);
+  assert.deepEqual(cast(), [1, 1], 'in the live room');
+  while (sim.rooms.byId(id).state !== 'cleared') {
+    killMonsters(sim, id);
+    sim.game.step();
   }
-  castThere();
-  assert.deepEqual([landed, uses(me, 'walk_it_off')], [2, 1]);
+  assert.deepEqual(cast(), [1, 1], 'once it is cleared');
+});
+
+test('the practice room is a live room', () => {
+  const { sim, me } = setup({}, { sandbox: false });
+  dummyAt(sim, 0, 1.5);
+  castFromStart(sim, 0);
+  assert.equal(uses(me, 'stapler'), 1);
 });
 
 // ---- Gear --------------------------------------------------------------------------

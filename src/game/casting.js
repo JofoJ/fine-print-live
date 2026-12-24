@@ -6,7 +6,6 @@
 // lands as that ends. While a cast lasts, `body.hold` and `body.castPose` tell
 // the body how far it may move and how it looks.
 
-import { roomAtWorld } from '../world/dungeon.js';
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { applyCommand } from './commands.js';
@@ -106,15 +105,9 @@ function advanceCast(ctx, contestant, dt) {
   holdBody(contestant, record);
 }
 
-/**
- * Whether a contestant is where a fight is still to be had: a room that has the
- * monsters it was loaded with. Anywhere in a sandbox; a floor with no dungeon has
- * no rooms.
- */
-export function inLiveRoom({ game, floor }, { body }) {
-  if (game.sandbox) return true;
-  const room = floor?.dungeon ? roomAtWorld(floor.dungeon, body.x, body.z) : null;
-  return room !== null && floor.roomsToClear.includes(room.id);
+/** Whether a contestant is where there is a fight to be had: a live room, or anywhere in a sandbox. */
+export function inLiveRoom({ game, rooms }, { body }) {
+  return game.sandbox || rooms.countsAsLive(body);
 }
 
 /** Why a slot cannot be cast now, or null once its cost is paid. */

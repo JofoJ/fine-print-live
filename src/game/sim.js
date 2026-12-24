@@ -7,6 +7,7 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
+import { buildOffice } from '../world/office.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { installBeatTracker } from './beats.js';
@@ -24,6 +25,7 @@ import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
+import { RoomSystem } from './rooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
 import { TrapSystem } from './traps.js';
@@ -34,16 +36,23 @@ const LOCAL_ID = 'c1';
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
-const ROOM_CLEAR_MP_FRACTION = 0.25;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
 const DUMMY_HP = 600;
 const DUMMY_RADIUS = 0.42;
 const DUMMY_RESPAWN_SECONDS = 3;
-const DUMMY_FROM_START = 3;
-const DUMMY_SPACING = 1.4;
-const DUMMY_GROUP_REACH = 2.5;
+const DUMMY_APART = DUMMY_RADIUS * 2; // Nearer than this, two stand in each other.
+/**
+ * How far a dummy stands from the start and from the others, and how near to the rest of
+ * its group. Where a floor has no such spot, the next line of wishes is tried.
+ */
+const DUMMY_WISHES = Object.freeze([
+  { fromStart: 3, spacing: 1.4, groupReach: 2.5 },
+  { fromStart: 3, spacing: 1.4, groupReach: Infinity },
+  { fromStart: 3, spacing: DUMMY_APART, groupReach: Infinity },
+  { fromStart: DUMMY_APART, spacing: DUMMY_APART, groupReach: Infinity },
+]);
 /**
  * The dummies of a sandbox. `dx` and `dz` are where each would like to stand,
  * from the start. Those in the group stand close enough for a chain or a combo to
@@ -81,6 +90,9 @@ function buildNavGrid(collision, bounds, dungeon) {
   return navGrid;
 }
 
+/** The floors a sim can be asked for: one made from the seed, or the drawn office. */
+const MAPS = Object.freeze({ generated: generateDungeon, office: buildOffice });
+
 /** Block the free cells around a point; returns them so they can be freed. */
 function blockNavCircle(navGrid, x, z, radius) {
   const blocked = [];
@@ -102,7 +114,7 @@ function blockNavCircle(navGrid, x, z, radius) {
   return blocked;
 }
 
-/** Where each sandbox dummy stands: the free spot nearest the one it would like. */
+/** Where each sandbox dummy stands: the free spot nearest the one it would like. One with none is left out. */
 function placeDummies({ start, collision, navGrid }) {
   const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const cells = [];
@@ -115,18 +127,22 @@ function placeDummies({ start, collision, navGrid }) {
   };
 
   const placed = [];
-  for (const { dx, dz, group = false, ...dummy } of SANDBOX_DUMMIES) {
-    const wish = { x: start.x + dx, z: start.z + dz };
+  const nearestSpot = (wish, group, { fromStart, spacing, groupReach }) => {
     let best = null;
     for (const spot of [wish, ...cells]) {
       if (best && gap(spot, wish) >= gap(best, wish)) continue;
-      if (gap(spot, start) < DUMMY_FROM_START) continue;
-      if (placed.some((other) => gap(spot, other) < DUMMY_SPACING)) continue;
-      if (group && placed.some((other) => other.group && gap(spot, other) > DUMMY_GROUP_REACH)) continue;
+      if (gap(spot, start) < fromStart) continue;
+      if (placed.some((other) => gap(spot, other) < spacing)) continue;
+      if (group && placed.some((other) => other.group && gap(spot, other) > groupReach)) continue;
       if (isFree(spot)) best = spot;
     }
-    if (!best) throw new Error(`No room for the dummy ${dummy.name}`);
-    placed.push({ ...dummy, group, x: best.x, z: best.z });
+    return best;
+  };
+  for (const { dx, dz, group = false, ...dummy } of SANDBOX_DUMMIES) {
+    const wish = { x: start.x + dx, z: start.z + dz };
+    let spot = null;
+    for (const wishes of DUMMY_WISHES) spot ??= nearestSpot(wish, group, wishes);
+    if (spot) placed.push({ ...dummy, group, x: spot.x, z: spot.z });
   }
   return placed;
 }
@@ -167,18 +183,19 @@ function sandboxSheet(sheet) {
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `fixture` loads the hand-built test room, and `monsters` stands that many
- * skeletons in it, up to four. `ai` lets the bot play; to change
- * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself and
- * five dummies stand about to be hit. `contestant` is the { name, race, look } a
- * player picked, for the local contestant, with a `cls`, a `level` and the `gear`
- * it owns if it has them. A sandbox given none of race, class, level and gear
- * knows every live skill; any other contestant knows what it has earned.
+ * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room, and
+ * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
+ * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
+ * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
+ * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
+ * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
+ * level and gear knows every live skill; any other contestant knows what it has earned.
  */
 export function createSim({
-  seed, fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
+  if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
   if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
     throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
@@ -189,13 +206,9 @@ export function createSim({
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
+  const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
-  const ctx = {
-    game, combat, events, collision, fields,
-    get floor() {
-      return floor;
-    },
-  };
+  const ctx = { game, combat, events, collision, fields, rooms };
   const { bare, ...picked } = pickedContestant(contestant);
   if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
   game.addContestant(createContestant({
@@ -217,6 +230,7 @@ export function createSim({
     getFloor: () => floor,
     pickups,
     collision,
+    fields,
     enabled: () => aiEnabled,
     seed: deriveSeed(game.runSeed, 'ai'),
   });
@@ -235,22 +249,15 @@ export function createSim({
     floor = null;
   }
 
-  /** Ids of the rooms with a living monster, or one about to appear. */
-  function occupiedRooms() {
-    const { enemies, pendingSpawns } = floor.enemies;
-    const living = [...enemies.values()].filter(({ alive }) => alive);
-    const ids = [...living, ...pendingSpawns.map(({ opts }) => opts)].map(({ roomId }) => roomId ?? null);
-    return new Set(ids.filter((id) => id !== null));
-  }
-
-  function placeContestants({ x, z }) {
+  function placeContestants({ x, z }, facing) {
     for (const contestant of game.contestants) {
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
+      body.slowed = 0;
       body.refreshBars({ fill: true });
       clearIntent(intent);
-      body.setPosition(x, z, body.facing);
+      body.setPosition(x, z, facing);
     }
   }
 
@@ -273,7 +280,7 @@ export function createSim({
   function loadFloor() {
     disposeFloor();
     const floorSeed = fixture ? null : deriveSeed(game.runSeed, 'floor');
-    const dungeon = fixture ? null : generateDungeon({ seed: floorSeed });
+    const dungeon = fixture ? null : MAPS[map]({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
 
@@ -297,6 +304,7 @@ export function createSim({
       dungeon,
       plans,
       seed: deriveSeed(game.runSeed, 'enemies'),
+      ctx,
     });
     enemies.populateFloor();
     if (fixture) {
@@ -329,12 +337,12 @@ export function createSim({
       enemies,
       traps,
       chestCells, // chest id -> nav cells to free when it opens
+      time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
-      roomsToClear: [], // rooms that still hold the monsters they were loaded with
       dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
-    floor.roomsToClear = [...occupiedRooms()];
-    placeContestants(layout.start);
+    rooms.load({ dungeon, interactables, enemies });
+    placeContestants(layout.start, 0);
     events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
   }
 
@@ -422,6 +430,11 @@ export function createSim({
     }
   });
 
+  game.addSystem(() => {
+    if (game.gameState !== 'playing') return;
+    rooms.updateCrossings(game.contestants);
+  });
+
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     fields.update(dt, ctx);
@@ -450,35 +463,24 @@ export function createSim({
       const body = game.local()?.body;
       const room = body ? roomAtWorld(floor.dungeon, body.x, body.z) : null;
       game.currentRoom = room ? room.id : null;
-      const occupied = occupiedRooms();
-      game.clearedRooms = floor.dungeon.rooms
-        .filter(({ id }) => !occupied.has(id))
-        .map(({ id }) => id);
     } else {
       game.currentRoom = 0;
-      game.clearedRooms = [];
     }
   });
 
-  game.addSystem((dt, time) => {
+  game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    floor.traps.update(dt, time);
+    floor.time += dt;
+    floor.traps.update(dt, floor.time);
   });
 
   // After everything that can kill a monster, so a room clears on that step.
   game.addSystem(() => {
-    if (game.gameState !== 'playing' || floor.roomsToClear.length === 0) return;
-    const occupied = occupiedRooms();
-    const cleared = floor.roomsToClear.filter((id) => !occupied.has(id));
-    if (cleared.length === 0) return;
-    floor.roomsToClear = floor.roomsToClear.filter((id) => occupied.has(id));
-    for (const roomId of cleared) {
-      for (const { body } of game.contestants) {
-        if (!body.alive) continue;
-        body.mp = Math.min(body.maxMp, body.mp + Math.ceil(body.maxMp * ROOM_CLEAR_MP_FRACTION));
-      }
-      events.emit('roomCleared', { roomId });
-    }
+    if (game.gameState === 'playing') rooms.updateClears(game.contestants);
+    // The rooms with nothing in them to fight, safe ones included.
+    game.clearedRooms = rooms.rooms
+      .filter(({ state }) => state === 'safe' || state === 'cleared')
+      .map(({ id }) => id);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.
@@ -489,7 +491,10 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    floor.interactables.update(dt, game.contestants, { hasKey: game.hasKey });
+    floor.interactables.update(dt, game.contestants, {
+      hasKey: game.hasKey,
+      stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
+    });
 
     // Standing on the stairs ends the floor after a short, readable beat.
     if (floor.interactables.stairs?.inside) {
@@ -565,6 +570,7 @@ export function createSim({
     collision,
     combat,
     fields,
+    rooms,
     pickups,
     loot,
     ai,

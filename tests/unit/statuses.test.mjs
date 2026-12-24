@@ -8,7 +8,7 @@ import {
   DOT_SHARE, KEPT_BY_CLEANSE, STATUS_IDS, applyStatus, clearStatuses, dealtFactor, hasStatus, takenFactor,
   tickStatuses, typeFactor,
 } from '../../src/game/statuses.js';
-import { dummyAt, local, practiceSim, press, stepFor } from './helpers.mjs';
+import { dummyAt, enterRoom, local, practiceSim, press, stepFor } from './helpers.mjs';
 
 /** A practice room with the contestant at the origin and a plain dummy 2 m away. */
 function setup() {
@@ -283,6 +283,7 @@ test('a Stunned skeleton cannot block', () => {
 test('a kill by a status tick is counted once and names who set it', () => {
   const sim = createSim({ seed: 'burn' });
   const rat = [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'rat');
+  enterRoom(sim, rat.roomId);
   leaveOnly(sim, rat);
   const kills = record(sim, 'kill');
   Object.assign(rat, { maxHp: 600, hp: 3 });
@@ -406,9 +407,9 @@ test('fork monsters hurt with their own type, less when Demoralized', () => {
 test('a big slime killed by a status splits, and its room waits for the halves', () => {
   const sim = createSim({ seed: 'mp-room' });
   const slime = [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'slime');
-  leaveOnly(sim, slime);
   const { roomId } = slime;
-  sim.floor.roomsToClear = [roomId];
+  enterRoom(sim, roomId);
+  leaveOnly(sim, slime);
   const seen = record(sim, 'kill', 'slimeSplit', 'roomCleared');
   Object.assign(slime, { maxHp: 150, hp: 4 });
   applyStatus(slime, 'burning', 4, { source: local(sim).body });

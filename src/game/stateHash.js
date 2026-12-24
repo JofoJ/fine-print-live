@@ -3,19 +3,20 @@
 
 /** Each system describes itself; what no system owns is added here. */
 export function snapshotSim(sim) {
-  const { game, collision, combat, fields, pickups, loot, ai, floor } = sim;
+  const { game, collision, combat, fields, rooms, pickups, loot, ai, floor } = sim;
   const { navGrid } = floor;
   return {
     game: game.snapshot(),
     combat: combat.snapshot(),
     fields: fields.snapshot(),
+    rooms: rooms.snapshot(),
     pickups: pickups.snapshot(),
     loot: loot.snapshot(),
     ai: ai.snapshot(),
     floor: {
       fixture: floor.fixture,
+      time: floor.time,
       stairsHold: floor.stairsHold,
-      roomsToClear: [...floor.roomsToClear],
       dummies: floor.dummies.map((dummy) => ({ ...dummy })),
       chestCells: [...floor.chestCells].map(([chestId, cells]) => [chestId, cells.map((cell) => ({ ...cell }))]),
       interactables: floor.interactables.snapshot(),

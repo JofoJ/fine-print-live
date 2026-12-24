@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 
 export const STATUS_COLORS = Object.freeze({
   burning: '#ff8a2a',
@@ -19,9 +20,9 @@ const SLOWED_COLOR = '#9fb4c8';
 
 /** How far above the floor a combatant's label hangs. */
 function labelHeight({ kind, side, boss, bossScale }) {
-  if (boss) return 2.4 * (bossScale ?? 1.5);
+  if (boss) return (LIVE_MONSTERS[kind] ? 1.9 : 2.4) * (bossScale ?? 1.5);
   if (side === 'contestant') return 2;
-  return kind === 'rat' ? 1 : 1.7;
+  return kind === 'rat' ? 1 : 1.7 * (LIVE_MONSTERS[kind]?.scale ?? 1);
 }
 
 /**
@@ -112,6 +113,7 @@ export class CombatView {
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {
         this.group.remove(view.root);
+        view.root.traverse((object) => object.geometry?.dispose());
         view.flashMaterial.dispose();
         this.views.delete(id);
       }

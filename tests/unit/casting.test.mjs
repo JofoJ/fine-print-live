@@ -10,8 +10,9 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { BARE_SWINGS } from '../../src/game/swings.js';
 import { InputController } from '../../src/input/input.js';
-import { roomAtWorld } from '../../src/world/dungeon.js';
-import { local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
+import {
+  clearRoom, enterRoom, floorSim, local, openDoorOf, openRoom, practiceSim, press, stepFor, withLoadout,
+} from './helpers.mjs';
 
 const EVENTS = ['skillCast', 'skillFailed', 'skillCancelled', 'loadoutChanged', 'commandRejected'];
 
@@ -429,41 +430,42 @@ test('a placed skill for the downed lands on the nearest of them ahead, not on a
 
 test('a skill that needs a live room is refused outside one, and costs nothing', () => {
   withSkill({ needs: 'live_room', cost: 5 }, () => {
-    const { sim, me, body, seen, cast } = setup(['test-skill', null, null, null]);
-    cast(0);
-    assert.deepEqual([seen.at(-1).reason, body.stamina, me.cooldowns], ['not_live', 32, {}]);
+    const sim = floorSim();
+    const me = local(sim);
+    withLoadout(sim, ['test-skill', null, null, null]);
+    const seen = [];
+    sim.game.events.on('skillFailed', ({ reason }) => seen.push(reason));
+    sim.game.events.on('skillCast', ({ skillId }) => seen.push(skillId));
+    press(sim, 'skillPressed', 0);
+    sim.game.step();
+    assert.deepEqual([seen, me.body.stamina, me.cooldowns], [['not_live'], 32, {}]);
     sim.game.sandbox = true;
-    cast(0);
-    assert.equal(seen.at(-1).event, 'skillCast');
+    press(sim, 'skillPressed', 0);
+    sim.game.step();
+    assert.deepEqual(seen, ['not_live', 'test-skill']);
   });
 });
 
-test('a live room is one that still has the monsters it was loaded with', () => {
-  const sim = createSim({ seed: 'live-room' });
+test('a live room is one the rooms call live, and the practice room and a sandbox always are', () => {
+  const sim = floorSim();
   const me = local(sim);
-  const { dungeon, navGrid, roomsToClear } = sim.floor;
-  const cells = [];
-  for (let iz = 0; iz < navGrid.rows; iz += 1) {
-    for (let ix = 0; ix < navGrid.cols; ix += 1) cells.push(navGrid.cellToWorld(ix, iz));
-  }
-  const room = ({ x, z }) => roomAtWorld(dungeon, x, z)?.id ?? null;
-  const [id] = roomsToClear;
-  const inside = cells.find((cell) => room(cell) === id);
-  const corridor = cells.find((cell) => room(cell) === null);
-  const at = ({ x, z }) => {
-    Object.assign(me.body, { x, z });
-    return inLiveRoom(me.body.ctx, me);
-  };
-  assert.deepEqual([at(inside), at(corridor)], [true, false]);
-  assert.equal(inLiveRoom({ game: sim.game }, me), false, 'no floor to look in');
-  assert.equal(inLiveRoom({ game: { sandbox: true } }, me), true);
-  sim.floor.roomsToClear = roomsToClear.filter((other) => other !== id);
-  assert.equal(at(inside), false, 'cleared');
+  const live = () => inLiveRoom(me.body.ctx, me);
+  assert.equal(live(), false, 'the start room is safe');
+  const { id } = sim.floor.dungeon.rooms.find(({ kind }) => kind === 'sealed');
+  openDoorOf(sim, id);
+  assert.deepEqual([sim.rooms.byId(id).state, live()], ['hold', false], 'in the corridor');
+  clearRoom(sim, id);
+  assert.equal(live(), false, 'cleared');
+  sim.game.sandbox = true;
+  assert.equal(live(), true);
+  const practice = practiceSim();
+  assert.equal(inLiveRoom(local(practice).body.ctx, local(practice)), true);
 });
 
-test('a room of no dungeon is never live outside a sandbox', () => {
-  const sim = practiceSim();
-  assert.equal(inLiveRoom(local(sim).body.ctx, local(sim)), false);
+test('a room is live from the step a contestant walks in', () => {
+  const sim = floorSim();
+  enterRoom(sim, sim.floor.dungeon.rooms.find(({ kind }) => kind === 'sealed').id);
+  assert.equal(inLiveRoom(local(sim).body.ctx, local(sim)), true);
 });
 
 test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {

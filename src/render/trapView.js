@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { requireIsHidden } from './hidden.js';
 
 function mesh(geometry, material, position = [0, 0, 0], { rotation = [0, 0, 0], castShadow = true } = {}) {
   const m = new THREE.Mesh(geometry, material);
@@ -45,8 +46,10 @@ function buildSpikeClusterGeometry() {
  * swinging pendulum blades from TrapSystem state.
  */
 export class TrapView {
-  constructor({ traps, materials, scene }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
+  constructor({ traps, materials, scene, isHidden }) {
     this.traps = traps;
+    this.isHidden = requireIsHidden(isHidden, 'TrapView');
     this.views = [];
     this.group = new THREE.Group();
     this.group.name = 'TrapViews';
@@ -127,14 +130,15 @@ export class TrapView {
 
   dispose() {
     if (this.group.parent) this.group.parent.remove(this.group);
-    this.spikeClusterGeometry?.dispose();
-    this.spikeClusterGeometry = null;
+    this.group.traverse((object) => object.geometry?.dispose());
+    for (const view of this.views) view.ringMaterial?.dispose();
     this.views = [];
   }
 
   sync(time = 0) {
     for (const view of this.views) {
       const trap = view.trap;
+      view.root.visible = !this.isHidden(trap);
       if (view.kind === 'spikes') {
         const extend = Math.max(0.001, trap.extend);
         view.spikes.scale.y = extend;

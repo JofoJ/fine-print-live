@@ -1,4 +1,4 @@
-// Haste takes time off cooldowns; Slow holds a monster's feet and its wind-ups.
+// Haste takes time off cooldowns; Slow holds anyone's feet, and a monster's wind-ups.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { hasten, paceOf, slow, tickPace } from '../../src/game/pace.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { NavGrid } from '../../src/world/navigation.js';
-import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
+import { local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
 /** The open room with one monster `z` ahead of the contestant, already facing it. */
 function setup(kind, z) {
@@ -44,11 +44,45 @@ test('a Slow lasts as long as the longer one, and runs out', () => {
   assert.deepEqual([target.slowed, paceOf(target)], [0, 1]);
 });
 
-test('a contestant has no pace to slow yet', () => {
-  const { body } = local(practiceSim());
-  slow(body, 2);
-  tickPace(body, 1);
-  assert.deepEqual([body.slowed, paceOf(body)], [undefined, 1]);
+test('a contestant is Slowed as a monster is, for as long as the game counts, and walks at 60%', () => {
+  const walked = (slowed) => {
+    const sim = practiceSim();
+    openRoom(sim);
+    const me = local(sim);
+    if (slowed) slow(me.body, 2);
+    me.intent.moveX = 1;
+    stepFor(sim, 1);
+    return { x: me.body.x, left: me.body.slowed };
+  };
+  const free = walked(false);
+  const held = walked(true);
+  assert.equal(free.left, 0);
+  assert.ok(Math.abs(held.left - 1) < 1e-6, `counted down to ${held.left}`);
+  assert.ok(Math.abs(held.x / free.x - 0.6) < 0.05, `${held.x} of ${free.x}`);
+});
+
+test('a Slowed contestant rolls as far as ever', () => {
+  const rolled = (slowed) => {
+    const sim = practiceSim();
+    openRoom(sim);
+    const me = local(sim);
+    if (slowed) slow(me.body, 9);
+    press(sim, 'dodgePressed');
+    sim.game.step();
+    while (me.body.dodge) sim.game.step();
+    return Math.hypot(me.body.x, me.body.z);
+  };
+  assert.ok(rolled(false) > 1);
+  assert.equal(rolled(true), rolled(false));
+});
+
+test('a new floor, and what takes statuses off, leave nobody Slowed', () => {
+  for (const restart of [(sim) => sim.loadFloor(), (sim) => sim.combat.clearStatuses(local(sim).body)]) {
+    const sim = practiceSim();
+    slow(local(sim).body, 9);
+    restart(sim);
+    assert.equal(local(sim).body.slowed, 0);
+  }
 });
 
 test('a Slowed skeleton covers 60% of the ground', () => {

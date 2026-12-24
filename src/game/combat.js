@@ -3,7 +3,7 @@
 
 import { comboFor } from './combos.js';
 import { tickPace } from './pace.js';
-import { canReach } from './shapes.js';
+import { canReach, moverOf } from './shapes.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
   tickStatuses, typeFactor,
@@ -123,17 +123,12 @@ export class CombatSystem {
   // ---- Statuses, with their events ---------------------------------------------
 
   applyStatus(target, id, seconds, options) {
+    if (target.held) return false;
     const wasBurning = hasStatus(target, 'burning');
     if (!applyStatus(target, id, seconds, options)) return false;
     this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
-    this.#provoke(target, options?.source);
     return true;
-  }
-
-  /** Let a monster know that a contestant did something to it, from however far away. */
-  #provoke(target, source) {
-    if (target.alive && source?.side === 'contestant') target.onProvoked?.();
   }
 
   removeStatus(target, id) {
@@ -155,10 +150,11 @@ export class CombatSystem {
     this.removeStatus(target, 'hyped');
   }
 
-  /** End every status, and a timed heal with them. */
+  /** End every status, and a timed heal and a Slow with them. */
   clearStatuses(target) {
     const ids = Object.keys(target.statuses);
     target.regen = null;
+    target.slowed = 0;
     clearStatuses(target);
     for (const id of ids) this.#emitEnded(target, id);
   }
@@ -229,7 +225,8 @@ export class CombatSystem {
    * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
    * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
    * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
-   * amount is only rounded, and it sets off no combo. Returns null if nothing happened.
+   * amount is only rounded, and it sets off no combo. Nothing hurts a monster that is
+   * `held`. Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -248,7 +245,7 @@ export class CombatSystem {
     spread = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
-    if (!target.alive || !(amount > 0)) return null;
+    if (!target.alive || target.held || !(amount > 0)) return null;
     // A contestant's body, not a target of the contestants' side such as a stand-in ally.
     const isContestant = typeof target.takeDamage === 'function';
     if (isContestant && !dot && target.isInvulnerable()) return null;
@@ -328,12 +325,10 @@ export class CombatSystem {
     if (result.killed) {
       target.alive = false;
       target.deadTimer = 0;
-      target.slowed = 0;
       this.killCount += 1;
       target.onDeath?.();
     }
     emit('hit');
-    this.#provoke(target, source);
     if (result.killed) {
       this.clearStatuses(target);
       this.events?.emit('kill', {
@@ -346,6 +341,7 @@ export class CombatSystem {
         side: result.side,
         comboStep,
         heavy,
+        unpaid: Boolean(target.unpaid),
       });
     }
     if (combo) this.#followCombo(combo, target, result, source);
@@ -390,7 +386,7 @@ export class CombatSystem {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
-          const resolved = this.collision.resolveCircle(nx, nz, target.radius);
+          const resolved = this.collision.resolveCircle(nx, nz, target.radius, { as: moverOf(target) });
           nx = resolved.x;
           nz = resolved.z;
           for (const contact of resolved.contacts) {

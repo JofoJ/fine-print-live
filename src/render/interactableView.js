@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { requireIsHidden } from './hidden.js';
 
 function mergedBoxes(specs) {
   const geometries = specs.map(({ size, position, rotation = [0, 0, 0] }) => {
@@ -42,13 +43,16 @@ function easeOutCubic(t) {
  * from InteractableSystem each frame and animates open progress.
  */
 export class InteractableView {
-  constructor({ system, materials, scene }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
+  constructor({ system, materials, scene, isHidden }) {
     this.system = system;
+    this.isHidden = requireIsHidden(isHidden, 'InteractableView');
     this.materials = materials;
     this.group = new THREE.Group();
     this.group.name = 'Interactables';
     this.doorViews = [];
     this.chestViews = [];
+    this.stairsGroup = null;
     if (scene) scene.add(this.group);
     if (!system || system.fixture) return;
 
@@ -146,16 +150,12 @@ export class InteractableView {
     group.add(makeMergedBoxes(mat.stoneLight, lightSpecs));
     group.add(makeMergedBoxes(mat.stoneWall, wallSpecs));
     this.group.add(group);
+    this.stairsGroup = group;
   }
 
   dispose() {
     if (this.group.parent) this.group.parent.remove(this.group);
-    for (const view of this.doorViews) {
-      view.panel.traverse((object) => { if (object.geometry) object.geometry.dispose(); });
-    }
-    for (const view of this.chestViews) {
-      view.group.traverse((object) => { if (object.geometry) object.geometry.dispose(); });
-    }
+    this.group.traverse((object) => object.geometry?.dispose());
     this.doorViews = [];
     this.chestViews = [];
   }
@@ -169,7 +169,9 @@ export class InteractableView {
     }
     for (const view of this.chestViews) {
       const chest = view.entity;
+      view.group.visible = !this.isHidden(chest);
       view.lid.rotation.x = -1.9 * easeOutCubic(chest.openProgress);
     }
+    if (this.stairsGroup) this.stairsGroup.visible = !this.isHidden(this.system.stairs);
   }
 }

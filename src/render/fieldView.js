@@ -1,11 +1,13 @@
-// Draws what an attack leaves in play: zones on the floor, what is lobbed at
-// one, projectiles in the air, and the line of a chain or a beam. Zones and
-// projectiles are read from the FieldSystem each frame, so whatever it drops is
-// gone from the screen as well.
+// Draws what an attack leaves in play: zones on the floor, what is lobbed at one, waves
+// that spread over the floor, projectiles in the air, and the line of a chain or a beam.
+// Zones, waves and projectiles are read from the FieldSystem each frame, so whatever it
+// drops is gone from the screen as well.
 
 import * as THREE from 'three';
+import { moveById } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
 import { STATUS_COLORS } from './combatView.js';
+import { requireIsHidden } from './hidden.js';
 
 export const CHAIN_FADE_SECONDS = 0.15;
 
@@ -19,10 +21,12 @@ const CHAIN_WIDTH = 0.08;
 const BEAM_THICKNESS = 2; // times a chain's
 const LOB_ARC = 2.2; // how far over the straight line a lobbed ball flies
 const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
+const WAVE_SEGMENTS = 64;
+const HARMLESS_COLOR = '#dff4ff';
 
-/** The colour of a skill: that of its first damage type, or else of its first status. */
+/** The colour of a skill or a monster's move: that of its first damage type, or else of its first status. */
 export function skillColor(skillId) {
-  const effects = skillById(skillId)?.effects ?? [];
+  const effects = (skillById(skillId) ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
   return TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
@@ -32,9 +36,31 @@ function overlayMaterial(options) {
   return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...options });
 }
 
+/** A flat ring that `sizeRing` can give any two radii. */
+function ringGeometry() {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((WAVE_SEGMENTS + 1) * 6), 3));
+  const index = [];
+  for (let i = 0; i < WAVE_SEGMENTS * 2; i += 2) index.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
+  geometry.setIndex(index);
+  return geometry;
+}
+
+function sizeRing(geometry, inner, outer) {
+  const position = geometry.getAttribute('position');
+  for (let i = 0; i <= WAVE_SEGMENTS; i += 1) {
+    const angle = (i / WAVE_SEGMENTS) * Math.PI * 2;
+    position.setXYZ(i * 2, Math.sin(angle) * inner, 0, Math.cos(angle) * inner);
+    position.setXYZ(i * 2 + 1, Math.sin(angle) * outer, 0, Math.cos(angle) * outer);
+  }
+  position.needsUpdate = true;
+}
+
 export class FieldView {
-  constructor({ fields, game, materials, scene }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
+  constructor({ fields, game, materials, scene, isHidden }) {
     this.fields = fields;
+    this.isHidden = requireIsHidden(isHidden, 'FieldView');
     this.game = game;
     this.materials = materials;
     this.group = new THREE.Group();
@@ -46,18 +72,19 @@ export class FieldView {
     this.rockGeometry = new THREE.DodecahedronGeometry(BALL_RADIUS);
     this.boltGeometry = new THREE.BoxGeometry(CHAIN_WIDTH, CHAIN_WIDTH, 1);
     this.zones = new Map(); // zone id -> its drawing
+    this.waves = new Map(); // wave id -> its drawing
     this.projectiles = new Map(); // projectile id -> its drawing
     this.chains = []; // { root, material, born }, of a chain or a beam, where `born` is a game time
     game.events.on('chain', ({ points }) => this.#addBolts(points, TYPE_COLORS.shock));
     game.events.on('beam', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), BEAM_THICKNESS));
   }
 
-  #createZone({ skillId, delay, radius, throwX }) {
+  #createZone({ skillId, delay, radius, harmless, throwX }) {
     const root = new THREE.Group();
     const floor = new THREE.Group(); // sized to the circle
     floor.scale.set(radius, 1, radius);
     root.add(floor);
-    const color = skillColor(skillId);
+    const color = harmless ? HARMLESS_COLOR : skillColor(skillId);
     // A delayed circle is the shadow of something on its way down.
     const discMaterial = overlayMaterial({ color: delay > 0 ? '#000000' : color, opacity: 0.2 });
     const rimMaterial = overlayMaterial({ color, opacity: 0.75 });
@@ -85,6 +112,15 @@ export class FieldView {
       color, emissive: color, emissiveIntensity: 0.35, roughness: 0.8, flatShading: true,
     });
     return new THREE.Mesh(heavy ? this.rockGeometry : this.ballGeometry, material);
+  }
+
+  #createWave({ skillId }) {
+    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.7, side: THREE.DoubleSide });
+    const geometry = ringGeometry();
+    const root = new THREE.Mesh(geometry, material);
+    root.frustumCulled = false;
+    root.renderOrder = 6;
+    return { root, owned: [material, geometry] };
   }
 
   #createProjectile({ skillId }) {
@@ -129,7 +165,7 @@ export class FieldView {
     for (const [id, { root, owned }] of views) {
       if (ids.has(id)) continue;
       this.group.remove(root);
-      for (const material of owned) material.dispose();
+      for (const each of owned) each.dispose();
       views.delete(id);
     }
     for (const entry of list) {
@@ -141,12 +177,15 @@ export class FieldView {
   }
 
   sync() {
-    const { zones, projectiles } = this.fields;
+    const { zones, waves, projectiles } = this.fields;
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
-    for (const { id, x, z, delay, time, throwX, throwZ } of zones) {
+    for (const { id, x, z, delay, time, harmless, throwX, throwZ } of zones) {
       const { root, discMaterial, ball } = this.zones.get(id);
+      root.visible = !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
-      if (!(delay > 0)) continue;
+      // A harmless one never fills in: that is how to tell.
+      if (harmless) discMaterial.opacity = 0.06;
+      if (harmless || !(delay > 0)) continue;
       const along = Math.min(1, time / delay);
       discMaterial.opacity = 0.2 + 0.6 * along;
       // From the thrower's hand to the middle of the shadow, turning as it goes.
@@ -157,8 +196,20 @@ export class FieldView {
       );
     }
 
+    this.#match(this.waves, waves, (wave) => this.#createWave(wave));
+    for (const { id, x, z, radius, width } of waves) {
+      const { root } = this.waves.get(id);
+      root.visible = !this.isHidden({ x, z });
+      root.position.set(x, 0.07, z);
+      sizeRing(root.geometry, Math.max(0, radius - width / 2), radius + width / 2);
+    }
+
     this.#match(this.projectiles, projectiles, (projectile) => this.#createProjectile(projectile));
-    for (const { id, x, z } of projectiles) this.projectiles.get(id).root.position.set(x, FLIGHT_HEIGHT, z);
+    for (const { id, x, z } of projectiles) {
+      const { root } = this.projectiles.get(id);
+      root.visible = !this.isHidden({ x, z });
+      root.position.set(x, FLIGHT_HEIGHT, z);
+    }
 
     this.chains = this.chains.filter((chain) => {
       const left = 1 - (this.game.time - chain.born) / CHAIN_FADE_SECONDS;

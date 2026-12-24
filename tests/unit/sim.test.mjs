@@ -7,12 +7,14 @@ import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
 import { InputController } from '../../src/input/input.js';
-import { local, stepFor } from './helpers.mjs';
+import { floorAtWorld } from '../../src/world/dungeon.js';
+import { enterRoom, floorSim, local, stepFor } from './helpers.mjs';
 
-/** Leave one rat with 1 Health alone on the floor, with the contestant facing it. */
+/** Leave one rat with 1 Health alone on the floor, in a live room, with the contestant facing it. */
 function faceLoneRat(sim) {
   const { enemies } = sim.floor.enemies;
   const rat = [...enemies.values()].find(({ kind }) => kind === 'rat');
+  enterRoom(sim, rat.roomId);
   for (const id of [...enemies.keys()]) {
     if (id === rat.id) continue;
     enemies.delete(id);
@@ -31,7 +33,11 @@ function standOnStairs(sim) {
   sim.game.hasKey = true;
   sim.floor.interactables.openAllDoors();
   const { x, z } = sim.floor.interactables.stairs;
-  sim.game.local().body.setPosition(x, z);
+  const { body } = sim.game.local();
+  // Beside them as the room clears, then on them.
+  body.setPosition(x + 1.3, z);
+  sim.game.step();
+  body.setPosition(x, z);
 }
 
 function killContestant(sim) {
@@ -324,6 +330,7 @@ test('opening a chest frees the ground it stood on', () => {
 test('the key guardian drops the key', () => {
   const sim = createSim({ seed: 's1' });
   const guardian = [...sim.floor.enemies.enemies.values()].find((enemy) => enemy.keyGuardian);
+  enterRoom(sim, guardian.roomId);
   sim.combat.hurt(guardian, { amount: 99, type: 'sharp', x: guardian.x, z: guardian.z, bypassGuard: true });
   assert.ok(sim.pickups.key);
 });
@@ -371,9 +378,9 @@ test('clearing a room pays a quarter of the MP bar, once', () => {
   const { body } = local(sim);
   const cleared = [];
   sim.game.events.on('roomCleared', (payload) => cleared.push(payload));
-  const roomId = sim.floor.dungeon.startRoomId;
-  assert.ok(sim.floor.roomsToClear.includes(roomId));
-  assert.ok(snapshotSim(sim).floor.roomsToClear.includes(roomId));
+  const roomId = sim.floor.dungeon.keyRoomId;
+  enterRoom(sim, roomId);
+  assert.equal(snapshotSim(sim).rooms.rooms[roomId].state, 'live');
 
   body.mp = 0;
   killRoom(sim, roomId);
@@ -388,7 +395,7 @@ test('clearing a room pays a quarter of the MP bar, once', () => {
   // The next load has the room to clear again.
   sim.restartFloor();
   assert.equal(body.mp, 32);
-  assert.ok(sim.floor.roomsToClear.includes(roomId));
+  assert.equal(sim.rooms.byId(roomId).state, 'unseen');
 });
 
 test('a room is not clear until the halves of its last slime are dead', () => {
@@ -397,6 +404,7 @@ test('a room is not clear until the halves of its last slime are dead', () => {
   const { enemies } = sim.floor.enemies;
   const slime = [...enemies.values()].find(({ kind }) => kind === 'slime');
   const { roomId } = slime;
+  enterRoom(sim, roomId);
   const cleared = [];
   sim.game.events.on('roomCleared', (payload) => cleared.push(payload));
   killRoom(sim, roomId);
@@ -420,12 +428,13 @@ test('a dead contestant gains nothing from a cleared room', () => {
   const sim = createSim({ seed: 'mp-room' });
   const { collision, game } = sim;
   const { x, z } = sim.floor.layout.start;
+  enterRoom(sim, sim.floor.dungeon.keyRoomId);
   const body = new ContestantBody({ id: 'c2', collision, ctx: local(sim).body.ctx, events: game.events, x, z });
   game.addContestant(createContestant({ id: 'c2', body }));
   body.dead = true;
   body.mp = 0;
   local(sim).body.mp = 30;
-  killRoom(sim, sim.floor.dungeon.startRoomId);
+  killRoom(sim, sim.floor.dungeon.keyRoomId);
   game.step();
   assert.equal(body.mp, 0);
   assert.equal(local(sim).body.mp, 32);
@@ -505,7 +514,11 @@ function assertDummiesPlaced(sim) {
 }
 
 test('a sandbox has five dummies, on a generated floor too', () => {
-  assertDummiesPlaced(createSim({ seed: 'practice', fixture: true }));
+  const practice = createSim({ seed: 'practice', fixture: true });
+  assertDummiesPlaced(practice);
+  assert.deepEqual(dummiesOf(practice).map(({ x, z }) => [x, z]), [
+    [-3.2, -0.4], [-1.2, -3.2], [3.1, -0.9], [2.3, -2.7], [4.4, -2.5],
+  ]);
   for (const seed of ['s1', 's2', 's3']) assertDummiesPlaced(createSim({ seed, sandbox: true }));
 });
 
@@ -574,9 +587,77 @@ test('what a target is called and suffers can be read from outside', () => {
   const sim = createSim({ seed: 's1', sandbox: true });
   const dummy = dummiesOf(sim)[1];
   const [enemy] = sim.floor.enemies.enemies.values();
+  enterRoom(sim, enemy.roomId);
   for (const target of [dummy, enemy]) sim.combat.applyStatus(target, 'soaked', 5);
   const entry = sim.combat.getInfo().targets.find(({ id }) => id === dummy.id);
   assert.deepEqual([entry.name, entry.statuses], ['WEAK TO FIRE', ['soaked']]);
   const info = sim.floor.enemies.getInfo().enemies.find(({ id }) => id === enemy.id);
   assert.deepEqual([info.name, info.statuses], [enemy.bossName, ['soaked']]);
+});
+
+// ---- Safe rooms ---------------------------------------------------------------
+
+const monstersOf = (sim) => [...sim.floor.enemies.enemies.values()];
+
+test('no monster is in a safe room or a corridor', () => {
+  for (let i = 0; i < 20; i += 1) {
+    const sim = floorSim({ seed: `rooms-${i}` });
+    const { dungeon } = sim.floor;
+    for (const monster of monstersOf(sim)) {
+      assert.equal(dungeon.rooms[monster.roomId].kind, 'sealed');
+      assert.equal(floorAtWorld(dungeon, monster.x, monster.z).type, 'room');
+    }
+    for (const room of dungeon.rooms) {
+      assert.equal(monstersOf(sim).some(({ roomId }) => roomId === room.id), room.kind === 'sealed');
+    }
+  }
+});
+
+test('a room filled twice gets the same monsters at the same posts', () => {
+  const sim = floorSim();
+  const { enemies, dungeon } = sim.floor;
+  const posts = (roomId) => monstersOf(sim)
+    .filter((monster) => monster.roomId === roomId)
+    .map(({ kind, x, z }) => ({ kind, x, z }));
+  const refill = (roomId) => {
+    enemies.clearEnemies();
+    enemies.populateRoom(roomId);
+    return posts(roomId);
+  };
+  const sealed = dungeon.rooms.filter(({ kind }) => kind === 'sealed').map(({ id }) => ({ id, loaded: posts(id) }));
+  for (const { id, loaded } of sealed) {
+    const first = refill(id);
+    assert.ok(first.length > 0);
+    assert.deepEqual(refill(id), first);
+    assert.deepEqual(first, loaded);
+  }
+  enemies.clearEnemies();
+  enemies.populateRoom(dungeon.safeRoomId);
+  enemies.populateRoom(dungeon.startRoomId);
+  assert.equal(monstersOf(sim).length, 0);
+});
+
+test('traps keep floor time, so a restart sets them off as a new floor does', () => {
+  const fresh = floorSim();
+  stepFor(fresh, 1);
+  const sim = floorSim();
+  stepFor(sim, 5);
+  sim.restartFloor();
+  assert.equal(sim.floor.time, 0);
+  assert.equal(local(sim).body.facing, 0);
+  assert.equal(snapshotSim(sim).floor.time, 0);
+  stepFor(sim, 1);
+  assert.ok(fresh.floor.traps.traps.length > 0);
+  assert.ok(Math.abs(sim.floor.time - 1) < 1e-9);
+  assert.deepEqual(sim.floor.traps.snapshot(), fresh.floor.traps.snapshot());
+});
+
+test('a floor loads and restarts with the contestant facing 0, by the cot', () => {
+  const sim = floorSim();
+  const { body } = local(sim);
+  const cot = sim.floor.layout.plans.get(sim.floor.dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot');
+  assert.deepEqual({ x: body.x, z: body.z }, cot.wake);
+  body.facing = 2;
+  sim.restartFloor();
+  assert.equal(body.facing, 0);
 });
