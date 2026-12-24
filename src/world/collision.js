@@ -50,6 +50,7 @@ function normalizeCollider(collider) {
       z: collider.z,
       halfX,
       halfZ,
+      reach: Math.hypot(halfX, halfZ),
       rotation: Number.isFinite(collider.rotation) ? collider.rotation : 0,
       tag: collider.tag ?? null,
       stops: normalizeStops(collider.stops),
@@ -60,10 +61,13 @@ function normalizeCollider(collider) {
 
 /** Resolve a circle against one box collider. Returns null when separated. */
 export function circleVsBox(x, z, radius, box) {
-  const cos = Math.cos(box.rotation ?? 0);
-  const sin = Math.sin(box.rotation ?? 0);
   const dx = x - box.x;
   const dz = z - box.z;
+  // Most boxes of a floor are nowhere near: those are told from their corners' reach alone.
+  const near = box.reach + radius + 1e-6; // Not a number for a box that was never added to a world.
+  if (Math.abs(dx) > near || Math.abs(dz) > near) return null;
+  const cos = Math.cos(box.rotation ?? 0);
+  const sin = Math.sin(box.rotation ?? 0);
   const localX = dx * cos - dz * sin;
   const localZ = dx * sin + dz * cos;
 

@@ -40,34 +40,34 @@ function use(sim, enemy, moveId) {
 
 // ---- Damage and healing ----------------------------------------------------------
 
-// Where each move is used from, and every hit it then deals someone with 5 Grit who stands still, as measured on the
-// office before its monsters used the power formula. Two follow a status of the move's own: a trail Reopens. The
-// first number of a cloud is the one from then: from its second on it now Overdoses, a combo that came with the formula.
+// Where each move is used from, and every hit it then deals someone with 5 Grit who stands still: what
+// the floor was tuned to with the bots of botPerson.js. Two follow a status of the move's own: a trail Reopens, and a
+// cloud Overdoses from its second hit on.
 const DEALT = {
   paper_cut: [2, [8]],
   synergy: [5, [19]],
-  notify: [1.2, [8]],
-  per_my_last: [5, [9]],
+  notify: [1.2, [12]],
+  per_my_last: [5, [13]],
   shred: [2, [18]],
   confetti: [2, [8]],
   ram: [4, [15]],
   toner_cloud: [4, [6, 7, 7, 7]],
   low_ink: [5, [23]],
-  hold_please: [1.2, [13]],
-  schedule_conflict: [4, [23]],
-  needs_improvement: [3, [43]],
-  paper_trail: [4, [20, 10, 10, 10]],
-  action_items: [4, [24]],
-  circle_back: [4, [29, 29]],
-  restructure: [4, [31]],
-  quarterly_targets: [4, [58]],
-  noted: [3, [39]],
-  mind_the_slot: [3, [52]],
+  hold_please: [1.2, [11]],
+  schedule_conflict: [4, [18]],
+  needs_improvement: [3, [24]],
+  paper_trail: [4, [12, 10, 10, 10]],
+  action_items: [4, [13]],
+  circle_back: [4, [10, 10]],
+  restructure: [4, [10]],
+  quarterly_targets: [4, [15]],
+  noted: [3, [15]],
+  mind_the_slot: [3, [31]],
   team_spirit: [3, [17]],
-  trust_fall: [4, [40]],
+  trust_fall: [4, [24]],
   two_truths: [4, [16]],
   itemized_deductions: [4, [30]],
-  findings: [5, [71]],
+  findings: [5, [32]],
   rounding_error: [4, [24]],
 };
 
@@ -83,7 +83,7 @@ function hitsOf(kind, moveId, options) {
   return [];
 }
 
-test('every move of the office deals someone with 5 Grit what it dealt before it had a power', () => {
+test('every move of the office deals someone with 5 Grit what it was tuned to', () => {
   const damaging = monstersOfFloor(1).flatMap(({ id: kind, moves }) => moves
     .filter(({ effects }) => effects.some((effect) => effect.kind === 'damage'))
     .map(({ id }) => [kind, id]));
@@ -113,11 +113,11 @@ test("a monster's Grit cuts what a contestant deals it", () => {
 });
 
 for (const [kind, id, ally, amount] of [
-  ['intern', 'fetch_coffee', 'shredder', 9],
-  ['regional_manager', 'delegate', 'executive_assistant', 17],
-  ['auditor', 'reconcile', 'discrepancy', 19],
+  ['intern', 'fetch_coffee', 'shredder', 26],
+  ['regional_manager', 'delegate', 'executive_assistant', 50],
+  ['auditor', 'reconcile', 'discrepancy', 56],
 ]) {
-  test(`${id} gives back ${amount} Health at once, as it did before it had a power`, () => {
+  test(`${id} gives back ${amount} Health at once, whatever its own Health is`, () => {
     const { sim, enemy, spawn } = duel(kind, { gap: 9 });
     const other = spawn(ally, { x: 1.2, z: 0 });
     only(other);
