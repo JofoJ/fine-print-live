@@ -26,6 +26,7 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { resizeMonsters } from './party.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
@@ -461,6 +462,10 @@ export function createSim({
   });
   events.on('stationUsed', ({ id, station }) => {
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
+  });
+  events.on('contestantLeft', () => {
+    const count = game.contestants.length;
+    resizeMonsters(floor.enemies.enemies.values(), count + 1, count);
   });
   events.on('keyDropped', ({ x, z }) => {
     if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);

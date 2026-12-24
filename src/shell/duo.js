@@ -14,6 +14,7 @@ export function createDuo({ sim, table, seat, readLocal }) {
   const { name } = game.contestants[1 - seat];
   let report = null;
   let theirTrace = null;
+  let note = '';
   let noteUntil = 0;
 
   const text = el('p', { role: 'status', 'aria-live': 'polite' });
@@ -68,9 +69,12 @@ export function createDuo({ sim, table, seat, readLocal }) {
     },
   });
 
-  game.events.on('contestantLeft', () => {
-    noteUntil = performance.now() + NOTE_MS;
-  });
+  function say(words, ms = NOTE_MS) {
+    note = words;
+    noteUntil = performance.now() + ms;
+  }
+  game.events.on('contestantLeft', () => say(`${name} has left the show. Their contract has not.`));
+  game.events.on('stairsWaiting', () => say('The stairs take both of you, or neither.', 2500));
   // A game that must run here only as fast as there cannot be run on by hand.
   game.registerAction('advance', () => { throw new Error('A game for two keeps its own time'); });
   game.registerAction('testDropConnection', () => table.drop());
@@ -78,14 +82,13 @@ export function createDuo({ sim, table, seat, readLocal }) {
 
   /** [the words, whether carrying on alone is offered], or null. */
   function message() {
-    if (performance.now() < noteUntil) return [`${name} has left the show. Their contract has not.`, false];
-    if (lockstep.alone) return null;
+    if (lockstep.alone) return performance.now() < noteUntil ? [note, false] : null;
     if (lockstep.apart) {
       return ['The two broadcasts no longer agree on what happened. Legal cannot say which is true.', true];
     }
     if (table.isLost()) return ['Your signal has dropped. Reconnecting…', true];
     if (lockstep.waited > SAY_WAITING_AFTER) return [`Waiting for ${name}…`, lockstep.waited > 5];
-    return null;
+    return performance.now() < noteUntil ? [note, false] : null;
   }
 
   let shown = '';
