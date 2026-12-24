@@ -3,12 +3,11 @@
 // The rules live in `game/sim.js`.
 
 import * as THREE from 'three';
-import { clearIntent, copyIntent, createIntent } from './core/intent.js';
+import { SKILL_SLOTS, clearIntent, copyIntent, createIntent } from './core/intent.js';
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
-import { BASIC_ATTACK } from './game/attacks.js';
 import { DODGE, HURT, POTION } from './game/contestantBody.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
@@ -56,7 +55,7 @@ function loadoutCommand() {
   const text = params.get('loadout');
   if (text === null) return null;
   const slots = text.split(',').map((id) => id.trim() || null);
-  while (slots.length < 4) slots.push(null);
+  while (slots.length < SKILL_SLOTS) slots.push(null);
   return { type: 'setLoadout', slots };
 }
 
@@ -73,6 +72,7 @@ const sim = createSim({
   fixture: fixtureMode,
   ai: aiEnabled,
   contestant: boot.contestant,
+  monsters: boot.monsters,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
@@ -91,7 +91,7 @@ const lighting = new LightingRig({
   textures: textureLibrary.textures,
   isHidden,
 });
-const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().race });
+const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().sheet.race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
@@ -534,7 +534,7 @@ game.setTelemetryProvider(() => ({
     budget: { ...perf.budget },
   },
   feel: {
-    combo: BASIC_ATTACK,
+    combo: game.local().body.swings,
     dodge: DODGE,
     hurt: HURT,
     potion: POTION,

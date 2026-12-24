@@ -1,20 +1,24 @@
 // What an attack leaves in play for longer than one step: zones on the floor, waves
-// that spread over it and projectiles in the air. Each is plain data, and holds what its effects will do
-// as worked out when it was made; it knows its source by id only.
+// that spread over it and projectiles in the air. Each is plain data, and holds what
+// its effects will do as worked out when it was made; of its source it keeps the id,
+// the side and a copy of the mods.
 
-import { applyEffects, damageOf, foesOf, mayHit } from './attacks.js';
+import { foesOf, targetsFor } from './attacks.js';
+import { applyEffects, castLanded, landedOn } from './effects.js';
+import { modsOf, settle } from './power.js';
 import { canReach, directionTo, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
 
 // Sixty steps of 1/60 do not add up to exactly 1.
 const EPSILON = 1e-6;
 
-/** The effects with the source's stats and statuses worked into every damage amount. */
-function settledEffects(effects, source) {
-  return effects.map((effect) => {
+/** The record's effects, with the source's power worked into every amount, and its statuses into damage. */
+function settledEffects(record, source) {
+  return record.effects.map((effect) => {
+    if (effect.kind === 'heal') return settle(effect, { source, record });
     if (effect.kind !== 'damage') return effect;
-    const { stat, scale, ...rest } = effect;
-    return { ...rest, base: damageOf(effect, source) * dealtFactor(source), flat: true };
+    const settled = settle(effect, { source, record });
+    return { ...settled, amount: settled.amount * dealtFactor(source), flat: true };
   });
 }
 
@@ -29,19 +33,23 @@ export class FieldSystem {
     this.nextId = 1;
   }
 
-  /** What a zone and a projectile have in common. A field stands in for its record in `applyEffects`. */
-  #fieldOf(kind, { source, record, x, z }) {
+  /** What the three have in common. A field stands in for its record in `applyEffects`. */
+  #fieldOf(kind, { source, record, x, z, castId }) {
     const id = `${kind}-${this.nextId}`;
     this.nextId += 1;
     return {
       id,
       sourceId: source?.id ?? null,
       side: source?.side ?? null,
+      mods: structuredClone(modsOf(source)),
       skillId: record.id,
+      castId,
+      landed: false, // what it does on its caster's account is done
+      reported: false, // it has told of its cast
       x,
       z,
       hits: record.hits,
-      effects: settledEffects(record.effects, source),
+      effects: settledEffects(record, source),
       heavy: record.heavy,
       hitPause: record.hitPause,
       shake: record.shake,
@@ -49,27 +57,29 @@ export class FieldSystem {
   }
 
   /**
-   * Put a record's circle on the floor. `time` counts up; `applied` is how often it has
-   * landed. A `harmless` one looks the part, and does nothing.
-   * `wait` is added to the record's delay.
+   * Put a record's circle on the floor. `time` counts up; `applied` is how often
+   * it has landed. `wait` is added to the record's delay. A `harmless` one looks the
+   * part, and does nothing. The marks of one circle share a `volley`, the first one's
+   * id. A lobbed one keeps where it was thrown from, for the picture.
    */
-  spawnZone({ source, record, x, z, harmless = false, wait = 0 }) {
+  spawnZone({ source, record, x, z, castId = null, volley = null, harmless = false, wait = 0 }) {
     const { radius, delay: warning = 0, duration = 0, tick = 0.5 } = record.shape;
     const delay = warning + wait;
+    const field = this.#fieldOf('zone', { source, record, x, z, castId });
     const zone = {
-      ...this.#fieldOf('zone', { source, record, x, z }), radius, delay, duration, tick, time: 0, applied: 0, harmless,
+      ...field, volley: volley ?? field.id, radius, delay, duration, tick, time: 0, applied: 0, harmless,
     };
-    if (harmless) zone.effects = [];
+    if (record.shape.lobbed && source) Object.assign(zone, { throwX: source.x, throwZ: source.z });
     this.zones.push(zone);
     this.events?.emit('zoneSpawned', { id: zone.id, x, z, radius, delay, duration, skillId: zone.skillId });
     return zone;
   }
 
   /** Start a ring that spreads from a point. `struck` are the ids it has passed. */
-  spawnWave({ source, record, x, z }) {
+  spawnWave({ source, record, x, z, castId = null }) {
     const { radius, speed, width } = record.shape;
     const wave = {
-      ...this.#fieldOf('wave', { source, record, x, z }), reach: radius, speed, width, radius: 0, struck: [],
+      ...this.#fieldOf('wave', { source, record, x, z, castId }), reach: radius, speed, width, radius: 0, struck: [],
     };
     this.waves.push(wave);
     this.events?.emit('waveSpawned', { id: wave.id, x, z, skillId: wave.skillId });
@@ -80,26 +90,42 @@ export class FieldSystem {
    * Send a record's projectile off along a unit vector. `left` is how far it may still
    * fly, and `turn` how sharply it bends toward the nearest foe, in radians a second.
    */
-  spawnProjectile({ source, record, x, z, dirX, dirZ }) {
+  spawnProjectile({ source, record, x, z, dirX, dirZ, castId = null }) {
     const { speed, range, radius, burst, turn = 0 } = record.shape;
     const projectile = {
-      ...this.#fieldOf('projectile', { source, record, x, z }), dirX, dirZ, speed, radius, burst, turn, left: range,
+      ...this.#fieldOf('projectile', { source, record, x, z, castId }), dirX, dirZ, speed, radius, burst, turn,
+      left: range,
     };
     this.projectiles.push(projectile);
     this.events?.emit('projectileSpawned', { id: projectile.id, x, z, skillId: projectile.skillId });
     return projectile;
   }
 
-  /** Run a field's effects on everyone it may hit within `radius` and sight of it, and on `touched`. */
-  #apply(ctx, field, radius, touched = null) {
-    const source = this.combat.byId(field.sourceId);
+  /**
+   * Everyone a field may hit that `reaches` says it covers and that it has sight of,
+   * and `touched`. Its source needs no sight, as in attacks.js.
+   */
+  #targetsOf(field, reaches, touched = null) {
+    return targetsFor(this.combat, field.hits, { id: field.sourceId, side: field.side })
+      .filter((target) => target === touched
+        || (reaches(target) && (target.id === field.sourceId || canReach(this.collision, field, target))));
+  }
+
+  /** Run a field's effects on these targets, and what is its caster's. */
+  #land(ctx, field, targets) {
     const from = { x: field.x, z: field.z };
-    const owner = { id: field.sourceId, side: field.side };
-    // Its source needs no sight of it, as in `resolveAttack`.
-    const targets = this.combat.combatants()
-      .filter((target) => mayHit(field.hits, owner, target) && (target === touched
-        || (inCircle(from, radius, target) && (target === source || canReach(this.collision, from, target)))));
-    for (const target of targets) applyEffects(ctx, { source, target, record: field, from });
+    // Not the caster itself, who may be dead, gone or holding something else by now.
+    const source = { id: field.sourceId, side: field.side, mods: field.mods };
+    const results = targets.map((target) => applyEffects(ctx, { source, target, record: field, from }));
+    castLanded(ctx, field, { source, record: field, struck: landedOn(targets, results) });
+  }
+
+  /** Land a zone once. What that settles for its cast is settled for the rest of its volley. */
+  #landZone(ctx, zone) {
+    if (zone.harmless) return;
+    this.#land(ctx, zone, this.#targetsOf(zone, (target) => inCircle(zone, zone.radius, target)));
+    const { landed, reported } = zone;
+    for (const other of this.zones) if (other.volley === zone.volley) Object.assign(other, { landed, reported });
   }
 
   /** A zone lands when its delay is over, then every tick, up to and including its last moment. */
@@ -108,28 +134,25 @@ export class FieldSystem {
     const age = zone.time - zone.delay + EPSILON;
     while (zone.applied * zone.tick <= Math.min(age, zone.duration + EPSILON)) {
       zone.applied += 1;
-      this.#apply(ctx, zone, zone.radius);
+      this.#landZone(ctx, zone);
     }
     if (age < zone.duration) return;
     this.zones.splice(this.zones.indexOf(zone), 1);
     this.events?.emit('zoneEnded', { id: zone.id });
   }
 
-  /** Hit whoever the ring's edge is on and has not passed yet. One who rolls through it is passed. */
+  /**
+   * Hit whoever the ring's edge is on and has not passed yet. One who rolls through it
+   * is passed. It lands at its first hit, or as it ends.
+   */
   #updateWave(ctx, wave, dt) {
     wave.radius += wave.speed * dt;
-    const source = this.combat.byId(wave.sourceId);
-    const from = { x: wave.x, z: wave.z };
-    const owner = { id: wave.sourceId, side: wave.side };
-    for (const target of this.combat.combatants()) {
-      if (wave.struck.includes(target.id) || !mayHit(wave.hits, owner, target)) continue;
-      const gap = Math.hypot(target.x - wave.x, target.z - wave.z) - wave.radius;
-      if (Math.abs(gap) > wave.width / 2 + target.radius || !canReach(this.collision, from, target)) continue;
-      wave.struck.push(target.id);
-      applyEffects(ctx, { source, target, record: wave, from });
-    }
-    if (wave.radius < wave.reach) return;
-    this.waves.splice(this.waves.indexOf(wave), 1);
+    const met = this.#targetsOf(wave, (target) => !wave.struck.includes(target.id)
+      && Math.abs(Math.hypot(target.x - wave.x, target.z - wave.z) - wave.radius) <= wave.width / 2 + target.radius);
+    wave.struck.push(...met.map(({ id }) => id));
+    const over = wave.radius >= wave.reach;
+    if (over) this.waves.splice(this.waves.indexOf(wave), 1);
+    if (over || met.length > 0) this.#land(ctx, wave, met);
   }
 
   /** Turn a homing projectile some of the way toward the nearest foe. */
@@ -161,7 +184,7 @@ export class FieldSystem {
     if (!path.touched && !path.blocked && projectile.left > EPSILON) return;
     this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
     this.events?.emit('projectileBurst', { id: projectile.id, x: path.x, z: path.z, radius: burst });
-    this.#apply(ctx, projectile, burst, path.touched);
+    this.#land(ctx, projectile, this.#targetsOf(projectile, (target) => inCircle(projectile, burst, target), path.touched));
   }
 
   update(dt, ctx) {

@@ -1,43 +1,69 @@
 import { createIntent } from '../core/intent.js';
 import { createAudience } from './audience.js';
-import { LEARNED } from './skills.js';
+import { cancelCast } from './castState.js';
+import { derive } from './derive.js';
+import { grantXp, newSheet } from './sheet.js';
 
-const STARTING_SKILLS = Object.freeze(['pointy-end', 'walk-it-off']);
-const SLOTS = 4;
-
-/**
- * What a new contestant knows and has in its four slots: the two starting skills,
- * then each skill `stats` are high enough for, while there is a slot left.
- */
-export function startingSkills(stats = {}) {
-  const earned = Object.entries(LEARNED)
-    .filter(([, { stat, at }]) => stat && stats[stat] >= at)
-    .map(([id]) => id);
-  const known = [...STARTING_SKILLS, ...earned];
-  return { known, loadout: Array.from({ length: SLOTS }, (_, slot) => known[slot] ?? null) };
+/** The entry of `game.contestants` whose body this is, or undefined: a monster, or a dummy. */
+export function contestantOf(game, body) {
+  return game?.contestants.find((entry) => entry.body === body);
 }
 
 /**
  * One entry of `game.contestants`: who it is, what it wants, where it stands
- * and what it can do. `stats` is the body's own object; the level is on the body.
- * `name`, `race` and `look` are who was picked, each null if no one was.
+ * and what it can do. `name` and `look` are who was picked, each null if no one
+ * was. `sheet` is the character sheet, race, class, level, skills and gear, and
+ * `derived` is what `derive` makes of it; both change through `changeSheet` alone.
  * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, slot,
- * phase, time, facing, aim, resolved }, where `time` is the seconds into the phase.
- * A cast that dashes also has `dash`: { dirX, dirZ, left } while it moves.
+ * phase, time, facing, aim, resolved, castId }, where `time` is the seconds into the phase.
+ * Once it has landed it also holds `landed` and `reported`; effects.js says what
+ * those mean. A cast that dashes has `dash`: { dirX, dirZ, left, castId, struck }
+ * while it moves; one that leaps has `leap`: { fromX, fromZ, x, z, share } while
+ * it is in the air; one with strikes counts those landed in `strikes`.
  * `audience` is who watches it: see `audience.js`.
  */
-export function createContestant({ id, body, name = null, race = null, look = null }) {
+export function createContestant({ id, body, name = null, look = null, sheet = newSheet() }) {
+  const derived = derive(sheet);
+  body.applyDerived(derived, sheet.level, { fill: true });
   return {
     id,
+    name,
+    look,
     intent: createIntent(),
     body,
-    stats: body.stats,
-    name,
-    race,
-    look,
-    ...startingSkills(body.stats),
+    sheet,
+    derived,
     cooldowns: {},
     cast: null,
     audience: createAudience(),
   };
+}
+
+/** Say that the four slots changed, if they are not as they were `before`, or if told to say so anyway. */
+export function reportLoadout({ events }, { id, sheet: { loadout } }, before, { always = false } = {}) {
+  if (always || loadout.some((skillId, slot) => skillId !== before[slot])) {
+    events.emit('loadoutChanged', { id, loadout: [...loadout] });
+  }
+}
+
+/**
+ * The only way a sheet changes: set it, work out what follows, give that to the
+ * body, and end a cast whose skill is gone. `fill` fills the three bars.
+ */
+export function changeSheet(ctx, contestant, sheet, { fill = false } = {}) {
+  contestant.sheet = sheet;
+  contestant.derived = derive(sheet);
+  contestant.body.applyDerived(contestant.derived, sheet.level, { fill });
+  if (contestant.cast && !contestant.derived.known.includes(contestant.cast.skillId)) cancelCast(contestant);
+}
+
+/** Give XP, raised by the sheet's perks. A level fills all three bars and teaches what it earns. */
+export function awardXp(ctx, contestant, amount) {
+  const { sheet, levelsGained, learned } = grantXp(contestant.sheet, Math.round(amount * contestant.derived.xpMult));
+  const { id } = contestant;
+  const before = contestant.sheet.loadout;
+  changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 });
+  reportLoadout(ctx, contestant, before); // A skill learned takes an empty slot.
+  if (levelsGained > 0) ctx.events.emit('levelUp', { id, level: sheet.level });
+  for (const skillId of learned) ctx.events.emit('skillLearned', { id, skillId });
 }

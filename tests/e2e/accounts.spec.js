@@ -172,7 +172,7 @@ test('an account, a contestant, and the floor', async ({ page, server, diag }) =
   expect(contestant).toMatchObject({
     name: 'Marlow', race: 'mothfolk', look: { hat: 3, color: 5, body: 1, hair: 0 }, stats: { smarts: 8 },
   });
-  expect(contestant.loadout[2]).toBe('budget-fireball');
+  expect(contestant.loadout[2]).toBe('hot_coffee');
   assertClean(diag);
 });
 

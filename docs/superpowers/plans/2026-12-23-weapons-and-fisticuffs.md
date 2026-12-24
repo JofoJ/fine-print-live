@@ -117,7 +117,7 @@ addUse(sheet, 'attack')               // counts though the sheet has no such key
 - Bare hands: `{ weapon: null, kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 }`.
 - `attack.stat` is the better of Brawn and the weapon's own, by `derive`'s final stats. A tie is Brawn.
 - `skillLevels.attack`: for fists `skillLevelOf(sheet.skills.attack ?? 0)`, for any other kind 1; then the gear's levels as now, 10 at most.
-- `mods.potency.attack`: for fists `(23 + 2 × level) / 25`, so 1 at level 1 and exactly 1.72 at 10. For other kinds, and every other skill, `(19 + level) / 20` as now.
+- `mods.potency.attack`: `(19 + level) / 20` for every kind, as for every other skill: 1 at level 1 and 1.45 at 10.
 - `known` never holds `attack`. That is what makes `setLoadout` refuse it.
 - A new sheet has no `attack` key, so it still matches the main game's.
 
@@ -126,11 +126,11 @@ addUse(sheet, 'attack')               // counts though the sheet has no such key
 | Sheet | `attack` | Level, potency |
 |---|---|---|
 | guest | bare hands | 1, 1 |
-| guest, 36 uses | bare hands | 4, 1.24 |
-| guest, 324 uses, `brass_knuckles` | `brass_knuckles`, fists, blunt, brawn, 1.15 | 10, 1.72 |
+| guest, 36 uses | bare hands | 4, 1.15 |
+| guest, 324 uses, `brass_knuckles` | `brass_knuckles`, fists, blunt, brawn, 1.15 | 10, 1.45 |
 | guest, 324 uses, `dull_dagger` | `dull_dagger`, blade, sharp, brawn, 1.15 | 1, 1 |
 | guest, `dull_dagger`, `whetstone_pendant` | the same | 2, 1.05 |
-| guest, `preheated_gauntlets`, `ember_charm` | fists, fire, brawn, 1.25 | 2, 1.08 |
+| guest, `preheated_gauntlets`, `ember_charm` | fists, fire, brawn, 1.25 | 2, 1.05 |
 | guest, `stun_baton` | blade, shock, **smarts**, 1.25 | 1, 1 |
 | guest with own Brawn 9, `stun_baton` | the same but **brawn** | 1, 1 |
 
@@ -182,7 +182,7 @@ export const BARE_SWINGS;             // swingsFor of bare hands
   - `a blade is today's swing`: times, ranges, arcs, knockback, hit pause and shake equal `BASIC_ATTACK`'s, imported, step by step. (The import goes when `BASIC_ATTACK` does; the literal values take its place.)
   - The table above for the four other kinds, first and third steps.
   - `swingsFor(attack)` is frozen all the way down, survives `structuredClone`, and gives the same object for equal input. An unknown kind throws a `TypeError`.
-  - `the numbers keep the spec's balance`: rate = `(6 + 2 × stat + level) × power × potency ÷ blended time`, where blended time is the kind's three steps' total ÷ the blade's. With `derive` of a guest at level 1: knuckles at Fisticuffs 1 within 5% of the dagger, gauntlets within 5% of the Stun Baton; bare hands at 10 within 5% of `warm_sword`; gauntlets at 10 between 1.2 and 1.4 times the best weapon that is not of the fists kind.
+  - `the numbers keep the spec's balance`: rate = `(6 + 2 × stat + level) × power × potency ÷ blended time`, where blended time is the kind's three steps' total ÷ the blade's. With `derive` of a guest at levels 1, 4, 7 and 10, with none, a third and all of the points earned put into the weapon's own stat: at Fisticuffs 1, knuckles are 0.95 to 1.1 times the dagger and gauntlets the same to the Stun Baton; bare hands at 10 are 0.8 to 1.1 times `warm_sword`; gauntlets at 10 are 1.1 to 1.34 times the best weapon that is not of the fists kind.
 - [ ] **Step 2: Run** `node --test tests/unit/swings.test.mjs`. Expected: FAIL, no such module.
 - [ ] **Step 3: Implement.** One table of kinds, applied to the blade's three steps.
 - [ ] **Step 4: Run** `npm run test:unit`. Expected: PASS.
@@ -209,10 +209,10 @@ export const BARE_SWINGS;             // swingsFor of bare hands
 **Interfaces:**
 - Produces: event `comboLanded { id, kind, live, hits }`, emitted by the body when a third hit lands on one foe or more. `live` is `inLiveRoom` as it was **before** the hit was resolved. `hits` leaves out blocked ones.
 
-**Rules:** `kind === 'fists'`, `live` and `hits > 0` make one `addUse(sheet, 'attack')` through `changeSheet`. A new level emits the same `skillLevelUp { id, skillId: 'attack', level }` as any skill. This replaces the content plan's "`attack` counts nothing".
+**Rules:** `kind === 'fists'`, `live` and `hits > 0` make one `addUse(sheet, 'attack')` through `changeSheet`. A new level emits the same `skillLevelUp { id, skillId: 'attack', level }` as any skill. This replaces the content plan's "`attack` counts nothing". `attack` is counted only from `comboLanded`, never from `effectsLanded`. A basic attack's projectile has no `castId` and never emits `effectsLanded`.
 
 - [ ] **Step 1: Write the failing tests**, through real swings in a sim whose room counts as live:
-  - A combo whose third hit lands is one use. On two dummies at once: one. The first and second hits: none. A third hit on air, or blocked by a skeleton's guard: none. With the dagger: none. Outside a live room: none.
+  - A combo whose third hit lands is one use. On two dummies at once: one. The first and second hits: none. A third hit on air, or blocked by a skeleton's guard: none. With the dagger: none. A wand's third hit: none. Outside a live room: none.
   - Four landed combos: one `skillLevelUp` to 2, and the next first hit deals 11 where it dealt 10.
   - A third hit that kills the only monster of a room to clear counts, though the room is then cleared (Review Focus 1).
   - `equip` of the dagger during a second swing: that swing deals blunt damage with the fists' reach, the next is the dagger's third (Review Focus 2).
@@ -244,8 +244,8 @@ export const BARE_SWINGS;             // swingsFor of bare hands
 
 **Files:**
 - Create: `src/render/weaponParts.js`, `tests/unit/weaponParts.test.mjs`
-- Modify: `src/render/contestantRig.js`, `src/render/vfx.js`, `src/audio/audio.js`, `src/main.js`, `src/game/attacks.js` (the swing events gain `swing` and `type`)
-- Test: `tests/unit/contestantRig.test.mjs`
+- Modify: `src/render/contestantRig.js`, `src/render/vfx.js`, `src/audio/audio.js`, `src/main.js`, `src/game/attacks.js` (the swing events gain `swing` and `type`), `src/render/fieldView.js`
+- Test: `tests/unit/contestantRig.test.mjs`, `tests/unit/fieldView.test.mjs` (new)
 
 **Interfaces:**
 - Produces:
@@ -262,9 +262,10 @@ rig.setWeapon({ weapon, kind });   // does nothing when neither has changed; dis
 - With the fists kind, steps 0, 1 and 2 are a right straight, a left, and a two-handed overhead. The left moves the shoulder and body, and keeps the torch flame within 0.25 m of where it rests, so the light does not jump. Heavy swings are the present poses over the longer time. The spear thrusts. Ranged points and recoils.
 - `main.js` passes the local body's attack to the rig each time the pose is drawn; the rig works out whether it has changed.
 - The sweep on the floor is built from the swinging record's own `shape`, tinted by its damage type with the colors `combatView.js` uses for types. A ranged swing has none.
+- A ranged shot is colored by its own damage type. `fieldView.js` finds a color through `skillById(skillId)`, which gives nothing for `attack`: read it from the projectile's own damage effect.
 - Sounds: `fists` higher and shorter, `heavy` lower and longer than today's; the rest are today's.
 
-- [ ] **Step 1: Write the failing tests:** each of the 15 weapons builds a group with at least one mesh, bare hands build null, and an unknown weapon of a known kind builds the kind's plain model. A new rig shows no sword. `setWeapon` twice with the same weapon keeps the same group; a change disposes of the old geometries. The torch stays within 0.25 m through a whole punch combo.
+- [ ] **Step 1: Write the failing tests:** each of the 15 weapons builds a group with at least one mesh, bare hands build null, and an unknown weapon of a known kind builds the kind's plain model. A new rig shows no sword. `setWeapon` twice with the same weapon keeps the same group; a change disposes of the old geometries. The torch stays within 0.25 m through a whole punch combo. In `fieldView.test.mjs`, a fire shot and a toxic one differ in color.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm run test:unit && npm run build`. Expected: PASS.
@@ -279,7 +280,7 @@ rig.setWeapon({ weapon, kind });   // does nothing when neither has changed; dis
 
 - [ ] **Step 1: Write the failing tests:**
   - `fisticuffs` of `7` is 7. `abc`, `0`, `-3`, `4.5` and nothing are 1; `99` is 10 (Review Focus 4). `gear=brass_knuckles` works like any gear.
-  - Browser: the practice room with `gear=preheated_gauntlets&fisticuffs=5` reports `attack.kind` `fists` and level 5, and a landed first hit on a dummy is 19. With no gear it reports bare hands.
+  - Browser: the practice room with `gear=preheated_gauntlets&fisticuffs=5` reports `attack.kind` `fists` and level 5, and a landed first hit on a dummy is 17. With no gear it reports bare hands.
   - A `skillLevelUp` for `attack` shows `FISTICUFFS` and the level, by the same notice every skill uses. If stage 1 built none, add one for every skill.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement**, and write the docs:

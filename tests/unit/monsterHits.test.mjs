@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASIC_ATTACK, resolveAttack } from '../../src/game/attacks.js';
+import { resolveAttack } from '../../src/game/attacks.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hasStatus } from '../../src/game/statuses.js';
+import { BARE_SWINGS } from '../../src/game/swings.js';
 import { NavGrid } from '../../src/world/navigation.js';
 import {
   enterRoom, floorSim, local, monstersIn, openRoom, practiceSim, press, stepFor, withLoadout,
@@ -40,7 +41,7 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
     return assert.fail(`${id} never landed`);
   };
   const swing = (step) => resolveAttack(body.ctx, {
-    source: body, record: BASIC_ATTACK[step], origin: { x: body.x, z: body.z }, facing: 0, comboStep: step,
+    source: body, record: BARE_SWINGS[step], origin: { x: body.x, z: body.z }, facing: 0, comboStep: step,
   });
   return { sim, body, monster, seen, cast, swing };
 }
@@ -48,12 +49,11 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
 // ---- The guard -----------------------------------------------------------------
 
 for (const [id, z, status] of [
-  ['budget-fireball', 5, 'burning'],
-  ['secondhand-lightning', 5, null],
-  ['strongly-worded-curse', 4, 'demoralized'],
-  ['tectonic-stomp', 2.5, null],
-  ['make-a-scene', 2.5, 'demoralized'],
-  ['summon-anvil', 8.5, 'stunned'], // It lands at its full range, where the skeleton will have walked to.
+  ['hot_coffee', 5, 'burning'],
+  ['extension_cord', 5, 'stunned'],
+  ['strongly_worded', 4, 'demoralized'],
+  ['tectonic_stomp', 2.5, null],
+  ['filing_cabinet', 8.5, null], // It lands at its full range, where the skeleton will have walked to.
 ]) {
   test(`${SKILLS[id].name} goes past a skeleton's guard`, () => {
     const { monster, seen, cast } = setup(z);
@@ -64,12 +64,25 @@ for (const [id, z, status] of [
   });
 }
 
-for (const id of ['pointy-end', 'cleave-allegedly', 'cheap-shot']) {
+// It deals no damage, so there is no hit to hear: it is the status that gets past.
+test('Make a Scene goes past a skeleton\'s guard', () => {
+  const { sim, monster, seen } = setup(2.5);
+  const me = local(sim);
+  withLoadout(sim, ['make_a_scene', null, null, null]);
+  press(sim, 'skillPressed', 0);
+  stepFor(sim, 0.3);
+  assert.deepEqual([seen.includes('blocked'), hasStatus(monster, 'taunted')], [false, true]);
+  assert.equal(monster.statuses.taunted.sourceId, me.id);
+});
+
+for (const id of ['stapler', 'cleave_allegedly', 'cheap_shot']) {
   test(`${SKILLS[id].name} is stopped by a skeleton's guard, and its statuses with it`, () => {
-    const { monster, seen, cast } = setup(1.7);
+    const { sim, monster, seen, cast } = setup(1.7);
+    const landed = [];
+    for (const type of ['hastened', 'effectsLanded']) sim.game.events.on(type, () => landed.push(type));
     cast(id);
     assert.deepEqual([seen.includes('blocked'), seen.includes('hit'), monster.hp], [true, false, 600]);
-    assert.deepEqual(monster.statuses, {});
+    assert.deepEqual([monster.statuses, landed], [{}, []], 'a blocked hit sets nothing off');
   });
 }
 
@@ -85,7 +98,7 @@ test('a skeleton blocks the first two swings from the front, and the third break
 
 test('Shield Bash, No Shield breaks a guard', () => {
   const { monster, seen, cast } = setup(1.7);
-  cast('shield-bash-no-shield');
+  cast('shield_bash');
   assert.deepEqual(seen.filter((type) => type !== 'enemyAggro'), ['guardBroken', 'hit']);
   assert.ok(monster.hp < 600 && monster.guardBrokenTimer > 0 && hasStatus(monster, 'stunned'));
 });
@@ -130,8 +143,8 @@ test('the monsters of a live room come for the contestant from further off than 
 for (const kind of ['skeleton', 'rat']) {
   test(`in the practice room, a ${kind} hit from outside its notice waits until it sees the contestant`, () => {
     const { sim, body, monster, seen, cast } = setup(8.5, { kind });
-    cast('budget-fireball');
-    sim.combat.applyStatus(monster, 'soaked', 5, { sourceId: body.id });
+    cast('hot_coffee');
+    sim.combat.applyStatus(monster, 'soaked', 5, { source: body });
     stepFor(sim, 1);
     assert.deepEqual([monster.aggro, hasStatus(monster, 'soaked'), seen], [false, true, ['hit']]);
     body.setPosition(0, monster.z - monster.detectionRadius + 0.1, 0);

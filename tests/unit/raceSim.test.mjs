@@ -39,33 +39,33 @@ test('Drawn to the Light is weak to fire and dodges for 2 less', () => {
 });
 
 test('a race\'s stats teach its skill at creation', () => {
-  const loadout = (race) => local(sim(race)).loadout;
-  assert.deepEqual(loadout('mothfolk'), ['pointy-end', 'walk-it-off', 'budget-fireball', null]);
-  assert.deepEqual(loadout('mallrat'), ['pointy-end', 'walk-it-off', 'cheap-shot', null]);
-  assert.deepEqual(loadout('gargoyle'), ['pointy-end', 'walk-it-off', 'shield-bash-no-shield', null]);
-  assert.deepEqual(loadout('human'), ['pointy-end', 'walk-it-off', null, null]);
-  assert.deepEqual(loadout('bog_goblin'), ['pointy-end', 'walk-it-off', null, null]);
-  assert.deepEqual(local(sim('mothfolk')).known, ['pointy-end', 'walk-it-off', 'budget-fireball']);
+  const loadout = (race) => local(sim(race)).sheet.loadout;
+  assert.deepEqual(loadout('mothfolk'), ['stapler', 'walk_it_off', 'hot_coffee', null]);
+  assert.deepEqual(loadout('mallrat'), ['stapler', 'walk_it_off', 'cheap_shot', null]);
+  assert.deepEqual(loadout('gargoyle'), ['stapler', 'walk_it_off', 'shield_bash', null]);
+  assert.deepEqual(loadout('human'), ['stapler', 'walk_it_off', null, null]);
+  assert.deepEqual(loadout('bog_goblin'), ['stapler', 'walk_it_off', null, null]);
+  assert.deepEqual(local(sim('mothfolk')).derived.known, ['stapler', 'walk_it_off', 'hot_coffee']);
 });
 
 test('the name, race and full look are on the entry and in the state', () => {
   const s = practiceSim({ contestant: { name: '  Marlow  ', race: 'mothfolk', look: LOOK } });
   const full = { body: 1, skin: 0, hair: 0, hairColor: 0, hat: 0, top: 0, color: 2, legs: 0, extra: 0, accent: 0 };
-  assert.deepEqual([local(s).name, local(s).race, local(s).look], ['Marlow', 'mothfolk', full]);
+  assert.deepEqual([local(s).name, local(s).sheet.race, local(s).look], ['Marlow', 'mothfolk', full]);
   const [shown] = s.game.state().contestants;
   assert.deepEqual([shown.name, shown.race, shown.look], ['Marlow', 'mothfolk', full]);
 });
 
 test('a guest has a name and a look and no race', () => {
   const me = local(practiceSim({ contestant: { name: 'Contestant', race: null, look: LOOK } }));
-  assert.deepEqual([me.race, me.body.stats, me.body.immune], [null, createStats(), []]);
+  assert.deepEqual([me.sheet.race, me.body.stats, me.body.immune], [null, createStats(), []]);
 });
 
 test('with no contestant nothing changes', () => {
   const me = local(practiceSim());
-  assert.deepEqual([me.name, me.race, me.look], [null, null, null]);
+  assert.deepEqual([me.name, me.sheet.race, me.look], [null, null, null]);
   assert.deepEqual(me.body.stats, createStats());
-  assert.deepEqual(me.loadout, ['pointy-end', 'walk-it-off', null, null]);
+  assert.deepEqual(me.sheet.loadout, ['stapler', 'walk_it_off', null, null]);
   assert.deepEqual([me.body.weak, me.body.resist, me.body.immune, me.body.dodgeDiscount], [[], [], [], 0]);
 });
 

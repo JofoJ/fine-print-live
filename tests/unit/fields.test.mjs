@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 
 import { deepFreeze } from '../../src/core/freeze.js';
 import { resolveAttack } from '../../src/game/attacks.js';
+import { NO_MODS } from '../../src/game/power.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
@@ -12,7 +13,7 @@ const near = (actual, expected, slack = 1e-6) => {
   assert.ok(Math.abs(actual - expected) <= slack, `${actual} is not within ${slack} of ${expected}`);
 };
 
-const blunt = (base, fields = {}) => ({ kind: 'damage', type: 'blunt', base, ...fields });
+const blunt = (amount, fields = {}) => ({ kind: 'damage', type: 'blunt', amount, ...fields });
 
 /** A skill with only what a test cares about: free, and landing on the step after the press. */
 function recordOf(shape, effects = [], fields = {}) {
@@ -49,7 +50,7 @@ function withSkill(record, fn) {
   try {
     const scene = setup();
     const { sim, me } = scene;
-    me.loadout = [record.id, null, null, null];
+    me.sheet = { ...me.sheet, loadout: [record.id, null, null, null] };
     const cast = () => {
       press(sim, 'skillPressed', 0);
       sim.game.step();
@@ -114,7 +115,7 @@ test('a lingering circle applies its effects at once, every tick, and as it ends
 
 test('a zone deals what was worked out as it was cast, whatever becomes of its source', () => {
   const circle = recordOf({ kind: 'circle', radius: 1, range: 5, delay: 0.5 }, [
-    blunt(10, { stat: 'brawn', scale: 2 }), { kind: 'status', id: 'bleeding', seconds: 5 },
+    { kind: 'damage', type: 'blunt', power: 1, stat: 'brawn' }, { kind: 'status', id: 'bleeding', seconds: 5 },
   ]);
   const { sim, body, events, spawn, attack } = setup();
   const dummy = spawn(0, 3);
@@ -122,7 +123,7 @@ test('a zone deals what was worked out as it was cast, whatever becomes of its s
   attack(circle, { aim: { x: 0, z: 3 } });
   body.stats.brawn = 50;
   stepFor(sim, 0.6);
-  assert.deepEqual([events.hit[0].damage, events.hit[0].sourceId], [25, 'c1'], '(10 + 2 x 5) x 1.25, once');
+  assert.deepEqual([events.hit[0].damage, events.hit[0].sourceId], [21, 'c1'], '(6 + 2 x 5 + 1) x 1.25, once');
 
   const rat = sim.combat.byId(sim.floor.enemies.spawnEnemy('rat', { x: 4, z: 4 }).id);
   attack(circle, { source: rat, aim: { x: 0, z: 0 } });
@@ -130,15 +131,67 @@ test('a zone deals what was worked out as it was cast, whatever becomes of its s
   const before = [body.hp, dummy.hp];
   body.setPosition(0, 0, 0);
   stepFor(sim, 0.6);
-  assert.deepEqual([body.hp, dummy.hp], [before[0] - 10, before[1]], 'its foes are still its foes');
-  assert.equal(body.statuses.bleeding.sourceId, null);
+  // A rat has no stats and no level: 6 + 1, less the contestant's Grit of 5.
+  assert.deepEqual([body.hp, dummy.hp], [before[0] - 6, before[1]], 'its foes are still its foes');
+  assert.equal(body.statuses.bleeding.sourceId, rat.id, 'and it still has the credit');
+});
+
+test("a field keeps the caster's perks as they were when it was made", () => {
+  const { sim, body, spawn, attack } = setup();
+  const dummy = spawn(0, 3);
+  body.mods = { ...NO_MODS, dealt: { fire: 2 }, dotMult: 1.5 };
+  attack(recordOf({ ...BOLT, range: 9 }, [
+    { kind: 'damage', type: 'fire', power: 1, stat: 'brawn' }, { kind: 'status', id: 'burning', seconds: 4 },
+  ]), { aim: { x: 0, z: 6 } });
+  body.mods = NO_MODS;
+  const [{ mods }] = sim.fields.projectiles;
+  assert.deepEqual([mods.dealt, mods.dotMult], [{ fire: 2 }, 1.5]);
+  stepFor(sim, 0.5);
+  assert.deepEqual([600 - dummy.hp, dummy.statuses.burning.mult], [34, 1.5]);
+});
+
+test('a field made by a combatant with no mods holds the neutral ones', () => {
+  const { sim, body, attack } = setup();
+  delete body.mods; // as a monster has none
+  attack(recordOf(BOLT, [blunt(10)]));
+  const [{ mods }] = sim.fields.projectiles;
+  assert.deepEqual(mods, NO_MODS);
+  assert.equal(Object.isFrozen(mods), false, 'a copy of its own');
+});
+
+test('Shielded and Flagged change what a zone and a projectile deal', () => {
+  const landings = {
+    zone: { shape: { kind: 'circle', radius: 1, range: 5, delay: 0.2 }, aim: { x: 0, z: 3 } },
+    projectile: { shape: BOLT, aim: { x: 0, z: 3 } },
+  };
+  for (const [name, { shape, aim }] of Object.entries(landings)) {
+    for (const [status, damage] of [['shielded', 14], ['flagged', 25]]) {
+      const { sim, spawn, attack } = setup();
+      const dummy = spawn(0, 3);
+      sim.combat.applyStatus(dummy, status, 9);
+      attack(recordOf(shape, [blunt(20)]), { aim });
+      stepFor(sim, 0.5);
+      assert.equal(600 - dummy.hp, damage, `${name}, ${status}`);
+    }
+  }
+});
+
+test('from behind, a zone is judged by where it lands and not by where its caster stands', () => {
+  const { sim, spawn, attack } = setup();
+  const dummy = spawn(0, 3);
+  dummy.facing = Math.PI; // Toward the caster, who is in front of it.
+  attack(recordOf({ kind: 'circle', radius: 1, range: 5, delay: 0.2 }, [blunt(10, { behind: 1.5 })]), {
+    aim: { x: 0, z: 3.5 },
+  });
+  stepFor(sim, 0.3);
+  assert.equal(600 - dummy.hp, 15);
 });
 
 test('a zone lands past a guard', () => {
   const { sim, attack } = setup();
   const skeleton = sim.combat.byId(sim.floor.enemies.spawnEnemy('skeleton', { x: 0, z: 2, facing: Math.PI }).id);
   attack(recordOf({ kind: 'circle', radius: 1.5, range: 5, delay: 0.01 }, [
-    { kind: 'damage', type: 'sharp', base: 10 }, { kind: 'status', id: 'bleeding', seconds: 5 },
+    { kind: 'damage', type: 'sharp', amount: 10 }, { kind: 'status', id: 'bleeding', seconds: 5 },
   ]), { aim: { x: 0, z: 1 } });
   sim.game.step();
   assert.deepEqual([sim.combat.blockedCount, skeleton.hp, hasStatus(skeleton, 'bleeding')], [0, 20, true]);
@@ -491,6 +544,61 @@ test('a timed heal that reaches the maximum keeps no fraction, and a hit then le
   assert.equal(body.regen, null);
 });
 
+// ---- Waves and marks -------------------------------------------------------------
+
+const WAVE = { kind: 'wave', radius: 6, speed: 6, width: 0.6 };
+const MARKS = { kind: 'circle', radius: 1, range: 8, delay: 0.3, marks: 3, spread: 3, gap: 0.3 };
+const toCaster = { kind: 'status', id: 'shielded', seconds: 9, to: 'self' };
+
+for (const [name, shape] of [['wave', WAVE], ['circle of several marks', MARKS]]) {
+  test(`a ${name} is one cast: it tells of itself once, and does once what it does to its caster`, () => {
+    const { sim, body, spawn, attack } = setup();
+    // One under each mark, and none as far off as another for a wave.
+    const foes = [spawn(0, 3), spawn(3, 3), spawn(-3, 3.4)];
+    const landed = [];
+    const shields = [];
+    sim.game.events.on('effectsLanded', (event) => landed.push(event));
+    sim.game.events.on('statusApplied', ({ targetId, id }) => { if (targetId === body.id) shields.push(id); });
+    attack(recordOf(shape, [blunt(10), toCaster]), { aim: { x: 0, z: 3 }, castId: 7 });
+    stepFor(sim, 2);
+    assert.deepEqual(foes.map(({ hp }) => hp), [590, 590, 590]);
+    assert.deepEqual(landed.map(({ castId, skillId }) => [castId, skillId]), [[7, 'test-skill']]);
+    assert.deepEqual(shields, ['shielded']);
+  });
+
+  test(`a ${name} that hits nobody still does what it does to its caster, and is no use of a skill`, () => {
+    const { sim, body, attack } = setup();
+    let landed = 0;
+    sim.game.events.on('effectsLanded', () => { landed += 1; });
+    attack(recordOf(shape, [blunt(10), toCaster]), { aim: { x: 0, z: 3 }, castId: 7 });
+    stepFor(sim, 2);
+    assert.deepEqual([hasStatus(body, 'shielded'), landed], [true, 0]);
+  });
+
+  test(`a ${name} deals what was worked out as it was cast, by its caster's stats and perks then`, () => {
+    const { sim, body, spawn, attack } = setup();
+    const foe = spawn(0, 3);
+    body.mods = { ...body.mods, dealt: { blunt: 2 } };
+    const power = { kind: 'damage', type: 'blunt', power: 1, stat: 'brawn' };
+    const expected = Math.round(2 * (6 + 2 * body.stats.brawn + body.level));
+    attack(recordOf(shape, [power]), { aim: { x: 0, z: 3 } });
+    body.mods = { ...body.mods, dealt: {} };
+    body.stats = { ...body.stats, brawn: 1 };
+    stepFor(sim, 2);
+    assert.equal(600 - foe.hp, expected);
+  });
+}
+
+test('the harmless mark of a circle neither hits nor lands for its caster', () => {
+  const { sim, body, spawn, attack } = setup();
+  const foe = spawn(0, 3);
+  attack(recordOf(MARKS, [blunt(10), toCaster]), { aim: { x: 0, z: 3 }, castId: 7, harmless: 0 });
+  stepFor(sim, 0.5);
+  assert.deepEqual([foe.hp, hasStatus(body, 'shielded')], [600, false]);
+  stepFor(sim, 1);
+  assert.deepEqual([foe.hp, hasStatus(body, 'shielded')], [600, true], 'the next mark lands');
+});
+
 // ---- State ---------------------------------------------------------------------
 
 test('dying with fields in play leaves none of them, nor anything else, after the restart', () => {
@@ -499,7 +607,7 @@ test('dying with fields in play leaves none of them, nor anything else, after th
   attack(recordOf({ ...BOLT, speed: 0.1 }, [blunt(1)]));
   attack(healOver(24, 4));
   sim.combat.applyStatus(body, 'soaked', 9);
-  me.cooldowns['make-a-scene'] = 60;
+  me.cooldowns['make_a_scene'] = 60;
   sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
   stepFor(sim, 1);
   assert.equal(sim.game.gameState, 'deathCard');

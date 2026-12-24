@@ -12,10 +12,13 @@ import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { AudienceSystem, createAudience } from './audience.js';
 import { installBeatTracker } from './beats.js';
-import { cancelCast, clearCasting, updateCasting } from './casting.js';
+import { cancelCast, clearCasting } from './castState.js';
+import { inLiveRoom, updateCasting } from './casting.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
-import { createContestant } from './contestants.js';
+import { CLASSES, GEAR, hasId, liveRecord } from './content/index.js';
+import { changeSheet, createContestant } from './contestants.js';
+import { ATTACK_ID } from './derive.js';
 import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
@@ -24,16 +27,18 @@ import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
-import { raceById, startingStats } from './races.js';
+import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
 const LOCAL_ID = 'c1';
+/** The highest level a contestant may be given. */
+export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
 const SANDBOX_MP_PER_SECOND = 6;
-const SANDBOX_LOADOUT = Object.freeze(['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end']);
+const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
 const DUMMY_HP = 600;
 const DUMMY_RADIUS = 0.42;
@@ -61,6 +66,15 @@ const SANDBOX_DUMMIES = Object.freeze([
   { name: 'RESISTS SHARP', resist: ['sharp'], dx: 2.3, dz: -2.7, group: true },
   { name: 'PLAIN', dx: 4.4, dz: -2.5, group: true },
 ]);
+/** Where the test room's monsters stand, the first of them first: clear of the start, the dummies and the walls. */
+const ROOM_MONSTERS = Object.freeze([
+  { x: -2.5, z: 2.5 },
+  { x: 2.5, z: 1.5 },
+  { x: 0.5, z: -3.6 },
+  { x: -4.8, z: -1.4 },
+]);
+/** The most monsters the test room has places for. */
+export const MAX_MONSTERS = ROOM_MONSTERS.length;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
@@ -135,35 +149,57 @@ function placeDummies({ start, collision, navGrid }) {
 }
 
 /**
- * What the picked contestant adds to the local body and to its entry. It may come
- * from outside, so it is checked first. A null race is a guest's.
+ * The picked contestant's name, look and sheet. They may come from outside, so
+ * they are checked first; a null race is a guest's. `bare` says that no level,
+ * race, class or gear was given.
  */
-function contestantOptions(picked) {
-  if (picked === null) return { body: {}, entry: {} };
-  const { name, race, look } = picked;
+function pickedContestant(picked) {
+  if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
+  const {
+    name, race, look, cls = null, level = 1, gear = [],
+  } = picked;
   const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
   if (problem) throw new TypeError(problem);
-  const { weak, resist, immune, dodgeDiscount } = raceById(race)?.perk ?? {};
+  if (cls !== null && !liveRecord(CLASSES, cls)) throw new TypeError(`No such class: ${String(cls)}`);
+  if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
+    throw new TypeError(`Level must be a whole number from 1 to ${MAX_LEVEL}`);
+  }
+  if (!Array.isArray(gear)) throw new TypeError('Gear must be a list');
+  const owned = gear.filter((id) => hasId(GEAR, id));
   return {
-    body: { stats: startingStats(race), weak, resist, immune, dodgeDiscount },
-    entry: { name: name.trim(), race, look: fullLook(look) },
+    name: name.trim(),
+    look: fullLook(look),
+    sheet: sheetAtLevel({ race, cls, level, gear: owned }),
+    bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
+}
+
+/** The sheet of a sandbox's own contestant: every live skill, four of them at hand. */
+function sandboxSheet(sheet) {
+  const skills = Object.fromEntries(Object.keys(SKILLS).map((id) => [id, 0]));
+  return { ...sheet, skills, loadout: [...SANDBOX_LOADOUT] };
 }
 
 /**
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room. `ai` lets the bot play; to change
- * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself, every
- * skill is known, and five dummies stand about to be hit. `contestant` is the
- * { name, race, look } a player picked, for the local contestant.
+ * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room, and
+ * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
+ * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
+ * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
+ * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
+ * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
+ * level and gear knows every live skill; any other contestant knows what it has earned.
  */
 export function createSim({
-  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null,
+  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
+  if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
+    throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
+  }
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
@@ -174,13 +210,13 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  const picked = contestantOptions(contestant);
-  const me = game.addContestant(createContestant({
+  const { bare, ...picked } = pickedContestant(contestant);
+  if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
+  game.addContestant(createContestant({
     id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events, ...picked.body }),
-    ...picked.entry,
+    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
+    ...picked,
   }));
-  if (game.sandbox) Object.assign(me, { known: Object.keys(SKILLS), loadout: [...SANDBOX_LOADOUT] });
   game.localId = LOCAL_ID;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
@@ -220,6 +256,7 @@ export function createSim({
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
+      body.slowed = 0;
       body.refreshBars({ fill: true });
       clearIntent(intent);
       body.setPosition(x, z, facing);
@@ -238,7 +275,7 @@ export function createSim({
   function respawnDummies() {
     for (const { id, x, z } of floor.dummies) {
       const dummy = combat.byId(id);
-      if (dummy && !dummy.alive && dummy.deadTimer >= DUMMY_RESPAWN_SECONDS - EPSILON) combat.revive(dummy, { x, z });
+      if (dummy && !dummy.alive && dummy.deadTimer >= DUMMY_RESPAWN_SECONDS - EPSILON) combat.respawn(dummy, { x, z });
     }
   }
 
@@ -272,6 +309,9 @@ export function createSim({
       ctx,
     });
     enemies.populateFloor();
+    if (fixture) {
+      for (const spot of ROOM_MONSTERS.slice(0, monsters)) enemies.spawnEnemy('skeleton', spot);
+    }
     for (const { body } of game.contestants) {
       body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
     }
@@ -344,6 +384,17 @@ export function createSim({
   events.on('chestOpened', ({ chestId }) => {
     for (const { ix, iz } of floor.chestCells.get(chestId) ?? []) floor.navGrid.setBlocked(ix, iz, false);
     floor.chestCells.delete(chestId);
+  });
+  // A use of a skill: a cast that did something, where there was still a fight to be had.
+  events.on('effectsLanded', ({ id, skillId }) => {
+    const contestant = game.contestants.find((entry) => entry.id === id);
+    if (!contestant || skillId === ATTACK_ID || !inLiveRoom(ctx, contestant)) return;
+    const sheet = addUse(contestant.sheet, skillId);
+    if (sheet === contestant.sheet) return; // A skill that only gear gives keeps no count.
+    const before = contestant.derived.skillLevels[skillId];
+    changeSheet(ctx, contestant, sheet);
+    const level = contestant.derived.skillLevels[skillId];
+    if (level > before) events.emit('skillLevelUp', { id, skillId, level });
   });
   events.on('keyDropped', ({ x, z }) => {
     if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);

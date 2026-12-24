@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { CLASSES } from '../../src/game/content/index.js';
 import { canReach } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
@@ -36,15 +37,28 @@ function run(seed, { ai = false, contestant = null, inRoom = false } = {}) {
   return { hashes, seen };
 }
 
-const SKILL_TICKS = 3600;
 const LOADOUT_TICKS = 720;
 /** What the script puts in the slots, one loadout after another. The first replaces a sandbox's own. */
 const LOADOUTS = [
-  ['cheap-shot', 'cleave-allegedly', 'shield-bash-no-shield', 'phase-step'],
-  ['make-a-scene', 'strongly-worded-curse', 'vote-of-confidence', 'walk-it-off'],
-  ['summon-anvil', 'tectonic-stomp', 'shield-bash-no-shield', 'pointy-end'],
-  ['localized-weather', 'secondhand-lightning', 'budget-fireball', 'cheap-shot'],
+  ['cheap_shot', 'shield_bash', 'cleave_allegedly', 'phase_step'],
+  ['make_a_scene', 'strongly_worded', 'vote_of_confidence', 'walk_it_off'],
+  ['filing_cabinet', 'tectonic_stomp', 'shield_bash', 'stapler'],
+  ['localized_weather', 'extension_cord', 'hot_coffee', 'cheap_shot'],
+  ['gravity_assist', 'meteor_hand_thrown', 'second_wind', 'last_one_standing'],
+  ['sudden_floor', 'two_for_one', 'before_you_blink', 'expired_yogurt'],
+  ['fire_drill', 'charm_offensive', 'loophole', 'damp_smite'],
+  ['cpr_probably', 'gravity_assist', 'two_for_one', 'loophole'],
+  ['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'jump_start'],
+  ['plasma_lance', 'handheld_emp', 'unsafe_voltage', 'ion_storm'],
 ];
+const SKILL_TICKS = (LOADOUTS.length + 1) * LOADOUT_TICKS;
+
+/** A stand-in ally, down beside the contestant, for the skill that stands one up. */
+function downAnAlly({ combat, game }) {
+  const { x, z } = game.local().body;
+  const { id } = combat.spawnDummy({ x, z, side: 'contestant' });
+  combat.hurt(combat.byId(id), { amount: 999, type: 'blunt', x, z });
+}
 
 /**
  * One tick of the skills script. Each second presses the next slot, then attacks or
@@ -70,7 +84,11 @@ function driveSkills(sim, tick) {
   // A press is only ever set, never cleared: one made during a hit pause waits for the next step.
   if (beat === 0 && change > 0) intent.command = { type: 'setLoadout', slots: LOADOUTS[change - 1] };
   if (beat >= LOADOUT_TICKS - 60) return;
-  if (beat % 60 === 1) intent.skillPressed[second % 4] = true;
+  if (beat % 60 === 1) {
+    if (sim.game.local().sheet.loadout[second % 4] === 'cpr_probably') downAnAlly(sim);
+    if (sim.game.local().sheet.loadout[second % 4] === 'ion_storm') body.mp = body.maxMp; // Or it is never paid for.
+    intent.skillPressed[second % 4] = true;
+  }
   if (beat % 60 === 32) intent[second % 4 === 3 ? 'dodgePressed' : 'attackPressed'] = true;
 }
 
@@ -107,14 +125,20 @@ function livingMonsters(sim) {
 /**
  * Hunt the monsters of a generated floor, a room at a time, looking for the next every
  * 10 s. The contestant stands inside the door and faces the nearest monster in sight;
- * skills take turns, with swings between them.
+ * skills take turns, with swings between them. With a `reach`, the loadout's skills
+ * take turns only while one is that close, for those that land round the caster.
  */
-function runHunt() {
+function runHunt({
+  loadout = ['hot_coffee', 'cheap_shot', 'extension_cord', 'cleave_allegedly'], ticks = HUNT_TICKS, reach = null,
+} = {}) {
   const sim = createSim({ seed: 'hunt-9' });
   const { game } = sim;
   const { body } = game.local();
-  withLoadout(sim, ['budget-fireball', 'cheap-shot', 'secondhand-lightning', 'make-a-scene']);
-  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenFar: 0 };
+  withLoadout(sim, loadout);
+  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenFar: 0, taunted: 0, slowed: 0 };
+  const isMonster = (id) => sim.combat.byId(id)?.isEnemy === true;
+  game.events.on('statusApplied', ({ targetId, id }) => { if (id === 'taunted' && isMonster(targetId)) seen.taunted += 1; });
+  game.events.on('slowed', ({ targetId }) => { if (isMonster(targetId)) seen.slowed += 1; });
   game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
   game.events.on('hit', ({ kind, sourceId, comboStep, dot }) => {
     if (kind !== 'dummy' && sourceId === body.id && comboStep === null && !dot) seen.skillHits += 1;
@@ -126,7 +150,9 @@ function runHunt() {
   });
 
   const hashes = [];
-  for (let tick = 1; tick <= HUNT_TICKS; tick += 1) {
+  const skills = loadout.filter(Boolean).length;
+  let turn = 0;
+  for (let tick = 1; tick <= ticks; tick += 1) {
     if (tick % HUNT_ROOM_TICKS === 1 && game.gameState === 'playing') {
       const next = sim.rooms.rooms.find(({ state }) => state === 'unseen');
       if (next && !sim.rooms.isLive(body)) enterRoom(sim, next.id);
@@ -136,12 +162,88 @@ function runHunt() {
       .sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
     if (target) body.facing = Math.atan2(target.x - body.x, target.z - body.z);
     const beat = (tick - 1) % HUNT_ROOM_TICKS;
-    if (beat % 60 === 0) press(sim, 'skillPressed', (beat / 60) % 4);
+    if (reach === null) {
+      if (beat % 60 === 0) press(sim, 'skillPressed', (beat / 60) % 4);
+    } else if (beat % 60 === 0 && target && gapBetween(target, body) < reach) {
+      press(sim, 'skillPressed', turn % skills);
+      turn += 1;
+    }
     if (beat > 60 && beat % 60 === 35) press(sim, 'attackPressed');
     game.step();
     if (tick % 60 === 0) hashes.push(hashSim(sim));
   }
   return { hashes, seen };
+}
+
+const ELECTRICIAN_TICKS = 2400;
+/** The commands of the Electrician's run, by tick. Nothing is pressed for a second before each, or as it goes. */
+const ELECTRICIAN_COMMANDS = {
+  // Grit 16 teaches Tectonic Stomp, Reflex 12 Sudden Floor and Charm 8 Strongly Worded Curse.
+  1: { type: 'spendPoints', points: { grit: 10, reflex: 5, charm: 3 } },
+  // Sudden Floor early: it is light enough to Slow a skeleton and leave it standing.
+  2: { type: 'setLoadout', slots: ['static_cling', 'jump_start', 'sudden_floor', 'bolt_from_the_blue'] },
+  360: { type: 'setLoadout', slots: ['static_cling', 'forked_lightning', 'jump_start', 'bolt_from_the_blue'] },
+  720: { type: 'setLoadout', slots: ['plasma_lance', 'make_a_scene', 'tectonic_stomp', 'damp_smite'] },
+  1500: { type: 'equip', slot: 'weapon', gearId: null }, // Damp Smite goes with the staff.
+  1560: { type: 'equip', slot: 'trinket1', gearId: null },
+  1620: { type: 'equip', slot: 'weapon', gearId: 'tide_staff' },
+  1680: { type: 'equip', slot: 'trinket2', gearId: 'static_keychain' },
+  1800: { type: 'setLoadout', slots: ['static_cling', 'damp_smite', 'jump_start', 'forked_lightning'] },
+};
+
+/**
+ * One tick of the Electrician's recorded stream: a press of the next slot each
+ * second, then an attack or a roll. It steps toward the nearest monster as it
+ * presses, so that the cast goes that way.
+ */
+function driveElectrician(sim, tick) {
+  const { intent, body } = sim.game.local();
+  const second = Math.floor((tick - 1) / 60);
+  const beat = (tick - 1) % 60;
+  intent.moveX = 0.4 * Math.cos(tick * 0.02);
+  intent.moveZ = 0.4 * Math.sin(tick * 0.02);
+  const nearest = livingMonsters(sim).sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
+  if (nearest && (beat === 1 || beat === 32)) {
+    const gap = gapBetween(nearest, body) || 1;
+    intent.moveX = (0.5 * (nearest.x - body.x)) / gap;
+    intent.moveZ = (0.5 * (nearest.z - body.z)) / gap;
+  }
+  const command = ELECTRICIAN_COMMANDS[tick];
+  if (command) intent.command = command;
+  if (Object.keys(ELECTRICIAN_COMMANDS).some((at) => tick > at - 60 && tick <= Number(at) + 1)) return;
+  if (beat === 1) intent.skillPressed[second % 4] = true;
+  if (beat === 32) intent[second % 3 === 2 ? 'dodgePressed' : 'attackPressed'] = true;
+}
+
+/** A human Electrician at 16 among three skeletons in the practice room. */
+function runElectrician(race = 'human') {
+  const sim = createSim({
+    seed: 'det-electrician',
+    fixture: true,
+    monsters: 3,
+    contestant: {
+      name: 'Sparks', race, look: { body: 1, color: 2 }, cls: 'electrician', level: 16,
+      gear: ['static_keychain', 'tide_staff'],
+    },
+  });
+  const seen = { cast: new Set(), slowed: new Set(), learned: [], rejected: 0, dodges: 0, monsterHits: 0, gear: [] };
+  const isMonster = (id) => sim.combat.byId(id)?.isEnemy === true;
+  sim.game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
+  sim.game.events.on('slowed', ({ targetId }) => { if (isMonster(targetId)) seen.slowed.add(targetId); });
+  sim.game.events.on('skillLearned', ({ skillId }) => seen.learned.push(skillId));
+  sim.game.events.on('commandRejected', () => { seen.rejected += 1; });
+  sim.game.events.on('dodge', () => { seen.dodges += 1; });
+  sim.game.events.on('hit', ({ targetId }) => { if (isMonster(targetId)) seen.monsterHits += 1; });
+  const hashes = [];
+  for (let tick = 1; tick <= ELECTRICIAN_TICKS; tick += 1) {
+    driveElectrician(sim, tick);
+    sim.game.step();
+    if (ELECTRICIAN_COMMANDS[tick - 1]?.type === 'equip') {
+      seen.gear.push(Object.values(sim.game.local().sheet.equipped).sort().join(' '));
+    }
+    if (tick % 60 === 0) hashes.push(hashSim(sim));
+  }
+  return { hashes, seen, me: sim.game.local() };
 }
 
 /** Name every value under `value` that JSON would lose or change. */
@@ -183,12 +285,12 @@ test('the bot is deterministic too', () => {
   assert.deepEqual(run('det-a', { ai: true }), first);
 });
 
-test('every skill, their combos and four changes of loadout are deterministic', () => {
+test('every skill, their combos and ten changes of loadout are deterministic', () => {
   const { hashes, seen } = runSkills();
   assert.deepEqual([...seen.cast].sort(), Object.keys(SKILLS).sort());
-  assert.equal(seen.cast.size, 14);
+  assert.equal(seen.cast.size, 35);
   assert.ok(seen.combos.size >= 3, `combos: ${[...seen.combos]}`);
-  assert.equal(seen.counts.loadoutChanged, 4);
+  assert.equal(seen.counts.loadoutChanged, 10);
   assert.equal(seen.counts.commandRejected, 0);
   assert.ok(seen.counts.swingHit > 0, 'no basic attack hit');
   assert.ok(seen.counts.dodge > 0, 'no roll');
@@ -202,6 +304,35 @@ test('skills against the monsters of a floor are deterministic', () => {
   assert.ok(seen.blocked > 0, 'no guard blocked a hit');
   assert.ok(seen.wokenFar > 0, 'no room woke a monster too far off to notice anyone');
   assert.deepEqual(runHunt().hashes, hashes);
+});
+
+test('a Taunt and a Slow on the monsters of a floor are deterministic', () => {
+  const play = () => runHunt({
+    loadout: ['make_a_scene', 'tectonic_stomp', null, null], ticks: 1800, reach: 2.8,
+  });
+  const { hashes, seen } = play();
+  assert.deepEqual([...seen.cast].sort(), ['make_a_scene', 'tectonic_stomp']);
+  assert.ok(seen.taunted > 0, 'no monster was Taunted');
+  assert.ok(seen.slowed > 0, 'no monster was Slowed');
+  assert.deepEqual(play().hashes, hashes);
+});
+
+test('an Electrician that casts, rolls, spends points and changes gear is deterministic', () => {
+  const { hashes, seen, me } = runElectrician();
+  assert.deepEqual([...seen.cast].filter((id) => CLASSES.electrician.skills.includes(id)).sort(),
+    ['bolt_from_the_blue', 'forked_lightning', 'jump_start', 'plasma_lance', 'static_cling']);
+  assert.deepEqual(['make_a_scene', 'tectonic_stomp', 'damp_smite'].filter((id) => seen.cast.has(id)),
+    ['make_a_scene', 'tectonic_stomp', 'damp_smite']);
+  assert.equal(seen.rejected, 0);
+  assert.equal(me.sheet.unspent, 45 - 18);
+  for (const id of ['tectonic_stomp', 'sudden_floor', 'strongly_worded']) assert.ok(seen.learned.includes(id), `${seen.learned}`);
+  assert.deepEqual(seen.gear, ['static_keychain', '', 'tide_staff', 'static_keychain tide_staff']);
+  assert.ok(seen.dodges > 0, 'no roll');
+  assert.ok(seen.monsterHits > 0, 'no monster was hit');
+  assert.ok(seen.slowed.size > 0, 'no monster was Slowed');
+  assert.equal(hashes.length, 40);
+  assert.deepEqual(runElectrician().hashes, hashes);
+  assert.notDeepEqual(runElectrician('gargoyle').hashes, hashes);
 });
 
 test('a snapshot is plain data', () => {
@@ -223,7 +354,7 @@ test('a snapshot stays plain data through a minute of play', () => {
 });
 
 test('a snapshot stays plain data through every skill', () => {
-  const walked = { cast: 0, dash: 0, status: 0, zone: 0, projectile: 0 };
+  const walked = { cast: 0, dash: 0, leap: 0, status: 0, zone: 0, projectile: 0 };
   runSkills({
     afterStep(sim, tick) {
       if (tick % 5 !== 0) return;
@@ -232,6 +363,7 @@ test('a snapshot stays plain data through every skill', () => {
       const { cast } = snap.game.contestants[0];
       walked.cast += cast ? 1 : 0;
       walked.dash += cast?.dash ? 1 : 0;
+      walked.leap += cast?.leap ? 1 : 0;
       walked.status += snap.combat.targets.some(({ statuses }) => Object.keys(statuses).length > 0) ? 1 : 0;
       walked.zone += snap.fields.zones.length;
       walked.projectile += snap.fields.projectiles.length;
@@ -290,15 +422,16 @@ test('the hash notices the state of combat', () => {
   const { x, z } = floor.layout.start;
   const dummy = combat.byId(combat.spawnDummy({ x: x + 1, z }).id);
   combat.applyStatus(monster, 'soaked', 5);
-  me.cooldowns['pointy-end'] = 3;
-  const zone = fields.spawnZone({ source: me.body, record: SKILLS['localized-weather'], x, z });
+  me.cooldowns['stapler'] = 3;
+  const zone = fields.spawnZone({ source: me.body, record: SKILLS['localized_weather'], x, z });
   const projectile = fields.spawnProjectile({
-    source: me.body, record: SKILLS['budget-fireball'], x, z, dirX: 1, dirZ: 0,
+    source: me.body, record: SKILLS['hot_coffee'], x, z, dirX: 1, dirZ: 0,
   });
   assertNoticed(sim, {
     MP: () => { me.body.mp -= 1; },
+    'a Slow on a contestant': () => { me.body.slowed = 1; },
     'a status time on a monster': () => { monster.statuses.soaked.time -= 0.1; },
-    'a cooldown': () => { me.cooldowns['pointy-end'] -= 0.1; },
+    'a cooldown': () => { me.cooldowns['stapler'] -= 0.1; },
     "a zone's remaining time": () => { zone.time += 0.1; },
     "a projectile's position": () => { projectile.x += 0.1; },
     'a combat target': () => { dummy.hp -= 1; },

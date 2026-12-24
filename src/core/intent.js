@@ -1,6 +1,9 @@
 // The single command structure consumed by a contestant's body. Human input,
 // the AI controller, and test actions all write this same shape.
 
+/** How many skills a contestant has at hand: a press and a slot for each. */
+export const SKILL_SLOTS = 4;
+
 export function createIntent() {
   return {
     moveX: 0,
@@ -10,7 +13,7 @@ export function createIntent() {
     hasAim: false,
     attackPressed: false,
     dodgePressed: false,
-    skillPressed: [false, false, false, false],
+    skillPressed: Array(SKILL_SLOTS).fill(false),
     restorativePressed: false,
     gadgetPressed: false,
     interactPressed: false,

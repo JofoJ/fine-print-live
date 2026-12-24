@@ -3,6 +3,8 @@
 // facing of 0 looks toward +z.
 
 const PATH_STEP = 0.1;
+// The pieces a line is stepped back in, to find where a body fits.
+const FIT_STEP = 0.05;
 // A body pushed back to a wall can overlap it by a rounding error, and is free to leave.
 const SKIN = 1e-6;
 // A point stopped by a wall stays this far short of it, so that it can see along the wall.
@@ -68,6 +70,14 @@ export function pointAhead(origin, facing, range) {
   return { x: origin.x + Math.sin(facing) * range, z: origin.z + Math.cos(facing) * range };
 }
 
+/** What a body counts as, where a collider's `stops` tells movers apart, when it walks or is pushed. */
+export function moverOf({ side }) {
+  return side === 'contestant' ? 'contestant' : 'monster';
+}
+
+/** What it counts as when a skill moves it: a leap, a blink or a dash goes no further than the skill does. */
+export const CARRIED = 'effect';
+
 /** Unit vector from one point to another; along the facing when they are the same. */
 export function directionTo(from, to, facing) {
   const dx = to.x - from.x;
@@ -102,13 +112,29 @@ export function travel(from, direction, length, { radius, collision, as = 'effec
 }
 
 /**
+ * The point itself, or the last spot toward it, on the line from `origin`, that a
+ * body that a skill moves fits. `origin` always counts as fitting.
+ */
+export function lastFit(collision, origin, point, radius) {
+  const dx = point.x - origin.x;
+  const dz = point.z - origin.z;
+  const distance = Math.hypot(dx, dz);
+  for (let left = distance; left > 0; left -= FIT_STEP) {
+    const share = left / distance;
+    const spot = { x: origin.x + dx * share, z: origin.z + dz * share };
+    if (collision.isFree(spot.x, spot.z, radius - SKIN, { as: CARRIED })) return spot;
+  }
+  return { x: origin.x, z: origin.z };
+}
+
+/**
  * How far along the line from one point to another an effect gets before something
  * solid stops it, as a fraction, or null when nothing does. This is the one place
  * that says what stops an effect: every collider, unless its `stops` leaves effects
  * out, and the edge of the floor. Combatants are not colliders, so they never do.
  */
-function stoppedAt(collision, from, to) {
-  return collision?.firstHit(from, to, { as: 'effect' }) ?? null;
+function stoppedAt(collision, from, to, leaving = false) {
+  return collision?.firstHit(from, to, { as: 'effect', leaving }) ?? null;
 }
 
 /** Whether an effect at a point reaches a combatant: is the straight line to its centre clear? */
@@ -116,9 +142,12 @@ export function canReach(collision, from, target) {
   return stoppedAt(collision, from, target) === null;
 }
 
-/** The point itself, or the last spot toward it that an effect from `origin` can get to. */
-export function lastInSight(collision, origin, point) {
-  const stop = stoppedAt(collision, origin, point);
+/**
+ * The point itself, or the last spot toward it that an effect from `origin` can get
+ * to. With `leaving`, what `origin` is inside of does not stop a line on its way out.
+ */
+export function lastInSight(collision, origin, point, { leaving = false } = {}) {
+  const stop = stoppedAt(collision, origin, point, leaving);
   if (stop === null) return { x: point.x, z: point.z };
   const dx = point.x - origin.x;
   const dz = point.z - origin.z;

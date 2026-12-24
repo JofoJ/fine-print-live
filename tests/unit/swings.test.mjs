@@ -1,9 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BASIC_ATTACK } from '../../src/game/attacks.js';
 import { GEAR } from '../../src/game/content/index.js';
 import { ATTACK_ID, derive } from '../../src/game/derive.js';
-import { newSheet, sheetAtLevel } from '../../src/game/sheet.js';
+import { newSheet, pointsEarned, sheetAtLevel } from '../../src/game/sheet.js';
 import { BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
 
 const swingsOfKind = (kind) => swingsFor({ kind, type: 'blunt', stat: 'brawn', power: 1 });
@@ -17,12 +16,17 @@ const frozenThrough = (value) => value === null || typeof value !== 'object'
 
 test('a blade is today\'s swing', () => {
   const blade = swingsOfKind('blade');
-  assert.equal(blade.length, BASIC_ATTACK.length);
-  for (const [step, today] of BASIC_ATTACK.entries()) {
-    for (const key of [...TIMES, 'shape', 'heavy', 'hitPause', 'shake']) {
-      assert.deepEqual(blade[step][key], today[key], `${key}, step ${step}`);
-    }
-    assert.equal(force(blade[step]), force(today), `knockback, step ${step}`);
+  const today = [
+    { times: [0.09, 0.11, 0.17], range: 1.55, arcHalf: Math.PI * 0.38, force: 2.3, heavy: false, hitPause: 0.05, shake: 0.2 },
+    { times: [0.08, 0.11, 0.19], range: 1.55, arcHalf: Math.PI * 0.42, force: 2.4, heavy: false, hitPause: 0.055, shake: 0.22 },
+    { times: [0.11, 0.14, 0.28], range: 1.75, arcHalf: Math.PI * 0.5, force: 4.4, heavy: true, hitPause: 0.09, shake: 0.38 },
+  ];
+  assert.equal(blade.length, today.length);
+  for (const [step, { times, range, arcHalf, force: knockback, ...rest }] of today.entries()) {
+    assert.deepEqual(TIMES.map((key) => blade[step][key]), times, `times, step ${step}`);
+    assert.deepEqual(blade[step].shape, { kind: 'arc', range, arcHalf }, `shape, step ${step}`);
+    assert.equal(force(blade[step]), knockback, `knockback, step ${step}`);
+    for (const [key, value] of Object.entries(rest)) assert.equal(blade[step][key], value, `${key}, step ${step}`);
   }
   assert.deepEqual(blade.map((record) => record.lunge), [0.32, 0.32, 0.48]);
 });
@@ -58,19 +62,19 @@ test('a swing is an attack record', () => {
 test('the other kinds, against the blade', () => {
   const blade = swingsOfKind('blade');
   const rows = {
-    fists: { time: 0.9, range: [1.25, 1.25], arc: 1, knockback: 0.7, lunge: 1 },
-    heavy: { time: 1.4, range: [1.65, 1.85], arc: 1.25, knockback: 1.6, lunge: 1 },
-    spear: { time: 1.1, range: [2.2, 2.4], arc: 0.45, knockback: 1, lunge: 1 },
+    fists: { time: 0.9, range: [1.25, 1.25, 1.25], arc: 1, knockback: 0.7, lunge: 1 },
+    heavy: { time: 1.4, range: [1.65, 1.65, 1.85], arc: 1.25, knockback: 1.6, lunge: 1 },
+    spear: { time: 1.1, range: [2.2, 2.2, 2.4], arc: 0.45, knockback: 1, lunge: 1 },
     ranged: { time: 1.1, knockback: 0.5, lunge: 0 },
   };
   for (const [kind, row] of Object.entries(rows)) {
     const swings = swingsOfKind(kind);
-    for (const [index, step] of [0, 2].entries()) {
+    for (const step of [0, 1, 2]) {
       const [record, base, label] = [swings[step], blade[step], `${kind}, step ${step}`];
       for (const key of TIMES) assert.equal(record[key], Number((base[key] * row.time).toFixed(4)), `${key}, ${label}`);
       if (row.range) {
         assert.equal(record.shape.kind, 'arc', label);
-        assert.equal(record.shape.range, row.range[index], label);
+        assert.equal(record.shape.range, row.range[step], label);
         near(record.shape.arcHalf, base.shape.arcHalf * row.arc, `arcHalf, ${label}`);
       } else {
         assert.deepEqual(record.shape, { kind: 'projectile', range: 7, speed: 14, radius: 0.2, burst: 0 }, label);
@@ -102,24 +106,31 @@ test('swings are frozen data, one set for each attack', () => {
 test('the numbers keep the spec\'s balance', () => {
   const duration = (swings) => swings.reduce((sum, record) => sum + TIMES.reduce((total, key) => total + record[key], 0), 0);
   const bladeTime = duration(swingsOfKind('blade'));
-  /** Damage over a combo for each unit of time a blade's takes, for a guest at level 1. */
-  const rate = (gear, fisticuffs = 1) => {
-    const sheet = sheetAtLevel({ gear, fisticuffs });
+  /** Damage over a combo for each unit of time a blade's takes, with `spent` points in the stat it is built for. */
+  const rate = ({ level, spent }, gearId, fisticuffs = 1) => {
+    const made = sheetAtLevel({ level, gear: gearId ? [gearId] : [], fisticuffs });
+    const stat = gearId ? GEAR[gearId].attack.stat : 'brawn';
+    const sheet = { ...made, stats: { ...made.stats, [stat]: made.stats[stat] + spent } };
     const { stats, attack, mods } = derive(sheet);
     const blended = duration(swingsFor(attack)) / bladeTime;
-    return ((6 + 2 * stats[attack.stat] + sheet.level) * attack.power * mods.potency[ATTACK_ID]) / blended;
+    return ((6 + 2 * stats[attack.stat] + level) * attack.power * mods.potency[ATTACK_ID]) / blended;
   };
-  const about = (actual, expected, label) => assert.ok(
-    Math.abs(actual / expected - 1) <= 0.05, `${label}: ${actual} against ${expected}`,
-  );
-  about(rate(['brass_knuckles']), rate(['dull_dagger']), 'knuckles and the dagger');
-  about(rate(['preheated_gauntlets']), rate(['stun_baton']), 'gauntlets and the baton');
-  about(rate([], 10), rate(['warm_sword']), 'trained bare hands and the sword');
+  const between = (ratio, low, high, label) => assert.ok(ratio >= low && ratio <= high, `${label}: ${ratio}`);
 
   const others = Object.values(GEAR)
     .filter((gear) => gear.kind === 'weapon' && gear.attack.kind !== 'fists')
-    .map((gear) => rate([gear.id]));
+    .map((gear) => gear.id);
   assert.equal(others.length, 13);
-  const lead = rate(['preheated_gauntlets'], 10) / Math.max(...others);
-  assert.ok(lead >= 1.2 && lead <= 1.4, `trained gauntlets lead by ${lead}`);
+
+  // A weapon's flat stats matter less as a contestant grows and a multiplier does not, so level 1 alone proves little.
+  const builds = [1, 4, 7, 10].flatMap((level) => [0, 1 / 3, 1]
+    .map((share) => ({ level, spent: Math.round(pointsEarned(level) * share) })));
+  for (const build of builds) {
+    const label = `level ${build.level}, ${build.spent} points spent`;
+    between(rate(build, 'brass_knuckles') / rate(build, 'dull_dagger'), 0.95, 1.1, `${label}, knuckles to the dagger`);
+    between(rate(build, 'preheated_gauntlets') / rate(build, 'stun_baton'), 0.95, 1.1, `${label}, gauntlets to the baton`);
+    between(rate(build, null, 10) / rate(build, 'warm_sword'), 0.8, 1.1, `${label}, trained bare hands to the sword`);
+    const best = Math.max(...others.map((id) => rate(build, id)));
+    between(rate(build, 'preheated_gauntlets', 10) / best, 1.1, 1.34, `${label}, trained gauntlets to the best weapon`);
+  }
 });

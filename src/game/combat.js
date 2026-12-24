@@ -2,16 +2,18 @@
 // monsters as targets, hit-pause, camera shake, knockback and hit flashes.
 
 import { comboFor } from './combos.js';
-import { canReach } from './shapes.js';
+import { tickPace } from './pace.js';
+import { canReach, moverOf } from './shapes.js';
 import {
-  DAMAGE_TYPES, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, tickStatuses, typeFactor,
+  DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
+  tickStatuses, typeFactor,
 } from './statuses.js';
 
 /** A blow this many times the Health a monster had left is an overkill, as in the main game. */
 const OVERKILL_FACTOR = 2;
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
-const INFECTED_SECONDS = 4;
+const INFECTED_SECONDS = 9;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
@@ -38,6 +40,7 @@ export class CombatSystem {
 
   spawnDummy({
     x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], immune = [], name = null,
+    side = 'monster', grit = 0, // side 'contestant' stands in for an ally
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
@@ -49,7 +52,8 @@ export class CombatSystem {
       id,
       kind: 'dummy',
       name,
-      side: 'monster',
+      side,
+      stats: { grit },
       x: px,
       z: pz,
       radius: Number(radius) || 0.42,
@@ -63,6 +67,7 @@ export class CombatSystem {
       deadTimer: 0,
       lastHitBy: null,
       statuses: {},
+      slowed: 0,
       regen: null,
       weak: [...weak],
       resist: [...resist],
@@ -74,11 +79,25 @@ export class CombatSystem {
   }
 
   /** Stand a dead target up at a spot, with full Health and nothing left of what was done to it. */
-  revive(target, { x, z }) {
+  respawn(target, { x, z }) {
     this.clearStatuses(target);
     Object.assign(target, {
       x, z, vx: 0, vz: 0, hp: target.maxHp, alive: true, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null,
     });
+  }
+
+  /** The dead targets on a side. A contestant's body is no target: standing one up is co-op's. */
+  downed(side) {
+    return [...this.targets.values()].filter((target) => target.side === side && !target.alive);
+  }
+
+  /** Stand a downed target up where it fell, with a share of its maximum Health and no statuses. */
+  revive(target, share) {
+    if (target.alive || !this.targets.has(target.id)) return;
+    this.clearStatuses(target);
+    const hp = Math.max(1, Math.round(share * target.maxHp));
+    Object.assign(target, { hp, alive: true, vx: 0, vz: 0, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null });
+    this.events?.emit('revived', { targetId: target.id, hp });
   }
 
   removeTarget(id) {
@@ -120,7 +139,20 @@ export class CombatSystem {
     this.#emitEnded(target, id);
   }
 
-  /** End every status, and a timed heal with them. */
+  /** End every status that a cleanse does not leave. */
+  cleanse(target) {
+    for (const id of Object.keys(target.statuses)) {
+      if (!KEPT_BY_CLEANSE.includes(id)) this.removeStatus(target, id);
+    }
+  }
+
+  /** End the statuses that help their holder in a fight. */
+  strip(target) {
+    this.removeStatus(target, 'shielded');
+    this.removeStatus(target, 'hyped');
+  }
+
+  /** End every status, and a timed heal and a Slow with them. */
   clearStatuses(target) {
     const ids = Object.keys(target.statuses);
     target.regen = null;
@@ -171,12 +203,12 @@ export class CombatSystem {
     if (over) target.regen = null;
   }
 
-  /** Count every status and timed heal down, and deal the damage that falls due. */
+  /** Count every status, Slow and timed heal down, and deal the damage that falls due. */
   updateStatuses(dt) {
     for (const target of this.combatants()) {
-      if (target.slowed > 0) target.slowed = target.slowed - dt <= EPSILON ? 0 : target.slowed - dt;
       const before = Object.keys(target.statuses);
       const due = tickStatuses(target, dt);
+      tickPace(target, dt);
       for (const id of before) if (!hasStatus(target, id)) this.#emitEnded(target, id);
       for (const { type, amount, sourceId } of due) {
         this.hurt(target, {
@@ -192,10 +224,11 @@ export class CombatSystem {
   /**
    * The only way anything loses Health. `source` is the combatant that did it, or
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
-   * passes i-frames and guards, moves nobody and sets off no combo; `noCombo` asks
-   * for the last alone, and `bypassGuard` passes guards alone. A `flat` hit skips
-   * what the source's statuses do to damage. Nothing hurts a monster that is `held`.
-   * Returns null if nothing happened.
+   * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
+   * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
+   * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
+   * amount is only rounded, and it sets off no combo. Nothing hurts a monster that is
+   * `held`. Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -210,12 +243,13 @@ export class CombatSystem {
     shake = 0,
     dot = false,
     bypassGuard = false,
-    noCombo = false,
     flat = false,
+    spread = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || target.held || !(amount > 0)) return null;
-    const isContestant = target.side === 'contestant';
+    // A contestant's body, not a target of the contestants' side such as a stand-in ally.
+    const isContestant = typeof target.takeDamage === 'function';
     if (isContestant && !dot && target.isInvulnerable()) {
       if (target.evade?.()) this.events?.emit('evaded', { id: target.id, sourceId: source?.id ?? null, x: target.x, z: target.z });
       return null;
@@ -228,7 +262,6 @@ export class CombatSystem {
       side: source?.side ?? null,
       type,
       damage: 0,
-      absorbed: 0,
       blocked: false,
       guardBroken: false,
       killed: false,
@@ -256,15 +289,18 @@ export class CombatSystem {
     }
     result.guardBroken = Boolean(guard?.guardBroken);
 
-    const combo = dot || noCombo ? null : comboFor(type, target);
+    const combo = dot || spread ? null : comboFor(type, target);
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
-    const factor = (flat ? 1 : dealtFactor(source)) * typeFactor(target, type) * (combo?.factor ?? 1);
-    const dealt = Math.max(1, Math.round(amount * factor));
-    result.absorbed = this.#absorb(target, dealt);
-    // Only the Health that comes off. A lethal guard takes it all, once anything gets past the shield.
-    const past = dealt - result.absorbed;
-    result.damage = guard?.lethal && past > 0 ? target.hp : Math.min(past, target.hp);
+    let scaled = amount;
+    if (!spread) scaled *= typeFactor(target, type);
+    if (!spread && !dot) {
+      scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
+      if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
+    }
+    const worth = Math.max(1, Math.round(scaled + EPSILON));
+    // Only the Health that comes off. A lethal guard takes it all.
+    result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
     if (!dot) this.triggerPauseAndShake(hitPause, shake);
 
     if (isContestant) {
@@ -281,7 +317,7 @@ export class CombatSystem {
       return result;
     }
 
-    const overkill = !dot && past >= target.hp * OVERKILL_FACTOR;
+    const overkill = !dot && worth >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
     target.hitFlash = 1;
     target.lastHitBy = result.sourceId;
@@ -325,15 +361,16 @@ export class CombatSystem {
     const { targetId, sourceId, damage } = result;
     const { x, z } = target;
     this.events?.emit('combo', { id, name, targetId, sourceId, x, z });
-    if (id === 'steamed' || id === 'flare-up') this.removeStatus(target, on);
-    if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { sourceId });
+    if (id === 'steamed' || id === 'flare_up') this.removeStatus(target, on);
+    if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { source });
     if (id !== 'conducted') return;
+    const share = CONDUCT_SHARE * (source?.mods?.spreadMult ?? 1);
     for (const other of this.combatants()) {
       if (other === target || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
       if (!canReach(this.collision, { x, z }, other)) continue;
       this.hurt(other, {
-        amount: damage * CONDUCT_SHARE, type: 'shock', source, x, z, bypassGuard: true, noCombo: true, flat: true,
+        amount: damage * share, type: 'shock', source, x, z, bypassGuard: true, spread: true,
       });
     }
   }
@@ -349,16 +386,6 @@ export class CombatSystem {
     return { dirX: Math.sin(facing), dirZ: Math.cos(facing) };
   }
 
-  /** Take what a shield can hold out of `damage`; returns how much that was. */
-  #absorb(target, damage) {
-    const shield = target.statuses.shielded;
-    if (!shield) return 0;
-    const absorbed = Math.min(shield.amount, damage);
-    shield.amount -= absorbed;
-    if (shield.amount <= 0) this.removeStatus(target, 'shielded');
-    return absorbed;
-  }
-
   update(dt, time) {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.time = time;
@@ -367,9 +394,7 @@ export class CombatSystem {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
-          const resolved = this.collision.resolveCircle(nx, nz, target.radius, {
-            as: target.side === 'contestant' ? 'contestant' : 'monster',
-          });
+          const resolved = this.collision.resolveCircle(nx, nz, target.radius, { as: moverOf(target) });
           nx = resolved.x;
           nz = resolved.z;
           for (const contact of resolved.contacts) {

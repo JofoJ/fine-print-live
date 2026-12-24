@@ -4,10 +4,12 @@ import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
+import { practiceContestant } from './shell/practiceContestant.js';
 import { runScreens } from './shell/screens.js';
 
 const params = new URLSearchParams(window.location.search);
-const guest = params.get('guest') === '1' || params.get('fixture') === 'test-room';
+const practice = params.get('fixture') === 'test-room';
+const guest = params.get('guest') === '1' || practice;
 const root = document.getElementById('screens');
 
 /** With storage blocked, even naming it throws. The client then keeps the sign-in to itself. */
@@ -19,8 +21,16 @@ function pageStorage() {
   }
 }
 
+/** A guest, who in the practice room is whatever the address asks for. */
+function asGuest() {
+  const contestant = { name: 'Contestant', race: null, look: fullLook({ body: 0, color: 0 }) };
+  if (!practice) return { seed: null, contestant };
+  const { monsters, ...asked } = practiceContestant(params);
+  return { seed: null, contestant: { ...contestant, ...asked }, monsters };
+}
+
 async function choose() {
-  if (guest) return { seed: null, contestant: { name: 'Contestant', race: null, look: fullLook({ body: 0, color: 0 }) } };
+  if (guest) return asGuest();
   root.hidden = false;
   return runScreens({
     root,

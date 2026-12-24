@@ -207,7 +207,8 @@ test('the practice room casts from the keys', async ({ page }) => {
   });
   expect(text).toContain('CONDUCTED');
   await saveScreenshot(page, 'practice-room.png');
-  expect((await shockDummy()).hp).toBeLessThanOrEqual(before.hp - 45);
+  // 1.4 x 17 on a dummy weak to shock and Conducted, at least.
+  expect((await shockDummy()).hp).toBeLessThanOrEqual(before.hp - 54);
 
   // The rain is still falling when the floor starts over, and must not stay on screen.
   const restarted = await page.evaluate(() => {
@@ -225,14 +226,14 @@ test('the practice room casts from the keys', async ({ page }) => {
 });
 
 test('a loadout from the address bar', async ({ page }) => {
-  const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
+  const diag = await openTestRoom(page, { loadout: 'phase_step,,walk_it_off,' });
   await expect.poll(async () => (await skillBar(page)).map(({ id }) => id))
-    .toEqual(['phase-step', null, 'walk-it-off', null]);
+    .toEqual(['phase_step', null, 'walk_it_off', null]);
   assertClean(diag);
 });
 
 test('a skill names itself under the mouse', async ({ page }) => {
-  const diag = await openTestRoom(page, { loadout: 'phase-step,,walk-it-off,' });
+  const diag = await openTestRoom(page, { loadout: 'phase_step,,walk_it_off,' });
   const slots = await page.evaluate(() => window.__game.telemetry().hud.skillSlots);
   const over = ({ x, y, size }) => page.mouse.move(x + size / 2, y + size / 2);
   expect(await visibleText(page)).not.toContain('PHASE STEP');
@@ -250,5 +251,98 @@ test('a skill names itself under the mouse', async ({ page }) => {
   await expect.poll(() => visibleText(page)).toContain('WALK IT OFF');
   await page.mouse.move(10, 10);
   await expect.poll(() => visibleText(page)).not.toContain('WALK IT OFF');
+  assertClean(diag);
+});
+
+test('a skill shows its level under the mouse from level 2 on', async ({ page }) => {
+  const diag = await openTestRoom(page, { loadout: 'phase_step,,walk_it_off,' });
+  const slots = await page.evaluate(() => window.__game.telemetry().hud.skillSlots);
+  const levels = async () => (await skillBar(page)).map(({ level }) => level);
+  await expect.poll(levels).toEqual([1, null, 1, null]);
+  await page.mouse.move(slots[0].x + slots[0].size / 2, slots[0].y + slots[0].size / 2);
+  await expect.poll(() => visibleText(page)).toContain('PHASE STEP');
+
+  // Four uses make level 2.
+  await page.evaluate(() => {
+    for (let use = 0; use < 4; use += 1) {
+      window.__game.act('skill', { slot: 0 });
+      window.__game.act('advance', { seconds: 6.5 });
+    }
+  });
+  await expect.poll(levels).toEqual([2, null, 1, null]);
+  const text = await visibleText(page);
+  expect(text).toContain('PHASE STEP \u00b7 2');
+  expect(text).not.toContain('PHASE STEP');
+  await page.waitForTimeout(200);
+  await saveScreenshot(page, 'skill-level.png');
+  assertClean(diag);
+});
+
+test('the skill bar flashes for 0.4 s when Hastened', async ({ page }) => {
+  const diag = await openTestRoom(page, { loadout: 'jump_start,,walk_it_off,' });
+  const flashes = await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    const read = () => telemetry().hud.skills.map(({ flash }) => flash);
+    const before = read();
+    act('skill', { slot: 0 });
+    const lit = [];
+    for (let step = 0; step < 60; step += 1) {
+      act('advance', { seconds: 1 / 60 });
+      if (read()[0] > 0) lit.push(read());
+    }
+    return { before, lit, after: read() };
+  });
+  expect(flashes.before).toEqual([0, 0, 0, 0]);
+  expect(flashes.lit).toHaveLength(24);
+  // Both filled slots light, and the empty ones do not.
+  expect(flashes.lit[0]).toEqual([0.4, 0, 0.4, 0]);
+  expect(flashes.after).toEqual([0, 0, 0, 0]);
+  assertClean(diag);
+});
+
+test('the practice room opens as the race, class, level, gear and monsters in the address', async ({ page }) => {
+  const query = '&race=human&class=electrician&level=22&monsters=2&gear=ember_charm';
+  const diag = await openTestRoom(page, { query });
+  const { me, monsters } = await page.evaluate(() => {
+    const state = window.__game.state();
+    return { me: state.contestants[0], monsters: window.__game.telemetry().enemies.aliveCount };
+  });
+  // The monsters may have reached the contestant by now, so only its maximum is certain.
+  expect([me.race, me.cls, me.level, me.maxHp]).toEqual(['human', 'electrician', 22, 154]);
+  // 5, 1 as a human, 2 as an Electrician and 1 from the Ember Charm.
+  expect(me.stats.smarts).toBe(9);
+  expect(monsters).toBe(2);
+  await expect.poll(async () => (await skillBar(page)).map(({ id }) => id))
+    .toEqual(['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'jump_start']);
+
+  const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
+    .find(({ name }) => name === 'WEAK TO SHOCK'));
+  const before = await shockDummy();
+  await page.evaluate(({ x, z }) => window.__game.act('testPlaceHero', { x: x - 2, z, facing: Math.PI / 2 }), before);
+  await page.keyboard.press('Digit1');
+  await page.evaluate(() => window.__game.act('advance', { seconds: 1 }));
+  expect((await shockDummy()).hp).toBeLessThan(before.hp);
+  assertClean(diag);
+});
+
+test('a guest on a floor takes no class or monsters from the address', async ({ page }) => {
+  const read = () => page.evaluate(() => {
+    const me = window.__game.state().contestants[0];
+    return { race: me.race, cls: me.cls, level: me.level, monsters: window.__game.telemetry().enemies.aliveCount };
+  });
+  await openFile(page, { query: '?seed=guest-address' });
+  const plain = await read();
+  const diag = await openFile(page, { query: '?seed=guest-address&class=electrician&monsters=2' });
+  expect(await read()).toEqual(plain);
+  expect([plain.race, plain.cls, plain.level]).toEqual([null, null, 1]);
+  assertClean(diag);
+});
+
+test('nonsense in the address still opens the practice room', async ({ page }) => {
+  const query = '&race=constructor&class=__proto__&level=abc&gear=ember_charm,nothing,constructor&monsters=many';
+  const diag = await openTestRoom(page, { query });
+  const me = await page.evaluate(() => window.__game.state().contestants[0]);
+  expect([me.race, me.cls, me.level]).toEqual([null, null, 1]);
+  await page.waitForTimeout(300);
   assertClean(diag);
 });

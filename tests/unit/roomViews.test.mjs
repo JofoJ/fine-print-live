@@ -137,7 +137,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
     views.vfx.spawnSparks(cx, 1, cz, { count: 4 });
   }
   sim.fields.zones.push(...dungeon.rooms.map(({ id, cx, cz }) => ({
-    id: `test-${id}`, skillId: 'localized-weather', x: cx, z: cz, radius: 1, delay: 0, time: 0,
+    id: `test-${id}`, skillId: 'localized_weather', x: cx, z: cz, radius: 1, delay: 0, time: 0,
   })));
 
   draw();

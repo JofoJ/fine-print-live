@@ -11,11 +11,6 @@ import { convertEffects } from '../convert.js';
 import { MONSTERS } from '../copied/monsters.js';
 import { SKILLS } from '../copied/skills.js';
 
-/** What the Grit of a starting contestant leaves of a hit: 20 / (20 + 5). Goes when damage reads the target's own. */
-const GRIT_FACTOR = 0.8;
-/** What Shielded absorbs, as a share of the maximum Health of whoever gave it. */
-const SHIELD_SHARE = 0.15;
-
 const line = (length, width, more) => ({ kind: 'line', length, width, ...more });
 const arc = (range, arcHalf) => ({ kind: 'arc', range, arcHalf });
 const cone = (range, arcHalf) => ({ kind: 'cone', range, arcHalf });
@@ -147,23 +142,18 @@ const KINDS = {
   },
 };
 
-/** The copied effects as this monster has them, with its stats and level worked into the amounts. */
-function settle(converted, { stats, level, hp }, share = 1) {
-  const amount = ({ power, stat }) => power * (6 + 2 * stats[stat] + level);
-  return converted.map((effect) => {
-    if (effect.kind === 'damage') {
-      return { kind: 'damage', type: effect.type, base: amount(effect) * GRIT_FACTOR * share };
-    }
-    if (effect.kind === 'heal') return { kind: 'heal', amount: amount(effect), seconds: 0 };
-    if (effect.kind === 'status') {
-      const shield = effect.id === 'shielded' ? { amount: Math.round(hp * SHIELD_SHARE) } : {};
-      return { kind: 'status', id: effect.id, seconds: effect.seconds, ...shield };
-    }
-    return effect;
-  });
+/** A move's effects with `share` of their damage. Power is worked out as for a contestant's skill, in power.js. */
+function shared(effects, share = 1) {
+  return effects.map((effect) => (effect.kind === 'damage' ? { ...effect, power: effect.power * share } : effect));
 }
 
-function joinMove(monster, id, { effects = convertEffects(SKILLS[id].effects), share, trail = null, ...move }) {
+/** What a move does. One that hits its own side does it to everyone it reaches, whoever the copied skill is for. */
+function moveEffects(id, { hits, effects = convertEffects(SKILLS[id].effects) }) {
+  return hits === 'allies' ? effects.map((effect) => ({ ...effect, to: 'target' })) : effects;
+}
+
+function joinMove(id, { share, trail = null, ...move }) {
+  const effects = moveEffects(id, move);
   const record = {
     id,
     name: SKILLS[id].name,
@@ -175,14 +165,14 @@ function joinMove(monster, id, { effects = convertEffects(SKILLS[id].effects), s
     hitPause: 0.05,
     shake: 0.2,
     ...move,
-    effects: settle(effects, monster, share),
+    effects: shared(effects, share),
   };
   if (record.effects.some(({ kind }) => kind === 'damage')) {
     record.effects.push({ kind: 'knockback', force: ['charge', 'wave'].includes(move.shape.kind) ? 5 : 3 });
   }
   if (trail) {
     const { share: trailShare, ...shape } = trail;
-    record.trail = { ...record, shape: { kind: 'circle', range: 0, ...shape }, effects: settle(effects, monster, trailShare) };
+    record.trail = { ...record, shape: { kind: 'circle', range: 0, ...shape }, effects: shared(effects, trailShare) };
   }
   return record;
 }
@@ -195,7 +185,7 @@ export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
       keep: 0, orbit: null, splits: false, armoured: false, poise: false, boss: false, scale: 1, enrage: null,
       detectionRadius: 14,
       ...body,
-      moves: Object.entries(moves).map(([id, move]) => joinMove(MONSTERS[kind], id, move)),
+      moves: Object.entries(moves).map(([id, move]) => joinMove(id, move)),
     }];
   }),
 )));

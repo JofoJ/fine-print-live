@@ -535,14 +535,14 @@ test('a sharp hit is halved on RESISTS SHARP, and whole on WEAK TO SHOCK', () =>
 test('only a sandbox has dummies, every skill and a full loadout', () => {
   const plain = createSim({ seed: 'practice', fixture: true, sandbox: false });
   assert.equal(dummiesOf(plain).length, 0);
-  assert.deepEqual(local(plain).known, ['pointy-end', 'walk-it-off']);
-  assert.deepEqual(local(plain).loadout, ['pointy-end', 'walk-it-off', null, null]);
+  assert.deepEqual(local(plain).derived.known, ['stapler', 'walk_it_off']);
+  assert.deepEqual(local(plain).sheet.loadout, ['stapler', 'walk_it_off', null, null]);
 
   const sandbox = createSim({ seed: 'practice', fixture: true });
-  assert.deepEqual(local(sandbox).known, Object.keys(SKILLS));
+  assert.deepEqual(local(sandbox).derived.known, Object.keys(SKILLS));
   assert.deepEqual(
-    local(sandbox).loadout,
-    ['budget-fireball', 'localized-weather', 'secondhand-lightning', 'pointy-end'],
+    local(sandbox).sheet.loadout,
+    ['hot_coffee', 'localized_weather', 'extension_cord', 'stapler'],
   );
 });
 
@@ -555,7 +555,7 @@ test('a dead dummy comes back after 3 s where it stood, as good as new', () => {
   dummy.x += 0.5; // It has been pushed about.
   sim.combat.hurt(dummy, { amount: 9999, type: 'blunt', x: dummy.x - 1, z: dummy.z, knockback: 4 });
   // Whatever a corpse was given must not come back with it.
-  dummy.statuses.bleeding = { time: 60, amount: 0, sourceId: null, tick: 0 };
+  dummy.statuses.bleeding = { time: 60, sourceId: null, tick: 0, owed: 0, mult: 1 };
   dummy.regen = { perSecond: 1, time: 60, owed: 0 };
 
   stepFor(sim, 2.9);

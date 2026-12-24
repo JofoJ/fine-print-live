@@ -4,10 +4,14 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../../src/core/events.js';
 import { resolveAttack } from '../../src/game/attacks.js';
 import { CombatSystem } from '../../src/game/combat.js';
+import { derive } from '../../src/game/derive.js';
+import { newSheet } from '../../src/game/sheet.js';
+import { STATUS_IDS } from '../../src/game/statuses.js';
 import {
   DODGE,
   ContestantBody,
 } from '../../src/game/contestantBody.js';
+import { STATUS_COLORS, combatLabels } from '../../src/render/combatView.js';
 import { CollisionWorld } from '../../src/world/collision.js';
 
 function makeWorld() {
@@ -70,7 +74,7 @@ test('resolveAttack: arc hits, damage, knockback, hit-pause, flash, kill, and ev
     comboStep,
     record: {
       shape: { kind: 'arc', range, arcHalf },
-      effects: [{ kind: 'damage', type: 'sharp', base: damage }, { kind: 'knockback', force }],
+      effects: [{ kind: 'damage', type: 'sharp', amount: damage }, { kind: 'knockback', force }],
       hits: 'foes',
       heavy: false,
       hitPause: 0,
@@ -316,9 +320,30 @@ test('a dummy immune to Poisoned never takes it, by hand or from Infected', () =
   assert.deepEqual(Object.keys(dummy.statuses), ['bleeding']);
 });
 
+test('a status keeps the id of its source, whatever stands in for it', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2 }).id);
+  combat.applyStatus(dummy, 'flagged', 5, { source: { id: 'c9', side: 'contestant' } });
+  assert.equal(dummy.statuses.flagged.sourceId, 'c9');
+});
+
+test('the label over a target shows each of the eleven statuses in its color', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2 }).id);
+  dummy.statuses = Object.fromEntries(STATUS_IDS.map((id) => [id, { time: 1 }]));
+  const [{ lines }] = combatLabels({ combatants: () => [dummy] });
+  assert.deepEqual(lines, STATUS_IDS.map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] })));
+  assert.ok(STATUS_IDS.every((id) => /^#[0-9a-f]{6}$/.test(STATUS_COLORS[id])));
+  assert.deepEqual(
+    [STATUS_COLORS.taunted, STATUS_COLORS.flagged, STATUS_COLORS.stuffed],
+    ['#ff9a6a', '#ff5fa8', '#c9b48a'],
+  );
+});
+
 test('a contestant keeps its own copy of the lists, and pays for a dodge less the discount', () => {
   const lists = { weak: ['fire'], resist: ['blunt'], immune: ['bleeding'] };
-  const body = new ContestantBody({ id: 'c1', collision: makeWorld(), ...lists, dodgeDiscount: 2 });
+  const body = new ContestantBody({ id: 'c1', collision: makeWorld() });
+  body.applyDerived({ ...derive(newSheet()), ...lists, dodgeDiscount: 2 }, 1);
   for (const [name, list] of Object.entries(lists)) {
     assert.deepEqual(body[name], list);
     assert.notEqual(body[name], list);
@@ -328,4 +353,32 @@ test('a contestant keeps its own copy of the lists, and pays for a dodge less th
   body.update(1 / 60, 0, { dodgePressed: true });
   assert.equal(body.action, 'dodge');
   assert.equal(body.stamina, 0);
+});
+
+test('an exact half rounds up, however floating point leaves it', () => {
+  const combat = new CombatSystem({});
+  const dummy = combat.byId(combat.spawnDummy({ hp: 100 }).id);
+  combat.applyStatus(dummy, 'shielded', 9);
+  assert.equal(combat.hurt(dummy, { amount: 45, type: 'blunt', x: 0, z: 1 }).damage, 32, '45 x 0.7');
+});
+
+test('the label over a Slowed target says so, on a line of its own above its statuses', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2, name: 'PLAIN' }).id);
+  combat.applyStatus(dummy, 'soaked', 5);
+  dummy.slowed = 2;
+  const [{ lines }] = combatLabels(combat);
+  // Lines run from the bottom up: the name, the status, then the Slow.
+  assert.deepEqual(lines.map(({ text }) => text), ['PLAIN', 'SOAKED', 'SLOWED']);
+  assert.equal(lines.at(-1).color, '#9fb4c8');
+
+  dummy.slowed = 0;
+  assert.deepEqual(combatLabels(combat)[0].lines.map(({ text }) => text), ['PLAIN', 'SOAKED']);
+});
+
+test('a Slowed monster with no status is labelled', () => {
+  const monster = { kind: 'skeleton', side: 'monster', x: 1, z: 2, statuses: {}, slowed: 0.5 };
+  assert.deepEqual(combatLabels({ combatants: () => [monster] }), [
+    { x: 1, y: 1.7, z: 2, lines: [{ text: 'SLOWED', color: '#9fb4c8' }] },
+  ]);
 });

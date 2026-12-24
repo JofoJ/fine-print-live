@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { BASIC_ATTACK, applyEffects, damageOf, resolveAttack } from '../../src/game/attacks.js';
+import { resolveAttack } from '../../src/game/attacks.js';
+import { applyEffects } from '../../src/game/effects.js';
 import { clampToRange, inArc, inCircle, pointAhead } from '../../src/game/shapes.js';
 import { applyStatus, hasStatus } from '../../src/game/statuses.js';
+import { BARE_SWINGS, swingsFor } from '../../src/game/swings.js';
 import { local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
 /** The open room with the contestant at the origin, facing +z, and one dummy ahead. */
@@ -28,7 +30,7 @@ function recordOf(shape, effects, fields = {}) {
 }
 
 const ARC = { kind: 'arc', range: 1.5, arcHalf: Math.PI / 3 };
-const blunt = (base, fields = {}) => ({ kind: 'damage', type: 'blunt', base, ...fields });
+const blunt = (amount, fields = {}) => ({ kind: 'damage', type: 'blunt', amount, ...fields });
 
 /** Swing until the combo has gone round once, with the dummy 1.2 m ahead for each swing. */
 function swingThrice(sim) {
@@ -47,15 +49,90 @@ function swingThrice(sim) {
   }
 }
 
-test('a basic attack is 10, 10, then 20 sharp at Brawn 5, and scales with Brawn', () => {
-  const { sim, me, dummy } = setup();
+const BLADE = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.15 });
+const WAND = swingsFor({ kind: 'ranged', type: 'fire', stat: 'brawn', power: 1 });
+
+/** The damage and type of every hit from here on. */
+function hitsOf(sim) {
   const hits = [];
-  sim.game.events.on('hit', (h) => hits.push(h.damage));
+  sim.game.events.on('hit', ({ damage, type }) => hits.push([damage, type]));
+  return hits;
+}
+
+test("a guest's basic attack is 10, 10, then 20 blunt, and scales with Brawn", () => {
+  const { sim, me, dummy } = setup();
+  assert.equal(me.swings, BARE_SWINGS);
+  const hits = hitsOf(sim);
   swingThrice(sim);
-  assert.deepEqual(hits, [10, 10, 20]);
+  assert.deepEqual(hits, [[10, 'blunt'], [10, 'blunt'], [20, 'blunt']]);
   me.stats.brawn = 10; hits.length = 0; dummy.hp = dummy.maxHp = 600;
   swingThrice(sim);
-  assert.deepEqual(hits, [18, 18, 36]);
+  assert.deepEqual(hits, [[16, 'blunt'], [16, 'blunt'], [32, 'blunt']]);
+});
+
+test("a target's Grit cuts a basic attack", () => {
+  const { sim, dummy } = setup();
+  dummy.stats = { grit: 20 };
+  const hits = hitsOf(sim);
+  swingThrice(sim);
+  assert.deepEqual(hits.map(([damage]) => damage), [5, 5, 10]);
+});
+
+test('the body swings what it is given', () => {
+  const { sim, me } = setup();
+  me.swings = BLADE;
+  me.stats.brawn = 6;
+  const hits = hitsOf(sim);
+  swingThrice(sim);
+  assert.deepEqual(hits, [[13, 'sharp'], [13, 'sharp'], [26, 'sharp']]);
+});
+
+test('a swing finishes with the record it began with, and the combo keeps its step', () => {
+  const { sim, me } = setup();
+  const hits = hitsOf(sim);
+  press(sim, 'attackPressed');
+  sim.game.step();
+  me.swings = BLADE;
+  assert.equal(me.attack.record, BARE_SWINGS[0]);
+  assert.equal(me.getInfo().attack.name, 'attack');
+  press(sim, 'attackPressed');
+  for (let tick = 0; tick < 120 && me.attack?.step === 0; tick += 1) sim.game.step();
+  assert.deepEqual(hits, [[10, 'blunt']]);
+  assert.deepEqual([me.attack.step, me.attack.record], [1, BLADE[1]]);
+});
+
+/** Press once and step until the swing and whatever it threw are over. */
+function shoot(sim) {
+  press(sim, 'attackPressed');
+  sim.game.step();
+  stepFor(sim, 1.2);
+  assert.deepEqual([local(sim).body.attack, sim.fields.projectiles], [null, []]);
+}
+
+test('a ranged swing throws its damage, and the body stays where it is', () => {
+  const { sim, me, dummy } = setup();
+  dummy.z = 5;
+  me.swings = WAND;
+  const hits = hitsOf(sim);
+  shoot(sim);
+  assert.deepEqual(hits, [[10, 'fire']]);
+  assert.deepEqual([me.x, me.z], [0, 0]);
+});
+
+test('a ranged swing hits a foe that touches the body, and one with its back to a wall', () => {
+  const touching = setup();
+  touching.dummy.z = touching.me.radius + touching.dummy.radius;
+  touching.me.swings = WAND;
+  shoot(touching.sim);
+  assert.equal(touching.dummy.hp, 50);
+
+  const walled = setup();
+  const { maxZ } = walled.sim.collision.bounds;
+  walled.me.setPosition(0, maxZ - 3, 0);
+  walled.dummy.z = maxZ - walled.dummy.radius;
+  walled.me.swings = WAND;
+  shoot(walled.sim);
+  assert.equal(walled.dummy.hp, 50);
 });
 
 test('the basic attack tells of itself as a swing, with its step and weight', () => {
@@ -64,12 +141,12 @@ test('the basic attack tells of itself as a swing, with its step and weight', ()
   for (const type of ['swingHit', 'swingMiss', 'hit']) {
     sim.game.events.on(type, (payload) => seen.push({ type, payload }));
   }
-  attack(BASIC_ATTACK[2], { comboStep: 2 });
-  attack(BASIC_ATTACK[0], { comboStep: 0, facing: Math.PI });
+  attack(BARE_SWINGS[2], { comboStep: 2 });
+  attack(BARE_SWINGS[0], { comboStep: 0, facing: Math.PI });
   const swing = { sourceId: 'c1', side: 'contestant', x: 0, z: 0 };
   assert.deepEqual(seen.map(({ type }) => type), ['hit', 'swingHit', 'swingMiss']);
   const [{ payload: hit }] = seen;
-  assert.deepEqual([hit.targetId, hit.type, hit.comboStep, hit.heavy], [dummy.id, 'sharp', 2, true]);
+  assert.deepEqual([hit.targetId, hit.type, hit.comboStep, hit.heavy], [dummy.id, 'blunt', 2, true]);
   assert.deepEqual(seen[1].payload, { hits: 1, blocked: 0, ...swing, facing: 0, comboStep: 2, heavy: true });
   assert.deepEqual(seen[2].payload, { ...swing, facing: Math.PI, comboStep: 0, heavy: false });
   assert.equal(me.hp, me.maxHp);
@@ -106,7 +183,7 @@ test("hits: 'all' reaches the source; 'foes' does not; 'self' reaches only the s
 test("a monster's foes are the contestants", () => {
   const { me, dummy, monster, attack } = setup();
   const rat = monster('rat', { x: 1, z: 0 });
-  const record = recordOf({ kind: 'circle', radius: 3, range: 0 }, [blunt(10, { stat: 'brawn', scale: 9 })]);
+  const record = recordOf({ kind: 'circle', radius: 3, range: 0 }, [blunt(10)]);
   const results = attack(record, { source: rat, origin: rat });
   assert.deepEqual(results.map(({ targetId, damage }) => [targetId, damage]), [['c1', 10]]);
   assert.deepEqual([me.hp, dummy.hp], [54, 60]);
@@ -151,7 +228,7 @@ test('a blocked hit applies no status', () => {
   const { me, dummy, monster, attack } = setup();
   const skeleton = monster('skeleton', { x: 0, z: 1.2, facing: Math.PI });
   const [onDummy, onSkeleton] = attack(recordOf(ARC, [
-    { kind: 'damage', type: 'sharp', base: 10 },
+    { kind: 'damage', type: 'sharp', amount: 10 },
     { kind: 'status', id: 'bleeding', seconds: 5 },
   ]));
   assert.deepEqual([onDummy.blocked, onSkeleton.blocked], [false, true]);
@@ -173,7 +250,7 @@ test('fire on a Soaked target sets nothing alight', () => {
   const dry = spawn(0.3, 1.2);
   applyStatus(dummy, 'soaked', 9);
   attack(recordOf(ARC, [
-    { kind: 'damage', type: 'fire', base: 10 },
+    { kind: 'damage', type: 'fire', amount: 10 },
     { kind: 'status', id: 'burning', seconds: 4 },
     { kind: 'status', id: 'demoralized', seconds: 4 },
   ]));
@@ -231,14 +308,6 @@ test("an interrupt drops a boss's attack, and leaves a monster that is not windi
   attack(interrupt);
   assert.deepEqual([boss.state, boss.attack, boss.telegraphRadius], ['idle', null, 0]);
   assert.doesNotThrow(() => stepFor(sim, 0.5));
-});
-
-test('damageOf adds the stat of the source, if it has one', () => {
-  const effect = { kind: 'damage', type: 'sharp', base: 4, stat: 'brawn', scale: 3.2 };
-  assert.equal(damageOf(effect, { stats: { brawn: 5 } }), 20);
-  assert.equal(damageOf(effect, {}), 4);
-  assert.equal(damageOf(effect, null), 4);
-  assert.equal(damageOf({ kind: 'damage', type: 'sharp', base: 7 }, { stats: { brawn: 5 } }), 7);
 });
 
 test('the shapes measure from the edge of the target', () => {

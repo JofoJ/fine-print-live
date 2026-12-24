@@ -8,7 +8,7 @@ import { dummyAt, local, openRoom, practiceSim, stepFor } from './helpers.mjs';
 const STEP = 1 / 60;
 const record = (shape, extra = {}) => ({
   id: 'test', shape, hits: 'foes', heavy: false, hitPause: 0, shake: 0,
-  effects: [{ kind: 'damage', type: 'blunt', base: 10 }], ...extra,
+  effects: [{ kind: 'damage', type: 'blunt', amount: 10 }], ...extra,
 });
 const monster = { id: 'm', side: 'monster', x: 0, z: 0, radius: 0.4, facing: 0, statuses: {}, stats: {} };
 
@@ -114,7 +114,7 @@ test("'allies' reaches the source's own side and nobody else", () => {
   at(1, 0);
   const friend = dummyAt(sim, -1, 0);
   const shield = record({ kind: 'circle', range: 0, radius: 3 }, {
-    hits: 'allies', effects: [{ kind: 'status', id: 'shielded', seconds: 4, amount: 9 }],
+    hits: 'allies', effects: [{ kind: 'status', id: 'shielded', seconds: 4 }],
   });
   resolveAttack(ctx, { source: monster, origin: monster, facing: 0, record: shield });
   assert.ok(friend.statuses.shielded);

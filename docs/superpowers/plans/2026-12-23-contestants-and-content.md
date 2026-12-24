@@ -254,7 +254,7 @@ export function derive(sheet);
 // → { stats, maxHp, maxMp, maxStamina, weak, resist, immune, dodgeDiscount,
 //     xpMult, priceMult, viewsMult, goldMult, itemMult,
 //     mods: { dealt: { [type]: n }, spreadMult, healMult, dotMult, comboMult, aoeMult, potency: { [skillId]: n } },
-//     attack: { type, melee }, perks: [ids], known: [ids], skillLevels: { [skillId]: n }, slots: 4 }
+//     attack: { weapon, kind, type, stat, power }, perks: [ids], known: [ids], skillLevels: { [skillId]: n }, slots: 4 }
 export function ownStats(sheet);               // race and class counted, gear not
 export function skillLevelOf(uses);            // min(10, 1 + floor(sqrt(uses / 4)))
 
@@ -279,9 +279,9 @@ export function equip(sheet, slot, gearId);    // sheet, or null. gearId null ta
 **Rules the signatures do not settle:**
 - `stats` = own + race + class + worn, each at least 1. Maximums are the formula plus worn `hp`, `mp`, `sp`, then × `hpMult` or `mpMult`, rounded.
 - Perks: race, class perk, promotion from level 16, worn gear; each counted once. Multipliers multiply; `dodge` adds; `dodgeDiscount` is points of dodge ÷ 4.
-- `known` = keys of `sheet.skills`, then skills worn gear gives.
-- `skillLevels` covers `attack` and every known skill: `skillLevelOf(uses)` + worn `skillLevels` + worn `typeLevels` for a damage type the skill deals, 10 at most. `potency` = 1 + 0.05 × (level − 1).
-- `attack` is the worn weapon's, else `{ type: 'blunt', melee: true }`.
+- `known` = keys of `sheet.skills`, then skills worn gear gives. It leaves out `attack`.
+- `skillLevels` covers `attack` and every known skill: `skillLevelOf(uses)` + worn `skillLevels` + worn `typeLevels` for a damage type the skill deals, 10 at most. `potency` = 1 + 0.05 × (level − 1), the attack's too. Uses raise the attack's level only with fists; with any other weapon it starts at 1.
+- `attack` is the worn weapon's, else bare hands. Its fields, and the attack's level, are in Task 2 of `2026-12-23-weapons-and-fisticuffs.md`.
 - Learned, in this order: general skills by `learnAt`, general skills by `learnStat` against `ownStats`, class skills at levels 1, 1, 12, 13, 15, 17, 19, 22. Only live ones. A learned skill starts at 0 uses and takes the first empty slot. `sheetAtLevel` with a class fills the slots with class skills first.
 - `sheetAtLevel` leaves `unspent` at `pointsEarned(level)`, and puts each of `gear` in its slot, a second trinket in `trinket2`; what does not fit is owned and not worn.
 - `allocateStats` refuses anything but whole numbers of 0 or more in the five stats, summing to 1 to `unspent`.
@@ -371,12 +371,12 @@ combat.strip(target);      // ends shielded and hyped
 
 **Files:**
 - Create: `src/game/power.js`
-- Modify: `src/game/attacks.js`, `src/game/fields.js`, `src/game/contestantBody.js` (reads the basic attack it is given)
-- Test: `tests/unit/power.test.mjs`, `tests/unit/attacks.test.mjs`, `tests/unit/fields.test.mjs`
+- Modify: `src/game/attacks.js`, `src/game/fields.js`, `src/game/contestantBody.js` (reads the basic attack it is given), `src/game/ai.js`, `src/render/vfx.js`, `src/main.js`
+- Test: `tests/unit/power.test.mjs`, `tests/unit/attacks.test.mjs`, `tests/unit/fields.test.mjs`, `tests/unit/swings.test.mjs`, `tests/unit/casting.test.mjs`, `tests/unit/monsterHits.test.mjs`
 
 **Interfaces:**
 - Consumes: Task 4's `hurt`.
-- Consumes `swingsFor` and `BARE_SWINGS` from `swings.js`. `BASIC_ATTACK` and `LUNGE` are deleted. The body holds `swings`, `BARE_SWINGS` until Task 8, and `body.attack.record` is the record being swung. Every reader of `BASIC_ATTACK` (`ai.js`, `vfx.js`, `main.js`) reads `body.swings`.
+- Consumes `swingsFor` and `BARE_SWINGS` from `swings.js`. `BASIC_ATTACK` and `LUNGE` are deleted. The body holds `swings`, `BARE_SWINGS` until Task 8, and `body.attack.record` is the record being swung. A swing already in progress may not be in `body.swings`, since the weapon may have changed. Code about the swing in progress reads `body.attack.record`: the body's `#updateAttack` and `getInfo`, the bot's dodge check near `ai.js:715`, the sweep near `vfx.js:420`. Code about the next swing reads `body.swings`: the body's `#startAttack` and combo length, the bot's reach checks, `main.js`'s `feel.combo`.
 - Produces:
 
 ```js
@@ -396,6 +396,7 @@ export function settle(effect, { source, record });     // { kind: 'damage', typ
 - The attack in hand is `swings.js`'s. A swing finishes with the record it began with. A combo keeps its step when `swings` changes.
 
 - [ ] **Step 1: Write the failing tests**:
+  - `swings.test.mjs` imports `BASIC_ATTACK`. When the constant is deleted, `a blade is today's swing` keeps its check, with the literal times, ranges, arcs, knockback, hit pause and shake in the import's place. Do not drop the test: it is what pins a blade to today's sword.
   - A guest's basic attack on a 0-Grit dummy: 10, 10, 20, all blunt. At Brawn 10: 16, 16, 32. On a target with 20 Grit: 5, 5, 10.
   - With `body.swings = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.15 })` and Brawn 6, a dummy takes 13, 13, 26 sharp; with a ranged fire one, a dummy 5 m off is hit for fire and the body has not moved; the same ranged swing hits a dummy that touches the body, and one with its back to a wall (Review Focus 5 of `2026-12-23-weapons-and-fisticuffs.md`).
   - `damageOf` for power 1.4 shock on Smarts 8: level 1 with `dealt.shock` 1.2 is 38.64; level 22 is 73.92. With `aoeMult` 1.5 only a record with `aoe` changes. Potency 1.05 multiplies.
@@ -443,6 +444,7 @@ combat.spawnDummy({ ..., side = 'monster', grit = 0 });   // a stand-in ally unt
 - Healing = `powerOf` × `healMult`, rounded, over `healSeconds`.
 - An effect `to: 'self'` happens once a cast, when the skill first lands, whether or not it hit. Hastened from a skill that hits foes needs a foe hit.
 - `effectsLanded` is emitted once a cast: for a skill that hits foes, the first time one is hit; for any other, when it resolves. Zones and projectiles carry `castId`, a number from a counter on the game, and a flag that they have reported.
+- A basic attack's projectile has no `castId` and never emits `effectsLanded`.
 - Slowed monsters move at `paceOf` and their wind-ups advance at it: in every state of `enemies.js` that compares `stateTime` with a wind-up. Swings and recoveries are not slowed. A boss is slowed like anything else. `slowed` is a field on the monster, not a status: cleanse and combos ignore it, death clears it.
 - Taunted: `pickTarget(from, contestants)` returns the living contestant whose id is `from.statuses.taunted.sourceId`, before looking for the nearest. It wakes a monster, as every status from a contestant does.
 - `revive` sets Health to `max(1, round(share × maxHp))`, clears statuses and emits. It is for combatants held by `combat`; standing a contestant up is co-op's.
@@ -564,7 +566,7 @@ createSim({ ..., contestant: { name, race, look, cls = null, level = 1, gear = [
 - `stats`, `known`, `loadout` and `race` leave the contestant entry; readers go through `derived` and `sheet`. `state()` keeps reporting `stats`, `level`, `race`, `loadout` and adds `cls`, `xp`, `unspent`, `known`, `skillLevels`.
 - When a maximum changes, its bar moves by the same amount, up or down, never above the maximum or below 0, and a living body keeps at least 1 Health. The main game only clamps on the way down, which would let a trinket put on and taken off heal for nothing.
 - A sheet made by a level, race, class or gear knows only what it has earned. A sandbox given none of those keeps what it has today: every live skill, and `SANDBOX_LOADOUT` under the new ids. In any sandbox the `setLoadout` command still takes any live skill, known or not.
-- A use is counted on `effectsLanded` when `inLiveRoom` is true. `attack` counts nothing.
+- A use is counted on `effectsLanded` when `inLiveRoom` is true. `attack` counts nothing. Task 4 of `2026-12-23-weapons-and-fisticuffs.md` later counts `attack` from its own `comboLanded` event and from nothing else.
 - `spendPoints` and `equip` are accepted only in a sandbox, by one function `mayPrepare(game)`, which stage 2 replaces.
 - `createSim` throws a `TypeError` for a race or class that is not live and a level that is not a whole number from 1 to 50.
 - `races.js` keeps every export and shape the accounts work made (`RACE_IDS`, `RACES`, `raceById`, `startingStats`, `tones`, `perk` with its `pending`), now built from content. Only `tones` and the three `pending` ids are written by hand there. `startingSkills` is replaced by `newSheet`.

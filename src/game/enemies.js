@@ -5,6 +5,7 @@
 import { RNG, deriveSeed } from '../core/rng.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { updateMonster } from './monsterBrain.js';
+import { paceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { pickTarget } from './targeting.js';
@@ -301,6 +302,7 @@ export class EnemySystem {
       deadTimer: 0,
       lastHitBy: null,
       statuses: {},
+      slowed: 0,
       regen: null,
       weak: [...(live?.weak ?? [])],
       resist: [...(live?.resist ?? [])],
@@ -376,7 +378,6 @@ export class EnemySystem {
         stats: { ...live.stats },
         keyGuardian: kind === KEYHOLDER,
         unpaid, // Sent in or split off: it is worth nothing.
-        slowed: 0,
         size: size ?? 'big',
         canSplit: live.splits && size !== 'small',
         move: null, // The id of the move it is making, or made last.
@@ -645,7 +646,8 @@ export class EnemySystem {
 
     const dirX = dx / distance;
     const dirZ = dz / distance;
-    const travel = Math.min(speed * step, Math.max(0, distance - 0.02));
+    const paced = speed * paceOf(enemy);
+    const travel = Math.min(paced * step, Math.max(0, distance - 0.02));
     const resolved = this.collision.resolveCircle(
       enemy.x + dirX * travel,
       enemy.z + dirZ * travel,
@@ -661,7 +663,7 @@ export class EnemySystem {
     enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate, step);
     enemy.facing = Math.atan2(Math.sin(enemy.facing), Math.cos(enemy.facing));
 
-    if (moved < speed * step * 0.15) {
+    if (moved < paced * step * 0.15) {
       enemy.repathTimer = 0;
     }
   }
@@ -720,7 +722,7 @@ export class EnemySystem {
       }
       case 'windup': {
         enemy.guarding = false;
-        enemy.stateTime += step;
+        enemy.stateTime += step * paceOf(enemy);
         enemy.telegraph = clamp(enemy.stateTime / enemy.windupDuration, 0, 1);
         enemy.swingProgress = 0;
         if (enemy.stateTime >= enemy.windupDuration) {
@@ -829,7 +831,7 @@ export class EnemySystem {
         break;
       }
       case 'windup': {
-        enemy.stateTime += step;
+        enemy.stateTime += step * paceOf(enemy);
         enemy.telegraph = clamp(enemy.stateTime / enemy.windupDuration, 0, 1);
         enemy.swingProgress = 0;
         enemy.facing = approachAngle(enemy.facing, targetFacing, cfg.turnRate * 0.8, step);
@@ -988,7 +990,7 @@ export class EnemySystem {
         break;
       }
       case 'windup': {
-        enemy.stateTime += step;
+        enemy.stateTime += step * paceOf(enemy);
         enemy.telegraph = clamp(enemy.stateTime / enemy.windupDuration, 0, 1);
         enemy.swingProgress = 0;
         enemy.moveSpeed = 0;
@@ -1194,7 +1196,7 @@ export class EnemySystem {
           break;
         }
         const windup = attack.windup * (enemy.enraged ? 0.8 : 1);
-        enemy.stateTime += step;
+        enemy.stateTime += step * paceOf(enemy);
         enemy.telegraph = clamp(enemy.stateTime / windup, 0, 1);
         enemy.telegraphRadius = attack.range;
         enemy.telegraphType = attack.type;

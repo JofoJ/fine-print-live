@@ -1,10 +1,12 @@
 import { normalizeMove } from '../core/intent.js';
-import { BASIC_ATTACK, resolveAttack } from './attacks.js';
-import {
-  STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
-} from './stats.js';
+import { resolveAttack } from './attacks.js';
+import { derive } from './derive.js';
+import { newSheet } from './sheet.js';
+import { CARRIED } from './shapes.js';
+import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
 import { paceOf } from './pace.js';
+import { swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -15,9 +17,6 @@ export const CONTESTANT_MOVE = Object.freeze({
   strideCycle: 1.55,
   minMoveInput: 0.02,
 });
-
-/** How far each swing of the basic attack steps forward. */
-const LUNGE = Object.freeze([0.32, 0.32, 0.48]);
 
 export const DODGE = Object.freeze({
   duration: 0.36,
@@ -39,6 +38,9 @@ export const POTION = Object.freeze({
   maxPotions: 3,
 });
 
+/** Each bar and its maximum. */
+const BARS = Object.freeze([['hp', 'maxHp'], ['mp', 'maxMp'], ['stamina', 'maxStamina']]);
+
 function approachAngle(current, target, response, dt) {
   const difference = Math.atan2(Math.sin(target - current), Math.cos(target - current));
   return current + difference * (1 - Math.exp(-response * dt));
@@ -46,8 +48,8 @@ function approachAngle(current, target, response, dt) {
 
 /**
  * Intent-driven contestant body: movement, collision sliding, facing, gait,
- * sword combo, dodge roll with i-frames, hit flinch and knockback. What a hit
- * does to it is worked out in CombatSystem, as for a monster.
+ * the basic attack's combo, dodge roll with i-frames, hit flinch and knockback.
+ * What a hit does to it is worked out in CombatSystem, as for a monster.
  *
  * The body knows no model. `pose` describes how to draw it, and `poseSeq` counts
  * the poses set: the model is redrawn when it changes. Every step of a living
@@ -62,13 +64,7 @@ export class ContestantBody {
     x = 0,
     z = 0,
     facing = 0.22,
-    stats = createStats(),
-    level = 1,
     tuning = CONTESTANT_MOVE,
-    weak = [],
-    resist = [],
-    immune = [],
-    dodgeDiscount = 0,
   }) {
     this.id = id;
     this.collision = collision;
@@ -93,19 +89,15 @@ export class ContestantBody {
     this.lastContacts = 0;
     this.lastDt = 0;
 
-    this.stats = { ...stats };
-    this.level = level;
+    // Nothing in the bars until the sheet below gives them their maximums.
+    Object.assign(this, { hp: 0, mp: 0, stamina: 0, maxHp: 0, maxMp: 0, maxStamina: 0 });
+    this.owed = { hp: 0, mp: 0, stamina: 0 };
     this.staminaIdle = 0; // seconds since Stamina was last spent
-    this.refreshBars({ fill: true });
     this.dead = false;
     this.statuses = {};
     this.regen = null;
     this.slowed = 0;
-    this.weak = [...weak];
-    this.resist = [...resist];
-    this.immune = [...immune];
-    this.dodgeDiscount = dodgeDiscount;
-    this.attack = null;
+    this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.dodgeCooldown = 0;
     this.comboStep = 0;
@@ -124,6 +116,8 @@ export class ContestantBody {
     this.pose = null;
     this.poseSeq = 0;
 
+    // As a level 1 sheet with nothing on has it, the three swings too, until the contestant's own is given.
+    this.applyDerived(derive(newSheet()), 1, { fill: true });
     this.setPosition(x, z, facing);
   }
 
@@ -169,11 +163,49 @@ export class ContestantBody {
       || this.flinchTime > 0 || hasStatus(this, 'stunned');
   }
 
-  /** Work out the three maximums again, after a change of stats or level. */
+  /**
+   * Move a maximum, and its bar as far. A living body's Health stops at 1 and any
+   * other bar at 0; what that cuts off is `owed`, and comes out of the bar's next
+   * rise. It is owed however full the bar has got since; only a fill clears it.
+   */
+  #moveMaximum(bar, max, next) {
+    const change = next - this[max];
+    if (change === 0) return;
+    const paid = Math.max(0, Math.min(this.owed[bar], change));
+    const value = this[bar] + change - paid;
+    const floor = bar === 'hp' ? 1 : 0;
+    this.owed[bar] += Math.max(0, floor - value) - paid;
+    this[bar] = Math.max(floor, value);
+    this[max] = next;
+  }
+
+  /**
+   * What the contestant's sheet gives the body, and the only way these change.
+   * The bars move with their maximums; `fill` fills all three. A swing under way
+   * keeps its own record.
+   */
+  applyDerived(derived, level, { fill = false } = {}) {
+    for (const [bar, max] of BARS) this.#moveMaximum(bar, max, derived[max]);
+    this.refreshBars({ fill });
+    // A change of maximum does not raise the dead, and leaves them owing nothing.
+    if (this.dead) {
+      this.hp = 0;
+      this.owed = { hp: 0, mp: 0, stamina: 0 };
+    }
+
+    this.level = level;
+    this.stats = { ...derived.stats };
+    this.weak = [...derived.weak];
+    this.resist = [...derived.resist];
+    this.immune = [...derived.immune];
+    this.dodgeDiscount = derived.dodgeDiscount;
+    this.mods = structuredClone(derived.mods);
+    this.swings = swingsFor(derived.attack);
+  }
+
+  /** Fill the three bars, and owe nothing on them, or only hold them to their maximums. */
   refreshBars({ fill = false } = {}) {
-    this.maxHp = maxHealth(this.stats, this.level);
-    this.maxMp = maxMp(this.stats, this.level);
-    this.maxStamina = maxStamina(this.stats, this.level);
+    if (fill) this.owed = { hp: 0, mp: 0, stamina: 0 };
     this.hp = fill ? this.maxHp : Math.min(this.hp, this.maxHp);
     this.mp = fill ? this.maxMp : Math.min(this.mp, this.maxMp);
     this.stamina = fill ? this.maxStamina : Math.min(this.stamina, this.maxStamina);
@@ -232,6 +264,7 @@ export class ContestantBody {
     this.comboResetTimer = 0;
     this.lastSpeed = 0;
     if (this.dead) {
+      this.owed = { hp: 0, mp: 0, stamina: 0 };
       this.action = 'dead';
       this.vx = 0;
       this.vz = 0;
@@ -304,18 +337,25 @@ export class ContestantBody {
 
   /** Turn to the held move direction: a swing or a cast goes the way the contestant faces. */
   faceMove(intent) {
+    this.facing = this.moveFacing(intent);
+  }
+
+  /** The way `faceMove` would turn the body. */
+  moveFacing(intent) {
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
-    if (Math.hypot(move.x, move.z) > this.tuning.minMoveInput) this.facing = Math.atan2(move.x, move.z);
+    return Math.hypot(move.x, move.z) > this.tuning.minMoveInput ? Math.atan2(move.x, move.z) : this.facing;
   }
 
   #startAttack(stepIndex) {
+    const record = this.swings[stepIndex];
     this.attack = {
+      record,
       step: stepIndex,
       time: 0,
       hitDone: false,
       queued: false,
       facing: this.facing,
-      lungeRemaining: LUNGE[stepIndex],
+      lungeRemaining: record.lunge,
     };
     this.comboStep = stepIndex;
     this.comboResetTimer = 0;
@@ -335,7 +375,7 @@ export class ContestantBody {
 
   #updateAttack(step, intent) {
     const attack = this.attack;
-    const definition = BASIC_ATTACK[attack.step];
+    const definition = attack.record;
     const activeStart = definition.windup;
     const activeEnd = definition.windup + definition.active;
     const total = activeEnd + definition.recovery;
@@ -354,7 +394,7 @@ export class ContestantBody {
 
     // Small forward step during wind-up and active frames.
     if (attack.time <= activeEnd + 1e-9 && attack.lungeRemaining > 0) {
-      const lungeSpeed = LUNGE[attack.step] / activeEnd;
+      const lungeSpeed = definition.lunge / activeEnd;
       const distance = Math.min(attack.lungeRemaining, lungeSpeed * step);
       const fx = Math.sin(attack.facing);
       const fz = Math.cos(attack.facing);
@@ -381,7 +421,7 @@ export class ContestantBody {
           comboStep: attack.step,
         });
       }
-      // The torch sweeps with every sword swing, repelling rats and slimes.
+      // The torch sweeps with every swing, repelling rats and slimes.
       this.#triggerTorchSweep('sword', attack.step);
     }
 
@@ -400,7 +440,7 @@ export class ContestantBody {
 
     if (attack.time >= total) {
       if (attack.queued) {
-        const nextStep = (attack.step + 1) % BASIC_ATTACK.length;
+        const nextStep = (attack.step + 1) % this.swings.length;
         this.attack = null;
         this.faceMove(intent);
         this.#startAttack(nextStep);
@@ -495,11 +535,12 @@ export class ContestantBody {
 
   #updateFlinch(step) {
     this.flinchTime = Math.max(0, this.flinchTime - step);
+    // It moves by the push alone, which takes nobody into a Curtain: that stops what a skill or a hit carries.
     const resolved = this.collision.resolveCircle(
       this.x + this.vx * step,
       this.z + this.vz * step,
       this.radius,
-      { as: 'contestant' },
+      { as: 'contestant', also: CARRIED, from: this },
     );
     this.x = resolved.x;
     this.z = resolved.z;
@@ -621,7 +662,7 @@ export class ContestantBody {
     if (!casting && intent?.attackPressed) {
       this.faceMove(intent);
       const stepIndex = this.comboResetTimer > 0
-        ? (this.comboStep + 1) % BASIC_ATTACK.length
+        ? (this.comboStep + 1) % this.swings.length
         : 0;
       this.#startAttack(stepIndex);
       return this.getInfo();
@@ -722,7 +763,7 @@ export class ContestantBody {
   }
 
   getInfo() {
-    const attackDefinition = this.attack ? BASIC_ATTACK[this.attack.step] : null;
+    const attackDefinition = this.attack?.record ?? null;
     const attackTotal = attackDefinition
       ? attackDefinition.windup + attackDefinition.active + attackDefinition.recovery
       : 0;

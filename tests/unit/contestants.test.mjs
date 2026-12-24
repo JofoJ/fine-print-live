@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 
 import { CombatSystem } from '../../src/game/combat.js';
 import { ContestantBody, POTION } from '../../src/game/contestantBody.js';
-import { createContestant, startingSkills } from '../../src/game/contestants.js';
+import { createContestant } from '../../src/game/contestants.js';
 import { BOSS_CONFIGS, EnemySystem } from '../../src/game/enemies.js';
 import { Game } from '../../src/game/game.js';
 import { InteractableSystem } from '../../src/game/interactables.js';
 import { PickupSystem } from '../../src/game/pickups.js';
+import { learnEarned, newSheet } from '../../src/game/sheet.js';
 import { createStats } from '../../src/game/stats.js';
 import { pickTarget } from '../../src/game/targeting.js';
 import { TrapSystem } from '../../src/game/traps.js';
@@ -109,24 +110,31 @@ test('state lists every contestant as plain data', () => {
     id: 'c2', x: 3, z: 0, vx: 0, vz: 0, facing: 0.22, action: 'idle',
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
-    loadout: ['pointy-end', 'walk-it-off', null, null], cooldowns: {}, cast: null,
-    name: null, race: null, look: null,
+    loadout: ['stapler', 'walk_it_off', null, null], cooldowns: {}, cast: null,
+    name: null, race: null, look: null, cls: null, xp: 0, unspent: 0, known: ['stapler', 'walk_it_off'],
+    skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },
     audience: { viewers: 200, resting: 200, subscribers: 0, pending: 0, peak: 200 },
   });
   assert.equal('hero' in state, false);
 });
 
-test('a stat of 12 teaches both of its skills', () => {
-  assert.deepEqual(startingSkills(createStats({ brawn: 12 })), {
-    known: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'summon-anvil'],
-    loadout: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'summon-anvil'],
+/** What a level 1 sheet with these stats of its own learns, beside what every new one knows. */
+function learnedAt(stats) {
+  const { sheet } = learnEarned({ ...newSheet(), stats: createStats(stats) });
+  return { known: Object.keys(sheet.skills), loadout: sheet.loadout };
+}
+
+test('a stat of 16 teaches each of its skills up to there', () => {
+  assert.deepEqual(learnedAt({ brawn: 16 }), {
+    known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'cleave_allegedly'],
+    loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
   });
 });
 
 test('a skill learned with every slot taken is only known', () => {
-  assert.deepEqual(startingSkills(createStats({ brawn: 8, grit: 8, reflex: 8 })), {
-    known: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'shield-bash-no-shield', 'cheap-shot'],
-    loadout: ['pointy-end', 'walk-it-off', 'cleave-allegedly', 'shield-bash-no-shield'],
+  assert.deepEqual(learnedAt({ brawn: 12, grit: 8, reflex: 8 }), {
+    known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'shield_bash', 'cheap_shot'],
+    loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
   });
 });
 
@@ -149,6 +157,33 @@ test('a tie goes to the lower id', () => {
   ];
   assert.equal(pickTarget({ x: 0, z: 0 }, list).id, 'a');
   assert.equal(pickTarget({ x: 0, z: 0 }, [...list].reverse()).id, 'a');
+});
+
+test('a Taunted monster goes for the farther contestant who did it, and for the nearer once that one is dead', () => {
+  const { enemies, combat, contestants } = makeRoom([{ x: 0, z: 3 }, { x: 6, z: 0 }]);
+  const spawn = () => enemies.enemies.get(enemies.spawnEnemy('skeleton', { x: 0, z: 0 }).id);
+  const run = (monster, steps = 60) => { for (let i = 0; i < steps; i += 1) enemies.update(STEP, i / 60); return monster; };
+  const skeleton = spawn();
+  skeleton.aggro = true; // A status wakes nothing.
+  combat.applyStatus(skeleton, 'taunted', 30, { source: contestants[1].body });
+  assert.ok(run(skeleton).x > 0.5, `at ${skeleton.x}, ${skeleton.z}`);
+
+  contestants[1].body.dead = true;
+  const { x, z } = skeleton;
+  run(skeleton);
+  assert.ok(skeleton.x < x && skeleton.z > z, `went from ${x}, ${z} to ${skeleton.x}, ${skeleton.z}`);
+});
+
+test('pickTarget takes the taunter, and the nearest when nobody has its id', () => {
+  const near = { id: 'a', x: 1, z: 0, dead: false };
+  const far = { id: 'b', x: 5, z: 0, dead: false };
+  const list = [{ id: 'a', body: near }, { id: 'b', body: far }];
+  const from = (sourceId) => ({ x: 0, z: 0, statuses: { taunted: { sourceId } } });
+  assert.equal(pickTarget(from('b'), list), far);
+  assert.equal(pickTarget(from('nobody'), list), near);
+  assert.equal(pickTarget(from(null), list), near);
+  far.dead = true;
+  assert.equal(pickTarget(from('b'), list), near);
 });
 
 test('a monster goes for the nearer of two contestants', () => {

@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
-import { BASIC_ATTACK } from '../game/attacks.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
 import { skillColor } from './fieldView.js';
@@ -12,6 +11,10 @@ const SPARK_CAPACITY = 192;
 const COIN_CAPACITY = 48;
 const POTION_CAPACITY = 12;
 const SWEEP_SECONDS = 0.2;
+const STRIKE_TILT = 0.5;
+// The ring round a caster who used a skill on themselves: longer, as it is all there is to see.
+const SELF_SECONDS = 0.5;
+const SELF_COLOR = '#7ee08a';
 const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function clamp(value, min, max) {
@@ -41,12 +44,14 @@ function arcGeometry(half, inner, outer) {
 }
 
 /**
- * The band that shows what a skill covers when it lands at once around its
- * caster, or null for one that lands elsewhere, later or on the caster alone.
+ * The band that shows what a skill covers when it lands around its caster, or on
+ * the caster alone, or null for one that lands elsewhere or later.
  */
 function sweepGeometry({ kind, range, arcHalf, radius }) {
   if (kind === 'arc' || kind === 'cone') return arcGeometry(arcHalf, 0.42, range);
-  return kind === 'circle' && range === 0 ? arcGeometry(Math.PI, radius * 0.55, radius) : null;
+  if (kind === 'self') return arcGeometry(Math.PI, 0.45, 0.85); // round the caster's feet
+  const round = kind === 'leap' || (kind === 'circle' && range === 0);
+  return round ? arcGeometry(Math.PI, radius * 0.55, radius) : null;
 }
 
 /**
@@ -113,7 +118,9 @@ export class VfxSystem {
     this.sweep.renderOrder = 8;
     this.scene.add(this.sweep);
     this.sweepTime = 0;
-    this.sweptCast = null; // the cast last looked at, so each is drawn once
+    this.sweepSeconds = SWEEP_SECONDS;
+    this.sweptCast = null; // the cast last looked at, so each of its landings is drawn once
+    this.sweptStrikes = 0;
 
     // Short-lived warm flame trail for torch sweeps on attacks and dodge rolls.
     this.torchTrailMaterial = new THREE.MeshBasicMaterial({
@@ -433,7 +440,7 @@ export class VfxSystem {
       this.arc.visible = false;
       return;
     }
-    const definition = BASIC_ATTACK[attack.step];
+    const definition = attack.record;
     const local = (attack.time - definition.windup) / definition.active;
     if (local <= 0 || local >= 1.2) {
       this.arc.visible = false;
@@ -460,23 +467,29 @@ export class VfxSystem {
     return this.sweepGeometries.get(skillId);
   }
 
-  /** Show what the local contestant's skill covered, from the step it landed on. */
+  /** Show what the local contestant's skill covered, from each step it landed on; a leap once it is down. */
   #updateSweep(step, contestant) {
     const cast = contestant?.cast;
     this.sweepTime = Math.max(0, this.sweepTime - step);
-    if (cast?.resolved && cast !== this.sweptCast) {
+    const strikes = cast?.strikes ?? 0;
+    if (cast?.resolved && !cast.leap && (cast !== this.sweptCast || strikes !== this.sweptStrikes)) {
       this.sweptCast = cast;
+      this.sweptStrikes = strikes;
       const geometry = this.#sweepGeometryFor(cast.skillId);
       if (geometry) {
-        this.sweepTime = SWEEP_SECONDS;
+        this.sweepSeconds = skillById(cast.skillId).shape.kind === 'self' ? SELF_SECONDS : SWEEP_SECONDS;
+        this.sweepTime = this.sweepSeconds;
         this.sweep.geometry = geometry;
         this.sweep.position.set(contestant.body.x, 0.08, contestant.body.z);
-        this.sweep.rotation.y = cast.facing;
-        this.sweepMaterial.color.set(skillColor(cast.skillId));
+        // Strikes are cut from one side and then the other, so that two read as two.
+        this.sweep.rotation.y = cast.facing + (strikes ? (strikes % 2 ? -1 : 1) * STRIKE_TILT : 0);
+        // What is for the caster alone has no damage or status to take a color from.
+        const own = skillById(cast.skillId).shape.kind === 'self';
+        this.sweepMaterial.color.set(own ? SELF_COLOR : skillColor(cast.skillId));
       }
     }
     this.sweep.visible = this.sweepTime > 0;
-    this.sweepMaterial.opacity = 0.35 * (this.sweepTime / SWEEP_SECONDS);
+    this.sweepMaterial.opacity = 0.35 * (this.sweepTime / this.sweepSeconds);
   }
 
   #updateTorchTrail(step, body) {

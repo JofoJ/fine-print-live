@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { AIController, AI_CONFIG } from '../../src/game/ai.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
+import { BARE_SWINGS } from '../../src/game/swings.js';
 import { generateDungeon } from '../../src/world/dungeon.js';
 
 function makeFixture({ blocked = true } = {}) {
@@ -38,6 +39,8 @@ function makeFixture({ blocked = true } = {}) {
     drink: null,
     action: 'idle',
     potions: 0,
+    swings: BARE_SWINGS,
+    applyDerived() {}, // a stand-in that no sheet changes
   };
   const { intent } = game.addContestant(createContestant({ id: 'c1', body }));
   game.localId = 'c1';

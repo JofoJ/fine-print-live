@@ -2,7 +2,7 @@
 
 Fine Print is a turn-based browser RPG about a dungeon-crawl game show, and Fine Print: Live is a second, separate game in the same world that is played in real time. It is about one loop, repeated room by room: look, prepare, commit, fight, collect. Before the floor, you sign in and make a contestant: a name, one of five races and a look.
 
-It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the floors and monsters are still much as in the original, while the bars, skills, statuses and combos are new. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
+It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the office, its monsters, the bars, skills, statuses and combos are new, while the generated floors behind `?floor=generated` are still much as in the original. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
 
 ## Build and test
 
@@ -69,19 +69,35 @@ You have control as soon as the floor starts. Adding `?ai=1` to the address lets
 
 A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 
-Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`: a Ratfolk with Cheap Shot, a Gargoyle with Shield Bash, No Shield and a Mothfolk with Budget Fireball. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
+Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. Hold the mouse over a skill on the bar to read its name, and its level from 2 on. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`: a Ratfolk with Cheap Shot, a Gargoyle with Shield Bash, No Shield and a Mothfolk with Budget Fireball. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 
 ## Practice room
 
-Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available, and a dead dummy stands up again after 3 seconds. It skips the screens as `?guest=1` does, so it also works from disk.
+Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available unless the address says who you are (below), and a dead dummy stands up again after 3 seconds. It skips the screens as `?guest=1` does, so it also works from disk.
 
 `&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
 
 ```
-fine-print-live.html?fixture=test-room&loadout=summon-anvil,shield-bash-no-shield,cheap-shot,phase-step
+fine-print-live.html?fixture=test-room&loadout=bolt_from_the_blue,sudden_floor,gravity_assist,phase_step
 ```
 
-Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/skills.js`](src/game/skills.js). Outside the practice room only skills the contestant knows are accepted.
+Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/content/live/skills.js`](src/game/content/live/skills.js). Outside the practice room only skills the contestant knows are accepted.
+
+The address can also say who you are and what else is in the room:
+
+| Parameter | What it takes |
+| --- | --- |
+| `race` | `human`, `mallrat`, `gargoyle`, `mothfolk` or `bog_goblin` |
+| `class` | `electrician`, the only class so far |
+| `level` | A whole number from 1 to 50. One outside that is held to it, and anything else is 1 |
+| `gear` | Gear ids with commas between them, each worn if there is a slot free for it |
+| `monsters` | 0 to 4 skeletons, so that Slow and Taunt have something to act on. They stand again when the floor restarts |
+
+```
+fine-print-live.html?fixture=test-room&race=human&class=electrician&level=22&gear=ember_charm,static_keychain&monsters=2
+```
+
+An id that is not in the game, or not live yet, is ignored. Given any of race, class, gear or a level above 1, the contestant knows only what it has earned, though `loadout` still takes any skill and teaches it.
 
 ## Docs
 

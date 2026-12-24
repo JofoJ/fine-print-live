@@ -88,7 +88,7 @@ test('XP is floored, and nothing comes of none', () => {
   assert.equal(grantXp(fresh('human'), 29.9).sheet.xp, 29);
   assert.equal(grantXp(fresh('human'), 30).sheet.level, 2);
   const sheet = fresh('human');
-  for (const amount of [0, -5, 0.5, NaN, Infinity]) {
+  for (const amount of [0, -5, 0.5, NaN, Infinity, 1e300, 2 ** 53]) {
     assert.deepEqual(grantXp(sheet, amount), { sheet: newSheet('human'), levelsGained: 0, learned: [] }, `${amount}`);
   }
 });
@@ -278,6 +278,12 @@ test('a sheet at a level wears what fits', () => {
   assert.deepEqual(sheet.gear, {
     ring_strength: 2, vip_wristband: 1, dull_dagger: 1, starter_club: 1, rental_helm: 1, map_scrap: 1,
   });
+});
+
+test('gear that is not live stays unworn, though a slot is free for it', () => {
+  const sheet = sheetAtLevel({ gear: ['map_scrap', 'ring_strength'] });
+  assert.deepEqual(sheet.equipped, { trinket1: 'ring_strength' });
+  assert.deepEqual(sheet.gear, { map_scrap: 1, ring_strength: 1 });
 });
 
 test('a sheet survives JSON', () => {

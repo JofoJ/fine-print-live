@@ -1,133 +1,17 @@
 // Attacks as data. A record says what an attack costs, how long it takes, the
 // shape it covers and the effects it has; `resolveAttack` turns one into hits,
-// whoever the source is. `ctx` is the sim's { game, combat, events, collision, fields }.
+// whoever the source is, and effects.js does to each what the record says.
+// `ctx` is the sim's { game, combat, events, collision, fields }.
 
-import { deepFreeze } from '../core/freeze.js';
-import { cancelCast } from './casting.js';
-import { interruptWindup } from './enemies.js';
-import { slow } from './pace.js';
+import { contestantOf } from './contestants.js';
+import { applyEffects, castLanded, landedOn } from './effects.js';
 import {
-  canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel,
+  CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, pointAhead,
+  travel,
 } from './shapes.js';
 
-const BEHIND_COSINE = Math.cos(Math.PI / 3);
 // A foe counts as ahead of a cast when it is within this angle of the facing.
 const AHEAD_HALF = Math.PI / 3;
-/** The shapes a guard can stop. A zone or a projectile in play has no shape, and goes past one. */
-const MELEE_SHAPES = Object.freeze(['arc', 'dash']);
-
-function basicAttack({ id, name, times: [windup, active, recovery], range, arcHalf, base, scale, force, ...rest }) {
-  return deepFreeze({
-    id,
-    name,
-    pays: null,
-    cost: 0,
-    cooldown: 0,
-    windup,
-    active,
-    recovery,
-    rooted: true,
-    shape: { kind: 'arc', range, arcHalf },
-    effects: [
-      { kind: 'damage', type: 'sharp', base, stat: 'brawn', scale },
-      { kind: 'knockback', force },
-    ],
-    hits: 'foes',
-    heavy: false,
-    ...rest,
-  });
-}
-
-/** The three swings of the basic attack, in the order they chain. */
-export const BASIC_ATTACK = Object.freeze([
-  basicAttack({
-    id: 'slash', name: 'Slash', times: [0.09, 0.11, 0.17], range: 1.55, arcHalf: Math.PI * 0.38,
-    base: 2, scale: 1.6, force: 2.3, hitPause: 0.05, shake: 0.2,
-  }),
-  basicAttack({
-    id: 'backhand', name: 'Backhand', times: [0.08, 0.11, 0.19], range: 1.55, arcHalf: Math.PI * 0.42,
-    base: 2, scale: 1.6, force: 2.4, hitPause: 0.055, shake: 0.22,
-  }),
-  basicAttack({
-    id: 'finisher', name: 'Finisher', times: [0.11, 0.14, 0.28], range: 1.75, arcHalf: Math.PI * 0.5,
-    base: 4, scale: 3.2, force: 4.4, hitPause: 0.09, shake: 0.38, heavy: true,
-  }),
-]);
-
-export function damageOf(effect, source) {
-  return effect.base + (effect.scale ?? 0) * (source?.stats?.[effect.stat] ?? 0);
-}
-
-/** Whether the source stands within 60 degrees of directly behind the way the target faces. */
-function isBehind(source, target) {
-  if (!source || !Number.isFinite(target.facing)) return false;
-  const dx = source.x - target.x;
-  const dz = source.z - target.z;
-  const distance = Math.hypot(dx, dz);
-  if (distance <= 1e-6) return false;
-  return (dx * Math.sin(target.facing) + dz * Math.cos(target.facing)) / distance <= -BEHIND_COSINE;
-}
-
-/** Stop what a target is winding up for, be it a monster's attack or a contestant's cast. */
-function interrupt(game, target) {
-  interruptWindup(target);
-  const contestant = game?.contestants.find(({ body }) => body === target);
-  if (contestant?.cast?.phase === 'windup') cancelCast(contestant);
-}
-
-/**
- * Run a record's effects on one target, in order. Returns what `combat.hurt` said
- * of its damage: null if the hit did not land, and { damage: 0 } if it deals none.
- * Effects after a hit that was blocked, did not land or killed are skipped. A
- * `flat` damage effect has the source's statuses worked into its base already.
- */
-export function applyEffects({ game, combat }, { source, target, record, from, comboStep = null }) {
-  let result = { damage: 0 };
-  for (const effect of record.effects) {
-    switch (effect.kind) {
-      case 'damage': {
-        const factor = isBehind(source, target) ? effect.behind ?? 1 : 1;
-        result = combat.hurt(target, {
-          amount: damageOf(effect, source) * factor,
-          type: effect.type,
-          source,
-          x: from.x,
-          z: from.z,
-          knockback: record.effects.find(({ kind }) => kind === 'knockback')?.force ?? 0,
-          heavy: record.heavy,
-          bypassGuard: !MELEE_SHAPES.includes(record.shape?.kind),
-          comboStep,
-          hitPause: record.hitPause,
-          shake: record.shake,
-          flat: effect.flat ?? false,
-        });
-        if (!result || result.blocked || result.killed) return result;
-        break;
-      }
-      case 'knockback': // The damage effect's hit carries it.
-        break;
-      case 'status':
-        if (effect.id === 'burning' && result.noBurning) break;
-        combat.applyStatus(target, effect.id, effect.seconds, {
-          amount: effect.amount ?? 0, sourceId: source?.id ?? null,
-        });
-        break;
-      case 'heal':
-        combat.heal(target, effect.amount, effect.seconds);
-        break;
-      case 'slow':
-        slow(target, effect.seconds);
-        combat.events?.emit('slowed', { targetId: target.id, seconds: effect.seconds });
-        break;
-      case 'interrupt':
-        interrupt(game, target);
-        break;
-      default:
-        throw new TypeError(`No such effect: ${effect.kind}`);
-    }
-  }
-  return result;
-}
 
 /** What a shape covers: the point its hits come from, and the test for being in it, walls aside. */
 function areaOf(shape, { source, origin, facing, point }) {
@@ -137,6 +21,8 @@ function areaOf(shape, { source, origin, facing, point }) {
       return { from: origin, reaches: (target) => inArc(origin, facing, shape.range, shape.arcHalf, target) };
     case 'circle':
       return { from: point, reaches: (target) => inCircle(point, shape.radius, target) };
+    case 'leap': // Round where it comes down.
+      return { from: origin, reaches: (target) => inCircle(origin, shape.radius, target) };
     case 'line': {
       const lines = linesOf(shape, origin, facing, point);
       return { from: origin, reaches: (target) => lines.some((line) => inLine(line, target)) };
@@ -153,7 +39,39 @@ export function mayHit(hits, source, target) {
   if (hits === 'all') return true;
   if (hits === 'self') return target.id === source?.id;
   if (hits === 'allies') return target.side === source?.side;
+  if (hits === 'downed') return target.side === source?.side && !target.alive;
   return target.side !== source?.side;
+}
+
+/** The combatants a record's `hits` could mean, wherever they are: the living, or the downed. */
+export function targetsFor(combat, hits, source) {
+  const pool = hits === 'downed' ? combat.downed(source?.side) : combat.combatants();
+  return pool.filter((target) => mayHit(hits, source, target));
+}
+
+/**
+ * The targets of a record that an area covers and sight reaches. A source needs no
+ * sight of itself: it may stand in the Curtain, which stops effects.
+ */
+function targetsIn(ctx, { source, record, area: { from, reaches } }) {
+  return targetsFor(ctx.combat, record.hits, source)
+    .filter((target) => reaches(target) && (target === source || canReach(ctx.collision, from, target)));
+}
+
+/** Whether a record for the downed, cast now along `facing`, would reach any. It has to cover an area. */
+export function reachesDowned(ctx, { source, record, origin, facing }) {
+  const point = lastInSight(ctx.collision, origin, castPoint(ctx, { source, record, origin, facing }));
+  const area = areaOf(record.shape, { source, origin, facing, point });
+  return targetsIn(ctx, { source, record, area }).length > 0;
+}
+
+/** Run a record's effects, or those given, on everyone an area reaches. */
+function applyIn(ctx, { source, record, area, comboStep = null, effects }) {
+  const targets = targetsIn(ctx, { source, record, area });
+  const results = targets.map((target) => applyEffects(ctx, {
+    source, target, record, from: area.from, comboStep, effects,
+  }));
+  return { targets, results };
 }
 
 /** Every living combatant that is not on this side, but for the monsters of a room not yet live. */
@@ -168,24 +86,25 @@ function nearestTo(point, targets) {
 }
 
 /**
- * Where a cast lands: on the nearest foe ahead, in range and in sight, held to the range,
- * for a chain or a circle that has one; otherwise as far ahead as the shape goes.
+ * Where a cast lands. For a chain, a leap or a circle that has a range, it is on
+ * the nearest foe ahead (for the downed, the nearest of them) that is in range and in
+ * sight, held to the range. Otherwise it is as far ahead as the shape goes.
  */
 export function castPoint(ctx, { source, record, origin, facing }) {
   const { kind, range, distance } = record.shape;
-  const seeks = kind === 'chain' || (kind === 'circle' && range > 0);
+  const seeks = kind === 'chain' || kind === 'leap' || (kind === 'circle' && range > 0);
+  const sought = () => (record.hits === 'downed' ? ctx.combat.downed(source?.side) : foesOf(ctx.combat, source?.side));
   const ahead = seeks
-    ? foesOf(ctx.combat, source?.side)
-      .filter((foe) => inArc(origin, facing, range, AHEAD_HALF, foe) && canReach(ctx.collision, origin, foe))
+    ? sought().filter((foe) => inArc(origin, facing, range, AHEAD_HALF, foe) && canReach(ctx.collision, origin, foe))
     : [];
   const foe = nearestTo(origin, ahead);
   return foe ? clampToRange(origin, foe, range) : pointAhead(origin, facing, range ?? distance ?? 0);
 }
 
-function resolveChain(ctx, { source, record, origin, aim }) {
+function resolveChain(ctx, { source, record, origin, aim, effects }) {
   const { range, jumps, jumpRange } = record.shape;
   const points = [{ x: origin.x, z: origin.z }];
-  const struck = new Set();
+  const struck = new Set(); // in the order of the chain
   const results = [];
   for (let jump = 0; jump <= jumps; jump += 1) {
     const from = points.at(-1);
@@ -196,10 +115,33 @@ function resolveChain(ctx, { source, record, origin, aim }) {
     if (!target) break;
     struck.add(target);
     points.push({ x: target.x, z: target.z });
-    results.push(applyEffects(ctx, { source, target, record, from }));
+    results.push(applyEffects(ctx, { source, target, record, from, effects }));
   }
   if (struck.size > 0) ctx.events?.emit('chain', { points });
-  return results.filter((result) => result !== null);
+  return { targets: [...struck], results };
+}
+
+/**
+ * A line along the facing, as far as a projectile of its width would get. The
+ * nearest foe on it is hit, or with `pierce` all of them: a foe is on it when it
+ * is ahead, within half the width of the line and in sight. `beam` is told its
+ * two ends, hit or miss: it ends at the foe it stops at.
+ */
+function resolveBeam(ctx, { source, record, origin, facing, effects }) {
+  const { range, width, pierce = false } = record.shape;
+  const direction = { x: Math.sin(facing), z: Math.cos(facing) };
+  const { distance: reach } = travel(origin, direction, range, { radius: width / 2, collision: ctx.collision });
+  const along = ({ x, z }) => (x - origin.x) * direction.x + (z - origin.z) * direction.z;
+  const onIt = foesOf(ctx.combat, source?.side)
+    .filter((foe) => along(foe) >= 0
+      && inCircle(pointAhead(origin, facing, Math.min(along(foe), reach)), width / 2, foe)
+      && canReach(ctx.collision, origin, foe))
+    .sort((a, b) => along(a) - along(b));
+  const targets = pierce ? onIt : onIt.slice(0, 1);
+  const end = pointAhead(origin, facing, !pierce && targets.length ? Math.min(along(targets[0]), reach) : reach);
+  ctx.events?.emit('beam', { points: [{ x: origin.x, z: origin.z }, end], skillId: record.skillId ?? record.id });
+  const results = targets.map((target) => applyEffects(ctx, { source, target, record, from: origin, effects }));
+  return { targets, results };
 }
 
 /** Put a source on a free spot. A contestant's body has a method for it; a monster is plain data. */
@@ -208,45 +150,94 @@ function relocate(source, { x, z }) {
   else Object.assign(source, { x, z });
 }
 
-function resolveBlink(ctx, { source, record, origin, facing, aim }) {
+function resolveBlink(ctx, { source, record, origin, facing, aim, effects }) {
   const length = Math.min(record.shape.distance, Math.hypot(aim.x - origin.x, aim.z - origin.z));
   const { x, z } = travel(origin, directionTo(origin, aim, facing), length, {
-    radius: source.radius, collision: ctx.collision,
+    radius: source.radius, collision: ctx.collision, as: CARRIED,
   });
   relocate(source, { x, z });
   ctx.events?.emit('blink', { id: source.id, fromX: origin.x, fromZ: origin.z, x, z });
-  const result = applyEffects(ctx, { source, target: source, record, from: { x, z } });
-  return result ? [result] : [];
+  const result = applyEffects(ctx, { source, target: source, record, from: { x, z }, effects });
+  return { targets: [source], results: [result] };
+}
+
+/**
+ * Set the cast that a leap belongs to off; the casting system moves it and calls
+ * `landLeap`. It ends at the aim, or short of it: at the last point in sight, and from
+ * there the last spot that the body fits. Out of a Curtain it can go, but not into one.
+ */
+function startLeap(ctx, { source, origin, aim }) {
+  const cast = contestantOf(ctx.game, source)?.cast;
+  if (!cast) throw new TypeError('Only a cast can leap');
+  const end = lastFit(ctx.collision, origin, lastInSight(ctx.collision, origin, aim, { leaving: true }), source.radius);
+  cast.leap = { fromX: origin.x, fromZ: origin.z, x: end.x, z: end.z, share: 0 };
+  return [];
+}
+
+/** A leap has come down where its source now stands. */
+export function landLeap(ctx, { source, record, state }) {
+  const origin = { x: source.x, z: source.z };
+  const { targets, results } = applyIn(ctx, { source, record, area: areaOf(record.shape, { source, origin }) });
+  castLanded(ctx, state, { source, record, struck: landedOn(targets, results) });
 }
 
 /** Set the cast that a dash belongs to moving; the casting system calls `advanceDash` each step. */
-function startDash({ game }, { source, record, facing }) {
-  const cast = game.contestants.find(({ body }) => body === source)?.cast;
+function startDash({ game }, { source, record, facing, castId }) {
+  const cast = contestantOf(game, source)?.cast;
   if (!cast) throw new TypeError('Only a cast can dash');
-  cast.dash = { dirX: Math.sin(facing), dirZ: Math.cos(facing), left: record.shape.distance };
+  cast.dash = { dirX: Math.sin(facing), dirZ: Math.cos(facing), left: record.shape.distance, castId, struck: [] };
   return [];
 }
 
 /**
- * Move a dashing source on by `dt`, and hit the first foe in its way. A foe is in
+ * Move a dashing source on by `dt`, and hit the first foe in its way; a dash
+ * `through` goes on, and hits each it passes once, whose id it keeps. A foe is in
  * the way when it is ahead, within half the width and not behind a wall. Returns
  * whether it is over.
  */
 export function advanceDash(ctx, { source, record, dash, dt }) {
-  const { speed, width } = record.shape;
+  const { speed, width, through = false } = record.shape;
   const direction = { x: dash.dirX, z: dash.dirZ };
   const foes = foesOf(ctx.combat, source.side);
+  const inWay = (point) => foes.filter((foe) => inCircle(point, width / 2, foe)
+    && (foe.x - point.x) * direction.x + (foe.z - point.z) * direction.z >= 0
+    && canReach(ctx.collision, point, foe));
+  const met = []; // { target, from } for each foe this step
   const path = travel(source, direction, Math.min(dash.left, speed * dt), {
     radius: source.radius,
     collision: ctx.collision,
-    touches: (point) => nearestTo(point, foes.filter((foe) => inCircle(point, width / 2, foe)
-      && (foe.x - point.x) * direction.x + (foe.z - point.z) * direction.z >= 0
-      && canReach(ctx.collision, point, foe))),
+    as: CARRIED,
+    touches: (point) => {
+      if (!through) return nearestTo(point, inWay(point));
+      for (const foe of inWay(point)) {
+        if (dash.struck.includes(foe.id)) continue;
+        dash.struck.push(foe.id);
+        met.push({ target: foe, from: { x: point.x, z: point.z } });
+      }
+      return null;
+    },
   });
+  if (path.touched) met.push({ target: path.touched, from: { x: path.x, z: path.z } });
   dash.left -= path.distance;
   relocate(source, path);
-  if (path.touched) applyEffects(ctx, { source, target: path.touched, record, from: { x: path.x, z: path.z } });
-  return path.touched !== null || path.blocked || dash.left <= 1e-6;
+  const results = met.map(({ target, from }) => applyEffects(ctx, { source, target, record, from }));
+  const over = path.touched !== null || path.blocked || dash.left <= 1e-6;
+  if (over || met.length > 0) {
+    castLanded(ctx, dash, { source, record, struck: landedOn(met.map(({ target }) => target), results) });
+  }
+  return over;
+}
+
+/**
+ * What one strike does to its targets: its own damage effect, and with the last, all
+ * that is no damage. Effects on the caster are `castLanded`'s, and come with the first.
+ */
+function strikeEffects(record, strike) {
+  const damage = record.effects.filter(({ kind }) => kind === 'damage');
+  const rest = strike === record.strikes.length - 1
+    ? record.effects.filter(({ kind, to }) => kind !== 'damage' && to !== 'self')
+    : [];
+  return [damage[strike], ...rest];
 }
 
 /**
@@ -254,12 +245,15 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
  * at `aim`, which is final, or that far ahead without one. A circle with a range
  * of 0 is centred on `origin`, whatever the aim; any other is pulled back to the
  * last point in sight of `origin`. Returns the result for each combatant it landed
- * on: none yet for a zone, a wave, a projectile or a dash, which land later. An arc
- * is a swing, and says whether it hit anything. A circle with `marks` lands in that many
- * places, and the one numbered `harmless` does nothing.
+ * on: none yet for a zone, a wave, a projectile, a dash or a leap, which land later.
+ * An arc is a swing, and says whether it hit anything. A circle with `marks` lands in
+ * that many places, and the one numbered `harmless` does nothing. `castId` numbers a
+ * skill's cast; `state` is what stays with a cast that lands more than once, and
+ * `strike` which of its strikes this is.
  */
 export function resolveAttack(ctx, {
-  source, record, origin, facing, aim = null, comboStep = null, harmless = null,
+  source, record, origin, facing, aim = null, comboStep = null, castId = null, state = { castId }, strike = null,
+  harmless = null,
 }) {
   const { shape } = record;
   const onSource = shape.kind === 'circle' && shape.range === 0;
@@ -267,37 +261,42 @@ export function resolveAttack(ctx, {
     : aim ?? pointAhead(origin, facing, shape.range ?? shape.distance ?? 0);
   if (shape.kind === 'circle') point = lastInSight(ctx.collision, origin, point);
   switch (shape.kind) {
-    case 'circle':
+    case 'circle': {
       if (!shape.delay && !shape.duration) break;
+      let volley = null;
       marksOf(shape, point, facing).forEach((mark, i) => {
         const { x, z } = i === 0 ? mark : lastInSight(ctx.collision, origin, mark);
-        ctx.fields.spawnZone({ source, record, x, z, harmless: i === harmless, wait: i * (shape.gap ?? 0) });
+        const zone = ctx.fields.spawnZone({
+          source, record, x, z, castId, volley, harmless: i === harmless, wait: i * (shape.gap ?? 0),
+        });
+        volley = zone.volley;
       });
       return [];
+    }
     case 'wave':
-      ctx.fields.spawnWave({ source, record, x: origin.x, z: origin.z });
+      ctx.fields.spawnWave({ source, record, x: origin.x, z: origin.z, castId });
       return [];
     case 'projectile': {
       const { x: dirX, z: dirZ } = directionTo(origin, point, facing);
-      ctx.fields.spawnProjectile({ source, record, x: origin.x, z: origin.z, dirX, dirZ });
+      ctx.fields.spawnProjectile({ source, record, x: origin.x, z: origin.z, dirX, dirZ, castId });
       return [];
     }
     case 'dash':
-      return startDash(ctx, { source, record, facing });
-    case 'chain':
-      return resolveChain(ctx, { source, record, origin, aim: point });
-    case 'blink':
-      return resolveBlink(ctx, { source, record, origin, facing, aim: point });
-    default: // The rest cover an area, once.
+      return startDash(ctx, { source, record, facing, castId });
+    case 'leap':
+      return startLeap(ctx, { source, origin, aim: point });
+    default: // The rest land now.
   }
 
-  const { from, reaches } = areaOf(shape, { source, origin, facing, point });
-  // A source needs no sight of itself: it may stand in the Curtain, which stops effects.
-  const results = ctx.combat.combatants()
-    .filter((target) => mayHit(record.hits, source, target) && reaches(target)
-      && (target === source || canReach(ctx.collision, from, target)))
-    .map((target) => applyEffects(ctx, { source, target, record, from, comboStep }))
-    .filter((result) => result !== null);
+  const effects = strike === null ? undefined : strikeEffects(record, strike);
+  const given = { source, record, origin, facing, aim: point, effects };
+  let met;
+  if (shape.kind === 'chain') met = resolveChain(ctx, given);
+  else if (shape.kind === 'blink') met = resolveBlink(ctx, given);
+  else if (shape.kind === 'beam') met = resolveBeam(ctx, given);
+  else met = applyIn(ctx, { source, record, area: areaOf(shape, { source, origin, facing, point }), comboStep, effects });
+  const struck = landedOn(met.targets, met.results);
+  const results = met.results.filter((result) => result !== null);
 
   if (shape.kind === 'arc') {
     const swing = {
@@ -310,11 +309,12 @@ export function resolveAttack(ctx, {
       heavy: record.heavy,
     };
     if (results.length > 0) {
-      const blocked = results.filter((result) => result.blocked).length;
-      ctx.events?.emit('swingHit', { hits: results.length - blocked, blocked, ...swing });
+      const hits = struck.length;
+      ctx.events?.emit('swingHit', { hits, blocked: results.length - hits, ...swing });
     } else {
       ctx.events?.emit('swingMiss', swing);
     }
   }
+  castLanded(ctx, state, { source, record, struck });
   return results;
 }

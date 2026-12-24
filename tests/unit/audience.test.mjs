@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 import {
   charmFactor, createAudience, restingViewers, stageOf,
 } from '../../src/game/audience.js';
+import { changeSheet } from '../../src/game/contestants.js';
+import { DODGE } from '../../src/game/contestantBody.js';
 import { createSim } from '../../src/game/sim.js';
+import { hashSim } from '../../src/game/stateHash.js';
+import { hasStatus } from '../../src/game/statuses.js';
 import {
-  enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, practiceSim, dummyAt, stepFor,
+  enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, openRoom, practiceSim, dummyAt, press, stepFor,
+  withLoadout,
 } from './helpers.mjs';
 
 const near = (actual, expected, slack, note) => assert.ok(
@@ -24,14 +29,16 @@ const listen = (sim, type) => {
 const strike = (sim, target, amount, options = {}) => sim.combat.hurt(target, {
   amount, type: 'blunt', source: local(sim).body, x: target.x, z: target.z, bypassGuard: true, flat: true, ...options,
 });
-/** In the room with three interns, with viewers and Charm set so sums are easy, and no kind of monster new. */
-function inRoom({ viewers = 1000, charm = 5 } = {}) {
-  const sim = officeSim();
+/**
+ * In the room with three interns, with viewers and Charm set so sums are easy, and no kind of monster new.
+ * A `charm` of null leaves the contestant's own.
+ */
+function inRoom({ viewers = 1000, charm = 5, sim = officeSim() } = {}) {
   const id = roomNamed(sim, 'Cubicle Farm, Row A');
   enterRoom(sim, id);
   untouchable(sim);
   const me = local(sim);
-  me.stats.charm = charm;
+  if (charm !== null) me.body.stats.charm = charm;
   Object.assign(me.audience, { viewers, kinds: monstersIn(sim, id).map(({ kind }) => kind) });
   return { sim, roomId: id, me, audience: me.audience };
 }
@@ -69,6 +76,84 @@ test('an overkill is a hit of twice the Health that was left, and never a status
     strike(sim, dummyAt(sim, 2, 0, hp), amount, { dot });
     assert.equal(kills[0].overkill, expected, `${amount} against ${hp}, dot ${dot}`);
   }
+});
+
+test('an overkill is judged by what the blow was worth, after all that changes damage', () => {
+  // 40 Health left in each: a blow has to be worth 80.
+  for (const [what, options, amount, expected] of [
+    ['a weakness makes one', { weak: ['blunt'] }, 54, true],
+    ['a resistance unmakes one', { resist: ['blunt'] }, 100, false],
+    ['and does not when there is enough', { resist: ['blunt'] }, 160, true],
+    ['Shielded unmakes one', { shielded: true }, 100, false],
+    ['a worth that rounds up to it counts', {}, 79.5, true],
+    ['and one that rounds down does not', {}, 79.4, false],
+  ]) {
+    const sim = practiceSim();
+    const kills = listen(sim, 'kill');
+    const { shielded = false, ...dummy } = options;
+    const target = sim.combat.byId(sim.combat.spawnDummy({ x: 2, z: 0, hp: 40, ...dummy }).id);
+    if (shielded) sim.combat.applyStatus(target, 'shielded', 5);
+    strike(sim, target, amount);
+    assert.equal(kills.length, 1, what);
+    assert.equal(kills[0].overkill, expected, what);
+  }
+});
+
+test('Grit counts against an overkill by a skill', () => {
+  /** Staple a dummy with this much Grit and Health. */
+  const staple = (grit, hp) => {
+    const sim = practiceSim();
+    openRoom(sim);
+    withLoadout(sim, ['stapler', null, null, null]);
+    const kills = listen(sim, 'kill');
+    const target = sim.combat.byId(sim.combat.spawnDummy({ x: 0, z: 1, hp, grit }).id);
+    press(sim, 'skillPressed', 0);
+    stepFor(sim, 1);
+    return { dealt: hp - target.hp, overkill: kills[0]?.overkill };
+  };
+  const [soft, hard] = [0, 8].map((grit) => staple(grit, 600).dealt);
+  const hp = Math.floor(soft / 2);
+  assert.ok(hard >= hp && hard < hp * 2, `${soft} and ${hard}`);
+  assert.deepEqual([staple(0, hp).overkill, staple(8, hp).overkill], [true, false]);
+});
+
+test('a leap is not a dodge: what hits it lands, and what safety from an earlier hit stops tells nothing', () => {
+  for (const safe of [0, 5]) {
+    const sim = practiceSim();
+    openRoom(sim);
+    withLoadout(sim, ['gravity_assist', null, null, null]);
+    const { body } = local(sim);
+    Object.assign(body, { mp: 200, stamina: 200 });
+    const evaded = listen(sim, 'evaded');
+    press(sim, 'skillPressed', 0);
+    for (let i = 0; i < 60 && !local(sim).cast?.leap; i += 1) sim.game.step();
+    assert.ok(local(sim).cast?.leap, 'it never left the ground');
+    body.hurtInvuln = safe;
+    const hit = sim.combat.hurt(body, { amount: 5, type: 'blunt', x: 1, z: 0 });
+    assert.equal(hit === null, safe > 0);
+    assert.equal(evaded.length, 0);
+  }
+});
+
+test('a hit in a roll outside its window lands, and each roll is told of once', () => {
+  const sim = practiceSim();
+  openRoom(sim);
+  const { body } = local(sim);
+  const evaded = listen(sim, 'evaded');
+  const hit = () => sim.combat.hurt(body, { amount: 1, type: 'blunt', x: 1, z: 0 });
+  for (let roll = 1; roll <= 2; roll += 1) {
+    press(sim, 'dodgePressed');
+    stepFor(sim, 0.1);
+    hit();
+    hit();
+    assert.equal(evaded.length, roll);
+    stepFor(sim, 2);
+  }
+  press(sim, 'dodgePressed');
+  stepFor(sim, (DODGE.iframeEnd + DODGE.duration) / 2);
+  assert.ok(body.dodge);
+  assert.ok(hit());
+  assert.equal(evaded.length, 2);
 });
 
 // ---- How many are watching --------------------------------------------------
@@ -194,6 +279,121 @@ test('Charm counts in what a kill pays', () => {
   near(audience.pending, 5 * 1.4, 1e-9);
 });
 
+test('Charm from points and from gear counts, as soon as it changes and until it goes', () => {
+  const { sim, roomId, audience, me } = inRoom({
+    charm: null,
+    sim: createSim({
+      seed: 'audience',
+      map: 'office',
+      contestant: { name: 'Applause', race: null, look: { body: 1, color: 2 }, level: 5, gear: ['sceptre_of_applause'] },
+    }),
+  });
+  const monsters = monstersIn(sim, roomId);
+  const worn = me.sheet;
+  const bare = { ...worn, equipped: {} };
+  const pointed = { ...bare, stats: { ...bare.stats, charm: bare.stats.charm + 4 } };
+  const paid = [worn, bare, pointed].map((sheet, i) => {
+    changeSheet(me.body.ctx, me, sheet);
+    assert.equal(me.body.stats.charm, me.derived.stats.charm);
+    Object.assign(audience, { viewers: 1000, pending: 0 });
+    strike(sim, monsters[i], monsters[i].hp);
+    near(audience.pending, 5 * charmFactor(me.derived.stats.charm), 1e-9);
+    return audience.pending;
+  });
+  assert.ok(paid[0] > paid[1], `gear: ${paid}`);
+  near(paid[2], paid[1] + 5 * 0.08 * 4, 1e-9, 'points');
+});
+
+/**
+ * In the room with a skill at hand: the first intern 2 m ahead, and the rest far off
+ * unless moved. Nothing moves the interns, and none dies unless a test makes it frail.
+ */
+function skillInRoom(skillId) {
+  const all = inRoom();
+  const { sim, roomId, me } = all;
+  withLoadout(sim, [skillId, null, null, null]);
+  Object.assign(me.body, { mp: 200, maxMp: 200, stamina: 200, maxStamina: 200 });
+  const { cx, cz } = sim.floor.dungeon.rooms[roomId];
+  sim.collision.clear();
+  me.body.setPosition(cx, cz, 0);
+  untouchable(sim);
+  const monsters = monstersIn(sim, roomId);
+  const stand = (monster, x, z) => Object.assign(monster, { x: cx + x, z: cz + z, vx: 0, vz: 0 });
+  monsters.forEach((monster, i) => {
+    Object.assign(monster, { hp: 9000, maxHp: 9000 });
+    sim.combat.applyStatus(monster, 'stunned', 600);
+    stand(monster, i === 0 ? 0 : 40, i === 0 ? 2 : 0);
+  });
+  const kills = listen(sim, 'kill');
+  const shown = listen(sim, 'highlight');
+  const cast = () => press(sim, 'skillPressed', 0);
+  const until = (done, what) => {
+    for (let i = 0; i < 600; i += 1) {
+      if (done()) return;
+      sim.game.step();
+    }
+    assert.fail(`never ${what}`);
+  };
+  return { ...all, monsters, stand, kills, shown, cast, until };
+}
+/** The one kill is the contestant's, and pays. */
+function assertPaid({ kills, shown, audience }, target) {
+  assert.deepEqual(kills.map(({ targetId, sourceId }) => [targetId, sourceId]), [[target.id, 'c1']]);
+  assert.equal(shown.filter(({ kind, id }) => kind === 'kill' && id === 'c1').length, 1);
+  assert.ok(audience.pending > 0);
+}
+
+test('a kill by a zone is the caster\'s, after the cast is over', () => {
+  const room = skillInRoom('sudden_floor');
+  const { sim, me, monsters: [target], cast, until } = room;
+  cast();
+  until(() => sim.fields.zones.length > 0, 'a zone');
+  until(() => me.cast === null, 'done casting');
+  assert.equal(room.kills.length, 0);
+  target.hp = 1;
+  until(() => !target.alive, 'killed');
+  assertPaid(room, target);
+});
+
+test('a kill by Burning is the one who lit it\'s, and never an overkill', () => {
+  const room = skillInRoom('hot_coffee');
+  const { sim, monsters: [target], cast, until } = room;
+  cast();
+  until(() => hasStatus(target, 'burning'), 'Burning');
+  until(() => sim.game.local().cast === null, 'done casting');
+  assert.equal(sim.fields.projectiles.length, 0);
+  target.hp = 1;
+  until(() => !target.alive, 'killed');
+  assertPaid(room, target);
+  assert.equal(room.kills[0].overkill, false);
+  assert.equal(sim.combat.lastHit.dot, true);
+});
+
+test('a kill at the end of a chain is the caster\'s', () => {
+  const room = skillInRoom('extension_cord');
+  const { monsters: [first, second], stand, cast, until } = room;
+  stand(second, 0, 4.5);
+  second.hp = 1;
+  cast();
+  until(() => !second.alive, 'killed');
+  assert.ok(first.alive && first.hp < first.maxHp, 'by way of the first');
+  assertPaid(room, second);
+});
+
+test('a kill by a Conducted jump, and the combo, are the caster\'s', () => {
+  const room = skillInRoom('extension_cord');
+  const { sim, monsters: [first, second], stand, audience, shown } = room;
+  stand(second, 0, 4);
+  second.hp = 1;
+  for (const monster of [first, second]) sim.combat.applyStatus(monster, 'soaked', 9);
+  audience.excitement = 0;
+  strike(sim, first, 20, { type: 'shock' });
+  assert.equal(second.alive, false);
+  assertPaid(room, second);
+  assert.equal(shown.filter(({ kind }) => kind === 'combo').length, 1);
+  assert.ok(audience.excitement >= 0.75 + 0.5);
+});
+
 test('the first of a kind pays once, an overkill each time', () => {
   const { sim, roomId, audience } = inRoom();
   const shown = listen(sim, 'highlight');
@@ -299,11 +499,52 @@ test('a restart starts the audience over', () => {
 });
 
 test('nobody watches the practice room', () => {
-  const sim = practiceSim();
-  strike(sim, dummyAt(sim, 2, 0, 5), 50);
-  stepFor(sim, 1);
-  assert.equal(local(sim).audience.pending, 0);
+  for (const sandbox of [false, true]) {
+    const sim = practiceSim({ sandbox });
+    const shown = listen(sim, 'highlight');
+    strike(sim, dummyAt(sim, 2, 0, 5), 50);
+    stepFor(sim, 1);
+    assert.equal(local(sim).audience.pending, 0);
+    assert.equal(local(sim).audience.subscribers, 0);
+    assert.deepEqual([local(sim).audience, shown], [createAudience(), []], `sandbox ${sandbox}`);
+  }
+});
+
+test('a restart keeps the sheet, and the following goes with the audience', () => {
+  const { sim, me } = inRoom();
+  changeSheet(me.body.ctx, me, { ...me.sheet, stats: { ...me.sheet.stats, charm: 9 } });
+  const { sheet } = me;
+  me.audience.subscribers = 90;
+  sim.restartFloor();
+  assert.deepEqual(local(sim).sheet, sheet);
+  assert.equal(local(sim).body.stats.charm, me.derived.stats.charm);
   assert.equal(local(sim).audience.subscribers, 0);
+});
+
+test('the same fight draws the same crowd twice, and the hash notices each part of it', () => {
+  const play = () => {
+    const { sim, roomId, audience } = inRoom();
+    const hashes = [];
+    for (const monster of monstersIn(sim, roomId)) {
+      strike(sim, monster, monster.hp * 2);
+      stepFor(sim, 0.5);
+      hashes.push(hashSim(sim));
+    }
+    return { sim, hashes, audience };
+  };
+  const first = play();
+  const again = play();
+  assert.deepEqual(again.hashes, first.hashes);
+  assert.ok(first.audience.subscribers > 0);
+  assert.deepEqual(again.audience, first.audience);
+  assert.deepEqual(structuredClone(first.audience), first.audience);
+  let before = hashSim(first.sim);
+  for (const [field, value] of Object.entries(first.audience)) {
+    first.audience[field] = Array.isArray(value) ? [...value, 'more'] : (value ?? 0) + 1;
+    const after = hashSim(first.sim);
+    assert.notEqual(after, before, field);
+    before = after;
+  }
 });
 
 test('the state the screen reads has the count, and the snapshot has all of it', () => {

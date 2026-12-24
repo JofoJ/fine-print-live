@@ -4,7 +4,6 @@
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
-import { BASIC_ATTACK } from './attacks.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { dodgeCost } from './stats.js';
 import { covers, telegraphOf } from './telegraph.js';
@@ -720,7 +719,7 @@ export class AIController {
     if (body.dead || body.action === 'dodge' || body.action === 'drink' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {
-      const def = BASIC_ATTACK[body.attack.step] ?? BASIC_ATTACK[0];
+      const def = body.attack.record;
       if (body.attack.time < def.windup + def.active - 1e-6) return false;
     }
     return true;
@@ -1364,8 +1363,8 @@ export class AIController {
       if (allowAttack && this.attackCooldown <= 0) {
         if (body.action === 'attack' && body.attack) {
           if (!body.attack.queued) {
-            const nextStep = (body.attack.step + 1) % BASIC_ATTACK.length;
-            const nextDef = BASIC_ATTACK[nextStep];
+            const nextStep = (body.attack.step + 1) % body.swings.length;
+            const nextDef = body.swings[nextStep];
             const angleErr = Math.abs(angleDelta(
               body.attack.facing,
               Math.atan2(enemy.x - body.x, enemy.z - body.z),
@@ -1377,7 +1376,7 @@ export class AIController {
             }
           }
         } else if ((body.action === 'idle' || body.action === 'walk')
-          && enemyDist <= BASIC_ATTACK[0].shape.range + enemy.radius + 0.03) {
+          && enemyDist <= body.swings[0].shape.range + enemy.radius + 0.03) {
           wantAttack = true;
           this.attackStarts += 1;
           this.attackCooldown = 0.07;
