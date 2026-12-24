@@ -87,9 +87,15 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
   let preview = null;
   try {
     preview = makePreview({ width: Math.round(17 * unit), height: Math.round(27 * unit) });
-    preview?.show({ look: me().look ?? {}, race: me().sheet.race });
+    dressFor(offers[0].cls);
   } catch (error) {
     console.warn('The model could not be drawn.', error);
+  }
+
+  /** The signer as they would look: in the garb of the contract being read, with their own weapon. */
+  function dressFor(cls) {
+    const { look, sheet, derived } = me();
+    preview?.show({ look: look ?? {}, race: sheet.race, wearing: { sheet: { ...sheet, cls }, derived } });
   }
 
   const cards = offers.map((offer, i) => contract(offer, i, { onPick: pick, onSign: ask }));
@@ -114,6 +120,7 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
       card.querySelector('[data-pick]').setAttribute('aria-pressed', String(j === i));
     });
     paint(fair, CLASSES[offers[i].cls]);
+    dressFor(offers[i].cls);
   }
 
   function ask(i) {

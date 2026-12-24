@@ -619,3 +619,6 @@
 
 /* The place to sign stays in sight, however long the contract. */
 .panel-frame .offer button { position: sticky; bottom: 0; }
+
+/* The hint about sound stands in the bottom right corner, so what is said along the foot of the fair stays left of it. */
+.panel-frame.careers footer span { margin-left: 2.4em; }

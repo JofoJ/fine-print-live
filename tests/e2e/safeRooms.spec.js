@@ -22,8 +22,8 @@ async function at(page, station, given) {
   return diag;
 }
 
-test('the cot spends points only once they are signed for, and gives one perk of two', async ({ page }) => {
-  const diag = await at(page, 'cot', { unspent: 3, subscribers: 150 });
+test('the cot spends points only once they are signed for', async ({ page }) => {
+  const diag = await at(page, 'cot', { unspent: 3 });
   const cot = panel(page, 'cot');
   const before = await sheet(page);
   await cot.locator('[data-plus="brawn"]').click();
@@ -36,7 +36,12 @@ test('the cot spends points only once they are signed for, and gives one perk of
   await expect.poll(async () => (await sheet(page)).unspent).toBe(0);
   const { stats } = await sheet(page);
   expect([stats.brawn - before.stats.brawn, stats.grit - before.stats.grit]).toEqual([2, 1]);
+  assertClean(diag);
+});
 
+test('the cot gives one Subscriber perk of two', async ({ page }) => {
+  const diag = await at(page, 'cot', { subscribers: 150 });
+  const cot = panel(page, 'cot');
   const perk = cot.locator('[data-perk]:enabled').first();
   const id = await perk.getAttribute('data-perk');
   await perk.click();
