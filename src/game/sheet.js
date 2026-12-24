@@ -3,7 +3,7 @@
 // new one and leaves the one it was given alone.
 
 import { CLASSES, GEAR, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
-import { GEAR_SLOTS, derive, ownStats } from './derive.js';
+import { ATTACK_ID, GEAR_SLOTS, derive, ownStats } from './derive.js';
 import { STAT_NAMES, createStats } from './stats.js';
 
 export { GEAR_SLOTS };
@@ -19,6 +19,11 @@ export function xpToNext(level) {
 
 export function pointsEarned(level) {
   return (level - 1) * POINTS_PER_LEVEL;
+}
+
+/** The uses at which `skillLevelOf` first reaches a level. */
+export function usesForLevel(level) {
+  return 4 * (level - 1) ** 2;
 }
 
 /** A level 1 sheet that has learned nothing yet. */
@@ -86,9 +91,10 @@ export function teachSkill(sheet, skillId) {
   return { sheet: withSkill(sheet, skillId), learned: [skillId] };
 }
 
+/** The attack counts from its first use: no sheet starts with a key for it. */
 export function addUse(sheet, skillId) {
-  if (!hasId(sheet.skills, skillId)) return sheet;
-  return { ...sheet, skills: { ...sheet.skills, [skillId]: sheet.skills[skillId] + 1 } };
+  if (skillId !== ATTACK_ID && !hasId(sheet.skills, skillId)) return sheet;
+  return { ...sheet, skills: { ...sheet.skills, [skillId]: (sheet.skills[skillId] ?? 0) + 1 } };
 }
 
 /** The caller applies `xpMult` to the amount. */
@@ -153,8 +159,9 @@ export function equip(sheet, slot, gearId) {
 /**
  * A sheet as it would stand at a level, its points unspent. Its class's skills
  * take the slots first, and each piece of gear is worn if there is room for it.
+ * `fisticuffs` is the level the basic attack has been trained to.
  */
-export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [] }) {
+export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fisticuffs = 1 }) {
   if (cls !== null && !hasId(CLASSES, cls)) throw new TypeError(`no class ${cls}`);
   let { sheet } = learnEarned({ ...blankSheet(race), cls, level, unspent: pointsEarned(level) });
 
@@ -165,6 +172,8 @@ export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [] }) 
     ...skills.filter((id) => !classSkills.includes(id)),
   ];
   sheet = { ...sheet, loadout: sheet.loadout.map((_, slot) => inOrder[slot] ?? null) };
+  // Added after the slots are filled: the attack takes none.
+  if (fisticuffs > 1) sheet = { ...sheet, skills: { ...sheet.skills, [ATTACK_ID]: usesForLevel(fisticuffs) } };
 
   for (const gearId of gear) {
     sheet = addGear(sheet, gearId);

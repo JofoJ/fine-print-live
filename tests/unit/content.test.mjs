@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as content from '../../src/game/content/index.js';
+import { GEAR as copiedGear } from '../../src/game/content/copied/gear.js';
 import { TEXT } from '../../src/game/content/live/text.js';
 import { LIVE_SKILLS } from '../../src/game/content/live/skills.js';
 
@@ -74,6 +75,67 @@ test('the join', () => {
   assert.equal(SKILLS.phase_step.cost, 8);
   assert.equal(SKILLS.pep_talk.live, false);
   assert.equal(SKILLS.pep_talk.name, 'Off-Key Battle Hymn');
+  assert.equal(SKILLS.attack.live, false);
+});
+
+/** id: kind, type, stat, power. */
+const WEAPONS = {
+  brass_knuckles: ['fists', 'blunt', 'brawn', 1.15],
+  preheated_gauntlets: ['fists', 'fire', 'brawn', 1.25],
+  dull_dagger: ['blade', 'sharp', 'brawn', 1.15],
+  starter_club: ['heavy', 'blunt', 'brawn', 1.7],
+  tide_staff: ['spear', 'blunt', 'brawn', 1.25],
+  stun_baton: ['blade', 'shock', 'smarts', 1.25],
+  ooze_sprayer: ['ranged', 'toxic', 'smarts', 1.1],
+  warm_sword: ['blade', 'fire', 'brawn', 1.4],
+  opinion_horn: ['ranged', 'emotional', 'charm', 1.1],
+  warhammer_dented: ['heavy', 'blunt', 'brawn', 2],
+  spear_shortened: ['spear', 'sharp', 'brawn', 1.35],
+  arc_lance: ['spear', 'shock', 'smarts', 1.5],
+  mostly_fire_wand: ['ranged', 'fire', 'smarts', 1.35],
+  swung_shield: ['heavy', 'blunt', 'brawn', 2.1],
+  sceptre_of_applause: ['ranged', 'emotional', 'charm', 1.6],
+};
+
+test('every weapon has a kind, a stat and a power', () => {
+  const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon');
+  assert.deepEqual(weapons.map((gear) => gear.id).sort(), Object.keys(WEAPONS).sort());
+  for (const [id, [kind, type, stat, power]] of Object.entries(WEAPONS)) {
+    assert.deepEqual(GEAR[id].attack, { kind, type, stat, power }, id);
+  }
+});
+
+test("a weapon is ranged exactly when the main game's is", () => {
+  const weapons = Object.values(copiedGear).filter((gear) => gear.kind === 'weapon');
+  assert.equal(weapons.length, 13);
+  for (const { id, attack } of weapons) {
+    assert.equal(GEAR[id].attack.kind === 'ranged', !attack.melee, id);
+    assert.equal(GEAR[id].attack.type, attack.type, id);
+  }
+});
+
+test("Live's own weapons", () => {
+  const rows = {
+    brass_knuckles: {
+      name: 'Knuckles, Mostly Brass',
+      text: 'Assayed at sixty percent brass. The rest declined to be identified.',
+      rarity: 'common', floor: 1, price: 30, stats: { grit: 1 }, live: true,
+    },
+    preheated_gauntlets: {
+      name: 'Gauntlets, Preheated',
+      text: 'Preheated for your comfort. Comfort is defined in a separate document.',
+      rarity: 'uncommon', floor: 1, price: 90, stats: { brawn: 1 }, live: true,
+    },
+  };
+  for (const [id, record] of Object.entries(rows)) {
+    const { attack, ...rest } = GEAR[id];
+    assert.deepEqual(rest, { id, kind: 'weapon', ...record }, id);
+    assert.equal(Object.hasOwn(copiedGear, id), false, id);
+  }
+});
+
+test('the attack is called Fisticuffs, and is no skill to slot', () => {
+  assert.equal(SKILLS.attack.name, 'Fisticuffs');
   assert.equal(SKILLS.attack.live, false);
 });
 

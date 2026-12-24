@@ -20,6 +20,7 @@ import { SHOPS as copiedShops } from './copied/shops.js';
 import { SKILLS as copiedSkills } from './copied/skills.js';
 import { VIEWS as copiedViews } from './copied/views.js';
 import { convertEffects } from './convert.js';
+import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
 import { LIVE_SKILLS } from './live/skills.js';
 import { TEXT } from './live/text.js';
 
@@ -104,11 +105,17 @@ export const CLASSES = table(copiedClasses, TEXT.classes, (cls) => ({
   live: PERKS[cls.perk].live && PERKS[cls.promotion].live && cls.skills.every((id) => SKILLS[id].live),
 }));
 
+/** A weapon with Live's kind, stat and power on its attack. The copied `melee` goes: the kind says it. */
+function joinGear(record) {
+  const live = (!record.perk || PERKS[record.perk].live) && (!record.skill || SKILLS[record.skill].live)
+    && !Object.hasOwn(record, 'wayfinding');
+  if (record.kind !== 'weapon') return { ...record, live };
+  const attack = { type: record.attack.type, ...WEAPON_ATTACKS[record.id] };
+  return { ...record, attack, live: live && Object.hasOwn(WEAPON_ATTACKS, record.id) };
+}
+
 // A trinket's skillLevels may name a skill that is not live: they only raise one.
-export const GEAR = table(copiedGear, TEXT.gear, (gear) => ({
-  ...gear,
-  live: (!gear.perk || PERKS[gear.perk].live) && (!gear.skill || SKILLS[gear.skill].live) && !Object.hasOwn(gear, 'wayfinding'),
-}));
+export const GEAR = table({ ...copiedGear, ...LIVE_GEAR }, TEXT.gear, joinGear);
 
 export const DEPTS = table(copiedDepts, TEXT.depts);
 export const KNACKS = table(copiedKnacks, TEXT.knacks);

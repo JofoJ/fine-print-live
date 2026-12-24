@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deepFreeze } from '../../src/core/freeze.js';
 import { CLASSES, SKILLS, liveRecord } from '../../src/game/content/index.js';
-import { derive, ownStats } from '../../src/game/derive.js';
+import { derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
 import {
   GEAR_SLOTS, addGear, addUse, allocateStats, equip, grantXp, learnEarned, newSheet, pointsEarned, setLoadout,
-  sheetAtLevel, teachSkill, xpToNext,
+  sheetAtLevel, teachSkill, usesForLevel, xpToNext,
 } from '../../src/game/sheet.js';
 
 // Every sheet handed to a function is frozen, so changing one would throw.
@@ -150,7 +150,44 @@ test('a skill learned with every slot full is only known', () => {
 test('use grows only a skill that was learned', () => {
   const sheet = fresh('human');
   assert.equal(addUse(sheet, 'stapler').skills.stapler, 1);
-  for (const id of ['localized_weather', 'attack', 'constructor']) assert.equal(addUse(sheet, id), sheet, id);
+  for (const id of ['localized_weather', 'constructor']) assert.equal(addUse(sheet, id), sheet, id);
+});
+
+test('the attack counts its uses though no sheet starts with it', () => {
+  let sheet = fresh('human');
+  sheet = deepFreeze(addUse(sheet, 'attack'));
+  assert.equal(sheet.skills.attack, 1);
+  for (let use = 2; use <= 4; use += 1) sheet = deepFreeze(addUse(sheet, 'attack'));
+  assert.equal(derive(sheet).skillLevels.attack, 2);
+});
+
+test('the attack cannot be slotted', () => {
+  const sheet = fresh('human');
+  const slots = ['attack', null, null, null];
+  assert.equal(setLoadout(sheet, slots), null, 'before a use');
+  assert.equal(setLoadout(deepFreeze(addUse(sheet, 'attack')), slots), null, 'after a use');
+});
+
+test('the uses each level takes', () => {
+  assert.deepEqual([1, 2, 4, 5, 10].map(usesForLevel), [0, 4, 36, 64, 324]);
+  for (let level = 1; level <= 10; level += 1) assert.equal(skillLevelOf(usesForLevel(level)), level);
+});
+
+test('a sheet at a level of Fisticuffs', () => {
+  const sheet = sheetAtLevel({ fisticuffs: 10 });
+  assert.equal(sheet.skills.attack, 324);
+  assert.equal(derive(sheet).skillLevels.attack, 10);
+  assert.deepEqual(sheet.loadout, ['stapler', 'walk_it_off', null, null]);
+  assert.equal(Object.hasOwn(sheetAtLevel({}).skills, 'attack'), false);
+});
+
+test('Fisticuffs keeps its uses while a sword is in hand', () => {
+  const trained = deepFreeze(addGear(sheetAtLevel({ fisticuffs: 4 }), 'dull_dagger'));
+  const armed = deepFreeze(equip(trained, 'weapon', 'dull_dagger'));
+  assert.equal(derive(armed).skillLevels.attack, 1);
+  const bare = equip(armed, 'weapon', null);
+  assert.equal(bare.skills.attack, 36);
+  assert.equal(derive(bare).skillLevels.attack, 4);
 });
 
 test('the loadout', () => {

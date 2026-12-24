@@ -8,6 +8,9 @@ const videoNames = Object.fromEntries(Object.values(ITEMS)
   .map((item) => [item.id, { name: item.name.replace('Training Video: ', 'Video: ') }]));
 
 export const TEXT = {
+  skills: {
+    attack: { name: 'Fisticuffs' },
+  },
   gear: {
     ring_everything: { name: 'Ring of Mild Everything' },
     left_earbud: { name: 'Left Earbud, Noise-Proof' },

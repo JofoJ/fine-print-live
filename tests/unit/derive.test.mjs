@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { deepFreeze } from '../../src/core/freeze.js';
-import { derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
+import { GEAR, RACES } from '../../src/game/content/index.js';
+import { ATTACK_ID, attackName, derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
 import { newSheet } from '../../src/game/sheet.js';
 
+const BARE_HANDS = { weapon: null, kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 };
 const stats = (brawn, reflex, grit, smarts, charm) => ({ brawn, reflex, grit, smarts, charm });
 const maximums = ({ maxHp, maxMp, maxStamina }) => [maxHp, maxMp, maxStamina];
 const electrician = (level) => ({ ...newSheet('human'), cls: 'electrician', level });
@@ -59,7 +61,7 @@ test('everything a guest has', () => {
       aoeMult: 1,
       potency: { attack: 1, stapler: 1, walk_it_off: 1 },
     },
-    attack: { type: 'blunt', melee: true },
+    attack: BARE_HANDS,
     perks: [],
     known: ['stapler', 'walk_it_off'],
     skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },
@@ -146,12 +148,72 @@ test('a perk is counted once', () => {
   assert.equal(worn.viewsMult, 1.25);
 });
 
-test('a worn weapon sets the attack, and type levels follow it', () => {
+test('the attack in hand, and its level', () => {
+  const held = (weapon, kind, type, stat, power) => ({ weapon, kind, type, stat, power });
+  const guest = newSheet();
+  const trained = (uses) => ({ ...guest, skills: { ...guest.skills, attack: uses } });
+  const dagger = held('dull_dagger', 'blade', 'sharp', 'brawn', 1.15);
+  const rows = [
+    ['bare hands', guest, BARE_HANDS, 1, 1],
+    ['bare hands, trained', trained(36), BARE_HANDS, 4, 1.24],
+    ['knuckles', wearing(trained(324), { weapon: 'brass_knuckles' }),
+      held('brass_knuckles', 'fists', 'blunt', 'brawn', 1.15), 10, 1.72],
+    ['a dagger takes no uses', wearing(trained(324), { weapon: 'dull_dagger' }), dagger, 1, 1],
+    ['a dagger and a pendant', wearing(guest, { weapon: 'dull_dagger', trinket1: 'whetstone_pendant' }), dagger, 2, 1.05],
+    ['gauntlets and a charm', wearing(guest, { weapon: 'preheated_gauntlets', trinket1: 'ember_charm' }),
+      held('preheated_gauntlets', 'fists', 'fire', 'brawn', 1.25), 2, 1.08],
+    ['a baton', wearing(guest, { weapon: 'stun_baton' }),
+      held('stun_baton', 'blade', 'shock', 'smarts', 1.25), 1, 1],
+    ['a baton in strong hands', wearing({ ...guest, stats: stats(9, 5, 5, 5, 5) }, { weapon: 'stun_baton' }),
+      held('stun_baton', 'blade', 'shock', 'brawn', 1.25), 1, 1],
+  ];
+  for (const [label, sheet, attack, level, potency] of rows) {
+    const derived = derive(sheet);
+    assert.deepEqual(derived.attack, attack, label);
+    assert.equal(derived.skillLevels[ATTACK_ID], level, label);
+    assert.equal(derived.mods.potency[ATTACK_ID], potency, label);
+  }
+});
+
+test('type levels from gear reach the skills of that type', () => {
   const worn = derive(wearing(newSheet(), { weapon: 'dull_dagger', trinket1: 'whetstone_pendant' }));
-  assert.deepEqual(worn.attack, { type: 'sharp', melee: true });
-  assert.equal(worn.skillLevels.attack, 2);
   assert.equal(worn.skillLevels.stapler, 2);
   assert.equal(worn.skillLevels.walk_it_off, 1);
+});
+
+test('the attack is never a skill to slot', () => {
+  const sheet = newSheet();
+  const derived = derive({ ...sheet, skills: { ...sheet.skills, attack: 36 } });
+  assert.deepEqual(derived.known, ['stapler', 'walk_it_off']);
+});
+
+test("the attack's name", () => {
+  const rows = [[{}, 'Fisticuffs'], [{ weapon: 'brass_knuckles' }, 'Fisticuffs'], [{ weapon: 'dull_dagger' }, 'Dagger, Pre-Dulled']];
+  for (const [equipped, name] of rows) assert.equal(attackName(derive(wearing(newSheet(), equipped)).attack), name);
+});
+
+test('every weapon hits harder than untrained fists', () => {
+  const starters = Object.values(RACES).filter((race) => race.starter).map((race) => race.id);
+  assert.equal(starters.length, 5);
+  const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon').map((gear) => gear.id);
+  assert.equal(weapons.length, 15);
+  /** A first swing at level 1 with no perks or statuses. */
+  const swing = (sheet) => {
+    const { stats: counted, attack, mods } = derive(sheet);
+    return Math.round(0.6 * (6 + 2 * counted[attack.stat] + sheet.level) * attack.power * mods.potency.attack);
+  };
+  for (const race of [null, ...starters]) {
+    for (const name of Object.keys(newSheet().stats)) {
+      for (const points of [0, 12]) {
+        const sheet = newSheet(race);
+        sheet.stats[name] += points;
+        const bare = swing(sheet);
+        for (const id of weapons) {
+          assert.ok(swing(wearing(sheet, { weapon: id })) > bare, `${id}, ${race}, ${points} in ${name}`);
+        }
+      }
+    }
+  }
 });
 
 test('skill levels stop at 10', () => {

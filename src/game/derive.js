@@ -7,14 +7,21 @@ import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
+/** The basic attack's id, for its uses and level. It is never a skill to slot. */
+export const ATTACK_ID = 'attack';
 
 const PROMOTION_LEVEL = 16;
 const MAX_SKILL_LEVEL = 10;
 const SKILL_SLOTS = 4;
-const BARE_HANDS = Object.freeze({ type: 'blunt', melee: true });
+const BARE_HANDS = Object.freeze({ kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 });
 
 export function skillLevelOf(uses) {
   return Math.min(MAX_SKILL_LEVEL, 1 + Math.floor(Math.sqrt(uses / 4)));
+}
+
+/** What the attack is shown as: Fisticuffs' name with fists, else the weapon's. */
+export function attackName(attack) {
+  return attack.kind === 'fists' ? SKILLS[ATTACK_ID].name : GEAR[attack.weapon].name;
 }
 
 /** The sheet's stats with its race, its class and `gear` counted, none below 1. */
@@ -66,24 +73,37 @@ export function derive(sheet) {
   const dodge = records.reduce((sum, perk) => sum + (perk.dodge ?? 0), 0);
 
   const weapon = gear.find((piece) => piece.attack);
-  const attack = { ...(weapon?.attack ?? BARE_HANDS) };
+  const held = weapon?.attack ?? BARE_HANDS;
+  const attack = {
+    weapon: weapon?.id ?? null,
+    kind: held.kind,
+    type: held.type,
+    // The weapon's own stat only when it beats Brawn, so no weapon costs a strong contestant damage.
+    stat: stats[held.stat] > stats.brawn ? held.stat : 'brawn',
+    power: held.power,
+  };
+  const fists = attack.kind === 'fists';
 
-  const known = [...new Set([...Object.keys(sheet.skills), ...gear.map((piece) => piece.skill).filter(Boolean)])];
+  const known = [...new Set([...Object.keys(sheet.skills), ...gear.map((piece) => piece.skill).filter(Boolean)])]
+    .filter((id) => id !== ATTACK_ID);
 
   const skillLevels = {};
-  for (const id of new Set(['attack', ...known])) {
+  for (const id of new Set([ATTACK_ID, ...known])) {
+    // Only fists bring their uses to the attack.
+    const uses = id === ATTACK_ID && !fists ? 0 : sheet.skills[id] ?? 0;
     // The attack deals what is in the contestant's hands, not what its record says.
-    const types = id === 'attack'
+    const types = id === ATTACK_ID
       ? [attack.type]
       : SKILLS[id].effects.filter((effect) => effect.kind === 'damage').map((effect) => effect.type);
     const level = gear.reduce((sum, piece) => {
       const byType = Object.entries(piece.typeLevels ?? {}).filter(([type]) => types.includes(type));
       return sum + (piece.skillLevels?.[id] ?? 0) + byType.reduce((total, [, levels]) => total + levels, 0);
-    }, skillLevelOf(sheet.skills[id] ?? 0));
+    }, skillLevelOf(uses));
     skillLevels[id] = Math.min(MAX_SKILL_LEVEL, level);
   }
-  // 5% a level, divided last so that level 3 is exactly 1.1.
-  const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => [id, (19 + level) / 20]));
+  // 5% a level, and 8% for Fisticuffs, each divided last so that level 3 is exactly 1.1 and Fisticuffs 10 exactly 1.72.
+  const potency = Object.fromEntries(Object.entries(skillLevels)
+    .map(([id, level]) => [id, id === ATTACK_ID && fists ? (23 + 2 * level) / 25 : (19 + level) / 20]));
 
   return {
     stats,
