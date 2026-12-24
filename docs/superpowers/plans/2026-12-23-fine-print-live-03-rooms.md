@@ -237,6 +237,14 @@ export class RoomSystem {
 **Carried from the first four tasks:**
 - Before this task: merge, recheck every `as` that movers pass to `resolveCircle`, `firstHit` and `isFree` in the merged code, and look for uses of `onProvoked`, `roomsToClear` and doors that open by themselves. All three are gone.
 
+**What the office changed (merged 2026-12-23, before stage 1 was in).** The code wins over the text above:
+- `LIVE_MONSTERS` in `content/live/monsters.js` holds the fourteen office monsters with their own `name`, `xp`, `gold`, `weak` and `resist`. `STAND_INS` is now only for the generated floor's `skeleton`, `rat` and `slime`. Item drops are not joined there: read `MONSTERS[kind].drops`.
+- A monster split off or sent in already has `unpaid: true`, on the target and on the `kill` event. Use it, and add no `summoned`.
+- `loot.js` pays a kill's gold and potion at once. This task moves that to the clear.
+- A crate on the drawn floor is already `sealed` until its room is cleared, and an early press emits `chestSealed { chestId, roomId }`. Use that event for every crate, and add no `chestRefused`.
+- An office crate names its own `loot: { gold, items }`. It pays exactly that; the random contents are for the generated floor. Only `healing_potion` comes out of it today, so its other items start dropping here.
+- The tests run on both floors, `map: 'generated'` and `map: 'office'`.
+
 - [ ] **Step 1: Write the failing tests:**
   - Kill all but one monster: XP, gold and pickups are unchanged. Kill the last: a guest's XP equals the sum of the records' `xp` for monsters not summoned (a human's is that × 1.1, rounded), coins fallen add up to `room.pay`'s gold, each within its record's range, and `room.pay` is empty.
   - `payOut` twice pays once. A big slime pays 14 XP once and its halves pay 0.
