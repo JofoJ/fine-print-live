@@ -12,7 +12,7 @@ import {
 } from './shapes.js';
 
 // A foe counts as ahead of a cast when it is within this angle of the facing.
-const AHEAD_HALF = Math.PI / 3;
+export const AHEAD_HALF = Math.PI / 3;
 // Who steps out of nothing beside a foe stands this far from touching it.
 const BESIDE_GAP = 0.15;
 // Nothing can hit a contestant for this long after it steps from one place to another.
@@ -337,11 +337,12 @@ function layLattice(ctx, { source, record, origin, point, castId }) {
  * An arc is a swing, and says whether it hit anything. A circle with `marks` lands in
  * that many places, and the one numbered `harmless` does nothing. `castId` numbers a
  * skill's cast; `state` is what stays with a cast that lands more than once, and
- * `strike` which of its strikes this is.
+ * `strike` which of its strikes this is. A lone projectile bends toward `targetId`, the
+ * foe it is meant for, if it is given one: see aiming.js.
  */
 export function resolveAttack(ctx, {
   source, record, origin, facing, aim = null, comboStep = null, castId = null, state = { castId }, strike = null,
-  harmless = null,
+  harmless = null, targetId = null,
 }) {
   const { shape } = record;
   const onSource = shape.kind === 'circle' && shape.range === 0;
@@ -377,6 +378,7 @@ export function resolveAttack(ctx, {
         const [sine, cosine] = [Math.sin(angle), Math.cos(angle)];
         volley = ctx.fields.spawnProjectile({
           source, record, x: origin.x, z: origin.z, dirX: x * cosine + z * sine, dirZ: z * cosine - x * sine, castId, volley,
+          seeks: angles.length === 1 ? targetId : null,
         }).volley;
       }
       if (record.swing) {

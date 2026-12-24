@@ -14,6 +14,8 @@ import { dealtFactor } from './statuses.js';
 const EPSILON = 1e-6;
 // A wide thing that goes through people fits through a doorway by its middle.
 const WALL_CORE = 0.3;
+// How sharply a shot meant for one foe bends toward it, in radians a second: see aiming.js.
+const SEEK_TURN = 3.5;
 
 /** The record's effects, with the source's power worked into every amount, and its statuses into damage. */
 function settledEffects(record, source) {
@@ -103,16 +105,19 @@ export class FieldSystem {
    * that `returns` goes through whoever it hits, and comes back to who threw it. One that
    * pierces goes through whoever it meets and hits each once; `wall` is how wide it is
    * drawn. A `trail` is what it leaves on the floor where it bursts. Those that are shot
-   * together share a `volley`, the first one's id.
+   * together share a `volley`, the first one's id. One that `seeks` a foe, by its id, bends
+   * a little toward it until it is past.
    */
-  spawnProjectile({ source, record, x, z, dirX, dirZ, castId = null, volley = null }) {
+  spawnProjectile({
+    source, record, x, z, dirX, dirZ, castId = null, volley = null, seeks = null,
+  }) {
     const {
       speed, range, radius, burst, turn = 0, returns = false, pierce = false, wall = 0,
     } = record.shape;
     const field = this.#fieldOf('projectile', { source, record, x, z, castId });
     const projectile = {
       ...field, volley: volley ?? field.id, dirX, dirZ, speed, radius, burst, turn,
-      left: range, returns, back: false, struck: [],
+      left: range, returns, back: false, struck: [], seeks,
       ...(pierce && { pierce, wall }),
       ...(record.trail && { trail: this.#trailOf(record.trail, source) }),
     };
@@ -213,11 +218,23 @@ export class FieldSystem {
     const gap = (foe) => Math.hypot(foe.x - projectile.x, foe.z - projectile.z);
     const foe = foesOf(this.combat, projectile.side)
       .reduce((best, other) => (best && gap(best) <= gap(other) ? best : other), null);
-    if (!foe) return;
+    if (foe) this.#bend(projectile, foe, projectile.turn * dt);
+  }
+
+  /** Keep a shot on the foe it is meant for, and let it fly on once that is past or dead. */
+  #seek(projectile, dt) {
+    const foe = this.combat.byId(projectile.seeks);
+    const ahead = foe?.alive
+      && (foe.x - projectile.x) * projectile.dirX + (foe.z - projectile.z) * projectile.dirZ > 0;
+    if (ahead) this.#bend(projectile, foe, SEEK_TURN * dt);
+    else projectile.seeks = null;
+  }
+
+  /** Turn a projectile toward a foe, by so many radians at most. */
+  #bend(projectile, foe, most) {
     const facing = Math.atan2(projectile.dirX, projectile.dirZ);
     const wish = directionTo(projectile, foe, facing);
     const off = Math.atan2(wish.x, wish.z) - facing;
-    const most = projectile.turn * dt;
     const turned = facing + Math.max(-most, Math.min(most, Math.atan2(Math.sin(off), Math.cos(off))));
     projectile.dirX = Math.sin(turned);
     projectile.dirZ = Math.cos(turned);
@@ -259,6 +276,7 @@ export class FieldSystem {
       return;
     }
     if (projectile.turn > 0) this.#steer(projectile, dt);
+    else if (projectile.seeks) this.#seek(projectile, dt);
     const { x, z, dirX, dirZ, speed, radius, burst, left, pierce } = projectile;
     const path = travel({ x, z }, { x: dirX, z: dirZ }, Math.min(left, speed * dt), {
       radius: pierce ? Math.min(radius, WALL_CORE) : radius,
