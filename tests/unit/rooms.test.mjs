@@ -10,7 +10,7 @@ import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { circleVsBox } from '../../src/world/collision.js';
 import {
-  clearRoom, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf,
+  clearRoom, dummyAt, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf, openRoom,
   practiceSim, press, stepFor, withLoadout,
 } from './helpers.mjs';
 
@@ -382,6 +382,66 @@ test('what gets round the Curtain still does nothing to a held monster', () => {
   assert.deepEqual(seen, []);
 });
 
+// What each of these would do to a monster that is not held, besides damage.
+const TELLING = {
+  static_cling: (monster) => monster.slowed > 0,
+  make_a_scene: (monster) => hasStatus(monster, 'taunted') && monster.state !== 'windup',
+  handheld_emp: (monster) => !hasStatus(monster, 'shielded') && hasStatus(monster, 'stunned'),
+  extension_cord: (monster) => hasStatus(monster, 'stunned'),
+  gravity_assist: (monster) => monster.hp < 600,
+};
+
+test('with no Curtain between them, no skill does anything to a held monster, or counts it as struck', () => {
+  /** Cast at a monster 1.5 m off that is Shielded and winding up, and look at it on the first step it changes. */
+  const castAt = (id, held) => {
+    const sim = practiceSim({ sandbox: true });
+    openRoom(sim);
+    for (const target of [...sim.combat.targets.values()]) sim.combat.removeTarget(target.id);
+    const monster = sim.combat.byId(sim.floor.enemies.spawnEnemy('intern', { x: 0, z: 1.5, hp: 600, attackCooldown: 99 }).id);
+    monster.aggro = true;
+    sim.combat.applyStatus(monster, 'shielded', 30);
+    Object.assign(monster, { state: 'windup', move: 'paper_cut', stateTime: -30, held });
+    const look = () => structuredClone({
+      hp: monster.hp, x: monster.x, z: monster.z, vx: monster.vx, vz: monster.vz, stagger: monster.stagger,
+      state: monster.state, slowed: monster.slowed, statuses: Object.keys(monster.statuses),
+    });
+    const before = look();
+    const struck = record(sim, 'effectsLanded', 'hit', 'blocked', 'statusApplied', 'statusEnded', 'slowed', 'torchRecoil');
+    withLoadout(sim, [id, null, null, null]);
+    local(sim).body.mp = local(sim).body.maxMp;
+    press(sim, 'skillPressed', 0);
+    let told = false;
+    for (let i = 0; i < 150; i += 1) {
+      sim.game.step();
+      told ||= Boolean(TELLING[id]?.(monster));
+    }
+    return { before, after: look(), told, struck: struck.filter(({ targetId }) => targetId === undefined || targetId === monster.id) };
+  };
+  for (const [id, { hits }] of Object.entries(SKILLS)) {
+    if (hits !== 'foes') continue;
+    const { before, after, struck } = castAt(id, true);
+    assert.deepEqual(after, before, id);
+    assert.deepEqual(struck, [], id);
+  }
+  for (const id of Object.keys(TELLING)) assert.equal(castAt(id, false).told, true, `${id} does nothing to one that is not held`);
+});
+
+test('neither a chain nor a Conducted jump goes on to a held monster', () => {
+  const sim = practiceSim();
+  openRoom(sim);
+  const dummy = dummyAt(sim, 0, 2);
+  const held = sim.combat.byId(sim.floor.enemies.spawnEnemy('intern', { x: 0.9, z: 2.4, attackCooldown: 99 }).id);
+  held.held = true;
+  sim.combat.applyStatus(dummy, 'soaked', 20);
+  const seen = record(sim, 'chain', 'combo');
+  withLoadout(sim, ['forked_lightning', null, null, null]);
+  press(sim, 'skillPressed', 0);
+  stepFor(sim, 1);
+  assert.deepEqual(seen.map(({ type, id }) => id ?? type).sort(), ['chain', 'conducted']);
+  assert.equal(seen.find(({ type }) => type === 'chain').points.length, 2, 'from the caster to the dummy');
+  assert.equal(held.hp, held.maxHp);
+});
+
 test('a trap neither hurts a held monster nor goes off for one', () => {
   const sim = floorSim();
   const { traps } = sim.floor;
@@ -435,6 +495,59 @@ for (const id of ['stapler', 'before_you_blink', 'gravity_assist', 'phase_step']
     }
   });
 }
+
+/** From this far off a door, on this side of it, how much nearer it a cast aimed at it ends, and what it left the room. */
+function castAtDoor(sim, door, id, gap, side) {
+  const inward = inwardOf(sim, door);
+  const way = side === 'inside' ? -1 : 1;
+  const { body } = local(sim);
+  withLoadout(sim, [id, null, null, null]);
+  local(sim).cooldowns = {};
+  body.setPosition(door.x - inward.x * gap * way, door.z - inward.z * gap * way, Math.atan2(inward.x * way, inward.z * way));
+  body.refreshBars({ fill: true });
+  press(sim, 'skillPressed', 0);
+  stepFor(sim, 1);
+  // Metres from the door, on the side the cast set out from.
+  return way * ((door.x - body.x) * inward.x + (door.z - body.z) * inward.z);
+}
+
+for (const id of ['stapler', 'before_you_blink', 'gravity_assist', 'phase_step']) {
+  test(`${SKILLS[id].name} stops at a Curtain, and at a shut door from either side`, () => {
+    for (const [side, { sim, door }] of doorOnEachSide()) {
+      const { roomId } = door;
+      const from = (where, gap = 1.6) => {
+        const left = castAtDoor(sim, door, id, gap, where);
+        assert.ok(left > 0.2 && left < gap - 0.5, `${side}, ${where}: ended ${left} m off`);
+      };
+      from('outside');
+      assert.equal(stateOf(sim, roomId), 'unseen');
+      openDoorOf(sim, roomId, door);
+      from('outside');
+      assert.equal(stateOf(sim, roomId), 'hold', 'nobody crossed the Curtain');
+
+      enterRoom(sim, roomId, door);
+      for (const monster of monstersIn(sim, roomId)) monster.held = true; // Out of the way: none is a foe to seek.
+      stepFor(sim, 0.5);
+      from('inside');
+      assert.equal(sim.rooms.isLive(local(sim).body), true, `${side}: left a live room`);
+      from('outside');
+      assert.equal(sim.rooms.isLive(local(sim).body), false, `${side}: got into a live room`);
+    }
+  });
+}
+
+test('a leap from inside the room to a foe in the doorway comes down inside', () => {
+  for (const [side, { sim, door }] of doorOnEachSide()) {
+    enterRoom(sim, door.roomId, door);
+    const inward = inwardOf(sim, door);
+    const [foe] = monstersIn(sim, door.roomId);
+    for (const monster of monstersIn(sim, door.roomId)) monster.held = monster !== foe;
+    stepFor(sim, 0.5);
+    Object.assign(foe, { x: door.x + inward.x * 0.7, z: door.z + inward.z * 0.7, attackCooldown: 99 });
+    castAtDoor(sim, door, 'gravity_assist', 3, 'inside');
+    assert.equal(sim.rooms.isLive(local(sim).body), true, side);
+  }
+});
 
 // ---- Going live ------------------------------------------------------------------
 
