@@ -7,11 +7,12 @@ const chips = (label, types, className) => (types.length === 0 ? [] : [
     ...types.map((type) => el('b', { data: { type } }, type))),
 ]);
 
-function foeRow({ name, count, boss, weak, resist }) {
-  return el('li', { className: boss ? 'foe boss' : 'foe' },
+function foeRow({ name, count, boss, weak, resist, rider = null }) {
+  return el('li', { className: boss ? 'foe boss' : rider ? 'foe rider' : 'foe' },
     el('span', { className: 'count' }, boss ? '★' : `${count}×`),
     el('div', {},
       el('strong', {}, name),
+      ...(rider ? [el('p', { className: 'terms' }, el('b', {}, rider.name), ` ${rider.does}`)] : []),
       el('div', { className: 'facts' },
         ...chips('Weak to', weak, 'weak'), ...chips('Resists', resist, 'resist'),
         ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))));
@@ -42,7 +43,7 @@ export function createRoomCardView(parent) {
       );
     },
     /** What it says, a string for each piece of text; nothing while it is away. */
-    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .chips, .hazards li, .placed, .no-escape')]
+    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .terms, .chips, .hazards li, .placed, .no-escape')]
       .map((node) => node.textContent)),
   };
 }

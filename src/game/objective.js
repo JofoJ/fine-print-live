@@ -2,6 +2,8 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { segmentWords } from './content/live/segments.js';
+
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
@@ -24,6 +26,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
       id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls,
     })),
     contestantId,
+    segment: game.segment ? { goal: segmentWords(game.segment.id, game.floorNumber).goal, spot: at(game.segment.mark ?? game.segment.spot) } : null,
     rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
     doors: interactables.doors.map(({ id, roomId, x, z, locked, collider }) => ({ id, roomId, x, z, locked, shut: Boolean(collider) })),
     stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
@@ -54,6 +57,7 @@ export function objectiveOf(facts) {
   if (me.dead) return say('down', 'You are down. You get up when the fight is over');
 
   const live = rooms.find(({ state }) => state === 'live');
+  if (live && facts.segment) return say('segment', facts.segment.goal, facts.segment.spot);
   if (live) {
     if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
     if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);

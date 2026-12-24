@@ -10,7 +10,7 @@ import { itemDoes, plural } from './words.js';
 
 /** After the lid is off: before the first thing, between things, and before the last, in milliseconds. */
 const REVEAL = Object.freeze({ lid: 380, each: 330, last: 750 });
-const GIVERS = Object.freeze({ mini_boss: 'For beating a mini-boss', boss: 'For beating a boss', rated: 'For good television' });
+const GIVERS = Object.freeze({ mini_boss: 'For beating a mini-boss', boss: 'For beating a boss', rated: 'For good television', segment: 'For taking part' });
 const TIERS = Object.keys(PARCELS);
 
 const giver = (from) => (Object.hasOwn(SPONSORS, from) ? `From ${SPONSORS[from].name}` : GIVERS[from] ?? 'From the Show');

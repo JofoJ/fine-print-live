@@ -35,6 +35,7 @@ import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
+import { OddPerks } from './oddPerks.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
@@ -46,8 +47,10 @@ import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
+import { SegmentSystem } from './segments.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
+import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 import { floorToEnter, restoreFloor } from './worldRestore.js';
@@ -271,6 +274,7 @@ export function createSim({
   const ids = contestants.map((picked, index) => contestantId(save ? picked.number : index + 1));
   contestants.map(save ? memberContestant : pickedContestant).forEach(({ bare, ...picked }, index) => {
     const id = ids[index];
+    picked.sheet = { ...picked.sheet, formats: dealFormats(game.runSeed, id) };
     if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
     if (kit === 'all') picked.sheet = withKit(picked.sheet);
     game.addContestant(createContestant({
@@ -295,9 +299,12 @@ export function createSim({
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
   const gearDrops = installGearDrops(ctx, { isDrawn: () => !fixture && map === 'office' });
   installParcelPrizes(ctx);
+  // After what a clear lays out, so that its sign goes up beside it.
+  const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
+  const oddPerks = new OddPerks(ctx);
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
@@ -620,6 +627,7 @@ export function createSim({
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
     gearPowers.update(dt);
+    oddPerks.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -680,6 +688,7 @@ export function createSim({
   // After everything that can kill a monster, so a room clears on that step.
   game.addSystem((dt) => {
     if (game.gameState === 'playing') {
+      segments.update(dt);
       rooms.updateClears(game.contestants);
       updateDowned(ctx, game.contestants, dt);
     }
@@ -798,7 +807,9 @@ export function createSim({
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
     gearPowers,
+    oddPerks,
     gearDrops,
+    segments,
     ai,
     get floor() {
       return floor;

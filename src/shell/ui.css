@@ -131,6 +131,8 @@
 #room-card .foe { display: grid; grid-template-columns: 2em 1fr; }
 #room-card .count { color: var(--brass); font-weight: 700; }
 #room-card .foe.boss strong { color: #ff8a6a; }
+#room-card .terms { color: var(--ink); font-size: var(--small); }
+#room-card .terms b { color: var(--arc); }
 #room-card .facts { display: flex; flex-direction: column; color: var(--muted); font-size: var(--small); }
 #room-card .chips b { margin-right: 0.5em; }
 #room-card .hazards { padding-top: 0.55em; border-top: 1px dashed var(--line); font-size: var(--small); }
@@ -138,8 +140,47 @@
 #room-card .no-escape { margin-top: 0.6em; color: var(--bad); font-size: var(--small); }
 #room-card .tip { margin-top: 0.7em; color: var(--muted); }
 
+/* ---- A segment: the card at its sign, and the one over the fight ---- */
+
+#segment-offer {
+  position: absolute;
+  top: 10.5em;
+  right: 1em;
+  width: 21em;
+  padding: 0.8em 1em 0.9em;
+  border: 2px solid var(--line);
+  border-top: 5px solid var(--own);
+  background: var(--panel);
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.45);
+  animation: slide-in 0.18s ease-out;
+}
+#ui #segment-offer h2 { color: var(--own); }
+#segment-offer p { margin-top: 0.5em; line-height: 1.35; }
+#segment-offer .risk { color: var(--gold); }
+#segment-offer .agreed { font-weight: bold; color: var(--own); }
+#segment-offer .tip { color: var(--muted); }
+
+#segment {
+  position: absolute;
+  top: 4.6em;
+  left: 50%;
+  width: min(25em, 60vw);
+  padding: 0.5em 0.9em 0.6em;
+  border: 2px solid var(--own);
+  background: var(--panel);
+  transform: translateX(-50%);
+}
+#segment .head { display: flex; justify-content: space-between; gap: 1em; }
+#segment strong { color: var(--own); font-size: 1.15em; }
+#segment .clock { color: var(--ink); font-size: 1.15em; }
+#segment .bar { height: 0.5em; margin-top: 0.4em; border: 1px solid var(--line); background: var(--well); }
+#segment .bar i { display: block; height: 100%; background: var(--own); }
+#segment .count { font-size: var(--small); }
+#segment.hurry .clock { color: var(--bad); }
+#ui.panel-open :is(#segment, #segment-offer), #ui.over :is(#segment, #segment-offer) { visibility: hidden; }
+
 /* It may be long, so the small map steps aside for it. What to do next stays. */
-body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden; }
+body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map { visibility: hidden; }
 
 @keyframes slide-in { from { opacity: 0; transform: translateX(1em); } }
 
@@ -200,7 +241,8 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 /* A name wraps before the badge in its corner. */
 .panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
 .panel-frame .worn { position: absolute; top: 0; right: 0; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
-.panel-frame .list { display: grid; flex: 1; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
+/* Rows as tall as their words: a button's min-height would let an auto row squash to it before the list scrolled. */
+.panel-frame .list { display: grid; flex: 1; grid-auto-rows: max-content; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
 .panel-frame .two { grid-template-columns: 1fr 1fr; }
 .panel-frame .choices { display: grid; gap: 0.4em; }
 .panel-frame .tip { color: var(--muted); }
@@ -644,11 +686,14 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .milestone > p { grid-column: 1 / -1; color: var(--muted); }
 .panel-frame .milestone > p.open { color: var(--arc); font-weight: 700; }
 .panel-frame .milestone button:enabled { border-color: var(--arc); }
+.panel-frame .milestone button.format { grid-column: 1 / -1; }
+.panel-frame .milestone button.format:enabled { border-color: var(--gold); }
+.panel-frame .milestone button.format small { display: block; color: var(--gold); font-weight: 700; }
 .panel-frame .had { display: grid; gap: 0.2em; color: var(--muted); font-size: var(--small); }
 
 .panel-frame .tabs .dot { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.5em; border-radius: 50%; background: #ff6a4a; }
 .panel-frame .post { display: grid; flex: 1; grid-template-columns: 19em 1fr; gap: 1.1em; min-height: 0; }
-.panel-frame .pile-of { display: grid; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .pile-of { display: grid; grid-auto-rows: max-content; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
 .panel-frame .parcel-art { border: 0; background: none; }
 .panel-frame .bench { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 0.5em; min-height: 0; padding: 1em; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 22%, rgba(255, 224, 168, 0.2), transparent 60%), var(--well); }
 .panel-frame .bench .box .icon { width: 10em; height: 10em; transform-origin: 50% 90%; }

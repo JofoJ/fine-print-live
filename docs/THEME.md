@@ -313,6 +313,18 @@ where the detail lives.
   names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
   sponsor. Claude's: what each starting race's perk adds in Live, the wording of
   what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-24. Fine Print: Live's stronger monsters have a Rider attached: terms the
+  show adds to one party after the contestant has signed. They are contract words, so
+  they go on any floor: Underwriter, In Duplicate, Severance Package, Penalty Rate,
+  Repossessor. Claude's proposals.
+- 2026-12-24. Between fights the show puts on a Segment, at a lit sign: Double or
+  Nothing, Hit Your Marks, Hold the Shot, Unclaimed Property, Mutual Liability. They
+  are television and contract words, so they go on any floor. Claude's proposals.
+- 2026-12-24. A Format Change stands beside the two perks of three milestones: Contact
+  Sport, Billable Swings, One-Trick Contract, Standing Engagement, Pay Per Cast. Five
+  pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
+  Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
+  travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
 
 ## Sources
 

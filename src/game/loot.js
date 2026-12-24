@@ -4,6 +4,8 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { crateGear, gainGear } from './gearDrops.js';
 import { createPay, earn, payOut } from './roomPay.js';
+import { RIDER_TUNING } from './content/live/riders.js';
+import { riderPay } from './riders.js';
 
 /** What a crate holds on a floor that does not say. */
 export const CHEST_LOOT = Object.freeze({ goldMin: 9, goldMax: 14, beltItems: 2, placedItems: 1 });
@@ -71,7 +73,13 @@ export class LootSystem {
     const goldMult = killer?.derived.goldMult ?? 1;
     const room = this.#liveRoomOf(kill.targetId);
     const pay = room?.pay ?? createPay();
-    earn(pay, kill, { rng: this.rng, goldMult });
+    const enemy = this.ctx?.combat.byId(kill.targetId);
+    earn(pay, kill, { rng: this.rng, goldMult, ...(enemy?.rider && { times: RIDER_TUNING }) });
+    if (enemy?.rider) {
+      const { gold, itemId } = riderPay(enemy, { rng: this.rng, items: liveItems(FOR_THE_BELT) });
+      if (gold > 0) pay.gold.push({ x: kill.x, z: kill.z, amount: gold });
+      pay.items.push({ x: kill.x, z: kill.z, itemId });
+    }
     if (room) return;
     for (const { x, z, amount } of pay.gold) this.drop.gold(x, z, amount);
     for (const { x, z, itemId } of pay.items) this.drop.item(x, z, itemId);

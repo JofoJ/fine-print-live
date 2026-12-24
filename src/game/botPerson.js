@@ -4,6 +4,7 @@
 // too late, takes the rooms in order and goes back to a cot to spend its points.
 
 import { CLASSES, GEAR } from './content/index.js';
+import { SEGMENTS } from './content/live/segments.js';
 import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
@@ -27,6 +28,8 @@ export const PERSON = Object.freeze({
   lootNear: 9,
   bravest: 1, // the highest rating on a door that it will try
   healsHeld: 3,
+  refuses: 0.2, // how often it will not have what the show puts on, when that takes two
+  waits: 20, // seconds by the sign for the others to agree
   watchdogSeconds: 30, // It walks back across a floor, which is no progress until it gets there.
 });
 
@@ -91,6 +94,7 @@ export class PersonHabits {
     this.rng = rng;
     this.dangers = new Map(); // key -> { since, seen, acts }
     this.nextSkillAt = 0;
+    this.offer = null; // { floorNumber, refuses, until }: what it makes of a sign that everybody has to agree at
     this.bound = null; // the room of the cot it is on its way to
   }
 
@@ -121,6 +125,19 @@ export class PersonHabits {
     });
     if (slot >= 0 && free) this.nextSkillAt = time + this.rng.float(...this.who.skillPause);
     return slot;
+  }
+
+  /** Its goal at a sign that is up, or null. With company it agrees and waits a while, or will not have it. */
+  #atSign(sign, { id }, { floorNumber, time, alone }) {
+    const goal = (key, interact) => ({ goal: 'explore', reason: 'segment', key, target: { kind: 'sign-up', x: sign.x, z: sign.z, stop: 0.6, interact } });
+    if (alone || SEGMENTS[sign.segment].each) return goal('sign', true);
+    if (this.offer?.floorNumber !== floorNumber) this.offer = { floorNumber, refuses: this.rng.chance(this.who.refuses), until: null };
+    const { offer } = this;
+    if (offer.until !== null && time > offer.until) offer.refuses = true;
+    if (offer.refuses) return null;
+    if (!sign.agreed.includes(id)) return goal('sign', true);
+    offer.until ??= time + this.who.waits;
+    return goal('sign:wait', false);
   }
 
   /** All its points at once: two in three on what its class leans on, the rest on Grit. */
@@ -161,7 +178,7 @@ export class PersonHabits {
    * Where to go with nobody to fight, as a goal for ai.js, or null for the key and the stairs, which
    * it finds as the bot does. Rooms are taken in the order they are drawn.
    */
-  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber, runSeed }) {
+  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber, runSeed, time, alone = true }) {
     const { body, sheet } = contestant;
     const goTo = (goal, reason, key, target) => ({ goal, reason, key, target });
     const nearest = (list) => [...list].sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
@@ -182,6 +199,11 @@ export class PersonHabits {
     const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && floor.interactables.mayTake(roomId, body.id))
       .sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
     if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
+
+    // It has a go at whatever the show puts on.
+    const { sign } = floor.interactables ?? {};
+    const put = sign && !sign.closedTo.includes(body.id) && !blocked('sign') ? this.#atSign(sign, body, { floorNumber, time, alone }) : null;
+    if (put) return put;
 
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
     const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= this.who.bravest);

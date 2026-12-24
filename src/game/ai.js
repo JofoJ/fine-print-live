@@ -53,6 +53,10 @@ const PROGRESS_EVENTS = [
   'runStarted',
   'enemySwing',
   'torchRecoil',
+  'segmentStarted',
+  'segmentOn',
+  'markHit',
+  'markMissed',
 ];
 
 /** Whether an item gives its user Health, and this contestant can use it. */
@@ -436,6 +440,9 @@ export class AIController {
       };
     }
 
+    const wanted = this.#segmentGoal(game.segment, body, nearestThreat);
+    if (wanted) return wanted;
+
     if (threats.length > 0) {
       const candidates = threats.filter((enemy) => {
         const key = `enemy:${enemy.id}`;
@@ -494,7 +501,7 @@ export class AIController {
 
     if (this.person) {
       const goal = this.person.nextGoal({
-        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed,
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1,
       });
       if (goal) return goal;
     }
@@ -741,6 +748,19 @@ export class AIController {
       };
     }
     return { goal: 'idle', reason: 'nothing-left', key: 'idle', target: null };
+  }
+
+  /** Where a segment wants somebody to stand: on the lit mark, or in the light while nobody is on top of it. */
+  #segmentGoal(segment, body, threat) {
+    const spot = segment?.mark ?? segment?.spot ?? null;
+    if (!spot) return null;
+    const goal = (stop) => ({
+      goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', x: spot.x, z: spot.z, stop },
+    });
+    if (segment.mark) return goal(spot.radius * 0.5);
+    const off = distance(body.x, body.z, spot.x, spot.z);
+    if (threat && distance(threat.x, threat.z, body.x, body.z) < (off > spot.radius ? 1.5 : spot.radius + 1.5)) return null;
+    return goal(spot.radius * 0.5);
   }
 
   #nearestEnemy(body, enemies) {
