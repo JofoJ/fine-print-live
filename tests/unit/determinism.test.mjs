@@ -260,9 +260,9 @@ function notPlain(value, path = 'snapshot') {
 test('the same seed and inputs give the same state', () => {
   // Between them, a room is cleared, and the contestant dies and restarts.
   const total = { roomCleared: 0, contestantDied: 0, runStarted: 0 };
-  for (const seed of ['det-11', 'det-29']) {
-    const first = run(seed, { inRoom: true });
-    assert.deepEqual(run(seed, { inRoom: true }), first, seed);
+  for (const [seed, how] of [['det-11', { inRoom: true }], ['det-29', { inRoom: true }], ['det-4', { ai: true }]]) {
+    const first = run(seed, how);
+    assert.deepEqual(run(seed, how), first, seed);
     for (const name of Object.keys(total)) total[name] += first.seen[name];
   }
   for (const [name, count] of Object.entries(total)) assert.ok(count >= 1, `no ${name}`);
