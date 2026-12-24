@@ -88,7 +88,7 @@ test('XP is floored, and nothing comes of none', () => {
   assert.equal(grantXp(fresh('human'), 29.9).sheet.xp, 29);
   assert.equal(grantXp(fresh('human'), 30).sheet.level, 2);
   const sheet = fresh('human');
-  for (const amount of [0, -5, 0.5, NaN, Infinity]) {
+  for (const amount of [0, -5, 0.5, NaN, Infinity, 1e300, 2 ** 53]) {
     assert.deepEqual(grantXp(sheet, amount), { sheet: newSheet('human'), levelsGained: 0, learned: [] }, `${amount}`);
   }
 });

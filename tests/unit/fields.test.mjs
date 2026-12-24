@@ -50,7 +50,7 @@ function withSkill(record, fn) {
   try {
     const scene = setup();
     const { sim, me } = scene;
-    me.loadout = [record.id, null, null, null];
+    me.sheet = { ...me.sheet, loadout: [record.id, null, null, null] };
     const cast = () => {
       press(sim, 'skillPressed', 0);
       sim.game.step();
@@ -151,7 +151,8 @@ test("a field keeps the caster's perks as they were when it was made", () => {
 });
 
 test('a field made by a combatant with no mods holds the neutral ones', () => {
-  const { sim, attack } = setup();
+  const { sim, body, attack } = setup();
+  delete body.mods; // as a monster has none
   attack(recordOf(BOLT, [blunt(10)]));
   const [{ mods }] = sim.fields.projectiles;
   assert.deepEqual(mods, NO_MODS);

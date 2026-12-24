@@ -77,18 +77,14 @@ test('spend refuses what the bar cannot pay', () => {
   assert.equal(body.mp, 0);
 });
 
-test('refreshBars follows the stats and level, and fills only when asked', () => {
-  const { body, stats } = local(practiceSim());
-  assert.equal(stats, body.stats);
-  stats.grit = 8;
-  body.level = 3;
+test('refreshBars fills the bars when asked, and otherwise only holds them to their maximums', () => {
+  const { body } = local(practiceSim());
+  body.hp = 10;
+  body.mp = 99;
   body.refreshBars();
-  assert.deepEqual([body.hp, body.maxHp, body.stamina, body.maxStamina, body.mp, body.maxMp], [64, 90, 32, 48, 32, 36]);
+  assert.deepEqual([body.hp, body.mp, body.stamina], [10, 32, 32]);
   body.refreshBars({ fill: true });
-  assert.deepEqual([body.hp, body.stamina, body.mp], [90, 48, 36]);
-  stats.grit = 5;
-  body.refreshBars();
-  assert.deepEqual([body.hp, body.maxHp, body.stamina], [72, 72, 36]);
+  assert.deepEqual([body.hp, body.mp, body.stamina], [64, 32, 32]);
 });
 
 test('a sandbox refills MP, and Health never refills by itself', () => {
@@ -107,9 +103,9 @@ test('a snapshot covers what a contestant knows, carries and is casting', () => 
   const contestant = local(sim);
   contestant.cooldowns['stapler'] = 1.5;
   const [snap] = snapshotSim(sim).game.contestants;
-  assert.deepEqual(snap.known, ['stapler', 'walk_it_off']);
-  assert.deepEqual(snap.loadout, ['stapler', 'walk_it_off', null, null]);
+  assert.deepEqual(snap.sheet.skills, { stapler: 0, walk_it_off: 0 });
+  assert.deepEqual(snap.sheet.loadout, ['stapler', 'walk_it_off', null, null]);
   assert.deepEqual(snap.cooldowns, { 'stapler': 1.5 });
   assert.equal(snap.cast, null);
-  assert.deepEqual(snap.body.stats, contestant.stats);
+  assert.deepEqual(snap.body.stats, contestant.derived.stats);
 });

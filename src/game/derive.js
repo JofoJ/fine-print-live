@@ -2,6 +2,7 @@
 // skill levels. Pure functions. Race, class and worn gear are read here, live or
 // not, and no rule reads them any other way.
 
+import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
@@ -12,8 +13,12 @@ export const ATTACK_ID = 'attack';
 
 const PROMOTION_LEVEL = 16;
 const MAX_SKILL_LEVEL = 10;
-const SKILL_SLOTS = 4;
 const BARE_HANDS = Object.freeze({ kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 });
+
+/** A perk's dodge is a share: 0.08 is 8 points of dodge. This is what it takes off the price of a dodge. */
+export function dodgeDiscountOf(dodge) {
+  return Math.round(dodge * 100) / DODGE_POINTS_PER_STAMINA;
+}
 
 export function skillLevelOf(uses) {
   return Math.min(MAX_SKILL_LEVEL, 1 + Math.floor(Math.sqrt(uses / 4)));
@@ -112,8 +117,7 @@ export function derive(sheet) {
     weak: listed('weak'),
     resist: listed('resist'),
     immune: listed('immune'),
-    // A perk's dodge is a share: 0.08 is 8 points of dodge.
-    dodgeDiscount: Math.round(dodge * 100) / DODGE_POINTS_PER_STAMINA,
+    dodgeDiscount: dodgeDiscountOf(dodge),
     xpMult: product('xpMult'),
     priceMult: product('priceMult'),
     viewsMult: product('viewsMult'),

@@ -1,7 +1,7 @@
 // What a race's card says on the screens.
 
-import { startingSkills } from '../game/contestants.js';
-import { RACES, startingStats } from '../game/races.js';
+import { RACES } from '../game/races.js';
+import { newSheet } from '../game/sheet.js';
 import { SKILLS } from '../game/skills.js';
 import { STAT_NAMES } from '../game/stats.js';
 
@@ -30,7 +30,7 @@ function statLine(changes) {
 export function raceCard(raceId) {
   const { name, text, stats, perk } = RACES[raceId];
   // The first two slots are everyone's, so what the third holds is the race's doing.
-  const skillId = startingSkills(startingStats(raceId)).loadout[2];
+  const skillId = newSheet(raceId).loadout[2];
   return {
     name,
     text,

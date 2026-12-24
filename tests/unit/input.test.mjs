@@ -9,7 +9,7 @@ import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 function makeInput({ bot = false, aimAt, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
-  const { intent } = game.addContestant(createContestant({ id: 'c1', body: {} }));
+  const { intent } = game.addContestant(createContestant({ id: 'c1', body: { applyDerived() {} } }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({

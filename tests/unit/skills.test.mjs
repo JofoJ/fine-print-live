@@ -7,11 +7,11 @@ import { fileURLToPath } from 'node:url';
 
 import { deepFreeze } from '../../src/core/freeze.js';
 import { resolveAttack } from '../../src/game/attacks.js';
-import { cancelCast } from '../../src/game/casting.js';
-import { startingSkills } from '../../src/game/contestants.js';
+import { cancelCast } from '../../src/game/castState.js';
 import { NO_MODS } from '../../src/game/power.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS, skillById } from '../../src/game/skills.js';
+import { learnEarned, newSheet } from '../../src/game/sheet.js';
 import { createStats } from '../../src/game/stats.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
@@ -144,9 +144,10 @@ test('every skill is learned by level or by a stat, or else from a training vide
     [['damp_smite', false], ['localized_weather', true], ['phase_step', true]]);
 });
 
-test('a new contestant knows what level 1 and its stats give', () => {
-  assert.deepEqual(startingSkills(createStats()).known, ['stapler', 'walk_it_off']);
-  assert.deepEqual(startingSkills(createStats({ brawn: 16 })).known,
+test('a sheet learns what level 1 and its own stats give', () => {
+  assert.deepEqual(Object.keys(newSheet().skills), ['stapler', 'walk_it_off']);
+  const strong = learnEarned({ ...newSheet(), stats: createStats({ brawn: 16 }) }).sheet;
+  assert.deepEqual(Object.keys(strong.skills),
     ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'cleave_allegedly']);
 });
 

@@ -131,10 +131,11 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, name, race, look, body, loadout, cooldowns, cast }) => ({
+      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast }) => ({
         id,
         name,
-        race,
+        race: sheet.race,
+        cls: sheet.cls,
         look: look ? { ...look } : null,
         x: body.x,
         z: body.z,
@@ -149,10 +150,14 @@ export class Game {
         stamina: body.stamina,
         maxStamina: body.maxStamina,
         level: body.level,
+        xp: sheet.xp,
+        unspent: sheet.unspent,
         stats: { ...body.stats },
         potions: body.potions,
         dead: body.dead,
-        loadout: [...loadout],
+        loadout: [...sheet.loadout],
+        known: [...derived.known],
+        skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
         cast: cast ? { skillId: cast.skillId, phase: cast.phase } : null,
       })),
@@ -196,8 +201,7 @@ export class Game {
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      // The body's snapshot has the stats: they are the same object.
-      contestants: contestants.map(({ body, stats, ...entry }) => ({ ...entry, body: body.snapshot() })),
+      contestants: contestants.map(({ body, ...entry }) => ({ ...entry, body: body.snapshot() })),
     });
   }
 

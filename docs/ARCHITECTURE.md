@@ -17,7 +17,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/test` | `window.__game`, the handle the browser tests use |
 | `src/main.js` | The floor's shell: creates a sim, feeds it input, draws it, and registers the test actions. It starts as it loads, so nothing loads it before a contestant is picked |
 
-The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look }`, checked before use; a null race is a guest's, and with no contestant at all nothing changes.
+The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look, cls, level, gear }`, checked before use; the last three may be left out, a null race is a guest's, and with no contestant at all nothing changes. A sandbox given no race, class, level or gear knows every live skill; any other contestant knows what it has earned.
 
 `src/game/races.js`, `looks.js` and `validation.js` are used by the screens and the server as well as by the rules, so all of them refuse the same names, races and looks in the same words. The server imports them from `src/game`. The two are deployed separately, so an account can hold a contestant whose race or look this page does not know: Contestants on File lists it with the reason, and it cannot be picked.
 
@@ -33,7 +33,7 @@ The shell hears about changes through `game.events`. It redraws the floor on `fl
 
 1. `onBeforeStep` hooks. The shell reads input here.
 2. The bot, if it has control, writes the local contestant's Intent.
-3. Casting: loadout commands, cooldowns, skill presses, and casts under way, which land here.
+3. Casting: the commands that change a sheet (`commands.js`), cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
 5. Fields: zones, then projectiles.
 6. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
@@ -65,7 +65,7 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 | Damage and healing | `hurt` and `heal` in `combat.js` |
 | Statuses | `statuses.js` has the damage types, the eleven statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events. `pace.js` has Hastened and Slowed, which are not statuses |
 | Combos | `combos.js` is the table of eight. `combat.hurt` finds the combo and does what it does |
-| Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain, a leap or a circle with a range, else as far ahead as the shape goes. A record with `strikes` lands its damage effects one at a time, at those seconds after the cast turns active; the other effects go with the last. A leap ends where the contestant can stand, and is over that way for all of the active time |
+| Casting | `casting.js` runs a cast through wind-up, active and recovery, and `castState.js` ends one from outside. The cast and the cooldowns are on the contestant, the loadout on its sheet. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain, a leap or a circle with a range, else as far ahead as the shape goes. A record with `strikes` lands its damage effects one at a time, at those seconds after the cast turns active; the other effects go with the last. A leap ends where the contestant can stand, and is over that way for all of the active time |
 | Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
 
 **`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, Shielded and Flagged, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
@@ -104,19 +104,25 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 | A guard stops melee only, and a hit wakes a monster | `monsterHits.test.mjs` | |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the effect comes from. No such record uses it |
 
-## Stats and bars
+## The sheet, stats and bars
 
-`src/game/stats.js` turns the five stats and the level into the maximums of Health, MP and Stamina and the price of a dodge. The body holds `stats`, `level` and the bars; `contestant.stats` is the same object as `body.stats`. After changing either, call `body.refreshBars()`. `body.tuning` is how the body moves, which is not a stat.
+A contestant is its character sheet: `contestant.sheet` is plain data (race, class, level, XP, its own stats, skills and their uses, the loadout, gear), and `sheet.js` has the pure functions that change it. `contestant.derived` is what `derive.js` makes of it: stats, maximums, perks, the attack and skill levels. No rule reads race, class or gear any other way.
 
-A race, from `races.js`, changes the starting stats and has a perk. The perk can add to the body's `resist`, `weak` and `immune`, and take something off the price of a dodge (`body.dodgeDiscount`, taken off after the price's floor of 4). A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it.
+**A sheet changes through `changeSheet` in `contestants.js` alone.** It derives again, hands the result to the body with `body.applyDerived`, and ends a cast whose skill is gone. The body holds the bars and a copy of what derive gave it. A bar moves as far as its maximum does, so putting gear on and off heals nothing, and a living body keeps 1 Health at least. `body.refreshBars()` only fills the bars or holds them to their maximums. `body.tuning` is how the body moves, which is not a stat. `stats.js` has the formulas for the maximums and the price of a dodge.
 
-A new contestant knows the skills of level 1 and every skill whose record names a stat it already meets, while a slot is left: `startingSkills` in `contestants.js`. Nothing teaches a skill after that yet. `xpMult` and `priceMult` are on the perk, and no rule reads them until there is XP and a shop.
+| What changes a sheet | Where | Events |
+|---|---|---|
+| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. The last two only where `mayPrepare` allows, which for now is a sandbox. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
+| XP | `awardXp` in `contestants.js`, raised by `xpMult`. A level fills the three bars. Nothing in the game awards any yet | `levelUp`, `skillLearned` |
+| A use of a skill | `sim.js`, on `effectsLanded` in a live room. The basic attack's are not counted | `skillLevelUp` |
+
+`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones and which perks are still pending are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. No rule reads `priceMult` until there is a shop.
 
 ## State and its hash
 
 Each system has a `snapshot()` that returns its state as plain data. `snapshotSim(sim)` in `src/game/stateHash.js` joins them and adds what no system owns: time on the stairs, the rooms still to clear, the cells each chest frees, the colliders and the navigation grid. `hashSim(sim)` reduces that to 8 hex characters.
 
-A contestant's `name`, `race` and `look` are plain data on its entry in `game.contestants`, so they are in the snapshot and the hash.
+A contestant's `name`, `look`, `sheet` and `derived` are plain data on its entry in `game.contestants`, so they are in the snapshot and the hash.
 
 A snapshot takes every field of its object except the ones it names, so a new field is included without further work. Two kinds need handling in `snapshot()`: name a reference to another system so it is left out, and turn a Map or Set into an array. `determinism.test.mjs` fails on a function, a Map or a Set, but a stray reference can be copied without a failure.
 

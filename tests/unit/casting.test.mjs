@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { derive } from '../../src/game/derive.js';
 import { applyEffects } from '../../src/game/effects.js';
 import { inLiveRoom } from '../../src/game/casting.js';
 import { createSim } from '../../src/game/sim.js';
@@ -469,15 +470,16 @@ test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
   const { sim, me, seen, cast, command } = setup();
   const swapped = ['vote_of_confidence', null, 'make_a_scene', null];
   command({ type: 'setLoadout', slots: swapped });
-  assert.deepEqual(me.loadout, swapped);
+  assert.deepEqual(me.sheet.loadout, swapped);
   assert.deepEqual(seen.pop(), { event: 'loadoutChanged', id: 'c1', loadout: swapped });
 
   const refused = (slots) => {
     command({ type: 'setLoadout', slots });
     assert.deepEqual(seen.pop(), { event: 'commandRejected', id: 'c1', type: 'setLoadout' });
-    assert.deepEqual(me.loadout, swapped);
+    assert.deepEqual(me.sheet.loadout, swapped);
   };
-  me.known = ['make_a_scene', 'vote_of_confidence'];
+  me.sheet = { ...me.sheet, skills: { make_a_scene: 0, vote_of_confidence: 0 } };
+  me.derived = derive(me.sheet);
   refused(['stapler', null, null, null]);
   refused(['make_a_scene', 'make_a_scene', null, null]);
   refused(['make_a_scene', null, null]);
@@ -488,11 +490,12 @@ test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
   stepFor(sim, 1);
 
   sim.game.sandbox = true;
-  me.known = [];
+  me.sheet = { ...me.sheet, skills: {} };
+  me.derived = derive(me.sheet);
   command({ type: 'setLoadout', slots: ['make_a_scene', null, null, null] });
-  assert.deepEqual(me.loadout, ['make_a_scene', null, null, null]);
+  assert.deepEqual(me.sheet.loadout, ['make_a_scene', null, null, null]);
   command({ type: 'setLoadout', slots: ['no-such-skill', null, null, null] });
-  assert.deepEqual(me.loadout, ['make_a_scene', null, null, null]);
+  assert.deepEqual(me.sheet.loadout, ['make_a_scene', null, null, null]);
 });
 
 test('the state of the game tells of the loadout, the cooldowns and the cast', () => {

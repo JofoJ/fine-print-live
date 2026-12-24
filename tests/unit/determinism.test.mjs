@@ -75,7 +75,7 @@ function driveSkills(sim, tick) {
   if (beat === 0 && change > 0) intent.command = { type: 'setLoadout', slots: LOADOUTS[change - 1] };
   if (beat >= LOADOUT_TICKS - 60) return;
   if (beat % 60 === 1) {
-    if (sim.game.local().loadout[second % 4] === 'cpr_probably') downAnAlly(sim);
+    if (sim.game.local().sheet.loadout[second % 4] === 'cpr_probably') downAnAlly(sim);
     intent.skillPressed[second % 4] = true;
   }
   if (beat % 60 === 32) intent[second % 4 === 3 ? 'dodgePressed' : 'attackPressed'] = true;

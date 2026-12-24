@@ -1,6 +1,6 @@
-// Casting: what a contestant's skill presses and loadout command do. A cast is
-// plain data on the contestant and runs through three phases, landing on the
-// first step of the active one; a record with `strikes` lands at each of those
+// Casting: what a contestant's skill presses do. A cast is plain data on the
+// contestant and runs through three phases, landing on the first step of the
+// active one; a record with `strikes` lands at each of those
 // times after it. A dash makes the active phase last as long as it moves, and
 // lands where it ends. A leap moves the body over the whole active phase and
 // lands as that ends. While a cast lasts, `body.hold` and `body.castPose` tell
@@ -8,62 +8,13 @@
 
 import { roomAtWorld } from '../world/dungeon.js';
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
-import { lastFit } from './shapes.js';
+import { cancelCast, inTheAir, letGo } from './castState.js';
+import { applyCommand } from './commands.js';
 import { skillById } from './skills.js';
 
-const LOADOUT_SLOTS = 4;
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
 // Nine steps of 1/60 do not add up to exactly 0.15.
 const EPSILON = 1e-6;
-
-function letGo(contestant) {
-  contestant.cast = null;
-  contestant.body.hold = null;
-  contestant.body.castPose = null;
-}
-
-/** Where a leap has got to, on its line. */
-function inTheAir({ fromX, fromZ, x, z, share }) {
-  return { x: fromX + (x - fromX) * share, z: fromZ + (z - fromZ) * share };
-}
-
-/** Drop a cast in progress. Its cost and its cooldown stay. A leap comes down at the last spot on its line that fits. */
-export function cancelCast(contestant) {
-  if (!contestant.cast) return;
-  const { skillId, phase, leap } = contestant.cast;
-  if (leap) {
-    const { body } = contestant;
-    const spot = lastFit(body.collision, { x: leap.fromX, z: leap.fromZ }, inTheAir(leap), body.radius);
-    body.moveTo(spot.x, spot.z);
-  }
-  letGo(contestant);
-  contestant.body.events?.emit('skillCancelled', { id: contestant.id, skillId, phase });
-}
-
-/** Forget every cast and cooldown, for a new start. */
-export function clearCasting(contestant) {
-  letGo(contestant);
-  contestant.cooldowns = {};
-}
-
-function mayEquip(game, contestant, slots) {
-  if (contestant.cast || !Array.isArray(slots) || slots.length !== LOADOUT_SLOTS) return false;
-  const ids = [...slots].filter((id) => id !== null);
-  if (new Set(ids).size !== ids.length) return false;
-  return ids.every((id) => contestant.known.includes(id) || (game.sandbox && skillById(id) !== null));
-}
-
-function applyCommand({ game, events }, contestant) {
-  const { id, intent } = contestant;
-  if (intent.command?.type !== 'setLoadout') return;
-  const { type, slots } = intent.command;
-  if (!mayEquip(game, contestant, slots)) {
-    events.emit('commandRejected', { id, type });
-    return;
-  }
-  contestant.loadout = [...slots];
-  events.emit('loadoutChanged', { id, loadout: [...slots] });
-}
 
 function countDown(cooldowns, dt) {
   for (const id of Object.keys(cooldowns)) {
@@ -182,7 +133,7 @@ function refusal(ctx, contestant, record, dt) {
 
 function tryCast(ctx, contestant, slot, dt) {
   const { id, body, intent } = contestant;
-  const skillId = contestant.loadout[slot];
+  const skillId = contestant.sheet.loadout[slot];
   const record = skillById(skillId);
   const reason = refusal(ctx, contestant, record, dt);
   if (reason) {

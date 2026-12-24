@@ -40,6 +40,7 @@ function makeFixture({ blocked = true } = {}) {
     action: 'idle',
     potions: 0,
     swings: BARE_SWINGS,
+    applyDerived() {}, // a stand-in that no sheet changes
   };
   const { intent } = game.addContestant(createContestant({ id: 'c1', body }));
   game.localId = 'c1';

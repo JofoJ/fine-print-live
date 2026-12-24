@@ -3,11 +3,12 @@ import assert from 'node:assert/strict';
 
 import { CombatSystem } from '../../src/game/combat.js';
 import { ContestantBody, POTION } from '../../src/game/contestantBody.js';
-import { createContestant, startingSkills } from '../../src/game/contestants.js';
+import { createContestant } from '../../src/game/contestants.js';
 import { BOSS_CONFIGS, EnemySystem } from '../../src/game/enemies.js';
 import { Game } from '../../src/game/game.js';
 import { InteractableSystem } from '../../src/game/interactables.js';
 import { PickupSystem } from '../../src/game/pickups.js';
+import { learnEarned, newSheet } from '../../src/game/sheet.js';
 import { createStats } from '../../src/game/stats.js';
 import { pickTarget } from '../../src/game/targeting.js';
 import { TrapSystem } from '../../src/game/traps.js';
@@ -110,20 +111,27 @@ test('state lists every contestant as plain data', () => {
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
     loadout: ['stapler', 'walk_it_off', null, null], cooldowns: {}, cast: null,
-    name: null, race: null, look: null,
+    name: null, race: null, look: null, cls: null, xp: 0, unspent: 0, known: ['stapler', 'walk_it_off'],
+    skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },
   });
   assert.equal('hero' in state, false);
 });
 
-test('a stat of 16 teaches both of its skills', () => {
-  assert.deepEqual(startingSkills(createStats({ brawn: 16 })), {
+/** What a level 1 sheet with these stats of its own learns, beside what every new one knows. */
+function learnedAt(stats) {
+  const { sheet } = learnEarned({ ...newSheet(), stats: createStats(stats) });
+  return { known: Object.keys(sheet.skills), loadout: sheet.loadout };
+}
+
+test('a stat of 16 teaches each of its skills up to there', () => {
+  assert.deepEqual(learnedAt({ brawn: 16 }), {
     known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'cleave_allegedly'],
     loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
   });
 });
 
 test('a skill learned with every slot taken is only known', () => {
-  assert.deepEqual(startingSkills(createStats({ brawn: 12, grit: 8, reflex: 8 })), {
+  assert.deepEqual(learnedAt({ brawn: 12, grit: 8, reflex: 8 }), {
     known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'shield_bash', 'cheap_shot'],
     loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
   });

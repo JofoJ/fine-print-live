@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 
+import { SKILLS, hasId } from '../../src/game/content/index.js';
+import { derive } from '../../src/game/derive.js';
 import { createSim } from '../../src/game/sim.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
@@ -27,8 +29,10 @@ export function press(sim, field, index) {
 /** Give the local contestant these four slots, and know what is in them. */
 export function withLoadout(sim, slots) {
   const me = local(sim);
-  me.known = slots.filter(Boolean);
-  me.loadout = [...slots];
+  // Only the content's ids go on the sheet: a test's own skill is slotted and no more.
+  const skills = Object.fromEntries(slots.filter((id) => hasId(SKILLS, id)).map((id) => [id, 0]));
+  me.sheet = { ...me.sheet, skills, loadout: [...slots] };
+  me.derived = derive(me.sheet);
 }
 
 /** An open room, 24 m across, with the contestant at the origin, facing +z. */

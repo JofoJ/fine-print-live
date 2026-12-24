@@ -2,6 +2,7 @@
 // and the rules that change it. Pure: a function that changes a sheet returns a
 // new one and leaves the one it was given alone.
 
+import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
 import { ATTACK_ID, GEAR_SLOTS, derive, ownStats } from './derive.js';
 import { STAT_NAMES, createStats } from './stats.js';
@@ -37,7 +38,7 @@ function blankSheet(raceId) {
     stats: createStats(),
     unspent: 0,
     skills: {},
-    loadout: [null, null, null, null],
+    loadout: Array(SKILL_SLOTS).fill(null),
     items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 },
     locker: {},
     belt: { restorative: 'stale_bagel', gadget: null },
@@ -100,7 +101,8 @@ export function addUse(sheet, skillId) {
 /** The caller applies `xpMult` to the amount. */
 export function grantXp(sheet, amount) {
   const gained = Math.floor(amount);
-  if (!(gained > 0 && Number.isFinite(gained))) return { sheet, levelsGained: 0, learned: [] };
+  // Beyond the safe whole numbers the XP to a level would not come off, and the loop would not end.
+  if (!(gained > 0 && gained <= Number.MAX_SAFE_INTEGER)) return { sheet, levelsGained: 0, learned: [] };
   let { level } = sheet;
   let xp = sheet.xp + gained;
   while (xp >= xpToNext(level)) {

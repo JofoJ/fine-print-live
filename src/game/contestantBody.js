@@ -1,10 +1,11 @@
 import { normalizeMove } from '../core/intent.js';
 import { resolveAttack } from './attacks.js';
+import { NO_MODS } from './power.js';
 import {
   STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
 } from './stats.js';
 import { hasStatus } from './statuses.js';
-import { BARE_SWINGS } from './swings.js';
+import { BARE_SWINGS, swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -59,13 +60,7 @@ export class ContestantBody {
     x = 0,
     z = 0,
     facing = 0.22,
-    stats = createStats(),
-    level = 1,
     tuning = CONTESTANT_MOVE,
-    weak = [],
-    resist = [],
-    immune = [],
-    dodgeDiscount = 0,
   }) {
     this.id = id;
     this.collision = collision;
@@ -90,17 +85,22 @@ export class ContestantBody {
     this.lastContacts = 0;
     this.lastDt = 0;
 
-    this.stats = { ...stats };
-    this.level = level;
+    // As a level 1 sheet with nothing on would have it, until `applyDerived`.
+    this.stats = createStats();
+    this.level = 1;
+    this.maxHp = maxHealth(this.stats, this.level);
+    this.maxMp = maxMp(this.stats, this.level);
+    this.maxStamina = maxStamina(this.stats, this.level);
     this.staminaIdle = 0; // seconds since Stamina was last spent
     this.refreshBars({ fill: true });
     this.dead = false;
     this.statuses = {};
     this.regen = null;
-    this.weak = [...weak];
-    this.resist = [...resist];
-    this.immune = [...immune];
-    this.dodgeDiscount = dodgeDiscount;
+    this.weak = [];
+    this.resist = [];
+    this.immune = [];
+    this.dodgeDiscount = 0;
+    this.mods = NO_MODS;
     /** The three swings of what is in hand. `attack.record` is the one being swung, which may no longer be here. */
     this.swings = BARE_SWINGS;
     this.attack = null;
@@ -167,11 +167,35 @@ export class ContestantBody {
       || this.flinchTime > 0 || hasStatus(this, 'stunned');
   }
 
-  /** Work out the three maximums again, after a change of stats or level. */
+  /**
+   * What the contestant's sheet gives the body, and the only way these change. A
+   * bar moves as far as its maximum does, so gear put on and taken off heals
+   * nothing; `fill` fills all three. A swing under way keeps its own record.
+   */
+  applyDerived(derived, level, { fill = false } = {}) {
+    const moved = [['hp', 'maxHp'], ['mp', 'maxMp'], ['stamina', 'maxStamina']].map(([bar, max]) => {
+      const value = this[bar] + derived[max] - this[max];
+      this[max] = derived[max];
+      return [bar, Math.max(0, value)];
+    });
+    Object.assign(this, Object.fromEntries(moved));
+    this.refreshBars({ fill });
+    // A change of maximum neither kills nor raises the dead.
+    if (this.dead) this.hp = 0;
+    else this.hp = Math.max(1, this.hp);
+
+    this.level = level;
+    this.stats = { ...derived.stats };
+    this.weak = [...derived.weak];
+    this.resist = [...derived.resist];
+    this.immune = [...derived.immune];
+    this.dodgeDiscount = derived.dodgeDiscount;
+    this.mods = derived.mods;
+    this.swings = swingsFor(derived.attack);
+  }
+
+  /** Fill the three bars, or only hold them to their maximums. */
   refreshBars({ fill = false } = {}) {
-    this.maxHp = maxHealth(this.stats, this.level);
-    this.maxMp = maxMp(this.stats, this.level);
-    this.maxStamina = maxStamina(this.stats, this.level);
     this.hp = fill ? this.maxHp : Math.min(this.hp, this.maxHp);
     this.mp = fill ? this.maxMp : Math.min(this.mp, this.maxMp);
     this.stamina = fill ? this.maxStamina : Math.min(this.stamina, this.maxStamina);

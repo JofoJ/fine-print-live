@@ -4,6 +4,8 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../../src/core/events.js';
 import { resolveAttack } from '../../src/game/attacks.js';
 import { CombatSystem } from '../../src/game/combat.js';
+import { derive } from '../../src/game/derive.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { STATUS_IDS } from '../../src/game/statuses.js';
 import {
   DODGE,
@@ -345,7 +347,8 @@ test('the label over a target shows each of the eleven statuses in its color', (
 
 test('a contestant keeps its own copy of the lists, and pays for a dodge less the discount', () => {
   const lists = { weak: ['fire'], resist: ['blunt'], immune: ['bleeding'] };
-  const body = new ContestantBody({ id: 'c1', collision: makeWorld(), ...lists, dodgeDiscount: 2 });
+  const body = new ContestantBody({ id: 'c1', collision: makeWorld() });
+  body.applyDerived({ ...derive(newSheet()), ...lists, dodgeDiscount: 2 }, 1);
   for (const [name, list] of Object.entries(lists)) {
     assert.deepEqual(body[name], list);
     assert.notEqual(body[name], list);

@@ -3,7 +3,7 @@
 // The rules live in `game/sim.js`.
 
 import * as THREE from 'three';
-import { clearIntent, copyIntent, createIntent } from './core/intent.js';
+import { SKILL_SLOTS, clearIntent, copyIntent, createIntent } from './core/intent.js';
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
@@ -48,7 +48,7 @@ function loadoutCommand() {
   const text = params.get('loadout');
   if (text === null) return null;
   const slots = text.split(',').map((id) => id.trim() || null);
-  while (slots.length < 4) slots.push(null);
+  while (slots.length < SKILL_SLOTS) slots.push(null);
   return { type: 'setLoadout', slots };
 }
 
@@ -75,7 +75,7 @@ const lighting = new LightingRig({
   materials,
   textures: textureLibrary.textures,
 });
-const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().race });
+const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().sheet.race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 

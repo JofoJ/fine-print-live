@@ -2,7 +2,7 @@
 // on one target, and `castLanded` runs what is the caster's once a cast has
 // landed. `ctx` is the sim's { game, combat, events, collision, fields }.
 
-import { cancelCast } from './casting.js';
+import { cancelCast } from './castState.js';
 import { contestantOf } from './contestants.js';
 import { interruptWindup } from './enemies.js';
 import { hasten, slow } from './pace.js';
