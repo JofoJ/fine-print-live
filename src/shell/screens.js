@@ -7,6 +7,7 @@
 
 import { MAX_CONTESTANTS } from '../game/validation.js';
 import { createAccountFile } from './accountFile.js';
+import { linkToWorld } from './copyLink.js';
 import { el } from './dom.js';
 import { createHistoryStep } from './historyStep.js';
 import { createModelPreview } from './modelPreview.js';
@@ -20,13 +21,6 @@ import { worldsScreen } from './worldsScreen.js';
 
 /** How large the model stands on New Contestant, in CSS pixels. */
 const MODEL = Object.freeze({ width: 300, height: 410 });
-
-/** The address that asks somebody into a world. */
-function linkTo(code) {
-  const link = new URL(window.location.pathname, window.location.href);
-  link.search = `?world=${code}`;
-  return link.href;
-}
 
 /**
  * Settles once, on going into a world or for a walk-on: { seed, contestant: { name, race, look }, known, world }.
@@ -252,7 +246,7 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
           ...shown,
           username: worldFile.username,
           worlds: worldFile.worlds,
-          linkTo,
+          linkTo: linkToWorld,
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,

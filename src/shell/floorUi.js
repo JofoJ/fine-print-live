@@ -29,6 +29,7 @@ import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
 import { SHOW_EVENTS, showLine } from './showLines.js';
+import { createWorldUi } from './worldUi.js';
 
 /** The kinds of station that open a panel, which has the same name. */
 const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
@@ -37,8 +38,9 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
  * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
  * makes one of the panels' sounds. `arrived` is whether the page starts as if from the stairs.
+ * `visit` is the visit to a saved world, { keeper, code }, or null.
  */
-export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false }) {
+export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -46,6 +48,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   document.body.append(root);
   // The HUD's own words go over Clause's.
   new ResizeObserver(() => { hud.lift = lower.offsetHeight; }).observe(lower);
+  const world = visit && createWorldUi({ parent: root, lower, sim, ...visit });
   const speech = document.getElementById('speech');
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
@@ -54,11 +57,19 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again, toReel,
+    parent: root, game, again, toReel, toWorlds: world?.leave,
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
   });
-  const pause = createPauseCard({ parent: root, sound, two });
+  // The rules let the key pass on the last card of a saved world, so what it does there is done here.
+  if (world) {
+    sim.onBeforeStep(() => {
+      if (game.gameState === 'results' && game.nextFloor === null && game.local().intent.interactPressed) world.leave();
+    });
+  }
+  const pause = createPauseCard({
+    parent: root, sound, two, world: world && { code: world.code, link: world.link, onLeave: world.leave },
+  });
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
   const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
@@ -167,8 +178,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   return {
     panels,
     clause,
-    /** Whether the clock stands still. It never does for two: the other one is still fighting. */
-    get paused() { return pause.paused && !two; },
+    world,
+    /** Whether the clock stands still. The pause card never stops it for two: the other one is still fighting. */
+    get paused() { return (pause.paused && !two) || Boolean(world?.stopped); },
     /** Whether a panel hides the whole floor. */
     get covers() { return Boolean(panels.modal); },
     sync() {

@@ -48,9 +48,10 @@ async function choose() {
     });
     return { seed, two };
   }
-  return runScreens({
+  const api = createApi({ fetch: window.fetch.bind(window), storage: pageStorage() });
+  const chosen = await runScreens({
     root,
-    api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),
+    api,
     initialSeed: params.get('seed') ?? '',
     storage: pageStorage(),
     startNew: params.get('sign') === 'new',
@@ -58,6 +59,7 @@ async function choose() {
     onReel: () => goTo('?reel=1'),
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
   });
+  return { ...chosen, api };
 }
 
 async function start() {
@@ -65,7 +67,7 @@ async function start() {
     Object.assign(boot, await choose());
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
     else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
-    else if (!guest) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
+    else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     if (!reel && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
     root.hidden = true;
     // `main.js` starts the floor as it loads, so it is not loaded before now.

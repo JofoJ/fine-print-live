@@ -49,6 +49,7 @@ import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
 import { pageStorage } from './shell/storage.js';
+import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -78,6 +79,16 @@ function whichFloor() {
   return { floor: Object.hasOwn(FLOORS, asked) ? Number(asked) : 1 };
 }
 
+/** What the sim is to build. A saved world has a seed and a floor of its own, whatever the address asks for. */
+function whichGame() {
+  if (boot.world) return { save: boot.world.world, contestants: boot.world.members, local: boot.world.local };
+  return {
+    seed: initialSeed(),
+    ...whichFloor(),
+    ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
+  };
+}
+
 /** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
 function loadoutCommand() {
   const text = params.get('loadout');
@@ -95,11 +106,9 @@ function clamp(value, min, max) {
 // the other, and no part of the rules.
 let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
-  seed: initialSeed(),
-  ...whichFloor(),
+  ...whichGame(),
   fixture: fixtureMode,
   ai: aiEnabled,
-  ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
   monsters: boot.monsters,
   foes: boot.foes,
 });
@@ -242,8 +251,8 @@ const duo = boot.two && createDuo({
     if (duoBotOn) duoBot(dt);
   },
 });
-if (duo) installTestAtTick(sim);
-else sim.onBeforeStep(readControls);
+if (!duo) sim.onBeforeStep(readControls);
+if (duo || boot.world) installTestAtTick(sim);
 /** What E would act on now for the local contestant, or null. */
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
 /** The names over the machines of the safe room the local contestant is in. */
@@ -291,8 +300,12 @@ const cameraShake = new CameraShake({
 });
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
+const keeper = boot.world && createWorldKeeper({
+  api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
+});
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, arrived: Boolean(boot.start), sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start), sound: soundSettings, play: (sound) => audio.ui(sound),
+  teach: !boot.known && !(boot.world?.world.saves > 0), visit: keeper && { keeper, code: boot.world.code },
 });
 const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');

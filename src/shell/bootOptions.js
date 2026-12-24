@@ -6,14 +6,16 @@
  * `foes` the kinds of live monster.
  * `start` is where on the show to begin, { floor, startAt }, from the Highlight Reel, or null.
  * `known` is a contestant this browser has played before, who needs no telling which key walks.
- * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen.
+ * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen, and
+ * in a saved world, which has a way of its own.
  * `toReel` goes to the Highlight Reel, from the last card; null where that is already the way on, or nobody's to choose.
  * `world` is the visit to a saved world, { code, key, world, members: [{ number, name, race, look, sheet }], local }, or null.
  * Its key lets a page save there, so it goes in no address, log or storage.
+ * `api` is the page's client for the server, with the sign-in that world was entered with, or null.
  * `two` is a game with a friend: { contestants, seat, table }, or null.
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
-  seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null, toReel: null, world: null, two: null,
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null, toReel: null, world: null, api: null, two: null,
   friends: /^https?:/.test(globalThis.location?.protocol),
 };

@@ -1,6 +1,7 @@
 // Worlds Under Contract: the saved worlds of whoever is signed in, and the ways into one.
 
 import { FLOORS } from '../world/floors/index.js';
+import { copyLink } from './copyLink.js';
 import { accountHeader, button, el, whileBusy } from './dom.js';
 
 const CODE_LENGTH = 6;
@@ -65,12 +66,7 @@ export function worldsScreen({
     const address = el('input', { name: 'link', value: linkTo(code), readOnly: true, 'aria-label': `Link: ${which}` });
     address.addEventListener('focus', () => address.select());
     copy.addEventListener('click', async () => {
-      let said = 'Copied';
-      try {
-        await navigator.clipboard.writeText(address.value);
-      } catch {
-        said = 'Press copy'; // No clipboard on a plain address: one key does the rest.
-      }
+      const said = await copyLink(address.value);
       shut();
       label(copy, said);
       open = { parts: [copy, address], shut() { label(copy, 'Copy link'); address.remove(); } };

@@ -82,6 +82,69 @@ function store({ db }, code, changes) {
   db.prepare('UPDATE worlds SET save = ? WHERE code = ?').run(JSON.stringify({ ...JSON.parse(save), ...changes }), code);
 }
 
+// ---- On the floor ---------------------------------------------------------------
+
+const act = (page, name, args) => page.evaluate(([what, given]) => window.__game.act(what, given), [name, args]);
+const stateOf = (page) => page.evaluate(() => window.__game.state());
+const sheetOf = async (page) => {
+  const { level, xp, gold, items, belt, gear, equipped, stats } = (await stateOf(page)).contestants[0];
+  return { level, xp, gold, items, belt, gear, equipped, stats };
+};
+const roomsAre = async (page, wanted) => (await stateOf(page)).rooms.filter(({ state }) => state === wanted).map(({ id }) => id);
+const clearedRooms = (page) => roomsAre(page, 'cleared');
+const stateOfRoom = async (page, roomId) => (await stateOf(page)).rooms.find(({ id }) => id === roomId).state;
+const tickOf = async (page) => (await stateOf(page)).tick;
+const filing = (page) => ui(page, 'filing');
+const savesOnFile = ({ db }, code) => JSON.parse(db.prepare('SELECT save FROM worlds WHERE code = ?').get(code).save);
+
+// The list stays in the page while a game is on, hidden: whoever is back on it can see it.
+
+/** From the list onto the floor. */
+async function goIn(page, code) {
+  await page.locator(`[data-code="${code}"] [data-ui=go-in]`).click();
+  await floorStarted(page);
+}
+
+/** An account with one world, and in it. Gives its code. */
+async function inWorld(page, name = 'Mags') {
+  const [code] = await withWorlds(page, 'mags', name, ['7']);
+  await goIn(page, code);
+  return code;
+}
+
+/** Make a change some ticks from now, as `testAtTick` has it. */
+const soon = (page, change) => page.evaluate((given) => {
+  const { act: run, state } = window.__game;
+  const done = run('testAtTick', { tick: state().tick + 5, ...given });
+  if (!done.ok) throw new Error(done.error);
+}, change);
+
+/** Into the middle of a room, which starts its fight. */
+async function startFight(page, roomId) {
+  await act(page, 'testOpenAllDoors');
+  const { cx: x, cz: z } = await page.evaluate((id) => window.__game.telemetry().world.dungeon.rooms[id], roomId);
+  await soon(page, { places: { c1: { x, z } } });
+  await expect.poll(() => stateOfRoom(page, roomId)).toBe('live');
+}
+
+async function clearRoom(page, roomId) {
+  await startFight(page, roomId);
+  await soon(page, { finish: true });
+  await expect.poll(() => stateOfRoom(page, roomId)).toBe('cleared');
+}
+
+/** Onto the stairs, with nobody left alive on the floor. */
+async function takeTheStairs(page) {
+  const { stairs, exit } = await page.evaluate(() => {
+    const { interactables, world } = window.__game.telemetry();
+    return { stairs: interactables.stairs, exit: world.dungeon.exitRoomId };
+  });
+  await soon(page, { cleared: [exit], places: { c1: { x: stairs.x + 3, z: stairs.z } } });
+  await expect.poll(() => stateOfRoom(page, exit)).toBe('cleared');
+  await soon(page, { places: { c1: { x: stairs.x, z: stairs.z } } });
+  await expect.poll(async () => (await stateOf(page)).gameState).toBe('results');
+}
+
 const signOutElsewhere = ({ db }) => db.exec('DELETE FROM sessions');
 
 test('a new account sees its worlds, makes one, and finds it on the list again', async ({ server, open }) => {
@@ -438,6 +501,229 @@ test('with no clipboard the link is there to copy by hand', async ({ server, ope
   await expect(ui(page, 'copy-world')).toHaveAccessibleName(new RegExp(`Press copy.*${code}`));
   await expect(page.locator('input[name=link]')).toHaveValue(`${server.origin}/?world=${code}`);
   expect(await page.evaluate(() => window.getSelection().toString() || document.activeElement.value)).toContain(code);
+  assertClean(page.diag);
+});
+
+test('clear a room, close the page, come back: it is cleared, with the gold and the gear', async ({ server, open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  await expect(filing(page)).toHaveText(''); // Nothing has been filed yet.
+  await clearRoom(page, 1);
+  await expect(filing(page)).toHaveText('Filed');
+  await expect(filing(page)).toHaveText('');
+  await act(page, 'testShow', { sheet: { gold: 41, gear: { brass_knuckles: 1 } } });
+  await page.keyboard.press('Escape'); // So that nothing more is picked up.
+  await expect(ui(page, 'pause')).toBeVisible();
+  const before = await sheetOf(page);
+  expect(before.gold).toBeGreaterThanOrEqual(41);
+
+  const again = await page.context().newPage();
+  again.diag = attachDiagnostics(again);
+  again.diag.allowedOrigins.push(server.origin);
+  await page.close();
+  await again.goto(`${server.origin}/?floor=3&seed=other`);
+  await expect(ui(again, 'world')).toContainText('1 room cleared');
+  await goIn(again, code);
+  expect(await clearedRooms(again)).toContain(1);
+  expect(await sheetOf(again)).toEqual(before);
+  // The world has a floor and a seed of its own, and whoever has been here knows the keys.
+  expect(await stateOf(again)).toMatchObject({ floorNumber: 1, runSeed: normalizeSeed('7') });
+  await expect(ui(again, 'prompt')).toHaveCount(0);
+  assertClean(page.diag);
+  assertClean(again.diag);
+});
+
+test('quit in a fight and that room is shut again', async ({ server, open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  await clearRoom(page, 1);
+  await expect(filing(page)).toHaveText('Filed');
+  await startFight(page, 2);
+  await page.goto(`${server.origin}/`);
+  await goIn(page, code);
+  expect(await stateOfRoom(page, 2)).toBe('unseen');
+  expect(await clearedRooms(page)).toContain(1);
+  assertClean(page.diag);
+});
+
+test('a second tab takes the world, and the first says so', async ({ server, open }) => {
+  const first = await open();
+  const code = await inWorld(first);
+  await first.keyboard.press('Escape');
+  await expect(ui(first, 'pause')).toBeVisible();
+  await first.keyboard.press('Escape');
+
+  const second = await first.context().newPage();
+  second.diag = attachDiagnostics(second);
+  second.diag.allowedOrigins.push(server.origin);
+  await second.goto(`${server.origin}/`);
+  await goIn(second, code);
+  await first.bringToFront();
+  await act(first, 'testSetGold', { gold: 9 });
+  const card = ui(first, 'world-lost');
+  await expect(card).toBeVisible();
+  await expect(card).toContainText('This world was opened somewhere else. Nothing more is saved here.');
+  await expect(ui(first, 'world-lost-back')).toBeFocused();
+  await expect(filing(first)).toHaveText('');
+
+  // The floor stands still, and no key gets past the card.
+  const tick = await tickOf(first);
+  for (const key of ['KeyD', 'KeyE', 'Tab', 'Escape', 'Escape', 'KeyM', 'KeyN', 'Space']) await first.keyboard.press(key);
+  await first.mouse.click(300, 300);
+  await first.waitForTimeout(300);
+  expect(await tickOf(first)).toBe(tick);
+  await expect(card).toBeVisible();
+  await expect(ui(first, 'pause')).toBeHidden();
+  await expect(ui(first, 'panel')).toHaveCount(0);
+
+  await ui(first, 'world-lost-back').press('Enter');
+  await expect(ui(first, 'world')).toBeVisible();
+  expect(first.diag.requests.filter((url) => url.endsWith('/end'))).toEqual([]);
+  assertCleanBut(first.diag, 409);
+  assertClean(second.diag);
+});
+
+test('the lost card covers the pause card', async ({ open }) => {
+  const page = await open();
+  await page.route('**/api/worlds/save', async (route) => {
+    await page.keyboard.press('Escape');
+    await route.fulfill({ status: 409, json: { error: 'replaced', message: 'This world was opened somewhere else.' } });
+  });
+  await inWorld(page);
+  await expect(ui(page, 'world-lost')).toBeVisible();
+  await expect(ui(page, 'pause')).toBeVisible();
+  await expect(ui(page, 'world-lost-back')).toBeFocused();
+  await ui(page, 'world-lost-back').click();
+  await expect(ui(page, 'world')).toBeVisible();
+});
+
+test('with the server gone the game goes on and says so, and files when it is back', async ({ server, open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  await page.route('**/api/worlds/save', (route) => route.abort());
+  await act(page, 'testSetGold', { gold: 33 });
+  await expect(filing(page)).toHaveText('Not filed. Trying again.');
+  const before = await tickOf(page);
+  await page.waitForTimeout(500);
+  await expect(filing(page)).toHaveText('Not filed. Trying again.'); // For as long as it is so.
+  expect(await tickOf(page)).toBeGreaterThan(before);
+  await page.unroute('**/api/worlds/save');
+  await expect(filing(page)).toHaveText('Filed');
+  await expect(filing(page)).toHaveText('');
+  expect(savesOnFile(server, code).saves).toBeGreaterThan(0);
+  expect(page.diag.pageErrors).toEqual([]);
+});
+
+test('a screen reader hears of the first filing and of a change, not of each one', async ({ open }) => {
+  const page = await open();
+  await inWorld(page);
+  await expect(filing(page)).toHaveRole('status');
+  await expect(filing(page)).toHaveText('Filed');
+  await expect(filing(page)).toHaveAttribute('aria-live', 'polite');
+  await expect(filing(page)).toHaveText('');
+  await act(page, 'testSetGold', { gold: 5 });
+  await expect(filing(page)).toHaveText('Filed');
+  await expect(filing(page)).toHaveAttribute('aria-live', 'off');
+});
+
+test('the pause card has the code and copies the link, with a clipboard or without', async ({ server, open }) => {
+  const page = await open('', { permissions: ['clipboard-read', 'clipboard-write'] });
+  const answered = page.waitForResponse('**/api/worlds/enter');
+  const code = await inWorld(page);
+  const { key } = await (await answered).json();
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'pause')).toContainText(code);
+  const link = `${server.origin}/?world=${code}`;
+  const copy = page.locator('#pause [data-ui=copy-world]');
+  await copy.click();
+  await expect(copy).toHaveText('Copied');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await expect(copy).toHaveText('Copy link');
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await copy.click();
+  await expect(copy).toHaveText('Press copy');
+  await expect(page.locator('#pause input[name=link]')).toHaveValue(link);
+  await expect(page.locator('#pause input[name=link]')).toBeFocused();
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    for (const name of ['resume', 'leave']) await expect(ui(page, name)).toBeInViewport({ ratio: 1 });
+  }
+
+  // The visit's key is a secret on the floor too.
+  const told = await page.evaluate(() => JSON.stringify([
+    window.__game.state(), window.__game.telemetry(), { ...localStorage }, { ...sessionStorage }, window.location.href, document.body.innerHTML,
+  ]));
+  expect([told, ...page.diag.requests].filter((text) => text.includes(key))).toEqual([]);
+  assertClean(page.diag);
+});
+
+test('leaving by the pause card keeps the last gold picked up', async ({ open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  await expect(filing(page)).toHaveText('Filed');
+  const { gold: had, x, z } = (await stateOf(page)).contestants[0];
+  await act(page, 'testSpawnCoins', { x, z, count: 4 });
+  await expect.poll(async () => (await sheetOf(page)).gold).toBeGreaterThan(had);
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'pause')).toBeVisible();
+  const before = await sheetOf(page);
+  await ui(page, 'leave').click();
+  await expect(ui(page, 'world')).toBeVisible();
+  // Once by the button, and not again as the page went.
+  expect(page.diag.requests.filter((url) => url.endsWith('/end'))).toHaveLength(1);
+  await goIn(page, code);
+  expect(await sheetOf(page)).toEqual(before);
+  assertClean(page.diag);
+});
+
+test('leaving waits two seconds for a server that does not answer, and no longer', async ({ open }) => {
+  const page = await open();
+  await inWorld(page);
+  await page.route('**/api/worlds/end', () => {}); // Never answered.
+  await page.keyboard.press('Escape');
+  await ui(page, 'leave').click();
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => Boolean(window.__game))).toBe(true);
+  await expect(screen(page, 'worlds')).toBeVisible({ timeout: 8000 });
+});
+
+test('a page the browser kept is loaded afresh, as its visit has ended', async ({ open }) => {
+  const page = await open();
+  await inWorld(page);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect(ui(page, 'world')).toBeVisible();
+});
+
+test('after the last floor E goes back to the list, where the world is finished', async ({ server, open }) => {
+  const page = await open();
+  const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
+  store(server, code, { floor: 3 });
+  await page.reload();
+  await goIn(page, code);
+  await takeTheStairs(page);
+  await expect(ui(page, 'results')).toContainText('You got out');
+  await expect(ui(page, 'results-on')).toHaveText('Back to your worlds E');
+  await expect(ui(page, 'results-on')).toBeFocused();
+  await expect(ui(page, 'results-new')).toHaveCount(0);
+  await expect(ui(page, 'results-reel')).toBeVisible();
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'world')).toBeVisible();
+  await expect(ui(page, 'world')).toContainText('Finished');
+  await expect(ui(page, 'go-in')).toHaveCount(0);
+  assertClean(page.diag);
+});
+
+test('a floor with another below it leads there, and the world is saved at its entrance', async ({ server, open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  await takeTheStairs(page);
+  await expect(ui(page, 'results-on')).toHaveText('Take the stairs down E');
+  await expect.poll(() => savesOnFile(server, code).floor).toBe(2);
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await stateOf(page)).floorNumber).toBe(2);
   assertClean(page.diag);
 });
 

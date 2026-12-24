@@ -1,6 +1,7 @@
 // Paused: the floor stands still, and the keys are written down. With a friend on the floor
 // it does not stand still, and the card says so.
 
+import { copyLink } from './copyLink.js';
 import { button, el } from './dom.js';
 import { key } from './panels/kit.js';
 
@@ -30,10 +31,35 @@ function soundRow(sound) {
   return el('div', { className: 'sound' }, ...sliders.map(({ row }) => row), mute);
 }
 
-/** `two` is a game for two, which goes on behind the card. */
-export function createPauseCard({ parent, sound, two = false }) {
+/** The code of a saved world, and a button for the link to it. `reset()` takes back what the last press did. */
+function worldRow({ code, link }) {
+  const copy = button('copy-world', 'Copy link');
+  const address = el('input', { name: 'link', value: link, readOnly: true, 'aria-label': 'Link to this world' });
+  address.addEventListener('focus', () => address.select());
+  copy.addEventListener('click', async () => {
+    copy.textContent = await copyLink(link);
+    if (copy.textContent === 'Copied') return;
+    row.append(address);
+    address.focus();
+  });
+  const row = el('div', { className: 'world' }, el('p', {}, 'World code ', el('strong', {}, code)), copy);
+  return {
+    row,
+    reset() {
+      copy.textContent = 'Copy link';
+      address.remove();
+    },
+  };
+}
+
+/**
+ * `two` is a game for two, which goes on behind the card. `world` is the saved world this is, or null:
+ * { code, link, onLeave }, where `onLeave` files it and goes back to the list.
+ */
+export function createPauseCard({ parent, sound, two = false, world = null }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
+  const invite = world && worldRow(world);
   const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
     el('section', {},
       el('h2', {}, two ? 'Not paused' : 'Paused'),
@@ -42,19 +68,22 @@ export function createPauseCard({ parent, sound, two = false }) {
         : 'A recess has been granted. The dungeon was not consulted.'),
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
       soundRow(sound),
+      invite?.row,
       el('div', { className: 'actions' }, resume, leave)));
   parent.append(root);
   let shown = false;
   function set(next) {
     shown = next;
+    invite?.reset();
     root.hidden = !next;
     if (next) resume.focus();
     else document.activeElement?.blur?.();
   }
   resume.addEventListener('click', () => set(false));
   leave.addEventListener('click', () => {
+    if (world) world.onLeave();
     // A friend's link leads to a game that is over once one has left it.
-    if (two) window.location.assign(window.location.pathname);
+    else if (two) window.location.assign(window.location.pathname);
     else window.location.reload();
   });
   return {

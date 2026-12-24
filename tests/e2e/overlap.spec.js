@@ -1,12 +1,12 @@
 // What is laid over the floor keeps clear of itself, with as much of it up at once as there can be.
 
 import { test, expect } from 'playwright/test';
-import { assertClean, openFile } from './helpers.js';
+import { assertClean, openFile, startGameServer } from './helpers.js';
 
 const PARTS = ['#guide .map', '#guide .objective', '#clause', '#prompt', '#notices', '#room-card', '#left-of-bar', '#xp', '#sound-hint'];
 
 /** Every pair of the parts on the screen that share any of it, and which parts there are. */
-const overlaps = (page) => page.evaluate((parts) => {
+const overlaps = (page, among = PARTS) => page.evaluate((parts) => {
   const boxes = parts.flatMap((name) => [...document.querySelectorAll(name)]
     .filter((node) => node.checkVisibility({ visibilityProperty: true }) && node.getBoundingClientRect().height > 0)
     .map((node) => ({ name, ...node.getBoundingClientRect().toJSON() })));
@@ -14,7 +14,7 @@ const overlaps = (page) => page.evaluate((parts) => {
     .filter((b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)
     .map((b) => `${a.name} and ${b.name}`));
   return { up: boxes.map(({ name }) => name), pairs };
-}, PARTS);
+}, among);
 
 for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
   test(`at ${width}x${height} nothing over the floor covers anything else over it`, async ({ page }) => {
@@ -49,3 +49,83 @@ for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
     assertClean(diag);
   });
 }
+
+/** Into a saved world, without its screens. */
+async function openWorld(page, { origin }) {
+  await page.goto(origin);
+  await page.evaluate(async () => {
+    let token = null;
+    const ask = async (path, body) => (await fetch(`/api${path}`, {
+      method: 'POST', headers: token ? { authorization: `Bearer ${token}` } : {}, body: JSON.stringify(body),
+    })).json();
+    ({ token } = await ask('/register', { username: 'mags', password: 'correct horse' }));
+    localStorage['fine-print-live.token'] = token;
+    const { contestant } = await ask('/contestants', { name: 'Mags', race: 'human', look: { body: 0, color: 0 } });
+    await ask('/worlds', { contestant: contestant.id, seed: '7' });
+  });
+  await page.reload();
+  await page.locator('[data-ui=go-in]').click();
+  await page.waitForFunction(() => Boolean(window.__game));
+}
+
+test('what is said of the filing covers nothing, and nothing covers it', async ({ page }) => {
+  test.setTimeout(120_000);
+  const server = await startGameServer();
+  // Not every one of these keeps clear of the others in a small window, but the filing does of them all.
+  const parts = ['#filing', ...PARTS, '#notice', '#belt', '#way i'];
+  const filing = page.locator('#filing');
+  const clear = async (words, size) => {
+    await expect(filing).toHaveText(words, { timeout: 20_000 });
+    const { up, pairs } = await overlaps(page, parts);
+    expect(up, `${size}: ${words}`).toContain('#filing');
+    expect(pairs.filter((pair) => pair.includes('#filing')), `${size}: ${words}`).toEqual([]);
+    const box = await filing.boundingBox();
+    const { width, height } = page.viewportSize();
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${size}: in the window`).toBe(true);
+    // The bars and the purse are drawn on the canvas, along the top, and the skills along the foot.
+    expect(box.y).toBeGreaterThan(130);
+    const skills = await page.evaluate(() => window.__game.telemetry().hud.skillSlots);
+    expect(box.y + box.height).toBeLessThanOrEqual(Math.min(...skills.map(({ y }) => y)));
+    return up;
+  };
+  try {
+    await openWorld(page, server);
+    let gold = 0;
+    for (const [width, height] of [[1280, 720], [800, 450], [375, 812]]) {
+      const size = `${width}x${height}`;
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.__game.act('testShow', { sheet: {
+        subscribers: 640, parcels: [{ id: 'p1', tier: 'notarized', from: 'grubb' }], parcelsGiven: 1,
+        sponsors: [{ id: 'grubb', favor: 2, deliveries: 0 }, { id: 'duchess', favor: 1, deliveries: 0 }],
+      } }));
+      await clear('Filed', size);
+      await page.route('**/api/worlds/save', (route) => route.abort());
+      await page.evaluate((amount) => window.__game.act('testSetGold', { gold: amount }), gold += 5);
+      await clear('Not filed. Trying again.', size);
+      // The card at a door, and then Clause as the room goes live.
+      const inside = await page.evaluate(() => {
+        const { act, telemetry, state } = window.__game;
+        const { interactables, world: { dungeon } } = telemetry();
+        const shut = state().rooms.filter(({ kind, state: now }) => kind === 'sealed' && now === 'unseen').map(({ id }) => id);
+        const door = interactables.doors.find(({ roomId, locked }) => shut.includes(roomId) && !locked);
+        const room = dungeon.rooms.find(({ id }) => id === door.roomId);
+        const way = door.orientation === 'vertical' ? { x: Math.sign(room.cx - door.x), z: 0 } : { x: 0, z: Math.sign(room.cz - door.z) };
+        act('testPlaceHero', { x: door.x - way.x * 0.8, z: door.z - way.z * 0.8, facing: Math.atan2(way.x, way.z) });
+        return { x: door.x + way.x * 1.8, z: door.z + way.z * 1.8 };
+      });
+      await page.keyboard.press('KeyE');
+      await expect(page.locator('#room-card')).toBeVisible();
+      expect(await clear('Not filed. Trying again.', size)).toContain('#room-card');
+      await page.evaluate((spot) => window.__game.act('testPlaceHero', spot), inside);
+      await expect(page.locator('#clause')).toBeVisible();
+      expect(await clear('Not filed. Trying again.', size)).toContain('#clause');
+      await page.unroute('**/api/worlds/save');
+      // Out of the fight, so that the next size is saved as well.
+      await page.evaluate(() => window.__game.act('testAtTick', { tick: window.__game.state().tick + 5, finish: true }));
+      await expect.poll(() => page.evaluate(() => window.__game.state().rooms.some(({ state }) => state === 'live'))).toBe(false);
+    }
+  } finally {
+    await page.close();
+    await server.close();
+  }
+});
