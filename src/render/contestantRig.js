@@ -417,22 +417,22 @@ export class ContestantRig {
         armX = -1.15 * w + 2.1 * s - 0.95 * r;
         swordX = 2.15 - 0.55 * w + 1.05 * s - 0.5 * r;
         armZ = -0.25 * w + 0.55 * s - 0.3 * r;
-        yaw = 0.28 * w - 0.52 * s + 0.24 * r;
+        yaw = 0.75 * w - 1.35 * s + 0.6 * r;
         lean = 0.06 * s;
       } else if (index === 1) {
         // Backhand return cut.
         armX = -0.75 * w + 1.55 * s - 0.8 * r;
         swordX = 2.3 - 0.8 * w + 1.25 * s - 0.45 * r;
         armZ = 0.45 * w - 0.95 * s + 0.5 * r;
-        yaw = -0.3 * w + 0.6 * s - 0.3 * r;
+        yaw = -0.7 * w + 1.3 * s - 0.6 * r;
         lean = 0.05 * s;
       } else {
         // Heavy overhead finisher.
         armX = -2.25 * w + 3.15 * s - 0.9 * r;
         swordX = 1.55 - 0.45 * w + 1.3 * s - 0.85 * r;
         armZ = -0.1 * w + 0.25 * s - 0.15 * r;
-        yaw = 0.18 * w - 0.36 * s + 0.18 * r;
-        lean = 0.16 * s - 0.04 * r;
+        yaw = 0.4 * w - 0.75 * s + 0.35 * r;
+        lean = -0.2 * w + 0.52 * s - 0.32 * r;
       }
 
       if (THRUSTS.includes(this.weaponKind)) {
@@ -440,7 +440,24 @@ export class ContestantRig {
         armX = 0.85 * w - 2.2 * s + 1.35 * r;
         swordX = 2.35 - 1.6 * w + 2.15 * s - 0.55 * r;
         armZ = (index === 1 ? 0.22 : -0.12) * s * (1 - r);
-        yaw = 0.45 * w - 0.85 * s + 0.4 * r;
+        yaw = 0.7 * w - 1.25 * s + 0.55 * r;
+        lean = (index === 2 ? 0.34 : 0.2) * s * (1 - r) - 0.08 * w * (1 - s);
+      }
+      let sink = 0.02 * s + (index === 2 ? 0.07 : 0.03) * s * (1 - r);
+      if (this.weaponKind === 'heavy') {
+        // The whole of them goes with it: back under its weight, and then after it.
+        armX *= 1.2;
+        yaw *= 1.25;
+        lean += -0.16 * w + 0.36 * s - 0.2 * r;
+        sink += 0.06 * s * (1 - r);
+      } else if (this.weaponKind === 'ranged') {
+        // Levelled, and then it kicks.
+        const kick = s * (1 - r);
+        armX = -1.35 * w + 0.1 * s + 1.25 * r - 0.35 * Math.sin(Math.PI * s);
+        swordX = 2.35 + 0.75 * w - 0.1 * s - 0.65 * r;
+        yaw = 0.35 * w - 0.2 * s - 0.15 * r;
+        lean = 0.1 * w - 0.32 * kick - 0.1 * r * (1 - r);
+        sink = 0.03 * kick;
       }
 
       this.swordArm.rotation.x = armX;
@@ -448,12 +465,14 @@ export class ContestantRig {
       this.sword.rotation.x = swordX;
       this.body.rotation.y = yaw * 0.7;
       this.body.rotation.x = lean;
-      this.body.position.y = -0.62 - 0.02 * s;
+      this.body.position.y = -0.62 - sink;
+      this.head.rotation.y = -this.body.rotation.y * 0.6; // the eyes stay on who is hit
       this.torchArm.rotation.z = -0.12 * s + 0.06 * w;
       this.torchArm.rotation.x = -0.08 * w + 0.1 * s;
-      this.leftLeg.rotation.x = 0.22 * w - 0.32 * s;
-      this.rightLeg.rotation.x = -0.16 * w + 0.24 * s;
-      this.cloak.rotation.x = -0.05 - 0.1 * s;
+      const stride = index === 2 || this.weaponKind === 'heavy' ? 1.5 : 1;
+      this.leftLeg.rotation.x = (0.3 * w - 0.75 * s + 0.45 * r) * stride;
+      this.rightLeg.rotation.x = (-0.22 * w + 0.6 * s - 0.38 * r) * stride;
+      this.cloak.rotation.x = -0.05 + 0.12 * w - 0.4 * s + 0.28 * r;
       return;
     }
 

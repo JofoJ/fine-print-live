@@ -22,7 +22,7 @@ const SLOWED_COLOR = '#9fb4c8';
 const MONSTER_LINES = 2;
 
 /** How far above the floor a combatant's label hangs. */
-function labelHeight({ kind, side, boss, bossScale }) {
+export function labelHeight({ kind, side, boss, bossScale }) {
   if (boss) return (LIVE_MONSTERS[kind] ? 1.9 : 2.4) * (bossScale ?? 1.5);
   if (side === 'contestant') return 2;
   return kind === 'rat' ? 1 : 1.7 * (LIVE_MONSTERS[kind]?.scale ?? 1);

@@ -74,22 +74,50 @@ const TYPES = {
   },
 };
 
+/** What a weapon adds as it lands: knuckles knock, a blade rings, a mallet is felt, a shaft clacks. Short, and under the rest. */
+const LANDS = {
+  fists: [noise('bandpass', 430, { endFreq: 210, q: 1.4, duration: 0.06, gain: 0.11 })],
+  blade: [{ type: 'triangle', freq: 3150, endFreq: 2500, duration: 0.13, gain: 0.035 }, noise('highpass', 3600, { duration: 0.04, gain: 0.07 })],
+  heavy: [{ type: 'sine', freq: 92, endFreq: 38, duration: 0.24, gain: 0.22 }, noise('lowpass', 380, { endFreq: 140, duration: 0.16, gain: 0.13 })],
+  spear: [{ type: 'square', freq: 640, endFreq: 470, duration: 0.035, gain: 0.05 }, noise('bandpass', 2300, { q: 2, duration: 0.05, gain: 0.08 })],
+};
+
 /** What a status does as it ticks is hardly heard. */
 const TICK = [noise('lowpass', 700, { duration: 0.06, gain: 0.05 })];
 
-export function hitSound({ type, heavy = false, crit = false, dot = false }) {
+/** `weapon` is the kind of weapon a basic attack landed with, and nothing for a skill or a shot. */
+export function hitSound({ type, heavy = false, crit = false, dot = false, weapon = null }) {
   if (dot) return TICK;
   const { thump, layers } = TYPES[type] ?? TYPES.blunt;
   const weight = heavy ? 1.35 : 1;
   return [
     { type: 'triangle', freq: heavy ? 165 : 215, endFreq: heavy ? 48 : 75, duration: heavy ? 0.2 : 0.12, gain: 0.3 * thump * weight },
     ...layers.map((layer) => ({ ...layer, gain: layer.gain * weight })),
+    ...(LANDS[weapon] ?? []),
     ...(crit ? [
       { type: 'triangle', freq: 1900, endFreq: 2750, duration: 0.16, gain: 0.13 },
       { type: 'sine', freq: 90, endFreq: 42, duration: 0.24, gain: 0.32 },
     ] : []),
   ];
 }
+
+/** What a shot, or what is thrown, sounds like as it goes, by what it deals: under the weapon's own report. */
+const FLIGHTS = {
+  fire: [noise('lowpass', 500, { endFreq: 1700, duration: 0.2, gain: 0.13, attack: 0.02 })],
+  shock: [noise('highpass', 2400, { duration: 0.08, gain: 0.08 }), { type: 'square', freq: 1300, endFreq: 520, duration: 0.07, gain: 0.03 }],
+  toxic: [{ type: 'sine', freq: 340, endFreq: 190, duration: 0.12, gain: 0.09 }],
+  emotional: [{ type: 'sine', freq: 660, endFreq: 520, duration: 0.18, gain: 0.07 }],
+  sharp: [noise('bandpass', 2600, { endFreq: 1500, q: 2.2, duration: 0.12, gain: 0.11 })],
+  blunt: [noise('bandpass', 760, { endFreq: 380, q: 1.2, duration: 0.15, gain: 0.11 })],
+};
+export const flightSound = (type) => FLIGHTS[type] ?? FLIGHTS.blunt;
+
+/** One that goes off over a circle: a low push, and then what it is made of. */
+export const blastSound = (type) => [
+  { type: 'sine', freq: 135, endFreq: 40, duration: 0.32, gain: 0.26 },
+  noise('lowpass', type === 'fire' ? 1500 : 900, { endFreq: 180, duration: 0.3, gain: 0.2 }),
+  ...(type === 'blunt' ? [] : flightSound(type)),
+];
 
 /** A kill: something gives way, and then a small rise that says it counted. */
 export function killSound({ boss = false, overkill = false, heavy = false }) {
