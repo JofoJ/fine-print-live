@@ -70,7 +70,7 @@ test('a cast goes through its phases on time, and says so', () => {
   }]);
   assert.equal(body.facing, 0); // The aim point turns nobody.
   assert.deepEqual(me.cast, {
-    skillId: 'make_a_scene', slot: 0, phase: 'windup', time: 0, facing: 0, aim: { x: 0, z: 0 }, resolved: false,
+    skillId: 'make_a_scene', itemId: null, slot: 0, phase: 'windup', time: 0, facing: 0, aim: { x: 0, z: 0 }, resolved: false,
     castId: 1,
   });
   const phases = {};
@@ -113,7 +113,7 @@ test('a body with something else to do is too busy to cast', () => {
   const states = {
     attack: ({ sim }) => { press(sim, 'attackPressed'); sim.game.step(); },
     roll: ({ sim }) => { press(sim, 'dodgePressed'); sim.game.step(); },
-    drink: ({ sim, body }) => { body.potions = 1; body.hp = 9; press(sim, 'restorativePressed'); sim.game.step(); },
+    'use an item': ({ sim, body }) => { body.hp = 9; press(sim, 'restorativePressed'); sim.game.step(); },
     flinch: ({ sim, body }) => sim.combat.hurt(body, { amount: 1, type: 'blunt', x: 0, z: 1 }),
     stunned: ({ sim, body }) => sim.combat.applyStatus(body, 'stunned', 1),
     casting: ({ cast }) => cast(0),
@@ -165,7 +165,7 @@ test('a rooted wind-up holds the contestant still; a free one does not', () => {
   me.intent.moveX = 1;
   stepFor(sim, 0.2);
   const x = body.x;
-  body.potions = 1;
+  const { items } = me.sheet;
   body.hp = 9;
   cast(1);
   for (let i = 0; i < 14; i += 1) {
@@ -173,8 +173,8 @@ test('a rooted wind-up holds the contestant still; a free one does not', () => {
     for (const field of ['attackPressed', 'dodgePressed', 'restorativePressed']) press(sim, field);
     sim.game.step();
   }
-  assert.deepEqual([body.x, body.z, body.potions, body.stamina], [x, 0, 1, 32]);
-  assert.deepEqual([body.attack, body.dodge, body.drink], [null, null, null]);
+  assert.deepEqual([body.x, body.z, body.stamina, me.sheet.items], [x, 0, 32, items]);
+  assert.deepEqual([body.attack, body.dodge, me.cast.itemId], [null, null, null]);
   sim.game.step();
   assert.equal(body.hold, 'free');
   assert.ok(body.x > x, 'moves in the recovery');
@@ -186,7 +186,7 @@ test('a rooted wind-up holds the contestant still; a free one does not', () => {
   for (const field of ['attackPressed', 'restorativePressed']) press(free.sim, field);
   stepFor(free.sim, 0.1);
   assert.ok(free.body.x > 0.1);
-  assert.deepEqual([free.body.attack, free.body.drink, free.me.cast.phase], [null, null, 'windup']);
+  assert.deepEqual([free.body.attack, free.me.cast.itemId, free.me.cast.phase], [null, null, 'windup']);
 });
 
 test('the pose of a cast shows its kind, its progress and its facing', () => {
@@ -507,7 +507,7 @@ test('the state of the game tells of the loadout, the cooldowns and the cast', (
   cast(0);
   assert.deepEqual(entry().loadout, ['make_a_scene', 'vote_of_confidence', null, null]);
   assert.deepEqual(entry().cooldowns, { 'make_a_scene': 9 });
-  assert.deepEqual(entry().cast, { skillId: 'make_a_scene', phase: 'windup' });
+  assert.deepEqual(entry().cast, { skillId: 'make_a_scene', itemId: null, phase: 'windup' });
 });
 
 test('the same casts give the same state', () => {

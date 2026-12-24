@@ -36,9 +36,7 @@ function makeFixture({ blocked = true } = {}) {
     hp: 4,
     maxHp: 4,
     dead: false,
-    drink: null,
     action: 'idle',
-    potions: 0,
     swings: BARE_SWINGS,
     applyDerived() {}, // a stand-in that no sheet changes
   };
@@ -56,7 +54,7 @@ function makeFixture({ blocked = true } = {}) {
       lineOfSight: () => !blocked,
     },
   };
-  const pickups = { getInfo: () => ({ key: null, potions: [], coins: [] }) };
+  const pickups = { getInfo: () => ({ key: null, items: [], coins: [] }) };
   const ai = new AIController({
     game,
     getFloor: () => floor,

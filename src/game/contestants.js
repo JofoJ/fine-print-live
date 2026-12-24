@@ -20,7 +20,7 @@ export function contestantOf(game, body) {
  * those mean. A cast that dashes has `dash`: { dirX, dirZ, left, castId, struck }
  * while it moves; one that leaps has `leap`: { fromX, fromZ, x, z, share } while
  * it is in the air; one with strikes counts those landed in `strikes`.
- * `audience` is who watches it: see `audience.js`.
+ * `audience` is who watches it: see `audience.js`. `firstSheet` is the sheet it began the run with.
  */
 export function createContestant({ id, body, name = null, look = null, sheet = newSheet() }) {
   const derived = derive(sheet);
@@ -32,6 +32,7 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     intent: createIntent(),
     body,
     sheet,
+    firstSheet: sheet,
     derived,
     cooldowns: {},
     cast: null,

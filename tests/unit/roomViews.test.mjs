@@ -132,7 +132,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
   for (const { id, cx, cz } of dungeon.rooms) {
     if (id === dungeon.startRoomId) continue;
     sim.pickups.spawnCoins(cx, cz, 2);
-    sim.pickups.spawnPotion(cx, cz);
+    sim.pickups.spawnItem(cx, cz, 'panacea');
     views.vfx.spawnDebris('bone', cx, cz, 4);
     views.vfx.spawnSparks(cx, 1, cz, { count: 4 });
   }
@@ -152,7 +152,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
   const seen = drawnInRooms(scene, dungeon);
   const everywhere = new Set([...seen.values()].flatMap((names) => [...names]));
   for (const { id } of dungeon.rooms) assert.ok(seen.get(id).size > 5, `room ${id} shows only ${[...seen.get(id)]}`);
-  for (const name of ['CoinInstances', 'PotionBodies', 'Debris:bone', 'SparkCloud', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
+  for (const name of ['CoinInstances', 'ItemCases', 'ItemGlows', 'Debris:bone', 'SparkCloud', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
     assert.ok([...everywhere].some((drawn) => drawn.startsWith(name)), `${name} is never drawn, so nothing shows it hides`);
   }
 
@@ -233,7 +233,7 @@ test('a Curtain hangs in each open doorway of a room on hold, and in no other', 
 });
 
 test('each station is drawn where it stands, inside the box that blocks, and hides with its room', () => {
-  const kinds = ['cot', 'bank', 'shop', 'locker'];
+  const kinds = ['cot', 'bank', 'shop', 'locker', 'mail', 'careers'];
   const scene = new THREE.Scene();
   const view = new StationView(scene);
   const stations = kinds.map((kind, i) => ({ kind, roomId: i % 2, x: i * 4, z: 1, facing: Math.PI / 2 }));
@@ -257,7 +257,7 @@ test('each station is drawn where it stands, inside the box that blocks, and hid
     assert.ok(min.x >= x - STATION_SIZE.depth / 2 - slack && max.x <= x + STATION_SIZE.depth / 2 + slack, `${kind} depth`);
     assert.ok(min.z >= z - STATION_SIZE.width / 2 - slack && max.z <= z + STATION_SIZE.width / 2 + slack, `${kind} width`);
   }
-  assert.deepEqual([...drawn([{ id: 0, seen: true }, { id: 1, seen: false }]).keys()], ['cot', 'shop']);
+  assert.deepEqual([...drawn([{ id: 0, seen: true }, { id: 1, seen: false }]).keys()], ['cot', 'shop', 'mail']);
   view.dispose();
   assert.equal(scene.children.length, 0);
 });

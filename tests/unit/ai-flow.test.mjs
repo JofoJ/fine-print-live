@@ -31,14 +31,14 @@ test('beat tracker records first occurrences once, resets on a new run, and igno
   game.events.emit('torchRecoil');
   game.events.emit('coinCollected');
   game.events.emit('chestOpened');
-  game.events.emit('potionCollected');
-  game.events.emit('potionDrunk');
+  game.events.emit('itemPicked');
+  game.events.emit('itemUsed');
   game.events.emit('keyCollected');
   game.events.emit('doorUnlocked');
   game.events.emit('bossPhase');
   game.events.emit('contestantDied');
   for (const beat of [
-    'dodge', 'torchRecoil', 'pickup', 'coin', 'chest', 'potion', 'potionDrunk',
+    'dodge', 'torchRecoil', 'pickup', 'coin', 'chest', 'item', 'itemUsed',
     'key', 'unlock', 'boss', 'death',
   ]) {
     assert.equal(game.beats[beat], 3, `beat ${beat}`);

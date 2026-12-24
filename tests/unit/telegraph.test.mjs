@@ -45,7 +45,6 @@ test('the bot rolls out of what a live monster warns of', () => {
   openRoom(sim);
   sim.game.mode = 'attract';
   const { body } = local(sim);
-  body.potions = 0;
   body.setPosition(0, 3, Math.PI);
   sim.floor.enemies.spawnEnemy('suggestion_box', { x: 0, z: 0, attackCooldown: 0 });
   let rolls = 0;
