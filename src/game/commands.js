@@ -9,6 +9,7 @@ import { SKILL_SLOTS } from '../core/intent.js';
 import { applySheet } from './contestants.js';
 import { ITEMS, hasId } from './content/index.js';
 import { SAFE_ROOM_COMMANDS } from './safeRooms.js';
+import { SHOW_COMMANDS } from './showCommands.js';
 import { equip, setLoadout, teachSkill } from './sheet.js';
 import { skillById } from './skills.js';
 
@@ -64,6 +65,7 @@ const PREP_COMMANDS = {
 export const COMMANDS = Object.freeze({
   ...PREP_COMMANDS,
   ...SAFE_ROOM_COMMANDS,
+  ...SHOW_COMMANDS,
 });
 
 /** Carry out the contestant's command, if it has one of these. The dead have none. */
