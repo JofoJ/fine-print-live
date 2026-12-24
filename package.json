@@ -6,6 +6,7 @@
   "description": "Fine Print: Live, a real-time dungeon-crawl game show in one offline HTML file.",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "copy-content": "node scripts/copy-content.mjs",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "playwright test"
   },
