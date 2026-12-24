@@ -234,11 +234,19 @@ export class ContestantBody {
 
   isInvulnerable() {
     if (this.dead) return false;
-    if (this.hurtInvuln > 0) return true;
-    if (this.dodge) {
-      return this.dodge.time >= DODGE.iframeStart && this.dodge.time <= DODGE.iframeEnd;
-    }
-    return false;
+    return this.hurtInvuln > 0 || this.#inDodgeWindow();
+  }
+
+  /** Whether the roll itself is what nothing can hit right now. */
+  #inDodgeWindow() {
+    return Boolean(this.dodge) && this.dodge.time >= DODGE.iframeStart && this.dodge.time <= DODGE.iframeEnd;
+  }
+
+  /** Count a hit that this roll, and nothing else, has just avoided. True the first time in a roll. */
+  evade() {
+    if (this.dead || this.hurtInvuln > 0 || !this.#inDodgeWindow() || this.dodge.evaded) return false;
+    this.dodge.evaded = true;
+    return true;
   }
 
   /**

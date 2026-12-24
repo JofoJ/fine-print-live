@@ -113,6 +113,7 @@ test('state lists every contestant as plain data', () => {
     loadout: ['stapler', 'walk_it_off', null, null], cooldowns: {}, cast: null,
     name: null, race: null, look: null, cls: null, xp: 0, unspent: 0, known: ['stapler', 'walk_it_off'],
     skillLevels: { attack: 1, stapler: 1, walk_it_off: 1 },
+    audience: { viewers: 200, resting: 200, subscribers: 0, pending: 0, peak: 200 },
   });
   assert.equal('hero' in state, false);
 });

@@ -4,6 +4,7 @@
 // WebGL text is used.
 
 import { skillById } from '../game/skills.js';
+import { AudienceHud, audienceResults } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
 import {
@@ -129,6 +130,7 @@ function resultsLines(state) {
     'FLOOR CLEARED',
     `GOLD ${state.gold}`,
     `SLAIN ${state.slain}`,
+    ...audienceResults(state),
     'FLOOR 2 IS UNDER CONSTRUCTION.',
     'PRESS E TO RUN IT AGAIN',
   ];
@@ -158,6 +160,7 @@ export class Hud {
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
     this.flashUntil = 0; // when the skill bar stops flashing
+    this.audience = new AudienceHud({ game });
     this.bossVisual = null;
     this.lastBossTime = 0;
     this.soundHint = typeof document !== 'undefined'
@@ -191,6 +194,7 @@ export class Hud {
       if (id === this.game.localId) this.flashUntil = this.game.time + HUD_CONFIG.flashSeconds;
     });
     this.#on('runStarted', () => {
+      this.audience.clear();
       this.combo = null;
       this.flashUntil = 0;
       this.toast = null;
@@ -459,6 +463,14 @@ export class Hud {
       });
     }
 
+    this.audience.draw(ctx, state, {
+      right: statsX,
+      top: layout.margin + statsHeight + panelPad + 2 * scale,
+      scale,
+      lineHeight: layout.lineHeight,
+      pad: panelPad,
+    });
+
     // ---- Boss bar (top-center, animated entrance/exit) --------------------
     const nowSeconds = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     const frameDt = Math.min(0.1, Math.max(0, nowSeconds - (this.lastBossTime || nowSeconds)));
@@ -642,9 +654,10 @@ export class Hud {
     const hintAt = this.doorHint();
     const doorHint = hintAt ? { text: DOOR_HINT, x: hintAt.x, y: hintAt.y } : null;
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
+    const audience = this.audience.readout(state);
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats);
+    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
     for (const { key, cooldown, name, level, hovered } of skills) {
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
@@ -673,6 +686,7 @@ export class Hud {
       skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),
       stats,
+      audience,
       gold: state.gold,
       slain: state.slain,
       titleVisible,
@@ -693,5 +707,6 @@ export class Hud {
   dispose() {
     for (const [type, handler] of this.listeners) this.game.events?.off(type, handler);
     this.listeners = [];
+    this.audience.dispose();
   }
 }

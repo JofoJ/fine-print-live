@@ -9,6 +9,8 @@ import {
   tickStatuses, typeFactor,
 } from './statuses.js';
 
+/** A blow this many times the Health a monster had left is an overkill, as in the main game. */
+const OVERKILL_FACTOR = 2;
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
 const INFECTED_SECONDS = 9;
@@ -248,7 +250,10 @@ export class CombatSystem {
     if (!target.alive || target.held || !(amount > 0)) return null;
     // A contestant's body, not a target of the contestants' side such as a stand-in ally.
     const isContestant = typeof target.takeDamage === 'function';
-    if (isContestant && !dot && target.isInvulnerable()) return null;
+    if (isContestant && !dot && target.isInvulnerable()) {
+      if (target.evade?.()) this.events?.emit('evaded', { id: target.id, sourceId: source?.id ?? null, x: target.x, z: target.z });
+      return null;
+    }
 
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
@@ -293,8 +298,9 @@ export class CombatSystem {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
     }
+    const worth = Math.max(1, Math.round(scaled + EPSILON));
     // Only the Health that comes off. A lethal guard takes it all.
-    result.damage = guard?.lethal ? target.hp : Math.min(Math.max(1, Math.round(scaled + EPSILON)), target.hp);
+    result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
     if (!dot) this.triggerPauseAndShake(hitPause, shake);
 
     if (isContestant) {
@@ -311,6 +317,7 @@ export class CombatSystem {
       return result;
     }
 
+    const overkill = !dot && worth >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
     target.hitFlash = 1;
     target.lastHitBy = result.sourceId;
@@ -342,6 +349,7 @@ export class CombatSystem {
         comboStep,
         heavy,
         unpaid: Boolean(target.unpaid),
+        overkill,
       });
     }
     if (combo) this.#followCombo(combo, target, result, source);

@@ -80,14 +80,15 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 10. Bookkeeping: monsters alive, current room.
 11. Traps.
 12. Room clears: a live room whose last monster died this step is cleared, and every living contestant gets MP.
-13. Pickups.
-14. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
-15. The results card, where interact from any contestant restarts the floor.
-16. The death card's countdown, which restarts the floor.
+13. The audience: each contestant's viewers move.
+14. Pickups.
+15. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
+16. The results card, where interact from any contestant restarts the floor.
+17. The death card's countdown, which restarts the floor.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
 
-Steps 2 to 9 and 11 to 14, but for 7, run only while the floor is being played.
+Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
 **Hit pause stops the whole simulation for every contestant.** One contestant's sword hit, or a monster's hit on one contestant, freezes everybody's movement, casts, monsters and timers for a few steps; only the clock moves on. With one player that is the intended weight of a hit. Co-op must decide what to do about it before it is built.
 
@@ -192,6 +193,21 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 | Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once; `fields.test.mjs`, for a zone, judged by where it lands and not by where its caster stands | A projectile or a wave. No zone, wave or projectile record uses it |
 
+## The audience
+
+`src/game/audience.js` decides who watches each contestant and who stays. The design is `docs/superpowers/specs/2026-12-23-audience-and-sponsors-design.md`.
+
+- `contestant.audience` is plain data: viewers, subscribers, what the room will pay (`pending`), and what has been paid already. `createAudience()` is a new one, and a restart gives everyone one.
+- **Viewers chase a target** every step: the resting crowd, times what is in front of the camera (`stageOf`) and what the contestant just did (`excitement`).
+- **A highlight** turns viewers into subscribers. They wait on the room, are paid when `roomCleared` is sent, and are lost if the contestant dies first. It sends `highlight` and, when a room pays, `subscribersGained`.
+- It hears about fights from combat's events, so a new way to hurt or kill needs nothing here as long as it goes through `combat.hurt` with a `source`. A kill with no source, a trap's, is nobody's.
+- A highlight must be something a room holds a limited number of. One that can be repeated for ever, like a dodge, may excite viewers but must never pay subscribers: `audience.test.mjs` checks that waiting earns no more.
+- Two things combat tells for its sake. `evaded` comes once a roll, when the roll's own window and nothing else stopped a hit; a leap is no dodge and tells nothing. `overkill`, on `kill`, says that the blow was worth at least twice the Health that was left, after everything that changes damage, and never of a status tick.
+- **Charm** is `body.stats.charm`, so race, points and gear count. `derived.viewsMult`, from perks, is not read yet: that is the audience's own next step.
+- **`subscribers` is on `contestant.audience` for now.** A restart clears the audience and keeps the sheet, so it clears the following too. Moving `subscribers` to the sheet is for stage 2, which settles what a death and a restart keep.
+
+`src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn.
+
 ## The sheet, stats and bars
 
 A contestant is its character sheet: `contestant.sheet` is plain data (race, class, level, XP, its own stats, skills and their uses, the loadout, gear), and `sheet.js` has the pure functions that change it. `contestant.derived` is what `derive(sheet)` in `derive.js` makes of it: stats, maximums, perks, multipliers, the attack, the skills known and their levels. No rule reads race, class or gear any other way.
@@ -206,7 +222,7 @@ A contestant is its character sheet: `contestant.sheet` is plain data (race, cla
 
 A command is the Intent's `command`, applied by the casting system before anything else that step. One that is refused changes nothing and emits `commandRejected`. One sent while the contestant is dead, or while a card is up, is dropped without `commandRejected`.
 
-`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones and which perks are still pending are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. `derive` also returns `priceMult`, `goldMult`, `itemMult` and `viewsMult`, which no rule reads until there is a shop, items and Views. `skillLevels` runs from 1 to 10. Each level past the first adds 5% to a skill's `power` and to how long its statuses and Hastened last, Stunned excepted: that is `derived.mods.potency`. The HUD shows the level from 2 on.
+`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones and which perks are still pending are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. `derive` also returns `priceMult`, `goldMult`, `itemMult` and `viewsMult`, which no rule reads yet: the first three wait for a shop and items, and `viewsMult` for the audience's next step. `skillLevels` runs from 1 to 10. Each level past the first adds 5% to a skill's `power` and to how long its statuses and Hastened last, Stunned excepted: that is `derived.mods.potency`. The HUD shows the level from 2 on.
 
 ## State and its hash
 

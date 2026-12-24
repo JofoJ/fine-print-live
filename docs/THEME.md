@@ -126,10 +126,13 @@ thing.
 |---|---|
 | Contestant | A player's character |
 | Clause | The narrator, a contract-compliance AI |
-| Views | The audience counter on each character |
+| Views | The main game's audience counter. Live uses viewers and subscribers instead |
+| Viewers | Live: how many are watching a contestant right now. Goes up and down |
+| Subscribers | Live: the following a contestant keeps. Only goes up, and unlocks perks |
+| Sponsor | Live: a character who backs a contestant and sends them things. Three at most |
 | Parcel | A loot box from the show's fulfillment department |
 | Parcel tiers | Crumpled, Standard, Priority, Express, Certified, Notarized |
-| Sponsor Parcel | A Parcel sent at a Views milestone |
+| Sponsor Parcel | A Parcel sent by a sponsor. In the main game, at a Views milestone |
 | Supply Crate | A chest on the map, stocked by the show |
 | Show issue | A small extra drop any monster can give, paid by the show for the kill |
 | Rated room, rank | An optional boss room. Ranks 1 to 5: Nuisance, Hazard, Liability, Gross Negligence, Force Majeure |
@@ -300,6 +303,12 @@ where the detail lives.
 - 2026-12-23. Fine Print: Live's screen for a list that cannot be loaded is
   File Unavailable, and a race or look the page does not know is not in "the
   Show's catalog". Claude's proposals.
+- 2026-12-23. Fine Print: Live has viewers, subscribers and at most three
+  sponsors, who are characters, in place of Views. Jake. Sponsors travel, so
+  they are fantasy and sci-fi. The eight sponsors and ten subscriber perks are
+  Claude's proposals. Audience and sponsors design.
+- 2026-12-23. Fine Print: Live runs to Floor 18, and getting out is the goal.
+  Jake. Only the four floors above have themes. Audience and sponsors design.
 
 ## Sources
 

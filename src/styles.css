@@ -42,7 +42,7 @@ body {
 #sound-hint {
   position: fixed;
   right: 14px;
-  top: 84px;
+  bottom: 14px; /* The top right corner is the HUD's: gold, slain and the audience. */
   z-index: 10;
   padding: 7px 10px;
   border: 1px solid rgba(230, 205, 160, 0.35);
