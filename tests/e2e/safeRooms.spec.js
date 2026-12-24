@@ -135,6 +135,10 @@ test('a better piece forgotten in the pack is named, and the next Tab opens on t
   await page.keyboard.press('Tab');
   const tab = (name) => panel(page, 'prep').locator(`[data-tab="${name}"]`);
   await expect(tab('gear')).toHaveAttribute('aria-selected', 'true');
+  // It opens on the piece itself, so one more key wears it.
+  await expect(panel(page, 'prep').locator('[data-wear="loud_crown"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await sheet(page)).equipped.head).toBe('loud_crown');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Tab');
   await expect(tab('skills')).toHaveAttribute('aria-selected', 'true');

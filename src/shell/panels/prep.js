@@ -3,6 +3,7 @@
 
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
+import { betterThanWorn } from '../../game/gearFit.js';
 import { button, el } from '../dom.js';
 import { changeTags, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
@@ -20,11 +21,12 @@ function spare(sheet, slot, gearId) {
 }
 
 export function prepPanel({
-  me, send, close, refresh, input, play, portrait = () => null, lobAt = () => null, tab: firstTab = 'skills',
+  me, send, close, refresh, input, play, portrait = () => null, lobAt = () => null, tab: firstTab = 'skills', piece = null,
 }) {
   let tab = firstTab;
   let slot = Math.max(0, me().sheet.loadout.indexOf(null));
   let gearSlot = 'weapon';
+  if (piece) gearSlot = betterThanWorn(me().sheet, piece)?.slot ?? GEAR_SLOTS.find((each) => kindOf(each) === GEAR[piece].kind);
   let aimed = null; // the skill last pointed at or reached by keyboard, which a number key is for
   let lob = null; // the item in hand, waiting for a place to be thrown
 
@@ -159,7 +161,7 @@ export function prepPanel({
 
   return {
     title: 'You, on paper',
-    first: `button[data-slot="${slot}"]`,
+    first: piece ? `button[data-wear="${piece}"]:enabled` : `button[data-slot="${slot}"]`,
     data() {
       const { sheet, derived } = me();
       const items = Object.entries(sheet.items).filter(([id, count]) => count > 0 && hasId(ITEMS, id)).map(([id, count]) => ({ id, count }));
