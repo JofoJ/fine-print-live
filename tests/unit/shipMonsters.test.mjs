@@ -144,7 +144,7 @@ test('the buffet gets Health back out of what it deals, and pulls you in to eat'
   enemy.hp = 50;
   windUp(sim, enemy, 'engulf');
   finish(sim, enemy, 1.4);
-  assert.ok(landed.length > 0 && enemy.hp > 50 + landed[0]);
+  assert.ok(landed.length > 0 && enemy.hp > 50 + landed[0] * 0.5);
 
   const pull = duel('fryer_sludge', { gap: 5 });
   windUp(pull.sim, pull.enemy, 'second_helping');

@@ -33,9 +33,9 @@ import { SHIP_KINDS } from './shipMonsters.js';
 
 const OFFICE_KINDS = {
   intern: {
-    radius: 0.34, speed: 2.9, orbit: 2.5, rest: 1.5, potionChance: 0.16,
+    radius: 0.34, speed: 2.9, orbit: 2.5, rest: 2.1, potionChance: 0.16,
     moves: {
-      paper_cut: { shape: charge(2.6, 0.7, 9), windup: 0.5, recovery: 0.5, to: 2.7 },
+      paper_cut: { shape: charge(2.6, 0.7, 9), share: 0.7, windup: 0.5, recovery: 0.5, to: 2.7 },
       fetch_coffee: { shape: aid(1.5), windup: 1.1, recovery: 0.4, cooldown: 9 },
     },
   },
@@ -88,9 +88,9 @@ const OFFICE_KINDS = {
   performance_review: {
     radius: 0.75, speed: 1.6, rest: 1.5, boss: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
     moves: {
-      needs_improvement: { shape: cone(4.4, 0.6), share: 0.55, windup: 0.9, recovery: 0.8, to: 3.8 },
+      needs_improvement: { shape: cone(4.4, 0.6), share: 0.56, windup: 0.9, recovery: 0.8, to: 3.8 },
       paper_trail: {
-        shape: line(9, 1.3), share: 0.62, windup: 0.85, recovery: 0.7, to: 8, trail: { radius: 0.65, duration: 3, tick: 1, share: 0.4 },
+        shape: line(9, 1.3), share: 0.54, windup: 0.85, recovery: 0.7, to: 8, trail: { radius: 0.65, duration: 3, tick: 1, share: 0.4 },
       },
       action_items: {
         shape: circle(9, 1.4, { delay: 0.7, marks: 3, spread: 2.4 }), share: 0.55, windup: 0.5, recovery: 0.8, to: 9,
@@ -102,10 +102,10 @@ const OFFICE_KINDS = {
   regional_manager: {
     radius: 0.7, speed: 2, rest: 1.8, boss: true, scale: 1.7, color: 0xd8a23c, enrage: 1.25, potionChance: 1,
     moves: {
-      circle_back: { shape: charge(8, 1.4, 10, { returns: true }), share: 0.33, windup: 0.8, recovery: 0.8, cooldown: 4, to: 7 },
-      restructure: { shape: wave(9, 6, 0.8), share: 0.33, windup: 0.8, recovery: 0.8, cooldown: 5, to: 6 },
+      circle_back: { shape: charge(8, 1.4, 10, { returns: true }), share: 0.32, windup: 0.8, recovery: 0.8, cooldown: 4, to: 7 },
+      restructure: { shape: wave(9, 6, 0.8), share: 0.36, windup: 0.8, recovery: 0.8, cooldown: 5, to: 6 },
       quarterly_targets: {
-        shape: circle(9, 1.3, { delay: 0.6, marks: 4, spread: 2.2, gap: 0.3 }), share: 0.26, windup: 0.5, recovery: 1, cooldown: 5, to: 9,
+        shape: circle(9, 1.3, { delay: 0.6, marks: 4, spread: 2.2, gap: 0.3 }), share: 0.27, windup: 0.5, recovery: 1, cooldown: 5, to: 9,
       },
       delegate: {
         shape: aid(12, { only: 'executive_assistant', sendsIn: { kind: 'intern', count: 2, times: 2 } }),
@@ -114,10 +114,11 @@ const OFFICE_KINDS = {
     },
   },
   suggestion_box: {
-    radius: 0.6, speed: 1.7, rest: 1.3, poise: true, scale: 1.3, potionChance: 1,
+    // The charge is the hard one, and this can be anybody's second room: it is never the first thing seen.
+    radius: 0.6, speed: 1.7, rest: 1.3, poise: true, scale: 1.3, opens: 'noted', potionChance: 1,
     moves: {
       noted: { shape: cone(4.2, 0.8), share: 0.38, windup: 0.9, recovery: 0.7, to: 3.6 },
-      mind_the_slot: { shape: charge(4.2, 1.2, 10), share: 0.6, windup: 0.8, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
+      mind_the_slot: { shape: charge(4.2, 1.2, 10), share: 0.45, windup: 1, recovery: 0.9, cooldown: 4, from: 1.2, to: 4.4 },
     },
   },
   fun_coordinator: {

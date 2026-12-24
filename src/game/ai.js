@@ -1549,12 +1549,12 @@ export class AIController {
     const clamped = clampMagnitude(moveX, moveZ, 1);
     intent.moveX = clamped.x;
     intent.moveZ = clamped.z;
-    // A skill in reach comes before the next swing: the combo is let end for it.
+    // A skill in reach comes before the next swing: the combo is let end for it. A person chose its own above, in its own time.
     const seen = target.kind === 'enemy' && target.enemy.held !== true
       ? enemies.filter((enemy) => !enemy.held && (!floor.navGrid
         || floor.navGrid.lineOfSight({ x: body.x, z: body.z }, { x: enemy.x, z: enemy.z }, { allowHazards: true })))
       : [];
-    const skill = chooseSkill(contestant, seen, this.skillUses);
+    const skill = this.person ? null : chooseSkill(contestant, seen, this.skillUses);
     if (skill) {
       wantAttack = false;
       if (!body.busy) {

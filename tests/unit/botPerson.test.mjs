@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RNG } from '../../src/core/rng.js';
-import { PERSON, PersonHabits } from '../../src/game/botPerson.js';
+import { FIRST_TIMER, PERSON, PersonHabits } from '../../src/game/botPerson.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { local } from './helpers.mjs';
@@ -33,6 +33,17 @@ test('it is never quicker than a person, however early the wind-up can be read',
     return person.reacts(`blow ${i}`, 100 + i + PERSON.reaction, 0.4) || person.reacts(`blow ${i}`, 100 + i + PERSON.reaction, 0.8);
   });
   assert.ok(late.includes(true) && late.includes(false));
+});
+
+test('it uses its skills in its own time, and never two close together', () => {
+  const sim = createSim({ seed: 'casts', floor: 1, ai: 'firstTimer' });
+  sim.game.mode = 'attract';
+  const at = [];
+  sim.game.events.on('skillCast', () => at.push(sim.game.time));
+  for (let i = 0; i < 60 * 90; i += 1) sim.game.step();
+  assert.ok(at.length >= 5, `${at.length} casts`);
+  const gaps = at.slice(1).map((time, i) => time - at[i]);
+  assert.ok(Math.min(...gaps) >= FIRST_TIMER.skillPause[0] - 0.7, `${gaps.map((gap) => gap.toFixed(1))}`);
 });
 
 /** What it did in its first four minutes on Floor 1, and the hash after each second. */

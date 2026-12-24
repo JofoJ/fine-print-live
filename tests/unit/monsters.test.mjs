@@ -24,6 +24,7 @@ function duel(kind, { gap = 2, hp = 5000, seed = 'practice' } = {}) {
 
 /** Let only this move be picked, and step until the wind-up starts. */
 function windUp(sim, enemy, moveId) {
+  enemy.queued = null; // Not the first move it has promised.
   for (const { id } of LIVE_MONSTERS[enemy.kind].moves) enemy.cooldowns[id] = id === moveId ? 0 : 99;
   enemy.attackCooldown = 0;
   for (let i = 0; i < 600 && enemy.state !== 'windup'; i += 1) stepFor(sim, STEP);
@@ -64,12 +65,12 @@ test('every move is a copied skill or has a name of its own, and warns for 0.4 s
   }
 });
 
-test("a move deals the main game's damage, for a starting contestant's Grit", () => {
+test("a move deals the main game's damage at its own share, for a starting contestant's Grit", () => {
   const { sim, body, enemy } = duel('intern');
   windUp(sim, enemy, 'paper_cut');
   finish(sim, enemy, 1);
-  // 0.8 × (6 + 2 × 3 Brawn + level 1) × 0.8
-  assert.equal(body.maxHp - body.hp, Math.round(0.8 * 13 * 0.8));
+  // 0.8 × (6 + 2 × 3 Brawn + level 1) × 0.8, of which it deals 0.7.
+  assert.equal(body.maxHp - body.hp, Math.round(0.8 * 13 * 0.8 * 0.7));
 });
 
 // How far off each move is used from here, and a step aside that is out of it.
@@ -288,4 +289,13 @@ test('a fight with one of each plays the same twice, and its state is plain', ()
     return hashSim(sim);
   };
   assert.equal(run(), run());
+});
+
+test('the Suggestion Box takes a note before it charges, however near its foe stands', () => {
+  for (const gap of [2, 3, 4, 6]) {
+    const { sim, enemy } = duel('suggestion_box', { gap, seed: `box ${gap}` });
+    enemy.attackCooldown = 0;
+    for (let i = 0; i < 300 && enemy.lastMove === null; i += 1) sim.game.step();
+    assert.equal(enemy.lastMove, 'noted', `from ${gap} m`);
+  }
 });

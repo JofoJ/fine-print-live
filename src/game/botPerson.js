@@ -32,14 +32,19 @@ export const PERSON = Object.freeze({
 
 /** Someone's first evening with it. */
 export const FIRST_TIMER = Object.freeze({
-  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([1.5, 4]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
+  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([3, 5.5]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
 });
 
-/** Who can play, by the name given as a sim's `ai`. */
+/** Someone who only walks up and swings: no roll, no healing, and hardly a skill. What the first room must bear. */
+export const NEWCOMER = Object.freeze({
+  ...FIRST_TIMER, dodges: 0, skillPause: Object.freeze([8, 14]), swingPause: 0.45, healsAt: 0, healSkillAt: 0, restsAt: 0,
+});
+
 /** The share of its Health that nobody spends on a skill. */
 const SPARE_HEALTH = 0.5;
 
-export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER });
+/** Who can play, by the name given as a sim's `ai`. */
+export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER, newcomer: NEWCOMER });
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -162,8 +167,10 @@ export class PersonHabits {
     const nearest = (list) => [...list].sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
 
     const things = [['item', pickups.items ?? []], ['coin', pickups.coins ?? []]];
+    // Only what it can see: a coin close by but behind a wall had it turn back and forth for ever.
+    const seen = (each) => !floor.navGrid || floor.navGrid.lineOfSight({ x: body.x, z: body.z }, { x: each.x, z: each.z }, { allowHazards: true });
     for (const [kind, list] of things) {
-      const thing = nearest(list.filter((each) => gapBetween(each, body) < this.who.lootNear && !blocked(`${kind}:${each.id}`)));
+      const thing = nearest(list.filter((each) => gapBetween(each, body) < this.who.lootNear && seen(each) && !blocked(`${kind}:${each.id}`)));
       if (thing) return goTo('loot', kind, `${kind}:${thing.id}`, { kind, id: thing.id, x: thing.x, z: thing.z, stop: 0.22, pickup: true });
     }
     const chest = nearest((floor.interactables?.chests ?? [])

@@ -20,6 +20,8 @@ const DOT_SECONDS = 3;
 const LOW_HEALTH = 0.5;
 // What a boss, the mini-boss among them, takes of a damage status.
 const BOSS_DOT = 1 / 3;
+// What a contestant takes: the more Health one has, the more a share of it is, and Health is all that a tank has.
+const CONTESTANT_DOT = 0.5;
 
 export const KEPT_BY_CLEANSE = Object.freeze(['shielded', 'hyped', 'stuffed']);
 
@@ -74,7 +76,8 @@ function payOwed(status) {
  * it owes at each full second, and again as it ends.
  */
 function runDot(target, id, status, seconds) {
-  const share = DOT_SHARE[id] * (target.boss ? BOSS_DOT : 1);
+  const weight = target.side === 'contestant' ? CONTESTANT_DOT : target.boss ? BOSS_DOT : 1;
+  const share = DOT_SHARE[id] * weight;
   const perSecond = share * target.maxHp * status.mult / DOT_SECONDS;
   const due = [];
   let left = Math.min(seconds, status.time);

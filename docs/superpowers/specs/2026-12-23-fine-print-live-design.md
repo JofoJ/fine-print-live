@@ -281,7 +281,7 @@ order of priority. Names and multipliers are Fine Print's.
 
 | Combo | Damage | On | Result |
 |---|---|---|---|
-| Conducted | shock | Soaked | ×1.5, and half of it jumps to every other Soaked target within 3 m (a tenth, to the attacker's own side) |
+| Conducted | shock | Soaked | ×1.5, and half of it jumps to every other Soaked target within 3 m that is not on the attacker's side |
 | Steamed | fire | Soaked | ×0.75, ends Soaked, does not set Burning |
 | Flare-Up | fire | Poisoned | ×1.4, ends Poisoned |
 | Reopened | sharp | Bleeding | ×1.3 |
