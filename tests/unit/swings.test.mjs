@@ -58,19 +58,19 @@ test('a swing is an attack record', () => {
 test('the other kinds, against the blade', () => {
   const blade = swingsOfKind('blade');
   const rows = {
-    fists: { time: 0.9, range: [1.25, 1.25], arc: 1, knockback: 0.7, lunge: 1 },
-    heavy: { time: 1.4, range: [1.65, 1.85], arc: 1.25, knockback: 1.6, lunge: 1 },
-    spear: { time: 1.1, range: [2.2, 2.4], arc: 0.45, knockback: 1, lunge: 1 },
+    fists: { time: 0.9, range: [1.25, 1.25, 1.25], arc: 1, knockback: 0.7, lunge: 1 },
+    heavy: { time: 1.4, range: [1.65, 1.65, 1.85], arc: 1.25, knockback: 1.6, lunge: 1 },
+    spear: { time: 1.1, range: [2.2, 2.2, 2.4], arc: 0.45, knockback: 1, lunge: 1 },
     ranged: { time: 1.1, knockback: 0.5, lunge: 0 },
   };
   for (const [kind, row] of Object.entries(rows)) {
     const swings = swingsOfKind(kind);
-    for (const [index, step] of [0, 2].entries()) {
+    for (const step of [0, 1, 2]) {
       const [record, base, label] = [swings[step], blade[step], `${kind}, step ${step}`];
       for (const key of TIMES) assert.equal(record[key], Number((base[key] * row.time).toFixed(4)), `${key}, ${label}`);
       if (row.range) {
         assert.equal(record.shape.kind, 'arc', label);
-        assert.equal(record.shape.range, row.range[index], label);
+        assert.equal(record.shape.range, row.range[step], label);
         near(record.shape.arcHalf, base.shape.arcHalf * row.arc, `arcHalf, ${label}`);
       } else {
         assert.deepEqual(record.shape, { kind: 'projectile', range: 7, speed: 14, radius: 0.2, burst: 0 }, label);
