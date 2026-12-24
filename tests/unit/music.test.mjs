@@ -231,13 +231,11 @@ test('how loud it is lasts between visits, and a blocked or broken storage does 
 
 test('every boss of every floor has the floor\u2019s boss music, and calm comes back when it falls', () => {
   for (const floor of SONG_FLOORS) {
-    const { rooms } = createSim({ seed: 'scene', floor }).rooms;
-    let bosses = 0;
-    for (const { id } of rooms) {
-      const sim = createSim({ seed: 'scene', floor });
-      const boss = monstersIn(sim, id).find((monster) => monster.boss);
-      if (!boss) continue;
-      bosses += 1;
+    const sim = createSim({ seed: 'scene', floor });
+    const bosses = sim.rooms.rooms.flatMap(({ id }) => monstersIn(sim, id).filter((monster) => monster.boss));
+    assert.ok(bosses.length >= 2, `Floor ${floor} has ${bosses.length}`);
+    for (const boss of bosses) {
+      const id = boss.roomId;
       enterRoom(sim, id);
       const me = local(sim).body;
       me.hurtInvuln = 1e6;
@@ -249,6 +247,5 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
       stepFor(sim, 1);
       assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
     }
-    assert.ok(bosses >= 2, `Floor ${floor} has ${bosses}`);
   }
 });
