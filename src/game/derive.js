@@ -19,6 +19,8 @@ const LONG_REACH = 1.35;
 const STATUS_TURN_SECONDS = 3;
 const CRIT_MULT = 1.5;
 const MAX_SKILL_LEVEL = 10;
+/** The most that perks and gear add up to: a chance to repeat a skill, and to keep an item. */
+const MOST = Object.freeze({ echo: 0.4, itemSave: 0.5 });
 const BARE_HANDS = Object.freeze({ kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 });
 
 /** A perk's dodge is a share: 0.08 is 8 points of dodge. This is what it takes off the price of a dodge. */
@@ -88,6 +90,7 @@ export function derive(sheet) {
 
   const weapon = gear.find((piece) => piece.attack);
   const held = weapon?.attack ?? BARE_HANDS;
+  const leaves = listed('leaves'); // the statuses of a third swing
   const attack = {
     weapon: weapon?.id ?? null,
     kind: held.kind,
@@ -96,6 +99,7 @@ export function derive(sheet) {
     stat: stats[held.stat] > stats.brawn ? held.stat : 'brawn',
     power: held.power,
     ...(held.pace && { pace: held.pace }),
+    ...(leaves.length && { leaves }),
   };
   const fists = attack.kind === 'fists';
 
@@ -136,7 +140,8 @@ export function derive(sheet) {
     viewsMult: product('viewsMult'),
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
-    itemSave: added('itemSave'),
+    itemSave: Math.min(MOST.itemSave, added('itemSave')),
+    triggers: listed('triggers'), // what gearPowers.js sets off
     // What perkRules.js, the body and the show act on.
     startGauge: added('startGauge'),
     killCooldown: added('killCooldown'),
@@ -175,7 +180,7 @@ export function derive(sheet) {
       guardGauge: added('guardGauge'),
       runSure: has('runSure'),
       partyLeech: added('partyLeech'),
-      echo: added('echo'),
+      echo: Math.min(MOST.echo, added('echo')),
       freeCast: added('freeCast'),
       mpRegen: added('mpRegen'),
       cheatDeath: has('cheatDeath'),

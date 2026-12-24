@@ -248,7 +248,7 @@ export class CombatSystem {
    * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
    * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
    * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
-   * amount is only rounded, and it sets off no combo. Nothing hurts a monster that is
+   * amount is only rounded, and it sets off no combo. A `proc` is a piece of gear's, and says so. Nothing hurts a monster that is
    * `held`. Returns null if nothing happened.
    */
   hurt(target, {
@@ -267,6 +267,7 @@ export class CombatSystem {
     flat = false,
     spread = false,
     crit = false,
+    proc = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || target.held || !(amount > 0)) return null;
@@ -292,7 +293,7 @@ export class CombatSystem {
     };
     const emit = (name) => {
       const payload = {
-        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot,
+        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot, ...(proc && { proc }),
       };
       this.lastHit = payload;
       this.events?.emit(name, payload);

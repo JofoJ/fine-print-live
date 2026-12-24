@@ -69,7 +69,8 @@ export class ClassPerks {
   }
 
   /** The most hurt living contestant gets a share of what was dealt. */
-  #onHit({ sourceId, damage }) {
+  #onHit({ sourceId, damage, proc = false }) {
+    if (proc) return; // A heal may have set it off, and would again.
     const { partyLeech } = modsOf(this.#body(sourceId));
     if (!(partyLeech > 0)) return;
     const hurt = this.ctx.game.contestants.map(({ body }) => body).filter(({ alive }) => alive)

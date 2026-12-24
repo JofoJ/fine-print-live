@@ -2,7 +2,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
-import { gainGear, insteadOf } from './gearDrops.js';
+import { crateGear, gainGear } from './gearDrops.js';
 import { createPay, earn, payOut } from './roomPay.js';
 
 /** What a crate holds on a floor that does not say. */
@@ -104,7 +104,8 @@ export class LootSystem {
     for (const contestant of gear.length > 0 ? game.contestants : []) {
       const rng = new RNG(deriveSeed(game.runSeed, 'crate', game.floorNumber, chestId, contestant.id));
       for (const gearId of gear) {
-        gainGear(this.ctx, contestant, insteadOf(rng, contestant.sheet, gearId, game.floorNumber), { from: 'crate' });
+        const { id, wear } = crateGear(rng, contestant.sheet, gearId, game.floorNumber);
+        gainGear(this.ctx, contestant, id, { from: 'crate', wear });
       }
     }
     this.eventCounts.chestsLooted += 1;

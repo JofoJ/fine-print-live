@@ -152,7 +152,7 @@ export function addGear(sheet, gearId, count = 1) {
 }
 
 /** The kind of gear a slot takes: both trinket slots take a trinket. */
-const kindOf = (slot) => (slot.startsWith('trinket') ? 'trinket' : slot);
+export const kindOf = (slot) => (slot.startsWith('trinket') ? 'trinket' : slot);
 
 /** An empty slot this piece would go in, or null. */
 export function freeSlotFor({ equipped }, gearId) {
