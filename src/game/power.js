@@ -19,6 +19,11 @@ export function powerOf(effect, source, skillId) {
   return effect.power * (6 + 2 * stat + (source?.level ?? 1)) * (modsOf(source).potency[skillId] ?? 1);
 }
 
+/** What a heal effect gives: a fixed amount, or power that the healer's perks raise. */
+export function healOf(effect, { source, skillId }) {
+  return effect.amount ?? powerOf(effect, source, skillId) * modsOf(source).healMult;
+}
+
 /** The share of a power-based hit that gets past the target's Grit. */
 export function gritFactor(target) {
   return 20 / (20 + (target.stats?.grit ?? 0));
@@ -32,11 +37,13 @@ export function damageOf(effect, { source, record }) {
 }
 
 /**
- * A damage effect as a field holds it, worked out while its source is at hand.
- * A power-based one becomes an amount that Grit still cuts; a fixed one stays.
+ * A damage or heal effect as a field holds it, worked out while its source is at
+ * hand. A power-based one becomes an amount, which Grit still cuts if it is
+ * damage; a fixed one stays.
  */
 export function settle(effect, { source, record }) {
   if (effect.amount !== undefined) return effect;
   const { power, stat, ...rest } = effect;
+  if (effect.kind === 'heal') return { ...rest, amount: healOf(effect, { source, skillId: record.id }) };
   return { ...rest, amount: damageOf(effect, { source, record }), grit: true };
 }

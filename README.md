@@ -79,7 +79,7 @@ Add `?fixture=test-room` to the address for a closed room with five dummies, two
 fine-print-live.html?fixture=test-room&loadout=filing_cabinet,shield_bash,cheap_shot,phase_step
 ```
 
-Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/skills.js`](src/game/skills.js). Outside the practice room only skills the contestant knows are accepted.
+Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/content/live/skills.js`](src/game/content/live/skills.js). Outside the practice room only skills the contestant knows are accepted.
 
 ## Docs
 

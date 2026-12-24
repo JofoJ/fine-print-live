@@ -154,7 +154,12 @@ export function createSim({
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
-  const ctx = { game, combat, events, collision, fields };
+  const ctx = {
+    game, combat, events, collision, fields,
+    get floor() {
+      return floor;
+    },
+  };
   const picked = contestantOptions(contestant);
   const me = game.addContestant(createContestant({
     id: LOCAL_ID,
@@ -225,7 +230,7 @@ export function createSim({
   function respawnDummies() {
     for (const { id, x, z } of floor.dummies) {
       const dummy = combat.byId(id);
-      if (dummy && !dummy.alive && dummy.deadTimer >= DUMMY_RESPAWN_SECONDS - EPSILON) combat.revive(dummy, { x, z });
+      if (dummy && !dummy.alive && dummy.deadTimer >= DUMMY_RESPAWN_SECONDS - EPSILON) combat.respawn(dummy, { x, z });
     }
   }
 

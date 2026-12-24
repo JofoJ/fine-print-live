@@ -48,11 +48,10 @@ function setup(z, { kind = 'skeleton', hp = 600, facing = Math.PI } = {}) {
 
 for (const [id, z, status] of [
   ['hot_coffee', 5, 'burning'],
-  ['extension_cord', 5, null],
+  ['extension_cord', 5, 'stunned'],
   ['strongly_worded', 4, 'demoralized'],
   ['tectonic_stomp', 2.5, null],
-  ['make_a_scene', 2.5, 'demoralized'],
-  ['filing_cabinet', 8.5, 'stunned'], // It lands at its full range, where the skeleton will have walked to.
+  ['filing_cabinet', 8.5, null], // It lands at its full range, where the skeleton will have walked to.
 ]) {
   test(`${SKILLS[id].name} goes past a skeleton's guard`, () => {
     const { monster, seen, cast } = setup(z);
@@ -63,12 +62,25 @@ for (const [id, z, status] of [
   });
 }
 
+// It deals no damage, so there is no hit to hear: it is the status that gets past.
+test('Make a Scene goes past a skeleton\'s guard', () => {
+  const { sim, monster, seen } = setup(2.5);
+  const me = local(sim);
+  withLoadout(sim, ['make_a_scene', null, null, null]);
+  press(sim, 'skillPressed', 0);
+  stepFor(sim, 0.3);
+  assert.deepEqual([seen.includes('blocked'), hasStatus(monster, 'taunted')], [false, true]);
+  assert.equal(monster.statuses.taunted.sourceId, me.id);
+});
+
 for (const id of ['stapler', 'cleave_allegedly', 'cheap_shot']) {
   test(`${SKILLS[id].name} is stopped by a skeleton's guard, and its statuses with it`, () => {
-    const { monster, seen, cast } = setup(1.7);
+    const { sim, monster, seen, cast } = setup(1.7);
+    const landed = [];
+    for (const type of ['hastened', 'effectsLanded']) sim.game.events.on(type, () => landed.push(type));
     cast(id);
     assert.deepEqual([seen.includes('blocked'), seen.includes('hit'), monster.hp], [true, false, 600]);
-    assert.deepEqual(monster.statuses, {});
+    assert.deepEqual([monster.statuses, landed], [{}, []], 'a blocked hit sets nothing off');
   });
 }
 

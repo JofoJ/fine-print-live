@@ -3,7 +3,7 @@
 // as worked out when it was made; of its source it keeps the id, the side and a
 // copy of the mods.
 
-import { applyEffects, foesOf, mayHit } from './attacks.js';
+import { applyEffects, castLanded, foesOf, hitCount, targetsFor } from './attacks.js';
 import { modsOf, settle } from './power.js';
 import { canReach, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
@@ -11,9 +11,10 @@ import { dealtFactor } from './statuses.js';
 // Sixty steps of 1/60 do not add up to exactly 1.
 const EPSILON = 1e-6;
 
-/** The record's effects, with the source's power and statuses worked into every damage amount. */
+/** The record's effects, with the source's power worked into every amount, and its statuses into damage. */
 function settledEffects(record, source) {
   return record.effects.map((effect) => {
+    if (effect.kind === 'heal') return settle(effect, { source, record });
     if (effect.kind !== 'damage') return effect;
     const settled = settle(effect, { source, record });
     return { ...settled, amount: settled.amount * dealtFactor(source), flat: true };
@@ -31,7 +32,7 @@ export class FieldSystem {
   }
 
   /** What a zone and a projectile have in common. A field stands in for its record in `applyEffects`. */
-  #fieldOf(kind, { source, record, x, z }) {
+  #fieldOf(kind, { source, record, x, z, castId }) {
     const id = `${kind}-${this.nextId}`;
     this.nextId += 1;
     return {
@@ -40,6 +41,9 @@ export class FieldSystem {
       side: source?.side ?? null,
       mods: structuredClone(modsOf(source)),
       skillId: record.id,
+      castId,
+      landed: false, // what it does on its caster's account is done
+      reported: false, // it has told of its cast
       x,
       z,
       hits: record.hits,
@@ -51,10 +55,10 @@ export class FieldSystem {
   }
 
   /** Put a record's circle on the floor. `time` counts up; `applied` is how often it has landed. */
-  spawnZone({ source, record, x, z }) {
+  spawnZone({ source, record, x, z, castId = null }) {
     const { radius, delay = 0, duration = 0, tick = 0.5 } = record.shape;
     const zone = {
-      ...this.#fieldOf('zone', { source, record, x, z }), radius, delay, duration, tick, time: 0, applied: 0,
+      ...this.#fieldOf('zone', { source, record, x, z, castId }), radius, delay, duration, tick, time: 0, applied: 0,
     };
     this.zones.push(zone);
     this.events?.emit('zoneSpawned', { id: zone.id, x, z, radius, delay, duration, skillId: zone.skillId });
@@ -62,10 +66,10 @@ export class FieldSystem {
   }
 
   /** Send a record's projectile off along a unit vector. `left` is how far it may still fly. */
-  spawnProjectile({ source, record, x, z, dirX, dirZ }) {
+  spawnProjectile({ source, record, x, z, dirX, dirZ, castId = null }) {
     const { speed, range, radius, burst } = record.shape;
     const projectile = {
-      ...this.#fieldOf('projectile', { source, record, x, z }), dirX, dirZ, speed, radius, burst, left: range,
+      ...this.#fieldOf('projectile', { source, record, x, z, castId }), dirX, dirZ, speed, radius, burst, left: range,
     };
     this.projectiles.push(projectile);
     this.events?.emit('projectileSpawned', { id: projectile.id, x, z, skillId: projectile.skillId });
@@ -77,10 +81,11 @@ export class FieldSystem {
     const from = { x: field.x, z: field.z };
     // Not the caster itself, who may be dead, gone or holding something else by now.
     const source = { id: field.sourceId, side: field.side, mods: field.mods };
-    const targets = this.combat.combatants()
-      .filter((target) => mayHit(field.hits, source, target) && (target === touched
-        || (inCircle(from, radius, target) && canReach(this.collision, from, target))));
-    for (const target of targets) applyEffects(ctx, { source, target, record: field, from });
+    const targets = targetsFor(this.combat, field.hits, source)
+      .filter((target) => target === touched
+        || (inCircle(from, radius, target) && canReach(this.collision, from, target)));
+    const results = targets.map((target) => applyEffects(ctx, { source, target, record: field, from }));
+    castLanded(ctx, field, { source, record: field, hits: hitCount(results) });
   }
 
   /** A zone lands when its delay is over, then every tick, up to and including its last moment. */

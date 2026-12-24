@@ -115,17 +115,17 @@ test('state lists every contestant as plain data', () => {
   assert.equal('hero' in state, false);
 });
 
-test('a stat of 12 teaches both of its skills', () => {
-  assert.deepEqual(startingSkills(createStats({ brawn: 12 })), {
-    known: ['stapler', 'walk_it_off', 'cleave_allegedly', 'filing_cabinet'],
-    loadout: ['stapler', 'walk_it_off', 'cleave_allegedly', 'filing_cabinet'],
+test('a stat of 16 teaches both of its skills', () => {
+  assert.deepEqual(startingSkills(createStats({ brawn: 16 })), {
+    known: ['stapler', 'walk_it_off', 'filing_cabinet', 'cleave_allegedly'],
+    loadout: ['stapler', 'walk_it_off', 'filing_cabinet', 'cleave_allegedly'],
   });
 });
 
 test('a skill learned with every slot taken is only known', () => {
-  assert.deepEqual(startingSkills(createStats({ brawn: 8, grit: 8, reflex: 8 })), {
-    known: ['stapler', 'walk_it_off', 'cleave_allegedly', 'shield_bash', 'cheap_shot'],
-    loadout: ['stapler', 'walk_it_off', 'cleave_allegedly', 'shield_bash'],
+  assert.deepEqual(startingSkills(createStats({ brawn: 12, grit: 8, reflex: 8 })), {
+    known: ['stapler', 'walk_it_off', 'filing_cabinet', 'shield_bash', 'cheap_shot'],
+    loadout: ['stapler', 'walk_it_off', 'filing_cabinet', 'shield_bash'],
   });
 });
 
@@ -148,6 +148,33 @@ test('a tie goes to the lower id', () => {
   ];
   assert.equal(pickTarget({ x: 0, z: 0 }, list).id, 'a');
   assert.equal(pickTarget({ x: 0, z: 0 }, [...list].reverse()).id, 'a');
+});
+
+test('a Taunted monster goes for the farther contestant who did it, and for the nearer once that one is dead', () => {
+  const { enemies, combat, contestants } = makeRoom([{ x: 0, z: 3 }, { x: 6, z: 0 }]);
+  const spawn = () => enemies.enemies.get(enemies.spawnEnemy('skeleton', { x: 0, z: 0 }).id);
+  const run = (monster, steps = 60) => { for (let i = 0; i < steps; i += 1) enemies.update(STEP, i / 60); return monster; };
+  const skeleton = spawn();
+  combat.applyStatus(skeleton, 'taunted', 30, { source: contestants[1].body });
+  assert.equal(skeleton.aggro, true);
+  assert.ok(run(skeleton).x > 0.5, `at ${skeleton.x}, ${skeleton.z}`);
+
+  contestants[1].body.dead = true;
+  const { x, z } = skeleton;
+  run(skeleton);
+  assert.ok(skeleton.x < x && skeleton.z > z, `went from ${x}, ${z} to ${skeleton.x}, ${skeleton.z}`);
+});
+
+test('pickTarget takes the taunter, and the nearest when nobody has its id', () => {
+  const near = { id: 'a', x: 1, z: 0, dead: false };
+  const far = { id: 'b', x: 5, z: 0, dead: false };
+  const list = [{ id: 'a', body: near }, { id: 'b', body: far }];
+  const from = (sourceId) => ({ x: 0, z: 0, statuses: { taunted: { sourceId } } });
+  assert.equal(pickTarget(from('b'), list), far);
+  assert.equal(pickTarget(from('nobody'), list), near);
+  assert.equal(pickTarget(from(null), list), near);
+  far.dead = true;
+  assert.equal(pickTarget(from('b'), list), near);
 });
 
 test('a monster goes for the nearer of two contestants', () => {

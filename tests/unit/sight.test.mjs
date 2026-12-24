@@ -42,7 +42,7 @@ for (const [shape, id] of [
     onlyInTheOpen([across(0.75)], ({ use, dummy }) => {
       const target = dummy(0, 1.5);
       use(id);
-      return wasHit(target);
+      return wasHit(target) || hasStatus(target, 'taunted'); // Make a Scene deals no damage.
     });
   });
 }
@@ -109,7 +109,7 @@ test('a lingering zone looks again at every landing', () => {
   stepFor(sim, 0.6);
   assert.equal(hasStatus(target, 'soaked'), true, 'round the wall and into the rain');
   target.z = 3.2;
-  stepFor(sim, 2.2);
+  stepFor(sim, 5);
   assert.equal(hasStatus(target, 'soaked'), false, 'and back out of it');
 });
 

@@ -204,7 +204,8 @@ test('the practice room casts from the keys', async ({ page }) => {
   });
   expect(text).toContain('CONDUCTED');
   await saveScreenshot(page, 'practice-room.png');
-  expect((await shockDummy()).hp).toBeLessThanOrEqual(before.hp - 45);
+  // 1.4 x 17 on a dummy weak to shock and Conducted, at least.
+  expect((await shockDummy()).hp).toBeLessThanOrEqual(before.hp - 54);
 
   // The rain is still falling when the floor starts over, and must not stay on screen.
   const restarted = await page.evaluate(() => {

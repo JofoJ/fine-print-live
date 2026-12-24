@@ -1,0 +1,102 @@
+// Haste takes time off cooldowns; Slow holds a monster's feet and its wind-ups.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { hasten, paceOf, slow, tickPace } from '../../src/game/pace.js';
+import { hashSim } from '../../src/game/stateHash.js';
+import { NavGrid } from '../../src/world/navigation.js';
+import { local, openRoom, practiceSim, stepFor } from './helpers.mjs';
+
+/** The open room with one monster `z` ahead of the contestant, already facing it. */
+function setup(kind, z) {
+  const sim = practiceSim();
+  openRoom(sim);
+  const navGrid = new NavGrid({ bounds: sim.collision.bounds, collision: sim.collision });
+  navGrid.buildFromCollision();
+  sim.floor.enemies.navGrid = navGrid;
+  const { id } = sim.floor.enemies.spawnEnemy(kind, { x: 0, z, facing: Math.PI, hp: 600, attackCooldown: 0 });
+  return { sim, monster: sim.combat.byId(id) };
+}
+
+/** Steps a monster spends in `state`, the first time it is in it. */
+function stepsIn(sim, monster, state) {
+  for (let i = 0; i < 300 && monster.state !== state; i += 1) sim.game.step();
+  assert.equal(monster.state, state);
+  let steps = 0;
+  for (; monster.state === state; sim.game.step()) steps += 1;
+  return steps;
+}
+
+test('hasten takes its seconds off every cooldown, down to none', () => {
+  const contestant = { cooldowns: { a: 4, b: 1 } };
+  hasten(contestant, 2.5);
+  assert.deepEqual(contestant.cooldowns, { a: 1.5, b: 0 });
+});
+
+test('a Slow lasts as long as the longer one, and runs out', () => {
+  const target = { slowed: 0 };
+  assert.equal(paceOf(target), 1);
+  slow(target, 2);
+  slow(target, 1);
+  assert.deepEqual([target.slowed, paceOf(target)], [2, 0.6]);
+  for (let i = 0; i < 120; i += 1) tickPace(target, 1 / 60);
+  assert.deepEqual([target.slowed, paceOf(target)], [0, 1]);
+});
+
+test('a contestant has no pace to slow yet', () => {
+  const { body } = local(practiceSim());
+  slow(body, 2);
+  tickPace(body, 1);
+  assert.deepEqual([body.slowed, paceOf(body)], [undefined, 1]);
+});
+
+test('a Slowed skeleton covers 60% of the ground', () => {
+  const walked = (slowed) => {
+    const { sim, monster } = setup('skeleton', 6);
+    if (slowed) slow(monster, 9);
+    stepFor(sim, 1);
+    return 6 - monster.z;
+  };
+  const free = walked(false);
+  assert.ok(Math.abs(free - 1.65) < 0.05, `${free}`);
+  assert.ok(Math.abs(walked(true) - 0.6 * free) < 0.01);
+});
+
+for (const [kind, z] of [['skeleton', 1.1], ['rat', 2], ['slime', 0.8], ['bone-colossus', 1.8]]) {
+  test(`a Slowed ${kind} takes 1/0.6 as long to wind up`, () => {
+    const steps = (slowed) => {
+      const { sim, monster } = setup(kind, z);
+      if (slowed) slow(monster, 30);
+      return stepsIn(sim, monster, 'windup');
+    };
+    const free = steps(false);
+    // A step either way: sixtieths do not add up exactly to a wind-up.
+    assert.ok(Math.abs(steps(true) - free / 0.6) <= 2, `${steps(true)} against ${free}`);
+  });
+}
+
+test('a Slowed skeleton swings and recovers in its usual time', () => {
+  for (const state of ['swing', 'recover']) {
+    const steps = (slowed) => {
+      const { sim, monster } = setup('skeleton', 1.1);
+      if (slowed) slow(monster, 30);
+      return stepsIn(sim, monster, state);
+    };
+    assert.equal(steps(true), steps(false), state);
+  }
+});
+
+test('a Slow outlasts a cleanse, ends with death, counts only in play and is part of the state', () => {
+  const { sim, monster } = setup('skeleton', 6);
+  const before = hashSim(sim);
+  slow(monster, 2);
+  assert.notEqual(hashSim(sim), before);
+  sim.combat.cleanse(monster);
+  assert.equal(monster.slowed, 2);
+  sim.game.gameState = 'results';
+  stepFor(sim, 1);
+  assert.equal(monster.slowed, 2);
+  sim.combat.hurt(monster, { amount: 9999, type: 'blunt', x: 0, z: 0, bypassGuard: true });
+  assert.equal(monster.slowed, 0);
+});

@@ -38,7 +38,7 @@ The shell hears about changes through `game.events`. It redraws the floor on `fl
 5. Fields: zones, then projectiles.
 6. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
 7. Monsters.
-8. Statuses and timed heals: each counts down, and status damage that falls due is dealt.
+8. Statuses, Slows and timed heals: each counts down, and status damage that falls due is dealt.
 9. Room bookkeeping: monsters alive, current room, cleared rooms.
 10. Traps.
 11. Room clears: a room whose last monster died this step emits `roomCleared` and pays every living contestant MP.
@@ -59,11 +59,11 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 
 | What | Where, in `src/game` |
 |---|---|
-| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the basic attack's three swings for each kind of weapon in `swings.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
+| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The skills are the live records of `content/`, which `skills.js` holds by id; the basic attack's three swings for each kind of weapon in `swings.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
 | Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
-| Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt. A hit that is blocked, does not land or kills ends the list |
+| Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt, hasten, slow, cleanse, strip, revive. A hit that is blocked, does not land or kills ends the list. Effects `to: 'self'` are the caster's: `castLanded` runs them once a cast and emits `effectsLanded` |
 | Damage and healing | `hurt` and `heal` in `combat.js` |
-| Statuses | `statuses.js` has the damage types, the eleven statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
+| Statuses | `statuses.js` has the damage types, the eleven statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events. `pace.js` has Hastened and Slowed, which are not statuses |
 | Combos | `combos.js` is the table of eight. `combat.hurt` finds the combo and does what it does |
 | Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain or a circle with a range, else as far ahead as the shape goes |
 | Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
@@ -88,7 +88,7 @@ Status ticks and traps do not ask.
 
 **A monster that is hit wakes up.** Damage or a status from a contestant makes a monster notice at once, from any distance, through the `onProvoked` hook that `combat.hurt` and `combat.applyStatus` call. It wakes that monster alone: nothing alerts a pack.
 
-A damage effect is a `power` that grows with a stat and the level and is cut by the target's Grit, or a fixed `amount` that neither touches; `power.js` has both. A zone or projectile keeps of its source the id, the side and a copy of its perks' `mods`. The source's stats, perks and statuses are worked into its damage when it is made.
+A damage effect is a `power` that grows with a stat and the level and is cut by the target's Grit, or a fixed `amount` that neither touches; `power.js` has both. A zone or projectile keeps of its source the id, the side and a copy of its perks' `mods`. The source's stats, perks and statuses are worked into its damage, and its stats and perks into its healing, when it is made.
 
 A damage status takes a share of its target's maximum Health, and its ticks feel weakness and resistance only. Conducted's spread is worked out from the Health the struck target lost, and nothing about whom it reaches changes it.
 
@@ -108,7 +108,7 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 
 A race, from `races.js`, changes the starting stats and has a perk. The perk can add to the body's `resist`, `weak` and `immune`, and take something off the price of a dodge (`body.dodgeDiscount`, taken off after the price's floor of 4). A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it.
 
-A new contestant knows the two starting skills and every skill in `LEARNED` whose stat it already meets, while a slot is left: `startingSkills` in `contestants.js`. Nothing teaches a skill after that yet. `xpMult` and `priceMult` are on the perk, and no rule reads them until there is XP and a shop.
+A new contestant knows the skills of level 1 and every skill whose record names a stat it already meets, while a slot is left: `startingSkills` in `contestants.js`. Nothing teaches a skill after that yet. `xpMult` and `priceMult` are on the perk, and no rule reads them until there is XP and a shop.
 
 ## State and its hash
 
@@ -129,7 +129,7 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import, in `races.js`, `looks.js` and `validation.js` as in every rule file. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state. A bare `fetch` or `localStorage` in a rule would pass |
 | 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor, with a picked contestant of a race, through all fourteen skills, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor, with a picked contestant of a race, through every skill, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |
 
 The page and the server agree on what a contestant may be only because both call the checks in `validation.js`. No test compares the two.

@@ -2,6 +2,7 @@
 // monsters as targets, hit-pause, camera shake, knockback and hit flashes.
 
 import { comboFor } from './combos.js';
+import { tickPace } from './pace.js';
 import { canReach } from './shapes.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
@@ -37,6 +38,7 @@ export class CombatSystem {
 
   spawnDummy({
     x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], immune = [], name = null,
+    side = 'monster', grit = 0, // side 'contestant' stands in for an ally
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
@@ -48,7 +50,8 @@ export class CombatSystem {
       id,
       kind: 'dummy',
       name,
-      side: 'monster',
+      side,
+      stats: { grit },
       x: px,
       z: pz,
       radius: Number(radius) || 0.42,
@@ -62,6 +65,7 @@ export class CombatSystem {
       deadTimer: 0,
       lastHitBy: null,
       statuses: {},
+      slowed: 0,
       regen: null,
       weak: [...weak],
       resist: [...resist],
@@ -73,11 +77,25 @@ export class CombatSystem {
   }
 
   /** Stand a dead target up at a spot, with full Health and nothing left of what was done to it. */
-  revive(target, { x, z }) {
+  respawn(target, { x, z }) {
     this.clearStatuses(target);
     Object.assign(target, {
       x, z, vx: 0, vz: 0, hp: target.maxHp, alive: true, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null,
     });
+  }
+
+  /** The dead targets on a side. A contestant's body is no target: standing one up is co-op's. */
+  downed(side) {
+    return [...this.targets.values()].filter((target) => target.side === side && !target.alive);
+  }
+
+  /** Stand a downed target up where it fell, with a share of its maximum Health and no statuses. */
+  revive(target, share) {
+    if (target.alive || !this.targets.has(target.id)) return;
+    this.clearStatuses(target);
+    const hp = Math.max(1, Math.round(share * target.maxHp));
+    Object.assign(target, { hp, alive: true, vx: 0, vz: 0, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null });
+    this.events?.emit('revived', { targetId: target.id, hp });
   }
 
   removeTarget(id) {
@@ -187,11 +205,12 @@ export class CombatSystem {
     if (over) target.regen = null;
   }
 
-  /** Count every status and timed heal down, and deal the damage that falls due. */
+  /** Count every status, Slow and timed heal down, and deal the damage that falls due. */
   updateStatuses(dt) {
     for (const target of this.combatants()) {
       const before = Object.keys(target.statuses);
       const due = tickStatuses(target, dt);
+      tickPace(target, dt);
       for (const id of before) if (!hasStatus(target, id)) this.#emitEnded(target, id);
       for (const { type, amount, sourceId } of due) {
         this.hurt(target, {
@@ -230,7 +249,8 @@ export class CombatSystem {
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || !(amount > 0)) return null;
-    const isContestant = target.side === 'contestant';
+    // A contestant's body, not a target of the contestants' side such as a stand-in ally.
+    const isContestant = typeof target.takeDamage === 'function';
     if (isContestant && !dot && target.isInvulnerable()) return null;
 
     const direction = this.#pushDirection(target, source, x, z);
@@ -308,6 +328,7 @@ export class CombatSystem {
     if (result.killed) {
       target.alive = false;
       target.deadTimer = 0;
+      target.slowed = 0;
       this.killCount += 1;
       target.onDeath?.();
     }

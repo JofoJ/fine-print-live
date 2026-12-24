@@ -294,8 +294,13 @@ export class ContestantBody {
 
   /** Turn to the held move direction: a swing or a cast goes the way the contestant faces. */
   faceMove(intent) {
+    this.facing = this.moveFacing(intent);
+  }
+
+  /** The way `faceMove` would turn the body. */
+  moveFacing(intent) {
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
-    if (Math.hypot(move.x, move.z) > this.tuning.minMoveInput) this.facing = Math.atan2(move.x, move.z);
+    return Math.hypot(move.x, move.z) > this.tuning.minMoveInput ? Math.atan2(move.x, move.z) : this.facing;
   }
 
   #startAttack(stepIndex) {

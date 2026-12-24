@@ -1,18 +1,17 @@
 import { createIntent } from '../core/intent.js';
-import { LEARNED } from './skills.js';
+import { SKILLS } from './skills.js';
 
-const STARTING_SKILLS = Object.freeze(['stapler', 'walk_it_off']);
 const SLOTS = 4;
 
 /**
- * What a new contestant knows and has in its four slots: the two starting skills,
+ * What a new contestant knows and has in its four slots: the skills of level 1,
  * then each skill `stats` are high enough for, while there is a slot left.
  */
 export function startingSkills(stats = {}) {
-  const earned = Object.entries(LEARNED)
-    .filter(([, { stat, at }]) => stat && stats[stat] >= at)
-    .map(([id]) => id);
-  const known = [...STARTING_SKILLS, ...earned];
+  const records = Object.values(SKILLS);
+  const first = records.filter(({ learnAt }) => learnAt === 1);
+  const earned = records.filter(({ learnStat }) => learnStat && stats[learnStat.stat] >= learnStat.at);
+  const known = [...first, ...earned].map(({ id }) => id);
   return { known, loadout: Array.from({ length: SLOTS }, (_, slot) => known[slot] ?? null) };
 }
 
@@ -21,8 +20,8 @@ export function startingSkills(stats = {}) {
  * and what it can do. `stats` is the body's own object; the level is on the body.
  * `name`, `race` and `look` are who was picked, each null if no one was.
  * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, slot,
- * phase, time, facing, aim, resolved }, where `time` is the seconds into the phase.
- * A cast that dashes also has `dash`: { dirX, dirZ, left } while it moves.
+ * phase, time, facing, aim, resolved, castId }, where `time` is the seconds into the phase.
+ * A cast that dashes also has `dash`: { dirX, dirZ, left, castId } while it moves.
  */
 export function createContestant({ id, body, name = null, race = null, look = null }) {
   return {

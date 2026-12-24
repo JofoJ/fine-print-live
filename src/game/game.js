@@ -44,6 +44,7 @@ export class Game {
     this.hasKey = false;
     this.hitPause = 0;
     this.sandbox = false; // a room to practise in, where MP refills
+    this.nextCastId = 1; // numbers every skill cast
     this.telemetryProvider = null;
 
     this.#registerCoreActions();

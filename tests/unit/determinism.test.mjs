@@ -33,7 +33,7 @@ const SKILL_TICKS = 3600;
 const LOADOUT_TICKS = 720;
 /** What the script puts in the slots, one loadout after another. The first replaces a sandbox's own. */
 const LOADOUTS = [
-  ['cheap_shot', 'cleave_allegedly', 'shield_bash', 'phase_step'],
+  ['cheap_shot', 'shield_bash', 'cleave_allegedly', 'phase_step'],
   ['make_a_scene', 'strongly_worded', 'vote_of_confidence', 'walk_it_off'],
   ['filing_cabinet', 'tectonic_stomp', 'shield_bash', 'stapler'],
   ['localized_weather', 'extension_cord', 'hot_coffee', 'cheap_shot'],
@@ -127,7 +127,7 @@ function runHunt() {
   const sim = createSim({ seed: 'hunt-2' });
   const { game } = sim;
   const { body } = game.local();
-  withLoadout(sim, ['hot_coffee', 'cheap_shot', 'extension_cord', 'make_a_scene']);
+  withLoadout(sim, ['hot_coffee', 'cheap_shot', 'extension_cord', 'cleave_allegedly']);
   const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0 };
   game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
   game.events.on('hit', ({ kind, sourceId, comboStep, dot }) => {

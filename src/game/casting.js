@@ -4,7 +4,8 @@
 // it moves, and lands where it ends. While a cast lasts, `body.hold` and
 // `body.castPose` tell the body how far it may move and how it looks.
 
-import { advanceDash, castPoint, resolveAttack } from './attacks.js';
+import { roomAtWorld } from '../world/dungeon.js';
+import { advanceDash, castPoint, reachesDowned, resolveAttack } from './attacks.js';
 import { skillById } from './skills.js';
 
 const LOADOUT_SLOTS = 4;
@@ -73,7 +74,7 @@ function holdBody({ body, cast }, record) {
 function resolveCast(ctx, { body, cast }, record) {
   cast.resolved = true;
   resolveAttack(ctx, {
-    source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim,
+    source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
   });
 }
 
@@ -106,13 +107,28 @@ function advanceCast(ctx, contestant, dt) {
   holdBody(contestant, record);
 }
 
+/**
+ * Whether a contestant is where a fight is still to be had: a room that has the
+ * monsters it was loaded with. Anywhere in a sandbox; a floor with no dungeon has
+ * no rooms.
+ */
+export function inLiveRoom({ game, floor }, { body }) {
+  if (game.sandbox) return true;
+  const room = floor?.dungeon ? roomAtWorld(floor.dungeon, body.x, body.z) : null;
+  return room !== null && floor.roomsToClear.includes(room.id);
+}
+
 /** Why a slot cannot be cast now, or null once its cost is paid. */
-function refusal(contestant, record, dt) {
+function refusal(ctx, contestant, record, dt) {
   const { body, cast, cooldowns, intent } = contestant;
   if (!record) return 'empty';
   if (cooldowns[record.id] > 0) return 'cooldown';
   if (cast || body.busy) return 'busy';
   if (intent.dodgePressed && body.canRollWithin(dt)) return 'busy'; // A roll beats a skill, if it can start.
+  if (record.hits === 'downed' && !reachesDowned(ctx, {
+    source: body, record, origin: body, facing: body.moveFacing(intent),
+  })) return 'nobody';
+  if (record.needs === 'live_room' && !inLiveRoom(ctx, contestant)) return 'not_live';
   return body.spend(record.pays, record.cost) ? null : 'cost';
 }
 
@@ -120,7 +136,7 @@ function tryCast(ctx, contestant, slot, dt) {
   const { id, body, intent } = contestant;
   const skillId = contestant.loadout[slot];
   const record = skillById(skillId);
-  const reason = refusal(contestant, record, dt);
+  const reason = refusal(ctx, contestant, record, dt);
   if (reason) {
     ctx.events.emit('skillFailed', { id, skillId, slot, reason });
     return;
@@ -128,7 +144,9 @@ function tryCast(ctx, contestant, slot, dt) {
   contestant.cooldowns[skillId] = record.cooldown;
   body.faceMove(intent);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
-  contestant.cast = { skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false };
+  const castId = ctx.game.nextCastId;
+  ctx.game.nextCastId += 1;
+  contestant.cast = { skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId };
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
 }
