@@ -67,6 +67,8 @@ function clearWithSkills(seed) {
   sim.game.events.on('commandRejected', () => { seen.rejected += 1; });
   const { id } = sim.floor.dungeon.rooms.find(({ kind }) => kind === 'sealed');
   enterRoom(sim, id);
+  // At 22 two skills end a room of this floor, so these have the Health to see all four.
+  for (const enemy of sim.floor.enemies.enemies.values()) enemy.hp = enemy.maxHp *= 4;
   const hashes = [];
   for (let tick = 0; tick < 60 * 60 && !seen.cleared.length && !me.body.dead; tick += 1) {
     if (facePrey(sim, id) && tick % 20 === 0) press(sim, 'skillPressed', (tick / 20) % 4);

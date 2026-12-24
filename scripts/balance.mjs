@@ -1,5 +1,5 @@
 // How long each class takes to clear four monsters, and to be downed by four that cannot be,
-// with the bot at the keys: node scripts/balance.mjs [class,class|all] [level,level] [seeds]
+// with the bot at the keys: node scripts/balance.mjs [class,class|all] [level,level] [seeds] [gear,gear]
 // The bot dodges well and plans badly, so read it as one class against another.
 
 const R=new URL('../src/game/', import.meta.url).href;
@@ -9,12 +9,12 @@ const {STEP}=await import(R+'../core/clock.js').catch(()=>({STEP:1/60}));
 const {sheetAtLevel,allocateStats,usesForLevel}=await import(R+'sheet.js');
 const {signedSheet}=await import(R+'careers.js');
 const {changeSheet}=await import(R+'contestants.js');
-const [which='all',lv='9,15',seeds='3']=process.argv.slice(2);
+const [which='all',lv='9,15',seeds='3',gear='']=process.argv.slice(2);
 const all=Object.values(CLASSES).filter(c=>c.live).map(c=>c.id);
 const list=which==='all'?all:which.split(',');
 const plain=process.env.PLAIN;
 function make(cls,level,seed,mode){
-  const sim=createSim({seed:'b'+seed,fixture:true,sandbox:false,ai:true,monsters:4,contestant:{name:'B',race:'human',look:{body:1,color:1},cls,level}});
+  const sim=createSim({seed:'b'+seed,fixture:true,sandbox:false,ai:true,monsters:4,contestant:{name:'B',race:'human',look:{body:1,color:1},cls,level,gear:gear?gear.split(','):[]}});
   const me=sim.game.contestants[0]; const {body}=me;
   const c=CLASSES[cls]; const total=me.sheet.statPoints ?? 0;
   const [a,b=a]=Object.entries(c.stats).sort((x,y)=>y[1]-x[1]).map(x=>x[0]); let pts={};
