@@ -26,7 +26,7 @@ One server holds up to 100 games at once. That is a limit we set, not one we hav
 
 ## What is left before strangers can play
 
-- **Accounts that survive a restart.** The free hosting plan has no disk, so accounts are lost when the server restarts or sleeps. Running games end too. It needs a plan with a disk, or a hosted database, and backups.
+- **Backups of our own.** Accounts are on a disk and survive a restart, but the only copies are Render's daily snapshots, kept for 7 days. Running games still end when the server restarts.
 - **Matchmaking.** Today you must know the other player. Strangers need a queue, and a way to leave, block and report someone.
 - **More than two.** The rules already treat contestants as a list. The connection, the lobby and the screens are built for two seats. With more players, everyone waits for the slowest connection, so that needs testing before we promise a number.
 - **Checking results.** The server does not check who won. Two browsers catch a mistake, but not a cheat both agree on, or one player reading what their own browser knows. Before there are rankings or prizes, the server should replay a run from its presses. The rules already run on the server's platform, Node, with no screen, which is what makes that possible.
