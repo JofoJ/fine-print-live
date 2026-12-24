@@ -5,8 +5,6 @@ import { newSheet } from '../game/sheet.js';
 import { SKILLS } from '../game/skills.js';
 import { STAT_NAMES } from '../game/stats.js';
 
-export const PENDING_LINE = 'Benefit pending. The Show will advise when it takes effect.';
-
 // Clause, on the pick.
 const CLAUSES = {
   human: (race) => `${race}: an informed choice, assuming someone informed you.`,
@@ -37,7 +35,6 @@ export function raceCard(raceId) {
     statLine: statLine(stats),
     perkName: perk.name,
     perkText: perk.text,
-    pending: perk.pending ? PENDING_LINE : null,
     skillName: skillId ? SKILLS[skillId].name : null,
     clause: CLAUSES[raceId](name),
   };

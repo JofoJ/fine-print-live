@@ -9,6 +9,7 @@
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { applyCommand } from './commands.js';
+import { rechargeOf } from './pace.js';
 import { skillById } from './skills.js';
 
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
@@ -152,7 +153,7 @@ export function updateCasting(ctx, contestants, dt) {
     const { body, intent } = contestant;
     if (!body.alive) continue;
     applyCommand(ctx, contestant);
-    countDown(contestant.cooldowns, dt);
+    countDown(contestant.cooldowns, dt * rechargeOf(body));
     const wasCasting = contestant.cast !== null;
     const slot = intent.skillPressed.indexOf(true);
     if (slot >= 0) tryCast(ctx, contestant, slot, dt); // Refused during a cast, even on its last step.
