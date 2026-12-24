@@ -73,6 +73,7 @@ test('a room is dark until its door opens, and shows whole in one frame', async 
     };
     requestAnimationFrame(watch);
   }, roomId);
+  await page.waitForFunction(() => window.__frames.length > 0); // the dark is seen before the press
   await page.keyboard.press('KeyE');
   await page.waitForFunction(() => window.__watched);
 
