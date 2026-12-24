@@ -36,7 +36,7 @@ function atSign(id, { floor = 2, two = false, gold = 200 } = {}) {
   const seed = seedWith(id, floor);
   const sim = createSim({ seed, floor, ...(two && { contestants: [null, null] }) });
   const heard = [];
-  for (const type of ['segmentOffered', 'segmentStarted', 'segmentOver', 'ridersAttached', 'markHit', 'markMissed', 'roomCleared', 'gearGained', 'parcelGranted']) {
+  for (const type of ['segmentOffered', 'segmentStarted', 'segmentAgreed', 'segmentWithdrawn', 'segmentOver', 'ridersAttached', 'markHit', 'markMissed', 'roomCleared', 'gearGained', 'parcelGranted']) {
     sim.game.events.on(type, (event) => heard.push({ type, ...event }));
   }
   const rooms = sim.floor.dungeon.rooms.filter(({ role, rank }) => role === 'combat' && !rank);
@@ -62,6 +62,11 @@ function atSign(id, { floor = 2, two = false, gold = 200 } = {}) {
 }
 function press(sim, index = 0) {
   sim.game.contestants[index].intent.interactPressed = true;
+  sim.game.step();
+}
+/** Everybody at the sign says yes on the same tick. */
+function agree(sim) {
+  for (const { intent } of sim.game.contestants) intent.interactPressed = true;
   sim.game.step();
 }
 const over = (heard) => heard.find(({ type }) => type === 'segmentOver');
@@ -280,8 +285,8 @@ test('a partner who is elsewhere is brought in, and each is paid', () => {
   const { sim, room, heard } = atSign('hold', { two: true });
   const [, b] = sim.game.contestants;
   const start = sim.floor.dungeon.rooms[sim.floor.dungeon.startRoomId];
+  agree(sim);
   b.body.setPosition(start.cx, start.cz);
-  press(sim);
   const { spot } = sim.game.segment;
   run(sim, 40, () => { sim.game.contestants[0].body.setPosition(spot.x, spot.z); });
   assert.equal(over(heard).won, true);
@@ -306,7 +311,7 @@ test('whoever plays one starts it and ends it with full Health, and a deal mends
   const hurt = () => { for (const { body } of sim.game.contestants) body.hp = 10; };
   const full = () => sim.game.contestants.every(({ body }) => body.hp === body.maxHp);
   hurt();
-  press(sim);
+  agree(sim);
   assert.ok(full());
   hurt();
   run(sim, 40, () => { if (sim.game.segment) hurt(); });
@@ -325,7 +330,7 @@ test('a death in one, or with its sign still up, ends in waking by the cot and n
       const { sim, room } = atSign(id, { two: true });
       const cot = sim.floor.interactables.stations.find(({ station }) => station === 'cot');
       for (const contestant of sim.game.contestants) contestant.cotRoomId = cot.roomId;
-      if (started) press(sim);
+      if (started) agree(sim);
       stepFor(sim, 5);
       for (const { body } of sim.game.contestants) {
         for (let i = 0; i < 200 && body.alive; i += 1) {
@@ -347,7 +352,7 @@ test('a death in one, or with its sign still up, ends in waking by the cot and n
 test('one plays on, and is paid, when the other leaves the game in the middle of one', () => {
   for (const [id, who] of [['hold', 0], ['hold', 1], ['marks', 0], ['wager', 1]]) {
     const { sim, heard } = atSign(id, { two: true });
-    press(sim);
+    agree(sim);
     stepFor(sim, 5);
     const gone = sim.game.contestants[who];
     const [stays] = sim.game.contestants.filter((contestant) => contestant !== gone);
@@ -362,4 +367,116 @@ test('one plays on, and is paid, when the other leaves the game in the middle of
     assert.equal(sim.game.segment, null, id);
     assert.equal(over(heard)?.won, true, id);
   }
+});
+
+// ---- With company, everybody has to agree ----------------------------------------------
+
+const signOf = (sim) => sim.floor.interactables.sign;
+const goldOf = (sim) => sim.game.contestants.map(({ sheet }) => sheet.gold);
+const heardOf = (heard, type) => heard.filter((event) => event.type === type).map(({ id }) => id);
+
+test('one press of two starts nothing and takes nothing; the second starts it and takes both stakes', () => {
+  const { sim, heard } = atSign('wager', { two: true });
+  const [a, b] = sim.game.contestants;
+  press(sim, 1);
+  stepFor(sim, 1);
+  assert.deepEqual([sim.game.segment, goldOf(sim), signOf(sim).agreed], [null, [200, 200], [b.id]]);
+  assert.deepEqual(heardOf(heard, 'segmentAgreed'), [b.id]);
+  assert.equal(heard.find(({ type }) => type === 'segmentAgreed').room, sim.floor.dungeon.rooms[signOf(sim).roomId].name);
+  press(sim, 0);
+  assert.equal(sim.game.segment.id, 'wager');
+  const { stake } = TUNING.wager;
+  assert.deepEqual(goldOf(sim), [200 - stake[2], 200 - stake[2]]);
+  assert.deepEqual(sim.game.segment.stakes, { [a.id]: stake[2], [b.id]: stake[2] });
+});
+
+test('a yes is taken back by a second press, by walking off, and by going down', () => {
+  const { sim, heard } = atSign('hold', { two: true });
+  const [a, b] = sim.game.contestants;
+  const { x, z } = signOf(sim);
+  press(sim, 0);
+  press(sim, 0);
+  assert.deepEqual(signOf(sim).agreed, []);
+  press(sim, 1);
+  assert.equal(sim.game.segment, null, 'the first has gone back on it');
+  b.body.setPosition(x + TUNING.near + 0.5, z);
+  stepFor(sim, 0.1);
+  assert.deepEqual(signOf(sim).agreed, []);
+  press(sim, 0);
+  Object.assign(a.body, { hurtInvuln: 0 });
+  sim.combat.hurt(a.body, { amount: 1e6, type: 'blunt', x: 0, z: 0, bypassGuard: true });
+  sim.game.hitPause = 0;
+  stepFor(sim, 0.1);
+  assert.equal(a.body.alive, false);
+  assert.deepEqual([signOf(sim).agreed, sim.game.segment], [[], null]);
+  assert.deepEqual(heardOf(heard, 'segmentWithdrawn'), [a.id, b.id, a.id]);
+});
+
+test('one who is down cannot agree, and the sign waits until they are up', () => {
+  const { sim } = atSign('marks', { two: true });
+  const [a, b] = sim.game.contestants;
+  b.body.hurtInvuln = 0;
+  sim.combat.hurt(b.body, { amount: 1e6, type: 'blunt', x: 0, z: 0, bypassGuard: true });
+  sim.game.hitPause = 0;
+  sim.game.step();
+  press(sim, 0);
+  press(sim, 1);
+  assert.deepEqual([signOf(sim).agreed, sim.game.segment], [[a.id], null]);
+  // By the sign and by Ben, until he is up.
+  a.body.setPosition(b.body.x + 0.8, b.body.z);
+  for (let i = 0; i < 20 / STEP && !b.body.alive; i += 1) sim.game.step();
+  assert.ok(b.body.alive);
+  assert.deepEqual(signOf(sim).agreed, [a.id]);
+  press(sim, 1);
+  assert.equal(sim.game.segment.id, 'marks');
+});
+
+test('two presses on one tick start it once', () => {
+  const { sim, heard } = atSign('marks', { two: true });
+  agree(sim);
+  assert.equal(sim.game.segment.id, 'marks');
+  assert.equal(heardOf(heard, 'segmentStarted').length, 1);
+});
+
+test('whoever is left when the other leaves decides alone', () => {
+  const asked = atSign('hold', { two: true });
+  const [a, b] = asked.sim.game.contestants;
+  press(asked.sim, 0);
+  asked.sim.game.removeContestant(b.id);
+  stepFor(asked.sim, 0.1);
+  assert.equal(asked.sim.game.segment.id, 'hold', `${a.id} had said yes`);
+  const { sim } = atSign('hold', { two: true });
+  sim.game.removeContestant(sim.game.contestants[1].id);
+  stepFor(sim, 0.1);
+  assert.equal(sim.game.segment, null);
+  press(sim);
+  assert.equal(sim.game.segment.id, 'hold');
+});
+
+test('Unclaimed Property takes everybody too, and Mutual Liability each alone', () => {
+  const { sim, heard } = atSign('property', { two: true });
+  press(sim);
+  assert.deepEqual([sim.segments.lien, heardOf(heard, 'gearGained').length], [null, 0]);
+  press(sim, 1);
+  assert.equal(sim.segments.lien, 'next');
+  const deal = atSign('liability', { two: true }).sim;
+  press(deal, 1);
+  assert.deepEqual(deal.segments.signed, [deal.game.contestants[1].id]);
+});
+
+test('a yes is in the hash, whoever was first, and the stairs end an offer nobody took', () => {
+  const said = (order) => {
+    const { sim } = atSign('hold', { two: true });
+    const plain = hashSim(sim);
+    order.forEach((i) => press(sim, i));
+    return { sim, plain };
+  };
+  const { sim, plain } = said([0]);
+  assert.notEqual(hashSim(sim), plain);
+  assert.equal(hashSim(sim), hashSim(said([0]).sim));
+  assert.doesNotThrow(() => structuredClone(sim.floor.interactables.snapshot()));
+  sim.goToFloor(3);
+  assert.equal(signOf(sim), null);
+  stepFor(sim, 0.1);
+  assert.equal(sim.game.segment, null);
 });

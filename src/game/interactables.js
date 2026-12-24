@@ -32,7 +32,7 @@ export class InteractableSystem {
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
     this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, takenBy }
-    this.sign = null; // where a segment is started: { id, kind, segment, roomId, x, z, closedTo } (segments.js)
+    this.sign = null; // where a segment is started: { id, kind, segment, roomId, x, z, closedTo, agreed } (segments.js)
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -389,6 +389,7 @@ export class InteractableSystem {
   getInfo() {
     return {
       fixture: this.fixture,
+      sign: this.sign && structuredClone(this.sign),
       doors: this.doors.map((door) => ({
         id: door.id,
         roomId: door.roomId,

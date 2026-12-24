@@ -39,9 +39,10 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 }
 
 /** What E does to the thing at hand, or null where a press would do nothing or the thing speaks for itself. */
-export function pressHint(thing) {
+export function pressHint(thing, { id = null, alone = true } = {}) {
   if (!thing || thing.barred || thing.sealed) return null;
   if (thing.kind === 'door' || thing.kind === 'chest') return 'E  OPEN';
+  if (thing.kind === 'sign-up' && !alone && !SEGMENTS[thing.segment].each) return thing.agreed.includes(id) ? 'E  TAKE IT BACK' : 'E  AGREE';
   if (thing.kind === 'sign-up') return SEGMENTS[thing.segment].deal ? 'E  SIGN' : 'E  START';
   return thing.kind === 'station' && NAMES[thing.station] ? `E  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
 }

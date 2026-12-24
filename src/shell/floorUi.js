@@ -170,7 +170,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const playing = game.gameState === 'playing';
     const alive = segment ? [...sim.floor.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === segment.roomId).length : 0;
     segmentCard.sync(
-      playing && !panels.modal ? offerCard({ sign: sim.floor.interactables.sign, floor, contestant: game.local() }) : null,
+      playing && !panels.modal ? offerCard({ sign: sim.floor.interactables.sign, floor, contestant: game.local(), contestants: game.contestants }) : null,
       playing ? playCard({ segment, floor, alive }) : null,
     );
   }

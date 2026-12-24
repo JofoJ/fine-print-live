@@ -3,6 +3,8 @@
 // Interact at its sign, or walks on: nothing is owed to one that is left alone. They are the
 // show's and not the floor's. The rules are in ../../segments.js.
 //
+// With company it takes everybody's agreement, but for one that `each` signs alone.
+//
 // A `deal` is signed and there is nothing to play. Floor 1 has none: it takes a floor to know
 // what one is worth. `offer` and `risk` are what the card at the sign says, `goal` what the card says while it
 // runs. {braces} are filled from SEGMENT_TUNING for the floor by `segmentWords`.
@@ -35,7 +37,7 @@ export const SEGMENTS = deepFreeze({
     goal: 'Riders apply in the next room',
   },
   liability: {
-    id: 'liability', name: 'Mutual Liability', color: '#ff8a3c', crest: 'scales', deal: true,
+    id: 'liability', name: 'Mutual Liability', color: '#ff8a3c', crest: 'scales', deal: true, each: true,
     offer: 'Your hits land {percent}% harder until the stairs.',
     risk: 'So does every hit on you. Each contestant signs for themselves.',
     goal: 'Every hit lands harder, both ways',
@@ -48,6 +50,7 @@ export const SEGMENT_IDS = Object.freeze(Object.keys(SEGMENTS));
 export const SEGMENT_TUNING = deepFreeze({
   /** After which cleared room of a floor the sign goes up: the least and the most. */
   after: { 1: [2, 3], 2: [2, 3], 3: [2, 3] },
+  near: 4.5, // metres off its sign that its card is up, and that an agreement stands
   ready: 3, // seconds between the doors and the start
   notice: 1.2, // seconds that the spots where monsters walk in are lit before they do
   parcel: 'priority',

@@ -44,7 +44,7 @@ export class SegmentSystem {
     events.on('runStarted', () => this.#startFloor());
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     events.on('roomLive', ({ roomId }) => this.#object(roomId));
-    events.on('segmentChosen', ({ id }) => this.#start(id));
+    events.on('segmentChosen', ({ id }) => this.#choose(id));
     ctx.combat.terms.push((source, target) => this.#harder(source, target));
   }
 
@@ -84,7 +84,7 @@ export class SegmentSystem {
   open(roomId, id) {
     const { rooms, events } = this.ctx;
     this.offered = true;
-    rooms.interactables.sign = { id: 'sign', kind: 'sign-up', segment: id, roomId, ...this.#place(roomId), closedTo: [] };
+    rooms.interactables.sign = { id: 'sign', kind: 'sign-up', segment: id, roomId, ...this.#place(roomId), closedTo: [], agreed: [] };
     events.emit('segmentOffered', { segment: id, roomId });
   }
 
@@ -109,6 +109,39 @@ export class SegmentSystem {
       if (best) return { x: best.x, z: best.z };
     }
     return { x: cx, z: cz };
+  }
+
+  /** A press at the sign. With company it is a yes, or takes one back, and nothing is owed until everybody has said it. */
+  #choose(id) {
+    const { rooms, game: { contestants }, events } = this.ctx;
+    const { sign } = rooms.interactables;
+    if (!sign || this.now) return;
+    if (contestants.length === 1 || SEGMENTS[sign.segment].each) {
+      this.#start(id);
+      return;
+    }
+    if (!contestants.find((contestant) => contestant.id === id)?.body.alive) return;
+    const { segment, roomId, x, z } = sign;
+    if (sign.agreed.includes(id)) {
+      sign.agreed = sign.agreed.filter((other) => other !== id);
+      events.emit('segmentWithdrawn', { id, segment, roomId });
+      return;
+    }
+    // In the order of the list, whoever was first.
+    sign.agreed = contestants.map((contestant) => contestant.id).filter((other) => other === id || sign.agreed.includes(other));
+    if (sign.agreed.length === contestants.length) this.#start(id);
+    else events.emit('segmentAgreed', { id, segment, roomId, room: rooms.dungeon.rooms[roomId].name, x, z });
+  }
+
+  /** A yes stands while whoever said it is up and by the sign. When somebody leaves the game, those left may all have said it. */
+  #keepAgreed() {
+    const { rooms, game: { contestants }, events } = this.ctx;
+    const { sign } = rooms.interactables;
+    if (!sign?.agreed.length) return;
+    const { agreed, segment, roomId } = sign;
+    sign.agreed = contestants.filter(({ id, body }) => agreed.includes(id) && body.alive && gapBetween(body, sign) <= TUNING.near).map(({ id }) => id);
+    for (const id of agreed) if (!sign.agreed.includes(id)) events.emit('segmentWithdrawn', { id, segment, roomId });
+    if (sign.agreed.length > 0 && sign.agreed.length === contestants.length) this.#start(sign.agreed[0]);
   }
 
   #start(contestantId) {
@@ -192,6 +225,7 @@ export class SegmentSystem {
 
   /** One step. Runs after whatever can kill, and before the rooms are cleared. */
   update(dt) {
+    if (!this.now) this.#keepAgreed();
     const { now } = this;
     if (!now) return;
     const room = this.ctx.rooms.byId(now.roomId);

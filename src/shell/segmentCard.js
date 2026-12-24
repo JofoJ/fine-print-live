@@ -4,17 +4,37 @@
 import { SEGMENTS, SEGMENT_TUNING as TUNING, segmentWords } from '../game/content/live/segments.js';
 import { el } from './dom.js';
 
-const NEAR = 4.5; // metres off its sign that the card is up
+const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 
-/** What the card at the sign says to this contestant, or null: { segment, name, offer, risk, care, press }. */
-export function offerCard({ sign, floor, contestant: { id, body, sheet } }) {
-  if (!sign || body.dead || sign.closedTo.includes(id) || Math.hypot(body.x - sign.x, body.z - sign.z) > NEAR) return null;
+/** With company: { mine, text }, whether this contestant has agreed to what is on at a sign, and who it waits for. Else null. */
+export function agreementAt(sign, contestants, id) {
+  if (contestants.length < 2 || SEGMENTS[sign.segment].each) return null;
+  const others = contestants.filter((contestant) => contestant.id !== id);
+  const [inIt, out] = [true, false].map((yes) => others.filter((other) => sign.agreed.includes(other.id) === yes));
+  const names = (list) => listed(list.map(({ name }) => name ?? 'your partner'));
+  const down = out.filter(({ body }) => !body.alive);
+  const mine = sign.agreed.includes(id);
+  const said = [
+    mine ? `You are in. Waiting for ${names(out)}.`
+      : inIt.length > 0 ? `${names(inIt)} ${inIt.length > 1 ? 'are' : 'is'} in. Waiting for ${listed(['you', ...out.map(({ name }) => name ?? 'your partner')])}.`
+        : `It starts when you and ${names(others)} agree.`,
+    down.length > 0 && `${names(down)} cannot agree while down.`,
+  ];
+  return { mine, text: said.filter(Boolean).join(' ') };
+}
+
+/** What the card at the sign says to this contestant, or null: { segment, name, offer, risk, care, agreed, press }. */
+export function offerCard({ sign, floor, contestant: { id, body, sheet }, contestants = [] }) {
+  if (!sign || body.dead || sign.closedTo.includes(id) || Math.hypot(body.x - sign.x, body.z - sign.z) > TUNING.near) return null;
   const { name, offer, risk } = segmentWords(sign.segment, floor);
+  const agreement = agreementAt(sign, contestants, id);
   const broke = sign.segment === 'wager' && sheet.gold < TUNING.wager.stake[floor];
   return {
     segment: sign.segment, name, offer, risk: broke ? `${risk} You are short: it takes what you have.` : risk,
     care: SEGMENTS[sign.segment].deal ? null : 'You are patched up before and after.',
-    press: SEGMENTS[sign.segment].deal ? 'Sign' : 'Start',
+    agreed: agreement?.text ?? null,
+    press: agreement ? (agreement.mine ? 'Take it back. Or walk off.' : 'Agree. Or walk on.')
+      : `${SEGMENTS[sign.segment].deal ? 'Sign' : 'Start'}. Or walk on.`,
   };
 }
 
@@ -54,7 +74,8 @@ export function createSegmentCard(parent) {
           offer.style.setProperty('--own', SEGMENTS[offered.segment].color);
           offer.replaceChildren(
             el('h2', {}, offered.name), el('p', {}, offered.offer), el('p', { className: 'risk' }, offered.risk), ...(offered.care ? [el('p', {}, offered.care)] : []),
-            el('p', { className: 'tip' }, el('kbd', {}, 'E'), ` ${offered.press}. Or walk on.`));
+            ...(offered.agreed ? [el('p', { className: 'agreed' }, offered.agreed)] : []),
+            el('p', { className: 'tip' }, el('kbd', {}, 'E'), ` ${offered.press}`));
         }
       }
       play.hidden = !played;

@@ -283,7 +283,7 @@ function hudPointer() {
 /** What E does to the thing at hand, and where to say so in fractions of the screen, or null. */
 function doorHint() {
   const thing = atHand();
-  const text = pressHint(thing);
+  const text = pressHint(thing, { id: game.localId, alone: game.contestants.length === 1 });
   if (!text) return null;
   const point = projectPoint(thing.x, { chest: 1.4, 'sign-up': 0.9 }[thing.kind] ?? 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };

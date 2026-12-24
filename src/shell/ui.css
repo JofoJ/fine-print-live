@@ -139,6 +139,7 @@
 #ui #segment-offer h2 { color: var(--own); }
 #segment-offer p { margin-top: 0.5em; line-height: 1.35; }
 #segment-offer .risk { color: var(--gold); }
+#segment-offer .agreed { font-weight: bold; color: var(--own); }
 #segment-offer .tip { color: var(--muted); }
 
 #segment {

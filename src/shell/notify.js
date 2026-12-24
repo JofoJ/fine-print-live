@@ -3,7 +3,7 @@
 import { ITEMS, SKILLS } from '../game/content/index.js';
 import { itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
 import { gearLines } from './panels/words.js';
-import { SEGMENTS, segmentWords } from '../game/content/live/segments.js';
+import { SEGMENTS, SEGMENT_TUNING, segmentWords } from '../game/content/live/segments.js';
 
 /** Where a piece of gear is chosen with its facts in view, so that a notice would only repeat them. */
 const SEEN_ALREADY = Object.freeze(['choice', 'shop']);
@@ -60,6 +60,17 @@ export function listenForNews({ game, notices, isMe }) {
   on('sponsorSigned', () => null);
   on('sponsorDelivery', () => null); // Its Parcel has a notice of its own.
   // What a deal leaves hanging. Only the signer of Mutual Liability is in it; a debt on Unclaimed Property is everybody's.
+  // A partner's yes, wherever this contestant is. By the sign its card says so already; and a yes taken back is no news.
+  game.events.on('segmentAgreed', (event) => {
+    const { body } = game.local();
+    if (isMe(event) || Math.hypot(body.x - event.x, body.z - event.z) <= SEGMENT_TUNING.near) return;
+    const { name } = game.contestants.find(({ id }) => id === event.id);
+    notices.push({
+      kind: 'agree', title: `${name ?? 'Your partner'} is in. Are you?`, seconds: 4.5, join: () => ({}),
+      text: `${SEGMENTS[event.segment].name}, in ${event.room}. It takes your agreement at the sign.`,
+    });
+  });
+  for (const type of ['segmentWithdrawn', 'segmentStarted']) game.events.on(type, () => notices.drop('agree'));
   game.events.on('segmentStarted', (event) => {
     const { deal, name } = SEGMENTS[event.segment];
     if (deal && (event.segment === 'property' || isMe(event))) notices.push({ kind: 'offer', title: name, text: `${segmentWords(event.segment, game.floorNumber).goal}.`, seconds: 4 });
