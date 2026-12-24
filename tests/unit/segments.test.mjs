@@ -318,3 +318,48 @@ test('whoever plays one starts it and ends it with full Health, and a deal mends
   press(deal.sim);
   assert.equal(body.hp, 10);
 });
+
+test('a death in one, or with its sign still up, ends in waking by the cot and nothing half done', () => {
+  for (const id of ['wager', 'marks', 'hold']) {
+    for (const started of [true, false]) {
+      const { sim, room } = atSign(id, { two: true });
+      const cot = sim.floor.interactables.stations.find(({ station }) => station === 'cot');
+      for (const contestant of sim.game.contestants) contestant.cotRoomId = cot.roomId;
+      if (started) press(sim);
+      stepFor(sim, 5);
+      for (const { body } of sim.game.contestants) {
+        for (let i = 0; i < 200 && body.alive; i += 1) {
+          sim.combat.hurt(body, { amount: 1e6, type: 'blunt', x: 0, z: 0, bypassGuard: true });
+          stepFor(sim, 1 / 60);
+        }
+      }
+      assert.equal(sim.game.gameState, 'deathCard', id);
+      stepFor(sim, 4.3);
+      assert.equal(sim.game.gameState, 'playing');
+      for (const { body } of sim.game.contestants) assert.equal(sim.rooms.roomAt(body)?.id, cot.roomId, id);
+      assert.deepEqual([sim.game.segment, room.state, room.encore, room.barred], [null, 'cleared', false, false]);
+      assert.equal(sim.floor.interactables.sign === null, started);
+      assert.ok(![...sim.floor.enemies.enemies.values()].some(({ alive, roomId }) => alive && roomId === room.id));
+    }
+  }
+});
+
+test('one plays on, and is paid, when the other leaves the game in the middle of one', () => {
+  for (const [id, who] of [['hold', 0], ['hold', 1], ['marks', 0], ['wager', 1]]) {
+    const { sim, heard } = atSign(id, { two: true });
+    press(sim);
+    stepFor(sim, 5);
+    const gone = sim.game.contestants[who];
+    const [stays] = sim.game.contestants.filter((contestant) => contestant !== gone);
+    sim.game.localId = stays.id;
+    sim.game.removeContestant(gone.id);
+    run(sim, 60, () => {
+      const { segment } = sim.game;
+      const at = segment?.spot ?? segment?.mark;
+      if (at) stays.body.setPosition(at.x, at.z);
+      if (id === 'wager' && segment) killAll(sim, segment.roomId);
+    });
+    assert.equal(sim.game.segment, null, id);
+    assert.equal(over(heard)?.won, true, id);
+  }
+});
