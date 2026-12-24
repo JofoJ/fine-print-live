@@ -44,7 +44,7 @@ It asks for the new password, and ends that account's sign-ins.
 
 ### Deploying
 
-**Nothing is deployed yet.** Creating the Render service and the Vercel project costs money, and is the owner's to start.
+**Nothing is deployed yet.** The Render service costs money: a starter plan and a disk. Check Vercel's current pricing before creating the project there. Both are the owner's to start.
 
 - **Render** runs the server, as described in [`render.yaml`](render.yaml): Node 22 on the starter plan, with a 1 GB disk at `/var/data` for the database.
 - **Vercel** builds and serves the page, as described in [`vercel.json`](vercel.json), and forwards `/api` to `https://fine-print-live-server.onrender.com`. If Render gives the service another address, change it in `vercel.json`.

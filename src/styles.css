@@ -91,7 +91,7 @@ body {
   display: flex;
   padding: 24px max(24px, env(safe-area-inset-right)) 24px max(24px, env(safe-area-inset-left));
   overflow: hidden auto;
-  /* So a choice reached by keyboard is not left under New Contestant's bar. */
+  /* So a choice reached by keyboard is not left under a screen's bar. */
   scroll-padding-bottom: 170px;
   background:
     radial-gradient(ellipse 70% 55% at 50% 108%, rgba(214, 120, 40, 0.24), transparent 70%),
@@ -246,7 +246,7 @@ body {
   color: #ff9a7a;
 }
 
-#screens [role='alert'].message:empty {
+#screens .message:empty {
   display: none;
 }
 
@@ -329,6 +329,20 @@ body {
   gap: 12px;
 }
 
+/* Try again */
+
+#screens .try-again {
+  display: grid;
+  gap: 18px;
+  max-width: 440px;
+  text-align: center;
+}
+
+#screens .try-again .panel {
+  display: grid;
+  gap: 16px;
+}
+
 /* Contestants on File */
 
 #screens .roster {
@@ -349,9 +363,10 @@ body {
   color: var(--muted);
 }
 
+/* Of eight on a small laptop, the last one's edge shows over the bar. */
 #screens .contestants {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   list-style: none;
 }
 
@@ -363,11 +378,11 @@ body {
   gap: 12px;
   padding: 0 8px 0 0;
   border: 2px solid var(--line);
-  border-left: 8px solid var(--top-color);
+  border-left: 8px solid var(--top-color, var(--line));
   background: #15131a;
 }
 
-#screens .contestants li:hover,
+#screens .contestants li:has(:enabled):hover,
 #screens .contestants li:has([aria-pressed='true']) {
   border-color: var(--gold) var(--gold) var(--gold) var(--top-color);
 }
@@ -390,8 +405,20 @@ body {
   font-size: 16px;
 }
 
+/* A contestant that cannot be picked, and why. There is no portrait to give the row its height. */
+#screens .contestants li:has(:disabled) {
+  min-height: 68px;
+  padding: 6px 8px 6px 12px;
+}
+
+#screens .contestant-name small {
+  display: block;
+  color: #ff9a7a;
+  font-size: 12px;
+}
+
 /* The whole row picks. */
-#screens [data-ui='pick']::after {
+#screens [data-ui='pick']:enabled::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -414,11 +441,21 @@ body {
   color: var(--muted);
 }
 
+/* What a screen ends in, and what is wrong with it, stay in reach however far the rest is scrolled. */
 #screens .signing {
+  position: sticky;
+  bottom: -24px;
+  z-index: 2; /* over a phone's model, which sticks too */
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 12px;
+  padding: 12px 18px;
+  background: #121016;
+}
+
+#screens .signing .message {
+  flex-basis: 100%;
 }
 
 #screens .signing label {
@@ -564,17 +601,8 @@ body {
   box-shadow: 0 0 0 3px var(--gold);
 }
 
-/* Create, Back and what is wrong stay in reach however far the look is scrolled. */
 #screens .new-contestant .signing {
-  position: sticky;
-  bottom: -24px;
   grid-column: 1 / -1;
-  padding: 12px 18px;
-  background: #121016;
-}
-
-#screens .new-contestant .message {
-  flex-basis: 100%;
 }
 
 /* Too narrow for the race, the model and the rows side by side. */
@@ -649,7 +677,7 @@ body {
     max-width: 44px;
   }
 
-  #screens .new-contestant .signing {
+  #screens .signing {
     bottom: -16px;
     padding: 10px 14px;
   }
@@ -670,7 +698,7 @@ body {
     position: static;
   }
 
-  #screens .new-contestant .signing {
+  #screens .signing {
     position: static;
   }
 }

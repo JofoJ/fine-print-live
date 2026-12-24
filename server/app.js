@@ -12,6 +12,14 @@ const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
 };
 
+const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
+/** Vercel serves the page itself, so `vercel.json` sends the framing rule and `nosniff` too. */
+const PAGE_HEADERS = {
+  'content-type': 'text/html; charset=utf-8',
+  'cache-control': 'no-store',
+  'content-security-policy': "frame-ancestors 'none'",
+};
+
 /** A request that is turned away, with what the player is told. */
 class Refusal extends Error {
   constructor(status, error, message) {
@@ -86,7 +94,7 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
       if (error.code === 'ENOENT') notFound();
       throw error;
     }
-    return [200, html, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }];
+    return [200, html, PAGE_HEADERS];
   }
 
   const routes = {
@@ -143,8 +151,8 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
         answer = [500, { error: 'server_error', message: 'Something went wrong.' }];
       }
     }
-    const [status, body, headers = { 'content-type': 'application/json; charset=utf-8' }] = answer;
-    res.writeHead(status, headers);
+    const [status, body, headers = JSON_HEADERS] = answer;
+    res.writeHead(status, { ...headers, 'x-content-type-options': 'nosniff' });
     res.end(Buffer.isBuffer(body) ? body : JSON.stringify(body));
   };
 }

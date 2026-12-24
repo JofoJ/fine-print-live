@@ -421,7 +421,8 @@ Co-op is not built. These rules are, and each has a test.
 2. **Contestants are a list.** `game.contestants` holds one entry today.
    Each has an id, a name, a race, a look, an `Intent`, a body, stats, bars,
    a loadout and a belt. No rule refers to "the hero". Monsters choose a target
-   through one function that takes the list. The camera follows the local contestant's id.
+   through one function that takes the list. The camera follows the local
+   contestant's id.
 3. **All input is an Intent.** Move, aim point, attack, dodge, the four skill
    keys, both belt keys, interact, prep choices (skill and belt changes, a
    lob and its target) and safe-room actions (stat points, bank, shop, cot)

@@ -120,20 +120,22 @@ export function createModelPreview() {
     /** Drawn on the same canvas and read before the page can paint it; then the canvas is as it was. */
     portrait({ look, race }, size = 96) {
       const sitter = new ContestantRig(materials, { look, race });
-      sitter.update(0, 0, { facing: 0 });
-      sitter.torchArm.rotation.x = Math.PI; // lowered: held up, it hides an ear or an antenna
-      scene.add(sitter.group);
-      if (shown) shown.group.visible = false;
-      renderer.setSize(size, size, false);
-      frame(camera, headAndShoulders(sitter));
-      renderer.render(scene, camera);
-      const url = canvas.toDataURL('image/png');
-
-      sitter.dispose();
-      renderer.setSize(WIDTH, HEIGHT, false);
-      if (shown) shown.group.visible = true;
-      if (shown && canvas.isConnected) drawShown();
-      return url;
+      try {
+        sitter.update(0, 0, { facing: 0 });
+        sitter.torchArm.rotation.x = Math.PI; // lowered: held up, it hides an ear or an antenna
+        scene.add(sitter.group);
+        if (shown) shown.group.visible = false;
+        renderer.setSize(size, size, false);
+        frame(camera, headAndShoulders(sitter));
+        renderer.render(scene, camera);
+        return canvas.toDataURL('image/png');
+      } finally {
+        // Also when the picture failed, or the sitter would stand in every one after it.
+        sitter.dispose();
+        renderer.setSize(WIDTH, HEIGHT, false);
+        if (shown) shown.group.visible = true;
+        if (shown && canvas.isConnected) drawShown();
+      }
     },
 
     dispose() {

@@ -12,14 +12,16 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/input` | Keyboard, pointer and gamepad, written to the local contestant's Intent |
 | `src/render`, `src/audio` | Drawing, HUD and sound. `contestantRig.js` is the contestant's model and its poses; `contestantParts.js` has the pieces it is built from, out of a look and a race |
 | `src/boot.js` | The page's entry. It runs the screens, then loads `main.js`. With `?guest=1` or `?fixture=test-room` it skips the screens |
-| `src/shell` | The screens before the floor (Sign in, Contestants on File, New Contestant), their client for `/api`, and `modelPreview.js`, which draws the same model on them with a small renderer of its own |
+| `src/shell` | The screens before the floor (Sign in, Contestants on File, New Contestant, and File Unavailable for when the list cannot be loaded). `screens.js` makes every change of screen; `accountFile.js` keeps the list; `historyStep.js` ties New Contestant to the browser's Back; `api.js` is the client for `/api`; `modelPreview.js` draws the same model with a small renderer of its own |
 | `server` | A Node program: accounts, sign-ins and contestants at `/api`, kept in one SQLite file, and the built page at `/` |
 | `src/test` | `window.__game`, the handle the browser tests use |
 | `src/main.js` | The floor's shell: creates a sim, feeds it input, draws it, and registers the test actions. It starts as it loads, so nothing loads it before a contestant is picked |
 
 The first three are the rules. They import only each other and run in Node. `createSim({ seed, map, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `map` is `'office'`, the drawn Floor 1, or `'generated'`, a floor made from the seed, which is the default here. The page asks for the office unless the address has `?floor=generated`, and the browser tests ask for the generated one. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look }`, checked before use; a null race is a guest's, and with no contestant at all nothing changes.
 
-`src/game/races.js`, `looks.js` and `validation.js` are used by the screens and the server as well as by the rules, so all of them refuse the same names, races and looks in the same words. The server imports them from `src/game`.
+`src/game/races.js`, `looks.js` and `validation.js` are used by the screens and the server as well as by the rules, so all of them refuse the same names, races and looks in the same words. The server imports them from `src/game`. The two are deployed separately, so an account can hold a contestant whose race or look this page does not know: Contestants on File lists it with the reason, and it cannot be picked.
+
+A saved look is a set of places in the lists in `looks.js`. Add a choice at the end of its list and never move or remove one: `looks.test.mjs` pins the order.
 
 What belongs to one floor (navigation grid, monsters, traps, doors, chests, stations, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor. `sim.rooms` is the one exception: it lives as long as the sim, and `load` starts it on each new floor.
 
@@ -150,7 +152,7 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 
 A race, from `races.js`, changes the starting stats and has a perk. The perk can add to the body's `resist`, `weak` and `immune`, and take something off the price of a dodge (`body.dodgeDiscount`, taken off after the price's floor of 4). A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it.
 
-A new contestant knows the two starting skills and every skill in `LEARNED` whose stat it already meets, each in the next free slot: `startingSkills` in `contestants.js`. Nothing teaches a skill after that yet. `xpMult` and `priceMult` are on the perk, and no rule reads them until there is XP and a shop.
+A new contestant knows the two starting skills and every skill in `LEARNED` whose stat it already meets, while a slot is left: `startingSkills` in `contestants.js`. Nothing teaches a skill after that yet. `xpMult` and `priceMult` are on the perk, and no rule reads them until there is XP and a shop.
 
 ## State and its hash
 
