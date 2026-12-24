@@ -1021,7 +1021,7 @@ const ILLUSIONIST = {
  */
 export const CLASS_WEIGHT = {
   crossing_guard: 1.95, forklift_operator: 1.4, bouncer: 1, repo_agent: 0.72, courier: 1.05,
-  line_cook: 0.72, barber: 1.3, exterminator: 0.68, pyrotechnician: 0.78,
+  line_cook: 0.72, barber: 1.3, exterminator: 0.68, pyrotechnician: 0.75,
   notary: 2, auditor: 0.74, day_trader: 0.7, temp: 2.9, process_server: 1.05,
   lifeguard: 2.35, pharmacist: 0.68, grief_counselor: 1.25, paramedic: 1.05,
   roadie: 0.78, influencer: 1.75, auctioneer: 0.88, stunt_double: 0.68, rodeo_clown: 0.82,
