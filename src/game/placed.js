@@ -222,10 +222,10 @@ export class PlacedSystem {
   #explode({ x, z, ownerId }, { radius, amount }, bodies) {
     const { game, combat } = this.ctx;
     const owner = game.contestants.find(({ id }) => id === ownerId)?.body ?? null;
-    combat.triggerPauseAndShake(0.05, 0.3);
+    game.triggerHitPause(0.05);
     for (const target of bodies) {
       if (gapBetween({ x, z }, target) > radius) continue;
-      combat.hurt(target, { amount, type: 'fire', source: target.isEnemy ? owner : null, x, z, heavy: true });
+      combat.hurt(target, { amount, type: 'fire', source: target.isEnemy ? owner : null, x, z, heavy: true, shake: 0.5 });
     }
   }
 

@@ -50,6 +50,19 @@ test('the killing blow throws its target further, and an overkill further still'
   assert.ok(kill > hit * 2 && overkill > kill * 1.4, [hit, kill, overkill].join());
 });
 
+test('a body thrown at a wall stops at it', () => {
+  const { sim, strike, dummy } = ring();
+  const { collision } = sim.combat;
+  while (dummy.z < 60 && collision.isFree(dummy.x, dummy.z + 0.25, dummy.radius)) dummy.z += 0.25;
+  assert.ok(dummy.z < 60, 'there is a wall that way');
+  const before = dummy.z;
+  strike({ amount: 600 });
+  for (let i = 0; i < 90; i += 1) sim.game.step();
+  assert.equal(dummy.alive, false);
+  assert.ok(dummy.z >= before - 1e-6 && dummy.z - before < 0.3, `${before} to ${dummy.z}`);
+  assert.ok(collision.isFree(dummy.x, dummy.z, dummy.radius - 0.02), 'in the open');
+});
+
 test('a kill stops the clock longer than a hit, a status that kills does not, and nothing does for two', () => {
   const pause = (count, fields) => {
     const { sim, strike } = ring(count);
