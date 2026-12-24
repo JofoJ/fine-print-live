@@ -29,6 +29,7 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
@@ -44,11 +45,13 @@ import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
-const LOCAL_ID = 'c1';
+/** The id of the contestant at each place in the list, from 0. */
+const idAt = (index) => `c${index + 1}`;
 /** The highest level a contestant may be given. */
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
+const START_APART = 1.2;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
@@ -222,10 +225,12 @@ function sandboxSheet(sheet) {
  * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
  * level and gear knows every live skill; any other contestant knows what it has earned.
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
+ * For more than one, give `contestants`, a list of the same, and `local`, the place in it
+ * of the one this screen plays. The place changes no rule.
  */
 export function createSim({
   seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null,
+  foes = [], kit = sandbox ? 'all' : null, contestants = [contestant], local = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -245,15 +250,17 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  const { bare, ...picked } = pickedContestant(contestant);
-  if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
-  if (kit === 'all') picked.sheet = withKit(picked.sheet);
-  game.addContestant(createContestant({
-    id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
-    ...picked,
-  }));
-  game.localId = LOCAL_ID;
+  contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
+    const id = idAt(index);
+    if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
+    if (kit === 'all') picked.sheet = withKit(picked.sheet);
+    game.addContestant(createContestant({
+      id,
+      body: new ContestantBody({ id, collision, ctx, events }),
+      ...picked,
+    }));
+  });
+  game.localId = idAt(local);
   game.floorNumber = firstFloor ?? 1;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
@@ -299,15 +306,23 @@ export function createSim({
     floor = null;
   }
 
+  /** The first stands on the spot and each other beside it, or on it too where there is no room. */
+  function besideStart(index, { x, z }) {
+    const { radius } = game.contestants[index].body;
+    const spots = [{ x: x + index * START_APART, z }, { x: x - index * START_APART, z }, { x, z: z + index * START_APART }];
+    return spots.find((spot) => collision.isFree(spot.x, spot.z, radius)) ?? { x, z };
+  }
+
   function placeContestants({ x, z }, facing) {
-    for (const contestant of game.contestants) {
+    for (const [index, contestant] of game.contestants.entries()) {
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
       body.slowed = 0;
       body.refreshBars({ fill: true });
       clearIntent(intent);
-      body.setPosition(x, z, facing);
+      const beside = index === 0 ? { x, z } : besideStart(index, { x, z });
+      body.setPosition(beside.x, beside.z, facing);
     }
   }
 
@@ -513,6 +528,10 @@ export function createSim({
   });
   events.on('stationUsed', ({ id, station }) => {
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
+  });
+  events.on('contestantLeft', () => {
+    const count = game.contestants.length;
+    resizeMonsters(floor.enemies.enemies.values(), count + 1, count);
   });
   /** Bring up the death card, if everyone is down. `x` and `z` are where the last one fell. */
   function endIfAllDown({ x, z }) {
