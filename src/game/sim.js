@@ -25,6 +25,7 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
@@ -236,7 +237,8 @@ export function createSim({
   const pickups = new PickupSystem({ events, game, seed: pickupSeed });
   const loot = new LootSystem({ events, pickups, seed: lootSeed });
   installBeatTracker(game);
-  const audience = new AudienceSystem({ game, rooms, events });
+  const audience = new AudienceSystem({ ctx, game, rooms, events });
+  const perks = new PerkRules({ game, rooms, combat, pickups, events });
 
   let floor = null;
   const ai = new AIController({
@@ -631,6 +633,7 @@ export function createSim({
     combat,
     fields,
     rooms,
+    perks,
     pickups,
     loot,
     ai,

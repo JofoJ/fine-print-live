@@ -61,6 +61,7 @@ function perkIds(sheet, gear) {
   const ids = [
     sheet.race && RACES[sheet.race].perk,
     cls?.perk,
+    ...sheet.subscriberPerks,
     sheet.level >= PROMOTION_LEVEL && cls?.promotion,
     ...gear.map((piece) => piece.perk),
   ];
@@ -75,8 +76,8 @@ export function derive(sheet) {
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
-  const total = (key) => records.reduce((sum, perk) => sum + (perk[key] ?? 0), 0);
   const has = (key) => records.some((perk) => perk[key]);
+  const added = (key) => records.reduce((total, perk) => total + (perk[key] ?? 0), 0);
   const listed = (key) => [...new Set(records.flatMap((perk) => perk[key] ?? []))];
 
   const dealt = {};
@@ -134,7 +135,17 @@ export function derive(sheet) {
     viewsMult: product('viewsMult'),
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
-    itemSave: total('itemSave'),
+    itemSave: added('itemSave'),
+    // What perkRules.js, the body and the show act on.
+    startGauge: added('startGauge'),
+    killCooldown: added('killCooldown'),
+    killHeal: added('killHeal'),
+    pickpocket: added('pickpocket'),
+    parcelItems: added('parcelItems'),
+    steady: records.some((perk) => perk.steady),
+    previewRooms: records.some((perk) => perk.previewRooms),
+    rollMult: product('rollMult'),
+    standUp: Math.max(0, ...records.map((perk) => perk.standUp ?? 0)),
     mods: {
       dealt,
       spreadMult: product('spreadMult'),
@@ -143,29 +154,29 @@ export function derive(sheet) {
       comboMult: product('comboMult'),
       aoeMult: product('aoeMult'),
       potency,
-      crit: total('crit'),
+      crit: added('crit'),
       critMult: Math.max(CRIT_MULT, ...records.map((perk) => perk.critMult ?? 0)),
-      perStatus: total('perStatus'),
+      perStatus: added('perStatus'),
       opener: product('opener'),
       execute: product('execute'),
       swing: has('swing'),
       lowHpDealt: product('lowHpDealt'),
-      momentum: total('momentum'),
-      thorns: total('thorns'),
+      momentum: added('momentum'),
+      thorns: added('thorns'),
       reach: has('reach') ? LONG_REACH : 1,
       speedMult: product('speedMult'),
-      statusSeconds: total('statusTurns') * STATUS_TURN_SECONDS,
+      statusSeconds: added('statusTurns') * STATUS_TURN_SECONDS,
       dotSpread: has('dotSpread'),
       killMp: records.reduce((sum, perk) => sum + (perk.onKill?.mp ?? 0), 0),
       killHaste: records.reduce((sum, perk) => sum + (perk.onKill?.gauge ?? 0), 0),
-      dodgeHaste: total('onDodge'),
+      dodgeHaste: added('onDodge'),
       dodgeShield: has('guardMult'),
-      guardGauge: total('guardGauge'),
+      guardGauge: added('guardGauge'),
       runSure: has('runSure'),
-      partyLeech: total('partyLeech'),
-      echo: total('echo'),
-      freeCast: total('freeCast'),
-      mpRegen: total('mpRegen'),
+      partyLeech: added('partyLeech'),
+      echo: added('echo'),
+      freeCast: added('freeCast'),
+      mpRegen: added('mpRegen'),
       cheatDeath: has('cheatDeath'),
       variety: has('loadout'),
     },

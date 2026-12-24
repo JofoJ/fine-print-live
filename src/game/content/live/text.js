@@ -24,7 +24,6 @@ export const TEXT = {
     gary: { name: 'Gary, a sentient printer' },
   },
   perks: {
-    drawn_to_light: { text: 'Dodging costs 2 less Stamina. Fire hurts more.' },
     lucky: { text: 'Dodging costs a little less Stamina. Past luck does not guarantee future limbs.' },
     barrel_man: { text: 'Dodging costs less Stamina. It hit the one of you that was not.' },
   },

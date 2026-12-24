@@ -13,7 +13,6 @@ function cardLines(race) {
     ['card-text', card.text],
     ['card-stats', card.statLine],
     ['card-perk', `Perk — ${card.perkName}: ${card.perkText}`],
-    ['card-pending', card.pending],
     ['card-skill', card.skillName && `Starts with ${card.skillName}.`],
     ['card-clause', `Clause: “${card.clause}”`],
   ];

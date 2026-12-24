@@ -1,9 +1,15 @@
+// `target.rush` is the seconds left of a rush: a contestant in one walks faster and its
+// cooldowns run faster.
+//
 // What makes a combatant faster or slower. Hastened takes time off a contestant's
 // running cooldowns at once. Slowed is `target.slowed`, the seconds left of it, on
 // any combatant: it is not a status, so no cleanse or combo sees it.
 
 import { SLOW_PACE } from './content/convert.js';
 
+/** What a rush does to walking, and to how fast cooldowns run. */
+const RUSH_PACE = 1.35;
+const RUSH_RECHARGE = 2;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
@@ -20,11 +26,17 @@ export function slow(target, seconds) {
 
 /** The share of its pace a combatant moves at, and a monster winds up at. */
 export function paceOf(target) {
-  return target.slowed > 0 ? SLOW_PACE : 1;
+  return (target.slowed > 0 ? SLOW_PACE : 1) * (target.rush > 0 ? RUSH_PACE : 1);
 }
 
-/** Count a Slow down. Nothing else does. */
+/** How many seconds of cooldown a second takes off. */
+export function rechargeOf(target) {
+  return target.rush > 0 ? RUSH_RECHARGE : 1;
+}
+
+/** Count a Slow and a rush down. Nothing else does. */
 export function tickPace(target, dt) {
+  if (target.rush > 0) target.rush = target.rush - dt > EPSILON ? target.rush - dt : 0;
   if (!(target.slowed > 0)) return;
   target.slowed = target.slowed - dt > EPSILON ? target.slowed - dt : 0;
 }

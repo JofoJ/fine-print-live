@@ -4,6 +4,8 @@
 // `docs/superpowers/specs/2026-12-23-audience-and-sponsors-design.md` has the why.
 
 import { VIEWS } from './content/index.js';
+import { changeSheet } from './contestants.js';
+import { milestonesBetween } from './subscriberPerks.js';
 
 const RESTING_VIEWERS = 200;
 /** Of the root of the subscribers, not of the subscribers: a share of them would grow on itself for 18 floors. */
@@ -31,7 +33,8 @@ const WEIGHTS = Object.freeze({
 /**
  * One contestant's audience, as plain data. `pending` is what the room `roomId`
  * will pay; `combos` has each combo already paid there. `kinds` are the monsters
- * beaten before, and `diedIn` the rooms whose death has been paid.
+ * beaten before, and `diedIn` the rooms of this floor whose death has been paid. The
+ * subscribers themselves are on the sheet, which outlives all of this.
  */
 export function createAudience() {
   return {
@@ -39,13 +42,17 @@ export function createAudience() {
     excitement: 0,
     idle: 0, // seconds in a live room since a hit was given or taken
     peak: RESTING_VIEWERS,
-    subscribers: 0,
     pending: 0,
     roomId: null,
     combos: [],
     kinds: [],
     diedIn: [],
   };
+}
+
+/** Leave the fight it was following, and what that was going to pay. For a death, and for a new floor. */
+export function endFight(audience) {
+  Object.assign(audience, { roomId: null, pending: 0, combos: [], idle: 0 });
 }
 
 /** How many watch when nothing is happening. */
@@ -74,7 +81,8 @@ export function stageOf(room) {
 }
 
 export class AudienceSystem {
-  constructor({ game, rooms, events }) {
+  constructor({ ctx, game, rooms, events }) {
+    this.ctx = ctx;
     this.game = game;
     this.rooms = rooms;
     this.events = events;
@@ -85,6 +93,13 @@ export class AudienceSystem {
     events.on('evaded', ({ id }) => this.#excite(this.#byId(id), EXCITES.dodge));
     events.on('contestantDied', ({ id }) => this.#onDeath(this.#byId(id)));
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
+    // Rooms are numbered afresh on each floor.
+    events.on('floorChanged', () => {
+      for (const { audience } of game.contestants) {
+        endFight(audience);
+        audience.diedIn = [];
+      }
+    });
   }
 
   #byId(id) {
@@ -95,7 +110,7 @@ export class AudienceSystem {
    * The live room a contestant is fighting in, or null. One pressed into its shut
    * doorway is out of the room's square but still in the fight.
    */
-  #liveRoomOf({ body, audience }) {
+  liveRoomOf({ body, audience }) {
     const inside = this.rooms.roomAt(body);
     if (inside?.state === 'live') {
       if (audience.roomId !== inside.id) Object.assign(audience, { roomId: inside.id, pending: 0, combos: [], idle: 0 });
@@ -106,7 +121,7 @@ export class AudienceSystem {
   }
 
   #excite(contestant, amount) {
-    if (contestant && this.#liveRoomOf(contestant)) contestant.audience.excitement += amount;
+    if (contestant && this.liveRoomOf(contestant)) contestant.audience.excitement += amount;
   }
 
   /** Turn viewers into subscribers the room will pay. */
@@ -118,7 +133,7 @@ export class AudienceSystem {
 
   #onHit({ sourceId, damage, dot }) {
     const contestant = this.#byId(sourceId);
-    if (!contestant || !this.#liveRoomOf(contestant)) return;
+    if (!contestant || !this.liveRoomOf(contestant)) return;
     contestant.audience.excitement += damage / (50 + 10 * contestant.body.level);
     if (!dot) contestant.audience.idle = 0;
   }
@@ -130,7 +145,7 @@ export class AudienceSystem {
 
   #onKill({ sourceId, kind, overkill, unpaid }) {
     const contestant = this.#byId(sourceId);
-    if (!contestant || !this.#liveRoomOf(contestant)) return;
+    if (!contestant || !this.liveRoomOf(contestant)) return;
     const { audience } = contestant;
     audience.excitement += EXCITES.kill + (overkill ? EXCITES.overkill : 0);
     if (unpaid) return;
@@ -145,7 +160,7 @@ export class AudienceSystem {
 
   #onCombo({ id: comboId, sourceId, targetId }) {
     const contestant = this.#byId(sourceId);
-    if (!contestant || !this.#liveRoomOf(contestant)) return;
+    if (!contestant || !this.liveRoomOf(contestant)) return;
     const { audience } = contestant;
     audience.excitement += EXCITES.combo;
     const key = `${targetId} ${comboId}`;
@@ -156,7 +171,7 @@ export class AudienceSystem {
 
   /** The room's subscribers go with the contestant. The death has its own, the first time in a room. */
   #onDeath(contestant) {
-    const room = contestant && this.#liveRoomOf(contestant);
+    const room = contestant && this.liveRoomOf(contestant);
     if (!room) return;
     const { audience } = contestant;
     audience.pending = 0;
@@ -172,21 +187,25 @@ export class AudienceSystem {
       if (audience.roomId !== roomId || !body.alive) continue;
       if (body.hp <= body.maxHp * VIEWS.CLOSE_CALL_PCT) this.#highlight(contestant, 'closeCall');
       this.#pay(contestant, roomId);
-      Object.assign(audience, { roomId: null, combos: [], idle: 0 });
+      endFight(audience);
     }
   }
 
-  #pay({ id, audience }, roomId) {
+  #pay(contestant, roomId) {
+    const { id, audience, sheet } = contestant;
     const gained = Math.round(audience.pending);
     audience.pending = 0;
-    audience.subscribers += gained;
-    if (gained > 0) this.events.emit('subscribersGained', { id, roomId, gained, total: audience.subscribers });
+    if (gained <= 0) return;
+    const total = sheet.subscribers + gained;
+    changeSheet(this.ctx, contestant, { ...sheet, subscribers: total });
+    this.events.emit('subscribersGained', { id, roomId, gained, total });
+    for (const at of milestonesBetween(sheet.subscribers, total)) this.events.emit('milestoneReached', { id, at });
   }
 
   /** What is in front of a contestant's camera, for `stageOf`. */
   #scene(contestant) {
     const { body, audience } = contestant;
-    const room = body.alive ? this.#liveRoomOf(contestant) : null;
+    const room = body.alive ? this.liveRoomOf(contestant) : null;
     if (!room) return null;
     const { dungeon, enemies } = this.rooms;
     const monsters = [...enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === room.id);
@@ -205,10 +224,10 @@ export class AudienceSystem {
   /** One step. Runs after rooms clear, so a room is paid by who was watching its last kill. */
   update(dt) {
     for (const contestant of this.game.contestants) {
-      const { audience } = contestant;
+      const { audience, sheet, derived } = contestant;
       const scene = this.#scene(contestant);
       if (scene) audience.idle += dt;
-      const target = restingViewers(audience.subscribers) * (1 + stageOf(scene) + audience.excitement);
+      const target = restingViewers(sheet.subscribers) * (1 + stageOf(scene) + audience.excitement) * derived.viewsMult;
       const seconds = target > audience.viewers ? CLIMB_SECONDS : DRIFT_SECONDS;
       audience.viewers += (target - audience.viewers) * (1 - Math.exp(-dt / seconds));
       audience.peak = Math.max(audience.peak, audience.viewers);
