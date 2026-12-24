@@ -9,6 +9,7 @@ import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
 import { createNotices } from './notices.js';
@@ -112,9 +113,15 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   const announceFloor = () => {
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
   };
+  const fairCall = createFairCall({
+    sim,
+    free: () => game.gameState === 'playing' && game.mode === 'player' && !panels.name && !pause.paused,
+    open: () => panels.show('careers'),
+  });
   game.events.on('floorChanged', () => {
     panels.close({ quiet: true });
     announceFloor();
+    fairCall.arrive();
   });
   announceFloor();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
@@ -157,6 +164,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
       }
       clause.sync(game.time);
       syncRoomCard();
+      fairCall.sync();
       panels.sync(game.time);
       const state = game.state();
       const playing = state.gameState === 'playing';
