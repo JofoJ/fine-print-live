@@ -1,6 +1,8 @@
 // The numbers that come off whoever is hit: small for a tick, plain for a blow, big for a
 // heavy one or an overkill, and large for a critical or a combo. It listens to events and draws; it never changes state.
 
+import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
+import { labelHeight } from '../combatView.js';
 import { drawPixelText, pixelTextHeight } from '../pixelFont.js';
 
 const MOST = 48;
@@ -16,6 +18,9 @@ const TYPE_COLORS = Object.freeze({
 const COLORS = Object.freeze({ mine: '#ff6a52', heal: '#8fe06a', crit: '#ffd24a', word: '#c9c2b4' });
 /** Where the numbers of a quick run on one spot step aside to, so that they can be told apart. */
 const ASIDE = Object.freeze([0, 2, -2, 1, -1, 3, -3]);
+const LANE = 12; // of the HUD's own dots: wide enough for two digits of a large one beside a small
+/** A number starts over the two lines of statuses somebody may have, so that both can be read. */
+const OVER_LABELS = 10;
 const RUN_SECONDS = 0.45;
 const SAME_SPOT = 0.7; // metres
 
@@ -51,11 +56,12 @@ export class CombatNumbers {
     if (this.shown.length > MOST) this.shown.shift();
   }
 
-  #onHit({ x, z, damage, dot, crit, combo, type, heavy, killed, overkill, side, sourceId }) {
+  #onHit({ x, z, kind, damage, dot, crit, combo, type, heavy, killed, overkill, side, sourceId }) {
     if (damage < 1) return;
     const large = crit || combo;
     const big = heavy || (killed && overkill);
     this.#add({ x, z }, {
+      y: labelHeight({ kind, boss: Boolean(LIVE_MONSTERS[kind]?.boss), bossScale: LIVE_MONSTERS[kind]?.scale }) + 0.3,
       text: `${Math.round(damage)}${crit ? '!' : ''}`,
       color: crit ? COLORS.crit : TYPE_COLORS[type] ?? TYPE_COLORS.blunt,
       size: large ? 'large' : dot ? 'small' : big ? 'big' : 'plain',
@@ -97,8 +103,8 @@ export class CombatNumbers {
       const age = seconds / LIFE[size];
       const at = this.project(x, y, z);
       const dots = dotsOf(size, seconds, scale);
-      const rise = (1 - (1 - age) ** 2) * 30 * scale;
-      drawPixelText(ctx, text, Math.round(at.x * width + aside * 9 * scale), Math.round((1 - at.y) * height - rise - pixelTextHeight(dots)), {
+      const rise = OVER_LABELS * scale + (1 - (1 - age) ** 2) * 24 * scale;
+      drawPixelText(ctx, text, Math.round(at.x * width + aside * LANE * scale), Math.round((1 - at.y) * height - rise - pixelTextHeight(dots)), {
         scale: dots, align: 'center', color, shadow: 'rgba(0,0,0,0.9)', alpha: solid * Math.min(1, (1 - age) / 0.35),
       });
     }

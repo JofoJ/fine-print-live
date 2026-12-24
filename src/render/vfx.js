@@ -221,7 +221,7 @@ export class VfxSystem {
       this.#spawnTorchEmbers(x, z, 14);
     });
     events.on('torchSweep', (sweep) => {
-      this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 7);
+      this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 3);
       // The trail is drawn on the local contestant; others only throw embers.
       if (sweep.id !== this.game.localId || sweep.source !== 'dodge') return;
       this.torchTrailTime = this.torchTrailDuration;
