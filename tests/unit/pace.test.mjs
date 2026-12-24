@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { hasten, paceOf, slow, tickPace } from '../../src/game/pace.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { NavGrid } from '../../src/world/navigation.js';
@@ -95,6 +96,61 @@ test('a Slowed skeleton covers 60% of the ground', () => {
   const free = walked(false);
   assert.ok(Math.abs(free - 1.65) < 0.05, `${free}`);
   assert.ok(Math.abs(walked(true) - 0.6 * free) < 0.01);
+});
+
+/** The open room with a monster awake, and nobody near enough for it to do anything but walk. */
+function walker(kind, attackCooldown) {
+  const { sim, monster } = setup(kind, 10);
+  Object.assign(monster, { aggro: true, attackCooldown });
+  return { sim, monster };
+}
+
+/** The metres a monster walks in a second, with `before` run ahead of every step. */
+function ground(sim, monster, before = () => {}) {
+  let walked = 0;
+  for (let i = 0; i < 60; i += 1) {
+    before();
+    const { x, z } = monster;
+    sim.game.step();
+    walked += Math.hypot(monster.x - x, monster.z - z);
+  }
+  return walked;
+}
+
+const WALKERS = Object.values(LIVE_MONSTERS).filter(({ speed }) => speed > 0);
+
+test('every office monster that walks, walks at 60% of its pace when Slowed', () => {
+  assert.ok(WALKERS.length >= 10);
+  for (const { id } of WALKERS) {
+    const walked = (slowed) => {
+      const { sim, monster } = walker(id, 99);
+      if (slowed) slow(monster, 9);
+      return ground(sim, monster);
+    };
+    const free = walked(false);
+    assert.ok(free > 1, `${id} walked ${free}`);
+    assert.ok(Math.abs(walked(true) / free - 0.6) < 0.01, `${id}: ${walked(true)} of ${free}`);
+  }
+});
+
+test('one on its way to help an ally goes at 60% of that pace too', () => {
+  const helpers = WALKERS.filter(({ moves }) => moves.some(({ shape }) => shape.kind === 'aid'));
+  assert.ok(helpers.length >= 3);
+  for (const { id, moves } of helpers) {
+    const { only = 'intern' } = moves.find(({ shape }) => shape.kind === 'aid').shape;
+    const walked = (slowed) => {
+      const { sim, monster } = walker(id, 0);
+      const spawned = sim.floor.enemies.spawnEnemy(only, { x: -10, z: -8, hp: 600, attackCooldown: 99 });
+      const ally = sim.combat.byId(spawned.id);
+      if (slowed) slow(monster, 9);
+      const far = ground(sim, monster, () => Object.assign(ally, { x: -10, z: -8, hp: 100 }));
+      assert.equal(monster.state, 'chase', `${id} is not on its way`);
+      return far;
+    };
+    const free = walked(false);
+    assert.ok(free > 1, `${id} walked ${free}`);
+    assert.ok(Math.abs(walked(true) / free - 0.6) < 0.01, `${id} to an ally: ${walked(true)} of ${free}`);
+  }
 });
 
 for (const [kind, z] of [['skeleton', 1.1], ['rat', 2], ['slime', 0.8], ['bone-colossus', 1.8]]) {

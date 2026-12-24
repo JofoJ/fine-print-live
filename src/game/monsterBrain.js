@@ -177,7 +177,7 @@ function runCharge({ ctx }, enemy, move, step) {
 /** Where a monster would rather be while it waits: circling, at its distance, or up against its target. */
 function stand(den, enemy, target, distance, step) {
   const { keep, orbit, speed } = LIVE_MONSTERS[enemy.kind];
-  const pace = speed * paceOf(enemy) * (enemy.enraged ? LIVE_MONSTERS[enemy.kind].enrage : 1);
+  const pace = speed * (enemy.enraged ? LIVE_MONSTERS[enemy.kind].enrage : 1);
   const seen = canReach(den.ctx.collision, enemy, target);
   const away = facingTo(target, enemy);
   if (pace > 0 && orbit !== null && enemy.attackCooldown > 0.2 && distance < orbit + 1.5 && seen) {
@@ -201,7 +201,7 @@ function stand(den, enemy, target, distance, step) {
 function reachAlly(den, enemy, move, step) {
   const ally = helped(den, enemy, move);
   if (!ally || gapBetween(enemy, ally) <= move.shape.range + ally.radius) return true;
-  den.moveToward(enemy, ally.x, ally.z, LIVE_MONSTERS[enemy.kind].speed * 1.2 * paceOf(enemy), step, move.shape.range * 0.8);
+  den.moveToward(enemy, ally.x, ally.z, LIVE_MONSTERS[enemy.kind].speed * 1.2, step, move.shape.range * 0.8);
   return false;
 }
 
