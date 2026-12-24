@@ -134,6 +134,13 @@ export const LIDO_SHAPES = {
     ],
     glow: [],
   }),
+  deckLamp: () => ({
+    solid: [
+      disc(BRASS, 0.2, 0.28, 0.12, [0, 0.06, 0], 12), rod(NAVY, 0.05, 1.3, [0, 0.72, 0]), disc(BRASS, 0.2, 0.12, 0.08, [0, 1.36, 0], 8),
+      ...round(4, (turn) => [rod(BRASS, 0.018, 0.4, [Math.sin(turn) * 0.17, 1.58, Math.cos(turn) * 0.17])]), disc(BRASS, 0.06, 0.24, 0.16, [0, 1.85, 0], 8),
+    ],
+    glow: [rod(0xffd08a, 0.13, 0.36, [0, 1.58, 0])],
+  }),
   barCounter: (n) => ({
     solid: [
       box(0x8f5b30, [1, 0.94, 0.72], [0, 0.47, 0]), box(TEAK, [1, 0.08, 0.98], [0, 1, 0]),

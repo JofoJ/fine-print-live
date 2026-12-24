@@ -7,7 +7,8 @@ import { lookOf, styleOf } from './floorLooks.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
 import { edgePieces } from './openEdges.js';
-import { glowMaterial, solidMaterial } from './paint.js';
+import { glowMaterial, merged, solidMaterial } from './paint.js';
+import { LOWER_DECK, shipOutside } from './shipOutside.js';
 import {
   addBanner,
   addBarrel,
@@ -66,12 +67,27 @@ function addSurroundings(builder, { material, y, towers }, bounds) {
   });
 }
 
-/** The light of a lamp, painted: real ones cost every surface on the screen, and a floor may have dozens. */
-function addHalo(builder, { x, z, halo }) {
+/**
+ * The light of a lamp, painted: real ones cost every surface on the screen, and a floor may have dozens.
+ * `pool` is how wide it is on the ground, and `y` how high its glow in the air is, if it has one.
+ */
+function addHalo(builder, { x, z, halo: { y = null, pool = 5.4, glow = 'lampGlow', ground = 0 } }) {
   const painted = { kind: 'basic', castShadow: false, receiveShadow: false, renderOrder: 1 };
-  builder.addPlane('lampGlow', 5.4, 5.4, [x, 0.014, z], { ...painted, rotation: [-Math.PI / 2, 0, 0] });
+  builder.addPlane(glow, pool, pool, [x, ground + 0.014, z], { ...painted, rotation: [-Math.PI / 2, 0, 0] });
+  if (y === null) return;
   const facing = new THREE.PlaneGeometry(2.6, 2.6).lookAt(new THREE.Vector3(12, 16, 12)); // the camera
-  builder.add('lampGlow', facing, { ...painted, position: [x + 0.3, halo.y + 0.4, z + 0.3] });
+  builder.add(glow, facing, { ...painted, position: [x + 0.3, y + 0.4, z + 0.3] });
+}
+
+/** The deck below the rooms and the side of the ship under it, down to the sea. */
+function addShip(builder, { size, halos }, { deck, side, y }) {
+  const { minX, maxX, minZ, maxZ } = size;
+  const [width, depth, tall] = [maxX - minX, maxZ - minZ, LOWER_DECK - y];
+  const [x, z] = [(minX + maxX) / 2, (minZ + maxZ) / 2];
+  builder.addPlane(deck, width, depth, [x, LOWER_DECK, z], { rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 4, depth / 4], castShadow: false });
+  builder.addPlane(side, width, tall, [x, y + tall / 2, maxZ], { uvScale: [width / 4, 1], castShadow: false });
+  builder.addPlane(side, depth, tall, [maxX, y + tall / 2, z], { rotation: [0, Math.PI / 2, 0], uvScale: [depth / 4, 1], castShadow: false });
+  for (const at of halos) addHalo(builder, { ...at, halo: { ground: LOWER_DECK + 0.5, pool: 6 } });
 }
 
 function addWallGeometry(builder, wall, palette) {
@@ -169,6 +185,8 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     if (palette.skirt && showsSide) addSkirt(builderFor(wall.rooms), 1, 1, wall.x + 0.5, wall.z + 0.5);
   }
   if (palette.around) addSurroundings(builderFor([]), palette.around, bounds);
+  const ship = palette.around?.ship ? shipOutside(dungeon, bounds) : null;
+  if (ship) addShip(builderFor([]), ship, { ...palette.around.ship, y: palette.around.y });
 
   // Per-room template plans become props and lights.
   for (const room of dungeon.rooms) {
@@ -308,6 +326,12 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     }
     return group.children;
   };
+  if (ship) {
+    const group = new THREE.Group();
+    group.name = 'LowerDeck';
+    addPainted(group, { solid: merged(ship.solid), glow: merged(ship.glow) });
+    root.add(group);
+  }
   const places = [
     ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: [] },
   ];
