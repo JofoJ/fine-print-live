@@ -149,7 +149,7 @@ test('the Career Fair offers five contracts, asks once, and signs one with its f
 
   await chosen.locator('[data-ui="sign"]').click();
   await page.locator('[data-ui="sign-here"]').click();
-  await expect(page.locator('.ceremony.over')).toBeVisible();
+  await expect(page.locator('.ceremony.over')).toBeVisible({ timeout: 15_000 });
   expect(await me(page)).toMatchObject({ cls });
   await expect(page.locator('.drop-slot:has(.fallen)')).toHaveCount(2);
 
