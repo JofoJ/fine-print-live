@@ -561,7 +561,7 @@ Rooms now pay XP and the shop has prices, so Human and Ratfolk come off the `pen
 
 **Carried from the first four tasks:**
 - A station is chosen by distance alone, so one can be pressed through a wall from the corridor (175 of 400 floors), and can take a press meant for a door (up to 16% of spots 1.75 to 2 m from one). Stations must need the same room, and a shut door in reach must win. Change the Task 3 test that fixes the nearer one.
-- A cot on a wall nearest the camera is mostly hidden. Jake decides: a taller cot, or cots on far walls only.
+- Cots stand on the north and west walls only, where the camera sees them. Jake decided this on 2026-12-23, and it is built.
 
 - [ ] **Step 1: Write the failing tests:**
   - Prices: `buyPrice(10, 5) === 10`, `buyPrice(120, 8) === 117`, `buyPrice(14, 1) === 15`, `buyPrice(100, 60) === 70`; `sellPrice(10) === 4`, `sellPrice(32) === 12`.
