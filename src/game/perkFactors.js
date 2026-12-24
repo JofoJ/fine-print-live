@@ -27,18 +27,20 @@ export function ailmentsOf(target) {
  * of everyone's last hit on everyone.
  */
 export function strikeOf(combat, source, target, { crit = false } = {}) {
-  const mods = modsOf(source);
+  const {
+    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, execute = 1, swing = false,
+  } = modsOf(source);
   const { rng, openings, time } = combat;
-  const critical = crit || Boolean(mods.crit > 0 && rng?.chance(mods.crit));
-  let factor = critical ? mods.critMult : 1;
-  if (mods.perStatus > 0) factor *= 1 + mods.perStatus * ailmentsOf(target);
-  if (mods.opener !== 1) {
+  const critical = crit || Boolean(chance > 0 && rng?.chance(chance));
+  let factor = critical ? critMult : 1;
+  if (perStatus > 0) factor *= 1 + perStatus * ailmentsOf(target);
+  if (opener !== 1) {
     const key = `${source.id} ${target.id}`;
-    if (!(time - openings[key] < FORGET_SECONDS)) factor *= mods.opener;
+    if (!(time - openings[key] < FORGET_SECONDS)) factor *= opener;
     openings[key] = time;
   }
-  if (mods.execute !== 1 && target.hp < target.maxHp * EXECUTE_BELOW) factor *= mods.execute;
-  if (mods.swing && rng) factor *= rng.float(...SWING);
+  if (execute !== 1 && target.hp < target.maxHp * EXECUTE_BELOW) factor *= execute;
+  if (swing && rng) factor *= rng.float(...SWING);
   return { factor, crit: critical };
 }
 

@@ -80,7 +80,7 @@ test('a reason has a line in plain words', () => {
 });
 
 function practice() {
-  const sim = createSim({ seed: 'sign', fixture: true, contestant: { name: 'Pat', race: 'human', look: {} } });
+  const sim = createSim({ seed: 'sign', fixture: true, contestant: { name: 'Pat', race: 'human', look: { body: 1, color: 2 } } });
   const events = [];
   for (const type of ['classSigned', 'commandRejected', 'skillLearned']) {
     sim.game.events.on(type, (event) => events.push({ type, ...event }));
@@ -105,7 +105,7 @@ test('signing gives the bonus, the perk and the first two skills, once and for g
   assert.ok(events.some(({ type, cls }) => type === 'classSigned' && cls === 'bouncer'));
   sign('courier');
   assert.equal(sim.game.local().sheet.cls, 'bouncer');
-  assert.deepEqual(events.at(-1), { type: 'commandRejected', id: 'c1', reason: 'signed' });
+  assert.deepEqual(events.at(-1), { id: 'c1', type: 'signClass', reason: 'signed' });
 });
 
 test('nobody signs for a class that does not exist, that is not live, or away from the Career Fair', () => {

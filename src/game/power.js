@@ -41,7 +41,7 @@ export function damageOf(effect, { source, record }) {
   if (effect.amount !== undefined) return effect.amount;
   const mods = modsOf(source);
   const worth = powerOf(effect, source, record.id) * (mods.dealt[effect.type] ?? 1) * (record.aoe ? mods.aoeMult : 1);
-  return worth * hurtFactor(effect, source) + (effect.release ?? 0) * (source?.charge ?? 0);
+  return worth * hurtFactor(effect, source) + (effect.release ?? 0) * (source?.stored ?? 0);
 }
 
 /** `missing` is what an effect gains with none of its source's Health left. */

@@ -66,11 +66,13 @@ export function newSheet(raceId = null) {
   return learnEarned(blankSheet(raceId)).sheet;
 }
 
+/** Whether a skill takes no slot by itself: one that only helps the downed is of no use to one alone. */
+const isChosen = (skillId) => SKILLS[skillId].hits === 'downed';
+
 /** The sheet with one more skill, in the first empty slot if it is not slotted already. */
 function withSkill(sheet, skillId) {
   const loadout = [...sheet.loadout];
-  // One that only helps the downed is chosen, not given: alone, there is nobody for it.
-  const empty = SKILLS[skillId].hits === 'downed' ? -1 : loadout.indexOf(null);
+  const empty = isChosen(skillId) ? -1 : loadout.indexOf(null);
   if (empty >= 0 && !loadout.includes(skillId)) loadout[empty] = skillId;
   return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, loadout };
 }
@@ -179,7 +181,7 @@ export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fi
   const inOrder = [
     ...classSkills.filter((id) => skills.includes(id)),
     ...skills.filter((id) => !classSkills.includes(id)),
-  ];
+  ].filter((id) => !isChosen(id));
   sheet = { ...sheet, loadout: sheet.loadout.map((_, slot) => inOrder[slot] ?? null) };
   // Added after the slots are filled: the attack takes none.
   if (fisticuffs > 1) sheet = { ...sheet, skills: { ...sheet.skills, [ATTACK_ID]: usesForLevel(fisticuffs) } };

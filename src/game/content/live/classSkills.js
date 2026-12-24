@@ -100,7 +100,7 @@ const SENTINEL = {
   },
   safe_passage: {
     does: 'Shields you and allies near you, and you run and recharge faster for 4 seconds.',
-    cost: 12, cooldown: 14, times: [0.1, 0, 0.1], shape: round(4), hits: 'allies', extras: [rush(4)],
+    cost: 12, cooldown: 20, times: [0.1, 0, 0.1], shape: round(4), hits: 'allies', seconds: { shielded: 4 }, extras: [rush(4)],
   },
   repulsor_wave: {
     does: 'A ring of light that pushes the whole room back.',
@@ -128,7 +128,7 @@ const PILOT = {
   tractor_beam: {
     does: 'Drags everyone in a line up to you and leaves them slowed, ready for the punch.',
     cost: 8, cooldown: 5, times: [0.2, 0, 0.15], shape: { kind: 'beam', range: 9, width: 1.8, pierce: true },
-    extras: [pull(8), interrupt], seconds: {},
+    extras: [damage('blunt', 0.35, 'brawn'), pull(8), interrupt],
   },
   proximity_alarm: {
     does: 'Three alarms go off round you as you walk, hurting and demoralizing.',
@@ -191,7 +191,7 @@ const RUNNER = {
   },
   phase_blades: {
     does: 'Three blades circle you for 5 seconds. Run at people.',
-    cost: 14, cooldown: 12, times: [0.08, 0, 0.08], shape: aura(1.8, 5, 0.4, 3), merge: true, share: 0.28, seconds: { bleeding: 3 },
+    cost: 14, cooldown: 12, times: [0.08, 0, 0.08], shape: aura(1.8, 5, 0.4, 3), merge: true, share: 0.2, seconds: { bleeding: 3 },
   },
   arrives_yesterday: {
     does: 'Four cuts on one enemy, one from every side. If it dies, this is ready again.',
@@ -387,9 +387,9 @@ const PYRO = {
     does: 'Throws five fires at once. They land where they like and keep burning.',
     cost: 11, cooldown: 6, times: [0.2, 0, 0.2],
     shape: {
-      kind: 'circle', radius: 1.25, range: 5.5, delay: 0.35, duration: 3, tick: 1, marks: 5, spread: 2, gap: 0.09, lobbed: true,
+      kind: 'circle', radius: 1.25, range: 5.5, delay: 0.35, duration: 3, tick: 1, marks: 5, spread: 1.6, gap: 0.09, lobbed: true,
     },
-    share: 0.45, shake: 0.1,
+    share: 0.6, extras: [status('burning', 3)], shake: 0.1,
   },
   thunderclap: {
     does: 'Blows everyone round you off their feet.',
@@ -551,7 +551,7 @@ const TRADER = {
   wheel_of_misfortune: {
     does: 'Forty gold. Nine things land round you, one after another. Each is worth anything.',
     cost: 40, cooldown: 18, times: [0.35, 0, 0.3],
-    shape: { kind: 'circle', radius: 1.9, range: 3, delay: 0.3, marks: 9, spread: 3.2, gap: 0.12 }, share: 0.6,
+    shape: { kind: 'circle', radius: 1.9, range: 3, delay: 0.3, marks: 9, spread: 2.6, gap: 0.12 }, share: 0.9,
     heavy: true, shake: 0.35, hitPause: 0.04,
   },
 };
@@ -865,7 +865,7 @@ const INFLUENCER = {
   prismatic_surprise: {
     does: 'Five colours, thrown wide. Each is something different, and none of them is a compliment.',
     cost: 11, cooldown: 5, times: [0.15, 0, 0.15],
-    shape: { kind: 'projectile', speed: 13, range: 8, radius: 0.28, burst: 0.8, count: 5, fan: 0.9 }, share: 0.45,
+    shape: { kind: 'projectile', speed: 13, range: 8, radius: 0.28, burst: 0.8, count: 5, fan: 0.9 }, share: 0.32,
   },
   mass_envy: {
     does: 'Everyone within 6 metres comes for a closer look, and regrets it.',

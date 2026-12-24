@@ -10,6 +10,7 @@ const videoNames = Object.fromEntries(Object.values(ITEMS)
 export const TEXT = {
   skills: {
     attack: { name: 'Fisticuffs' },
+    small_supernova: { text: 'The finale. The best seats were warned that they are all the best seats.' },
   },
   gear: {
     ring_everything: { name: 'Ring of Mild Everything' },

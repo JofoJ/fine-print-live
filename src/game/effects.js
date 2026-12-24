@@ -177,7 +177,7 @@ export function applyEffects(ctx, {
         break;
       }
       case 'discharge': // What its Shield soaked up has been let out.
-        if (target.charge > 0) target.charge = 0;
+        if (target.stored > 0) target.stored = 0;
         break;
       case 'collect': // Every ailment on it, called in.
         for (const id of AILMENTS) if (hasStatus(target, id)) combat.removeStatus(target, id);

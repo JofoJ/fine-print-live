@@ -98,7 +98,7 @@ export class ContestantBody {
     this.regen = null;
     this.slowed = 0;
     this.momentum = 0; // a share more damage, until the next fight
-    this.charge = 0; // what its Shield has soaked up, for a skill that releases it
+    this.stored = 0; // what its Shield has soaked up, for a skill that releases it
     this.cheated = false; // the once-a-fight perk that keeps it up is spent
     this.vow = null; // { share, time }: what someone has promised to stand it up at
     this.rush = 0;

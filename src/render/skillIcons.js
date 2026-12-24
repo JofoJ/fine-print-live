@@ -1,6 +1,8 @@
 // The skill icons: 16x16 pixel grids, drawn as integer-sized rectangles like the
 // pixel font, so the game needs no image file. A `.` shows the icon's back colour.
 
+import { CLASS_ICONS } from './classIcons.js';
+
 export const ICON_SIZE = 16;
 
 export const ICON_PALETTE = Object.freeze({
@@ -28,6 +30,7 @@ function icon(back, rows) {
 }
 
 export const SKILL_ICONS = Object.freeze({
+  ...CLASS_ICONS,
   stapler: icon('#3b2a20', [
     '................',
     '.............ww.',

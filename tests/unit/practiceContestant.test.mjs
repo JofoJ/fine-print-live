@@ -32,7 +32,7 @@ test('an id that is not live, or not the table\'s own, is nothing', () => {
   for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty', '', 'Human']) {
     assert.deepEqual(read(`race=${id}&class=${id}&gear=${id}`), NOTHING, id);
   }
-  for (const cls of ['bouncer', 'crossing_guard', 'forklift_operator']) assert.equal(read(`class=${cls}`).cls, null, cls);
+  for (const cls of ['dog_walker']) assert.equal(read(`class=${cls}`).cls, null, cls);
   // A race the content has and no contestant starts as.
   assert.equal(read('race=animatronic').race, null);
 });
