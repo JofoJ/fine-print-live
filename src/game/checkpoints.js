@@ -18,8 +18,13 @@ export function createCheckpoints(sim) {
   let last = null; // the hash of the record last saved: none yet, so the first look differs
   for (const moment of MOMENTS) game.events.on(moment, () => { due = true; });
 
-  /** Coming back undoes a fight, so nothing is saved in one, nor over the card of a lost one. */
-  const isHeld = () => game.gameState === 'deathCard' || rooms.rooms.some(({ state }) => state === 'live');
+  /**
+   * Coming back undoes a fight, so nothing is saved in one, nor over the card of a lost one.
+   * Results end the floor: a room left live behind them is not in the record, and waiting
+   * for it would lose the finished floor.
+   */
+  const isHeld = () => game.gameState === 'deathCard'
+    || (game.gameState !== 'results' && rooms.rooms.some(({ state }) => state === 'live'));
 
   /** The record but for what differs between any two saves of the same thing. */
   function hashRecord() {

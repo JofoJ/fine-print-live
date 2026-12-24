@@ -6,7 +6,8 @@ import assert from 'node:assert/strict';
 import { changeSheet } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
-import { saveOf } from '../../src/game/worldSave.js';
+import { newWorld, saveOf } from '../../src/game/worldSave.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import {
   MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, send, standAtStation, stepFor, worldSim,
 } from './helpers.mjs';
@@ -129,6 +130,39 @@ test('waking, the results and the next floor each save', () => {
   assert.deepEqual([afterWaking, afterResults, afterFloor], [n + 1, n + 2, n + 3]);
   assert.equal(numbers.length, n + 3);
 });
+
+const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
+
+for (const floor of [1, LAST_FLOOR]) {
+  test(`floor ${floor}: results save though one is down in a room still live`, () => {
+    const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, 2) });
+    const [first, second] = sim.game.contestants;
+    clearRoom(sim, sim.floor.dungeon.exitRoomId);
+    change(sim, { gold: 40 }, second);
+    sim.game.localId = second.id; // The helpers move whoever is local.
+    enterRoom(sim, 2);
+    sim.combat.hurt(second.body, { amount: 9999, type: 'blunt', x: second.body.x, z: second.body.z });
+    sim.game.step();
+    sim.game.localId = first.id;
+    assert.equal(second.body.dead, true);
+    assert.equal(sim.rooms.byId(2).state, 'live');
+    const records = [];
+    sim.game.events.on('checkpoint', () => records.push(saveOf(sim)));
+    takeStairs(sim);
+    stepFor(sim, 10);
+    assert.equal(sim.rooms.byId(2).state, 'live');
+    assert.equal(records.length, 1);
+    for (const record of [records[0], sim.closingSave()]) {
+      const finished = floor === LAST_FLOOR;
+      assert.equal(record.world.finished, finished);
+      assert.equal(record.world.floor, finished ? floor : floor + 1);
+      assert.deepEqual(record.world.rooms, []);
+      const { sheet } = record.members.find(({ number }) => number === 2);
+      assert.deepEqual(sheet, second.sheet);
+      assert.equal(sheet.gold, 40);
+    }
+  });
+}
 
 test('the last save on the way out is the next one, and changes nothing', () => {
   const sim = worldSim();
