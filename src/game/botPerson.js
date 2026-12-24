@@ -32,13 +32,13 @@ export const PERSON = Object.freeze({
 
 /** Someone's first evening with it. */
 export const FIRST_TIMER = Object.freeze({
-  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([1.5, 4]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
+  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([3, 5.5]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
 });
 
-/** Who can play, by the name given as a sim's `ai`. */
 /** The share of its Health that nobody spends on a skill. */
 const SPARE_HEALTH = 0.5;
 
+/** Who can play, by the name given as a sim's `ai`. */
 export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER });
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
