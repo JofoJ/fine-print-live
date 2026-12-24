@@ -19,7 +19,11 @@ function gauge({ amount, on }) {
 
 /** By the main game's kind: the fields it may carry besides `kind`, and the live effect. */
 const CONVERSIONS = {
-  damage: { fields: ['type', 'power', 'stat'], convert: ({ type, power, stat }) => ({ kind: 'damage', type, power, stat }) },
+  damage: {
+    fields: ['type', 'power', 'stat', 'amount'],
+    convert: ({ type, power, stat, amount }) => (
+      amount === undefined ? { kind: 'damage', type, power, stat } : { kind: 'damage', type, amount }),
+  },
   status: {
     fields: ['status', 'turns', 'chance', 'on'],
     convert: ({ status, turns, chance, on }) => ({ kind: 'status', id: status, seconds: seconds(turns * TURN_SECONDS * chance), to: on }),
@@ -29,6 +33,8 @@ const CONVERSIONS = {
   cleanse: { fields: ['on'], convert: ({ on = 'target' }) => ({ kind: 'cleanse', to: on }) },
   strip: { fields: [], convert: () => ({ kind: 'strip', to: 'target' }) },
   revive: { fields: ['hpPct'], convert: ({ hpPct }) => ({ kind: 'revive', share: hpPct }) },
+  restore: { fields: ['hp', 'mp', 'sp'], convert: ({ hp = 0, mp = 0, sp = 0 }) => ({ kind: 'restore', hp, mp, sp }) },
+  escape: { fields: [], convert: () => ({ kind: 'escape' }) },
 };
 
 export const CONVERTED_KINDS = Object.freeze(Object.keys(CONVERSIONS));

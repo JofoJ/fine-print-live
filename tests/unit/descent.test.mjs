@@ -52,7 +52,7 @@ test('the stairs show the card, and Interact there goes down with everything car
   for (const type of ['floorCleared', 'floorChanged']) sim.game.events.on(type, (event) => events.push([type, event.floor]));
   finishFloor(sim);
   assert.equal(sim.game.state().nextFloor, 2);
-  sim.game.gold = 41;
+  me.sheet = { ...me.sheet, gold: 41 };
   me.body.potions = 2;
   me.audience.subscribers = 120;
   me.body.hp = 3;
@@ -71,7 +71,7 @@ test('the stairs show the card, and Interact there goes down with everything car
   assert.equal(sim.floor.dungeon.theme.id, 'lido_deck');
   assert.equal(sim.rooms.roomAt(me.body).id, sim.floor.dungeon.startRoomId);
   assert.equal(me.sheet, sheet);
-  assert.deepEqual([sim.game.gold, me.body.potions, me.audience.subscribers, sim.game.slain], [41, 2, 120, slain]);
+  assert.deepEqual([me.sheet.gold, me.body.potions, me.audience.subscribers, sim.game.slain], [41, 2, 120, slain]);
   assert.deepEqual([me.body.hp, me.body.mp, me.body.stamina], [me.body.maxHp, me.body.maxMp, me.body.maxStamina]);
   assert.deepEqual([me.body.statuses, me.cooldowns, sim.game.hasKey], [{}, {}, false]);
   assert.deepEqual(events, [['floorCleared', 1], ['floorChanged', 2]]);
@@ -85,8 +85,8 @@ test('the last floor ends the run, and Interact begins it again as it began', ()
   assert.equal(sim.game.state().nextFloor, null);
   me.sheet = { ...me.sheet, level: 12 };
   pressInteract(sim);
-  assert.deepEqual([sim.game.floorNumber, sim.game.gameState, sim.game.gold], [3, 'playing', 0]);
-  assert.equal(me.sheet, first);
+  assert.deepEqual([sim.game.floorNumber, sim.game.gameState, me.sheet.gold], [3, 'playing', 0]);
+  assert.deepEqual(me.sheet, first);
 });
 
 test('a run that began on Floor 1 and ends on Floor 3 begins again on Floor 1', () => {

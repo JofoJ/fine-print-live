@@ -73,7 +73,7 @@ test('a crate in a sealed room stays shut until the room is cleared, then pays w
   sim.floor.interactables.openRoom(room.id);
   interactAt(sim, crate.x + 1.1, crate.z);
   assert.equal(crate.opened, true);
-  assert.equal(sim.pickups.coins.reduce((sum, { value }) => sum + value, 0) + sim.game.gold, 15);
+  assert.equal(sim.pickups.coins.reduce((sum, { value }) => sum + value, 0) + local(sim).sheet.gold, 15);
 });
 
 test('the lobby crate opens at once, and holds a healing potion', () => {
