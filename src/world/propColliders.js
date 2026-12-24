@@ -62,6 +62,17 @@ export function copierCollider(x, z) {
   return boxCollider(x, z, 0.46, 0.4);
 }
 
+/**
+ * A piece that says its own size, as `solid`: a radius, or half its width and depth. One
+ * that `runs` along z is turned a quarter. What is `low` stops whoever walks, and
+ * nothing that is thrown, cast or leaps goes any less far for it.
+ */
+export function pieceCollider({ x, z, solid, low = false, runs = 'x' }) {
+  const shape = solid.radius ? { type: 'circle', x, z, radius: solid.radius }
+    : boxCollider(x, z, runs === 'z' ? solid.halfZ : solid.halfX, runs === 'z' ? solid.halfX : solid.halfZ);
+  return low ? { ...shape, tag: 'low', stops: ['monster', 'contestant'] } : shape;
+}
+
 /** Anything that stands on a round foot: a plant, a water cooler, a person. */
 export function roundCollider(x, z, { radius = 0.34 } = {}) {
   return { type: 'circle', x, z, radius };

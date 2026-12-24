@@ -188,6 +188,7 @@ export class AudienceSystem {
       if (body.hp <= body.maxHp * VIEWS.CLOSE_CALL_PCT) this.#highlight(contestant, 'closeCall');
       this.#pay(contestant, roomId);
       endFight(audience);
+      this.events.emit('roomWon', { id: contestant.id, roomId });
     }
   }
 

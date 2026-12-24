@@ -23,10 +23,10 @@ import { convertEffects } from './convert.js';
 import { CLASS_LIVE } from './live/classes.js';
 import { CLASS_SKILLS } from './live/classSkills.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
+import { LIVE_ITEMS } from './live/items.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
 import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
-import { LIVE_ITEMS } from './live/items.js';
 import { TEXT } from './live/text.js';
 
 /** The perk effects Live has rules for. A perk with any other is not live. */
@@ -204,10 +204,10 @@ function joinItem(record) {
   if (!entry) return { ...record, live: false };
   if (!entry.times) return { ...record, live: true, use: entry.use };
   const {
-    use, times: [windup, active, recovery], shape, hits, rooted = false, fragile = false, hitPause = 0, shake = 0,
+    use, times: [windup, active, recovery], shape, hits, rooted = false, hitPause = 0, shake = 0,
   } = entry;
   return {
-    ...record, live: true, use, pays: 'mp', windup, active, recovery, shape, hits, rooted, fragile, heavy: false,
+    ...record, live: true, use, pays: 'mp', windup, active, recovery, shape, hits, rooted, heavy: false,
     hitPause, shake, aoe: record.target === 'all_enemies', effects: convertEffects(record.effects),
   };
 }

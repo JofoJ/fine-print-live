@@ -1,128 +1,114 @@
-// Loot tables: coins and the odd potion from kills, and the guaranteed coin +
-// potion burst from chests.
+// What falls: the pay of a room, once it is cleared, and what a crate holds.
 
 import { RNG } from '../core/rng.js';
-import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { changeSheet } from './contestants.js';
+import { GEAR, ITEMS, hasId } from './content/index.js';
+import { createPay, earn, payOut } from './roomPay.js';
+import { addGear } from './sheet.js';
 
-const TAU = Math.PI * 2;
+/** What a crate holds on a floor that does not say. */
+export const CHEST_LOOT = Object.freeze({ goldMin: 9, goldMax: 14, beltItems: 2, placedItems: 1 });
 
-export const POTION_DROP_CHANCE = Object.freeze({
-  dummy: 0,
-  rat: 0.05,
-  slime: 0.12,
-  skeleton: 0.14,
-  'bone-colossus': 1,
-  'flood-warden': 1,
-  'forge-tyrant': 1,
-});
-
-/** Coins from a kill; any kind not listed drops COINS_PER_KILL. */
-export const COINS_PER_KILL = 4;
-export const COIN_DROPS = Object.freeze({
-  slime: 2,
-  'bone-colossus': 8,
-  'flood-warden': 8,
-  'forge-tyrant': 8,
-});
-
-export const CHEST_LOOT = Object.freeze({
-  coinsMin: 9,
-  coinsMax: 14,
-  potions: 1,
-});
+const FOR_THE_BELT = Object.freeze(['restorative', 'gadget']);
+const liveItems = (uses) => Object.values(ITEMS).filter(({ live, use }) => live && uses.includes(use)).map(({ id }) => id);
 
 export class LootSystem {
-  constructor({ events = null, pickups = null, seed = 'loot' } = {}) {
+  constructor({ events = null, pickups = null, ctx = null, seed = 'loot' } = {}) {
     this.events = events;
     this.pickups = pickups;
+    this.ctx = ctx;
     this.rng = new RNG(seed);
-    this.eventCounts = {
-      potionsDropped: 0,
-      chestsLooted: 0,
-      chestCoins: 0,
-      killsWithPotion: 0,
-    };
+    this.eventCounts = { roomsPaid: 0, itemsDropped: 0, chestsLooted: 0, chestCoins: 0 };
     this.lastDrop = null;
+    this.drop = {
+      gold: (x, z, amount) => this.#spillGold(x, z, amount, { most: 8, spread: 2.4 }),
+      item: (x, z, itemId) => this.#dropItem(x, z, itemId),
+      key: (x, z) => {
+        if (!ctx.game.hasKey && !pickups.key) pickups.spawnKey(x, z);
+      },
+    };
+    if (!events) return;
+    events.on('kill', (kill) => this.#onKill(kill));
+    events.on('keyDropped', ({ x, z, enemyId }) => {
+      const room = this.#liveRoomOf(enemyId);
+      if (room) room.pay.key = { x, z };
+      else this.drop.key(x, z);
+    });
+    events.on('roomCleared', ({ roomId }) => {
+      this.eventCounts.roomsPaid += 1;
+      payOut(ctx, ctx.rooms.byId(roomId), ctx.game.contestants, this.drop);
+    });
+    events.on('chestOpened', (chest) => this.#onChest(chest));
+    // Gold taken off a monster is the thief's: nobody else can pick it up.
+    events.on('stolen', ({ id, gold, x, z }) => this.#spillGold(x, z, gold, { most: 4, spread: 1.6, ownerId: id }));
+  }
 
-    if (events) {
-      events.on('kill', (kill) => this.#onKill(kill));
-      events.on('chestOpened', (chest) => this.#onChest(chest));
-    }
+  /** The live room a monster belongs to, or null. */
+  #liveRoomOf(enemyId) {
+    const room = this.ctx?.rooms?.byId(this.ctx.combat.byId(enemyId)?.roomId);
+    return room?.state === 'live' ? room : null;
   }
 
   /** Throw down this much gold, in `most` coins or fewer. */
-  #spillGold(x, z, gold, { most, spread }) {
+  #spillGold(x, z, gold, { most, spread, ownerId = null }) {
     const each = Math.floor(gold / most);
     const odd = gold - each * most;
     return [
-      ...(each > 0 ? this.pickups.spawnCoins(x, z, most - odd, { value: each, spread }) : []),
-      ...this.pickups.spawnCoins(x, z, odd, { value: each + 1, spread }),
+      ...(each > 0 ? this.pickups.spawnCoins(x, z, most - odd, { value: each, spread, ownerId }) : []),
+      ...this.pickups.spawnCoins(x, z, odd, { value: each + 1, spread, ownerId }),
     ];
   }
 
+  #dropItem(x, z, itemId) {
+    this.pickups.spawnItem(x, z, itemId);
+    this.eventCounts.itemsDropped += 1;
+    this.lastDrop = { itemId, x, z };
+  }
+
+  /** A kill in a live room waits for the clear. One that is in no room, as in the practice room, pays its gold and items now. */
   #onKill(kill) {
-    if (!this.pickups || !kill || kill.unpaid) return;
-    const record = LIVE_MONSTERS[kill.kind];
-    if (record) {
-      this.#dropPotion(kill);
-      this.#spillGold(kill.x, kill.z, this.rng.int(...record.gold), { most: 8, spread: 2.4 });
-      return;
-    }
-    this.#dropPotion(kill);
-    this.pickups.spawnCoins(kill.x, kill.z, COIN_DROPS[kill.kind] ?? COINS_PER_KILL);
+    if (!this.pickups || kill.unpaid || kill.kind === 'dummy') return;
+    const killer = this.ctx?.game?.contestants.find(({ id }) => id === kill.sourceId);
+    const goldMult = killer?.derived.goldMult ?? 1;
+    const room = this.#liveRoomOf(kill.targetId);
+    const pay = room?.pay ?? createPay();
+    earn(pay, kill, { rng: this.rng, goldMult });
+    if (room) return;
+    for (const { x, z, amount } of pay.gold) this.drop.gold(x, z, amount);
+    for (const { x, z, itemId } of pay.items) this.drop.item(x, z, itemId);
   }
 
-  #dropPotion(kill) {
-    const chance = LIVE_MONSTERS[kill.kind]?.potionChance ?? POTION_DROP_CHANCE[kill.kind] ?? 0.08;
-    if (chance <= 0) return;
-    if (!this.rng.chance(chance)) return;
-    const angle = this.rng.float(0, TAU);
-    const potion = this.pickups.spawnPotion(kill.x, kill.z, {
-      vx: Math.cos(angle) * 1.2,
-      vz: Math.sin(angle) * 1.2,
-      vy: 3.4,
-    });
-    if (potion) {
-      this.eventCounts.potionsDropped += 1;
-      this.eventCounts.killsWithPotion += 1;
-      this.lastDrop = { source: 'kill', kind: kill.kind, x: kill.x, z: kill.z, id: potion.id };
-      this.events?.emit('potionDropped', { source: 'kill', kind: kill.kind, x: kill.x, z: kill.z });
-    }
+  /** What a crate with nothing named in it holds, drawn anew. */
+  #drawLoot() {
+    const { goldMin, goldMax, beltItems, placedItems } = CHEST_LOOT;
+    const draw = (count, uses) => Array.from({ length: count }, () => this.rng.pick(liveItems(uses)));
+    return {
+      gold: this.rng.int(goldMin, goldMax),
+      items: [...draw(beltItems, FOR_THE_BELT), ...draw(placedItems, ['placed'])],
+    };
   }
 
-  #onChest(chest) {
-    if (!this.pickups || !chest) return;
-    const { loot } = chest;
-    const coins = loot ? this.#spillGold(chest.x, chest.z, loot.gold, { most: 14, spread: 2.8 })
-      : this.pickups.spawnCoins(
-        chest.x, chest.z, this.rng.int(CHEST_LOOT.coinsMin, CHEST_LOOT.coinsMax), { value: 1, spread: 2.8 },
-      );
-    // Its other items wait for a pack to go in.
-    const potions = loot ? loot.items.healing_potion ?? 0 : CHEST_LOOT.potions;
-    for (let i = 0; i < potions; i += 1) {
-      const angle = this.rng.float(0, TAU);
-      const potion = this.pickups.spawnPotion(chest.x, chest.z, {
-        vx: Math.cos(angle) * 1.1,
-        vz: Math.sin(angle) * 1.1,
-        vy: 3.6,
-      });
-      if (potion) this.eventCounts.potionsDropped += 1;
+  #onChest({ chestId, roomId, x, z, loot }) {
+    if (!this.pickups) return;
+    const { gold, items, gear = [] } = loot
+      ? { gold: loot.gold, gear: (loot.gear ?? []).filter((id) => hasId(GEAR, id)), items: Object.entries(loot.items).flatMap(([id, count]) => Array(count).fill(id)) }
+      : this.#drawLoot();
+    const coins = this.#spillGold(x, z, gold, { most: 14, spread: 2.8 });
+    for (const itemId of items) this.#dropItem(x, z, itemId);
+    // As with XP, everyone gets the gear, whoever opened the crate. It is not put on.
+    if (gear.length > 0) {
+      for (const contestant of this.ctx.game.contestants) {
+        changeSheet(this.ctx, contestant, gear.reduce((sheet, id) => addGear(sheet, id), contestant.sheet));
+      }
     }
     this.eventCounts.chestsLooted += 1;
     this.eventCounts.chestCoins += coins.length;
-    this.lastDrop = { source: 'chest', chestId: chest.chestId, roomId: chest.roomId, x: chest.x, z: chest.z, coins: coins.length };
-    this.events?.emit('chestLooted', {
-      chestId: chest.chestId,
-      roomId: chest.roomId,
-      x: chest.x,
-      z: chest.z,
-      coins: coins.length,
-    });
+    this.events?.emit('chestLooted', { chestId, roomId, x, z, gold, items, gear });
   }
 
   /** The drop generator and counts as plain data. */
   snapshot() {
-    const { events, pickups, rng, ...state } = this;
+    const { events, pickups, ctx, drop, rng, ...state } = this;
     return structuredClone({ ...state, rng: rng.snapshot() });
   }
 
@@ -130,7 +116,6 @@ export class LootSystem {
     return {
       eventCounts: { ...this.eventCounts },
       lastDrop: this.lastDrop ? { ...this.lastDrop } : null,
-      potionDropChance: { ...POTION_DROP_CHANCE },
       chestLoot: { ...CHEST_LOOT },
     };
   }

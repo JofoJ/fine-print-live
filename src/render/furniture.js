@@ -1,0 +1,33 @@
+// Every floor's furniture, as painted shapes. A piece faces +z, stands on the tiles its
+// floor gives it, and keeps within what blocks.
+
+import { FAIR_SHAPES } from './fairFurniture.js';
+import { LIDO_SHAPES } from './lidoFurniture.js';
+import { OFFICE_SHAPES } from './officeFurniture.js';
+import { merged } from './paint.js';
+
+const SHAPES = { ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES };
+
+export const FURNITURE = Object.freeze(Object.keys(SHAPES));
+/** What goes round and round, and at how many radians a second. */
+export const TURNING = Object.freeze({ carousel: 0.22 });
+
+/**
+ * The merged shapes of a list of props, as { solid, glow }, each where its prop stands, or
+ * null for none. `more` is parts to merge with them, already in their places.
+ */
+export function furnish(props, more = { solid: [], glow: [] }) {
+  const solid = [...more.solid];
+  const glow = [...more.glow];
+  for (const { type, x, z, runs } of props) {
+    const n = Math.floor(x) * 7 + Math.floor(z) * 3;
+    const shape = SHAPES[type](n);
+    for (const [parts, all] of [[shape.solid, solid], [shape.glow, glow]]) {
+      for (const part of parts) {
+        if (runs === 'z') part.rotateY(Math.PI / 2);
+        all.push(part.translate(x, 0, z));
+      }
+    }
+  }
+  return { solid: solid.length ? merged(solid) : null, glow: glow.length ? merged(glow) : null };
+}

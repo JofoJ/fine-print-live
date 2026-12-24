@@ -1,0 +1,32 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { GEAR, ITEMS } from '../../src/game/content/index.js';
+import { buyPrice, sellPrice, shopStock } from '../../src/game/shop.js';
+
+test('Charm haggles a price down to 70% or up to 110%, and it is a whole number from 1', () => {
+  assert.deepEqual([buyPrice(10, 5), buyPrice(120, 8), buyPrice(14, 1), buyPrice(100, 60)], [10, 117, 15, 70]);
+  assert.equal(buyPrice(120, 7, 0.85), 100);
+  assert.equal(buyPrice(1, 60, 0.1), 1);
+  assert.deepEqual([sellPrice(10), sellPrice(32), sellPrice(1)], [4, 12, 0]);
+});
+
+test('each floor sells what is live and priced, and gear from the second', () => {
+  assert.deepEqual(shopStock(1), {
+    items: ['stale_bagel', 'energy_drink', 'vigor_tonic', 'smelling_salts', 'video_localized_weather', 'video_phase_step'],
+    gear: [],
+  });
+  for (const floor of [2, 3]) {
+    const { items, gear } = shopStock(floor);
+    assert.ok(items.length > 10 && gear.length > 10);
+    for (const record of [...items.map((id) => ITEMS[id]), ...gear.map((id) => GEAR[id])]) assert.ok(record.live && record.price > 0, record.id);
+    assert.equal(new Set([...items, ...gear]).size, items.length + gear.length);
+  }
+  assert.deepEqual(shopStock(99), shopStock(1));
+});
+
+test('nothing sells back for what it cost, however charming the buyer', () => {
+  for (const { price } of [...Object.values(ITEMS), ...Object.values(GEAR)].filter((record) => record.price)) {
+    assert.ok(sellPrice(price) < buyPrice(price, 99, 0.7), String(price));
+  }
+});

@@ -9,7 +9,7 @@ import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { MILESTONES, milestonesBetween, milestonesOf, pickPerk } from '../../src/game/subscriberPerks.js';
-import { enterRoom, inwardOf, joinAt, local, monstersIn, openDoorOf, stepFor } from './helpers.mjs';
+import { enterRoom, inwardOf, joinAt, local, monstersIn, openDoorOf, standAtStation, stepFor } from './helpers.mjs';
 
 const officeSim = (seed = 'perks') => createSim({ seed, map: 'office' });
 const roomNamed = (sim, name) => sim.floor.dungeon.rooms.find((room) => room.name === name).id;
@@ -192,4 +192,28 @@ test('a new floor and a death leave the fight behind, and keep the following', (
   sim.game.events.emit('floorChanged', {});
   assert.deepEqual(me.audience.diedIn, []);
   assert.deepEqual([me.audience.peak, me.sheet.subscribers], [900, 120]);
+});
+
+test('a perk is picked at a cot, and nowhere else', () => {
+  const sim = officeSim();
+  const me = local(sim);
+  changeSheet(me.body.ctx, me, { ...me.sheet, subscribers: 400 });
+  const rejected = listen(sim, 'commandRejected');
+  const done = listen(sim, 'commandDone');
+  const ask = (perkId) => {
+    me.intent.command = { type: 'pickPerk', perkId };
+    sim.game.step();
+  };
+  standAtStation(sim, 'cot', 3);
+  ask('crowdfunded_vitality');
+  assert.deepEqual(rejected.at(-1), { id: 'c1', type: 'pickPerk', reason: 'away' });
+  standAtStation(sim, 'cot');
+  const { maxHp } = me.body;
+  ask('crowdfunded_vitality');
+  assert.deepEqual(done, [{ id: 'c1', type: 'pickPerk' }]);
+  assert.equal(me.body.maxHp, Math.round(maxHp * 1.08));
+  for (const [perkId, reason] of [['educational_programming', 'picked'], ['bulk_mail', 'not_yet'], [{}, 'no_such']]) {
+    ask(perkId);
+    assert.equal(rejected.at(-1).reason, reason);
+  }
 });

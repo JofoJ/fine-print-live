@@ -29,8 +29,8 @@ function pageStorage() {
 function asGuest() {
   const contestant = { name: 'Contestant', race: null, look: fullLook({ body: 0, color: 0 }) };
   if (!practice) return { seed: null, contestant };
-  const { monsters, ...asked } = practiceContestant(params);
-  return { seed: null, contestant: { ...contestant, ...asked }, monsters };
+  const { monsters, foes, ...asked } = practiceContestant(params);
+  return { seed: null, contestant: { ...contestant, ...asked }, monsters, foes };
 }
 
 async function choose() {

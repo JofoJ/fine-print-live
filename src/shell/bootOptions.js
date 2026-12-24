@@ -2,9 +2,10 @@
 
 /**
  * `seed` is null for a guest, who has no seed field, and '' for a field left blank.
- * `monsters` is how many the practice room's address asks to stand in it.
+ * `monsters` is how many skeletons the practice room's address asks to stand in it, and
+ * `foes` the kinds of live monster.
  * `start` is where on the show to begin, { floor, startAt }, from the Highlight Reel, or null.
  * `known` is a contestant this browser has played before, who needs no telling which key walks.
  * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen.
  */
-export const boot = { seed: null, contestant: null, monsters: 0, start: null, known: false, again: null };
+export const boot = { seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null };

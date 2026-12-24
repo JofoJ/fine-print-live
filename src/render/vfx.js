@@ -1,20 +1,24 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { ITEMS } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
-import { skillById } from '../game/skills.js';
+import { recordById } from '../game/items.js';
 import { skillColor } from './fieldView.js';
+import { skillById } from '../game/skills.js';
+import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
 const SPARK_CAPACITY = 192;
 const COIN_CAPACITY = 48;
-const POTION_CAPACITY = 12;
+const ITEM_CAPACITY = 24;
+/** The glow of an item on the floor, by how it is used. */
+const ITEM_COLORS = { restorative: 0xff8f7a, gadget: 0x7ad7ff, placed: 0xffd27a, video: 0xc79bff };
 const SWEEP_SECONDS = 0.2;
 const STRIKE_TILT = 0.5;
 // The ring round a caster who used a skill on themselves: longer, as it is all there is to see.
 const SELF_SECONDS = 0.5;
-const SELF_COLOR = '#7ee08a';
 const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function clamp(value, min, max) {
@@ -47,16 +51,17 @@ function arcGeometry(half, inner, outer) {
  * The band that shows what a skill covers when it lands around its caster, or on
  * the caster alone, or null for one that lands elsewhere or later.
  */
-function sweepGeometry({ kind, range, arcHalf, radius }) {
+function sweepGeometry({ kind, range, arcHalf, radius }, hits = 'foes') {
   if (kind === 'arc' || kind === 'cone') return arcGeometry(arcHalf, 0.42, range);
   if (kind === 'self') return arcGeometry(Math.PI, 0.45, 0.85); // round the caster's feet
   const round = kind === 'leap' || (kind === 'circle' && range === 0);
-  return round ? arcGeometry(Math.PI, radius * 0.55, radius) : null;
+  // One for the caster's own side is a thin line: the broad band is for what hurts.
+  return round ? arcGeometry(Math.PI, radius * (hits === 'allies' ? 0.92 : 0.55), radius) : null;
 }
 
 /**
  * Combat and pickup presentation: sword arcs, spark bursts, persistent
- * bone/wood/goo debris, and instanced coin/potion meshes. Pools are fixed-size
+ * bone/wood/goo debris, and instanced coin/item meshes. Pools are fixed-size
  * ring buffers so repeated kills never grow entity counts without bound.
  */
 export class VfxSystem {
@@ -110,6 +115,7 @@ export class VfxSystem {
 
     // The same band for a skill, as wide and as long as what the skill covers.
     this.sweepMaterial = this.arcMaterial.clone();
+    this.arcGeometries = new Map(); // kind of weapon and step -> geometry
     this.sweepGeometries = new Map(); // skill id -> geometry or null
     this.sweep = new THREE.Mesh(geometry, this.sweepMaterial);
     this.sweep.name = 'SkillSweep';
@@ -228,26 +234,25 @@ export class VfxSystem {
     this.coinMesh.instanceMatrix.needsUpdate = true;
     this.scene.add(this.coinMesh);
 
-    this.potionBodyMesh = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.085, 0.105, 0.22, 8),
-      this.materials.get('potion'),
-      POTION_CAPACITY,
+    // An item: a small case with a lid of light, coloured by how it is used.
+    this.itemCaseMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.26, 0.16, 0.2), this.materials.get('wood'), ITEM_CAPACITY,
     );
-    this.potionCorkMesh = new THREE.InstancedMesh(
-      new THREE.CylinderGeometry(0.045, 0.05, 0.06, 6),
-      this.materials.get('bone'),
-      POTION_CAPACITY,
+    this.itemGlowMesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(0.22, 0.07, 0.16), new THREE.MeshBasicMaterial({ color: 0xffffff }), ITEM_CAPACITY,
     );
-    this.potionBodyMesh.name = 'PotionBodies';
-    this.potionCorkMesh.name = 'PotionCorks';
-    for (const mesh of [this.potionBodyMesh, this.potionCorkMesh]) {
+    this.itemCaseMesh.name = 'ItemCases';
+    this.itemGlowMesh.name = 'ItemGlows';
+    this.itemColor = new THREE.Color();
+    for (const mesh of [this.itemCaseMesh, this.itemGlowMesh]) {
       mesh.frustumCulled = false;
       mesh.castShadow = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      for (let i = 0; i < POTION_CAPACITY; i += 1) mesh.setMatrixAt(i, ZERO_MATRIX);
+      for (let i = 0; i < ITEM_CAPACITY; i += 1) mesh.setMatrixAt(i, ZERO_MATRIX);
       mesh.instanceMatrix.needsUpdate = true;
       this.scene.add(mesh);
     }
+    for (let i = 0; i < ITEM_CAPACITY; i += 1) this.itemGlowMesh.setColorAt(i, this.itemColor);
     this.pickupDummy = new THREE.Object3D();
 
     // The floor key: a bright gold key with a soft glint so it reads across the room.
@@ -358,7 +363,8 @@ export class VfxSystem {
     this.#updatePickupViews();
   }
 
-  spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false } = {}) {
+  spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false, color = null } = {}) {
+    const tint = color && new THREE.Color(color);
     for (let n = 0; n < count; n += 1) {
       const spark = this.sparks[this.sparkCursor];
       this.sparkCursor = (this.sparkCursor + 1) % SPARK_CAPACITY;
@@ -375,9 +381,9 @@ export class VfxSystem {
       spark.life = life;
       spark.maxLife = life;
       spark.size = this.rng.float(0.045, 0.095) * (heavy ? 1.2 : 1);
-      spark.r = 1;
-      spark.g = this.rng.float(0.62, 0.9);
-      spark.b = this.rng.float(0.18, 0.45);
+      spark.r = tint ? tint.r : 1;
+      spark.g = tint ? tint.g : this.rng.float(0.62, 0.9);
+      spark.b = tint ? tint.b : this.rng.float(0.18, 0.45);
     }
   }
 
@@ -436,7 +442,8 @@ export class VfxSystem {
 
   #updateArc(body) {
     const attack = body?.attack;
-    if (!attack) {
+    // What is thrown is seen in the air instead.
+    if (!attack || attack.record.shape.kind !== 'arc') {
       this.arc.visible = false;
       return;
     }
@@ -452,17 +459,23 @@ export class VfxSystem {
       return;
     }
     this.arc.visible = true;
+    this.arc.geometry = this.#arcGeometryFor(definition);
     this.arc.position.set(body.x, 0.92, body.z);
     this.arc.rotation.y = attack.facing;
-    const scale = attack.step === 2 ? 1.16 : 1.0;
-    this.arc.scale.set(scale, 1, scale);
     this.arcMaterial.opacity = opacity * (attack.step === 2 ? 0.95 : 0.82);
-    this.arcMaterial.color.setHex(attack.step === 2 ? 0xffcf8a : attack.step === 1 ? 0xffe0b0 : 0xfff0d0);
+    this.arcMaterial.color.set(typeColor(definition.effects[0].type));
+  }
+
+  /** As wide and as long as the swing itself. */
+  #arcGeometryFor({ swing, step, shape }) {
+    const key = `${swing} ${step}`;
+    if (!this.arcGeometries.has(key)) this.arcGeometries.set(key, sweepGeometry(shape));
+    return this.arcGeometries.get(key);
   }
 
   #sweepGeometryFor(skillId) {
     if (!this.sweepGeometries.has(skillId)) {
-      this.sweepGeometries.set(skillId, sweepGeometry(skillById(skillId).shape));
+      this.sweepGeometries.set(skillId, sweepGeometry(recordById(skillId).shape));
     }
     return this.sweepGeometries.get(skillId);
   }
@@ -475,21 +488,26 @@ export class VfxSystem {
     if (cast?.resolved && !cast.leap && (cast !== this.sweptCast || strikes !== this.sweptStrikes)) {
       this.sweptCast = cast;
       this.sweptStrikes = strikes;
-      const geometry = this.#sweepGeometryFor(cast.skillId);
+      const id = cast.itemId ?? cast.skillId;
+      const geometry = this.#sweepGeometryFor(id);
       if (geometry) {
-        this.sweepSeconds = skillById(cast.skillId).shape.kind === 'self' ? SELF_SECONDS : SWEEP_SECONDS;
+        this.sweepSeconds = recordById(id).shape.kind === 'self' ? SELF_SECONDS : SWEEP_SECONDS;
         this.sweepTime = this.sweepSeconds;
         this.sweep.geometry = geometry;
         this.sweep.position.set(contestant.body.x, 0.08, contestant.body.z);
         // Strikes are cut from one side and then the other, so that two read as two.
         this.sweep.rotation.y = cast.facing + (strikes ? (strikes % 2 ? -1 : 1) * STRIKE_TILT : 0);
         // What is for the caster alone has no damage or status to take a color from.
-        const own = skillById(cast.skillId).shape.kind === 'self';
-        this.sweepMaterial.color.set(own ? SELF_COLOR : skillColor(cast.skillId));
+        const own = recordById(id).shape.kind === 'self';
+        this.sweepMaterial.color.set(own ? SELF_COLOR : skillColor(id));
       }
     }
     this.sweep.visible = this.sweepTime > 0;
-    this.sweepMaterial.opacity = 0.35 * (this.sweepTime / this.sweepSeconds);
+    const left = this.sweepTime / this.sweepSeconds;
+    this.sweepMaterial.opacity = 0.62 * left;
+    // It opens outward as it fades.
+    const scale = 1 - 0.35 * left ** 2;
+    this.sweep.scale.set(scale, 1, scale);
   }
 
   #updateTorchTrail(step, body) {
@@ -624,27 +642,27 @@ export class VfxSystem {
     }
     this.coinMesh.instanceMatrix.needsUpdate = true;
 
-    for (let i = 0; i < POTION_CAPACITY; i += 1) {
-      const potion = this.pickups.potions[i];
-      if (!potion || this.isHidden(potion)) {
-        this.potionBodyMesh.setMatrixAt(i, ZERO_MATRIX);
-        this.potionCorkMesh.setMatrixAt(i, ZERO_MATRIX);
+    for (let i = 0; i < ITEM_CAPACITY; i += 1) {
+      const item = this.pickups.items[i];
+      if (!item || this.isHidden(item)) {
+        this.itemCaseMesh.setMatrixAt(i, ZERO_MATRIX);
+        this.itemGlowMesh.setMatrixAt(i, ZERO_MATRIX);
         continue;
       }
-      const tilt = Math.sin(potion.age * 3 + potion.bob) * 0.12;
-      dummy.position.set(potion.x, potion.y + 0.12, potion.z);
-      dummy.rotation.set(0, 0, tilt);
+      const lift = item.y + 0.1 + 0.04 * Math.sin(item.age * 3 + item.bob);
+      dummy.rotation.set(0, item.age * 1.1 + item.bob, 0);
       dummy.scale.set(1, 1, 1);
+      dummy.position.set(item.x, lift, item.z);
       dummy.updateMatrix();
-      this.potionBodyMesh.setMatrixAt(i, dummy.matrix);
-
-      dummy.position.set(potion.x + tilt * 0.15, potion.y + 0.27, potion.z);
-      dummy.rotation.set(0, 0, tilt * 0.6);
+      this.itemCaseMesh.setMatrixAt(i, dummy.matrix);
+      dummy.position.y = lift + 0.11;
       dummy.updateMatrix();
-      this.potionCorkMesh.setMatrixAt(i, dummy.matrix);
+      this.itemGlowMesh.setMatrixAt(i, dummy.matrix);
+      this.itemGlowMesh.setColorAt(i, this.itemColor.set(ITEM_COLORS[ITEMS[item.itemId].use] ?? 0xffffff));
     }
-    this.potionBodyMesh.instanceMatrix.needsUpdate = true;
-    this.potionCorkMesh.instanceMatrix.needsUpdate = true;
+    this.itemCaseMesh.instanceMatrix.needsUpdate = true;
+    this.itemGlowMesh.instanceMatrix.needsUpdate = true;
+    this.itemGlowMesh.instanceColor.needsUpdate = true;
   }
 
   update(dt, time) {
@@ -679,7 +697,7 @@ export class VfxSystem {
       debrisCapacity,
       keyShown: Boolean(this.pickups?.key),
       coinsShown: Math.min(COIN_CAPACITY, this.pickups?.coins.length ?? 0),
-      potionsShown: Math.min(POTION_CAPACITY, this.pickups?.potions.length ?? 0),
+      itemsShown: Math.min(ITEM_CAPACITY, this.pickups?.items.length ?? 0),
     };
   }
 }

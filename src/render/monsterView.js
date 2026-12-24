@@ -1,15 +1,18 @@
 // Draws the monsters of the live content. One set of motions does for them all: the body
-// leans back as it winds up and forward as it strikes, and the arm goes with it.
+// leans back as it winds up and forward as it strikes, and the arm goes with it. One that
+// dies is knocked over and shrinks away.
 
 import * as THREE from 'three';
 import { LIVE_MONSTERS, moveOf } from '../game/content/live/monsters.js';
 import { requireIsHidden } from './hidden.js';
-import { buildFigure } from './officeFigures.js';
+import { buildFigure } from './monsterFigures.js';
 import { glowMaterial, solidMaterial } from './paint.js';
 
 const ARM_REST = -0.25;
 const SMALL = 0.72; // Half of a split swarm.
 const LANDING_SECONDS = 0.14;
+const FALL_SECONDS = 0.55;
+const UNFOLD_SECONDS = 0.35;
 
 const ease = (t) => {
   const x = Math.max(0, Math.min(1, t));
@@ -59,17 +62,28 @@ export class MonsterView {
       add(arm, figure.arm.solid);
       body.add(arm);
     }
+    let folded = null;
+    if (figure.folded) {
+      folded = new THREE.Group();
+      add(folded, figure.folded);
+      root.add(folded);
+    }
     this.group.add(root);
-    return { root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9 };
+    return { folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9 };
   }
 
   #pose(view, enemy, time) {
-    const { root, body, arm, material, figure, phase } = view;
+    const { root, body, arm, folded, material, figure, phase } = view;
     const live = LIVE_MONSTERS[enemy.kind];
     const move = moveOf(enemy.kind, enemy.move);
     const scale = live.scale * (enemy.size === 'small' ? SMALL : 1);
     root.position.set(enemy.x, 0, enemy.z);
     root.rotation.y = enemy.facing;
+    if (folded) {
+      folded.visible = enemy.folded;
+      body.visible = !enemy.folded;
+      if (enemy.folded) view.unfolded = time;
+    }
 
     let lift = figure.hovers ? 0.12 + 0.07 * Math.sin(time * 2.3 + phase) : 0;
     let lean = 0;
@@ -83,6 +97,7 @@ export class MonsterView {
       swing = ARM_REST - 2.3 * p;
       squash = 0.1 * p;
       tilt = 0.03 * p * Math.sin(time * 34);
+      if (figure.rocks) lean = -0.5 * p;
       if (move.leaps) lift += 2.4 * ease((enemy.telegraph - 0.55) / 0.45);
       if (figure.spins) turn = p * p * time * 14;
       if (move.leaps && enemy.telegraph > 0.95) view.leapt = time;
@@ -91,6 +106,9 @@ export class MonsterView {
       lean = 0.34 * p;
       swing = -2.5 + 2.7 * p;
       squash = -0.08;
+      // Whatever sweeps holds out what it sweeps with.
+      if (enemy.sweep) [lean, swing] = [0.12, -1.5];
+      if (figure.rocks) lean = 0.28 * Math.sin(time * 16);
     } else if (enemy.state === 'recover') {
       const p = ease(enemy.stateTime / move.recovery);
       lean = 0.26 * (1 - p);
@@ -103,9 +121,11 @@ export class MonsterView {
       lift += walking && !figure.hovers ? Math.abs(Math.sin(enemy.walkPhase * 0.9)) * 0.06 : 0;
       tilt = walking ? 0.05 * Math.sin(enemy.walkPhase * 0.9) : 0;
       swing += 0.07 * Math.sin(time * 2 + phase) + (walking ? 0.3 * Math.sin(enemy.walkPhase * 0.9) : 0);
+      if (figure.rocks && walking) lean = 0.16 * Math.sin(enemy.walkPhase * 0.9);
       squash = 0.012 * Math.sin(time * 2.4 + phase);
     }
     if (move?.leaps && enemy.state !== 'windup') lift += 2.4 * Math.max(0, 1 - (time - view.leapt) / LANDING_SECONDS);
+    if (view.unfolded !== null) squash += 0.75 * (1 - ease((time - view.unfolded) / UNFOLD_SECONDS));
     body.position.y = lift;
     body.rotation.set(lean, turn, tilt);
     body.scale.set(scale * (1 + squash * 0.6), scale * (1 - squash), scale * (1 + squash * 0.6));
@@ -115,6 +135,20 @@ export class MonsterView {
       material.emissive.set(enemy.hitFlash > 0.01 ? 0xffffff : 0xff3a1a);
       material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12 + 0.06 * Math.sin(time * 7));
     }
+  }
+
+  /** Over it goes, and away. False once it is gone. */
+  #fall({ root, body, arm, folded, material }, since) {
+    const p = since / FALL_SECONDS;
+    if (p >= 1) return false;
+    if (folded) folded.visible = false;
+    body.visible = true;
+    body.rotation.set(-1.45 * ease(p * 1.8), 0, 0.12);
+    body.position.y = 0.5 * Math.sin(Math.min(1, p * 1.8) * Math.PI);
+    root.scale.setScalar(1 - ease((p - 0.55) / 0.45));
+    if (arm) arm.rotation.x = -2.6;
+    material.emissiveIntensity = 0.8 * (1 - ease(p * 3));
+    return true;
   }
 
   sync(enemies, time) {
@@ -128,11 +162,14 @@ export class MonsterView {
       this.views.delete(id);
     }
     for (const enemy of live) {
-      const shown = enemy.alive && !this.isHidden(enemy);
+      const hidden = this.isHidden(enemy);
+      const shown = enemy.alive && !hidden;
       if (shown && !this.views.has(enemy.id)) this.views.set(enemy.id, this.#create(enemy));
       const view = this.views.get(enemy.id);
       if (!view) continue;
-      view.root.visible = shown;
+      if (enemy.alive) view.died = null;
+      else view.died ??= time;
+      view.root.visible = shown || (!hidden && this.#fall(view, time - view.died));
       if (!shown) continue;
       this.#pose(view, enemy, time);
       this.drawn += 1;

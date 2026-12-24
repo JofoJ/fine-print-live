@@ -107,8 +107,8 @@ export class CombatView {
       view.root.visible = target.alive;
       view.root.rotation.z = target.stagger > 0 ? Math.sin(target.stagger * 28) * 0.09 : 0;
       view.flash.visible = target.hitFlash > 0.01;
-      view.flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.75;
-      view.flash.scale.setScalar(0.85 + target.hitFlash * 0.25);
+      view.flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.32;
+      view.flash.scale.setScalar(0.7 + target.hitFlash * 0.25);
     }
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {

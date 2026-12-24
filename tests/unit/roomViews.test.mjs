@@ -132,7 +132,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
   for (const { id, cx, cz } of dungeon.rooms) {
     if (id === dungeon.startRoomId) continue;
     sim.pickups.spawnCoins(cx, cz, 2);
-    sim.pickups.spawnPotion(cx, cz);
+    sim.pickups.spawnItem(cx, cz, 'panacea');
     views.vfx.spawnDebris('bone', cx, cz, 4);
     views.vfx.spawnSparks(cx, 1, cz, { count: 4 });
   }
@@ -152,7 +152,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
   const seen = drawnInRooms(scene, dungeon);
   const everywhere = new Set([...seen.values()].flatMap((names) => [...names]));
   for (const { id } of dungeon.rooms) assert.ok(seen.get(id).size > 5, `room ${id} shows only ${[...seen.get(id)]}`);
-  for (const name of ['CoinInstances', 'PotionBodies', 'Debris:bone', 'SparkCloud', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
+  for (const name of ['CoinInstances', 'ItemCases', 'ItemGlows', 'Debris:bone', 'SparkCloud', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
     assert.ok([...everywhere].some((drawn) => drawn.startsWith(name)), `${name} is never drawn, so nothing shows it hides`);
   }
 
@@ -227,6 +227,8 @@ test('a Curtain hangs in each open doorway of a room on hold, and in no other', 
   assert.deepEqual(hung(), [first.id, second.id].sort(), 'a safe room has none');
 
   sim.rooms.byId(roomId).state = 'live';
+  assert.deepEqual(hung(), [first.id, second.id].sort(), 'a live room still waits for whoever is outside');
+  sim.rooms.byId(roomId).barred = true;
   assert.deepEqual(hung(), []);
   view.dispose();
   assert.equal(scene.children.length, 0);

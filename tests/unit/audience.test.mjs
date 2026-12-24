@@ -38,7 +38,7 @@ function inRoom({ viewers = 1000, charm = 5, sim = officeSim() } = {}) {
   enterRoom(sim, id);
   untouchable(sim);
   const me = local(sim);
-  if (charm !== null) me.body.stats.charm = charm;
+  if (charm !== null) changeSheet(me.body.ctx, me, { ...me.sheet, stats: { ...me.sheet.stats, charm } });
   Object.assign(me.audience, { viewers, kinds: monstersIn(sim, id).map(({ kind }) => kind) });
   return { sim, roomId: id, me, audience: me.audience };
 }

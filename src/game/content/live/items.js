@@ -3,14 +3,15 @@
 //
 // `use` is where it goes: 'restorative' and 'gadget' on the belt, 'placed' lobbed into a
 // room on hold, 'video' watched in a safe room. The first two are cast like a skill, and
-// may name `times` [windup, active, recovery], `shape`, `hits` and `rooted`; `fragile`
-// says that any damage stops the cast. What it does is the copied record's.
+// name `times` [windup, active, recovery], `shape`, `hits` and `rooted`. A hit stops one,
+// as it stops any cast, and it is not used up. What it does is the copied record's.
 
 const SELF = { kind: 'self' };
+const FALLEN = { shape: { kind: 'circle', range: 0, radius: 2 }, hits: 'downed' };
 const ALLIES = { shape: { kind: 'circle', range: 0, radius: 4 }, hits: 'allies' };
 
 const restorative = (more = {}) => ({
-  use: 'restorative', times: [0.6, 0, 0.1], shape: SELF, hits: 'self', rooted: true, fragile: true, ...more,
+  use: 'restorative', times: [0.6, 0, 0.1], shape: SELF, hits: 'self', rooted: true, ...more,
 });
 const gadget = (shape, more = {}) => ({ use: 'gadget', times: [0.2, 0, 0.2], shape, hits: 'foes', ...more });
 const thrown = (speed, range, radius) => gadget({ kind: 'projectile', speed, range, radius, burst: 0 });
@@ -34,15 +35,15 @@ export const LIVE_ITEMS = {
   halftime_oranges: restorative(ALLIES),
   decon_mist: restorative(ALLIES),
   hourglass: restorative(ALLIES),
-  smelling_salts: restorative(),
-  phoenix_feather: restorative(),
+  smelling_salts: restorative(FALLEN),
+  phoenix_feather: restorative(FALLEN),
   // From the Lido Deck and the Fairgrounds.
   mystery_nugget: restorative(),
   slushie: restorative(),
   funnel_cake: restorative(),
   lemonade: restorative(),
   kettle_corn: restorative(),
-  first_aid_kit: restorative(),
+  first_aid_kit: restorative(FALLEN),
 
   // Gadgets.
   motivational_mug: gadget(SELF, { hits: 'self' }),
