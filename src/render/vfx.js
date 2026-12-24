@@ -3,7 +3,6 @@ import { RNG } from '../core/rng.js';
 import { ITEMS } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { recordById } from '../game/items.js';
-import { skillColor } from './fieldView.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
