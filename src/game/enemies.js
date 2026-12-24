@@ -668,6 +668,14 @@ export class EnemySystem {
     }
   }
 
+  /** Whom a monster may go for: in a live room those in the fight, and never one outside its door. */
+  #opponentsOf({ roomId }) {
+    const rooms = this.ctx?.rooms;
+    const room = rooms?.byId(roomId);
+    if (room?.state !== 'live') return this.contestants;
+    return this.contestants.filter(({ body }) => rooms.fightOf(body) === room);
+  }
+
   /** Bodies of the living contestants in a monster's attack, and not behind a wall from it. */
   #contestantsIn(enemy, reaches) {
     return this.contestants.map(({ body }) => body)
@@ -1485,7 +1493,14 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const target = pickTarget(enemy, this.contestants);
+      const target = pickTarget(enemy, this.#opponentsOf(enemy));
+      if (!target && this.contestants.some(({ body }) => !body.dead)) {
+        // Whoever is left is on their way in: wait for them.
+        interruptWindup(enemy);
+        enemy.charge = null;
+        enemy.moveSpeed = 0;
+        continue;
+      }
       if (!target) {
         // Everyone is dead: stand down.
         enemy.aggro = false;

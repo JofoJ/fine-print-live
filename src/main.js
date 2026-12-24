@@ -8,7 +8,7 @@ import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
-import { DODGE, HURT, POTION } from './game/contestantBody.js';
+import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
@@ -538,7 +538,6 @@ game.setTelemetryProvider(() => ({
     combo: game.local().body.swings,
     dodge: DODGE,
     hurt: HURT,
-    potion: POTION,
     torchRecoil: {
       baseRadius: 1.55,
       perTier: 0.35,
@@ -775,7 +774,7 @@ game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   return { gold: me.sheet.gold };
 });
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
-game.registerAction('testSpawnPotion', ({ x, z } = {}) => pickups.spawnPotion(Number(x), Number(z)));
+game.registerAction('testSpawnItem', ({ x, z, itemId = 'stale_bagel' } = {}) => pickups.spawnItem(Number(x), Number(z), itemId));
 game.registerAction('testClearPickups', () => {
   pickups.clear();
   return pickups.getInfo();

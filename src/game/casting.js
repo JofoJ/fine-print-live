@@ -8,6 +8,7 @@
 
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
+import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
 import { skillById } from './skills.js';
 
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
@@ -34,8 +35,10 @@ function holdBody({ body, cast }, record) {
   };
 }
 
-function resolveCast(ctx, { body, cast }, record, strike = null) {
+function resolveCast(ctx, contestant, record, strike = null) {
+  const { body, cast } = contestant;
   cast.resolved = true;
+  if (cast.itemId) useUp(ctx, contestant, cast.itemId, cast.slot);
   resolveAttack(ctx, {
     source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
     state: cast, strike,
@@ -69,7 +72,7 @@ function comeDown(ctx, { body, cast }, record) {
 /** Move a cast on by `dt`, through as many phases as that ends. */
 function advanceCast(ctx, contestant, dt) {
   const { cast } = contestant;
-  const record = skillById(cast.skillId);
+  const record = recordById(cast.itemId ?? cast.skillId);
   cast.time += dt;
   if (cast.dash) {
     const over = advanceDash(ctx, { source: contestant.body, record, dash: cast.dash, dt });
@@ -138,11 +141,30 @@ function tryCast(ctx, contestant, slot, dt) {
   const castId = ctx.game.nextCastId;
   ctx.game.nextCastId += 1;
   contestant.cast = {
-    skillId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
+    skillId, itemId: null, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
     ...(record.strikes && { strikes: 0 }),
   };
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
+}
+
+/** Start using what is on one side of the belt, or say why not. It is used up when it takes effect. */
+function tryItem(ctx, contestant, slot, dt) {
+  const { id, body, intent, sheet } = contestant;
+  const itemId = sheet.belt[slot];
+  const reason = itemRefusal(ctx, contestant, slot, { busy: intent.dodgePressed && body.canRollWithin(dt) });
+  if (reason) {
+    ctx.events.emit('itemFailed', { id, itemId, slot, reason });
+    return;
+  }
+  const record = itemById(itemId);
+  body.faceMove(intent);
+  const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
+  contestant.cast = {
+    skillId: null, itemId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId: null,
+  };
+  holdBody(contestant, record);
+  ctx.events.emit('itemStarted', { id, itemId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
 }
 
 /** One step of casting for every living contestant. Runs before the bodies move. */
@@ -154,6 +176,7 @@ export function updateCasting(ctx, contestants, dt) {
     const wasCasting = contestant.cast !== null;
     const slot = intent.skillPressed.indexOf(true);
     if (slot >= 0) tryCast(ctx, contestant, slot, dt); // Refused during a cast, even on its last step.
+    for (const [belt, pressed] of BELT_KEYS) if (intent[pressed]) tryItem(ctx, contestant, belt, dt);
     if (!wasCasting) continue;
     if (body.busy) cancelCast(contestant);
     else advanceCast(ctx, contestant, dt);

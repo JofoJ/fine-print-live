@@ -14,7 +14,7 @@ export function contestantOf(game, body) {
  * and what it can do. `name` and `look` are who was picked, each null if no one
  * was. `sheet` is the character sheet, race, class, level, skills and gear, and
  * `derived` is what `derive` makes of it; both change through `changeSheet` alone.
- * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, slot,
+ * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, itemId, slot,
  * phase, time, facing, aim, resolved, castId }, where `time` is the seconds into the phase.
  * Once it has landed it also holds `landed` and `reported`; effects.js says what
  * those mean. A cast that dashes has `dash`: { dirX, dirZ, left, castId, struck }
@@ -35,6 +35,7 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     derived,
     cooldowns: {},
     cast: null,
+    downTime: 0, // seconds down with nobody fighting: see downed.js
     audience: createAudience(),
   };
 }

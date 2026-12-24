@@ -162,6 +162,8 @@ export class InputController {
       if (action === 'interact' && !event.repeat) this.pending.add(action);
       return;
     }
+    // A direction held as they wake on the cot takes effect then, with no new press.
+    if (this.game.gameState === 'deathCard' && move) this.keys.add(code);
     if (!this.#canPlay()) return;
     this.#gesture('keyboard');
     if (this.game.mode === 'attract') {
@@ -297,7 +299,8 @@ export class InputController {
       return;
     }
     if (game.gameState !== 'playing') {
-      this.#clearTransient();
+      this.pending.clear();
+      if (game.gameState !== 'deathCard') this.keys.clear();
       return;
     }
     const pad = this.#readGamepad();

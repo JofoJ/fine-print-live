@@ -86,17 +86,20 @@ export class CombatSystem {
     });
   }
 
-  /** The dead targets on a side. A contestant's body is no target: standing one up is co-op's. */
+  /** Everyone on a side who is down, contestants first. */
   downed(side) {
-    return [...this.targets.values()].filter((target) => target.side === side && !target.alive);
+    const bodies = (this.game?.contestants ?? []).map(({ body }) => body);
+    return [...bodies, ...this.targets.values()].filter((target) => target.side === side && !target.alive);
   }
 
   /** Stand a downed target up where it fell, with a share of its maximum Health and no statuses. */
   revive(target, share) {
-    if (target.alive || !this.targets.has(target.id)) return;
+    const isContestant = typeof target.standUp === 'function';
+    if (target.alive || !(isContestant || this.targets.has(target.id))) return;
     this.clearStatuses(target);
     const hp = Math.max(1, Math.round(share * target.maxHp));
-    Object.assign(target, { hp, alive: true, vx: 0, vz: 0, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null });
+    if (isContestant) target.standUp(hp);
+    else Object.assign(target, { hp, alive: true, vx: 0, vz: 0, hitFlash: 0, stagger: 0, deadTimer: 0, lastHitBy: null });
     this.events?.emit('revived', { targetId: target.id, hp });
   }
 

@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import { moveById } from '../game/content/live/monsters.js';
-import { skillById } from '../game/skills.js';
+import { recordById } from '../game/items.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
 
@@ -24,9 +24,9 @@ const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 const WAVE_SEGMENTS = 64;
 const HARMLESS_COLOR = '#dff4ff';
 
-/** The colour of a skill or a monster's move: that of its first damage type, or else of its first status. */
+/** The colour of a skill, an item or a monster's move: that of its first damage type, or else of its first status. */
 export function skillColor(skillId) {
-  const effects = (skillById(skillId) ?? moveById(skillId))?.effects ?? [];
+  const effects = (recordById(skillId) ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
   return TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
@@ -106,7 +106,7 @@ export class FieldView {
 
   /** What is lobbed: a solid thing, unlike what is shot. A heavy one is a rock. */
   #createThrown(skillId) {
-    const heavy = Boolean(skillById(skillId)?.heavy);
+    const heavy = Boolean(recordById(skillId)?.heavy);
     const color = heavy ? ROCK_COLOR : skillColor(skillId);
     const material = new THREE.MeshStandardMaterial({
       color, emissive: color, emissiveIntensity: 0.35, roughness: 0.8, flatShading: true,

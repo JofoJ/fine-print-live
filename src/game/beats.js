@@ -11,8 +11,8 @@ export const BEAT_NAMES = Object.freeze([
   'pickup',
   'coin',
   'chest',
-  'potion',
-  'potionDrunk',
+  'item',
+  'itemUsed',
   'key',
   'unlock',
   'boss',
@@ -64,11 +64,11 @@ export class BeatTracker {
       this.#record('pickup');
       this.#record('coin');
     });
-    this.#on('potionCollected', () => {
+    this.#on('itemPicked', () => {
       this.#record('pickup');
-      this.#record('potion');
+      this.#record('item');
     });
-    this.#on('potionDrunk', () => this.#record('potionDrunk'));
+    this.#on('itemUsed', () => this.#record('itemUsed'));
     this.#on('keyCollected', () => {
       this.#record('pickup');
       this.#record('key');

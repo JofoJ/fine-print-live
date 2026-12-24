@@ -30,6 +30,7 @@ export class Game {
 
     this.depth = 1;
     this.slain = 0;
+    this.deaths = 0; // times everyone was down at once
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
@@ -161,13 +162,12 @@ export class Game {
         gear: { ...sheet.gear },
         equipped: { ...sheet.equipped },
         stats: { ...body.stats },
-        potions: body.potions,
         dead: body.dead,
         loadout: [...sheet.loadout],
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
-        cast: cast ? { skillId: cast.skillId, phase: cast.phase } : null,
+        cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,
           resting: restingViewers(audience.subscribers),
@@ -181,6 +181,7 @@ export class Game {
       gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse
       banked: this.local()?.sheet.banked ?? 0,
       slain: this.slain,
+      deaths: this.deaths,
       goal: this.goal,
       mode: this.mode,
       gameState: this.gameState,
@@ -195,7 +196,7 @@ export class Game {
       progressAge: Number(this.progressAge.toFixed(4)),
       beats: { ...this.beats },
       deathCard: this.deathCard
-        ? { ...this.deathCard, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
+        ? { ...this.deathCard, goldLost: this.deathCard.lost?.[this.localId] ?? 0, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
         : null,
       lastToast: this.lastToast,
       hasKey: this.hasKey,

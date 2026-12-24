@@ -17,15 +17,17 @@ import { inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
-import { CLASSES, GEAR, hasId, liveRecord } from './content/index.js';
+import { CLASSES, GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { changeSheet, createContestant } from './contestants.js';
 import { ATTACK_ID } from './derive.js';
+import { updateDowned } from './downed.js';
 import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { MAX_CARRIED } from './pack.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
@@ -176,6 +178,12 @@ function pickedContestant(picked) {
   };
 }
 
+/** The sheet with three of every live item that is used in a fight. */
+function withKit(sheet) {
+  const fighting = Object.values(ITEMS).filter(({ live, use }) => live && use !== 'video');
+  return { ...sheet, items: Object.fromEntries(fighting.map(({ id }) => [id, MAX_CARRIED])) };
+}
+
 /** The sheet of a sandbox's own contestant: every live skill, four of them at hand. */
 function sandboxSheet(sheet) {
   const skills = Object.fromEntries(Object.keys(SKILLS).map((id) => [id, 0]));
@@ -193,9 +201,11 @@ function sandboxSheet(sheet) {
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
  * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
  * level and gear knows every live skill; any other contestant knows what it has earned.
+ * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
  */
 export function createSim({
   seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  kit = sandbox ? 'all' : null,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
@@ -214,6 +224,7 @@ export function createSim({
   const ctx = { game, combat, events, collision, fields, rooms };
   const { bare, ...picked } = pickedContestant(contestant);
   if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
+  if (kit === 'all') picked.sheet = withKit(picked.sheet);
   game.addContestant(createContestant({
     id: LOCAL_ID,
     body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
@@ -224,7 +235,7 @@ export function createSim({
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
   const lootSeed = deriveSeed(game.runSeed, 'loot');
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
-  const loot = new LootSystem({ events, pickups, seed: lootSeed });
+  const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
   installBeatTracker(game);
   const audience = new AudienceSystem({ game, rooms, events });
 
@@ -354,6 +365,7 @@ export function createSim({
   function restartFloor() {
     disposeFloor();
     game.slain = 0;
+    game.deaths = 0;
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();
@@ -362,7 +374,6 @@ export function createSim({
       const { body } = contestant;
       clearCasting(contestant);
       contestant.audience = createAudience();
-      body.potions = 0;
       changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0 });
       combat.clearStatuses(body);
       body.setTorchTier(0);
@@ -377,6 +388,36 @@ export function createSim({
     combat.lastHit = null;
     loadFloor();
     events.emit('runStarted', { seed: game.runSeed });
+  }
+
+  /**
+   * After a death: everyone stands up in the safe room the floor starts from. The rooms
+   * they were fighting in are as if never opened; cleared ones stay cleared, and what
+   * lies about stays there. Carried gold and unopened Parcels are gone, and nothing else.
+   */
+  function wake() {
+    if (fixture) {
+      restartFloor();
+      return;
+    }
+    for (const { id, state } of rooms.rooms) if (state === 'live') rooms.reset(id);
+    fields.clear();
+    game.boss = floor.enemies.getBossInfo();
+    game.deathCard = null;
+    game.gameState = 'playing';
+    game.mode = startingMode();
+    game.controlIdleSeconds = 0;
+    combat.shake = 0;
+    for (const contestant of game.contestants) {
+      clearCasting(contestant);
+      contestant.downTime = 0;
+      combat.clearStatuses(contestant.body);
+      // The fight they were being watched in is over, and pays nothing.
+      Object.assign(contestant.audience, { roomId: null, pending: 0, combos: [], idle: 0 });
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, parcels: [] });
+    }
+    placeContestants(floor.layout.start, 0);
+    events.emit('contestantsWoke', { roomId: floor.dungeon.startRoomId });
   }
 
   // ---- Events that change state ----------------------------------------------
@@ -401,16 +442,20 @@ export function createSim({
   events.on('stationUsed', ({ id, station }) => {
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
   });
-  events.on('keyDropped', ({ x, z }) => {
-    if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);
-  });
-  events.on('contestantDied', ({ id }) => {
+  events.on('contestantDied', ({ id, x, z }) => {
     cancelCast(game.contestants.find((contestant) => contestant.id === id));
     if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
     game.gameState = 'deathCard';
     game.mode = startingMode();
     game.controlIdleSeconds = 0;
-    game.deathCard = { slain: game.slain, timeLeft: DEATH_CARD_SECONDS, total: DEATH_CARD_SECONDS };
+    game.deaths += 1;
+    game.deathCard = {
+      slain: game.slain,
+      roomId: rooms.roomAt({ x, z })?.id ?? null,
+      lost: Object.fromEntries(game.contestants.map((contestant) => [contestant.id, contestant.sheet.gold])),
+      timeLeft: DEATH_CARD_SECONDS,
+      total: DEATH_CARD_SECONDS,
+    };
     for (const { intent } of game.contestants) clearIntent(intent);
   });
 
@@ -438,9 +483,9 @@ export function createSim({
     }
   });
 
-  game.addSystem(() => {
+  game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
-    rooms.updateCrossings(game.contestants);
+    rooms.updateCrossings(game.contestants, dt);
     // Once the rooms know who has walked in: what is asked for on that step is asked for in a live room.
     for (const contestant of game.contestants) runCommand(ctx, contestant);
   });
@@ -485,8 +530,11 @@ export function createSim({
   });
 
   // After everything that can kill a monster, so a room clears on that step.
-  game.addSystem(() => {
-    if (game.gameState === 'playing') rooms.updateClears(game.contestants);
+  game.addSystem((dt) => {
+    if (game.gameState === 'playing') {
+      rooms.updateClears(game.contestants);
+      updateDowned(ctx, game.contestants, dt);
+    }
     // The rooms with nothing in them to fight, safe ones included.
     game.clearedRooms = rooms.rooms
       .filter(({ state }) => state === 'safe' || state === 'cleared')
@@ -534,7 +582,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'deathCard' || !game.deathCard) return;
     game.deathCard.timeLeft = Math.max(0, game.deathCard.timeLeft - dt);
-    if (game.deathCard.timeLeft <= 0) restartFloor();
+    if (game.deathCard.timeLeft <= 0) wake();
   });
 
   // ---- Play actions ----------------------------------------------------------
@@ -594,6 +642,7 @@ export function createSim({
     },
     loadFloor,
     restartFloor,
+    wake,
     /** Run fn(dt, time) first in every step the game is not frozen by a hit. */
     onBeforeStep(fn) {
       if (typeof fn !== 'function') throw new TypeError('onBeforeStep requires a function');

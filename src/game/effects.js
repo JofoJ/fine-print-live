@@ -7,6 +7,7 @@ import { contestantOf } from './contestants.js';
 import { interruptWindup } from './enemies.js';
 import { hasten, slow } from './pace.js';
 import { damageOf, gritFactor, healOf, modsOf } from './power.js';
+import { hasStatus } from './statuses.js';
 
 const BEHIND_COSINE = Math.cos(Math.PI / 3);
 /** The shapes a guard can stop. A zone or a projectile in play has no shape, and goes past one. */
@@ -37,6 +38,35 @@ function interrupt(game, target) {
 /** What a record does to each of its targets. Effects `to: 'self'` are `castLanded`'s. */
 function onTargets(record) {
   return record.effects.filter(({ to }) => to !== 'self');
+}
+
+const STUFFED_SECONDS = 6;
+
+/**
+ * Fill bars by fixed amounts: more from one whose perks say so, half for a target still
+ * Stuffed from the last. It leaves its target Stuffed.
+ */
+function restore({ game, combat, events }, { source, target, effect }) {
+  const mult = (contestantOf(game, source)?.derived.itemMult ?? 1) * (hasStatus(target, 'stuffed') ? 0.5 : 1);
+  const before = { hp: target.hp, mp: target.mp ?? 0, stamina: target.stamina ?? 0 };
+  combat.heal(target, effect.hp * mult);
+  if (target.maxMp) target.mp = Math.min(target.maxMp, target.mp + Math.round(effect.mp * mult));
+  if (target.maxStamina) target.stamina = Math.min(target.maxStamina, target.stamina + Math.round(effect.sp * mult));
+  combat.applyStatus(target, 'stuffed', STUFFED_SECONDS, { source });
+  events?.emit('restored', {
+    targetId: target.id,
+    hp: target.hp - before.hp,
+    mp: (target.mp ?? 0) - before.mp,
+    stamina: (target.stamina ?? 0) - before.stamina,
+  });
+}
+
+/** Get everyone out of the live room a target is in. */
+function escape({ game, rooms, fields }, target) {
+  const room = rooms.fightOf(target);
+  if (!room || room.noEscape) return;
+  fields.clear();
+  rooms.backOut(room.id, game.contestants);
 }
 
 /** Hastened: time off the cooldowns of a contestant. Nothing else has any. */
@@ -111,6 +141,12 @@ export function applyEffects(ctx, {
         break;
       case 'revive':
         combat.revive(target, effect.share);
+        break;
+      case 'restore':
+        restore(ctx, { source, target, effect });
+        break;
+      case 'escape':
+        escape(ctx, target);
         break;
       default:
         throw new TypeError(`No such effect: ${effect.kind}`);

@@ -159,10 +159,10 @@ function joinItem(record) {
   if (!entry) return { ...record, live: false };
   if (!entry.times) return { ...record, live: true, use: entry.use };
   const {
-    use, times: [windup, active, recovery], shape, hits, rooted = false, fragile = false, hitPause = 0, shake = 0,
+    use, times: [windup, active, recovery], shape, hits, rooted = false, hitPause = 0, shake = 0,
   } = entry;
   return {
-    ...record, live: true, use, pays: 'mp', windup, active, recovery, shape, hits, rooted, fragile, heavy: false,
+    ...record, live: true, use, pays: 'mp', windup, active, recovery, shape, hits, rooted, heavy: false,
     hitPause, shake, aoe: record.target === 'all_enemies', effects: convertEffects(record.effects),
   };
 }

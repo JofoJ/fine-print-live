@@ -1,9 +1,10 @@
-// Gold coins and potions: scatter physics, floor rest, magnet pull, and pickup.
-// Pure simulation state so tests can advance it with fixed steps.
+// Gold coins, items and the key: scatter physics, floor rest, magnet pull, and pickup.
+// What lies on the floor stays there until somebody takes it or the floor goes.
 
 import { RNG } from '../core/rng.js';
 import { changeSheet } from './contestants.js';
-import { changeGold } from './pack.js';
+import { ITEMS, hasId } from './content/index.js';
+import { addItem, changeGold } from './pack.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -18,24 +19,20 @@ export class PickupSystem {
     ctx = null,
     seed = 'pickups',
     coinCapacity = 48,
-    potionCapacity = 12,
     magnetRadius = 3.2,
-    potionMagnetRadius = 2.4,
-    maxPotions = 3,
+    itemMagnetRadius = 2.4,
   } = {}) {
     this.events = events;
     this.ctx = ctx; // what a change of a sheet needs
     this.rng = new RNG(seed);
     this.coins = [];
-    this.potions = [];
+    this.items = [];
     this.nextId = 1;
     this.coinCapacity = coinCapacity;
-    this.potionCapacity = potionCapacity;
     this.magnetRadius = magnetRadius;
-    this.potionMagnetRadius = potionMagnetRadius;
-    this.maxPotions = maxPotions;
+    this.itemMagnetRadius = itemMagnetRadius;
     this.coinsCollected = 0;
-    this.potionsCollected = 0;
+    this.itemsCollected = 0;
     this.goldCollected = 0;
     this.key = null;
     this.keysCollected = 0;
@@ -45,17 +42,28 @@ export class PickupSystem {
     return this.coins.length;
   }
 
-  get potionCount() {
-    return this.potions.length;
+  get itemCount() {
+    return this.items.length;
   }
 
-  spawnCoins(x, z, count = 4, { value = 1, spread = 2.4, scatter = true } = {}) {
+  /**
+   * Throw down coins, for anyone, or for the contestant `ownerId` alone. With no place
+   * left for another, its worth goes onto the last that lies there: no gold is lost.
+   */
+  spawnCoins(x, z, count = 4, { value = 1, spread = 2.4, scatter = true, ownerId = null } = {}) {
     const spawned = [];
     const px = Number(x);
     const pz = Number(z);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Coin position must be finite');
     const amount = Math.max(0, Math.floor(Number(count) || 0));
-    for (let i = 0; i < amount && this.coins.length < this.coinCapacity; i += 1) {
+    for (let i = 0; i < amount; i += 1) {
+      if (this.coins.length >= this.coinCapacity) {
+        const last = this.coins.findLast((coin) => coin.ownerId === ownerId);
+        if (last) {
+          last.value += Math.max(1, Math.floor(Number(value) || 1));
+          continue;
+        }
+      }
       const angle = scatter ? this.rng.float(0, TAU) : 0;
       const speed = scatter ? this.rng.float(0.8, spread) : 0;
       const coin = {
@@ -68,8 +76,8 @@ export class PickupSystem {
         vz: Math.sin(angle) * speed,
         vy: scatter ? this.rng.float(2.2, 4.2) : 1.2,
         value: Math.max(1, Math.floor(Number(value) || 1)),
+        ownerId,
         age: 0,
-        life: 30,
         spin: this.rng.float(0, TAU),
         spinSpeed: this.rng.float(5, 9),
         magnet: false,
@@ -83,30 +91,32 @@ export class PickupSystem {
     return spawned;
   }
 
-  spawnPotion(x, z, { vx = 0, vz = 0, vy = 3.0 } = {}) {
+  /** Throw an item down. */
+  spawnItem(x, z, itemId) {
     const px = Number(x);
     const pz = Number(z);
-    if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Potion position must be finite');
-    if (this.potions.length >= this.potionCapacity) return null;
-    const potion = {
-      id: `potion-${this.nextId}`,
-      type: 'potion',
+    if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Item position must be finite');
+    if (!hasId(ITEMS, itemId)) throw new TypeError(`No such item: ${itemId}`);
+    const angle = this.rng.float(0, TAU);
+    const item = {
+      id: `item-${this.nextId}`,
+      type: 'item',
+      itemId,
       x: px,
       z: pz,
       y: 0.65,
-      vx: Number(vx) || 0,
-      vz: Number(vz) || 0,
-      vy: Number(vy) || 0,
+      vx: Math.cos(angle) * 1.5,
+      vz: Math.sin(angle) * 1.5,
+      vy: 3.5,
       age: 0,
-      life: 45,
       magnet: false,
       grounded: false,
       bob: this.rng.float(0, TAU),
     };
     this.nextId += 1;
-    this.potions.push(potion);
-    this.events?.emit('potionSpawned', { id: potion.id, x: px, z: pz });
-    return { id: potion.id, x: px, z: pz };
+    this.items.push(item);
+    this.events?.emit('itemDropped', { itemId, x: px, z: pz });
+    return { id: item.id, itemId, x: px, z: pz };
   }
 
   spawnKey(x, z) {
@@ -160,34 +170,34 @@ export class PickupSystem {
     coin.z += coin.vz * step;
   }
 
-  #movePotion(potion, step) {
-    potion.age += step;
-    if (potion.magnet) return;
-    if (!potion.grounded) {
-      potion.vy -= 13 * step;
-      potion.y += potion.vy * step;
-      if (potion.y <= 0.14) {
-        potion.y = 0.14;
-        if (Math.abs(potion.vy) > 0.9) {
-          potion.vy = -potion.vy * 0.3;
-          potion.vx *= 0.6;
-          potion.vz *= 0.6;
+  #moveItem(item, step) {
+    item.age += step;
+    if (item.magnet) return;
+    if (!item.grounded) {
+      item.vy -= 13 * step;
+      item.y += item.vy * step;
+      if (item.y <= 0.14) {
+        item.y = 0.14;
+        if (Math.abs(item.vy) > 0.9) {
+          item.vy = -item.vy * 0.3;
+          item.vx *= 0.6;
+          item.vz *= 0.6;
         } else {
-          potion.vy = 0;
-          potion.grounded = true;
+          item.vy = 0;
+          item.grounded = true;
         }
       }
     } else {
       const damping = Math.exp(-5 * step);
-      potion.vx *= damping;
-      potion.vz *= damping;
-      if (Math.hypot(potion.vx, potion.vz) < 0.02) {
-        potion.vx = 0;
-        potion.vz = 0;
+      item.vx *= damping;
+      item.vz *= damping;
+      if (Math.hypot(item.vx, item.vz) < 0.02) {
+        item.vx = 0;
+        item.vz = 0;
       }
     }
-    potion.x += potion.vx * step;
-    potion.z += potion.vz * step;
+    item.x += item.vx * step;
+    item.z += item.vz * step;
   }
 
   /** Each pickup goes to the nearest living contestant that can take it. */
@@ -201,7 +211,7 @@ export class PickupSystem {
       coin.spin += coin.spinSpeed * step;
       this.#moveCoin(coin, step);
 
-      const taker = pickTarget(coin, contestants);
+      const taker = pickTarget(coin, coin.ownerId === null ? contestants : contestants.filter(({ id }) => id === coin.ownerId));
       const dx = taker ? taker.x - coin.x : 0;
       const dz = taker ? taker.z - coin.z : 0;
       const distance = taker ? Math.hypot(dx, dz) : Infinity;
@@ -230,9 +240,7 @@ export class PickupSystem {
           z: coin.z,
           gold: contestant.sheet.gold,
         });
-        continue;
       }
-      if (coin.age > coin.life) this.coins.splice(i, 1);
     }
 
     // ---- Key ---------------------------------------------------------------
@@ -249,48 +257,48 @@ export class PickupSystem {
       }
     }
 
-    // ---- Potions -----------------------------------------------------------
-    const hasRoom = ({ body }) => body.potions < this.maxPotions;
-    for (let i = this.potions.length - 1; i >= 0; i -= 1) {
-      const potion = this.potions[i];
-      this.#movePotion(potion, step);
+    // ---- Items -------------------------------------------------------------
+    for (let i = this.items.length - 1; i >= 0; i -= 1) {
+      const item = this.items[i];
+      this.#moveItem(item, step);
 
-      const taker = pickTarget(potion, contestants.filter(hasRoom));
-      const dx = taker ? taker.x - potion.x : 0;
-      const dz = taker ? taker.z - potion.z : 0;
+      const taker = pickTarget(item, contestants);
+      const dx = taker ? taker.x - item.x : 0;
+      const dz = taker ? taker.z - item.z : 0;
       const distance = taker ? Math.hypot(dx, dz) : Infinity;
-      if (potion.age > 0.25 && distance < this.potionMagnetRadius) {
-        potion.magnet = true;
-        const speed = 4.5 + (1 - Math.min(1, distance / this.potionMagnetRadius)) * 9;
+      if (item.age > 0.25 && distance < this.itemMagnetRadius) {
+        item.magnet = true;
+        const speed = 4.5 + (1 - Math.min(1, distance / this.itemMagnetRadius)) * 9;
         const travel = Math.min(distance, speed * step);
         if (distance > 1e-6) {
-          potion.x += (dx / distance) * travel;
-          potion.z += (dz / distance) * travel;
+          item.x += (dx / distance) * travel;
+          item.z += (dz / distance) * travel;
         }
-        potion.y += (0.6 - potion.y) * Math.min(1, step * 12);
+        item.y += (0.6 - item.y) * Math.min(1, step * 12);
       }
 
-      if (taker && Math.hypot(taker.x - potion.x, taker.z - potion.z) < 0.55) {
-        this.potions.splice(i, 1);
-        this.potionsCollected += 1;
-        taker.potions += 1;
-        this.events?.emit('potionCollected', {
-          id: potion.id,
-          x: potion.x,
-          z: potion.z,
-          potions: taker.potions,
-        });
-        continue;
+      if (taker && Math.hypot(taker.x - item.x, taker.z - item.z) < 0.55) {
+        this.items.splice(i, 1);
+        this.itemsCollected += 1;
+        this.#give(contestants.find(({ body }) => body === taker), item);
       }
-      if (potion.age > potion.life) this.potions.splice(i, 1);
     }
 
     return this.getInfo();
   }
 
+  /** Put an item in a contestant's pack, or in its locker when the pack is full of them. */
+  #give(contestant, { itemId, x, z }) {
+    const { id } = contestant;
+    const { sheet, to } = addItem(contestant.sheet, itemId);
+    changeSheet(this.ctx, contestant, sheet);
+    this.events?.emit('itemPicked', { id, itemId, to, x, z });
+    if (to === 'locker') this.events?.emit('itemStowed', { id, itemId });
+  }
+
   clear() {
     this.coins.length = 0;
-    this.potions.length = 0;
+    this.items.length = 0;
     this.key = null;
   }
 
@@ -311,23 +319,24 @@ export class PickupSystem {
         age: Number(coin.age.toFixed(3)),
         magnet: coin.magnet,
       })),
-      potions: this.potions.map((potion) => ({
-        id: potion.id,
-        x: Number(potion.x.toFixed(3)),
-        z: Number(potion.z.toFixed(3)),
-        y: Number(potion.y.toFixed(3)),
-        age: Number(potion.age.toFixed(3)),
-        magnet: potion.magnet,
+      items: this.items.map((item) => ({
+        id: item.id,
+        itemId: item.itemId,
+        x: Number(item.x.toFixed(3)),
+        z: Number(item.z.toFixed(3)),
+        y: Number(item.y.toFixed(3)),
+        age: Number(item.age.toFixed(3)),
+        magnet: item.magnet,
       })),
       coinCount: this.coins.length,
-      potionCount: this.potions.length,
+      itemCount: this.items.length,
       magnetRadius: this.magnetRadius,
-      potionMagnetRadius: this.potionMagnetRadius,
+      itemMagnetRadius: this.itemMagnetRadius,
       key: this.key ? { x: Number(this.key.x.toFixed(3)), z: Number(this.key.z.toFixed(3)), age: Number(this.key.age.toFixed(3)) } : null,
       keyPresent: Boolean(this.key),
       keysCollected: this.keysCollected,
       coinsCollected: this.coinsCollected,
-      potionsCollected: this.potionsCollected,
+      itemsCollected: this.itemsCollected,
       goldCollected: this.goldCollected,
     };
   }
