@@ -340,6 +340,49 @@ test('what a skill does to its own caster, it does from inside the Curtain too',
   assert.ok(onCaster.some((id) => SKILLS[id].shape.kind === 'circle'), 'no circle landed on its caster');
 });
 
+/** How far into the room, past its door, the contestant is: under 0 is outside. */
+const depthIn = (sim, door) => {
+  const inward = inwardOf(sim, door);
+  const { body } = local(sim);
+  return (body.x - door.x) * inward.x + (body.z - door.z) * inward.z;
+};
+
+/** Hit the contestant hard from one side of them, toward `way` times the way into the room, and let it play out. */
+function push(sim, inward, way) {
+  const { body } = local(sim);
+  const hit = sim.combat.hurt(body, {
+    amount: 1, type: 'blunt', knockback: 5, x: body.x - inward.x * way, z: body.z - inward.z * way,
+  });
+  assert.ok(hit, 'the push never landed');
+  stepFor(sim, 1);
+}
+
+test('a push takes nobody into a Curtain, and leaves the room on hold', () => {
+  for (const [side, { sim, door }] of doorOnEachSide()) {
+    openDoorOf(sim, door.roomId, door);
+    const inward = inwardOf(sim, door);
+    local(sim).body.setPosition(door.x - inward.x * 0.5, door.z - inward.z * 0.5);
+    push(sim, inward, 1);
+    assert.ok(depthIn(sim, door) < 0, `${side}: ${depthIn(sim, door)}`);
+    assert.equal(stateOf(sim, door.roomId), 'hold', side);
+  }
+});
+
+test('a push gets one who stands in a Curtain out of it', () => {
+  const sim = quietSim();
+  const { door, inward } = standAtCurtain(sim);
+  push(sim, inward, -1);
+  assert.ok(depthIn(sim, door) < -0.5, `${depthIn(sim, door)}`);
+  assert.equal(stateOf(sim, door.roomId), 'hold');
+});
+
+test('a push in an open room moves a contestant', () => {
+  const sim = practiceSim();
+  openRoom(sim);
+  push(sim, { x: 0, z: 1 }, 1);
+  assert.ok(local(sim).body.z > 0.5, `${local(sim).body.z}`);
+});
+
 test('from inside the Curtain no skill reaches into the room, held monsters or not', () => {
   /** Whether a skill does anything to a monster just inside, with the Curtain there or taken away. */
   const reachesIn = (id, curtain) => {

@@ -2,6 +2,7 @@ import { normalizeMove } from '../core/intent.js';
 import { resolveAttack } from './attacks.js';
 import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
+import { CARRIED, directionTo, travel } from './shapes.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
 import { paceOf } from './pace.js';
@@ -532,8 +533,17 @@ export class ContestantBody {
       this.radius,
       { as: 'contestant' },
     );
-    this.x = resolved.x;
-    this.z = resolved.z;
+    // A flinch moves by the push alone, which takes nobody into a Curtain: it goes as a leap or a dash does.
+    const push = travel(this, directionTo(this, resolved, this.facing), Math.hypot(resolved.x - this.x, resolved.z - this.z), {
+      radius: this.radius, collision: this.collision, as: CARRIED,
+    });
+    if (push.blocked) {
+      this.vx = 0;
+      this.vz = 0;
+    } else {
+      this.x = resolved.x;
+      this.z = resolved.z;
+    }
     this.lastContacts = resolved.contacts.length;
     for (const contact of resolved.contacts) {
       const into = this.vx * contact.nx + this.vz * contact.nz;
