@@ -121,6 +121,30 @@ test('Parcels open one at a time with the best on show, and a sponsor signs', as
   assertClean(diag);
 });
 
+test('a better piece forgotten in the pack is named, and the next Tab opens on the gear', async ({ page }) => {
+  const diag = await at(page, 'mail', {
+    cls: 'pyrotechnician', gear: { hood_of_mystery: 1, loud_crown: 1 },
+    equipped: { weapon: null, head: 'hood_of_mystery', body: null, feet: null, trinket1: null, trinket2: null },
+    parcelsGiven: 1, parcels: [{ id: 'p1', tier: 'standard', from: 'rated' }],
+  });
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await sheet(page)).parcels.length).toBe(0);
+  await page.keyboard.press('Escape');
+  await expect(panel(page, 'mail')).toHaveCount(0);
+  await expect(page.locator('#notice')).toContainText('Better for you than the');
+  await page.keyboard.press('Tab');
+  const tab = (name) => panel(page, 'prep').locator(`[data-tab="${name}"]`);
+  await expect(tab('gear')).toHaveAttribute('aria-selected', 'true');
+  // It opens on the piece itself, so one more key wears it.
+  await expect(panel(page, 'prep').locator('[data-wear="loud_crown"]')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await sheet(page)).equipped.head).toBe('loud_crown');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Tab');
+  await expect(tab('skills')).toHaveAttribute('aria-selected', 'true');
+  assertClean(diag);
+});
+
 test('from an open door, a click past the Curtain lobs what was picked', async ({ page }) => {
   const diag = await openFile(page, { query: '?seed=lob', map: 'office' });
   await page.evaluate(() => {

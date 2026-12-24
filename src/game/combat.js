@@ -15,6 +15,7 @@ import {
 const OVERKILL_FACTOR = 2;
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
+const CONDUCT_OWN_SHARE = 0.1; // To the attacker's own side: a monster has several times a contestant's Health.
 const INFECTED_SECONDS = 9;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
@@ -243,7 +244,7 @@ export class CombatSystem {
    * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
    * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
    * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
-   * amount is only rounded, and it sets off no combo. A `soft` hit makes no monster flinch. Nothing hurts a monster that is
+   * amount is only rounded, and it sets off no combo. A `soft` hit makes no monster flinch. A `proc` is a piece of gear's, and says so. Nothing hurts a monster that is
    * `held`. Returns null if nothing happened.
    */
   hurt(target, {
@@ -263,6 +264,7 @@ export class CombatSystem {
     flat = false,
     spread = false,
     crit = false,
+    proc = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || target.held || !(amount > 0)) return null;
@@ -289,7 +291,7 @@ export class CombatSystem {
     let felt = { hitPause, shake: dot ? 0 : shake };
     const emit = (name, more) => {
       const payload = {
-        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot, shake: felt.shake, ...more,
+        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot, shake: felt.shake, ...(proc && { proc }), ...more,
       };
       this.lastHit = payload;
       this.events?.emit(name, payload);
@@ -410,11 +412,12 @@ export class CombatSystem {
     if (id === 'steamed' || id === 'flare_up') this.removeStatus(target, on);
     if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { source });
     if (id !== 'conducted') return;
-    const share = CONDUCT_SHARE * (source?.mods?.spreadMult ?? 1);
+    const spread = source?.mods?.spreadMult ?? 1;
     for (const other of this.combatants()) {
       if (other === target || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
       if (!canReach(this.collision, { x, z }, other)) continue;
+      const share = other.side === source?.side ? CONDUCT_OWN_SHARE : CONDUCT_SHARE * spread;
       this.hurt(other, {
         amount: damage * share, type: 'shock', source, x, z, bypassGuard: true, spread: true,
       });

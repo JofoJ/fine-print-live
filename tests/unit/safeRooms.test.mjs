@@ -64,7 +64,7 @@ test('the shop sells for the gold you carry, and only what the floor has', () =>
 });
 
 test('from the second floor the shop sells gear, that can be worn at once', () => {
-  const { sim, me, at } = setup({ gold: 30, gear: {}, equipped: {} });
+  const { sim, me, at } = setup({ gold: 66, gear: {}, equipped: {} });
   sim.game.floorNumber = 2;
   assert.equal(at('shop', { type: 'buy', gearId: 'starter_club' }), 'done');
   assert.deepEqual([me.sheet.gold, me.sheet.gear], [0, { starter_club: 1 }]);

@@ -10,7 +10,7 @@ import { deepFreeze } from '../core/freeze.js';
 export const SWING_POWERS = Object.freeze([0.6, 0.6, 1.2]);
 
 /** MP a second that landing basic attacks gives back, once a swing: every kind of weapon returns the same. */
-export const ATTACK_MP_PER_SECOND = 3;
+export const ATTACK_MP_PER_SECOND = 4;
 
 /** The blade's three steps. */
 const STEPS = deepFreeze([
@@ -42,7 +42,7 @@ const KINDS = deepFreeze({
   ranged: { time: 1.1, force: 0.5, projectile: { range: 7, speed: 14, radius: 0.2, burst: 0 } },
 });
 
-function swing({ kind, type, stat, power, pace }, base, step) {
+function swing({ kind, type, stat, power, pace, leaves }, base, step) {
   const { time, ranges, arc, force, projectile, weight = 1 } = KINDS[kind];
   const [windup, active, recovery] = base.times.map((seconds) => Number((seconds * time * pace).toFixed(4)));
   return {
@@ -63,6 +63,7 @@ function swing({ kind, type, stat, power, pace }, base, step) {
       { kind: 'damage', type, power: SWING_POWERS[step] * power, stat },
       { kind: 'knockback', force: base.force * force },
       { kind: 'restore', to: 'self', quiet: true, mp: Number((ATTACK_MP_PER_SECOND * (windup + active + recovery)).toFixed(4)) },
+      ...(base.heavy ? leaves.map(({ id, seconds }) => ({ kind: 'status', id, seconds, to: 'target' })) : []),
     ],
     hits: 'foes',
     heavy: base.heavy,
@@ -75,11 +76,11 @@ function swing({ kind, type, stat, power, pace }, base, step) {
 const made = new Map();
 
 /** The three swings of an attack. Equal attacks share one frozen set. */
-export function swingsFor({ kind, type, stat, power, pace = 1 }) {
+export function swingsFor({ kind, type, stat, power, pace = 1, leaves = [] }) {
   if (!Object.hasOwn(KINDS, kind)) throw new TypeError(`No such kind of swing: ${kind}`);
-  const key = `${kind} ${type} ${stat} ${power} ${pace}`;
+  const key = `${kind} ${type} ${stat} ${power} ${pace} ${leaves.map(({ id, seconds }) => id + seconds).join()}`;
   if (!made.has(key)) {
-    made.set(key, deepFreeze(STEPS.map((base, step) => swing({ kind, type, stat, power, pace }, base, step))));
+    made.set(key, deepFreeze(STEPS.map((base, step) => swing({ kind, type, stat, power, pace, leaves }, base, step))));
   }
   return made.get(key);
 }

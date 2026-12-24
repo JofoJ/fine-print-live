@@ -50,7 +50,7 @@ test('the first room cleared offers three weapons that swing differently, and on
   take(sim, 'starter_club');
   assert.equal(local(sim).derived.attack.weapon, 'starter_club');
   assert.deepEqual(offersOf(sim), []);
-  assert.deepEqual(gained, [{ id: 'c1', gearId: 'starter_club', worn: true, slot: 'weapon', from: 'choice' }]);
+  assert.deepEqual(gained, [{ id: 'c1', gearId: 'starter_club', worn: true, slot: 'weapon', from: 'choice', over: null }]);
 });
 
 test('a weapon that was taken goes in the hand, whatever was in it', () => {

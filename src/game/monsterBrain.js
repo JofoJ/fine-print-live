@@ -467,7 +467,8 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.charge = null;
       enemy.sweep = null;
       enemy.guarding = live.armoured && enemy.guardBrokenTimer <= 0;
-      const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0;
+      const opening = enemy.lastMove === null && enemy.queued !== null; // A boss's first move is the one it promised.
+      const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening;
       const next = takeQueued(enemy, distance, step) ?? (ready ? pickMove(den, enemy, target, distance) : null);
       if (!next) stand(den, enemy, target, distance, step);
       else if (next.shape.kind !== 'aid' || reachAlly(den, enemy, next, step)) startMove(den, enemy, next, target);

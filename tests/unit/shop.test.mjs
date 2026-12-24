@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { GEAR, ITEMS } from '../../src/game/content/index.js';
-import { buyPrice, sellPrice, shopStock } from '../../src/game/shop.js';
+import { buyPrice, priceFor, sellPrice, shopStock } from '../../src/game/shop.js';
 
 test('Charm haggles a price down to 70% or up to 110%, and it is a whole number from 1', () => {
   assert.deepEqual([buyPrice(10, 5), buyPrice(120, 8), buyPrice(14, 1), buyPrice(100, 60)], [10, 117, 15, 70]);
@@ -29,4 +29,12 @@ test('nothing sells back for what it cost, however charming the buyer', () => {
   for (const { price } of [...Object.values(ITEMS), ...Object.values(GEAR)].filter((record) => record.price)) {
     assert.ok(sellPrice(price) < buyPrice(price, 99, 0.7), String(price));
   }
+});
+
+test('gear of Floors 2 and 3 is asked more for than its price; Floor 1\'s and what is not gear is not', () => {
+  const buyer = { derived: { stats: { charm: 5 }, priceMult: 1 } };
+  const asked = (record) => priceFor(buyer, record);
+  assert.deepEqual([asked(GEAR.loud_crown), asked(GEAR.storm_mantle)], [396, 704]);
+  assert.equal(asked(GEAR.spare_battery), GEAR.spare_battery.price);
+  assert.equal(asked(ITEMS.vigor_tonic), ITEMS.vigor_tonic.price);
 });

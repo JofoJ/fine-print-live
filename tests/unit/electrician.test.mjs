@@ -58,7 +58,7 @@ test('the Electrician is live', () => {
 test('its skills have the shapes of the table, and each roots its caster', () => {
   const shapes = {
     bolt_from_the_blue: [{ kind: 'circle', radius: 1, range: 8, delay: 0.35 }, 'foes'],
-    static_cling: [{ kind: 'projectile', speed: 14, range: 9, radius: 0.25, burst: 0.6 }, 'foes'],
+    static_cling: [{ kind: 'projectile', speed: 14, range: 9, radius: 0.25, burst: 1.5 }, 'foes'],
     forked_lightning: [{ kind: 'chain', range: 8, jumps: 5, jumpRange: 5 }, 'foes'],
     jump_start: [{ kind: 'circle', radius: 4, range: 0 }, 'allies'],
     plasma_lance: [{ kind: 'beam', range: 10, width: 0.4, pierce: true }, 'foes'],
@@ -93,11 +93,11 @@ test('at level 1 Bolt from the Blue takes 29, a point short of a skeleton, and S
   near(target.statuses.stunned.time, 0.6);
 });
 
-test('at level 1 Static Cling takes 19 and Slows for 3.5 s', () => {
+test('at level 1 Static Cling takes 24 and Slows for 3.5 s', () => {
   const { land, dummy } = setup();
   const target = dummy(0, 3);
   land('static_cling');
-  assert.equal(lost(target), 19);
+  assert.equal(lost(target), 24);
   near(target.slowed, 3.5);
 });
 
@@ -133,11 +133,11 @@ test('at level 22 Bolt from the Blue takes 55', () => {
   assert.equal(lost(target), 55);
 });
 
-test('at level 22 Forked Lightning takes 37 from each of six', () => {
+test('at level 22 Forked Lightning takes 67 from each of six', () => {
   const { land, dummy } = setup(22);
   const row = [1, 2, 3, 4, 5, 6].map((z) => dummy(0, z));
   land('forked_lightning');
-  assert.deepEqual(row.map(lost), [37, 37, 37, 37, 37, 37]);
+  assert.deepEqual(row.map(lost), [67, 67, 67, 67, 67, 67]);
 });
 
 test('at level 22 Plasma Lance takes 95 from both of two in a line', () => {

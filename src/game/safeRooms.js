@@ -64,7 +64,7 @@ export const SAFE_ROOM_COMMANDS = {
   /** At the shop, `itemId` or `gearId`, with the gold it carries. */
   buy: (ctx, contestant, { itemId = null, gearId = null }) => {
     if (!stationNear(ctx, contestant, 'shop')) return 'away';
-    const stock = shopStock(ctx.game.floorNumber);
+    const stock = shopStock(ctx.game.floorNumber, { runSeed: ctx.game.runSeed, contestant });
     const record = itemId !== null
       ? stock.items.includes(itemId) && ITEMS[itemId]
       : stock.gear.includes(gearId) && GEAR[gearId];

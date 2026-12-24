@@ -9,7 +9,7 @@ import { CLASSES } from '../game/content/index.js';
 import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
-import { skillColor } from './fieldView.js';
+import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
 
@@ -240,6 +240,22 @@ export class SkillFx {
         turn: [0, Math.atan2(x - fromX, z - fromZ), 0], from: [0.14, 0.14, Math.hypot(x - fromX, z - fromZ)],
       });
     });
+    events.on('gearWentOff', ({ type, x, z, radius, points }) => {
+      const color = typeColor(type);
+      if (!points) {
+        this.#ringOut({ x, z }, radius, color, { seconds: 0.3 });
+        this.#pillarOf({ x, z }, radius * 0.45, color, 2.2);
+        this.#burst({ x, z }, color, 18, true);
+        return;
+      }
+      for (const to of points) {
+        this.#flash(this.streak, color, {
+          x: (x + to.x) / 2, y: 0.95, z: (z + to.z) / 2, seconds: 0.26, opacity: 0.95,
+          turn: [0, Math.atan2(to.x - x, to.z - z), 0], from: [0.13, 0.13, Math.hypot(to.x - x, to.z - z)],
+        });
+        this.#burst(to, color, 9);
+      }
+    });
     events.on('classSigned', ({ id }) => {
       const body = at(id);
       if (!body) return;
@@ -329,7 +345,7 @@ export class SkillFx {
       shield.visible = seen && hasStatus(body, 'shielded');
       const debt = Math.min(1, (body.stored ?? 0) / Math.max(1, body.maxHp * 0.4));
       shield.material.color.set(color).lerp(new THREE.Color('#ffffff'), debt * 0.6);
-      shield.material.opacity = 0.13 + 0.3 * debt + 0.03 * Math.sin(time * (4 + 10 * debt));
+      shield.material.opacity = 0.1 + 0.14 * debt + 0.03 * Math.sin(time * (4 + 10 * debt));
       shield.position.set(body.x, 0.85, body.z);
       shield.scale.setScalar(1 + 0.12 * debt);
 

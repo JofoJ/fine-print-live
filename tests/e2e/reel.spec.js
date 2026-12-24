@@ -35,3 +35,14 @@ test('the reel puts a finished build at the boss door it was asked for', async (
   })).toBe('hold');
   assertClean(diag);
 });
+
+test('nobody yet, started at the Career Fair, has it open by itself', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(fileUrl());
+  await ui(page, 'reel').click();
+  await page.locator('[data-build=nobody]').click();
+  await page.locator('[data-place="3-entrance"]').click();
+  await ui(page, 'roll').click();
+  await expect(page.locator('[data-panel="careers"]')).toBeVisible();
+  assertClean(diag);
+});

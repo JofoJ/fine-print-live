@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { CollisionWorld } from '../../src/world/collision.js';
+import { CollisionWorld, circleVsBox } from '../../src/world/collision.js';
 import { barrelCollider, crateCollider, pillarCollider } from '../../src/world/propColliders.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
@@ -225,3 +225,12 @@ for (const kind of ['skeleton', 'rat', 'slime']) {
     assert.ok(nearest(['effect']) < 1.75, 'and comes through what does not');
   });
 }
+
+test('a box is passed over for being far off only when it is', () => {
+  const box = { type: 'box', x: 3, z: -2, halfX: 1.5, halfZ: 0.2, rotation: 0.7 };
+  const world = new CollisionWorld();
+  const added = world.add(box);
+  for (let x = -1; x <= 7; x += 0.13) {
+    for (let z = -6; z <= 2; z += 0.13) assert.deepEqual(circleVsBox(x, z, 0.3, added), circleVsBox(x, z, 0.3, box));
+  }
+});

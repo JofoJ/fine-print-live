@@ -12,6 +12,7 @@ import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { AudienceSystem, createAudience, endFight } from './audience.js';
 import { installBeatTracker } from './beats.js';
+import { PLAYERS } from './botPerson.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
 import { ClassPerks } from './classPerks.js';
@@ -36,6 +37,7 @@ import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
+import { GearPowers } from './gearPowers.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
@@ -222,7 +224,7 @@ function sandboxSheet(sheet) {
  * nothing below it. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
- * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
+ * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
  * a `level` and the `gear` it owns if it has them, and a `sheet` of choices made already
@@ -278,10 +280,11 @@ export function createSim({
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
   watchLastItem(ctx);
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
-  installGearDrops(ctx, { isDrawn: () => !fixture && map === 'office' });
+  const gearDrops = installGearDrops(ctx, { isDrawn: () => !fixture && map === 'office' });
   installParcelPrizes(ctx);
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });
+  const gearPowers = new GearPowers(ctx);
   const perkSeed = deriveSeed(game.runSeed, 'perks');
   combat.rng = new RNG(perkSeed);
 
@@ -294,8 +297,9 @@ export function createSim({
     pickups,
     collision,
     fields,
-    enabled: () => aiEnabled,
+    enabled: () => Boolean(aiEnabled),
     seed: deriveSeed(game.runSeed, 'ai'),
+    person: Object.hasOwn(PLAYERS, String(aiEnabled)) ? aiEnabled : null,
   });
   const startingMode = () => (ai.enabled() ? 'attract' : 'player');
   game.mode = startingMode();
@@ -581,6 +585,7 @@ export function createSim({
     for (const contestant of game.contestants) holdPresses(contestant, dt);
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
+    gearPowers.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -757,6 +762,8 @@ export function createSim({
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
+    gearPowers,
+    gearDrops,
     ai,
     get floor() {
       return floor;

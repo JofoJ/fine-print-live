@@ -66,7 +66,7 @@ export function shopPanel({ me, game, send, close, refresh, play }) {
     data() {
       const contestant = me();
       const { sheet, derived } = contestant;
-      const stock = shopStock(game.floorNumber);
+      const stock = shopStock(game.floorNumber, { runSeed: game.runSeed, contestant });
       const prices = Object.fromEntries([...stock.items.map((id) => [id, ITEMS[id]]), ...stock.gear.map((id) => [id, GEAR[id]])]
         .map(([id, record]) => [id, priceFor(contestant, record)]));
       return { tab, sheet, stock, prices, known: [...derived.known, ...Object.keys(sheet.skills).filter((id) => hasId(SKILLS, id))] };

@@ -52,6 +52,8 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   let open = null; // { name, panel, station, frame, body, shown }
   let pointerDown = false;
   let refused = null; // what the last refused command says
+  let gearNews = null; // the piece that came to the pack since the last look at it, the last or one better than what is worn
+  let gearBetter = false;
 
   const me = () => game.local();
   /** Whether a panel may be open here and now. */
@@ -101,6 +103,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     close({ quiet: true });
     refused = null;
     pointerDown = false;
+    if (name === 'prep') [gearNews, gearBetter] = [null, false];
     const panel = makers[name]({ sim, game, me, send, close, station, refresh: () => { if (open) open.shown = null; }, play, input, ...given });
     const body = el('div', { className: 'panel-body' });
     const frame = el('section', {
@@ -131,7 +134,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       if (code !== 'Tab' || game.mode !== 'player' || game.gameState !== 'playing') return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) show('prep');
+      if (!event.repeat) show('prep', gearNews ? { tab: 'gear', piece: gearNews } : {});
       return;
     }
     const typing = isTyping(event.target);
@@ -161,6 +164,14 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   root.addEventListener('pointerdown', () => { pointerDown = true; });
   // The click comes after the pointer is up, so the hold ends a moment later.
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => { pointerDown = false; }));
+
+  // A piece waits in the pack: the next Tab opens on it, once. A better one comes before any other.
+  const waits = ({ id, gearId, worn = false, over }) => {
+    if (id !== game.localId || worn || (gearBetter && !over)) return;
+    [gearNews, gearBetter] = [gearId, Boolean(over)];
+  };
+  game.events.on('gearGained', waits);
+  game.events.on('gearAdvice', waits);
 
   const mine = (handler) => (event) => {
     if (open && event.id === game.localId) handler(event);

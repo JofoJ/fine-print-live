@@ -124,7 +124,14 @@ lighting.attachTorchTo(heroRig.getTorchAnchor());
 const partnerView = new PartnerView({ game, materials, scene: pipeline.scene, isHidden });
 
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
-const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden });
+/** The room at a point of the floor that is loaded, or null. The practice room is all there is of its floor. */
+function roomAt(x, z) {
+  if (!floor) return null;
+  if (floor.dungeon) return roomAtWorld(floor.dungeon, x, z);
+  const { minX, maxX, minZ, maxZ } = floor.layout.bounds;
+  return { x: minX, z: minZ, width: maxX - minX, depth: maxZ - minZ };
+}
+const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden, roomAt });
 const vfx = new VfxSystem({
   scene: pipeline.scene,
   materials,
@@ -153,6 +160,7 @@ const telegraphView = new TelegraphView({
   scene: pipeline.scene,
   isHidden,
   isWall: (x, z) => Boolean(floor.dungeon?.wallSet.has(tileKey(Math.floor(x), Math.floor(z)))),
+  roomAt,
 });
 const speech = createSpeech(document.body);
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
@@ -279,7 +287,7 @@ const cameraShake = new CameraShake({
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, arrived: Boolean(boot.start), sound: soundSettings, play: (sound) => audio.ui(sound),
 });
 const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
@@ -410,6 +418,7 @@ function showFloor() {
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
+  fightReady = false;
   updateActiveLighting();
 }
 
@@ -427,6 +436,7 @@ function showSeenRooms() {
  * before, as it is slow work where there is no graphics card.
  */
 let darkReady = false;
+let fightReady = false;
 const DARK_NEAR = 10;
 function prepareForTheDark({ x, z }) {
   if (darkReady || !floor.dungeon) return;
@@ -439,6 +449,10 @@ function prepareForTheDark({ x, z }) {
 function updateActiveLighting() {
   const { body } = game.local();
   prepareForTheDark(body);
+  if (!fightReady && floor.dungeon && !roomAtWorld(floor.dungeon, body.x, body.z)) {
+    fightReady = true; // in the first corridor, on the way to one
+    pipeline.warmForAFight();
+  }
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
   if (key !== floorView.lastActiveRoomKey) {

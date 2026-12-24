@@ -35,7 +35,7 @@ test('the eight combos, in priority order', () => {
   assert.equal(comboFor('blunt', dummy), null);
 });
 
-test('Conducted hits half again and jumps to every other Soaked combatant within 3 m', () => {
+test('Conducted hits half again and jumps to every other Soaked combatant within 3 m, and only stings its own side', () => {
   const { sim, me, dummy, spawn, hit, combos } = setup();
   const near = spawn(0, 4);
   const far = spawn(0, 6);
@@ -47,7 +47,7 @@ test('Conducted hits half again and jumps to every other Soaked combatant within
   const result = hit('shock');
 
   assert.deepEqual([result.combo, result.damage], ['conducted', 30]);
-  assert.deepEqual([dummy.hp, near.hp, far.hp, dry.hp, me.hp], [30, 45, 60, 60, 64 - 15]);
+  assert.deepEqual([dummy.hp, near.hp, far.hp, dry.hp, me.hp], [30, 45, 60, 60, 64 - 3]);
   assert.ok([dummy, near, far, me].every((target) => hasStatus(target, 'soaked')));
   assert.deepEqual(combos, announced('conducted', 'Conducted', dummy.id));
   assert.deepEqual(hits.map(({ targetId, sourceId, type, combo }) => [targetId, sourceId, type, combo]), [
@@ -88,7 +88,7 @@ test('a jump takes the attacker\'s own factor once, and can hurt the attacker', 
   for (const target of [dummy, near, me]) applyStatus(target, 'soaked', 9);
   applyStatus(me, 'hyped', 9);
   assert.equal(hit('shock').damage, 38);
-  assert.deepEqual([near.hp, me.hp], [60 - 19, 64 - 19]);
+  assert.deepEqual([near.hp, me.hp], [60 - 19, 64 - 4]);
 });
 
 test('Steamed hits for less, ends Soaked and forbids Burning', () => {
