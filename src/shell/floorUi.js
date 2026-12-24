@@ -5,6 +5,7 @@
 import { countOf } from '../game/pack.js';
 import { roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
+import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
@@ -101,6 +102,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   game.events.on('parcelOpened', (event) => { if (isMe(event)) lastOpened = event; });
   listenForNews({ game, notices, isMe });
   const prompts = teach ? createPrompts({ parent: lower, game, isMe }) : null;
+  /** Whether a monster is winding up a blow that would land here. */
+  const aboutToHurt = (body) => [...(sim.floor.enemies?.enemies.values() ?? [])]
+    .some((enemy) => enemy.alive && telegraphOf(enemy).some((area) => !area.helps && covers(area, body)));
   /** What the prompts go by, or null once the contestant is past needing any. */
   function lesson() {
     const { body, sheet } = game.local();
@@ -108,7 +112,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (game.floorNumber > 1 || sheet.level > 2) return null;
     const { restorative } = sheet.belt;
     return {
-      live: sim.rooms.isLive(body), atCurtain: Boolean(doorOnHold()),
+      live: sim.rooms.isLive(body), inTheRed: aboutToHurt(body), atCurtain: Boolean(doorOnHold()),
       health: body.hp / body.maxHp, hasFood: Boolean(restorative) && countOf(sheet.items, restorative) > 0,
     };
   }

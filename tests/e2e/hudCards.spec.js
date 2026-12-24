@@ -150,3 +150,31 @@ test('somebody new is told one key at a time, and each is gone once it has been 
   await expect(ui(page, 'prompt')).toBeHidden();
   assertClean(diag);
 });
+
+test('a machine says what it is and what E does, what waits there stays on the HUD, and red on the floor is explained', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=new', map: '1' });
+  const told = () => page.evaluate(() => {
+    const { hud, ui: { strip, prompt } } = window.__game.telemetry();
+    return { hint: hud.doorHint?.text ?? null, owed: strip.owed, prompt };
+  });
+  await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    act('testShow', { sheet: { unspent: 3 } });
+    const { x, z } = telemetry().interactables.stations.find(({ station }) => station === 'cot');
+    act('testPlaceHero', { x: x + 0.9, z: z + 0.9 });
+  });
+  await expect.poll(told).toMatchObject({ hint: 'E  COT: REST, SPEND POINTS', owed: '3 points' });
+
+  await page.evaluate(() => {
+    const { act, state, telemetry } = window.__game;
+    act('testOpenAllDoors');
+    const { id } = state().rooms.find(({ kind }) => kind === 'sealed');
+    const { cx, cz } = telemetry().world.dungeon.rooms.find((room) => room.id === id);
+    act('testPlaceHero', { x: cx, z: cz });
+  });
+  await expect.poll(async () => (await told()).prompt, { timeout: 15_000 }).toContain('Red on the floor');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await told()).prompt ?? '').not.toContain('Red on the floor');
+  assertClean(diag);
+});

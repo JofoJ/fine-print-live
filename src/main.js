@@ -33,6 +33,7 @@ import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
+import { pressHint, stationSigns } from './render/hud/stationSigns.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -238,9 +239,18 @@ const duo = boot.two && createDuo({
 });
 if (duo) installTestAtTick(sim);
 else sim.onBeforeStep(readControls);
-/** The labels over the combatants, placed in fractions of the screen from its top left corner. */
+/** What E would act on now for the local contestant, or null. */
+const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
+/** The names over the machines of the safe room the local contestant is in. */
+function signs() {
+  const { stations } = sim.floor.interactables;
+  if (game.gameState !== 'playing' || !sim.floor.dungeon || stations.length === 0) return [];
+  const { body, sheet } = game.local();
+  return stationSigns({ stations, roomId: roomAtWorld(sim.floor.dungeon, body.x, body.z)?.id ?? null, sheet, atHand: atHand() });
+}
+/** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return partnerView.addNames(combatLabels(combat)).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
     const point = projectPoint(x, y, z);
     return { x: point.x, y: 1 - point.y, lines };
   });
@@ -257,15 +267,17 @@ function hudPointer() {
   const { left, top } = hudCanvas.getBoundingClientRect();
   return { x: mouseAt.x - left, y: mouseAt.y - top };
 }
-/** Where to say that E opens the door a press would act on now, in fractions of the screen, or null. */
+/** What E does to the thing at hand, and where to say so in fractions of the screen, or null. */
 function doorHint() {
-  const door = game.gameState === 'playing' ? sim.floor.interactables.doorInReach(game.local().body) : null;
-  if (!door) return null;
-  const point = projectPoint(door.x, 2.2, door.z);
-  return { x: point.x, y: 1 - point.y };
+  const thing = atHand();
+  const text = pressHint(thing);
+  if (!text) return null;
+  const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
+  return { text, x: point.x, y: 1 - point.y };
 }
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
+  nameOf: (id) => combat.byId(id)?.name ?? null,
 });
 const cameraShake = new CameraShake({
   events: game.events,

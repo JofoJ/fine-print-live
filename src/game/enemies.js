@@ -684,9 +684,9 @@ export class EnemySystem {
     const dirZ = dz / distance;
     const paced = speed * paceOf(enemy);
     const travel = Math.min(paced * step, Math.max(0, distance - 0.02));
-    const resolved = this.collision.resolveCircle(
-      enemy.x + dirX * travel,
-      enemy.z + dirZ * travel,
+    const resolved = this.collision.moveCircle(
+      enemy,
+      { x: enemy.x + dirX * travel, z: enemy.z + dirZ * travel },
       enemy.radius,
       { as: 'monster' },
     );
@@ -1404,8 +1404,8 @@ export class EnemySystem {
   #push(enemy, dx, dz) {
     const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / enemy.radius));
     for (let i = 0; i < pieces; i += 1) {
-      const { x, z } = this.collision.resolveCircle(
-        enemy.x + dx / pieces, enemy.z + dz / pieces, enemy.radius, { as: 'monster' },
+      const { x, z } = this.collision.moveCircle(
+        enemy, { x: enemy.x + dx / pieces, z: enemy.z + dz / pieces }, enemy.radius, { as: 'monster' },
       );
       Object.assign(enemy, { x, z });
     }

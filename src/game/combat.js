@@ -443,7 +443,7 @@ export class CombatSystem {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
-          const resolved = this.collision.resolveCircle(nx, nz, target.radius, { as: moverOf(target) });
+          const resolved = this.collision.moveCircle(target, { x: nx, z: nz }, target.radius, { as: moverOf(target) });
           nx = resolved.x;
           nz = resolved.z;
           for (const contact of resolved.contacts) {

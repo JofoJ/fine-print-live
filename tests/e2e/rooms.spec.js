@@ -151,7 +151,7 @@ test('a shut door says that E opens it, and a locked or a barred one says why it
     const { doorHint, toast, toastQueue, visibleText } = window.__game.telemetry().hud;
     return { hint: doorHint?.text ?? null, toast: toast?.text ?? null, queued: toastQueue.length, visibleText };
   }, presses);
-  expect((await hud()).hint).toBe(null);
+  expect((await hud()).hint).not.toBe('E  OPEN'); // There is no door at hand yet, only the cot everyone starts beside.
 
   await standAtSealedDoor(page, { needsKey: true });
   const locked = 'LOCKED. SOMEONE HERE HAS THE KEY.';

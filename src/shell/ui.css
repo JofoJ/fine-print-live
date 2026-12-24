@@ -434,7 +434,8 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #xp b { overflow: hidden; color: var(--ink); text-align: right; white-space: nowrap; }
 #xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
 #xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
-#xp .xp-left { grid-column: 1 / -1; color: var(--muted); }
+#xp .xp-left { color: var(--muted); white-space: nowrap; }
+#xp .owed { color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
 #left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
 #held, #crests { display: flex; gap: 0.45em; align-items: end; }
 #held[hidden], #crests[hidden] { display: none; }
@@ -446,6 +447,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 @keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
 #held .sealed-held { position: relative; display: block; }
 #held .icon { width: 2.9em; height: 2.9em; }
+#held .contracts .icon { display: grid; place-items: center; border: 2px solid var(--gold); background: var(--well); color: var(--gold); font: 700 1.7em/1 var(--serif, serif); width: 1.7em; height: 1.7em; }
 #held .parcel-art { border: 0; background: none; }
 #held b, #belt .count { position: absolute; right: -0.15em; bottom: -0.15em; padding: 0 0.3em; background: rgba(8, 10, 16, 0.9); color: var(--gold); font-size: var(--small); line-height: 1.25; }
 

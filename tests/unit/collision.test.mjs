@@ -234,3 +234,35 @@ test('a box is passed over for being far off only when it is', () => {
     for (let z = -6; z <= 2; z += 0.13) assert.deepEqual(circleVsBox(x, z, 0.3, added), circleVsBox(x, z, 0.3, box));
   }
 });
+
+// The Corner Office, beside its exit chest: the Regional Manager was pushed in here and came out inside the wall's
+// lamp, where nobody could hit him and he could hit nobody. The room never ended.
+test('what is pushed into a gap too narrow for it stays where it was, and is not thrown out of the far side', () => {
+  const world = new CollisionWorld();
+  for (const z of [49.5, 50.5, 51.5, 52.5]) world.add({ type: 'box', x: 30.5, z, halfX: 0.5, halfZ: 0.5 });
+  for (const x of [31.5, 32.5]) world.add({ type: 'box', x, z: 52.5, halfX: 0.5, halfZ: 0.5 });
+  world.add({ type: 'circle', x: 31.5, z: 51.5, radius: 0.34 });
+  world.add({ type: 'circle', x: 32.5, z: 50.5, radius: 0.55 });
+  // Where he was, how far whoever stood on him pushed him, and his radius.
+  const from = { x: 31.25, z: 50.477 };
+  const to = { x: 30.989, z: 51.06 };
+  const thrown = world.resolveCircle(to.x, to.z, 0.7);
+  assert.ok(Math.hypot(thrown.x - 31.5, thrown.z - 51.5) < 0.34, 'the pushes alone no longer end in the lamp');
+  const { x, z } = world.moveCircle(from, to, 0.7);
+  assert.deepEqual({ x, z }, from);
+  // From open floor he does not get in there at all, wherever he is pushed from, and can walk off again.
+  for (let start = 31.75; start < 33; start += 0.1) {
+    let at = { x: start, z: 49 };
+    for (let i = 0; i < 200; i += 1) at = world.moveCircle(at, { x: at.x + (31.3 - at.x) * 0.2, z: at.z + 0.05 }, 0.7);
+    assert.ok(at.x > 31.7 - 1e-3 && at.z < 50.5, `from ${start} he got to ${at.x}, ${at.z}`);
+    for (let i = 0; i < 60; i += 1) at = world.moveCircle(at, { x: at.x + 0.02, z: at.z - 0.04 }, 0.7);
+    assert.ok(at.z < 48, `from ${start} he is held at ${at.x}, ${at.z}`);
+  }
+});
+
+test('a move with room for it ends where it always did', () => {
+  const world = new CollisionWorld();
+  world.add({ type: 'box', x: 0, z: 1, halfX: 2, halfZ: 0.5 });
+  const slid = world.resolveCircle(0.1, 0.2, 0.5);
+  assert.deepEqual(world.moveCircle({ x: 0, z: 0 }, { x: 0.1, z: 0.2 }, 0.5), slid);
+});
