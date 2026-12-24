@@ -33,9 +33,17 @@ const SANDBOX_LOADOUT = Object.freeze(['budget-fireball', 'localized-weather', '
 const DUMMY_HP = 600;
 const DUMMY_RADIUS = 0.42;
 const DUMMY_RESPAWN_SECONDS = 3;
-const DUMMY_FROM_START = 3;
-const DUMMY_SPACING = 1.4;
-const DUMMY_GROUP_REACH = 2.5;
+const DUMMY_APART = DUMMY_RADIUS * 2; // Nearer than this, two stand in each other.
+/**
+ * How far a dummy stands from the start and from the others, and how near to the rest of
+ * its group. Where a floor has no such spot, the next line of wishes is tried.
+ */
+const DUMMY_WISHES = Object.freeze([
+  { fromStart: 3, spacing: 1.4, groupReach: 2.5 },
+  { fromStart: 3, spacing: 1.4, groupReach: Infinity },
+  { fromStart: 3, spacing: DUMMY_APART, groupReach: Infinity },
+  { fromStart: DUMMY_APART, spacing: DUMMY_APART, groupReach: Infinity },
+]);
 /**
  * The dummies of a sandbox. `dx` and `dz` are where each would like to stand,
  * from the start. Those in the group stand close enough for a chain or a combo to
@@ -85,7 +93,7 @@ function blockNavCircle(navGrid, x, z, radius) {
   return blocked;
 }
 
-/** Where each sandbox dummy stands: the free spot nearest the one it would like. */
+/** Where each sandbox dummy stands: the free spot nearest the one it would like. One with none is left out. */
 function placeDummies({ start, collision, navGrid }) {
   const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const cells = [];
@@ -98,18 +106,22 @@ function placeDummies({ start, collision, navGrid }) {
   };
 
   const placed = [];
-  for (const { dx, dz, group = false, ...dummy } of SANDBOX_DUMMIES) {
-    const wish = { x: start.x + dx, z: start.z + dz };
+  const nearestSpot = (wish, group, { fromStart, spacing, groupReach }) => {
     let best = null;
     for (const spot of [wish, ...cells]) {
       if (best && gap(spot, wish) >= gap(best, wish)) continue;
-      if (gap(spot, start) < DUMMY_FROM_START) continue;
-      if (placed.some((other) => gap(spot, other) < DUMMY_SPACING)) continue;
-      if (group && placed.some((other) => other.group && gap(spot, other) > DUMMY_GROUP_REACH)) continue;
+      if (gap(spot, start) < fromStart) continue;
+      if (placed.some((other) => gap(spot, other) < spacing)) continue;
+      if (group && placed.some((other) => other.group && gap(spot, other) > groupReach)) continue;
       if (isFree(spot)) best = spot;
     }
-    if (!best) throw new Error(`No room for the dummy ${dummy.name}`);
-    placed.push({ ...dummy, group, x: best.x, z: best.z });
+    return best;
+  };
+  for (const { dx, dz, group = false, ...dummy } of SANDBOX_DUMMIES) {
+    const wish = { x: start.x + dx, z: start.z + dz };
+    let spot = null;
+    for (const wishes of DUMMY_WISHES) spot ??= nearestSpot(wish, group, wishes);
+    if (spot) placed.push({ ...dummy, group, x: spot.x, z: spot.z });
   }
   return placed;
 }
