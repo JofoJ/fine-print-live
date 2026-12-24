@@ -906,7 +906,7 @@ test('a cast can revive, cleanse and strip', () => {
 
 // ---- Set pieces ----------------------------------------------------------------
 
-test('lightning on a Soaked foe is Conducted, to the caster too if it is Soaked', () => {
+test('lightning on a Soaked foe is Conducted, and never to the caster, Soaked or not', () => {
   const { sim, body, cast, until, dummy } = setup('localized_weather', 'extension_cord');
   const target = dummy(0, 3);
   const combos = [];
@@ -917,7 +917,7 @@ test('lightning on a Soaked foe is Conducted, to the caster too if it is Soaked'
   sim.combat.applyStatus(body, 'soaked', 9);
   cast(1);
   until(() => target.hp < 600, 'struck');
-  assert.deepEqual([target.hp, body.hp, combos], [564, body.maxHp - 4, ['conducted']]);
+  assert.deepEqual([target.hp, body.hp, combos], [564, body.maxHp, ['conducted']]);
 });
 
 test('a foe the lightning Stunned is Kicked While Down by the shield bash', () => {

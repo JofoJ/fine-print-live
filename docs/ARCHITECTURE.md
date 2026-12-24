@@ -212,7 +212,7 @@ Status ticks and traps do not ask.
 
 A damage effect is a `power` that grows with a stat and the level and is cut by the target's Grit, or a fixed `amount` that neither touches; `power.js` has both. A zone, wave or projectile keeps of its source the id, the side and a copy of its perks' `mods`. The source's stats, perks and statuses are worked into its damage, and its stats and perks into its healing, when it is made.
 
-A damage status takes a share of its target's maximum Health, and its ticks feel weakness and resistance only. Conducted's spread is worked out from the Health the struck target lost, and nothing about whom it reaches changes it.
+A damage status takes a share of its target's maximum Health (half of it from a contestant, a third from a boss), and its ticks feel weakness and resistance only. Conducted's spread is worked out from the Health the struck target lost, and nothing about whom it reaches changes it.
 
 | Rule | Guarded by | Not guarded |
 |---|---|---|

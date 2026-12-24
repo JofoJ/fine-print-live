@@ -347,13 +347,22 @@ test('death clears every status, and a corpse takes no new one', () => {
   }
 });
 
+test('a damage status takes half as much of its Health from a contestant as from a monster', () => {
+  const { sim, me } = setup();
+  me.hp = me.maxHp;
+  applyStatus(me, 'burning', 9);
+  stepFor(sim, 9.1);
+  const lost = (me.maxHp - me.hp) / me.maxHp;
+  assert.ok(Math.abs(lost - 3 * DOT_SHARE.burning / 2) < 0.02, `${lost}`);
+});
+
 test('a contestant can die of a status', () => {
   const { sim, me } = setup();
   const died = record(sim, 'contestantDied');
-  me.hp = 3;
+  me.hp = 2;
   applyStatus(me, 'poisoned', 5);
-  // 1.28 a second on 64 Health: a point at each of the first three seconds.
-  stepFor(sim, 2.1);
+  // Half of 1.28 a second on 64 Health: a point at the second second, and one at the fourth.
+  stepFor(sim, 3.1);
   assert.equal(me.hp, 1);
   stepFor(sim, 1);
   assert.deepEqual([me.hp, me.dead, died.length], [0, true, 1]);
