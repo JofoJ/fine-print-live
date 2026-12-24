@@ -4,7 +4,13 @@ A path through Fine Print: Live for a pitch of about ten minutes, then the keybo
 
 ## Before they arrive
 
-1. Run `npm start` and open http://localhost:8787 in Chrome. Click once in the page, or there is no sound.
+1. Start the game from the `demo` branch, which on the machine it was built on is checked out in `.worktrees/demo`. **The project's main folder is on an older branch and would show an older game.** From the project's folder:
+
+   ```bash
+   cd .worktrees/demo && npm start
+   ```
+
+   Open http://localhost:8787 in Chrome. Click once in the page, or there is no sound. The right build says **The Highlight Reel** on its first screen.
 2. Open https://fine-print-live-server.onrender.com a few minutes early. The free server sleeps after 15 quiet minutes and takes about a minute to wake.
 3. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
 4. Close what else is running on the machine. The game wants the graphics card to itself.
@@ -29,7 +35,7 @@ On the first screen choose **Play now, sign nothing**. Pick a race and a name. A
 
 **Each of the three starts outside a closed door. Press E to open it, then hold A to walk in.** The fight starts once you are through the Curtain; a skill pressed before that is wasted. Then face the boss, by walking at them, and press what "Try this" says.
 
-Played by key presses alone, and not cleverly, on the build of 24 December: the Stunt Double won in 11 seconds, the Pyromancer in 22 with one hit of 530, and the Bouncer had the Ringmaster nearly beaten after a minute.
+Played by key presses alone, and not cleverly, on the build of 24 December: the Stunt Double won in 10 seconds, the Pyromancer in 20 with one hit of over 500, and the Bouncer had the Ringmaster nearly beaten after a minute.
 
 **Tab** opens skills, gear and belt, but not during a fight. Change a skill there to show that a build is a choice.
 
