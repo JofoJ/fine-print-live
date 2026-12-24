@@ -136,8 +136,11 @@ export class CameraFollow {
 
 const FLOOR_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
-/** The line of sight through a screen point: where it meets the floor, and how far it moves over the floor for each metre up. */
-export function sightLine(camera, rect, clientX, clientY) {
+/**
+ * The floor point under a screen position, or null if that ray misses the floor.
+ * `rect` is where the camera's picture sits: `{ left, top, width, height }`.
+ */
+export function screenToGround(camera, rect, clientX, clientY) {
   const ndc = new THREE.Vector2(
     ((clientX - rect.left) / rect.width) * 2 - 1,
     1 - ((clientY - rect.top) / rect.height) * 2,
@@ -146,17 +149,7 @@ export function sightLine(camera, rect, clientX, clientY) {
   const raycaster = new THREE.Raycaster();
   raycaster.setFromCamera(ndc, camera);
   const hit = raycaster.ray.intersectPlane(FLOOR_PLANE, new THREE.Vector3());
-  const { x, y, z } = raycaster.ray.direction;
-  return hit ? { x: hit.x, z: hit.z, liftX: x / y, liftZ: z / y } : null;
-}
-
-/**
- * The floor point under a screen position, or null if that ray misses the floor.
- * `rect` is where the camera's picture sits: `{ left, top, width, height }`.
- */
-export function screenToGround(camera, rect, clientX, clientY) {
-  const line = sightLine(camera, rect, clientX, clientY);
-  return line && { x: line.x, z: line.z };
+  return hit ? { x: hit.x, z: hit.z } : null;
 }
 
 export function projectWorldToUv(vector, camera, target = new THREE.Vector3()) {

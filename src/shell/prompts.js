@@ -7,7 +7,7 @@ import { key } from './panels/kit.js';
 /** What each says, and its keys. */
 const PROMPTS = Object.freeze({
   move: { keys: ['W', 'A', 'S', 'D'], text: 'Walk' },
-  hit: { keys: ['Click'], text: 'Swing the way you are walking. The mouse does not aim' },
+  hit: { keys: ['J', 'Click'], text: 'Swing the way you are walking. The mouse does not aim' },
   dodge: { keys: ['Space'], text: 'Dodge. Nothing touches you while you do' },
   curtain: { keys: [], text: 'That is the Curtain. Read who is in there, then walk through it' },
   skill: { keys: ['1'], text: 'Use a skill. They only work in a fight' },
