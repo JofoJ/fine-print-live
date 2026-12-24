@@ -38,6 +38,7 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     cast: null,
     held: null, // a press that came too early: see heldPress.js
     downTime: 0, // seconds down with nobody fighting: see downed.js
+    cotRoomId: null, // the room of the last cot they used on this floor, where a death wakes them
     audience: createAudience(),
   };
 }
