@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { skillById } from '../game/skills.js';
 import { STATUS_COLORS } from './combatView.js';
+import { requireIsHidden } from './hidden.js';
 
 export const CHAIN_FADE_SECONDS = 0.15;
 
@@ -30,9 +31,9 @@ function overlayMaterial(options) {
 
 export class FieldView {
   /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ fields, game, materials, scene, isHidden = () => false }) {
+  constructor({ fields, game, materials, scene, isHidden }) {
     this.fields = fields;
-    this.isHidden = isHidden;
+    this.isHidden = requireIsHidden(isHidden, 'FieldView');
     this.game = game;
     this.materials = materials;
     this.group = new THREE.Group();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { requireIsHidden } from './hidden.js';
 
 function mergedBoxes(specs) {
   const geometries = specs.map(({ size, position, rotation = [0, 0, 0] }) => {
@@ -43,9 +44,9 @@ function easeOutCubic(t) {
  */
 export class InteractableView {
   /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ system, materials, scene, isHidden = () => false }) {
+  constructor({ system, materials, scene, isHidden }) {
     this.system = system;
-    this.isHidden = isHidden;
+    this.isHidden = requireIsHidden(isHidden, 'InteractableView');
     this.materials = materials;
     this.group = new THREE.Group();
     this.group.name = 'Interactables';

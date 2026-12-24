@@ -4,6 +4,7 @@
 
 import { skillById } from '../game/skills.js';
 import { STATUS_COLORS } from './combatView.js';
+import { requireIsHidden } from './hidden.js';
 import {
   drawPixelText,
   pixelTextHeight,
@@ -130,7 +131,7 @@ export class Hud {
    * room nobody has seen.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden = () => false,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -140,7 +141,7 @@ export class Hud {
     this.labels = labels;
     this.pointer = pointer;
     this.doorHint = doorHint;
-    this.isHidden = isHidden;
+    this.isHidden = requireIsHidden(isHidden, 'Hud');
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one

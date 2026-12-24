@@ -3,6 +3,7 @@ import { RNG } from '../core/rng.js';
 import { BASIC_ATTACK } from '../game/attacks.js';
 import { skillById } from '../game/skills.js';
 import { skillColor } from './fieldView.js';
+import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -63,9 +64,9 @@ export class VfxSystem {
     game,
     events,
     seed = 'vfx',
-    isHidden = () => false,
+    isHidden,
   }) {
-    this.isHidden = isHidden;
+    this.isHidden = requireIsHidden(isHidden, 'VfxSystem');
     this.scene = scene;
     this.materials = materials;
     this.textures = textures;

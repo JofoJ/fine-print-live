@@ -9,6 +9,7 @@ import { CurtainView } from '../../src/render/curtainView.js';
 import { buildDungeonWorld } from '../../src/render/dungeonRenderer.js';
 import { EnemyView } from '../../src/render/enemyView.js';
 import { FieldView } from '../../src/render/fieldView.js';
+import { Hud } from '../../src/render/hud.js';
 import { InteractableView } from '../../src/render/interactableView.js';
 import { LightingRig } from '../../src/render/lighting.js';
 import { StationView } from '../../src/render/stationView.js';
@@ -287,4 +288,11 @@ test('a floor taken down frees every geometry it made', () => {
   views.curtain.dispose();
   views.station.dispose();
   assert.deepEqual([...alive].map(({ name, type }) => name || type), []);
+});
+
+test('a view that is not told which rooms are hidden refuses to be made', () => {
+  const given = { canvas: { getContext: () => null }, game: {} };
+  for (const View of [EnemyView, FieldView, Hud, InteractableView, LightingRig, TrapView, VfxSystem]) {
+    assert.throws(() => new View(given), { name: 'TypeError', message: `${View.name} requires isHidden` });
+  }
 });

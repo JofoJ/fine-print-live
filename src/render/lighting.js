@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
+import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -127,8 +128,8 @@ function updateFlameVisual(visual, time, energy = 1) {
  */
 export class LightingRig {
   /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ scene, materials, textures, seed = 'lighting', isHidden = () => false }) {
-    this.isHidden = isHidden;
+  constructor({ scene, materials, textures, seed = 'lighting', isHidden }) {
+    this.isHidden = requireIsHidden(isHidden, 'LightingRig');
     this.scene = scene;
     this.materials = materials;
     this.textures = textures;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { requireIsHidden } from './hidden.js';
 
 function mesh(geometry, material, position = [0, 0, 0], { rotation = [0, 0, 0], castShadow = true } = {}) {
   const m = new THREE.Mesh(geometry, material);
@@ -46,9 +47,9 @@ function buildSpikeClusterGeometry() {
  */
 export class TrapView {
   /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ traps, materials, scene, isHidden = () => false }) {
+  constructor({ traps, materials, scene, isHidden }) {
     this.traps = traps;
-    this.isHidden = isHidden;
+    this.isHidden = requireIsHidden(isHidden, 'TrapView');
     this.views = [];
     this.group = new THREE.Group();
     this.group.name = 'TrapViews';

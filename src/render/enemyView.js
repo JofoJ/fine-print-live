@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { requireIsHidden } from './hidden.js';
 
 const TAU = Math.PI * 2;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -297,9 +298,9 @@ function buildBossTemplates(materials) {
  */
 export class EnemyView {
   /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ game, enemies, combat, materials, textures, scene, time = 0, isHidden = () => false }) {
+  constructor({ game, enemies, combat, materials, textures, scene, time = 0, isHidden }) {
     this.game = game;
-    this.isHidden = isHidden;
+    this.isHidden = requireIsHidden(isHidden, 'EnemyView');
     this.drawn = 0; // monsters shown by the last sync
     this.enemies = enemies;
     this.combat = combat;
