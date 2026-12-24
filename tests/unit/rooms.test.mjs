@@ -340,6 +340,21 @@ test('what a skill does to its own caster, it does from inside the Curtain too',
   assert.ok(onCaster.some((id) => SKILLS[id].shape.kind === 'circle'), 'no circle landed on its caster');
 });
 
+test('a field that hits its own caster lands on a caster who stands in a Curtain', () => {
+  const sim = quietSim();
+  const { door, inward } = standAtCurtain(sim);
+  const { body } = local(sim);
+  body.hp = 10;
+  // Its centre is out in the corridor, so the Curtain is between it and the caster's centre.
+  const record = {
+    id: 'own-zone', hits: 'self', shape: { kind: 'circle', range: 0, radius: 2 },
+    effects: [{ kind: 'heal', amount: 5 }],
+  };
+  sim.fields.spawnZone({ source: body, record, x: door.x - inward.x, z: door.z - inward.z });
+  sim.game.step();
+  assert.equal(body.hp, 15);
+});
+
 /** How far into the room, past its door, the contestant is: under 0 is outside. */
 const depthIn = (sim, door) => {
   const inward = inwardOf(sim, door);
