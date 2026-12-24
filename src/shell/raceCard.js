@@ -14,6 +14,15 @@ const CLAUSES = {
   bog_goblin: (race) => `${race}. Noted, filed, and held against you.`,
 };
 
+// What a race is like to play, for somebody who reads one line.
+const GISTS = {
+  human: 'A bit of everything. Learns faster.',
+  mallrat: 'Quick hands. Steals, and pays less.',
+  gargoyle: 'Slow, hard to move, harder to kill.',
+  mothfolk: 'Strong magic, long dodge. Burns.',
+  bog_goblin: 'Heals on every kill. Poison-proof.',
+};
+
 /** The changed stats, largest change first. The sort is stable, so ties keep the stats' order. */
 function statLine(changes) {
   return STAT_NAMES.filter((stat) => changes[stat])
@@ -31,6 +40,7 @@ export function raceCard(raceId) {
   const skillId = newSheet(raceId).loadout[2];
   return {
     name,
+    gist: GISTS[raceId],
     text,
     statLine: statLine(stats),
     perkName: perk.name,

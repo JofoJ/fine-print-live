@@ -131,7 +131,7 @@ test('an account, a contestant, and the floor', async ({ page, server, diag }) =
   await page.goto(`${server.origin}/`);
   await expect(screen(page, 'sign-in')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'FINE PRINT: LIVE' })).toBeVisible();
-  await expect(page.getByLabel('Username')).toBeFocused();
+  await expect(ui(page, 'play')).toBeFocused();
   expect(await hasFloor(page)).toBe(false);
 
   await createAccount(page);
@@ -282,7 +282,7 @@ test('the model on New Contestant follows the race and the look', async ({ page,
   await openNewContestant(page, server);
   await expect(preview(page)).toBeVisible();
   const { width, height } = await preview(page).boundingBox();
-  expect([width, height]).toEqual([220, 300]);
+  expect([width, height]).toEqual([300, 410]);
   const plain = await shown(page);
   expect(plain.race).toBe('');
   expect(Object.keys(plain.look)).toHaveLength(10);

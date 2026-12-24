@@ -1,4 +1,5 @@
-// The screens before the floor, and the way between them: Sign in, then Contestants on
+// The screens before the floor, and the way between them. The first one lets a walk-on
+// through with no account, by way of New Contestant. With one it is Sign in, then Contestants on
 // File, with New Contestant beside it, and File Unavailable for when the list cannot be had.
 // Every change of screen is made here. What is on file is kept by `accountFile.js`, and
 // the browser's Back and Forward are heard through `historyStep.js`.
@@ -12,13 +13,19 @@ import { newContestantScreen } from './newContestantScreen.js';
 import { rosterScreen, unfitReason } from './rosterScreen.js';
 import { signInScreen } from './signInScreen.js';
 import { tryAgainScreen } from './tryAgainScreen.js';
+import { createWalkOn, numberedName } from './walkOn.js';
 
-/** Settles once, on "Sign here": { seed, contestant: { name, race, look } }. A blank `seed` asks for a new one. */
-export function runScreens({ root, api, initialSeed }) {
+/** How large the model stands on New Contestant, in CSS pixels. */
+const MODEL = Object.freeze({ width: 300, height: 410 });
+
+/** Settles once, on "Sign here" or for a walk-on: { seed, contestant: { name, race, look } }. A blank `seed` asks for a new one. */
+export function runScreens({ root, api, initialSeed, storage = null, onReel = null, onFriend = null }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
     let picked = null;
     let seed = initialSeed;
+    const walkOn = createWalkOn(storage);
+    let walkingOn = false; // New Contestant is for somebody with no account
     let creating = false; // a new contestant is out and its answer is not in
 
     /** The one preview, which takes a moment to make: not before there is somebody to draw. Null if it cannot be made. */
@@ -26,7 +33,7 @@ export function runScreens({ root, api, initialSeed }) {
     function modelPreview() {
       if (preview === undefined) {
         try {
-          preview = createModelPreview();
+          preview = createModelPreview(MODEL);
         } catch (error) {
           console.error(error);
           preview = null;
@@ -55,7 +62,7 @@ export function runScreens({ root, api, initialSeed }) {
     const step = createHistoryStep({
       onBack() {
         // While a contestant is being made its answer comes first, and `onCreate` goes back then.
-        if (isOpen('new-contestant') && !creating) showRoster();
+        if (isOpen('new-contestant') && !creating) leaveNewContestant();
       },
       onForward() {
         if (isOpen('roster') && file.contestants.length < MAX_CONTESTANTS) showNewContestant();
@@ -66,6 +73,7 @@ export function runScreens({ root, api, initialSeed }) {
 
     /** Asks the server for the file and shows it, or what went wrong. `quiet` is for a player who has pressed nothing. */
     async function openFile({ quiet = false } = {}) {
+      walkingOn = false;
       const result = await file.load();
       picked = null;
       if (result.ok) showRoster();
@@ -79,9 +87,27 @@ export function runScreens({ root, api, initialSeed }) {
       showSignIn();
     }
 
+    /** To the floor, with nothing sent to the server. */
+    function goOn({ seed: chosen, contestant }) {
+      step.end();
+      preview?.dispose(); // the floor has a renderer of its own
+      resolve({ seed: chosen, contestant });
+    }
+
     function showSignIn(message = '') {
+      walkingOn = false;
+      const last = walkOn.last();
       show(signInScreen({
         message,
+        last,
+        portrait,
+        onAgain: () => goOn({ seed: null, contestant: last }),
+        onPlay() {
+          walkingOn = true;
+          showNewContestant();
+        },
+        onReel,
+        onFriend,
         /** `how` is 'login' or 'register'. Gives the message to show, or null once the next screen is up. */
         async onSubmit(how, name, password) {
           const result = await api[how](name, password);
@@ -114,10 +140,8 @@ export function runScreens({ root, api, initialSeed }) {
           onNew: showNewContestant,
           onSignOut: signOut,
           onStart() {
-            step.end();
-            preview?.dispose(); // the floor has a renderer of its own
             const { name, race, look } = picked;
-            resolve({ seed: seed.trim(), contestant: { name, race, look } });
+            goOn({ seed: seed.trim(), contestant: { name, race, look } });
           },
         }));
       } catch (error) {
@@ -126,15 +150,29 @@ export function runScreens({ root, api, initialSeed }) {
       }
     }
 
+    /** Back to where New Contestant was opened from. */
+    function leaveNewContestant() {
+      if (walkingOn) showSignIn();
+      else showRoster();
+    }
+
     function showNewContestant() {
       show(newContestantScreen({
         preview: modelPreview(),
+        portrait,
+        walkOn: walkingOn,
         async onBack() {
           await step.leave();
-          showRoster();
+          leaveNewContestant();
         },
         /** Gives the message to show, or null once another screen is up. */
         async onCreate(choices) {
+          if (walkingOn) {
+            const contestant = { ...choices, name: choices.name || numberedName(Math.random) };
+            walkOn.keep(contestant);
+            goOn({ seed: null, contestant });
+            return null;
+          }
           creating = true;
           const result = await file.add(choices);
           const signedOut = result.error === 'bad_token';

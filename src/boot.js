@@ -36,6 +36,8 @@ async function choose() {
     root,
     api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),
     initialSeed: params.get('seed') ?? '',
+    storage: pageStorage(),
+    onFriend: boot.friends ? () => window.location.assign(`${window.location.pathname}?play=friend`) : null,
   });
 }
 
