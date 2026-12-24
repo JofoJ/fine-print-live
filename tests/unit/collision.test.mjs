@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CollisionWorld } from '../../src/world/collision.js';
+import { barrelCollider, crateCollider, pillarCollider } from '../../src/world/propColliders.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
 /** A box across the way at z = 2, 6 m wide. */
@@ -100,6 +101,98 @@ test('a push takes a contestant through what stops monsters alone, not through w
   assert.ok(knocked(['monster']) > 2.25, `ended at ${knocked(['monster'])}`);
   assert.ok(knocked(CURTAIN) < 1.75, `ended at ${knocked(CURTAIN)}`);
   assert.ok(knocked(['contestant']) < 1.75, `ended at ${knocked(['contestant'])}`);
+});
+
+const STEP = 1 / 60;
+const FLINCH_STEPS = 16; // 0.26 s
+
+/** Where a push of this force along `way` leaves a contestant at `from`, with one collider in the open room. */
+function pushed(collider, from, way, force) {
+  const sim = practiceSim();
+  openRoom(sim);
+  const { body } = local(sim);
+  body.setPosition(from.x, from.z, 0);
+  if (collider) sim.collision.add(collider); // After the body, which may stand in it.
+  sim.combat.hurt(body, { amount: 1, type: 'blunt', x: from.x - way.x, z: from.z - way.z, knockback: force });
+  stepFor(sim, FLINCH_STEPS * STEP);
+  assert.equal(body.flinchTime, 0);
+  return { x: body.x, z: body.z };
+}
+
+/** The same push by the resolver and nothing else: move, slide off what was met, slow down. */
+function resolvedAlone(collider, from, way, force) {
+  const world = new CollisionWorld({ bounds: { minX: -12, maxX: 12, minZ: -12, maxZ: 12 } });
+  world.add(collider);
+  let { x, z } = from;
+  let vx = way.x * force;
+  let vz = way.z * force;
+  for (let step = 0; step < FLINCH_STEPS; step += 1) {
+    const at = world.resolveCircle(x + vx * STEP, z + vz * STEP, 0.26, { as: 'contestant' });
+    ({ x, z } = at);
+    for (const { nx, nz } of at.contacts) {
+      const into = Math.min(0, vx * nx + vz * nz);
+      vx -= into * nx;
+      vz -= into * nz;
+    }
+    vx *= Math.exp(-7 * STEP);
+    vz *= Math.exp(-7 * STEP);
+  }
+  return { x, z };
+}
+
+const nearTo = (actual, expected, note) => assert.ok(
+  Math.hypot(actual.x - expected.x, actual.z - expected.z) < 1e-6,
+  `${note}: ${JSON.stringify(actual)} is not ${JSON.stringify(expected)}`,
+);
+const heading = (degrees) => ({ x: Math.sin((degrees * Math.PI) / 180), z: Math.cos((degrees * Math.PI) / 180) });
+
+for (const [name, collider] of [
+  ['crate', crateCollider(0, 1)], ['barrel', barrelCollider(0, 1)], ['pillar', pillarCollider(0, 1)],
+]) {
+  test(`a push slides round a ${name} as the resolver has it`, () => {
+    let slid = 0;
+    for (const force of [5, 6, 12]) {
+      for (const aside of [0, 0.2, 0.45, 0.6, 0.7]) {
+        for (const degrees of [0, 20, -20]) {
+          const from = { x: aside, z: 0 };
+          const ended = pushed(collider, from, heading(degrees), force);
+          nearTo(ended, resolvedAlone(collider, from, heading(degrees), force), `${force} from ${aside} at ${degrees}`);
+          const free = pushed(null, from, heading(degrees), force);
+          if (ended.z > 0.5 && Math.hypot(ended.x - free.x, ended.z - free.z) > 0.01) slid += 1;
+        }
+      }
+    }
+    assert.ok(slid > 0, 'no push met it and went on past');
+  });
+}
+
+const CURTAIN_FACE = 2 - 0.25 - 0.26; // Where a body just touches the near side of the box.
+
+test('a push at an angle into a Curtain slides along it, as along a wall', () => {
+  for (const force of [5, 6, 12]) {
+    for (const degrees of [45, 60, -45]) {
+      const from = { x: 0, z: CURTAIN_FACE - 0.05 };
+      const way = heading(degrees);
+      const ended = pushed(box(CURTAIN), from, way, force);
+      nearTo(ended, pushed(box(undefined), from, way, force), `${force} at ${degrees}, against a wall`);
+      const free = pushed(null, from, way, force);
+      assert.ok(Math.abs(ended.x - free.x) < 1e-6, `${force} at ${degrees}: ${ended.x} aside, not ${free.x}`);
+      assert.ok(ended.z <= CURTAIN_FACE + 1e-6, `${force} at ${degrees}: in as far as ${ended.z}`);
+    }
+  }
+});
+
+test('a push does not throw one who stands in a Curtain about, takes them no further in, and gets them out', () => {
+  // Leaning on it, most of the way in, and with the centre inside.
+  for (const deep of [0.01, 0.2, 0.4]) {
+    const from = { x: 0, z: CURTAIN_FACE + deep };
+    for (const degrees of [0, 45, 90, 135, 180]) {
+      const ended = pushed(box(CURTAIN), from, heading(degrees), 5);
+      const free = pushed(null, from, heading(degrees), 5);
+      const expected = { x: free.x, z: Math.min(from.z, free.z) };
+      nearTo(ended, expected, `${deep} in, at ${degrees}`);
+    }
+  }
 });
 
 test('a dummy is not knocked back through what stops monsters', () => {
