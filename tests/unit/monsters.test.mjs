@@ -266,9 +266,10 @@ test('a slowed monster takes longer to wind up', () => {
   assert.ok(Math.abs(ratio - 1 / 0.6) < 0.06, String(ratio));
 });
 
-test('only the Performance Review drops the keycard', () => {
-  for (const [kind, drops] of [['performance_review', true], ['regional_manager', false], ['intern', false]]) {
+test('only the monster that keeps the key drops it, whatever it is', () => {
+  for (const [kind, drops] of [['performance_review', true], ['regional_manager', false], ['intern', true]]) {
     const { sim, enemy } = duel(kind, { gap: 6 });
+    enemy.keyGuardian = drops;
     sim.combat.hurt(enemy, { amount: 9999, type: 'toxic', x: 0, z: 1 });
     assert.equal(Boolean(sim.pickups.key), drops, kind);
   }

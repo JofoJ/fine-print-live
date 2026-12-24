@@ -9,7 +9,7 @@ const PAPER = 0xf4eedd;
 const INK = 0x2a2d38;
 
 /** Somebody who works here, from the shoes up. Their right arm is left out, for `arm` to be. */
-function worker({ skin, hair, top, legs, tie = null, wide = 1, tall = 1 }) {
+export function worker({ skin, hair, top, legs, tie = null, wide = 1, tall = 1 }) {
   const at = (x, y, z) => [x * wide, y * tall, z];
   return [
     ...[-0.1, 0.1].flatMap((x) => [
@@ -25,9 +25,9 @@ function worker({ skin, hair, top, legs, tie = null, wide = 1, tall = 1 }) {
   ];
 }
 
-const eyes = (color, y, z, apart = 0.065, size = 0.028) => [-apart, apart].map((x) => ball(color, size, [x, y, z]));
+export const eyes = (color, y, z, apart = 0.065, size = 0.028) => [-apart, apart].map((x) => ball(color, size, [x, y, z]));
 /** An arm that hangs from its shoulder, with whatever is in the hand. */
-const arm = (at, sleeve, skin, held = [], length = 0.48) => ({
+export const arm = (at, sleeve, skin, held = [], length = 0.48) => ({
   at,
   solid: [box(sleeve, [0.12, length, 0.14], [0, -length / 2, 0]), ball(skin, 0.07, [0, -length - 0.03, 0]), ...held],
 });

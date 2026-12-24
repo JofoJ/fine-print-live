@@ -1,17 +1,23 @@
 // The cards over the middle of the screen: the death card and the results card.
 
+import { FLOORS } from '../../world/floors/index.js';
 import { audienceResults } from '../audienceHud.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
 
+const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
+
 /** What the results card says, top to bottom. */
 export function resultsLines(state) {
+  const next = FLOORS[state.nextFloor];
+  const last = !next && state.floorNumber === LAST_FLOOR;
   return [
-    'FLOOR CLEARED',
+    last ? 'YOU GOT OUT' : 'FLOOR CLEARED',
     `GOLD ${state.gold}`,
     `SLAIN ${state.slain}`,
     ...audienceResults(state),
-    'FLOOR 2 IS UNDER CONSTRUCTION.',
-    'PRESS E TO RUN IT AGAIN',
+    ...(next ? [`FLOOR ${next.number}: ${next.name.toUpperCase()}`, 'PRESS E TO TAKE THE STAIRS DOWN'] : []),
+    ...(last ? ['CLAUSE FINDS YOU IN SUBSTANTIAL COMPLIANCE.', 'FLOOR 4 IS WITH LEGAL.'] : []),
+    ...(next ? [] : ['PRESS E TO RUN IT AGAIN']),
   ];
 }
 
