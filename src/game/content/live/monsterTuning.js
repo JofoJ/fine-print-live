@@ -3,6 +3,7 @@
 //
 // FLOORS: `health` and `damage` are the ordinary monsters'; `boss` is for whatever has a
 // Health bar at the top of the screen, mini-bosses among them.
+// `helps` is for what one monster heals another by: about as much as that floor's Health is multiplied by.
 // KINDS: Health alone, on top of the floor's. The main game's bosses last some twenty
 // swings, which in real time is as many seconds: these make them last a minute or two.
 
@@ -10,11 +11,25 @@ import { deepFreeze } from '../../../core/freeze.js';
 
 export const MONSTER_TUNING = deepFreeze({
   FLOORS: {
-    1: { health: 1, damage: 1, boss: { health: 1, damage: 1 } },
-    2: { health: 1.6, damage: 1, boss: { health: 1, damage: 1 } },
-    3: { health: 2.2, damage: 1, boss: { health: 1, damage: 1 } },
+    1: { health: 1, damage: 1, helps: 3, boss: { health: 1, damage: 1 } },
+    2: { health: 1.6, damage: 1, helps: 1.6, boss: { health: 1, damage: 1 } },
+    3: { health: 2.2, damage: 1, helps: 2.2, boss: { health: 1, damage: 1 } },
   },
   KINDS: {
+    intern: 3.4,
+    poster: 3.8,
+    reply_all: 9,
+    shredder: 4.6,
+    chair: 3.6,
+    toner_wraith: 2.8,
+    executive_assistant: 3,
+    performance_review: 7,
+    regional_manager: 9.5,
+    suggestion_box: 4.8,
+    fun_coordinator: 6.5,
+    icebreaker: 5,
+    auditor: 8,
+    discrepancy: 3.5,
     mall_cop: 3,
     combo_meal: 4.5,
     ride_operator: 6,
@@ -22,9 +37,9 @@ export const MONSTER_TUNING = deepFreeze({
   },
 });
 
-/** The Health and damage multipliers of a kind. */
+/** The Health and damage multipliers of a kind, and that of what it heals others by. */
 export function tuningOf(kind, floor, boss) {
-  const { boss: forBoss, ...ordinary } = MONSTER_TUNING.FLOORS[floor];
+  const { boss: forBoss, helps, ...ordinary } = MONSTER_TUNING.FLOORS[floor];
   const { health, damage } = boss ? forBoss : ordinary;
-  return { health: health * (MONSTER_TUNING.KINDS[kind] ?? 1), damage };
+  return { health: health * (MONSTER_TUNING.KINDS[kind] ?? 1), damage, helps };
 }
