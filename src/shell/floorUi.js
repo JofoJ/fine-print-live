@@ -6,6 +6,7 @@ import { roomCard } from '../game/roomCard.js';
 import { SKILLS } from '../game/content/index.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { careersPanel } from './panels/careers.js';
 import { cotPanel } from './panels/cot.js';
 import { createPanelHost } from './panels/host.js';
 import { prepPanel } from './panels/prep.js';
@@ -14,9 +15,9 @@ import { portraitOf } from './portraits.js';
 import { createRoomCardView } from './roomCardView.js';
 
 /** The panel each kind of station opens. */
-const STATION_PANELS = Object.freeze({ cot: 'cot' });
+const STATION_PANELS = Object.freeze({ cot: 'cot', careers: 'careers' });
 
-export function createFloorUi({ sim, input, hud, play = () => {} }) {
+export function createFloorUi({ sim, input, hud, two = false, play = () => {} }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -26,13 +27,15 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
-  const pause = createPauseCard({ parent: root });
+  const pause = createPauseCard({ parent: root, two });
 
   const doorOnHold = () => (sim.rooms.onHoldNear ? sim.rooms.onHoldNear(game.local().body) : null);
+  const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
   const panels = createPanelHost({
     parent: root, sim, input, play, toast: (text) => hud.pushToast(text),
     makers: {
       prep: (given) => prepPanel({ ...given, portrait: portraitOf, lobAt: doorOnHold }),
+      careers: (given) => careersPanel({ ...given, say }),
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -40,7 +43,6 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
   // ---- What Clause has to say -------------------------------------------------
   const isMe = ({ id }) => id === game.localId;
   const bossIn = (roomId) => [...(sim.floor.enemies?.enemies.values() ?? [])].find((monster) => monster.boss && monster.roomId === roomId);
-  const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
   let bossRoom = null; // { roomId, monster } of the boss being fought
   game.events.on('roomLive', ({ roomId }) => {
     const boss = bossIn(roomId);
@@ -62,6 +64,10 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
   game.events.on('floorChanged', () => panels.close({ quiet: true }));
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS[station]) return;
+    if (station === 'careers' && game.local().sheet.cls) {
+      hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
+      return;
+    }
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
     panels.show(STATION_PANELS[station], { station: at });
   });
@@ -83,7 +89,10 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
   return {
     panels,
     clause,
-    get paused() { return pause.paused; },
+    /** Whether the clock stands still. It never does for two: the other one is still fighting. */
+    get paused() { return pause.paused && !two; },
+    /** Whether a panel hides the whole floor. */
+    get covers() { return Boolean(panels.modal); },
     sync() {
       // The skill bar is drawn on the canvas, so what stands over it asks where it is.
       const top = hud.skillBarTop;

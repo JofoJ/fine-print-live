@@ -174,6 +174,8 @@
 .panel-frame .down { color: var(--bad); }
 
 .panel-frame .row { position: relative; display: flex; gap: 0.7em; align-items: flex-start; width: 100%; }
+/* A name wraps before the badge in its corner. */
+.panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
 .panel-frame .worn { position: absolute; top: 0; right: 0; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
 .panel-frame .list { display: grid; flex: 1; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
 .panel-frame .two { grid-template-columns: 1fr 1fr; }
@@ -210,7 +212,7 @@
 .panel-frame .gear { display: grid; flex: 1; grid-template-columns: 15em 1fr; gap: 0.9em; min-height: 0; }
 .panel-frame .gear-slots { display: grid; align-content: start; gap: 0.4em; }
 .panel-frame .gear-slots button { display: flex; gap: 0.6em; align-items: center; }
-.panel-frame .gear-slots .icon { width: 2.4em; height: 2.4em; }
+.panel-frame .gear-slots .icon { flex: none; width: 2.4em; height: 2.4em; }
 .panel-frame [data-scroll='belt'] h3 { display: flex; gap: 0.6em; align-items: baseline; margin-top: 0.5em; }
 .panel-frame [data-scroll='belt'] h3 small { letter-spacing: 0; text-transform: none; }
 
@@ -243,4 +245,175 @@
 
 @media (prefers-reduced-motion: reduce) {
   #ui * { animation-duration: 0.01ms !important; transition: none !important; }
+}
+
+/* ---- The Career Fair: five contracts, and the signing of one */
+
+.panel-frame.careers {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  background:
+    radial-gradient(ellipse 90% 60% at 60% -10%, rgba(127, 212, 255, 0.13), transparent 70%),
+    #09070d;
+  box-shadow: none;
+  animation: none;
+}
+#ui:has(.panel-frame.modal) .lower { display: none; }
+.careers .panel-body { display: block; padding: 0; }
+
+.fair { display: grid; grid-template: auto 1fr auto / 17em 1fr; gap: 0.7em 1.2em; height: 100%; padding: 1.1em 1.4em 0.8em; }
+.fair header { grid-column: 1 / -1; align-items: baseline; }
+.fair header h2 { font-size: 2em; text-transform: uppercase; }
+.fair header .clause { flex: 1; font-size: 1.2em; }
+.fair footer { display: flex; grid-column: 1 / -1; gap: 0.5em; align-items: center; color: var(--muted); font-size: var(--small); }
+.fair footer span { margin-left: auto; font-family: var(--serif); font-size: 1.15em; font-style: italic; }
+
+.fair-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 0; }
+.fair-stage canvas { position: relative; width: 17em; height: 27em; }
+.fair-stage .beam {
+  position: absolute; inset: -4em -3em 3em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--class) 55%, transparent), transparent 92%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  opacity: 0.55;
+}
+.fair-stage::after { content: ''; position: absolute; bottom: 4.6em; width: 15em; height: 2.4em; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--class) 60%, transparent), transparent 70%); }
+.fair-stage .party { position: relative; z-index: 1; color: var(--gold); font-size: 1.3em; font-weight: 700; text-align: center; }
+.fair-stage .party small { display: block; font-weight: 400; }
+
+.contracts { display: flex; gap: 0.6em; min-width: 0; min-height: 0; }
+.contract {
+  position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; overflow: hidden;
+  border: 2px solid #000; background: linear-gradient(175deg, #cfc4ab, #a99c82); color: #221a14;
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.5); filter: brightness(0.72);
+  transition: flex-grow 0.2s ease-out, filter 0.2s;
+}
+.contract:hover { filter: brightness(0.9); }
+.contract.open { flex-grow: 3.55; background: linear-gradient(175deg, #f7f0de, #e2d6ba); filter: none; }
+.contract::after { content: '§' / ''; position: absolute; right: -0.05em; bottom: -0.25em; color: rgba(60, 40, 20, 0.07); font: 16em/1 var(--serif); pointer-events: none; }
+.careers .contract-head {
+  display: grid; grid-template: auto auto / 1fr; justify-items: center; gap: 0.15em; min-height: 11.2em; padding: 0.8em 0.4em 0.6em;
+  border: 0; border-bottom: 3px solid #000; background: var(--class); color: var(--on-class); text-align: center;
+}
+.careers .contract-head:is(:hover, [aria-pressed='true']):enabled { border-color: #000; background: var(--class); }
+.careers .contract-head:focus-visible { outline-offset: -4px; }
+.contract .contract-head .emblem { width: 4.6em; height: 4.6em; border: 2px solid #000; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.contract-name { font-size: 1.05em; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.contract-role { font-size: var(--small); font-weight: 700; line-height: 1.15; }
+.contract.open .contract-head { grid-template: 1fr auto / auto 1fr; justify-items: start; gap: 0 1em; align-items: end; min-height: 0; padding: 0.55em 0.9em; text-align: left; }
+.contract.open .contract-head .emblem { width: 3.9em; height: 3.9em; }
+.contract.open .emblem { grid-row: 1 / 3; }
+.contract.open .contract-name { font-size: 1.9em; }
+.contract.open .contract-role { align-self: start; font-size: 1em; }
+
+.contract-brief { display: flex; flex: 1; flex-direction: column; gap: 0.8em; align-items: center; padding: 0.9em 0.5em; text-align: center; }
+.contract-brief .why { font-family: var(--serif); font-size: 1em; font-style: italic; line-height: 1.2; }
+.contract-brief .gist { font-size: var(--small); line-height: 1.35; }
+.contract-brief .pair { order: -1; display: grid; gap: 0.5em; }
+.contract.open .contract-brief, .contract:not(.open) .contract-full { display: none; }
+.contract-full { display: flex; flex: 1; flex-direction: column; gap: 0.5em; min-width: 21em; min-height: 0; padding: 0.6em 1em 0.8em; animation: read-in 0.22s ease-out; }
+@keyframes read-in { from { opacity: 0; } }
+.contract-full .plays { font-family: var(--serif); font-size: 1.22em; font-weight: 600; line-height: 1.2; }
+.contract-full .because { padding-left: 0.6em; border-left: 3px solid var(--class); font-size: var(--small); line-height: 1.35; }
+#ui .contract-full em { color: #6a4b1e; font-weight: 700; }
+.contract-full dl { grid-template-columns: 8.2em 1fr; padding: 0.35em 0; border: solid rgba(60, 40, 20, 0.35); border-width: 1px 0; }
+.contract-full dt { color: #6b5b45; }
+.contract-full dd { font-weight: 400; line-height: 1.3; }
+.contract-full dt, .contract-full dd { font-size: var(--small); }
+.contract-full .bonus b { margin-right: 0.9em; }
+.contract-full .now { display: grid; gap: 0.5em; }
+.contract-full .now-skill { display: grid; grid-template-columns: 3em 1fr; gap: 0.7em; line-height: 1.25; }
+.contract-full .now-skill p { font-size: var(--small); line-height: 1.25; }
+#ui .contract-full .tags { color: #6b5b45; line-height: 1.25; }
+#ui .contract-full .tags .cost { color: #1d5a86; font-weight: 700; }
+.contract-full .later { display: flex; gap: 0.35em; justify-content: space-between; }
+.contract-full .later span { display: grid; justify-items: center; color: #6b5b45; font-size: var(--small); line-height: 1.2; white-space: nowrap; }
+.contract-full .later :is(.icon, b) { width: 1.9em; height: 1.9em; opacity: 0.8; }
+.contract-full .later b { display: grid; place-items: center; background: #5b4630; color: var(--gold); opacity: 1; }
+.contract-foot { margin-top: auto; }
+.careers .contract-foot button { width: 100%; min-height: 2.7em; border: 2px solid #000; background: #221a14; color: var(--gold); font-size: 1.1em; }
+.careers .contract-foot button:enabled:hover { background: #b83a2c; color: #fff; }
+
+.binding { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(6, 4, 9, 0.7); }
+.binding > div { display: grid; gap: 0.9em; width: 34em; padding: 1.6em 1.8em; border: 3px solid var(--class); background: #15111b; box-shadow: 0.5em 0.5em 0 #000; }
+#ui .binding h3 { color: var(--gold); font-size: 1.7em; letter-spacing: 0.02em; text-transform: none; }
+#ui .binding .clause { font-size: 1.25em; }
+.binding .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
+.binding button { min-height: 3em; text-align: center; }
+
+/* The signing: a deed is signed and stamped, and then the lights go up on who you are now. */
+.ceremony { position: absolute; inset: 0; z-index: 4; overflow: hidden; background: rgba(6, 4, 9, 0.93); outline: none; transition: background 0.3s; }
+.ceremony.titled { background: #060409; }
+.deed {
+  position: absolute; top: 50%; left: 50%; display: grid; gap: 0.35em; justify-items: center; width: 34em; padding: 2em 2.5em 1.6em;
+  border: 2px solid #000; outline: 1px solid #8a744e; outline-offset: -0.7em;
+  background: linear-gradient(175deg, #faf4e4, #e2d6ba); color: #221a14; text-align: center;
+  transform: translate(-50%, -50%) rotate(-1.5deg); box-shadow: 0.8em 0.8em 0 rgba(0, 0, 0, 0.6); animation: deed-in 0.3s cubic-bezier(0.2, 1.4, 0.5, 1);
+}
+@keyframes deed-in { from { transform: translate(-50%, 30%) rotate(6deg); opacity: 0; } }
+#ui .deed small { color: #6b5b45; }
+#ui .deed h3 { color: #221a14; font: 700 2.1em/1.1 var(--serif); letter-spacing: 0; text-transform: none; }
+.deed p { font-family: var(--serif); font-size: 1.15em; }
+#ui .deed .deed-class { padding: 0 0.5em; background: var(--class); color: var(--on-class); font-size: 2em; }
+.deed .signature { position: relative; width: 20em; height: 4em; margin-top: 0.5em; border-bottom: 2px solid #221a14; }
+.deed .signature span {
+  position: absolute; inset: 0; color: #1b2f7a; font-family: 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', 'Bradley Hand', cursive;
+  font-size: 2.7em; line-height: 1.5; white-space: nowrap; clip-path: inset(-20% 100% -20% 0); animation: sign-name 0.95s 0.25s ease-in-out forwards;
+}
+@keyframes sign-name { to { clip-path: inset(-20% 0 -20% 0); } }
+.deed .pen { position: absolute; bottom: 0.7em; left: 0; width: 0.35em; height: 3.4em; background: linear-gradient(#ffe0a8, #d6a060 70%, #1b2f7a 70%); transform-origin: bottom; animation: write 0.95s 0.25s ease-in-out both; }
+@keyframes write {
+  0% { left: 15%; transform: rotate(32deg); } 15% { transform: translateY(-0.7em) rotate(28deg); } 30% { transform: translateY(0.3em) rotate(36deg); }
+  45% { transform: translateY(-0.5em) rotate(28deg); } 60% { transform: translateY(0.2em) rotate(35deg); } 80% { transform: translateY(-0.4em) rotate(30deg); }
+  100% { left: 85%; transform: rotate(32deg); }
+}
+.deed .stamp {
+  position: absolute; right: 0.4em; bottom: 1em; padding: 0.05em 0.35em; border: 0.14em solid #b8281c; color: #b8281c;
+  font-size: 3em; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; transform: rotate(-14deg); mix-blend-mode: multiply; visibility: hidden;
+}
+.stamped .stamp { visibility: visible; animation: slam 0.2s cubic-bezier(0.6, 0, 1, 0.6); }
+@keyframes slam { from { transform: rotate(-30deg) scale(4); opacity: 0; } }
+.stamped .deed { animation: shake 0.36s 0.18s linear; }
+@keyframes shake {
+  20% { transform: translate(calc(-50% - 0.6em), calc(-50% + 0.4em)) rotate(-2.5deg); } 40% { transform: translate(calc(-50% + 0.5em), calc(-50% - 0.3em)) rotate(-0.5deg); }
+  60% { transform: translate(calc(-50% - 0.3em), calc(-50% + 0.2em)) rotate(-2deg); } 80% { transform: translate(calc(-50% + 0.2em), -50%) rotate(-1deg); }
+}
+.stamped::before { content: ''; position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; animation: flash 0.3s 0.16s; pointer-events: none; }
+@keyframes flash { 10% { opacity: 0.4; } }
+.titled .deed { animation: deed-out 0.35s ease-in forwards; }
+@keyframes deed-out { to { transform: translate(-50%, -330%) rotate(-14deg); } }
+
+.rays {
+  position: absolute; top: 42%; left: 50%; width: 220vmax; height: 220vmax; opacity: 0; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--class) 42%, transparent) 0 8.9deg, transparent 9.1deg 17.9deg, color-mix(in srgb, var(--class) 42%, transparent) 18deg);
+  mask-image: radial-gradient(#000 5%, transparent 48%);
+}
+.titled .rays { opacity: 1; animation: turn 40s linear infinite; }
+@keyframes turn { to { transform: translate(-50%, -50%) rotate(1turn); } }
+.reveal { position: absolute; top: 0; right: 0; left: 0; display: none; justify-items: center; text-align: center; }
+.titled .reveal { display: grid; animation: arrive 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes arrive { from { transform: scale(0.6); opacity: 0; } }
+.reveal canvas { width: 15em; height: 23.8em; margin: -0.6em 0 -1.2em; }
+.reveal-name { color: var(--gold); font-size: 1.4em; font-weight: 700; }
+#ui .reveal h2 { padding: 0.05em 0.4em; background: var(--class); color: var(--on-class); font-size: 3.4em; text-shadow: none; box-shadow: 0.12em 0.12em 0 #000; }
+.reveal-role { margin-top: 0.3em; font-size: 1.1em; }
+.drop { position: absolute; right: 0; bottom: 6.6em; left: 0; display: flex; gap: 2.6em; justify-content: center; opacity: 0; }
+.titled .drop { opacity: 1; transition: opacity 0.4s 0.3s; }
+.drop-slot { position: relative; width: 4.4em; height: 4.4em; border: 2px solid var(--brass); background: rgba(12, 11, 17, 0.9); }
+.drop-slot kbd { position: absolute; top: -0.5em; left: -0.5em; z-index: 1; }
+.careers .drop-slot .icon { width: 100%; height: 100%; border: 0; }
+.drop-slot .old { opacity: 0.5; }
+.drop-slot .fallen { animation: fall 0.4s cubic-bezier(0.5, 0, 0.9, 0.6); }
+@keyframes fall { from { transform: translateY(-24em) rotate(-160deg) scale(2.4); } 80% { transform: translateY(0) scale(1.25, 0.8); } }
+.drop-slot:has(.fallen) { border-color: var(--gold); box-shadow: 0 0 1.4em var(--class); }
+.drop-slot > span:not(.icon) { position: absolute; top: 100%; left: 50%; width: 7em; padding-top: 0.25em; color: var(--gold); font-size: var(--small); font-weight: 700; line-height: 1.15; text-align: center; transform: translateX(-50%); }
+.reveal-clause, .go-on { position: absolute; right: 0; left: 0; text-align: center; opacity: 0; }
+.reveal-clause { bottom: 2.1em; font-family: var(--serif); font-size: 1.25em; font-style: italic; }
+.go-on { bottom: 0.8em; color: var(--muted); }
+.spoken .reveal-clause, .over .go-on { opacity: 1; transition: opacity 0.25s; }
+.bit { position: absolute; top: 72vh; left: 0; width: 0.55em; height: 0.9em; animation: throw 2.6s var(--wait) cubic-bezier(0.15, 0.7, 0.5, 1) both; pointer-events: none; }
+@keyframes throw {
+  from { transform: translate(var(--from), 20vh); } 35% { transform: translate(var(--x), calc(-1 * var(--up))) rotate(var(--turn)); }
+  to { transform: translate(calc(var(--x) + 2vw), 40vh) rotate(calc(var(--turn) * 2.5)); }
 }
