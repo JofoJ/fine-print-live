@@ -195,6 +195,7 @@ test('a finished world offers its seed again and no way in', async ({ server, op
   await expect(ui(page, 'world')).toContainText('The Fairgrounds');
   await expect(ui(page, 'world')).toContainText('Finished');
   await expect(ui(page, 'go-in')).toHaveCount(0);
+  await expect(ui(page, 'copy-world')).toHaveCount(0);
   await ui(page, 'same-seed').click();
   await expect(page.locator('input[name=seed]')).toHaveValue('7');
   // It was asked for once: a new world has a seed of its own.
@@ -202,6 +203,52 @@ test('a finished world offers its seed again and no way in', async ({ server, op
   await ui(page, 'new-world').click();
   await expect(page.locator('input[name=seed]')).toHaveValue('');
   assertClean(page.diag);
+});
+
+test('the code of a finished world is no use to a stranger, and shows a member the world', async ({ server, open }) => {
+  const ana = await open();
+  const [code] = await withWorlds(ana, 'ana_account', 'Ana', ['7']);
+  store(server, code, { floor: 3, finished: true });
+  const ben = await open();
+  await createAccount(ben, 'ben_account');
+  const typed = code.toLowerCase();
+  await ui(ben, 'world-code').fill(typed);
+  await ui(ben, 'join-world').click();
+  await expect(message(ben)).toHaveText('That world is finished.');
+  await expect(ui(ben, 'world-code')).toHaveValue(typed);
+  await expect(screen(ben, 'worlds')).toBeVisible();
+
+  await ben.goto(`${server.origin}/?world=${typed}`);
+  await expect(message(ben)).toHaveText('That world is finished.');
+  await expect(ui(ben, 'world-code')).toHaveValue(typed);
+  await expect(ui(ben, 'world')).toHaveCount(0);
+  // Nothing waits for the next sign-in.
+  await ui(ben, 'sign-out').click();
+  await expect(screen(ben, 'sign-in')).not.toContainText('needs an account');
+
+  await ui(ana, 'world-code').fill(typed);
+  await ui(ana, 'join-world').click();
+  await expect(ui(ana, 'world')).toBeFocused();
+  for (const page of [ana, ben]) assertClean(page.diag);
+});
+
+test('a world left somewhere else goes from the list when it is pressed', async ({ open }) => {
+  const page = await open();
+  const [first, second, third] = await withWorlds(page, 'mags', 'Mags', ['1', '2', '3']);
+  const row = (code) => page.locator(`[data-code="${code}"]`);
+  await ask(page, '/worlds/leave', { code: first });
+  await row(first).locator('[data-ui=go-in]').click();
+  await expect(message(page)).toHaveText('No world has that code.');
+  await expect(row(first)).toHaveCount(0);
+  await expect(ui(page, 'world')).toHaveCount(2);
+
+  await ask(page, '/worlds/leave', { code: second });
+  await row(second).locator('[data-ui=leave-world]').click();
+  await row(second).locator('[data-ui=leave-world-sure]').click();
+  await expect(row(second)).toHaveCount(0);
+  await expect(message(page)).toHaveText('No world has that code.');
+  await expect(row(third)).toHaveCount(1);
+  assertCleanBut(page.diag, 404);
 });
 
 test('leaving a world asks once', async ({ server, open }) => {

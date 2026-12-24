@@ -106,7 +106,7 @@ export function worldsScreen({
       el('div', { className: 'world-ids' },
         el('p', {}, 'code ', el('span', {}, code)),
         seed !== null ? el('p', {}, 'seed ', el('span', {}, seed)) : null),
-      el('div', { className: 'world-actions' }, goIn || null, sameSeed || null, copy, leave));
+      el('div', { className: 'world-actions' }, goIn || null, sameSeed || null, finished ? null : copy, leave));
     return row;
   }
 

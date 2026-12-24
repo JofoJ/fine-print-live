@@ -132,7 +132,9 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         return null;
       }
       if (!result.ok) return result;
-      const { code, floor, names, member } = result.value;
+      const { code, floor, names, finished, member } = result.value;
+      // To sign for it would put a world on the list that has no way in.
+      if (finished && !member) return { ok: false, error: 'finished', message: 'That world is finished.' };
       if (member) {
         letGo();
         await openWorlds({ focusOn: code });
@@ -239,6 +241,12 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         await openFile();
         return null;
       }
+      /** The message to show for a refusal. A world that is gone, being left somewhere else, goes from the list too. */
+      async function heard(refused) {
+        if (refused?.error !== 'no_world') return refused?.message ?? null;
+        await openWorlds({ problem: refused.message });
+        return null;
+      }
       try {
         show(worldsScreen({
           ...shown,
@@ -248,12 +256,12 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,
-          onEnter: async (code) => (await goIn(code))?.message ?? null,
+          onEnter: async (code) => heard(await goIn(code)),
           async onLeave(code) {
             const result = await api.leaveWorld(code);
             if (result.ok) await openWorlds({ message: `You have left ${code}. The Show has stopped forwarding your mail.` });
             else if (result.error === 'bad_token') showSignIn(result.message);
-            else return result.message;
+            else return heard(result);
             return null;
           },
           async onJoin(code) {
