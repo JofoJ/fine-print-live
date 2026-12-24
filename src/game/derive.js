@@ -55,6 +55,7 @@ function perkIds(sheet, gear) {
   const ids = [
     sheet.race && RACES[sheet.race].perk,
     cls?.perk,
+    ...sheet.subscriberPerks,
     sheet.level >= PROMOTION_LEVEL && cls?.promotion,
     ...gear.map((piece) => piece.perk),
   ];
@@ -69,6 +70,7 @@ export function derive(sheet) {
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
+  const added = (key) => records.reduce((total, perk) => total + (perk[key] ?? 0), 0);
   const listed = (key) => [...new Set(records.flatMap((perk) => perk[key] ?? []))];
 
   const dealt = {};
@@ -123,6 +125,16 @@ export function derive(sheet) {
     viewsMult: product('viewsMult'),
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
+    // What perkRules.js, the body and the show act on.
+    startGauge: added('startGauge'),
+    killCooldown: added('killCooldown'),
+    killHeal: added('killHeal'),
+    pickpocket: added('pickpocket'),
+    parcelItems: added('parcelItems'),
+    steady: records.some((perk) => perk.steady),
+    previewRooms: records.some((perk) => perk.previewRooms),
+    rollMult: product('rollMult'),
+    standUp: Math.max(0, ...records.map((perk) => perk.standUp ?? 0)),
     mods: {
       dealt,
       spreadMult: product('spreadMult'),

@@ -524,10 +524,6 @@ body {
   white-space: pre-wrap;
 }
 
-#screens .card-pending {
-  color: #f0b070;
-}
-
 #screens .card-clause {
   padding-left: 12px;
   border-left: 2px solid var(--brass);

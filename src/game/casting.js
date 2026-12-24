@@ -9,6 +9,7 @@
 import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
+import { rechargeOf } from './pace.js';
 import { skillById } from './skills.js';
 
 const PHASES = Object.freeze(['windup', 'active', 'recovery']);
@@ -172,7 +173,7 @@ export function updateCasting(ctx, contestants, dt) {
   for (const contestant of contestants) {
     const { body, intent } = contestant;
     if (!body.alive) continue;
-    countDown(contestant.cooldowns, dt);
+    countDown(contestant.cooldowns, dt * rechargeOf(body));
     const wasCasting = contestant.cast !== null;
     const slot = intent.skillPressed.indexOf(true);
     if (slot >= 0) tryCast(ctx, contestant, slot, dt); // Refused during a cast, even on its last step.

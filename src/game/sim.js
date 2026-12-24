@@ -29,6 +29,8 @@ import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { MAX_CARRIED } from './pack.js';
+import { installParcelPrizes } from './parcels.js';
+import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
@@ -36,6 +38,7 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
+import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
@@ -256,10 +259,13 @@ export function createSim({
   const lootSeed = deriveSeed(game.runSeed, 'loot');
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   installBeatTracker(game);
-  const audience = new AudienceSystem({ game, rooms, events });
+  const audience = new AudienceSystem({ ctx, game, rooms, events });
   // After the audience, which judges a clear by the Health it was won with: the pay may bring a level, and full bars.
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
   watchLastItem(ctx);
+  const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  installParcelPrizes(ctx);
+  const sponsors = new SponsorSystem({ ctx, audience });
 
   let floor = null;
   const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });
@@ -605,6 +611,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     audience.update(dt);
+    sponsors.update(dt);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.
@@ -701,6 +708,8 @@ export function createSim({
     combat,
     fields,
     rooms,
+    perks,
+    sponsors,
     pickups,
     placed,
     /** What has been lobbed into a room, as [{ itemId }]. */

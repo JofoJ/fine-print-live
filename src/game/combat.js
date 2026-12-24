@@ -165,6 +165,7 @@ export class CombatSystem {
     const ids = Object.keys(target.statuses);
     target.regen = null;
     target.slowed = 0;
+    if (target.rush) target.rush = 0;
     clearStatuses(target);
     for (const id of ids) this.#emitEnded(target, id);
   }

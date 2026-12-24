@@ -22,13 +22,16 @@ import { VIEWS as copiedViews } from './copied/views.js';
 import { convertEffects } from './convert.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
 import { LIVE_ITEMS } from './live/items.js';
+import { LIVE_PERKS } from './live/perks.js';
 import { LIVE_SKILLS } from './live/skills.js';
+import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
 import { TEXT } from './live/text.js';
 
 /** The perk effects Live has rules for. A perk with any other is not live. */
 export const LIVE_PERK_KINDS = deepFreeze([
   'resist', 'weak', 'immune', 'priceMult', 'xpMult', 'dodge', 'dealt', 'spreadMult', 'viewsMult', 'healMult', 'hpMult',
   'mpMult', 'goldMult', 'dotMult', 'comboMult', 'itemMult', 'aoeMult',
+  'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
 ]);
 
 /**
@@ -123,7 +126,7 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
 
 export const SKILLS = table(copiedSkills, TEXT.skills, joinSkill);
 
-export const PERKS = table(copiedPerks, TEXT.perks, (perk) => ({
+export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => ({
   ...perk,
   live: Object.keys(perk).every((key) => ['id', 'name', 'text'].includes(key) || LIVE_PERK_KINDS.includes(key)),
 }));

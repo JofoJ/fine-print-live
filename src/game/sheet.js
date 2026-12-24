@@ -47,8 +47,14 @@ function blankSheet(raceId) {
     parcels: [],
     gear: {},
     equipped: {},
-    views: 0,
-    sponsors: 0,
+    subscribers: 0, // Only ever goes up.
+    subscriberPerks: [],
+    sponsors: [], // { id, favor, deliveries }
+    offers: [], // { id, liked }: none, or those a free slot is choosing between
+    offersDrawn: 0,
+    interest: {}, // sponsor id -> how often it has seen what it likes
+    dropped: [],
+    parcelsGiven: 0, // numbers every Parcel
     achievements: [],
     counters: {},
     seen: [],

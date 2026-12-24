@@ -171,8 +171,8 @@ export class Game {
         cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,
-          resting: restingViewers(audience.subscribers),
-          subscribers: audience.subscribers,
+          resting: restingViewers(sheet.subscribers) * derived.viewsMult,
+          subscribers: sheet.subscribers,
           pending: audience.pending,
           peak: audience.peak,
         },
