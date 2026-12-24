@@ -6,7 +6,10 @@
 // lands as that ends. While a cast lasts, `body.hold` and `body.castPose` tell
 // the body how far it may move and how it looks.
 
-import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
+import { aimAgain, isShot } from './aiming.js';
+import {
+  advanceDash, castPoint, landLeap, reachesDowned, resolveAttack,
+} from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
 import { ECHO_SECONDS } from './classPerks.js';
@@ -47,9 +50,14 @@ function resolveCast(ctx, contestant, record, strike = null) {
   const { body, cast } = contestant;
   cast.resolved = true;
   if (cast.itemId) useUp(ctx, contestant, cast.itemId, cast.slot);
+  if (cast.targetId) { // Who shoots and who is shot may both have moved since the cast began.
+    cast.facing = aimAgain(ctx, { source: body, record, facing: cast.facing, targetId: cast.targetId });
+    cast.aim = castPoint(ctx, { source: body, record, origin: body, facing: cast.facing });
+    if (body.hold === 'rooted') body.facing = cast.facing;
+  }
   resolveAttack(ctx, {
     source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
-    state: cast, strike,
+    state: cast, strike, targetId: cast.targetId ?? null,
   });
   if (!cast.dash && !cast.leap && !strike) landBeside(ctx, body, cast, record);
 }
@@ -180,13 +188,14 @@ function tryCast(ctx, contestant, slot, dt) {
     return;
   }
   body.endSwing();
-  body.faceMove(intent);
+  const targetId = body.faceShot(intent, record);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
   ctx.game.nextCastId += 1;
   contestant.cast = {
     skillId, itemId: null, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
     fromX: body.x, fromZ: body.z,
+    ...(isShot(record) && { targetId }), // the foe a shot is meant for
     ...(record.strikes && { strikes: 0 }),
   };
   const { echo } = modsOf(body);
@@ -208,10 +217,11 @@ function tryItem(ctx, contestant, slot, dt) {
   }
   const record = itemById(itemId);
   body.endSwing();
-  body.faceMove(intent);
+  const targetId = body.faceShot(intent, record);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   contestant.cast = {
     skillId: null, itemId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId: null,
+    ...(isShot(record) && { targetId }),
   };
   holdBody(contestant, record);
   ctx.events.emit('itemStarted', { id, itemId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });

@@ -55,7 +55,7 @@ Say it plainly: three floors and two players today. `docs/ONLINE.md` lists what 
 
 ## Handing over the keyboard
 
-Tell them four things: move with **WASD**, attack with **J** or a click, dodge with **Space**, use with **E**. Say this one aloud: **you hit whatever you are facing; the mouse does not aim.** Anybody used to point-and-click games will stand still and click past a monster, and take it for a bug. The game teaches the rest. **Escape** pauses and lists every key.
+Tell them four things: move with **WASD**, attack with **J** or a click, dodge with **Space**, use with **E**. Say this one aloud: **you hit whatever you are facing; the mouse does not aim.** Shots find the nearest foe roughly ahead, and pale corners on the floor mark who that is. Anybody used to point-and-click games will stand still and click past a monster, and take it for a bug. The game teaches the rest. **Escape** pauses and lists every key.
 
 ## If something goes wrong
 

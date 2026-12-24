@@ -24,6 +24,8 @@ import { MonsterView } from './render/monsterView.js';
 import { LiveDropView } from './render/liveDropView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
+import { AimView } from './render/aimView.js';
+import { markedFoe } from './game/aiming.js';
 import { lookOf } from './render/floorLooks.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
@@ -162,6 +164,7 @@ const telegraphView = new TelegraphView({
   isWall: (x, z) => Boolean(floor.dungeon?.wallSet.has(tileKey(Math.floor(x), Math.floor(z)))),
   roomAt,
 });
+const aimView = new AimView({ scene: pipeline.scene, isHidden });
 const speech = createSpeech(document.body);
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
@@ -1029,6 +1032,7 @@ function frame(now) {
   enemyView.sync(seconds);
   monsterView.sync(floor.enemies.enemies, seconds);
   telegraphView.sync(floor.enemies.enemies, seconds);
+  aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds);
   speakerView.sync(game.local().body, seconds, dt);
   floorView.animate?.(seconds);
   syncSpeech();

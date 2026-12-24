@@ -1,4 +1,5 @@
 import { normalizeMove } from '../core/intent.js';
+import { aimAgain, aimShot } from './aiming.js';
 import { resolveAttack } from './attacks.js';
 import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
@@ -360,6 +361,26 @@ export class ContestantBody {
     this.turnTo = null;
   }
 
+  /**
+   * Turn as `faceMove` does, and then, for a shot, to the foe it is meant for: see aiming.js.
+   * Returns that foe's id, or null.
+   */
+  faceShot(intent, record) {
+    this.faceMove(intent);
+    if (!this.ctx) return null;
+    const { facing, targetId } = aimShot(this.ctx, {
+      source: this, record, facing: this.facing, free: !this.asksWay(intent),
+    });
+    this.facing = facing;
+    return targetId;
+  }
+
+  /** Whether the keys ask for a way to go. */
+  asksWay(intent) {
+    const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
+    return Math.hypot(move.x, move.z) > this.tuning.minMoveInput;
+  }
+
   /** The way `faceMove` would turn the body. */
   moveFacing(intent) {
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
@@ -381,9 +402,9 @@ export class ContestantBody {
     this.turnTo = { facing: settles ? asked : turnTo.facing, asked, time };
   }
 
-  #startAttack(stepIndex) {
-    this.turnTo = null;
+  #startAttack(stepIndex, intent) {
     const record = this.swings[stepIndex];
+    const targetId = this.faceShot(intent, record);
     this.attack = {
       record,
       step: stepIndex,
@@ -391,6 +412,7 @@ export class ContestantBody {
       hitDone: false,
       queued: false,
       facing: this.facing,
+      targetId, // the foe a shot is meant for
       lungeRemaining: record.lunge,
     };
     this.comboStep = stepIndex;
@@ -449,12 +471,14 @@ export class ContestantBody {
     if (!attack.hitDone && attack.time >= activeStart) {
       attack.hitDone = true;
       if (this.ctx) {
+        attack.facing = aimAgain(this.ctx, { source: this, ...attack });
         resolveAttack(this.ctx, {
           source: this,
           record: definition,
           origin: { x: this.x, z: this.z },
           facing: attack.facing,
           comboStep: attack.step,
+          targetId: attack.targetId,
         });
       }
       // The torch sweeps with every swing, repelling rats and slimes.
@@ -478,8 +502,7 @@ export class ContestantBody {
       if (attack.queued) {
         const nextStep = (attack.step + 1) % this.swings.length;
         this.attack = null;
-        this.faceMove(intent);
-        this.#startAttack(nextStep);
+        this.#startAttack(nextStep, intent);
       } else {
         this.attack = null;
         this.comboResetTimer = COMBO_KEPT;
@@ -688,11 +711,10 @@ export class ContestantBody {
       return this.getInfo();
     }
     if (!casting && intent?.attackPressed) {
-      this.faceMove(intent);
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % this.swings.length
         : 0;
-      this.#startAttack(stepIndex);
+      this.#startAttack(stepIndex, intent);
       return this.getInfo();
     }
 
