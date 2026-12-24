@@ -153,8 +153,10 @@ export class ImpactFx {
     for (const shot of projectiles) {
       const { family, color } = this.shots.get(shot.id) ?? lookOfShot(shot);
       if (shot.wall > 0) { // As wide as a wall, it sheds along the whole of it.
-        const off = this.rng.float(-0.5, 0.5) * shot.wall;
-        this.recipes.trail(family, { x: shot.x + shot.dirZ * off, z: shot.z - shot.dirX * off, y: this.rng.float(0.2, 1.4), dirX: shot.dirX, dirZ: shot.dirZ, color }, this.ticks);
+        for (let i = 0; i < 2; i += 1) {
+          const off = this.rng.float(-0.5, 0.5) * shot.wall;
+          this.recipes.crest(family, { x: shot.x + shot.dirZ * off, z: shot.z - shot.dirX * off, dirX: shot.dirX, dirZ: shot.dirZ, color });
+        }
       } else this.recipes.trail(family, { x: shot.x, z: shot.z, dirX: shot.dirX, dirZ: shot.dirZ, color }, this.ticks);
     }
     if (this.shots.size > projectiles.length) {

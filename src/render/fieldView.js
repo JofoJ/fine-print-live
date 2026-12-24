@@ -130,7 +130,7 @@ export class FieldView {
     if (duration > 0 && recordById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
-      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
+      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
       const count = blades || 6;
       for (let i = 0; i < count; i += 1) {
         const arm = new THREE.Group();
@@ -256,7 +256,7 @@ export class FieldView {
         // It has landed, and what is left of it lies there.
         if (!view.landed) discMaterial.color.set(view.color);
         view.landed = true;
-        discMaterial.opacity = (turning ? 0.24 : 0.34) * Math.min(1, (delay + duration - time) * 2);
+        discMaterial.opacity = (turning ? 0.16 : 0.26) * Math.min(1, (delay + duration - time) * 2);
         if (ball) ball.visible = false;
         continue;
       }

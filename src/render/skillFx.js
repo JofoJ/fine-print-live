@@ -375,7 +375,7 @@ export class SkillFx {
       shield.visible = seen && hasStatus(body, 'shielded');
       const debt = Math.min(1, (body.stored ?? 0) / Math.max(1, body.maxHp * 0.4));
       shield.material.color.set(color).lerp(new THREE.Color('#ffffff'), debt * 0.6);
-      shield.material.opacity = 0.6 + 0.25 * debt + 0.08 * Math.sin(time * (4 + 10 * debt));
+      shield.material.opacity = 0.42 + 0.25 * debt + 0.08 * Math.sin(time * (4 + 10 * debt));
       shield.position.set(body.x, 0.85, body.z);
       shield.scale.setScalar(1 + 0.12 * debt);
 
