@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CombatSystem } from '../../src/game/combat.js';
-import { ContestantBody, POTION } from '../../src/game/contestantBody.js';
+import { ContestantBody } from '../../src/game/contestantBody.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { BOSS_CONFIGS, EnemySystem } from '../../src/game/enemies.js';
 import { Game } from '../../src/game/game.js';
@@ -59,7 +59,6 @@ test('a body needs no model', () => {
 test('each step of a living body counts a new pose, and a dead one none', () => {
   const body = new ContestantBody({ id: 'c1', collision: new CollisionWorld(), x: 0, z: 0 });
   const combat = new CombatSystem();
-  body.potions = 1;
   let time = 0;
   const step = (intent = {}) => {
     const before = body.poseSeq;
@@ -67,7 +66,7 @@ test('each step of a living body counts a new pose, and a dead one none', () => 
     body.update(STEP, time, intent);
     return body.poseSeq - before;
   };
-  const presses = { attack: 'attackPressed', dodge: 'dodgePressed', drink: 'restorativePressed' };
+  const presses = { attack: 'attackPressed', dodge: 'dodgePressed' };
   assert.ok(step() > 0, 'idle');
   assert.ok(step({ moveX: 1, moveZ: 0 }) > 0, 'walk');
   for (const [action, field] of Object.entries(presses)) {
@@ -102,14 +101,13 @@ test('the game finds the local contestant by id, not by position in the list', (
 
 test('state lists every contestant as plain data', () => {
   const { game } = makeRoom([{ x: 0, z: 0 }, { x: 3, z: 0 }]);
-  game.contestants[1].body.potions = 2;
   const state = game.state();
   assert.equal(state.localId, 'c1');
   assert.deepEqual(state.contestants.map((entry) => entry.id), ['c1', 'c2']);
   assert.deepEqual(state.contestants[1], {
     id: 'c2', x: 3, z: 0, vx: 0, vz: 0, facing: 0.22, action: 'idle',
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
-    stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
+    stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, dead: false,
     loadout: ['stapler', 'walk_it_off', null, null], cooldowns: {}, cast: null,
     name: null, race: null, look: null, cls: null, xp: 0, unspent: 0,
     gold: 0, banked: 0, items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 }, locker: {},
@@ -286,30 +284,32 @@ test('a trap hurts every monster on it, through a guard', () => {
   assert.deepEqual(swings, [], 'a trap does not swing');
 });
 
-test('potions and gold go to the contestant that picked them up', () => {
+test('items and gold go to the contestant that picked them up', () => {
   const { game, contestants } = makeRoom([{ x: -5, z: 0 }, { x: 5, z: 0 }]);
   const pickups = new PickupSystem({ events: game.events, ctx: { game, events: game.events } });
-  pickups.spawnPotion(5, 0);
+  pickups.spawnItem(5, 0, 'panacea');
   pickups.spawnCoins(-5, 0, 2, { value: 1 });
   pickups.spawnCoins(5, 0, 3, { value: 1 });
   for (let i = 0; i < 120; i += 1) pickups.update(STEP, i / 60, contestants);
-  assert.deepEqual(contestants.map(({ body }) => body.potions), [0, 1]);
+  assert.deepEqual(contestants.map(({ sheet }) => sheet.items.panacea ?? 0), [0, 1]);
   assert.deepEqual(contestants.map(({ sheet }) => sheet.gold), [2, 3]);
 });
 
-test('a contestant with full potions does not keep one from the next', () => {
-  const { game, contestants } = makeRoom([{ x: 0.3, z: 0 }, { x: 1.5, z: 0 }]);
-  contestants[0].body.potions = POTION.maxPotions;
+test('gold with an owner waits for its owner', () => {
+  const { game, contestants } = makeRoom([{ x: 0, z: 0 }, { x: 5, z: 0 }]);
   const pickups = new PickupSystem({ events: game.events, ctx: { game, events: game.events } });
-  pickups.spawnPotion(0, 0);
+  pickups.spawnCoins(0, 0, 3, { value: 2, ownerId: 'c2' });
   for (let i = 0; i < 120; i += 1) pickups.update(STEP, i / 60, contestants);
-  assert.deepEqual(contestants.map(({ body }) => body.potions), [POTION.maxPotions, 1]);
+  assert.deepEqual(contestants.map(({ sheet }) => sheet.gold), [0, 0]);
+  Object.assign(contestants[1].body, { x: 0, z: 0 });
+  for (let i = 0; i < 120; i += 1) pickups.update(STEP, i / 60, contestants);
+  assert.deepEqual(contestants.map(({ sheet }) => sheet.gold), [0, 6]);
 });
 
 test('each contestant interacts with its own Intent, and any of them can use the stairs', () => {
   const { game, collision, contestants } = makeRoom([{ x: -5, z: 0 }, { x: 5, z: 0 }]);
   const interactables = new InteractableSystem({
-    dungeon: { doors: [], exitRoomId: 1 },
+    dungeon: { doors: [], exitRoomId: 1, rooms: [{ id: 0 }, { id: 1, kind: 'combat' }] },
     collision,
     events: game.events,
     plans: new Map([[1, {

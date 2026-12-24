@@ -65,16 +65,17 @@ test('a seed is required, and may be a number', () => {
   assert.equal(createSim({ seed: 0 }).game.floorSeed, createSim({ seed: '0' }).game.floorSeed);
 });
 
-test('a kill pays coins and counts', () => {
+test('a kill counts at once, and pays once its room is cleared', () => {
   const sim = createSim({ seed: 'kill' });
   faceLoneRat(sim);
   sim.game.act('attack');
   // Look before the coins are old enough to fly to the contestant.
   stepFor(sim, 0.2);
   assert.equal(sim.game.slain, 1);
-  assert.equal(sim.pickups.coinCount, 4);
+  const gold = sim.pickups.coins.reduce((sum, { value }) => sum + value, 0);
+  assert.ok(gold > 0);
   stepFor(sim, 1);
-  assert.equal(local(sim).sheet.gold, 4);
+  assert.equal(local(sim).sheet.gold, gold);
   assert.equal(sim.game.slain, 1);
 });
 
@@ -201,37 +202,6 @@ test('gold does not change once the floor is cleared', () => {
   assert.equal(sim.pickups.coinCount, 3);
 });
 
-test('death restarts the same floor', () => {
-  const sim = createSim({ seed: 'death' });
-  const seed = sim.game.floorSeed;
-  const rooms = JSON.stringify(sim.floor.dungeon.rooms);
-  const started = [];
-  sim.game.events.on('runStarted', (payload) => started.push(payload));
-  local(sim).sheet = { ...local(sim).sheet, gold: 7 };
-  sim.game.slain = 2;
-  sim.game.local().body.potions = 2;
-  local(sim).body.spend('mp', 20);
-  local(sim).body.spend('stamina', 20);
-  killContestant(sim);
-  assert.equal(sim.game.gameState, 'deathCard');
-  assert.equal(sim.game.deathCard.slain, 2);
-
-  sim.game.local().intent.attackPressed = true;
-  stepFor(sim, 4.1);
-  const { body } = sim.game.local();
-  assert.equal(sim.game.gameState, 'playing');
-  assert.equal(sim.game.deathCard, null);
-  assert.equal(sim.game.floorSeed, seed);
-  assert.equal(JSON.stringify(sim.floor.dungeon.rooms), rooms);
-  assert.deepEqual([body.hp, body.mp, body.stamina], [64, 32, 32]);
-  assert.equal(body.dead, false);
-  assert.equal(body.potions, 0);
-  assert.notEqual(body.action, 'attack');
-  assert.equal(local(sim).sheet.gold, 0);
-  assert.equal(sim.game.slain, 0);
-  assert.equal(started.length, 1);
-});
-
 test('presses are dropped while the floor is not being played', () => {
   const sim = createSim({ seed: 'edges' });
   killContestant(sim);
@@ -246,7 +216,7 @@ test('presses are dropped while the floor is not being played', () => {
   assert.equal(intent.skillPressed[1], false);
 });
 
-test('a key held on the death card does nothing on the restarted floor', () => {
+test('a direction held on the death card moves whoever wakes, and a press on it does nothing', () => {
   const sim = createSim({ seed: 'held' });
   const windowTarget = new EventTarget();
   const input = new InputController({ game: sim.game, windowTarget, navigatorTarget: {} });
@@ -265,9 +235,8 @@ test('a key held on the death card does nothing on the restarted floor', () => {
   press('Space');
   stepFor(sim, 4.2);
   assert.equal(sim.game.gameState, 'playing');
-  assert.equal(body.action, 'idle');
-  const { start } = sim.floor.layout;
-  assert.deepEqual({ x: body.x, z: body.z }, start);
+  assert.equal(body.action, 'walk');
+  assert.ok(body.x > sim.floor.layout.start.x);
 });
 
 test('a dead contestant collects nothing', () => {
@@ -289,10 +258,10 @@ test('a restart repeats the drops as well as the floor', () => {
     }
     sim.game.events.emit('chestOpened', { chestId: -1, x: 0, z: 0 });
     const place = ({ x, z, vx, vz }) => ({ x, z, vx, vz });
-    return { coins: sim.pickups.coins.map(place), potions: sim.pickups.potions.map(place) };
+    return { coins: sim.pickups.coins.map(place), items: sim.pickups.items.map(({ itemId }) => itemId) };
   };
   const first = drops();
-  assert.ok(first.coins.length > 0 && first.potions.length > 0);
+  assert.ok(first.coins.length > 0 && first.items.length > 0);
   sim.restartFloor();
   assert.equal(sim.pickups.coinCount, 0);
   assert.deepEqual(drops(), first);
@@ -318,6 +287,7 @@ test('opening a chest frees the ground it stood on', () => {
   enemies.clearEnemies();
   traps.enabled = false;
   const chest = interactables.chests[0];
+  chest.sealed = false;
   const cell = navGrid.worldToCell(chest.x, chest.z);
   assert.equal(navGrid.isBlocked(cell.ix, cell.iz), true);
   sim.game.local().body.setPosition(chest.x + 0.9, chest.z);
@@ -332,6 +302,9 @@ test('the key guardian drops the key', () => {
   const guardian = [...sim.floor.enemies.enemies.values()].find((enemy) => enemy.keyGuardian);
   enterRoom(sim, guardian.roomId);
   sim.combat.hurt(guardian, { amount: 99, type: 'sharp', x: guardian.x, z: guardian.z, bypassGuard: true });
+  assert.equal(sim.pickups.key, null, 'held until the room is cleared');
+  killRoom(sim, guardian.roomId);
+  sim.game.step();
   assert.ok(sim.pickups.key);
 });
 
@@ -383,7 +356,7 @@ test('clearing a room pays a quarter of the MP bar, once', () => {
   assert.equal(snapshotSim(sim).rooms.rooms[roomId].state, 'live');
 
   body.mp = 0;
-  killRoom(sim, roomId);
+  killRoom(sim, roomId); // With no event, so for no pay.
   sim.game.step();
   assert.deepEqual(cleared, [{ roomId }]);
   assert.equal(body.mp, 8);

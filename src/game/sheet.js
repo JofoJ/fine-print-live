@@ -135,9 +135,11 @@ export function setLoadout(sheet, slots) {
   return { ...sheet, loadout };
 }
 
-export function addGear(sheet, gearId) {
+export function addGear(sheet, gearId, count = 1) {
   if (!hasId(GEAR, gearId)) return sheet;
-  return { ...sheet, gear: { ...sheet.gear, [gearId]: (sheet.gear[gearId] ?? 0) + 1 } };
+  const gear = { ...sheet.gear, [gearId]: (sheet.gear[gearId] ?? 0) + count };
+  if (gear[gearId] <= 0) delete gear[gearId];
+  return { ...sheet, gear };
 }
 
 /** The kind of gear a slot takes: both trinket slots take a trinket. */

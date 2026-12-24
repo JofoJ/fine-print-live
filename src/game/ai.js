@@ -1,10 +1,12 @@
 // Attract-mode AI. It reads simulation state and writes only Intent fields, so
-// every movement, attack, dodge, potion, and interaction runs through the same
+// every movement, attack, dodge, item, and interaction runs through the same
 // contestant body, physics, collision, and combat rules as a human player.
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { itemById } from './items.js';
+import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
 import { covers, telegraphOf } from './telegraph.js';
 
@@ -15,7 +17,7 @@ export const AI_CONFIG = Object.freeze({
   attackInterval: 0.15,
   meleeRange: 1.22,
   threatRadius: 4.8,
-  potionSafeDistance: 2.3,
+  healSafeDistance: 2.3,
   lootRadius: 5.2,
   stuckLimit: 0.6,
   blacklistSeconds: 4,
@@ -36,8 +38,8 @@ const PROGRESS_EVENTS = [
   'kill',
   'guardBroken',
   'coinCollected',
-  'potionCollected',
-  'potionHealed',
+  'itemPicked',
+  'itemUsed',
   'keyCollected',
   'chestOpened',
   'doorOpened',
@@ -48,6 +50,19 @@ const PROGRESS_EVENTS = [
   'enemySwing',
   'torchRecoil',
 ];
+
+/** Whether an item gives its user Health, and this contestant can use it. */
+function heals({ derived }, itemId) {
+  const item = itemById(itemId);
+  return item?.use === 'restorative' && item.effects.some(({ kind, hp }) => kind === 'restore' && hp > 0)
+    && !(item.needs && derived.stats[item.needs.stat] < item.needs.min);
+}
+
+/** Whether the belt has something on it that would. */
+function canHeal(contestant) {
+  const { belt, items } = contestant.sheet;
+  return countOf(items, belt.restorative) > 0 && heals(contestant, belt.restorative);
+}
 
 function distance(ax, az, bx, bz) {
   return Math.hypot(bx - ax, bz - az);
@@ -126,10 +141,10 @@ export class AIController {
     this.attackPresses = 0;
     this.attackStarts = 0;
     this.comboQueues = 0;
-    this.potionPresses = 0;
+    this.itemPresses = 0;
     this.dodgePresses = 0;
     this.trapAvoids = 0;
-    this.potionsRetreats = 0;
+    this.healRetreats = 0;
     this.guardBrokenSeen = 0;
     this.lastDodgeReason = null;
     this.lastDodgeAt = -99;
@@ -173,10 +188,10 @@ export class AIController {
       this.attackPresses = 0;
       this.attackStarts = 0;
       this.comboQueues = 0;
-      this.potionPresses = 0;
+      this.itemPresses = 0;
       this.dodgePresses = 0;
       this.trapAvoids = 0;
-      this.potionsRetreats = 0;
+      this.healRetreats = 0;
       this.guardBrokenSeen = 0;
       this.goalSwitches = 0;
       this.maxProgressAge = 0;
@@ -242,7 +257,7 @@ export class AIController {
       this.oscillationEvents = 0;
       this.repaths = 0;
       this.attackPresses = 0;
-      this.potionPresses = 0;
+      this.itemPresses = 0;
       this.dodgePresses = 0;
       this.goalSwitches = 0;
       this.maxProgressAge = 0;
@@ -376,7 +391,7 @@ export class AIController {
     const pz = body.z;
     const dist = (x, z) => distance(px, pz, x, z);
     const inter = floor.interactables;
-    const pickups = this.pickups?.getInfo?.() ?? { key: null, potions: [], coins: [] };
+    const pickups = this.pickups?.getInfo?.() ?? { key: null, items: [], coins: [] };
     const dungeon = floor.dungeon;
     const currentRoom = dungeon ? roomAtWorld(dungeon, px, pz) : null;
     const fixture = Boolean(floor.fixture);
@@ -398,11 +413,10 @@ export class AIController {
       ? [...threats].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0]
       : null;
 
-    // Low health: retreat from the nearest threat, then drink when safe.
-    const potions = body.potions;
-    if (!body.drink && body.hp <= body.maxHp * 0.75 && potions > 0
+    // Low health: retreat from the nearest threat, then use an item when safe.
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * 0.75 && canHeal(game.local())
       && time >= this.healCooldownUntil) {
-      const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.potionSafeDistance;
+      const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
         goal: 'heal',
         reason: retreat ? 'retreat' : 'low-hp',
@@ -471,7 +485,7 @@ export class AIController {
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
 
     // Showcase: open one chest before hunting the key so the bot
-    // has a potion for the guardian fight and the first minute stays compact.
+    // has an item for the guardian fight and the first minute stays compact.
     if (game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
@@ -548,17 +562,17 @@ export class AIController {
     }
 
     // ---- Nearby pickups -----------------------------------------------------
-    if (body.potions < 3 && pickups.potions?.length) {
-      const currentPotionId = this.target?.kind === 'potion' ? this.target.id : null;
-      const potionPool = pickups.potions.filter((entry) => !this.#isBlacklisted(`potion:${entry.id}`, time));
-      const potion = potionPool.find((entry) => entry.id === currentPotionId)
-        ?? [...potionPool].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-      if (potion && dist(potion.x, potion.z) < AI_CONFIG.lootRadius) {
+    if (pickups.items?.length) {
+      const currentItemId = this.target?.kind === 'item' ? this.target.id : null;
+      const itemPool = pickups.items.filter((entry) => !this.#isBlacklisted(`item:${entry.id}`, time));
+      const item = itemPool.find((entry) => entry.id === currentItemId)
+        ?? [...itemPool].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
+      if (item && dist(item.x, item.z) < AI_CONFIG.lootRadius) {
         return {
           goal: 'loot',
-          reason: 'potion',
-          key: `potion:${potion.id}`,
-          target: { kind: 'potion', id: potion.id, x: potion.x, z: potion.z, stop: 0.22, pickup: true },
+          reason: 'item',
+          key: `item:${item.id}`,
+          target: { kind: 'item', id: item.id, x: item.x, z: item.z, stop: 0.22, pickup: true },
         };
       }
     }
@@ -716,7 +730,7 @@ export class AIController {
   #canDodge(body) {
     if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
     if (body.stamina < dodgeCost(body.stats, body.dodgeDiscount)) return false;
-    if (body.dead || body.action === 'dodge' || body.action === 'drink' || body.action === 'flinch') return false;
+    if (body.dead || body.action === 'dodge' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {
       const def = body.attack.record;
@@ -998,7 +1012,7 @@ export class AIController {
     const stop = target.stop ?? 0.35;
     if (distanceToTarget <= stop) return { moveX: 0, moveZ: 0, inRange: true };
 
-    const directKinds = new Set(['enemy', 'key', 'potion', 'coin', 'stairs', 'room', 'keyRoom']);
+    const directKinds = new Set(['enemy', 'key', 'item', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
       && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false });
     if (direct) {
@@ -1035,6 +1049,14 @@ export class AIController {
     return { moveX: dir.x, moveZ: dir.z, inRange: false };
   }
 
+  /** With nothing on the belt to heal with, put on what the pack has. No belt changes in a fight. */
+  #fillBelt(floor, contestant) {
+    const { body, sheet, cast, intent } = contestant;
+    if (body.dead || cast || canHeal(contestant) || floor.interactables?.doors?.some(({ barred }) => barred)) return;
+    const itemId = Object.keys(sheet.items).find((id) => heals(contestant, id));
+    if (itemId) intent.command = { type: 'setBelt', restorative: itemId, gadget: sheet.belt.gadget };
+  }
+
   update(dt, time) {
     if (!this.enabled()) return;
     const game = this.game;
@@ -1053,6 +1075,8 @@ export class AIController {
 
     intent.moveX = 0;
     intent.moveZ = 0;
+
+    this.#fillBelt(floor, contestant);
 
     if (body.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -1093,9 +1117,9 @@ export class AIController {
     let target = decision.target;
 
     if (decision.goal !== 'heal') this.retreatTime = 0;
-    if (body.drink) {
-      this.lastBranch = 'drink';
-      this.#recordGoal('heal', 'drinking', 'heal', time);
+    if (contestant.cast?.itemId) {
+      this.lastBranch = 'item';
+      this.#recordGoal('heal', 'using', 'heal', time);
       game.goal = this.goal;
       this.target = null;
       return;
@@ -1105,9 +1129,9 @@ export class AIController {
       this.lastBranch = 'heal';
       const nearest = this.#nearestEnemy(body, enemies);
       const nearestDist = nearest ? distance(body.x, body.z, nearest.x, nearest.z) : Infinity;
-      if (nearestDist < AI_CONFIG.potionSafeDistance) {
+      if (nearestDist < AI_CONFIG.healSafeDistance) {
         if (this.lastHealReason !== 'retreat') {
-          this.potionsRetreats += 1;
+          this.healRetreats += 1;
           this.lastHealReason = 'retreat';
         }
         const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
@@ -1132,11 +1156,11 @@ export class AIController {
         return;
       }
       this.retreatTime = 0;
-      if (this.attackCooldown <= 0 && body.potions > 0
+      if (this.attackCooldown <= 0 && canHeal(contestant)
         && (body.action === 'idle' || body.action === 'walk')) {
         intent.restorativePressed = true;
-        this.potionPresses += 1;
-        this.lastHealReason = 'drink';
+        this.itemPresses += 1;
+        this.lastHealReason = 'item';
         this.attackCooldown = 0.12;
       }
       this.lastPos.x = body.x;
@@ -1170,12 +1194,12 @@ export class AIController {
 
     // Reactive dodge: late enough that telegraphs cannot re-aim, early enough
     // for the roll i-frames to cover the swing. The demo
-    // deliberately eats one telegraphed hit while healthy and holding a potion
-    // so the showcase includes damage, retreat, and potion use before turning
+    // deliberately eats one telegraphed hit while healthy and holding something to heal with
+    // so the showcase includes damage, retreat, and item use before turning
     // fully evasive.
     const showcaseTakeHit = game.beats?.damage === undefined
       && body.hp > body.maxHp * 0.5
-      && body.potions > 0;
+      && canHeal(contestant);
     if (enemies.length > 0) {
       const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies);
       if (dodgeThreat && showcaseTakeHit) {
@@ -1424,7 +1448,7 @@ export class AIController {
     const moved = distance(this.lastPos.x, this.lastPos.z, body.x, body.z);
     this.lastPos.x = body.x;
     this.lastPos.z = body.z;
-    const canStuck = desired > 0.1 && body.action !== 'attack' && body.action !== 'dodge' && body.action !== 'drink';
+    const canStuck = desired > 0.1 && body.action !== 'attack' && body.action !== 'dodge';
     if (canStuck) {
       const anchorDist = distance(this.stuckAnchor.x, this.stuckAnchor.z, body.x, body.z);
       if (anchorDist > 0.2) {
@@ -1582,10 +1606,10 @@ export class AIController {
       attackPresses: this.attackPresses,
       attackStarts: this.attackStarts,
       comboQueues: this.comboQueues,
-      potionPresses: this.potionPresses,
+      itemPresses: this.itemPresses,
       dodgePresses: this.dodgePresses,
       trapAvoids: this.trapAvoids,
-      potionsRetreats: this.potionsRetreats,
+      healRetreats: this.healRetreats,
       guardBrokenSeen: this.guardBrokenSeen,
       lastDodgeReason: this.lastDodgeReason,
       lastDodgeAt: this.lastDodgeAt,

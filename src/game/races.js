@@ -15,7 +15,7 @@ const TONES = {
 };
 
 /** The perks that nothing in the game can show yet. */
-const PENDING = ['read_the_terms', 'five_finger', 'swamp_gut'];
+const PENDING = ['swamp_gut'];
 
 function perkOf(id) {
   const {

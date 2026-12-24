@@ -32,11 +32,7 @@ export const HURT = Object.freeze({
   knockback: 2.6,
 });
 
-export const POTION = Object.freeze({
-  duration: 0.45,
-  heal: 30,
-  maxPotions: 3,
-});
+const STOOD_UP_SAFE = 1; // seconds nothing hurts one who has just got up
 
 /** Each bar and its maximum. */
 const BARS = Object.freeze([['hp', 'maxHp'], ['mp', 'maxMp'], ['stamina', 'maxStamina']]);
@@ -107,9 +103,6 @@ export class ContestantBody {
     this.flinchDuration = HURT.flinch;
     this.torchTier = 0;
     this.onTorchSweep = null;
-    this.potions = 0;
-    this.maxPotions = POTION.maxPotions;
-    this.drink = null;
     // Set by the casting system: null, 'rooted' or 'free', and how the cast looks.
     this.hold = null;
     this.castPose = null;
@@ -137,7 +130,6 @@ export class ContestantBody {
     this.lastSpeed = 0;
     this.attack = null;
     this.dodge = null;
-    this.drink = null;
     this.flinchTime = 0;
     this.hurtInvuln = 0;
     this.dodgeCooldown = 0;
@@ -145,6 +137,14 @@ export class ContestantBody {
     this.action = this.dead ? 'dead' : 'idle';
     this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
     return this.getInfo();
+  }
+
+  /** Get up where it lies, with this much Health, and safe for a moment. */
+  standUp(hp) {
+    this.dead = false;
+    this.hp = hp;
+    this.setPosition(this.x, this.z);
+    this.hurtInvuln = STOOD_UP_SAFE;
   }
 
   /** Put the body on a free spot, whatever it is doing; it goes on doing it. */
@@ -159,7 +159,7 @@ export class ContestantBody {
 
   /** Whether something else has the body, so that no cast can start or go on. */
   get busy() {
-    return this.dead || Boolean(this.attack || this.dodge || this.drink)
+    return this.dead || Boolean(this.attack || this.dodge)
       || this.flinchTime > 0 || hasStatus(this, 'stunned');
   }
 
@@ -251,16 +251,17 @@ export class ContestantBody {
 
   /**
    * The body's half of `CombatSystem.hurt`, the only caller: lose the Health and
-   * react to it. A `dot` hit is a status tick, which interrupts nothing.
+   * react to it. A `dot` hit is a status tick, which interrupts nothing. `standAt` is
+   * the share of its Health it stands up at if this would down it.
    */
-  takeDamage(damage, { dirX, dirZ, knockback, dot }) {
+  takeDamage(damage, { dirX, dirZ, knockback, dot, standAt = 0 }) {
     this.hp = Math.max(0, this.hp - damage);
+    if (this.hp <= 0 && standAt > 0) this.hp = Math.max(1, Math.round(standAt * this.maxHp));
     this.dead = this.hp <= 0;
     if (!this.dead && dot) return;
 
     this.attack = null;
     this.dodge = null;
-    this.drink = null;
     this.comboResetTimer = 0;
     this.lastSpeed = 0;
     if (this.dead) {
@@ -304,35 +305,6 @@ export class ContestantBody {
     this.onTorchSweep?.(payload);
     this.events?.emit('torchSweep', payload);
     return payload;
-  }
-
-  #startDrink() {
-    this.potions = Math.max(0, this.potions - 1);
-    this.drink = { time: 0, duration: POTION.duration };
-    this.attack = null;
-    this.dodge = null;
-    this.comboResetTimer = 0;
-    this.vx = 0;
-    this.vz = 0;
-    this.lastSpeed = 0;
-    this.action = 'drink';
-    this.events?.emit('potionDrunk', { id: this.id, hp: this.hp, potions: this.potions, x: this.x, z: this.z });
-    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
-  }
-
-  #updateDrink(step) {
-    this.drink.time += step;
-    this.vx = 0;
-    this.vz = 0;
-    this.lastSpeed = 0;
-    this.action = 'drink';
-    this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
-    if (this.drink.time >= this.drink.duration) {
-      this.hp = Math.min(this.maxHp, this.hp + POTION.heal);
-      this.drink = null;
-      this.action = 'idle';
-      this.events?.emit('potionHealed', { id: this.id, hp: this.hp, x: this.x, z: this.z });
-    }
   }
 
   /** Turn to the held move direction: a swing or a cast goes the way the contestant faces. */
@@ -583,7 +555,6 @@ export class ContestantBody {
   #updateStunned(step) {
     this.attack = null;
     this.dodge = null;
-    this.drink = null;
     this.comboResetTimer = 0;
     if (this.flinchTime > 0) {
       this.#updateFlinch(step);
@@ -621,11 +592,6 @@ export class ContestantBody {
       return this.getInfo();
     }
 
-    if (this.drink) {
-      this.#updateDrink(step);
-      return this.getInfo();
-    }
-
     if (this.flinchTime > 0) {
       this.#updateFlinch(step);
       return this.getInfo();
@@ -651,10 +617,6 @@ export class ContestantBody {
     const casting = this.hold !== null;
 
     // Combat actions take priority over movement. A cast leaves only the roll.
-    if (!casting && intent?.restorativePressed && this.potions > 0 && this.hp < this.maxHp) {
-      this.#startDrink();
-      return this.getInfo();
-    }
     if (intent?.dodgePressed && this.#payForDodge()) {
       this.#startDodge(move, moving);
       return this.getInfo();
@@ -814,10 +776,6 @@ export class ContestantBody {
       } : null,
       torchTier: this.torchTier,
       torchRecoilRadius: Number(this.getTorchRecoilRadius().toFixed(4)),
-      potions: this.potions,
-      maxPotions: this.maxPotions,
-      drinking: Boolean(this.drink),
-      drinkProgress: this.drink ? Number(Math.min(1, this.drink.time / this.drink.duration).toFixed(4)) : 0,
       dodge: this.dodge ? {
         time: Number(this.dodge.time.toFixed(4)),
         duration: this.dodge.duration,

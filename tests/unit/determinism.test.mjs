@@ -25,7 +25,7 @@ function drive(sim, tick) {
  */
 function run(seed, { ai = false, contestant = null, inRoom = false } = {}) {
   const sim = createSim({ seed, ai, contestant });
-  const seen = { roomLive: 0, roomCleared: 0, contestantDied: 0, runStarted: 0 };
+  const seen = { roomLive: 0, roomCleared: 0, contestantDied: 0, contestantsWoke: 0 };
   for (const name of Object.keys(seen)) sim.game.events.on(name, () => { seen[name] += 1; });
   if (inRoom) enterRoom(sim, sim.rooms.rooms.find(({ state }) => state === 'unseen').id);
   const hashes = [];
@@ -131,7 +131,7 @@ function livingMonsters(sim) {
 function runHunt({
   loadout = ['hot_coffee', 'cheap_shot', 'extension_cord', 'cleave_allegedly'], ticks = HUNT_TICKS, reach = null,
 } = {}) {
-  const sim = createSim({ seed: 'hunt-9' });
+  const sim = createSim({ seed: 'hunt-12' });
   const { game } = sim;
   const { body } = game.local();
   withLoadout(sim, loadout);
@@ -258,8 +258,8 @@ function notPlain(value, path = 'snapshot') {
 }
 
 test('the same seed and inputs give the same state', () => {
-  // Between them, a room is cleared, and the contestant dies and restarts.
-  const total = { roomCleared: 0, contestantDied: 0, runStarted: 0 };
+  // Between them, a room is cleared, and the contestant dies and wakes.
+  const total = { roomCleared: 0, contestantDied: 0, contestantsWoke: 0 };
   for (const [seed, how] of [['det-11', { inRoom: true }], ['det-29', { inRoom: true }], ['det-4', { ai: true }]]) {
     const first = run(seed, how);
     assert.deepEqual(run(seed, how), first, seed);

@@ -8,7 +8,7 @@ import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
-import { DODGE, HURT, POTION } from './game/contestantBody.js';
+import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
@@ -27,6 +27,7 @@ import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
+import { PlacedView } from './render/placedView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -147,6 +148,7 @@ let floorView = null; // what only the drawing of that floor needs
 let interactableView = null;
 let trapView = null;
 let curtainView = null;
+let placedView = null;
 let stationView = null;
 let speakerView = null;
 
@@ -254,6 +256,7 @@ function clearFloorView() {
   pipeline.scene.remove(floorView.worldGroup);
   floorView.dispose();
   curtainView.dispose();
+  placedView.dispose();
   stationView.dispose();
   speakerView.dispose();
   interactableView.dispose();
@@ -329,6 +332,7 @@ function showFloor() {
   });
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
+  placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
   showSeenRooms();
@@ -369,6 +373,16 @@ function updateActiveLighting() {
 
 // ---- Following the sim ------------------------------------------------------
 game.events.on('floorChanged', showFloor);
+/** After the local contestant is put somewhere at once, the camera is there too. */
+function followMove(id = game.localId) {
+  if (id !== game.localId) return;
+  const { body } = game.local();
+  poseHeroRig(0, 0);
+  cameraFollow.snapTo(body.x, body.z);
+  floorView?.cutaway?.update(body.x, body.z, 0, { snap: true });
+}
+game.events.on('contestantsWoke', () => followMove());
+for (const type of ['broughtIn', 'escaped']) game.events.on(type, ({ id }) => followMove(id));
 game.events.on('contestantDied', () => {
   if (game.gameState === 'deathCard') heroDemo.override = false;
 });
@@ -555,7 +569,6 @@ game.setTelemetryProvider(() => ({
     combo: game.local().body.swings,
     dodge: DODGE,
     hurt: HURT,
-    potion: POTION,
     torchRecoil: {
       baseRadius: 1.55,
       perTier: 0.35,
@@ -792,7 +805,10 @@ game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   return { gold: me.sheet.gold };
 });
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
-game.registerAction('testSpawnPotion', ({ x, z } = {}) => pickups.spawnPotion(Number(x), Number(z)));
+game.registerAction('testSpawnItem', ({ x, z, itemId = 'stale_bagel' } = {}) => pickups.spawnItem(Number(x), Number(z), itemId));
+game.registerAction('testCommand', (command) => {
+  game.local().intent.command = structuredClone(command);
+});
 game.registerAction('testClearPickups', () => {
   pickups.clear();
   return pickups.getInfo();
@@ -907,6 +923,7 @@ function frame(now) {
   syncSpeech();
   trapView?.sync(seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
+  placedView.sync(game.rooms, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 
   if (heroDemo.override) {

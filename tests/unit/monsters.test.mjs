@@ -156,7 +156,7 @@ test('what is sent in or split off pays no gold', () => {
   enemy.unpaid = true;
   sim.combat.hurt(enemy, { amount: 9999, type: 'blunt', x: 0, z: 1 });
   assert.equal(sim.pickups.coins.length, 0);
-  assert.equal(sim.pickups.potions.length, 0);
+  assert.equal(sim.pickups.items.length, 0);
 });
 
 test('a monster pays gold in the range the main game gives', () => {

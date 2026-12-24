@@ -26,7 +26,7 @@ test('the stat line has the changes, largest first', () => {
 test('a perk that nothing shows yet says so', () => {
   assert.equal(PENDING_LINE, 'Benefit pending. The Show will advise when it takes effect.');
   assert.deepEqual(RACE_IDS.map((id) => raceCard(id).pending),
-    [PENDING_LINE, PENDING_LINE, null, null, PENDING_LINE]);
+    [null, null, null, null, PENDING_LINE]);
 });
 
 test('a card names the skill the race starts with in slot 2', () => {

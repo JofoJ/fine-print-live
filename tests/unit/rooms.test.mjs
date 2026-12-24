@@ -69,6 +69,10 @@ test('a floor loads with its safe rooms safe, the rest unseen, and only the star
       seen: id === dungeon.startRoomId,
       noEscape: id === dungeon.exitRoomId,
       entryDoorId: null,
+      barred: false,
+      gathering: null,
+      pay: { xp: 0, gold: [], items: [], key: null },
+      revived: [],
     });
   }
   for (const door of interactables.doors) {
@@ -136,6 +140,7 @@ test('a press does one thing, to whatever is nearest', () => {
 
   const crateSim = quietSim();
   const [crate] = crateSim.floor.interactables.chests;
+  crate.sealed = false;
   const beside = crateSim.floor.interactables.doors.find((entry) => entry.collider);
   local(crateSim).body.setPosition(crate.x + 0.9, crate.z);
   const at = local(crateSim).body;
@@ -705,10 +710,12 @@ test('nobody is caught in a door as it shuts, whichever side it is on', () => {
     const across = { x: inward.z, z: inward.x };
     const { body } = local(sim);
     openDoorOf(sim, roomId, door);
-    // One has its centre inside the doorway, one leans on it, both on the corridor's side.
+    // One lies with its centre inside the doorway, one leans on it, both on the corridor's side.
+    // They are dead, as the door waits for the living: see gathering.test.mjs.
     const waiting = [[0.05, 0.6], [0.3, -0.6]].map(([back, aside], i) => joinAt(
       sim, `c${i + 2}`, door.x - inward.x * back + across.x * aside, door.z - inward.z * back + across.z * aside,
     ).body);
+    for (const other of waiting) other.dead = true;
     assert.equal(stateOf(sim, roomId), 'hold');
 
     Object.assign(local(sim).intent, { moveX: inward.x, moveZ: inward.z });
@@ -793,6 +800,7 @@ test('a room is live until its last monster is dead, the halves of a slime inclu
   const slime = monstersIn(sim, roomId).find(({ kind }) => kind === 'slime');
   body.mp = 0;
   killMonsters(sim, roomId);
+  sim.rooms.byId(roomId).pay.xp = 0; // A level would fill the bar.
   assert.equal(slime.alive, false);
   for (const wait of [1, 2]) {
     sim.game.step();
@@ -806,6 +814,7 @@ test('a room is live until its last monster is dead, the halves of a slime inclu
   assert.equal(stateOf(sim, roomId), 'live');
   assert.equal(body.mp, 0);
   kill(halves[1]);
+  sim.rooms.byId(roomId).pay.xp = 0;
   sim.game.step();
   assert.equal(stateOf(sim, roomId), 'cleared');
   assert.equal(sim.rooms.isLive(body), false);

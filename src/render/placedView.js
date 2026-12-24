@@ -1,0 +1,103 @@
+// Draws what lies in a room, lobbed through the Curtain: faint while the room is on
+// hold, solid once it is live. What reaches past its own spot has a ring for its reach.
+
+import * as THREE from 'three';
+import { PLACED } from '../game/placed.js';
+import { requireIsHidden } from './hidden.js';
+
+const COLORS = {
+  explosive_rune: 0xff8a2a, stasis_plate: 0xb48cff, bottled_puddle: 0x5cb8ff, decoy_hologram: 0x7dffd9,
+  warding_chalk: 0xf4f0e0, summoning_circle: 0xff6fae, fruit_basket: 0x8fd44a, war_banner: 0xffcf5a,
+};
+const RINGS = { explosive_rune: PLACED.explosive_rune.radius, decoy_hologram: PLACED.decoy_hologram.radius, war_banner: PLACED.war_banner.radius };
+const FAINT = 0.35;
+
+/** The solid parts of an item, as [geometry name, scale, height] each. */
+const PARTS = {
+  explosive_rune: [['ring', [0.4, 1, 0.4], 0.04], ['slab', [0.34, 0.03, 0.08], 0.05], ['slab', [0.08, 0.03, 0.34], 0.05]],
+  stasis_plate: [['disc', [0.42, 0.06, 0.42], 0.04], ['ring', [0.36, 1, 0.36], 0.09]],
+  bottled_puddle: [['disc', [0.55, 0.02, 0.42], 0.03], ['disc', [0.3, 0.02, 0.5], 0.035]],
+  decoy_hologram: [['disc', [0.24, 0.05, 0.24], 0.03], ['disc', [0.2, 0.75, 0.2], 0.55], ['ball', [0.19, 0.19, 0.19], 1.15]],
+  warding_chalk: [],
+  summoning_circle: [['ring', [0.55, 1, 0.55], 0.04], ['ring', [0.3, 1, 0.3], 0.04]],
+  fruit_basket: [['disc', [0.28, 0.2, 0.28], 0.12], ['ball', [0.12, 0.12, 0.12], 0.28], ['ball', [0.1, 0.1, 0.1], 0.33]],
+  war_banner: [['disc', [0.035, 1.7, 0.035], 0.85], ['slab', [0.62, 0.72, 0.03], 1.28]],
+};
+
+export class PlacedView {
+  constructor({ placed, scene, isHidden }) {
+    this.placed = placed;
+    this.isHidden = requireIsHidden(isHidden, 'PlacedView');
+    this.group = new THREE.Group();
+    this.group.name = 'Placed';
+    scene.add(this.group);
+    this.geometry = {
+      ring: new THREE.RingGeometry(0.86, 1, 36).rotateX(-Math.PI / 2),
+      disc: new THREE.CylinderGeometry(1, 1, 1, 18),
+      slab: new THREE.BoxGeometry(1, 1, 1),
+      ball: new THREE.SphereGeometry(1, 10, 8),
+    };
+    this.drawn = new Map(); // item id -> { root, material, reach }
+  }
+
+  #draw({ itemId, x, z, along }) {
+    const material = new THREE.MeshBasicMaterial({ color: COLORS[itemId], transparent: true, depthWrite: false });
+    const root = new THREE.Group();
+    root.name = `Placed:${itemId}`;
+    root.position.set(x, 0, z);
+    const parts = itemId === 'warding_chalk'
+      ? [['slab', along === 'x' ? [PLACED.warding_chalk.length, 0.03, 0.12] : [0.12, 0.03, PLACED.warding_chalk.length], 0.03],
+        ['slab', along === 'x' ? [PLACED.warding_chalk.length, 0.7, 0.02] : [0.02, 0.7, PLACED.warding_chalk.length], 0.38]]
+      : PARTS[itemId];
+    for (const [shape, scale, height] of parts) {
+      const mesh = new THREE.Mesh(this.geometry[shape], material);
+      mesh.scale.set(...scale);
+      mesh.position.y = height;
+      root.add(mesh);
+    }
+    let reach = null;
+    if (RINGS[itemId]) {
+      reach = new THREE.Mesh(this.geometry.ring, new THREE.MeshBasicMaterial({
+        color: COLORS[itemId], transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      }));
+      reach.scale.set(RINGS[itemId], 1, RINGS[itemId]);
+      reach.position.y = 0.05;
+      root.add(reach);
+    }
+    this.group.add(root);
+    return { root, material, reach };
+  }
+
+  #drop(id) {
+    const { root, material, reach } = this.drawn.get(id);
+    root.removeFromParent();
+    material.dispose();
+    reach?.material.dispose();
+    this.drawn.delete(id);
+  }
+
+  sync(rooms, time) {
+    const live = new Set(rooms.filter(({ state }) => state === 'live').map(({ id }) => id));
+    const here = new Set(this.placed.items.map(({ id }) => id));
+    for (const id of [...this.drawn.keys()]) if (!here.has(id)) this.#drop(id);
+    for (const item of this.placed.items) {
+      if (!this.drawn.has(item.id)) this.drawn.set(item.id, this.#draw(item));
+      const { root, material, reach } = this.drawn.get(item.id);
+      root.visible = !this.isHidden(item);
+      const atWork = live.has(item.roomId);
+      // About to run out, it blinks.
+      const blink = atWork && item.timeLeft !== null && item.timeLeft < 3 ? 0.65 + 0.35 * Math.sin(time * 14) : 1;
+      material.opacity = (atWork ? 0.95 : FAINT) * blink;
+      if (!reach) continue;
+      // A rune that has been set off says so over all it will burn.
+      const lit = item.fuse !== null;
+      reach.material.opacity = lit ? 0.6 + 0.4 * Math.sin(time * 40) : (atWork ? 0.3 : 0.18);
+    }
+  }
+
+  dispose() {
+    for (const id of [...this.drawn.keys()]) this.#drop(id);
+    this.group.removeFromParent();
+    for (const geometry of Object.values(this.geometry)) geometry.dispose();
+  }
+}

@@ -62,7 +62,6 @@ export const MESH_DEFINITIONS = Object.freeze({
   skin: { color: 0xb98a68, roughness: 0.86, metalness: 0 },
   leatherDark: { color: 0x2e251e, roughness: 0.94, metalness: 0 },
   goo: { color: 0x6f9f48, roughness: 0.42, metalness: 0, emissive: 0x16280c, emissiveIntensity: 0.5 },
-  potion: { color: 0xb43a3a, roughness: 0.4, metalness: 0, emissive: 0x3a0b0b, emissiveIntensity: 0.7 },
   puddle: {
     mapKey: 'puddle',
     roughness: 0.16,

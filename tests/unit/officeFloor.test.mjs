@@ -81,7 +81,7 @@ test('the lobby crate opens at once, and holds a healing potion', () => {
   const crate = sim.floor.interactables.chests.find(({ roomId }) => roomId === sim.floor.dungeon.startRoomId);
   interactAt(sim, crate.x - 1.1, crate.z);
   assert.equal(crate.opened, true);
-  assert.equal(sim.pickups.potions.length + local(sim).body.potions, 1);
+  assert.equal(sim.pickups.items.filter(({ itemId }) => itemId === 'healing_potion').length + (local(sim).sheet.items.healing_potion ?? 0), 1);
 });
 
 test('the hazards of the office cut', () => {

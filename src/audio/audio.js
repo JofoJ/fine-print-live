@@ -3,6 +3,7 @@
 // through a compressed master bus with per-event throttling and spatial gain.
 
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { recordById } from '../game/items.js';
 import { skillById } from '../game/skills.js';
 
 const MAX_VOICES = 28;
@@ -28,9 +29,9 @@ const THROTTLES = Object.freeze({
   slimeSplit: 0.08,
   kill: 0.04,
   coinCollected: 0.03,
-  potionCollected: 0.05,
-  potionDrunk: 0.1,
-  potionHealed: 0.1,
+  itemPicked: 0.05,
+  itemStarted: 0.1,
+  restored: 0.1,
   chestOpened: 0.1,
   keyCollected: 0.15,
   keySpawned: 0.15,
@@ -109,10 +110,10 @@ export class AudioSystem {
     this.#on('chain', ({ points }) => this.#playTrap(points[0]));
     this.#on('beam', ({ points }) => this.#playTrap(points[0]));
     this.#on('zoneSpawned', (event) => {
-      if (skillById(event.skillId)?.shape.lobbed) this.#playTorch(event, 'torchSweep');
+      if (recordById(event.skillId)?.shape.lobbed) this.#playTorch(event, 'torchSweep');
     });
     this.#on('heal', ({ targetId }) => {
-      if (targetId === this.game.localId) this.#playPotionHeal(this.game.local().body);
+      if (targetId === this.game.localId) this.#playRestored(this.game.local().body);
     });
     this.#on('hit', (event) => this.#playHit(event));
     this.#on('blocked', (event) => this.#playBlocked(event));
@@ -124,9 +125,12 @@ export class AudioSystem {
     this.#on('slimeSplit', (event) => this.#playSlimeSplit(event));
     this.#on('kill', (event) => this.#playKill(event));
     this.#on('coinCollected', (event) => this.#playCoin(event));
-    this.#on('potionCollected', (event) => this.#playPotionPickup(event));
-    this.#on('potionDrunk', (event) => this.#playPotionDrink(event));
-    this.#on('potionHealed', (event) => this.#playPotionHeal(event));
+    this.#on('itemPicked', (event) => this.#playItemPickup(event));
+    this.#on('itemStarted', (event) => this.#playItemUse(event));
+    this.#on('restored', ({ targetId, hp }) => {
+      // One that gave Health is heard as a heal.
+      if (targetId === this.game.localId && hp <= 0) this.#playRestored(this.game.local().body);
+    });
     this.#on('chestOpened', (event) => this.#playChest(event));
     this.#on('keyCollected', (event) => this.#playKey(event, true));
     this.#on('keySpawned', (event) => this.#playKey(event, false));
@@ -535,17 +539,17 @@ export class AudioSystem {
     this.#tone('coinCollected', { event, type: 'triangle', freq: 1760, duration: 0.07, gain: 0.06, delay: 0.035 });
   }
 
-  #playPotionPickup(event) {
-    this.#tone('potionCollected', { event, type: 'sine', freq: 520, endFreq: 760, duration: 0.12, gain: 0.09 });
+  #playItemPickup(event) {
+    this.#tone('itemPicked', { event, type: 'sine', freq: 520, endFreq: 760, duration: 0.12, gain: 0.09 });
   }
 
-  #playPotionDrink(event) {
-    this.#tone('potionDrunk', { event, type: 'sine', freq: 240, endFreq: 180, duration: 0.16, gain: 0.1 });
-    this.#noise('potionDrunk', { event, duration: 0.14, gain: 0.08, filterType: 'bandpass', freq: 520, q: 1.2 });
+  #playItemUse(event) {
+    this.#tone('itemStarted', { event, type: 'sine', freq: 240, endFreq: 180, duration: 0.16, gain: 0.1 });
+    this.#noise('itemStarted', { event, duration: 0.14, gain: 0.08, filterType: 'bandpass', freq: 520, q: 1.2 });
   }
 
-  #playPotionHeal(event) {
-    this.#tone('potionHealed', { event, type: 'sine', freq: 660, endFreq: 990, duration: 0.2, gain: 0.09 });
+  #playRestored(event) {
+    this.#tone('restored', { event, type: 'sine', freq: 660, endFreq: 990, duration: 0.2, gain: 0.09 });
   }
 
   #playChest(event) {
