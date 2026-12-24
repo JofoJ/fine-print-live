@@ -431,15 +431,17 @@ body {
   gap: 16px;
 }
 
-/* Contestants on File */
+/* Contestants on File, and Worlds Under Contract */
 
-#screens .roster {
+#screens .roster,
+#screens .worlds {
   display: grid;
   gap: 18px;
   max-width: 720px;
 }
 
-#screens .roster header {
+#screens .roster header,
+#screens .worlds header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -494,7 +496,7 @@ body {
 }
 
 /* A contestant that cannot be picked, and why. There is no portrait to give the row its height. */
-#screens .contestants li:has(:disabled) {
+#screens .contestants .unfit {
   min-height: 68px;
   padding: 6px 8px 6px 12px;
 }
@@ -527,6 +529,84 @@ body {
 
 #screens .roster-foot span {
   color: var(--muted);
+}
+
+#screens .worlds {
+  max-width: 900px;
+}
+
+#screens .worlds ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+#screens .worlds li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) minmax(0, 14em);
+  gap: 10px 18px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  background: #15131a;
+  overflow-wrap: anywhere;
+}
+
+#screens .worlds li:focus {
+  outline: 2px solid #8fb4ff;
+  outline-offset: 2px;
+}
+
+#screens .worlds li > strong {
+  grid-column: 1;
+  color: var(--gold);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+#screens .world-done {
+  grid-column: 2;
+}
+
+#screens .world-ids {
+  grid-column: 3;
+  color: var(--muted);
+}
+
+#screens .world-ids span {
+  color: var(--ink);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+#screens .in-use {
+  color: var(--brass);
+}
+
+#screens .world-actions,
+#screens .world-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#screens .world-actions,
+#screens .world-question,
+#screens .worlds li input {
+  grid-column: 2 / -1;
+}
+
+#screens .world-actions .quiet {
+  margin: 0;
+}
+
+#screens .world-question p {
+  flex: 1 1 16em;
+  color: #ff9a7a;
+}
+
+#screens .joining {
+  flex: 3 1 240px;
 }
 
 /* What a screen ends in, and what is wrong with it, stay in reach however far the rest is scrolled. */
@@ -825,6 +905,18 @@ body {
   }
 }
 
+/* A phone held upright: a world's columns go one under another. */
+@media (max-width: 600px) {
+  #screens .worlds li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  #screens .world-actions .quiet {
+    margin-left: -10px;
+  }
+}
+
 /* A phone on its side has no height to spare for a fixed bar. */
 @media (max-height: 480px) {
   #screens,
@@ -838,6 +930,15 @@ body {
 
   #screens .signing {
     position: static;
+  }
+
+  /* But an answer to a press on a row is no use at the end of a long list. */
+  #screens .worlds .signing:has(.message:not(:empty)) {
+    position: sticky;
+  }
+
+  #screens:has(.worlds .message:not(:empty)) {
+    scroll-padding-bottom: 130px;
   }
 }
 

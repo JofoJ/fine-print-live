@@ -21,6 +21,18 @@ export function heading(...children) {
   return el('h1', { tabIndex: -1 }, ...children);
 }
 
+/** The top of a screen for somebody signed in: { header, title }. */
+export function accountHeader(text, username, onSignOut) {
+  const title = heading(text);
+  const signOut = button('sign-out', 'Sign out', { className: 'quiet' });
+  signOut.addEventListener('click', onSignOut);
+  const header = el('header', {},
+    title,
+    el('p', { className: 'account' },
+      el('span', { data: { ui: 'signed-in-as' } }, `signed in as ${username}`), signOut));
+  return { header, title };
+}
+
 /** Presses one of a row of choices and lets the others go. */
 export function pressOnly(buttons, pressed) {
   for (const each of buttons) each.setAttribute('aria-pressed', String(each === pressed));
