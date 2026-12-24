@@ -91,7 +91,7 @@
 #clause q { font-family: var(--serif); font-size: 1.12em; font-style: italic; }
 #clause.leaving { opacity: 0.4; }
 /* A panel says enough for itself. */
-#ui.panel-open #clause { visibility: hidden; }
+#ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
 
 /* ---- The card at a door */
 
@@ -174,6 +174,8 @@
 .panel-frame .down { color: var(--bad); }
 
 .panel-frame .row { position: relative; display: flex; gap: 0.7em; align-items: flex-start; width: 100%; }
+/* A name wraps before the badge in its corner. */
+.panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
 .panel-frame .worn { position: absolute; top: 0; right: 0; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
 .panel-frame .list { display: grid; flex: 1; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
 .panel-frame .two { grid-template-columns: 1fr 1fr; }
@@ -210,7 +212,7 @@
 .panel-frame .gear { display: grid; flex: 1; grid-template-columns: 15em 1fr; gap: 0.9em; min-height: 0; }
 .panel-frame .gear-slots { display: grid; align-content: start; gap: 0.4em; }
 .panel-frame .gear-slots button { display: flex; gap: 0.6em; align-items: center; }
-.panel-frame .gear-slots .icon { width: 2.4em; height: 2.4em; }
+.panel-frame .gear-slots .icon { flex: none; width: 2.4em; height: 2.4em; }
 .panel-frame [data-scroll='belt'] h3 { display: flex; gap: 0.6em; align-items: baseline; margin-top: 0.5em; }
 .panel-frame [data-scroll='belt'] h3 small { letter-spacing: 0; text-transform: none; }
 
@@ -219,7 +221,7 @@
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
 
 /* The cot */
-.panel-frame.cot { width: 38em; }
+.panel-frame.cot { width: 60em; }
 .panel-frame.cot .panel-body { flex-direction: column; overflow: hidden auto; }
 .panel-frame header { display: flex; gap: 1.2em; align-items: baseline; }
 .panel-frame .cot-points { display: grid; gap: 0.7em; }
@@ -248,3 +250,379 @@
 @media (prefers-reduced-motion: reduce) {
   #ui * { animation-duration: 0.01ms !important; transition: none !important; }
 }
+
+/* ---- The Career Fair: five contracts, and the signing of one */
+
+.panel-frame.careers {
+  inset: 0;
+  width: auto;
+  height: auto;
+  border: 0;
+  background:
+    radial-gradient(ellipse 90% 60% at 60% -10%, rgba(127, 212, 255, 0.13), transparent 70%),
+    #09070d;
+  box-shadow: none;
+  animation: none;
+}
+#ui:has(.panel-frame.modal) .lower { display: none; }
+.careers .panel-body { display: block; padding: 0; }
+
+.fair { display: grid; grid-template: auto 1fr auto / 17em 1fr; gap: 0.7em 1.2em; height: 100%; padding: 1.1em 1.4em 0.8em; }
+.fair header { grid-column: 1 / -1; align-items: baseline; }
+.fair header h2 { font-size: 2em; text-transform: uppercase; }
+.fair header .clause { flex: 1; font-size: 1.2em; }
+.fair footer { display: flex; grid-column: 1 / -1; gap: 0.5em; align-items: center; color: var(--muted); font-size: var(--small); }
+.fair footer span { margin-left: auto; font-family: var(--serif); font-size: 1.15em; font-style: italic; }
+
+.fair-stage { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-height: 0; }
+.fair-stage canvas { position: relative; width: 17em; height: 27em; }
+.fair-stage .beam {
+  position: absolute; inset: -4em -3em 3em;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--class) 55%, transparent), transparent 92%);
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  opacity: 0.55;
+}
+.fair-stage::after { content: ''; position: absolute; bottom: 4.6em; width: 15em; height: 2.4em; border-radius: 50%; background: radial-gradient(color-mix(in srgb, var(--class) 60%, transparent), transparent 70%); }
+.fair-stage .party { position: relative; z-index: 1; color: var(--gold); font-size: 1.3em; font-weight: 700; text-align: center; }
+.fair-stage .party small { display: block; font-weight: 400; }
+
+.contracts { display: flex; gap: 0.6em; min-width: 0; min-height: 0; }
+.contract {
+  position: relative; display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; overflow: hidden;
+  border: 2px solid #000; background: linear-gradient(175deg, #cfc4ab, #a99c82); color: #221a14;
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.5); filter: brightness(0.72);
+  transition: flex-grow 0.2s ease-out, filter 0.2s;
+}
+.contract:hover { filter: brightness(0.9); }
+.contract.open { flex-grow: 3.55; background: linear-gradient(175deg, #f7f0de, #e2d6ba); filter: none; }
+.contract::after { content: '§' / ''; position: absolute; right: -0.05em; bottom: -0.25em; color: rgba(60, 40, 20, 0.07); font: 16em/1 var(--serif); pointer-events: none; }
+.careers .contract-head {
+  display: grid; grid-template: auto auto / 1fr; justify-items: center; gap: 0.15em; min-height: 11.2em; padding: 0.8em 0.4em 0.6em;
+  border: 0; border-bottom: 3px solid #000; background: var(--class); color: var(--on-class); text-align: center;
+}
+.careers .contract-head:is(:hover, [aria-pressed='true']):enabled { border-color: #000; background: var(--class); }
+.careers .contract-head:focus-visible { outline-offset: -4px; }
+.contract .contract-head .emblem { width: 4.6em; height: 4.6em; border: 2px solid #000; box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.35); }
+.contract-name { font-size: 1.05em; font-weight: 800; line-height: 1.1; overflow-wrap: anywhere; }
+.contract-role { font-size: var(--small); font-weight: 700; line-height: 1.15; }
+.contract.open .contract-head { grid-template: 1fr auto / auto 1fr; justify-items: start; gap: 0 1em; align-items: end; min-height: 0; padding: 0.55em 0.9em; text-align: left; }
+.contract.open .contract-head .emblem { width: 3.9em; height: 3.9em; }
+.contract.open .emblem { grid-row: 1 / 3; }
+.contract.open .contract-name { font-size: 1.9em; }
+.contract.open .contract-role { align-self: start; font-size: 1em; }
+
+.contract-brief { display: flex; flex: 1; flex-direction: column; gap: 0.8em; align-items: center; padding: 0.9em 0.5em; text-align: center; }
+.contract-brief .why { font-family: var(--serif); font-size: 1em; font-style: italic; line-height: 1.2; }
+.contract-brief .gist { font-size: var(--small); line-height: 1.35; }
+.contract-brief .pair { order: -1; display: grid; gap: 0.5em; }
+.contract.open .contract-brief, .contract:not(.open) .contract-full { display: none; }
+.contract-full { display: flex; flex: 1; flex-direction: column; gap: 0.5em; min-width: 21em; min-height: 0; padding: 0.6em 1em 0.8em; animation: read-in 0.22s ease-out; }
+@keyframes read-in { from { opacity: 0; } }
+.contract-full .plays { font-family: var(--serif); font-size: 1.22em; font-weight: 600; line-height: 1.2; }
+.contract-full .because { padding-left: 0.6em; border-left: 3px solid var(--class); font-size: var(--small); line-height: 1.35; }
+#ui .contract-full em { color: #6a4b1e; font-weight: 700; }
+.contract-full dl { grid-template-columns: 8.2em 1fr; padding: 0.35em 0; border: solid rgba(60, 40, 20, 0.35); border-width: 1px 0; }
+.contract-full dt { color: #6b5b45; }
+.contract-full dd { font-weight: 400; line-height: 1.3; }
+.contract-full dt, .contract-full dd { font-size: var(--small); }
+.contract-full .bonus b { margin-right: 0.9em; }
+.contract-full .now { display: grid; gap: 0.5em; }
+.contract-full .now-skill { display: grid; grid-template-columns: 3em 1fr; gap: 0.7em; line-height: 1.25; }
+.contract-full .now-skill p { font-size: var(--small); line-height: 1.25; }
+#ui .contract-full .tags { color: #6b5b45; line-height: 1.25; }
+#ui .contract-full .tags .cost { color: #1d5a86; font-weight: 700; }
+.contract-full .later { display: flex; gap: 0.35em; justify-content: space-between; }
+.contract-full .later span { display: grid; justify-items: center; color: #6b5b45; font-size: var(--small); line-height: 1.2; white-space: nowrap; }
+.contract-full .later :is(.icon, b) { width: 1.9em; height: 1.9em; opacity: 0.8; }
+.contract-full .later b { display: grid; place-items: center; background: #5b4630; color: var(--gold); opacity: 1; }
+.contract-foot { margin-top: auto; }
+.careers .contract-foot button { width: 100%; min-height: 2.7em; border: 2px solid #000; background: #221a14; color: var(--gold); font-size: 1.1em; }
+.careers .contract-foot button:enabled:hover { background: #b83a2c; color: #fff; }
+
+.binding { position: absolute; inset: 0; z-index: 3; display: grid; place-items: center; background: rgba(6, 4, 9, 0.7); }
+.binding > div { display: grid; gap: 0.9em; width: 34em; padding: 1.6em 1.8em; border: 3px solid var(--class); background: #15111b; box-shadow: 0.5em 0.5em 0 #000; }
+#ui .binding h3 { color: var(--gold); font-size: 1.7em; letter-spacing: 0.02em; text-transform: none; }
+#ui .binding .clause { font-size: 1.25em; }
+.binding .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
+.binding button { min-height: 3em; text-align: center; }
+
+/* The signing: a deed is signed and stamped, and then the lights go up on who you are now. */
+.ceremony { position: absolute; inset: 0; z-index: 4; overflow: hidden; background: rgba(6, 4, 9, 0.93); outline: none; transition: background 0.3s; }
+.ceremony.titled { background: #060409; }
+.deed {
+  position: absolute; top: 50%; left: 50%; display: grid; gap: 0.35em; justify-items: center; width: 34em; padding: 2em 2.5em 1.6em;
+  border: 2px solid #000; outline: 1px solid #8a744e; outline-offset: -0.7em;
+  background: linear-gradient(175deg, #faf4e4, #e2d6ba); color: #221a14; text-align: center;
+  transform: translate(-50%, -50%) rotate(-1.5deg); box-shadow: 0.8em 0.8em 0 rgba(0, 0, 0, 0.6); animation: deed-in 0.3s cubic-bezier(0.2, 1.4, 0.5, 1);
+}
+@keyframes deed-in { from { transform: translate(-50%, 30%) rotate(6deg); opacity: 0; } }
+#ui .deed small { color: #6b5b45; }
+#ui .deed h3 { color: #221a14; font: 700 2.1em/1.1 var(--serif); letter-spacing: 0; text-transform: none; }
+.deed p { font-family: var(--serif); font-size: 1.15em; }
+#ui .deed .deed-class { padding: 0 0.5em; background: var(--class); color: var(--on-class); font-size: 2em; }
+.deed .signature { position: relative; width: 20em; height: 4em; margin-top: 0.5em; border-bottom: 2px solid #221a14; }
+.deed .signature span {
+  position: absolute; inset: 0; color: #1b2f7a; font-family: 'Snell Roundhand', 'Brush Script MT', 'Segoe Script', 'Bradley Hand', cursive;
+  font-size: 2.7em; line-height: 1.5; white-space: nowrap; clip-path: inset(-20% 100% -20% 0); animation: sign-name 0.95s 0.25s ease-in-out forwards;
+}
+@keyframes sign-name { to { clip-path: inset(-20% 0 -20% 0); } }
+.deed .pen { position: absolute; bottom: 0.7em; left: 0; width: 0.35em; height: 3.4em; background: linear-gradient(#ffe0a8, #d6a060 70%, #1b2f7a 70%); transform-origin: bottom; animation: write 0.95s 0.25s ease-in-out both; }
+@keyframes write {
+  0% { left: 15%; transform: rotate(32deg); } 15% { transform: translateY(-0.7em) rotate(28deg); } 30% { transform: translateY(0.3em) rotate(36deg); }
+  45% { transform: translateY(-0.5em) rotate(28deg); } 60% { transform: translateY(0.2em) rotate(35deg); } 80% { transform: translateY(-0.4em) rotate(30deg); }
+  100% { left: 85%; transform: rotate(32deg); }
+}
+.deed .stamp {
+  position: absolute; right: 0.4em; bottom: 1em; padding: 0.05em 0.35em; border: 0.14em solid #b8281c; color: #b8281c;
+  font-size: 3em; font-weight: 900; letter-spacing: 0.06em; text-transform: uppercase; transform: rotate(-14deg); mix-blend-mode: multiply; visibility: hidden;
+}
+.stamped .stamp { visibility: visible; animation: slam 0.2s cubic-bezier(0.6, 0, 1, 0.6); }
+@keyframes slam { from { transform: rotate(-30deg) scale(4); opacity: 0; } }
+.stamped .deed { animation: shake 0.36s 0.18s linear; }
+@keyframes shake {
+  20% { transform: translate(calc(-50% - 0.6em), calc(-50% + 0.4em)) rotate(-2.5deg); } 40% { transform: translate(calc(-50% + 0.5em), calc(-50% - 0.3em)) rotate(-0.5deg); }
+  60% { transform: translate(calc(-50% - 0.3em), calc(-50% + 0.2em)) rotate(-2deg); } 80% { transform: translate(calc(-50% + 0.2em), -50%) rotate(-1deg); }
+}
+.stamped::before { content: ''; position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; animation: flash 0.3s 0.16s; pointer-events: none; }
+@keyframes flash { 10% { opacity: 0.4; } }
+.titled .deed { animation: deed-out 0.35s ease-in forwards; }
+@keyframes deed-out { to { transform: translate(-50%, -330%) rotate(-14deg); } }
+
+.rays {
+  position: absolute; top: 42%; left: 50%; width: 220vmax; height: 220vmax; opacity: 0; transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(color-mix(in srgb, var(--class) 42%, transparent) 0 8.9deg, transparent 9.1deg 17.9deg, color-mix(in srgb, var(--class) 42%, transparent) 18deg);
+  mask-image: radial-gradient(#000 5%, transparent 48%);
+}
+.titled .rays { opacity: 1; animation: turn 40s linear infinite; }
+@keyframes turn { to { transform: translate(-50%, -50%) rotate(1turn); } }
+.reveal { position: absolute; top: 0; right: 0; left: 0; display: none; justify-items: center; text-align: center; }
+.titled .reveal { display: grid; animation: arrive 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes arrive { from { transform: scale(0.6); opacity: 0; } }
+.reveal canvas { width: 15em; height: 23.8em; margin: -0.6em 0 -1.2em; }
+.reveal-name { color: var(--gold); font-size: 1.4em; font-weight: 700; }
+#ui .reveal h2 { padding: 0.05em 0.4em; background: var(--class); color: var(--on-class); font-size: 3.4em; text-shadow: none; box-shadow: 0.12em 0.12em 0 #000; }
+.reveal-role { margin-top: 0.3em; font-size: 1.1em; }
+.drop { position: absolute; right: 0; bottom: 6.6em; left: 0; display: flex; gap: 2.6em; justify-content: center; opacity: 0; }
+.titled .drop { opacity: 1; transition: opacity 0.4s 0.3s; }
+.drop-slot { position: relative; width: 4.4em; height: 4.4em; border: 2px solid var(--brass); background: rgba(12, 11, 17, 0.9); }
+.drop-slot kbd { position: absolute; top: -0.5em; left: -0.5em; z-index: 1; }
+.careers .drop-slot .icon { width: 100%; height: 100%; border: 0; }
+.drop-slot .old { opacity: 0.5; }
+.drop-slot .fallen { animation: fall 0.4s cubic-bezier(0.5, 0, 0.9, 0.6); }
+@keyframes fall { from { transform: translateY(-24em) rotate(-160deg) scale(2.4); } 80% { transform: translateY(0) scale(1.25, 0.8); } }
+.drop-slot:has(.fallen) { border-color: var(--gold); box-shadow: 0 0 1.4em var(--class); }
+.drop-slot > span:not(.icon) { position: absolute; top: 100%; left: 50%; width: 7em; padding-top: 0.25em; color: var(--gold); font-size: var(--small); font-weight: 700; line-height: 1.15; text-align: center; transform: translateX(-50%); }
+.reveal-clause, .go-on { position: absolute; right: 0; left: 0; text-align: center; opacity: 0; }
+.reveal-clause { bottom: 2.1em; font-family: var(--serif); font-size: 1.25em; font-style: italic; }
+.go-on { bottom: 0.8em; color: var(--muted); }
+.spoken .reveal-clause, .over .go-on { opacity: 1; transition: opacity 0.25s; }
+.bit { position: absolute; top: 72vh; left: 0; width: 0.55em; height: 0.9em; animation: throw 2.6s var(--wait) cubic-bezier(0.15, 0.7, 0.5, 1) both; pointer-events: none; }
+@keyframes throw {
+  from { transform: translate(var(--from), 20vh); } 35% { transform: translate(var(--x), calc(-1 * var(--up))) rotate(var(--turn)); }
+  to { transform: translate(calc(var(--x) + 2vw), 40vh) rotate(calc(var(--turn) * 2.5)); }
+}
+
+/* ---- Round the skill bar: the level to its left, the belt to its right */
+
+#xp { position: absolute; bottom: 16px; left: calc(var(--bar-left) - 14.8em); display: grid; grid-template-columns: auto 1fr; gap: 0.15em 0.6em; align-items: baseline; width: 14em; padding: 0.35em 0.6em 0.45em; background: rgba(8, 10, 16, 0.62); font-size: var(--small); line-height: 1.2; }
+#xp .level { color: var(--gold); font-weight: 700; }
+#xp b { overflow: hidden; color: var(--ink); text-align: right; white-space: nowrap; }
+#xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
+#xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
+#xp .xp-left { grid-column: 1 / -1; color: var(--muted); }
+#left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
+#held, #crests { display: flex; gap: 0.45em; align-items: end; }
+#held[hidden], #crests[hidden] { display: none; }
+#crests .crest { display: block; width: 2.5em; }
+#crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
+#crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
+#crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
+#crests .pleased { animation: pleased 0.6s ease-out; }
+@keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
+#held .sealed-held { position: relative; display: block; }
+#held .icon { width: 2.9em; height: 2.9em; }
+#held .parcel-art { border: 0; background: none; }
+#held b, #belt .count { position: absolute; right: -0.15em; bottom: -0.15em; padding: 0 0.3em; background: rgba(8, 10, 16, 0.9); color: var(--gold); font-size: var(--small); line-height: 1.25; }
+
+#belt { position: absolute; bottom: 16px; left: calc(var(--bar-right) + 0.8em); display: flex; gap: 0.45em; }
+#belt .place { position: relative; display: block; }
+#belt .icon { display: block; width: 2.9em; height: 2.9em; border: 2px solid var(--brass); background-color: var(--well); }
+#belt .out .icon { border-color: #4a4640; opacity: 0.55; }
+#belt kbd { position: absolute; top: -0.35em; left: -0.35em; min-width: 0; padding: 0 0.3em; border-bottom-width: 2px; line-height: 1.2; }
+#belt em { position: absolute; bottom: calc(100% + 0.4em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+#belt .refused { animation: refuse 0.28s linear; }
+#belt .refused .icon { border-color: #ff6a52; }
+@keyframes refuse { 20%, 60% { transform: translateX(-0.3em); } 40%, 80% { transform: translateX(0.3em); } }
+
+/* ---- Notices along the top, and the name of a floor */
+
+#notice {
+  position: absolute;
+  top: 4.6em;
+  left: 50%;
+  display: flex;
+  gap: 0.8em;
+  align-items: center;
+  max-width: 34em;
+  padding: 0.5em 1.1em 0.55em 0.9em;
+  border-left: 5px solid var(--brass);
+  background: linear-gradient(90deg, rgba(40, 27, 13, 0.96), rgba(14, 12, 19, 0.92));
+  box-shadow: 0.3em 0.3em 0 rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  animation: drop-in 0.2s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes drop-in { from { opacity: 0; transform: translate(-50%, -1em); } }
+#notice strong { display: block; color: var(--gold); font-size: 1.15em; line-height: 1.2; }
+#notice p { font-size: var(--small); line-height: 1.3; }
+#notice .icon { width: 2.7em; height: 2.7em; }
+#notice.level { border-color: var(--arc); }
+#notice.level strong { color: var(--arc); font-size: 1.5em; }
+#notice.paid { border-color: var(--good); }
+#notice.milestone, #notice.offer { border-color: #ff8f7a; }
+#notice.leaving, #floor-title.leaving { opacity: 0; transition: opacity 0.22s; }
+
+#floor-title { position: absolute; top: 33%; left: 0; right: 0; padding: 1em 0 1.2em; background: radial-gradient(ellipse 34em 100% at 50% 50%, rgba(8, 7, 13, 0.82) 35%, transparent); display: grid; justify-items: center; gap: 0.1em; text-align: center; animation: title-in 0.5s ease-out; }
+#floor-title small { color: var(--brass); font-size: 1.1em; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; text-shadow: 0 0.1em 0.3em #000; }
+#floor-title strong { color: var(--gold); font-size: 3.6em; line-height: 1.05; text-shadow: 0.07em 0.07em 0 #000, 0 0 0.5em rgba(0, 0, 0, 0.8); }
+#ui #floor-title em { color: var(--ink); font-family: var(--serif); font-size: 1.15em; font-style: italic; }
+@keyframes title-in { from { opacity: 0; transform: scale(1.06); } }
+
+/* ---- The card at the foot of the stairs */
+
+#results { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 5, 10, 0.74); pointer-events: auto; }
+#results section {
+  position: relative;
+  display: grid;
+  gap: 0.75em;
+  width: 40em;
+  padding: 2em 2.4em 1.8em;
+  background: linear-gradient(175deg, #f3ebd8, #d8cbb0);
+  color: #221a14;
+  box-shadow: 0.6em 0.6em 0 rgba(0, 0, 0, 0.55);
+  animation: open-up 0.2s ease-out;
+}
+#results small { color: #6b4a2c; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+#results h2 { color: #221a14; font-family: var(--serif); font-size: 3em; letter-spacing: 0; text-shadow: none; }
+#results .who { font-size: 1.1em; }
+#results dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5em; padding: 0.8em 0; border-block: 2px solid #221a14; }
+#results dt { color: #6b4a2c; font-size: var(--small); }
+#results dd { font-size: 1.6em; font-weight: 700; line-height: 1.2; }
+#results .verdict { font-family: var(--serif); font-size: 1.3em; font-style: italic; line-height: 1.3; }
+#results .verdict b { margin-right: 0.4em; font: 700 var(--small) var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+#results .legal, #results .next { font-size: 1.1em; }
+#results .actions { display: flex; gap: 0.7em; }
+#results button { flex: 1; min-height: 3em; padding: 0 1em; border: 2px solid #221a14; background: transparent; color: #221a14; font: 700 1em var(--mono); cursor: pointer; }
+#results button.primary { flex: 2; background: #221a14; color: var(--gold); }
+#results button:is(:hover, :focus-visible) { outline: 3px solid #b83a2c; outline-offset: 2px; }
+#results .stamp-mark {
+  position: absolute;
+  top: 0.9em;
+  right: 0.9em;
+  padding: 0.1em 0.5em;
+  border: 0.16em solid #b83a2c;
+  color: #b83a2c;
+  font-size: 1.7em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(8deg);
+  animation: stamp-down 0.32s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+@keyframes stamp-down { from { opacity: 0; transform: rotate(-6deg) scale(2.6); } }
+#results.won .stamp-mark { border-color: #2f7a3a; color: #2f7a3a; }
+
+/* ---- What to press, for somebody new */
+
+#prompt { display: flex; gap: 0.35em; align-items: center; padding: 0.45em 1em 0.5em; border: 1px solid var(--arc); background: rgba(8, 14, 22, 0.92); color: #dff3ff; animation: open-up 0.16s ease-out; }
+#prompt span { margin-left: 0.4em; font-weight: 700; }
+#ui.over #prompt { visibility: hidden; }
+
+/* ---- The safe rooms' stations */
+
+.panel-frame:is(.bank, .shop, .locker, .mail) .panel-body { flex-direction: column; gap: 0.8em; }
+.panel-frame:is(.shop, .locker, .mail) { width: 60em; }
+/* Where there is little room Clause gives way: first to two lines, then altogether. */
+.panel-frame header .clause { flex: 1; min-width: 0; }
+.panel-frame header > :not(.clause) { flex: none; white-space: nowrap; }
+@media (max-width: 760px) { .panel-frame header .clause { visibility: hidden; height: 0; } }
+.panel-frame .gold { color: var(--gold); white-space: nowrap; }
+.panel-frame h3 small { margin-left: 0.8em; letter-spacing: 0; text-transform: none; }
+
+.panel-frame.bank { width: 40em; height: auto; }
+.panel-frame .purses { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+.panel-frame .purse { display: grid; gap: 0.6em; padding: 1em 1.1em; border: 1px solid var(--line); background: var(--well); text-align: center; }
+.panel-frame .purse button { text-align: center; }
+.panel-frame .purse .pile { color: var(--gold); font-size: 3.2em; line-height: 1.1; }
+.panel-frame .purse.banked { border-color: var(--arc); }
+.panel-frame .purse.banked .pile { color: var(--arc); }
+
+.panel-frame .wallet { font-weight: 700; }
+.panel-frame .priced .price { display: grid; flex: none; justify-items: end; min-width: 4.6em; font-weight: 700; }
+.panel-frame .priced .price small { color: var(--muted); font-size: var(--small); font-weight: 400; }
+.panel-frame .priced.dear .gold { color: var(--bad); }
+
+.panel-frame .halves { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 1em; min-height: 0; }
+.panel-frame .halves section { display: flex; flex-direction: column; gap: 0.4em; min-height: 0; }
+.panel-frame .halves h3 small { display: block; margin: 0; }
+.panel-frame .keep { display: flex; gap: 0.4em; }
+.panel-frame .learned { display: flex; gap: 0.8em; align-items: center; padding: 0.6em 0.8em; border: 2px solid var(--arc); background: rgba(127, 212, 255, 0.1); }
+
+.panel-frame .milestones { display: grid; gap: 0.6em; padding-top: 0.8em; border-top: 1px dashed var(--line); }
+.panel-frame .milestone { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em; }
+.panel-frame .milestone > p { grid-column: 1 / -1; color: var(--muted); }
+.panel-frame .milestone > p.open { color: var(--arc); font-weight: 700; }
+.panel-frame .milestone button:enabled { border-color: var(--arc); }
+.panel-frame .had { display: grid; gap: 0.2em; color: var(--muted); font-size: var(--small); }
+
+.panel-frame .tabs .dot { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.5em; border-radius: 50%; background: #ff6a4a; }
+.panel-frame .post { display: grid; flex: 1; grid-template-columns: 19em 1fr; gap: 1.1em; min-height: 0; }
+.panel-frame .pile-of { display: grid; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .parcel-art { border: 0; background: none; }
+.panel-frame .bench { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 0.5em; min-height: 0; padding: 1em; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 22%, rgba(255, 224, 168, 0.2), transparent 60%), var(--well); }
+.panel-frame .bench .box .icon { width: 10em; height: 10em; transform-origin: 50% 90%; }
+.panel-frame .bench:not(.is-open) .box .icon { animation: hum 2.2s ease-in-out infinite; }
+.panel-frame .bench.shaking .box .icon { animation: rattle 0.12s linear infinite; }
+.panel-frame .bench.is-open .box .icon { width: 6.4em; height: 6.4em; }
+@keyframes hum { 88%, 100% { transform: none; } 91% { transform: rotate(-4deg); } 94% { transform: rotate(4deg); } 97% { transform: rotate(-2deg); } }
+@keyframes rattle { 25% { transform: translateX(-0.3em) rotate(-4deg); } 75% { transform: translateX(0.3em) rotate(4deg); } }
+.panel-frame .bench .sealed { color: var(--gold); font-size: 1.4em; font-weight: 700; text-align: center; }
+.panel-frame .bench .sealed + .does { text-align: center; }
+.panel-frame .bench > button { min-width: 24em; min-height: 3em; font-size: 1.05em; }
+.panel-frame .prizes { display: grid; align-content: start; gap: 0.4em; width: 100%; max-width: 30em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .prize { display: flex; gap: 0.7em; align-items: center; padding: 0.4em 0.6em; border: 1px solid var(--line); background: #1c1a22; }
+.panel-frame .prize .coins { display: grid; place-items: center; background: #6a4a12; color: var(--gold); font-weight: 700; }
+.panel-frame .prize.fresh { animation: pop 0.26s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.panel-frame .prize.best { border: 2px solid var(--gold); animation: best 0.6s cubic-bezier(0.2, 1.7, 0.4, 1); box-shadow: 0 0 1.6em rgba(255, 224, 168, 0.35); }
+@keyframes pop { from { transform: translateY(-2.4em) scale(0.6); opacity: 0; } }
+@keyframes best { from { transform: translateY(-5em) scale(1.6) rotate(-6deg); opacity: 0; } 60% { box-shadow: 0 0 3.5em rgba(255, 224, 168, 0.9); } }
+
+.panel-frame .signed-one { display: grid; grid-template-columns: auto 1fr auto; gap: 0.9em; align-items: center; padding: 0.6em 0.8em; border: 1px solid var(--line); background: #1c1a22; }
+.panel-frame .signed-one > div { display: grid; gap: 0.2em; }
+.panel-frame .offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; }
+.panel-frame .offer { display: flex; flex-direction: column; gap: 0.5em; padding: 0.8em; border: 2px solid #000; background: linear-gradient(175deg, #f3ebd8, #d8cbb0); color: #221a14; }
+.panel-frame .offer-top { display: flex; gap: 0.7em; align-items: center; }
+#ui .panel-frame .offer strong { color: #221a14; }
+.panel-frame .offer p { font-size: var(--small); line-height: 1.35; }
+.panel-frame .offer .who { font-family: var(--serif); font-size: 1.05em; font-style: italic; }
+.panel-frame .offer .keen { align-self: start; padding: 0 0.5em; background: #b83a2c; color: #fff; font-weight: 700; }
+.panel-frame .offer .sends { display: grid; gap: 0.25em; font-size: var(--small); }
+.panel-frame .offer .sends span { display: flex; gap: 0.5em; align-items: center; line-height: 1.15; }
+.panel-frame .offer .sends .icon { width: 1.9em; height: 1.9em; }
+.panel-frame .offer button { margin-top: auto; border-color: #000; background: #221a14; color: var(--gold); }
+
+/* The cot: points on the left, what the Subscribers voted for on the right. */
+.panel-frame .cot-halves { grid-template-columns: 1.1fr 1fr; gap: 1.4em; min-height: 0; }
+.panel-frame .cot-halves > .cot-points { align-content: start; }
+.panel-frame .cot-halves > .milestones { align-content: start; padding: 0 0 0 1.4em; border-top: 0; border-left: 1px dashed var(--line); }
+.panel-frame .cot-halves .milestones h3 small { display: block; margin: 0; }
+
+/* A full Parcel goes two abreast, and the best of it, which comes last, takes the top: never under the fold. */
+.panel-frame .prizes.many { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+.panel-frame .prizes.many .best { grid-column: 1 / -1; order: -1; justify-self: center; min-width: 60%; }
+.panel-frame .bench:has(.many) .box .icon { width: 4.4em; height: 4.4em; }
+
+/* The place to sign stays in sight, however long the contract. */
+.panel-frame .offer button { position: sticky; bottom: 0; }
+
+/* The hint about sound stands in the bottom right corner, so what is said along the foot of the fair stays left of it. */
+.panel-frame.careers footer span { margin-left: 2.4em; }

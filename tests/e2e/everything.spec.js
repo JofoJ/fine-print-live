@@ -6,11 +6,7 @@ import { assertClean, openTestRoom } from './helpers.js';
 import { ITEMS, SKILLS } from '../../src/game/content/index.js';
 
 test.describe.configure({ timeout: 150_000 });
-// Drawn small, and by the graphics card where there is one: by software alone it takes many minutes.
-test.use({
-  viewport: { width: 480, height: 270 },
-  launchOptions: { args: process.platform === 'darwin' ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : [] },
-});
+test.use({ viewport: { width: 480, height: 270 } }); // drawn small, to be quick
 
 const PARTS = 4;
 /** Less the one that stands a downed partner up, which is refused when there is none. */

@@ -1,6 +1,6 @@
 // Building blocks for the screens. Text goes in as text nodes, so a name can never be markup.
 
-/** `props` are the element's own properties, except `data`, `role` and `aria-*`. */
+/** `props` are the element's own properties, except `data`, `role` and `aria-*`. A child that is null is left out. */
 export function el(tag, { data = {}, ...props } = {}, ...children) {
   const node = document.createElement(tag);
   Object.assign(node.dataset, data);
@@ -8,7 +8,7 @@ export function el(tag, { data = {}, ...props } = {}, ...children) {
     if (key === 'role' || key.startsWith('aria-')) node.setAttribute(key, value);
     else node[key] = value;
   }
-  node.append(...children);
+  node.append(...children.filter((child) => child !== null && child !== undefined));
   return node;
 }
 

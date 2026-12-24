@@ -65,6 +65,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
+  if (boot.start) return boot.start;
   const asked = params.get('floor');
   if (asked === 'generated') return { map: 'generated' };
   return { floor: Object.hasOwn(FLOORS, asked) ? Number(asked) : 1 };
@@ -239,8 +240,7 @@ function doorHint() {
   return { x: point.x, y: 1 - point.y };
 }
 const hud = new Hud({
-  canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden,
-  place: (x, y, z) => { const point = projectPoint(x, y, z); return { x: point.x, y: 1 - point.y }; },
+  canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
 });
 const cameraShake = new CameraShake({
   events: game.events,
@@ -249,7 +249,9 @@ const cameraShake = new CameraShake({
 });
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
-const floorUi = createFloorUi({ sim, input, hud, sound: soundSettings, play: (sound) => audio.ui(sound) });
+const floorUi = createFloorUi({
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, teach: !boot.known, sound: soundSettings, play: (sound) => audio.ui(sound),
+});
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -572,7 +574,7 @@ game.setTelemetryProvider(() => ({
   intent: copyIntent(createIntent(), game.local().intent),
   navigation: floor.navGrid.getInfo(),
   world: worldTelemetry(),
-  interactables: floor.interactables.getInfo(),
+  interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations },
   combat: combat.getInfo(),
   fields: fields.getInfo(),
   fieldView: fieldView.getInfo(),
@@ -999,8 +1001,10 @@ function frame(now) {
   pipeline.camera.position.y += shake.y;
 
   lighting.update(seconds, dt);
-  pipeline.render(seconds);
-  hud.render();
+  if (!floorUi.covers) { // a panel over the whole screen hides the floor: there is nothing to draw
+    pipeline.render(seconds);
+    hud.render();
+  }
   floorUi.sync();
   audio.sync({ paused: floorUi.paused && !duo });
   partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });

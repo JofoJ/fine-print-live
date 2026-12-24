@@ -26,6 +26,7 @@ import { updateDowned } from './downed.js';
 import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
+import { holdPresses } from './heldPress.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
@@ -38,6 +39,7 @@ import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
+import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
@@ -180,7 +182,7 @@ function placeDummies({ start, collision, navGrid }) {
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
-    name, race, look, cls = null, level = 1, gear = [],
+    name, race, look, cls = null, level = 1, gear = [], sheet = {},
   } = picked;
   const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
   if (problem) throw new TypeError(problem);
@@ -193,7 +195,7 @@ function pickedContestant(picked) {
   return {
     name: name.trim(),
     look: fullLook(look),
-    sheet: sheetAtLevel({ race, cls, level, gear: owned }),
+    sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
 }
@@ -222,19 +224,22 @@ function sandboxSheet(sheet) {
  * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
- * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
- * level and gear knows every live skill; any other contestant knows what it has earned.
+ * a `level` and the `gear` it owns if it has them, and a `sheet` of choices made already
+ * (see readyMade.js). A sandbox given none of race, class, level and gear knows every live
+ * skill; any other contestant knows what it has earned.
+ * `startAt` is where on its first floor: 'entrance', or the door of the 'keeper' or the 'boss'.
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
  * For more than one, give `contestants`, a list of the same, and `local`, the place in it
  * of the one this screen plays. The place changes no rule.
  */
 export function createSim({
   seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null, contestants = [contestant], local = 0,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
   if (firstFloor !== null && !Object.hasOwn(FLOORS, firstFloor)) throw new TypeError(`No such floor: ${firstFloor}`);
+  if (!STARTS.includes(startAt)) throw new TypeError(`No such start: ${startAt}`);
   if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
     throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
@@ -414,7 +419,9 @@ export function createSim({
       dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
-    placeContestants(layout.start, 0);
+    const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
+      : openWayTo(startAt, { game, rooms, floor });
+    placeContestants(start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
     });
@@ -569,6 +576,7 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
+    for (const contestant of game.contestants) holdPresses(contestant, dt);
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
   });

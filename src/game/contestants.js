@@ -36,6 +36,7 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     derived,
     cooldowns: {},
     cast: null,
+    held: null, // a press that came too early: see heldPress.js
     downTime: 0, // seconds down with nobody fighting: see downed.js
     audience: createAudience(),
   };

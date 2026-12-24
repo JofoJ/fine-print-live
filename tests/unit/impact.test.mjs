@@ -7,7 +7,7 @@ import { EventBus } from '../../src/core/events.js';
 import { PAUSE_LIMIT, impactOf } from '../../src/game/impact.js';
 import { createSim } from '../../src/game/sim.js';
 import { CameraShake } from '../../src/render/shake.js';
-import { HitNumbers } from '../../src/render/hud/hitNumbers.js';
+import { CombatNumbers, dotsOf } from '../../src/render/hud/combatNumbers.js';
 
 const blow = (fields) => impactOf({ hitPause: 0, shake: 0, share: 0.1, ...fields });
 
@@ -123,27 +123,28 @@ test('the camera shakes at what the one it follows gives and takes, and settles'
 
 test('each hit throws up its number: bigger for a big one, and gone in a moment', () => {
   const events = new EventBus();
-  const game = { events, time: 0, localId: 'c1' };
-  const numbers = new HitNumbers({ game });
+  const game = { events, time: 0, localId: 'c1', contestants: [] };
+  const numbers = new CombatNumbers({ game, project: () => ({ x: 0, y: 0 }) });
   const at = { x: 1, z: 2 };
-  const hit = (fields) => events.emit('hit', { sourceId: 'c1', targetId: 'm1', damage: 5, type: 'blunt', ...at, ...fields });
+  const hit = (fields) => events.emit('hit', { side: 'contestant', sourceId: 'c1', targetId: 'm1', damage: 5, type: 'blunt', ...at, ...fields });
+  hit({ damage: 1, dot: true });
   hit({});
   hit({ damage: 9, heavy: true });
+  hit({ damage: 90, killed: true, overkill: true });
   hit({ damage: 24, heavy: true, crit: true });
-  hit({ damage: 1, dot: true });
   events.emit('contestantHit', { id: 'c1', damage: 7, ...at });
   game.time = 0.3;
-  const shown = numbers.shown();
-  assert.deepEqual(shown.map(({ text }) => text), ['5', '9', '24!', '1', '-7']);
-  const [plain, heavy, crit, tick] = shown.map(({ step }) => step);
-  assert.ok(tick < plain && plain < heavy && heavy < crit, shown.map(({ step }) => step).join());
-  const theirs = shown.slice(0, 4);
-  assert.equal(new Set(theirs.map(({ dx }) => dx)).size, 4, 'none on top of another');
-  assert.ok(shown[4].y > Math.max(...theirs.map(({ y }) => y)), 'what one takes is over what one deals');
+  assert.deepEqual(numbers.readout().map(({ text }) => text), ['1', '5', '9', '90', '24!', '-7']);
+  assert.deepEqual(numbers.readout().map(({ size }) => size), ['small', 'plain', 'big', 'big', 'large', 'plain']);
+  const settled = ['small', 'plain', 'big', 'large'].map((size) => dotsOf(size, 0.3, 3));
+  assert.deepEqual(settled, [...new Set(settled)].sort((a, b) => a - b), 'each larger than the one before');
+  for (const size of ['plain', 'big', 'large']) assert.ok(dotsOf(size, 0, 3) > dotsOf(size, 0.3, 3), `${size} pops`);
   game.time = 2;
-  assert.deepEqual(numbers.shown(), []);
-  for (let i = 0; i < 200; i += 1) hit({});
-  assert.ok(numbers.shown().length <= 40);
-  events.emit('runStarted', {});
-  assert.deepEqual(numbers.shown(), []);
+  assert.deepEqual(numbers.readout(), []);
+  hit({ sourceId: 'c2' });
+  hit({});
+  const [partners, mine] = numbers.shown;
+  assert.ok(partners.solid < mine.solid, 'a partner’s are fainter');
+  events.emit('floorChanged', {});
+  assert.deepEqual(numbers.readout(), []);
 });

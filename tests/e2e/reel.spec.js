@@ -1,0 +1,37 @@
+import { test, expect as baseExpect } from 'playwright/test';
+import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
+
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 90_000 });
+test.use({ viewport: { width: 1280, height: 720 } });
+
+const ui = (page, name) => page.locator(`[data-ui="${name}"]`);
+
+test('the reel puts a finished build at the boss door it was asked for', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(fileUrl());
+  await ui(page, 'reel').click();
+  await expect(page.getByRole('heading', { name: 'THE HIGHLIGHT REEL' })).toBeVisible();
+  await expect(page.locator('[data-build]')).toHaveCount(9);
+  await expect(page.locator('[data-place]')).toHaveCount(9);
+  // It all fits with nothing to scroll to.
+  expect(await page.evaluate(() => { const { clientHeight, scrollHeight } = document.getElementById('screens'); return scrollHeight - clientHeight; })).toBe(0);
+
+  await page.locator('[data-build=blink]').click();
+  await expect(ui(page, 'rundown')).toContainText('Phase Runner');
+  await expect(page.locator('[data-place="1-boss"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('[data-place="3-boss"]').click();
+  await ui(page, 'roll').click();
+  await page.waitForFunction(() => Boolean(window.__game));
+  const { floorNumber, contestants: [me], hasKey } = await page.evaluate(() => window.__game.state());
+  expect({ floorNumber, hasKey, cls: me.cls, level: me.level }).toEqual({ floorNumber: 3, hasKey: true, cls: 'courier', level: 11 });
+  expect(me.loadout[0]).toBe('blink_strike');
+
+  // The boss's door is at hand, and opens to one press.
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => page.evaluate(() => {
+    const { exitRoomId } = window.__game.telemetry().world.dungeon;
+    return window.__game.state().rooms.find(({ id }) => id === exitRoomId).state;
+  })).toBe('hold');
+  assertClean(diag);
+});

@@ -122,9 +122,13 @@ test('a body with something else to do is too busy to cast', () => {
     const scene = setup();
     begin(scene);
     scene.cast(1);
+    assert.equal(scene.body.mp, 32, name);
+    if (!['flinch', 'stunned'].includes(name)) { // Its own doing: the press waits for it to end.
+      assert.equal(scene.me.held.slot, 1, name);
+      continue;
+    }
     const last = scene.seen.at(-1);
     assert.deepEqual([last.event, last.slot, last.reason], ['skillFailed', 1, 'busy'], name);
-    assert.equal(scene.body.mp, 32, name);
   }
 });
 
