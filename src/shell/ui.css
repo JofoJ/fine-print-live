@@ -90,6 +90,8 @@
 #clause b { margin-right: 0.7em; color: var(--brass); font-size: var(--small); letter-spacing: 0.12em; text-transform: uppercase; }
 #clause q { font-family: var(--serif); font-size: 1.12em; font-style: italic; }
 #clause.leaving { opacity: 0.4; }
+/* One thing to read at a time: what somebody says, or a weapon on offer, comes before these. */
+#ui .lower:has(#speech:not([hidden], .hint)) :is(#prompt, #clause) { display: none; }
 /* A panel says enough for itself. */
 #ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
 
@@ -529,6 +531,30 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 }
 @keyframes stamp-down { from { opacity: 0; transform: rotate(-6deg) scale(2.6); } }
 #results.won .stamp-mark { border-color: #2f7a3a; color: #2f7a3a; }
+
+/* ---- The finish, after the last floor: the winner on the left, the certificate on the right */
+
+.finish {
+  position: absolute; inset: 0; display: grid; grid-template-columns: 22em 46em; gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
+  background: radial-gradient(circle at 30% 45%, color-mix(in srgb, var(--class) 26%, #0b0910), #07060b 75%);
+}
+.finish .rays { left: 24%; opacity: 0.8; animation: turn 60s linear infinite; }
+.winner { position: relative; display: grid; justify-items: center; text-align: center; animation: arrive 0.6s cubic-bezier(0.2, 1.5, 0.4, 1); }
+.winner canvas { width: 20em; height: 31.6em; margin-bottom: -2.4em; }
+#ui .winner-name { color: var(--gold); font-size: 1.5em; font-weight: 700; overflow-wrap: anywhere; }
+#ui .winner-class { padding: 0.05em 0.5em; background: var(--class); color: var(--on-class); font-size: 2em; font-weight: 800; box-shadow: 0.12em 0.12em 0 #000; }
+#results .finish section { width: auto; gap: 0.6em; padding: 1.6em 2em 1.5em; }
+#results .finish dl { grid-template-columns: repeat(5, auto); padding: 0.55em 0; }
+#results .met { display: grid; gap: 0.15em; }
+#results .met li { display: flex; justify-content: space-between; gap: 1em; }
+#results .met span { color: #6b4a2c; }
+#results .with { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35em 1em; }
+#results .with li { display: flex; gap: 0.6em; align-items: center; font-weight: 700; line-height: 1.15; }
+#results .with .icon { width: 2.3em; height: 2.3em; }
+#results .finish .actions { flex-wrap: wrap; }
+#results .finish .actions button { flex: 1 1 auto; }
+#results .finish .actions .primary { flex-grow: 3; }
+@media (prefers-reduced-motion: reduce) { .finish .rays, .winner { animation: none; } .finish .bit { display: none; } }
 
 /* ---- What to press, for somebody new */
 

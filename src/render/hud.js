@@ -73,6 +73,7 @@ export class Hud {
     this.labels = labels;
     this.doorHint = doorHint;
     this.isHidden = requireIsHidden(isHidden, 'Hud');
+    this.lift = 0; // how high what stands over the skill bar in HTML is, in pixels: the toasts go over it
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
@@ -364,7 +365,7 @@ export class Hud {
     }
 
     // ---- Toast and combo (above the skill bar) -----------------------------
-    const toastTop = skillBarTop - pixelTextHeight(Math.max(2, scale)) - 20;
+    const toastTop = skillBarTop - pixelTextHeight(Math.max(2, scale)) - 20 - this.lift;
     if (this.combo) {
       const comboScale = scale + 2;
       drawPixelText(ctx, this.combo.text, Math.round(width / 2), toastTop - pixelTextHeight(comboScale) - 20, {

@@ -32,22 +32,25 @@ import { SHOW_EVENTS, showLine } from './showLines.js';
 /** The kinds of station that open a panel, which has the same name. */
 const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
 
-/** `again` is the way to somebody else, { text, go }, or null when there is none. */
-export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null, teach = false }) {
+/** `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel; null when there is none. */
+export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null, toReel = null, teach = false }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
   root.append(lower);
   document.body.append(root);
+  // The HUD's own words go over Clause's.
+  new ResizeObserver(() => { hud.lift = lower.offsetHeight; }).observe(lower);
   const speech = document.getElementById('speech');
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
+  const beaten = new Map(); // floor number -> the boss that was beaten there, this run
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again,
+    parent: root, game, again, toReel, beaten,
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
   });
@@ -80,6 +83,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
+    if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
   game.events.on('combo', (event) => { if (!event.by || event.by === game.localId) say('combo'); });
@@ -105,6 +109,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     };
   }
   game.events.on('runStarted', () => {
+    beaten.clear();
     clause.clear();
     notices.clear();
     panels.close({ quiet: true });
