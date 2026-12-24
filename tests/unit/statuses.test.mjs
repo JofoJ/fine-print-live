@@ -306,7 +306,7 @@ test('a roll goes through a hit but not through a status tick', () => {
   assert.equal(me.hp, 64);
   assert.equal(sim.combat.hurt(me, { ...hit, dot: true }).damage, 10);
   assert.deepEqual([me.hp, me.flinchTime, me.hurtInvuln, me.action], [54, 0, 0, 'dodge']);
-  assert.deepEqual([sim.game.hitPause, sim.combat.shake], [0, 0]);
+  assert.equal(sim.game.hitPause, 0);
 });
 
 test('a status tick does not stagger or push a monster', () => {

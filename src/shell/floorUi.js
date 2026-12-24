@@ -9,6 +9,7 @@ import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
 import { createNotices } from './notices.js';
@@ -31,26 +32,33 @@ import { SHOW_EVENTS, showLine } from './showLines.js';
 /** The kinds of station that open a panel, which has the same name. */
 const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
 
-/** `again` is the way to somebody else, { text, go }, or null when there is none. */
-export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null, teach = false }) {
+/**
+ * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
+ * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
+ * makes one of the panels' sounds.
+ */
+export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
   root.append(lower);
   document.body.append(root);
+  // The HUD's own words go over Clause's.
+  new ResizeObserver(() => { hud.lift = lower.offsetHeight; }).observe(lower);
   const speech = document.getElementById('speech');
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
+  const beaten = new Map(); // floor number -> the boss that was beaten there, this run
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again,
+    parent: root, game, again, toReel, beaten,
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
   });
-  const pause = createPauseCard({ parent: root, two });
+  const pause = createPauseCard({ parent: root, sound, two });
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
   const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
@@ -79,9 +87,10 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
+    if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  game.events.on('combo', (event) => { if (!event.by || event.by === game.localId) say('combo'); });
+  game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
   }
@@ -104,6 +113,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     };
   }
   game.events.on('runStarted', () => {
+    beaten.clear();
     clause.clear();
     notices.clear();
     panels.close({ quiet: true });
@@ -112,9 +122,15 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   const announceFloor = () => {
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
   };
+  const fairCall = createFairCall({
+    sim,
+    free: () => game.gameState === 'playing' && game.mode === 'player' && !panels.name && !pause.paused,
+    open: () => panels.show('careers'),
+  });
   game.events.on('floorChanged', () => {
     panels.close({ quiet: true });
     announceFloor();
+    fairCall.arrive();
   });
   announceFloor();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
@@ -131,6 +147,11 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     if (event.code !== 'Escape' || event.repeat || panels.name || game.gameState !== 'playing' || game.mode !== 'player') return;
     pause.toggle();
   });
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyN' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
+    sound.set({ muted: !sound.now.muted });
+    hud.pushToast(sound.now.muted ? 'SOUND OFF. N FOR SOUND.' : 'SOUND ON');
+  }, true); // Before the panels, which keep the keys they are open for.
 
   function syncRoomCard() {
     const near = game.gameState === 'playing' && !panels.modal ? roomToRead(sim.rooms, game.local()) : null;
@@ -155,8 +176,11 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
         root.dataset.barTop = String(top);
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
       }
+      // Nobody reads a list of keys with something coming at them.
+      if (two && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
       clause.sync(game.time);
       syncRoomCard();
+      fairCall.sync();
       panels.sync(game.time);
       const state = game.state();
       const playing = state.gameState === 'playing';

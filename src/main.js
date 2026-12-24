@@ -7,6 +7,8 @@ import { SKILL_SLOTS, clearIntent, copyIntent, createIntent } from './core/inten
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
+import { musicScene } from './audio/scene.js';
+import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
@@ -29,16 +31,21 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
+import { CameraShake } from './render/shake.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
+import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
+import { pageStorage } from './shell/storage.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -61,6 +68,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
+  if (boot.two) return { floor: 1 }; // Both must start on the same one.
   if (boot.start) return boot.start;
   const asked = params.get('floor');
   if (asked === 'generated') return { map: 'generated' };
@@ -80,7 +88,8 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-// The bot is opt-in: without ?ai=1 the player has control from the first tick. It plays in no game for two.
+// The bot is opt-in: without ?ai=1 the player has control from the first tick. In a game for two it is a player like
+// the other, and no part of the rules.
 let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
   seed: initialSeed(),
@@ -166,6 +175,7 @@ let interactableView = null;
 let trapView = null;
 let curtainView = null;
 let placedView = null;
+let offerView = null;
 let stationView = null;
 let speakerView = null;
 let liveDropView = null;
@@ -215,8 +225,19 @@ function readControls(dt) {
   bootCommand = null;
 }
 // In a game for two the Intent goes through the lockstep, which reads it a little ahead of its tick.
-const duo = boot.two && createDuo({ sim, table: boot.two.table, seat: boot.two.seat, readLocal: readControls });
-if (!duo) sim.onBeforeStep(readControls);
+const duoBot = boot.two && createDuoBot(sim, game.local());
+let duoBotOn = params.get('ai') === '1';
+const duo = boot.two && createDuo({
+  sim,
+  table: boot.two.table,
+  seat: boot.two.seat,
+  readLocal(dt) {
+    readControls(dt);
+    if (duoBotOn) duoBot(dt);
+  },
+});
+if (duo) installTestAtTick(sim);
+else sim.onBeforeStep(readControls);
 /** The labels over the combatants, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
   return partnerView.addNames(combatLabels(combat)).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
@@ -246,8 +267,17 @@ function doorHint() {
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
 });
-const audio = new AudioSystem({ game });
-const floorUi = createFloorUi({ sim, input, hud, two: Boolean(boot.two), play: (sound) => audio.ui?.(sound), again: boot.again, teach: !boot.known });
+const cameraShake = new CameraShake({
+  events: game.events,
+  isLocal: (id) => id === game.localId,
+  calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+});
+const soundSettings = createSoundSettings({ storage: pageStorage() });
+const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
+const floorUi = createFloorUi({
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, sound: soundSettings, play: (sound) => audio.ui(sound),
+});
+const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -280,6 +310,7 @@ function clearFloorView() {
   floorView.dispose();
   curtainView.dispose();
   placedView.dispose();
+  offerView.dispose();
   stationView.dispose();
   speakerView.dispose();
   liveDropView.dispose();
@@ -357,6 +388,7 @@ function showFloor() {
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
   placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
+  offerView = new OfferView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
@@ -373,6 +405,7 @@ function showFloor() {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
+  darkReady = false;
   updateActiveLighting();
 }
 
@@ -384,8 +417,24 @@ function showSeenRooms() {
   }
 }
 
+/**
+ * A dark room needs shaders of its own, which stop the game for a third of a second if they are first
+ * asked for at its door. The browser builds them in the background once somebody is near one. Not
+ * before, as it is slow work where there is no graphics card.
+ */
+let darkReady = false;
+const DARK_NEAR = 10;
+function prepareForTheDark({ x, z }) {
+  if (darkReady || !floor.dungeon) return;
+  const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
+  if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
+  darkReady = true;
+  lighting.inTheDark(() => pipeline.warm());
+}
+
 function updateActiveLighting() {
   const { body } = game.local();
+  prepareForTheDark(body);
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
   if (key !== floorView.lastActiveRoomKey) {
@@ -584,6 +633,7 @@ game.setTelemetryProvider(() => ({
   duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   ui: floorUi.getInfo(),
+  guide: guide.getInfo(),
   audio: audio.getInfo(),
   perf: {
     frames: perf.frames,
@@ -762,6 +812,7 @@ game.registerAction('testSetAIEnabled', ({ enabled = true } = {}) => {
   }
   return { enabled: aiEnabled };
 });
+game.registerAction('testSetDuoBot', ({ enabled = true } = {}) => { duoBotOn = Boolean(enabled); });
 game.registerAction('testSetActiveRoom', ({ roomId = null } = {}) => lighting.setActiveRoom(roomId));
 game.registerAction('testSetPost', (options = {}) => pipeline.setPostTuning(options));
 game.registerAction('testSetHeroAnim', ({
@@ -913,11 +964,12 @@ showFloor();
 
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
-  const { id, body } = game.local();
+  const { id, body, sheet: { race } } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
+    race,
   );
 }
 
@@ -965,6 +1017,7 @@ function frame(now) {
   liveDropView.sync(sim.sponsors.drops, seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   placedView.sync(game.rooms, seconds);
+  offerView.sync(game.local().sheet.race, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 
   if (heroDemo.override) {
@@ -991,10 +1044,10 @@ function frame(now) {
   cameraFollow.update(dt, body.x, body.z, lookX, lookZ);
   lighting.setFocus(pipeline.isoCamera.target.x, pipeline.isoCamera.target.z);
   pipeline.setFocusScreenY(heroScreenInfo().y);
-  const shake = combat.getShakeOffset(seconds);
+  cameraShake.update(dt);
+  const shake = cameraShake.offset(seconds);
   pipeline.camera.position.x += shake.x;
   pipeline.camera.position.y += shake.y;
-  combat.decayShake(dt);
 
   lighting.update(seconds, dt);
   if (!floorUi.covers) { // a panel over the whole screen hides the floor: there is nothing to draw
@@ -1002,6 +1055,8 @@ function frame(now) {
     hud.render();
   }
   floorUi.sync();
+  guide.sync();
+  audio.sync({ paused: floorUi.paused && !duo });
   partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }

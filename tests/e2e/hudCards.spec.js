@@ -65,6 +65,46 @@ test('the card at the stairs goes down by its button', async ({ page }) => {
   assertClean(diag);
 });
 
+test('the Career Fair opens by itself for whoever comes down unsigned, once, and one signs where one stands', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=card', map: 'office' });
+  await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('The Career Fair is downstairs');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.contract')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.contract')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  expect((await readout(page)).panel).toBe(null); // It asks once. The desk is still there.
+
+  await finishFloor(page);
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await floorOf(page)).floor).toBe(3);
+  await page.locator('.contract.open [data-ui="sign"]').click();
+  await page.locator('[data-ui="sign-here"]').click();
+  await expect(page.locator('.ceremony.over')).toBeVisible();
+  expect(await page.evaluate(() => window.__game.state().contestants[0].cls)).not.toBe(null);
+  assertClean(diag);
+});
+
+test('the finish names the boss that was beaten, and leads to the Highlight Reel', async ({ page }) => {
+  await page.setViewportSize({ width: 960, height: 540 });
+  await openFile(page, { query: '?seed=card', map: '3' });
+  await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    act('testOpenAllDoors');
+    const { x, z } = telemetry().interactables.stairs;
+    act('testPlaceHero', { x: x + 1.6, z });
+    act('advance', { seconds: 0.3 });
+  });
+  await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('The Ringmaster, beaten');
+  const { bottom } = await page.locator('.finish section').evaluate((node) => node.getBoundingClientRect().toJSON());
+  expect(bottom).toBeLessThanOrEqual(540);
+  await ui(page, 'results-reel').click();
+  await expect(page.getByRole('heading', { name: 'THE HIGHLIGHT REEL' })).toBeVisible();
+});
+
 test('after the last floor Clause gives a verdict, and one press sends the same one again or somebody else', async ({ page, server }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = attachDiagnostics(page);
@@ -78,6 +118,8 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await finishFloor(page);
   await expect(ui(page, 'results')).toContainText('You got out');
   await expect(ui(page, 'results')).toContainText('Clause finds Pip');
+  await expect(page.locator('.finish .winner canvas')).toBeVisible();
+  await expect(ui(page, 'results-reel')).toBeVisible();
   await page.keyboard.press('KeyE');
   await expect.poll(() => floorOf(page)).toMatchObject({ gameState: 'playing' });
 

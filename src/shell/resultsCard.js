@@ -5,6 +5,7 @@
 import { FLOORS } from '../world/floors/index.js';
 import { resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
+import { finishOf } from './finish.js';
 import { classOf, key } from './panels/kit.js';
 
 const number = (value) => Math.round(value).toLocaleString('en-US');
@@ -19,10 +20,12 @@ export function verdict(name, subscribers) {
   return VERDICTS.findLast(([from]) => subscribers >= from)[1].replaceAll('{name}', name);
 }
 
-export function createResultsCard({ parent, game, press, again }) {
+/** `beaten` has the bosses beaten this run, by floor number. `toReel` goes to the Highlight Reel, or is null. */
+export function createResultsCard({ parent, game, press, again, toReel = null, beaten = new Map() }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
   let drawnFor = null;
+  let finish = null; // the finish on show, which holds a model
 
   function draw(state) {
     const me = game.local();
@@ -41,15 +44,26 @@ export function createResultsCard({ parent, game, press, again }) {
     const other = again && !next ? button('results-new', again.text) : null;
     other?.addEventListener('click', again.go);
     root.classList.toggle('won', won);
+    if (won) {
+      const reel = toReel ? button('results-reel', 'The Highlight Reel') : null;
+      reel?.addEventListener('click', toReel);
+      finish = finishOf({
+        me, name, beaten, verdict: verdict(name, audience.subscribers), actions: [on, reel, other].filter(Boolean),
+        facts: [...facts, ['Times down', number(state.deaths)]],
+      });
+      root.replaceChildren(finish.node);
+      root.hidden = false;
+      on.focus({ preventScroll: true });
+      return;
+    }
     root.replaceChildren(el('section', {},
-      el('p', { className: 'stamp-mark' }, won ? 'Released' : 'Cleared'),
+      el('p', { className: 'stamp-mark' }, 'Cleared'),
       el('small', {}, `Floor ${state.floorNumber}: ${FLOORS[state.floorNumber]?.name ?? 'Unlisted'}`),
-      el('h2', {}, won ? 'You got out' : 'Floor cleared'),
+      el('h2', {}, 'Floor cleared'),
       el('p', { className: 'who' }, `${name}, level ${sheet.level}${classOf(sheet) ? ` ${classOf(sheet).name}` : ', unsigned'}`),
       el('dl', {}, ...facts.map(([what, value]) => el('div', {}, el('dt', {}, what), el('dd', {}, value)))),
-      won ? el('p', { className: 'verdict' }, el('b', {}, 'Clause'), ` ${verdict(name, audience.subscribers)}`) : null,
-      won ? el('p', { className: 'legal' }, 'Floor 4 is with Legal.') : null,
       next ? el('p', { className: 'next' }, 'Next: ', el('strong', {}, `Floor ${next.number}, ${next.name}`)) : null,
+      next && !sheet.cls ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ', el('strong', {}, 'Have a pen ready.')) : null,
       el('div', { className: 'actions' }, on, other)));
     root.hidden = false;
     on.focus({ preventScroll: true });
@@ -60,9 +74,12 @@ export function createResultsCard({ parent, game, press, again }) {
       const up = state.gameState === 'results' ? `${state.floorNumber}` : null;
       if (up === drawnFor) return;
       drawnFor = up;
+      finish?.dispose();
+      finish = null;
       if (up) draw(state);
       else {
         root.hidden = true;
+        root.replaceChildren();
         document.activeElement?.blur?.();
       }
     },

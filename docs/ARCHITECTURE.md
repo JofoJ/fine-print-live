@@ -34,7 +34,7 @@ The races, skills, gear and the rest are the main game's records, joined to what
 | Layer | What it is | Who writes it |
 |---|---|---|
 | `copied/` | The main game's records as plain data: races, classes, departments, perks, knacks, skills, items, gear, monsters, Floor 1's encounters, Parcels, achievements, shops, Gary and the Views numbers. `source.js` has the commit they were read at | `scripts/copy-content.mjs`. Never edited by hand |
-| `live/` | What is Live's own. `skills.js`: each live skill's cost, cooldown, times, shape and corrections. `gear.js`: Live's two weapons, and how every weapon swings. `monsters.js`, `shipMonsters.js`, `fairMonsters.js`: the monsters of Floors 1, 2 and 3, and `monsterTuning.js` how much Health and damage each floor's have. `monsters.js`: the office's fourteen, which it joins to their copied records itself. `text.js`: names and texts shown in place of copied ones, for a name too long for Live's screens or a text about turns | By hand |
+| `live/` | What is Live's own. `skills.js`: each live skill's cost, cooldown, times, shape and corrections. `gear.js`: Live's own gear, and how every weapon swings. `floorGear.js`: what gear Floor 1 gives and sells. `monsters.js`, `shipMonsters.js`, `fairMonsters.js`: the monsters of Floors 1, 2 and 3, and `monsterTuning.js` how much Health and damage each floor's have. `monsters.js`: the office's fourteen, which it joins to their copied records itself. `text.js`: names and texts shown in place of copied ones, for a name too long for Live's screens or a text about turns | By hand |
 | `index.js` | Joins the two, freezes the result and marks each record `live`. Live's words go over the copied ones, and `convert.js` turns a skill's turn-based effects into seconds | By hand |
 
 The rest of the game reads the joined tables through `index.js` (`convert.js` also lends its constants). No id is ever shown to a player.
@@ -90,6 +90,8 @@ After the last system, `game.step()` clears every contestant's presses and comma
 
 Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
+**How hard a blow lands** is `impactOf` in `src/game/impact.js`: the pause and the shake a record asks for, or more for what the blow did (a quarter or half of the target's Health, a critical hit, a kill, an overkill, a boss). The pause is the rules'; for 0.15 s after one only a longer one counts, and a `soft` hit has none. The shake goes out in the `hit` and `contestantHit` events, and each player's `render/shake.js` shakes only at that player's own. The killing blow also pushes harder, by `lastPush`, and `monsterView.js` lets the body fly.
+
 **Hit pause stops the whole simulation, so there is none with two contestants.** With one player, a sword hit or a monster's hit freezes movement, casts, monsters and timers for a few steps; only the clock moves on. With two, one player's hits would freeze the other, so `game.triggerHitPause` does nothing.
 
 ## Rooms
@@ -114,7 +116,9 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
 **Two contestants.** The first in sets a room off. While another living one is outside, its doors stay as they are, Curtain and all, for up to `gathering` seconds (5). Then those outside are brought in just inside the door (`broughtIn`) and the room is barred (`roomBarred`). `room.barred` says which it is. A monster picks its target only from those in its own live room, and waits if there is nobody. If those inside go down before the others are in, the others are still brought in. One who is down gets up beside a standing partner, with 30% of their Health, 1.5 s after no room is live (`downed.js`).
 
-**Pay** (`roomPay.js`, `loot.js`). A kill in a live room adds its worth to `room.pay`. The clear pays it: the XP to every contestant, gold, items and the key onto the floor where they were earned. A death loses it. Crates of sealed rooms are sealed until the clear. A crate's gold and items fall on the floor, for whoever picks them up; its gear goes onto every contestant's sheet, and is not put on. The audience is built before `LootSystem` so that it judges a clear by the Health of the fight, before a level can fill the bars.
+**Gear** (`gearDrops.js`). On a floor in `FLOOR_GEAR`, which is Floor 1, the first ordinary room cleared offers three weapons: `interactables.offers`, each `{ id, gearId, roomId, x, z, takenBy }`. A press takes one, each contestant takes one, and what is left goes when everyone has. Every second ordinary room after it, the mini-boss's and the boss's give each contestant a piece it does not own, from the run seed. Every new piece, from a crate, the shop, a room or the choice, comes through `gainGear`: it goes on by itself where nothing is worn, a chosen weapon goes on in any case, and `gearGained { id, gearId, worn, slot, from }` tells it. A Parcel's goes on by the same rule, and `parcelOpened` tells it.
+
+**Pay** (`roomPay.js`, `loot.js`). A kill in a live room adds its worth to `room.pay`. The clear pays it: the XP to every contestant, gold, items and the key onto the floor where they were earned. A death loses it. Crates of sealed rooms are sealed until the clear. A crate's gold and items fall on the floor, for whoever picks them up; its gear goes to every contestant. The audience is built before `LootSystem` so that it judges a clear by the Health of the fight, before a level can fill the bars.
 
 **Death** is `wake()` in `sim.js`, once the card has run and everyone is down. Live rooms are as if never opened (`rooms.reset`), cleared ones stay cleared, and one that was opened but not entered stays open. Everyone stands up in the floor's first safe room without the gold they carried and without unopened Parcels. All else on the sheet stays. A test that wants a new floor calls `sim.restartFloor()`, or `testRestartFloor` in the browser: dying no longer gives one.
 
@@ -126,9 +130,13 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
 `sim.goToFloor(n)` takes everyone to the entrance of a floor with the sheet, gold, items and audience they have, their bars full and no status or cooldown left. It emits `floorChanged { floor, floorSeed, theme }`, as every new floor does. A floor's seed comes from the run's seed and the floor's number, so it is the same floor however it is reached.
 
-A piece of furniture gives its own size as `solid`. One that is also `low`, a pool or a row of seats, stops whoever walks and nothing that flies; `buildNavGrid` in `sim.js` blocks its cells, which it does for no other collider with `stops`. One with a `light` is a lamp: `lamps.js` keeps six real lights for a floor and lends them to the lamps nearest the camera's focus, so the count of lights, and with it the shaders, never changes. How a floor looks is in `src/render/floorLooks.js`, by the theme's `look` and each room's `style`; furniture is in a file for each floor beside `furniture.js`, the rail and the fence in `openEdges.js`, and doors, crates and stairs in `fixtures.js`.
+A piece of furniture gives its own size as `solid`. One that is also `low`, a pool or a row of seats, stops whoever walks and nothing that flies; `buildNavGrid` in `sim.js` blocks its cells, which it does for no other collider with `stops`. One with a `light` is a lamp: `lamps.js` keeps six real lights for a floor and lends them to the lamps nearest the camera's focus, so the count of lights, and with it the shaders, never changes. One with a `halo` has only painted light, a pool on the floor and a glow in the air: that costs next to nothing, where six real lights double the time a frame takes when it is drawn in software, as the browser tests draw it. How a floor looks is in `src/render/floorLooks.js`, by the theme's `look` and each room's `style`; furniture is in a file for each floor beside `furniture.js`, the rail and the fence in `openEdges.js`, and doors, crates and stairs in `fixtures.js`.
 
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
+
+### Finding the way
+
+`objectiveOf(facts)` in `src/game/objective.js` says what one contestant should do next, as `{ id, text, target }`; `objectiveFacts(sim, contestantId)` gathers what it goes by. It keeps nothing, so it is right after a descent and for each of two players, and it names nobody and nowhere that has not been seen. `src/shell/floorGuide.js` shows it under a small map, bottom right, and M or a click makes the map large. `src/render/hud/floorMap.js` lays the map out as the camera sees the floor and `mapOf` is all it shows: it is drawn again only when that changes, and the contestants are pins moved over it. After 20 seconds with nothing done (`Nudge` in `src/render/hud/nudge.js`) an arrow points along the way. All of it reads the state, and none of it is in the hash.
 
 ## The office
 
@@ -221,7 +229,7 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 - **Commands** are one table, `COMMANDS` in `commands.js`: `(ctx, contestant, command) => null`, or the reason it is refused. A system keeps its own in its own file and spreads them in. Each answer is a `commandDone` or a `commandRejected` event.
 - **The belt** (`items.js`) is two casts, run by `casting.js` like a skill's, with the item's record from `content/live/items.js`. The item is used up as it takes effect. A blow stops it and it is kept.
 - **A revive on the belt** goes off by itself when its holder would go down, once a live room (`lastItem.js`). It asks through `combat.lastStands`, which perks use too: the first in the list to answer is the only one used.
-- **Safe rooms** (`safeRooms.js`, `shop.js`): the bank, shop and locker each need their station in the contestant's room. Gear is sold from Floor 2.
+- **Safe rooms** (`safeRooms.js`, `shop.js`): the bank, shop and locker each need their station in the contestant's room. Every floor sells gear; Floor 1's is in `content/live/floorGear.js`.
 - **Placed items** (`placed.js`, `lobs.js`) are thrown from within 3 m of the doorway of a room on hold, to land within 4 m of it. `lobProblem` is the rule, for the command and for the screen that aims. They are plain data in `sim.placed.items`. Nothing of them runs until the room is live, and a clear or a reset takes them away. A line of chalk is also a collider that stops monsters, and navigation cells: `clear()` must run before the floor's own are gone.
 
 ## The audience
@@ -246,6 +254,17 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 - **`roomWon { id, roomId }`** is sent for each contestant paid for a room, after its subscribers. Deliveries go out then, never in a fight.
 - **The live drop** lands where the contestant stood, and interrupts, slows and pushes what is near without hurting it. The item takes its place on the belt until it is used or the fight is over, and then the belt is as it was. A sponsor throws the first of its `drops` whose needs the contestant meets, so every sponsor has one with none.
 - `showCommands.js` has `pickPerk` at a cot, and `openParcel`, `signSponsor` and `dropSponsor` at a mail slot. `showLines.js` has Clause's line for each event, `liveDropView.js` draws the crate, and `audio/crowd.js` says how loud the crowd is and what it cheers.
+
+## Sound and music
+
+All of it is made in code. `src/audio` listens to events, reads state, and has its own noise: it never touches a seeded generator.
+
+- **`audio.js`** plays sounds. `sounds.js` has them as data, a list of layers for each event, and `skillSounds.js` has the skills'. To give an event a sound, add it to `SOUNDS` and to a `#hear` list. A sound is throttled and counted once, however many layers it has. No sound starts with 18 voices going, and none of the `SMALL` ones with 9.
+- **`songs.js`** has the music as notes. Each floor has two pieces of two layers: `calm` and `live`, `boss` and `last`. The second of each is laid over the first: `live` while a room is live, `last` once a boss is at half Health. `scene.js` reads which is wanted off the state, once a frame.
+- **`synth.js`** draws a layer into an array with no Web Audio, so `music.test.mjs` hears what a player does. What rings past the end is added to the beginning, which is why a loop has no seam. `music.js` draws a few notes between frames and plays the result.
+- **How loud** is in `settings.js`, kept in `localStorage` as `fine-print-live.sound`. N mutes, and the pause card has two sliders.
+
+`tests/e2e/sound.spec.js` plays the real audio into a buffer in the browser and measures it. Nothing there says whether it is any good: somebody has to listen.
 
 ## Perks that act at a moment
 
@@ -280,7 +299,7 @@ A contestant's `name`, `look`, `sheet` and `derived` are plain data on its entry
 
 A snapshot takes every field of its object except the ones it names, so a new field is included without further work. Two kinds need handling in `snapshot()`: name a reference to another system so it is left out, and turn a Map or Set into an array. `determinism.test.mjs` fails on a function, a Map or a Set, but a stray reference can be copied without a failure.
 
-Left out: `game.lastToast`, `game.audioEnabled` and `combat.shake`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
+Left out: `game.lastToast` and `game.audioEnabled`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
 
 ## Playing for two
 
@@ -291,7 +310,8 @@ Two browsers each run the whole simulation from the same seed and the same two c
 - **The clock.** `net/lockstep.js` runs a tick once it has both Intents for it. A page's own Intent is held back by a few ticks, more on a slower connection, and rounded as it is for the wire (`net/wire.js`), so both pages use the same numbers. A page that has no Intent for a tick waits. It never guesses.
 - **Coming apart.** Once a second the pages compare a hash of the state (`net/digest.js`). If they differ, the game stops and says so, and the console names the first tick and the part of the state that differs.
 - **Leaving.** The relay names the tick at which one who left stands down, and `game.removeContestant` takes them out. The other plays on.
-- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses.
+- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses: the card on Escape says so, and it and the panels shut when their owner's room is being fought in.
+- **Testing it.** `?ai=1` with either address lets a bot play that page's contestant, through its Intent. A test may not change one page alone. `testAtTick` (`shell/duoBot.js`), called on both pages with the same coming tick, makes the same change in both.
 
 A new Intent field must be added to `net/wire.js`. `wire.test.mjs` fails until it is.
 

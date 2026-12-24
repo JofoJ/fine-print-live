@@ -456,11 +456,10 @@ test('the hash notices the state of the other systems', () => {
   });
 });
 
-test('the hash ignores what the HUD, audio and camera write', () => {
+test('the hash ignores what the HUD and audio write', () => {
   const sim = createSim({ seed: 'det-a' });
   const before = hashSim(sim);
   sim.game.lastToast = 'Hello';
   sim.game.audioEnabled = true;
-  sim.combat.shake = 0.4;
   assert.equal(hashSim(sim), before);
 });

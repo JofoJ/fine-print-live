@@ -31,3 +31,9 @@ test('a monster\'s "The" is small in the middle of a sentence', () => {
   assert.match(clauseLine('bossLive', at('{monster}'), { monster }), /^The Regional/);
   assert.match(clauseLine('bossLive', at('All liability'), { monster }), /for the Regional Manager ends/);
 });
+
+test('a class takes the article its name asks for', () => {
+  const signed = (cls) => clauseLine('classSigned', 0, { name: 'Pip', cls });
+  assert.match(signed('Electrician'), /now an Electrician\./);
+  assert.match(signed('Bouncer'), /now a Bouncer\./);
+});
