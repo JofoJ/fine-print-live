@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 import { requireIsHidden } from './hidden.js';
+import { Lamps } from './lamps.js';
 import { ParticleCloud } from './particles.js';
 
 const TAU = Math.PI * 2;
@@ -131,6 +132,7 @@ export class LightingRig {
   constructor({ scene, materials, textures, seed = 'lighting', isHidden }) {
     this.isHidden = requireIsHidden(isHidden, 'LightingRig');
     this.scene = scene;
+    this.lamps = new Lamps(scene);
     this.materials = materials;
     this.textures = textures;
     this.rng = new RNG(seed);
@@ -359,13 +361,15 @@ export class LightingRig {
       }
     }
     this.rooms.clear();
+    this.lamps.clear();
     this.activeRooms.clear();
     this.activeRoom = null;
     this.emberCloud.clear();
   }
 
-  addRoom(roomId, { flameSlots = [], coldAccents = [], flameTint = null } = {}) {
+  addRoom(roomId, { flameSlots = [], coldAccents = [], lamps = [], flameTint = null } = {}) {
     if (this.rooms.has(roomId)) return this.rooms.get(roomId);
+    this.lamps.addRoom(roomId, lamps);
 
     const group = new THREE.Group();
     group.name = `RoomLights:${roomId}`;
@@ -445,6 +449,7 @@ export class LightingRig {
   /** Draw and light nothing in a room until it is seen, active or not. */
   setRoomSeen(roomId, seen) {
     const room = this.rooms.get(roomId);
+    this.lamps.setRoomSeen(roomId, seen);
     if (!room || room.seen === seen) return;
     room.seen = seen;
     this.#applyRoomVisibility(room);
@@ -592,6 +597,7 @@ export class LightingRig {
       TORCH_CONFIG.lightOffsetY + Math.sin(time * 23.7) * 0.018,
       Math.cos(time * 15.7) * 0.024,
     );
+    this.lamps.update(this._focus, dt);
     updateFlameVisual(this.torchFlame, time, 1.08 + this.torchTier * 0.045);
 
     const activeRooms = [...this.activeRooms]

@@ -9,6 +9,8 @@ import { merged } from './paint.js';
 const SHAPES = { ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES };
 
 export const FURNITURE = Object.freeze(Object.keys(SHAPES));
+/** What goes round and round, and at how many radians a second. */
+export const TURNING = Object.freeze({ carousel: 0.22 });
 
 /**
  * The merged shapes of a list of props, as { solid, glow }, each where its prop stands, or

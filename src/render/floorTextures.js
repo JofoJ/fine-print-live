@@ -289,16 +289,16 @@ function spiral() {
   return canvas;
 }
 
-/** A row of bulbs, lit, on a strip as wide as a tile. */
+/** A bulb in the middle of each tile, so that a wall has a row of them along its top. */
 function bulbs(on) {
   const [canvas, ctx] = canvasOf(64);
-  ctx.fillStyle = on ? '#000' : css([110, 40, 34]);
+  ctx.fillStyle = on ? '#000' : css([112, 34, 36]);
   ctx.fillRect(0, 0, 64, 64);
-  for (const x of [8, 24, 40, 56]) {
-    for (const y of [8, 24, 40, 56]) {
-      ctx.fillStyle = css((x + y) % 32 === 0 ? [255, 224, 140] : [255, 190, 96]);
-      ctx.fillRect(x - 3, y - 3, 6, 6);
-    }
+  for (const [radius, color] of on ? [[13, [120, 52, 20]], [9, [255, 206, 120]]] : [[12, [196, 146, 62]], [9, [255, 224, 160]]]) {
+    ctx.fillStyle = css(color);
+    ctx.beginPath();
+    ctx.arc(32, 32, radius, 0, Math.PI * 2);
+    ctx.fill();
   }
   return canvas;
 }
@@ -327,8 +327,8 @@ export function drawFloorSurfaces() {
     }),
     windowLit: lit(windowGlass),
     theaterCurtain: curtain('theater', [138, 24, 40]),
-    fairGround: scatter('fair', [74, 70, 58], [
-      [[104, 98, 78], 3, 2], [[50, 48, 44], 4, 2], [[70, 92, 58], 2, 4], [[204, 176, 92], 3, 2],
+    fairGround: scatter('fair', [96, 80, 64], [
+      [[132, 112, 84], 3, 2], [[62, 54, 48], 4, 2], [[84, 100, 62], 2, 4], [[214, 180, 96], 3, 2], [[196, 74, 66], 5, 3],
     ], 260),
     grass: scatter('grass', [26, 44, 42], [[[40, 70, 54], 1, 5], [[52, 88, 64], 1, 4], [[18, 32, 34], 3, 2]], 900, 6),
     straw: scatter('straw', [138, 106, 56], [
