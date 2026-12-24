@@ -731,7 +731,7 @@ export class AIController {
 
   #pointSafe(floor, body, x, z, extraTrapMargin = 0.05) {
     const collision = this.collision ?? floor.collision;
-    if (collision && !collision.isFree(x, z, body.radius ?? 0.26)) return false;
+    if (collision && !collision.isFree(x, z, body.radius ?? 0.26, { as: 'contestant' })) return false;
     const traps = floor.traps?.traps ?? [];
     for (const trap of traps) {
       if (distance(x, z, trap.x, trap.z) < this.#trapDanger(trap) + extraTrapMargin) return false;
@@ -890,7 +890,7 @@ export class AIController {
     const dangerRadius = 1.32;
     const stepDist = 0.45;
     const clearanceAt = (x, z) => {
-      if (collision && !collision.isFree(x, z, radius)) return -Infinity;
+      if (collision && !collision.isFree(x, z, radius, { as: 'contestant' })) return -Infinity;
       let clearance = Infinity;
       for (const trap of dangerous) {
         clearance = Math.min(clearance, distance(x, z, trap.x, trap.z) - dangerRadius);
@@ -953,7 +953,7 @@ export class AIController {
         if (dir.length < 1e-4) continue;
         const nx = body.x + dir.x * stepDist;
         const nz = body.z + dir.z * stepDist;
-        if (collision && !collision.isFree(nx, nz, radius)) continue;
+        if (collision && !collision.isFree(nx, nz, radius, { as: 'contestant' })) continue;
         const clear = clearanceAt(nx, nz);
         if (clear > bestClear) {
           bestClear = clear;
