@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildProfile, classFit, classOffer, reasonLine } from '../../src/game/careers.js';
-import { CLASSES, DEPTS } from '../../src/game/content/index.js';
+import { CLASSES, DEPTS, SKILLS } from '../../src/game/content/index.js';
 import { createSim } from '../../src/game/sim.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { createStats } from '../../src/game/stats.js';
@@ -101,11 +101,33 @@ test('signing gives the bonus, the perk and the first two skills, once and for g
   assert.equal(derived.stats.grit, before.stats.grit + CLASSES.bouncer.stats.grit);
   assert.ok(derived.perks.includes('thick_neck'));
   assert.ok(derived.known.includes('halt_mortal') && derived.known.includes('ward_of_warding'));
-  assert.ok(sheet.loadout.includes('halt_mortal'));
+  assert.deepEqual(sheet.loadout.filter((id) => CLASSES.bouncer.skills.includes(id)), ['halt_mortal', 'ward_of_warding']);
   assert.ok(events.some(({ type, cls }) => type === 'classSigned' && cls === 'bouncer'));
   sign('courier');
   assert.equal(sim.game.local().sheet.cls, 'bouncer');
   assert.deepEqual(events.at(-1), { id: 'c1', type: 'signClass', reason: 'signed' });
+});
+
+test('the two signed skills go on the keys: in empty slots, and then in place of the last', () => {
+  const [first, second] = CLASSES.bouncer.skills;
+  const general = Object.values(SKILLS).filter((skill) => skill.live && skill.cls === null).slice(0, 4).map(({ id }) => id);
+  const cases = [
+    [[null, null, null, null], [first, second, 'shield_bash', null], [0, 1]],
+    [[general[0], null, general[1], null], [general[0], first, general[1], second], [1, 3]],
+    [[general[0], general[1], null, general[2]], [general[0], general[1], first, second], [2, 3]],
+    [general, [general[0], general[1], first, second], [2, 3]],
+  ];
+  for (const [loadout, wanted, slots] of cases) {
+    const { sim, events, sign } = practice();
+    const contestant = sim.game.local();
+    const skills = Object.fromEntries(loadout.filter(Boolean).map((id) => [id, 0]));
+    contestant.sheet = { ...contestant.sheet, skills: { ...contestant.sheet.skills, ...skills }, loadout };
+    sign('bouncer');
+    assert.deepEqual(contestant.sheet.loadout, wanted);
+    assert.deepEqual(events.find(({ type }) => type === 'classSigned').slots, slots);
+    // Its Grit teaches Shield Bash too, which waits for a slot of its own.
+    for (const id of Object.keys(skills)) assert.ok(contestant.derived.known.includes(id), id);
+  }
 });
 
 test('nobody signs for a class that does not exist, that is not live, or away from the Career Fair', () => {
