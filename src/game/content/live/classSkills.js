@@ -256,8 +256,8 @@ const COOK = {
     seconds: { burning: 6 }, bonus: { against: { bleeding: 1.4 } }, shake: 0.15,
   },
   stoke: {
-    does: 'Three seconds off every cooldown, 5 seconds Shielded, and you are on fire, in a way that suits you.',
-    cost: 9, cooldown: 10, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', extras: [onSelf('shielded', 5)],
+    does: 'Three seconds off every cooldown, 4 seconds Shielded, and you are on fire, in a way that suits you.',
+    cost: 9, cooldown: 12, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', extras: [onSelf('shielded', 4)],
     also: { shape: aura(1.8, 5, 0.5), effects: [damage('fire', 0.22, 'smarts'), status('burning', 3)] },
   },
   small_flaming_sword: {
@@ -641,12 +641,12 @@ const GROUND = { kind: 'circle', radius: 2.8, range: 0, duration: 6, tick: 1 };
 const CLERIC = {
   healing_light: {
     does: 'Holy ground under you for 6 seconds. Every second it heals you and burns whoever is on it.',
-    cost: 11, cooldown: 9, times: [0.25, 0, 0.12], shape: GROUND, hits: 'allies', share: 0.08,
+    cost: 11, cooldown: 9, times: [0.25, 0, 0.12], shape: GROUND, hits: 'allies', share: 0.06,
     also: { shape: GROUND, effects: [damage('fire', 0.4, 'smarts')] },
   },
   cleansing_touch: {
     does: 'A burst of light. Clears your ailments, heals you and pushes everyone else off.',
-    cost: 8, cooldown: 6.5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.22,
+    cost: 8, cooldown: 6.5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.16,
     also: { shape: round(3), shake: 0.2, effects: [damage('fire', 0.9, 'smarts'), knock(5)] },
   },
   not_yet: {
@@ -1022,8 +1022,8 @@ const ILLUSIONIST = {
 export const CLASS_WEIGHT = {
   crossing_guard: 1.95, forklift_operator: 1.4, bouncer: 1, repo_agent: 0.72, courier: 1.05,
   line_cook: 0.72, barber: 1.3, exterminator: 0.68, pyrotechnician: 0.78,
-  notary: 2.2, auditor: 0.74, day_trader: 0.7, temp: 2.9, process_server: 1.05,
-  lifeguard: 2.1, pharmacist: 0.68, grief_counselor: 1.25, paramedic: 1.05,
+  notary: 2, auditor: 0.74, day_trader: 0.7, temp: 2.9, process_server: 1.05,
+  lifeguard: 2.35, pharmacist: 0.68, grief_counselor: 1.25, paramedic: 1.05,
   roadie: 0.78, influencer: 1.75, auctioneer: 0.88, stunt_double: 0.68, rodeo_clown: 0.82,
 };
 

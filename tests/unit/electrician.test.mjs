@@ -133,11 +133,11 @@ test('at level 22 Bolt from the Blue takes 55', () => {
   assert.equal(lost(target), 55);
 });
 
-test('at level 22 Forked Lightning takes 74 from each of six', () => {
+test('at level 22 Forked Lightning takes 67 from each of six', () => {
   const { land, dummy } = setup(22);
   const row = [1, 2, 3, 4, 5, 6].map((z) => dummy(0, z));
   land('forked_lightning');
-  assert.deepEqual(row.map(lost), [74, 74, 74, 74, 74, 74]);
+  assert.deepEqual(row.map(lost), [67, 67, 67, 67, 67, 67]);
 });
 
 test('at level 22 Plasma Lance takes 95 from both of two in a line', () => {

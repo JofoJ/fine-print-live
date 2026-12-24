@@ -261,7 +261,7 @@ export const LIVE_SKILLS = {
     times: [0.35, 0, 0.25],
     rooted: true,
     shape: { kind: 'chain', range: 8, jumps: 5, jumpRange: 5 },
-    share: 2,
+    share: 1.8,
   },
   jump_start: {
     does: 'Takes time off the cooldowns of you and allies near you.',
