@@ -100,7 +100,7 @@ export const FAIR_KINDS = {
     signature: 'intermission', opens: 'spotlight', potionChance: 1,
     moves: {
       spotlight: {
-        share: 0.13, windup: 0.8, recovery: 0.4, cooldown: 13, to: 20, share: 0.45,
+        windup: 0.8, recovery: 0.4, cooldown: 13, to: 20, share: 0.45,
         shape: hazard('hunt', { looks: 'spotlight', count: 1, more: 1, radius: 1.15, speed: 2.4, dwell: 0.75, life: 10 }),
       },
       crack_whip: { shape: line(8.5, 0.8), share: 0.33, windup: 0.6, recovery: 0.6, to: 8, then: { move: 'encore', phase: 2 } },
