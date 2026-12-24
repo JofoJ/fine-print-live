@@ -120,3 +120,37 @@ test('a death and a waking are the same twice', () => {
   };
   assert.equal(play(), play());
 });
+
+/** What game.removeContestant does, where two play. */
+function leave(sim, { id, name }) {
+  sim.game.contestants.splice(sim.game.contestants.findIndex((contestant) => contestant.id === id), 1);
+  sim.game.events.emit('contestantLeft', { id, name });
+}
+
+test('when the last one standing leaves, whoever is down gets the card and wakes', () => {
+  const sim = deathSim();
+  const me = local(sim);
+  const other = joinAt(sim, 'c2', me.body.x, me.body.z);
+  const [roomId] = fights(sim);
+  enterRoom(sim, roomId);
+  kill(sim, me);
+  assert.equal(sim.game.gameState, 'playing');
+  leave(sim, other);
+  assert.equal(sim.game.gameState, 'deathCard');
+  assert.equal(sim.game.deathCard.roomId, roomId);
+  stepFor(sim, 4.1);
+  assert.deepEqual([me.body.alive, sim.game.gameState, sim.rooms.byId(roomId).state], [true, 'playing', 'unseen']);
+});
+
+test('one who leaves while somebody stands brings up no card, and anyone may take their coins', () => {
+  const sim = deathSim();
+  const me = local(sim);
+  const other = joinAt(sim, 'c2', me.body.x, me.body.z);
+  sim.pickups.spawnCoins(me.body.x, me.body.z, 3, { value: 2, ownerId: 'c2' });
+  other.body.setPosition(me.body.x + 40, me.body.z);
+  stepFor(sim, 1.5);
+  assert.equal(me.sheet.gold, 0);
+  leave(sim, other);
+  stepFor(sim, 1.5);
+  assert.deepEqual([sim.game.gameState, me.sheet.gold], ['playing', 6]);
+});

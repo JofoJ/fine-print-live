@@ -36,6 +36,10 @@ export class PickupSystem {
     this.goldCollected = 0;
     this.key = null;
     this.keysCollected = 0;
+    // Gold kept for one who has left is anyone's.
+    events?.on('contestantLeft', ({ id }) => {
+      for (const coin of this.coins) if (coin.ownerId === id) coin.ownerId = null;
+    });
   }
 
   get coinCount() {
