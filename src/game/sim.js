@@ -26,12 +26,14 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
+import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
@@ -241,6 +243,8 @@ export function createSim({
   installBeatTracker(game);
   const audience = new AudienceSystem({ ctx, game, rooms, events });
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  installParcelPrizes(ctx);
+  const sponsors = new SponsorSystem({ ctx, audience });
 
   let floor = null;
   const ai = new AIController({
@@ -544,6 +548,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     audience.update(dt);
+    sponsors.update(dt);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.
@@ -641,6 +646,7 @@ export function createSim({
     fields,
     rooms,
     perks,
+    sponsors,
     pickups,
     loot,
     ai,
