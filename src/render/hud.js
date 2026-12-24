@@ -1,6 +1,7 @@
 // Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
-// bar of icons (which flashes when Hastened), labels over combatants, boss bar, toasts, title card, death card,
-// results card, and the corner sound hint. No WebGL text is used.
+// bar of icons (which flashes when Hastened), labels over combatants, boss bar,
+// toasts, title card, death card, results card, and the corner sound hint. No
+// WebGL text is used.
 
 import { skillById } from '../game/skills.js';
 import { STATUS_COLORS } from './combatView.js';
