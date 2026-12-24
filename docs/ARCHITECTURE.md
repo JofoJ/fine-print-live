@@ -90,7 +90,7 @@ After the last system, `game.step()` clears every contestant's presses and comma
 
 Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
-**Hit pause stops the whole simulation for every contestant.** One contestant's sword hit, or a monster's hit on one contestant, freezes everybody's movement, casts, monsters and timers for a few steps; only the clock moves on. With one player that is the intended weight of a hit. Co-op must decide what to do about it before it is built.
+**Hit pause stops the whole simulation, so there is none with two contestants.** With one player, a sword hit or a monster's hit freezes movement, casts, monsters and timers for a few steps; only the clock moves on. With two, one player's hits would freeze the other, so `game.triggerHitPause` does nothing.
 
 ## Rooms
 
@@ -281,6 +281,19 @@ A snapshot takes every field of its object except the ones it names, so a new fi
 
 Left out: `game.lastToast`, `game.audioEnabled` and `combat.shake`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
 
+## Playing for two
+
+Two browsers each run the whole simulation from the same seed and the same two contestants, and send each other only Intents. The Node server passes those on and knows no rules.
+
+- **The way in.** `?play=friend` starts or joins a game, and `?join=CODE` is the link for a friend. `boot.js` imports `net/firstOfAll.js` before anything else: at those two addresses it replaces the parts of `Math` that browsers may round differently (`net/exactMath.js`). The page for one player never does that.
+- **The relay.** `server/play.js` takes WebSockets at `/api/play`, on the server's own origin or localhost. `server/rooms.js` holds the games: a code, two seats, the seed and both setups, and the last 30 seconds of Intents, for a page that reconnects. A dropped connection keeps its seat for 20 seconds. Nothing is written to disk, and names are not logged.
+- **The clock.** `net/lockstep.js` runs a tick once it has both Intents for it. A page's own Intent is held back by a few ticks, more on a slower connection, and rounded as it is for the wire (`net/wire.js`), so both pages use the same numbers. A page that has no Intent for a tick waits. It never guesses.
+- **Coming apart.** Once a second the pages compare a hash of the state (`net/digest.js`). If they differ, the game stops and says so, and the console names the first tick and the part of the state that differs.
+- **Leaving.** The relay names the tick at which one who left stands down, and `game.removeContestant` takes them out. The other plays on.
+- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses.
+
+A new Intent field must be added to `net/wire.js`. `wire.test.mjs` fails until it is.
+
 ## The co-op rules and their tests
 
 The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
@@ -288,7 +301,7 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | Rule | Guarded by | Not guarded |
 |---|---|---|
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import, in `races.js`, `looks.js` and `validation.js` as in every rule file. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state. A bare `fetch` or `localStorage` in a rule would pass |
-| 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
+| 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants, except that one who leaves in the middle of them breaks nothing (`party.test.mjs`) |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
 | 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a generated floor, with a picked contestant of a race, through every skill, with skills against a floor's monsters, a Taunt and a Slow among them, and with an Electrician who spends points and changes gear. `officeDeterminism.test.mjs`: the same of the office, with the bot and with an Electrician. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |

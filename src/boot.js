@@ -1,9 +1,11 @@
 // The page's entry: the screens first, then the floor. A guest goes straight to the floor.
 
+import { forTwo } from './net/firstOfAll.js';
 import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
+import { runFriendScreens } from './shell/friendScreens.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
@@ -39,6 +41,12 @@ async function choose() {
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
+  if (forTwo) {
+    const { seed, ...two } = await runFriendScreens({
+      root, code: params.get('join'), seed: params.get('seed'), location: window.location,
+    });
+    return { seed, two };
+  }
   return runScreens({
     root,
     api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),
@@ -54,6 +62,7 @@ async function start() {
   try {
     Object.assign(boot, await choose());
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
+    else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     root.hidden = true;
     // `main.js` starts the floor as it loads, so it is not loaded before now.

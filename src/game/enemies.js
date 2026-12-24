@@ -10,6 +10,7 @@ import { installTraits } from './monsterTraits.js';
 import { paceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
+import { healthFactor } from './party.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -286,7 +287,7 @@ export class EnemySystem {
     const cfg = live ?? bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
-    const maxHp = Math.max(1, hasHp ? Number(hp) : cfg.hp);
+    const maxHp = Math.max(1, hasHp ? Number(hp) : Math.round(cfg.hp * healthFactor(this.contestants.length)));
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.

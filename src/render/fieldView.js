@@ -29,9 +29,9 @@ const HARMLESS_COLOR = '#dff4ff';
 
 export const typeColor = (type) => TYPE_COLORS[type] ?? DEFAULT_COLOR;
 
-/** The colour of a skill: its class's. One of no class, or a monster's move, has that of its first damage type, or else of its first status. */
+/** The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type, or else of its first status. */
 export function skillColor(skillId) {
-  const skill = skillById(skillId);
+  const skill = recordById(skillId);
   if (skill?.cls && CLASSES[skill.cls].color) return CLASSES[skill.cls].color;
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
@@ -109,7 +109,7 @@ export class FieldView {
       floor.add(mesh);
     }
     const view = { root, discMaterial, color, landed: false, owned: [discMaterial, rimMaterial] };
-    if (duration > 0 && skillById(skillId)) {
+    if (duration > 0 && recordById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
       const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending });
@@ -161,7 +161,7 @@ export class FieldView {
     return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
   }
 
-  #createProjectile({ skillId, returns }) {
+  #createProjectile({ skillId, returns, wall = 0, dirX, dirZ }) {
     if (returns) return this.#createTube();
     const root = new THREE.Group();
     const color = skillColor(skillId);
@@ -175,7 +175,7 @@ export class FieldView {
     glow.scale.setScalar(BALL_RADIUS * 8);
     glow.renderOrder = 8;
     root.add(new THREE.Mesh(this.ballGeometry, ballMaterial), glow);
-    if (!skillById(skillId)) return { root, owned: [ballMaterial, glowMaterial] };
+    if (!recordById(skillId)) return { root, owned: [ballMaterial, glowMaterial] };
     // A skill's leaves a tail behind it, so that where it is going shows.
     const tailMaterial = overlayMaterial({ color, opacity: 0.65, blending: THREE.AdditiveBlending });
     const tail = new THREE.Mesh(this.tailGeometry, tailMaterial);
@@ -258,7 +258,7 @@ export class FieldView {
         // It has landed, and what is left of it lies there.
         if (!view.landed) discMaterial.color.set(view.color);
         view.landed = true;
-        discMaterial.opacity = 0.34 * Math.min(1, (delay + duration - time) * 2);
+        discMaterial.opacity = (turning ? 0.24 : 0.34) * Math.min(1, (delay + duration - time) * 2);
         if (ball) ball.visible = false;
         continue;
       }

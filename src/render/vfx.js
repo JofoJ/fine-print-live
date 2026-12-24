@@ -3,7 +3,6 @@ import { RNG } from '../core/rng.js';
 import { ITEMS } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { recordById } from '../game/items.js';
-import { skillById } from '../game/skills.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
@@ -474,7 +473,7 @@ export class VfxSystem {
 
   #sweepGeometryFor(skillId) {
     if (!this.sweepGeometries.has(skillId)) {
-      this.sweepGeometries.set(skillId, sweepGeometry(recordById(skillId).shape));
+      this.sweepGeometries.set(skillId, sweepGeometry(recordById(skillId).shape, recordById(skillId).hits));
     }
     return this.sweepGeometries.get(skillId);
   }
@@ -496,8 +495,8 @@ export class VfxSystem {
         this.sweep.position.set(contestant.body.x, 0.08, contestant.body.z);
         // Strikes are cut from one side and then the other, so that two read as two.
         this.sweep.rotation.y = cast.facing + (strikes ? (strikes % 2 ? -1 : 1) * STRIKE_TILT : 0);
-        // What is for the caster alone has no damage or status to take a color from.
-        const own = recordById(id).shape.kind === 'self';
+        // What is for the caster alone, and of no class, has no damage or status to take a color from.
+        const own = recordById(id).shape.kind === 'self' && !recordById(id).cls;
         this.sweepMaterial.color.set(own ? SELF_COLOR : skillColor(id));
       }
     }

@@ -82,6 +82,14 @@ export class Game {
     return contestant;
   }
 
+  /** One has left the game for good. The rest play on without it. */
+  removeContestant(id) {
+    const index = this.contestants.findIndex((contestant) => contestant.id === id);
+    if (index < 0) return;
+    const [{ name }] = this.contestants.splice(index, 1);
+    this.events.emit('contestantLeft', { id, name });
+  }
+
   /** The contestant this screen plays and follows, or null. */
   local() {
     return this.contestants.find(({ id }) => id === this.localId) ?? null;
@@ -108,8 +116,12 @@ export class Game {
     }
   }
 
-  /** Freeze simulation systems briefly to sell impact (hit-stop). */
+  /**
+   * Freeze simulation systems briefly to sell impact (hit-stop). Only for one alone: it
+   * stops everybody, and nobody should stumble at each hit another contestant lands.
+   */
   triggerHitPause(seconds) {
+    if (this.contestants.length > 1) return this.hitPause;
     const value = Number(seconds);
     if (Number.isFinite(value) && value > 0) {
       this.hitPause = Math.max(this.hitPause, value);

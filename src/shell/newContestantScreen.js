@@ -49,7 +49,7 @@ function partRow({ key, label, kind, names, colors }, onChoose) {
  * `preview` draws the model, and is null where it cannot be drawn. `portrait` gives a face's address, or null.
  * `walkOn` is somebody with no account, who goes straight to the floor and need not give a name.
  */
-export function newContestantScreen({ preview, portrait = () => null, walkOn = false, onCreate, onBack }) {
+export function newContestantScreen({ preview, portrait = () => null, walkOn = false, onCreate, onBack, createLabel = walkOn ? 'Walk on' : 'Create contestant' }) {
   let race = null;
   let look = fullLook({});
   const showModel = () => preview?.show({ look, race });
@@ -99,7 +99,7 @@ export function newContestantScreen({ preview, portrait = () => null, walkOn = f
       ...parts.map(([, { row }]) => row)),
     el('div', { className: 'panel signing' },
       el('label', {}, el('span', { className: 'field-label' }, 'Name'), name),
-      button('create', walkOn ? 'Walk on' : 'Create contestant', { type: 'submit', className: 'primary' }),
+      button('create', createLabel, { type: 'submit', className: 'primary' }),
       back,
       note));
   const section = el('section', { className: 'new-contestant', data: { screen: 'new-contestant' } },

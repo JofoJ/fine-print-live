@@ -7,5 +7,10 @@
  * `start` is where on the show to begin, { floor, startAt }, from the Highlight Reel, or null.
  * `known` is a contestant this browser has played before, who needs no telling which key walks.
  * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen.
+ * `two` is a game with a friend: { contestants, seat, table }, or null.
+ * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
-export const boot = { seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null };
+export const boot = {
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null, two: null,
+  friends: /^https?:/.test(globalThis.location?.protocol),
+};
