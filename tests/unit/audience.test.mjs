@@ -9,7 +9,7 @@ import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import {
-  enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, openRoom, practiceSim, dummyAt, press, stepFor,
+  enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, settle, openRoom, practiceSim, dummyAt, press, stepFor,
   withLoadout,
 } from './helpers.mjs';
 
@@ -29,8 +29,6 @@ const listen = (sim, type) => {
 const strike = (sim, target, amount, options = {}) => sim.combat.hurt(target, {
   amount, type: 'blunt', source: local(sim).body, x: target.x, z: target.z, bypassGuard: true, flat: true, ...options,
 });
-/** One step of the rules. A kill holds the clock for a moment first. */
-const settle = (sim) => { while (sim.game.hitPause > 0) sim.game.step(); sim.game.step(); };
 /**
  * In the room with three interns, with viewers and Charm set so sums are easy, and no kind of monster new.
  * A `charm` of null leaves the contestant's own.

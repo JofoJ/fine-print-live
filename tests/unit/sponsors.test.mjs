@@ -9,7 +9,7 @@ import {
   deliveryTier, dropSponsor, favorFor, favorNeeded, liveDropOf, signSponsor, sponsorSlots, withOffers,
 } from '../../src/game/sponsors.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { enterRoom, local, monstersIn, standAtStation, stepFor } from './helpers.mjs';
+import { enterRoom, local, monstersIn, settle, standAtStation, stepFor } from './helpers.mjs';
 
 const IDS = Object.keys(SPONSORS);
 const seeds = { runSeed: 'court', contestantId: 'c1' };
@@ -136,7 +136,7 @@ test('a room that pays past 150 brings the first three contracts', () => {
   const offered = listen(sim, 'sponsorOffer');
   for (const monster of monsters) strike(sim, monster, monster.hp);
   assert.equal(offered.length, 0);
-  sim.game.step();
+  settle(sim);
   assert.deepEqual(offered, [{ id: 'c1', offers: me.sheet.offers }]);
 });
 
@@ -177,7 +177,7 @@ test('each sponsor counts the one thing it likes', () => {
   for (const [gold, count] of [[49, undefined], [50, 1], [160, 3], [900, 5]]) {
     const { sim, monsters } = inRoom({ name: 'Cubicle Farm, Row A', gold });
     for (const monster of monsters) strike(sim, monster, monster.hp);
-    sim.game.step();
+    settle(sim);
     assert.equal(interest(sim).murn, count, `${gold} gold`);
   }
 });
@@ -207,7 +207,7 @@ test('deliveries come when the room is won, sealed, and what is left over is kep
   stepFor(sim, 0.5);
   assert.deepEqual(sent, [], 'not in the fight');
   for (const monster of monsters) strike(sim, monster, monster.hp);
-  sim.game.step();
+  settle(sim);
   assert.deepEqual(sent, [
     { id: 'c1', sponsorId: 'vex', parcelId: 'p1', tier: 'standard' }, { id: 'c1', sponsorId: 'vex', parcelId: 'p2', tier: 'priority' },
   ]);
@@ -253,7 +253,7 @@ test('the belt goes back once it is used, or the room is over', () => {
       me.body.hurtInvuln = 0;
       sim.combat.hurt(me.body, { amount: 9999, type: 'blunt', x: 0, z: 0 });
     }
-    sim.game.step();
+    settle(sim);
     assert.equal(me.sheet.belt.restorative, was, ending);
   }
 });

@@ -1,0 +1,54 @@
+# Showing the game
+
+A path through Fine Print: Live for a pitch of about ten minutes, then the keyboard goes to the reviewers.
+
+## Before they arrive
+
+1. Run `npm start` and open http://localhost:8787 in Chrome. Click once in the page, or there is no sound.
+2. Open https://fine-print-live-server.onrender.com a few minutes early. The free server sleeps after 15 quiet minutes and takes about a minute to wake.
+3. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
+4. Close what else is running on the machine. The game wants the graphics card to itself.
+
+## 1. The first minute (2 minutes)
+
+On the first screen choose **Play now, sign nothing**. Pick a race and a name. Any of the three will do; a Gargoyle forgives the most.
+
+- Clear the first room. It pays, you gain a level, and three weapons appear. **E** takes one and the others vanish.
+- Point out the audience, top right. Viewers rise when you play well, and sponsors follow them.
+- Point out Clause, who reads the contract aloud and is not on your side.
+
+## 2. Builds (4 minutes)
+
+Escape, then back to the first screen and **The Highlight Reel**: finished contestants, each started at any floor's door, mini-boss or boss. Its "Try this" line tells you what to press. A good pair, because nothing about them is alike:
+
+| Who | Where | Why |
+|---|---|---|
+| Already Behind You, a Phase Runner | The Lifeguard, Floor 2 | Never stands still |
+| Indoor Fireworks, a Pyromancer | The Ringmaster, Floor 3 | One very large number |
+
+**Tab** opens skills, gear and belt. Change a skill there to show that a build is a choice.
+
+## 3. Signing a class (1 minute)
+
+Classes are signed after Floor 1, at the Career Fair, from five contracts. To show it without playing Floor 1, choose **Nobody, Yet** in the Reel and start at The Career Fair on Floor 3, or carry on the run from step 1 if there is time.
+
+## 4. Two players (2 minutes)
+
+On the online address: **Play with a friend**, start a game, and send the link. The other player opens it, both name a contestant and press ready. Use Chrome on both sides; other browsers have not been tried. Neither player can pause.
+
+Only the presses travel between them. Each browser runs the whole game and they compare results once a second.
+
+## 5. Where it goes next (1 minute)
+
+Say it plainly: three floors and two players today. `docs/ONLINE.md` lists what is left before strangers can play: accounts that survive a restart, matchmaking, more than two players, and a server that checks results.
+
+## Handing over the keyboard
+
+Tell them four things: move with **WASD**, attack with **click**, dodge with **Space**, use with **E**. The game teaches the rest. **Escape** pauses and lists every key.
+
+## If something goes wrong
+
+- **The online page does not load:** it is waking up. Go on with the local game and come back to it.
+- **Somebody dies again and again:** use the Reel to start them with a finished build.
+- **The game for two stops:** open the online address again and start a new game. It is a new run.
+- **No sound:** click in the page, then check **N**, which mutes.
