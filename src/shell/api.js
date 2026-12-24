@@ -1,0 +1,97 @@
+// The page's client for the server at /api. fetch and storage are passed in, so it runs in Node.
+// A call gives { ok: true, value } or { ok: false, error, message }, and never rejects.
+
+export const TOKEN_KEY = 'fine-print-live.token';
+
+const TIMEOUT_MS = 15_000;
+
+function offline() {
+  return { ok: false, error: 'offline', message: 'The server cannot be reached.' };
+}
+
+/** A browser can block storage, and then every use of it throws. */
+function attempt(use) {
+  try {
+    return use();
+  } catch {
+    return null;
+  }
+}
+
+export function createApi({ fetch, storage, base = '/api' }) {
+  // Held here too, so a sign-in lasts as long as the page even with storage blocked.
+  let token = attempt(() => storage.getItem(TOKEN_KEY));
+
+  function keep(fresh) {
+    token = fresh;
+    attempt(() => storage.setItem(TOKEN_KEY, fresh));
+  }
+
+  /** Drops one sign-in and no other: this page may have a newer one by now, and another tab may have stored its own. */
+  function forget(old) {
+    if (token === old) token = null;
+    attempt(() => {
+      if (storage.getItem(TOKEN_KEY) === old) storage.removeItem(TOKEN_KEY);
+    });
+  }
+
+  /** The value is the whole answer; each call checks it has what it should. */
+  async function send(method, path, body) {
+    const sentWith = token;
+    const headers = {};
+    if (body !== undefined) headers['content-type'] = 'application/json';
+    if (sentWith) headers.authorization = `Bearer ${sentWith}`;
+    let response;
+    let answer;
+    try {
+      response = await fetch(base + path, {
+        method, headers, body: JSON.stringify(body), signal: AbortSignal.timeout(TIMEOUT_MS),
+      });
+      answer = await response.json();
+    } catch {
+      return offline();
+    }
+    if (response.ok) return answer ? { ok: true, value: answer } : offline();
+    const { error, message } = answer ?? {};
+    if (!error || !message) return offline();
+    if (error === 'bad_token') forget(sentWith);
+    return { ok: false, error, message };
+  }
+
+  async function signIn(path, username, password) {
+    const result = await send('POST', path, { username, password });
+    if (!result.ok) return result;
+    const { token: fresh, username: name } = result.value;
+    if (!fresh || !name) return offline();
+    keep(fresh);
+    return { ok: true, value: { username: name } };
+  }
+
+  return {
+    hasToken: () => Boolean(token),
+
+    register: (username, password) => signIn('/register', username, password),
+    login: (username, password) => signIn('/login', username, password),
+
+    async logout() {
+      // Forgotten at once, or a late answer would drop the sign-in that came after it.
+      const sent = send('POST', '/logout');
+      forget(token);
+      await sent;
+    },
+
+    async listContestants() {
+      const result = await send('GET', '/contestants');
+      if (!result.ok) return result;
+      const { username, contestants } = result.value;
+      return username && Array.isArray(contestants) ? { ok: true, value: { username, contestants } } : offline();
+    },
+
+    async createContestant({ name, race, look }) {
+      const result = await send('POST', '/contestants', { name, race, look });
+      if (!result.ok) return result;
+      const { contestant } = result.value;
+      return contestant ? { ok: true, value: contestant } : offline();
+    },
+  };
+}

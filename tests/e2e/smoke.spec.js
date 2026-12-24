@@ -42,7 +42,7 @@ test.describe('boot smoke', () => {
       expect(info.rect.height).toBe(info.innerHeight);
 
       // The only request should be the single HTML document.
-      expect(diag.requests).toEqual([`${server.origin}/fine-print-live.html`]);
+      expect(diag.requests).toEqual([`${server.origin}/fine-print-live.html?guest=1`]);
 
       await saveScreenshot(page, 'smoke-http.png');
       assertClean(diag);

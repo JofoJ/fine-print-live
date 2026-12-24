@@ -11,7 +11,7 @@ const [template, css, result] = await Promise.all([
   readFile(src('index.html'), 'utf8'),
   readFile(src('styles.css'), 'utf8'),
   build({
-    entryPoints: [src('main.js')],
+    entryPoints: [src('boot.js')],
     bundle: true,
     format: 'iife',
     platform: 'browser',

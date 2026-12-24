@@ -4,6 +4,9 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { expect } from 'playwright/test';
 
+import { createApp } from '../../server/app.js';
+import { openDb } from '../../server/db.js';
+
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BUILT_FILE = path.join(ROOT, 'dist', 'fine-print-live.html');
 export const ARTIFACTS = path.join(ROOT, 'artifacts');
@@ -74,15 +77,26 @@ export function assertClean(diag) {
   expect(diag.externalRequests, 'external requests').toEqual([]);
 }
 
-/** The bot is off by default; ask for it with `ai: true`. */
-function withAiQuery(query, ai) {
-  if (!ai) return query;
-  return `${query}${query.includes('?') ? '&' : '?'}ai=1`;
+function withParam(url, param) {
+  return `${url}${url.includes('?') ? '&' : '?'}${param}`;
 }
 
+/** As `assertClean`, for a test that has a request refused: Chromium logs that as a console error. */
+export function assertCleanBut(diag, status) {
+  const refusal = `status of ${status}`;
+  expect(diag.consoleErrors.some((text) => text.includes(refusal)), `a ${status} was provoked`).toBe(true);
+  assertClean({ ...diag, consoleErrors: diag.consoleErrors.filter((text) => !text.includes(refusal)) });
+}
+
+/** The bot is off by default; ask for it with `ai: true`. */
+function withAiQuery(url, ai) {
+  return ai ? withParam(url, 'ai=1') : url;
+}
+
+/** Straight onto the floor as a guest: a file has no server to sign in to. */
 export async function openFile(page, { query = '', ai = false } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(`${fileUrl()}${withAiQuery(query, ai)}`, { waitUntil: 'load' });
+  await page.goto(withAiQuery(withParam(`${fileUrl()}${query}`, 'guest=1'), ai), { waitUntil: 'load' });
   return diag;
 }
 
@@ -98,7 +112,7 @@ export async function openHttp(page) {
   const server = await startStaticServer();
   const diag = attachDiagnostics(page);
   diag.allowedOrigins.push(server.origin);
-  await page.goto(server.url, { waitUntil: 'load' });
+  await page.goto(withParam(server.url, 'guest=1'), { waitUntil: 'load' });
   return { diag, server };
 }
 
@@ -131,16 +145,23 @@ export async function startStaticServer() {
     }
   });
 
+  const { origin, close } = await listen(server);
+  return { origin, url: `${origin}/${path.basename(BUILT_FILE)}`, close };
+}
+
+/** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
+export async function startGameServer() {
+  const db = openDb();
+  return { db, ...await listen(createServer(createApp({ db, pagePath: BUILT_FILE }))) };
+}
+
+async function listen(server) {
   await new Promise((resolve, reject) => {
     server.once('error', reject);
     server.listen(0, '127.0.0.1', resolve);
   });
-
-  const { port } = server.address();
-  const origin = `http://127.0.0.1:${port}`;
   return {
-    origin,
-    url: `${origin}/${path.basename(BUILT_FILE)}`,
+    origin: `http://127.0.0.1:${server.address().port}`,
     close: () => new Promise((resolve, reject) => {
       server.close((error) => (error ? reject(error) : resolve()));
     }),

@@ -35,7 +35,7 @@ export class CombatSystem {
   }
 
   spawnDummy({
-    x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], name = null,
+    x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], immune = [], name = null,
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
@@ -64,6 +64,7 @@ export class CombatSystem {
       regen: null,
       weak: [...weak],
       resist: [...resist],
+      immune: [...immune],
     };
     this.targets.set(id, target);
     this.events?.emit('dummySpawned', { targetId: id, x: px, z: pz });

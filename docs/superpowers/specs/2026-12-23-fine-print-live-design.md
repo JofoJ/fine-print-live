@@ -35,7 +35,8 @@ commit, fight, collect.**
 
 ## Goals
 
-1. A playable Floor 1 in real time, in a browser, from one offline HTML file.
+1. A playable Floor 1 in real time, in a browser, from one HTML file that
+   needs its server to sign in, and plays offline only with `?guest=1`.
 2. A room is a commitment: you can see what is in it, prepare, and then you
    are locked in until it is cleared or you are dead.
 3. Combat is decided by position and timing: aiming, dodging, wind-ups,
@@ -46,10 +47,13 @@ commit, fight, collect.**
 
 ## Non-goals for this version
 
-Co-op itself. A server, accounts, or saving between sittings. Floors 2 and
-up. Races, classes, companions, quests, Parcels and mail, gear and trinkets,
-the Manifest and carry weight, Views. Touch controls. Gamepad support beyond
+Co-op itself. Saving a run's progress between sittings. Floors 2 and up.
+Classes, companions, quests, Parcels and mail, gear and trinkets, the
+Manifest and carry weight, Views. Touch controls. Gamepad support beyond
 whatever keeps working for free.
+
+Accounts, the server behind them, races and a contestant's look are in
+`2026-12-23-accounts-and-contestants-design.md`.
 
 ## Anti-goals
 
@@ -66,6 +70,8 @@ whatever keeps working for free.
 - The fork is plain JavaScript ES modules, Three.js, an esbuild script that
   writes one HTML file, `node:test` unit tests and Playwright browser tests.
   Keep all of that. No TypeScript conversion, no framework.
+- Accounts need a server. It uses only what Node ships, and the game adds no
+  runtime dependency for it.
 - The fork's rules run at a fixed 60 steps a second from a seeded random
   number generator, and the hero is driven only by an `Intent` object. These
   are what the co-op path rests on. Keep them.
@@ -168,7 +174,8 @@ keycard are kept.
 
 ## The contestant
 
-**Stats** are Fine Print's five, starting at 5 each:
+**Stats** are Fine Print's five. Each starts at 5 plus the race's changes, and
+a stat that starts at 8 or more teaches its skill when the contestant is made:
 
 | Stat | Does |
 |---|---|
@@ -280,7 +287,8 @@ least 0.4 seconds and draws its shape on the floor for that time.
 ### Starting skills
 
 Fourteen, plus the basic attack. Level skills arrive on their own; stat
-skills are learned when a stat reaches 8 or 12 and the points are confirmed.
+skills are learned when a stat reaches 8 or 12 and the points are confirmed,
+or at creation if a race starts the stat there.
 
 | Skill | Learned | Pays | Shape | Does |
 |---|---|---|---|---|
@@ -357,7 +365,9 @@ Gold is carried until banked.
 
 ## Screen
 
-- **Title:** the name, a seed field, "Sign here" to start.
+- **Before the floor:** Sign in, then Contestants on File, where you pick a
+  contestant, with New Contestant beside it. The seed field and "Sign here",
+  which starts the floor, are on Contestants on File.
 - **HUD**, in the fork's pixel font: Health, Stamina and MP bars; the four
   skills with cooldowns and key numbers; both belt slots; gold carried and
   banked; level and XP; the room card; a boss bar; a one-line strip for
@@ -374,8 +384,9 @@ An open panel does not stop the clock. Only Pause does.
 stay. The stone dungeon becomes an office: carpet tile, partition walls,
 desks, cubicles, plants, water coolers, copiers. Braziers and wall torches
 become desk lamps, exit signs and failing fluorescent tubes. The hooded
-adventurer becomes a contestant in a show-issue jumpsuit with a lantern. Each
-monster gets its own procedural model.
+adventurer becomes the contestant the player made: what they wear is their
+look, their race shows, and they carry a sword and a lantern. Each monster gets
+its own procedural model.
 
 **Clause** speaks in one short line when a room goes live, on a combo, a
 death, a level, a boss phase and the results. Lines are written into the
@@ -394,7 +405,7 @@ A name is 26 characters at most, so the HUD and panels are laid out for that.
 Fine Print's limit of 22 came from the width of its battle menu, and "Explosive
 Rune, Misspelled" is 26.
 
-Fine Print's theme guide is copied into this repo unchanged as
+Fine Print's theme guide is copied into this repo as
 `docs/THEME.md`. It holds the naming rules and the voice rules for Clause.
 Where it describes the turn-based game's screens or classes, this document
 wins.
@@ -408,9 +419,10 @@ Co-op is not built. These rules are, and each has a test.
    Three.js or the DOM, and runs in Node. The renderer, HUD and audio read
    state and listen to events. They never change state.
 2. **Contestants are a list.** `game.contestants` holds one entry today.
-   Each has an id, an `Intent`, a body, stats, bars, a loadout and a belt. No
-   rule refers to "the hero". Monsters choose a target through one function
-   that takes the list. The camera follows the local contestant's id.
+   Each has an id, a name, a race, a look, an `Intent`, a body, stats, bars,
+   a loadout and a belt. No rule refers to "the hero". Monsters choose a target
+   through one function that takes the list. The camera follows the local
+   contestant's id.
 3. **All input is an Intent.** Move, aim point, attack, dodge, the four skill
    keys, both belt keys, interact, prep choices (skill and belt changes, a
    lob and its target) and safe-room actions (stat points, bank, shop, cot)
@@ -423,7 +435,7 @@ Co-op is not built. These rules are, and each has a test.
 5. **State is plain data.** Rule state holds no 3D objects and no functions,
    so it can be hashed now and sent over a network later.
 
-With those in place, co-op later is a small Node server running the same
+With those in place, co-op later is the Node server also running the same
 rule modules, clients sending Intents and drawing what comes back. Two rules
 would need a decision then and are noted in code where they live: a room
 goes live when any contestant crosses, and Pause stops the clock.
@@ -431,8 +443,8 @@ goes live when any contestant crosses, and Pause stops the clock.
 ## The fork's self-playing mode
 
 The fork plays itself until a key is pressed. That stops being the default:
-the game opens on the title. The bot is kept as a test tool behind `?ai=1`,
-taught enough of the new rules to open doors, walk in, fight with basic
+the game opens on the screens before the floor. The bot is kept as a test tool
+behind `?ai=1`, taught enough of the new rules to open doors, walk in, fight with basic
 attacks, skills off cooldown, dodges and potions. It does not need to play
 well. It needs to never hang, so a soak test can run the floor unattended.
 
@@ -445,8 +457,8 @@ well. It needs to never hang, so a soak test can run the floor unattended.
 - The fork's unit tests are kept where the rule survives and deleted where it
   does not.
 - The fork's browser tests are cut down to a small set driven through
-  `window.__game`: boot to title, open a door and read the card, go live and
-  clear a room, die and wake on the cot, clear the floor with the bot.
+  `window.__game`: sign in and reach the floor, open a door and read the card,
+  go live and clear a room, die and wake on the cot, clear the floor with the bot.
 
 ## Order of work
 
@@ -460,7 +472,7 @@ Each stage ends with something playable.
 3. **Rooms.** The four room states, the Curtain, the room card, the prep
    panel and lobbing, safe rooms, death, the bank.
 4. **Floor 1.** The office look, the six monsters, the mini-boss and boss,
-   items, the shop, levels, Clause, title and results.
+   items, the shop, levels, Clause and results.
 5. **Bot, soak and tuning.**
 
 ## Left to the builder

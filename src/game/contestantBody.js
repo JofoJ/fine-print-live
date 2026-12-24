@@ -64,6 +64,10 @@ export class ContestantBody {
     stats = createStats(),
     level = 1,
     tuning = CONTESTANT_MOVE,
+    weak = [],
+    resist = [],
+    immune = [],
+    dodgeDiscount = 0,
   }) {
     this.id = id;
     this.collision = collision;
@@ -95,8 +99,10 @@ export class ContestantBody {
     this.dead = false;
     this.statuses = {};
     this.regen = null;
-    this.weak = [];
-    this.resist = [];
+    this.weak = [...weak];
+    this.resist = [...resist];
+    this.immune = [...immune];
+    this.dodgeDiscount = dodgeDiscount;
     this.attack = null;
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -189,7 +195,7 @@ export class ContestantBody {
 
   /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
   canRollWithin(dt) {
-    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats);
+    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats, this.dodgeDiscount);
   }
 
   isInvulnerable() {
@@ -398,7 +404,7 @@ export class ContestantBody {
 
   /** Whether a dodge can start now; if so, its Stamina is spent. */
   #payForDodge() {
-    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats));
+    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats, this.dodgeDiscount));
   }
 
   #startDodge(move, moving) {
