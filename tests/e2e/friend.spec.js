@@ -31,7 +31,8 @@ async function sharedHashes(pages, tick) {
   return shared;
 }
 
-test('two browsers meet by a code, see each other move, and play one game', async ({ browser }) => {
+/** Two pages at one table, and a clean end to it. `play({ ana, ben })` gets them seated. */
+async function withTwo(browser, play) {
   const server = await startGameServer();
   // Small, as both pages draw at once.
   const viewport = { width: 800, height: 450 };
@@ -48,11 +49,27 @@ test('two browsers meet by a code, see each other move, and play one game', asyn
     expect(link).toBe(`${server.origin}/?join=${code}`);
     await ben.goto(link);
     await signUp(ben, 'Ben', 'gargoyle');
+    await play({ ana, ben });
+    for (const diag of diags) {
+      expect(diag.pageErrors).toEqual([]);
+      expect(diag.consoleErrors).toEqual([]);
+    }
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+    await server.close();
+  }
+}
+
+async function bothReady(pages) {
+  for (const page of pages) await ui(page, 'ready').click();
+  await Promise.all(pages.map((page) => page.waitForFunction(() => window.__game?.state().tick > 30, null, { timeout: 60_000 })));
+}
+
+test('two browsers meet by a code, see each other move, and play one game', async ({ browser }) => {
+  await withTwo(browser, async ({ ana, ben }) => {
     for (const page of [ana, ben]) await expect(ui(page, 'seat')).toHaveText([/^Ana/, /^Ben/]);
     await saveScreenshot(ben, 'friend-table.png');
-    await ui(ana, 'ready').click();
-    await ui(ben, 'ready').click();
-    await Promise.all([ana, ben].map((page) => page.waitForFunction(() => window.__game?.state().tick > 30, null, { timeout: 60_000 })));
+    await bothReady([ana, ben]);
 
     const before = await placeOf(ana, 'c1');
     await ana.bringToFront();
@@ -87,12 +104,49 @@ test('two browsers meet by a code, see each other move, and play one game', asyn
     const { tick: then } = await duoOf(ana);
     await expect.poll(async () => (await duoOf(ana)).tick).toBeGreaterThan(then + 30);
     expect(await ana.evaluate(() => window.__game.state().contestants.length)).toBe(1);
-    for (const diag of diags) {
-      expect(diag.pageErrors).toEqual([]);
-      expect(diag.consoleErrors).toEqual([]);
-    }
-  } finally {
-    await Promise.all(contexts.map((context) => context.close()));
-    await server.close();
-  }
+  });
+});
+
+test('two prepare, take the stairs together and are in one game on Floor 2', async ({ browser }) => {
+  await withTwo(browser, async ({ ana, ben }) => {
+    const pages = [ana, ben];
+    await bothReady(pages);
+    /** Make changes on both pages, each 40 ticks after the last, starting soon. */
+    const atOnce = async (...changes) => {
+      const from = Math.max(...(await Promise.all(pages.map(duoOf))).map((duo) => duo.tick)) + 90;
+      const timed = changes.map((change, i) => ({ tick: from + i * 40, ...change }));
+      await Promise.all(pages.map((page) => page.evaluate((all) => {
+        for (const change of all) window.__game.act('testAtTick', change);
+      }, timed)));
+    };
+    const stateOf = (page) => page.evaluate(() => window.__game.state());
+
+    const { stairs, exit, grit } = await ana.evaluate(() => {
+      const { interactables, world } = window.__game.telemetry();
+      return { stairs: interactables.stairs, exit: world.dungeon.exitRoomId, grit: window.__game.state().contestants[1].stats.grit };
+    });
+    await atOnce({ sheets: { c2: { unspent: 2 } }, places: { c2: { x: 1.9, z: 2.6 } } });
+    await expect.poll(async () => (await stateOf(ben)).contestants[1].unspent).toBe(2);
+    await ben.evaluate(() => window.__game.act('testCommand', { type: 'spendPoints', points: { grit: 2 } }));
+    await expect.poll(async () => (await stateOf(ana)).contestants[1].stats.grit).toBe(grit + 2);
+
+    // Nobody can stop the clock, and the card with the keys says so.
+    await ben.bringToFront();
+    await ben.keyboard.press('Escape');
+    await expect(ui(ben, 'pause')).toContainText('Not paused');
+    const { tick } = await stateOf(ben);
+    await expect.poll(async () => (await stateOf(ben)).tick).toBeGreaterThan(tick + 20);
+    await ben.keyboard.press('Escape');
+
+    // Ana gets there first, and the stairs wait for Ben.
+    const { x, z } = stairs;
+    await atOnce({ cleared: [exit], places: { c1: { x: x + 3, z } } }, { places: { c1: { x, z } } });
+    await expect(ui(ana, 'duo')).toContainText('both of you');
+    await atOnce({ places: { c2: { x, z: z + 0.6 } } });
+    for (const page of pages) await expect.poll(async () => (await stateOf(page)).gameState).toBe('results');
+    await ben.keyboard.press('KeyE');
+    for (const page of pages) await expect.poll(async () => (await stateOf(page)).floorNumber).toBe(2);
+    const { tick: arrived } = await duoOf(ana);
+    for (const [a, b] of await sharedHashes(pages, arrived)) expect(a).toBe(b);
+  });
 });

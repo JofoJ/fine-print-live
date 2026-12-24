@@ -16,7 +16,8 @@ import { createRoomCardView } from './roomCardView.js';
 /** The panel each kind of station opens. */
 const STATION_PANELS = Object.freeze({ cot: 'cot' });
 
-export function createFloorUi({ sim, input, hud, play = () => {} }) {
+/** `forTwo` is for a game with a friend, which nobody can pause. */
+export function createFloorUi({ sim, input, hud, forTwo = false, play = () => {} }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -26,7 +27,7 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
-  const pause = createPauseCard({ parent: root });
+  const pause = createPauseCard({ parent: root, goesOn: forTwo });
 
   const doorOnHold = () => (sim.rooms.onHoldNear ? sim.rooms.onHoldNear(game.local().body) : null);
   const panels = createPanelHost({
@@ -51,7 +52,7 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  game.events.on('combo', (event) => { if (!event.by || event.by === game.localId) say('combo'); });
+  game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested', 'deposited']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
   }
@@ -91,6 +92,8 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
         root.dataset.barTop = String(top);
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
       }
+      // Nobody reads a list of keys with something coming at them.
+      if (forTwo && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
       clause.sync(game.time);
       syncRoomCard();
       panels.sync(game.time);
