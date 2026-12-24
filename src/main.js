@@ -26,6 +26,7 @@ import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
+import { PlacedView } from './render/placedView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -144,6 +145,7 @@ let floorView = null; // what only the drawing of that floor needs
 let interactableView = null;
 let trapView = null;
 let curtainView = null;
+let placedView = null;
 let stationView = null;
 let speakerView = null;
 
@@ -250,6 +252,7 @@ function clearFloorView() {
   pipeline.scene.remove(floorView.worldGroup);
   floorView.dispose();
   curtainView.dispose();
+  placedView.dispose();
   stationView.dispose();
   speakerView.dispose();
   interactableView.dispose();
@@ -320,6 +323,7 @@ function showFloor() {
   interactableView = new InteractableView({ system: floor.interactables, materials, scene: pipeline.scene, isHidden });
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
+  placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
   showSeenRooms();
@@ -360,6 +364,16 @@ function updateActiveLighting() {
 
 // ---- Following the sim ------------------------------------------------------
 game.events.on('floorChanged', showFloor);
+/** After the local contestant is put somewhere at once, the camera is there too. */
+function followMove(id = game.localId) {
+  if (id !== game.localId) return;
+  const { body } = game.local();
+  poseHeroRig(0, 0);
+  cameraFollow.snapTo(body.x, body.z);
+  floorView?.cutaway?.update(body.x, body.z, 0, { snap: true });
+}
+game.events.on('contestantsWoke', () => followMove());
+for (const type of ['broughtIn', 'escaped']) game.events.on(type, ({ id }) => followMove(id));
 game.events.on('contestantDied', () => {
   if (game.gameState === 'deathCard') heroDemo.override = false;
 });
@@ -895,6 +909,7 @@ function frame(now) {
   syncSpeech();
   trapView?.sync(seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
+  placedView.sync(game.rooms, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 
   if (heroDemo.override) {

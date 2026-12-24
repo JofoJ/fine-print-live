@@ -46,7 +46,7 @@ const STUFFED_SECONDS = 6;
  * Fill bars by fixed amounts: more from one whose perks say so, half for a target still
  * Stuffed from the last. It leaves its target Stuffed.
  */
-function restore({ game, combat, events }, { source, target, effect }) {
+export function restore({ game, combat, events }, { source, target, effect }) {
   const mult = (contestantOf(game, source)?.derived.itemMult ?? 1) * (hasStatus(target, 'stuffed') ? 0.5 : 1);
   const before = { hp: target.hp, mp: target.mp ?? 0, stamina: target.stamina ?? 0 };
   combat.heal(target, effect.hp * mult);

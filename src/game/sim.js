@@ -29,6 +29,7 @@ import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { MAX_CARRIED } from './pack.js';
 import { PickupSystem } from './pickups.js';
+import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
@@ -253,6 +254,8 @@ export function createSim({
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
 
   let floor = null;
+  const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });
+  ctx.placed = placed;
   const ai = new AIController({
     game,
     getFloor: () => floor,
@@ -270,6 +273,7 @@ export function createSim({
     if (!floor) return;
     floor.enemies.dispose();
     pickups.clear();
+    placed.clear();
     fields.clear();
     combat.targets.clear();
     collision.clear();
@@ -540,6 +544,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     fields.update(dt, ctx);
+    placed.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -688,6 +693,9 @@ export function createSim({
     fields,
     rooms,
     pickups,
+    placed,
+    /** What has been lobbed into a room, as [{ itemId }]. */
+    placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
     ai,
     get floor() {

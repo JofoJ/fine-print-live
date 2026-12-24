@@ -1492,7 +1492,7 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const target = pickTarget(enemy, this.#opponentsOf(enemy));
+      const target = pickTarget(enemy, this.#opponentsOf(enemy), this.ctx?.placed?.decoysIn(enemy.roomId));
       if (!target && this.contestants.some(({ body }) => !body.dead)) {
         // Whoever is left is on their way in: wait for them.
         interruptWindup(enemy);
