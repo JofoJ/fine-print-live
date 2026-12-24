@@ -9,6 +9,8 @@ import { musicScene } from '../../src/audio/scene.js';
 import { SOUND_KEY, createSoundSettings } from '../../src/audio/settings.js';
 import { PARTS, SONG_FLOORS, chordOf, midiOf, songsOf } from '../../src/audio/songs.js';
 import { DRUMS, RATE, VOICES, createLoop, frequencyOf, measure } from '../../src/audio/synth.js';
+import { createSim } from '../../src/game/sim.js';
+import { enterRoom, local, monstersIn, stepFor } from './helpers.mjs';
 
 const pieces = SONG_FLOORS.flatMap((floor) => Object.entries(songsOf(floor)).map(([name, piece]) => ({ label: `${floor} ${name}`, ...piece })));
 const drawn = new Map();
@@ -225,4 +227,28 @@ test('how loud it is lasts between visits, and a blocked or broken storage does 
   const blocked = createSoundSettings({ storage: null });
   blocked.set({ muted: true });
   assert.equal(blocked.now.muted, true);
+});
+
+test('every boss of every floor has the floor\u2019s boss music, and calm comes back when it falls', () => {
+  for (const floor of SONG_FLOORS) {
+    const { rooms } = createSim({ seed: 'scene', floor }).rooms;
+    let bosses = 0;
+    for (const { id } of rooms) {
+      const sim = createSim({ seed: 'scene', floor });
+      const boss = monstersIn(sim, id).find((monster) => monster.boss);
+      if (!boss) continue;
+      bosses += 1;
+      enterRoom(sim, id);
+      const me = local(sim).body;
+      me.hurtInvuln = 1e6;
+      sim.game.step();
+      assert.deepEqual(musicScene(sim), { floor, part: 'boss', hush: false }, boss.kind);
+      for (const monster of monstersIn(sim, id)) {
+        sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+      }
+      stepFor(sim, 1);
+      assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
+    }
+    assert.ok(bosses >= 2, `Floor ${floor} has ${bosses}`);
+  }
 });
