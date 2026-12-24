@@ -95,12 +95,12 @@ test('everything a guest has', () => {
   });
 });
 
-test('the Electrician is promoted at 12', () => {
-  const before = derive(electrician(11));
+test('the Electrician is promoted at 18', () => {
+  const before = derive(electrician(17));
   assert.deepEqual(before.perks, ['read_the_terms', 'live_wire']);
   assert.deepEqual(before.mods.dealt, { shock: 1.2 });
   assert.equal(before.mods.spreadMult, 1);
-  const after = derive(electrician(12));
+  const after = derive(electrician(18));
   assert.deepEqual(after.perks, ['read_the_terms', 'live_wire', 'up_to_code']);
   assert.equal(after.mods.spreadMult, 2);
 });

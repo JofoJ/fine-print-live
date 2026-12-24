@@ -156,7 +156,7 @@ test('nobody signs for a class that does not exist, that is not live, or away fr
 });
 
 test('one signs anywhere in the room the Career Fair is in, and nowhere else on the floor', () => {
-  const sim = createSim({ seed: 'fair', floor: 2 });
+  const sim = createSim({ seed: 'fair', floor: 3 });
   const { game, floor, rooms } = sim;
   const contestant = game.local();
   const events = [];

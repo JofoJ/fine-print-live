@@ -12,7 +12,7 @@ import { FLOORS } from '../world/floors/index.js';
 export const REEL_BUILDS = Object.freeze([
   {
     id: 'forecast', title: 'Weather Permitting', name: 'Marlow', race: 'human', look: { body: 1, color: 2, hat: 1 },
-    cls: 'electrician', level: 14, stats: ['smarts', 'smarts', 'grit'],
+    cls: 'electrician', level: 17, stats: ['smarts', 'smarts', 'grit'],
     gear: ['arc_lance', 'targeting_visor', 'storm_mantle', 'grip_boots', 'rain_whistle', 'pocket_raincloud'],
     loadout: ['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'plasma_lance'],
     items: { healing_potion: 3, rain_cloud: 3 }, belt: { restorative: 'healing_potion', gadget: 'rain_cloud' },
@@ -20,7 +20,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'blink', title: 'Already Behind You', name: 'Pip', race: 'bog_goblin', look: { body: 0, color: 4 },
-    cls: 'courier', level: 13, stats: ['reflex', 'reflex', 'brawn'],
+    cls: 'courier', level: 17, stats: ['reflex', 'reflex', 'brawn'],
     gear: ['dull_dagger', 'headsman_monocle', 'gambeson', 'thunder_sandals', 'quicksilver_vial', 'probation_familiar'],
     loadout: ['blink_strike', 'terminal_velocity', 'wrong_dimension', 'fast_forward'],
     items: { vigor_tonic: 3, throwing_knife: 3 }, belt: { restorative: 'vigor_tonic', gadget: 'throwing_knife' },
@@ -28,7 +28,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'one_take', title: 'One Take, No Notes', name: 'Bruise', race: 'gargoyle', look: { body: 2, color: 0 },
-    cls: 'stunt_double', level: 15, stats: ['brawn', 'brawn', 'grit'],
+    cls: 'stunt_double', level: 21, stats: ['brawn', 'brawn', 'grit'],
     gear: ['warhammer_dented', 'gladiator_harness', 'ogre_helm', 'iron_greaves', 'troll_knuckle', 'borrowed_heart'],
     loadout: ['blood_price', 'open_vein', 'blood_oath', 'bonebreaker'],
     items: { recovery_gel: 2, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
@@ -36,7 +36,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'supernova', title: 'Indoor Fireworks', name: 'Cinder', race: 'human', look: { body: 0, color: 1, hat: 2 },
-    cls: 'pyrotechnician', level: 18, stats: ['smarts', 'smarts', 'grit'],
+    cls: 'pyrotechnician', level: 23, stats: ['smarts', 'smarts', 'grit'],
     gear: ['mostly_fire_wand', 'salamander_faceplate', 'starweave_robe', 'haste_boots', 'ember_charm', 'pocket_star'],
     loadout: ['cinder_bolt', 'firestorm', 'short_fuse', 'small_supernova'],
     items: { focus_tonic: 3, dragon_sneeze: 3 }, belt: { restorative: 'focus_tonic', gadget: 'dragon_sneeze' },
@@ -44,7 +44,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'riptide', title: 'No Lifeguard on Duty', name: 'Brine', race: 'gargoyle', look: { body: 1, color: 5 },
-    cls: 'lifeguard', level: 17, stats: ['smarts', 'smarts', 'smarts', 'grit'],
+    cls: 'lifeguard', level: 19, stats: ['smarts', 'smarts', 'smarts', 'grit'],
     gear: ['tide_staff', 'second_halo', 'storm_mantle', 'grip_boots', 'static_keychain', 'medic_badge'],
     loadout: ['water_jet', 'compact_tidal_wave', 'undertow', 'lifeline'],
     items: { healing_mist: 3, pocket_storm: 3 }, belt: { restorative: 'healing_mist', gadget: 'pocket_storm' },
@@ -52,7 +52,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'patient_zero', title: 'Please Do Not Touch', name: 'Fester', race: 'bog_goblin', look: { body: 1, color: 6 },
-    cls: 'exterminator', level: 17, stats: ['smarts', 'smarts', 'grit'],
+    cls: 'exterminator', level: 21, stats: ['smarts', 'smarts', 'grit'],
     gear: ['ooze_sprayer', 'targeting_visor', 'starweave_robe', 'loaner_boots', 'plague_censer', 'support_rock'],
     loadout: ['miasma', 'quagmire', 'plague_cloud', 'pestilence'],
     items: { healing_potion: 3, canned_quagmire: 2 }, belt: { restorative: 'healing_potion', gadget: 'canned_quagmire' },
@@ -60,7 +60,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'the_door', title: 'Not on the List', name: 'Doorstop', race: 'gargoyle', look: { body: 2, color: 7 },
-    cls: 'bouncer', level: 17, stats: ['grit', 'grit', 'brawn'],
+    cls: 'bouncer', level: 19, stats: ['grit', 'grit', 'brawn'],
     gear: ['swung_shield', 'ogre_helm', 'mirror_plate', 'iron_greaves', 'ring_strength', 'left_earbud'],
     loadout: ['halt_mortal', 'ward_of_warding', 'stonewall', 'indoor_earthquake'],
     items: { recovery_gel: 2, flashbang: 3 }, belt: { restorative: 'recovery_gel', gadget: 'flashbang' },
@@ -68,7 +68,7 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'encore', title: 'Louder Than the Exit', name: 'Riff', race: 'human', look: { body: 1, color: 3, hat: 3 },
-    cls: 'roadie', level: 17, stats: ['smarts', 'smarts', 'grit'],
+    cls: 'roadie', level: 21, stats: ['smarts', 'smarts', 'grit'],
     gear: ['opinion_horn', 'repeating_hat', 'chainmail', 'spring_heels', 'left_earbud', 'probation_familiar'],
     loadout: ['sonic_spike', 'dissonance', 'crescendo', 'wall_of_sound'],
     items: { canned_applause: 3, shirt_cannon: 3 }, belt: { restorative: 'canned_applause', gadget: 'shirt_cannon' },

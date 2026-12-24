@@ -268,7 +268,7 @@ test('a sheet at a level', () => {
 });
 
 test('a class puts its skills first', () => {
-  const sheet = sheetAtLevel({ race: 'mallrat', cls: 'electrician', level: 22 });
+  const sheet = sheetAtLevel({ race: 'mallrat', cls: 'electrician', level: 23 });
   const general = ['stapler', 'walk_it_off', 'make_a_scene', ...live('cpr_probably', 'pep_talk'), 'cheap_shot'];
   const own = live(...CLASSES.electrician.skills);
   assert.equal(sheet.cls, 'electrician');

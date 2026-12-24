@@ -12,7 +12,7 @@ export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trin
 export const ATTACK_ID = 'attack';
 
 /** The level at which a class gives its second perk. */
-export const PROMOTION_LEVEL = 12;
+export const PROMOTION_LEVEL = 18;
 /** What `reach` does to the length of a swing. */
 const LONG_REACH = 1.35;
 /** What a turn of the main game's status is worth, for a perk that adds turns. */

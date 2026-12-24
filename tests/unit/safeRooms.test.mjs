@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { GEAR } from '../../src/game/content/index.js';
 import { changeSheet } from '../../src/game/contestants.js';
+import { priceFor, sellPrice, shopStock } from '../../src/game/shop.js';
 import { floorSim, local, send, standAtStation, stepFor } from './helpers.mjs';
 
 /** A floor, its contestant with this on its sheet, and `at(kind, command)`, which sends it from that station. */
@@ -64,15 +66,18 @@ test('the shop sells for the gold you carry, and only what the floor has', () =>
 });
 
 test('from the second floor the shop sells gear, that can be worn at once', () => {
-  const { sim, me, at } = setup({ gold: 66, gear: {}, equipped: {} });
+  const { sim, me, give, at } = setup({ gold: 0, gear: {}, equipped: {} });
   sim.game.floorNumber = 2;
-  assert.equal(at('shop', { type: 'buy', gearId: 'starter_club' }), 'done');
-  assert.deepEqual([me.sheet.gold, me.sheet.gear], [0, { starter_club: 1 }]);
-  assert.equal(at('cot', { type: 'equip', slot: 'weapon', gearId: 'starter_club' }), 'done');
-  assert.equal(at('shop', { type: 'sell', kind: 'gear', id: 'starter_club' }), 'worn');
-  assert.equal(at('cot', { type: 'equip', slot: 'weapon', gearId: null }), 'done');
-  assert.equal(at('shop', { type: 'sell', kind: 'gear', id: 'starter_club' }), 'done');
-  assert.deepEqual([me.sheet.gold, me.sheet.gear], [12, {}]);
+  const gearId = shopStock(2, { runSeed: sim.game.runSeed, contestant: me }).gear.find((id) => ['head', 'body', 'feet', 'weapon'].includes(GEAR[id].kind));
+  const slot = GEAR[gearId].kind;
+  give({ gold: priceFor(me, GEAR[gearId]) });
+  assert.equal(at('shop', { type: 'buy', gearId }), 'done');
+  assert.deepEqual([me.sheet.gold, me.sheet.gear], [0, { [gearId]: 1 }]);
+  if (me.sheet.equipped[slot] !== gearId) assert.equal(at('cot', { type: 'equip', slot, gearId }), 'done');
+  assert.equal(at('shop', { type: 'sell', kind: 'gear', id: gearId }), 'worn');
+  assert.equal(at('cot', { type: 'equip', slot, gearId: null }), 'done');
+  assert.equal(at('shop', { type: 'sell', kind: 'gear', id: gearId }), 'done');
+  assert.deepEqual([me.sheet.gold, me.sheet.gear], [sellPrice(GEAR[gearId].price), {}]);
 });
 
 test('the shop buys what it can price, one at a time', () => {

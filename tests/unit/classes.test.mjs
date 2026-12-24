@@ -13,7 +13,7 @@ const LIVE = Object.values(CLASSES).filter(({ live }) => live);
 const LOOK = { body: 1, color: 2 };
 
 /** The practice room with four monsters in it, no dummies, and the bot at the keys. */
-function fight(cls, { level = 9, seconds = 60, seed = 'a room each' } = {}) {
+function fight(cls, { level = 13, seconds = 60, seed = 'a room each' } = {}) {
   const sim = createSim({
     seed, fixture: true, sandbox: false, ai: true, monsters: 4,
     contestant: { name: 'Bot', race: 'human', look: LOOK, cls, level },
@@ -42,7 +42,7 @@ test('twenty-four classes are live, each with eight live skills that say what th
 });
 
 for (const { id, name, skills } of LIVE) {
-  test(`${name} clears a room at level 9 with skills of its own`, () => {
+  test(`${name} clears a room at level 13 with skills of its own`, () => {
     const { me, cast, left } = fight(id);
     assert.equal(left, 0, `${left} left standing`);
     assert.ok(me.body.alive, 'it went down');
@@ -52,7 +52,7 @@ for (const { id, name, skills } of LIVE) {
 
 test('the same seed plays every class the same way twice', () => {
   for (const { id } of LIVE) {
-    const [first, second] = [0, 1].map(() => hashSim(fight(id, { level: 15, seconds: 8, seed: 'twice' }).sim));
+    const [first, second] = [0, 1].map(() => hashSim(fight(id, { level: 23, seconds: 8, seed: 'twice' }).sim));
     assert.equal(first, second, id);
   }
 });

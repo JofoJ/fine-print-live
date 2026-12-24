@@ -47,9 +47,10 @@ eachFloor('it is sound, and names only monsters, items and gear that exist', ({ 
   }
 });
 
-eachFloor('its safe rooms have every station, and a class is signed for below the first', ({ number }, dungeon) => {
+eachFloor('its safe rooms have every station, and a class is signed for from Floor 3 on', ({ number, fair }, dungeon) => {
   const stationsOf = (id) => dungeon.plans.get(id).stations.map(({ kind }) => kind).sort();
-  const entrance = number === 1 ? EVERYWHERE : [...EVERYWHERE, 'careers'];
+  assert.equal(fair, number >= 3);
+  const entrance = fair ? [...EVERYWHERE, 'careers'] : EVERYWHERE;
   assert.deepEqual(stationsOf(dungeon.startRoomId), [...entrance].sort());
   assert.deepEqual(stationsOf(dungeon.safeRoomId), [...EVERYWHERE].sort());
   assert.equal(dungeon.rooms.filter(({ kind }) => kind === 'safe').length, 2);
