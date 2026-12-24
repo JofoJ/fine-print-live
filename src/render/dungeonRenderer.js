@@ -4,7 +4,7 @@ import { tileKey } from '../world/dungeon.js';
 import { summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
-import { FURNITURE, furnish } from './furniture.js';
+import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
 import { edgePieces } from './openEdges.js';
 import { glowMaterial, solidMaterial } from './paint.js';
@@ -104,6 +104,11 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       castShadow: false,
       receiveShadow: true,
     });
+    if (palette.skirt) {
+      builderFor([]).addBox(palette.skirt, [corridor.width, 1.3, corridor.depth], [
+        corridor.x + corridor.width / 2, -1.15, corridor.z + corridor.depth / 2,
+      ], { castShadow: false });
+    }
   }
 
   const open = []; // the walls that are a rail or a fence instead
@@ -130,6 +135,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     const rng = new RNG(deriveSeed(dungeon.seed, 'room-props', dungeon.depth, room.id));
     const flameSlots = [];
     const coldAccents = [];
+    const lamps = [];
 
     for (let i = 0; i < plan.torchSpots.length; i += 1) {
       const spot = plan.torchSpots[i];
@@ -223,9 +229,9 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     }
 
     for (const prop of plan.props) {
-      if (prop.light) coldAccents.push({ x: prop.x, z: prop.z, kind: 'lamp', ...prop.light });
+      if (prop.light) lamps.push({ x: prop.x, z: prop.z, ...prop.light });
     }
-    lightsByRoom.set(room.id, { flameSlots, coldAccents });
+    lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
   }
 
   const drifting = palette.around?.drifts ? materials.get(palette.around.material).map : null;
@@ -245,6 +251,20 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   }
   // Painted furniture, one or two meshes for each room, and one or two for the corridors.
   const paints = { solid: solidMaterial(), glow: glowMaterial() };
+  const turning = []; // { mesh, speed }
+  const addPainted = (group, shapes, [x, z] = [0, 0]) => {
+    for (const [paintName, geometry] of Object.entries(shapes)) {
+      if (!geometry) continue;
+      const mesh = new THREE.Mesh(geometry.toNonIndexed(), paints[paintName]);
+      geometry.dispose();
+      mesh.position.set(x, 0, z);
+      mesh.castShadow = paintName === 'solid';
+      mesh.receiveShadow = mesh.castShadow;
+      group.add(mesh);
+      meshes.push(mesh);
+    }
+    return group.children;
+  };
   const places = [
     ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: [] },
   ];
@@ -254,14 +274,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     if (pieces.length + edges.length === 0) continue;
     const group = new THREE.Group();
     group.name = `Furniture:${rooms.join()}`;
-    for (const [paintName, geometry] of Object.entries(furnish(pieces, edgePieces(edges, dungeon)))) {
-      if (!geometry) continue;
-      const mesh = new THREE.Mesh(geometry.toNonIndexed(), paints[paintName]);
-      geometry.dispose();
-      mesh.castShadow = paintName === 'solid';
-      mesh.receiveShadow = mesh.castShadow;
-      group.add(mesh);
-      meshes.push(mesh);
+    addPainted(group, furnish(pieces.filter(({ type }) => !TURNING[type]), edgePieces(edges, dungeon)));
+    for (const piece of pieces.filter(({ type }) => TURNING[type])) {
+      const own = new THREE.Group();
+      group.add(own);
+      for (const mesh of addPainted(own, furnish([{ ...piece, x: 0, z: 0 }]), [piece.x, piece.z])) {
+        turning.push({ mesh, speed: TURNING[piece.type] });
+      }
     }
     propCount += pieces.length;
     root.add(group);
@@ -302,8 +321,9 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       for (const { rooms, group } of roomParts) group.visible = rooms.some((id) => seenRooms.has(id));
       cutaway.setRoomSeen(roomId, seen);
     },
-    /** What moves by itself: the sea. */
+    /** What moves by itself: the sea, and the carousel. */
     animate(time) {
+      for (const { mesh, speed } of turning) mesh.rotation.y = time * speed;
       drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * 0.02);
     },
     hiddenRooms: () => dungeon.rooms.map(({ id }) => id).filter((id) => !seenRooms.has(id)),
