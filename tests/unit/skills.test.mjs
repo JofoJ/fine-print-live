@@ -254,7 +254,7 @@ test('a foe the anvil Stunned is Kicked While Down by the shield bash', () => {
   const { hp } = target;
   cast(1);
   until(() => target.hp < hp, 'bashed');
-  assert.deepEqual([hp - target.hp, combos], [18, ['kicked-while-down']]);
+  assert.deepEqual([hp - target.hp, combos], [18, ['kicked_while_down']]);
 });
 
 test('a fireball on a Soaked foe is Steamed, and leaves it neither Soaked nor Burning', () => {

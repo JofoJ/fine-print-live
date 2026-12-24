@@ -4,10 +4,12 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../../src/core/events.js';
 import { resolveAttack } from '../../src/game/attacks.js';
 import { CombatSystem } from '../../src/game/combat.js';
+import { STATUS_IDS } from '../../src/game/statuses.js';
 import {
   DODGE,
   ContestantBody,
 } from '../../src/game/contestantBody.js';
+import { STATUS_COLORS, combatLabels } from '../../src/render/combatView.js';
 import { CollisionWorld } from '../../src/world/collision.js';
 
 function makeWorld() {
@@ -314,6 +316,31 @@ test('a dummy immune to Poisoned never takes it, by hand or from Infected', () =
   combat.applyStatus(dummy, 'bleeding', 5);
   assert.equal(combat.hurt(dummy, { amount: 4, type: 'toxic', x: 0, z: 0 }).combo, 'infected');
   assert.deepEqual(Object.keys(dummy.statuses), ['bleeding']);
+});
+
+test('a status from a contestant wakes a monster, whatever stands in for its source', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2 }).id);
+  let woken = 0;
+  dummy.onProvoked = () => { woken += 1; };
+  combat.applyStatus(dummy, 'taunted', 5, { source: { id: 'trap', side: null } });
+  assert.equal(woken, 0);
+  combat.applyStatus(dummy, 'flagged', 5, { source: { id: 'c9', side: 'contestant' } });
+  assert.equal(woken, 1);
+  assert.equal(dummy.statuses.flagged.sourceId, 'c9');
+});
+
+test('the label over a target shows each of the eleven statuses in its color', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2 }).id);
+  dummy.statuses = Object.fromEntries(STATUS_IDS.map((id) => [id, { time: 1 }]));
+  const [{ lines }] = combatLabels({ combatants: () => [dummy] });
+  assert.deepEqual(lines, STATUS_IDS.map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] })));
+  assert.ok(STATUS_IDS.every((id) => /^#[0-9a-f]{6}$/.test(STATUS_COLORS[id])));
+  assert.deepEqual(
+    [STATUS_COLORS.taunted, STATUS_COLORS.flagged, STATUS_COLORS.stuffed],
+    ['#ff9a6a', '#ff5fa8', '#c9b48a'],
+  );
 });
 
 test('a contestant keeps its own copy of the lists, and pays for a dodge less the discount', () => {

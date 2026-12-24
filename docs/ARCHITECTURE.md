@@ -63,12 +63,12 @@ Everything that attacks, contestant or monster, is a combatant with the same fie
 | Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
 | Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt. A hit that is blocked, does not land or kills ends the list |
 | Damage and healing | `hurt` and `heal` in `combat.js` |
-| Statuses | `statuses.js` has the damage types, the eight statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
-| Combos | `combos.js` is the table of seven. `combat.hurt` finds the combo and does what it does |
+| Statuses | `statuses.js` has the damage types, the eleven statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
+| Combos | `combos.js` is the table of eight. `combat.hurt` finds the combo and does what it does |
 | Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain or a circle with a range, else as far ahead as the shape goes |
 | Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
 
-**`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, shields, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
+**`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, Shielded and Flagged, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
 
 **No attack reaches through something solid.** Every test of whether an effect reaches a combatant also asks `canReach` in `shapes.js`: is the straight line from where the effect comes from to the target's centre clear? Everything with a collider blocks it, low or tall: walls, pillars, barred cells, closed and locked doors, unopened chests, crates, barrels and torch stands, and the edge of the floor. An open doorway, a door from the moment it starts to open, decoration and combatants never block. These are the same things that stop a projectile. It reads the collision world, which is refilled for each floor, not the navigation grid, whose cells beside a wall count as blocked. Anything new that should stop attacks goes in `stoppedAt`, beside it.
 
@@ -90,10 +90,12 @@ Status ticks and traps do not ask.
 
 A zone or projectile keeps its source by id only. The source's stats and statuses are worked into its damage when it is made.
 
+A damage status takes a share of its target's maximum Health, and its ticks feel weakness and resistance only. Conducted's spread is worked out from the Health the struck target lost, and nothing about whom it reaches changes it.
+
 | Rule | Guarded by | Not guarded |
 |---|---|---|
 | Only `combat.hurt` takes Health | | That no other rule lowers `hp` |
-| Health is always whole | `fields.test.mjs`: timed heals. `statuses.test.mjs`: damage is rounded | A shield with a fractional amount, or a combatant spawned with fractional Health, would break it. No record or monster has either |
+| Health is always whole | `fields.test.mjs`: timed heals. `statuses.test.mjs`: damage is rounded, and damage over time is paid in whole points | A combatant spawned with fractional Health would break it. No record or monster has any |
 | What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash: the state of a dash is on a contestant's cast, and `resolveAttack` throws for anyone else |
 | A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone would deal one hit more than duration / tick. Today's only lingering zone deals none |
 | No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |

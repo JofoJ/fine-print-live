@@ -541,7 +541,7 @@ test('a dead dummy comes back after 3 s where it stood, as good as new', () => {
   dummy.x += 0.5; // It has been pushed about.
   sim.combat.hurt(dummy, { amount: 9999, type: 'blunt', x: dummy.x - 1, z: dummy.z, knockback: 4 });
   // Whatever a corpse was given must not come back with it.
-  dummy.statuses.bleeding = { time: 60, amount: 0, sourceId: null, tick: 0 };
+  dummy.statuses.bleeding = { time: 60, sourceId: null, tick: 0, owed: 0, mult: 1 };
   dummy.regen = { perSecond: 1, time: 60, owed: 0 };
 
   stepFor(sim, 2.9);

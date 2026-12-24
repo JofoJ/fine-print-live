@@ -7,8 +7,11 @@ export const STATUS_COLORS = Object.freeze({
   bleeding: '#ff5a4a',
   stunned: '#ffe14a',
   demoralized: '#c58cff',
+  taunted: '#ff9a6a',
+  flagged: '#ff5fa8',
   shielded: '#c8d4e0',
   hyped: '#ffb0e0',
+  stuffed: '#c9b48a',
 });
 const NAME_COLOR = '#f4eee0';
 

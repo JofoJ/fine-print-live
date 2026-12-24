@@ -107,9 +107,7 @@ export function applyEffects({ game, combat }, { source, target, record, from, c
         break;
       case 'status':
         if (effect.id === 'burning' && result.noBurning) break;
-        combat.applyStatus(target, effect.id, effect.seconds, {
-          amount: effect.amount ?? 0, sourceId: source?.id ?? null,
-        });
+        combat.applyStatus(target, effect.id, effect.seconds, { source });
         break;
       case 'heal':
         combat.heal(target, effect.amount, effect.seconds);

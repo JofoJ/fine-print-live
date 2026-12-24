@@ -5,9 +5,10 @@ import { COIN_DROPS, COINS_PER_KILL } from '../../src/game/loot.js';
 import { createSim } from '../../src/game/sim.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
 import {
-  STATUS_IDS, applyStatus, clearStatuses, dealtFactor, hasStatus, tickStatuses, typeFactor,
+  DOT_SHARE, KEPT_BY_CLEANSE, STATUS_IDS, applyStatus, clearStatuses, dealtFactor, hasStatus, takenFactor,
+  tickStatuses, typeFactor,
 } from '../../src/game/statuses.js';
-import { local, practiceSim, press, stepFor } from './helpers.mjs';
+import { dummyAt, local, practiceSim, press, stepFor } from './helpers.mjs';
 
 /** A practice room with the contestant at the origin and a plain dummy 2 m away. */
 function setup() {
@@ -35,6 +36,15 @@ function leaveOnly(sim, keep) {
   }
 }
 
+test('there are eleven statuses, three of which deal damage and three of which a cleanse leaves', () => {
+  assert.deepEqual(STATUS_IDS, [
+    'burning', 'soaked', 'poisoned', 'bleeding', 'stunned', 'demoralized', 'taunted', 'flagged', 'shielded', 'hyped',
+    'stuffed',
+  ]);
+  assert.deepEqual(DOT_SHARE, { burning: 0.08, poisoned: 0.06, bleeding: 0.05 });
+  assert.deepEqual(KEPT_BY_CLEANSE, ['shielded', 'hyped', 'stuffed']);
+});
+
 test('a status a combatant is immune to is never applied', () => {
   const target = { alive: true, statuses: {}, weak: [], resist: [], immune: ['bleeding'] };
   assert.equal(applyStatus(target, 'bleeding', 5), false);
@@ -51,27 +61,112 @@ test('weak takes half again, resist takes half', () => {
   assert.equal(typeFactor(sim.combat.byId(weak.id), 'shock'), 1);
 });
 
-test('Burning deals 4 fire each second and ends when Soaked', () => {
-  const { sim, me, dummy } = setup();
-  applyStatus(dummy, 'burning', 4, { sourceId: me.id });
+test('Burning deals 8% of maximum Health as fire every 3 s, and ends when Soaked', () => {
+  const { sim, me } = setup();
+  const dummy = dummyAt(sim, 2, 2);
+  applyStatus(dummy, 'burning', 4, { source: me });
   stepFor(sim, 2.05);
-  assert.equal(dummy.hp, 52);
+  assert.equal(dummy.hp, 600 - 32);
   applyStatus(dummy, 'soaked', 3);
   assert.equal(hasStatus(dummy, 'burning'), false);
   assert.equal(applyStatus(dummy, 'burning', 4), false);
+  stepFor(sim, 2);
+  assert.equal(dummy.hp, 600 - 32, 'what was still owed went out with the fire');
 });
 
-test('a damage status ticks once for each full second, the last included', () => {
-  const { sim, me, dummy } = setup();
+test('a damage status deals what it owes each full second, and the rest as it ends', () => {
+  const { sim, me } = setup();
+  const dummy = dummyAt(sim, 2, 2);
   dummy.weak = ['toxic'];
-  applyStatus(dummy, 'burning', 4, { sourceId: me.id });
+  applyStatus(dummy, 'burning', 4, { source: me });
   applyStatus(dummy, 'poisoned', 2.5);
   stepFor(sim, 0.95);
-  assert.equal(dummy.hp, 60);
+  assert.equal(dummy.hp, 600);
   stepFor(sim, 5);
-  // 4 x 4 fire, and 2 x 3 toxic raised to 5 by the weakness.
-  assert.equal(dummy.hp, 60 - 16 - 10);
+  // 16 a second of fire for 4 s. Poisoned owes 12, 12 and then 6, which the weakness raises to 18, 18 and 9.
+  assert.equal(dummy.hp, 600 - 64 - 45);
   assert.deepEqual(dummy.statuses, {});
+});
+
+/** The Health a dummy of 600 loses to one status run to its end. */
+function lostTo(id, seconds, { boss = false, miniBoss = false, maxHp = 600, source = null } = {}) {
+  const { sim } = setup();
+  const dummy = dummyAt(sim, 2, 2, maxHp);
+  Object.assign(dummy, { boss, miniBoss });
+  sim.combat.applyStatus(dummy, id, seconds, { source });
+  stepFor(sim, seconds + 0.5);
+  assert.equal(hasStatus(dummy, id), false);
+  return maxHp - dummy.hp;
+}
+
+test('the last part of a second is paid in whole points as the status ends', () => {
+  const { sim } = setup();
+  const dummy = dummyAt(sim, 2, 2);
+  applyStatus(dummy, 'burning', 1.8);
+  stepFor(sim, 1);
+  assert.equal(dummy.hp, 600 - 16);
+  stepFor(sim, 1);
+  assert.equal(dummy.hp, 600 - 28);
+  assert.equal(lostTo('poisoned', 6.3), 75);
+  assert.equal(lostTo('bleeding', 3, { maxHp: 36 }), 1);
+});
+
+test('a boss and a mini-boss take a third, and the applier\'s dotMult raises it', () => {
+  assert.equal(lostTo('burning', 1.8, { boss: true }), 9);
+  assert.equal(lostTo('burning', 1.8, { miniBoss: true }), 9);
+  assert.equal(lostTo('burning', 1.8, { source: { id: 'x', side: 'contestant', mods: { dotMult: 1.5 } } }), 43);
+});
+
+test('a tick feels weakness and resistance, and nothing else', () => {
+  for (const [status, onSource] of [
+    ['demoralized', true], ['hyped', true], ['shielded', false], ['flagged', false],
+  ]) {
+    const { sim, me } = setup();
+    const dummy = dummyAt(sim, 2, 2);
+    me.mods = { comboMult: 2 };
+    applyStatus(onSource ? me : dummy, status, 9);
+    applyStatus(dummy, 'burning', 9, { source: me });
+    stepFor(sim, 1.05);
+    assert.equal(dummy.hp, 600 - 16, status);
+  }
+  const { sim } = setup();
+  const dummy = dummyAt(sim, 2, 2);
+  dummy.resist = ['fire'];
+  applyStatus(dummy, 'burning', 9);
+  stepFor(sim, 1.05);
+  assert.equal(dummy.hp, 600 - 8);
+});
+
+test('applying a status again keeps the longer time, and takes the newer source and mult', () => {
+  const { sim, me, dummy } = setup();
+  const seen = record(sim, 'statusApplied');
+  const other = { id: 'x', side: 'contestant', mods: { dotMult: 1.5 } };
+  assert.equal(sim.combat.applyStatus(dummy, 'bleeding', 5, { source: me }), true);
+  assert.deepEqual(dummy.statuses.bleeding, { time: 5, sourceId: 'c1', tick: 0, owed: 0, mult: 1 });
+  stepFor(sim, 0.5);
+  const { time, tick, owed } = dummy.statuses.bleeding;
+  assert.equal(sim.combat.applyStatus(dummy, 'bleeding', 2, { source: other }), false);
+  assert.deepEqual(dummy.statuses.bleeding, { time, sourceId: 'x', tick, owed, mult: 1.5 });
+  assert.equal(seen.length, 1);
+  assert.equal(sim.combat.applyStatus(dummy, 'bleeding', 8, { source: me }), true);
+  assert.deepEqual(dummy.statuses.bleeding, { time: 8, sourceId: 'c1', tick, owed, mult: 1 });
+  assert.deepEqual(seen.map(({ seconds }) => seconds), [5, 8]);
+});
+
+test('a cleanse leaves Shielded, Hyped and Stuffed, and a strip ends the first two', () => {
+  const { sim, dummy } = setup();
+  const ended = record(sim, 'statusEnded');
+  // Soaked puts Burning out, so all eleven are put on by hand.
+  const all = Object.fromEntries(STATUS_IDS.map((id) => [id, { time: 9, sourceId: null, tick: 0, owed: 0, mult: 1 }]));
+  dummy.statuses = { ...all };
+  sim.combat.cleanse(dummy);
+  assert.deepEqual(Object.keys(dummy.statuses), ['shielded', 'hyped', 'stuffed']);
+  assert.deepEqual(ended.map(({ id }) => id), STATUS_IDS.slice(0, 8));
+  sim.combat.strip(dummy);
+  assert.deepEqual(Object.keys(dummy.statuses), ['stuffed']);
+  assert.deepEqual(ended.slice(8).map(({ id }) => id), ['shielded', 'hyped']);
+  sim.combat.strip(dummy);
+  assert.equal(ended.length, 10);
 });
 
 test('Demoralized deals a quarter less, Hyped a quarter more', () => {
@@ -95,14 +190,30 @@ test('damage is rounded and is never less than 1', () => {
   assert.throws(() => sim.combat.hurt(dummy, { amount: 5, type: 'paperwork', x: 0, z: 0 }), TypeError);
 });
 
-test('Shielded soaks up its amount, then ends', () => {
+test('Shielded takes 30% less and Flagged 25% more, the two together too', () => {
   const { sim, me } = setup();
-  applyStatus(me, 'shielded', 10, { amount: 20 });
-  const first = sim.combat.hurt(me, { amount: 12, type: 'blunt', x: 0, z: 0 });
-  assert.deepEqual([first.damage, first.absorbed, me.hp], [0, 12, 64]);
+  const lost = (statuses, weak = []) => {
+    const dummy = dummyAt(sim, 2, 2);
+    dummy.weak = weak;
+    for (const id of statuses) applyStatus(dummy, id, 9);
+    return sim.combat.hurt(dummy, { amount: 100, type: 'sharp', source: me, x: 0, z: 0 }).damage;
+  };
+  assert.deepEqual(
+    [lost(['shielded']), lost(['flagged']), lost(['shielded', 'flagged']), lost(['shielded'], ['sharp'])],
+    [70, 125, 88, 105],
+  );
+  assert.equal(takenFactor({ statuses: {} }), 1);
+});
+
+test('Shielded lasts its time, however often its holder is hit', () => {
+  const { sim, me } = setup();
+  applyStatus(me, 'shielded', 2);
+  assert.equal(sim.combat.hurt(me, { amount: 10, type: 'blunt', x: 0, z: 0 }).damage, 7);
   stepFor(sim, 1);
-  const second = sim.combat.hurt(me, { amount: 12, type: 'blunt', x: 0, z: 0 });
-  assert.deepEqual([second.damage, second.absorbed, me.hp, hasStatus(me, 'shielded')], [4, 8, 60, false]);
+  assert.equal(sim.combat.hurt(me, { amount: 10, type: 'blunt', x: 0, z: 0 }).damage, 7);
+  assert.equal(hasStatus(me, 'shielded'), true);
+  stepFor(sim, 1.05);
+  assert.equal(hasStatus(me, 'shielded'), false);
 });
 
 test('a Stunned contestant ignores its Intent', () => {
@@ -174,9 +285,9 @@ test('a kill by a status tick is counted once and names who set it', () => {
   const rat = [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'rat');
   leaveOnly(sim, rat);
   const kills = record(sim, 'kill');
-  rat.hp = 3;
-  applyStatus(rat, 'burning', 4, { sourceId: 'c1' });
-  applyStatus(rat, 'bleeding', 4, { sourceId: 'c1' });
+  Object.assign(rat, { maxHp: 600, hp: 3 });
+  applyStatus(rat, 'burning', 4, { source: local(sim).body });
+  applyStatus(rat, 'bleeding', 4, { source: local(sim).body });
   stepFor(sim, 1.1);
   assert.equal(kills.length, 1);
   assert.deepEqual([kills[0].by, kills[0].sourceId, kills[0].side], ['c1', 'c1', 'contestant']);
@@ -220,7 +331,7 @@ test('applying a status again does not put off its next tick', () => {
   applyStatus(dummy, 'bleeding', 3);
   assert.equal(tickStatuses(dummy, 0.6).length, 0);
   applyStatus(dummy, 'bleeding', 5);
-  assert.deepEqual(tickStatuses(dummy, 0.5), [{ id: 'bleeding', type: 'sharp', amount: 3, sourceId: null }]);
+  assert.deepEqual(tickStatuses(dummy, 0.5), [{ id: 'bleeding', type: 'sharp', amount: 1, sourceId: null }]);
 });
 
 test('death clears every status, and a corpse takes no new one', () => {
@@ -241,7 +352,10 @@ test('a contestant can die of a status', () => {
   const died = record(sim, 'contestantDied');
   me.hp = 3;
   applyStatus(me, 'poisoned', 5);
-  stepFor(sim, 1.1);
+  // 1.28 a second on 64 Health: a point at each of the first three seconds.
+  stepFor(sim, 2.1);
+  assert.equal(me.hp, 1);
+  stepFor(sim, 1);
   assert.deepEqual([me.hp, me.dead, died.length], [0, true, 1]);
   assert.equal(sim.game.gameState, 'deathCard');
   assert.equal(sim.game.slain, 0);
@@ -296,8 +410,8 @@ test('a big slime killed by a status splits, and its room waits for the halves',
   const { roomId } = slime;
   sim.floor.roomsToClear = [roomId];
   const seen = record(sim, 'kill', 'slimeSplit', 'roomCleared');
-  slime.hp = 4;
-  applyStatus(slime, 'burning', 4, { sourceId: 'c1' });
+  Object.assign(slime, { maxHp: 150, hp: 4 });
+  applyStatus(slime, 'burning', 4, { source: local(sim).body });
   stepFor(sim, 1);
   assert.equal(slime.alive, false);
   assert.equal(sim.floor.enemies.pendingSpawns.length, 2);
@@ -339,7 +453,7 @@ test('a result, and the events, name the attacker and its side', () => {
   const seen = record(sim, 'hit', 'kill', 'contestantHit');
   assert.deepEqual(sim.combat.hurt(dummy, { amount: 60, type: 'sharp', source: me, x: 0, z: 0 }), {
     targetId: dummy.id, sourceId: 'c1', side: 'contestant', type: 'sharp', damage: 60,
-    absorbed: 0, blocked: false, guardBroken: false, killed: true, combo: null,
+    blocked: false, guardBroken: false, killed: true, combo: null,
   });
   sim.combat.hurt(me, { amount: 5, type: 'blunt', x: 0, z: 1 });
   assert.deepEqual(seen.map(({ event, sourceId, side }) => [event, sourceId, side]), [
@@ -371,7 +485,7 @@ test('combat announces statuses as they start and end', () => {
   sim.combat.applyStatus(dummy, 'burning', 1);
   sim.combat.applyStatus(dummy, 'soaked', 0.5);
   stepFor(sim, 0.6);
-  sim.combat.applyStatus(dummy, 'shielded', 9, { amount: 5 });
+  sim.combat.applyStatus(dummy, 'shielded', 9);
   sim.combat.hurt(dummy, { amount: 5, type: 'blunt', x: 0, z: 0 });
   sim.combat.applyStatus(dummy, 'hyped', 9);
   sim.combat.hurt(dummy, { amount: 99, type: 'blunt', x: 0, z: 0 });
@@ -381,8 +495,8 @@ test('combat announces statuses as they start and end', () => {
     { event: 'statusEnded', targetId, id: 'burning' },
     { event: 'statusEnded', targetId, id: 'soaked' },
     { event: 'statusApplied', targetId, id: 'shielded', seconds: 9 },
-    { event: 'statusEnded', targetId, id: 'shielded' },
     { event: 'statusApplied', targetId, id: 'hyped', seconds: 9 },
+    { event: 'statusEnded', targetId, id: 'shielded' },
     { event: 'statusEnded', targetId, id: 'hyped' },
   ]);
 });
@@ -410,22 +524,12 @@ test('a hit reports only the Health it took off', () => {
   assert.deepEqual(seen.map(({ damage }) => damage), [5, 3]);
 });
 
-test('a shield that holds the whole hit keeps a big slime from popping', () => {
+test('a Shielded big slime still pops, for a lethal guard takes all its Health', () => {
   const { sim, me } = setup();
   const { id } = sim.floor.enemies.spawnEnemy('slime', { x: 0, z: 1 });
   const slime = sim.combat.byId(id);
-  applyStatus(slime, 'shielded', 9, { amount: 200 });
-  const held = sim.combat.hurt(slime, { amount: 10, type: 'sharp', source: me, x: 0, z: 0 });
-  assert.deepEqual([held.absorbed, held.damage, held.killed, slime.alive], [10, 0, false, true]);
-  assert.equal(sim.floor.enemies.pendingSpawns.length, 0);
-});
-
-test('statusApplied reports the time the status now has', () => {
-  const { sim, dummy } = setup();
-  const seen = record(sim, 'statusApplied');
-  sim.combat.applyStatus(dummy, 'shielded', 10, { amount: 5 });
-  stepFor(sim, 0.5);
-  sim.combat.applyStatus(dummy, 'shielded', 2, { amount: 9 });
-  assert.equal(seen[1].seconds, dummy.statuses.shielded.time);
-  assert.ok(Math.abs(seen[1].seconds - 9.5) < 0.1, `seconds is ${seen[1].seconds}`);
+  const { hp } = slime;
+  applyStatus(slime, 'shielded', 9);
+  const pop = sim.combat.hurt(slime, { amount: 1, type: 'sharp', source: me, x: 0, z: 0 });
+  assert.deepEqual([pop.damage, pop.killed, slime.alive], [hp, true, false]);
 });

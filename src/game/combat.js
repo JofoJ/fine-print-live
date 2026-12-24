@@ -4,12 +4,13 @@
 import { comboFor } from './combos.js';
 import { canReach } from './shapes.js';
 import {
-  DAMAGE_TYPES, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, tickStatuses, typeFactor,
+  DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
+  tickStatuses, typeFactor,
 } from './statuses.js';
 
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
-const INFECTED_SECONDS = 4;
+const INFECTED_SECONDS = 9;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
@@ -108,7 +109,7 @@ export class CombatSystem {
     if (!applyStatus(target, id, seconds, options)) return false;
     this.events?.emit('statusApplied', { targetId: target.id, id, seconds: target.statuses[id].time });
     if (wasBurning && !hasStatus(target, 'burning')) this.#emitEnded(target, 'burning');
-    this.#provoke(target, this.byId(options?.sourceId));
+    this.#provoke(target, options?.source);
     return true;
   }
 
@@ -121,6 +122,19 @@ export class CombatSystem {
     if (!hasStatus(target, id)) return;
     removeStatus(target, id);
     this.#emitEnded(target, id);
+  }
+
+  /** End every status that a cleanse does not leave. */
+  cleanse(target) {
+    for (const id of Object.keys(target.statuses)) {
+      if (!KEPT_BY_CLEANSE.includes(id)) this.removeStatus(target, id);
+    }
+  }
+
+  /** End the statuses that help their holder in a fight. */
+  strip(target) {
+    this.removeStatus(target, 'shielded');
+    this.removeStatus(target, 'hyped');
   }
 
   /** End every status, and a timed heal with them. */
@@ -193,9 +207,11 @@ export class CombatSystem {
   /**
    * The only way anything loses Health. `source` is the combatant that did it, or
    * null; `x` and `z` are where the hit came from. A `dot` hit is a status tick: it
-   * passes i-frames and guards, moves nobody and sets off no combo; `noCombo` asks
-   * for the last alone, and `bypassGuard` passes guards alone. A `flat` hit skips
-   * what the source's statuses do to damage. Returns null if nothing happened.
+   * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
+   * and resistance change its amount; `noCombo` asks for no combo alone, and
+   * `bypassGuard` passes guards alone. A `flat` hit skips what the source's statuses
+   * do to damage. A `spread` hit is Conducted's: its amount is only rounded, and it
+   * sets off no combo. Returns null if nothing happened.
    */
   hurt(target, {
     amount,
@@ -212,6 +228,7 @@ export class CombatSystem {
     bypassGuard = false,
     noCombo = false,
     flat = false,
+    spread = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || !(amount > 0)) return null;
@@ -225,7 +242,6 @@ export class CombatSystem {
       side: source?.side ?? null,
       type,
       damage: 0,
-      absorbed: 0,
       blocked: false,
       guardBroken: false,
       killed: false,
@@ -253,15 +269,17 @@ export class CombatSystem {
     }
     result.guardBroken = Boolean(guard?.guardBroken);
 
-    const combo = dot || noCombo ? null : comboFor(type, target);
+    const combo = dot || spread || noCombo ? null : comboFor(type, target);
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
-    const factor = (flat ? 1 : dealtFactor(source)) * typeFactor(target, type) * (combo?.factor ?? 1);
-    const dealt = Math.max(1, Math.round(amount * factor));
-    result.absorbed = this.#absorb(target, dealt);
-    // Only the Health that comes off. A lethal guard takes it all, once anything gets past the shield.
-    const past = dealt - result.absorbed;
-    result.damage = guard?.lethal && past > 0 ? target.hp : Math.min(past, target.hp);
+    let scaled = amount;
+    if (!spread) scaled *= typeFactor(target, type);
+    if (!spread && !dot) {
+      scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
+      if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
+    }
+    // Only the Health that comes off. A lethal guard takes it all.
+    result.damage = guard?.lethal ? target.hp : Math.min(Math.max(1, Math.round(scaled)), target.hp);
     if (!dot) this.triggerPauseAndShake(hitPause, shake);
 
     if (isContestant) {
@@ -320,15 +338,16 @@ export class CombatSystem {
     const { targetId, sourceId, damage } = result;
     const { x, z } = target;
     this.events?.emit('combo', { id, name, targetId, sourceId, x, z });
-    if (id === 'steamed' || id === 'flare-up') this.removeStatus(target, on);
-    if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { sourceId });
+    if (id === 'steamed' || id === 'flare_up') this.removeStatus(target, on);
+    if (id === 'infected') this.applyStatus(target, 'poisoned', INFECTED_SECONDS, { source });
     if (id !== 'conducted') return;
+    const share = CONDUCT_SHARE * (source?.mods?.spreadMult ?? 1);
     for (const other of this.combatants()) {
       if (other === target || !hasStatus(other, 'soaked')) continue;
       if (Math.hypot(other.x - x, other.z - z) > CONDUCT_RANGE) continue;
       if (!canReach(this.collision, { x, z }, other)) continue;
       this.hurt(other, {
-        amount: damage * CONDUCT_SHARE, type: 'shock', source, x, z, bypassGuard: true, noCombo: true, flat: true,
+        amount: damage * share, type: 'shock', source, x, z, bypassGuard: true, spread: true,
       });
     }
   }
@@ -342,16 +361,6 @@ export class CombatSystem {
     const attacker = source === target ? null : source;
     const facing = attacker?.facing ?? (target.facing ?? 0) + Math.PI;
     return { dirX: Math.sin(facing), dirZ: Math.cos(facing) };
-  }
-
-  /** Take what a shield can hold out of `damage`; returns how much that was. */
-  #absorb(target, damage) {
-    const shield = target.statuses.shielded;
-    if (!shield) return 0;
-    const absorbed = Math.min(shield.amount, damage);
-    shield.amount -= absorbed;
-    if (shield.amount <= 0) this.removeStatus(target, 'shielded');
-    return absorbed;
   }
 
   update(dt, time) {
