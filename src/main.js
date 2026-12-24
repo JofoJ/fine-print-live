@@ -366,9 +366,8 @@ function showFloor() {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
+  darkReady = false;
   updateActiveLighting();
-  // Or the first dark room of the floor stops the game for a third of a second.
-  if (floor.dungeon?.rooms.some(({ dark }) => dark)) lighting.inTheDark(() => pipeline.warm());
 }
 
 /** Draw each room that has been seen, and none of the rest. */
@@ -379,8 +378,24 @@ function showSeenRooms() {
   }
 }
 
+/**
+ * A dark room needs shaders of its own, which stop the game for a third of a second if they are first
+ * asked for at its door. The browser builds them in the background once somebody is near one. Not
+ * before, as it is slow work where there is no graphics card.
+ */
+let darkReady = false;
+const DARK_NEAR = 10;
+function prepareForTheDark({ x, z }) {
+  if (darkReady || !floor.dungeon) return;
+  const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
+  if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
+  darkReady = true;
+  lighting.inTheDark(() => pipeline.warm());
+}
+
 function updateActiveLighting() {
   const { body } = game.local();
+  prepareForTheDark(body);
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
   if (key !== floorView.lastActiveRoomKey) {

@@ -129,11 +129,10 @@ export class RenderPipeline {
     return this.getInfo();
   }
 
-  /** Build now the shaders the scene needs as it stands, which would stop a frame when they were first drawn. */
+  /** Ask for the shaders the scene needs as it stands, without waiting for them. */
   warm() {
     this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
     this.renderer.compile(this.scene, this.camera);
-    this.renderer.render(this.scene, this.camera);
     this.renderer.setRenderTarget(null);
   }
 
