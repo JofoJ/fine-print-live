@@ -3,6 +3,12 @@
 // slots are used for doors, chests, traps, stairs, key guardians, and spawns.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import {
+  barrelCollider,
+  brazierCollider,
+  crateCollider,
+  stationCollider,
+} from './propColliders.js';
 
 export const TEMPLATE_CONFIG = Object.freeze({
   safe: {
@@ -92,6 +98,16 @@ const STATION_GAP = 1.5; // to the next station, and to a door
 const WAKE_AHEAD = 1.0;
 const WAKE_RADIUS = 0.42;
 
+/** Whether a collider reaches into a box. Touching an edge does not count. */
+function intrudes(collider, box) {
+  const dx = Math.abs(collider.x - box.x);
+  const dz = Math.abs(collider.z - box.z);
+  if (collider.type === 'circle') {
+    return Math.hypot(Math.max(0, dx - box.halfX), Math.max(0, dz - box.halfZ)) < collider.radius;
+  }
+  return dx < collider.halfX + box.halfX && dz < collider.halfZ + box.halfZ;
+}
+
 function randIntRange(rng, range) {
   return Array.isArray(range) ? rng.int(range[0], range[1]) : range;
 }
@@ -179,6 +195,10 @@ export function planRoom(room, dungeon) {
 
   // ---- Stations (safe rooms) -----------------------------------------------
   const stations = [];
+  // Boxes nothing solid may reach into: each station, and the way from the cot to
+  // 0.42 past its wake. Other rooms have none.
+  const keepClear = [];
+  const clears = (collider) => keepClear.every((box) => !intrudes(collider, box));
   if (room.template === 'safe') {
     const back = STATION_SIZE.depth / 2;
     const inset = STATION_SIZE.width / 2 + 0.3;
@@ -194,10 +214,13 @@ export function planRoom(room, dungeon) {
     }
     const free = rng.shuffle(sites);
     for (const kind of STATION_KINDS) {
-      const site = free.find(({ x, z }) => doorDistance(x, z) >= STATION_GAP
+      const site = free.find(({ x, z, facing }) => doorDistance(x, z) >= STATION_GAP
         && stations.every((other) => Math.hypot(x - other.x, z - other.z) >= STATION_GAP)
-        && !overlapsOccupied(x, z, STATION_SIZE.width / 2, 0.1));
+        && !overlapsOccupied(x, z, STATION_SIZE.width / 2, 0.1)
+        && clears(stationCollider(x, z, { ...STATION_SIZE, facing })));
+      if (!site) throw new Error(`No place for the ${kind} in safe room ${room.id}`);
       const station = { kind, ...site };
+      keepClear.push(stationCollider(station.x, station.z, { ...STATION_SIZE, facing: station.facing }));
       occupy(station.x, station.z, STATION_SIZE.width / 2, 'station');
       if (kind === 'cot') {
         station.wake = {
@@ -205,6 +228,14 @@ export function planRoom(room, dungeon) {
           z: station.z + Math.cos(station.facing) * WAKE_AHEAD,
         };
         occupy(station.wake.x, station.wake.z, WAKE_RADIUS, 'wake');
+        const front = STATION_SIZE.depth / 2;
+        const length = WAKE_AHEAD + WAKE_RADIUS - front;
+        const middle = front + length / 2;
+        keepClear.push(stationCollider(
+          station.x + Math.sin(station.facing) * middle,
+          station.z + Math.cos(station.facing) * middle,
+          { width: WAKE_RADIUS * 2, depth: length, facing: station.facing },
+        ));
       }
       stations.push(station);
     }
@@ -273,6 +304,7 @@ export function planRoom(room, dungeon) {
       if (torchSpots.length >= torchCount) break;
       if (torchSpots.some((existing) => Math.hypot(existing.x - spot.x, existing.z - spot.z) < 0.6)) continue;
       if (!canPlace(spot.x, spot.z, 0.55, stage)) continue;
+      if (!clears(brazierCollider(spot.x, spot.z))) continue;
       const slot = { x: spot.x, z: spot.z, kind: 'brazier', scale: rng.float(0.92, 1.05) };
       torchSpots.push(slot);
       occupy(spot.x, spot.z, 0.55, 'torch');
@@ -301,10 +333,13 @@ export function planRoom(room, dungeon) {
     const size = rng.float(0.88, 1.05);
     const radius = type === 'crate' ? 0.55 * size + 0.08 : 0.46 * size;
     if (!canPlace(spot.x, spot.z, radius, { doorClear: 1.8, centerClear: 2.0 })) continue;
-    addProp(type, spot.x, spot.z, {
-      size,
-      rotation: rng.float(-0.35, 0.35),
-    });
+    const rotation = rng.float(-0.35, 0.35);
+    // A turned crate blocks more ground than the radius reserved for it.
+    const collider = type === 'crate'
+      ? crateCollider(spot.x, spot.z, { size, rotation })
+      : barrelCollider(spot.x, spot.z, { scale: size });
+    if (!clears(collider)) continue;
+    addProp(type, spot.x, spot.z, { size, rotation });
     occupy(spot.x, spot.z, radius, type);
     containersPlaced += 1;
   }

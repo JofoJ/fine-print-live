@@ -126,16 +126,28 @@ function navGridOf(dungeon, layout) {
   return { collision, navGrid };
 }
 
+/** Whether a collider reaches into a box. Touching an edge does not count. */
+function touches(collider, box) {
+  const dx = Math.abs(collider.x - box.x);
+  const dz = Math.abs(collider.z - box.z);
+  if (collider.type === 'circle') {
+    return Math.hypot(Math.max(0, dx - box.halfX), Math.max(0, dz - box.halfZ)) < collider.radius - 1e-9;
+  }
+  return dx < collider.halfX + box.halfX - 1e-9 && dz < collider.halfZ + box.halfZ - 1e-9;
+}
+
 test('a safe room has four stations against its walls and a free spot to wake on', () => {
-  for (let i = 0; i < 200; i += 1) {
-    const dungeon = generateDungeon({ seed: `stations-${i}` });
+  // The `fz` floors once had a crate clipping the wake.
+  const seeds = [...Array.from({ length: 200 }, (_, i) => `stations-${i}`), 'fz-255', 'fz-2287', 'fz-3942'];
+  for (const seed of seeds) {
+    const dungeon = generateDungeon({ seed });
     const layout = layoutFloor(dungeon);
     const { collision, navGrid } = navGridOf(dungeon, layout);
     const solid = layout.colliders.filter(({ tag }) => tag === 'station');
     assert.equal(solid.length, 8);
 
     for (const room of dungeon.rooms.filter(({ kind }) => kind === 'safe')) {
-      const where = `stations-${i} room ${room.id}`;
+      const where = `${seed} room ${room.id}`;
       const plan = layout.plans.get(room.id);
       assert.deepEqual([plan.spawnSlots, plan.trapSlots, plan.chestSlots], [[], [], []], where);
       assert.deepEqual(plan.stations.map(({ kind }) => kind).sort(), ['bank', 'cot', 'locker', 'shop'], where);
@@ -166,6 +178,23 @@ test('a safe room has four stations against its walls and a free spot to wake on
       assert.ok(Math.abs(wake.x - (cot.x + Math.sin(cot.facing))) < 1e-9, where);
       assert.ok(Math.abs(wake.z - (cot.z + Math.cos(cot.facing))) < 1e-9, where);
       assert.equal(collision.isFree(wake.x, wake.z, 0.42), true, `${where}: wake is not free`);
+
+      // Nothing solid stands in a station, or between the cot and 0.42 past its wake.
+      const ahead = { x: Math.round(Math.sin(cot.facing)), z: Math.round(Math.cos(cot.facing)) };
+      const way = {
+        x: cot.x + ahead.x * 0.86,
+        z: cot.z + ahead.z * 0.86,
+        halfX: ahead.x ? 0.56 : 0.42,
+        halfZ: ahead.z ? 0.56 : 0.42,
+      };
+      const boxes = plan.stations.map(({ x, z }) => solid.find((box) => box.x === x && box.z === z));
+      for (const area of [way, ...boxes]) {
+        for (const collider of layout.colliders) {
+          if (collider.x !== area.x || collider.z !== area.z) {
+            assert.equal(touches(collider, area), false, `${where}: something solid at ${collider.x}, ${collider.z}`);
+          }
+        }
+      }
       assert.equal(collision.resolveCircle(wake.x, wake.z, 0.42).x, wake.x, where);
       const cell = navGrid.worldToCell(wake.x, wake.z);
       assert.equal(navGrid.isBlocked(cell.ix, cell.iz), false, where);
