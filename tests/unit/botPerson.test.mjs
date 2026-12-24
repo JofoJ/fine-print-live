@@ -35,7 +35,7 @@ test('it is never quicker than a person, however early the wind-up can be read',
   assert.ok(late.includes(true) && late.includes(false));
 });
 
-/** What it did in its first two minutes on Floor 1, and the hash after each second. */
+/** What it did in its first four minutes on Floor 1, and the hash after each second. */
 function play(seed) {
   const sim = createSim({ seed, floor: 1, ai: 'person' });
   sim.game.mode = 'attract';
@@ -44,7 +44,7 @@ function play(seed) {
   sim.game.events.on('roomCleared', () => { did.cleared += 1; });
   sim.game.events.on('commandDone', ({ type }) => { if (type === 'spendPoints') did.points += 1; });
   const hashes = [];
-  for (let second = 0; second < 120; second += 1) {
+  for (let second = 0; second < 240; second += 1) {
     for (let step = 0; step < 60; step += 1) sim.game.step();
     hashes.push(hashSim(sim));
   }

@@ -36,6 +36,9 @@ export const FIRST_TIMER = Object.freeze({
 });
 
 /** Who can play, by the name given as a sim's `ai`. */
+/** The share of its Health that nobody spends on a skill. */
+const SPARE_HEALTH = 0.5;
+
 export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER });
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -98,18 +101,20 @@ export class PersonHabits {
     return danger.acts && (warned === null || (warned >= this.who.dodgesFrom && time - danger.since >= this.who.reaction));
   }
 
-  /** The slot of the skill to press now, or -1. `gap` is from its middle to the foe's edge. */
-  skillFor(contestant, gap, time) {
+  /** The slot of the skill to press now, or -1. `gap` is from its middle to the foe's edge. With `free` false it only looks. */
+  skillFor(contestant, gap, time, free = true) {
     const { body, sheet, cooldowns, cast } = contestant;
     if (cast || time < this.nextSkillAt) return -1;
     const slot = sheet.loadout.findIndex((id) => {
       const record = skillById(id);
       if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
+      // What is paid for in Health is for when there is some to spare.
+      if (record.pays === 'hp' && body.hp - record.cost < body.maxHp * SPARE_HEALTH) return false;
       if (record.effects.some(({ kind }) => kind === 'heal') && record.hits !== 'foes') return body.hp < body.maxHp * this.who.healSkillAt;
       if (record.hits === 'self' || record.hits === 'allies') return record.shape.kind !== 'blink' && gap < 4;
       return gap <= reachOfSkill(record.shape) * 0.9;
     });
-    if (slot >= 0) this.nextSkillAt = time + this.rng.float(...this.who.skillPause);
+    if (slot >= 0 && free) this.nextSkillAt = time + this.rng.float(...this.who.skillPause);
     return slot;
   }
 

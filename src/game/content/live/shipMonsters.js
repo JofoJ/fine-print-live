@@ -43,7 +43,7 @@ export const SHIP_KINDS = {
   neon_sign: {
     radius: 0.44, speed: 1.3, keep: 5.5, rest: 1.2, hush: { type: 'blunt', seconds: 3 }, potionChance: 0.3,
     moves: {
-      zap: { shape: line(11, 0.7), windup: 0.7, recovery: 0.4, to: 10 },
+      zap: { shape: line(11, 0.7), share: 0.8, windup: 0.7, recovery: 0.4, to: 10 },
       buzz: { shape: wave(8, 4.5, 0.6), windup: 0.8, recovery: 0.6, cooldown: 6, to: 6 },
     },
   },
@@ -79,9 +79,9 @@ export const SHIP_KINDS = {
   side_order: {
     radius: 0.35, speed: 3, orbit: 2.8, rest: 1.7, chorus: 0.5, potionChance: 0.12,
     moves: {
-      fry_jab: { shape: charge(3, 0.7, 9.5), windup: 0.55, recovery: 0.55, to: 3 },
+      fry_jab: { shape: charge(3, 0.7, 9.5), share: 0.42, windup: 0.55, recovery: 0.55, to: 3 },
       ketchup: {
-        shape: circle(6, 0.9, { delay: 0.7, lobbed: true }), windup: 0.4, recovery: 0.4, cooldown: 7, from: 2.2, to: 6,
+        shape: circle(6, 0.9, { delay: 0.7, lobbed: true }), share: 0.6, windup: 0.4, recovery: 0.4, cooldown: 7, from: 2.2, to: 6,
         leaves: { radius: 1.1, duration: 5 },
       },
     },
@@ -97,12 +97,12 @@ export const SHIP_KINDS = {
         shape: bolt(9, 8, 0.45, 0.45, { returns: true }), share: 0.38, windup: 0.7, recovery: 1.1, cooldown: 3, from: 2, to: 8, force: 8,
       },
       rescue_sweep: {
-        name: 'Out of the Pool', shape: arc(3.1, 1.3), windup: 0.7, recovery: 0.8, to: 2.8, force: 7,
+        name: 'Out of the Pool', shape: arc(3.1, 1.3), share: 0.62, windup: 0.7, recovery: 0.8, to: 2.8, force: 7,
         effects: [damage('blunt', 1.15, 'brawn')],
       },
       // The ring runs out, stops, and only then runs on: whoever rolls at the whistle is caught by the rest of it.
       detain: {
-        shape: wave(9.5, 6.5, 0.7, { pause: { at: 2.6, seconds: 0.7 } }), windup: 0.8, recovery: 1.1, cooldown: 7, to: 6,
+        shape: wave(9.5, 6.5, 0.7, { pause: { at: 2.6, seconds: 0.7 } }), share: 0.8, windup: 0.8, recovery: 1.1, cooldown: 7, to: 6,
         effects: [damage('emotional', 0.8, 'smarts'), status('stunned', 0.7)],
       },
       cannonball: {
@@ -116,20 +116,20 @@ export const SHIP_KINDS = {
     },
   },
   combo_meal: {
-    radius: 0.6, speed: 2.1, keep: 3, rest: 0.9, boss: true, scale: 1.7, color: 0xffc23a, enrage: 1.2,
+    radius: 0.6, speed: 2.1, keep: 3, rest: 1.3, boss: true, scale: 1.7, color: 0xffc23a, enrage: 1.2,
     signature: 'conga_line', potionChance: 1,
     moves: {
       free_refill: {
-        shape: circle(10, 1.2, { delay: 0.8, marks: 5, spread: 2.8, gap: 0.18, lobbed: true }), windup: 0.6, recovery: 0.7, cooldown: 9, to: 11,
+        shape: circle(10, 1.2, { delay: 0.8, marks: 5, spread: 2.8, gap: 0.18, lobbed: true }), share: 0.65, windup: 0.6, recovery: 0.7, cooldown: 9, to: 11,
         effects: [damage('blunt', 0.5, 'brawn'), status('soaked', 6)], leaves: { radius: 1.5, duration: 11 },
       },
       // The dance floor: stand on the dark tile, then step to the one that has just been lit.
       bug_zapper: {
-        shape: lattice(7, 2.1, 1.05, { delay: 0.85, gap: 0.8, beats: 4 }), windup: 0.9, recovery: 2.4, cooldown: 12, to: 14,
+        shape: lattice(7, 2.1, 1.05, { delay: 0.85, gap: 0.8, beats: 4 }), share: 0.32, windup: 0.9, recovery: 2.4, cooldown: 12, to: 14,
       },
-      heat_lamp: { shape: sweep(11, 1.2, 0.95, 2.6), windup: 1, recovery: 0.9, cooldown: 8, to: 10 },
+      heat_lamp: { shape: sweep(11, 1.2, 0.95, 2.6), share: 0.37, windup: 1, recovery: 0.9, cooldown: 8, to: 10 },
       photo_opportunity: {
-        name: 'Photo Opportunity', shape: cone(3.6, 0.7), windup: 0.75, recovery: 0.8, cooldown: 1.5, to: 3,
+        name: 'Photo Opportunity', shape: cone(3.6, 0.7), share: 0.48, windup: 0.75, recovery: 0.8, cooldown: 1.5, to: 3,
         effects: [damage('emotional', 1.05, 'smarts'), slow(2)],
       },
       supersize: { shape: around(6), hits: 'allies', windup: 1, recovery: 0.5, cooldown: 18 },
@@ -137,7 +137,7 @@ export const SHIP_KINDS = {
         name: 'Mandatory Fun', shape: summon([['side_order', 'side_order']], 2, 2), windup: 1.2, recovery: 0.6, cooldown: 24,
       },
       conga_line: {
-        name: 'Conga Line', phase: 2, windup: 1.2, recovery: 0.8, cooldown: 20, to: 14,
+        name: 'Conga Line', phase: 2, share: 0.5, windup: 1.2, recovery: 0.8, cooldown: 20, to: 14,
         shape: hazard('train', { looks: 'dancer', count: 7, spacing: 0.95, radius: 0.42, speed: 3.3, turn: 1.5, life: 9 }),
         effects: [damage('blunt', 1, 'brawn')], force: 6,
       },

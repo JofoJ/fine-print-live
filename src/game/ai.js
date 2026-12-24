@@ -1439,9 +1439,12 @@ export class AIController {
           this.attackCooldown = 0.07;
         }
       }
-      const slot = this.person && hasLos && !enemy.held && (body.action === 'idle' || body.action === 'walk')
-        ? this.person.skillFor(contestant, enemyDist - enemy.radius, time) : -1;
-      if (slot >= 0) {
+      const free = body.action === 'idle' || body.action === 'walk';
+      const slot = this.person && hasLos && !enemy.held && (free || body.action === 'attack')
+        ? this.person.skillFor(contestant, enemyDist - enemy.radius, time, free) : -1;
+      // With a skill to use it swings no more until the one it is in is over.
+      if (slot >= 0 && !free) wantAttack = false;
+      if (slot >= 0 && free) {
         intent.skillPressed[slot] = true;
         wantAttack = false;
         moveX = toEnemy.x;
