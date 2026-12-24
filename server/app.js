@@ -1,4 +1,4 @@
-// The routes: the accounts and contestants at /api, and the built page at /.
+// The routes: the accounts, contestants and saved worlds at /api, and the built page at /.
 // Request bodies and Authorization headers hold secrets, so nothing here logs them.
 
 import { readFile } from 'node:fs/promises';
@@ -6,10 +6,16 @@ import { readFile } from 'node:fs/promises';
 import { accountForToken, login, logout, register } from './accounts.js';
 import { addContestant, listContestants } from './roster.js';
 import { createThrottle } from './throttle.js';
+import {
+  createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
+} from './worlds.js';
 
 const MAX_BODY_BYTES = 10 * 1024;
-const STATUS_OF = {
+/** For the two routes that carry a save. */
+const MAX_SAVE_BYTES = 32 * 1024;
+export const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
+  no_world: 404, full: 409, in_use: 409, world_limit: 409, replaced: 409, old: 409, newer: 409, finished: 409,
 };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -33,15 +39,15 @@ function notFound() {
   throw new Refusal(404, 'not_found', 'No such route.');
 }
 
-async function readBody(req) {
+async function readBody(req, limit = MAX_BODY_BYTES) {
   const chunks = [];
   let size = 0;
   // An oversized body is read to its end but not kept, so the client can still hear the answer.
   for await (const chunk of req) {
     size += chunk.length;
-    if (size <= MAX_BODY_BYTES) chunks.push(chunk);
+    if (size <= limit) chunks.push(chunk);
   }
-  if (size > MAX_BODY_BYTES) throw new Refusal(413, 'too_large', 'Request body is too large.');
+  if (size > limit) throw new Refusal(413, 'too_large', 'Request body is too large.');
   let body;
   try {
     body = JSON.parse(Buffer.concat(chunks).toString());
@@ -63,7 +69,7 @@ async function readCredentials(req) {
   return { username, password };
 }
 
-/** What accounts.js and roster.js return, as a status and a body. */
+/** What accounts.js, roster.js and worlds.js return, as a status and a body. */
 function answerFor(result, status, body = result.value) {
   if (!result.ok) throw new Refusal(STATUS_OF[result.error], result.error, result.message);
   return [status, body];
@@ -81,11 +87,15 @@ function addressOf(req) {
 /** Wrong passwords a minute for one username, and new accounts a minute for the whole server. */
 const USERNAME_FAILURES = 20;
 const NEW_ACCOUNTS = 30;
+/** Codes that are no world's, a minute, from one address and by one account. */
+const WRONG_CODES = 20;
 
 export function createApp({ db, pagePath = null, now = Date.now, throttle = createThrottle() }) {
   // A client can write its own address in the header. These two do not depend on it.
   const byUsername = createThrottle({ limit: USERNAME_FAILURES });
   const newAccounts = createThrottle({ limit: NEW_ACCOUNTS });
+  const codesByAddress = createThrottle({ limit: WRONG_CODES });
+  const codesByAccount = createThrottle({ limit: WRONG_CODES });
   const tooMany = () => new Refusal(429, 'rate_limited', 'Too many attempts. Try again in a minute.');
 
   function signedIn(req) {
@@ -93,6 +103,31 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     if (!account) throw new Refusal(401, 'bad_token', 'Sign in again.');
     return account;
   }
+
+  /** A route that runs one of worlds.js's functions for whoever is signed in. */
+  const worldRoute = (work, limit) => async (req) => {
+    const { id } = signedIn(req);
+    return answerFor(work(db, id, await readBody(req, limit), now()), 200);
+  };
+
+  // For the two routes where a stranger learns that a code is somebody's. The others answer
+  // no_world to every stranger, right code or wrong, so there is nothing to guess at there.
+  const codeRoute = (work) => async (req) => {
+    const { id } = signedIn(req);
+    const body = await readBody(req);
+    const address = addressOf(req);
+    const at = now();
+    if (codesByAddress.blocked(address, at) || codesByAccount.blocked(id, at)) throw tooMany();
+    // Counted before the code is looked up, as a sign-in is before its password is checked.
+    codesByAddress.fail(address, at);
+    codesByAccount.fail(id, at);
+    const result = work(db, id, body, at);
+    if (result.error !== 'no_world') {
+      codesByAddress.forgive(address, at);
+      codesByAccount.forgive(id, at);
+    }
+    return answerFor(result, 200);
+  };
 
   async function page() {
     if (pagePath === null) notFound();
@@ -154,6 +189,24 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
       const result = addContestant(db, id, await readBody(req), now());
       return answerFor(result, 201, { contestant: result.value });
     },
+
+    'GET /api/worlds': (req) => {
+      const { id, username } = signedIn(req);
+      return [200, { username, worlds: listWorlds(db, id, now()) }];
+    },
+
+    'POST /api/worlds': async (req) => {
+      const { id } = signedIn(req);
+      return answerFor(createWorld(db, id, await readBody(req), now()), 201);
+    },
+
+    'POST /api/worlds/look': codeRoute(lookUpWorld),
+    'POST /api/worlds/join': codeRoute(joinWorld),
+    'POST /api/worlds/leave': worldRoute(leaveWorld),
+    'POST /api/worlds/enter': worldRoute(enterWorld),
+    'POST /api/worlds/keep': worldRoute(keepVisit),
+    'POST /api/worlds/save': worldRoute(saveVisit, MAX_SAVE_BYTES),
+    'POST /api/worlds/end': worldRoute(endVisit, MAX_SAVE_BYTES),
   };
 
   return async (req, res) => {
