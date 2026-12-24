@@ -138,7 +138,7 @@ function refusal(ctx, contestant, record, dt) {
   const { body, cast, cooldowns, intent } = contestant;
   if (!record) return 'empty';
   if (cooldowns[record.id] > 0) return 'cooldown';
-  if (cast || body.busy) return 'busy';
+  if (cast || body.taken) return 'busy';
   if (intent.dodgePressed && body.canRollWithin(dt)) return 'busy'; // A roll beats a skill, if it can start.
   if (record.hits === 'downed' && !reachesDowned(ctx, {
     source: body, record, origin: body, facing: body.moveFacing(intent),
@@ -179,6 +179,7 @@ function tryCast(ctx, contestant, slot, dt) {
     ctx.events.emit('skillFailed', { id, skillId, slot, reason });
     return;
   }
+  body.endSwing();
   body.faceMove(intent);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
@@ -206,6 +207,7 @@ function tryItem(ctx, contestant, slot, dt) {
     return;
   }
   const record = itemById(itemId);
+  body.endSwing();
   body.faceMove(intent);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   contestant.cast = {

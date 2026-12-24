@@ -1,13 +1,23 @@
 // Gold coins, items and the key: scatter physics, floor rest, magnet pull, and pickup.
-// What lies on the floor stays there until somebody takes it or the floor goes.
+// What lies on the floor stays there until somebody takes it or the floor goes, and
+// nothing that falls leaves the room or corridor it was dropped in.
 
 import { RNG } from '../core/rng.js';
+import { floorAtWorld } from '../world/dungeon.js';
 import { changeSheet } from './contestants.js';
 import { ITEMS, hasId } from './content/index.js';
 import { addItem, changeGold } from './pack.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
+/** How near to a wall a thing flies, and how much of its speed the wall gives back. */
+const OFF_THE_WALL = 0.3;
+const WALL_BOUNCE = 0.35;
+/** The room a contestant needs to stand where the key lies, and how far from the drop to look for it. */
+const KEY_ROOM = 0.3;
+const KEY_SEARCH = 8;
+
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 function clampStep(dt) {
   return Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
@@ -51,6 +61,73 @@ export class PickupSystem {
   }
 
   /**
+   * Whether (x, z) is floor of the room or corridor `from` is in. Asked tile by tile, as a room need
+   * not be square. Where there are no rooms, as in the practice room, everything is.
+   */
+  #isSamePlace(from, x, z) {
+    const dungeon = this.ctx?.rooms?.dungeon;
+    if (!dungeon) return true;
+    const here = floorAtWorld(dungeon, from.x, from.z);
+    const there = floorAtWorld(dungeon, x, z);
+    return here !== null && there !== null && here.type === there.type && here.id === there.id;
+  }
+
+  /** Where a thing dropped at (x, z) starts: there, or on the nearest floor to one that is in a wall. */
+  #dropSpot(x, z) {
+    const dungeon = this.ctx?.rooms?.dungeon;
+    if (!dungeon || floorAtWorld(dungeon, x, z)) return { x, z };
+    let nearest = { x, z };
+    let least = Infinity;
+    for (const key of dungeon.floorMap.keys()) {
+      const [tileX, tileZ] = key.split(',').map(Number);
+      const spot = {
+        x: clamp(x, tileX + OFF_THE_WALL, tileX + 1 - OFF_THE_WALL),
+        z: clamp(z, tileZ + OFF_THE_WALL, tileZ + 1 - OFF_THE_WALL),
+      };
+      const distance = Math.hypot(spot.x - x, spot.z - z);
+      if (distance < least) [nearest, least] = [spot, distance];
+    }
+    return nearest;
+  }
+
+  /** The nearest spot to a drop where a contestant can stand, looked for in rings: a floor cannot be finished without its key. */
+  #keySpot(x, z) {
+    const drop = this.#dropSpot(x, z);
+    const collision = this.ctx?.collision;
+    if (!collision || collision.isFree(drop.x, drop.z, KEY_ROOM)) return drop;
+    for (let away = 0.25; away <= KEY_SEARCH; away += 0.25) {
+      for (let turn = 0; turn < 16; turn += 1) {
+        const angle = (turn / 16) * TAU;
+        const spot = { x: drop.x + Math.cos(angle) * away, z: drop.z + Math.sin(angle) * away };
+        if (this.#isSamePlace(drop, spot.x, spot.z) && collision.isFree(spot.x, spot.z, KEY_ROOM)) return spot;
+      }
+    }
+    return drop;
+  }
+
+  /** Carry a thrown thing on by its speed. The walls of the place it is in throw it back, and so does a doorway. */
+  #fly(thing, step) {
+    if (thing.vx !== 0) {
+      const x = thing.x + thing.vx * step;
+      if (this.#isSamePlace(thing, x + Math.sign(thing.vx) * OFF_THE_WALL, thing.z)) thing.x = x;
+      else thing.vx *= -WALL_BOUNCE;
+    }
+    if (thing.vz !== 0) {
+      const z = thing.z + thing.vz * step;
+      if (this.#isSamePlace(thing, thing.x, z + Math.sign(thing.vz) * OFF_THE_WALL)) thing.z = z;
+      else thing.vz *= -WALL_BOUNCE;
+    }
+  }
+
+  /** Pull a thing towards one who can take it, through doors but not through walls: there it slides along. */
+  #pull(thing, dx, dz) {
+    const dungeon = this.ctx?.rooms?.dungeon;
+    const isFloor = (x, z) => !dungeon || floorAtWorld(dungeon, x, z) !== null;
+    if (isFloor(thing.x + dx, thing.z)) thing.x += dx;
+    if (isFloor(thing.x, thing.z + dz)) thing.z += dz;
+  }
+
+  /**
    * Throw down coins, for anyone, or for the contestant `ownerId` alone. With no place
    * left for another, its worth goes onto the last that lies there: no gold is lost.
    */
@@ -59,6 +136,7 @@ export class PickupSystem {
     const px = Number(x);
     const pz = Number(z);
     if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Coin position must be finite');
+    const from = this.#dropSpot(px, pz);
     const amount = Math.max(0, Math.floor(Number(count) || 0));
     for (let i = 0; i < amount; i += 1) {
       if (this.coins.length >= this.coinCapacity) {
@@ -70,11 +148,12 @@ export class PickupSystem {
       }
       const angle = scatter ? this.rng.float(0, TAU) : 0;
       const speed = scatter ? this.rng.float(0.8, spread) : 0;
+      const x = from.x + (scatter ? this.rng.float(-0.12, 0.12) : 0);
+      const z = from.z + (scatter ? this.rng.float(-0.12, 0.12) : 0);
       const coin = {
         id: `coin-${this.nextId}`,
         type: 'coin',
-        x: px + (scatter ? this.rng.float(-0.12, 0.12) : 0),
-        z: pz + (scatter ? this.rng.float(-0.12, 0.12) : 0),
+        ...(this.#isSamePlace(from, x, z) ? { x, z } : from),
         y: 0.7,
         vx: Math.cos(angle) * speed,
         vz: Math.sin(angle) * speed,
@@ -106,8 +185,7 @@ export class PickupSystem {
       id: `item-${this.nextId}`,
       type: 'item',
       itemId,
-      x: px,
-      z: pz,
+      ...this.#dropSpot(px, pz),
       y: 0.65,
       vx: Math.cos(angle) * 1.5,
       vz: Math.sin(angle) * 1.5,
@@ -119,27 +197,27 @@ export class PickupSystem {
     };
     this.nextId += 1;
     this.items.push(item);
-    this.events?.emit('itemDropped', { itemId, x: px, z: pz });
-    return { id: item.id, itemId, x: px, z: pz };
+    this.events?.emit('itemDropped', { itemId, x: item.x, z: item.z });
+    return { id: item.id, itemId, x: item.x, z: item.z };
   }
 
-  spawnKey(x, z) {
-    const px = Number(x);
-    const pz = Number(z);
-    if (!Number.isFinite(px) || !Number.isFinite(pz)) throw new TypeError('Key position must be finite');
+  /** The key does not fly: it lies where it is dropped, or beside that if nobody could get there. */
+  spawnKey(atX, atZ) {
+    if (!Number.isFinite(Number(atX)) || !Number.isFinite(Number(atZ))) throw new TypeError('Key position must be finite');
+    const { x, z } = this.#keySpot(Number(atX), Number(atZ));
     this.key = {
       id: `key-${this.nextId}`,
       type: 'key',
-      x: px,
-      z: pz,
+      x,
+      z,
       y: 0.28,
       age: 0,
       spin: 0,
       bob: this.rng.float(0, TAU),
     };
     this.nextId += 1;
-    this.events?.emit('keySpawned', { x: px, z: pz });
-    return { x: px, z: pz };
+    this.events?.emit('keySpawned', { x, z });
+    return { x, z };
   }
 
   #moveCoin(coin, step) {
@@ -170,8 +248,7 @@ export class PickupSystem {
         coin.vz = 0;
       }
     }
-    coin.x += coin.vx * step;
-    coin.z += coin.vz * step;
+    this.#fly(coin, step);
   }
 
   #moveItem(item, step) {
@@ -200,8 +277,7 @@ export class PickupSystem {
         item.vz = 0;
       }
     }
-    item.x += item.vx * step;
-    item.z += item.vz * step;
+    this.#fly(item, step);
   }
 
   /** Each pickup goes to the nearest living contestant that can take it. */
@@ -223,10 +299,7 @@ export class PickupSystem {
         coin.magnet = true;
         const speed = 5.5 + (1 - Math.min(1, distance / this.magnetRadius)) * 12;
         const travel = Math.min(distance, speed * step);
-        if (distance > 1e-6) {
-          coin.x += (dx / distance) * travel;
-          coin.z += (dz / distance) * travel;
-        }
+        if (distance > 1e-6) this.#pull(coin, (dx / distance) * travel, (dz / distance) * travel);
         coin.y += (0.62 - coin.y) * Math.min(1, step * 14);
       }
 
@@ -274,10 +347,7 @@ export class PickupSystem {
         item.magnet = true;
         const speed = 4.5 + (1 - Math.min(1, distance / this.itemMagnetRadius)) * 9;
         const travel = Math.min(distance, speed * step);
-        if (distance > 1e-6) {
-          item.x += (dx / distance) * travel;
-          item.z += (dz / distance) * travel;
-        }
+        if (distance > 1e-6) this.#pull(item, (dx / distance) * travel, (dz / distance) * travel);
         item.y += (0.6 - item.y) * Math.min(1, step * 12);
       }
 

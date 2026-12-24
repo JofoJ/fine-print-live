@@ -59,9 +59,9 @@ test('an item is refused for the first of its reasons, and stays', () => {
   assert.equal(use('smelling_salts')[2], 'nobody');
   assert.equal(use('smoke_pellet')[2], 'not_live');
   body.hp = 10;
-  body.flinch = 0.3;
   me.body.ctx.combat.applyStatus(body, 'stunned', 1);
-  assert.equal(use('stale_bagel')[2], 'busy');
+  use('stale_bagel');
+  assert.deepEqual([me.cast, me.held.field], [null, 'restorativePressed'], 'too busy, so the press waits');
   assert.deepEqual(me.sheet.items, { stale_bagel: 1 });
 });
 

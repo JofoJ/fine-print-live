@@ -10,7 +10,7 @@ const PROMPTS = Object.freeze({
   hit: { keys: ['J', 'Click'], text: 'Swing the way you face. The mouse never aims' },
   dodge: { keys: ['Space'], text: 'Dodge. Nothing touches you while you do' },
   curtain: { keys: [], text: 'That is the Curtain. Read who is in there, then walk through it' },
-  skill: { keys: ['1'], text: 'Use a skill. They only work in a fight' },
+  skill: { keys: ['1'], text: 'Use a skill. The number on it is what it costs' },
   belt: { keys: ['Q'], text: 'Step away and eat something. A hit stops you' },
   red: { keys: ['Space'], text: 'Red on the floor is about to hurt. Dodge out of it' },
 });

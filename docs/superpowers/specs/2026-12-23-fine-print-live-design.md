@@ -221,7 +221,7 @@ shop sells two upgrades to the lantern, which only show in the dark.
 |---|---|
 | Move | WASD, relative to the screen |
 | Aim | None. A swing or a cast goes the way the contestant faces. |
-| Basic attack (3-hit combo) | J, F or the left mouse button |
+| Basic attack (3-hit combo) | J, F or the left mouse button. Held down, it keeps swinging |
 | Dodge roll | Space |
 | Skills | 1, 2, 3, 4 |
 | Belt: restorative | Q |

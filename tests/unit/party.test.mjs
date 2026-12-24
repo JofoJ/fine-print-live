@@ -72,3 +72,40 @@ test('one who leaves in the middle of a fight leaves nothing broken behind', () 
   step(sim, 12); // Its zones, bolts and Burning run out, and what it Taunted finds somebody else.
   assert.equal(game.contestants.length, 1);
 });
+
+test('one who is down when the other takes the stairs comes along, on their feet', () => {
+  const sim = simFor(2);
+  const { game, floor, rooms, combat } = sim;
+  const { stairs } = floor.interactables;
+  rooms.byId(floor.dungeon.exitRoomId).state = 'cleared';
+  step(sim, 0.1);
+  const [a, b] = game.contestants.map(({ body }) => body);
+  a.setPosition(stairs.x, stairs.z, 0);
+  combat.hurt(b, { amount: 1e6, type: 'blunt', x: b.x + 1, z: b.z, knockback: 0 });
+  step(sim, 0.2);
+  assert.equal(b.alive, false);
+  step(sim, 0.5);
+  assert.equal(game.gameState, 'results');
+  game.contestants[0].intent.interactPressed = true;
+  step(sim, 0.2);
+  assert.deepEqual([game.floorNumber, game.gameState], [2, 'playing']);
+  assert.deepEqual(game.contestants.map(({ body }) => body.alive && body.hp === body.maxHp), [true, true]);
+});
+
+test('one who went down far away gets up there, and the stairs wait until they come', () => {
+  const sim = simFor(2);
+  const { game, floor, rooms, combat } = sim;
+  const { stairs } = floor.interactables;
+  rooms.byId(floor.dungeon.exitRoomId).state = 'cleared';
+  step(sim, 0.1);
+  const [a, b] = game.contestants.map(({ body }) => body);
+  combat.hurt(b, { amount: 1e6, type: 'blunt', x: b.x + 1, z: b.z, knockback: 0 });
+  step(sim, 2);
+  assert.equal(b.alive, true);
+  a.setPosition(stairs.x, stairs.z, 0);
+  step(sim, 60);
+  assert.equal(game.gameState, 'playing');
+  b.setPosition(stairs.x, stairs.z, 0);
+  step(sim, 1);
+  assert.equal(game.gameState, 'results');
+});

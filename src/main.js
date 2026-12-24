@@ -207,6 +207,7 @@ const input = new InputController({
   game,
   ai,
   botEnabled: ai.enabled,
+  isPaused: () => floorUi.paused,
   aimAt: (clientX, clientY) => screenToGround(
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
