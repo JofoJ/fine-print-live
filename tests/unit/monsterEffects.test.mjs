@@ -194,3 +194,15 @@ test('Make a Scene Taunts an office monster and stops its wind-up', () => {
   assert.notEqual(enemy.state, 'windup');
   assert.equal(body.hp, body.maxHp);
 });
+
+test('an office monster that is a boss takes a third from damage over time', () => {
+  const lost = (kind) => {
+    const { sim, enemy } = duel(kind);
+    only(enemy);
+    Object.assign(enemy, { hp: 600, maxHp: 600, weak: [], resist: [] });
+    sim.combat.applyStatus(enemy, 'burning', 1.8);
+    stepFor(sim, 2.5);
+    return 600 - enemy.hp;
+  };
+  assert.deepEqual([lost('performance_review'), lost('intern')], [9, 28]);
+});

@@ -73,7 +73,7 @@ function payOwed(status) {
  * it owes at each full second, and again as it ends.
  */
 function runDot(target, id, status, seconds) {
-  const share = DOT_SHARE[id] * (target.boss || target.miniBoss ? BOSS_DOT : 1);
+  const share = DOT_SHARE[id] * (target.boss ? BOSS_DOT : 1);
   const perSecond = share * target.maxHp * status.mult / DOT_SECONDS;
   const due = [];
   let left = Math.min(seconds, status.time);

@@ -89,10 +89,10 @@ test('a damage status deals what it owes each full second, and the rest as it en
 });
 
 /** The Health a dummy of 600 loses to one status run to its end. */
-function lostTo(id, seconds, { boss = false, miniBoss = false, maxHp = 600, source = null } = {}) {
+function lostTo(id, seconds, { boss = false, maxHp = 600, source = null } = {}) {
   const { sim } = setup();
   const dummy = dummyAt(sim, 2, 2, maxHp);
-  Object.assign(dummy, { boss, miniBoss });
+  Object.assign(dummy, { boss });
   sim.combat.applyStatus(dummy, id, seconds, { source });
   stepFor(sim, seconds + 0.5);
   assert.equal(hasStatus(dummy, id), false);
@@ -111,9 +111,8 @@ test('the last part of a second is paid in whole points as the status ends', () 
   assert.equal(lostTo('bleeding', 3, { maxHp: 36 }), 1);
 });
 
-test('a boss and a mini-boss take a third, and the applier\'s dotMult raises it', () => {
+test('a boss takes a third, and the applier\'s dotMult raises it', () => {
   assert.equal(lostTo('burning', 1.8, { boss: true }), 9);
-  assert.equal(lostTo('burning', 1.8, { miniBoss: true }), 9);
   assert.equal(lostTo('burning', 1.8, { source: { id: 'x', side: 'contestant', mods: { dotMult: 1.5 } } }), 43);
 });
 
