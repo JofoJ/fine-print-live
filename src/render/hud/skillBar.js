@@ -113,6 +113,12 @@ export class SkillBar {
     this.refusal = { slot, text: bar ? `${word} ${bar}` : word, since: this.game.time };
   }
 
+  /** A hit stopped a skill before it went off. */
+  breakOff({ skillId }) {
+    const slot = this.game.local().sheet.loadout.indexOf(skillId);
+    if (slot >= 0) this.refusal = { slot, text: 'BROKEN OFF', since: this.game.time };
+  }
+
   #refusalFor(slot) {
     if (!this.refusal || this.refusal.slot !== slot) return null;
     const age = this.game.time - this.refusal.since;

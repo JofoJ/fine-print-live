@@ -19,12 +19,13 @@ On the first screen choose **Play now, sign nothing**. Pick a race and a name. A
 
 ## 2. Builds (4 minutes)
 
-**Escape**, **Leave the run**, then **The Highlight Reel**: finished contestants, each started at any floor's door, mini-boss or boss. Its "Try this" line tells you what to press. A good pair, because nothing about them is alike:
+**Escape**, **Leave the run**, then **The Highlight Reel**: finished contestants, each started at any floor's door, mini-boss or boss. Its "Try this" line tells you what to press. A good three, because nothing about them is alike:
 
-| Who | Where | Why |
+| Who | Where they start | Why |
 |---|---|---|
-| Already Behind You, a Phase Runner | The Lifeguard, Floor 2 | Never stands still |
-| Indoor Fireworks, a Pyromancer | The Ringmaster, Floor 3 | One very large number |
+| One Take, No Notes, a Stunt Double | The Performance Review, Floor 1 | Beats a mini-boss in seconds |
+| Indoor Fireworks, a Pyromancer | The Ride Operator, Floor 3 | One very large number |
+| Not on the List, a Bouncer | The Ringmaster, Floor 3 | Wins by being hit |
 
 **Tab** opens skills, gear and belt, but not during a fight. Change a skill there to show that a build is a choice.
 

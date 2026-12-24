@@ -5,15 +5,17 @@
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
+import { waitingFor } from '../render/hud/stationSigns.js';
 import { el } from './dom.js';
 import { classOf, crestIcon, itemIcon, key, nameOf, parcelIcon } from './panels/kit.js';
 
 const BELT = Object.freeze([['restorative', 'Q'], ['gadget', '5']]);
 const REFUSED_SECONDS = 0.7;
+const BROKEN_SECONDS = 1.4;
 const PLEASED_SECONDS = 0.6;
 /** What a place on the belt says when it cannot be used. */
 const REFUSALS = Object.freeze({
-  empty: 'Empty', needs: 'Not needed', busy: 'Hands full', full: 'Already full', nobody: 'No target', not_live: 'Not live', no_escape: 'No way out',
+  empty: 'Empty', needs: 'Stat too low', busy: 'Hands full', full: 'Already full', nobody: 'No target', not_live: 'Not live', no_escape: 'No way out',
 });
 
 const countOf = (sheet, id) => sheet.items?.[id] ?? 0;
@@ -27,7 +29,8 @@ export function createHudStrip({ parent, game }) {
   const level = el('span', { className: 'level' });
   const fill = el('i', {});
   const left = el('span', { className: 'xp-left' });
-  const xp = el('div', { id: 'xp', data: { ui: 'xp' } }, level, name, el('span', { className: 'track' }, fill), left);
+  const owed = el('span', { className: 'owed' });
+  const xp = el('div', { id: 'xp', data: { ui: 'xp' } }, level, name, el('span', { className: 'track' }, fill), left, owed);
   const belt = el('div', { id: 'belt', data: { ui: 'belt' } });
   const held = el('div', { id: 'held', data: { ui: 'held' } });
   const sponsors = el('div', { id: 'crests', data: { ui: 'crests' } });
@@ -36,7 +39,13 @@ export function createHudStrip({ parent, game }) {
   let refused = null; // { slot, text, until }
 
   game.events.on('itemFailed', ({ id, slot, reason }) => {
+    if (refused?.broken && game.time < refused.until) return; // Pressed again at once: why it stopped is the news.
     if (id === game.localId && REFUSALS[reason]) refused = { slot, text: REFUSALS[reason], until: game.time + REFUSED_SECONDS };
+  });
+
+  // A hit stops whoever is eating, and the food is kept.
+  game.events.on('itemCancelled', ({ id, slot, phase }) => {
+    if (id === game.localId && phase === 'windup') refused = { slot, text: 'Hit! Try again', until: game.time + BROKEN_SECONDS, broken: true };
   });
 
   const pleased = new Map(); // sponsor id -> when its crest stops beating
@@ -61,11 +70,14 @@ export function createHudStrip({ parent, game }) {
       parent.style.setProperty('--bar-left', `${sides[0]}px`);
       parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
-      when('xp', [sheet.level, sheet.xp, sheet.cls, sheet.unspent], () => {
+      const { cot } = waitingFor(sheet);
+      when('xp', [sheet.level, sheet.xp, sheet.cls, ...cot], () => {
         level.textContent = `Level ${sheet.level}`;
         name.textContent = classOf(sheet)?.name ?? 'Unsigned';
         fill.style.width = `${Math.min(100, (sheet.xp / need) * 100).toFixed(1)}%`;
         left.textContent = `${sheet.xp}/${need} XP`;
+        owed.textContent = cot[0] ?? '';
+        owed.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
       });
       if (refused && game.time >= refused.until) refused = null;
       const places = BELT.map(([slot, code]) => {
@@ -86,13 +98,14 @@ export function createHudStrip({ parent, game }) {
       });
       for (const crest of sponsors.children) crest.classList.toggle('pleased', (pleased.get(crest.dataset.crest) ?? 0) > game.time);
       const { parcels } = sheet;
-      when('held', [parcels.length, bestOf(parcels)], ([count, tier]) => {
-        held.replaceChildren(...(count > 0
+      when('held', [parcels.length, bestOf(parcels), sheet.offers.length], ([count, tier, offers]) => {
+        held.replaceChildren(...(offers > 0
+          ? [el('span', { className: 'sealed-held contracts', title: 'Sponsors who want you. Their contracts are at a mail slot.' }, el('span', { className: 'icon' }, '\u00a7'), el('b', {}, `x${offers}`))] : []), ...(count > 0
           ? [el('span', { className: 'sealed-held', title: 'Sealed Parcels. A mail slot opens them.' }, parcelIcon(tier), el('b', {}, `x${count}`))] : []));
       });
     },
     getInfo: () => ({
-      level: level.textContent, className: name.textContent, xp: left.textContent,
+      level: level.textContent, className: name.textContent, xp: left.textContent, owed: owed.textContent,
       belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.children].map(({ dataset }) => dataset.crest),
     }),
   };

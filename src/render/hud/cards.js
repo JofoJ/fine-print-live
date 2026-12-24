@@ -5,6 +5,7 @@ import { FLOORS } from '../../world/floors/index.js';
 import { audienceResults } from '../audienceHud.js';
 import { drawPixelText, pixelTextWidth } from '../pixelFont.js';
 
+const WAKES = 'YOU WAKE ON THE COT';
 const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
 
 /** What the results card says, top to bottom. */
@@ -22,14 +23,22 @@ export function resultsLines(state) {
   ];
 }
 
-/** What the death card says, top to bottom. A room that was fought in is as it was before. */
-export function deathLines({ deathCard: { slain, goldLost, roomId } }) {
+/** Floor 1 says what to do about it, the first few times. */
+const LESSON = Object.freeze(['RED ON THE FLOOR IS ABOUT TO HURT.', 'SPACE DODGES.']);
+const LESSONS = 3;
+/** "the Suggestion Box" has its own article; an intern is one of many. */
+const byWhom = (name) => `BY ${/^the /i.test(name) ? '' : /^[aeiou]/i.test(name) ? 'AN ' : 'A '}${name.toUpperCase()}`;
+
+/** What the death card says, top to bottom. `by` names whoever did it. A room that was fought in is as it was before. */
+export function deathLines({ deathCard: { slain, goldLost, roomId }, floorNumber, deaths }, by = null) {
   return [
     'YOU HAVE BEEN DOWNED',
+    ...(by ? [byWhom(by)] : []),
     goldLost > 0 ? `GOLD LOST ${goldLost}` : 'NO GOLD LOST',
     `SLAIN ${slain}`,
     ...(roomId === null ? [] : ['THE ROOM HAS RESET']),
-    'YOU WAKE ON THE COT',
+    WAKES,
+    ...(floorNumber === 1 && deaths <= LESSONS ? LESSON : []),
   ];
 }
 
@@ -51,13 +60,13 @@ function drawCardPanel(ctx, { width, height }, panelW, panelH, alpha = 1) {
 }
 
 /** Draw it while it is up. */
-export function drawDeathCard(ctx, state, layout) {
+export function drawDeathCard(ctx, state, layout, by = null) {
   const { width, scale } = layout;
   if (state.gameState === 'deathCard' && state.deathCard) {
     const card = state.deathCard;
     const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
     const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
-    const [title, ...facts] = deathLines(state);
+    const [title, ...facts] = deathLines(state, by);
     const panelW = Math.min(640, width - 48);
     // As big as the title fits.
     let titleScale = layout.deathScale;
@@ -68,7 +77,8 @@ export function drawDeathCard(ctx, state, layout) {
     const line = (text, y, size, color) => drawPixelText(ctx, text, Math.round(width / 2), y, { scale: size, align: 'center', color, alpha: cardAlpha });
     line(title, panelY + 28, titleScale, '#f0d6b4');
     facts.forEach((text, i) => {
-      line(text, panelY + 28 + titleH + 24 + i * step, scale, text.startsWith('GOLD LOST') ? '#ff8f7a' : i === facts.length - 1 ? '#8fe6b0' : '#e8e2d4');
+      const color = LESSON.includes(text) ? '#ffc23a' : text === WAKES ? '#8fe6b0' : text.startsWith('GOLD LOST') ? '#ff8f7a' : '#e8e2d4';
+      line(text, panelY + 28 + titleH + 24 + i * step, scale, color);
     });
   }
 }

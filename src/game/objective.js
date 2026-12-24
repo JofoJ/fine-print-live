@@ -8,6 +8,9 @@ const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
 /** "the Lifeguard", whether or not its name has a "The" of its own. */
 const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
 
+/** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
+const POINTS = Object.freeze({ near: 9, many: 6 });
+
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
@@ -18,7 +21,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
     contestants: game.contestants.map(({ id, body, sheet }) => ({
-      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, cls: sheet.cls,
+      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls,
     })),
     contestantId,
     rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
@@ -65,14 +68,19 @@ export function objectiveOf(facts) {
   const careers = floorNumber > 1 && !me.cls && !begun ? stationOf('careers') : null;
   if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
   if (keyAt) return say('take', 'Pick up the key', keyAt);
+  const cot = me.unspent > 0 ? stationOf('cot') : null;
+  const points = () => say('points', `Spend your ${me.unspent === 1 ? 'point' : 'points'} at the cot`, cot);
+  if (cot && gap(me, cot) < POINTS.near) return points();
   const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
   if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
   if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
   // Left alone, a room is unseen again, but its door stays unlocked.
   const lastDoor = exit && !lockedDoor ? doorTo(exit) : null;
   if (lastDoor) return say('enter', 'Go through the door you unlocked', lastDoor);
-  const mail = me.parcels > 0 ? stationOf('mail') : null;
+  const mail = me.parcels > 0 || me.offers > 0 ? stationOf('mail') : null;
+  if (mail && !me.parcels) return say('sponsors', 'Choose a sponsor at the mail slot', mail);
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
+  if (cot && me.unspent >= POINTS.many) return points();
 
   if (keyRoom?.seen && keeper?.name) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`, doorTo(keyRoom));
 

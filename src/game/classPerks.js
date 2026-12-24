@@ -14,7 +14,7 @@ import { hasStatus } from './statuses.js';
 
 const MOMENTUM_MAX = 0.3;
 /** What a hit on a Shielded contestant adds to its charge, for each point that got through. */
-const CHARGE_PER_POINT = 2;
+const CHARGE_PER_POINT = 5;
 /** Thorns give back this many times their share: monsters have more Health than a contestant takes off. */
 const THORNS_FACTOR = 8;
 const THORNS_REACH = 3.2;

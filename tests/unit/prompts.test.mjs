@@ -33,3 +33,12 @@ test('nothing is said twice', () => {
   const all = new Set(['move', 'hit', 'dodge', 'curtain', 'skill', 'belt']);
   for (const now of [quiet, fight, { ...quiet, atCurtain: true }, { ...fight, health: 0.1 }]) assert.equal(promptFor(all, now), null);
 });
+
+test('once a blow has been seen coming, dodging out of the red comes before all else', () => {
+  const done = new Set(['move']);
+  assert.equal(promptFor(done, { ...fight, warned: true }), 'red');
+  assert.equal(promptFor(done, { ...fight, warned: true, health: 0.3 }), 'red');
+  assert.equal(promptFor(done, { ...quiet, warned: true }), 'hit', 'and waits for the next fight');
+  done.add('red');
+  assert.equal(promptFor(done, { ...fight, warned: true }), 'hit');
+});

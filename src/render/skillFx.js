@@ -15,6 +15,7 @@ import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
 
 /** The cost from which a skill is one of the big ones, and gets a pillar of light. */
 const BIG_COST = 20;
+const FINALE_WINDUP = 0.5;
 const MAX_FLASHES = 48;
 const GHOST_EVERY = 0.07; // seconds between the after-images of someone rushed
 const SIGN_SECONDS = 0.75;
@@ -23,6 +24,9 @@ const SIGN_SIZE = 0.62;
 const PLAIN = '#dfe8f5';
 const GOLD = '#ffd84a';
 const UP = Math.PI / 2;
+
+/** Whether a skill is a finale: one its caster stands and winds up for, and that then takes everyone round it. */
+const isFinale = ({ windup, shape }) => windup >= FINALE_WINDUP && shape.kind === 'circle' && !shape.range && !shape.duration;
 
 function glow(color, opacity) {
   return new THREE.MeshBasicMaterial({
@@ -59,6 +63,7 @@ export class SkillFx {
     this.group.name = 'SkillFx';
     scene.add(this.group);
     this.ring = new THREE.RingGeometry(0.9, 1, 44).rotateX(-UP);
+    this.disc = new THREE.CircleGeometry(1, 44).rotateX(-UP);
     this.pillar = new THREE.CylinderGeometry(1, 1, 1, 22, 1, true).translate(0, 0.5, 0);
     this.streak = new THREE.BoxGeometry(1, 1, 1);
     this.slash = slashGeometry();
@@ -109,6 +114,29 @@ export class SkillFx {
     this.#flash(this.pillar, color, {
       ...point, y: 0, seconds: 0.55, opacity: 0.5, from: [radius, height, radius], to: [radius * 0.15, height * 1.3, radius * 0.15],
     });
+  }
+
+  /** A finale winds up: its reach on the floor, and light drawn in from there to whoever is winding. */
+  #gather(point, radius, color, seconds) {
+    const flat = [radius, 1, radius];
+    this.#flash(this.ring, color, { ...point, seconds: seconds * 1.6, opacity: 1, from: flat });
+    this.#flash(this.disc, color, { ...point, seconds: seconds * 1.6, opacity: 0.35, from: flat });
+    this.#flash(this.ring, '#ffffff', { ...point, seconds, opacity: 0.9, from: flat, to: [0.3, 1, 0.3] });
+    this.#flash(this.bubble, color, { ...point, y: 0.9, seconds: seconds * 1.4, opacity: 0.9, from: [0.1, 0.1, 0.1], to: [1.3, 1.3, 1.3] });
+  }
+
+  /** And goes off: a dome of light as wide as it reaches, over a floor of it. */
+  #goOff({ x, z }, radius, color) {
+    const point = { x, z };
+    this.#flash(this.bubble, color, { ...point, y: 0, seconds: 0.55, opacity: 0.75, from: [1, 1, 1], to: [radius, radius * 0.7, radius] });
+    this.#flash(this.bubble, '#ffffff', { ...point, y: 0, seconds: 0.3, opacity: 0.8, from: [0.5, 0.5, 0.5], to: [radius * 0.55, radius * 0.5, radius * 0.55] });
+    this.#flash(this.disc, color, { ...point, seconds: 0.9, opacity: 0.7, from: [radius, 1, radius] });
+    this.#pillarOf(point, radius * 0.4, color, 9);
+    for (const wide of [0.7, 1, 1.25]) this.#ringOut(point, radius * wide, color, { seconds: 0.35 * wide + 0.15 });
+    for (let i = 0; i < 6; i += 1) {
+      const turn = (i / 6) * Math.PI * 2;
+      this.#burst({ x: x + Math.cos(turn) * radius * 0.5, z: z + Math.sin(turn) * radius * 0.5 }, color, 10, true);
+    }
   }
 
   #ghost({ x, z }, facing, color, seconds = 0.32) {
@@ -183,6 +211,7 @@ export class SkillFx {
       this.#announce(id, skillId, { x, z });
       this.#ringIn({ x, z }, 1.1, color);
       this.#burst({ x, z }, color, 6);
+      if (isFinale(skill)) this.#gather({ x, z }, skill.shape.radius, color, skill.windup);
       if (skill.cost < BIG_COST) return;
       this.#pillarOf({ x, z }, 0.75, color);
       this.#ringOut({ x, z }, 2.4, this.#classColor(id), { seconds: 0.5 });
@@ -192,6 +221,7 @@ export class SkillFx {
       const body = at(id);
       if (!skill || !body) return;
       const pulls = [skill, skill.also].find((record) => record?.effects.some(({ kind }) => kind === 'pull'));
+      if (isFinale(skill)) this.#goOff(body, skill.shape.radius, skillColor(skillId));
       if (pulls && !pulls.shape.range) this.#ringIn(body, pulls.shape.radius ?? 3, skillColor(skillId));
     });
     events.on('blink', ({ fromX, fromZ, x, z, id, skillId }) => {

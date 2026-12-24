@@ -122,3 +122,23 @@ test('once the locked door is open, it is where to go, whatever waits elsewhere'
   const left = objectiveOf(facts({ rooms, doors, top }));
   assert.deepEqual([left.id, left.text, left.target.x], ['enter', 'Go through the door you unlocked', 30]);
 });
+
+test('points are worth a word beside a cot, and from afar only once there are many', () => {
+  const stations = [{ station: 'cot', roomId: 0, x: 1, z: 2 }, { station: 'mail', roomId: 0, x: 1, z: 1 }];
+  const told = (me, top = {}) => objectiveOf(facts({
+    rooms: { 1: cleared }, top: { stations, contestants: [{ id: 'a', x: 0, z: 0, dead: false, parcels: 0, cls: null, ...me }], ...top },
+  }));
+  assert.equal(told({ unspent: 0 }).id, 'key');
+  assert.deepEqual(told({ unspent: 1 }), { id: 'points', text: 'Spend your point at the cot', target: { x: 1, z: 2 } });
+  assert.equal(told({ unspent: 2 }, { hasKey: true }).id, 'points', 'before the last door, when it is at hand');
+  assert.equal(told({ unspent: 2, x: 30 }).id, 'key');
+  assert.equal(told({ unspent: 6, x: 30 }).id, 'points');
+  assert.equal(told({ unspent: 6, x: 30 }, { hasKey: true }).id, 'unlock', 'nobody is sent back across the floor');
+});
+
+test('sponsors waiting for an answer are at the mail slot too', () => {
+  const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 0, offers: 3, cls: null };
+  const told = (changes) => objectiveOf(facts({ rooms: { 1: cleared }, top: { contestants: [{ ...me, ...changes }] } }));
+  assert.equal(told({}).text, 'Choose a sponsor at the mail slot');
+  assert.equal(told({ parcels: 1 }).id, 'parcels');
+});

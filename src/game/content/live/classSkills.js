@@ -425,7 +425,7 @@ const PYRO = {
   },
   small_supernova: {
     does: 'A full second of warning, and then everything within 6 metres is on fire.',
-    cost: 28, cooldown: 20, times: [0.9, 0.1, 0.2], rooted: true, shape: round(6),
+    cost: 28, cooldown: 20, times: [0.9, 0.1, 0.2], rooted: true, shape: round(6), share: 4,
     extras: [knock(12), status('burning', 9)], heavy: true, hitPause: 0.18, shake: 1,
   },
 };

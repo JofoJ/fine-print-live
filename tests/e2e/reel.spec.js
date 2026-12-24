@@ -24,7 +24,7 @@ test('the reel puts a finished build at the boss door it was asked for', async (
   await ui(page, 'roll').click();
   await page.waitForFunction(() => Boolean(window.__game));
   const { floorNumber, contestants: [me], hasKey } = await page.evaluate(() => window.__game.state());
-  expect({ floorNumber, hasKey, cls: me.cls, level: me.level }).toEqual({ floorNumber: 3, hasKey: true, cls: 'courier', level: 11 });
+  expect({ floorNumber, hasKey, cls: me.cls, level: me.level }).toEqual({ floorNumber: 3, hasKey: true, cls: 'courier', level: 13 });
   expect(me.loadout[0]).toBe('blink_strike');
 
   // The boss's door is at hand, and opens to one press.
