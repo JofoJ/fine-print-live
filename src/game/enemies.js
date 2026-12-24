@@ -4,7 +4,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { hasStatus } from './statuses.js';
-import { canReach, inArc, inCircle } from './shapes.js';
+import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -446,6 +446,18 @@ export class EnemySystem {
     this.pendingSpawns = this.pendingSpawns.filter(({ opts }) => opts.roomId !== roomId);
   }
 
+  /**
+   * Where a monster of this radius appears, `dx` and `dz` from another: there, or as
+   * far that way as it could walk. So nothing appears on the far side of a wall or a door.
+   */
+  #spotBeside(enemy, dx, dz, radius) {
+    const length = Math.hypot(dx, dz);
+    const { blocked, x, z } = travel(enemy, { x: dx / length, z: dz / length }, length, {
+      radius, collision: this.collision, as: 'monster',
+    });
+    return blocked ? { x, z } : { x: enemy.x + dx, z: enemy.z + dz };
+  }
+
   /** Queue the halves of a dead slime, so the swing that killed it cannot hit them too. */
   #splitSlime(target) {
     target.splitDone = true;
@@ -453,8 +465,7 @@ export class EnemySystem {
       this.pendingSpawns.push({
         kind: 'slime',
         opts: {
-          x: target.x + side * 0.44,
-          z: target.z + side * 0.44,
+          ...this.#spotBeside(target, side * 0.44, side * 0.44, SLIME_CONFIG.small.radius),
           size: 'small',
           hp: 10,
           roomId: target.roomId,
@@ -1122,13 +1133,12 @@ export class EnemySystem {
           if (attack.summon && !enemy.summonedThisAttack) {
             enemy.summonedThisAttack = true;
             for (const side of [-1, 1]) {
-              const sx = enemy.x + Math.cos(enemy.facing) * side * 0.9 - Math.sin(enemy.facing) * 0.5;
-              const sz = enemy.z - Math.sin(enemy.facing) * side * 0.9 - Math.cos(enemy.facing) * 0.5;
+              const dx = Math.cos(enemy.facing) * side * 0.9 - Math.sin(enemy.facing) * 0.5;
+              const dz = -Math.sin(enemy.facing) * side * 0.9 - Math.cos(enemy.facing) * 0.5;
               this.pendingSpawns.push({
                 kind: 'slime',
                 opts: {
-                  x: sx,
-                  z: sz,
+                  ...this.#spotBeside(enemy, dx, dz, SLIME_CONFIG.small.radius),
                   size: 'small',
                   hp: 10,
                   roomId: enemy.roomId,
@@ -1263,6 +1273,20 @@ export class EnemySystem {
     return null;
   }
 
+  /**
+   * Push a monster out of another body, sliding along what is solid. No piece of the
+   * way is longer than its radius: a longer one could put it out of the far side of a door.
+   */
+  #push(enemy, dx, dz) {
+    const pieces = Math.max(1, Math.ceil(Math.hypot(dx, dz) / enemy.radius));
+    for (let i = 0; i < pieces; i += 1) {
+      const { x, z } = this.collision.resolveCircle(
+        enemy.x + dx / pieces, enemy.z + dz / pieces, enemy.radius, { as: 'monster' },
+      );
+      Object.assign(enemy, { x, z });
+    }
+  }
+
   #separate() {
     const living = [...this.enemies.values()].filter((enemy) => enemy.alive && !enemy.held);
     // Enemy-enemy separation.
@@ -1284,12 +1308,8 @@ export class EnemySystem {
         const overlap = (minDistance - distance) * 0.5;
         const nx = dx / distance;
         const nz = dz / distance;
-        const ra = this.collision.resolveCircle(a.x - nx * overlap, a.z - nz * overlap, a.radius, { as: 'monster' });
-        const rb = this.collision.resolveCircle(b.x + nx * overlap, b.z + nz * overlap, b.radius, { as: 'monster' });
-        a.x = ra.x;
-        a.z = ra.z;
-        b.x = rb.x;
-        b.z = rb.z;
+        this.#push(a, -nx * overlap, -nz * overlap);
+        this.#push(b, nx * overlap, nz * overlap);
       }
     }
     // Enemies cannot overlap a contestant; the enemy yields.
@@ -1308,14 +1328,7 @@ export class EnemySystem {
           dz /= distance;
         }
         const push = minDistance - distance + 0.001;
-        const resolved = this.collision.resolveCircle(
-          enemy.x + dx * push,
-          enemy.z + dz * push,
-          enemy.radius,
-          { as: 'monster' },
-        );
-        enemy.x = resolved.x;
-        enemy.z = resolved.z;
+        this.#push(enemy, dx * push, dz * push);
       }
     }
   }

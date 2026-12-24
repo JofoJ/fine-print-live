@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { foesOf } from '../../src/game/attacks.js';
+import { BOSS_CONFIGS } from '../../src/game/enemies.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
@@ -592,6 +593,83 @@ test('a room is live until its last monster is dead, the halves of a slime inclu
   assert.equal(body.mp, 8);
   assert.deepEqual(seen.filter(({ type }) => type === 'roomCleared'), [{ type: 'roomCleared', roomId }]);
   assert.ok(sim.game.clearedRooms.includes(roomId));
+});
+
+test('a slime killed against the wall beside a door leaves both halves in the room, and it can clear', () => {
+  for (const [side, { sim, door }] of doorOnEachSide()) {
+    const { roomId } = door;
+    const inward = inwardOf(sim, door);
+    enterRoom(sim, roomId, door);
+    const { body } = local(sim);
+    const [slime] = monstersIn(sim, roomId).filter(({ size }) => size === 'big');
+    for (const end of [-1, 1]) {
+      const aside = end * (door.width / 2 + 0.35);
+      const spot = { x: door.x + inward.x * 0.4 + inward.z * aside, z: door.z + inward.z * 0.4 + inward.x * aside };
+      const victim = end < 0 ? slime
+        : sim.combat.byId(sim.floor.enemies.spawnEnemy('slime', { ...spot, size: 'big', roomId }).id);
+      Object.assign(victim, spot);
+      sim.combat.hurt(victim, { amount: 20, type: 'sharp', source: body, x: body.x, z: body.z });
+      sim.game.step();
+      const halves = monstersIn(sim, roomId).filter(({ size }) => size === 'small');
+      assert.equal(halves.length, 2, side);
+      for (const half of halves) assert.equal(sim.rooms.roomAt(half)?.id, roomId, `${side}, past end ${end}`);
+      for (const half of halves) sim.combat.hurt(half, { amount: 99, type: 'blunt', x: half.x, z: half.z });
+    }
+    assert.equal(stateOf(sim, roomId), 'live');
+    killMonsters(sim, roomId);
+    sim.game.step();
+    assert.equal(stateOf(sim, roomId), 'cleared', side);
+  }
+});
+
+test('where nothing is in the way, the halves of a slime appear 0.44 m each way from it', () => {
+  const sim = practiceSim();
+  const { enemies } = sim.floor;
+  sim.collision.clear();
+  const slime = sim.combat.byId(enemies.spawnEnemy('slime', { x: 2, z: 1, size: 'big' }).id);
+  sim.combat.hurt(slime, { amount: 20, type: 'sharp', x: 0, z: 0 });
+  assert.deepEqual(enemies.pendingSpawns.map(({ opts: { x, z } }) => ({ x, z })), [
+    { x: 2 - 0.44, z: 1 - 0.44 }, { x: 2 + 0.44, z: 1 + 0.44 },
+  ]);
+});
+
+test('what a boss summons beside a wall or a barred door appears on its side of it', () => {
+  for (const [side, { sim, door }] of doorOnEachSide()) {
+    const { roomId } = door;
+    const inward = inwardOf(sim, door);
+    const { cx, cz } = sim.floor.dungeon.rooms[roomId];
+    /** Along the wall, toward the middle of the room. */
+    const along = inward.x === 0 ? { x: Math.sign(cx - door.x) || 1, z: 0 } : { x: 0, z: Math.sign(cz - door.z) || 1 };
+    enterRoom(sim, roomId, door);
+    sim.floor.enemies.removeRoom(roomId);
+    const { body } = local(sim);
+    // In front of the door, and just past the edge of the doorway.
+    for (const aside of [0, door.width / 2 + 0.3]) {
+      const spot = {
+        x: door.x + inward.x * 0.72 + along.x * aside, z: door.z + inward.z * 0.72 + along.z * aside,
+      };
+      const boss = sim.combat.byId(sim.floor.enemies.spawnEnemy('flood-warden', { ...spot, roomId }).id);
+      body.setPosition(spot.x + along.x * 1.7, spot.z + along.z * 1.7);
+      // About to summon, side on to the wall.
+      Object.assign(boss, {
+        ...spot,
+        aggro: true,
+        state: 'windup',
+        stateTime: 10,
+        attack: { ...BOSS_CONFIGS['flood-warden'].attacks.find(({ summon }) => summon) },
+        facing: Math.atan2(along.x, along.z),
+      });
+      for (let i = 0; i < 2; i += 1) {
+        sim.game.hitPause = 0;
+        sim.game.step();
+      }
+      const summoned = monstersIn(sim, roomId).filter(({ kind }) => kind === 'slime');
+      assert.equal(summoned.length, 2, side);
+      for (const slime of summoned) assert.equal(sim.rooms.roomAt(slime)?.id, roomId, `${side}, ${aside} m aside`);
+      sim.floor.enemies.removeRoom(roomId);
+      body.refreshBars({ fill: true });
+    }
+  }
 });
 
 test('a room with nobody in it to fight clears as it goes live', () => {
