@@ -20,7 +20,12 @@ function areaOf(shape, { source, origin, facing, point }) {
     case 'cone':
       return { from: origin, reaches: (target) => inArc(origin, facing, shape.range, shape.arcHalf, target) };
     case 'circle':
-      return { from: point, reaches: (target) => inCircle(point, shape.radius, target) };
+      return {
+        from: point,
+        reaches: (target) => inCircle(point, shape.radius, target)
+          // One with an `inner` radius leaves whoever stands inside it alone.
+          && !(shape.inner && Math.hypot(target.x - point.x, target.z - point.z) <= shape.inner),
+      };
     case 'leap': // Round where it comes down.
       return { from: origin, reaches: (target) => inCircle(origin, shape.radius, target) };
     case 'line': {
@@ -39,6 +44,7 @@ export function mayHit(hits, source, target) {
   if (hits === 'all') return true;
   if (hits === 'self') return target.id === source?.id;
   if (hits === 'allies') return target.side === source?.side;
+  if (hits === 'others') return target.side === source?.side && target.id !== source?.id;
   if (hits === 'downed') return target.side === source?.side && !target.alive;
   return target.side !== source?.side;
 }
@@ -241,6 +247,25 @@ function strikeEffects(record, strike) {
 }
 
 /**
+ * Lay a lattice's circles round a point, all of those that will land. They go in turn like
+ * the squares of a chess board, and one is drawn only once its turn has come.
+ */
+function layLattice(ctx, { source, record, origin, point, castId }) {
+  const { cells, step, gap, beats } = record.shape;
+  const half = (cells - 1) / 2;
+  const centre = lastInSight(ctx.collision, origin, point);
+  for (let i = 0; i < cells * cells; i += 1) {
+    const [column, row] = [i % cells, Math.floor(i / cells)];
+    const spot = { x: centre.x + (column - half) * step, z: centre.z + (row - half) * step };
+    if (!canReach(ctx.collision, centre, spot)) continue;
+    // The middle one lands on the second beat: whoever it is aimed at has time to look.
+    for (let beat = (column + row + cells) % 2; beat < beats; beat += 2) {
+      ctx.fields.spawnZone({ source, record, ...spot, castId, wait: beat * gap, lit: beat * gap });
+    }
+  }
+}
+
+/**
  * Resolve a record once, from `origin` along `facing`; a shape with a range lands
  * at `aim`, which is final, or that far ahead without one. A circle with a range
  * of 0 is centred on `origin`, whatever the aim; any other is pulled back to the
@@ -276,9 +301,18 @@ export function resolveAttack(ctx, {
     case 'wave':
       ctx.fields.spawnWave({ source, record, x: origin.x, z: origin.z, castId });
       return [];
+    case 'lattice':
+      layLattice(ctx, { source, record, origin, point, castId });
+      return [];
     case 'projectile': {
-      const { x: dirX, z: dirZ } = directionTo(origin, point, facing);
-      ctx.fields.spawnProjectile({ source, record, x: origin.x, z: origin.z, dirX, dirZ, castId });
+      const { x, z } = directionTo(origin, point, facing);
+      // One for each of its `angles` from there.
+      for (const angle of shape.angles ?? [0]) {
+        const [sine, cosine] = [Math.sin(angle), Math.cos(angle)];
+        ctx.fields.spawnProjectile({
+          source, record, x: origin.x, z: origin.z, dirX: x * cosine + z * sine, dirZ: z * cosine - x * sine, castId,
+        });
+      }
       return [];
     }
     case 'dash':

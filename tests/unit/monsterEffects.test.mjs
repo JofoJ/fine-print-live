@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { LIVE_MONSTERS, monstersOfFloor } from '../../src/game/content/live/monsters.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { joinAt, local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
@@ -83,8 +83,8 @@ function hitsOf(kind, moveId, options) {
   return [];
 }
 
-test('every move deals someone with 5 Grit what it dealt before it had a power', () => {
-  const damaging = Object.entries(LIVE_MONSTERS).flatMap(([kind, { moves }]) => moves
+test('every move of the office deals someone with 5 Grit what it dealt before it had a power', () => {
+  const damaging = monstersOfFloor(1).flatMap(({ id: kind, moves }) => moves
     .filter(({ effects }) => effects.some((effect) => effect.kind === 'damage'))
     .map(({ id }) => [kind, id]));
   assert.deepEqual(damaging.map(([, id]) => id).sort(), Object.keys(DEALT).sort());

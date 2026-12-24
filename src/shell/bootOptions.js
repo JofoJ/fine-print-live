@@ -2,6 +2,7 @@
 
 /**
  * `seed` is null for a guest, who has no seed field, and '' for a field left blank.
- * `monsters` is how many the practice room's address asks to stand in it.
+ * `monsters` is how many skeletons the practice room's address asks to stand in it, and
+ * `foes` the kinds of live monster.
  */
-export const boot = { seed: null, contestant: null, monsters: 0 };
+export const boot = { seed: null, contestant: null, monsters: 0, foes: [] };

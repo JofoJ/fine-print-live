@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { moveById } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
 import { STATUS_COLORS } from './combatView.js';
+import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 
 export const CHAIN_FADE_SECONDS = 0.15;
@@ -74,6 +75,9 @@ export class FieldView {
     this.zones = new Map(); // zone id -> its drawing
     this.waves = new Map(); // wave id -> its drawing
     this.projectiles = new Map(); // projectile id -> its drawing
+    this.hazards = new Map(); // hazard id -> its drawing
+    this.hazardView = new HazardView();
+    this.tubeGeometry = new THREE.TorusGeometry(0.34, 0.11, 8, 20).rotateX(Math.PI / 2);
     this.chains = []; // { root, material, born }, of a chain or a beam, where `born` is a game time
     game.events.on('chain', ({ points }) => this.#addBolts(points, TYPE_COLORS.shock));
     game.events.on('beam', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), BEAM_THICKNESS));
@@ -95,7 +99,7 @@ export class FieldView {
       mesh.renderOrder = order;
       floor.add(mesh);
     }
-    const view = { root, discMaterial, owned: [discMaterial, rimMaterial] };
+    const view = { root, discMaterial, color, landed: false, owned: [discMaterial, rimMaterial] };
     if (throwX === undefined) return view;
     view.ball = this.#createThrown(skillId);
     view.ball.scale.setScalar(radius * 1.2); // The bigger the crater, the bigger the thing.
@@ -123,7 +127,14 @@ export class FieldView {
     return { root, owned: [material, geometry] };
   }
 
-  #createProjectile({ skillId }) {
+  /** What comes back to its thrower is a ring, to be told from what does not. */
+  #createTube() {
+    const material = new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff5a3c', emissiveIntensity: 0.45 });
+    return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
+  }
+
+  #createProjectile({ skillId, returns }) {
+    if (returns) return this.#createTube();
     const root = new THREE.Group();
     const color = skillColor(skillId);
     const ballMaterial = new THREE.MeshBasicMaterial({ color: '#fff3d6', toneMapped: false });
@@ -177,16 +188,25 @@ export class FieldView {
   }
 
   sync() {
-    const { zones, waves, projectiles } = this.fields;
+    const { zones, waves, projectiles, hazards = [] } = this.fields;
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
-    for (const { id, x, z, delay, time, harmless, throwX, throwZ } of zones) {
-      const { root, discMaterial, ball } = this.zones.get(id);
-      root.visible = !this.isHidden({ x, z });
+    for (const { id, x, z, delay, duration, time, harmless, throwX, throwZ, lit = 0 } of zones) {
+      const view = this.zones.get(id);
+      const { root, discMaterial, ball } = view;
+      root.visible = time >= lit && !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
       // A harmless one never fills in: that is how to tell.
       if (harmless) discMaterial.opacity = 0.06;
       if (harmless || !(delay > 0)) continue;
-      const along = Math.min(1, time / delay);
+      if (time >= delay && duration > 0) {
+        // It has landed, and what is left of it lies there.
+        if (!view.landed) discMaterial.color.set(view.color);
+        view.landed = true;
+        discMaterial.opacity = 0.34 * Math.min(1, (delay + duration - time) * 2);
+        if (ball) ball.visible = false;
+        continue;
+      }
+      const along = Math.min(1, (time - lit) / Math.max(1e-6, delay - lit));
       discMaterial.opacity = 0.2 + 0.6 * along;
       // From the thrower's hand to the middle of the shadow, turning as it goes.
       ball?.rotation.set(along * 9, along * 5, 0);
@@ -210,6 +230,9 @@ export class FieldView {
       root.visible = !this.isHidden({ x, z });
       root.position.set(x, FLIGHT_HEIGHT, z);
     }
+
+    this.#match(this.hazards, hazards, (hazard) => this.hazardView.create(hazard));
+    for (const hazard of hazards) this.hazardView.pose(this.hazards.get(hazard.id), hazard, this.isHidden);
 
     this.chains = this.chains.filter((chain) => {
       const left = 1 - (this.game.time - chain.born) / CHAIN_FADE_SECONDS;
