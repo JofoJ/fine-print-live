@@ -20,7 +20,7 @@ const LIKES_PER_ROOM = 5;
 const VIEWERS_PER_FAVOR = 1000;
 const FAVOR = Object.freeze({ least: 0.5, most: 3, first: 3, next: 6 });
 const SPONSOR_TIERS = Object.freeze(['priority', 'express', 'certified']);
-const LIKED = Object.freeze({ hurt: 0.15, desperate: 0.5, bigHit: 1 / 3, crowd: 2, goldEach: 50 });
+const LIKED = Object.freeze({ hurt: 0.15, desperate: 0.5, healed: 0.05, bigHit: 1 / 3, crowd: 2, goldEach: 50 });
 
 const DROP = Object.freeze({ health: 0.3, viewers: 1500, seconds: 0.9, settle: 0.25, reach: 1.1, blast: 3.2, push: 7 });
 /** What a crate does where it lands, besides pushing. It hurts nobody. */
@@ -113,6 +113,7 @@ export class SponsorSystem {
     events.on('combo', (combo) => this.#onCombo(combo));
     events.on('evaded', ({ id }) => this.#like(this.#byId(id), 'dodge'));
     events.on('contestantHit', (hit) => this.#onHurt(hit));
+    events.on('heal', (heal) => this.#onHeal(heal));
     events.on('contestantDied', ({ id }) => this.#giveBackBelt(this.#byId(id)));
     events.on('roomWon', (won) => this.#onWon(won));
     events.on('subscribersGained', ({ id }) => this.#court(this.#byId(id)));
@@ -170,20 +171,22 @@ export class SponsorSystem {
     const room = contestant && this.audience.liveRoomOf(contestant);
     if (!room || unpaid) return;
     if (overkill) this.#like(contestant, 'overkill');
-    this.#desperate(contestant);
+    if (contestant.body.hp < contestant.body.maxHp * LIKED.desperate) this.#like(contestant, 'desperate');
     const others = [...this.ctx.rooms.enemies.enemies.values()]
       .filter((monster) => monster.alive && monster.roomId === room.id && monster.id !== targetId);
     if (others.length >= LIKED.crowd) this.#like(contestant, 'crowd');
   }
 
   #onCombo({ sourceId }) {
-    const contestant = this.#byId(sourceId);
-    this.#like(contestant, 'chemistry');
-    this.#desperate(contestant);
+    this.#like(this.#byId(sourceId), 'chemistry');
   }
 
-  #desperate(contestant) {
-    if (contestant && contestant.body.hp < contestant.body.maxHp * LIKED.desperate) this.#like(contestant, 'desperate');
+  /** Healing in a fight, by any means. One that goes on for a while counts as it starts, if there is something to heal. */
+  #onHeal({ targetId, amount }) {
+    const contestant = this.#byId(targetId);
+    if (!contestant || amount < contestant.body.maxHp * LIKED.healed) return;
+    const { hp, maxHp, regen } = contestant.body;
+    if (hp < maxHp || !regen) this.#like(contestant, 'desperate');
   }
 
   #onHurt({ id, damage, dot, killed }) {
