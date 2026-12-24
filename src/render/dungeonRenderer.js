@@ -40,14 +40,38 @@ function wallStyle(wall, floorMap, styles, corridorStyle) {
   return found ?? corridorStyle;
 }
 
+/** Towers whose tops are all below the floor, on blocks `BLOCK` metres apart. */
+function addTowers(builder, { wall, roof }, y, { minX, maxX, minZ, maxZ }, margin) {
+  const BLOCK = 7;
+  const rng = new RNG('towers');
+  for (let z = minZ - margin; z < maxZ + margin; z += BLOCK) {
+    for (let x = minX - margin; x < maxX + margin; x += BLOCK) {
+      const [width, depth, height] = [rng.float(3.6, 5.6), rng.float(3.6, 5.6), rng.float(3, -y - 2.5)];
+      const at = [x + rng.float(-0.6, 0.6), y + height / 2, z + rng.float(-0.6, 0.6)];
+      builder.addBox(wall, [width, height, depth], at, { uvScale: [1, Math.round(height) / 4], castShadow: false });
+      builder.addBox(roof, [width + 0.2, 0.2, depth + 0.2], [at[0], y + height + 0.1, at[2]], { castShadow: false });
+    }
+  }
+}
+
 /** The night outside, as far as the camera can see past the last room. */
-function addSurroundings(builder, { material, y }, { minX, maxX, minZ, maxZ }) {
-  const margin = 24;
+function addSurroundings(builder, { material, y, towers }, bounds) {
+  const { minX, maxX, minZ, maxZ } = bounds;
+  const margin = 24 - y; // the lower it is, the more of it is in view
+  if (towers) addTowers(builder, towers, y, bounds, margin);
   const width = maxX - minX + margin * 2;
   const depth = maxZ - minZ + margin * 2;
   builder.addPlane(material, width, depth, [(minX + maxX) / 2, y, (minZ + maxZ) / 2], {
     rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 6, depth / 6], castShadow: false, receiveShadow: true,
   });
+}
+
+/** The light of a lamp, painted: real ones cost every surface on the screen, and a floor may have dozens. */
+function addHalo(builder, { x, z, halo }) {
+  const painted = { kind: 'basic', castShadow: false, receiveShadow: false, renderOrder: 1 };
+  builder.addPlane('lampGlow', 5.4, 5.4, [x, 0.014, z], { ...painted, rotation: [-Math.PI / 2, 0, 0] });
+  const facing = new THREE.PlaneGeometry(2.6, 2.6).lookAt(new THREE.Vector3(12, 16, 12)); // the camera
+  builder.add('lampGlow', facing, { ...painted, position: [x + 0.3, halo.y + 0.4, z + 0.3] });
 }
 
 function addWallGeometry(builder, wall, palette) {
@@ -83,6 +107,20 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   const { plans, walls, tallWalls, bounds } = layout;
   const palette = lookOf(dungeon.theme);
   const styles = dungeon.rooms.map((room) => styleOf(palette, room));
+  const drop = palette.drop ?? 1.3; // how far down the side of the floor goes
+  /** The two sides the camera can see of what is below a piece of floor. */
+  const addSkirt = (builder, width, depth, x, z) => {
+    const side = (wide, from, at, turn) => {
+      const plane = new THREE.PlaneGeometry(wide, drop);
+      const uv = plane.getAttribute('uv');
+      // By where it is, so that the picture runs on from one piece to the next.
+      for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (from + uv.getX(i) * wide) / 4, (uv.getY(i) * drop) / 4);
+      builder.add(palette.skirt, plane, { position: at, rotation: [0, turn, 0], castShadow: false });
+    };
+    const y = -0.5 - drop / 2;
+    side(width, x - width / 2, [x, y, z + depth / 2], 0);
+    side(depth, -(z + depth / 2), [x + width / 2, y, z], Math.PI / 2);
+  };
   const corridorStyle = styleOf(palette);
   const styleOfWall = (wall) => wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
 
@@ -93,6 +131,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       castShadow: false,
       receiveShadow: true,
     });
+    const { rug } = styles[room.id];
+    if (rug) {
+      const [width, depth] = [room.width - rug.by * 2, room.depth - rug.by * 2];
+      builderFor([room.id]).addPlane(rug.material, width, depth, [room.cx, 0.008, room.cz], {
+        rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 4, depth / 4], castShadow: false, receiveShadow: true,
+      });
+    }
   }
   for (const corridor of dungeon.corridors) {
     builderFor([]).addBox(palette.corridor, [corridor.width, 0.5, corridor.depth], [
@@ -105,9 +150,8 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       receiveShadow: true,
     });
     if (palette.skirt) {
-      builderFor([]).addBox(palette.skirt, [corridor.width, 1.3, corridor.depth], [
-        corridor.x + corridor.width / 2, -1.15, corridor.z + corridor.depth / 2,
-      ], { castShadow: false });
+      const { x, z, width, depth } = corridor;
+      addSkirt(builderFor([]), width, depth, x + width / 2, z + depth / 2);
     }
   }
 
@@ -122,9 +166,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       });
     }
     const showsSide = [[1, 0], [0, 1]].some(([dx, dz]) => !dungeon.wallSet.has(tileKey(wall.x + dx, wall.z + dz)));
-    if (palette.skirt && showsSide) {
-      builderFor(wall.rooms).addBox(palette.skirt, [1, 1.3, 1], [wall.x + 0.5, -1.15, wall.z + 0.5], { castShadow: false });
-    }
+    if (palette.skirt && showsSide) addSkirt(builderFor(wall.rooms), 1, 1, wall.x + 0.5, wall.z + 0.5);
   }
   if (palette.around) addSurroundings(builderFor([]), palette.around, bounds);
 
@@ -230,6 +272,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
 
     for (const prop of plan.props) {
       if (prop.light) lamps.push({ x: prop.x, z: prop.z, ...prop.light });
+      if (prop.halo) addHalo(builder, prop);
     }
     lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
   }

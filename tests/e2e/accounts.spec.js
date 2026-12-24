@@ -79,6 +79,8 @@ const shown = (page) => preview(page).evaluate(({ dataset }) => ({ race: dataset
 const picture = async (locator) => decodePng(await locator.screenshot());
 /** The backdrop behind a model is all dark and comes to about 70 of 255; skin and steel are bright. */
 const MODEL_CONTRAST = 120;
+/** How many samples differ by more than an eye can see. A graphics card may dither a soft backdrop by a level or two of 255. */
+const changed = (a, b) => a.data.reduce((count, value, i) => count + (Math.abs(value - b.data[i]) > 4 ? 1 : 0), 0);
 const contrast = (image) => {
   const { min, max } = imageLumaStats(image);
   return max - min;
@@ -306,6 +308,7 @@ test('the model turns, and stands still for someone who asks for less motion', a
   await openNewContestant(page, server);
   const before = await picture(preview(page));
   await expect.poll(async () => meanAbsDiff(before, await picture(preview(page)))).toBeGreaterThan(1);
+  expect(changed(before, await picture(preview(page)))).toBeGreaterThan(1000);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await ui(page, 'back').click();
@@ -313,7 +316,7 @@ test('the model turns, and stands still for someone who asks for less motion', a
   const still = await picture(preview(page));
   expect(contrast(still)).toBeGreaterThan(MODEL_CONTRAST);
   await page.waitForTimeout(500);
-  expect(meanAbsDiff(still, await picture(preview(page)))).toBe(0);
+  expect(changed(still, await picture(preview(page)))).toBe(0);
   // Standing still, it still changes with the look.
   await page.locator('[data-part=hat][data-choice="3"]').click();
   await expect.poll(async () => meanAbsDiff(still, await picture(preview(page)))).toBeGreaterThan(0.5);

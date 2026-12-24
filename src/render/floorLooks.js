@@ -7,13 +7,34 @@
 //   cap      along the top of both
 //   floor    underfoot
 //   edge     'wall', or 'rail', 'fence' for a room open to the night, which has no walls to speak of
+//   rug      over the floor, but for a border `by` metres wide
 
 const OFFICE = { wall: 'officeWall', cap: 'officeTrim', floor: 'carpet', corridor: 'linoleum' };
 const DUNGEON = { wall: 'stoneWall', cap: 'stoneLight', floor: 'flagstone', corridor: 'flagstone' };
 
 const LOOKS = Object.freeze({
   dungeon: { ...DUNGEON, rubble: ['stoneWall', 'stoneDark', 'stoneLight'] },
-  office: { ...OFFICE, rubble: ['officeWall', 'officeTrim', 'officeWall'] },
+  office: {
+    ...OFFICE,
+    wall: 'cubicleWall',
+    rubble: ['officeWall', 'officeTrim', 'officeWall'],
+    /** A long way up, over a city that has not been told. */
+    around: { material: 'street', y: -13, towers: { wall: 'facade', roof: 'roof' } },
+    skirt: 'facade',
+    drop: 10,
+    light: { key: 0xffdcb8, power: 0.72 },
+    styles: {
+      lobby: { wall: 'walnutWall', upper: 'walnutWindow', every: 3, floor: 'terrazzo', cap: 'brassTrim' },
+      cubicles: { upper: 'cubicleWindow', every: 2, floor: 'cubicleCarpet' },
+      openPlan: { upper: 'cubicleWindow', every: 2, floor: 'openCarpet' },
+      copyRoom: { floor: 'linoleum' },
+      meeting: { wall: 'walnutWall', floor: 'walnutPlanks', rug: { material: 'execCarpet', by: 1.5 }, cap: 'brassTrim' },
+      breakRoom: { wall: 'mintWall', floor: 'breakTile' },
+      records: { wall: 'concreteWall', floor: 'concrete', cap: 'concreteTrim' },
+      executive: { wall: 'execWall', upper: 'walnutWindow', every: 3, floor: 'walnutPlanks', rug: { material: 'execCarpet', by: 1 }, cap: 'brassTrim' },
+      corner: { wall: 'walnutWall', upper: 'walnutWindow', every: 1, floor: 'walnutPlanks', rug: { material: 'cornerCarpet', by: 1 }, cap: 'brassTrim' },
+    },
+  },
   lido: {
     wall: 'shipWall',
     cap: 'shipTrim',

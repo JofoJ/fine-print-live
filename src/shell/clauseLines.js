@@ -73,6 +73,9 @@ export const CLAUSE_LINES = Object.freeze({
   ],
 });
 
+/** 'a' or 'an', whichever goes before a name. */
+export const articleFor = (name) => (/^[aeiou]/i.test(name) ? 'an' : 'a');
+
 /** The line for the `count`th time, from 0, that something has happened; null for what has no line. */
 export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant' } = {}) {
   const lines = Object.hasOwn(CLAUSE_LINES, event) ? CLAUSE_LINES[event] : null;
@@ -82,6 +85,7 @@ export function clauseLine(event, count = 0, { name = 'the contestant', monster 
     // Only a sentence may start with a monster's "The".
     .replaceAll('{monster}', (_, at) => (/(^|[.!?:] )$/.test(line.slice(0, at)) ? monster : monster.replace(/^The /, 'the ')))
     .replaceAll('{name}', name)
+    .replaceAll('a {class}', `${articleFor(cls)} ${cls}`)
     .replaceAll('{class}', cls)
     .replace(/^./, (first) => first.toUpperCase());
 }

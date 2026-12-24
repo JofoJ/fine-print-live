@@ -5,7 +5,7 @@
 // Everything that comes in or out passes through here as text. There is no socket, clock or
 // DOM in this file, so a test can run two of them against a network it makes up.
 
-import { clearEdges } from '../core/intent.js';
+import { clearEdges, createIntent } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { digestSim, sharedState } from './digest.js';
 import { MAX_FRAMES, packHash, packInput, packIntent, readHash, readInput, unpackIntent } from './wire.js';
@@ -23,6 +23,7 @@ export const LOCKSTEP = Object.freeze({
 });
 
 const HELD = ['moveX', 'moveZ', 'aimX', 'aimZ', 'hasAim'];
+const NO_EDGES = Object.fromEntries(Object.entries(createIntent()).filter(([field]) => !HELD.includes(field)));
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
 export class Lockstep {
@@ -47,6 +48,7 @@ export class Lockstep {
     this.sentLast = 0;
     this.theirs = new Map(); // tick -> frame, until it is played
     this.theirsLast = 0;
+    this.pressed = null; // edges the page has put on the Intent itself, until they are sent
     this.held = Object.fromEntries(HELD.map((field) => [field, this.local.intent[field]]));
 
     this.delay = LOCKSTEP.firstDelay;
@@ -172,6 +174,7 @@ export class Lockstep {
     const { game } = this.sim;
     const tick = game.tick + 1;
     if (this.leftAt !== null && tick >= this.leftAt && !this.alone) this.#standDown();
+    this.#keepPresses();
     while (this.mineLast < tick + (this.alone ? 0 : this.delay)) this.#readLocal();
     const theirs = this.alone ? null : this.theirs.get(tick);
     if (theirs === undefined) return false;
@@ -186,12 +189,21 @@ export class Lockstep {
     return true;
   }
 
+  /** Playing a tick writes over the Intent, and not every tick reads the player: when the delay comes down, none may. */
+  #keepPresses() {
+    const { intent } = this.local;
+    const edges = Object.keys(NO_EDGES).filter((field) => JSON.stringify(intent[field]) !== JSON.stringify(NO_EDGES[field]));
+    if (edges.length === 0) return;
+    this.pressed = { ...this.pressed, ...structuredClone(Object.fromEntries(edges.map((field) => [field, intent[field]]))) };
+    clearEdges(intent);
+  }
+
   /** Take what the player is doing now as the frame for the next tick that has none. */
   #readLocal() {
     const { intent } = this.local;
     // The Intent still holds the tick just played, which is older than what is held down now.
-    // A press or a command is one the page has put there since.
-    Object.assign(intent, this.held);
+    Object.assign(intent, this.held, this.pressed);
+    this.pressed = null;
     this.readLocal(FIXED_STEP);
     for (const field of HELD) this.held[field] = intent[field];
     this.mine.push(packIntent(intent));

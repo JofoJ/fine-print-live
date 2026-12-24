@@ -9,7 +9,7 @@ import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import {
-  enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, openRoom, practiceSim, dummyAt, press, stepFor,
+  enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, settle, openRoom, practiceSim, dummyAt, press, stepFor,
   withLoadout,
 } from './helpers.mjs';
 
@@ -264,7 +264,7 @@ test('a kill pays by how many are watching, once the room is cleared', () => {
   assert.equal(local(sim).sheet.subscribers, 0, 'not yet');
   for (const monster of rest) strike(sim, monster, monster.hp);
   const waiting = audience.pending;
-  sim.game.step();
+  settle(sim);
   assert.equal(sim.rooms.byId(roomId).state, 'cleared');
   assert.equal(local(sim).sheet.subscribers, Math.round(waiting));
   assert.equal(audience.pending, 0);
@@ -440,7 +440,7 @@ test('clearing a room nearly dead pays extra', () => {
     const { sim, roomId, me, audience } = inRoom();
     me.body.hp = me.body.maxHp * health;
     for (const monster of monstersIn(sim, roomId)) strike(sim, monster, monster.hp);
-    sim.game.step();
+    settle(sim);
     assert.equal(sim.rooms.byId(roomId).state, 'cleared');
     return me.sheet.subscribers;
   };
@@ -468,7 +468,7 @@ test('waiting around earns no more', () => {
     stepFor(sim, 7);
     stepFor(sim, wait);
     for (const monster of monstersIn(sim, id)) strike(sim, monster, monster.hp);
-    sim.game.step();
+    settle(sim);
     return local(sim).sheet.subscribers;
   };
   const atOnce = earned(0);

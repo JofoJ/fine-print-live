@@ -9,7 +9,9 @@ import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { MILESTONES, milestonesBetween, milestonesOf, pickPerk } from '../../src/game/subscriberPerks.js';
-import { enterRoom, inwardOf, joinAt, local, monstersIn, openDoorOf, standAtStation, stepFor } from './helpers.mjs';
+import {
+  enterRoom, inwardOf, joinAt, local, monstersIn, openDoorOf, settle, standAtStation, stepFor,
+} from './helpers.mjs';
 
 const officeSim = (seed = 'perks') => createSim({ seed, map: 'office' });
 const roomNamed = (sim, name) => sim.floor.dungeon.rooms.find((room) => room.name === name).id;
@@ -65,7 +67,7 @@ test('a room that pays past a milestone says so', () => {
   const reached = listen(sim, 'milestoneReached');
   for (const monster of monstersIn(sim, id)) strike(sim, monster, monster.hp);
   assert.deepEqual(reached, [], 'not before the room pays');
-  sim.game.step();
+  settle(sim);
   assert.deepEqual(reached, [{ id: 'c1', at: 100 }]);
   assert.ok(me.sheet.subscribers >= 100);
 });

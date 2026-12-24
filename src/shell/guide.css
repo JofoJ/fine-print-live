@@ -1,0 +1,90 @@
+/* ---- The map and the objective, bottom right, and the arrow that points the way.
+   One size follows the window, the same as #ui's, so it reads the same on a call. */
+
+#guide, #way { font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px); }
+
+#guide {
+  position: fixed;
+  right: 1em;
+  bottom: 3.6em; /* clear of the hint about sound */
+  z-index: 7;
+  width: 18em;
+  color: #f1ead8;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 1.3;
+  pointer-events: none;
+}
+#guide[hidden], #way[hidden], #guide [hidden] { display: none; }
+
+#guide .map {
+  position: relative;
+  height: 10.5em;
+  border: 2px solid #5b4630;
+  background: rgba(10, 9, 15, 0.72);
+  cursor: pointer;
+  pointer-events: auto;
+}
+#guide .map:hover { border-color: #d6a060; }
+#guide canvas { display: block; width: 100%; height: 100%; }
+#guide .pins { position: absolute; inset: 0; overflow: hidden; }
+#guide .pins i { position: absolute; top: 0; left: 0; }
+#guide kbd {
+  position: absolute; top: 0.3em; right: 0.3em; min-width: 1.5em; border: 1px solid #d6a060; border-bottom-width: 3px;
+  background: #2a2119; color: #ffe0a8; font: 700 max(13px, 0.8em)/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; text-align: center;
+}
+#guide .title, #guide .legend { display: none; margin: 0; }
+
+/* Everybody is an arrowhead that points where they face. */
+#guide .me, #guide .partner {
+  width: 1.1em; height: 1.2em; margin: -0.6em 0 0 -0.55em; background: #15100a; clip-path: polygon(50% 0, 100% 100%, 50% 80%, 0 100%);
+}
+#guide .me::after, #guide .partner::after { content: ''; position: absolute; inset: 0.2em 0.21em 0.22em; background: #fff; clip-path: inherit; }
+#guide .partner::after { background: #7fd4ff; }
+#guide .me { z-index: 2; }
+#guide .down { opacity: 0.45; }
+#guide .goal {
+  width: 0.9em; height: 0.9em; margin: -0.45em 0 0 -0.45em; border-radius: 50%; box-shadow: 0 0 0 2px #15100a, inset 0 0 0 0.2em #ffd24a;
+  animation: guide-beat 1.6s ease-in-out infinite;
+}
+@keyframes guide-beat { 50% { opacity: 0.35; } }
+
+#guide .objective {
+  margin: 0.35em 0 0;
+  padding: 0.4em 0.7em 0.45em;
+  border-left: 4px solid #ffd24a;
+  background: rgba(10, 9, 15, 0.84);
+  color: #fff1d0;
+  font-weight: 700;
+  text-wrap: balance;
+}
+#guide .objective:empty { visibility: hidden; }
+
+#guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
+#guide.large .map { width: min(66em, 94vw); height: min(36em, 78vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
+#guide.large .title { display: block; position: absolute; top: 0.6em; left: 0.8em; z-index: 1; color: #ffe0a8; font-size: 1.35em; }
+#guide.large .legend { position: absolute; bottom: 0.7em; left: 1em; display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; }
+#guide .legend span::before { content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; background: var(--swatch); }
+#guide .unfought { --swatch: #d9a04a; }
+#guide .cleared { --swatch: #8b98a8; }
+#guide .safe { --swatch: #3f9d8f; }
+#guide .shut { --swatch: #ffe0a8; }
+#guide .locked { --swatch: #ff5a45; }
+#guide.large .objective { font-size: 1.15em; }
+
+#way { position: fixed; top: 0; left: 0; z-index: 6; pointer-events: none; }
+#way i { position: absolute; width: 3.6em; height: 3.6em; margin: -1.8em 0 0 -1.8em; animation: guide-point 1.5s ease-in-out infinite; }
+#way i::before, #way i::after {
+  content: ''; position: absolute; inset: 0; background: #15100a; clip-path: polygon(50% 0, 100% 62%, 78% 86%, 50% 54%, 22% 86%, 0 62%);
+}
+#way i::after { inset: 0.42em 0.5em 0.5em; background: #ffd24a; }
+@keyframes guide-point { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.55; transform: translateY(-0.45em); } }
+
+/* What Clause says is in the middle, and wraps before it reaches the map. */
+@media (min-width: 761px) { #ui .lower { max-width: calc(100vw - 39em); } }
+
+/* A phone has no room for both, so it gets the words. */
+@media (max-width: 760px) {
+  #guide:not(.large) { top: 200px; right: 10px; bottom: auto; width: 13em; }
+  #guide:not(.large) .map { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { #way i, #guide .goal { animation: none; } }

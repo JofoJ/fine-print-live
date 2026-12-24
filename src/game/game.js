@@ -4,6 +4,9 @@ import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
 import { restingViewers } from './audience.js';
 
+/** Seconds after one hit pause in which only a longer one counts. */
+const PAUSE_APART = 0.15;
+
 export const GAME_VERSION = '0.1.0';
 
 /**
@@ -46,6 +49,7 @@ export class Game {
     this.audioEnabled = false;
     this.hasKey = false;
     this.hitPause = 0;
+    this.lastPause = { seconds: 0, until: 0 }; // the longest of late, and until when it counts
     this.sandbox = false; // a room to practise in, where MP refills
     this.nextCastId = 1; // numbers every skill cast
     this.telemetryProvider = null;
@@ -118,13 +122,16 @@ export class Game {
 
   /**
    * Freeze simulation systems briefly to sell impact (hit-stop). Only for one alone: it
-   * stops everybody, and nobody should stumble at each hit another contestant lands.
+   * stops everybody, and nobody should stumble at each hit another contestant lands. Soon
+   * after a pause only a longer one counts, so that a flurry of blows does not stutter.
    */
   triggerHitPause(seconds) {
     if (this.contestants.length > 1) return this.hitPause;
     const value = Number(seconds);
     if (Number.isFinite(value) && value > 0) {
+      if (this.time < this.lastPause.until && value <= this.lastPause.seconds) return this.hitPause;
       this.hitPause = Math.max(this.hitPause, value);
+      this.lastPause = { seconds: value, until: this.time + this.hitPause + PAUSE_APART };
     }
     return this.hitPause;
   }

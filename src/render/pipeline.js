@@ -129,6 +129,13 @@ export class RenderPipeline {
     return this.getInfo();
   }
 
+  /** Ask for the shaders the scene needs as it stands, without waiting for them. */
+  warm() {
+    this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
+    this.renderer.compile(this.scene, this.camera);
+    this.renderer.setRenderTarget(null);
+  }
+
   render(time = 0) {
     this.renderer.info.reset();
 

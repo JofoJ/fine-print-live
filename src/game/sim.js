@@ -312,6 +312,7 @@ export function createSim({
     combat.targets.clear();
     collision.clear();
     game.hitPause = 0;
+    game.lastPause = { seconds: 0, until: 0 };
     floor = null;
   }
 
@@ -446,7 +447,6 @@ export function createSim({
       clearCasting(contestant);
       combat.clearStatuses(contestant.body);
     }
-    combat.shake = 0;
     loadFloor();
   }
 
@@ -478,7 +478,6 @@ export function createSim({
     loot.rng = new RNG(lootSeed);
     combat.rng = new RNG(perkSeed);
     combat.openings = {};
-    combat.shake = 0;
     combat.hitCount = 0;
     combat.killCount = 0;
     combat.blockedCount = 0;
@@ -505,7 +504,6 @@ export function createSim({
     game.gameState = 'playing';
     game.mode = startingMode();
     game.controlIdleSeconds = 0;
-    combat.shake = 0;
     for (const contestant of game.contestants) {
       clearCasting(contestant);
       contestant.downTime = 0;
