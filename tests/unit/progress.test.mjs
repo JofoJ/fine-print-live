@@ -334,13 +334,43 @@ test('a fill clears what a bar owes', () => {
   assert.equal(body.hp, 5 + 16);
 });
 
-test('a bar back at its maximum owes nothing', () => {
-  const { sim, body, slot, off, on, bars } = wearing('support_rock');
-  body.hp = 10;
-  off(slot);
-  sim.combat.heal(body, 100);
-  on(slot, 'support_rock');
-  assert.deepEqual([...bars().slice(0, 2), body.owed.hp], [86, 86, 0]);
+test('a bar filled while the gear is off still owes', () => {
+  const run = (swap) => {
+    const { sim, body, slot, off, on, bars } = wearing('support_rock');
+    body.hp = 10;
+    if (swap) off(slot);
+    sim.combat.heal(body, 69);
+    if (swap) on(slot, 'support_rock');
+    return bars().slice(0, 2);
+  };
+  assert.deepEqual(run(false), [79, 86]);
+  assert.deepEqual(run(true), [79, 86]);
+});
+
+test('a bar that refills by itself while the gear is off never passes a twin that does not swap', () => {
+  for (const { bar, gearId } of SWAPS.filter(({ bar: name }) => name !== 'hp')) {
+    const [swapper, twin] = [wearing(gearId), wearing(gearId)];
+    for (const { body } of [swapper, twin]) {
+      body[bar] = 0;
+      body.staminaIdle = 0;
+    }
+    let step = 0;
+    const both = (value) => {
+      swapper.command(value);
+      twin.sim.game.step();
+      step += 1;
+      const [mine, theirs] = [swapper.body[bar], twin.body[bar]];
+      assert.ok(mine <= theirs + 1e-9, `${bar} at step ${step}: ${mine} beside ${theirs}`);
+    };
+    both({ type: 'equip', slot: swapper.slot, gearId: null });
+    const lower = bar === 'mp' ? swapper.body.maxMp : swapper.body.maxStamina;
+    while (swapper.body[bar] < lower && step < 900) both(null);
+    assert.equal(swapper.body[bar], lower, `${bar} never filled`);
+    // Put back the moment the lower maximum is full, while the twin is still filling.
+    assert.ok(twin.body[bar] < twin.body[bar === 'mp' ? 'maxMp' : 'maxStamina']);
+    both({ type: 'equip', slot: swapper.slot, gearId });
+    for (let i = 0; i < 300; i += 1) both(null);
+  }
 });
 
 test('the dead owe nothing and stay at 0 Health', () => {

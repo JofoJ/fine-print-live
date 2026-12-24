@@ -173,12 +173,11 @@ export class ContestantBody {
   /**
    * Move a maximum, and its bar as far. A living body's Health stops at 1 and any
    * other bar at 0; what that cuts off is `owed`, and comes out of the bar's next
-   * rise. A bar that stands at its maximum as the change comes owes nothing.
+   * rise. It is owed however full the bar has got since; only a fill clears it.
    */
   #moveMaximum(bar, max, next) {
     const change = next - this[max];
     if (change === 0) return;
-    if (this[bar] >= this[max]) this.owed[bar] = 0;
     const paid = Math.max(0, Math.min(this.owed[bar], change));
     const value = this[bar] + change - paid;
     const floor = bar === 'hp' ? 1 : 0;
