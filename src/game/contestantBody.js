@@ -32,6 +32,9 @@ export const HURT = Object.freeze({
   knockback: 2.6,
 });
 
+const COMBO_KEPT = 0.3; // seconds after a swing in which another goes on with the combo
+const DIAGONAL_LET_GO = 0.08; // seconds one key of a diagonal may stay down after the other
+
 const STOOD_UP_SAFE = 1; // seconds nothing hurts one who has just got up
 
 /** Each bar and its maximum. */
@@ -100,6 +103,7 @@ export class ContestantBody {
     this.rush = 0;
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
+    this.turnTo = null; // { facing, asked, time }: the way the move keys last asked for, until it faces that way
     this.dodgeCooldown = 0;
     this.comboStep = 0;
     this.comboResetTimer = 0;
@@ -133,6 +137,7 @@ export class ContestantBody {
     this.vz = 0;
     this.facing = facing;
     this.lastSpeed = 0;
+    this.turnTo = null;
     this.attack = null;
     this.dodge = null;
     this.flinchTime = 0;
@@ -167,7 +172,25 @@ export class ContestantBody {
     return !this.dead;
   }
 
-  /** Whether something else has the body, so that no cast can start or go on. */
+  /** Whether a swing has the body and has not landed. */
+  get swinging() {
+    return this.attack !== null && this.attack.time < this.attack.record.windup + this.attack.record.active;
+  }
+
+  /** Whether something has the body that no cast can break off: a swing that has landed gives way. */
+  get taken() {
+    return this.dead || this.swinging || Boolean(this.dodge)
+      || this.flinchTime > 0 || hasStatus(this, 'stunned');
+  }
+
+  /** Break off a swing that has landed, for a cast. The combo goes on after it. */
+  endSwing() {
+    if (!this.attack) return;
+    this.attack = null;
+    this.comboResetTimer = COMBO_KEPT;
+  }
+
+  /** Whether something else has the body, so that no cast can go on. */
   get busy() {
     return this.dead || Boolean(this.attack || this.dodge)
       || this.flinchTime > 0 || hasStatus(this, 'stunned');
@@ -294,6 +317,7 @@ export class ContestantBody {
       this.vz = 0;
       return;
     }
+    this.turnTo = null;
     this.action = 'flinch';
     this.hurtInvuln = HURT.invuln;
     this.flinchTime = HURT.flinch;
@@ -333,15 +357,32 @@ export class ContestantBody {
   /** Turn to the held move direction: a swing or a cast goes the way the contestant faces. */
   faceMove(intent) {
     this.facing = this.moveFacing(intent);
+    this.turnTo = null;
   }
 
   /** The way `faceMove` would turn the body. */
   moveFacing(intent) {
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
-    return Math.hypot(move.x, move.z) > this.tuning.minMoveInput ? Math.atan2(move.x, move.z) : this.facing;
+    if (Math.hypot(move.x, move.z) > this.tuning.minMoveInput) return Math.atan2(move.x, move.z);
+    return this.turnTo ? this.turnTo.facing : this.facing;
+  }
+
+  /**
+   * Keep the way the move keys ask for, so that a tap turns the body all the way round and what
+   * follows it goes that way. The two keys of a diagonal are never let go at once: what is left
+   * of one for a moment is not a new way to face.
+   */
+  #askTurn(move, step) {
+    const asked = Math.atan2(move.x, move.z);
+    const apart = (from) => Math.abs(Math.atan2(Math.sin(asked - from), Math.cos(asked - from)));
+    const { turnTo } = this;
+    const time = turnTo && apart(turnTo.asked) < 0.01 ? turnTo.time + step : step;
+    const settles = !turnTo || time >= DIAGONAL_LET_GO || apart(turnTo.facing) > Math.PI / 3;
+    this.turnTo = { facing: settles ? asked : turnTo.facing, asked, time };
   }
 
   #startAttack(stepIndex) {
+    this.turnTo = null;
     const record = this.swings[stepIndex];
     this.attack = {
       record,
@@ -441,7 +482,7 @@ export class ContestantBody {
         this.#startAttack(nextStep);
       } else {
         this.attack = null;
-        this.comboResetTimer = 0.3;
+        this.comboResetTimer = COMBO_KEPT;
         this.action = 'idle';
         this.#setPose({ speed: 0, action: 'idle', facing: this.facing });
       }
@@ -460,9 +501,11 @@ export class ContestantBody {
       dx = move.x;
       dz = move.z;
     } else {
-      dx = Math.sin(this.facing);
-      dz = Math.cos(this.facing);
+      const ahead = this.moveFacing(null);
+      dx = Math.sin(ahead);
+      dz = Math.cos(ahead);
     }
+    this.turnTo = null;
     const length = Math.hypot(dx, dz) || 1;
     dx /= length;
     dz /= length;
@@ -703,6 +746,13 @@ export class ContestantBody {
         : Math.atan2(move.x, move.z);
       this.facing = approachAngle(this.facing, faceTarget, this.tuning.turnResponse, step);
       this.facing = Math.atan2(Math.sin(this.facing), Math.cos(this.facing));
+    }
+    if (moving && !casting) {
+      this.#askTurn(move, step);
+    } else if (this.turnTo && !casting) {
+      const { facing } = this.turnTo;
+      this.facing = approachAngle(this.facing, facing, this.tuning.turnResponse, step);
+      if (Math.abs(Math.atan2(Math.sin(facing - this.facing), Math.cos(facing - this.facing))) < 0.01) this.turnTo = null;
     }
 
     if (distance > 1e-5) {

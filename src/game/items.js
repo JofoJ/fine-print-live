@@ -53,7 +53,7 @@ export function itemRefusal(ctx, contestant, slot, { busy = false } = {}) {
   const record = itemById(sheet.belt[slot]);
   if (!record || countOf(sheet.items, record.id) === 0) return 'empty';
   if (record.needs && derived.stats[record.needs.stat] < record.needs.min) return 'needs';
-  if (busy || body.busy || contestant.cast) return 'busy';
+  if (busy || body.taken || contestant.cast) return 'busy';
   if (record.hits === 'downed') {
     return reachesDowned(ctx, { source: body, record, origin: body, facing: body.facing }) ? null : 'nobody';
   }

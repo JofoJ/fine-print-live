@@ -213,3 +213,47 @@ test('a chained swing with no move held keeps its facing', () => {
   assert.equal(body.attack?.step, 1);
   near(body.facing, 0);
 });
+
+const LEFT = Math.atan2(-1, 0);
+/** A contestant alone in the practice room, facing away from the left. */
+function turning() {
+  const sim = practiceSim({ seed: 'turn' });
+  const me = local(sim);
+  me.body.setPosition(0, 0, Math.PI / 2);
+  return { sim, me, body: me.body };
+}
+
+test('a tap of a move key turns the body all the way, and what follows goes that way', () => {
+  for (const follow of ['attackPressed', 'dodgePressed', null]) {
+    const { sim, me, body } = turning();
+    Object.assign(me.intent, { moveX: -1, moveZ: 0 });
+    for (let i = 0; i < 2; i += 1) sim.game.step();
+    Object.assign(me.intent, { moveX: 0, moveZ: 0 });
+    sim.game.step();
+    assert.ok(Math.abs(body.facing - LEFT) > 0.5, 'still turning');
+    if (follow) me.intent[follow] = true;
+    for (let i = 0; i < (follow ? 1 : 40); i += 1) sim.game.step();
+    assert.ok(Math.abs(body.facing - LEFT) < 0.02, `${follow}: ${body.facing}`);
+  }
+});
+
+test('letting go of a diagonal one key after the other still faces the diagonal', () => {
+  const { sim, me, body } = turning();
+  const walk = (moveX, moveZ, steps) => {
+    Object.assign(me.intent, { moveX, moveZ });
+    for (let i = 0; i < steps; i += 1) sim.game.step();
+  };
+  walk(-0.7, -0.7, 30);
+  walk(-1, 0, 3);
+  walk(0, 0, 1);
+  me.intent.attackPressed = true;
+  sim.game.step();
+  assert.ok(Math.abs(body.facing - Math.atan2(-1, -1)) < 0.02, `${body.facing}`);
+  walk(0, 0, 60);
+  walk(-0.7, -0.7, 30);
+  walk(-1, 0, 8); // long enough to be meant
+  walk(0, 0, 1);
+  me.intent.attackPressed = true;
+  sim.game.step();
+  assert.ok(Math.abs(body.facing - LEFT) < 0.02, `${body.facing}`);
+});

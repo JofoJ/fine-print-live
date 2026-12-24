@@ -54,7 +54,7 @@ function buttonPressed(button) {
 export class InputController {
   constructor({
     game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false,
-    aimAt = () => null,
+    aimAt = () => null, isPaused = () => false,
   } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
@@ -64,8 +64,11 @@ export class InputController {
     this.onGesture = onGesture;
     this.botEnabled = botEnabled;
     this.aimAt = aimAt; // screen point to floor point, or null off the floor
+    this.isPaused = isPaused; // while the clock stands still, no press waits for it to go on
 
     this.keys = new Set();
+    this.attacking = new Set(); // the attack keys and buttons that are down: each keeps swinging
+    this.tapped = new Set(); // move keys pressed since the last step: one already up again still turns them
     this.pending = new Set(); // actions pressed since the last step
     this.commands = []; // queued by the panels, one to a step
     this.floorClick = null; // what has asked for the next press on the floor
@@ -83,6 +86,7 @@ export class InputController {
     this._onKeyUp = (event) => this.#handleKeyUp(event);
     this._onBlur = () => this.#clearTransient();
     this._onPointerDown = (event) => this.#handlePointerDown(event);
+    this._onPointerUp = (event) => { if ((event?.button ?? 0) === 0) this.attacking.delete('pointer'); };
     this._onPointerMove = (event) => this.#handlePointerMove(event);
     this._onTouchStart = (event) => this.#handleTouchStart(event);
 
@@ -90,6 +94,8 @@ export class InputController {
     this.#listen('keyup', this._onKeyUp, { passive: false });
     this.#listen('blur', this._onBlur);
     this.#listen('pointerdown', this._onPointerDown, { capture: true, passive: false });
+    this.#listen('pointerup', this._onPointerUp);
+    this.#listen('pointercancel', this._onPointerUp);
     this.#listen('pointermove', this._onPointerMove, { passive: true });
     this.#listen('touchstart', this._onTouchStart, { capture: true, passive: false });
   }
@@ -103,6 +109,8 @@ export class InputController {
 
   #clearTransient() {
     this.keys.clear();
+    this.attacking.clear();
+    this.tapped.clear();
     this.pending.clear();
   }
 
@@ -185,15 +193,20 @@ export class InputController {
     }
     if (this.game.mode !== 'player') return;
     this.game.controlIdleSeconds = 0;
-    if (event.repeat) return;
+    // A repeat is a key held since before a panel closed, whose press the panel kept.
     if (move) this.keys.add(code);
-    if (action) this.pending.add(action);
+    if (move && !event.repeat && !this.isPaused()) this.tapped.add(code);
+    if (action === 'attack') this.attacking.add(code);
+    if (action && !event.repeat && !this.isPaused()) this.pending.add(action);
   }
 
   #handleKeyUp(event) {
     const code = event?.code;
     if (KEY_MOVES[code] || ACTION_KEYS[code]) event.preventDefault?.();
     this.keys.delete(code);
+    this.attacking.delete(code);
+    // A Mac says nothing of the keys let go while Cmd is down, so none is taken to be down after it.
+    if (code === 'MetaLeft' || code === 'MetaRight') this.#clearTransient();
   }
 
   #trackPointer(event) {
@@ -219,12 +232,16 @@ export class InputController {
       const point = this.aimAt(event.clientX, event.clientY);
       if (point && this.floorClick(point)) return;
     }
-    if (event?.button === 0 && source === 'pointer') this.pending.add('attack');
+    if (event?.button === 0 && source === 'pointer' && !this.isPaused()) {
+      this.pending.add('attack');
+      this.attacking.add('pointer');
+    }
   }
 
   #handlePointerMove(event) {
     this.#trackPointer(event);
     this.aimStale = false;
+    if (event?.buttons === 0) this.attacking.delete('pointer'); // It was let go outside the window.
     if (this.game.mode === 'player') this.game.controlIdleSeconds = 0;
   }
 
@@ -316,6 +333,7 @@ export class InputController {
     }
     if (game.gameState !== 'playing') {
       this.pending.clear();
+      this.attacking.clear();
       if (game.gameState !== 'deathCard') this.keys.clear();
       return;
     }
@@ -354,7 +372,7 @@ export class InputController {
 
     let moveX = 0;
     let moveZ = 0;
-    for (const code of this.keys) {
+    for (const code of new Set([...this.keys, ...this.tapped])) {
       const vector = KEY_MOVES[code];
       if (vector) {
         moveX += vector[0];
@@ -365,9 +383,10 @@ export class InputController {
       moveX += padState.moveX;
       moveZ += padState.moveZ;
     }
+    this.tapped.clear();
     const move = normalizeMove(moveX, moveZ);
 
-    const activeInput = this.keys.size > 0 || (usePad && padState.active);
+    const activeInput = this.keys.size > 0 || this.attacking.size > 0 || (usePad && padState.active);
     if (activeInput) {
       game.controlIdleSeconds = 0;
     } else {
@@ -384,7 +403,9 @@ export class InputController {
     intent.moveX = move.x;
     intent.moveZ = move.z;
     this.#writeAim(intent);
-    if (this.pending.has('attack') || padEdges.attack) intent.attackPressed = true;
+    if (this.pending.has('attack') || this.attacking.size > 0 || (usePad && padState.buttons[GAMEPAD_BUTTONS.attack])) {
+      intent.attackPressed = true;
+    }
     if (this.pending.has('dodge') || padEdges.dodge) intent.dodgePressed = true;
     if (this.pending.has('restorative') || padEdges.restorative) intent.restorativePressed = true;
     if (this.pending.has('interact') || padEdges.interact) intent.interactPressed = true;
