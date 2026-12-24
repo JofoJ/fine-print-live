@@ -41,7 +41,7 @@ they should have to dodge.
    main game's rooms, monsters, bosses, rated rooms, people, signs, crates and
    Gary.
 2. A contestant is the main game's character sheet in shape: race, class,
-   stats, level, skills with levels, items, gear, gold, Parcels, Views,
+   stats, level, skills with levels, items, gear, gold, Parcels, subscribers,
    achievements, companions. Numbers derived from it are worked out, never
    stored.
 3. A skill, item, race, class, perk, piece of gear or monster is a record. A
@@ -52,7 +52,7 @@ they should have to dodge.
 
 ## Non-goals
 
-- Floors 2 and up, and signing for a class. The main game signs classes at
+- Floors 2 and up, past the safe room the stairs lead to, and signing for a class. The main game signs classes at
   Floor 3's Career Fair, so no contestant on Floor 1 has one.
 - Choosing any but the five starter races.
 - Quests. The main game's start on Floor 2.
@@ -176,11 +176,11 @@ changes. No rule reads race, class or gear except through it.
   the main game. XP comes only from monsters, at the main game's numbers. The
   main path is worth 658 XP and ends at level 7; the three rated rooms add 475
   and end at level 9.
-- **A room pays when it is cleared.** XP, gold, drops and the Views the fight
+- **A room pays when it is cleared.** XP, gold, drops and the subscribers the fight
   earned are held by the room and paid together when its last monster dies, as
   the main game pays for a won fight. Dying in it or leaving by Smoke Pellet
   pays none of them, so a room that resets cannot be farmed. Drops fall where
-  the monsters did. A death's own Views are paid at once.
+  the monsters did. A death's own subscribers are paid at once.
 - **Skill levels.** `min(10, 1 + floor(sqrt(uses / 4)))`, and each level adds
   5% to what the skill does. A cast counts as a use when it lands on something
   in a live room, once per cast. A self or ally skill counts when cast in a
@@ -361,11 +361,10 @@ rolls from that tier's table, a chance of a piece of gear and its rarity odds.
   achievements and sponsors.
 - With the floor given, gear inside is Floor 1's.
 
-**Views** count as in the main game: 5 a kill, 25 the first time you beat a
-kind of monster, 10 an overkill, 15 for each combo on each target the first
-time, 20 for clearing a room at 20% Health or less, 10 for being downed, 30
-for a death, all scaled by Charm. Sponsor Parcels arrive at 250, 600, 1,200,
-2,000, 3,000 and 4,500 Views, then every 2,000.
+**The audience** is no longer the main game's Views. Jake asked on 2026-12-23
+for live viewers, subscribers and up to three sponsors who are characters. The
+rules, and the safe room the stairs lead to, are in
+`2026-12-23-audience-and-sponsors-design.md`.
 
 **Achievements** are copied, each paying its Parcel once. The ones that count
 something Live does not have (Guards, a party's ready check, being carried)
@@ -465,7 +464,7 @@ the first six; this adds each one's second move and the rest.
 
 Delegate heals a standing Assistant. With none standing it sends in two
 Interns, at most twice a fight. Monsters sent in or split off pay no XP, gold,
-drops or Views.
+drops or subscribers.
 
 ## Gary
 
@@ -490,7 +489,7 @@ crate, or for a Charm of 8.
 
 Added to the Live design's HUD and panels, in its style:
 
-- **HUD:** Views, sealed Parcels held, Gary's Health, the corner map or arrow a
+- **HUD:** viewers, subscribers, sponsors, sealed Parcels held, Gary's Health, the corner map or arrow a
   knack gives, a mark for Slowed.
 - **Prep panel:** each skill's level; gear.
 - **Safe room panels:** stat points and gear (cot), bank, shop with selling,
@@ -499,7 +498,7 @@ Added to the Live design's HUD and panels, in its style:
 - **Notices** in Clause's voice for a level, a skill learned, an achievement
   and a Sponsor Parcel, one at a time and never over the middle of the screen
   while a room is live.
-- **Results card:** adds level, Views, achievements and rated rooms cleared.
+- **Results card:** adds level, subscribers, achievements and rated rooms cleared.
 
 Clause's lines, item text and achievement text are the main game's where they
 fit, and new within the voice rules where they do not.
@@ -551,7 +550,7 @@ browser, and only co-op's server could know. A guest saves nothing.
 - Each conversion rule, the three new statuses, Overdose, Shielded.
 - Levels, skill levels, learning, points, the locker, selling.
 - Parcels: contents by tier from a fixed seed, only live contents, opened only
-  at a mail slot, lost on death. Views and sponsor milestones.
+  at a mail slot, lost on death. The audience, as its own design says.
 - Room states, the Curtain, lobbing, placed items, hazards, death and reset,
   escape, revives. A room pays once, and only when cleared.
 - Saving: a sheet and floor saved, loaded and played on hash the same as one
@@ -578,7 +577,7 @@ Each stage gets its own plan and ends with something to play.
 3. **The office.** The map, the office look, the ordinary monsters, hazards,
    crates, furniture, people and signs, knacks. Ends with a walk from the lobby to the
    Performance Review's door.
-4. **The show.** Parcels, Views, achievements, Gary, the rated rooms, the
+4. **The show.** Parcels, the audience and its sponsors, achievements, Gary, the rated rooms, the
    Performance Review, the Regional Manager, Clause, the results card, saving.
    Ends with the whole floor, and finding it where you left it.
 5. **Bot, soak and tuning.**

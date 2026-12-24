@@ -122,6 +122,9 @@ Beating the boss opens the stairs. Taking them ends the run with a results
 card (time, deaths, gold banked, a verdict from Clause) and the line that
 Floor 2 is under construction.
 
+**Changed on 2026-12-23 (Jake):** the stairs lead to a safe room for the next
+floor, after the card. See `2026-12-23-audience-and-sponsors-design.md`.
+
 **Corridors hold no monsters.** They are where you prepare. The fork's
 corridor monster packs are removed.
 
