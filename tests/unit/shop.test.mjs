@@ -11,10 +11,10 @@ test('Charm haggles a price down to 70% or up to 110%, and it is a whole number 
   assert.deepEqual([sellPrice(10), sellPrice(32), sellPrice(1)], [4, 12, 0]);
 });
 
-test('each floor sells what is live and priced, and gear from the second', () => {
+test('each floor sells what is live and priced, and Floor 1 three pieces of gear', () => {
   assert.deepEqual(shopStock(1), {
     items: ['stale_bagel', 'energy_drink', 'vigor_tonic', 'smelling_salts', 'video_localized_weather', 'video_phase_step'],
-    gear: [],
+    gear: ['support_rock', 'preheated_gauntlets', 'spare_battery'],
   });
   for (const floor of [2, 3]) {
     const { items, gear } = shopStock(floor);
@@ -22,7 +22,7 @@ test('each floor sells what is live and priced, and gear from the second', () =>
     for (const record of [...items.map((id) => ITEMS[id]), ...gear.map((id) => GEAR[id])]) assert.ok(record.live && record.price > 0, record.id);
     assert.equal(new Set([...items, ...gear]).size, items.length + gear.length);
   }
-  assert.deepEqual(shopStock(99), shopStock(1));
+  assert.deepEqual(shopStock(99), { ...shopStock(1), gear: [] });
 });
 
 test('nothing sells back for what it cost, however charming the buyer', () => {

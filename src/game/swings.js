@@ -29,21 +29,22 @@ const STEPS = deepFreeze([
 ]);
 
 /**
- * How each kind differs from a blade: `time`, `arc` and `force` multiply, `ranges`
+ * How each kind differs from a blade: `time`, `arc` and `force` multiply, and `weight`
+ * the freeze and shake of a hit; `ranges`
  * replaces the reach of each step, and a kind with a `projectile` throws it
  * instead of sweeping an arc, and stands still to do it.
  */
 const KINDS = deepFreeze({
   fists: { time: 0.9, ranges: [1.25, 1.25, 1.25], arc: 1, force: 0.7 },
   blade: { time: 1, arc: 1, force: 1 },
-  heavy: { time: 1.4, ranges: [1.65, 1.65, 1.85], arc: 1.25, force: 1.6 },
+  heavy: { time: 1.4, ranges: [1.65, 1.65, 1.85], arc: 1.25, force: 1.6, weight: 1.4 },
   spear: { time: 1.1, ranges: [2.2, 2.2, 2.4], arc: 0.45, force: 1 },
   ranged: { time: 1.1, force: 0.5, projectile: { range: 7, speed: 14, radius: 0.2, burst: 0 } },
 });
 
-function swing({ kind, type, stat, power }, base, step) {
-  const { time, ranges, arc, force, projectile } = KINDS[kind];
-  const [windup, active, recovery] = base.times.map((seconds) => Number((seconds * time).toFixed(4)));
+function swing({ kind, type, stat, power, pace }, base, step) {
+  const { time, ranges, arc, force, projectile, weight = 1 } = KINDS[kind];
+  const [windup, active, recovery] = base.times.map((seconds) => Number((seconds * time * pace).toFixed(4)));
   return {
     id: 'attack',
     swing: kind,
@@ -65,8 +66,8 @@ function swing({ kind, type, stat, power }, base, step) {
     ],
     hits: 'foes',
     heavy: base.heavy,
-    hitPause: base.hitPause,
-    shake: base.shake,
+    hitPause: base.hitPause * weight,
+    shake: base.shake * weight,
     lunge: projectile ? 0 : base.lunge,
   };
 }
@@ -74,11 +75,11 @@ function swing({ kind, type, stat, power }, base, step) {
 const made = new Map();
 
 /** The three swings of an attack. Equal attacks share one frozen set. */
-export function swingsFor({ kind, type, stat, power }) {
+export function swingsFor({ kind, type, stat, power, pace = 1 }) {
   if (!Object.hasOwn(KINDS, kind)) throw new TypeError(`No such kind of swing: ${kind}`);
-  const key = `${kind} ${type} ${stat} ${power}`;
+  const key = `${kind} ${type} ${stat} ${power} ${pace}`;
   if (!made.has(key)) {
-    made.set(key, deepFreeze(STEPS.map((base, step) => swing({ kind, type, stat, power }, base, step))));
+    made.set(key, deepFreeze(STEPS.map((base, step) => swing({ kind, type, stat, power, pace }, base, step))));
   }
   return made.get(key);
 }

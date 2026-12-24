@@ -154,6 +154,18 @@ export function addGear(sheet, gearId, count = 1) {
 /** The kind of gear a slot takes: both trinket slots take a trinket. */
 const kindOf = (slot) => (slot.startsWith('trinket') ? 'trinket' : slot);
 
+/** An empty slot this piece would go in, or null. */
+export function freeSlotFor({ equipped }, gearId) {
+  return GEAR_SLOTS.find((slot) => !equipped[slot] && kindOf(slot) === liveRecord(GEAR, gearId)?.kind) ?? null;
+}
+
+/** Put on a piece just added: in an empty slot, or with `swap` in the first it fits. { sheet, slot }, the slot null if it stays off. */
+export function wearNew(sheet, gearId, { swap = false } = {}) {
+  const slot = freeSlotFor(sheet, gearId) ?? (swap ? GEAR_SLOTS.find((each) => kindOf(each) === GEAR[gearId].kind) : null);
+  const worn = slot && equip(sheet, slot, gearId);
+  return worn ? { sheet: worn, slot } : { sheet, slot: null };
+}
+
 export function equip(sheet, slot, gearId) {
   if (!GEAR_SLOTS.includes(slot)) return null;
   const equipped = { ...sheet.equipped };
@@ -188,10 +200,6 @@ export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fi
   // Added after the slots are filled: the attack takes none.
   if (fisticuffs > 1) sheet = { ...sheet, skills: { ...sheet.skills, [ATTACK_ID]: usesForLevel(fisticuffs) } };
 
-  for (const gearId of gear) {
-    sheet = addGear(sheet, gearId);
-    const free = GEAR_SLOTS.find((slot) => !sheet.equipped[slot] && kindOf(slot) === GEAR[gearId]?.kind);
-    if (free) sheet = equip(sheet, free, gearId) ?? sheet;
-  }
+  for (const gearId of gear) ({ sheet } = wearNew(addGear(sheet, gearId), gearId));
   return sheet;
 }

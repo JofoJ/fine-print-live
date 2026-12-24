@@ -6,6 +6,7 @@ import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { suitsRace } from './gearDrops.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
@@ -485,6 +486,18 @@ export class AIController {
     if (!dungeon) return { goal: 'idle', reason: 'no-dungeon', key: 'idle', target: null };
 
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
+
+    // A weapon to choose comes before anything else that does not bite.
+    const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
+    if (open.length > 0) {
+      const offer = open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
+      return {
+        goal: 'loot',
+        reason: 'offer',
+        key: `offer:${offer.id}`,
+        target: { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.5, interact: true },
+      };
+    }
 
     // Showcase: open one chest before hunting the key so the bot
     // has an item for the guardian fight and the first minute stays compact.

@@ -141,7 +141,7 @@ export function gearLines(id) {
 }
 
 /** Damage a second of standing still and swinging is the rules' business; power times its stat ranks weapons well enough. */
-export const attackScore = ({ attack, stats, mods }) => attack.power * (5 + stats[attack.stat]) * (mods.potency.attack ?? 1);
+export const attackScore = ({ attack, stats, mods }) => (attack.power / (attack.pace ?? 1)) * (5 + stats[attack.stat]) * (mods.potency.attack ?? 1);
 
 /**
  * What changes when `gearId` goes in `slot`, or when null takes the slot's piece off:

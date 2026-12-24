@@ -459,7 +459,7 @@ test('a weapon changed in the pause after a swing gives its own next step', () =
   while (body.attack) sim.game.step();
   press(sim, 'attackPressed');
   sim.game.step();
-  const blade = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.15 });
+  const blade = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.02, pace: 0.85 });
   assert.equal(body.attack.step, 1);
   assert.equal(body.attack.record, blade[1]);
 });

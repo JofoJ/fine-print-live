@@ -90,7 +90,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'Copy Room', x: 26, z: 14, width: 12, depth: 10, monsters: ['shredder', 'chair'],
-    loot: { gold: 15, items: { toner_cartridge: 1 } },
+    loot: { gold: 15, items: { green_vial: 1, energy_drink: 1 } },
   },
   {
     name: 'Conference Room B', x: 9, z: 14, width: 12, depth: 10, rank: 1,

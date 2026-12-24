@@ -169,7 +169,7 @@ test('the attack in hand, and its level', () => {
   const held = (weapon, kind, type, stat, power) => ({ weapon, kind, type, stat, power });
   const guest = newSheet();
   const trained = (uses) => ({ ...guest, skills: { ...guest.skills, attack: uses } });
-  const dagger = held('dull_dagger', 'blade', 'sharp', 'brawn', 1.15);
+  const dagger = { ...held('dull_dagger', 'blade', 'sharp', 'brawn', 1.02), pace: 0.85 };
   const rows = [
     ['bare hands', guest, BARE_HANDS, 1, 1],
     ['bare hands, trained', trained(36), BARE_HANDS, 4, 1.15],
