@@ -102,11 +102,11 @@ test('two pages stay in one state through a minute of Floor 1, a cleared room an
   two.pages[0].sim.game.events.on('roomCleared', () => { seen.cleared += 1; });
   two.pages[0].sim.game.events.on('contestantDied', () => { seen.died += 1; });
   for (const { sim } of two.pages) {
-    // Ben dies in his first fight after half a minute, at one tick in both.
+    // Ben dies in his first fight after ten seconds, at one tick in both.
     let done = false;
     sim.onBeforeStep((dt, time) => {
       const { body } = sim.game.contestants[1];
-      if (done || time < 30 || !body.alive || !sim.rooms.isLive(body)) return;
+      if (done || time < 10 || !body.alive || !sim.rooms.isLive(body)) return;
       done = true;
       sim.combat.hurt(body, { amount: 10_000, type: 'blunt', x: body.x + 1, z: body.z, knockback: 1 });
     });
@@ -143,19 +143,18 @@ test('a press and a command are played once, in both, however many ticks a page 
       if (left && at % 50 === 0) {
         left -= 1;
         intent.attackPressed = true;
-        intent.command = { type: 'setLoadout', slots: ['stapler', null, null, null].slice(0, 4) };
+        intent.command = { type: 'setLoadout', slots: ['stapler', null, null, null] };
       }
     };
   };
   const two = twoPages({ readers: [press, press], fixture: true });
   two.pages.forEach(({ sim }, page) => {
-    const { events, contestants } = sim.game;
+    const { contestants } = sim.game;
     sim.onBeforeStep(() => {
       const [{ intent }, other] = contestants;
       if (intent.attackPressed) heard[page].push(`${sim.game.tick} ${intent.command.type}`);
       assert.equal(other.intent.attackPressed, false);
     });
-    events.on('attackStarted', () => {});
   });
   two.run(5);
   assert.equal(heard[0].length, 3);
