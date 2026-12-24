@@ -11,7 +11,8 @@ import {
   pixelTextHeight,
   pixelTextWidth,
 } from './pixelFont.js';
-import { drawDeathCard, drawResultsCard, resultsLines } from './hud/cards.js';
+import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
+import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
 
@@ -24,6 +25,12 @@ export const HUD_CONFIG = Object.freeze({
 const DOOR_HINT = 'E  OPEN';
 
 /** The three bars of that contestant, top to bottom. */
+/** The purse, what the bank holds if it holds anything, and the count of the fallen. */
+function purseLines(state, contestant) {
+  const banked = contestant?.sheet.banked ?? 0;
+  return [`GOLD ${state.gold}`, ...(banked > 0 ? [`BANKED ${banked}`] : []), `SLAIN ${state.slain}`];
+}
+
 function localBars(state) {
   const entry = localEntry(state);
   if (!entry) return [];
@@ -56,7 +63,7 @@ export class Hud {
    * room nobody has seen.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -71,6 +78,7 @@ export class Hud {
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
     this.skillBar = new SkillBar({ game, pointer });
     this.audience = new AudienceHud({ game });
+    this.numbers = project ? new CombatNumbers({ game, project, isHidden }) : null;
     this.bossVisual = null;
     this.lastBossTime = 0;
     this.soundHint = typeof document !== 'undefined'
@@ -104,7 +112,12 @@ export class Hud {
     this.#on('hastened', ({ id }) => {
       if (id === this.game.localId) this.skillBar.flash();
     });
+    this.#on('skillFailed', (event) => {
+      if (event.id === this.game.localId) this.skillBar.refuse(event);
+    });
+    this.#on('floorChanged', () => this.numbers?.clear());
     this.#on('runStarted', () => {
+      this.numbers?.clear();
       this.audience.clear();
       this.combo = null;
       this.skillBar.clear();
@@ -228,9 +241,13 @@ export class Hud {
     }
 
     this.#drawLabels(layout);
+    this.numbers?.draw(ctx, layout);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
-    this.skillBarTop = this.skillBar.slots(state, layout).slots[0]?.y ?? height; // for what stands over it in HTML
+    // For what stands over and beside it in HTML.
+    const slots = this.skillBar.slots(state, layout).slots;
+    this.skillBarTop = slots[0]?.y ?? height;
+    this.skillBarSides = slots.length > 0 ? [slots[0].x, slots.at(-1).x + slots.at(-1).size] : [width / 2, width / 2];
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;
@@ -267,10 +284,7 @@ export class Hud {
     });
 
     // ---- Gold / slain (top-right) ------------------------------------------
-    const stats = [
-      `GOLD ${state.gold}`,
-      `SLAIN ${state.slain}`,
-    ];
+    const stats = purseLines(state, this.game.local());
     const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
     const statsX = width - layout.margin;
     const statsHeight = stats.length * layout.lineHeight - 2 * scale;
@@ -285,7 +299,7 @@ export class Hud {
       drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
         scale,
         align: 'right',
-        color: i === 0 ? '#f2cf7a' : '#e8e2d4',
+        color: i === 0 ? '#f2cf7a' : stats[i].startsWith('BANKED') ? '#7fd4ff' : '#e8e2d4',
       });
     }
 
@@ -407,7 +421,6 @@ export class Hud {
     }
 
     drawDeathCard(ctx, state, layout);
-    drawResultsCard(ctx, state, layout);
   }
 
   getInfo() {
@@ -419,10 +432,7 @@ export class Hud {
     const layout = this.#layout(width, height);
     const titleRemaining = HUD_CONFIG.titleSeconds - this.game.time;
     const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
-    const stats = [
-      `GOLD ${state.gold}`,
-      `SLAIN ${state.slain}`,
-    ];
+    const stats = purseLines(state, this.game.local());
     const toast = this.toast
       ? {
         text: this.toast.text,
@@ -455,14 +465,15 @@ export class Hud {
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
     visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
-    for (const { key, cooldown, name, level, hovered } of skills) {
+    for (const { key, cooldown, name, level, hovered, refusal } of skills) {
+      if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
     if (doorHint) visibleText.push(doorHint.text);
-    if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
+    if (deathCard) visibleText.push(...deathLines(state));
     if (state.gameState === 'results') visibleText.push(...resultsLines(state));
     if (soundHintVisible) visibleText.push('click for sound');
     return {
@@ -476,9 +487,10 @@ export class Hud {
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
-      skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash }) => ({
-        slot, id, key, name, level, cooldown, dim, hovered, flash,
+      skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
+        slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
       })),
+      numbers: this.numbers?.readout() ?? [],
       skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),
       stats,
@@ -504,5 +516,6 @@ export class Hud {
     for (const [type, handler] of this.listeners) this.game.events?.off(type, handler);
     this.listeners = [];
     this.audience.dispose();
+    this.numbers?.dispose();
   }
 }

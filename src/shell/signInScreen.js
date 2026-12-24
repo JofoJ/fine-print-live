@@ -1,6 +1,7 @@
-// Sign in: one form for both an old account and a new one.
+// The first screen: play at once, as somebody new or as the last one who did, and beside it
+// one form for both an old account and a new one.
 
-import { boot } from './bootOptions.js';
+import { RACES } from '../game/races.js';
 import { button, el, heading, whileBusy } from './dom.js';
 
 function field({ label, hint, ...input }) {
@@ -14,8 +15,37 @@ function field({ label, hint, ...input }) {
   };
 }
 
-/** `onSubmit('login' | 'register', username, password)` gives a promise of the message to show, or null. */
-export function signInScreen({ message, onSubmit }) {
+/** What there is to press before anybody is asked for a password. */
+function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
+  const again = last && button('play-again', '', { className: 'primary play' });
+  if (again) {
+    const picture = portrait(last);
+    again.append(...(picture ? [el('img', { src: picture, alt: '' })] : []),
+      el('span', {}, el('strong', {}, `Go on as ${last.name}`), el('small', {}, `${RACES[last.race].name}. The Show kept the file. It always does.`)));
+    again.addEventListener('click', onAgain);
+  }
+  const play = button('play', '', { className: again ? 'play' : 'primary play' });
+  play.append(el('span', {},
+    el('strong', {}, again ? 'Go on as somebody new' : 'Play now, sign nothing'),
+    el('small', {}, again ? 'A new race, a new face. No account.' : 'No account, no password. Pick a race and walk on.')));
+  play.addEventListener('click', onPlay);
+  const more = [
+    onReel && button('reel', 'The Highlight Reel', { onclick: onReel, title: 'Start at any boss with a finished build' }),
+    onFriend && button('play-friend', 'Play with a friend', { onclick: onFriend }),
+  ].filter(Boolean);
+  return {
+    first: again || play,
+    node: el('div', { className: 'panel play-now' }, ...(again ? [again] : []), play,
+      ...(more.length ? [el('div', { className: 'more' }, ...more)] : [])),
+  };
+}
+
+/**
+ * `onSubmit('login' | 'register', username, password)` gives a promise of the message to show, or null.
+ * `last` is the walk-on this browser remembers, or null. `onReel` and `onFriend` are null where there is no such thing.
+ */
+export function signInScreen({ message, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null }) {
+  const play = playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend });
   const username = field({
     label: 'Username', name: 'username', autocomplete: 'username', autocapitalize: 'none',
     hint: '3–20 letters, digits or underscores',
@@ -28,27 +58,25 @@ export function signInScreen({ message, onSubmit }) {
   const createAccount = button('create-account', 'Create account');
 
   // The server's own messages say what is missing or wrong, so the browser's bubbles stay out of it.
-  const form = el('form', { className: 'panel', noValidate: true },
+  const form = el('form', { className: 'panel account-form', noValidate: true },
+    el('h2', {}, 'Have a file with us?'),
     username.row,
     password.row,
     el('div', { className: 'actions' },
-      button('sign-in', 'Sign in', { type: 'submit', className: 'primary' }),
+      button('sign-in', 'Sign in', { type: 'submit' }),
       createAccount),
     note);
 
-  const friend = button('play-friend', 'Play with a friend', { className: 'quiet', hidden: !boot.friends });
   const section = el('section', { className: 'sign-in', data: { screen: 'sign-in' } },
     el('header', {},
       heading('FINE PRINT: ', el('span', { className: 'on-air' }, 'LIVE')),
       el('p', { className: 'tagline' }, 'You clicked “I agree.” This is what you agreed to.')),
-    form,
-    friend,
+    el('div', { className: 'ways-in' }, play.node, form),
     el('p', { className: 'fine-print' },
       'By signing in you accept all terms, including clause 9,412, which you have not read. '
-      + 'The Show thanks you for not reading it.'));
+      + 'The Show thanks you for not reading it.'),
+    el('p', { className: 'fine-print credit' }, 'Built on the work of orlie.'));
 
-  // Another address, so that nothing of a game for two is in the page for one.
-  friend.addEventListener('click', () => window.location.assign(`${window.location.pathname}?play=friend`));
   async function submit(how) {
     note.textContent = '';
     note.textContent = await whileBusy(section, () => onSubmit(how, username.control.value, password.control.value)) ?? '';
@@ -59,5 +87,6 @@ export function signInScreen({ message, onSubmit }) {
   });
   createAccount.addEventListener('click', () => submit('register'));
 
-  return { section, focus: username.control };
+  // After a refused sign-in the form is where they were.
+  return { section, focus: message ? username.control : play.first };
 }

@@ -3,6 +3,7 @@
 import { CLASSES, GEAR, ITEMS, RACES, SKILLS, hasId } from '../../game/content/index.js';
 import { ICON_SIZE, drawSkillIcon } from '../../render/skillIcons.js';
 import { drawItemIcon } from '../../render/itemIcons.js';
+import { drawCrest, drawParcel } from '../../render/crests.js';
 import { el } from '../dom.js';
 import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
 
@@ -92,6 +93,19 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
       ...extra),
   ];
 }
+
+export const crestIcon = (sponsor, className = '') => image(picture(`crest:${sponsor.id}`, (ctx) => drawCrest(ctx, sponsor, 4)), className);
+export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
+  image(picture(`parcel:${tier}:${open}`, (ctx) => drawParcel(ctx, tier, 4, { open })), `parcel-art ${className}`));
+
+/** The top of a panel: its name, Clause's word on it, what is told on the right, and the way out. */
+export function panelHead({ title, line, close, out, aside = [] }) {
+  return el('header', {}, el('h2', {}, title), el('p', { className: 'clause' }, line), ...aside,
+    el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Esc'), ` ${out}`));
+}
+
+/** Gold, as a number with the word. */
+export const gold = (amount, props = {}) => el('b', { className: 'gold', ...props }, `${amount.toLocaleString('en-US')} gold`);
 
 /** A key as it is drawn on a keyboard. */
 export const key = (text) => el('kbd', {}, text);
