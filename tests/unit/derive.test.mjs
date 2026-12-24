@@ -155,13 +155,13 @@ test('the attack in hand, and its level', () => {
   const dagger = held('dull_dagger', 'blade', 'sharp', 'brawn', 1.15);
   const rows = [
     ['bare hands', guest, BARE_HANDS, 1, 1],
-    ['bare hands, trained', trained(36), BARE_HANDS, 4, 1.24],
+    ['bare hands, trained', trained(36), BARE_HANDS, 4, 1.15],
     ['knuckles', wearing(trained(324), { weapon: 'brass_knuckles' }),
-      held('brass_knuckles', 'fists', 'blunt', 'brawn', 1.15), 10, 1.72],
+      held('brass_knuckles', 'fists', 'blunt', 'brawn', 1.15), 10, 1.45],
     ['a dagger takes no uses', wearing(trained(324), { weapon: 'dull_dagger' }), dagger, 1, 1],
     ['a dagger and a pendant', wearing(guest, { weapon: 'dull_dagger', trinket1: 'whetstone_pendant' }), dagger, 2, 1.05],
     ['gauntlets and a charm', wearing(guest, { weapon: 'preheated_gauntlets', trinket1: 'ember_charm' }),
-      held('preheated_gauntlets', 'fists', 'fire', 'brawn', 1.25), 2, 1.08],
+      held('preheated_gauntlets', 'fists', 'fire', 'brawn', 1.25), 2, 1.05],
     ['a baton', wearing(guest, { weapon: 'stun_baton' }),
       held('stun_baton', 'blade', 'shock', 'smarts', 1.25), 1, 1],
     ['a baton in strong hands', wearing({ ...guest, stats: stats(9, 5, 5, 5, 5) }, { weapon: 'stun_baton' }),

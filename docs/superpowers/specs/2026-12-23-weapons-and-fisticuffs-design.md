@@ -113,8 +113,9 @@ The basic attack with bare hands or a fist weapon. It replaces the shown name
 - **A use** is a third hit that lands on at least one foe, with the fists kind,
   in a live room. It is one use however many it hits. Counting every punch
   would reach level 10 within a floor or two.
-- **Each level adds 8%**, not the usual 5%. It is most of a fist build's
-  growth, where a sword user finds better swords.
+- **Each level adds 5%**, like every skill. A sword user finds better swords
+  instead. It was 8% at first, which kept to "Balance" only at character level
+  1: a multiplier gains more from stats than a weapon's flat bonus does.
 - Gear that raises the type in hand, or this skill by id, adds levels to it, up
   to 10. This is the rule `derive` has already. So an Ember Charm (fire) helps
   the Gauntlets. No trinket in the game raises blunt yet, and none is added here.
@@ -126,9 +127,9 @@ The basic attack with bare hands or a fist weapon. It replaces the shown name
 | Fisticuffs level | Third hits landed | Bare hands | Knuckles | Gauntlets |
 |---|---|---|---|---|
 | 1 | 0 | 10, 10, 20 | 12, 12, 23 | 14, 14, 29 |
-| 4 | 36 | 13, 13, 25 | 15, 15, 29 | 18, 18, 35 |
-| 5 | 64 | 13, 13, 27 | 15, 15, 31 | 19, 19, 38 |
-| 10 | 324 | 18, 18, 35 | 20, 20, 40 | 25, 25, 49 |
+| 4 | 36 | 12, 12, 23 | 13, 13, 27 | 16, 16, 33 |
+| 5 | 64 | 12, 12, 24 | 14, 14, 28 | 17, 17, 34 |
+| 10 | 324 | 15, 15, 30 | 17, 17, 34 | 21, 21, 41 |
 
 These are for character level 1 with 5 in every stat before gear. The aim is
 about level 4 after one Floor 1.
@@ -180,18 +181,20 @@ character level 1 with 5s before gear:
 | | Rate | | Rate |
 |---|---|---|---|
 | Bare hands, Fisticuffs 1 | 19 | Dagger | 22 |
-| Bare hands, 4 | 23 | Club | 21 |
-| Bare hands, 10 | 33 | Stun Baton | 26 |
-| Knuckles, 1 / 4 / 10 | 22 / 27 / 37 | Sword, Still Warm | 32 |
-| Gauntlets, 1 / 4 / 10 | 26 / 33 / 45 | Warhammer | 33 |
+| Bare hands, 4 | 22 | Club | 21 |
+| Bare hands, 10 | 27 | Stun Baton | 26 |
+| Knuckles, 1 / 4 / 10 | 22 / 25 / 31 | Sword, Still Warm | 32 |
+| Gauntlets, 1 / 4 / 10 | 26 / 30 / 38 | Warhammer | 33 |
 
-What the numbers must keep true, however they are tuned:
+What the numbers must keep true, however they are tuned, at every character
+level from 1 to 10 and however many points go into the stat that is fought with:
 
 - An untrained puncher with a fist weapon does about what a blade of the same
   rarity does. So choosing fists costs nothing at the start.
-- Bare hands at level 10 come level with a rare sword, and not above it.
+- Bare hands at level 10 are close to a rare sword: a little under it for a new
+  contestant, and at most a tenth over it for a strong one.
 - A fully trained puncher with fist weapons does more a second than any weapon
-  in the game, by up to about a third. That is the pay for 324 landed combos
+  in the game, by a tenth at least and a third at most. That is the pay for 324 landed combos
   and for standing closer than anyone else.
 
 ## On Floor 1
@@ -273,7 +276,7 @@ needs a way to buy gear, not only a longer stock list.
 
 1. **Only Fisticuffs levels up.** Swords improve by finding better ones.
 2. **Only the third hit of a combo counts** towards a level.
-3. **8% a level** for Fisticuffs, where other skills get 5%.
+3. **5% a level** for Fisticuffs, like other skills.
 4. **A fully trained puncher out-damages every weapon**, by up to a third.
 5. **Magic weapons use Smarts or Charm when that is better than Brawn**,
    unlike the main game.
