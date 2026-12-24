@@ -11,6 +11,7 @@ import { ODD_RECORDS } from './content/live/oddRecords.js';
 import { hasten } from './pace.js';
 import { gritFactor } from './power.js';
 import { canReach } from './shapes.js';
+import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 
 /** How far from touching a foe a roll still counts as going through it. */
@@ -174,11 +175,13 @@ export class OddPerks {
     }
   }
 
-  /** The trick on the first key comes back sooner, and the rest later. */
+  /** The trick on the first key comes back sooner, and the rest later. One that hits nobody is no act: the rest are not held up for it. */
   #solo({ derived: { odd: { solo } }, sheet, cooldowns }, dt) {
     if (!solo) return;
+    const [trick] = sheet.loadout;
+    const others = skillById(trick)?.effects.some(({ kind }) => kind === 'damage') ? solo.others : 1;
     for (const [id, left] of Object.entries(cooldowns)) {
-      if (left > 0) cooldowns[id] = Math.max(0, left + dt * (1 - (id === sheet.loadout[0] ? solo.own : solo.others)));
+      if (left > 0) cooldowns[id] = Math.max(0, left + dt * (1 - (id === trick ? solo.own : others)));
     }
   }
 

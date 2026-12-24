@@ -95,6 +95,17 @@ test('a One-Trick Contract favours the first key, whatever is on it', () => {
   assert.equal(me.cooldowns.stapler, 0);
 });
 
+test('One-Trick Contract holds nothing up for a trick that hits nobody, or for no trick', () => {
+  for (const first of ['pep_talk', null]) {
+    const sheet = { skills: { stapler: 0, pep_talk: 0 }, loadout: [first, 'stapler', null, null] };
+    const { sim, me } = playing({ perks: ['one_trick_contract'], sheet });
+    Object.assign(me.cooldowns, { stapler: 5, pep_talk: 5 });
+    stepFor(sim, 1);
+    assert.ok(Math.abs(me.cooldowns.stapler - 4) < 0.05, `${first}: ${me.cooldowns.stapler}`);
+    assert.ok(Math.abs(me.cooldowns.pep_talk - (first ? 3 : 4)) < 0.05);
+  }
+});
+
 test('Standing Engagement pays after a second of standing, swinging or not, and ends with a step', () => {
   const { sim, me } = playing({ perks: ['standing_engagement'] });
   const dummy = dummyAt(sim, 0, 3, 5000);
