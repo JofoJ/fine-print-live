@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { CLASSES } from '../../src/game/content/index.js';
 import { canReach } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS } from '../../src/game/skills.js';
@@ -138,14 +139,21 @@ function ambushSpot(sim) {
 
 /**
  * Hunt the monsters of a generated floor, from a new spot every 10 s. The contestant
- * faces the nearest one in sight; skills take turns, with swings between them.
+ * faces the nearest one in sight; skills take turns, with swings between them. With
+ * a `reach`, the loadout's skills take turns only while one is that close, for those
+ * that land round the caster.
  */
-function runHunt() {
+function runHunt({
+  loadout = ['hot_coffee', 'cheap_shot', 'extension_cord', 'cleave_allegedly'], ticks = HUNT_TICKS, reach = null,
+} = {}) {
   const sim = createSim({ seed: 'hunt-2' });
   const { game } = sim;
   const { body } = game.local();
-  withLoadout(sim, ['hot_coffee', 'cheap_shot', 'extension_cord', 'cleave_allegedly']);
-  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0 };
+  withLoadout(sim, loadout);
+  const seen = { cast: new Set(), skillHits: 0, blocked: 0, wokenByHit: 0, taunted: 0, slowed: 0 };
+  const isMonster = (id) => sim.combat.byId(id)?.isEnemy === true;
+  game.events.on('statusApplied', ({ targetId, id }) => { if (id === 'taunted' && isMonster(targetId)) seen.taunted += 1; });
+  game.events.on('slowed', ({ targetId }) => { if (isMonster(targetId)) seen.slowed += 1; });
   game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
   game.events.on('hit', ({ kind, sourceId, comboStep, dot }) => {
     if (kind !== 'dummy' && sourceId === body.id && comboStep === null && !dot) seen.skillHits += 1;
@@ -157,7 +165,9 @@ function runHunt() {
   });
 
   const hashes = [];
-  for (let tick = 1; tick <= HUNT_TICKS; tick += 1) {
+  const skills = loadout.filter(Boolean).length;
+  let turn = 0;
+  for (let tick = 1; tick <= ticks; tick += 1) {
     if (tick % HUNT_ROOM_TICKS === 1 && game.gameState === 'playing') {
       const spot = ambushSpot(sim);
       if (spot) body.setPosition(spot.x, spot.z, 0);
@@ -167,12 +177,88 @@ function runHunt() {
       .sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
     if (target) body.facing = Math.atan2(target.x - body.x, target.z - body.z);
     const beat = (tick - 1) % HUNT_ROOM_TICKS;
-    if (beat % 60 === 0) press(sim, 'skillPressed', (beat / 60) % 4);
+    if (reach === null) {
+      if (beat % 60 === 0) press(sim, 'skillPressed', (beat / 60) % 4);
+    } else if (beat % 60 === 0 && target && gapBetween(target, body) < reach) {
+      press(sim, 'skillPressed', turn % skills);
+      turn += 1;
+    }
     if (beat > 60 && beat % 60 === 35) press(sim, 'attackPressed');
     game.step();
     if (tick % 60 === 0) hashes.push(hashSim(sim));
   }
   return { hashes, seen };
+}
+
+const ELECTRICIAN_TICKS = 2400;
+/** The commands of the Electrician's run, by tick. Nothing is pressed for a second before each, or as it goes. */
+const ELECTRICIAN_COMMANDS = {
+  // Grit 16 teaches Tectonic Stomp, Reflex 12 Sudden Floor and Charm 8 Strongly Worded Curse.
+  1: { type: 'spendPoints', points: { grit: 10, reflex: 5, charm: 3 } },
+  // Sudden Floor early: it is light enough to Slow a skeleton and leave it standing.
+  2: { type: 'setLoadout', slots: ['static_cling', 'jump_start', 'sudden_floor', 'bolt_from_the_blue'] },
+  360: { type: 'setLoadout', slots: ['static_cling', 'forked_lightning', 'jump_start', 'bolt_from_the_blue'] },
+  720: { type: 'setLoadout', slots: ['plasma_lance', 'make_a_scene', 'tectonic_stomp', 'damp_smite'] },
+  1500: { type: 'equip', slot: 'weapon', gearId: null }, // Damp Smite goes with the staff.
+  1560: { type: 'equip', slot: 'trinket1', gearId: null },
+  1620: { type: 'equip', slot: 'weapon', gearId: 'tide_staff' },
+  1680: { type: 'equip', slot: 'trinket2', gearId: 'static_keychain' },
+  1800: { type: 'setLoadout', slots: ['static_cling', 'damp_smite', 'jump_start', 'forked_lightning'] },
+};
+
+/**
+ * One tick of the Electrician's recorded stream: a press of the next slot each
+ * second, then an attack or a roll. It steps toward the nearest monster as it
+ * presses, so that the cast goes that way.
+ */
+function driveElectrician(sim, tick) {
+  const { intent, body } = sim.game.local();
+  const second = Math.floor((tick - 1) / 60);
+  const beat = (tick - 1) % 60;
+  intent.moveX = 0.4 * Math.cos(tick * 0.02);
+  intent.moveZ = 0.4 * Math.sin(tick * 0.02);
+  const nearest = livingMonsters(sim).sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
+  if (nearest && (beat === 1 || beat === 32)) {
+    const gap = gapBetween(nearest, body) || 1;
+    intent.moveX = (0.5 * (nearest.x - body.x)) / gap;
+    intent.moveZ = (0.5 * (nearest.z - body.z)) / gap;
+  }
+  const command = ELECTRICIAN_COMMANDS[tick];
+  if (command) intent.command = command;
+  if (Object.keys(ELECTRICIAN_COMMANDS).some((at) => tick > at - 60 && tick <= Number(at) + 1)) return;
+  if (beat === 1) intent.skillPressed[second % 4] = true;
+  if (beat === 32) intent[second % 3 === 2 ? 'dodgePressed' : 'attackPressed'] = true;
+}
+
+/** A human Electrician at 16 among three skeletons in the practice room. */
+function runElectrician(race = 'human') {
+  const sim = createSim({
+    seed: 'det-electrician',
+    fixture: true,
+    monsters: 3,
+    contestant: {
+      name: 'Sparks', race, look: { body: 1, color: 2 }, cls: 'electrician', level: 16,
+      gear: ['static_keychain', 'tide_staff'],
+    },
+  });
+  const seen = { cast: new Set(), slowed: new Set(), learned: [], rejected: 0, dodges: 0, monsterHits: 0, gear: [] };
+  const isMonster = (id) => sim.combat.byId(id)?.isEnemy === true;
+  sim.game.events.on('skillCast', ({ skillId }) => seen.cast.add(skillId));
+  sim.game.events.on('slowed', ({ targetId }) => { if (isMonster(targetId)) seen.slowed.add(targetId); });
+  sim.game.events.on('skillLearned', ({ skillId }) => seen.learned.push(skillId));
+  sim.game.events.on('commandRejected', () => { seen.rejected += 1; });
+  sim.game.events.on('dodge', () => { seen.dodges += 1; });
+  sim.game.events.on('hit', ({ targetId }) => { if (isMonster(targetId)) seen.monsterHits += 1; });
+  const hashes = [];
+  for (let tick = 1; tick <= ELECTRICIAN_TICKS; tick += 1) {
+    driveElectrician(sim, tick);
+    sim.game.step();
+    if (ELECTRICIAN_COMMANDS[tick - 1]?.type === 'equip') {
+      seen.gear.push(Object.values(sim.game.local().sheet.equipped).sort().join(' '));
+    }
+    if (tick % 60 === 0) hashes.push(hashSim(sim));
+  }
+  return { hashes, seen, me: sim.game.local() };
 }
 
 /** Name every value under `value` that JSON would lose or change. */
@@ -225,6 +311,35 @@ test('skills against the monsters of a floor are deterministic', () => {
   assert.ok(seen.blocked > 0, 'no guard blocked a hit');
   assert.ok(seen.wokenByHit > 0, 'no hit woke a monster');
   assert.deepEqual(runHunt().hashes, hashes);
+});
+
+test('a Taunt and a Slow on the monsters of a floor are deterministic', () => {
+  const play = () => runHunt({
+    loadout: ['make_a_scene', 'tectonic_stomp', null, null], ticks: 1800, reach: 2.8,
+  });
+  const { hashes, seen } = play();
+  assert.deepEqual([...seen.cast].sort(), ['make_a_scene', 'tectonic_stomp']);
+  assert.ok(seen.taunted > 0, 'no monster was Taunted');
+  assert.ok(seen.slowed > 0, 'no monster was Slowed');
+  assert.deepEqual(play().hashes, hashes);
+});
+
+test('an Electrician that casts, rolls, spends points and changes gear is deterministic', () => {
+  const { hashes, seen, me } = runElectrician();
+  assert.deepEqual([...seen.cast].filter((id) => CLASSES.electrician.skills.includes(id)).sort(),
+    ['bolt_from_the_blue', 'forked_lightning', 'jump_start', 'plasma_lance', 'static_cling']);
+  assert.deepEqual(['make_a_scene', 'tectonic_stomp', 'damp_smite'].filter((id) => seen.cast.has(id)),
+    ['make_a_scene', 'tectonic_stomp', 'damp_smite']);
+  assert.equal(seen.rejected, 0);
+  assert.equal(me.sheet.unspent, 45 - 18);
+  for (const id of ['tectonic_stomp', 'sudden_floor', 'strongly_worded']) assert.ok(seen.learned.includes(id), `${seen.learned}`);
+  assert.deepEqual(seen.gear, ['static_keychain', '', 'tide_staff', 'static_keychain tide_staff']);
+  assert.ok(seen.dodges > 0, 'no roll');
+  assert.ok(seen.monsterHits > 0, 'no monster was hit');
+  assert.ok(seen.slowed.size > 0, 'no monster was Slowed');
+  assert.equal(hashes.length, 40);
+  assert.deepEqual(runElectrician().hashes, hashes);
+  assert.notDeepEqual(runElectrician('gargoyle').hashes, hashes);
 });
 
 test('a snapshot is plain data', () => {

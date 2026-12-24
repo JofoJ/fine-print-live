@@ -366,3 +366,24 @@ test('an exact half rounds up, however floating point leaves it', () => {
   combat.applyStatus(dummy, 'shielded', 9);
   assert.equal(combat.hurt(dummy, { amount: 45, type: 'blunt', x: 0, z: 1 }).damage, 32, '45 x 0.7');
 });
+
+test('the label over a Slowed target says so, under no other line but above its statuses', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2, name: 'PLAIN' }).id);
+  combat.applyStatus(dummy, 'soaked', 5);
+  dummy.slowed = 2;
+  const [{ lines }] = combatLabels(combat);
+  // Lines run from the bottom up: the name, the status, then the Slow.
+  assert.deepEqual(lines.map(({ text }) => text), ['PLAIN', 'SOAKED', 'SLOWED']);
+  assert.equal(lines.at(-1).color, '#9fb4c8');
+
+  dummy.slowed = 0;
+  assert.deepEqual(combatLabels(combat)[0].lines.map(({ text }) => text), ['PLAIN', 'SOAKED']);
+});
+
+test('a Slowed monster with no status is labelled', () => {
+  const monster = { kind: 'skeleton', side: 'monster', x: 1, z: 2, statuses: {}, slowed: 0.5 };
+  assert.deepEqual(combatLabels({ combatants: () => [monster] }), [
+    { x: 1, y: 1.7, z: 2, lines: [{ text: 'SLOWED', color: '#9fb4c8' }] },
+  ]);
+});

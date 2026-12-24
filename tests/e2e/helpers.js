@@ -188,7 +188,7 @@ export function visibleText(page) {
   return page.evaluate(() => window.__game.telemetry().hud.visibleText);
 }
 
-/** The skill bar, one entry per slot: { slot, id, key, name, cooldown, dim, hovered }. */
+/** The skill bar, one entry per slot: { slot, id, key, name, level, cooldown, dim, hovered, flash }. */
 export function skillBar(page) {
   return page.evaluate(() => window.__game.telemetry().hud.skills);
 }

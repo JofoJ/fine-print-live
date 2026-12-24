@@ -1,5 +1,5 @@
 // Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
-// bar of icons, labels over combatants, boss bar, toasts, title card, death card,
+// bar of icons (which flashes when Hastened), labels over combatants, boss bar, toasts, title card, death card,
 // results card, and the corner sound hint. No WebGL text is used.
 
 import { skillById } from '../game/skills.js';
@@ -15,6 +15,7 @@ export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
   toastSeconds: 2.6,
   comboSeconds: 1.2,
+  flashSeconds: 0.4, // the skill bar, when Hastened takes time off its cooldowns
   barWidth: 140, // shared by the three bars of the local contestant
 });
 
@@ -55,23 +56,28 @@ function cooldownText(left) {
 /**
  * The skill bar, one entry per slot. `cooldown` is the text on the icon and `cooling`
  * the share of the cooldown left; `dim` marks a skill the contestant cannot pay for.
+ * `flash` is the seconds left of the bar's flash, which the filled slots show.
  */
-function skillEntries(state) {
+function skillEntries(state, flash) {
   const entry = localEntry(state);
   if (!entry) return [];
   return entry.loadout.map((id, slot) => {
     const skill = id === null ? null : skillById(id);
     const key = String(slot + 1);
-    if (!skill) return { slot, id: null, key, name: null, cooldown: null, cooling: 0, dim: true };
+    if (!skill) {
+      return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, flash: 0 };
+    }
     const left = entry.cooldowns[id] ?? 0;
     return {
       slot,
       id,
       key,
       name: skill.name.toUpperCase(),
+      level: entry.skillLevels[id],
       cooldown: cooldownText(left),
       cooling: left / skill.cooldown,
       dim: entry[skill.pays] < skill.cost,
+      flash,
     };
   });
 }
@@ -95,6 +101,11 @@ function skillBarSlots(count, { width, height, scale, margin }) {
     frame,
     slots: Array.from({ length: count }, (_, i) => ({ x: left + i * (size + gap), y, size })),
   };
+}
+
+/** What a slot is called under the mouse: its skill, and the level from 2 on. */
+function nameplate({ name, level }) {
+  return level > 1 ? `${name} \u00b7 ${level}` : name;
 }
 
 /** One line per status on a combatant, with the whole seconds left. */
@@ -137,6 +148,7 @@ export class Hud {
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
+    this.flashUntil = 0; // when the skill bar stops flashing
     this.bossVisual = null;
     this.lastBossTime = 0;
     this.soundHint = typeof document !== 'undefined'
@@ -158,8 +170,12 @@ export class Hud {
     this.#on('combo', ({ name }) => {
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
     });
+    this.#on('hastened', ({ id }) => {
+      if (id === this.game.localId) this.flashUntil = this.game.time + HUD_CONFIG.flashSeconds;
+    });
     this.#on('runStarted', () => {
       this.combo = null;
+      this.flashUntil = 0;
       this.toast = null;
       this.toastQueue = [];
       this.game.lastToast = null;
@@ -256,7 +272,9 @@ export class Hud {
 
   /** Each slot of the skill bar: what is in it, where it is, and whether the mouse is on it. */
   #skillBar(state, layout) {
-    const entries = skillEntries(state);
+    // Rounded, so that the last step of a flash is not left a hair above nothing.
+    const flash = Number(Math.max(0, this.flashUntil - this.game.time).toFixed(3));
+    const entries = skillEntries(state, flash);
     const { cell, frame, slots } = skillBarSlots(entries.length, layout);
     const at = this.pointer();
     const under = at
@@ -276,7 +294,7 @@ export class Hud {
     const { cell, frame, slots } = this.#skillBar(state, layout);
     const textScale = Math.min(scale, cell);
     let top = height - margin;
-    for (const { x, y, size, id, key, cooldown, cooling, dim, hovered } of slots) {
+    for (const { x, y, size, id, key, cooldown, cooling, dim, hovered, flash } of slots) {
       top = Math.min(top, y);
       ctx.fillStyle = SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
       ctx.fillRect(x, y, size, size);
@@ -295,6 +313,11 @@ export class Hud {
       drawPixelText(ctx, key, x + frame + textScale, y + frame + textScale, {
         scale: textScale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
       });
+      // Over the icon and under the seconds left, which still have to be read.
+      if (flash > 0) {
+        ctx.fillStyle = `rgba(255,244,214,${(0.75 * flash / HUD_CONFIG.flashSeconds).toFixed(3)})`;
+        ctx.fillRect(x, y, size, size);
+      }
       if (cooldown) {
         drawPixelText(ctx, cooldown, x + size / 2, y + (size - pixelTextHeight(textScale)) / 2, {
           scale: textScale, align: 'center', color: '#fff4d6', shadow: 'rgba(0,0,0,0.9)',
@@ -304,14 +327,15 @@ export class Hud {
     const named = slots.find(({ hovered }) => hovered);
     if (named) {
       const pad = 3 * scale;
-      const panelW = pixelTextWidth(named.name, scale) + pad * 2;
+      const text = nameplate(named);
+      const panelW = pixelTextWidth(text, scale) + pad * 2;
       const panelH = pixelTextHeight(scale) + pad * 2;
       // Over its slot, and never off the side of the screen.
       const panelX = Math.max(margin, Math.min(width - margin - panelW, Math.round(named.x + named.size / 2 - panelW / 2)));
       top = named.y - 2 * scale - panelH;
       ctx.fillStyle = 'rgba(8,10,16,0.86)';
       ctx.fillRect(panelX, top, panelW, panelH);
-      drawPixelText(ctx, named.name, panelX + pad, top + pad, { scale, color: '#ffe0a8' });
+      drawPixelText(ctx, text, panelX + pad, top + pad, { scale, color: '#ffe0a8' });
     }
     return top;
   }
@@ -587,8 +611,8 @@ export class Hud {
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
     visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats);
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
-    for (const { key, cooldown, name, hovered } of skills) {
-      visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [name] : []));
+    for (const { key, cooldown, name, level, hovered } of skills) {
+      visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
@@ -607,8 +631,8 @@ export class Hud {
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
-      skills: skills.map(({ slot, id, key, name, cooldown, dim, hovered }) => ({
-        slot, id, key, name, cooldown, dim, hovered,
+      skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash }) => ({
+        slot, id, key, name, level, cooldown, dim, hovered, flash,
       })),
       skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),

@@ -251,6 +251,52 @@ test('a skill names itself under the mouse', async ({ page }) => {
   assertClean(diag);
 });
 
+test('a skill shows its level under the mouse from level 2 on', async ({ page }) => {
+  const diag = await openTestRoom(page, { loadout: 'phase_step,,walk_it_off,' });
+  const slots = await page.evaluate(() => window.__game.telemetry().hud.skillSlots);
+  const levels = async () => (await skillBar(page)).map(({ level }) => level);
+  await expect.poll(levels).toEqual([1, null, 1, null]);
+  await page.mouse.move(slots[0].x + slots[0].size / 2, slots[0].y + slots[0].size / 2);
+  await expect.poll(() => visibleText(page)).toContain('PHASE STEP');
+
+  // Four uses make level 2.
+  await page.evaluate(() => {
+    for (let use = 0; use < 4; use += 1) {
+      window.__game.act('skill', { slot: 0 });
+      window.__game.act('advance', { seconds: 6.5 });
+    }
+  });
+  await expect.poll(levels).toEqual([2, null, 1, null]);
+  const text = await visibleText(page);
+  expect(text).toContain('PHASE STEP \u00b7 2');
+  expect(text).not.toContain('PHASE STEP');
+  await page.waitForTimeout(200);
+  await saveScreenshot(page, 'skill-level.png');
+  assertClean(diag);
+});
+
+test('the skill bar flashes for 0.4 s when Hastened', async ({ page }) => {
+  const diag = await openTestRoom(page, { loadout: 'jump_start,,walk_it_off,' });
+  const flashes = await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    const read = () => telemetry().hud.skills.map(({ flash }) => flash);
+    const before = read();
+    act('skill', { slot: 0 });
+    const lit = [];
+    for (let step = 0; step < 60; step += 1) {
+      act('advance', { seconds: 1 / 60 });
+      if (read()[0] > 0) lit.push(read());
+    }
+    return { before, lit, after: read() };
+  });
+  expect(flashes.before).toEqual([0, 0, 0, 0]);
+  expect(flashes.lit).toHaveLength(24);
+  // Both filled slots light, and the empty ones do not.
+  expect(flashes.lit[0]).toEqual([0.4, 0, 0.4, 0]);
+  expect(flashes.after).toEqual([0, 0, 0, 0]);
+  assertClean(diag);
+});
+
 test('the practice room opens as the race, class, level, gear and monsters in the address', async ({ page }) => {
   const query = '&race=human&class=electrician&level=22&monsters=2&gear=ember_charm';
   const diag = await openTestRoom(page, { query });

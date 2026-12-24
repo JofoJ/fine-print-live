@@ -14,6 +14,8 @@ export const STATUS_COLORS = Object.freeze({
   stuffed: '#c9b48a',
 });
 const NAME_COLOR = '#f4eee0';
+// Slowed is not a status, so it has no color among theirs.
+const SLOWED_COLOR = '#9fb4c8';
 
 /** How far above the floor a combatant's label hangs. */
 function labelHeight({ kind, side, boss, bossScale }) {
@@ -24,12 +26,14 @@ function labelHeight({ kind, side, boss, bossScale }) {
 
 /**
  * The text over each living combatant that has any: its name if it is a dummy,
- * and above that one line per status. Lines run from the bottom up.
+ * above that one line per status, and last a mark if it is Slowed. Lines run from
+ * the bottom up.
  */
 export function combatLabels(combat) {
   return combat.combatants().map((target) => {
     const lines = Object.keys(target.statuses).map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] }));
     if (target.kind === 'dummy' && target.name) lines.unshift({ text: target.name, color: NAME_COLOR });
+    if (target.slowed > 0) lines.push({ text: 'SLOWED', color: SLOWED_COLOR });
     return { x: target.x, y: labelHeight(target), z: target.z, lines };
   }).filter(({ lines }) => lines.length > 0);
 }
