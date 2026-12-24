@@ -475,9 +475,9 @@ test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
   assert.deepEqual(me.sheet.loadout, swapped);
   assert.deepEqual(seen.pop(), { event: 'loadoutChanged', id: 'c1', loadout: swapped });
 
-  const refused = (slots) => {
+  const refused = (slots, reason = 'slots') => {
     command({ type: 'setLoadout', slots });
-    assert.deepEqual(seen.pop(), { event: 'commandRejected', id: 'c1', type: 'setLoadout' });
+    assert.deepEqual(seen.pop(), { event: 'commandRejected', id: 'c1', type: 'setLoadout', reason });
     assert.deepEqual(me.sheet.loadout, swapped);
   };
   me.sheet = { ...me.sheet, skills: { make_a_scene: 0, vote_of_confidence: 0 } };
@@ -488,7 +488,7 @@ test('setLoadout takes known skills only, no repeats, and not mid-cast', () => {
   refused([undefined, null, null, null]);
   refused(undefined);
   cast(2);
-  refused(['make_a_scene', null, null, null]);
+  refused(['make_a_scene', null, null, null], 'casting');
   stepFor(sim, 1);
 
   sim.game.sandbox = true;

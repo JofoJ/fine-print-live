@@ -1,19 +1,27 @@
-// The commands of an Intent that change a sheet: the four slots, stat points and
-// gear. All are checked and applied here, and a refused one changes nothing.
+// The commands of an Intent: every prep and safe-room choice. All are checked and
+// carried out here, one a step for each contestant, and a refused one changes nothing.
+//
+// A command is type -> (ctx, contestant, command), which does it and returns null, or
+// returns the reason it will not. Each system has its own in its own file and adds them
+// to COMMANDS with one line. Such a file must not import this one.
 
 import { SKILL_SLOTS } from '../core/intent.js';
-import { changeSheet, reportLoadout } from './contestants.js';
-import { allocateStats, equip, setLoadout, teachSkill } from './sheet.js';
+import { applySheet } from './contestants.js';
+import { ITEMS, hasId } from './content/index.js';
+import { SAFE_ROOM_COMMANDS } from './safeRooms.js';
+import { equip, setLoadout, teachSkill } from './sheet.js';
 import { skillById } from './skills.js';
 
-/** Whether points may be spent and gear changed: only where one practises, until there are safe rooms. */
-export function mayPrepare(game) {
-  return game.sandbox;
+/** Why a contestant may not change what it brings to a fight now, or null. In a sandbox it always may. */
+export function notPreparing({ game, rooms }, { body, cast }) {
+  if (game.sandbox) return null;
+  if (rooms.isLive(body)) return 'live';
+  return cast ? 'casting' : null;
 }
 
 /** The sheet with these four slots, or null. In a sandbox, a live skill it does not know is taught first. */
-function slotted(game, { sheet, derived, cast }, slots) {
-  if (cast || !Array.isArray(slots) || slots.length !== SKILL_SLOTS) return null;
+function slotted(game, { sheet, derived }, slots) {
+  if (!Array.isArray(slots) || slots.length !== SKILL_SLOTS) return null;
   let taught = sheet;
   if (game.sandbox) {
     // A skill that gear gives is known already, and stays off the sheet.
@@ -24,34 +32,46 @@ function slotted(game, { sheet, derived, cast }, slots) {
   return setLoadout(taught, slots);
 }
 
-/** By type: the new sheet and the skills it has newly learned, or null when the command is refused. */
-const COMMANDS = {
-  setLoadout: (game, contestant, { slots }) => {
-    const sheet = slotted(game, contestant, slots);
-    return sheet && { sheet, learned: [] };
+const PREP_COMMANDS = {
+  setLoadout: (ctx, contestant, { slots }) => {
+    const refused = notPreparing(ctx, contestant) ?? (contestant.cast ? 'casting' : null);
+    if (refused) return refused;
+    const sheet = slotted(ctx.game, contestant, slots);
+    if (!sheet) return 'slots';
+    applySheet(ctx, contestant, sheet, { always: true });
+    return null;
   },
-  spendPoints: (game, { sheet }, { points }) => (mayPrepare(game) ? allocateStats(sheet, points) : null),
-  equip: (game, { sheet }, { slot, gearId }) => {
-    const next = mayPrepare(game) ? equip(sheet, slot, gearId) : null;
-    return next && { sheet: next, learned: [] };
+  equip: (ctx, contestant, { slot, gearId }) => {
+    const refused = notPreparing(ctx, contestant);
+    if (refused) return refused;
+    const sheet = equip(contestant.sheet, slot, gearId);
+    if (!sheet) return 'gear';
+    applySheet(ctx, contestant, sheet);
+    return null;
+  },
+  /** Both places of the belt at once; null empties one. An item it holds none of may wait there. */
+  setBelt: (ctx, contestant, { restorative, gadget }) => {
+    const refused = notPreparing(ctx, contestant);
+    if (refused) return refused;
+    const fits = (id, use) => id === null || (hasId(ITEMS, id) && ITEMS[id].use === use);
+    if (!fits(restorative, 'restorative') || !fits(gadget, 'gadget')) return 'wrong_slot';
+    applySheet(ctx, contestant, { ...contestant.sheet, belt: { restorative, gadget } });
+    return null;
   },
 };
-const TYPES = Object.freeze(Object.keys(COMMANDS));
 
-export function applyCommand(ctx, contestant) {
-  const { game, events } = ctx;
-  const { id, intent } = contestant;
+/** By type. One line for each system that has any. */
+export const COMMANDS = Object.freeze({
+  ...PREP_COMMANDS,
+  ...SAFE_ROOM_COMMANDS,
+});
+
+/** Carry out the contestant's command, if it has one of these. The dead have none. */
+export function runCommand(ctx, contestant) {
+  const { id, body, intent } = contestant;
   const type = intent.command?.type;
-  if (!TYPES.includes(type)) return;
-  const done = COMMANDS[type](game, contestant, intent.command);
-  if (!done) {
-    events.emit('commandRejected', { id, type });
-    return;
-  }
-  const before = contestant.sheet.loadout;
-  changeSheet(ctx, contestant, done.sheet);
-  // Gear can empty a slot and a point can teach a skill into one, as well as a new set of slots.
-  reportLoadout(ctx, contestant, before, { always: type === 'setLoadout' });
-  // A skill taught for a slot was not earned, and is not announced.
-  for (const skillId of done.learned) events.emit('skillLearned', { id, skillId });
+  if (!body.alive || typeof type !== 'string' || !Object.hasOwn(COMMANDS, type)) return;
+  const reason = COMMANDS[type](ctx, contestant, intent.command);
+  if (reason) ctx.events.emit('commandRejected', { id, type, reason });
+  else ctx.events.emit('commandDone', { id, type });
 }

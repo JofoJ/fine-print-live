@@ -2,21 +2,24 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { EventBus } from '../../src/core/events.js';
+import { ContestantBody } from '../../src/game/contestantBody.js';
+import { createContestant } from '../../src/game/contestants.js';
 import { LootSystem } from '../../src/game/loot.js';
 import { PickupSystem } from '../../src/game/pickups.js';
+import { CollisionWorld } from '../../src/world/collision.js';
 
 function makeHarness(seed = 'loot-unit') {
   const events = new EventBus();
-  const game = { gold: 0 };
-  const body = { x: 0, z: 0, potions: 0, dead: false };
-  const pickups = new PickupSystem({ events, game, seed: `${seed}-pickups` });
+  const body = new ContestantBody({ id: 'c1', collision: new CollisionWorld() });
+  const contestant = createContestant({ id: 'c1', body });
+  const pickups = new PickupSystem({ events, ctx: { events }, seed: `${seed}-pickups` });
   const loot = new LootSystem({ events, pickups, seed });
-  return { events, game, body, pickups, loot };
+  return { events, contestant, body, pickups, loot };
 }
 
-function advance({ pickups, body }, seconds, position) {
+function advance({ pickups, contestant, body }, seconds, position) {
   Object.assign(body, position);
-  const contestants = [{ id: 'c1', body }];
+  const contestants = [contestant];
   for (let i = 0; i < Math.round(seconds * 60); i += 1) pickups.update(1 / 60, i / 60, contestants);
 }
 
@@ -30,7 +33,7 @@ test('a chest bursts 9-14 coins and one potion, all collectible by a nearby cont
   assert.equal(h.loot.eventCounts.potionsDropped, 1);
 
   advance(h, 2.5, { x: 2, z: 2 });
-  assert.ok(h.game.gold >= 9 && h.game.gold <= 14);
+  assert.ok(h.contestant.sheet.gold >= 9 && h.contestant.sheet.gold <= 14);
   assert.equal(h.pickups.coinCount, 0);
   assert.equal(h.body.potions, 1);
   assert.equal(h.pickups.potionCount, 0);

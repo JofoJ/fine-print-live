@@ -30,7 +30,6 @@ export class Game {
 
     this.floorNumber = 1;
     this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
-    this.gold = 0;
     this.slain = 0;
     this.floorSeed = null;
     this.currentRoom = null;
@@ -155,6 +154,13 @@ export class Game {
         level: body.level,
         xp: sheet.xp,
         unspent: sheet.unspent,
+        gold: sheet.gold,
+        banked: sheet.banked,
+        items: { ...sheet.items },
+        locker: { ...sheet.locker },
+        belt: { ...sheet.belt },
+        gear: { ...sheet.gear },
+        equipped: { ...sheet.equipped },
         stats: { ...body.stats },
         potions: body.potions,
         dead: body.dead,
@@ -174,7 +180,8 @@ export class Game {
       localId: this.localId,
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,
-      gold: this.gold,
+      gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse
+      banked: this.local()?.sheet.banked ?? 0,
       slain: this.slain,
       goal: this.goal,
       mode: this.mode,
