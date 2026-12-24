@@ -373,6 +373,11 @@ export function resolveAttack(ctx, {
           source, record, x: origin.x, z: origin.z, dirX: x * cosine + z * sine, dirZ: z * cosine - x * sine, castId, volley,
         }).volley;
       }
+      if (record.swing) {
+        ctx.events?.emit('swingShot', {
+          sourceId: source.id, side: source.side, x: origin.x, z: origin.z, facing, comboStep, heavy: record.heavy,
+        });
+      }
       return [];
     }
     case 'dash':

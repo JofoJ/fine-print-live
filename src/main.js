@@ -33,6 +33,7 @@ import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
+import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
 import { createFloorUi } from './shell/floorUi.js';
@@ -120,6 +121,9 @@ const vfx = new VfxSystem({
   events: game.events,
   seed: deriveSeed(game.runSeed, 'vfx'),
   isHidden,
+});
+const skillFx = new SkillFx({
+  game, combat, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
 });
 const enemyView = new EnemyView({
   game,
@@ -238,6 +242,7 @@ let shownPoseSeq = 0; // the body's pose count when the model was last drawn
 /** Draw the local contestant's model where and how its body stands. */
 function poseHeroRig(dt, time) {
   const { body } = game.local();
+  heroRig.wear(game.local());
   heroRig.group.position.set(body.x, 0, body.z);
   heroRig.update(dt, time, body.pose);
   shownPoseSeq = body.poseSeq;
@@ -342,6 +347,7 @@ function showFloor() {
   showSeenRooms();
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
+  skillFx.resetFloor();
   fieldView.resetFloor();
 
   heroDemo.override = false;
@@ -397,6 +403,7 @@ game.events.on('contestantDied', () => {
 game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
+  skillFx.update(FIXED_STEP, time);
   if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
 });

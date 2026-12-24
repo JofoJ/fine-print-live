@@ -9,6 +9,9 @@ import { deepFreeze } from '../core/freeze.js';
 /** What each step of a combo is worth of the weapon's power. */
 export const SWING_POWERS = Object.freeze([0.6, 0.6, 1.2]);
 
+/** MP a second that landing basic attacks gives back, once a swing: every kind of weapon returns the same. */
+export const ATTACK_MP_PER_SECOND = 3;
+
 /** The blade's three steps. */
 const STEPS = deepFreeze([
   {
@@ -58,6 +61,7 @@ function swing({ kind, type, stat, power }, base, step) {
     effects: [
       { kind: 'damage', type, power: SWING_POWERS[step] * power, stat },
       { kind: 'knockback', force: base.force * force },
+      { kind: 'restore', to: 'self', quiet: true, mp: Number((ATTACK_MP_PER_SECOND * (windup + active + recovery)).toFixed(4)) },
     ],
     hits: 'foes',
     heavy: base.heavy,

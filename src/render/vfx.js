@@ -4,6 +4,8 @@ import { ITEMS } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { recordById } from '../game/items.js';
 import { skillColor } from './fieldView.js';
+import { skillById } from '../game/skills.js';
+import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { ParticleCloud } from './particles.js';
 
@@ -17,7 +19,6 @@ const SWEEP_SECONDS = 0.2;
 const STRIKE_TILT = 0.5;
 // The ring round a caster who used a skill on themselves: longer, as it is all there is to see.
 const SELF_SECONDS = 0.5;
-const SELF_COLOR = '#7ee08a';
 const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function clamp(value, min, max) {
@@ -50,11 +51,12 @@ function arcGeometry(half, inner, outer) {
  * The band that shows what a skill covers when it lands around its caster, or on
  * the caster alone, or null for one that lands elsewhere or later.
  */
-function sweepGeometry({ kind, range, arcHalf, radius }) {
+function sweepGeometry({ kind, range, arcHalf, radius }, hits = 'foes') {
   if (kind === 'arc' || kind === 'cone') return arcGeometry(arcHalf, 0.42, range);
   if (kind === 'self') return arcGeometry(Math.PI, 0.45, 0.85); // round the caster's feet
   const round = kind === 'leap' || (kind === 'circle' && range === 0);
-  return round ? arcGeometry(Math.PI, radius * 0.55, radius) : null;
+  // One for the caster's own side is a thin line: the broad band is for what hurts.
+  return round ? arcGeometry(Math.PI, radius * (hits === 'allies' ? 0.92 : 0.55), radius) : null;
 }
 
 /**
@@ -113,6 +115,7 @@ export class VfxSystem {
 
     // The same band for a skill, as wide and as long as what the skill covers.
     this.sweepMaterial = this.arcMaterial.clone();
+    this.arcGeometries = new Map(); // kind of weapon and step -> geometry
     this.sweepGeometries = new Map(); // skill id -> geometry or null
     this.sweep = new THREE.Mesh(geometry, this.sweepMaterial);
     this.sweep.name = 'SkillSweep';
@@ -360,7 +363,8 @@ export class VfxSystem {
     this.#updatePickupViews();
   }
 
-  spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false } = {}) {
+  spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false, color = null } = {}) {
+    const tint = color && new THREE.Color(color);
     for (let n = 0; n < count; n += 1) {
       const spark = this.sparks[this.sparkCursor];
       this.sparkCursor = (this.sparkCursor + 1) % SPARK_CAPACITY;
@@ -377,9 +381,9 @@ export class VfxSystem {
       spark.life = life;
       spark.maxLife = life;
       spark.size = this.rng.float(0.045, 0.095) * (heavy ? 1.2 : 1);
-      spark.r = 1;
-      spark.g = this.rng.float(0.62, 0.9);
-      spark.b = this.rng.float(0.18, 0.45);
+      spark.r = tint ? tint.r : 1;
+      spark.g = tint ? tint.g : this.rng.float(0.62, 0.9);
+      spark.b = tint ? tint.b : this.rng.float(0.18, 0.45);
     }
   }
 
@@ -438,7 +442,8 @@ export class VfxSystem {
 
   #updateArc(body) {
     const attack = body?.attack;
-    if (!attack) {
+    // What is thrown is seen in the air instead.
+    if (!attack || attack.record.shape.kind !== 'arc') {
       this.arc.visible = false;
       return;
     }
@@ -454,12 +459,18 @@ export class VfxSystem {
       return;
     }
     this.arc.visible = true;
+    this.arc.geometry = this.#arcGeometryFor(definition);
     this.arc.position.set(body.x, 0.92, body.z);
     this.arc.rotation.y = attack.facing;
-    const scale = attack.step === 2 ? 1.16 : 1.0;
-    this.arc.scale.set(scale, 1, scale);
     this.arcMaterial.opacity = opacity * (attack.step === 2 ? 0.95 : 0.82);
-    this.arcMaterial.color.setHex(attack.step === 2 ? 0xffcf8a : attack.step === 1 ? 0xffe0b0 : 0xfff0d0);
+    this.arcMaterial.color.set(typeColor(definition.effects[0].type));
+  }
+
+  /** As wide and as long as the swing itself. */
+  #arcGeometryFor({ swing, step, shape }) {
+    const key = `${swing} ${step}`;
+    if (!this.arcGeometries.has(key)) this.arcGeometries.set(key, sweepGeometry(shape));
+    return this.arcGeometries.get(key);
   }
 
   #sweepGeometryFor(skillId) {
@@ -492,7 +503,11 @@ export class VfxSystem {
       }
     }
     this.sweep.visible = this.sweepTime > 0;
-    this.sweepMaterial.opacity = 0.35 * (this.sweepTime / this.sweepSeconds);
+    const left = this.sweepTime / this.sweepSeconds;
+    this.sweepMaterial.opacity = 0.62 * left;
+    // It opens outward as it fades.
+    const scale = 1 - 0.35 * left ** 2;
+    this.sweep.scale.set(scale, 1, scale);
   }
 
   #updateTorchTrail(step, body) {

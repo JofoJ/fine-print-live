@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { GEAR } from '../../src/game/content/index.js';
 import { ATTACK_ID, derive } from '../../src/game/derive.js';
 import { newSheet, pointsEarned, sheetAtLevel } from '../../src/game/sheet.js';
-import { BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
+import { ATTACK_MP_PER_SECOND, BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
 
 const swingsOfKind = (kind) => swingsFor({ kind, type: 'blunt', stat: 'brawn', power: 1 });
 const TIMES = ['windup', 'active', 'recovery'];
@@ -48,6 +48,7 @@ test('a swing is an attack record', () => {
     effects: [
       { kind: 'damage', type: 'shock', power: 1.5, stat: 'smarts' },
       { kind: 'knockback', force: 4.4 },
+      { kind: 'restore', to: 'self', quiet: true, mp: Number((ATTACK_MP_PER_SECOND * 0.53).toFixed(4)) },
     ],
     hits: 'foes',
     heavy: true,
@@ -84,6 +85,15 @@ test('the other kinds, against the blade', () => {
       for (const key of ['heavy', 'hitPause', 'shake']) assert.equal(record[key], base[key], `${key}, ${label}`);
     }
     assert.deepEqual(swings.map((record) => record.heavy), [false, false, true], kind);
+  }
+});
+
+test('every kind of weapon gives back the same MP a second', () => {
+  for (const kind of ['fists', 'blade', 'heavy', 'spear', 'ranged']) {
+    const swings = swingsOfKind(kind);
+    const seconds = swings.reduce((sum, swing) => sum + swing.windup + swing.active + swing.recovery, 0);
+    const mp = swings.reduce((sum, swing) => sum + swing.effects.find((effect) => effect.kind === 'restore').mp, 0);
+    assert.ok(Math.abs(mp / seconds - ATTACK_MP_PER_SECOND) < 1e-3, `${kind}: ${mp / seconds}`);
   }
 });
 

@@ -875,7 +875,7 @@ export class EnemyView {
     this.drawn = 0;
     const seen = new Set();
     for (const target of this.combat.targets.values()) {
-      if (target.kind === 'dummy' || LIVE_MONSTERS[target.kind]) continue; // MonsterView draws those.
+      if (['dummy', 'decoy'].includes(target.kind) || LIVE_MONSTERS[target.kind]) continue; // Other views draw those.
       seen.add(target.id);
       let view = this.views.get(target.id);
       if (this.isHidden(target)) {
