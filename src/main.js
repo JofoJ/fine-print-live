@@ -55,6 +55,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
+  if (boot.start) return boot.start;
   const asked = params.get('floor');
   if (asked === 'generated') return { map: 'generated' };
   return { floor: Object.hasOwn(FLOORS, asked) ? Number(asked) : 1 };

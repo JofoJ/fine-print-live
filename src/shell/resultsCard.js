@@ -38,8 +38,8 @@ export function createResultsCard({ parent, game, press, again }) {
     const on = button('results-on', next ? 'Take the stairs down' : won ? `Go again as ${name}` : 'Run it again', { className: 'primary' });
     on.append(' ', key('E'));
     on.addEventListener('click', press);
-    const other = again && !next ? button('results-new', 'Send somebody else') : null;
-    other?.addEventListener('click', again);
+    const other = again && !next ? button('results-new', again.text) : null;
+    other?.addEventListener('click', again.go);
     root.classList.toggle('won', won);
     root.replaceChildren(el('section', {},
       el('p', { className: 'stamp-mark' }, won ? 'Released' : 'Cleared'),

@@ -5,12 +5,16 @@ import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
 import { practiceContestant } from './shell/practiceContestant.js';
+import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
 
 const params = new URLSearchParams(window.location.search);
 const practice = params.get('fixture') === 'test-room';
 const guest = params.get('guest') === '1' || practice;
+const reel = params.get('reel') === '1';
 const root = document.getElementById('screens');
+/** This page again, with another address: `''` is the first screen. */
+const goTo = (query) => window.location.assign(`${window.location.pathname}${query}`);
 
 /** With storage blocked, even naming it throws. The client then keeps the sign-in to itself. */
 function pageStorage() {
@@ -34,20 +38,23 @@ async function choose() {
   // Asked for once: a reload starts at the first screen again.
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
+  if (reel) return runReel({ root, onBack: () => goTo('') });
   return runScreens({
     root,
     api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),
     initialSeed: params.get('seed') ?? '',
     storage: pageStorage(),
     startNew: params.get('sign') === 'new',
-    onFriend: boot.friends ? () => window.location.assign(`${window.location.pathname}?play=friend`) : null,
+    onReel: () => goTo('?reel=1'),
+    onFriend: boot.friends ? () => goTo('?play=friend') : null,
   });
 }
 
 async function start() {
   try {
     Object.assign(boot, await choose());
-    if (!guest) boot.again = () => window.location.assign(`${window.location.pathname}?sign=new`);
+    if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
+    else if (!guest) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     root.hidden = true;
     // `main.js` starts the floor as it loads, so it is not loaded before now.
     await import('./main.js');

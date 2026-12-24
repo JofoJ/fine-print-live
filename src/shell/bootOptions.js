@@ -3,6 +3,7 @@
 /**
  * `seed` is null for a guest, who has no seed field, and '' for a field left blank.
  * `monsters` is how many the practice room's address asks to stand in it.
- * `again()` leaves the floor for a new contestant; null for a guest, who came by no screen.
+ * `start` is where on the show to begin, { floor, startAt }, from the Highlight Reel, or null.
+ * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen.
  */
-export const boot = { seed: null, contestant: null, monsters: 0, again: null };
+export const boot = { seed: null, contestant: null, monsters: 0, start: null, again: null };

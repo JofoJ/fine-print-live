@@ -23,7 +23,7 @@ import { createRoomCardView } from './roomCardView.js';
 /** The panel each kind of station opens. */
 const STATION_PANELS = Object.freeze({ cot: 'cot', careers: 'careers' });
 
-/** `again` leaves for a new contestant, or is null when there is no way to. */
+/** `again` is the way to somebody else, { text, go }, or null when there is none. */
 export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });

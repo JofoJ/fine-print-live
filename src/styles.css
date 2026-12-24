@@ -884,3 +884,215 @@ body {
 #speech.hint span {
   margin-left: 10px;
 }
+
+/* The Highlight Reel */
+
+#screens:has(.reel) {
+  padding-block: 12px;
+}
+
+#screens .reel {
+  max-width: 1232px;
+}
+
+#screens .reel header {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
+}
+
+#screens .reel .tagline {
+  margin: 0;
+}
+
+#screens .reel-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 270px 400px;
+  gap: 10px;
+  height: 446px;
+  margin: 8px 0 10px;
+}
+
+#screens .builds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+#screens .builds button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 0;
+  padding: 0 8px 0 0;
+  border-left: 5px solid var(--on-air);
+  text-align: left;
+}
+
+#screens .builds button:last-child {
+  grid-column: 1 / -1;
+}
+
+#screens .builds img {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+}
+
+#screens .builds :is(strong, small) {
+  display: block;
+  line-height: 1.2;
+}
+
+#screens .builds strong {
+  font-size: 15px;
+}
+
+#screens .builds small {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+#screens .builds .cls {
+  color: var(--on-air);
+}
+
+#screens .builds button[aria-pressed='true'] small {
+  color: inherit;
+}
+
+#screens .reel .stage canvas {
+  width: 270px;
+  height: 370px;
+}
+
+#screens .rundown {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 14px 16px;
+  border-top: 5px solid var(--on-air);
+  overflow: hidden auto;
+}
+
+#screens .rundown h2 {
+  margin: 0;
+  font-size: 21px;
+}
+
+#screens .rundown p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+#screens .rundown .who,
+#screens .rundown .wearing {
+  color: var(--muted);
+}
+
+#screens .rundown .plays strong {
+  color: var(--on-air);
+}
+
+#screens .rundown .try {
+  padding: 7px 10px;
+  border-left: 3px solid var(--gold);
+  background: rgba(255, 224, 168, 0.09);
+  font-size: 15px;
+}
+
+#screens .rundown .try strong {
+  color: var(--gold);
+}
+
+#screens .rundown .keys {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+#screens .rundown li {
+  display: grid;
+  grid-template-columns: 24px 32px 1fr;
+  gap: 7px;
+  align-items: center;
+  line-height: 1.15;
+}
+
+#screens .rundown .icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+#screens .rundown kbd {
+  padding: 1px 0;
+  border: 1px solid var(--brass);
+  border-bottom-width: 3px;
+  background: #2a2119;
+  color: var(--gold);
+  font: 700 14px/1.3 inherit;
+  text-align: center;
+}
+
+#screens .places {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) 170px;
+  gap: 14px;
+  padding: 10px 14px 12px;
+}
+
+#screens .places h2 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+#screens .spots {
+  display: grid;
+  gap: 4px;
+}
+
+#screens .spots button {
+  display: grid;
+  grid-template-columns: 106px 1fr;
+  align-items: baseline;
+  min-height: 0;
+  padding: 3px 9px;
+  text-align: left;
+}
+
+#screens .spots small {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+#screens .spots strong {
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+#screens .places .go {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  gap: 6px;
+}
+
+#screens .places [data-ui='roll'] {
+  font-size: 22px;
+}
+
+@media (max-width: 1100px) {
+  #screens .reel-body {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  #screens .places {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
