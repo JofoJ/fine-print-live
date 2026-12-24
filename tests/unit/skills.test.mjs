@@ -820,8 +820,8 @@ test('no skill paid in Stamina keeps its caster Shielded all the time', () => {
     assert.ok(gaps > 0, `${id} never let its Shield run out`);
   }
   assert.deepEqual(shielding.sort(), [
-    'attention_beacon', 'bulwark', 'last_one_standing', 'make_a_scene', 'phase_step',
-    'safe_passage', 'scar_tissue', 'several_of_me', 'stand_there', 'volunteer_target',
+    'attention_beacon', 'bulwark', 'last_one_standing', 'lie_in_wait', 'make_a_scene', 'phase_step',
+    'safe_passage', 'scar_tissue', 'several_of_me', 'stand_there', 'stoke', 'volunteer_target', 'wrong_dimension',
   ]);
 });
 

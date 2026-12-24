@@ -48,7 +48,7 @@ export const LIVE_PERKS = {
   on_call: { text: 'You regain MP all the time, without hitting anything. The deity has asked you to pace yourself.' },
   generic_brand: { text: 'Items you use do 50% more. Same ingredients, plainer label, fewer promises.' },
   free_samples: { text: 'Items have a 30% chance not to be used up. Please do not ask about the first batch.' },
-  talk_therapy: { text: '30% of the damage you deal heals you, or whoever near you needs it more. Their pain has been rehomed.' },
+  talk_therapy: { partyLeech: 0.1, text: '10% of the damage you deal heals you, or whoever near you needs it more. Their pain has been rehomed.' },
   one_more_song: { text: 'Your skills have a 20% chance to cost nothing. It is never one more song.' },
   backline: { text: 'Your max MP is 25% higher. There is always another verse. The audience has checked.' },
   going_viral: { text: 'Each kill and each combo adds 6% to your damage for the fight, up to 30%. It is contagious.' },

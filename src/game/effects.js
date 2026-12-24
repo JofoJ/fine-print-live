@@ -126,6 +126,7 @@ export function applyEffects(ctx, {
           hitPause: record.hitPause,
           shake: record.shake,
           flat: effect.flat ?? false,
+          soft: record.applied > 1, // What stands on the floor makes them flinch once, not every tick.
         });
         if (!result || result.blocked) return result;
         reward(ctx, { source, record, from, result, wasBehind });

@@ -126,9 +126,9 @@ const PILOT = {
     bonus: { against: { slowed: 1.4 } }, extras: [knock(10)], heavy: true, hitPause: 0.12, shake: 0.55,
   },
   tractor_beam: {
-    does: 'Drags everyone in a line up to you and leaves them slowed, ready for the punch.',
+    does: 'Drags everyone in a line up to you and leaves them slowed, ready for the punch. Your plating closes for 3 seconds.',
     cost: 8, cooldown: 5, times: [0.2, 0, 0.15], shape: { kind: 'beam', range: 9, width: 1.8, pierce: true },
-    extras: [damage('blunt', 0.35, 'brawn'), pull(8), interrupt],
+    extras: [damage('blunt', 0.35, 'brawn'), pull(8), interrupt, onSelf('shielded', 3)],
   },
   proximity_alarm: {
     does: 'Three alarms go off round you as you walk, hurting and demoralizing.',
@@ -168,8 +168,9 @@ const RUNNER = {
     behind: 1.3, extras: [refund], hitPause: 0.03,
   },
   wrong_dimension: {
-    does: 'Pass straight through everyone in your way, leaving them hurt and slow.',
+    does: 'Pass straight through everyone in your way, leaving them hurt and slow. You come out Shielded.',
     cost: 6, cooldown: 3, times: [0.04, 0.2, 0.08], shape: { kind: 'dash', distance: 5, width: 1.2, speed: 34, through: true },
+    extras: [onSelf('shielded', 1.5)],
   },
   fast_forward: {
     does: 'Two and a half seconds off every cooldown, then 4 seconds of running and recharging faster.',
@@ -202,13 +203,14 @@ const RUNNER = {
 
 const REPO = {
   shadow_hand: {
-    does: 'A long shadow that takes 5 gold from an enemy and drags it to you.',
-    cost: 6, cooldown: 3, times: [0.12, 0, 0.15], shape: { kind: 'beam', range: 7, width: 0.7 }, extras: [pull(6)],
+    does: 'A long shadow that takes 5 gold and some Health from an enemy, for you, and drags it over.',
+    cost: 6, cooldown: 3, times: [0.12, 0, 0.15], shape: { kind: 'beam', range: 7, width: 0.7 },
+    extras: [pull(6), give({ share: 0.1 })],
   },
   shadowstep: {
     does: 'Step behind an enemy. From there you hit it twice as hard, and everything recharges.',
     cost: 7, cooldown: 5, times: [0.05, 0, 0.15], shape: { kind: 'shadow', range: 7, miss: 4 }, behind: 1.6,
-    extras: [status('stunned', 0.6)], hitPause: 0.05,
+    extras: [status('stunned', 1.3)], hitPause: 0.05,
   },
   creeping_dread: {
     does: 'Something slow and dark that follows an enemy until it catches it.',
@@ -244,9 +246,9 @@ const REPO = {
 
 const COOK = {
   thousand_cuts: {
-    does: 'Three quick chops that leave them bleeding. Each combo takes a second off your cooldowns.',
+    does: 'Three quick chops. They bleed, and you eat: 6% of your Health. A combo takes a second off your cooldowns.',
     cost: 8, cooldown: 3.5, times: [0.08, 0.26, 0.12], shape: { kind: 'arc', range: 1.9, arcHalf: HALF * 0.35 },
-    share: 0.36, repeat: 3, strikes: [0, 0.11, 0.22], extras: [hasten(1, 'combo')], hitPause: 0.02,
+    share: 0.36, repeat: 3, strikes: [0, 0.11, 0.22], extras: [hasten(1, 'combo'), give({ share: 0.06 })], hitPause: 0.02,
   },
   sear: {
     does: 'A tongue of flame that sets everyone in front alight, and hits the bleeding harder.',
@@ -254,14 +256,14 @@ const COOK = {
     seconds: { burning: 6 }, bonus: { against: { bleeding: 1.4 } }, shake: 0.15,
   },
   stoke: {
-    does: 'Three seconds off every cooldown, and you are on fire, in a way that suits you.',
-    cost: 9, cooldown: 12, times: [0.1, 0, 0.1], shape: SELF, hits: 'self',
+    does: 'Three seconds off every cooldown, 5 seconds Shielded, and you are on fire, in a way that suits you.',
+    cost: 9, cooldown: 12, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', extras: [onSelf('shielded', 5)],
     also: { shape: aura(1.8, 5, 0.5), effects: [damage('fire', 0.22, 'smarts'), status('burning', 3)] },
   },
   small_flaming_sword: {
-    does: 'A cut, then the same cut on fire.',
+    does: 'A cut, then the same cut on fire, which throws them back. It feeds you 6% of your Health.',
     cost: 12, cooldown: 5, times: [0.1, 0.3, 0.15], shape: { kind: 'arc', range: 2.2, arcHalf: HALF * 0.45 },
-    strikes: [0, 0.2], extras: [hasten(1, 'combo')], heavy: true, hitPause: 0.04, shake: 0.2,
+    strikes: [0, 0.2], extras: [hasten(1, 'combo'), give({ share: 0.06 }), knock(8)], heavy: true, hitPause: 0.04, shake: 0.2,
   },
   wildfire: {
     does: 'Lights six burners on the floor in front of you.',
@@ -558,13 +560,13 @@ const TRADER = {
 
 const ASSASSIN = {
   marked_for_later: {
-    does: 'Step out of nothing behind one of them and cut. If it dies, do it again, and 10 MP back.',
+    does: 'Step out of nothing behind one of them and cut, which slows it. If it dies, do it again, and 10 MP back.',
     cost: 8, cooldown: 4.5, times: [0.06, 0, 0.16], shape: { kind: 'shadow', range: 8, miss: 4 }, behind: 1.5,
-    extras: [refund, give({ mp: 10 }, 'kill')], hitPause: 0.07, shake: 0.2,
+    extras: [refund, give({ mp: 10 }, 'kill'), slow(3)], hitPause: 0.07, shake: 0.2,
   },
   lie_in_wait: {
-    does: 'Two seconds off your cooldowns, and 5 seconds of hitting harder and running faster.',
-    cost: 8, cooldown: 11, times: [0.05, 0, 0.05], shape: SELF, hits: 'self', seconds: { hyped: 5 }, extras: [rush(3)],
+    does: 'Two seconds off your cooldowns, 3 seconds Shielded, and 5 of hitting harder.',
+    cost: 8, cooldown: 11, times: [0.05, 0, 0.05], shape: SELF, hits: 'self', seconds: { hyped: 5 }, extras: [rush(3), onSelf('shielded', 3)],
   },
   shoulder_tap: {
     does: 'A tap that stuns for a second and a half. Twice as hard from behind.',
@@ -610,11 +612,11 @@ const TEMP = {
   },
   mend_sort_of: {
     does: 'Heals you and allies near you, more or less.',
-    cost: 9, cooldown: 9, times: [0.25, 0, 0.1], shape: round(4), hits: 'allies',
+    cost: 9, cooldown: 11, times: [0.25, 0, 0.1], shape: round(4), hits: 'allies', share: 0.75,
   },
   minor_ward: {
-    does: 'Clears every ailment and Shields you for 5 seconds.',
-    cost: 9, cooldown: 12, times: [0.12, 0, 0.1], shape: round(4), hits: 'allies', seconds: { shielded: 5 },
+    does: 'Clears every ailment and Shields you for 3 seconds.',
+    cost: 9, cooldown: 14, times: [0.12, 0, 0.1], shape: round(4), hits: 'allies', seconds: { shielded: 3 },
   },
   mild_dread: {
     does: 'Everyone in front of you feels they left something on. It hurts, and it slows them.',
@@ -639,12 +641,12 @@ const GROUND = { kind: 'circle', radius: 2.8, range: 0, duration: 6, tick: 1 };
 const CLERIC = {
   healing_light: {
     does: 'Holy ground under you for 6 seconds. Every second it heals you and burns whoever is on it.',
-    cost: 11, cooldown: 9, times: [0.25, 0, 0.12], shape: GROUND, hits: 'allies', share: 0.2,
+    cost: 11, cooldown: 9, times: [0.25, 0, 0.12], shape: GROUND, hits: 'allies', share: 0.1,
     also: { shape: GROUND, effects: [damage('fire', 0.4, 'smarts')] },
   },
   cleansing_touch: {
     does: 'A burst of light. Clears your ailments, heals you and pushes everyone else off.',
-    cost: 8, cooldown: 5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies',
+    cost: 8, cooldown: 5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.42,
     also: { shape: round(3), shake: 0.2, effects: [damage('fire', 0.9, 'smarts'), knock(8)] },
   },
   not_yet: {
@@ -654,7 +656,7 @@ const CLERIC = {
   },
   radiance: {
     does: 'Light in every direction: healing for you, and damage for the rest of the room.',
-    cost: 14, cooldown: 9, times: [0.3, 0, 0.15], shape: round(6), hits: 'allies',
+    cost: 14, cooldown: 9, times: [0.3, 0, 0.15], shape: round(6), hits: 'allies', share: 0.5,
     also: { shape: { kind: 'wave', radius: 6.5, speed: 12, width: 0.9 }, effects: [damage('fire', 1.1, 'smarts'), knock(4)] },
   },
   quicken: {
@@ -766,7 +768,7 @@ const PHARMACIST = {
 
 const PSION = {
   probing_question: {
-    does: 'A probe through every mind in a line. Almost a third of the damage heals you.',
+    does: 'A probe through every mind in a line. Some of the damage heals you.',
     cost: 8, cooldown: 3, times: [0.18, 0, 0.12], shape: { kind: 'beam', range: 8, width: 0.8, pierce: true }, shake: 0.12,
   },
   psychic_wail: {
@@ -940,8 +942,9 @@ const STUNT = {
     heavy: true, hitPause: 0.1, shake: 0.6,
   },
   scar_tissue: {
-    does: 'Shields you for 7 seconds. It takes hits personally.',
+    does: 'Shields you for 7 seconds, and gives back 12% of your Health.',
     cost: 10, cooldown: 13, times: [0.08, 0, 0.08], shape: SELF, hits: 'self', seconds: { shielded: 7 },
+    extras: [give({ share: 0.12 })],
   },
   burn_with_me: {
     does: 'Set yourself on fire for 6 seconds and stand near people.',
@@ -1010,6 +1013,18 @@ const ILLUSIONIST = {
     cost: 24, cooldown: 24, times: [0.3, 0, 0.15], shape: SELF, hits: 'self', without: ['status'],
     extras: [rush(6), decoy(7, 8, 3, 1.5)], shake: 0.5,
   },
+};
+
+/**
+ * How much of its damage each class's skills keep, to bring the classes level. These are
+ * the only numbers to change for that: `node scripts/balance.mjs` measures what they do.
+ */
+export const CLASS_WEIGHT = {
+  crossing_guard: 1.45, forklift_operator: 1.05, bouncer: 1.3, repo_agent: 0.75, courier: 1.05,
+  line_cook: 0.7, barber: 1.2, exterminator: 1.45, pyrotechnician: 0.95,
+  notary: 1.8, auditor: 0.8, day_trader: 0.85, process_server: 1.05, temp: 1.2,
+  lifeguard: 2.2, pharmacist: 0.7, grief_counselor: 1.4,
+  roadie: 0.6, influencer: 1.4, auctioneer: 0.95, stunt_double: 0.55, rodeo_clown: 0.85,
 };
 
 export const CLASS_SKILLS = {
