@@ -221,7 +221,7 @@
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
 
 /* The cot */
-.panel-frame.cot { width: 38em; }
+.panel-frame.cot { width: 60em; }
 .panel-frame.cot .panel-body { flex-direction: column; overflow: hidden auto; }
 .panel-frame header { display: flex; gap: 1.2em; align-items: baseline; }
 .panel-frame .cot-points { display: grid; gap: 0.7em; }
@@ -426,7 +426,15 @@
 #xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
 #xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
 #xp .xp-left { grid-column: 1 / -1; color: var(--muted); }
-#held { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.5em; align-items: end; }
+#left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
+#held, #crests { display: flex; gap: 0.45em; align-items: end; }
+#held[hidden], #crests[hidden] { display: none; }
+#crests .crest { display: block; width: 2.5em; }
+#crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
+#crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
+#crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
+#crests .pleased { animation: pleased 0.6s ease-out; }
+@keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
 #held .sealed-held { position: relative; display: block; }
 #held .icon { width: 2.9em; height: 2.9em; }
 #held .parcel-art { border: 0; background: none; }
@@ -524,3 +532,87 @@
 #prompt { display: flex; gap: 0.35em; align-items: center; padding: 0.45em 1em 0.5em; border: 1px solid var(--arc); background: rgba(8, 14, 22, 0.92); color: #dff3ff; animation: open-up 0.16s ease-out; }
 #prompt span { margin-left: 0.4em; font-weight: 700; }
 #ui.over #prompt { visibility: hidden; }
+
+/* ---- The safe rooms' stations */
+
+.panel-frame:is(.bank, .shop, .locker, .mail) .panel-body { flex-direction: column; gap: 0.8em; }
+.panel-frame:is(.shop, .locker, .mail) { width: 60em; }
+.panel-frame header .clause { flex: 1; }
+.panel-frame .gold { color: var(--gold); white-space: nowrap; }
+.panel-frame h3 small { margin-left: 0.8em; letter-spacing: 0; text-transform: none; }
+
+.panel-frame.bank { width: 40em; height: auto; }
+.panel-frame .purses { display: grid; grid-template-columns: 1fr 1fr; gap: 1em; }
+.panel-frame .purse { display: grid; gap: 0.6em; padding: 1em 1.1em; border: 1px solid var(--line); background: var(--well); text-align: center; }
+.panel-frame .purse button { text-align: center; }
+.panel-frame .purse .pile { color: var(--gold); font-size: 3.2em; line-height: 1.1; }
+.panel-frame .purse.banked { border-color: var(--arc); }
+.panel-frame .purse.banked .pile { color: var(--arc); }
+
+.panel-frame .wallet { font-weight: 700; }
+.panel-frame .priced .price { display: grid; flex: none; justify-items: end; min-width: 4.6em; font-weight: 700; }
+.panel-frame .priced .price small { color: var(--muted); font-size: var(--small); font-weight: 400; }
+.panel-frame .priced.dear .gold { color: var(--bad); }
+
+.panel-frame .halves { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 1em; min-height: 0; }
+.panel-frame .halves section { display: flex; flex-direction: column; gap: 0.4em; min-height: 0; }
+.panel-frame .halves h3 small { display: block; margin: 0; }
+.panel-frame .keep { display: flex; gap: 0.4em; }
+.panel-frame .learned { display: flex; gap: 0.8em; align-items: center; padding: 0.6em 0.8em; border: 2px solid var(--arc); background: rgba(127, 212, 255, 0.1); }
+
+.panel-frame .milestones { display: grid; gap: 0.6em; padding-top: 0.8em; border-top: 1px dashed var(--line); }
+.panel-frame .milestone { display: grid; grid-template-columns: 1fr 1fr; gap: 0.4em; }
+.panel-frame .milestone > p { grid-column: 1 / -1; color: var(--muted); }
+.panel-frame .milestone > p.open { color: var(--arc); font-weight: 700; }
+.panel-frame .milestone button:enabled { border-color: var(--arc); }
+.panel-frame .had { display: grid; gap: 0.2em; color: var(--muted); font-size: var(--small); }
+
+.panel-frame .tabs .dot { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.5em; border-radius: 50%; background: #ff6a4a; }
+.panel-frame .post { display: grid; flex: 1; grid-template-columns: 19em 1fr; gap: 1.1em; min-height: 0; }
+.panel-frame .pile-of { display: grid; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .parcel-art { border: 0; background: none; }
+.panel-frame .bench { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 0.5em; min-height: 0; padding: 1em; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 22%, rgba(255, 224, 168, 0.2), transparent 60%), var(--well); }
+.panel-frame .bench .box .icon { width: 10em; height: 10em; transform-origin: 50% 90%; }
+.panel-frame .bench:not(.is-open) .box .icon { animation: hum 2.2s ease-in-out infinite; }
+.panel-frame .bench.shaking .box .icon { animation: rattle 0.12s linear infinite; }
+.panel-frame .bench.is-open .box .icon { width: 6.4em; height: 6.4em; }
+@keyframes hum { 88%, 100% { transform: none; } 91% { transform: rotate(-4deg); } 94% { transform: rotate(4deg); } 97% { transform: rotate(-2deg); } }
+@keyframes rattle { 25% { transform: translateX(-0.3em) rotate(-4deg); } 75% { transform: translateX(0.3em) rotate(4deg); } }
+.panel-frame .bench .sealed { color: var(--gold); font-size: 1.4em; font-weight: 700; text-align: center; }
+.panel-frame .bench .sealed + .does { text-align: center; }
+.panel-frame .bench > button { min-width: 24em; min-height: 3em; font-size: 1.05em; }
+.panel-frame .prizes { display: grid; align-content: start; gap: 0.4em; width: 100%; max-width: 30em; min-height: 0; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .prize { display: flex; gap: 0.7em; align-items: center; padding: 0.4em 0.6em; border: 1px solid var(--line); background: #1c1a22; }
+.panel-frame .prize .coins { display: grid; place-items: center; background: #6a4a12; color: var(--gold); font-weight: 700; }
+.panel-frame .prize.fresh { animation: pop 0.26s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.panel-frame .prize.best { border: 2px solid var(--gold); animation: best 0.6s cubic-bezier(0.2, 1.7, 0.4, 1); box-shadow: 0 0 1.6em rgba(255, 224, 168, 0.35); }
+@keyframes pop { from { transform: translateY(-2.4em) scale(0.6); opacity: 0; } }
+@keyframes best { from { transform: translateY(-5em) scale(1.6) rotate(-6deg); opacity: 0; } 60% { box-shadow: 0 0 3.5em rgba(255, 224, 168, 0.9); } }
+
+.panel-frame .signed-one { display: grid; grid-template-columns: auto 1fr auto; gap: 0.9em; align-items: center; padding: 0.6em 0.8em; border: 1px solid var(--line); background: #1c1a22; }
+.panel-frame .signed-one > div { display: grid; gap: 0.2em; }
+.panel-frame .offers { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; }
+.panel-frame .offer { display: flex; flex-direction: column; gap: 0.5em; padding: 0.8em; border: 2px solid #000; background: linear-gradient(175deg, #f3ebd8, #d8cbb0); color: #221a14; }
+.panel-frame .offer-top { display: flex; gap: 0.7em; align-items: center; }
+#ui .panel-frame .offer strong { color: #221a14; }
+.panel-frame .offer p { font-size: var(--small); line-height: 1.35; }
+.panel-frame .offer .who { font-family: var(--serif); font-size: 1.05em; font-style: italic; }
+.panel-frame .offer .keen { align-self: start; padding: 0 0.5em; background: #b83a2c; color: #fff; font-weight: 700; }
+.panel-frame .offer .sends { display: grid; gap: 0.25em; font-size: var(--small); }
+.panel-frame .offer .sends span { display: flex; gap: 0.5em; align-items: center; line-height: 1.15; }
+.panel-frame .offer .sends .icon { width: 1.9em; height: 1.9em; }
+.panel-frame .offer button { margin-top: auto; border-color: #000; background: #221a14; color: var(--gold); }
+
+/* The cot: points on the left, what the Subscribers voted for on the right. */
+.panel-frame .cot-halves { grid-template-columns: 1.1fr 1fr; gap: 1.4em; min-height: 0; }
+.panel-frame .cot-halves > .cot-points { align-content: start; }
+.panel-frame .cot-halves > .milestones { align-content: start; padding: 0 0 0 1.4em; border-top: 0; border-left: 1px dashed var(--line); }
+.panel-frame .cot-halves .milestones h3 small { display: block; margin: 0; }
+
+/* A full Parcel goes two abreast, and the best of it, which comes last, takes the top: never under the fold. */
+.panel-frame .prizes.many { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: none; }
+.panel-frame .prizes.many .best { grid-column: 1 / -1; order: -1; justify-self: center; min-width: 60%; }
+.panel-frame .bench:has(.many) .box .icon { width: 4.4em; height: 4.4em; }
+
+/* The place to sign stays in sight, however long the contract. */
+.panel-frame .offer button { position: sticky; bottom: 0; }

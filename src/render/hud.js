@@ -11,7 +11,7 @@ import {
   pixelTextHeight,
   pixelTextWidth,
 } from './pixelFont.js';
-import { drawDeathCard, resultsLines } from './hud/cards.js';
+import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
 import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
@@ -25,6 +25,12 @@ export const HUD_CONFIG = Object.freeze({
 const DOOR_HINT = 'E  OPEN';
 
 /** The three bars of that contestant, top to bottom. */
+/** The purse, what the bank holds if it holds anything, and the count of the fallen. */
+function purseLines(state, contestant) {
+  const banked = contestant?.sheet.banked ?? 0;
+  return [`GOLD ${state.gold}`, ...(banked > 0 ? [`BANKED ${banked}`] : []), `SLAIN ${state.slain}`];
+}
+
 function localBars(state) {
   const entry = localEntry(state);
   if (!entry) return [];
@@ -277,10 +283,7 @@ export class Hud {
     });
 
     // ---- Gold / slain (top-right) ------------------------------------------
-    const stats = [
-      `GOLD ${state.gold}`,
-      `SLAIN ${state.slain}`,
-    ];
+    const stats = purseLines(state, this.game.local());
     const statsWidth = Math.max(...stats.map((line) => pixelTextWidth(line, scale)));
     const statsX = width - layout.margin;
     const statsHeight = stats.length * layout.lineHeight - 2 * scale;
@@ -295,7 +298,7 @@ export class Hud {
       drawPixelText(ctx, stats[i], statsX, layout.margin + i * layout.lineHeight, {
         scale,
         align: 'right',
-        color: i === 0 ? '#f2cf7a' : '#e8e2d4',
+        color: i === 0 ? '#f2cf7a' : stats[i].startsWith('BANKED') ? '#7fd4ff' : '#e8e2d4',
       });
     }
 
@@ -428,10 +431,7 @@ export class Hud {
     const layout = this.#layout(width, height);
     const titleRemaining = HUD_CONFIG.titleSeconds - this.game.time;
     const titleVisible = titleRemaining > 0 && state.gameState !== 'deathCard';
-    const stats = [
-      `GOLD ${state.gold}`,
-      `SLAIN ${state.slain}`,
-    ];
+    const stats = purseLines(state, this.game.local());
     const toast = this.toast
       ? {
         text: this.toast.text,
@@ -472,7 +472,7 @@ export class Hud {
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
     if (doorHint) visibleText.push(doorHint.text);
-    if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
+    if (deathCard) visibleText.push(...deathLines(state));
     if (state.gameState === 'results') visibleText.push(...resultsLines(state));
     if (soundHintVisible) visibleText.push('click for sound');
     return {

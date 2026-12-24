@@ -3,7 +3,10 @@
 
 import { CLASSES } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { derive } from '../game/derive.js';
 import { fullLook } from '../game/looks.js';
+import { readySheet } from '../game/readyMade.js';
+import { sheetAtLevel } from '../game/sheet.js';
 import { FLOORS } from '../world/floors/index.js';
 
 export const REEL_BUILDS = Object.freeze([
@@ -95,6 +98,13 @@ export function reelContestant({ name, race, look, cls, level, stats, gear, load
     ...(belt && { belt }),
   };
   return { name, race, look: fullLook(look), cls, level, gear, sheet };
+}
+
+/** What a build has on, for its model: { sheet, derived }. */
+export function wearingOf(build) {
+  const { race, cls, level, gear, sheet: choices } = reelContestant(build);
+  const sheet = readySheet(sheetAtLevel({ race, cls, level, gear }), choices);
+  return { sheet, derived: derive(sheet) };
 }
 
 export const classNameOf = ({ cls }) => (cls ? CLASSES[cls].name : 'Unsigned');

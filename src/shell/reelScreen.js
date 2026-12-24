@@ -6,7 +6,7 @@ import { RACES } from '../game/races.js';
 import { button, el, heading, pressOnly } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
 import { itemIcon, key, nameOf, skillIcon } from './panels/kit.js';
-import { REEL_BUILDS, classNameOf, reelContestant, reelPlaces } from './reelBuilds.js';
+import { REEL_BUILDS, classNameOf, reelContestant, reelPlaces, wearingOf } from './reelBuilds.js';
 
 const MODEL = Object.freeze({ width: 270, height: 370 });
 const PLACE_KINDS = Object.freeze({ entrance: 'Entrance', keeper: 'Has the key', boss: 'The boss' });
@@ -58,7 +58,7 @@ export function runReel({ root, onBack }) {
     const details = el('div', { className: 'panel rundown', 'aria-live': 'polite', data: { ui: 'rundown' } });
     const cards = REEL_BUILDS.map((each) => {
       const contestant = reelContestant(each);
-      const picture = portraitOf(preview, contestant);
+      const picture = portraitOf(preview, { ...contestant, wearing: wearingOf(each) });
       const card = el('button', { type: 'button', 'aria-pressed': 'false', data: { build: each.id } },
         picture ? el('img', { src: picture, alt: '' }) : null,
         el('span', {}, el('strong', {}, each.title), el('small', { className: 'cls' }, classNameOf(each)), el('small', {}, `Level ${each.level}`)));
@@ -84,7 +84,7 @@ export function runReel({ root, onBack }) {
       pressOnly(cards, cards[REEL_BUILDS.indexOf(next)]);
       details.style.setProperty('--on-air', colorOf(next));
       details.replaceChildren(...rundown(next));
-      preview?.show(reelContestant(next));
+      preview?.show({ ...reelContestant(next), wearing: wearingOf(next) });
       put(next);
     }
 

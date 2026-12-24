@@ -51,8 +51,9 @@ function headAndShoulders(rig) {
  * `width` and `height` are the canvas's, in CSS pixels; the model fills the same share of any height.
  * Null when a WebGL context cannot be made. Otherwise:
  *   canvas                         shows the model once it is in the page
- *   show({ look, race })           the model to turn; `race` is null for none picked
- *   portrait({ look, race }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square
+ *   show({ look, race, wearing })  the model to turn; `race` is null for none picked. `wearing` is the
+ *                                  { sheet, derived } that dresses it, if it has a weapon or a class to show
+ *   portrait({ look, race, wearing }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square
  *   dispose()                      gives everything back, the context too
  */
 export function createModelPreview({ width, height } = DEFAULT_SIZE) {
@@ -103,7 +104,7 @@ export function createModelPreview({ width, height } = DEFAULT_SIZE) {
   return {
     canvas,
 
-    show({ look, race }) {
+    show({ look, race, wearing = null }) {
       canvas.dataset.look = JSON.stringify(fullLook(look));
       canvas.dataset.race = race ?? '';
       if (shown) {
@@ -112,6 +113,7 @@ export function createModelPreview({ width, height } = DEFAULT_SIZE) {
         shown = new ContestantRig(materials, { look, race });
         scene.add(shown.group);
       }
+      if (wearing) shown.wear(wearing);
       if (request === 0) { // the screen has just opened, or the model stands still
         facing = FIRST_FACING;
         lastTime = null;
@@ -125,8 +127,9 @@ export function createModelPreview({ width, height } = DEFAULT_SIZE) {
     },
 
     /** Drawn on the same canvas and read before the page can paint it; then the canvas is as it was. */
-    portrait({ look, race }, size = 96) {
+    portrait({ look, race, wearing = null }, size = 96) {
       const sitter = new ContestantRig(materials, { look, race });
+      if (wearing) sitter.wear(wearing);
       try {
         sitter.update(0, 0, { facing: 0 });
         sitter.torchArm.rotation.x = Math.PI; // lowered: held up, it hides an ear or an antenna

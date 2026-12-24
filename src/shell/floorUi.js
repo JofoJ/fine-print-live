@@ -13,18 +13,23 @@ import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
 import { createNotices } from './notices.js';
 import { listenForNews } from './notify.js';
+import { bankPanel } from './panels/bank.js';
 import { careersPanel } from './panels/careers.js';
 import { cotPanel } from './panels/cot.js';
 import { createPanelHost } from './panels/host.js';
+import { lockerPanel } from './panels/locker.js';
+import { mailPanel } from './panels/mail.js';
 import { prepPanel } from './panels/prep.js';
+import { shopPanel } from './panels/shop.js';
 import { createPauseCard } from './pauseCard.js';
 import { portraitOf } from './portraits.js';
 import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
+import { SHOW_EVENTS, showLine } from './showLines.js';
 
-/** The panel each kind of station opens. */
-const STATION_PANELS = Object.freeze({ cot: 'cot', careers: 'careers' });
+/** The kinds of station that open a panel, which has the same name. */
+const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
 
 /** `again` is the way to somebody else, { text, go }, or null when there is none. */
 export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null, teach = false }) {
@@ -49,10 +54,15 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
   const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
+  let lastOpened = null; // the last Parcel of the local contestant's, and what was in it
   const panels = createPanelHost({
     parent: root, sim, input, play, toast: (text) => hud.pushToast(text),
     makers: {
       prep: (given) => prepPanel({ ...given, portrait: portraitOf, lobAt: doorOnHold }),
+      bank: bankPanel,
+      shop: shopPanel,
+      locker: lockerPanel,
+      mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
       careers: (given) => careersPanel({ ...given, say }),
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
@@ -72,9 +82,14 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
   game.events.on('combo', (event) => { if (!event.by || event.by === game.localId) say('combo'); });
-  for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested', 'deposited']) {
+  for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
   }
+  game.events.on('commandDone', (event) => { if (isMe(event) && event.type === 'deposit') say('deposited'); });
+  for (const type of SHOW_EVENTS) {
+    game.events.on(type, (event) => { if (isMe(event)) clause.sayLine(type, showLine(type, event)); });
+  }
+  game.events.on('parcelOpened', (event) => { if (isMe(event)) lastOpened = event; });
   listenForNews({ game, notices, isMe });
   const prompts = teach ? createPrompts({ parent: lower, game, isMe }) : null;
   /** What the prompts go by, or null once the contestant is past needing any. */
@@ -103,13 +118,13 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
   });
   announceFloor();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
-    if (id !== game.localId || !STATION_PANELS[station]) return;
+    if (id !== game.localId || !STATION_PANELS.includes(station)) return;
     if (station === 'careers' && game.local().sheet.cls) {
       hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
       return;
     }
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
-    panels.show(STATION_PANELS[station], { station: at });
+    panels.show(station, { station: at });
   });
 
   window.addEventListener('keydown', (event) => {

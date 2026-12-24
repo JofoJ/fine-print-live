@@ -3,7 +3,7 @@
 
 import { FLOORS } from '../../world/floors/index.js';
 import { audienceResults } from '../audienceHud.js';
-import { drawPixelText } from '../pixelFont.js';
+import { drawPixelText, pixelTextWidth } from '../pixelFont.js';
 
 const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
 
@@ -19,6 +19,17 @@ export function resultsLines(state) {
     ...(next ? [`FLOOR ${next.number}: ${next.name.toUpperCase()}`, 'PRESS E TO TAKE THE STAIRS DOWN'] : []),
     ...(last ? ['CLAUSE FINDS YOU IN SUBSTANTIAL COMPLIANCE.', 'FLOOR 4 IS WITH LEGAL.'] : []),
     ...(next ? [] : ['PRESS E TO RUN IT AGAIN']),
+  ];
+}
+
+/** What the death card says, top to bottom. A room that was fought in is as it was before. */
+export function deathLines({ deathCard: { slain, goldLost, roomId } }) {
+  return [
+    'YOU HAVE BEEN DOWNED',
+    goldLost > 0 ? `GOLD LOST ${goldLost}` : 'NO GOLD LOST',
+    `SLAIN ${slain}`,
+    ...(roomId === null ? [] : ['THE ROOM HAS RESET']),
+    'YOU WAKE ON THE COT',
   ];
 }
 
@@ -46,19 +57,18 @@ export function drawDeathCard(ctx, state, layout) {
     const card = state.deathCard;
     const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
     const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
-    const panelY = drawCardPanel(ctx, layout, Math.min(460, width - 48), 210, cardAlpha);
-    const dScale = layout.deathScale;
-    drawPixelText(ctx, 'YOU DIED', Math.round(width / 2), panelY + 28, {
-      scale: dScale,
-      align: 'center',
-      color: '#f0d6b4',
-      alpha: cardAlpha,
-    });
-    drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 122, {
-      scale,
-      align: 'center',
-      color: '#e8e2d4',
-      alpha: cardAlpha,
+    const [title, ...facts] = deathLines(state);
+    const panelW = Math.min(640, width - 48);
+    // As big as the title fits.
+    let titleScale = layout.deathScale;
+    while (titleScale > 1 && pixelTextWidth(title, titleScale) > panelW - 40) titleScale -= 1;
+    const titleH = titleScale * 7;
+    const step = layout.lineHeight + 4;
+    const panelY = drawCardPanel(ctx, layout, panelW, titleH + facts.length * step + 72, cardAlpha);
+    const line = (text, y, size, color) => drawPixelText(ctx, text, Math.round(width / 2), y, { scale: size, align: 'center', color, alpha: cardAlpha });
+    line(title, panelY + 28, titleScale, '#f0d6b4');
+    facts.forEach((text, i) => {
+      line(text, panelY + 28 + titleH + 24 + i * step, scale, text.startsWith('GOLD LOST') ? '#ff8f7a' : i === facts.length - 1 ? '#8fe6b0' : '#e8e2d4');
     });
   }
 }
