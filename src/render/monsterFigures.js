@@ -9,5 +9,20 @@ const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES };
 export const FIGURE_NAMES = Object.freeze(Object.keys(ALL));
 
 export function buildFigure(name) {
-  return buildFrom(ALL[name]());
+  const figure = buildFrom(ALL[name]());
+  colors.set(name, sampled(figure.solid));
+  return figure;
 }
+
+const colors = new Map(); // name -> a few of its colours, from when it was first built
+
+/** Six of the colours a figure is painted in, from all over it. */
+function sampled({ attributes: { color } }) {
+  return Array.from({ length: 6 }, (_, i) => {
+    const at = Math.floor(((i + 0.5) / 6) * color.count);
+    return Object.freeze({ r: color.getX(at), g: color.getY(at), b: color.getZ(at) });
+  });
+}
+
+/** What a figure is painted in, in linear light, or null for one nobody has drawn. */
+export const figureColors = (name) => colors.get(name) ?? null;

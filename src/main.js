@@ -144,6 +144,7 @@ const vfx = new VfxSystem({
   events: game.events,
   seed: deriveSeed(game.runSeed, 'vfx'),
   isHidden,
+  fields,
 });
 const skillFx = new SkillFx({
   game, combat, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
@@ -157,7 +158,7 @@ const enemyView = new EnemyView({
   scene: pipeline.scene,
   isHidden,
 });
-const monsterView = new MonsterView({ scene: pipeline.scene, isHidden });
+const monsterView = new MonsterView({ scene: pipeline.scene, isHidden, events: game.events });
 const telegraphView = new TelegraphView({
   scene: pipeline.scene,
   isHidden,
