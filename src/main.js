@@ -13,7 +13,8 @@ import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
 import { createSim } from './game/sim.js';
-import { CameraFollow, screenToGround } from './render/cameraFollow.js';
+import { CameraFollow, sightLine } from './render/cameraFollow.js';
+import { bodyUnder } from './render/pointAt.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
 import { ContestantRig } from './render/contestantRig.js';
@@ -207,9 +208,13 @@ const input = new InputController({
   game,
   ai,
   botEnabled: ai.enabled,
-  aimAt: (clientX, clientY) => screenToGround(
-    pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
-  ),
+  aimAt(clientX, clientY) {
+    const line = sightLine(pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY);
+    if (!line) return null;
+    const monsters = [...floor.enemies.enemies.values()].filter((enemy) => enemy.alive && !isHidden(enemy));
+    const { x, z } = bodyUnder(line, monsters) ?? line;
+    return { x, z };
+  },
 });
 let bootCommand = loadoutCommand(); // goes out with the first step
 /** Write what the player is doing now to the local contestant's Intent. */
