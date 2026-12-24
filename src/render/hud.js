@@ -22,7 +22,6 @@ export const HUD_CONFIG = Object.freeze({
   comboSeconds: 1.2,
   barWidth: 140, // shared by the three bars of the local contestant
 });
-const DOOR_HINT = 'E  OPEN';
 
 /** The three bars of that contestant, top to bottom. */
 /** The purse, what the bank holds if it holds anything, and the count of the fallen. */
@@ -58,13 +57,14 @@ export class Hud {
   /**
    * `labels()` returns the text over combatants: { x, y, lines }, in fractions of the
    * screen. `pointer()` returns where the mouse is, { x, y } in pixels from the top left
-   * corner of the canvas, or null. `doorHint()` returns where to say that a press opens
-   * the door at hand, { x, y } in fractions of the screen, or null. `isHidden` tells whether a point { x, z } is in a
+   * corner of the canvas, or null. `doorHint()` returns what a press does to
+   * the thing at hand and where to say so, { text, x, y } in fractions of the screen, or null.
+   * `nameOf(id)` names a combatant, or gives null. `isHidden` tells whether a point { x, z } is in a
    * room nobody has seen. `project(x, y, z)` puts a point of the floor on the screen,
    * in fractions from its bottom left; without it no hit throws up a number.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -73,6 +73,8 @@ export class Hud {
     this.game = game;
     this.labels = labels;
     this.doorHint = doorHint;
+    this.nameOf = nameOf;
+    this.downedBy = null; // the name of whoever last downed the local contestant
     this.isHidden = requireIsHidden(isHidden, 'Hud');
     this.lift = 0; // how high what stands over the skill bar in HTML is, in pixels: the toasts go over it
     this.toast = null;
@@ -116,6 +118,12 @@ export class Hud {
     });
     this.#on('skillFailed', (event) => {
       if (event.id === this.game.localId) this.skillBar.refuse(event);
+    });
+    this.#on('skillCancelled', (event) => {
+      if (event.id === this.game.localId && event.phase === 'windup') this.skillBar.breakOff(event);
+    });
+    this.#on('contestantHit', ({ id, killed, sourceId }) => {
+      if (killed && id === this.game.localId) this.downedBy = sourceId === null ? null : this.nameOf(sourceId);
     });
     this.#on('floorChanged', () => this.numbers?.clear());
     this.#on('runStarted', () => {
@@ -201,7 +209,7 @@ export class Hud {
     }
   }
 
-  /** Which key opens the door at hand, in a panel that ends just above it. */
+  /** What E does to the thing at hand, in a panel that ends just above it. */
   #drawDoorHint({ width, height, scale }) {
     const at = this.doorHint();
     if (!at) return;
@@ -209,10 +217,10 @@ export class Hud {
     const pad = 3 * scale;
     const x = Math.round(at.x * width);
     const y = Math.round(at.y * height) - pad - pixelTextHeight(scale);
-    const panelW = pixelTextWidth(DOOR_HINT, scale) + pad * 2;
+    const panelW = pixelTextWidth(at.text, scale) + pad * 2;
     ctx.fillStyle = 'rgba(8,10,16,0.86)';
     ctx.fillRect(Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2);
-    drawPixelText(ctx, DOOR_HINT, x, y, { scale, align: 'center', color: '#ffe0a8' });
+    drawPixelText(ctx, at.text, x, y, { scale, align: 'center', color: '#ffe0a8' });
   }
 
   render() {
@@ -422,7 +430,7 @@ export class Hud {
       });
     }
 
-    drawDeathCard(ctx, state, layout);
+    drawDeathCard(ctx, state, layout, this.downedBy);
   }
 
   getInfo() {
@@ -459,8 +467,7 @@ export class Hud {
       : null;
     const skills = this.skillBar.slots(state, layout).slots;
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
-    const hintAt = this.doorHint();
-    const doorHint = hintAt ? { text: DOOR_HINT, x: hintAt.x, y: hintAt.y } : null;
+    const doorHint = this.doorHint();
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const audience = this.audience.readout(state);
     const visibleText = [];
@@ -475,7 +482,7 @@ export class Hud {
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
     if (doorHint) visibleText.push(doorHint.text);
-    if (deathCard) visibleText.push(...deathLines(state));
+    if (deathCard) visibleText.push(...deathLines(state, this.downedBy));
     if (state.gameState === 'results') visibleText.push(...resultsLines(state));
     if (soundHintVisible) visibleText.push('click for sound');
     return {

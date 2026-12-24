@@ -1,0 +1,45 @@
+// What stands over the machines of a safe room: the name of each, and what one of them has
+// for this contestant. And what the thing at hand does when E is pressed.
+
+import { milestonesOf } from '../../game/subscriberPerks.js';
+
+const NAMES = Object.freeze({
+  cot: 'COT', bank: 'BANK', shop: 'SHOP', locker: 'LOCKER', mail: 'MAIL SLOT', careers: 'CAREER FAIR',
+});
+const USES = Object.freeze({
+  cot: 'REST, SPEND POINTS', bank: 'KEEP GOLD SAFE', shop: 'BUY AND SELL', locker: 'STORE ITEMS',
+  mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS',
+});
+const PLAIN = '#d9d0bc';
+const WAITING = '#ffc23a';
+const HEIGHT = 2.1; // metres over the floor
+const ELBOW_ROOM = 3; // metres round the thing at hand in which only its hint is up
+
+const count = (many, one) => `${many} ${one}${many === 1 ? '' : 's'}`;
+
+/** What waits for a contestant to come and get it, by the machine it waits at, in a few words each. */
+export function waitingFor({ unspent, subscribers, subscriberPerks, parcels, offers }) {
+  const perks = milestonesOf({ subscribers, subscriberPerks }).filter(({ reached, picked }) => reached && !picked).length;
+  return {
+    cot: [unspent > 0 && count(unspent, 'point'), perks > 0 && (perks === 1 ? 'a perk' : `${perks} perks`)].filter(Boolean),
+    mail: [parcels.length > 0 && count(parcels.length, 'Parcel'), offers.length > 0 && 'sponsors'].filter(Boolean),
+  };
+}
+
+/** A label for each machine in the room: { x, y, z, lines }, from the bottom line up. Round the one at hand there is only its hint. */
+export function stationSigns({ stations, roomId, sheet, atHand = null }) {
+  const waiting = waitingFor(sheet);
+  const isClear = ({ x, z }) => !atHand || Math.hypot(x - atHand.x, z - atHand.z) > ELBOW_ROOM;
+  return stations.filter((station) => station.roomId === roomId && NAMES[station.station] && isClear(station)).map(({ station, x, z }) => {
+    const has = waiting[station] ?? [];
+    const name = { text: NAMES[station], color: has.length > 0 ? WAITING : PLAIN };
+    return { x, y: HEIGHT, z, lines: [...(has.length > 0 ? [{ text: has.join(', ').toUpperCase(), color: WAITING }] : []), name] };
+  });
+}
+
+/** What E does to the thing at hand, or null where a press would do nothing or the thing speaks for itself. */
+export function pressHint(thing) {
+  if (!thing || thing.barred || thing.sealed) return null;
+  if (thing.kind === 'door' || thing.kind === 'chest') return 'E  OPEN';
+  return thing.kind === 'station' && NAMES[thing.station] ? `E  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
+}

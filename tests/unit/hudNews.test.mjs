@@ -83,3 +83,16 @@ test('a skill just learned says which key it is on, or how to put it on one', ()
   for (const skillId of ['shield_bash', 'second_wind']) sim.game.events.emit('skillLearned', { id, skillId });
   assert.deepEqual(told, ['It is on key 3.', 'Press Tab to put it on a key.']);
 });
+
+test('a skill that a hit broke off says so on its slot; one that had gone off does not', () => {
+  const sim = practiceSim();
+  const hud = hudFor(sim);
+  const { id, sheet } = local(sim);
+  const refused = () => hud.getInfo().skills.map(({ refused: why }) => why);
+  const skillId = sheet.loadout[1];
+  sim.game.events.emit('skillCancelled', { id, skillId, phase: 'recovery' });
+  sim.game.events.emit('skillCancelled', { id: 'somebody else', skillId, phase: 'windup' });
+  assert.equal(refused()[1], null);
+  sim.game.events.emit('skillCancelled', { id, skillId, phase: 'windup' });
+  assert.equal(refused()[1], 'BROKEN OFF');
+});
