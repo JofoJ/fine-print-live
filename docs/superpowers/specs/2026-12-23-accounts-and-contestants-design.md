@@ -224,8 +224,8 @@ is rewritten for the new effect.
 > When the line comes off, by the stages of
 > `2026-12-23-systems-and-floor-1-design.md`: Five-Finger Discount's in stage
 > 2, which builds the shop; Swamp Gut's in stage 3, whose monsters poison; Read
-> the Terms' with whichever of those two stages first pays XP. Each race's
-> knack goes on its card when stage 3 builds it.
+> the Terms' in stage 2, whose rooms pay XP. Each race's knack goes on its card
+> when stage 3 builds it.
 
 **Stat skills.** A race's stats teach skills at creation, as in the main
 game. `LEARNED` in `src/game/skills.js` already says which stat teaches what
