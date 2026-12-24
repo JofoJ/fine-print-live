@@ -91,16 +91,17 @@ export class AudienceHud {
     };
   }
 
-  /** Draw it with its top right corner at `right`, `top`. */
+  /** Draw it with its top right corner at `right`, `top`. Returns the { left, bottom } of its panel, or null if it is not shown. */
   draw(ctx, state, { right, top, scale, lineHeight, pad }) {
     const shown = this.readout(state);
-    if (!shown) return;
+    if (!shown) return null;
     const { lines, trend, highlights } = shown;
     const arrow = 5 * scale;
     const viewersWidth = pixelTextWidth(lines[0], scale) + arrow + 2 * scale;
     const panelWidth = Math.max(viewersWidth, pixelTextWidth(lines[1], scale));
     ctx.fillStyle = 'rgba(8,10,16,0.52)';
-    ctx.fillRect(right - panelWidth - pad, top, panelWidth + pad * 2, lines.length * lineHeight - 2 * scale + pad * 2);
+    const panelHeight = lines.length * lineHeight - 2 * scale + pad * 2;
+    ctx.fillRect(right - panelWidth - pad, top, panelWidth + pad * 2, panelHeight);
 
     const y = top + pad;
     drawPixelText(ctx, lines[0], right - arrow - 2 * scale, y, { scale, align: 'right', color: COLORS.viewers });
@@ -116,6 +117,7 @@ export class AudienceHud {
         scale, align: 'right', color: COLORS.highlight, alpha,
       });
     });
+    return { left: right - panelWidth - pad, bottom: top + panelHeight };
   }
 
   /** Five dots wide and three high, pointing the way the count is going; a dash at rest. */

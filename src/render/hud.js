@@ -253,6 +253,8 @@ export class Hud {
       width,
       height,
       scale,
+      // In a narrow window a full-size audience would reach the bars and statuses on the left.
+      audienceScale: width < 480 ? 1 : scale,
       titleScale,
       deathScale,
       lineHeight,
@@ -463,11 +465,12 @@ export class Hud {
       });
     }
 
-    this.audience.draw(ctx, state, {
+    const { audienceScale } = layout;
+    const audiencePanel = this.audience.draw(ctx, state, {
       right: statsX,
       top: layout.margin + statsHeight + panelPad + 2 * scale,
-      scale,
-      lineHeight: layout.lineHeight,
+      scale: audienceScale,
+      lineHeight: pixelTextHeight(audienceScale) + 2 * audienceScale,
       pad: panelPad,
     });
 
@@ -566,7 +569,10 @@ export class Hud {
     if (titleVisible) {
       const titleElapsed = Math.max(0, this.game.time - (HUD_CONFIG.titleSeconds - titleRemaining));
       const alpha = Math.min(1, titleRemaining / 0.4, titleElapsed / 0.22 + 0.25);
-      const titleY = Math.max(44, Math.round(height * 0.22));
+      const titleRight = (width + pixelTextWidth('FINE PRINT: LIVE', layout.titleScale)) / 2;
+      // In a small window the title goes below the audience, which it would run into.
+      const clearOf = audiencePanel && audiencePanel.left <= titleRight + layout.titleScale ? audiencePanel.bottom + 2 * scale : 0;
+      const titleY = Math.max(44, Math.round(height * 0.22), clearOf);
       drawPixelText(ctx, 'FINE PRINT: LIVE', Math.round(width / 2), titleY, {
         scale: layout.titleScale,
         align: 'center',

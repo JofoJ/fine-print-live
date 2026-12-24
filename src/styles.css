@@ -74,6 +74,14 @@ body {
   }
 }
 
+/* On a phone held upright the skill bar reaches that corner, so the hint goes under the audience. */
+@media (max-width: 480px) {
+  #sound-hint {
+    top: 130px;
+    bottom: auto;
+  }
+}
+
 /* ---- The screens before the floor --------------------------------------- */
 
 #screens {

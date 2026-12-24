@@ -206,7 +206,7 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 - **Charm** is `body.stats.charm`, so race, points and gear count. `derived.viewsMult`, from perks, is not read yet: that is the audience's own next step.
 - **`subscribers` is on `contestant.audience` for now.** A restart clears the audience and keeps the sheet, so it clears the following too. Moving `subscribers` to the sheet is for stage 2, which settles what a death and a restart keep.
 
-`src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn.
+`src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn. `hud.test.mjs` checks that it meets nothing else the HUD draws at 1280 x 720, 640 x 360 and 375 x 812. Text over combatants and doors can still pass under it, as under gold and slain.
 
 ## The sheet, stats and bars
 
