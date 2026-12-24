@@ -217,5 +217,6 @@ test('the relay goes away under both: one is saved and the other is told', async
 
 - [ ] **Step 1: Write them.** ARCHITECTURE and ONLINE now say that a game which comes apart stops. The code does not stop it: it shows a banner and both go on. Correct both, and say what happens to saving. ONLINE's "A run for two is not saved to an account" becomes true of 5-character games only.
 - [ ] **Step 2: Run everything,** in the background and at the same time, after one build: `npm run test:unit` and `npm run test:e2e`. Expected: no failures.
-- [ ] **Step 3: Commit, and ask Jake** whether to push to `demo`. The push deploys, restarts the live server and ends any game for two that is running.
-- [ ] **Step 4: Only after his yes: check the live server.** With a throwaway account, make a world and save it, restart the service with `render restart`, and go in again. The world is there with its room cleared. Tell Jake which account was used.
+- [ ] **Step 3: Commit, merge `origin/demo` and run both suites again** on the result. Other sessions push there too.
+- [ ] **Step 4: Ask Jake** whether to push to `demo`. The push deploys, restarts the live server and ends any game for two that is running.
+- [ ] **Step 5: Only after his yes: check the live server.** With a throwaway account, make a world and save it, restart the service with `render restart`, and go in again. The world is there with its room cleared. Tell Jake which account was used.

@@ -25,6 +25,15 @@
 - **Do not push to `demo`.** A push deploys and restarts the live server. Jake says when.
 - Run only the files a task names while working on it. The full unit suite takes about 2.5 minutes: run it once, in the background, in Task 9.
 
+## What `demo` has gained since the spec
+
+Checked on 2026-12-24 against `demo` at `93ed146` and the unlanded branch `integrate` at `88b1dd1`. Both merge into `saved-worlds` without a conflict.
+
+- **Before Task 1, merge `origin/demo` into `saved-worlds`,** then run the unit suite once and write down its counts: they are the baseline for Task 9.
+- **On `demo`:** a death wakes each contestant by the last cot they used on the floor (`contestant.cotRoomId`). The spec is older than this. The cot is saved, so a death after coming back still wakes you there. Coming back itself stays as the spec has it, in the floor's starting safe room.
+- **On `integrate`:** segments, Riders, odd perks and Format Changes. **Steps marked [segments] apply only if `src/game/segments.js` is there** once `demo` is merged. The fields of the record are there either way, and stay empty without it.
+- **If `integrate` lands after Task 3,** the list in `checkpoints.test.mjs` fails on the merge. Do the [segments] steps then. `SAVE_VERSION` stays 1 as long as no world has been saved on the live server.
+
 ## Review Focus
 
 1. **The floor was redrawn since the save:** a room renamed or gone, or loot lying where a wall now stands. Unknown rooms are ignored, loot moves to the room's middle, nothing throws. Pinned in Task 2.
@@ -66,7 +75,7 @@ export function newWorld(seed)                     // World
 export function readSave(raw)                      // World | null
 export function readSheet(raw, race)               // Sheet | null
 export function sheetToGoIn(sheet, race, topLevel) // Sheet; `sheet` null for somebody new
-export function withoutMember(world, number)       // World with the number taken out of offers and gold
+export function withoutMember(world, number)       // World with the number taken out of offers, gold, cots and the segment
 
 // World:
 { v: 1, seed: '7', floor: 1, finished: false, saves: 0,
@@ -75,6 +84,8 @@ export function withoutMember(world, number)       // World with the number take
   gold: [],    // { room, x, z, value, owner: number | null }; room is null in a corridor
   items: [],   // { room, x, z, itemId }
   key: null,   // null | 'held' | { room, x, z }
+  cots: [],    // { number, room }: the last cot each contestant in the visit used on this floor
+  segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
   slain: 0, deaths: 0, beaten: [], seconds: 0 }    // beaten: { floor, name }
 ```
 
@@ -87,6 +98,7 @@ test('a new world reads back as it was written', () => {
 });
 test('every field of a sheet is kept', () => {
   // `full` is a level 9 Electrician with every field of newSheet() that play fills changed from its default.
+  // [segments] It has `formats` too, which createSim deals and newSheet() lacks: add it to the keys compared.
   assert.deepEqual(Object.keys(readSheet(full, 'human')).sort(), Object.keys(newSheet('human')).sort());
   assert.deepEqual(readSheet(JSON.parse(JSON.stringify(full)), 'human'), full);
 });
@@ -133,6 +145,7 @@ test('a record of version 1 still loads', () => {
   - An unknown id is dropped; a wrong type refuses the record. `finished` floors and `floor` are only checked as whole numbers from 1: the restore deals with a floor that does not exist.
   - `readSheet` starts from `newSheet(race)`, so a field added later has its default. `loadout` keeps what `derive(sheet).known` allows. `equipped` keeps pieces that are in `gear`. `companions` is always `{}`.
   - `sheetToGoIn` raises to `topLevel - 1` by arithmetic (`pointsEarned`), keeps `xp`, then calls `learnEarned`.
+  - [segments] `formats` is kept if it is a list of one entry for each of `MILESTONES`, each null or an id of `FORMATS`, and otherwise left out. An id picked from it is an ordinary entry of `subscriberPerks`.
   - Upgrades live in `const UPGRADES = {}`, keyed by the version they read; `readSave` applies them in turn. It is empty today.
 - [ ] **Step 4: Write `saves/v1.json`** as `{ world, sheet }`: a Floor 2 world with an entry in every list, and `full`. It is never edited again.
 - [ ] **Step 5: Run.** `node --test tests/unit/worldSave.test.mjs tests/unit/purity.test.mjs` — PASS.
@@ -144,7 +157,7 @@ test('a record of version 1 still loads', () => {
 
 **Files:**
 - Create: `src/game/worldRestore.js`, `tests/unit/worldRestore.test.mjs`
-- Modify: `src/game/worldSave.js`, `src/game/sim.js` (`createSim`, `loadFloor`, the results system, the returned object), `src/game/game.js` (constructor), `src/game/interactables.js` (`offer`, `hasChosen`, `#pressTarget`), `src/game/gearDrops.js` (`offer`, `tidy`), `src/game/pickups.js`, `src/game/ai.js:505`, `src/game/botPerson.js:182`, `src/shell/floorUi.js` and `resultsCard.js` (`beaten`), `tests/unit/helpers.mjs`
+- Modify: `src/game/worldSave.js`, `src/game/sim.js` (`createSim`, `loadFloor`, the results system, the returned object), `src/game/game.js` (constructor), `src/game/interactables.js` (`offer`, `hasChosen`, `#pressTarget`), `src/game/gearDrops.js` (`offer`, `tidy`), `src/game/pickups.js`, `src/game/ai.js` and `src/game/botPerson.js` (their `hasChosen`), `src/shell/floorUi.js` and `resultsCard.js` (`beaten`), `tests/unit/helpers.mjs`
 
 **Interfaces:**
 - Consumes: Task 1.
@@ -180,6 +193,10 @@ test('a cleared room is open and empty, and one half fought is shut and full', (
   assert.equal(monstersIn(again, 2).length, monstersAtFirst);
 });
 test('you come back in the starting safe room with full bars and your gold', () => { /* hurt, 40 gold, reload */ assert.equal(again.rooms.roomAt(body).id, again.floor.dungeon.startRoomId); assert.equal(body.hp, body.maxHp); assert.equal(local(again).sheet.gold, 40); });
+test('a death after coming back wakes you by the last cot you used', () => {
+  // use the cot of the floor's second safe room, reload, die
+  assert.equal(again.rooms.roomAt(body).id, secondSafeRoom);
+});
 test('gold, items and the key are where they lay', () => {
   // clear the keeper's room (dungeon.keyRoomId) and save on that tick
   assert.deepEqual(spots(again.pickups), spots(sim.pickups));
@@ -208,6 +225,15 @@ test('at the results the record stands at the next floor, and after the last it 
 });
 test('a finished world opens at a further floor once there is one', () => { /* world { floor: 2, finished: true } starts on 3, not finished */ });
 test('interact on the last card of a saved world does not start the run over', () => { /* results of floor 3, press Interact */ assert.equal(sim.game.gameState, 'results'); assert.equal(sim.game.floorNumber, 3); });
+// [segments]
+test('a sign that is up is still up, and one that was used does not come back', () => {
+  assert.deepEqual(again.floor.interactables.sign, sim.floor.interactables.sign);
+  clearRoom(usedAndReloaded, 3);
+  assert.equal(usedAndReloaded.floor.interactables.sign, null);
+});
+test('the next sign goes up after as many rooms as without a break', () => { /* reload after each clear */ assert.equal(roomOfTheSign(broken), roomOfTheSign(unbroken)); });
+test('who signed Mutual Liability is still bound by it, and Riders still come for unclaimed property', () => { assert.deepEqual(again.segments.signed, ['c1']); /* and in another run, after `property`, open a room */ assert.ok(monstersIn(again, 2).some(({ rider }) => rider)); });
+test('Format Changes are dealt once', () => { assert.deepEqual(local(again).sheet.formats, local(sim).sheet.formats); });
 test('the generators do not repeat the rolls of the first room', () => {
   assert.notEqual(worldSim({ world: { ...newWorld('7'), saves: 4 } }).loot.rng.state, worldSim({}).loot.rng.state);
 });
@@ -220,10 +246,11 @@ test('names are unique on a floor and no room has two crates', () => { /* each o
 - [ ] **Step 4: The generators.** `pickups`, `loot` and `perks` add `save.saves` to their `deriveSeed` parts when it is above 0, so a new world has the drops of `?seed=` today. `game.time` starts at 0; `seconds` is `playedBefore + game.time`, rounded down.
 - [ ] **Step 5: Offers.** Each offer gets `forIds`, everybody in the game at the clear. `mayTake` is in `forIds` and has not chosen; it replaces the three uses of `!hasChosen(...)` in `interactables.js`, `ai.js` and `botPerson.js`. `tidy` drops a room's offers once all of `forIds` have chosen. On `contestantLeft`, a game that is not `saved` takes the id out of `forIds` first. `restore` puts the pieces where `offer` would, without `gearOffered`.
 - [ ] **Step 6: `beaten` moves into the rules.** `sim.js` keeps the boss of the live room and, when it clears, puts `{ floor, name }` in `game.beaten`, replacing that floor's entry. The name is `bossName ?? name`, as `floorUi.js` has it now. `startOver` empties it. The Map in `floorUi.js` goes, and `resultsCard.js` reads `game.beaten`.
-- [ ] **Step 7: `restoreFloor`,** called at the end of the first `loadFloor` only, before `placeContestants`. Do for each named room what `openWayTo` does; set `seen` for safe rooms; empty crates and free their `chestCells`; restore offers; lay the loot. A spot is good if it is still floor of the named room and `collision.isFree` there; otherwise use the room's `cx, cz`, or the start room's for a room that has gone. If the keeper's room is cleared and the key is neither held nor laid, `hasKey` is true.
-- [ ] **Step 8: `saveOf`.** Lobbed items in a room on hold go back with `addItem` to their owner's sheet in the record only. A belt place that a live drop has borrowed (`sponsors.lent`) is saved as it was before. Coordinates are kept to 2 decimals.
-- [ ] **Step 9: Run.** `node --test tests/unit/worldRestore.test.mjs tests/unit/gearDrops.test.mjs tests/unit/pickups.test.mjs tests/unit/party.test.mjs tests/unit/descent.test.mjs tests/unit/finish.test.mjs tests/unit/determinism.test.mjs tests/unit/purity.test.mjs` — PASS.
-- [ ] **Step 10: Commit** the files above: `feat: a run can be saved and built again from the save`.
+- [ ] **Step 7: `restoreFloor`,** called at the end of the first `loadFloor` only, before `placeContestants`. Do for each named room what `openWayTo` does; set `seen` for safe rooms; empty crates and free their `chestCells`; restore offers; lay the loot. A spot is good if it is still floor of the named room and `collision.isFree` there; otherwise use the room's `cx, cz`, or the start room's for a room that has gone. If the keeper's room is cleared and the key is neither held nor laid, `hasKey` is true. `loadFloor` empties `cotRoomId` just before it places everybody, so set the cots after that.
+- [ ] **Step 8: [segments] `segments.restore(saved)`,** called after `loadFloor` has emitted `floorChanged`, which empties the system. How many rooms were cleared is counted from the cleared rooms whose role is `combat`. `lien` is saved as true or false and restored as `'next'`: the next room to go live takes it over in any case. In `createSim`, deal `formats` only to a sheet that has none.
+- [ ] **Step 9: `saveOf`.** Lobbed items in a room on hold go back with `addItem` to their owner's sheet in the record only. A belt place that a live drop has borrowed (`sponsors.lent`) is saved as it was before. Coordinates are kept to 2 decimals.
+- [ ] **Step 10: Run.** `node --test tests/unit/worldRestore.test.mjs tests/unit/gearDrops.test.mjs tests/unit/pickups.test.mjs tests/unit/party.test.mjs tests/unit/descent.test.mjs tests/unit/finish.test.mjs tests/unit/determinism.test.mjs tests/unit/purity.test.mjs` — PASS.
+- [ ] **Step 11: Commit** the files above: `feat: a run can be saved and built again from the save`.
 
 ---
 
@@ -246,17 +273,19 @@ test('a change outside a fight is saved within 5 seconds, and once', () => { /* 
 test('standing about saves nothing', () => { /* past the first save, stepFor 30 */ assert.equal(heard.length, before); });
 test('waking, the results and the next floor each save', () => { /* wake after a death; stand on the stairs; press Interact on the card */ assert.deepEqual([afterWaking, afterResults, afterFloor], [n + 1, n + 2, n + 3]); });
 test('a game that is not saved never says so', () => { /* createSim({ seed: '7', floor: 1 }), clear a room */ assert.deepEqual(heard, []); });
+test('[segments] an encore saves when it is over, with the pay on the ground, and not before', () => { /* start a wager, win it */ assert.deepEqual(during, []); assert.equal(heard.length, before + 1); });
 test('two sims of one save count alike', () => { assert.deepEqual(heardA, heardB); assert.equal(hashSim(a), hashSim(b)); });
 test('every part of the state is saved, rebuilt or let go', () => {
   const KNOWN = { game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'rebuilt',
-    loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go' };
+    loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
+    segments: 'saved', oddPerks: 'let go' }; // [segments] this line
   assert.deepEqual(Object.keys(snapshotSim(sim)).sort(), Object.keys(KNOWN).sort());
   // and the same for the fields of snapshotSim(sim).game and of one contestant, by name
 });
 ```
 
 - [ ] **Step 2: Run.** `node --test tests/unit/checkpoints.test.mjs` — FAIL, no `checkpoint` is heard.
-- [ ] **Step 3: Implement `createCheckpoints(sim)`** with `update(dt)` and `snapshot()`. `roomCleared`, `contestantsWoke`, `floorCleared` and `floorChanged` make one due. Otherwise, every 5 s with no live room, compare `fnv1a` of the record without `saves` and `seconds` to that of the last. Its first comparison after loading always differs, so a sheet the server raised is saved. Keep the hash, not the text.
+- [ ] **Step 3: Implement `createCheckpoints(sim)`** with `update(dt)` and `snapshot()`. `roomCleared`, `contestantsWoke`, `floorCleared` and `floorChanged` make one due, and `segmentOver` does [segments]. The room of a segment is live while it is played, so quitting then goes back to before its sign was used, with the stake unspent. Otherwise, every 5 s with no live room, compare `fnv1a` of the record without `saves` and `seconds` to that of the last. Its first comparison after loading always differs, so a sheet the server raised is saved. Keep the hash, not the text.
 - [ ] **Step 4: Run.** `node --test tests/unit/checkpoints.test.mjs tests/unit/worldRestore.test.mjs tests/unit/determinism.test.mjs tests/unit/lockstep.test.mjs` — PASS.
 - [ ] **Step 5: Commit:** `feat: the rules say when a world is saved`.
 
@@ -449,6 +478,6 @@ test('the pause card has the code', async () => { await page.keyboard.press('Esc
 **Files:** `docs/ARCHITECTURE.md` (new section "Saved worlds", the tests table), `docs/THEME.md` (Worlds Under Contract and Filed as proposals, one log line), `docs/ONLINE.md`, `README.md`, `docs/superpowers/specs/2026-12-23-systems-and-floor-1-design.md` (its "Saving" paragraph points to the new spec).
 
 - [ ] **Step 1: Write them.** ARCHITECTURE says what a new field of the state must do: be on the list in `checkpoints.test.mjs`, and raise `SAVE_VERSION` with an upgrade if the shape of a record changes.
-- [ ] **Step 2: Run everything,** in the background and at the same time, after one build: `npm run test:unit` and `npm run test:e2e`. The baseline on `b39e3f5` is 1,554 unit tests passing, none failing and 1 skipped. Expected: no failures and still 1 skipped.
+- [ ] **Step 2: Run everything,** in the background and at the same time, after one build: `npm run test:unit` and `npm run test:e2e`. Expected: no failures, and as many skipped as in the baseline taken before Task 1.
 - [ ] **Step 3: Check a restart by hand:** `DB_PATH` in the scratch folder, `npm run server`, make a world, save it, stop the server, start it, go in.
 - [ ] **Step 4: Commit,** and tell Jake it is ready to try. Do not push.
