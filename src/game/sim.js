@@ -30,7 +30,8 @@ import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
 const LOCAL_ID = 'c1';
-const MAX_LEVEL = 50;
+/** The highest level a contestant may be given. */
+export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
 const ROOM_CLEAR_MP_FRACTION = 0.25;
@@ -62,6 +63,8 @@ const ROOM_MONSTERS = Object.freeze([
   { x: 0.5, z: -3.6 },
   { x: -4.8, z: -1.4 },
 ]);
+/** The most monsters the test room has places for. */
+export const MAX_MONSTERS = ROOM_MONSTERS.length;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
@@ -176,8 +179,8 @@ export function createSim({
   seed, fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
-  if (!Number.isInteger(monsters) || monsters < 0 || monsters > ROOM_MONSTERS.length) {
-    throw new TypeError(`Monsters must be a whole number from 0 to ${ROOM_MONSTERS.length}`);
+  if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
+    throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
 
   const game = new Game({ seed: String(seed) });

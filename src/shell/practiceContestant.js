@@ -3,9 +3,8 @@
 
 import { CLASSES, GEAR, RACES, liveRecord } from '../game/content/index.js';
 import { raceById } from '../game/races.js';
+import { MAX_LEVEL, MAX_MONSTERS } from '../game/sim.js';
 
-const MAX_LEVEL = 50;
-const MAX_MONSTERS = 4;
 const WHOLE = /^[+-]?\d+$/;
 
 /** The text as a whole number held to the range, or `otherwise` when it is not one. */

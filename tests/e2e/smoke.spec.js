@@ -251,10 +251,18 @@ test('a skill names itself under the mouse', async ({ page }) => {
   assertClean(diag);
 });
 
-test('the practice room opens as the race, class and level in the address', async ({ page }) => {
-  const diag = await openTestRoom(page, { query: '&race=human&class=electrician&level=22' });
-  const me = await page.evaluate(() => window.__game.state().contestants[0]);
-  expect([me.race, me.cls, me.level, me.hp, me.maxHp]).toEqual(['human', 'electrician', 22, 154, 154]);
+test('the practice room opens as the race, class, level, gear and monsters in the address', async ({ page }) => {
+  const query = '&race=human&class=electrician&level=22&monsters=2&gear=ember_charm';
+  const diag = await openTestRoom(page, { query });
+  const { me, monsters } = await page.evaluate(() => {
+    const state = window.__game.state();
+    return { me: state.contestants[0], monsters: window.__game.telemetry().enemies.aliveCount };
+  });
+  // The monsters may have reached the contestant by now, so only its maximum is certain.
+  expect([me.race, me.cls, me.level, me.maxHp]).toEqual(['human', 'electrician', 22, 154]);
+  // 5, 1 as a human, 2 as an Electrician and 1 from the Ember Charm.
+  expect(me.stats.smarts).toBe(9);
+  expect(monsters).toBe(2);
   await expect.poll(async () => (await skillBar(page)).map(({ id }) => id))
     .toEqual(['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'jump_start']);
 
@@ -265,6 +273,19 @@ test('the practice room opens as the race, class and level in the address', asyn
   await page.keyboard.press('Digit1');
   await page.evaluate(() => window.__game.act('advance', { seconds: 1 }));
   expect((await shockDummy()).hp).toBeLessThan(before.hp);
+  assertClean(diag);
+});
+
+test('a guest on a floor takes no class or monsters from the address', async ({ page }) => {
+  const read = () => page.evaluate(() => {
+    const me = window.__game.state().contestants[0];
+    return { race: me.race, cls: me.cls, level: me.level, monsters: window.__game.telemetry().enemies.aliveCount };
+  });
+  await openFile(page, { query: '?seed=guest-address' });
+  const plain = await read();
+  const diag = await openFile(page, { query: '?seed=guest-address&class=electrician&monsters=2' });
+  expect(await read()).toEqual(plain);
+  expect([plain.race, plain.cls, plain.level]).toEqual([null, null, 1]);
   assertClean(diag);
 });
 

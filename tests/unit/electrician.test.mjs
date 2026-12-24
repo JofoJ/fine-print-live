@@ -109,6 +109,23 @@ test('at level 1 Unsafe Voltage takes 66 and Stuns its caster for 1 s', () => {
   near(body.statuses.stunned.time, 1);
 });
 
+test('Unsafe Voltage that hits nobody still Stuns you, and the Stun ends its recovery', () => {
+  const { sim, me, body, cast } = setup(1, { sandbox: true });
+  const events = [];
+  for (const name of ['statusApplied', 'effectsLanded', 'skillCancelled', 'chain']) {
+    sim.game.events.on(name, (event) => events.push([name, event]));
+  }
+  cast('unsafe_voltage');
+  stepFor(sim, 0.5); // The wind-up is 0.35 s.
+  assert.deepEqual(events.map(([name]) => name), ['statusApplied', 'skillCancelled']);
+  const [[, stun], [, cancelled]] = events;
+  assert.deepEqual(stun, { targetId: 'c1', id: 'stunned', seconds: 1 });
+  assert.deepEqual(cancelled, { id: 'c1', skillId: 'unsafe_voltage', phase: 'recovery' });
+  assert.equal(me.cast, null);
+  assert.ok(hasStatus(body, 'stunned'));
+  assert.ok(me.cooldowns.unsafe_voltage > 13, 'its cooldown stays');
+});
+
 test('at level 22 Bolt from the Blue takes 74', () => {
   const { land, dummy } = setup(22);
   const target = dummy(0, 3);
@@ -161,6 +178,7 @@ test('Jump Start ends Burning, keeps Hyped and takes 1.5 s off every running coo
   near(me.cooldowns.bolt_from_the_blue, 4 - 1.5 - took, 3 * STEP);
   near(me.cooldowns.stapler, 3 - 1.5 - took, 3 * STEP);
   assert.equal(me.cooldowns.static_cling, 0, 'never below nothing');
+  near(me.cooldowns.jump_start, 14 - 1.5 - took, 3 * STEP); // Its own, which the press has just started.
 });
 
 for (const [level, half] of [[15, 47], [16, 96]]) {
