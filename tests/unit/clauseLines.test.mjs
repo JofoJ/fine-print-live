@@ -1,0 +1,33 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { CLAUSE_LINES, clauseLine } from '../../src/shell/clauseLines.js';
+
+test('lines take turns, and come round again', () => {
+  const { roomLive } = CLAUSE_LINES;
+  assert.equal(clauseLine('roomLive', 0), roomLive[0]);
+  assert.equal(clauseLine('roomLive', 1), roomLive[1]);
+  assert.equal(clauseLine('roomLive', roomLive.length), roomLive[0]);
+});
+
+test('what has no line says nothing', () => {
+  assert.equal(clauseLine('tick'), null);
+  assert.equal(clauseLine('toString'), null);
+});
+
+test('every line is short enough to read, and leaves no blank to fill in', () => {
+  const longest = { name: 'W'.repeat(26), monster: 'The Regional Manager', cls: 'Contingency Planner' };
+  for (const [event, lines] of Object.entries(CLAUSE_LINES)) {
+    lines.forEach((written, i) => {
+      assert.ok(written.length <= 125, `${event}: ${written}`);
+      assert.doesNotMatch(clauseLine(event, i, longest), /[{}]/);
+    });
+  }
+});
+
+test('a monster\'s "The" is small in the middle of a sentence', () => {
+  const monster = 'The Regional Manager';
+  const at = (start) => CLAUSE_LINES.bossLive.findIndex((line) => line.startsWith(start));
+  assert.match(clauseLine('bossLive', at('{monster}'), { monster }), /^The Regional/);
+  assert.match(clauseLine('bossLive', at('All liability'), { monster }), /for the Regional Manager ends/);
+});
