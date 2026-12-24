@@ -674,3 +674,52 @@ body {
     position: static;
   }
 }
+
+/* ---- What somebody says on the floor ------------------------------------- */
+
+#speech {
+  position: fixed;
+  left: 50%;
+  bottom: 118px;
+  z-index: 9;
+  width: min(560px, calc(100vw - 24px));
+  padding: 10px 14px;
+  transform: translateX(-50%);
+  border: 1px solid rgba(230, 205, 160, 0.35);
+  background: rgba(8, 10, 16, 0.88);
+  color: #f1ead8;
+  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  pointer-events: none;
+}
+
+#speech[hidden] {
+  display: none;
+}
+
+#speech strong {
+  color: #ffc23a;
+  font-weight: 600;
+}
+
+#speech p {
+  margin: 4px 0 6px;
+}
+
+#speech span {
+  color: #a9a08c;
+  font-size: 12px;
+}
+
+#speech.hint {
+  width: auto;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
+#speech.hint p {
+  display: none;
+}
+
+#speech.hint span {
+  margin-left: 10px;
+}

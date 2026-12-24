@@ -93,10 +93,13 @@ function withAiQuery(url, ai) {
   return ai ? withParam(url, 'ai=1') : url;
 }
 
-/** Straight onto the floor as a guest: a file has no server to sign in to. */
-export async function openFile(page, { query = '', ai = false } = {}) {
+/**
+ * Straight onto the floor as a guest: a file has no server to sign in to. `map` is
+ * 'generated', which has the plain rooms and monsters most tests are about, or 'office'.
+ */
+export async function openFile(page, { query = '', ai = false, map = 'generated' } = {}) {
   const diag = attachDiagnostics(page);
-  await page.goto(withAiQuery(withParam(`${fileUrl()}${query}`, 'guest=1'), ai), { waitUntil: 'load' });
+  await page.goto(withAiQuery(withParam(withParam(`${fileUrl()}${query}`, 'guest=1'), `floor=${map}`), ai), { waitUntil: 'load' });
   return diag;
 }
 

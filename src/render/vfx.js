@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 import { BASIC_ATTACK } from '../game/attacks.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
 import { skillColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
@@ -159,6 +160,13 @@ export class VfxSystem {
         floorY: 0.035,
         flatScale: 1,
       },
+      paper: {
+        geometry: new THREE.BoxGeometry(0.2, 0.012, 0.26),
+        material: this.materials.get('officeTrim'),
+        capacity: 72,
+        floorY: 0.02,
+        flatScale: 1,
+      },
       wood: {
         geometry: new THREE.BoxGeometry(0.2, 0.055, 0.075),
         material: this.materials.get('wood'),
@@ -295,6 +303,10 @@ export class VfxSystem {
     events.on('kill', (kill) => {
       const kind = kill.kind ?? 'dummy';
       const isBoss = kind === 'bone-colossus' || kind === 'flood-warden' || kind === 'forge-tyrant';
+      if (LIVE_MONSTERS[kind]) {
+        this.spawnDebris('paper', kill.x, kill.z, LIVE_MONSTERS[kind].boss ? 22 : 9);
+        return;
+      }
       if (isBoss) {
         this.spawnDebris('bone', kill.x, kill.z, 10);
         this.spawnDebris('goo', kill.x, kill.z, 6);

@@ -3,6 +3,8 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
 import { StaticMeshBuilder } from './geometry.js';
+import { OFFICE_FURNITURE, furnish } from './officeFurniture.js';
+import { glowMaterial, solidMaterial } from './paint.js';
 import {
   addBanner,
   addBarrel,
@@ -16,11 +18,22 @@ import {
   addRubble,
 } from './props.js';
 
-const PALETTE = Object.freeze({
-  wall: 'stoneWall',
-  cap: 'stoneLight',
-  floor: 'flagstone',
-  rubble: ['stoneWall', 'stoneDark', 'stoneLight'],
+/** The materials of each look a theme can have. */
+const PALETTES = Object.freeze({
+  dungeon: {
+    wall: 'stoneWall',
+    cap: 'stoneLight',
+    floor: 'flagstone',
+    corridor: 'flagstone',
+    rubble: ['stoneWall', 'stoneDark', 'stoneLight'],
+  },
+  office: {
+    wall: 'officeWall',
+    cap: 'officeTrim',
+    floor: 'carpet',
+    corridor: 'linoleum',
+    rubble: ['officeWall', 'officeTrim', 'officeWall'],
+  },
 });
 
 function shrinkRange(min, max, shrink) {
@@ -28,18 +41,18 @@ function shrinkRange(min, max, shrink) {
   return [(min + max) / 2, (min + max) / 2];
 }
 
-function addWallGeometry(builder, wall) {
+function addWallGeometry(builder, wall, palette) {
   // Every wall has a low, always-visible base. The tall extension on far walls
   // belongs to the cut-away controller.
   const cx = wall.x + 0.5;
   const cz = wall.z + 0.5;
 
-  builder.addBox(PALETTE.wall, [1, 0.8, 1], [cx, 0.4, cz], {
+  builder.addBox(palette.wall, [1, 0.8, 1], [cx, 0.4, cz], {
     uvScale: [0.5, 0.4],
     castShadow: true,
     receiveShadow: true,
   });
-  builder.addBox(PALETTE.cap, [1.05, 0.1, 1.05], [cx, 0.85, cz], {
+  builder.addBox(palette.cap, [1.05, 0.1, 1.05], [cx, 0.85, cz], {
     castShadow: false,
     receiveShadow: true,
   });
@@ -59,17 +72,18 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   };
   const lightsByRoom = new Map();
   const { plans, walls, tallWalls, bounds } = layout;
+  const palette = PALETTES[dungeon.theme.look ?? 'dungeon'];
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
-    builderFor([room.id]).addBox(PALETTE.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
+    builderFor([room.id]).addBox(palette.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,
       receiveShadow: true,
     });
   }
   for (const corridor of dungeon.corridors) {
-    builderFor([]).addBox(PALETTE.floor, [corridor.width, 0.5, corridor.depth], [
+    builderFor([]).addBox(palette.corridor, [corridor.width, 0.5, corridor.depth], [
       corridor.x + corridor.width / 2,
       -0.25,
       corridor.z + corridor.depth / 2,
@@ -80,7 +94,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     });
   }
 
-  for (const wall of walls) addWallGeometry(builderFor(wall.rooms), wall);
+  for (const wall of walls) addWallGeometry(builderFor(wall.rooms), wall, palette);
 
   // Per-room template plans become props and lights.
   for (const room of dungeon.rooms) {
@@ -117,8 +131,8 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
           addPillar(builder, prop.x, prop.z, {
             height: prop.height ?? 2.6,
             size: prop.size ?? 0.8,
-            material: PALETTE.wall,
-            capMaterial: PALETTE.cap,
+            material: palette.wall,
+            capMaterial: palette.cap,
           });
           break;
         case 'crate':
@@ -138,7 +152,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
             width: prop.width,
             height: prop.height,
             rotationY: prop.rotationY ?? 0,
-            material: PALETTE.wall,
+            material: palette.wall,
           });
           break;
         case 'banner':
@@ -173,7 +187,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
             rng,
             count: prop.count ?? 7,
             radius: prop.radius ?? 0.6,
-            materials: PALETTE.rubble,
+            materials: palette.rubble,
           });
           break;
         default:
@@ -198,7 +212,28 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     built.group.visible = false;
     roomParts.push({ rooms, group: built.group });
   }
-  const cutaway = new WallCutaway({ tallWalls, materials, parent: root });
+  // Painted furniture, one or two meshes for each room.
+  const paints = { solid: solidMaterial(), glow: glowMaterial() };
+  for (const { roomId, props } of plans.values()) {
+    const pieces = props.filter(({ type }) => OFFICE_FURNITURE.includes(type));
+    if (pieces.length === 0) continue;
+    const group = new THREE.Group();
+    group.name = `Furniture:${roomId}`;
+    for (const [paintName, geometry] of Object.entries(furnish(pieces))) {
+      if (!geometry) continue;
+      const mesh = new THREE.Mesh(geometry.toNonIndexed(), paints[paintName]);
+      geometry.dispose();
+      mesh.castShadow = paintName === 'solid';
+      mesh.receiveShadow = mesh.castShadow;
+      group.add(mesh);
+      meshes.push(mesh);
+    }
+    propCount += pieces.length;
+    group.visible = false;
+    root.add(group);
+    roomParts.push({ rooms: [roomId], group });
+  }
+  const cutaway = new WallCutaway({ tallWalls, materials, wall: palette.wall, cap: palette.cap, parent: root });
 
   let staticTriangles = 0;
   for (const mesh of meshes) staticTriangles += mesh.geometry.getAttribute('position').count / 3;
@@ -227,6 +262,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
       cutaway.dispose();
+      for (const material of Object.values(paints)) material.dispose();
     },
   };
 }

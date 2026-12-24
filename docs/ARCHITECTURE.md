@@ -17,7 +17,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/test` | `window.__game`, the handle the browser tests use |
 | `src/main.js` | The floor's shell: creates a sim, feeds it input, draws it, and registers the test actions. It starts as it loads, so nothing loads it before a contestant is picked |
 
-The first three are the rules. They import only each other and run in Node. `createSim({ seed, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look }`, checked before use; a null race is a guest's, and with no contestant at all nothing changes.
+The first three are the rules. They import only each other and run in Node. `createSim({ seed, map, fixture, ai, sandbox, contestant })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `map` is `'office'`, the drawn Floor 1, or `'generated'`, a floor made from the seed, which is the default here. The page asks for the office unless the address has `?floor=generated`, and the browser tests ask for the generated one. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself, every skill is known, and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look }`, checked before use; a null race is a guest's, and with no contestant at all nothing changes.
 
 `src/game/races.js`, `looks.js` and `validation.js` are used by the screens and the server as well as by the rules, so all of them refuse the same names, races and looks in the same words. The server imports them from `src/game`.
 
@@ -34,7 +34,7 @@ The shell hears about changes through `game.events`. It redraws the floor on `fl
 3. Casting: loadout commands, cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
 5. Crossings: a room on hold that a contestant has just walked into goes live.
-6. Fields: zones, then projectiles.
+6. Fields: zones, waves, then projectiles.
 7. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
 8. Monsters.
 9. Statuses and timed heals: each counts down, and status damage that falls due is dealt.
@@ -79,20 +79,36 @@ One contestant sets a room off and shuts the others out. Co-op must decide wheth
 
 `containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
 
+## The office
+
+| What | Where |
+|---|---|
+| The map | `src/world/office.js`. `ROWS` is the floor, one letter to a metre; `ROOMS` and `OBJECTS` say what the letters are. `buildOffice` turns it into the same kind of dungeon the generator makes, so nothing after it knows the difference |
+| Monsters | `src/game/content/live/monsters.js` has the fourteen kinds, their numbers and their moves. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
+| Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer |
+| People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |
+| Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` and `officeFigures.js` hold the shapes, and `monsterView.js` moves every monster with one set of motions |
+
+To add a monster, give it a record in `monsters.js`, a figure of the same name in `officeFigures.js` and a place in a room's `monsters` list, with a `*` on the map where it stands.
+
+- A telegraph lasts at least 0.4 s. A move with a `delay` in its shape is drawn by the zones it leaves, and one that helps an ally by a green disc under that ally.
+- A strip is drawn only as far as a wall. The hit stops there too, because `canReach` says so.
+- A zone marked `harmless` is drawn hollow: it never fills in.
+
 ## Combat
 
 Everything that attacks, contestant or monster, is a combatant with the same fields: `side`, `radius`, Health, `statuses`, `regen`, `weak`, `resist` and `immune`. `combat.combatants()` lists the living ones and `combat.byId(id)` finds any of them.
 
 | What | Where, in `src/game` |
 |---|---|
-| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the three basic swings in `attacks.js`. Monsters still deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
+| Records | An attack is a frozen record: cost, cooldown, times, shape, effects, whom it hits. The fourteen skills are in `skills.js`, the three basic swings in `attacks.js`. The office monsters' moves are records too, in `content/live/monsters.js`. The generated floor's rats, slimes and skeletons deal their hits from `enemies.js`, and traps from `traps.js`, without a record |
 | Shapes | `shapes.js` has the geometry, and `canReach`, which says whether something solid is in the way. `resolveAttack` in `attacks.js` turns a record's shape into the combatants it lands on |
 | Effects | `applyEffects` in `attacks.js` runs a record's effects on one target, in order: damage, knockback, status, heal, interrupt. A hit that is blocked, does not land or kills ends the list |
 | Damage and healing | `hurt` and `heal` in `combat.js` |
 | Statuses | `statuses.js` has the damage types, the eight statuses and their numbers. Change one through `combat.applyStatus` and `combat.removeStatus`, which also emit the events |
 | Combos | `combos.js` is the table of seven. `combat.hurt` finds the combo and does what it does |
 | Casting | `casting.js` runs a cast through wind-up, active and recovery. The cast, the cooldowns and the loadout are on the contestant. `castPoint` in `attacks.js` picks where it lands when it starts: the nearest foe ahead for a chain or a circle with a range, else as far ahead as the shape goes |
-| Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor and projectiles in the air |
+| Fields | `fields.js` holds what outlives the step it was cast in: zones on the floor, waves that spread over it and projectiles in the air |
 
 **`combat.hurt` is the only way to lose Health.** Attacks, monsters, traps, fields, combos and status ticks all go through it, so weaknesses, shields, i-frames, guards, combos and events work the same for all of them. `body.takeDamage` is its other half for a contestant, and nothing else calls it.
 
@@ -155,7 +171,7 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import, in `races.js`, `looks.js` and `validation.js` as in every rule file. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state. A bare `fetch` or `localStorage` in a rule would pass |
 | 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a floor, with a picked contestant of a race, through all fourteen skills, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a generated floor and in the office (`officeDeterminism.test.mjs`), with a picked contestant of a race, through all fourteen skills, and with skills against a floor's monsters. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |
 
 The page and the server agree on what a contestant may be only because both call the checks in `validation.js`. No test compares the two.
