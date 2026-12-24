@@ -16,7 +16,8 @@ import { createRoomCardView } from './roomCardView.js';
 /** The panel each kind of station opens. */
 const STATION_PANELS = Object.freeze({ cot: 'cot' });
 
-export function createFloorUi({ sim, input, hud, play = () => {} }) {
+/** `sound` is how loud the player wants it, from settings.js; `play` makes one of the panels' sounds. */
+export function createFloorUi({ sim, input, hud, sound, play = () => {} }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -26,7 +27,7 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
-  const pause = createPauseCard({ parent: root });
+  const pause = createPauseCard({ parent: root, sound });
 
   const doorOnHold = () => (sim.rooms.onHoldNear ? sim.rooms.onHoldNear(game.local().body) : null);
   const panels = createPanelHost({
@@ -70,6 +71,11 @@ export function createFloorUi({ sim, input, hud, play = () => {} }) {
     if (event.code !== 'Escape' || event.repeat || panels.name || game.gameState !== 'playing' || game.mode !== 'player') return;
     pause.toggle();
   });
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyM' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
+    sound.set({ muted: !sound.now.muted });
+    hud.pushToast(sound.now.muted ? 'SOUND OFF. M FOR SOUND.' : 'SOUND ON');
+  }, true); // Before the panels, which keep the keys they are open for.
 
   function syncRoomCard() {
     const near = game.gameState === 'playing' && !panels.modal ? doorOnHold() : null;

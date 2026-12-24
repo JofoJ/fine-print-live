@@ -7,6 +7,8 @@ import { SKILL_SLOTS, clearIntent, copyIntent, createIntent } from './core/inten
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
+import { musicScene } from './audio/scene.js';
+import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
@@ -39,6 +41,7 @@ import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
+import { pageStorage } from './shell/storage.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -237,8 +240,9 @@ function doorHint() {
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden,
 });
-const audio = new AudioSystem({ game });
-const floorUi = createFloorUi({ sim, input, hud, play: (sound) => audio.ui?.(sound) });
+const soundSettings = createSoundSettings({ storage: pageStorage() });
+const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
+const floorUi = createFloorUi({ sim, input, hud, sound: soundSettings, play: (sound) => audio.ui(sound) });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -991,6 +995,7 @@ function frame(now) {
   pipeline.render(seconds);
   hud.render();
   floorUi.sync();
+  audio.sync({ paused: floorUi.paused && !duo });
   partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }

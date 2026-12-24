@@ -6,10 +6,28 @@ import { key } from './panels/kit.js';
 const KEYS = Object.freeze([
   [['W', 'A', 'S', 'D'], 'Move'], [['Click', 'J'], 'Attack toward the pointer'], [['Space'], 'Dodge: nothing touches you'],
   [['1', '2', '3', '4'], 'Skills'], [['Q'], 'Drink or eat from the belt'], [['5'], 'Use the gadget'],
-  [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'],
+  [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'Sound on or off'],
 ]);
 
-export function createPauseCard({ parent }) {
+/** Two sliders and a switch. `sound` keeps the choice, and can be changed by the M key too. */
+function soundRow(sound) {
+  const slider = (name, label) => {
+    const input = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': label, data: { ui: `volume-${name}` } });
+    input.addEventListener('input', () => sound.set({ [name]: Number(input.value) / 100, muted: false }));
+    return { name, input, row: el('label', {}, el('span', {}, label), input) };
+  };
+  const sliders = [slider('sound', 'Sound'), slider('music', 'Music')];
+  const mute = button('mute', 'Mute');
+  mute.addEventListener('click', () => sound.set({ muted: !sound.now.muted }));
+  sound.onChange((now) => {
+    for (const { name, input } of sliders) input.value = String(Math.round(now[name] * 100));
+    mute.textContent = now.muted ? 'Unmute' : 'Mute';
+    mute.setAttribute('aria-pressed', String(now.muted));
+  });
+  return el('div', { className: 'sound' }, ...sliders.map(({ row }) => row), mute);
+}
+
+export function createPauseCard({ parent, sound }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
   const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': 'Paused', data: { ui: 'pause' } },
@@ -17,6 +35,7 @@ export function createPauseCard({ parent }) {
       el('h2', {}, 'Paused'),
       el('p', { className: 'clause' }, 'A recess has been granted. The dungeon was not consulted.'),
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
+      soundRow(sound),
       el('div', { className: 'actions' }, resume, leave)));
   parent.append(root);
   let paused = false;
