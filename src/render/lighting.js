@@ -126,7 +126,9 @@ function updateFlameVisual(visual, time, energy = 1) {
  * second shadow caster. Only the active rooms' flames and accents are drawn.
  */
 export class LightingRig {
-  constructor({ scene, materials, textures, seed = 'lighting' }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
+  constructor({ scene, materials, textures, seed = 'lighting', isHidden = () => false }) {
+    this.isHidden = isHidden;
     this.scene = scene;
     this.materials = materials;
     this.textures = textures;
@@ -369,6 +371,7 @@ export class LightingRig {
       id: roomId,
       group,
       active: false,
+      seen: true,
       flames: [],
       coldLights: [],
       flameTint: flameTint ?? null,
@@ -435,8 +438,16 @@ export class LightingRig {
     return room;
   }
 
+  /** Draw and light nothing in a room until it is seen, active or not. */
+  setRoomSeen(roomId, seen) {
+    const room = this.rooms.get(roomId);
+    if (!room || room.seen === seen) return;
+    room.seen = seen;
+    this.#applyRoomVisibility(room);
+  }
+
   #applyRoomVisibility(room) {
-    const active = room.active;
+    const active = room.active && room.seen;
     room.group.visible = active;
     const primary = room.id === this.activeRoom;
     for (const flame of room.flames) {
@@ -558,7 +569,7 @@ export class LightingRig {
       let influence = Math.max(0, 1 - distance / influenceRadius);
       influence = influence * influence * (3 - 2 * influence) * this.darkness;
       const twinkle = 0.55 + 0.45 * Math.sin(time * mote.twinkle + mote.phase * 3);
-      const alpha = (0.045 + 0.4 * influence) * twinkle;
+      const alpha = this.isHidden({ x, z }) ? 0 : (0.045 + 0.4 * influence) * twinkle;
       const r = 0.52 + 0.48 * influence;
       const g = 0.64 + 0.18 * influence;
       const b = 0.86 - 0.31 * influence;

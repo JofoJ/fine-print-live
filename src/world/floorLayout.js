@@ -57,14 +57,32 @@ function isTallWall(wall, floorMap) {
   return (hasFloorSouth || hasFloorEast) && !(hasFloorNorth || hasFloorWest);
 }
 
+/** The rooms a wall tile touches, corners included; none if it touches a corridor. */
+function roomsRoundWall(wall, floorMap) {
+  const ids = new Set();
+  for (let dz = -1; dz <= 1; dz += 1) {
+    for (let dx = -1; dx <= 1; dx += 1) {
+      const tile = floorMap.get(tileKey(wall.x + dx, wall.z + dz));
+      if (tile?.type === 'corridor') return [];
+      if (tile) ids.add(tile.id);
+    }
+  }
+  return [...ids];
+}
+
 export function layoutFloor(dungeon) {
   const plans = new Map();
   const colliders = [];
+  const walls = [];
   const tallWalls = [];
 
   for (const wall of dungeon.walls) {
     const tall = isTallWall(wall, dungeon.floorMap);
-    if (tall) tallWalls.push({ x: wall.x, z: wall.z });
+    // `rooms` is empty beside a corridor. `roomId` is the one room it belongs to, or null.
+    const rooms = roomsRoundWall(wall, dungeon.floorMap);
+    const placed = { x: wall.x, z: wall.z, roomId: rooms.length === 1 ? rooms[0] : null, rooms };
+    walls.push(placed);
+    if (tall) tallWalls.push(placed);
     colliders.push({
       type: 'box',
       x: wall.x + 0.5,
@@ -100,6 +118,7 @@ export function layoutFloor(dungeon) {
   return {
     plans,
     colliders,
+    walls,
     tallWalls,
     bounds: { ...dungeon.bounds },
     start: { ...wake },

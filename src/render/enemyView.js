@@ -296,8 +296,11 @@ function buildBossTemplates(materials) {
  * instead of dozens of per-bone meshes.
  */
 export class EnemyView {
-  constructor({ game, enemies, combat, materials, textures, scene, time = 0 }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
+  constructor({ game, enemies, combat, materials, textures, scene, time = 0, isHidden = () => false }) {
     this.game = game;
+    this.isHidden = isHidden;
+    this.drawn = 0; // monsters shown by the last sync
     this.enemies = enemies;
     this.combat = combat;
     this.materials = materials;
@@ -867,11 +870,16 @@ export class EnemyView {
 
   sync(time = this.time) {
     this.time = time;
+    this.drawn = 0;
     const seen = new Set();
     for (const target of this.combat.targets.values()) {
       if (target.kind === 'dummy') continue;
       seen.add(target.id);
       let view = this.views.get(target.id);
+      if (this.isHidden(target)) {
+        if (view) view.root.visible = false;
+        continue;
+      }
       if (!view) {
         if (target.boss) view = this.#createBossView(target);
         else if (target.kind === 'rat') view = this.#createRatView(target);
@@ -883,6 +891,7 @@ export class EnemyView {
       else if (target.kind === 'rat') this.#syncRat(view, target, time);
       else if (target.kind === 'slime') this.#syncSlime(view, target, time);
       else this.#syncSkeleton(view, target, time);
+      if (view.root.visible) this.drawn += 1;
     }
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {

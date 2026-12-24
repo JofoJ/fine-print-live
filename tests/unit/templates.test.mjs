@@ -5,7 +5,8 @@ import { CollisionWorld } from '../../src/world/collision.js';
 import { floorAtWorld, generateDungeon } from '../../src/world/dungeon.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
 import { NavGrid } from '../../src/world/navigation.js';
-import { planRoom, summarizePlan, TEMPLATE_CONFIG } from '../../src/world/templates.js';
+import { stationCollider } from '../../src/world/propColliders.js';
+import { planRoom, STATION_SIZE, summarizePlan, TEMPLATE_CONFIG } from '../../src/world/templates.js';
 
 function propRadius(prop) {
   switch (prop.type) {
@@ -206,4 +207,21 @@ test('a safe room has four stations against its walls and a free spot to wake on
       if (room.id === dungeon.startRoomId) assert.deepEqual(layout.start, wake);
     }
   }
+});
+
+test('no banner or cobweb hangs over a station', () => {
+  let hung = 0;
+  for (let i = 0; i < 200; i += 1) {
+    const dungeon = generateDungeon({ seed: `stations-${i}` });
+    for (const room of dungeon.rooms.filter(({ kind }) => kind === 'safe')) {
+      const { props, stations } = planRoom(room, dungeon);
+      const boxes = stations.map(({ x, z, facing }) => stationCollider(x, z, { ...STATION_SIZE, facing }));
+      for (const { type, x, z, width, size } of props.filter(({ type }) => type === 'banner' || type === 'cobweb')) {
+        const cloth = { type: 'box', x, z, halfX: (width ?? size) / 2, halfZ: 0.05 };
+        assert.ok(!boxes.some((box) => touches(cloth, box)), `floor ${i} room ${room.id}: ${type} at ${x}`);
+        hung += 1;
+      }
+    }
+  }
+  assert.ok(hung > 200, `only ${hung} left hanging`);
 });

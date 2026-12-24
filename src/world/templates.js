@@ -489,12 +489,17 @@ export function planRoom(room, dungeon) {
     if (spawnSlots.length < 4) collectSpawns({ step: 1.1, inset: 1.1, doorClear: 1.4, extra: 0.15 });
   }
 
+  // Whatever would hang over a station is left out here, after every draw from
+  // the generator, so the rest of the room stays as it was.
+  const hangsClear = ({ type, x, z, width, size }) => !['banner', 'cobweb'].includes(type)
+    || clears({ type: 'box', x, z, halfX: (width ?? size) / 2, halfZ: 0.05 });
+
   return {
     roomId: room.id,
     template: room.template,
     torchSpots,
     coldAccent,
-    props,
+    props: props.filter(hangsClear),
     spawnSlots,
     chestSlots,
     trapSlots,

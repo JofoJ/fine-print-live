@@ -124,9 +124,10 @@ export class Hud {
   /**
    * `labels()` returns the text over combatants: { x, y, lines }, in fractions of the
    * screen. `pointer()` returns where the mouse is, { x, y } in pixels from the top left
-   * corner of the canvas, or null.
+   * corner of the canvas, or null. `isHidden` tells whether a point { x, z } is in a
+   * room nobody has seen.
    */
-  constructor({ canvas, game, labels = () => [], pointer = () => null } = {}) {
+  constructor({ canvas, game, labels = () => [], pointer = () => null, isHidden = () => false } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
     this.canvas = canvas;
@@ -134,6 +135,7 @@ export class Hud {
     this.game = game;
     this.labels = labels;
     this.pointer = pointer;
+    this.isHidden = isHidden;
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
@@ -145,6 +147,11 @@ export class Hud {
     this.listeners = [];
     this.lastLayout = { width: 0, height: 0, scale: 2, titleScale: 4 };
     this.#subscribe();
+  }
+
+  /** The boss the bar is for, or null. */
+  #shownBoss({ boss, gameState }) {
+    return boss && gameState === 'playing' && !this.isHidden(boss) ? boss : null;
   }
 
   #on(type, handler) {
@@ -407,7 +414,7 @@ export class Hud {
     const nowSeconds = (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
     const frameDt = Math.min(0.1, Math.max(0, nowSeconds - (this.lastBossTime || nowSeconds)));
     this.lastBossTime = nowSeconds;
-    const liveBoss = state.boss && state.gameState === 'playing' ? state.boss : null;
+    const liveBoss = this.#shownBoss(state);
     if (liveBoss) {
       if (!this.bossVisual || this.bossVisual.name !== liveBoss.name) {
         this.bossVisual = {
@@ -571,13 +578,14 @@ export class Hud {
         timeLeft: Number(state.deathCard.timeLeft.toFixed(3)),
       }
       : null;
-    const boss = state.boss && state.gameState === 'playing'
+    const shownBoss = this.#shownBoss(state);
+    const boss = shownBoss
       ? {
-        name: state.boss.name,
-        hp: state.boss.hp,
-        maxHp: state.boss.maxHp,
-        enraged: Boolean(state.boss.enraged),
-        phase: state.boss.phase,
+        name: shownBoss.name,
+        hp: shownBoss.hp,
+        maxHp: shownBoss.maxHp,
+        enraged: Boolean(shownBoss.enraged),
+        phase: shownBoss.phase,
       }
       : null;
     const skills = this.#skillBar(state, layout).slots;

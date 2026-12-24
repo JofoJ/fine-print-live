@@ -64,6 +64,7 @@ Steps 2, 3, 4, 5, 6, 8, 9, 11, 12, 13 and 14 run only while the floor is being p
 - **A held monster** does nothing and nothing is done to it: `enemies.update` skips it, `foesOf` leaves it out, and `combat.hurt` and `combat.applyStatus` refuse it.
 - **A room is cleared after everything in the step that can kill**, traps included, and only while a contestant lives. Trading last blows clears nothing.
 - The stairs work once their room is cleared.
+- **What is drawn follows `seen` alone**, read every frame. Each room's own floor, walls and props are one group, shown or hidden whole. Anything that moves is asked for by where it is: `rooms.inUnseenRoom(point)`, handed to every view as `isHidden`. A new view must ask it too. Corridors, the walls beside them and all doors are always drawn. A wall between two rooms shows once either is seen.
 - A floor with no dungeon, the practice room, has no rooms. `rooms.countsAsLive(body)` is true there and `rooms.isLive(body)` is not.
 
 One contestant sets a room off and shuts the others out. Co-op must decide whether it should.

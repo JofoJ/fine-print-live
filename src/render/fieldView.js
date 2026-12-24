@@ -29,8 +29,10 @@ function overlayMaterial(options) {
 }
 
 export class FieldView {
-  constructor({ fields, game, materials, scene }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
+  constructor({ fields, game, materials, scene, isHidden = () => false }) {
     this.fields = fields;
+    this.isHidden = isHidden;
     this.game = game;
     this.materials = materials;
     this.group = new THREE.Group();
@@ -120,13 +122,18 @@ export class FieldView {
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
     for (const { id, x, z, radius, delay, time } of zones) {
       const { root, discMaterial } = this.zones.get(id);
+      root.visible = !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
       root.scale.set(radius, 1, radius);
       if (delay > 0) discMaterial.opacity = 0.2 + 0.6 * Math.min(1, time / delay);
     }
 
     this.#match(this.projectiles, projectiles, (projectile) => this.#createProjectile(projectile));
-    for (const { id, x, z } of projectiles) this.projectiles.get(id).root.position.set(x, FLIGHT_HEIGHT, z);
+    for (const { id, x, z } of projectiles) {
+      const { root } = this.projectiles.get(id);
+      root.visible = !this.isHidden({ x, z });
+      root.position.set(x, FLIGHT_HEIGHT, z);
+    }
 
     this.chains = this.chains.filter((chain) => {
       const left = 1 - (this.game.time - chain.born) / CHAIN_FADE_SECONDS;

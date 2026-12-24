@@ -252,7 +252,7 @@ export function addBones(builder, x, z, {
     const lx = rng.float(-0.55, 0.55);
     const lz = rng.float(-0.35, 0.35);
     const length = rng.float(0.3, 0.62);
-    const [wx, wz] = place(lx, 0.045, lz);
+    const [wx, , wz] = place(lx, 0.045, lz);
     builder.addCylinder('bone', 0.033, 0.028, length, 6, [wx, 0.045, wz], {
       rotation: [Math.PI / 2, rng.float(0, TAU), rng.float(-0.35, 0.35)],
     });

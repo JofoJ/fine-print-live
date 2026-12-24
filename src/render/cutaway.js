@@ -3,6 +3,7 @@ import * as THREE from 'three';
 const SQRT1_2 = Math.SQRT1_2;
 const LOW_HEIGHT = 0.8;
 const TALL_EXTENSION = 1.8;
+const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
 export const CUTAWAY_CONFIG = Object.freeze({
   focusHalfWidth: 6.2,
@@ -39,6 +40,7 @@ function scaledBoxUVs(geometry, u, v) {
 /**
  * Instanced tall-wall extensions that lower smoothly when they stand between
  * the camera and the hero/room. Low wall bases and colliders are untouched.
+ * A wall that touches only rooms, none of them seen yet, is not drawn at all.
  */
 export class WallCutaway {
   constructor({ tallWalls, materials, parent, config = CUTAWAY_CONFIG }) {
@@ -46,9 +48,11 @@ export class WallCutaway {
     this.walls = tallWalls.map((wall) => ({
       x: wall.x + 0.5,
       z: wall.z + 0.5,
+      rooms: wall.rooms,
       cut: 1,
       target: 1,
     }));
+    this.seenRooms = new Set();
     this.parent = parent;
     this.count = this.walls.length;
     this.dirty = true;
@@ -86,9 +90,26 @@ export class WallCutaway {
     this.caps.instanceMatrix.needsUpdate = true;
   }
 
+  #isHidden({ rooms }) {
+    return rooms.length > 0 && !rooms.some((id) => this.seenRooms.has(id));
+  }
+
+  /** Draw the walls of a room, or stop. Each stands at once as high as it should. */
+  setRoomSeen(roomId, seen) {
+    if (this.seenRooms.has(roomId) === seen) return;
+    if (seen) this.seenRooms.add(roomId);
+    else this.seenRooms.delete(roomId);
+    this.dirty = true;
+  }
+
   #writeInstance(index) {
     if (!this.extensions || !this.caps) return;
     const wall = this.walls[index];
+    if (this.#isHidden(wall)) {
+      this.extensions.setMatrixAt(index, ZERO_MATRIX);
+      this.caps.setMatrixAt(index, ZERO_MATRIX);
+      return;
+    }
     const cut = wall.cut;
 
     this.dummy.position.set(wall.x, LOW_HEIGHT, wall.z);
@@ -143,6 +164,13 @@ export class WallCutaway {
     return this.getInfo();
   }
 
+  dispose() {
+    for (const mesh of [this.extensions, this.caps]) {
+      mesh?.geometry.dispose();
+      mesh?.dispose();
+    }
+  }
+
   getTallWalls() {
     return this.walls.map((wall) => ({ x: wall.x, z: wall.z }));
   }
@@ -152,9 +180,14 @@ export class WallCutaway {
     let loweredWalls = 0;
     let raisedWalls = 0;
     let transitioning = 0;
+    let hiddenWalls = 0;
     const cutWallIndices = [];
     for (let i = 0; i < this.count; i += 1) {
       const wall = this.walls[i];
+      if (this.#isHidden(wall)) {
+        hiddenWalls += 1;
+        continue;
+      }
       if (wall.target === 0) {
         cutWalls += 1;
         cutWallIndices.push(i);
@@ -170,6 +203,7 @@ export class WallCutaway {
       loweredWalls,
       raisedWalls,
       transitioning,
+      hiddenWalls,
       cutWallIndices,
       focusHalfWidth: this.config.focusHalfWidth,
       forwardMin: this.config.forwardMin,

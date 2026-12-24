@@ -59,6 +59,11 @@ export class RoomSystem {
     return room ? this.byId(room.id) : null;
   }
 
+  /** Whether a point is in a room nobody has opened, of which nothing is drawn. */
+  inUnseenRoom(point) {
+    return this.roomAt(point)?.seen === false;
+  }
+
   isLive(body) {
     return this.roomAt(body)?.state === 'live';
   }

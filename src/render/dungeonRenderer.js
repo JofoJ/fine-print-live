@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
-import { STATION_SIZE, summarizePlan } from '../world/templates.js';
+import { summarizePlan } from '../world/templates.js';
 import { WallCutaway } from './cutaway.js';
 import { StaticMeshBuilder } from './geometry.js';
 import {
@@ -47,23 +47,29 @@ function addWallGeometry(builder, wall) {
 
 /**
  * Build the visible floor, walls, props and brazier lights for a generated
- * dungeon from its floor layout.
+ * dungeon from its floor layout. What belongs to rooms alone is in a group of
+ * its own, not drawn until `setRoomSeen` says that one of them is seen.
  */
 export function buildDungeonWorld({ dungeon, layout, materials }) {
-  const builder = new StaticMeshBuilder(materials);
+  const parts = new Map(); // 'room ids' -> { rooms, builder }; no ids for what is always drawn
+  const builderFor = (rooms) => {
+    const key = rooms.join();
+    if (!parts.has(key)) parts.set(key, { rooms, builder: new StaticMeshBuilder(materials) });
+    return parts.get(key).builder;
+  };
   const lightsByRoom = new Map();
-  const { plans, tallWalls, bounds } = layout;
+  const { plans, walls, tallWalls, bounds } = layout;
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {
-    builder.addBox(PALETTE.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
+    builderFor([room.id]).addBox(PALETTE.floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,
       receiveShadow: true,
     });
   }
   for (const corridor of dungeon.corridors) {
-    builder.addBox(PALETTE.floor, [corridor.width, 0.5, corridor.depth], [
+    builderFor([]).addBox(PALETTE.floor, [corridor.width, 0.5, corridor.depth], [
       corridor.x + corridor.width / 2,
       -0.25,
       corridor.z + corridor.depth / 2,
@@ -74,10 +80,11 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     });
   }
 
-  for (const wall of dungeon.walls) addWallGeometry(builder, wall);
+  for (const wall of walls) addWallGeometry(builderFor(wall.rooms), wall);
 
   // Per-room template plans become props and lights.
   for (const room of dungeon.rooms) {
+    const builder = builderFor([room.id]);
     const plan = plans.get(room.id);
     const rng = new RNG(deriveSeed(dungeon.seed, 'room-props', dungeon.depth, room.id));
     const flameSlots = [];
@@ -174,19 +181,23 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       }
     }
 
-    // A plain box for each station.
-    for (const { x, z, facing } of plan.stations) {
-      builder.addBox('wood', [STATION_SIZE.width, 0.8, STATION_SIZE.depth], [x, 0.4, z], {
-        rotation: [0, facing, 0],
-      });
-    }
-
     lightsByRoom.set(room.id, { flameSlots, coldAccents });
   }
 
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
-  const { meshes } = builder.build(root, 'DungeonStatic');
+  const meshes = [];
+  let propCount = 0;
+  const seenRooms = new Set();
+  const roomParts = []; // { rooms, group }
+  for (const { rooms, builder } of parts.values()) {
+    const built = builder.build(root, `DungeonStatic:${rooms.join()}`);
+    meshes.push(...built.meshes);
+    propCount += builder.addedCount;
+    if (rooms.length === 0) continue;
+    built.group.visible = false;
+    roomParts.push({ rooms, group: built.group });
+  }
   const cutaway = new WallCutaway({ tallWalls, materials, parent: root });
 
   let staticTriangles = 0;
@@ -199,10 +210,23 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     group: root,
     lightsByRoom,
     cutaway,
+    stations: [...plans.values()].flatMap(({ roomId, stations }) => stations.map((station) => ({ ...station, roomId }))),
     planSummaries: [...plans.values()].map(summarizePlan),
     cameraBounds: { minX: camMinX, maxX: camMaxX, minZ: camMinZ, maxZ: camMaxZ },
     staticMeshes: meshes.length,
     staticTriangles,
-    propCount: builder.addedCount,
+    propCount,
+    setRoomSeen(roomId, seen) {
+      if (seenRooms.has(roomId) === seen) return;
+      if (seen) seenRooms.add(roomId);
+      else seenRooms.delete(roomId);
+      for (const { rooms, group } of roomParts) group.visible = rooms.some((id) => seenRooms.has(id));
+      cutaway.setRoomSeen(roomId, seen);
+    },
+    hiddenRooms: () => dungeon.rooms.map(({ id }) => id).filter((id) => !seenRooms.has(id)),
+    dispose() {
+      for (const mesh of meshes) mesh.geometry.dispose();
+      cutaway.dispose();
+    },
   };
 }

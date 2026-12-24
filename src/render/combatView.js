@@ -105,6 +105,7 @@ export class CombatView {
     for (const [id, view] of this.views) {
       if (!seen.has(id)) {
         this.group.remove(view.root);
+        view.root.traverse((object) => object.geometry?.dispose());
         view.flashMaterial.dispose();
         this.views.delete(id);
       }
