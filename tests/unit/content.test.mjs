@@ -19,6 +19,8 @@ const LIVE = [
   'tectonic_stomp', 'cheap_shot', 'phase_step', 'hot_coffee', 'extension_cord', 'strongly_worded', 'vote_of_confidence',
   'cpr_probably', 'gravity_assist', 'meteor_hand_thrown', 'second_wind', 'last_one_standing', 'sudden_floor',
   'two_for_one', 'before_you_blink', 'expired_yogurt', 'fire_drill', 'charm_offensive', 'loophole', 'damp_smite',
+  'bolt_from_the_blue', 'static_cling', 'forked_lightning', 'jump_start', 'plasma_lance', 'handheld_emp',
+  'unsafe_voltage', 'ion_storm',
 ];
 const ENTRY_KEYS = [
   'cost', 'cooldown', 'times', 'shape', 'rooted', 'hits', 'heavy', 'hitPause', 'shake', 'extras', 'seconds',
@@ -26,7 +28,7 @@ const ENTRY_KEYS = [
 ];
 
 test('the live skills are the ones with an entry', () => {
-  assert.equal(LIVE.length, 27);
+  assert.equal(LIVE.length, 35);
   assert.deepEqual(liveIds(SKILLS).sort(), [...LIVE].sort());
 });
 
@@ -154,7 +156,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
   assert.equal(starters.length, 5);
   for (const race of starters) assert.equal(race.live, true, race.id);
   for (const race of Object.values(RACES)) assert.equal(race.live, PERKS[race.perk].live, race.id);
-  assert.deepEqual(liveIds(CLASSES), []);
+  assert.deepEqual(liveIds(CLASSES), ['electrician']);
   const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket');
   assert.equal(trinkets.length, 15);
   for (const trinket of trinkets) assert.equal(trinket.live, true, trinket.id);

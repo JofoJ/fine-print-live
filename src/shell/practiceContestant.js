@@ -1,0 +1,28 @@
+// What the practice room's address asks for: a race, a class, a level, gear and
+// monsters. An address can hold anything, so what is not understood is left out.
+
+import { CLASSES, GEAR, RACES, liveRecord } from '../game/content/index.js';
+import { raceById } from '../game/races.js';
+
+const MAX_LEVEL = 50;
+const MAX_MONSTERS = 4;
+const WHOLE = /^[+-]?\d+$/;
+
+/** The text as a whole number held to the range, or `otherwise` when it is not one. */
+function whole(text, min, max, otherwise) {
+  return WHOLE.test(text ?? '') ? Math.min(max, Math.max(min, Number(text))) : otherwise;
+}
+
+/** `params` is URLSearchParams. Never throws. */
+export function practiceContestant(params) {
+  const id = (key) => (params.get(key) ?? '').trim();
+  const race = id('race');
+  const cls = id('class');
+  return {
+    race: raceById(race) && liveRecord(RACES, race) ? race : null,
+    cls: liveRecord(CLASSES, cls) ? cls : null,
+    level: whole(params.get('level'), 1, MAX_LEVEL, 1),
+    gear: id('gear').split(',').map((part) => part.trim()).filter((part) => liveRecord(GEAR, part)),
+    monsters: whole(params.get('monsters'), 0, MAX_MONSTERS, 0),
+  };
+}

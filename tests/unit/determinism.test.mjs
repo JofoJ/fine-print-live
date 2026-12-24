@@ -40,6 +40,8 @@ const LOADOUTS = [
   ['sudden_floor', 'two_for_one', 'before_you_blink', 'expired_yogurt'],
   ['fire_drill', 'charm_offensive', 'loophole', 'damp_smite'],
   ['cpr_probably', 'gravity_assist', 'two_for_one', 'loophole'],
+  ['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'jump_start'],
+  ['plasma_lance', 'handheld_emp', 'unsafe_voltage', 'ion_storm'],
 ];
 const SKILL_TICKS = (LOADOUTS.length + 1) * LOADOUT_TICKS;
 
@@ -76,6 +78,7 @@ function driveSkills(sim, tick) {
   if (beat >= LOADOUT_TICKS - 60) return;
   if (beat % 60 === 1) {
     if (sim.game.local().sheet.loadout[second % 4] === 'cpr_probably') downAnAlly(sim);
+    if (sim.game.local().sheet.loadout[second % 4] === 'ion_storm') body.mp = body.maxMp; // Or it is never paid for.
     intent.skillPressed[second % 4] = true;
   }
   if (beat % 60 === 32) intent[second % 4 === 3 ? 'dodgePressed' : 'attackPressed'] = true;
@@ -203,12 +206,12 @@ test('the bot is deterministic too', () => {
   assert.deepEqual(run('det-a', { ai: true }), run('det-a', { ai: true }));
 });
 
-test('every skill, their combos and eight changes of loadout are deterministic', () => {
+test('every skill, their combos and ten changes of loadout are deterministic', () => {
   const { hashes, seen } = runSkills();
   assert.deepEqual([...seen.cast].sort(), Object.keys(SKILLS).sort());
-  assert.equal(seen.cast.size, 27);
+  assert.equal(seen.cast.size, 35);
   assert.ok(seen.combos.size >= 3, `combos: ${[...seen.combos]}`);
-  assert.equal(seen.counts.loadoutChanged, 8);
+  assert.equal(seen.counts.loadoutChanged, 10);
   assert.equal(seen.counts.commandRejected, 0);
   assert.ok(seen.counts.swingHit > 0, 'no basic attack hit');
   assert.ok(seen.counts.dodge > 0, 'no roll');

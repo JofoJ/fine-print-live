@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { deepFreeze } from '../../src/core/freeze.js';
+import { CLASSES } from '../../src/game/content/index.js';
 import { resolveAttack } from '../../src/game/attacks.js';
 import { cancelCast } from '../../src/game/castState.js';
 import { NO_MODS } from '../../src/game/power.js';
@@ -47,6 +48,14 @@ const TABLE = {
   'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, true],
   'loophole': ['mp', 13, 8, 0.3, 0, 0.2, true],
   'damp_smite': ['stamina', 10, 6, 0.2, 0.1, 0.25, false],
+  'bolt_from_the_blue': ['mp', 9, 4, 0.3, 0, 0.2, true],
+  'static_cling': ['mp', 9, 6, 0.25, 0, 0.15, true],
+  'forked_lightning': ['mp', 14, 8, 0.35, 0, 0.25, true],
+  'jump_start': ['mp', 12, 14, 0.2, 0, 0.1, true],
+  'plasma_lance': ['mp', 16, 9, 0.4, 0, 0.3, true],
+  'handheld_emp': ['mp', 14, 10, 0.25, 0.1, 0.2, true],
+  'unsafe_voltage': ['mp', 20, 14, 0.35, 0, 0.2, true],
+  'ion_storm': ['mp', 30, 24, 0.5, 0.1, 0.4, true],
 };
 
 /** The open room with these skills in the slots. `cast` turns the caster toward a point and presses one. */
@@ -116,7 +125,7 @@ function withRecords(records, fn) {
   }
 }
 
-test('there are twenty-seven skills, each named to fit and paid for one way', () => {
+test('there are thirty-five skills, each named to fit and paid for one way', () => {
   const records = Object.values(SKILLS);
   assert.deepEqual(Object.keys(SKILLS).sort(), Object.keys(TABLE).sort());
   for (const record of records) {
@@ -139,9 +148,13 @@ test('every skill is learned by level or by a stat, or else from a training vide
     .map(({ learnStat: { stat, at } }) => `${stat} ${at}`).sort();
   assert.deepEqual(byStat, ['brawn', 'charm', 'grit', 'reflex', 'smarts']
     .flatMap((stat) => [8, 12, 16, 20].map((at) => `${stat} ${at}`)).sort());
-  const others = records.filter(({ learnAt, learnStat }) => !learnAt && !learnStat);
+  const others = records.filter(({ learnAt, learnStat, cls }) => !learnAt && !learnStat && cls === null);
   assert.deepEqual(others.map(({ id, video }) => [id, video]).sort(),
     [['damp_smite', false], ['localized_weather', true], ['phase_step', true]]);
+  // A class's skills come from the class alone, and only the Electrician has live ones.
+  const classed = records.filter(({ cls }) => cls !== null);
+  assert.deepEqual(classed.map(({ id }) => id), [...CLASSES.electrician.skills]);
+  assert.ok(classed.every(({ learnAt, learnStat }) => !learnAt && !learnStat));
 });
 
 test('a sheet learns what level 1 and its own stats give', () => {

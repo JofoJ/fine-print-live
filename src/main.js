@@ -59,7 +59,7 @@ function clamp(value, min, max) {
 // The bot is opt-in: without ?ai=1 the player has control from the first tick.
 let aiEnabled = params.get('ai') === '1';
 const sim = createSim({
-  seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled, contestant: boot.contestant,
+  seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled, contestant: boot.contestant, monsters: boot.monsters,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);

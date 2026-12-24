@@ -97,6 +97,11 @@ export class AudioSystem {
       if (['dash', 'leap'].includes(skillById(event.skillId)?.shape.kind)) this.#playDodge(event);
     });
     this.#on('blink', (event) => this.#playDodge(event));
+    // A cleanse and a strip make no hit and no heal, so such a skill is heard as it lands.
+    this.#on('effectsLanded', ({ skillId }) => {
+      const silent = skillById(skillId)?.effects.some(({ kind }) => kind === 'cleanse' || kind === 'strip');
+      if (silent) this.#playTrap();
+    });
     this.#on('projectileSpawned', (event) => this.#playTorch(event, 'torchSweep'));
     this.#on('chain', ({ points }) => this.#playTrap(points[0]));
     this.#on('beam', ({ points }) => this.#playTrap(points[0]));

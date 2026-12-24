@@ -250,3 +250,29 @@ test('a skill names itself under the mouse', async ({ page }) => {
   await expect.poll(() => visibleText(page)).not.toContain('WALK IT OFF');
   assertClean(diag);
 });
+
+test('the practice room opens as the race, class and level in the address', async ({ page }) => {
+  const diag = await openTestRoom(page, { query: '&race=human&class=electrician&level=22' });
+  const me = await page.evaluate(() => window.__game.state().contestants[0]);
+  expect([me.race, me.cls, me.level, me.hp, me.maxHp]).toEqual(['human', 'electrician', 22, 154, 154]);
+  await expect.poll(async () => (await skillBar(page)).map(({ id }) => id))
+    .toEqual(['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'jump_start']);
+
+  const shockDummy = () => page.evaluate(() => window.__game.telemetry().combat.targets
+    .find(({ name }) => name === 'WEAK TO SHOCK'));
+  const before = await shockDummy();
+  await page.evaluate(({ x, z }) => window.__game.act('testPlaceHero', { x: x - 2, z, facing: Math.PI / 2 }), before);
+  await page.keyboard.press('Digit1');
+  await page.evaluate(() => window.__game.act('advance', { seconds: 1 }));
+  expect((await shockDummy()).hp).toBeLessThan(before.hp);
+  assertClean(diag);
+});
+
+test('nonsense in the address still opens the practice room', async ({ page }) => {
+  const query = '&race=constructor&class=__proto__&level=abc&gear=ember_charm,nothing,constructor&monsters=many';
+  const diag = await openTestRoom(page, { query });
+  const me = await page.evaluate(() => window.__game.state().contestants[0]);
+  expect([me.race, me.cls, me.level]).toEqual([null, null, 1]);
+  await page.waitForTimeout(300);
+  assertClean(diag);
+});

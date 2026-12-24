@@ -55,6 +55,13 @@ const SANDBOX_DUMMIES = Object.freeze([
   { name: 'RESISTS SHARP', resist: ['sharp'], dx: 2.3, dz: -2.7, group: true },
   { name: 'PLAIN', dx: 4.4, dz: -2.5, group: true },
 ]);
+/** Where the test room's monsters stand, the first of them first: clear of the start, the dummies and the walls. */
+const ROOM_MONSTERS = Object.freeze([
+  { x: -2.5, z: 2.5 },
+  { x: 2.5, z: 1.5 },
+  { x: 0.5, z: -3.6 },
+  { x: -4.8, z: -1.4 },
+]);
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
@@ -157,7 +164,8 @@ function sandboxSheet(sheet) {
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `fixture` loads the hand-built test room. `ai` lets the bot play; to change
+ * `fixture` loads the hand-built test room, and `monsters` stands that many
+ * skeletons in it, up to four. `ai` lets the bot play; to change
  * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself and
  * five dummies stand about to be hit. `contestant` is the { name, race, look } a
  * player picked, for the local contestant, with a `cls`, a `level` and the `gear`
@@ -165,9 +173,12 @@ function sandboxSheet(sheet) {
  * knows every live skill; any other contestant knows what it has earned.
  */
 export function createSim({
-  seed, fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null,
+  seed, fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
+  if (!Number.isInteger(monsters) || monsters < 0 || monsters > ROOM_MONSTERS.length) {
+    throw new TypeError(`Monsters must be a whole number from 0 to ${ROOM_MONSTERS.length}`);
+  }
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
@@ -285,6 +296,9 @@ export function createSim({
       seed: deriveSeed(game.runSeed, 'enemies'),
     });
     enemies.populateFloor();
+    if (fixture) {
+      for (const spot of ROOM_MONSTERS.slice(0, monsters)) enemies.spawnEnemy('skeleton', spot);
+    }
     for (const { body } of game.contestants) {
       body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
     }

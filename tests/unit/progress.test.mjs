@@ -91,7 +91,7 @@ test('a perk reaches the body', () => {
 test('createSim refuses what it cannot make', () => {
   const make = (picked) => () => practiceSim({ contestant: { name: 'Ok', race: 'human', look: LOOK, ...picked } });
   const refused = [
-    { race: 'animatronic' }, { cls: 'electrician' }, { cls: 'constructor' }, { cls: ['electrician'] },
+    { race: 'animatronic' }, { cls: 'bouncer' }, { cls: 'constructor' }, { cls: ['electrician'] },
     { level: 0 }, { level: 51 }, { level: 1.5 }, { level: '3' }, { level: null },
     { gear: 'support_rock' }, { gear: null }, { gear: { support_rock: 1 } },
   ];
@@ -109,7 +109,7 @@ test('a sandbox given a race knows only what it has earned, and a guest knows ev
     assert.ok(setup({ race: null, ...picked }).me.derived.known.length < 5, JSON.stringify(picked));
   }
   const guest = setup({ race: null }).me;
-  assert.equal(guest.derived.known.length, 27);
+  assert.equal(guest.derived.known.length, 35);
   assert.deepEqual(guest.sheet.loadout, ['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 });
 

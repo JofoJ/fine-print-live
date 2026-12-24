@@ -100,11 +100,14 @@ export async function openFile(page, { query = '', ai = false } = {}) {
   return diag;
 }
 
-/** `loadout` is what the address bar takes: skill ids with commas, empty for an empty slot. */
-export async function openTestRoom(page, { seed = 'fixture', ai = false, loadout = null } = {}) {
+/**
+ * `loadout` is what the address bar takes: skill ids with commas, empty for an empty slot.
+ * `query` is the rest of the address, as `&name=value`.
+ */
+export async function openTestRoom(page, { seed = 'fixture', ai = false, loadout = null, query = '' } = {}) {
   const diag = attachDiagnostics(page);
   const url = loadout === null ? fixtureUrl(seed) : `${fixtureUrl(seed)}&loadout=${loadout}`;
-  await page.goto(withAiQuery(url, ai), { waitUntil: 'load' });
+  await page.goto(withAiQuery(`${url}${query}`, ai), { waitUntil: 'load' });
   return diag;
 }
 

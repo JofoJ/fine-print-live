@@ -71,7 +71,7 @@ Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A 
 
 ## Practice room
 
-Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available, and a dead dummy stands up again after 3 seconds. It skips the screens as `?guest=1` does, so it also works from disk.
+Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available unless the address says who you are (below), and a dead dummy stands up again after 3 seconds. It skips the screens as `?guest=1` does, so it also works from disk.
 
 `&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
 
@@ -80,6 +80,22 @@ fine-print-live.html?fixture=test-room&loadout=filing_cabinet,shield_bash,cheap_
 ```
 
 Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/content/live/skills.js`](src/game/content/live/skills.js). Outside the practice room only skills the contestant knows are accepted.
+
+The address can also say who you are and what else is in the room:
+
+| Parameter | What it takes |
+| --- | --- |
+| `race` | `human`, `mallrat`, `gargoyle`, `mothfolk` or `bog_goblin` |
+| `class` | `electrician`, the only class so far |
+| `level` | A whole number from 1 to 50. One outside that is held to it, and anything else is 1 |
+| `gear` | Gear ids with commas between them, each worn if there is a slot free for it |
+| `monsters` | 0 to 4 skeletons, so that Slow and Taunt have something to act on. They stand again when the floor restarts |
+
+```
+fine-print-live.html?fixture=test-room&race=human&class=electrician&level=22&monsters=2
+```
+
+An id that is not in the game is ignored. Given any of race, class, gear or a level above 1, the contestant knows only what it has earned, though `loadout` still takes any skill and teaches it.
 
 ## Docs
 
