@@ -37,8 +37,19 @@ test('a click makes the map large, and is no attack', async ({ page }) => {
 
 test('in a fight, a click where the map is goes to the floor under it', async ({ page }) => {
   const problems = await open(page);
-  await act(page, 'testPlaceHero', { x: 23, z: 6 });
-  await act(page, 'advance', { seconds: 0.5 });
+  const inside = await page.evaluate(() => {
+    const { act: does, telemetry, state } = window.__game;
+    const { interactables, world: { dungeon } } = telemetry();
+    const sealed = state().rooms.filter(({ kind }) => kind === 'sealed').map(({ id }) => id);
+    const door = interactables.doors.find(({ roomId, locked }) => sealed.includes(roomId) && !locked);
+    const room = dungeon.rooms.find(({ id }) => id === door.roomId);
+    const way = door.orientation === 'vertical' ? { x: Math.sign(room.cx - door.x), z: 0 } : { x: 0, z: Math.sign(room.cz - door.z) };
+    does('testPlaceHero', { x: door.x - way.x * 0.8, z: door.z - way.z * 0.8, facing: Math.atan2(way.x, way.z) });
+    return { x: door.x + way.x * 1.8, z: door.z + way.z * 1.8 };
+  });
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#room-card')).toBeVisible();
+  await act(page, 'testPlaceHero', inside);
   await expect(page.locator('#guide')).toHaveClass(/fight/);
   const under = await page.evaluate(() => {
     const { x, y, width, height } = document.querySelector('#guide .map').getBoundingClientRect();
