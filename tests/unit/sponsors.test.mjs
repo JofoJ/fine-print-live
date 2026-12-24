@@ -165,6 +165,15 @@ test('each sponsor counts the one thing it likes', () => {
     does(room);
     assert.equal(interest(room.sim)[id], 1, id);
   }
+  const healed = inRoom();
+  healed.sim.combat.heal(healed.me.body, 20, 4);
+  assert.equal(interest(healed.sim).grubb, undefined, 'nothing to heal');
+  healed.me.body.regen = null;
+  healed.me.body.hp -= 20;
+  healed.sim.combat.heal(healed.me.body, 1);
+  assert.equal(interest(healed.sim).grubb, undefined, 'too little to see');
+  healed.sim.combat.heal(healed.me.body, 10);
+  assert.equal(interest(healed.sim).grubb, 1);
   for (const [gold, count] of [[49, undefined], [50, 1], [160, 3], [900, 5]]) {
     const { sim, monsters } = inRoom({ name: 'Cubicle Farm, Row A', gold });
     for (const monster of monsters) strike(sim, monster, monster.hp);
