@@ -209,7 +209,7 @@ export const BARE_SWINGS;             // swingsFor of bare hands
 **Interfaces:**
 - Produces: event `comboLanded { id, kind, live, hits }`, emitted by the body when a third hit lands on one foe or more. `live` is `inLiveRoom` as it was **before** the hit was resolved. `hits` leaves out blocked ones.
 
-**Rules:** `kind === 'fists'`, `live` and `hits > 0` make one `addUse(sheet, 'attack')` through `changeSheet`. A new level emits the same `skillLevelUp { id, skillId: 'attack', level }` as any skill. This replaces the content plan's "`attack` counts nothing". `attack` is counted only from `comboLanded`, never from `effectsLanded`.
+**Rules:** `kind === 'fists'`, `live` and `hits > 0` make one `addUse(sheet, 'attack')` through `changeSheet`. A new level emits the same `skillLevelUp { id, skillId: 'attack', level }` as any skill. This replaces the content plan's "`attack` counts nothing". `attack` is counted only from `comboLanded`, never from `effectsLanded`. A basic attack's projectile has no `castId` and never emits `effectsLanded`.
 
 - [ ] **Step 1: Write the failing tests**, through real swings in a sim whose room counts as live:
   - A combo whose third hit lands is one use. On two dummies at once: one. The first and second hits: none. A third hit on air, or blocked by a skeleton's guard: none. With the dagger: none. A wand's third hit: none. Outside a live room: none.
