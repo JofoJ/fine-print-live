@@ -84,7 +84,7 @@ export class VfxSystem {
 
     // The torch's own wake, on a dodge roll: a swing has its blade's.
     this.torchTrailMaterial = sweepMaterial();
-    lightSweep(this.torchTrailMaterial, { color: '#ff8a2a', mode: 'slash' });
+    lightSweep(this.torchTrailMaterial, { color: typeColor('fire'), mode: 'slash' });
     this.torchTrail = new THREE.Mesh(bandGeometry(Math.PI * 0.48, 0.42, 1.62), this.torchTrailMaterial);
     this.torchTrail.name = 'TorchSweepTrail';
     this.torchTrail.visible = false;
@@ -365,7 +365,7 @@ export class VfxSystem {
       mesh.name = 'SkillSweep';
       mesh.visible = false;
       mesh.frustumCulled = false;
-      mesh.renderOrder = 8;
+      mesh.renderOrder = 4.7; // on the floor, so under the warnings and the mark round whoever is aimed at
       this.scene.add(mesh);
       // `cast` is the one last looked at, so that each of its landings is drawn once.
       this.sweeps.set(id, { mesh, time: 0, seconds: SWEEP_SECONDS, cast: null, strikes: 0 });

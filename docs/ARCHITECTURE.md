@@ -240,6 +240,8 @@ A damage status takes a share of its target's maximum Health (half of it from a 
 - `botSkills.js` picks the bot's skill from the same records. A new skill needs nothing there.
 - Pictures and sound: `render/skillFx.js`, `render/contestantKit.js` (weapon and garb) and `audio/skillSounds.js`, all by shape, weapon kind and class colour. A refused press is `skillFailed { id, skillId, slot, reason }`; a ranged swing is `swingShot`.
 - What a blow, a shot, a zone or a death throws off is `render/impactFx.js`, which listens and reads the fields. `render/fxFamilies.js` has how each kind looks (fire, shock, toxic and the rest, by damage type or by skill), and `render/spriteBatch.js` draws every piece in one call. A new skill needs nothing there. `sweepMaterial.js` is a swing's wake and `rimMaterial.js` a Shield, which is bright only at its edge so whoever is inside can be seen.
+- **Red on the floor is a monster's.** Every color of the contestants' side goes through `ours` in `render/sides.js`, which turns what is near the warning red to amber or pink, and what they leave on the floor is drawn under the warnings and the aim mark. `sides.test.mjs` checks each skill, class and damage type; a color written into a view by hand is not checked.
+- Words and numbers over a fight are placed by `render/hud/textRoom.js`, so that none lies on another: statuses first, then the numbers, newest first.
 
 ## The pack, the belt and the safe room
 

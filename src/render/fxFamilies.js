@@ -154,7 +154,7 @@ export class Recipes {
   }
 
   ring(x, z, radius, color, { life = 0.3, from = 0.3, opacity = 0.9, y = 0.08 } = {}) {
-    this.air.add({ x, y, z, shape: SHAPES.floorRing, ...lit(color, 1.3), glow: 0.9, size: radius * from, grow: 1 / from, life, opacity, hold: 0.2 });
+    this.floor.add({ x, y, z, shape: SHAPES.floorRing, ...lit(color, 1.3), glow: 0.9, size: radius * from, grow: 1 / from, life, opacity, hold: 0.2 });
   }
 
   /** What is left on the floor for a while: a burn, a crack, a stain. */

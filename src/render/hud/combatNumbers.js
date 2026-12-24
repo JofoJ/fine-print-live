@@ -3,7 +3,8 @@
 
 import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
 import { labelHeight } from '../combatView.js';
-import { drawPixelText, pixelTextHeight } from '../pixelFont.js';
+import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
+import { TextRoom } from './textRoom.js';
 
 const MOST = 48;
 const LIFE = Object.freeze({ small: 0.6, plain: 0.8, big: 1, large: 1.25 });
@@ -96,15 +97,26 @@ export class CombatNumbers {
     this.shown = this.shown.filter(({ since, size }) => time >= since && time - since < LIFE[size]);
   }
 
-  draw(ctx, { width, height, scale }) {
+  /** Where each number is, newest first. That one has the place it wants, clear of the words in `room`, and pushes the older ones up. */
+  placed({ width, height, scale }, room = new TextRoom()) {
     this.#sweep();
-    for (const { text, size, color, x, y, z, aside, solid, since } of this.shown) {
-      const seconds = this.game.time - since;
-      const age = seconds / LIFE[size];
+    return [...this.shown].reverse().map((entry) => {
+      const { text, size, x, y, z, aside, since } = entry;
+      const age = (this.game.time - since) / LIFE[size];
       const at = this.project(x, y, z);
-      const dots = dotsOf(size, seconds, scale);
       const rise = OVER_LABELS * scale + (1 - (1 - age) ** 2) * 24 * scale;
-      drawPixelText(ctx, text, Math.round(at.x * width + aside * LANE * scale), Math.round((1 - at.y) * height - rise - pixelTextHeight(dots)), {
+      const settled = dotsOf(size, POP_SECONDS, scale); // as large as it stays: its pop shoves nobody
+      const tall = pixelTextHeight(settled);
+      const middle = Math.round(at.x * width + aside * LANE * scale);
+      const top = room.place({ x: middle, top: Math.round((1 - at.y) * height - rise - tall), width: pixelTextWidth(text, settled), height: tall });
+      return { entry, x: middle, top, tall, age };
+    });
+  }
+
+  draw(ctx, layout, room) {
+    for (const { entry: { text, size, color, solid, since }, x, top, tall, age } of this.placed(layout, room)) {
+      const dots = dotsOf(size, this.game.time - since, layout.scale);
+      drawPixelText(ctx, text, x, top + tall - pixelTextHeight(dots), {
         scale: dots, align: 'center', color, shadow: 'rgba(0,0,0,0.9)', alpha: solid * Math.min(1, (1 - age) / 0.35),
       });
     }

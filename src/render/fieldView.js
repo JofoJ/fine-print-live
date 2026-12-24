@@ -12,6 +12,7 @@ import { STATUS_COLORS } from './combatView.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
+import { DANGER, ours } from './sides.js';
 
 const TYPE_COLORS = Object.freeze({
   blunt: '#d8c7a4', sharp: '#ffe8bd', fire: '#ff8a2a', shock: '#7cc4ff', toxic: '#8fd44a', emotional: '#e07ad8',
@@ -24,22 +25,27 @@ const LOB_ARC = 2.2; // how far over the straight line a lobbed ball flies
 const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 const WAVE_SEGMENTS = 64;
 const HARMLESS_COLOR = '#dff4ff';
-const WARNING_COLOR = '#ff4326';
+/** What a contestant leaves on the floor lies under every warning, and under the mark round whoever is aimed at. */
+const UNDER = 1.5;
 
 /** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
 const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
 
-export const typeColor = (type) => TYPE_COLORS[type] ?? DEFAULT_COLOR;
+export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 
-/** The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type, or else of its first status. */
+/**
+ * The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type,
+ * or else of its first status. What is not a monster's is kept clear of the red of a warning.
+ */
 export function skillColor(skillId) {
   const skill = recordById(skillId);
-  if (OWN_COLORS[skillId]) return OWN_COLORS[skillId];
-  if (skill?.cls && CLASSES[skill.cls].color) return CLASSES[skill.cls].color;
+  if (OWN_COLORS[skillId]) return ours(OWN_COLORS[skillId]);
+  if (skill?.cls && CLASSES[skill.cls].color) return ours(CLASSES[skill.cls].color);
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
-  return TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  const color = TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  return skill ? ours(color) : color;
 }
 
 /** The colour of a projectile or a zone: its skill's, and for a basic attack's shot that of what the weapon deals. */
@@ -115,7 +121,8 @@ export class FieldView {
     root.add(floor);
     const color = harmless ? HARMLESS_COLOR : skillColor(skillId);
     // A delayed circle is the shadow of something on its way down, and red like any warning if a monster sent it.
-    const shadow = recordById(skillId) ? '#000000' : WARNING_COLOR;
+    const shadow = recordById(skillId) ? '#000000' : DANGER;
+    const under = recordById(skillId) ? UNDER : 0;
     const clippingPlanes = this.#edgesAt(x, z);
     const discMaterial = overlayMaterial({ color: delay > 0 ? shadow : color, opacity: 0.2, clippingPlanes });
     const rimMaterial = overlayMaterial({ color, opacity: 0.75, clippingPlanes });
@@ -123,7 +130,7 @@ export class FieldView {
       [this.discGeometry, discMaterial, 5], [this.rimGeometry, rimMaterial, 6],
     ]) {
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.renderOrder = order;
+      mesh.renderOrder = order - under;
       floor.add(mesh);
     }
     const view = { root, discMaterial, edges: clippingPlanes, color, landed: false, owned: [discMaterial, rimMaterial] };
@@ -138,7 +145,7 @@ export class FieldView {
         const piece = new THREE.Mesh(blades ? this.bladeGeometry : this.spokeGeometry, material);
         if (blades) piece.position.set(0, FLIGHT_HEIGHT, radius * 0.8);
         else { piece.scale.set(radius, 1, radius); piece.position.y = 0.01; }
-        piece.renderOrder = 7;
+        piece.renderOrder = blades ? 7 : 7 - UNDER - 1;
         arm.add(piece);
         view.turning.add(arm);
       }
@@ -170,13 +177,13 @@ export class FieldView {
     const geometry = ringGeometry(recordById(skillId) ? 0.05 : 0.6);
     const root = new THREE.Mesh(geometry, material);
     root.frustumCulled = false;
-    root.renderOrder = 6;
+    root.renderOrder = recordById(skillId) ? 6 - UNDER : 6;
     return { root, owned: [material, geometry] };
   }
 
   /** What comes back to its thrower is a ring, to be told from what does not. */
   #createTube() {
-    const material = new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff5a3c', emissiveIntensity: 0.45 });
+    const material = new THREE.MeshStandardMaterial({ color: ours('#ff5a3c'), emissive: ours('#ff5a3c'), emissiveIntensity: 0.45 });
     return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
   }
 
