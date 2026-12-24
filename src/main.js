@@ -179,7 +179,16 @@ function hudPointer() {
   const { left, top } = hudCanvas.getBoundingClientRect();
   return { x: mouseAt.x - left, y: mouseAt.y - top };
 }
-const hud = new Hud({ canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, isHidden });
+/** Where to say that E opens the door a press would act on now, in fractions of the screen, or null. */
+function doorHint() {
+  const door = game.gameState === 'playing' ? sim.floor.interactables.doorInReach(game.local().body) : null;
+  if (!door) return null;
+  const point = projectPoint(door.x, 2.2, door.z);
+  return { x: point.x, y: 1 - point.y };
+}
+const hud = new Hud({
+  canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden,
+});
 const audio = new AudioSystem({ game });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {

@@ -143,6 +143,51 @@ test('a press does one thing, to whatever is nearest', () => {
   assert.notEqual(beside.state, 'closed', 'an open crate leaves the next press for the door');
 });
 
+test('the door the hint is for is the one a press would act on', () => {
+  const sim = quietSim();
+  const { interactables, dungeon } = sim.floor;
+  const { body } = local(sim);
+  const standAt = (door, back) => {
+    const inward = inwardOf(sim, door);
+    body.setPosition(door.x - inward.x * back, door.z - inward.z * back);
+    return inward;
+  };
+  const roomId = sealedRoom(sim);
+  const [door] = doorsOf(sim, roomId);
+  standAt(door, 2.3);
+  assert.notEqual(interactables.doorInReach(body), door, 'out of reach');
+  standAt(door, 1);
+  assert.equal(interactables.doorInReach(body), door);
+  sim.combat.applyStatus(body, 'stunned', 1);
+  assert.equal(interactables.doorInReach(body), null, 'a press does nothing while stunned');
+  sim.combat.clearStatuses(body);
+  body.dead = true;
+  assert.equal(interactables.doorInReach(body), null);
+  body.dead = false;
+
+  // A crate or a station that is nearer has the press.
+  const [crate] = interactables.chests;
+  const crateWas = { x: crate.x, z: crate.z };
+  Object.assign(crate, { x: body.x, z: body.z });
+  assert.equal(interactables.doorInReach(body), null, 'the crate is nearer');
+  Object.assign(crate, crateWas);
+  const [station] = interactables.stations;
+  const stationWas = { x: station.x, z: station.z };
+  Object.assign(station, { x: body.x, z: body.z });
+  assert.equal(interactables.doorInReach(body), null, 'the station is nearer');
+  Object.assign(station, stationWas);
+
+  const [locked] = doorsOf(sim, dungeon.exitRoomId);
+  standAt(locked, 1);
+  assert.equal(interactables.doorInReach(body), locked, 'a press at a locked door says that it is locked');
+
+  openDoorOf(sim, roomId, door);
+  assert.equal(interactables.doorInReach(body), null, 'it is open');
+  enterRoom(sim, roomId, door);
+  assert.ok(Math.hypot(body.x - door.x, body.z - door.z) < 2.2 && door.collider);
+  assert.equal(interactables.doorInReach(body), null, 'it is barred');
+});
+
 test('every station of a floor can take a press', () => {
   const { interactables, dungeon } = floorSim().floor;
   assert.deepEqual(

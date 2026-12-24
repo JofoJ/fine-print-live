@@ -15,12 +15,12 @@ const view = (page) => page.evaluate(() => {
   };
 });
 
-/** Stand in the corridor, 0.8 m from a door of a sealed room that needs no key. Returns the door and its room. */
-const standAtSealedDoor = (page) => page.evaluate(() => {
+/** Stand in the corridor, 0.8 m from a door of a sealed room: one that needs no key, or the one that does. */
+const standAtSealedDoor = (page, { needsKey = false } = {}) => page.evaluate((lockedOne) => {
   const { act, state, telemetry } = window.__game;
   const { world: { dungeon }, interactables } = telemetry();
   const sealed = state().rooms.filter(({ kind }) => kind === 'sealed').map(({ id }) => id);
-  const door = interactables.doors.find(({ roomId, locked }) => sealed.includes(roomId) && !locked);
+  const door = interactables.doors.find(({ roomId, locked }) => sealed.includes(roomId) && locked === lockedOne);
   const room = dungeon.rooms[door.roomId];
   const inward = door.orientation === 'vertical'
     ? { x: Math.sign(room.cx - door.x), z: 0 } : { x: 0, z: Math.sign(room.cz - door.z) };
@@ -28,7 +28,7 @@ const standAtSealedDoor = (page) => page.evaluate(() => {
     x: door.x - inward.x * 0.8, z: door.z - inward.z * 0.8, facing: Math.atan2(inward.x, inward.z),
   });
   return { roomId: room.id, inside: { x: door.x + inward.x * 1.6, z: door.z + inward.z * 1.6 } };
-});
+}, needsKey);
 
 /** How bright the floor is drawn round a point, from 0 to 255. */
 async function brightnessAt(page, point) {
@@ -89,6 +89,47 @@ test('a room is dark until its door opens, shows whole in one frame, and is dark
   expect(again.hiddenRooms).toEqual(others);
   expect(again.drawnEnemies).toBe(0);
   assertClean(diag);
+});
+
+test('a shut door says that E opens it, and a locked or a barred one says why it will not', async ({ page }) => {
+  await openFile(page, { query: '?seed=rooms' });
+  const hud = () => page.evaluate(() => {
+    const { doorHint, toast, toastQueue, visibleText } = window.__game.telemetry().hud;
+    return { hint: doorHint?.text ?? null, toast: toast?.text ?? null, queued: toastQueue.length, visibleText };
+  });
+  /** Press Interact three times, a step apart. */
+  const pressThrice = () => page.evaluate(() => {
+    for (let i = 0; i < 3; i += 1) {
+      window.__game.act('interact');
+      window.__game.act('advance', { seconds: 1 / 60 });
+    }
+  });
+  expect((await hud()).hint).toBe(null);
+
+  await standAtSealedDoor(page, { needsKey: true });
+  const locked = 'LOCKED. SOMEONE HERE HAS THE KEY.';
+  const atLocked = await hud();
+  expect([atLocked.hint, atLocked.toast]).toEqual(['E  OPEN', null]);
+  expect(atLocked.visibleText).toContain('E  OPEN');
+  await pressThrice();
+  expect(await hud()).toMatchObject({ toast: locked, queued: 0 });
+  expect((await hud()).visibleText).toContain(locked);
+
+  const { inside } = await standAtSealedDoor(page);
+  await page.evaluate(() => window.__game.act('advance', { seconds: 3 }));
+  expect(await hud()).toMatchObject({ hint: 'E  OPEN', toast: null });
+  await page.evaluate((point) => {
+    const { act } = window.__game;
+    act('interact');
+    act('advance', { seconds: 0.5 });
+    act('testPlaceHero', point);
+    act('advance', { seconds: 0.1 });
+  }, inside);
+  const [live] = (await view(page)).rooms.filter(({ state }) => state === 'live');
+  expect(live).toBeDefined();
+  expect((await hud()).hint).toBe(null);
+  await pressThrice();
+  expect(await hud()).toMatchObject({ hint: null, toast: 'BARRED UNTIL THIS ROOM IS CLEAR.', queued: 0 });
 });
 
 test('a boss shows no health bar while its room is unseen', async ({ page }) => {

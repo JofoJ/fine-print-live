@@ -29,7 +29,9 @@ You have control from the start. Adding `?ai=1` to the address lets a bot play i
 | Dodge roll | `Space` | Button 1 (B / Circle) |
 | Cast a skill the way you face, onto the nearest foe ahead | `1` to `4` | |
 | Drink potion | `Q` | Button 2 (X / Square) |
-| Interact | `E` | Button 3 (Y / Triangle) |
+| Interact: open a door or a crate | `E` | Button 3 (Y / Triangle) |
+
+A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 
 Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A new contestant knows two skills: Pointy End on `1` and Walk It Off on `2`. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 

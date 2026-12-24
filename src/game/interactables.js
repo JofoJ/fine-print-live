@@ -168,8 +168,10 @@ export class InteractableSystem {
     return this.getInfo();
   }
 
-  /** The nearest thing a press from this point could be for, or null. */
-  #nearestInReach({ x, z }) {
+  /** What a press from this body acts on now: the nearest thing in reach, or null. */
+  #pressTarget(body) {
+    if (body.dead || hasStatus(body, 'stunned')) return null;
+    const { x, z } = body;
     let nearest = null;
     let gap = Infinity;
     const things = [
@@ -182,6 +184,12 @@ export class InteractableSystem {
       gap = distance;
     }
     return nearest;
+  }
+
+  /** The shut door a press from this body would try to open now, or null. A barred one opens to nobody. */
+  doorInReach(body) {
+    const thing = this.#pressTarget(body);
+    return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
   /** Do what a press asks of a thing. A station takes the press, and has nothing to do for it yet. */
@@ -208,8 +216,8 @@ export class InteractableSystem {
       Math.hypot(body.x - point.x, body.z - point.z) < radius));
 
     // One press does one thing, and two contestants at one door open it once.
-    const pressed = living.filter(({ body, intent }) => intent.interactPressed && !hasStatus(body, 'stunned'));
-    for (const thing of new Set(pressed.map(({ body }) => this.#nearestInReach(body)))) {
+    const pressed = contestants.filter(({ intent }) => intent.interactPressed);
+    for (const thing of new Set(pressed.map(({ body }) => this.#pressTarget(body)))) {
       if (thing) this.#use(thing, { hasKey });
     }
 

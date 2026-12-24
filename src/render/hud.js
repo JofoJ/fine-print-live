@@ -17,6 +17,7 @@ export const HUD_CONFIG = Object.freeze({
   comboSeconds: 1.2,
   barWidth: 140, // shared by the three bars of the local contestant
 });
+const DOOR_HINT = 'E  OPEN';
 
 /** The contestant this screen belongs to, or null. */
 function localEntry(state) {
@@ -124,10 +125,13 @@ export class Hud {
   /**
    * `labels()` returns the text over combatants: { x, y, lines }, in fractions of the
    * screen. `pointer()` returns where the mouse is, { x, y } in pixels from the top left
-   * corner of the canvas, or null. `isHidden` tells whether a point { x, z } is in a
+   * corner of the canvas, or null. `doorHint()` returns where to say that a press opens
+   * the door at hand, { x, y } in fractions of the screen, or null. `isHidden` tells whether a point { x, z } is in a
    * room nobody has seen.
    */
-  constructor({ canvas, game, labels = () => [], pointer = () => null, isHidden = () => false } = {}) {
+  constructor({
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden = () => false,
+  } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
     this.canvas = canvas;
@@ -135,6 +139,7 @@ export class Hud {
     this.game = game;
     this.labels = labels;
     this.pointer = pointer;
+    this.doorHint = doorHint;
     this.isHidden = isHidden;
     this.toast = null;
     this.toastQueue = [];
@@ -162,6 +167,8 @@ export class Hud {
   #subscribe() {
     this.#on('keyCollected', () => this.pushToast('KEY FOUND'));
     this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
+    this.#on('doorLocked', () => this.pushToast('LOCKED. SOMEONE HERE HAS THE KEY.'));
+    this.#on('doorBarred', () => this.pushToast('BARRED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('combo', ({ name }) => {
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
     });
@@ -261,6 +268,20 @@ export class Hud {
     }
   }
 
+  /** Which key opens the door at hand, in a panel that ends just above it. */
+  #drawDoorHint({ width, height, scale }) {
+    const at = this.doorHint();
+    if (!at) return;
+    const { ctx } = this;
+    const pad = 3 * scale;
+    const x = Math.round(at.x * width);
+    const y = Math.round(at.y * height) - pad - pixelTextHeight(scale);
+    const panelW = pixelTextWidth(DOOR_HINT, scale) + pad * 2;
+    ctx.fillStyle = 'rgba(8,10,16,0.86)';
+    ctx.fillRect(Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2);
+    drawPixelText(ctx, DOOR_HINT, x, y, { scale, align: 'center', color: '#ffe0a8' });
+  }
+
   /** Each slot of the skill bar: what is in it, where it is, and whether the mouse is on it. */
   #skillBar(state, layout) {
     const entries = skillEntries(state);
@@ -351,6 +372,7 @@ export class Hud {
     }
 
     this.#drawLabels(layout);
+    this.#drawDoorHint(layout);
     const skillBarTop = this.#drawSkillBar(state, layout);
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
@@ -590,6 +612,8 @@ export class Hud {
       : null;
     const skills = this.#skillBar(state, layout).slots;
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
+    const hintAt = this.doorHint();
+    const doorHint = hintAt ? { text: DOOR_HINT, x: hintAt.x, y: hintAt.y } : null;
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
@@ -601,6 +625,7 @@ export class Hud {
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
+    if (doorHint) visibleText.push(doorHint.text);
     if (deathCard) visibleText.push('YOU DIED', `SLAIN ${deathCard.slain}`);
     if (state.gameState === 'results') visibleText.push(...resultsLines(state));
     if (soundHintVisible) visibleText.push('click for sound');
@@ -629,6 +654,7 @@ export class Hud {
       toast,
       toastQueue: [...this.toastQueue],
       combo: this.combo?.text ?? null,
+      doorHint,
       lowHealth: isLowHealth(state),
       deathCard,
       soundHintVisible,

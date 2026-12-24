@@ -59,7 +59,7 @@ Steps 2, 3, 4, 5, 6, 8, 9, 11, 12, 13 and 14 run only while the floor is being p
 | `live` | Shut and barred | Awake, all of them | None living and none about to appear: `cleared` |
 | `cleared` | Open for good | None | Never changes |
 
-- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A station does nothing with it yet. The start room's doors are open from the start.
+- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A station does nothing with it yet. `doorInReach(body)` makes the same choice for the hint on screen. The start room's doors are open from the start.
 - **The Curtain** is a collider that fills the doorway and stops effects and monsters. The box is the shut door's own, so the one takes over from the other with no gap.
 - **A held monster** does nothing and nothing is done to it: `enemies.update` skips it, `foesOf` leaves it out, and `combat.hurt` and `combat.applyStatus` refuse it.
 - **A room is cleared after everything in the step that can kill**, traps included, and only while a contestant lives. Trading last blows clears nothing.
