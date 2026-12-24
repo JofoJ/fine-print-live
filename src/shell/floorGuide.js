@@ -1,5 +1,5 @@
 // Where to go: a small map of the floor with the objective under it, bottom right, and an
-// arrow for whoever has been stuck. N or a click makes the map large, and small again. It
+// arrow for whoever has been stuck. M or a click makes the map large, and small again. It
 // reads state and never changes it. The map is drawn again only when what it shows changes.
 
 import { objectiveFacts, objectiveOf } from '../game/objective.js';
@@ -23,8 +23,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   const goal = el('i', { className: 'goal', hidden: true });
   pins.append(goal);
   const title = el('b', { className: 'title' });
-  const map = el('div', { className: 'map', data: { ui: 'map' }, title: 'Map (N)' },
-    title, canvas, pins, el('kbd', {}, 'N'),
+  const map = el('div', { className: 'map', data: { ui: 'map' }, title: 'Map (M)' },
+    title, canvas, pins, el('kbd', {}, 'M'),
     el('p', { className: 'legend' }, ...LEGEND.map(([kind, text]) => el('span', { className: kind }, text))));
   const words = el('p', { className: 'objective', role: 'status', data: { ui: 'objective' } });
   const root = el('div', { id: 'guide', hidden: true }, map, words);
@@ -52,7 +52,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   map.addEventListener('click', () => setLarge(!large));
   window.addEventListener('keydown', (event) => {
     if (root.hidden || event.repeat || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
-    if (event.code === 'KeyN') setLarge(!large);
+    if (event.code === 'KeyM') setLarge(!large);
     else if (event.code === 'Escape' && large) {
       setLarge(false);
       event.stopImmediatePropagation(); // it shut the map, so it does not pause as well

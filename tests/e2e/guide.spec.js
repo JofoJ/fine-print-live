@@ -11,13 +11,13 @@ async function open(page) {
   return problems;
 }
 
-test('N makes the map large and small, Esc only shuts it, and a walk does not draw it again', async ({ page }) => {
+test('M makes the map large and small, Esc only shuts it, and a walk does not draw it again', async ({ page }) => {
   const problems = await open(page);
   const { draws } = await guide(page);
   await act(page, 'testPlaceHero', { x: 6, z: 5 });
   await act(page, 'advance', { seconds: 1 });
   expect((await guide(page)).draws).toBe(draws);
-  await page.keyboard.press('KeyN');
+  await page.keyboard.press('KeyM');
   await expect(page.locator('#guide')).toHaveClass(/large/);
   await page.keyboard.press('Escape');
   await expect(page.locator('#guide')).not.toHaveClass(/large/);
