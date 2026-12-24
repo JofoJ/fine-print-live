@@ -108,6 +108,12 @@ export function killMonsters(sim, roomId) {
   }
 }
 
+/** One step of the rules. A kill holds the clock for a moment first. */
+export function settle(sim) {
+  while (sim.game.hitPause > 0) sim.game.step();
+  sim.game.step();
+}
+
 /** Enter the room and kill everything in it. */
 export function clearRoom(sim, roomId, door) {
   enterRoom(sim, roomId, door);
