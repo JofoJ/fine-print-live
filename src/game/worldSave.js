@@ -1,0 +1,297 @@
+// The record of a saved world, and of each member's sheet in it: plain data, checked as it
+// is read, by the page and by the server. A record comes from outside, so a wrong type
+// refuses the whole of it, while an id the game no longer has is dropped and the rest kept.
+// A reader answers null rather than a reason, throws on no JSON value, and changes nothing.
+// `docs/superpowers/specs/2026-12-24-saved-worlds-design.md` has the why.
+
+import { SKILL_SLOTS } from '../core/intent.js';
+import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
+import { SPONSORS } from './content/live/sponsors.js';
+import { derive } from './derive.js';
+import { GEAR_SLOTS, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
+import { STAT_NAMES } from './stats.js';
+
+export const SAVE_VERSION = 1;
+export const MAX_MEMBERS = 8;
+
+const SEED = /^[\w -]{1,40}$/;
+/** Keys that are the language's own, and so never the name of anything counted. */
+const RESERVED = Object.freeze(['__proto__', 'constructor', 'prototype']);
+/** By the version each reads, a function that gives the record of the next. */
+const UPGRADES = {};
+
+export const contestantId = (number) => `c${number}`;
+
+export function checkSeed(seed) {
+  return typeof seed === 'string' && SEED.test(seed)
+    ? null : 'Seed must be 1–40 letters, digits, spaces, hyphens or underscores.';
+}
+
+export function newWorld(seed) {
+  return {
+    v: SAVE_VERSION,
+    seed: String(seed),
+    floor: 1,
+    finished: false,
+    saves: 0,
+    rooms: [], // room names, as in the two below
+    safeRooms: [],
+    crates: [],
+    offers: [], // { room, pieces: [gearId], for: [number], taken: [number] }
+    gold: [], // { room, x, z, value, owner: number | null }; room is null in a corridor
+    items: [], // { room, x, z, itemId }
+    key: null, // null | 'held' | { room, x, z }
+    cots: [], // { number, room }: the last cot each contestant in the visit used on this floor
+    segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
+    slain: 0,
+    deaths: 0,
+    beaten: [], // { floor, name }
+    seconds: 0,
+  };
+}
+
+// ---- Reading -------------------------------------------------------------------
+// Each reader gives back a copy of a value of its type, or refuses the whole record.
+
+class Refused extends Error {}
+
+function need(ok) {
+  if (!ok) throw new Refused();
+}
+
+/** What `read` gives, or null when anything in it was refused. */
+function orNull(read) {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof Refused) return null;
+    throw error;
+  }
+}
+
+const whole = (least, most = Number.MAX_SAFE_INTEGER) => (value) => {
+  need(Number.isSafeInteger(value) && value >= least && value <= most);
+  return value;
+};
+const count = whole(0);
+const fromOne = whole(1);
+const member = whole(1, MAX_MEMBERS);
+const finite = (value) => {
+  need(Number.isFinite(value));
+  return value;
+};
+const text = (value) => {
+  need(typeof value === 'string');
+  return value;
+};
+const flag = (value) => {
+  need(typeof value === 'boolean');
+  return value;
+};
+const object = (value) => {
+  need(value !== null && typeof value === 'object' && !Array.isArray(value));
+  return value;
+};
+const nullOr = (read) => (value) => (value === null ? null : read(value));
+const list = (read) => (value) => {
+  need(Array.isArray(value));
+  return Array.from(value, read);
+};
+const members = list(member);
+const texts = list(text);
+
+/** A list of ids, or of entries named by `key`, with those the table no longer has left out. */
+const known = (table, read = text, key = null) => (value) => list(read)(value)
+  .filter((entry) => hasId(table, key === null ? entry : entry[key]));
+
+/** A table of counts by name, holding the names that `keep` allows. */
+const counts = (keep) => (value) => Object.fromEntries(Object.entries(object(value))
+  .map(([name, held]) => [name, count(held)])
+  .filter(([name, held]) => !RESERVED.includes(name) && keep(name, held)));
+
+// ---- A sheet -------------------------------------------------------------------
+
+/** What is held: a count that reaches 0 leaves its table. */
+const held = (table) => counts((id, n) => n > 0 && hasId(table, id));
+
+function readBelt(value) {
+  const belt = object(value);
+  return Object.fromEntries(['restorative', 'gadget'].map((use) => {
+    const id = nullOr(text)(belt[use] ?? null);
+    return [use, liveRecord(ITEMS, id)?.use === use ? id : null];
+  }));
+}
+
+/** The pieces worn that are still made, still fit their slot, and are owned once for each slot. */
+function readEquipped(value, gear) {
+  const equipped = object(value);
+  const worn = {};
+  for (const slot of GEAR_SLOTS) {
+    const id = nullOr(text)(equipped[slot] ?? null);
+    if (liveRecord(GEAR, id)?.kind !== kindOf(slot)) continue;
+    if ((gear[id] ?? 0) > Object.values(worn).filter((other) => other === id).length) worn[slot] = id;
+  }
+  return worn;
+}
+
+/** The keys as they were, but for skills the sheet no longer knows. */
+function readLoadout(slots, sheet) {
+  const allowed = derive(sheet).known.filter((id) => liveRecord(SKILLS, id));
+  return Array.from({ length: SKILL_SLOTS }, (_, i) => {
+    const id = slots[i] ?? null;
+    return allowed.includes(id) && slots.indexOf(id) === i ? id : null;
+  });
+}
+
+const parcel = (value) => {
+  const { id, tier, from } = object(value);
+  return { id: text(id), tier: text(tier), from: text(from) };
+};
+const sponsor = (value) => {
+  const { id, favor, deliveries } = object(value);
+  need(finite(favor) >= 0);
+  return { id: text(id), favor, deliveries: count(deliveries) };
+};
+const offered = (value) => {
+  const { id, liked } = object(value);
+  return { id: text(id), liked: flag(liked) };
+};
+
+/** A sheet of this race, or null. A field the record lacks, being older than it, is as on a new sheet. */
+export function readSheet(raw, race) {
+  return orNull(() => {
+    const record = object(raw);
+    need(record.race === race && (race === null || hasId(RACES, race)));
+    const start = newSheet(race);
+    const read = (field, reader) => (record[field] === undefined ? start[field] : reader(record[field]));
+    const gear = read('gear', held(GEAR));
+    const cls = read('cls', nullOr(text));
+    const sheet = {
+      ...start,
+      level: read('level', fromOne),
+      xp: read('xp', count),
+      cls: liveRecord(CLASSES, cls) ? cls : null,
+      stats: read('stats', (value) => {
+        const stats = object(value);
+        return Object.fromEntries(STAT_NAMES.map((name) => [name, count(stats[name] === undefined ? start.stats[name] : stats[name])]));
+      }),
+      unspent: read('unspent', count),
+      skills: read('skills', counts((id) => hasId(SKILLS, id))),
+      items: read('items', held(ITEMS)),
+      locker: read('locker', held(ITEMS)),
+      belt: read('belt', readBelt),
+      gold: read('gold', count),
+      banked: read('banked', count),
+      parcels: read('parcels', known(PARCELS, parcel, 'tier')),
+      gear,
+      equipped: read('equipped', (value) => readEquipped(value, gear)),
+      subscribers: read('subscribers', count),
+      subscriberPerks: read('subscriberPerks', (value) => texts(value).filter((id) => liveRecord(PERKS, id))),
+      sponsors: read('sponsors', known(SPONSORS, sponsor, 'id')),
+      offers: read('offers', known(SPONSORS, offered, 'id')),
+      offersDrawn: read('offersDrawn', count),
+      interest: read('interest', counts((id) => hasId(SPONSORS, id))),
+      dropped: read('dropped', known(SPONSORS)),
+      parcelsGiven: read('parcelsGiven', count),
+      achievements: read('achievements', texts),
+      counters: read('counters', counts(() => true)),
+      seen: read('seen', texts),
+      companions: {},
+    };
+    // Last: which skills are known follows from the class, the gear and the skills above.
+    return { ...sheet, loadout: readLoadout(read('loadout', list(nullOr(text))), sheet) };
+  });
+}
+
+/**
+ * The sheet a member goes in with, `sheet` null for somebody new: no more than one level
+ * under the highest, with the points of the levels given. Nothing is taken and no gear given.
+ */
+export function sheetToGoIn(sheet, race, topLevel) {
+  const from = sheet ?? newSheet(race);
+  const level = Math.max(from.level, topLevel - 1);
+  if (level === from.level) return from;
+  const unspent = from.unspent + pointsEarned(level) - pointsEarned(from.level);
+  return learnEarned({ ...from, level, unspent }).sheet;
+}
+
+// ---- A world -------------------------------------------------------------------
+
+const spot = (value) => {
+  const { room, x, z } = object(value);
+  return { room: nullOr(text)(room), x: finite(x), z: finite(z) };
+};
+const offer = (value) => {
+  const { room, pieces, for: takers, taken } = object(value);
+  return { room: text(room), pieces: known(GEAR)(pieces), for: members(takers), taken: members(taken) };
+};
+const coin = (value) => {
+  const { value: worth, owner } = object(value);
+  return { ...spot(value), value: count(worth), owner: nullOr(member)(owner) };
+};
+const item = (value) => {
+  const { itemId } = object(value);
+  return { ...spot(value), itemId: text(itemId) };
+};
+const cot = (value) => {
+  const { number, room } = object(value);
+  return { number: member(number), room: text(room) };
+};
+const sign = (value) => {
+  const { id, room, x, z, closedTo } = object(value);
+  return { id: text(id), room: text(room), x: finite(x), z: finite(z), closedTo: members(closedTo) };
+};
+const segment = (value) => {
+  const record = object(value);
+  return {
+    offered: flag(record.offered), lien: flag(record.lien), signed: members(record.signed), sign: nullOr(sign)(record.sign),
+  };
+};
+const beaten = (value) => {
+  const { floor, name } = object(value);
+  return { floor: fromOne(floor), name: text(name) };
+};
+
+/** A world as this version writes it, brought up to date if it is older, or null. */
+export function readSave(raw) {
+  return orNull(() => {
+    let record = object(raw);
+    while (typeof record.v === 'number' && Object.hasOwn(UPGRADES, record.v)) record = UPGRADES[record.v](record);
+    need(record.v === SAVE_VERSION && checkSeed(record.seed) === null);
+    return {
+      v: SAVE_VERSION,
+      seed: record.seed,
+      floor: fromOne(record.floor),
+      finished: flag(record.finished),
+      saves: count(record.saves),
+      rooms: texts(record.rooms),
+      safeRooms: texts(record.safeRooms),
+      crates: texts(record.crates),
+      offers: list(offer)(record.offers).filter(({ pieces }) => pieces.length > 0),
+      gold: list(coin)(record.gold),
+      items: known(ITEMS, item, 'itemId')(record.items),
+      key: record.key === 'held' ? 'held' : nullOr(spot)(record.key),
+      cots: list(cot)(record.cots),
+      segment: nullOr(segment)(record.segment),
+      slain: count(record.slain),
+      deaths: count(record.deaths),
+      beaten: list(beaten)(record.beaten),
+      seconds: count(record.seconds),
+    };
+  });
+}
+
+/** The world without this member's number, for one who has left it. Their coins are anyone's. */
+export function withoutMember(world, number) {
+  const others = (numbers) => numbers.filter((each) => each !== number);
+  const { segment: now } = world;
+  return {
+    ...world,
+    offers: world.offers.map((each) => ({ ...each, for: others(each.for), taken: others(each.taken) })),
+    gold: world.gold.map((each) => (each.owner === number ? { ...each, owner: null } : each)),
+    cots: world.cots.filter((each) => each.number !== number),
+    segment: now && {
+      ...now, signed: others(now.signed), sign: now.sign && { ...now.sign, closedTo: others(now.sign.closedTo) },
+    },
+  };
+}
