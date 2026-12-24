@@ -109,7 +109,7 @@ export const MESH_DEFINITIONS = Object.freeze({
   greenStripes: { mapKey: 'greenStripes', roughness: 1, metalness: 0 },
   goldStripes: { mapKey: 'goldStripes', roughness: 1, metalness: 0 },
   barnBoards: { mapKey: 'barnBoards', roughness: 0.9, metalness: 0 },
-  mirrors: { mapKey: 'mirrors', emissiveMapKey: 'mirrors', emissive: 0x3a4460, roughness: 0.25, metalness: 0.2 },
+  mirrors: { mapKey: 'mirrors', emissiveMapKey: 'mirrors', emissive: 0x3a4460, roughness: 0.4, metalness: 0.2 },
   bulbs: { mapKey: 'bulbs', emissiveMapKey: 'bulbsLit', emissive: 0xffffff, roughness: 0.7, metalness: 0 },
   barnTrim: { color: 0xd8ccb8, roughness: 0.9, metalness: 0 },
   stoneDark: { color: 0x333740, roughness: 0.96, metalness: 0 },
