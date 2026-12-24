@@ -1,26 +1,62 @@
 # Fine Print: Live
 
-Fine Print is a turn-based browser RPG about a dungeon-crawl game show, and Fine Print: Live is a second, separate game in the same world that is played in real time. It is about one loop, repeated room by room: look, prepare, commit, fight, collect.
+Fine Print is a turn-based browser RPG about a dungeon-crawl game show, and Fine Print: Live is a second, separate game in the same world that is played in real time. It is about one loop, repeated room by room: look, prepare, commit, fight, collect. Before the floor, you sign in and make a contestant: a name, one of five races and a look.
 
 It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the floors and monsters are still much as in the original, while the bars, skills, statuses and combos are new. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
 
 ## Build and test
 
-You need Node.js 20 or later.
+You need Node.js 22.13 or later.
 
 ```bash
 npm install
 npx playwright install chromium   # first time only
 npm run build                     # writes dist/fine-print-live.html
 npm run test:unit                 # rule tests (node:test)
-npm run test:e2e                  # browser smoke tests, run a build first
+npm run test:e2e                  # browser tests, run a build first
 ```
 
-Open `dist/fine-print-live.html` in a desktop browser with WebGL2. It runs from disk and makes no network requests.
+To play, run `npm start` (see the next section) and open `http://localhost:8787` in a desktop browser with WebGL2.
+
+The built file also runs from disk, with `?guest=1` on the end of its address. It then goes straight to the floor and makes no network requests. Without it, the file opens on Sign in, which needs the server.
+
+## Accounts and the server
+
+```bash
+npm start   # builds, then serves the game at http://localhost:8787
+```
+
+`npm run server` serves what is already built. `PORT` changes the port.
+
+You create an account with a username and a password, make a contestant on New Contestant, pick it on Contestants on File and press "Sign here". An account holds up to 8 contestants. The sign-in is kept in the browser for 30 days. Nothing about a run is saved yet.
+
+Adding `?guest=1` to the address skips all of that: no server is asked, and the contestant is called Contestant, has no race and is not saved.
+
+The server keeps accounts and contestants in one SQLite file, `data/fine-print-live.db`, or wherever `DB_PATH` points. `data/` is not committed.
+
+A player cannot reset a password. Whoever runs the server does, on the machine that holds the database and with the same `DB_PATH`:
+
+```bash
+node server/reset-password.js <username>
+```
+
+It asks for the new password, and ends that account's sign-ins.
+
+### Deploying
+
+**Nothing is deployed yet.** The Render service costs money: a starter plan and a disk. Check Vercel's current pricing before creating the project there. Both are the owner's to start.
+
+- **Render** runs the server, as described in [`render.yaml`](render.yaml): Node 22 on the starter plan, with a 1 GB disk at `/var/data` for the database.
+- **Vercel** builds and serves the page, as described in [`vercel.json`](vercel.json), and forwards `/api` to `https://fine-print-live-server.onrender.com`. If Render gives the service another address, change it in `vercel.json`.
+
+Settle two things before deploying:
+
+1. **The wrong-password limit can be got round.** After 5 failed sign-ins in a minute from one address, the server refuses more from that address. It takes the address from the first entry of the `x-forwarded-for` header, which a client can write itself. Check what Render and Vercel put there, on a request through Vercel and on one sent straight to Render.
+2. **New accounts have no limit.** Anyone who can reach the server can make any number of them.
 
 ## Controls
 
-You have control from the start. Adding `?ai=1` to the address lets a bot play instead. It is a test tool: your first key, click, tap or gamepad input takes over from the bot, and it resumes after 4 seconds with no input.
+You have control as soon as the floor starts. Adding `?ai=1` to the address lets a bot play instead. It is a test tool: your first key, click, tap or gamepad input takes over from the bot, and it resumes after 4 seconds with no input.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
@@ -33,11 +69,11 @@ You have control from the start. Adding `?ai=1` to the address lets a bot play i
 
 A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 
-Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A new contestant knows two skills: Pointy End on `1` and Walk It Off on `2`. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
+Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`: a Ratfolk with Cheap Shot, a Gargoyle with Shield Bash, No Shield and a Mothfolk with Budget Fireball. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 
 ## Practice room
 
-Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available, and a dead dummy stands up again after 3 seconds.
+Add `?fixture=test-room` to the address for a closed room with five dummies, two of them with a weakness and one with a resistance. There MP refills by itself, every skill is available, and a dead dummy stands up again after 3 seconds. It skips the screens as `?guest=1` does, so it also works from disk.
 
 `&loadout=a,b,c,d` picks the skills on `1` to `4` by id, for example:
 
@@ -50,6 +86,7 @@ Leave a place empty for an empty slot. A list with an unknown id, the same skill
 ## Docs
 
 - [Design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md)
+- [Accounts and contestants design](docs/superpowers/specs/2026-12-23-accounts-and-contestants-design.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Theme guide](docs/THEME.md)
 - [docs/upstream/](docs/upstream/) holds the original project's documents. They describe Torchlight Depths, not this game.

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { requireIsHidden } from './hidden.js';
 
 const TAU = Math.PI * 2;
@@ -874,7 +875,7 @@ export class EnemyView {
     this.drawn = 0;
     const seen = new Set();
     for (const target of this.combat.targets.values()) {
-      if (target.kind === 'dummy') continue;
+      if (target.kind === 'dummy' || LIVE_MONSTERS[target.kind]) continue; // MonsterView draws those.
       seen.add(target.id);
       let view = this.views.get(target.id);
       if (this.isHidden(target)) {

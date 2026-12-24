@@ -7,6 +7,7 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
+import { buildOffice } from '../world/office.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { installBeatTracker } from './beats.js';
@@ -18,11 +19,14 @@ import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
+import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
+import { raceById, startingStats } from './races.js';
 import { SKILLS } from './skills.js';
 import { TrapSystem } from './traps.js';
+import { checkContestantName, checkLook, checkRace } from './validation.js';
 
 const LOCAL_ID = 'c1';
 const STAIRS_HOLD_SECONDS = 0.5;
@@ -71,6 +75,9 @@ function buildNavGrid(collision, bounds, dungeon) {
   }
   return navGrid;
 }
+
+/** The floors a sim can be asked for: one made from the seed, or the drawn office. */
+const MAPS = Object.freeze({ generated: generateDungeon, office: buildOffice });
 
 /** Block the free cells around a point; returns them so they can be freed. */
 function blockNavCircle(navGrid, x, z, radius) {
@@ -127,17 +134,35 @@ function placeDummies({ start, collision, navGrid }) {
 }
 
 /**
+ * What the picked contestant adds to the local body and to its entry. It may come
+ * from outside, so it is checked first. A null race is a guest's.
+ */
+function contestantOptions(picked) {
+  if (picked === null) return { body: {}, entry: {} };
+  const { name, race, look } = picked;
+  const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
+  if (problem) throw new TypeError(problem);
+  const { weak, resist, immune, dodgeDiscount } = raceById(race)?.perk ?? {};
+  return {
+    body: { stats: startingStats(race), weak, resist, immune, dodgeDiscount },
+    entry: { name: name.trim(), race, look: fullLook(look) },
+  };
+}
+
+/**
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `fixture` loads the hand-built test room. `ai` lets the bot play; to change
+ * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room. `ai` lets the bot play; to change
  * that later, replace `sim.ai.enabled`. In a `sandbox` MP refills by itself, every
- * skill is known, and five dummies stand about to be hit.
+ * skill is known, and five dummies stand about to be hit. `contestant` is the
+ * { name, race, look } a player picked, for the local contestant.
  */
 export function createSim({
-  seed, fixture = false, ai: aiEnabled = false, sandbox = fixture,
+  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
+  if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
@@ -148,11 +173,13 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  const contestant = game.addContestant(createContestant({
+  const picked = contestantOptions(contestant);
+  const me = game.addContestant(createContestant({
     id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
+    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events, ...picked.body }),
+    ...picked.entry,
   }));
-  if (game.sandbox) Object.assign(contestant, { known: Object.keys(SKILLS), loadout: [...SANDBOX_LOADOUT] });
+  if (game.sandbox) Object.assign(me, { known: Object.keys(SKILLS), loadout: [...SANDBOX_LOADOUT] });
   game.localId = LOCAL_ID;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
@@ -167,6 +194,7 @@ export function createSim({
     getFloor: () => floor,
     pickups,
     collision,
+    fields,
     enabled: () => aiEnabled,
     seed: deriveSeed(game.runSeed, 'ai'),
   });
@@ -215,7 +243,7 @@ export function createSim({
   function loadFloor() {
     disposeFloor();
     const floorSeed = fixture ? null : deriveSeed(game.runSeed, 'floor');
-    const dungeon = fixture ? null : generateDungeon({ seed: floorSeed });
+    const dungeon = fixture ? null : MAPS[map]({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
 
@@ -239,6 +267,7 @@ export function createSim({
       dungeon,
       plans,
       seed: deriveSeed(game.runSeed, 'enemies'),
+      ctx,
     });
     enemies.populateFloor();
     for (const { body } of game.contestants) {

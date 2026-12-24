@@ -35,7 +35,7 @@ export class CombatSystem {
   }
 
   spawnDummy({
-    x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], name = null,
+    x = 0, z = 0, hp = 60, radius = 0.42, weak = [], resist = [], immune = [], name = null,
   } = {}) {
     const px = Number(x);
     const pz = Number(z);
@@ -64,6 +64,7 @@ export class CombatSystem {
       regen: null,
       weak: [...weak],
       resist: [...resist],
+      immune: [...immune],
     };
     this.targets.set(id, target);
     this.events?.emit('dummySpawned', { targetId: id, x: px, z: pz });
@@ -121,6 +122,7 @@ export class CombatSystem {
   clearStatuses(target) {
     const ids = Object.keys(target.statuses);
     target.regen = null;
+    target.slowed = 0;
     clearStatuses(target);
     for (const id of ids) this.#emitEnded(target, id);
   }
@@ -170,6 +172,7 @@ export class CombatSystem {
   /** Count every status and timed heal down, and deal the damage that falls due. */
   updateStatuses(dt) {
     for (const target of this.combatants()) {
+      if (target.slowed > 0) target.slowed = target.slowed - dt <= EPSILON ? 0 : target.slowed - dt;
       const before = Object.keys(target.statuses);
       const due = tickStatuses(target, dt);
       for (const id of before) if (!hasStatus(target, id)) this.#emitEnded(target, id);
@@ -303,6 +306,7 @@ export class CombatSystem {
         side: result.side,
         comboStep,
         heavy,
+        unpaid: Boolean(target.unpaid),
       });
     }
     if (combo) this.#followCombo(combo, target, result, source);

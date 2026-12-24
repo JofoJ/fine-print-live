@@ -1,0 +1,152 @@
+// The contestant on the screens: the model turning on New Contestant, and the
+// portraits on Contestants on File. It has a small renderer of its own: the
+// floor's is not made until the floor is.
+
+import * as THREE from 'three';
+import { fullLook } from '../game/looks.js';
+import { ContestantRig } from '../render/contestantRig.js';
+import { createMaterialLibrary } from '../render/materials.js';
+import { createTextureLibrary } from '../render/textures.js';
+import { el } from './dom.js';
+
+const WIDTH = 220;
+const HEIGHT = 300;
+const TURN_SPEED = 0.6; // radians a second
+/** Three-quarters on, to the side that keeps the raised torch clear of the face and the ears. */
+const FIRST_FACING = -Math.PI / 4;
+/** How much of the world the canvas is high. The sword of the roundest build turns just inside its sides. */
+const VIEW_HEIGHT = 2.86;
+const VIEW_MIDDLE = 1.02;
+/** The camera looks a little down. */
+const CAMERA_TILT = 0.2;
+
+function addLights(scene) {
+  scene.add(new THREE.HemisphereLight(0xc6cbd8, 0x5a5660, 2.1));
+  const key = new THREE.DirectionalLight(0xffe6c4, 3);
+  key.position.set(-3, 4, 6);
+  scene.add(key);
+}
+
+/** Fills the picture with this much of the world, its middle `y` up. */
+function frame(camera, { y, width, height }) {
+  Object.assign(camera, { left: -width / 2, right: width / 2, top: height / 2, bottom: -height / 2 });
+  camera.position.set(0, y + Math.sin(CAMERA_TILT) * 10, Math.cos(CAMERA_TILT) * 10);
+  camera.lookAt(0, y, 0);
+  camera.updateProjectionMatrix();
+}
+
+/** The square round the head and shoulders, and whatever grows or sits on the head. */
+function headAndShoulders(rig) {
+  rig.group.updateWorldMatrix(true, true);
+  const box = new THREE.Box3();
+  for (const part of Object.values(rig.parts)) {
+    for (const mount of part.children) if (mount.limb === rig.head) box.expandByObject(mount);
+  }
+  const shoulders = rig.height * 0.6;
+  const size = Math.max(box.max.y - shoulders, box.max.x * 2, -box.min.x * 2) * 1.06;
+  return { y: (shoulders + box.max.y) / 2, width: size, height: size };
+}
+
+/**
+ * Null when a WebGL context cannot be made. Otherwise:
+ *   canvas                         shows the model once it is in the page
+ *   show({ look, race })           the model to turn; `race` is null for none picked
+ *   portrait({ look, race }, size) a PNG data URL of the head and shoulders, `size` CSS pixels square
+ *   dispose()                      gives everything back, the context too
+ */
+export function createModelPreview() {
+  const canvas = el('canvas', { 'aria-hidden': 'true', data: { ui: 'preview' } });
+  // Asked for here because the renderer reports a refusal as an error.
+  const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
+  if (!context) return null;
+
+  const renderer = new THREE.WebGLRenderer({ canvas, context });
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(WIDTH, HEIGHT, false);
+
+  const textures = createTextureLibrary();
+  const materials = createMaterialLibrary(textures);
+  const scene = new THREE.Scene();
+  addLights(scene);
+  const camera = new THREE.OrthographicCamera();
+  const lessMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let shown = null; // the rig on show
+  let facing = FIRST_FACING;
+  let request = 0;
+  let lastTime = null;
+  let disposed = false;
+
+  function drawShown() {
+    shown.update(0, 0, { facing });
+    frame(camera, { y: VIEW_MIDDLE, width: VIEW_HEIGHT * (WIDTH / HEIGHT), height: VIEW_HEIGHT });
+    renderer.render(scene, camera);
+  }
+
+  /** Runs while the canvas is in the page. A model that stands still is drawn once. */
+  function tick(time) {
+    request = 0;
+    if (!canvas.isConnected) return;
+    if (lessMotion.matches) {
+      facing = FIRST_FACING;
+    } else {
+      facing += TURN_SPEED * Math.min(0.1, (time - (lastTime ?? time)) / 1000);
+      request = requestAnimationFrame(tick);
+    }
+    lastTime = time;
+    drawShown();
+  }
+
+  return {
+    canvas,
+
+    show({ look, race }) {
+      canvas.dataset.look = JSON.stringify(fullLook(look));
+      canvas.dataset.race = race ?? '';
+      if (shown) {
+        shown.setAppearance({ look, race });
+      } else {
+        shown = new ContestantRig(materials, { look, race });
+        scene.add(shown.group);
+      }
+      if (request === 0) { // the screen has just opened, or the model stands still
+        facing = FIRST_FACING;
+        lastTime = null;
+        request = requestAnimationFrame(tick);
+      }
+    },
+
+    /** Drawn on the same canvas and read before the page can paint it; then the canvas is as it was. */
+    portrait({ look, race }, size = 96) {
+      const sitter = new ContestantRig(materials, { look, race });
+      try {
+        sitter.update(0, 0, { facing: 0 });
+        sitter.torchArm.rotation.x = Math.PI; // lowered: held up, it hides an ear or an antenna
+        scene.add(sitter.group);
+        if (shown) shown.group.visible = false;
+        renderer.setSize(size, size, false);
+        frame(camera, headAndShoulders(sitter));
+        renderer.render(scene, camera);
+        return canvas.toDataURL('image/png');
+      } finally {
+        // Also when the picture failed, or the sitter would stand in every one after it.
+        sitter.dispose();
+        renderer.setSize(WIDTH, HEIGHT, false);
+        if (shown) shown.group.visible = true;
+        if (shown && canvas.isConnected) drawShown();
+      }
+    },
+
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      cancelAnimationFrame(request);
+      shown?.dispose();
+      materials.dispose();
+      textures.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+    },
+  };
+}

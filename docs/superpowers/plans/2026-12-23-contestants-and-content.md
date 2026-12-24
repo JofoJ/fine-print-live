@@ -367,15 +367,16 @@ combat.strip(target);      // ends shielded and hyped
 
 ---
 
-### Task 5: Power, Grit and Flail
+### Task 5: Power, Grit and the basic attack
 
 **Files:**
 - Create: `src/game/power.js`
-- Modify: `src/game/attacks.js`, `src/game/fields.js`, `src/game/contestantBody.js` (reads the flail it is given)
+- Modify: `src/game/attacks.js`, `src/game/fields.js`, `src/game/contestantBody.js` (reads the basic attack it is given)
 - Test: `tests/unit/power.test.mjs`, `tests/unit/attacks.test.mjs`, `tests/unit/fields.test.mjs`
 
 **Interfaces:**
 - Consumes: Task 4's `hurt`.
+- Consumes `swingsFor` and `BARE_SWINGS` from `swings.js`. `BASIC_ATTACK` and `LUNGE` are deleted. The body holds `swings`, `BARE_SWINGS` until Task 8, and `body.attack.record` is the record being swung. Every reader of `BASIC_ATTACK` (`ai.js`, `vfx.js`, `main.js`) reads `body.swings`.
 - Produces:
 
 ```js
@@ -386,22 +387,17 @@ export function powerOf(effect, source, skillId);       // power × (6 + 2·stat
 export function gritFactor(target);                     // 20 / (20 + (target.stats?.grit ?? 0))
 export function damageOf(effect, { source, record });   // before Grit: powerOf × dealt[type] × (record.aoe ? aoeMult : 1)
 export function settle(effect, { source, record });     // { kind: 'damage', type, amount, grit: true } for a field
-
-// attacks.js
-export const FLAIL_POWERS = [0.6, 0.6, 1.2];
-export function flailFor({ type, melee });              // the three basic swings, id 'attack', frozen, one set per kind
 ```
 
 **Rules:**
 - A damage effect is `{ type, power, stat }`, or `{ type, amount }`, which is fixed: no stat, level or Grit. `base` and `scale` are gone. Today's fourteen records in `skills.js` keep working until Task 6 by being rewritten to `amount` at their current value for a stat of 5; that file is replaced there.
 - `applyEffects` multiplies by `gritFactor(target)` unless the amount is fixed, then calls `hurt`.
 - Fields keep a plain copy of the caster's `mods` beside `sourceId` and `side`, and hand `{ id, side, mods }` on as the source, so a perk works after its owner has died or changed gear.
-- Flail keeps today's three steps, times, arcs, lunge and heavy third. Its type is the weapon's. With `melee: false` each step fires a projectile instead: range 7, speed 14, radius 0.2, burst 0, same powers and times, no lunge.
-- Powers 0.6, 0.6, 1.2 give today's 10, 10, 20 at five in every stat, so the fork's monsters fall as fast as they do now.
+- The attack in hand is `swings.js`'s. A swing finishes with the record it began with. A combo keeps its step when `swings` changes.
 
 - [ ] **Step 1: Write the failing tests**:
-  - A guest's Flail on a 0-Grit dummy: 10, 10, 20, all blunt. At Brawn 10: 16, 16, 32. On a target with 20 Grit: 5, 5, 10.
-  - `flailFor({ type: 'sharp', melee: true })` is sharp; `flailFor({ type: 'fire', melee: false })` hits a dummy 5 m off for fire and leaves the body where it stood.
+  - A guest's basic attack on a 0-Grit dummy: 10, 10, 20, all blunt. At Brawn 10: 16, 16, 32. On a target with 20 Grit: 5, 5, 10.
+  - With `body.swings = swingsFor({ kind: 'blade', type: 'sharp', stat: 'brawn', power: 1.15 })` and Brawn 6, a dummy takes 13, 13, 26 sharp; with a ranged fire one, a dummy 5 m off is hit for fire and the body has not moved; the same ranged swing hits a dummy that touches the body, and one with its back to a wall (Review Focus 5 of `2026-12-23-weapons-and-fisticuffs.md`).
   - `damageOf` for power 1.4 shock on Smarts 8: level 1 with `dealt.shock` 1.2 is 38.64; level 22 is 73.92. With `aoeMult` 1.5 only a record with `aoe` changes. Potency 1.05 multiplies.
   - A fixed 40 is 40 whatever the source's stats and the target's Grit.
   - A projectile fired with `dealt.fire` 2 still doubles after `body.mods` is replaced in flight.
@@ -529,7 +525,7 @@ A lingering circle lands as it starts, each tick and at its end, so Sudden Floor
   - Refusals: `cpr_probably` with nobody down is `'nobody'`; `second_wind` outside a sandbox in a cleared room is `'not_live'`; both leave the bars and cooldowns alone.
   - `shapesNew.test.mjs`: a leap passes over a foe between and hits the one at its end; a leap at a wall, at the floor's edge and onto a crate ends where the body fits, on the near side (Review Focus 2); a dash through hits three foes in a line once each and stops at a wall; a beam hits only the nearer of two in line, and both with `pierce`; a stun during a leap leaves the body on open floor.
   - `sight.test.mjs`: leap, beam and dash through, each with and without a wall.
-  - `content.test.mjs`: the live list is now 27, which is the spec's table without Flail plus Damp Smite. Every skill in that table is live.
+  - `content.test.mjs`: the live list is now 27, which is the spec's table without the basic attack plus Damp Smite. Every skill in that table is live.
   - `skillIcons.test.mjs` as it stands demands an icon for each new id: 16 rows of 16, all pictures different. Draw what the name says.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement** the entries, shapes, icons, then the drawing: a beam as the chain's bolt, a lobbed circle as a ball on an arc over its shadow, a leap as the roll's pose raised to 1 m at its middle, a dash through as the dash. Sounds reuse the nearest existing one.
@@ -545,7 +541,7 @@ A lingering circle lands as it starts, each tick and at its end, so Sudden Floor
 - Test: `tests/unit/contestants.test.mjs`, `stats.test.mjs`, `races.test.mjs`, `raceSim.test.mjs`, `sim.test.mjs`, `casting.test.mjs`, `helpers.mjs`, `tests/unit/progress.test.mjs` (new)
 
 **Interfaces:**
-- Consumes: Task 3 whole; Task 5's `flailFor`; Task 6's `effectsLanded`, `inLiveRoom`.
+- Consumes: Task 3 whole; `swingsFor` from `swings.js`; Task 6's `effectsLanded`, `inLiveRoom`.
 - Produces:
 
 ```js
@@ -556,7 +552,7 @@ export function changeSheet(ctx, contestant, sheet, { fill = false } = {});
 //   the only way a sheet changes: sets it, derives, updates the body, ends a cast whose skill is gone
 export function awardXp(ctx, contestant, amount);   // round(amount × xpMult); a level fills all three bars
 // contestantBody.js
-body.applyDerived(derived, level, { fill });        // stats, maximums, weak, resist, immune, dodgeDiscount, mods, flail
+body.applyDerived(derived, level, { fill });        // stats, maximums, weak, resist, immune, dodgeDiscount, mods, swings = swingsFor(derived.attack)
 // sim.js
 createSim({ ..., contestant: { name, race, look, cls = null, level = 1, gear = [] } });
 // Intent commands, beside setLoadout

@@ -4,6 +4,7 @@ import {
   STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
 } from './stats.js';
 import { hasStatus } from './statuses.js';
+import { paceOf } from './pace.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -64,6 +65,10 @@ export class ContestantBody {
     stats = createStats(),
     level = 1,
     tuning = CONTESTANT_MOVE,
+    weak = [],
+    resist = [],
+    immune = [],
+    dodgeDiscount = 0,
   }) {
     this.id = id;
     this.collision = collision;
@@ -95,8 +100,11 @@ export class ContestantBody {
     this.dead = false;
     this.statuses = {};
     this.regen = null;
-    this.weak = [];
-    this.resist = [];
+    this.slowed = 0;
+    this.weak = [...weak];
+    this.resist = [...resist];
+    this.immune = [...immune];
+    this.dodgeDiscount = dodgeDiscount;
     this.attack = null;
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -189,7 +197,7 @@ export class ContestantBody {
 
   /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
   canRollWithin(dt) {
-    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats);
+    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats, this.dodgeDiscount);
   }
 
   isInvulnerable() {
@@ -399,7 +407,7 @@ export class ContestantBody {
 
   /** Whether a dodge can start now; if so, its Stamina is spent. */
   #payForDodge() {
-    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats));
+    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats, this.dodgeDiscount));
   }
 
   #startDodge(move, moving) {
@@ -612,8 +620,9 @@ export class ContestantBody {
     }
 
     // Accelerate toward the desired velocity, or brake to a stop.
-    const targetVx = move.x * this.maxSpeed;
-    const targetVz = move.z * this.maxSpeed;
+    const topSpeed = this.maxSpeed * paceOf(this);
+    const targetVx = move.x * topSpeed;
+    const targetVz = move.z * topSpeed;
     const deltaVx = targetVx - this.vx;
     const deltaVz = targetVz - this.vz;
     const deltaSpeed = Math.hypot(deltaVx, deltaVz);

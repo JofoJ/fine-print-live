@@ -73,6 +73,7 @@ export class TrapSystem {
           x: slot.x,
           z: slot.z,
           rotation: slot.rotation ?? 0,
+          damageType: slot.damageType ?? 'blunt',
           phase: this.rng.float(0, TAU),
           period: TRAP_CONFIG.spikes.period,
           state: 'safe',
@@ -132,7 +133,7 @@ export class TrapSystem {
     for (const body of this.#contestantsInRadius(sourceX, sourceZ, radius)) {
       const hit = this.combat.hurt(body, {
         amount: hitDamage,
-        type: 'blunt',
+        type: trap.damageType,
         x: sourceX,
         z: sourceZ,
         knockback: trap.kind === 'spikes' ? 2.6 : 2.2,
@@ -154,7 +155,7 @@ export class TrapSystem {
       .filter((target) => target.alive && inCircle({ x: sourceX, z: sourceZ }, radius, target))
       .map((target) => this.combat.hurt(target, {
         amount: hitDamage,
-        type: 'blunt',
+        type: trap.damageType,
         x: sourceX,
         z: sourceZ,
         knockback: trap.kind === 'spikes' ? 2.2 : 2.0,

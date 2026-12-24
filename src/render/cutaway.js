@@ -43,7 +43,7 @@ function scaledBoxUVs(geometry, u, v) {
  * A wall that touches only rooms, none of them seen yet, is not drawn at all.
  */
 export class WallCutaway {
-  constructor({ tallWalls, materials, parent, config = CUTAWAY_CONFIG }) {
+  constructor({ tallWalls, materials, wall = 'stoneWall', cap = 'stoneLight', parent, config = CUTAWAY_CONFIG }) {
     this.config = { ...config };
     this.walls = tallWalls.map((wall) => ({
       x: wall.x + 0.5,
@@ -66,7 +66,7 @@ export class WallCutaway {
 
     const extensionGeometry = scaledBoxUVs(new THREE.BoxGeometry(1, TALL_EXTENSION, 1), 0.5, 0.7);
     extensionGeometry.translate(0, TALL_EXTENSION / 2, 0);
-    this.extensions = new THREE.InstancedMesh(extensionGeometry, materials.get('stoneWall'), this.count);
+    this.extensions = new THREE.InstancedMesh(extensionGeometry, materials.get(wall), this.count);
     this.extensions.name = 'TallWallExtensions';
     this.extensions.castShadow = true;
     this.extensions.receiveShadow = true;
@@ -75,7 +75,7 @@ export class WallCutaway {
 
     const capGeometry = new THREE.BoxGeometry(1.05, 0.1, 1.05);
     capGeometry.translate(0, 0.05, 0);
-    this.caps = new THREE.InstancedMesh(capGeometry, materials.get('stoneLight'), this.count);
+    this.caps = new THREE.InstancedMesh(capGeometry, materials.get(cap), this.count);
     this.caps.name = 'TallWallCaps';
     this.caps.castShadow = false;
     this.caps.receiveShadow = true;

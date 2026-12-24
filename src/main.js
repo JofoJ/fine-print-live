@@ -1,4 +1,5 @@
-// The browser shell: it creates a sim, feeds it input and draws what it holds.
+// The floor's shell: it creates a sim, feeds it input and draws what it holds.
+// It starts as it loads, and `boot.js` loads it once a contestant is picked.
 // The rules live in `game/sim.js`.
 
 import * as THREE from 'three';
@@ -13,10 +14,13 @@ import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
+import { ContestantRig } from './render/contestantRig.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
-import { HeroRig } from './render/heroRig.js';
+import { MonsterView } from './render/monsterView.js';
+import { SpeakerView } from './render/speakerView.js';
+import { TelegraphView } from './render/telegraphView.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
@@ -27,6 +31,8 @@ import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { VfxSystem } from './render/vfx.js';
+import { boot } from './shell/bootOptions.js';
+import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
   activeRoomsAt,
@@ -34,14 +40,15 @@ import {
   floorAtWorld,
   roomAtWorld,
   summarizeDungeon,
+  tileKey,
 } from './world/dungeon.js';
 
 const params = new URLSearchParams(window.location.search);
 const fixtureMode = params.get('fixture') === 'test-room';
 
+/** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {
-  const seed = params.get('seed');
-  return seed === null || seed === '' ? randomSeed() : seed;
+  return (boot.seed ?? params.get('seed')) || randomSeed();
 }
 
 /** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
@@ -59,7 +66,14 @@ function clamp(value, min, max) {
 
 // The bot is opt-in: without ?ai=1 the player has control from the first tick.
 let aiEnabled = params.get('ai') === '1';
-const sim = createSim({ seed: initialSeed(), fixture: fixtureMode, ai: aiEnabled });
+const sim = createSim({
+  seed: initialSeed(),
+  // `?floor=generated` is the floor that was here before the office, made from the seed.
+  map: params.get('floor') === 'generated' ? 'generated' : 'office',
+  fixture: fixtureMode,
+  ai: aiEnabled,
+  contestant: boot.contestant,
+});
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
 /** Whether a point is in a room nobody has opened. No view draws what is there. */
@@ -77,7 +91,7 @@ const lighting = new LightingRig({
   textures: textureLibrary.textures,
   isHidden,
 });
-const heroRig = new HeroRig(materials);
+const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
@@ -103,6 +117,13 @@ const enemyView = new EnemyView({
   scene: pipeline.scene,
   isHidden,
 });
+const monsterView = new MonsterView({ scene: pipeline.scene, isHidden });
+const telegraphView = new TelegraphView({
+  scene: pipeline.scene,
+  isHidden,
+  isWall: (x, z) => Boolean(floor.dungeon?.wallSet.has(tileKey(Math.floor(x), Math.floor(z)))),
+});
+const speech = createSpeech(document.body);
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -116,6 +137,7 @@ let interactableView = null;
 let trapView = null;
 let curtainView = null;
 let stationView = null;
+let speakerView = null;
 
 const perf = {
   frames: 0,
@@ -221,6 +243,7 @@ function clearFloorView() {
   floorView.dispose();
   curtainView.dispose();
   stationView.dispose();
+  speakerView.dispose();
   interactableView.dispose();
   interactableView = null;
   trapView?.dispose();
@@ -290,6 +313,7 @@ function showFloor() {
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
   stationView = new StationView(pipeline.scene);
+  speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
   showSeenRooms();
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
@@ -320,6 +344,9 @@ function updateActiveLighting() {
   if (key !== floorView.lastActiveRoomKey) {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
+    // In a corridor it stays as light as the corridor is.
+    const room = floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z);
+    lighting.setDarkness(room?.dark ? 1 : 0);
   }
 }
 
@@ -431,7 +458,7 @@ function worldTelemetry() {
       currentRoom: 0,
       currentCorridor: null,
       hiddenRooms: [],
-      drawnEnemies: enemyView.drawn,
+      drawnEnemies: enemyView.drawn + monsterView.drawn,
       dungeon: null,
       roomPlans: null,
       cutaway: null,
@@ -457,7 +484,7 @@ function worldTelemetry() {
     currentRoom: currentRoom ? currentRoom.id : null,
     currentCorridor: currentCorridor ? currentCorridor.id : null,
     hiddenRooms: floorView.hiddenRooms(),
-    drawnEnemies: enemyView.drawn,
+    drawnEnemies: enemyView.drawn + monsterView.drawn,
     dungeon: summarizeDungeon(floor.dungeon),
     roomPlans: floorView.worldStats.planSummaries ?? null,
     cutaway: floorView.cutaway ? floorView.cutaway.getInfo() : null,
@@ -811,6 +838,16 @@ window.addEventListener('resize', handleResize);
 // ---- Draw the floor the sim booted with and start the render loop ----------
 showFloor();
 
+/** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
+function syncSpeech() {
+  const { id, body } = game.local();
+  const playing = game.gameState === 'playing';
+  speech.sync(
+    playing ? floor.interactables.readingOf(id) : null,
+    playing ? floor.interactables.speakerInReach(body) : null,
+  );
+}
+
 const accumulator = createAccumulator();
 let lastTime = performance.now();
 
@@ -844,6 +881,10 @@ function frame(now) {
   combatView.sync();
   fieldView.sync();
   enemyView.sync(seconds);
+  monsterView.sync(floor.enemies.enemies, seconds);
+  telegraphView.sync(floor.enemies.enemies);
+  speakerView.sync(game.local().body, seconds, dt);
+  syncSpeech();
   trapView?.sync(seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);

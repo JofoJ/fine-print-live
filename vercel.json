@@ -1,0 +1,17 @@
+{
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/(.*)",
+      "headers": [
+        { "key": "x-content-type-options", "value": "nosniff" },
+        { "key": "content-security-policy", "value": "frame-ancestors 'none'" }
+      ]
+    }
+  ],
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://fine-print-live-server.onrender.com/api/:path*" },
+    { "source": "/", "destination": "/fine-print-live.html" }
+  ]
+}

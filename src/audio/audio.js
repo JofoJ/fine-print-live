@@ -2,6 +2,7 @@
 // gesture. All sounds are generated from oscillators and filtered noise, routed
 // through a compressed master bus with per-event throttling and spatial gain.
 
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { skillById } from '../game/skills.js';
 
 const MAX_VOICES = 28;
@@ -512,7 +513,7 @@ export class AudioSystem {
   }
 
   #playKill(event) {
-    const boss = Boolean(event?.kind && String(event.kind).includes('-'));
+    const boss = LIVE_MONSTERS[event?.kind]?.boss ?? String(event?.kind).includes('-');
     const gain = boss ? 0.32 : 0.18;
     this.#tone('kill', { event, type: 'triangle', freq: boss ? 110 : 180, endFreq: boss ? 42 : 90, duration: boss ? 0.42 : 0.16, gain });
     this.#noise('kill', { event, duration: boss ? 0.35 : 0.16, gain: gain * 0.7, filterType: 'lowpass', freq: boss ? 700 : 1200, q: 0.8 });

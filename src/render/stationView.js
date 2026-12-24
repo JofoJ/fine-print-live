@@ -3,22 +3,7 @@
 // behind, and stays inside the box that blocks, STATION_SIZE across and deep.
 
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-/** One shape of one colour. The colour is in its vertices, so a whole station is a single mesh. */
-function paint(geometry, color, [x, y, z], [rx, ry, rz] = [0, 0, 0]) {
-  const { r, g, b } = new THREE.Color(color);
-  const count = geometry.getAttribute('position').count;
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) colors.set([r, g, b], i * 3);
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geometry.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
-  return geometry;
-}
-
-const box = (color, size, at, turn) => paint(new THREE.BoxGeometry(...size), color, at, turn);
-const rod = (color, radius, height, at, turn) => (
-  paint(new THREE.CylinderGeometry(radius, radius, height, 12), color, at, turn));
+import { box, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
 
 // Each faces +z, with its width along x. `solid` takes the light; `glow` is lit from inside.
 const SHAPES = {
@@ -95,19 +80,13 @@ const SHAPES = {
   }),
 };
 
-function merged(parts) {
-  const geometry = mergeGeometries(parts, false);
-  for (const part of parts) part.dispose();
-  return geometry;
-}
-
 export class StationView {
   constructor(scene) {
     this.group = new THREE.Group();
     this.group.name = 'Stations';
     scene.add(this.group);
-    this.solidMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
-    this.glowMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    this.solidMaterial = solidMaterial();
+    this.glowMaterial = glowMaterial();
     this.shapes = new Map(); // kind -> { solid, glow }, shared by every station of the kind
     this.views = new Map(); // station -> its drawing
   }

@@ -78,6 +78,10 @@ export const MESH_DEFINITIONS = Object.freeze({
   bone: { color: 0xc8bda2, roughness: 0.92, metalness: 0 },
   gold: { color: 0xd8a23c, roughness: 0.42, metalness: 0.55 },
   leather: { color: 0x4c3728, roughness: 0.88, metalness: 0 },
+  officeWall: { mapKey: 'officeWall', roughness: 0.92, metalness: 0 },
+  officeTrim: { color: 0xd8d2c0, roughness: 0.8, metalness: 0 },
+  carpet: { mapKey: 'carpet', roughness: 1, metalness: 0 },
+  linoleum: { mapKey: 'linoleum', roughness: 0.7, metalness: 0 },
   stoneDark: { color: 0x333740, roughness: 0.96, metalness: 0 },
   stoneLight: { color: 0x6d6a64, roughness: 0.94, metalness: 0 },
 });

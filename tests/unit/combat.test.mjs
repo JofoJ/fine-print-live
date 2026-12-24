@@ -306,3 +306,26 @@ test('ContestantBody: torch sweep fires once per swing and dodge, with radius sc
   assert.equal(harness.body.getInfo().torchTier, 2);
   assert.equal(harness.body.getInfo().torchRecoilRadius, 2.25);
 });
+
+test('a dummy immune to Poisoned never takes it, by hand or from Infected', () => {
+  const { combat } = makeHarness();
+  const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2, immune: ['poisoned'] }).id);
+  assert.equal(combat.applyStatus(dummy, 'poisoned', 5), false);
+  combat.applyStatus(dummy, 'bleeding', 5);
+  assert.equal(combat.hurt(dummy, { amount: 4, type: 'toxic', x: 0, z: 0 }).combo, 'infected');
+  assert.deepEqual(Object.keys(dummy.statuses), ['bleeding']);
+});
+
+test('a contestant keeps its own copy of the lists, and pays for a dodge less the discount', () => {
+  const lists = { weak: ['fire'], resist: ['blunt'], immune: ['bleeding'] };
+  const body = new ContestantBody({ id: 'c1', collision: makeWorld(), ...lists, dodgeDiscount: 2 });
+  for (const [name, list] of Object.entries(lists)) {
+    assert.deepEqual(body[name], list);
+    assert.notEqual(body[name], list);
+  }
+  body.spend('stamina', body.stamina - 8); // enough at the discount, short of the full price
+  assert.equal(body.canRollWithin(0), true);
+  body.update(1 / 60, 0, { dodgePressed: true });
+  assert.equal(body.action, 'dodge');
+  assert.equal(body.stamina, 0);
+});

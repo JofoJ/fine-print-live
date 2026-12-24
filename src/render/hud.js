@@ -170,6 +170,7 @@ export class Hud {
     this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
     this.#on('doorLocked', () => this.pushToast('LOCKED. SOMEONE HERE HAS THE KEY.'));
     this.#on('doorBarred', () => this.pushToast('BARRED UNTIL THIS ROOM IS CLEAR.'));
+    this.#on('chestSealed', () => this.pushToast('SEALED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('combo', ({ name }) => {
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
     });

@@ -6,9 +6,14 @@ import { tileKey } from './dungeon.js';
 import {
   barrelCollider,
   brazierCollider,
+  cabinetCollider,
   cellCollider,
+  copierCollider,
   crateCollider,
+  deskCollider,
+  partitionCollider,
   pillarCollider,
+  roundCollider,
   stationCollider,
 } from './propColliders.js';
 import { planRoom, STATION_SIZE } from './templates.js';
@@ -43,6 +48,13 @@ const PROP_COLLIDERS = Object.freeze({
   crate: (prop) => crateCollider(prop.x, prop.z, { size: prop.size, rotation: prop.rotation }),
   barrel: (prop) => barrelCollider(prop.x, prop.z, { scale: prop.size }),
   cell: (prop) => cellCollider(prop.x, prop.z, { width: prop.width, rotationY: prop.rotationY }),
+  desk: (prop) => deskCollider(prop.x, prop.z),
+  table: (prop) => deskCollider(prop.x, prop.z),
+  partition: (prop) => partitionCollider(prop.x, prop.z, { runs: prop.runs }),
+  cabinet: (prop) => cabinetCollider(prop.x, prop.z),
+  copier: (prop) => copierCollider(prop.x, prop.z),
+  plant: (prop) => roundCollider(prop.x, prop.z),
+  cooler: (prop) => roundCollider(prop.x, prop.z),
 });
 
 /**
@@ -94,7 +106,7 @@ export function layoutFloor(dungeon) {
   }
 
   for (const room of dungeon.rooms) {
-    const plan = planRoom(room, dungeon);
+    const plan = dungeon.plans?.get(room.id) ?? planRoom(room, dungeon);
     plans.set(room.id, plan);
     for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
     for (const prop of plan.props) {
@@ -106,9 +118,13 @@ export function layoutFloor(dungeon) {
     }
   }
 
-  // Guarantee at least one swinging blade and one spike plate on every floor.
+  for (const { kind, x, z } of dungeon.speakers ?? []) {
+    if (kind === 'person') colliders.push(roundCollider(x, z));
+  }
+
+  // Guarantee at least one swinging blade and one spike plate on every generated floor.
   const allTrapSlots = [...plans.values()].flatMap((plan) => plan.trapSlots);
-  if (allTrapSlots.length > 0) {
+  if (!dungeon.drawn && allTrapSlots.length > 0) {
     if (!allTrapSlots.some((slot) => slot.type === 'blade')) allTrapSlots[0].type = 'blade';
     if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
   }

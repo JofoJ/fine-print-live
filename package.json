@@ -3,9 +3,15 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Fine Print: Live, a real-time dungeon-crawl game show in one offline HTML file.",
+  "description": "Fine Print: Live, a real-time dungeon-crawl game show in one HTML file.",
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "build": "node scripts/build.mjs",
+    "copy-content": "node scripts/copy-content.mjs",
+    "server": "node server/index.js",
+    "start": "npm run build && npm run server",
     "test:unit": "node --test tests/unit/*.test.mjs",
     "test:e2e": "playwright test"
   },
