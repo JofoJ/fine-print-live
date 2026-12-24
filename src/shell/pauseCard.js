@@ -5,7 +5,7 @@ import { button, el } from './dom.js';
 import { key } from './panels/kit.js';
 
 const KEYS = Object.freeze([
-  [['W', 'A', 'S', 'D'], 'Move'], [['Click', 'J'], 'Attack toward the pointer'], [['Space'], 'Dodge: nothing touches you'],
+  [['W', 'A', 'S', 'D'], 'Move'], [['Click', 'J'], 'Attack the way you face'], [['Space'], 'Dodge: nothing touches you'],
   [['1', '2', '3', '4'], 'Skills'], [['Q'], 'Drink or eat from the belt'], [['5'], 'Use the gadget'],
   [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'The map, large'],
 ]);
