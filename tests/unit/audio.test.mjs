@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { EventBus } from '../../src/core/events.js';
+import { SKILLS } from '../../src/game/skills.js';
 
 const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {} });
 const node = (extra) => ({ connect() {}, disconnect() {}, start() {}, stop() {}, ...extra });
@@ -63,5 +64,19 @@ test('a skill that hits or heals is not heard again as it lands', () => {
   const { land } = listen();
   for (const skillId of ['static_cling', 'second_wind', 'walk_it_off', 'make_a_scene']) {
     assert.deepEqual(land('c1', skillId), [], skillId);
+  }
+});
+
+// No live skill both cleanses or strips and hits or heals, so these are stand-ins.
+test('a cleanse or a strip that comes with damage or a heal is not heard again either', () => {
+  const { land } = listen();
+  const pairs = [['cleanse', 'damage'], ['cleanse', 'heal'], ['strip', 'damage'], ['strip', 'heal']];
+  for (const kinds of pairs) {
+    SKILLS['test-both'] = { id: 'test-both', effects: kinds.map((kind) => ({ kind })) };
+    try {
+      assert.deepEqual(land('c1', 'test-both'), [], kinds.join(' and '));
+    } finally {
+      delete SKILLS['test-both'];
+    }
   }
 });

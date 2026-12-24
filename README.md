@@ -95,7 +95,7 @@ The address can also say who you are and what else is in the room:
 fine-print-live.html?fixture=test-room&race=human&class=electrician&level=22&gear=ember_charm,static_keychain&monsters=2
 ```
 
-An id that is not in the game is ignored. Given any of race, class, gear or a level above 1, the contestant knows only what it has earned, though `loadout` still takes any skill and teaches it.
+An id that is not in the game, or not live yet, is ignored. Given any of race, class, gear or a level above 1, the contestant knows only what it has earned, though `loadout` still takes any skill and teaches it.
 
 ## Docs
 

@@ -367,7 +367,7 @@ test('an exact half rounds up, however floating point leaves it', () => {
   assert.equal(combat.hurt(dummy, { amount: 45, type: 'blunt', x: 0, z: 1 }).damage, 32, '45 x 0.7');
 });
 
-test('the label over a Slowed target says so, under no other line but above its statuses', () => {
+test('the label over a Slowed target says so, on a line of its own above its statuses', () => {
   const { combat } = makeHarness();
   const dummy = combat.byId(combat.spawnDummy({ x: 0, z: 2, name: 'PLAIN' }).id);
   combat.applyStatus(dummy, 'soaked', 5);
