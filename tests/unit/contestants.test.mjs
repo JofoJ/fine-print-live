@@ -263,6 +263,10 @@ test('each contestant interacts with its own Intent, and any of them can use the
     }]]),
   });
   const [chest] = interactables.chests;
+  // Nobody is on the stairs yet.
+  contestants[1].body.z = 3;
+  interactables.update(STEP, contestants);
+  contestants[1].body.z = 0;
 
   contestants[0].intent.interactPressed = true;
   interactables.update(STEP, contestants);

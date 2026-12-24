@@ -306,6 +306,7 @@ test('the hash notices the state of the other systems', () => {
     'a trap': () => { floor.traps.traps[0].phase += 0.1; },
     'a monster': () => { monster.x += 0.1; },
     'an interactable': () => { floor.interactables.doors[0].openProgress += 0.1; },
+    'whether the stairs work': () => { floor.interactables.stairs.ready = !floor.interactables.stairs.ready; },
   });
 });
 

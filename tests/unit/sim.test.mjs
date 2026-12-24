@@ -33,7 +33,11 @@ function standOnStairs(sim) {
   sim.game.hasKey = true;
   sim.floor.interactables.openAllDoors();
   const { x, z } = sim.floor.interactables.stairs;
-  sim.game.local().body.setPosition(x, z);
+  const { body } = sim.game.local();
+  // Beside them as the room clears, then on them.
+  body.setPosition(x + 1.3, z);
+  sim.game.step();
+  body.setPosition(x, z);
 }
 
 function killContestant(sim) {

@@ -796,10 +796,40 @@ test('the stairs wait for their room to be cleared', () => {
   }
   assert.deepEqual([sim.game.gameState, stateOf(sim, roomId)], ['playing', 'live']);
   assert.deepEqual(seen, []);
+  // The last monster dies with the contestant on them. That does not end the floor.
   sim.floor.enemies.removeRoom(roomId);
+  stepFor(sim, 1);
+  assert.deepEqual([sim.game.gameState, stateOf(sim, roomId)], ['playing', 'cleared']);
+  assert.deepEqual(seen, []);
+  body.setPosition(x + 1.2, z);
+  sim.game.step();
+  body.setPosition(x, z);
   stepFor(sim, 1);
   assert.equal(sim.game.gameState, 'results');
   assert.deepEqual(seen.map(({ type }) => type), ['stairsReached', 'floorCleared']);
+});
+
+test('after the clear, the stairs wait for every living contestant to be off them', () => {
+  const sim = quietSim();
+  const { interactables } = sim.floor;
+  enterRoom(sim, sim.floor.dungeon.exitRoomId);
+  const { body } = local(sim);
+  const { x, z } = interactables.stairs;
+  const other = joinAt(sim, 'c2', x + 0.3, z).body;
+  const corpse = joinAt(sim, 'c3', x - 0.3, z).body;
+  corpse.dead = true;
+  sim.floor.enemies.removeRoom(sim.floor.dungeon.exitRoomId);
+  body.setPosition(x + 1.3, z);
+  sim.game.step();
+  body.setPosition(x, z);
+  sim.game.step();
+  assert.equal(interactables.stairs.inside, false, 'the other has not left them yet');
+  body.setPosition(x + 1.3, z);
+  other.setPosition(x + 1.6, z);
+  sim.game.step();
+  body.setPosition(x, z);
+  sim.game.step();
+  assert.equal(interactables.stairs.inside, true, 'the dead do not count');
 });
 
 // ---- The pieces others use -----------------------------------------------------------

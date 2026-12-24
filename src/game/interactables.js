@@ -93,6 +93,7 @@ export class InteractableSystem {
         x: exitPlan.stairsSlot.x,
         z: exitPlan.stairsSlot.z,
         radius: 1.0,
+        ready: false, // Whether stepping on them ends the floor.
         inside: false,
         triggeredCount: 0,
       };
@@ -207,7 +208,10 @@ export class InteractableSystem {
     }
   }
 
-  /** `stairsOpen` is whether the stairs work yet. */
+  /**
+   * `stairsOpen` is whether the stairs may work yet. Once they may, they wait until no
+   * living contestant is on them, so that nobody leaves the floor by standing still.
+   */
   update(dt, contestants, { hasKey = false, stairsOpen = true } = {}) {
     if (this.fixture) return this.getInfo();
     const step = clampStep(dt);
@@ -238,7 +242,10 @@ export class InteractableSystem {
     }
 
     if (this.stairs) {
-      const inside = stairsOpen && near(this.stairs, this.stairs.radius);
+      const occupied = near(this.stairs, this.stairs.radius);
+      if (!stairsOpen) this.stairs.ready = false;
+      else if (!occupied) this.stairs.ready = true;
+      const inside = this.stairs.ready && occupied;
       if (inside && !this.stairs.inside) {
         this.stairs.inside = true;
         this.stairs.triggeredCount += 1;

@@ -92,6 +92,9 @@ test('standing on the stairs ends the floor', async ({ page }) => {
     const { x, z } = telemetry().interactables.stairs;
     act('testSetGold', { gold: 7 });
     const start = state();
+    // The room clears with the contestant beside them.
+    act('testPlaceHero', { x: x + 1.3, z });
+    act('advance', { seconds: 0.1 });
     act('testPlaceHero', { x, z });
     act('advance', { seconds: 0.3 });
     const early = state();
