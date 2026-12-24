@@ -280,7 +280,7 @@ export function equip(sheet, slot, gearId);    // sheet, or null. gearId null ta
 - `stats` = own + race + class + worn, each at least 1. Maximums are the formula plus worn `hp`, `mp`, `sp`, then × `hpMult` or `mpMult`, rounded.
 - Perks: race, class perk, promotion from level 16, worn gear; each counted once. Multipliers multiply; `dodge` adds; `dodgeDiscount` is points of dodge ÷ 4.
 - `known` = keys of `sheet.skills`, then skills worn gear gives. It leaves out `attack`.
-- `skillLevels` covers `attack` and every known skill: `skillLevelOf(uses)` + worn `skillLevels` + worn `typeLevels` for a damage type the skill deals, 10 at most. `potency` = 1 + 0.05 × (level − 1); the attack's, with fists, is 1 + 0.08 × (level − 1). Uses raise the attack's level only with fists; with any other weapon it starts at 1.
+- `skillLevels` covers `attack` and every known skill: `skillLevelOf(uses)` + worn `skillLevels` + worn `typeLevels` for a damage type the skill deals, 10 at most. `potency` = 1 + 0.05 × (level − 1), the attack's too. Uses raise the attack's level only with fists; with any other weapon it starts at 1.
 - `attack` is the worn weapon's, else bare hands. Its fields, and the attack's level, are in Task 2 of `2026-12-23-weapons-and-fisticuffs.md`.
 - Learned, in this order: general skills by `learnAt`, general skills by `learnStat` against `ownStats`, class skills at levels 1, 1, 12, 13, 15, 17, 19, 22. Only live ones. A learned skill starts at 0 uses and takes the first empty slot. `sheetAtLevel` with a class fills the slots with class skills first.
 - `sheetAtLevel` leaves `unspent` at `pointsEarned(level)`, and puts each of `gear` in its slot, a second trinket in `trinket2`; what does not fit is owned and not worn.

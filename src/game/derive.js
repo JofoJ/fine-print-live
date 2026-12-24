@@ -101,9 +101,8 @@ export function derive(sheet) {
     }, skillLevelOf(uses));
     skillLevels[id] = Math.min(MAX_SKILL_LEVEL, level);
   }
-  // 5% a level, and 8% for Fisticuffs, each divided last so that level 3 is exactly 1.1 and Fisticuffs 10 exactly 1.72.
-  const potency = Object.fromEntries(Object.entries(skillLevels)
-    .map(([id, level]) => [id, id === ATTACK_ID && fists ? (23 + 2 * level) / 25 : (19 + level) / 20]));
+  // 5% a level, divided last so that level 3 is exactly 1.1.
+  const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => [id, (19 + level) / 20]));
 
   return {
     stats,

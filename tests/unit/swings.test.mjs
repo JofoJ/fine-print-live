@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { BASIC_ATTACK } from '../../src/game/attacks.js';
 import { GEAR } from '../../src/game/content/index.js';
 import { ATTACK_ID, derive } from '../../src/game/derive.js';
-import { newSheet, sheetAtLevel } from '../../src/game/sheet.js';
+import { newSheet, pointsEarned, sheetAtLevel } from '../../src/game/sheet.js';
 import { BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
 
 const swingsOfKind = (kind) => swingsFor({ kind, type: 'blunt', stat: 'brawn', power: 1 });
@@ -102,24 +102,31 @@ test('swings are frozen data, one set for each attack', () => {
 test('the numbers keep the spec\'s balance', () => {
   const duration = (swings) => swings.reduce((sum, record) => sum + TIMES.reduce((total, key) => total + record[key], 0), 0);
   const bladeTime = duration(swingsOfKind('blade'));
-  /** Damage over a combo for each unit of time a blade's takes, for a guest at level 1. */
-  const rate = (gear, fisticuffs = 1) => {
-    const sheet = sheetAtLevel({ gear, fisticuffs });
+  /** Damage over a combo for each unit of time a blade's takes, with `spent` points in the stat it is built for. */
+  const rate = ({ level, spent }, gearId, fisticuffs = 1) => {
+    const made = sheetAtLevel({ level, gear: gearId ? [gearId] : [], fisticuffs });
+    const stat = gearId ? GEAR[gearId].attack.stat : 'brawn';
+    const sheet = { ...made, stats: { ...made.stats, [stat]: made.stats[stat] + spent } };
     const { stats, attack, mods } = derive(sheet);
     const blended = duration(swingsFor(attack)) / bladeTime;
-    return ((6 + 2 * stats[attack.stat] + sheet.level) * attack.power * mods.potency[ATTACK_ID]) / blended;
+    return ((6 + 2 * stats[attack.stat] + level) * attack.power * mods.potency[ATTACK_ID]) / blended;
   };
-  const about = (actual, expected, label) => assert.ok(
-    Math.abs(actual / expected - 1) <= 0.05, `${label}: ${actual} against ${expected}`,
-  );
-  about(rate(['brass_knuckles']), rate(['dull_dagger']), 'knuckles and the dagger');
-  about(rate(['preheated_gauntlets']), rate(['stun_baton']), 'gauntlets and the baton');
-  about(rate([], 10), rate(['warm_sword']), 'trained bare hands and the sword');
+  const between = (ratio, low, high, label) => assert.ok(ratio >= low && ratio <= high, `${label}: ${ratio}`);
 
   const others = Object.values(GEAR)
     .filter((gear) => gear.kind === 'weapon' && gear.attack.kind !== 'fists')
-    .map((gear) => rate([gear.id]));
+    .map((gear) => gear.id);
   assert.equal(others.length, 13);
-  const lead = rate(['preheated_gauntlets'], 10) / Math.max(...others);
-  assert.ok(lead >= 1.2 && lead <= 1.4, `trained gauntlets lead by ${lead}`);
+
+  // A weapon's flat stats matter less as a contestant grows and a multiplier does not, so level 1 alone proves little.
+  const builds = [1, 4, 7, 10].flatMap((level) => [0, 1 / 3, 1]
+    .map((share) => ({ level, spent: Math.round(pointsEarned(level) * share) })));
+  for (const build of builds) {
+    const label = `level ${build.level}, ${build.spent} points spent`;
+    between(rate(build, 'brass_knuckles') / rate(build, 'dull_dagger'), 0.95, 1.1, `${label}, knuckles to the dagger`);
+    between(rate(build, 'preheated_gauntlets') / rate(build, 'stun_baton'), 0.95, 1.1, `${label}, gauntlets to the baton`);
+    between(rate(build, null, 10) / rate(build, 'warm_sword'), 0.8, 1.1, `${label}, trained bare hands to the sword`);
+    const best = Math.max(...others.map((id) => rate(build, id)));
+    between(rate(build, 'preheated_gauntlets', 10) / best, 1.1, 1.34, `${label}, trained gauntlets to the best weapon`);
+  }
 });
