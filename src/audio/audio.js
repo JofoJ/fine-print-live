@@ -11,7 +11,9 @@ import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
 import { castSound, noteOf, refusedSound } from './skillSounds.js';
+import { madeOf } from '../render/madeOf.js';
 import { BOSS_SOUNDS } from './bossSounds.js';
+import { MADE_OF_SOUNDS } from './madeOfSounds.js';
 import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
@@ -22,7 +24,7 @@ const SMALL = new Set([
   'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot',
 ]);
 /** What is heard over and over, and so never twice at quite the same pitch. */
-const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'shot', 'blast', 'blocked', 'dodge']);
+const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'comesApart', 'shot', 'blast', 'blocked', 'dodge']);
 const VARIES_BY = 0.06;
 /** And each of its layers by a little more, and by how loud and long: the same blow is never made of quite the same parts. */
 const LAYER_PITCH = 0.025;
@@ -184,6 +186,7 @@ export class AudioSystem {
     this.#on('kill', (event) => {
       const boss = LIVE_MONSTERS[event.kind]?.boss ?? String(event.kind).includes('-');
       this.#play('kill', killSound({ ...event, boss }), event);
+      if (!boss) this.#play('comesApart', MADE_OF_SOUNDS[madeOf(event.kind)[0]] ?? [], event);
       if (boss) this.music?.duck(0.15, 0.9);
       else if (event.overkill) this.music?.duck(0.45, 0.2);
     });

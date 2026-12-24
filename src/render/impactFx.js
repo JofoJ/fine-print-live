@@ -4,6 +4,7 @@
 // calls. What each family looks like is fxFamilies.js; how a sprite is drawn, spriteBatch.js.
 
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { comeApart, madeOf } from './madeOf.js';
 import { figureColors } from './monsterFigures.js';
 import { Recipes, familyOf, familyOfType, lit } from './fxFamilies.js';
 import { shotColor, skillColor, typeColor } from './fieldView.js';
@@ -117,7 +118,11 @@ export class ImpactFx {
     const colors = figureColors(kind) ?? [lit('#e8dcc0')];
     const scale = this.#scaleOf(kind);
     const power = overkill ? 1.3 : heavy ? 1 : 0.7;
-    this.recipes.death({ x, z, y: 0.8 * Math.min(1.5, scale), colors, scale: Math.min(1.6, scale), power, dirX, dirZ });
+    const y = 0.8 * Math.min(1.5, scale);
+    // Of one that has a line in madeOf.js there are fewer plain bits.
+    this.recipes.death({ x, z, y, colors, scale: Math.min(1.6, scale), power, bits: madeOf(kind).length > 0 ? 0.4 : 1, dirX, dirZ });
+    // A boss does so once it is down: BossShow.
+    if (!LIVE_MONSTERS[kind]?.boss) comeApart(this.recipes, kind, { x, y, z, size: scale, power, dirX, dirZ, colors });
   }
 
   /** The line of a chain or a beam: jagged if it is shock, and otherwise a bright core in a glow. */

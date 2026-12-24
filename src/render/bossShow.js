@@ -5,6 +5,8 @@
 
 import { lit } from './fxFamilies.js';
 import { GLYPHS } from './glyphs.js';
+import { comeApart } from './madeOf.js';
+import { figureColors } from './monsterFigures.js';
 import { SHAPES } from './spriteBatch.js';
 
 const TAU = Math.PI * 2;
@@ -28,7 +30,7 @@ export class BossShow {
   constructor({ events, recipes, enemies, moment = () => {} }) {
     Object.assign(this, { recipes, enemies, moment, air: recipes.air, floor: recipes.floor, rng: recipes.rng });
     this.entering = null; // { id, left, lights } while the light is on one
-    this.cheering = []; // { x, z, left, owed } for each that has fallen
+    this.cheering = []; // { kind, x, z, left, owed, whole } for each that has fallen
     this.ticks = 0;
     events.on('roomLive', ({ roomId }) => this.#enters(roomId));
     events.on('bossPhase', ({ enemyId, kind, name, x, z }) => this.#phase({ id: enemyId, kind, name, x, z }));
@@ -88,7 +90,7 @@ export class BossShow {
       }
     }
     this.#burst(x, z);
-    this.cheering.push({ x, z, left: CHEERS_FOR + BURST_AT, owed: 0 });
+    this.cheering.push({ kind, x, z, left: CHEERS_FOR + BURST_AT, owed: 0, whole: true });
     this.moment('defeated', { id, kind, name: boss.bossName ?? boss.name, x, z });
   }
 
@@ -139,6 +141,10 @@ export class BossShow {
     for (const crowd of this.cheering) {
       crowd.left -= dt;
       if (crowd.left > CHEERS_FOR) continue; // not until it is down
+      if (crowd.whole) {
+        crowd.whole = false;
+        comeApart(this.recipes, crowd.kind, { x: crowd.x, y: 1, z: crowd.z, size: 1.35, power: 1.6, colors: figureColors(crowd.kind) ?? [lit('#e8dcc0')] });
+      }
       for (crowd.owed += dt * THROWN_A_SECOND; crowd.owed >= 1; crowd.owed -= 1) this.#throw(crowd);
     }
     this.cheering = this.cheering.filter(({ left }) => left > 0);

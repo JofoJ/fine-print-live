@@ -6,7 +6,8 @@ import { EventBus } from '../../src/core/events.js';
 import { RNG } from '../../src/core/rng.js';
 import { BURST_AT, BossShow, ENTRANCE_SECONDS } from '../../src/render/bossShow.js';
 import { Recipes } from '../../src/render/fxFamilies.js';
-import { SpriteBatch } from '../../src/render/spriteBatch.js';
+import { GLYPHS } from '../../src/render/glyphs.js';
+import { SHAPES, SpriteBatch } from '../../src/render/spriteBatch.js';
 
 function stage() {
   const scene = new THREE.Scene();
@@ -64,6 +65,20 @@ test('a defeat bursts when the boss is down, the crowd throws things, and then i
   assert.ok(air.count < 300);
   tick(6);
   assert.equal(air.count + floor.count, 0);
+});
+
+test('it comes apart into what it is made of, once, and not before it is down', () => {
+  const { air, events, boss, tick } = stage();
+  boss.alive = false;
+  events.emit('kill', { targetId: 'b1', kind: boss.kind, x: 1, z: 2 });
+  const buttons = () => air.live.filter(({ shape, glyph }) => shape === SHAPES.glyph && glyph === GLYPHS.button).length;
+  tick(BURST_AT - 0.1);
+  assert.equal(buttons(), 0);
+  tick(0.2);
+  const thrown = buttons();
+  assert.ok(thrown > 0);
+  tick(0.3);
+  assert.equal(buttons(), thrown);
 });
 
 test('two bosses may fall together, and a new floor clears it all', () => {
