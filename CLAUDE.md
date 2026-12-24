@@ -21,7 +21,7 @@ Co-op is not built. These rules are. Each has a test, and `docs/ARCHITECTURE.md`
 
 1. **Rules and pictures are separate.** Everything that decides an outcome lives under `src/core`, `src/game` and `src/world`, imports nothing from Three.js or the DOM, and runs in Node. The renderer, HUD and audio read state and listen to events. They never change state.
 2. **Contestants are a list.** `game.contestants` holds one entry today. Each has an id, a name, a race, a look, an `Intent`, a body, stats, bars, a loadout and a belt. No rule refers to "the hero". Monsters choose a target through one function that takes the list. The camera follows the local contestant's id.
-3. **All input is an Intent.** Move, aim point, attack, dodge, the four skill keys, both belt keys, interact, prep choices (skill and belt changes, a lob and its target) and safe-room actions (stat points, bank, shop, cot) are fields on the Intent, written once a tick. No rule reads the keyboard or mouse.
+3. **All input is an Intent.** Move, aim point, attack, dodge, the four skill keys, the bar swap, both belt keys, interact, prep choices (skill and belt changes, a lob and its target) and safe-room actions (stat points, bank, shop, cot) are fields on the Intent, written once a tick. No rule reads the keyboard or mouse.
 4. **The simulation is deterministic.** Fixed 60 Hz step. All randomness comes from generators seeded from the run seed. No `Math.random`, clock or frame time inside the rules. A test replays a recorded stream of Intents twice from the same seed and compares a hash of the state.
 5. **State is plain data.** Rule state holds no 3D objects and no functions, so it can be hashed now and sent over a network later.
 

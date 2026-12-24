@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildProfile, classFit, classOffer, reasonLine } from '../../src/game/careers.js';
 import { CLASSES, DEPTS, SKILLS } from '../../src/game/content/index.js';
+import { RACE_IDS, RACES } from '../../src/game/races.js';
 import { createSim } from '../../src/game/sim.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { createStats } from '../../src/game/stats.js';
@@ -32,12 +33,12 @@ test('a build is read as its points, the departments its skills touch and its ha
   assert.ok(Math.abs(classFit(profile, 'bouncer').fit - (0.5 * stats + 0.3 * (95 / 195) + 0.2)) < 1e-12);
 });
 
-test('the offers of the main game, for the same sheets', () => {
+test('the offers for a few sheets', () => {
   assert.deepEqual(ids(newSheet('human')), ['bouncer', 'line_cook', 'notary', 'paramedic', 'temp']);
   assert.deepEqual(slots(newSheet('human')), ['fit', 'fit', 'fit', 'sideways', 'race']);
   assert.deepEqual(ids(newSheet('mothfolk')), ['bouncer', 'line_cook', 'notary', 'paramedic', 'roadie']);
   assert.deepEqual(slots(newSheet('mothfolk')), ['fit', 'fit', 'fit', 'sideways', 'fit']);
-  assert.deepEqual(ids(tank), ['bouncer', 'forklift_operator', 'barber', 'stunt_double', 'crossing_guard']);
+  assert.deepEqual(ids(tank), ['bouncer', 'barber', 'line_cook', 'stunt_double', 'crossing_guard']);
   assert.deepEqual(classOffer(tank)[0].reasons, [
     { kind: 'habit', habit: 'taunts', count: 50 }, { kind: 'stat', stat: 'grit', points: 16 },
   ]);
@@ -48,7 +49,7 @@ test('the offers of the main game, for the same sheets', () => {
 });
 
 test('every race, and a guest without one, is offered five different live classes, and the same five again', () => {
-  for (const race of ['human', 'mallrat', 'gargoyle', 'mothfolk', 'bog_goblin', null]) {
+  for (const race of [...RACE_IDS, null]) {
     for (const sheet of [newSheet(race), { ...tank, race }, { ...healer, race }, { ...pyro, race }]) {
       const before = structuredClone(sheet);
       const offer = classOffer(sheet);
@@ -60,6 +61,18 @@ test('every race, and a guest without one, is offered five different live classe
       assert.deepEqual(classOffer(sheet), offer);
       assert.deepEqual(sheet, before);
     }
+  }
+});
+
+test('eight classes belong to one race each, which is always offered its own and nobody else is', () => {
+  const own = Object.fromEntries(RACE_IDS.map((id) => [id, RACES[id].cls]).filter(([, cls]) => cls));
+  assert.deepEqual(own, {
+    human: 'temp', mallrat: 'repo_agent', gargoyle: 'crossing_guard', bog_goblin: 'exterminator',
+    animatronic: 'forklift_operator', stock_model: 'influencer', off_brand_mascot: 'rodeo_clown', overdue_ghost: 'process_server',
+  });
+  for (const race of RACE_IDS) {
+    const reserved = classOffer(newSheet(race)).filter(({ slot }) => slot === 'race').map(({ cls }) => cls);
+    assert.deepEqual(reserved, own[race] ? [own[race]] : [], race);
   }
 });
 
@@ -143,7 +156,7 @@ test('nobody signs for a class that does not exist, that is not live, or away fr
 });
 
 test('one signs anywhere in the room the Career Fair is in, and nowhere else on the floor', () => {
-  const sim = createSim({ seed: 'fair', floor: 2 });
+  const sim = createSim({ seed: 'fair', floor: 3 });
   const { game, floor, rooms } = sim;
   const contestant = game.local();
   const events = [];

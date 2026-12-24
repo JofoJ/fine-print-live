@@ -1461,6 +1461,7 @@ export class EnemySystem {
     // Enemies cannot overlap a contestant; the enemy yields.
     for (const enemy of living) {
       for (const { body } of this.contestants) {
+        if (body.dodge && body.haunts) continue; // It goes straight through.
         let dx = enemy.x - body.x;
         let dz = enemy.z - body.z;
         const minDistance = enemy.radius + body.radius;

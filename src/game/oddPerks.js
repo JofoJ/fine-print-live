@@ -5,6 +5,7 @@
 // What goes off by itself is made of the attacks and fields there are already.
 
 import { applySheet } from './contestants.js';
+import { trickOf } from './derive.js';
 import { foesOf, resolveAttack } from './attacks.js';
 import { spawnDecoys } from './decoys.js';
 import { ODD_RECORDS } from './content/live/oddRecords.js';
@@ -107,7 +108,8 @@ export class OddPerks {
     const contestant = this.#contestant(sourceId);
     if (!contestant || dot || proc) return;
     const { swingHaste, joined } = contestant.derived.odd;
-    if (swingHaste && comboStep !== null) hasten(contestant, swingHaste);
+    // A swing that lands twice is still one swing.
+    if (swingHaste && comboStep !== null && !(contestant.body.attack?.landed > 1)) hasten(contestant, swingHaste);
     if (!joined) return;
     const held = this.joined[sourceId] ??= {};
     const others = Object.keys(held).filter((id) => id !== targetId).slice(0, joined.most);
@@ -178,7 +180,7 @@ export class OddPerks {
   /** The trick on the first key comes back sooner, and the rest later. One that hits nobody is no act: the rest are not held up for it. */
   #solo({ derived: { odd: { solo } }, sheet, cooldowns }, dt) {
     if (!solo) return;
-    const [trick] = sheet.loadout;
+    const trick = trickOf(sheet);
     const others = skillById(trick)?.effects.some(({ kind }) => kind === 'damage') ? solo.others : 1;
     for (const [id, left] of Object.entries(cooldowns)) {
       if (left > 0) cooldowns[id] = Math.max(0, left + dt * (1 - (id === trick ? solo.own : others)));

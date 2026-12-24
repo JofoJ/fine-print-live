@@ -7,7 +7,7 @@ import { CARRIED } from './shapes.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
 import { paceOf } from './pace.js';
-import { swingsFor } from './swings.js';
+import { TAP_SECONDS, swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -102,6 +102,9 @@ export class ContestantBody {
     this.cheated = false; // the once-a-fight perk that keeps it up is spent
     this.vow = null; // { share, time }: what someone has promised to stand it up at
     this.rush = 0;
+    this.hide = null; // the damage type it resists for the hide it wears
+    this.bare = 1; // what it takes of each hit until its first kill of a room
+    this.sprout = 0; // the part of a point of Health it has yet to grow back
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.turnTo = null; // { facing, asked, time }: the way the move keys last asked for, until it faces that way
@@ -235,6 +238,8 @@ export class ContestantBody {
     this.dodgeDiscount = derived.dodgeDiscount;
     this.steady = derived.steady;
     this.rollMult = derived.rollMult;
+    this.staminaMult = derived.staminaMult;
+    this.haunts = derived.dodgeHaunt > 0;
     this.mods = structuredClone(derived.mods);
     this.swings = swingsFor(derived.attack);
   }
@@ -265,7 +270,7 @@ export class ContestantBody {
   #refilledStamina(step) {
     const staminaIdle = Math.min(STAMINA.regenDelay, this.staminaIdle + step);
     if (staminaIdle < STAMINA.regenDelay) return { staminaIdle, stamina: this.stamina };
-    return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step) };
+    return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * this.staminaMult * step) };
   }
 
   /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
@@ -410,6 +415,7 @@ export class ContestantBody {
       step: stepIndex,
       time: 0,
       hitDone: false,
+      landed: 0, // times it has struck, for a swing that lands twice
       queued: false,
       facing: this.facing,
       targetId, // the foe a shot is meant for
@@ -468,8 +474,9 @@ export class ContestantBody {
       attack.lungeRemaining = Math.max(0, attack.lungeRemaining - distance);
     }
 
-    if (!attack.hitDone && attack.time >= activeStart) {
+    if (attack.landed < definition.taps && attack.time >= activeStart + attack.landed * TAP_SECONDS) {
       attack.hitDone = true;
+      attack.landed += 1;
       if (this.ctx) {
         attack.facing = aimAgain(this.ctx, { source: this, ...attack });
         resolveAttack(this.ctx, {
@@ -482,7 +489,7 @@ export class ContestantBody {
         });
       }
       // The torch sweeps with every swing, repelling rats and slimes.
-      this.#triggerTorchSweep('sword', attack.step);
+      if (attack.landed === 1) this.#triggerTorchSweep('sword', attack.step);
     }
 
     this.facing = attack.facing;
@@ -533,7 +540,7 @@ export class ContestantBody {
     dx /= length;
     dz /= length;
     this.facing = Math.atan2(dx, dz);
-    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz };
+    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz, passed: [] };
     this.dodgeCooldown = dodgeCooldown(this.stats);
     this.attack = null;
     this.comboResetTimer = 0;

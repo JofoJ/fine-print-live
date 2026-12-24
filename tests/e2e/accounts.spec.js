@@ -51,6 +51,7 @@ async function createAccount(page) {
 async function createMarlow(page) {
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await ui(page, 'create').click();
   await expect(ui(page, 'contestant')).toHaveCount(1);
@@ -107,6 +108,12 @@ const floorContrast = (page) => page.evaluate(() => new Promise((resolve) => {
   });
 }));
 
+/** On to the look and the name, as a race. */
+async function dress(page, race = 'human') {
+  await page.locator(`button[data-race=${race}]`).click();
+  await ui(page, 'next').click();
+}
+
 async function openNewContestant(page, server) {
   await page.goto(`${server.origin}/`);
   await createAccount(page);
@@ -149,10 +156,12 @@ test('an account, a contestant, and the floor', async ({ page, server, diag }) =
   await expect(page.locator('button[data-race=mothfolk]')).toHaveAttribute('aria-pressed', 'true');
   const card = ui(page, 'race-card');
   expect(await card.textContent()).toContain('Smarts +3  Reflex +2  Grit −1');
-  await expect(card).toContainText('Perk — Drawn to the Light: ');
+  await expect(card).toContainText('Drawn to the Light');
+  await expect(card).toContainText('The catchFire hurts more.');
   await expect(card).toContainText('Starts with Budget Fireball.');
   await expect(card).toContainText('Clause: “Ah, Mothfolk.');
   await expect(card).not.toContainText('Benefit pending');
+  await ui(page, 'next').click();
   await page.locator('[data-part=hat][data-choice="3"]').click();
   await page.locator('[data-part=color][data-choice="5"]').click();
   await page.locator('[data-part=body][data-choice="1"]').click();
@@ -245,15 +254,16 @@ test('a contestant with no race or a bad name is not sent', async ({ page, serve
   await page.goto(`${server.origin}/`);
   await createAccount(page);
   await ui(page, 'new-contestant').click();
-  await page.locator('input[name=name]').fill('Marlow');
-  await ui(page, 'create').click();
-  await expect(message(page)).toHaveText('Pick a race.');
+  await ui(page, 'next').click();
+  await expect(ui(page, 'race-message')).toHaveText('Pick a race.');
 
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Mar-low');
   await page.locator('input[name=name]').press('Enter');
   await expect(message(page)).toHaveText('Contestant name must be 1–16 letters, digits or spaces.');
 
+  await ui(page, 'change-race').click();
   await ui(page, 'back').click();
   await expect(ui(page, 'used')).toHaveText('0 of 8 used');
   await expect(ui(page, 'contestant')).toHaveCount(0);
@@ -270,6 +280,7 @@ test('Surprise me changes the look and leaves the race and name', async ({ page,
   await expect(page.locator('[data-part][aria-pressed=true]')).toHaveCount(10);
   await expect(page.locator('[data-choice="0"][aria-pressed=true]')).toHaveCount(10);
   await page.locator('button[data-race=gargoyle]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Brick');
   await ui(page, 'surprise').click();
   await expect(page.locator('[data-part][aria-pressed=true]')).toHaveCount(10);
@@ -292,6 +303,7 @@ test('the model on New Contestant follows the race and the look', async ({ page,
   expect(contrast(human)).toBeGreaterThan(MODEL_CONTRAST);
 
   await page.locator('button[data-race=gargoyle]').click();
+  await ui(page, 'next').click();
   await page.locator('[data-part=hat][data-choice="6"]').click();
   const crowned = await shown(page);
   expect(crowned.race).toBe('gargoyle');
@@ -317,7 +329,8 @@ test('the model turns, and stands still for someone who asks for less motion', a
   expect(contrast(still)).toBeGreaterThan(MODEL_CONTRAST);
   await page.waitForTimeout(500);
   expect(changed(still, await picture(preview(page)))).toBe(0);
-  // Standing still, it still changes with the look.
+  // Standing still, it still changes with the race and the look.
+  await dress(page);
   await page.locator('[data-part=hat][data-choice="3"]').click();
   await expect.poll(async () => meanAbsDiff(still, await picture(preview(page)))).toBeGreaterThan(0.5);
   assertClean(diag);
@@ -329,6 +342,7 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
   await createMarlow(page);
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mallrat]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await expect(portraits(page)).toHaveCount(2);
@@ -388,12 +402,28 @@ test('with no WebGL the screens work without the model and the portraits', async
   });
   await openNewContestant(page, server);
   await expect(page.locator('#screens canvas')).toHaveCount(0);
+  await dress(page);
   await page.locator('[data-part=hat][data-choice="6"]').click();
   await ui(page, 'surprise').click();
+  await ui(page, 'change-race').click();
   await ui(page, 'back').click();
   await createMarlow(page);
   await expect(page.locator('#screens img')).toHaveCount(0);
   await expect(ui(page, 'sign-here')).toBeEnabled();
+  assertClean(diag);
+});
+
+test('a race\'s own class can be read to the end before the race is chosen', async ({ page, server, diag }) => {
+  await openNewContestant(page, server);
+  await page.locator('button[data-race=overdue_ghost]').click();
+  await ui(page, 'own-tree').click();
+  const tree = page.locator('[data-tree=process_server]');
+  await expect(tree.locator('[data-tree-skill]')).toHaveCount(8);
+  await expect(tree.locator('[data-perk]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(tree).toHaveCount(0);
+  await page.locator('button[data-race=mothfolk]').click();
+  await expect(ui(page, 'own-tree')).toHaveCount(0);
   assertClean(diag);
 });
 
@@ -406,14 +436,17 @@ test('New Contestant fits a small laptop without scrolling, whatever the race', 
       return clientHeight - scrollHeight;
     });
     expect(spare, await race.textContent()).toBe(0);
-    await expect(ui(page, 'create')).toBeInViewport({ ratio: 1 });
+    await expect(ui(page, 'next')).toBeInViewport({ ratio: 1 });
   }
+  await ui(page, 'next').click();
+  await expect(ui(page, 'create')).toBeInViewport({ ratio: 1 });
   assertClean(diag);
 });
 
 test('on a phone the model stays in sight as far as the last row', async ({ page, server, diag }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openNewContestant(page, server);
+  await dress(page);
   await page.locator('[data-part=accent][data-choice="4"]').click();
   await expect(preview(page)).toBeInViewport({ ratio: 1 });
   const sideways = await page.evaluate(() => {
@@ -433,6 +466,7 @@ test('a button pressed twice acts once', async ({ page, server, diag }) => {
 
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await ui(page, 'create').dblclick();
   await expect(ui(page, 'contestant')).toHaveCount(1);
@@ -641,6 +675,7 @@ test('a list that cannot be drawn can be tried again', async ({ page, server, di
 test('a contestant whose answer was lost is not made twice', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await page.route('**/api/contestants', async (route) => {
     await route.fetch();
@@ -663,6 +698,7 @@ test('the pick outlasts a contestant that could not be made', async ({ page, ser
   await createMarlow(page);
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await page.route('**/api/contestants', (route) => (route.request().method() === 'POST'
     ? route.fulfill({ status: 502, body: 'Bad gateway' }) : route.continue()));
@@ -672,6 +708,7 @@ test('the pick outlasts a contestant that could not be made', async ({ page, ser
     await expect(ui(page, 'create')).toBeEnabled();
     await expect(message(page)).toHaveText('The server cannot be reached.');
   }
+  await ui(page, 'change-race').click();
   await ui(page, 'back').click();
   await expect(ui(page, 'pick')).toHaveAttribute('aria-pressed', 'true');
   await expect(ui(page, 'sign-here')).toBeEnabled();
@@ -724,6 +761,7 @@ test('signing out and reloading leave no step behind', async ({ page, server, di
 test('going back while a contestant is being made waits for the answer', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   let answer;
   await page.route('**/api/contestants', (route) => { answer = (how) => how(route); });
@@ -738,6 +776,7 @@ test('going back while a contestant is being made waits for the answer', async (
   answer = null;
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await expect.poll(() => typeof answer).toBe('function');
@@ -767,6 +806,7 @@ test('a sign-in that ends while a contestant is being made goes back to Sign in'
   }).then((response) => response.json()));
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await ui(page, 'create').click();
   await expect(screen(page, 'sign-in')).toBeVisible();

@@ -156,14 +156,14 @@ test('the attack is called Fisticuffs, and is no skill to slot', () => {
 });
 
 test('perks, races, classes and gear are live when all they use is', () => {
-  const known = ['id', 'name', 'text', ...LIVE_PERK_KINDS];
+  const known = ['id', 'name', 'text', 'drawback', ...LIVE_PERK_KINDS];
   for (const perk of Object.values(PERKS)) {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 114);
+  assert.equal(liveIds(PERKS).length, 117);
   const starters = Object.values(RACES).filter((race) => race.starter);
-  assert.equal(starters.length, 5);
+  assert.equal(starters.length, 12);
   for (const race of starters) assert.equal(race.live, true, race.id);
   for (const race of Object.values(RACES)) assert.equal(race.live, PERKS[race.perk].live, race.id);
   assert.deepEqual(Object.keys(CLASSES).filter((id) => !CLASSES[id].live), ['dog_walker'], 'it needs companions');
@@ -233,7 +233,7 @@ test('the live words replace the copied ones', () => {
   assert.ok(Object.values(ITEMS).every((item) => !item.name.startsWith('Training Video')));
   assert.equal(ACHIEVEMENTS.first_chest.name, 'Finders, Keepers, Audited');
   assert.equal(content.COMPANIONS.gary.name, 'Gary, a sentient printer');
-  assert.equal(PERKS.drawn_to_light.text, 'Your dodge carries you 35% further and costs 2 less Stamina. Fire hurts more.');
+  assert.equal(PERKS.drawn_to_light.text, 'Your dodge carries you 35% further and costs 2 less Stamina. Each hit you dodge takes a second off your cooldowns.');
   assert.ok(Object.values(PERKS).every(({ live, text }) => !live || !/\bViews\b/.test(text)), 'viewers, in Live');
   assert.equal(PERKS.lucky.text, 'Dodging costs a little less Stamina. Past luck does not guarantee future limbs.');
   assert.equal(PERKS.barrel_man.text, 'Dodging costs less Stamina. It hit the one of you that was not.');

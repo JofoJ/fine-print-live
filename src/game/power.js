@@ -10,7 +10,7 @@ export const NO_MODS = deepFreeze({
   crit: 0, critMult: 1.5, perStatus: 0, opener: 1, execute: 1, swing: false, lowHpDealt: 1, momentum: 0,
   thorns: 0, reach: 1, speedMult: 1, statusSeconds: 0, dotSpread: false, killMp: 0, killHaste: 0, dodgeHaste: 0,
   dodgeShield: false, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, freeCast: 0, mpRegen: 0, cheatDeath: false,
-  variety: false,
+  variety: false, firstHit: 1, thornSlow: 0, walkMult: 1, healTaken: 1,
 });
 
 export function modsOf(combatant) {

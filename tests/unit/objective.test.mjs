@@ -7,7 +7,7 @@ import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 /** A small floor: start, a room, the key's room and the last one, west to east. */
 function facts(changes = {}) {
   return {
-    playing: true, floorNumber: 1, hasKey: false, keyAt: null, contestantId: 'a',
+    playing: true, hasKey: false, keyAt: null, contestantId: 'a',
     contestants: [{ id: 'a', x: 0, z: 0, dead: false, parcels: 0, cls: null }],
     rooms: [
       { id: 0, state: 'cleared', seen: true, role: 'start' },
@@ -16,7 +16,7 @@ function facts(changes = {}) {
       { id: 3, state: 'unseen', seen: false, role: 'exit' },
     ].map((room, i) => ({ ...room, ...(i === 0 ? { state: 'safe' } : {}), ...changes.rooms?.[i] })),
     doors: [1, 2, 3].map((roomId) => ({ id: roomId, roomId, x: roomId * 10, z: 0, locked: roomId === 3, shut: true, ...changes.doors?.[roomId] })),
-    stations: [{ station: 'mail', roomId: 0, x: 1, z: 1 }, { station: 'careers', roomId: 0, x: 2, z: 1 }],
+    stations: [{ station: 'mail', roomId: 0, x: 1, z: 1 }],
     stairs: { x: 35, z: 0 },
     monsters: [
       { roomId: 2, x: 25, z: 0, boss: false, hasKey: true, name: 'Lifeguard' },
@@ -58,10 +58,11 @@ test('nothing in a room nobody has seen is named, and a name keeps one "the"', (
 test('a Parcel and a class come before the next door, and after a fight and the stairs', () => {
   const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 2, cls: null };
   const withParcels = { contestants: [me] };
+  const stations = [...facts().stations, { station: 'careers', roomId: 0, x: 2, z: 1 }];
   assert.equal(objectiveOf(facts({ top: withParcels })).text, 'Collect your Parcels at the mail slot');
   assert.equal(objectiveOf(facts({ top: { contestants: [{ ...me, parcels: 1 }] } })).text, 'Collect your Parcel at the mail slot');
-  assert.equal(objectiveOf(facts({ top: { ...withParcels, floorNumber: 2 } })).id, 'careers');
-  assert.equal(objectiveOf(facts({ top: { contestants: [{ ...me, cls: 'x' }], floorNumber: 2 } })).id, 'parcels');
+  assert.equal(objectiveOf(facts({ top: { ...withParcels, stations } })).id, 'careers');
+  assert.equal(objectiveOf(facts({ top: { contestants: [{ ...me, cls: 'x' }], stations } })).id, 'parcels');
   assert.equal(objectiveOf(facts({ top: withParcels, rooms: { 1: { seen: true, state: 'live' } } })).id, 'fight');
   assert.equal(objectiveOf(facts({ top: withParcels, rooms: { 3: cleared } })).id, 'stairs');
   assert.equal(objectiveOf(facts({ top: { ...withParcels, stations: [] } })).id, 'first', 'no mail slot that anybody has seen');
@@ -88,7 +89,7 @@ test('every floor, drawn and made, starts with a room to clear, and asking chang
     const sim = createSim({ seed: 'ask', ...where });
     const before = JSON.stringify(sim.rooms.snapshot());
     const objective = objectiveOf(objectiveFacts(sim));
-    const wanted = where.floor > 1 ? 'careers' : 'first';
+    const wanted = where.floor > 2 ? 'careers' : 'first';
     assert.equal(objective.id, wanted, JSON.stringify(where));
     assert.ok(objective.target && objective.text.length <= 60);
     assert.equal(JSON.stringify(sim.rooms.snapshot()), before);
@@ -107,16 +108,17 @@ test('whoever will not sign, or has the key, is sent on and not back across the 
   const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 1, cls: null };
   const cleared = { state: 'cleared', seen: true };
   const contestants = [{ ...me, parcels: 0 }];
-  assert.equal(objectiveOf(facts({ top: { contestants, floorNumber: 2 } })).id, 'careers');
-  assert.equal(objectiveOf(facts({ rooms: { 1: cleared }, top: { contestants, floorNumber: 2 } })).id, 'key');
-  assert.equal(objectiveOf(facts({ rooms: { 1: cleared, 2: cleared }, top: { contestants: [me], floorNumber: 2, hasKey: true } })).id, 'unlock');
+  const stations = [...facts().stations, { station: 'careers', roomId: 0, x: 2, z: 1 }];
+  assert.equal(objectiveOf(facts({ top: { contestants, stations } })).id, 'careers');
+  assert.equal(objectiveOf(facts({ rooms: { 1: cleared }, top: { contestants, stations } })).id, 'key');
+  assert.equal(objectiveOf(facts({ rooms: { 1: cleared, 2: cleared }, top: { contestants: [me], stations, hasKey: true } })).id, 'unlock');
 });
 
 test('once the locked door is open, it is where to go, whatever waits elsewhere', () => {
   const rooms = { 1: cleared, 2: cleared };
   const doors = { 3: { locked: false } };
   const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 2, cls: null };
-  const top = { contestants: [me], floorNumber: 2, hasKey: true };
+  const top = { contestants: [me], hasKey: true };
   assert.equal(objectiveOf(facts({ rooms: { ...rooms, 3: seen }, doors, top })).text, 'Beat the Manager');
   // Walked away from, the room behind it is unseen again.
   const left = objectiveOf(facts({ rooms, doors, top }));

@@ -11,6 +11,7 @@ const PROMPTS = Object.freeze({
   dodge: { keys: ['Space'], text: 'Dodge. Nothing touches you while you do' },
   curtain: { keys: [], text: 'That is the Curtain. Read who is in there, then walk through it' },
   skill: { keys: ['1'], text: 'Use a skill. The number on it is what it costs' },
+  swap: { keys: ['R'], text: 'Swap to your other four skills. Both bars recharge at once' },
   belt: { keys: ['Q'], text: 'Step away and eat something. A hit stops you' },
   red: { keys: ['Space'], text: 'Red on the floor is about to hurt. Dodge out of it' },
 });
@@ -19,12 +20,13 @@ const HURT = 0.6;
 
 /**
  * The prompt for this moment, or null. `done` has those that have been done, and `now` is
- * { live, atCurtain, health, hasFood, warned }: `warned` once a blow has been seen coming. In a fight only what helps in it is worth a glance.
+ * { live, atCurtain, health, hasFood, warned, hasSpare, basics }: `hasSpare` once the other bar has a skill on it, `basics` false once they are no longer new, `warned` once a blow has been seen coming. In a fight only what helps in it is worth a glance.
  */
-export function promptFor(done, { live, atCurtain, health, hasFood, warned = false }) {
+export function promptFor(done, { live, atCurtain, health, hasFood, warned = false, hasSpare = false, basics = true }) {
+  if (!basics) return hasSpare && !done.has('swap') ? 'swap' : null;
   const wanted = live
-    ? [warned && 'red', hasFood && health < HURT && 'belt', 'hit', 'skill']
-    : [atCurtain && 'curtain', 'move', 'hit', 'dodge'];
+    ? [warned && 'red', hasFood && health < HURT && 'belt', 'hit', 'skill', hasSpare && 'swap']
+    : [atCurtain && 'curtain', 'move', 'hit', 'dodge', hasSpare && 'swap'];
   return wanted.find((id) => id && !done.has(id)) ?? null;
 }
 
@@ -42,6 +44,7 @@ export function createPrompts({ parent, game, isMe }) {
   finishes('dodge', 'dodge');
   game.events.on('dodge', (event) => { if (isMe(event) && warned && live) done.add('red'); });
   finishes('skillCast', 'skill');
+  finishes('barSwapped', 'swap');
   finishes('itemUsed', 'belt');
   finishes('potionDrunk', 'belt');
   finishes('roomLive', 'curtain');

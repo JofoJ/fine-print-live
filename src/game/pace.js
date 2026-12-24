@@ -28,7 +28,7 @@ export function slow(target, seconds) {
 /** The share of its pace a combatant moves at, and a monster winds up at. */
 export function paceOf(target) {
   return (target.slowed > 0 ? SLOW_PACE : 1) * (target.rush > 0 ? RUSH_PACE : 1)
-    * modsOf(target).speedMult;
+    * modsOf(target).speedMult * modsOf(target).walkMult;
 }
 
 /** How many seconds of cooldown a second takes off. */

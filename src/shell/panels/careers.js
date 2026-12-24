@@ -7,6 +7,7 @@ import { PROMOTION_LEVEL } from '../../game/derive.js';
 import { CLASS_SKILL_LEVELS } from '../../game/sheet.js';
 import { STAT_NAMES } from '../../game/stats.js';
 import { articleFor, clauseLine } from '../clauseLines.js';
+import { classTree } from '../classTree.js';
 import { button, el } from '../dom.js';
 import { createModelPreview } from '../modelPreview.js';
 import { confetti, paint } from './flair.js';
@@ -20,7 +21,7 @@ const SIGNING = Object.freeze({ stamp: 1350, title: 2250, first: 3000, second: 3
 const firstSkills = ({ skills }) => skills.filter((_, i) => CLASS_SKILL_LEVELS[i] === 1);
 const laterSkills = ({ skills }) => skills.map((id, i) => ({ id, level: CLASS_SKILL_LEVELS[i] })).filter(({ level }) => level > 1);
 
-function contract({ cls: id, slot, reasons }, i, { onPick, onSign }) {
+function contract({ cls: id, slot, reasons }, i, { onPick, onSign, onTree }) {
   const cls = CLASSES[id];
   const bonus = STAT_NAMES.filter((name) => cls.stats[name]).map((name) => el('b', {}, `+${cls.stats[name]} ${capital(name)}`));
   const later = laterSkills(cls);
@@ -44,8 +45,11 @@ function contract({ cls: id, slot, reasons }, i, { onPick, onSign }) {
         el('dt', {}, 'Day-one perk'), el('dd', {}, el('strong', {}, `${PERKS[cls.perk].name}. `), `${perkFact(cls.perk)}.`)),
       el('div', { className: 'now' }, ...firstSkills(cls).map((skillId) => el('div', { className: 'now-skill' },
         skillIcon(skillId), el('div', {}, el('strong', {}, SKILLS[skillId].name), priceTags(skillId), el('p', {}, skillDoes(skillId)))))),
-      el('div', { className: 'later' }, ...later.map(({ id: skillId, level }) => el('span', { title: `${SKILLS[skillId].name}: ${skillDoes(skillId)}` },
-        skillIcon(skillId), `Lv ${level}`)), el('span', { className: 'promotion', title: `${PERKS[cls.promotion].name}: ${perkFact(cls.promotion)}` }, el('b', {}, '★'), `Lv ${PROMOTION_LEVEL}`)),
+      el('button', {
+        type: 'button', className: 'later', 'aria-label': `The whole skill tree of ${cls.name}`, data: { ui: 'tree', key: `tree-${id}` }, onclick: () => onTree(i),
+      }, ...later.map(({ id: skillId, level }) => el('span', { title: `${SKILLS[skillId].name}: ${skillDoes(skillId)}` },
+        skillIcon(skillId), `Lv ${level}`)), el('span', { className: 'promotion', title: `${PERKS[cls.promotion].name}: ${perkFact(cls.promotion)}` }, el('b', {}, '★'), `Lv ${PROMOTION_LEVEL}`),
+        el('strong', { className: 'read-all' }, key('T'), ' Read the whole skill tree')),
       el('div', { className: 'contract-foot' }, button('sign', 'Sign for this', {
         className: 'primary', data: { ui: 'sign', key: `sign-${id}` }, onclick: () => onSign(i),
       }))));
@@ -78,18 +82,38 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
     preview?.show({ look: look ?? {}, race: sheet.race, wearing: { sheet: { ...sheet, cls }, derived } });
   }
 
-  const cards = offers.map((offer, i) => contract(offer, i, { onPick: pick, onSign: ask }));
+  const cards = offers.map((offer, i) => contract(offer, i, { onPick: pick, onSign: ask, onTree: openTree }));
   const stage = el('div', { className: 'fair-stage' }, el('div', { className: 'beam' }), ...(preview ? [preview.canvas] : []),
     el('p', { className: 'party' }, el('small', {}, 'Party of the first part'), signer));
   const table = el('div', { className: 'contracts' }, ...cards);
   const question = el('div', { className: 'binding', role: 'alertdialog', hidden: true });
+  const reading = el('div', { className: 'binding reading', hidden: true });
   const fair = el('div', { className: 'fair' },
     el('header', {}, el('h2', {}, 'The Career Fair'),
       el('p', { className: 'clause' }, clauseLine('careersOpen')),
       el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Esc'), ' Think about it')),
     stage, table,
-    el('footer', {}, key('←'), key('→'), ' Read ', key('Enter'), ' Sign', el('span', {}, 'One class. No exchanges. Clause has read all five so that you need not.')),
-    question);
+    el('footer', {}, key('←'), key('→'), ' Read ', key('T'), ' Whole tree', key('Enter'), ' Sign', el('span', {}, 'One class. No exchanges. Clause has read all five so that you need not.')),
+    question, reading);
+
+  /** Everything a class will ever teach, over the table. */
+  function openTree(i) {
+    pick(i);
+    reading.replaceChildren(classTree(offers[at].cls, {
+      level: me().sheet.level,
+      foot: [
+        button('tree-back', 'Back to the table', { onclick: closeTree }),
+        button('tree-sign', 'Sign for this', { className: 'primary', onclick: () => { closeTree(); ask(at); } }),
+      ],
+    }));
+    reading.hidden = false;
+    reading.querySelector('button').focus();
+    play('press');
+  }
+  function closeTree() {
+    reading.hidden = true;
+    cards[at].querySelector('[data-ui="tree"]').focus();
+  }
 
   function pick(i) {
     if (phase !== 'choose' || asking) return;
@@ -207,17 +231,26 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
       }
       if (phase === 'signing') return true;
       if (asking) return false;
+      if (code === 'KeyT') {
+        if (!repeat) (reading.hidden ? () => openTree(at) : closeTree)();
+        return true;
+      }
       const step = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 }[code];
       const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
       if (!step && digit < 0) return false;
       const next = digit >= 0 ? digit : (at + step + cards.length) % cards.length;
       cards[next].querySelector('[data-pick]').focus();
       pick(next);
+      if (!reading.hidden) openTree(next); // The next one's, page for page.
       return true;
     },
     /** Esc in the last question goes back to the table; while the ink is wet there is no way out. */
     escape() {
       if (phase === 'signing') return true;
+      if (!reading.hidden) {
+        closeTree();
+        return true;
+      }
       if (!asking) return false;
       unask();
       return true;
