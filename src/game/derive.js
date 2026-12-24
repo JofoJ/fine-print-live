@@ -11,7 +11,13 @@ export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trin
 /** The basic attack's id, for its uses and level. It is never a skill to slot. */
 export const ATTACK_ID = 'attack';
 
-const PROMOTION_LEVEL = 16;
+/** The level at which a class gives its second perk. */
+export const PROMOTION_LEVEL = 12;
+/** What `reach` does to the length of a swing. */
+const LONG_REACH = 1.35;
+/** What a turn of the main game's status is worth, for a perk that adds turns. */
+const STATUS_TURN_SECONDS = 3;
+const CRIT_MULT = 1.5;
 const MAX_SKILL_LEVEL = 10;
 const BARE_HANDS = Object.freeze({ kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 });
 
@@ -70,6 +76,7 @@ export function derive(sheet) {
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
+  const has = (key) => records.some((perk) => perk[key]);
   const added = (key) => records.reduce((total, perk) => total + (perk[key] ?? 0), 0);
   const listed = (key) => [...new Set(records.flatMap((perk) => perk[key] ?? []))];
 
@@ -109,7 +116,10 @@ export function derive(sheet) {
     skillLevels[id] = Math.min(MAX_SKILL_LEVEL, level);
   }
   // 5% a level, divided last so that level 3 is exactly 1.1.
-  const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => [id, (19 + level) / 20]));
+  const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => {
+    const foreign = id !== ATTACK_ID && SKILLS[id].cls !== sheet.cls;
+    return [id, ((19 + level) / 20) * (foreign ? product('generalMult') : 1)];
+  }));
 
   return {
     stats,
@@ -125,6 +135,7 @@ export function derive(sheet) {
     viewsMult: product('viewsMult'),
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
+    itemSave: added('itemSave'),
     // What perkRules.js, the body and the show act on.
     startGauge: added('startGauge'),
     killCooldown: added('killCooldown'),
@@ -143,6 +154,31 @@ export function derive(sheet) {
       comboMult: product('comboMult'),
       aoeMult: product('aoeMult'),
       potency,
+      crit: added('crit'),
+      critMult: Math.max(CRIT_MULT, ...records.map((perk) => perk.critMult ?? 0)),
+      perStatus: added('perStatus'),
+      opener: product('opener'),
+      execute: product('execute'),
+      swing: has('swing'),
+      lowHpDealt: product('lowHpDealt'),
+      momentum: added('momentum'),
+      thorns: added('thorns'),
+      reach: has('reach') ? LONG_REACH : 1,
+      speedMult: product('speedMult'),
+      statusSeconds: added('statusTurns') * STATUS_TURN_SECONDS,
+      dotSpread: has('dotSpread'),
+      killMp: records.reduce((sum, perk) => sum + (perk.onKill?.mp ?? 0), 0),
+      killHaste: records.reduce((sum, perk) => sum + (perk.onKill?.gauge ?? 0), 0),
+      dodgeHaste: added('onDodge'),
+      dodgeShield: has('guardMult'),
+      guardGauge: added('guardGauge'),
+      runSure: has('runSure'),
+      partyLeech: added('partyLeech'),
+      echo: added('echo'),
+      freeCast: added('freeCast'),
+      mpRegen: added('mpRegen'),
+      cheatDeath: has('cheatDeath'),
+      variety: has('loadout'),
     },
     attack,
     perks,

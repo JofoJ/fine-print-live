@@ -14,6 +14,7 @@ import { AudienceSystem, createAudience, endFight } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
@@ -266,6 +267,9 @@ export function createSim({
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
   installParcelPrizes(ctx);
   const sponsors = new SponsorSystem({ ctx, audience });
+  const classPerks = new ClassPerks(ctx, { pickups });
+  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  combat.rng = new RNG(perkSeed);
 
   let floor = null;
   const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });
@@ -446,6 +450,8 @@ export function createSim({
     }
     pickups.rng = new RNG(pickupSeed);
     loot.rng = new RNG(lootSeed);
+    combat.rng = new RNG(perkSeed);
+    combat.openings = {};
     combat.shake = 0;
     combat.hitCount = 0;
     combat.killCount = 0;
@@ -539,6 +545,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     updateCasting(ctx, game.contestants, dt);
+    classPerks.update(dt);
   });
 
   game.addSystem((dt, time) => {

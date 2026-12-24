@@ -4,6 +4,7 @@
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
 import { paceOf } from './pace.js';
@@ -712,7 +713,7 @@ export class EnemySystem {
 
   /** Bodies of the living contestants in a monster's attack, and not behind a wall from it. */
   #contestantsIn(enemy, reaches) {
-    return this.contestants.map(({ body }) => body)
+    return [...this.contestants.map(({ body }) => body), ...decoysOf(this.combat)]
       .filter((body) => !body.dead && reaches(body) && canReach(this.collision, enemy, body));
   }
 
@@ -1529,7 +1530,7 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const target = pickTarget(enemy, this.#opponentsOf(enemy), this.ctx?.placed?.decoysIn(enemy.roomId));
+      const target = pickTarget(enemy, this.#opponentsOf(enemy), [...(this.ctx?.placed?.decoysIn(enemy.roomId) ?? []), ...decoysOf(this.combat)]);
       if (!target && this.contestants.some(({ body }) => !body.dead)) {
         // Whoever is left is on their way in: wait for them.
         interruptWindup(enemy);

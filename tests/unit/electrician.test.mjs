@@ -51,8 +51,8 @@ function near(actual, expected, slack = STEP + 1e-6) {
   assert.ok(Math.abs(actual - expected) <= slack, `${actual} is not ${expected}`);
 }
 
-test('the Electrician is live, and is the only class that is', () => {
-  assert.deepEqual(Object.values(CLASSES).filter((cls) => cls.live).map((cls) => cls.id), ['electrician']);
+test('the Electrician is live', () => {
+  assert.equal(CLASSES.electrician.live, true);
 });
 
 test('its skills have the shapes of the table, and each roots its caster', () => {
@@ -78,18 +78,18 @@ test('it knows its first two skills at level 1, and the rest at their levels and
     ['stapler', 'walk_it_off', 'hot_coffee', 'bolt_from_the_blue', 'static_cling']);
   assert.deepEqual(me.sheet.loadout, ['bolt_from_the_blue', 'static_cling', 'stapler', 'walk_it_off']);
   const knows = (level) => setup(level).me.derived.known.filter((id) => OWN.includes(id));
-  [1, 1, 12, 13, 15, 17, 19, 22].forEach((level, index) => {
+  [1, 1, 8, 9, 11, 13, 15, 18].forEach((level, index) => {
     assert.ok(knows(level).includes(OWN[index]), `${OWN[index]} at ${level}`);
     if (level > 1) assert.equal(knows(level - 1).includes(OWN[index]), false, `${OWN[index]} at ${level - 1}`);
   });
   assert.deepEqual(setup(22).me.sheet.loadout, OWN.slice(0, 4));
 });
 
-test('at level 1 Bolt from the Blue takes 39 and Stuns for 0.6 s', () => {
+test('at level 1 Bolt from the Blue takes 29, a point short of a skeleton, and Stuns for 0.6 s', () => {
   const { land, dummy } = setup();
   const target = dummy(0, 3);
   land('bolt_from_the_blue');
-  assert.equal(lost(target), 39);
+  assert.equal(lost(target), 29);
   near(target.statuses.stunned.time, 0.6);
 });
 
@@ -126,11 +126,11 @@ test('Unsafe Voltage that hits nobody still Stuns you, and the Stun ends its rec
   assert.ok(me.cooldowns.unsafe_voltage > 13, 'its cooldown stays');
 });
 
-test('at level 22 Bolt from the Blue takes 74', () => {
+test('at level 22 Bolt from the Blue takes 55', () => {
   const { land, dummy } = setup(22);
   const target = dummy(0, 3);
   land('bolt_from_the_blue');
-  assert.equal(lost(target), 74);
+  assert.equal(lost(target), 55);
 });
 
 test('at level 22 Forked Lightning takes 37 from each of six', () => {
@@ -181,13 +181,13 @@ test('Jump Start ends Burning, keeps Hyped and takes 1.5 s off every running coo
   near(me.cooldowns.jump_start, 14 - 1.5 - took, 3 * STEP); // Its own, which the press has just started.
 });
 
-for (const [level, half] of [[15, 47], [16, 96]]) {
+for (const [level, half] of [[11, 31], [12, 64]]) {
   test(`Conducted passes on ${half} at level ${level}`, () => {
     const { sim, land, dummy } = setup(level);
     const target = dummy(0, 4);
     const other = dummy(2.5, 4);
     for (const one of [target, other]) sim.combat.applyStatus(one, 'soaked', 30);
     land('bolt_from_the_blue');
-    assert.deepEqual([lost(target), lost(other)], level === 15 ? [93, half] : [half, half]);
+    assert.deepEqual([lost(target), lost(other)], level === 11 ? [62, half] : [half, half]);
   });
 }

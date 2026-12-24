@@ -71,7 +71,7 @@ test('a cast goes through its phases on time, and says so', () => {
   assert.equal(body.facing, 0); // The aim point turns nobody.
   assert.deepEqual(me.cast, {
     skillId: 'make_a_scene', itemId: null, slot: 0, phase: 'windup', time: 0, facing: 0, aim: { x: 0, z: 0 }, resolved: false,
-    castId: 1,
+    castId: 1, fromX: 0, fromZ: 0,
   });
   const phases = {};
   for (; me.cast; sim.game.step()) phases[me.cast.phase] = (phases[me.cast.phase] ?? 0) + 1;

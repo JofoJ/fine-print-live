@@ -453,7 +453,7 @@ test('a result, and the events, name the attacker and its side', () => {
   const seen = record(sim, 'hit', 'kill', 'contestantHit');
   assert.deepEqual(sim.combat.hurt(dummy, { amount: 60, type: 'sharp', source: me, x: 0, z: 0 }), {
     targetId: dummy.id, sourceId: 'c1', side: 'contestant', type: 'sharp', damage: 60,
-    blocked: false, guardBroken: false, killed: true, combo: null,
+    blocked: false, guardBroken: false, killed: true, combo: null, crit: false,
   });
   sim.combat.hurt(me, { amount: 5, type: 'blunt', x: 0, z: 1 });
   assert.deepEqual(seen.map(({ event, sourceId, side }) => [event, sourceId, side]), [

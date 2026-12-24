@@ -1,3 +1,6 @@
+/** How near a monster must be to a decoy to be taken in by it, unless the decoy has a `reach` of its own. */
+const FOOLED_WITHIN = 9;
+
 /**
  * The body of the living contestant who Taunted `from`, or else of the nearest
  * living one, or null when there is none. A tie goes to the lower id, so the
@@ -10,7 +13,7 @@ export function pickTarget(from, contestants, decoys = []) {
   const taunting = contestants.find(({ id, body }) => id === taunter && !body.dead);
   if (taunting) return taunting.body;
   const gapTo = ({ x, z }) => Math.hypot(x - from.x, z - from.z);
-  const decoy = decoys.filter((each) => gapTo(each) <= each.reach)
+  const decoy = decoys.filter((each) => gapTo(each) <= (each.reach ?? FOOLED_WITHIN))
     .reduce((nearest, each) => (nearest && gapTo(nearest) <= gapTo(each) ? nearest : each), null);
   if (decoy) return decoy;
   let best = null;

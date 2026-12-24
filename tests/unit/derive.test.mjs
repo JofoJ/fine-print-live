@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { deepFreeze } from '../../src/core/freeze.js';
 import { GEAR, RACES } from '../../src/game/content/index.js';
 import { ATTACK_ID, attackName, derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
+import { NO_MODS } from '../../src/game/power.js';
 import { newSheet } from '../../src/game/sheet.js';
 
 const BARE_HANDS = { weapon: null, kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 };
@@ -37,6 +38,11 @@ test('stats and maximums by race, class and level', () => {
   }
 });
 
+/** The mods that perks turn on, each as nothing has them. */
+const {
+  dealt, spreadMult, healMult, dotMult, comboMult, aoeMult, potency, ...QUIET
+} = NO_MODS;
+
 test('everything a guest has', () => {
   assert.deepEqual(derive(newSheet()), {
     stats: stats(5, 5, 5, 5, 5),
@@ -52,6 +58,7 @@ test('everything a guest has', () => {
     viewsMult: 1,
     goldMult: 1,
     itemMult: 1,
+    itemSave: 0,
     startGauge: 0,
     killCooldown: 0,
     killHeal: 0,
@@ -68,6 +75,7 @@ test('everything a guest has', () => {
       dotMult: 1,
       comboMult: 1,
       aoeMult: 1,
+      ...QUIET,
       potency: { attack: 1, stapler: 1, walk_it_off: 1 },
     },
     attack: BARE_HANDS,
@@ -78,12 +86,12 @@ test('everything a guest has', () => {
   });
 });
 
-test('the Electrician is promoted at 16', () => {
-  const before = derive(electrician(15));
+test('the Electrician is promoted at 12', () => {
+  const before = derive(electrician(11));
   assert.deepEqual(before.perks, ['read_the_terms', 'live_wire']);
   assert.deepEqual(before.mods.dealt, { shock: 1.2 });
   assert.equal(before.mods.spreadMult, 1);
-  const after = derive(electrician(16));
+  const after = derive(electrician(12));
   assert.deepEqual(after.perks, ['read_the_terms', 'live_wire', 'up_to_code']);
   assert.equal(after.mods.spreadMult, 2);
 });
