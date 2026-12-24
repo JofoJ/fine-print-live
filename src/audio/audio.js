@@ -11,6 +11,7 @@ import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
 import { castSound, noteOf, refusedSound } from './skillSounds.js';
+import { BOSS_SOUNDS } from './bossSounds.js';
 import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
@@ -267,6 +268,11 @@ export class AudioSystem {
 
   #cheer(force) {
     if (force > 0) this.#play('cheer', cheerSound(force));
+  }
+
+  /** One of a boss's moments, for bossShow.js. */
+  moment(kind) {
+    this.#play(`boss:${kind}`, BOSS_SOUNDS[kind]());
   }
 
   /** A sound the panels ask for by name. One there is no such sound for does nothing. */
