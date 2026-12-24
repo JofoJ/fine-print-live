@@ -117,7 +117,7 @@ export const FAIR_KINDS = {
       },
       // Out of the ring is where the audience is throwing.
       center_ring: {
-        shape: { ...ring(1.9, 16), range: 20, placed: 3.2 }, share: 1, windup: 1.7, recovery: 0.7, cooldown: 11, to: 14,
+        shape: { ...ring(1.9, 12), range: 20, placed: 3.2 }, share: 1, windup: 1.7, recovery: 0.7, cooldown: 11, to: 14,
       },
       // He sits down. Hurt him enough and he falls off the chair.
       intermission: {
