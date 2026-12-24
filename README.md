@@ -2,7 +2,7 @@
 
 Fine Print is a turn-based browser RPG about a dungeon-crawl game show, and Fine Print: Live is a second, separate game in the same world that is played in real time. It is about one loop, repeated room by room: look, prepare, commit, fight, collect. Before the floor, you sign in and make a contestant: a name, one of five races and a look.
 
-It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the floors and monsters are still much as in the original, while the bars, skills, statuses and combos are new. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
+It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the office, its monsters, the bars, skills, statuses and combos are new, while the generated floors behind `?floor=generated` are still much as in the original. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
 
 ## Build and test
 

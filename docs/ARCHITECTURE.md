@@ -183,11 +183,12 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 |---|---|---|
 | Only `combat.hurt` takes Health | | That no other rule lowers `hp` |
 | Health is always whole | `fields.test.mjs`: timed heals. `statuses.test.mjs`: damage is rounded, and damage over time is paid in whole points | A combatant spawned with fractional Health would break it. No record or monster has any |
-| What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side | A monster cannot dash or leap: the state of either is on a contestant's cast, and `resolveAttack` throws for anyone else |
+| What a contestant can do or suffer, a monster can too | `attacks.test.mjs`, `fields.test.mjs`, `combos.test.mjs`: hits, a blink and a combo from or on either side. `monsterEffects.test.mjs`: what the office's moves deal, heal, Shield and Slow | A monster cannot dash or leap: the state of either is on a contestant's cast, and `resolveAttack` throws for anyone else |
 | A lingering zone lands as it starts, every tick, and at its last moment | `fields.test.mjs` | That this suits damage: a damaging zone deals one hit more than duration / tick. Sudden Floor deals four, each at a `share` of a quarter |
 | No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |
 | A guard stops melee only | `monsterHits.test.mjs` | |
-| Nothing is done to a held monster | `rooms.test.mjs`: every skill from the doorway, a direct hit and status, a torch sweep, a trap | `combat.heal`, which no record aims at a foe |
+| Nothing is done to a held monster | `rooms.test.mjs`: every skill from the doorway, and with no Curtain between, a chain or Conducted going on to one, a direct hit and status, a torch sweep, a trap | `combat.heal`, which no record aims at a foe |
+| Nobody goes through a door or a Curtain by a skill | `rooms.test.mjs`: a dash, a blink and a leap at each, from inside and outside | A push: a contestant thrown at a Curtain from the corridor goes in |
 | Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once; `fields.test.mjs`, for a zone, judged by where it lands and not by where its caster stands | A projectile or a wave. No zone, wave or projectile record uses it |
 
