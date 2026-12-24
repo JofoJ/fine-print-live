@@ -94,11 +94,11 @@ test('the join', () => {
   assert.equal(SKILLS.attack.live, false);
 });
 
-/** id: kind, type, stat, power. */
+/** id: kind, type, stat, power, and pace if it has its own. */
 const WEAPONS = {
   brass_knuckles: ['fists', 'blunt', 'brawn', 1.15],
   preheated_gauntlets: ['fists', 'fire', 'brawn', 1.25],
-  dull_dagger: ['blade', 'sharp', 'brawn', 1.15],
+  dull_dagger: ['blade', 'sharp', 'brawn', 1.02, 0.85],
   starter_club: ['heavy', 'blunt', 'brawn', 1.7],
   tide_staff: ['spear', 'blunt', 'brawn', 1.25],
   stun_baton: ['blade', 'shock', 'smarts', 1.25],
@@ -116,8 +116,8 @@ const WEAPONS = {
 test('every weapon has a kind, a stat and a power', () => {
   const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon');
   assert.deepEqual(weapons.map((gear) => gear.id).sort(), Object.keys(WEAPONS).sort());
-  for (const [id, [kind, type, stat, power]] of Object.entries(WEAPONS)) {
-    assert.deepEqual(GEAR[id].attack, { kind, type, stat, power }, id);
+  for (const [id, [kind, type, stat, power, pace]] of Object.entries(WEAPONS)) {
+    assert.deepEqual(GEAR[id].attack, { kind, type, stat, power, ...(pace && { pace }) }, id);
   }
 });
 

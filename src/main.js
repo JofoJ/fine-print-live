@@ -29,6 +29,7 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
@@ -157,6 +158,7 @@ let interactableView = null;
 let trapView = null;
 let curtainView = null;
 let placedView = null;
+let offerView = null;
 let stationView = null;
 let speakerView = null;
 let liveDropView = null;
@@ -271,6 +273,7 @@ function clearFloorView() {
   floorView.dispose();
   curtainView.dispose();
   placedView.dispose();
+  offerView.dispose();
   stationView.dispose();
   speakerView.dispose();
   liveDropView.dispose();
@@ -348,6 +351,7 @@ function showFloor() {
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
   placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
+  offerView = new OfferView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
@@ -904,11 +908,12 @@ showFloor();
 
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
-  const { id, body } = game.local();
+  const { id, body, sheet: { race } } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
+    race,
   );
 }
 
@@ -956,6 +961,7 @@ function frame(now) {
   liveDropView.sync(sim.sponsors.drops, seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   placedView.sync(game.rooms, seconds);
+  offerView.sync(game.local().sheet.race, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 
   if (heroDemo.override) {

@@ -742,6 +742,11 @@ body {
   font-size: 12px;
 }
 
+#speech.best {
+  border-color: #ffc23a;
+  box-shadow: 0 0 18px rgba(255, 194, 58, 0.35);
+}
+
 #speech.hint {
   width: auto;
   padding: 6px 12px;

@@ -147,7 +147,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'Ride Operations', x: 50, z: 37, role: 'key', style: 'open', monsters: ['ride_operator'],
-    loot: { gold: 140, items: { writ_of_second_guesses: 1 }, gear: ['troll_knuckle'] },
+    loot: { gold: 140, items: { phoenix_feather: 1 }, gear: ['troll_knuckle'] },
     rows: [
       'l.................l',
       '...q...............',

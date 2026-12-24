@@ -5,7 +5,7 @@ import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
-const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6 });
+const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5 });
 /** How much further off than that a contestant may drift before a speaker stops. */
 const EARSHOT = 0.6;
 const DOOR_SECONDS = 0.35;
@@ -31,6 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
+    this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, takenBy }
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -206,6 +207,7 @@ export class InteractableSystem {
       ...this.chests.filter(({ opened }) => !opened),
       ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
+      ...this.offers.filter((offer) => !this.hasChosen(offer.roomId, body.id)),
     ];
     for (const thing of things) {
       const distance = Math.hypot(x - thing.x, z - thing.z);
@@ -221,6 +223,31 @@ export class InteractableSystem {
   doorInReach(body) {
     const thing = this.#pressTarget(body);
     return thing?.kind === 'door' && !thing.barred ? thing : null;
+  }
+
+  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }]. */
+  offer(roomId, choices) {
+    this.offers.push(...choices.map(({ gearId, x, z }) => ({
+      id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, takenBy: [],
+    })));
+  }
+
+  /** Whether a contestant has taken its one from what a room offers. */
+  hasChosen(roomId, contestantId) {
+    return this.offers.some((offer) => offer.roomId === roomId && offer.takenBy.includes(contestantId));
+  }
+
+  /** Take away what each room offers where `isDone` says so of those who have chosen, by id. */
+  dropOffers(isDone) {
+    const done = [...new Set(this.offers.map(({ roomId }) => roomId))].filter((roomId) => (
+      isDone(this.offers.filter((offer) => offer.roomId === roomId).flatMap(({ takenBy }) => takenBy))));
+    this.offers = this.offers.filter(({ roomId }) => !done.includes(roomId));
+  }
+
+  /** What is on offer that a press from this body would take, or null. */
+  offerInReach(body) {
+    const thing = this.#pressTarget(body);
+    return thing?.kind === 'offer' ? thing : null;
   }
 
   /** The person or sign a press from this body would start, or null. */
@@ -295,8 +322,13 @@ export class InteractableSystem {
       if (thing?.lines) this.#listen(id, thing);
       if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
     }
+    for (const { id, thing } of targets) {
+      if (thing?.kind !== 'offer') continue;
+      thing.takenBy.push(id);
+      this.#emit('offerTaken', { id, roomId: thing.roomId, gearId: thing.gearId });
+    }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines && thing.kind !== 'station') this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey });
     }
     this.#dropLines(contestants);
 
