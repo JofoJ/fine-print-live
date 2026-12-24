@@ -425,6 +425,7 @@ test('the hash notices the state of combat', () => {
   });
   assertNoticed(sim, {
     MP: () => { me.body.mp -= 1; },
+    'a Slow on a contestant': () => { me.body.slowed = 1; },
     'a status time on a monster': () => { monster.statuses.soaked.time -= 0.1; },
     'a cooldown': () => { me.cooldowns['stapler'] -= 0.1; },
     "a zone's remaining time": () => { zone.time += 0.1; },
