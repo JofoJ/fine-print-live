@@ -90,6 +90,8 @@
 #clause b { margin-right: 0.7em; color: var(--brass); font-size: var(--small); letter-spacing: 0.12em; text-transform: uppercase; }
 #clause q { font-family: var(--serif); font-size: 1.12em; font-style: italic; }
 #clause.leaving { opacity: 0.4; }
+/* One thing to read at a time: what somebody says, or a weapon on offer, comes before these. */
+#ui .lower:has(#speech:not([hidden], .hint)) :is(#prompt, #clause) { display: none; }
 /* A panel says enough for itself. */
 #ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
 
