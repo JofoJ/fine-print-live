@@ -184,7 +184,7 @@ sim.onBeforeStep((dt) => {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
-    || intent.skillPressed.includes(true)) {
+    || intent.gadgetPressed || intent.skillPressed.includes(true)) {
     heroDemo.override = false;
   }
   input.update(dt);
@@ -796,6 +796,7 @@ game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
 });
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
 game.registerAction('testSpawnItem', ({ x, z, itemId = 'stale_bagel' } = {}) => pickups.spawnItem(Number(x), Number(z), itemId));
+game.registerAction('testRestartFloor', () => sim.restartFloor());
 game.registerAction('testCommand', (command) => {
   game.local().intent.command = structuredClone(command);
 });

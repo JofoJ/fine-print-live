@@ -72,19 +72,19 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 2. The bot, if it has control, writes the local contestant's Intent.
 3. Casting: the commands that change a sheet (`commands.js`), cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
-5. Crossings: a room on hold that a contestant has just walked into goes live.
-6. Fields: zones, waves, then projectiles.
+5. Crossings: a room on hold that a contestant has just walked into goes live, and is barred once everyone living is in it.
+6. Fields: zones, waves, then projectiles. Then what has been lobbed into a live room.
 7. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
 8. Monsters.
 9. Statuses, Slows and timed heals: each counts down, and status damage that falls due is dealt.
 10. Bookkeeping: monsters alive, current room.
 11. Traps.
-12. Room clears: a live room whose last monster died this step is cleared, and every living contestant gets MP.
+12. Room clears: a live room whose last monster died this step is cleared and pays, and every living contestant gets MP.
 13. The audience: each contestant's viewers move.
 14. Pickups.
 15. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
 16. The results card, where interact from any contestant goes down to `game.nextFloor`. When that is null the run is over: a drawn floor starts the run again from its first floor and the sheets it began with, and a generated one is run again.
-17. The death card's countdown, which restarts the floor.
+17. The death card's countdown, after which everyone wakes.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
 
@@ -101,10 +101,10 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 | `safe` | Open to Interact | None | Never changes |
 | `unseen` | Shut | Held | A door of it opens: `hold` |
 | `hold` | Those opened have a Curtain in them | Held | A living contestant's centre is inside: `live` |
-| `live` | Shut and barred | Awake, all of them | None living and none about to appear: `cleared` |
+| `live` | Shut and barred, once everyone living is in | Awake, all of them | None living and none about to appear: `cleared` |
 | `cleared` | Open for good | None | Never changes |
 
-- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A station does nothing with it yet. `doorInReach(body)` makes the same choice for the hint on screen. The start room's doors are open from the start.
+- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A shut door in reach wins over a station, and a station must be in the contestant's own room. `doorInReach(body)` makes the same choice for the hint on screen. The start room's doors are open from the start.
 - **The Curtain** is a collider that fills the doorway and stops effects and monsters. The box is the shut door's own, so the one takes over from the other with no gap. A contestant walks or rolls through it. What a skill moves goes no further than the skill does (`CARRIED` in `shapes.js`): a dash, a leap or a blink stops at a Curtain, and only leaves one it starts in. A push meets it as it meets a wall, and slides along it: a contestant flinching from a hit is `CARRIED` as well (`also` in `resolveCircle`). One who already stands in a Curtain is held to that depth, not thrown out, and a push away from the room gets them out.
 - **A held monster** does nothing and nothing is done to it: `enemies.update` skips it, `foesOf` leaves it out, and `applyEffects`, `combat.hurt` and `combat.applyStatus` refuse it, so that a skill never counts it as struck.
 - **A room is cleared after everything in the step that can kill**, traps included, and only while a contestant lives. Trading last blows clears nothing.
@@ -112,10 +112,11 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 - **What is drawn follows `seen` alone**, read every frame. Each room's own floor, walls and props are one group, shown or hidden whole. Anything that moves is asked for by where it is: `rooms.inUnseenRoom(point)`, handed to every view as `isHidden`. A new view must ask it too. Corridors, the walls beside them and all doors are always drawn. A wall between two rooms shows once either is seen.
 - A floor with no dungeon, the practice room, has no rooms. `rooms.countsAsLive(body)` is true there and `rooms.isLive(body)` is not. `inLiveRoom` in `casting.js` asks the first, and is always true in a sandbox: it decides whether a skill's use is counted and whether Second Wind can be cast.
 
-One contestant sets a room off and shuts the others out. Co-op must decide whether it should. As it stands:
+**Two contestants.** The first in sets a room off. While another living one is outside, its doors stay as they are, Curtain and all, for up to `gathering` seconds (5). Then those outside are brought in just inside the door (`broughtIn`) and the room is barred (`roomBarred`). `room.barred` says which it is. A monster picks its target only from those in its own live room, and waits if there is nobody. If those inside go down before the others are in, the others are still brought in. One who is down gets up beside a standing partner, with 30% of their Health, 1.5 s after no room is live (`downed.js`).
 
-- If those inside die while another contestant is outside, the room stays live and barred, and nobody can get in. The death task must settle this.
-- A live room's monsters may choose a target who is outside the door, and then go for someone they cannot reach.
+**Pay** (`roomPay.js`, `loot.js`). A kill in a live room adds its worth to `room.pay`. The clear pays it: the XP to every contestant, gold, items and the key onto the floor where they were earned. A death loses it. Crates of sealed rooms are sealed until the clear. A crate's gold and items fall on the floor, for whoever picks them up; its gear goes onto every contestant's sheet, and is not put on. The audience is built before `LootSystem` so that it judges a clear by the Health of the fight, before a level can fill the bars.
+
+**Death** is `wake()` in `sim.js`, once the card has run and everyone is down. Live rooms are as if never opened (`rooms.reset`), cleared ones stay cleared, and one that was opened but not entered stays open. Everyone stands up in the floor's first safe room without the gold they carried and without unopened Parcels. All else on the sheet stays. A test that wants a new floor calls `sim.restartFloor()`, or `testRestartFloor` in the browser: dying no longer gives one.
 
 `containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
 
@@ -201,6 +202,16 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 | Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once; `fields.test.mjs`, for a zone, judged by where it lands and not by where its caster stands | A projectile or a wave. No zone, wave or projectile record uses it |
 
+## The pack, the belt and the safe room
+
+`pack.js` has the pure functions over `sheet.gold`, `sheet.banked`, `sheet.items`, `sheet.locker` and `sheet.belt`. Three of an item are carried, and the rest go to the locker.
+
+- **Commands** are one table, `COMMANDS` in `commands.js`: `(ctx, contestant, command) => null`, or the reason it is refused. A system keeps its own in its own file and spreads them in. Each answer is a `commandDone` or a `commandRejected` event.
+- **The belt** (`items.js`) is two casts, run by `casting.js` like a skill's, with the item's record from `content/live/items.js`. The item is used up as it takes effect. A blow stops it and it is kept.
+- **A revive on the belt** goes off by itself when its holder would go down, once a live room (`lastItem.js`). It asks through `combat.lastStands`, which perks use too: the first in the list to answer is the only one used.
+- **Safe rooms** (`safeRooms.js`, `shop.js`): the bank, shop and locker each need their station in the contestant's room. Gear is sold from Floor 2.
+- **Placed items** (`placed.js`, `lobs.js`) are thrown from within 3 m of the doorway of a room on hold, to land within 4 m of it. `lobProblem` is the rule, for the command and for the screen that aims. They are plain data in `sim.placed.items`. Nothing of them runs until the room is live, and a clear or a reset takes them away. A line of chalk is also a collider that stops monsters, and navigation cells: `clear()` must run before the floor's own are gone.
+
 ## The audience
 
 `src/game/audience.js` decides who watches each contestant and who stays. The design is `docs/superpowers/specs/2026-12-23-audience-and-sponsors-design.md`.
@@ -224,13 +235,13 @@ A contestant is its character sheet: `contestant.sheet` is plain data (race, cla
 
 | What changes a sheet | Where | Events |
 |---|---|---|
-| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. The last two only where `mayPrepare` allows, which for now is a sandbox. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
-| XP | `awardXp` in `contestants.js`, raised by `xpMult`. A level fills the three bars. Nothing in the game awards any yet | `levelUp`, `skillLearned`, `loadoutChanged` |
+| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. `setLoadout` and `equip` are refused in a live room, and `spendPoints` needs the cot. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
+| XP | `awardXp` in `contestants.js`, raised by `xpMult`. A level fills the three bars. A cleared room awards it | `levelUp`, `skillLearned`, `loadoutChanged` |
 | A use of a skill | `sim.js`, on `effectsLanded` in a live room. The basic attack's are not counted | `skillLevelUp` |
 
 A command is the Intent's `command`, applied by the casting system before anything else that step. One that is refused changes nothing and emits `commandRejected`. One sent while the contestant is dead, or while a card is up, is dropped without `commandRejected`.
 
-`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones and which perks are still pending are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. `derive` also returns `priceMult`, `goldMult`, `itemMult` and `viewsMult`, which no rule reads yet: the first three wait for a shop and items, and `viewsMult` for the audience's next step. `skillLevels` runs from 1 to 10. Each level past the first adds 5% to a skill's `power` and to how long its statuses and Hastened last, Stunned excepted: that is `derived.mods.potency`. The HUD shows the level from 2 on.
+`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones and which perks are still pending are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. `derive` also returns `priceMult`, `goldMult`, `itemMult` and `viewsMult`, read by the shop, by gold as it is earned and by items; `viewsMult` waits for the audience's next step. `skillLevels` runs from 1 to 10. Each level past the first adds 5% to a skill's `power` and to how long its statuses and Hastened last, Stunned excepted: that is `derived.mods.potency`. The HUD shows the level from 2 on.
 
 ## State and its hash
 

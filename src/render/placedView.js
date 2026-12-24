@@ -9,7 +9,9 @@ const COLORS = {
   explosive_rune: 0xff8a2a, stasis_plate: 0xb48cff, bottled_puddle: 0x5cb8ff, decoy_hologram: 0x7dffd9,
   warding_chalk: 0xf4f0e0, summoning_circle: 0xff6fae, fruit_basket: 0x8fd44a, war_banner: 0xffcf5a,
 };
-const RINGS = { explosive_rune: PLACED.explosive_rune.radius, decoy_hologram: PLACED.decoy_hologram.radius, war_banner: PLACED.war_banner.radius };
+/** A decoy's reach is left out: it goes far past the walls of a room. */
+const RINGS = { explosive_rune: PLACED.explosive_rune.radius, war_banner: PLACED.war_banner.radius };
+const RING_WIDTH = 0.08;
 const FAINT = 0.35;
 
 /** The solid parts of an item, as [geometry name, scale, height] each. */
@@ -37,11 +39,16 @@ export class PlacedView {
       slab: new THREE.BoxGeometry(1, 1, 1),
       ball: new THREE.SphereGeometry(1, 10, 8),
     };
+    for (const [itemId, radius] of Object.entries(RINGS)) {
+      this.geometry[itemId] = new THREE.RingGeometry(radius - RING_WIDTH, radius, 56).rotateX(-Math.PI / 2);
+    }
     this.drawn = new Map(); // item id -> { root, material, reach }
   }
 
   #draw({ itemId, x, z, along }) {
-    const material = new THREE.MeshBasicMaterial({ color: COLORS[itemId], transparent: true, depthWrite: false });
+    const material = new THREE.MeshLambertMaterial({
+      color: COLORS[itemId], emissive: COLORS[itemId], emissiveIntensity: 0.35, transparent: true,
+    });
     const root = new THREE.Group();
     root.name = `Placed:${itemId}`;
     root.position.set(x, 0, z);
@@ -57,10 +64,9 @@ export class PlacedView {
     }
     let reach = null;
     if (RINGS[itemId]) {
-      reach = new THREE.Mesh(this.geometry.ring, new THREE.MeshBasicMaterial({
+      reach = new THREE.Mesh(this.geometry[itemId], new THREE.MeshBasicMaterial({
         color: COLORS[itemId], transparent: true, depthWrite: false, side: THREE.DoubleSide,
       }));
-      reach.scale.set(RINGS[itemId], 1, RINGS[itemId]);
       reach.position.y = 0.05;
       root.add(reach);
     }
