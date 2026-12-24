@@ -95,6 +95,31 @@ const clearedRooms = (page) => roomsAre(page, 'cleared');
 const stateOfRoom = async (page, roomId) => (await stateOf(page)).rooms.find(({ id }) => id === roomId).state;
 const tickOf = async (page) => (await stateOf(page)).tick;
 const filing = (page) => ui(page, 'filing');
+const goldOnFile = ({ db }, code) => JSON.parse(db.prepare(`SELECT m.sheet FROM world_members m
+  JOIN worlds w ON w.id = m.world_id WHERE w.code = ?`).get(code).sheet).gold;
+const NOT_FILED = 'The last of this run could not be filed. Everything before it is safe.';
+
+/** Answers the browser's own question whether to leave, and gives the kinds of question asked so far. */
+function questions(page, answer = 'accept') {
+  const asked = [];
+  page.on('dialog', async (dialog) => {
+    asked.push(dialog.type());
+    await dialog[answer]();
+  });
+  return asked;
+}
+
+/** In a world whose server is gone, with a save that could not be sent, and the pause card up. Gives the code. */
+async function inWorldNotFiled(page) {
+  const code = await inWorld(page);
+  await expect(filing(page)).toHaveText('Filed');
+  await page.route('**/api/worlds/{save,end}', (route) => route.abort());
+  await act(page, 'testSetGold', { gold: 33 });
+  await expect(filing(page)).toHaveText('Not filed. Trying again.');
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'pause')).toBeVisible();
+  return code;
+}
 const savesOnFile = ({ db }, code) => JSON.parse(db.prepare('SELECT save FROM worlds WHERE code = ?').get(code).save);
 
 // The list stays in the page while a game is on, hidden: whoever is back on it can see it.
@@ -548,6 +573,7 @@ test('quit in a fight and that room is shut again', async ({ server, open }) => 
 
 test('a second tab takes the world, and the first says so', async ({ server, open }) => {
   const first = await open();
+  const asked = questions(first);
   const code = await inWorld(first);
   await first.keyboard.press('Escape');
   await expect(ui(first, 'pause')).toBeVisible();
@@ -578,6 +604,7 @@ test('a second tab takes the world, and the first says so', async ({ server, ope
 
   await ui(first, 'world-lost-back').press('Enter');
   await expect(ui(first, 'world')).toBeVisible();
+  expect(asked).toEqual([]);
   expect(first.diag.requests.filter((url) => url.endsWith('/end'))).toEqual([]);
   assertCleanBut(first.diag, 409);
   assertClean(second.diag);
@@ -662,6 +689,7 @@ test('the pause card has the code and copies the link, with a clipboard or witho
 
 test('leaving by the pause card keeps the last gold picked up', async ({ open }) => {
   const page = await open();
+  const asked = questions(page);
   const code = await inWorld(page);
   await expect(filing(page)).toHaveText('Filed');
   const { gold: had, x, z } = (await stateOf(page)).contestants[0];
@@ -672,6 +700,7 @@ test('leaving by the pause card keeps the last gold picked up', async ({ open })
   const before = await sheetOf(page);
   await ui(page, 'leave').click();
   await expect(ui(page, 'world')).toBeVisible();
+  expect(asked).toEqual([]);
   // Once by the button, and not again as the page went.
   expect(page.diag.requests.filter((url) => url.endsWith('/end'))).toHaveLength(1);
   await goIn(page, code);
@@ -679,22 +708,86 @@ test('leaving by the pause card keeps the last gold picked up', async ({ open })
   assertClean(page.diag);
 });
 
-test('leaving waits two seconds for a server that does not answer, and no longer', async ({ open }) => {
+test('leaving waits two seconds for a server that does not answer, and then says so', async ({ open }) => {
   const page = await open();
+  const asked = questions(page);
   await inWorld(page);
-  await page.route('**/api/worlds/end', () => {}); // Never answered.
+  await expect(filing(page)).toHaveText('Filed');
+  let answer;
+  await page.route('**/api/worlds/end', (route) => { answer = () => route.continue(); });
   await page.keyboard.press('Escape');
   await ui(page, 'leave').click();
   await page.waitForTimeout(800);
-  expect(await page.evaluate(() => Boolean(window.__game))).toBe(true);
-  await expect(screen(page, 'worlds')).toBeVisible({ timeout: 8000 });
+  await expect(ui(page, 'world-lost')).toBeHidden();
+  const tick = await tickOf(page);
+  await expect(ui(page, 'world-lost')).toContainText(NOT_FILED, { timeout: 5000 });
+  expect(await tickOf(page)).toBe(tick);
+  // The answer was only late.
+  await answer();
+  await expect(ui(page, 'world')).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+test('leaving while the server is gone says what was not filed, and its button goes to the list', async ({ open }) => {
+  const page = await open();
+  const asked = questions(page);
+  await inWorld(page);
+  await expect(filing(page)).toHaveText('Filed');
+  await page.route('**/api/worlds/end', (route) => route.abort());
+  await page.keyboard.press('Escape');
+  await ui(page, 'leave').click();
+  await expect(ui(page, 'world-lost')).toContainText(NOT_FILED);
+  await expect(ui(page, 'world-lost')).not.toContainText('somewhere else');
+  await expect(ui(page, 'world-lost-back')).toBeFocused();
+  await ui(page, 'world-lost-back').click();
+  await expect(ui(page, 'world')).toBeVisible();
+  expect(asked).toEqual([]);
+});
+
+test('leaving while a save fails is asked about, and whoever stays plays on', async ({ server, open }) => {
+  const page = await open();
+  const asked = questions(page, 'dismiss');
+  const code = await inWorldNotFiled(page);
+  await ui(page, 'leave').click();
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  await expect(ui(page, 'world-lost')).toBeHidden();
+  await ui(page, 'resume').click();
+  const before = await tickOf(page);
+  await expect.poll(() => tickOf(page)).toBeGreaterThan(before + 30);
+  expect(page.diag.requests.filter((url) => url.endsWith('/end'))).toEqual([]);
+
+  await page.unroute('**/api/worlds/{save,end}');
+  await expect(filing(page)).toHaveText('Filed');
+  expect(goldOnFile(server, code)).toBeGreaterThanOrEqual(33);
+  await page.keyboard.press('Escape');
+  await ui(page, 'leave').click();
+  await expect(ui(page, 'world')).toBeVisible();
+  expect(asked).toHaveLength(1); // All was filed by then.
+});
+
+test('leaving while a save fails goes to the list once the question is accepted', async ({ server, open }) => {
+  const page = await open();
+  const asked = questions(page);
+  const code = await inWorldNotFiled(page);
+  // The server is back before the next try, so what is sent as the page goes gets there.
+  await page.unroute('**/api/worlds/{save,end}');
+  await page.route('**/api/worlds/save', (route) => route.abort());
+  expect(goldOnFile(server, code)).toBeLessThan(33);
+  await ui(page, 'leave').click();
+  await expect(ui(page, 'world')).toBeVisible();
+  expect(asked).toEqual(['beforeunload']);
+  await expect.poll(() => goldOnFile(server, code)).toBeGreaterThanOrEqual(33);
 });
 
 test('a page the browser kept is loaded afresh, as its visit has ended', async ({ open }) => {
   const page = await open();
-  await inWorld(page);
-  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  const asked = questions(page);
+  await inWorldNotFiled(page);
+  await page.evaluate(() => {
+    for (const type of ['pagehide', 'pageshow']) window.dispatchEvent(new PageTransitionEvent(type, { persisted: true }));
+  });
   await expect(ui(page, 'world')).toBeVisible();
+  expect(asked).toEqual([]); // The question was for when it was left.
 });
 
 test('after the last floor E goes back to the list, where the world is finished', async ({ server, open }) => {

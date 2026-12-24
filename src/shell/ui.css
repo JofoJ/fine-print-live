@@ -281,7 +281,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
 #pause button:hover { border-color: var(--gold); }
 
-/* ---- The world is somebody else's now: over everything, whatever is up */
+/* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
 
 #world-lost { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border: 0; background: rgba(6, 5, 10, 0.86); color: inherit; pointer-events: auto; }
 #world-lost[open] { display: grid; place-items: center; }
