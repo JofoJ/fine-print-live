@@ -227,6 +227,8 @@ test('a Curtain hangs in each open doorway of a room on hold, and in no other', 
   assert.deepEqual(hung(), [first.id, second.id].sort(), 'a safe room has none');
 
   sim.rooms.byId(roomId).state = 'live';
+  assert.deepEqual(hung(), [first.id, second.id].sort(), 'a live room still waits for whoever is outside');
+  sim.rooms.byId(roomId).barred = true;
   assert.deepEqual(hung(), []);
   view.dispose();
   assert.equal(scene.children.length, 0);

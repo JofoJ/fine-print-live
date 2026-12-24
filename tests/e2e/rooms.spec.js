@@ -47,8 +47,7 @@ async function brightnessAt(page, point) {
 const roomsBeyondStart = ({ rooms, startRoomId }) => rooms.map(({ id }) => id).filter((id) => id !== startRoomId);
 
 const restart = (page) => page.evaluate(async () => {
-  window.__game.act('testDamageHero', { amount: 9999 });
-  window.__game.act('advance', { seconds: 4.1 });
+  window.__game.act('testRestartFloor');
   // Two frames: one draws the new floor, and by the next all of the old one is gone.
   for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
 });
@@ -114,6 +113,29 @@ test('a room that was open is dark again on a restart', async ({ page }) => {
   const again = await view(page);
   expect(again.hiddenRooms).toEqual(others);
   expect(again.drawnEnemies).toBe(0);
+  assertClean(diag);
+});
+
+test('a room its contestants died in is dark again when they wake', async ({ page }) => {
+  const diag = await openFile(page, { query: '?seed=rooms' });
+  const others = roomsBeyondStart(await view(page));
+  const { roomId, inside } = await standAtSealedDoor(page);
+  const states = await page.evaluate(async ([id, spot]) => {
+    const { act, state } = window.__game;
+    act('interact');
+    act('advance', { seconds: 0.1 });
+    act('testPlaceHero', spot);
+    act('advance', { seconds: 0.1 });
+    const live = state().rooms.find((room) => room.id === id).state;
+    act('testDamageHero', { amount: 9999 });
+    act('advance', { seconds: 4.1 });
+    for (let i = 0; i < 2; i += 1) await new Promise(requestAnimationFrame);
+    return [live, state().rooms.find((room) => room.id === id).state, state().gameState];
+  }, [roomId, inside]);
+  expect(states).toEqual(['live', 'unseen', 'playing']);
+  const woken = await view(page);
+  expect(woken.hiddenRooms).toEqual(others);
+  expect(woken.drawnEnemies).toBe(0);
   assertClean(diag);
 });
 
