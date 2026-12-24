@@ -154,6 +154,7 @@ test('levels teach skills, which take the empty slots', () => {
   assert.equal(me.sheet.level, 4);
   assert.deepEqual(me.sheet.loadout, ['stapler', 'walk_it_off', 'shield_bash', 'make_a_scene']);
   assert.deepEqual(seen, [
+    { event: 'loadoutChanged', id: 'c1', loadout: ['stapler', 'walk_it_off', 'shield_bash', 'make_a_scene'] },
     { event: 'levelUp', id: 'c1', level: 4 },
     { event: 'skillLearned', id: 'c1', skillId: 'make_a_scene' },
   ]);
@@ -234,6 +235,39 @@ test('outside a live room nothing is a use', () => {
   sim.game.events.on('effectsLanded', () => { landed += 1; });
   castFromStart(sim, 0);
   assert.deepEqual([landed, uses(me, 'stapler')], [1, 0]);
+});
+
+test('on a floor, a skill is a use in a room still to clear and none once it is cleared', () => {
+  const sim = createSim({ seed: 'uses', sandbox: false });
+  const me = local(sim);
+  let landed = 0;
+  sim.game.events.on('effectsLanded', () => { landed += 1; });
+  const { dungeon, roomsToClear, enemies } = sim.floor;
+  const room = dungeon.rooms.find(({ id }) => roomsToClear.includes(id));
+  const monster = [...enemies.enemies.values()].find(({ roomId }) => roomId === room.id);
+  /** Walk It Off, which lands on its caster with no foe near, from where a monster of the room stands. */
+  const spot = { x: monster.x, z: monster.z };
+  const castThere = () => {
+    for (const id of Object.keys(me.cooldowns)) delete me.cooldowns[id];
+    me.body.setPosition(spot.x, spot.z, 0);
+    me.body.hp = me.body.maxHp;
+    me.body.stamina = me.body.maxStamina;
+    press(sim, 'skillPressed', me.sheet.loadout.indexOf('walk_it_off'));
+    stepFor(sim, 1);
+  };
+
+  castThere();
+  assert.deepEqual([landed, uses(me, 'walk_it_off')], [1, 1]);
+
+  for (let tries = 0; sim.floor.roomsToClear.includes(room.id); tries += 1) {
+    assert.ok(tries < 20, 'the room never cleared');
+    for (const enemy of [...enemies.enemies.values()].filter(({ roomId, alive }) => alive && roomId === room.id)) {
+      sim.combat.hurt(sim.combat.byId(enemy.id), { amount: 1e6, type: 'blunt', x: enemy.x, z: enemy.z + 1, bypassGuard: true });
+    }
+    stepFor(sim, 1);
+  }
+  castThere();
+  assert.deepEqual([landed, uses(me, 'walk_it_off')], [2, 1]);
 });
 
 // ---- Gear --------------------------------------------------------------------------

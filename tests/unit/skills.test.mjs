@@ -740,6 +740,17 @@ test('potency raises damage and the time of a status, but not of a Stun', () => 
   }
 });
 
+test("a skill's level lengthens the status that a projectile leaves", () => {
+  const { me, body, cast, until, dummy } = setup('hot_coffee');
+  changeSheet(body.ctx, me, { ...me.sheet, skills: { hot_coffee: usesForLevel(2) } });
+  const target = dummy(0, 5);
+  cast();
+  until(() => hasStatus(target, 'burning'), 'set it alight');
+  // 2 turns of 3 s at a 30% chance is 1.8 s of Burning, and level 2 is 1.05 of that. Statuses count down
+  // once on the step they are given.
+  near(target.statuses.burning.time, 1.8 * 1.05 - STEP, 1e-6);
+});
+
 test('potency raises healing and Hastened, and healing has the healMult too', () => {
   const heal = setup('walk_it_off');
   heal.body.mods = { ...NO_MODS, healMult: 1.5, potency: { walk_it_off: 1.1 } };

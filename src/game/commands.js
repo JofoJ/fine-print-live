@@ -2,7 +2,7 @@
 // gear. All are checked and applied here, and a refused one changes nothing.
 
 import { SKILL_SLOTS } from '../core/intent.js';
-import { changeSheet } from './contestants.js';
+import { changeSheet, reportLoadout } from './contestants.js';
 import { allocateStats, equip, setLoadout, teachSkill } from './sheet.js';
 import { skillById } from './skills.js';
 
@@ -51,10 +51,7 @@ export function applyCommand(ctx, contestant) {
   const before = contestant.sheet.loadout;
   changeSheet(ctx, contestant, done.sheet);
   // Gear can empty a slot and a point can teach a skill into one, as well as a new set of slots.
-  const { loadout } = done.sheet;
-  if (type === 'setLoadout' || loadout.some((skillId, slot) => skillId !== before[slot])) {
-    events.emit('loadoutChanged', { id, loadout: [...loadout] });
-  }
+  reportLoadout(ctx, contestant, before, { always: type === 'setLoadout' });
   // A skill taught for a slot was not earned, and is not announced.
   for (const skillId of done.learned) events.emit('skillLearned', { id, skillId });
 }

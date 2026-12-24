@@ -36,6 +36,13 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
   };
 }
 
+/** Say that the four slots changed, if they are not as they were `before`, or if told to say so anyway. */
+export function reportLoadout({ events }, { id, sheet: { loadout } }, before, { always = false } = {}) {
+  if (always || loadout.some((skillId, slot) => skillId !== before[slot])) {
+    events.emit('loadoutChanged', { id, loadout: [...loadout] });
+  }
+}
+
 /**
  * The only way a sheet changes: set it, work out what follows, give that to the
  * body, and end a cast whose skill is gone. `fill` fills the three bars.
@@ -51,7 +58,9 @@ export function changeSheet(ctx, contestant, sheet, { fill = false } = {}) {
 export function awardXp(ctx, contestant, amount) {
   const { sheet, levelsGained, learned } = grantXp(contestant.sheet, Math.round(amount * contestant.derived.xpMult));
   const { id } = contestant;
+  const before = contestant.sheet.loadout;
   changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 });
+  reportLoadout(ctx, contestant, before); // A skill learned takes an empty slot.
   if (levelsGained > 0) ctx.events.emit('levelUp', { id, level: sheet.level });
   for (const skillId of learned) ctx.events.emit('skillLearned', { id, skillId });
 }
