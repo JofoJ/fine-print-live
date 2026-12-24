@@ -19,11 +19,15 @@ export function stationNear({ rooms }, { body }, kind) {
     station === kind && roomId === room.id && Math.hypot(body.x - x, body.z - z) < STATION_REACH));
 }
 
-/** What Interact does at a station, besides saying that it was used: a cot fills the three bars. */
-export function useStation({ events }, { id, body }, station) {
+/**
+ * What Interact does at a station, besides saying that it was used: a cot fills the three
+ * bars, and is where that contestant wakes after a death.
+ */
+export function useStation({ events }, contestant, { station, roomId }) {
   if (station !== 'cot') return;
-  body.refreshBars({ fill: true });
-  events.emit('rested', { id });
+  contestant.cotRoomId = roomId;
+  contestant.body.refreshBars({ fill: true });
+  events.emit('rested', { id: contestant.id });
 }
 
 /** Whether a contestant has the skill a video teaches, or holds the video already. */

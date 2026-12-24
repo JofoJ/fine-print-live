@@ -34,7 +34,7 @@ by how somebody likes to play: race, class, sponsors, perks, gear, Parcels and t
    the line that Floor 4 is with Legal.
 
 Sheet, carried gold, banked gold, items, Parcels, perks and sponsors go down with you. Bars are full on arrival. Death
-wakes you in the floor's starting safe room, as decided.
+wakes you by the last cot you used on that floor, or in its starting safe room if you have used none.
 
 ## Classes
 
