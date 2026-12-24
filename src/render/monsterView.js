@@ -55,7 +55,7 @@ export class MonsterView {
     if (!view) return;
     const strong = heavy || crit || killed;
     view.flash.color.set(typeColor(type)).lerp(WHITE, dot ? 0 : 0.45);
-    view.flash.strength = dot || proc ? 0.3 : strong ? 0.9 : 0.6;
+    view.flash.strength = dot || proc ? 0.28 : strong ? 0.7 : 0.5;
     if (dot) return;
     const weight = view.boss ? 0.4 : 1;
     view.recoil = { dirX, dirZ, power: (strong ? 0.62 : 0.36) * weight, at: this.time };

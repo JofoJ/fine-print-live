@@ -52,9 +52,11 @@ function overlayMaterial(options) {
   return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...options });
 }
 
-/** A flat ring that `sizeRing` can give any two radii. */
-function ringGeometry() {
+/** A flat ring that `sizeRing` can give any two radii. Its front is full, and it thins to `back` behind. */
+function ringGeometry(back) {
   const geometry = new THREE.BufferGeometry();
+  const colors = Array.from({ length: (WAVE_SEGMENTS + 1) * 8 }, (_, i) => (i % 8 === 3 ? back : 1));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((WAVE_SEGMENTS + 1) * 6), 3));
   const index = [];
   for (let i = 0; i < WAVE_SEGMENTS * 2; i += 2) index.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
@@ -163,8 +165,9 @@ export class FieldView {
   }
 
   #createWave({ skillId, x, z }) {
-    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.7, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
-    const geometry = ringGeometry();
+    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.85, vertexColors: true, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
+    // A monster's is a warning, and as wide as it looks: that one stays solid to its back.
+    const geometry = ringGeometry(recordById(skillId) ? 0.05 : 0.6);
     const root = new THREE.Mesh(geometry, material);
     root.frustumCulled = false;
     root.renderOrder = 6;
