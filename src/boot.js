@@ -64,6 +64,7 @@ async function start() {
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
     else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
+    if (!reel && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
     root.hidden = true;
     // `main.js` starts the floor as it loads, so it is not loaded before now.
     await import('./main.js');

@@ -24,8 +24,13 @@ export function listenForNews({ game, notices, isMe }) {
       text: unspent > 0 ? `${unspent} points to spend at a cot.` : 'The paperwork now says so.',
     };
   });
+  /** What to do about a skill just learned: one that took an empty slot is ready. */
+  const whereIs = (skillId) => {
+    const slot = game.local().sheet.loadout.indexOf(skillId);
+    return slot >= 0 ? `It is on key ${slot + 1}.` : 'Press Tab to put it on a key.';
+  };
   on('skillLearned', ({ skillId }) => ({
-    kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: 'Press Tab to put it on a key.',
+    kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: whereIs(skillId),
   }));
   on('skillLevelUp', ({ skillId, level }) => ({
     kind: 'practice', title: `${SKILLS[skillId].name} is level ${level}`, icon: () => skillIcon(skillId), text: 'Practice counts here. So does everything else.',
