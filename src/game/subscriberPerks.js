@@ -9,9 +9,13 @@ import { MILESTONES as RECORDS } from './content/live/subscriberPerks.js';
 
 export const MILESTONES = deepFreeze(RECORDS.map(({ at, perks }) => ({ at, perks: [...perks] })));
 
-/** The Format Changes of a run for one contestant, in the order of the milestones they stand at. */
+/** The milestones a Format Change stands at. There are more to deal than places, so a run leaves some out. */
+const FORMAT_AT = Object.freeze([100, 1000, 2500]);
+
+/** The Format Changes of a run for one contestant: for each milestone the id of the one that stands at it, or null. */
 export function dealFormats(runSeed, contestantId) {
-  return new RNG(deriveSeed(runSeed, 'formats', contestantId)).shuffle(Object.keys(FORMATS));
+  const deck = new RNG(deriveSeed(runSeed, 'formats', contestantId)).shuffle(Object.keys(FORMATS));
+  return MILESTONES.map(({ at }) => (FORMAT_AT.includes(at) ? deck.pop() : null));
 }
 
 /** Every milestone as { at, reached, picked, perks }: the id picked, or null, and the records: the two, and the run's own. */

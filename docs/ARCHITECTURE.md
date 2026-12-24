@@ -266,7 +266,7 @@ A damage status takes a share of its target's maximum Health (half of it from a 
 - Two things combat tells for its sake. `evaded` comes once a roll, when the roll's own window and nothing else stopped a hit; a leap is no dodge and tells nothing. `overkill`, on `kill`, says that the blow was worth at least twice the Health that was left, after everything that changes damage, and never of a status tick.
 - **Charm** is `body.stats.charm`, so race, points and gear count. `derived.viewsMult`, from perks and gear, multiplies the target, at rest and in a fight.
 - **Subscribers are on the sheet** and only go up, so a death and a new floor keep them. A new floor numbers its rooms afresh, so `floorChanged` clears what is keyed by room.
-- **Milestones** (`subscriberPerks.js`) at 100, 400, 1,000, 2,500 and 5,000 each offer one of two perks, or the run's own Format Change (`sheet.formats`, from `dealFormats` of the run seed), for good, in any order, by the `pickPerk` command at a cot. Passing one sends `milestoneReached`. The ten are records in `content/live/subscriberPerks.js`, joined into `PERKS`, and act through `derive` like any other perk.
+- **Milestones** (`subscriberPerks.js`) at 100, 400, 1,000, 2,500 and 5,000 each offer one of two perks, or at three of them the run's own Format Change (`sheet.formats`, from `dealFormats` of the run seed), for good, in any order, by the `pickPerk` command at a cot. Passing one sends `milestoneReached`. The ten are records in `content/live/subscriberPerks.js`, joined into `PERKS`, and act through `derive` like any other perk.
 
 ## Parcels and sponsors
 

@@ -35,9 +35,13 @@ test('every one is live, short enough to show, and does something oddPerks.js kn
   }
 });
 
-test('a milestone also offers a Format Change, a different one at each, dealt from the run', () => {
+test('three milestones also offer a Format Change, a different one at each, dealt from the run', () => {
   const deals = ['a', 'b', 'c', 'd', 'e', 'f'].map((seed) => dealFormats(seed, 'c1'));
-  for (const deal of deals) assert.deepEqual(deal.toSorted(), Object.keys(FORMATS).toSorted());
+  for (const deal of deals) {
+    const [first, none, second, third, last] = deal;
+    assert.deepEqual([none, last], [null, null]);
+    assert.equal(new Set([first, second, third].filter((id) => Object.hasOwn(FORMATS, id))).size, 3);
+  }
   assert.ok(new Set(deals.map(([first]) => first)).size > 1);
   assert.deepEqual(dealFormats('a', 'c1'), deals[0]);
   const { me } = playing();
@@ -47,7 +51,7 @@ test('a milestone also offers a Format Change, a different one at each, dealt fr
   const { sheet: picked } = pickPerk(sheet, deals[0][0]);
   assert.equal(milestonesOf(picked)[0].picked, deals[0][0]);
   assert.equal(pickPerk(picked, 'tip_jar').reason, 'picked');
-  assert.equal(pickPerk(sheet, deals[0][1]).reason, 'not_yet');
+  assert.equal(pickPerk(sheet, deals[0][2]).reason, 'not_yet');
   assert.deepEqual(waitingFor(picked).cot, [], 'nothing waits once it is picked');
 });
 

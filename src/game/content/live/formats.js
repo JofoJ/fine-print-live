@@ -1,6 +1,6 @@
 // Format Changes: perks that change how a contestant plays, not how much of anything it
-// has. One stands beside the two perks of each milestone, dealt from the run seed, so two
-// runs do not offer the same. What each key does is oddPerks.js's; `solo` is derive's too.
+// has. One stands beside the two perks of three of the milestones, dealt from the run seed,
+// so two runs do not offer the same. What each key does is oddPerks.js's; `solo` is derive's too.
 
 export const FORMATS = {
   contact_sport: {
