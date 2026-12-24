@@ -12,6 +12,7 @@ import {
   pixelTextWidth,
 } from './pixelFont.js';
 import { drawDeathCard, drawResultsCard, resultsLines } from './hud/cards.js';
+import { HitNumbers } from './hud/hitNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
 
@@ -53,10 +54,11 @@ export class Hud {
    * screen. `pointer()` returns where the mouse is, { x, y } in pixels from the top left
    * corner of the canvas, or null. `doorHint()` returns where to say that a press opens
    * the door at hand, { x, y } in fractions of the screen, or null. `isHidden` tells whether a point { x, z } is in a
-   * room nobody has seen.
+   * room nobody has seen. `place(x, y, z)` puts a point of the floor on the screen, in
+   * the same fractions; without it no hit throws up a number.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, place = null,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -69,6 +71,8 @@ export class Hud {
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
+    this.place = place;
+    this.hitNumbers = new HitNumbers({ game });
     this.skillBar = new SkillBar({ game, pointer });
     this.audience = new AudienceHud({ game });
     this.bossVisual = null;
@@ -228,6 +232,7 @@ export class Hud {
     }
 
     this.#drawLabels(layout);
+    if (this.place) this.hitNumbers.draw(ctx, layout, this.place);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
     this.skillBarTop = this.skillBar.slots(state, layout).slots[0]?.y ?? height; // for what stands over it in HTML

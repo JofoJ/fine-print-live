@@ -36,6 +36,7 @@ import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
+import { CameraShake } from './render/shake.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
@@ -239,6 +240,12 @@ function doorHint() {
 }
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden,
+  place: (x, y, z) => { const point = projectPoint(x, y, z); return { x: point.x, y: 1 - point.y }; },
+});
+const cameraShake = new CameraShake({
+  events: game.events,
+  isLocal: (id) => id === game.localId,
+  calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
 });
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
@@ -986,10 +993,10 @@ function frame(now) {
   cameraFollow.update(dt, body.x, body.z, lookX, lookZ);
   lighting.setFocus(pipeline.isoCamera.target.x, pipeline.isoCamera.target.z);
   pipeline.setFocusScreenY(heroScreenInfo().y);
-  const shake = combat.getShakeOffset(seconds);
+  cameraShake.update(dt);
+  const shake = cameraShake.offset(seconds);
   pipeline.camera.position.x += shake.x;
   pipeline.camera.position.y += shake.y;
-  combat.decayShake(dt);
 
   lighting.update(seconds, dt);
   pipeline.render(seconds);

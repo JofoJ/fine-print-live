@@ -1,0 +1,112 @@
+// How hard a blow lands: the pause, the shake, the push of the last one, and the numbers.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { EventBus } from '../../src/core/events.js';
+import { PAUSE_LIMIT, impactOf } from '../../src/game/impact.js';
+import { createSim } from '../../src/game/sim.js';
+import { CameraShake } from '../../src/render/shake.js';
+import { HitNumbers } from '../../src/render/hud/hitNumbers.js';
+
+const blow = (fields) => impactOf({ hitPause: 0, shake: 0, share: 0.1, ...fields });
+
+test('a blow lands harder the more it did', () => {
+  const ladder = [
+    blow({}), blow({ share: 0.3 }), blow({ share: 0.6 }), blow({ share: 0.6, crit: true }), blow({ killed: true, crit: true }),
+    blow({ killed: true, overkill: true }), blow({ killed: true, boss: true }),
+  ];
+  for (let i = 1; i < ladder.length; i += 1) {
+    assert.ok(ladder[i].hitPause >= ladder[i - 1].hitPause && ladder[i].shake > ladder[i - 1].shake, `${i}: ${JSON.stringify(ladder)}`);
+  }
+  assert.deepEqual(ladder[0], { hitPause: 0, shake: 0 }, 'a scratch is a scratch');
+  assert.ok(ladder.at(-1).hitPause <= PAUSE_LIMIT);
+});
+
+test('what a record asks for is the least it gets', () => {
+  assert.deepEqual(blow({ hitPause: 0.05, shake: 0.2 }), { hitPause: 0.05, shake: 0.2 });
+  const meteor = blow({ hitPause: 0.16, shake: 1, killed: true });
+  assert.deepEqual([meteor.hitPause, meteor.shake], [0.16, 1]);
+});
+
+/** The room for practice, with one dummy an arm's length off. */
+function ring(contestants = 1, hp = 60) {
+  const sim = createSim({ seed: 'impact', fixture: true, contestants: Array(contestants).fill(null) });
+  sim.combat.clearDummies();
+  const { body } = sim.game.contestants[0];
+  const { id } = sim.combat.spawnDummy({ x: body.x, z: body.z + 1.2, hp });
+  const strike = (fields) => sim.combat.hurt(sim.combat.targets.get(id), { type: 'blunt', source: body, x: body.x, z: body.z, knockback: 2.3, ...fields });
+  return { sim, strike, dummy: sim.combat.targets.get(id) };
+}
+
+test('the killing blow throws its target further, and an overkill further still', () => {
+  const push = (amount) => {
+    const { strike, dummy } = ring();
+    strike({ amount });
+    return dummy.vz;
+  };
+  const [hit, kill, overkill] = [push(10), push(61), push(600)];
+  assert.ok(Math.abs(hit - 2.3) < 1e-9);
+  assert.ok(kill > hit * 2 && overkill > kill * 1.4, [hit, kill, overkill].join());
+});
+
+test('a kill stops the clock longer than a hit, a status that kills does not, and nothing does for two', () => {
+  const pause = (count, fields) => {
+    const { sim, strike } = ring(count);
+    strike(fields);
+    return sim.game.hitPause;
+  };
+  assert.ok(pause(1, { amount: 100, hitPause: 0.05 }) > 0.05);
+  assert.equal(pause(1, { amount: 1, hitPause: 0.05 }), 0.05);
+  assert.equal(pause(1, { amount: 100, dot: true }), 0);
+  assert.equal(pause(2, { amount: 100, hitPause: 0.05 }), 0);
+});
+
+test('the camera shakes at what the one it follows gives and takes, and settles', () => {
+  const events = new EventBus();
+  const shake = new CameraShake({ events, isLocal: (id) => id === 'c1' });
+  const width = () => { let most = 0; for (let i = 0; i < 60; i += 1) { const { x, y } = shake.offset(i / 61); most = Math.max(most, Math.hypot(x, y)); } return most; };
+  events.emit('hit', { sourceId: 'c2', shake: 1 });
+  events.emit('contestantHit', { id: 'c2', shake: 1 });
+  assert.equal(width(), 0, 'not at a partner’s');
+  events.emit('hit', { sourceId: 'c1', shake: 0.2 });
+  const small = width();
+  events.emit('hit', { sourceId: 'c1', shake: 0.9 });
+  events.emit('hit', { sourceId: 'c1', shake: 0.1 });
+  const big = width();
+  // The view is 11.2 metres high, so on a screen of 720 lines a metre is 64 of them.
+  assert.ok(small * 64 > 0.7 && small * 64 < 4, `${small * 64} lines`);
+  assert.ok(big * 64 > 5 && big * 64 < 18, `${big * 64} lines`);
+  shake.update(1);
+  assert.equal(width(), 0);
+  const still = new CameraShake({ events, isLocal: () => true, calm: true });
+  events.emit('hit', { sourceId: 'c1', shake: 1 });
+  assert.deepEqual(still.offset(0.3), { x: 0, y: 0 }, 'some people ask for no motion');
+});
+
+test('each hit throws up its number: bigger for a big one, and gone in a moment', () => {
+  const events = new EventBus();
+  const game = { events, time: 0, localId: 'c1' };
+  const numbers = new HitNumbers({ game });
+  const at = { x: 1, z: 2 };
+  const hit = (fields) => events.emit('hit', { sourceId: 'c1', targetId: 'm1', damage: 5, type: 'blunt', ...at, ...fields });
+  hit({});
+  hit({ damage: 9, heavy: true });
+  hit({ damage: 24, heavy: true, crit: true });
+  hit({ damage: 1, dot: true });
+  events.emit('contestantHit', { id: 'c1', damage: 7, ...at });
+  game.time = 0.3;
+  const shown = numbers.shown();
+  assert.deepEqual(shown.map(({ text }) => text), ['5', '9', '24!', '1', '-7']);
+  const [plain, heavy, crit, tick] = shown.map(({ step }) => step);
+  assert.ok(tick < plain && plain < heavy && heavy < crit, shown.map(({ step }) => step).join());
+  const theirs = shown.slice(0, 4);
+  assert.equal(new Set(theirs.map(({ dx }) => dx)).size, 4, 'none on top of another');
+  assert.ok(shown[4].y > Math.max(...theirs.map(({ y }) => y)), 'what one takes is over what one deals');
+  game.time = 2;
+  assert.deepEqual(numbers.shown(), []);
+  for (let i = 0; i < 200; i += 1) hit({});
+  assert.ok(numbers.shown().length <= 40);
+  events.emit('runStarted', {});
+  assert.deepEqual(numbers.shown(), []);
+});

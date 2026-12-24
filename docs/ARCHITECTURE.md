@@ -90,6 +90,8 @@ After the last system, `game.step()` clears every contestant's presses and comma
 
 Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
+**How hard a blow lands** is `impactOf` in `src/game/impact.js`: the pause and the shake a record asks for, or more for what the blow did (a quarter or half of the target's Health, a critical hit, a kill, an overkill, a boss). The pause is the rules'. The shake goes out in the `hit` and `contestantHit` events, and each player's `render/shake.js` shakes only at that player's own. The killing blow also pushes harder, by `lastPush`, and `monsterView.js` lets the body fly.
+
 **Hit pause stops the whole simulation, so there is none with two contestants.** With one player, a sword hit or a monster's hit freezes movement, casts, monsters and timers for a few steps; only the clock moves on. With two, one player's hits would freeze the other, so `game.triggerHitPause` does nothing.
 
 ## Rooms
@@ -253,7 +255,7 @@ All of it is made in code. `src/audio` listens to events, reads state, and has i
 - **`audio.js`** plays sounds. `sounds.js` has them as data, a list of layers for each event, and `skillSounds.js` has the skills'. To give an event a sound, add it to `SOUNDS` and to a `#hear` list. A sound is throttled and counted once, however many layers it has. No sound starts with 18 voices going, and none of the `SMALL` ones with 9.
 - **`songs.js`** has the music as notes. Each floor has two pieces of two layers: `calm` and `live`, `boss` and `last`. The second of each is laid over the first: `live` while a room is live, `last` once a boss is at half Health. `scene.js` reads which is wanted off the state, once a frame.
 - **`synth.js`** draws a layer into an array with no Web Audio, so `music.test.mjs` hears what a player does. What rings past the end is added to the beginning, which is why a loop has no seam. `music.js` draws a few notes between frames and plays the result.
-- **How loud** is in `settings.js`, kept in `localStorage` as `fine-print-live.sound`. M mutes, and the pause card has two sliders.
+- **How loud** is in `settings.js`, kept in `localStorage` as `fine-print-live.sound`. N mutes, and the pause card has two sliders.
 
 `tests/e2e/sound.spec.js` plays the real audio into a buffer in the browser and measures it. Nothing there says whether it is any good: somebody has to listen.
 
@@ -290,7 +292,7 @@ A contestant's `name`, `look`, `sheet` and `derived` are plain data on its entry
 
 A snapshot takes every field of its object except the ones it names, so a new field is included without further work. Two kinds need handling in `snapshot()`: name a reference to another system so it is left out, and turn a Map or Set into an array. `determinism.test.mjs` fails on a function, a Map or a Set, but a stray reference can be copied without a failure.
 
-Left out: `game.lastToast`, `game.audioEnabled` and `combat.shake`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
+Left out: `game.lastToast` and `game.audioEnabled`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
 
 ## Playing for two
 

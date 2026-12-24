@@ -72,9 +72,9 @@ export function createFloorUi({ sim, input, hud, sound, play = () => {} }) {
     pause.toggle();
   });
   window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyM' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
+    if (event.code !== 'KeyN' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
     sound.set({ muted: !sound.now.muted });
-    hud.pushToast(sound.now.muted ? 'SOUND OFF. M FOR SOUND.' : 'SOUND ON');
+    hud.pushToast(sound.now.muted ? 'SOUND OFF. N FOR SOUND.' : 'SOUND ON');
   }, true); // Before the panels, which keep the keys they are open for.
 
   function syncRoomCard() {

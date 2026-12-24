@@ -90,7 +90,7 @@ test('a crowded fight with everything turned up does not clip, and a blow is hea
   expect(heard.fight.mostVoices).toBeLessThan(30);
 });
 
-test('the music follows the floor, M is for quiet, and the choice is kept', async ({ page }) => {
+test('the music follows the floor, N is for quiet, and the choice is kept', async ({ page }) => {
   const diag = await openFile(page, { map: 'office' });
   const audio = () => page.evaluate(() => window.__game.telemetry().audio);
   await page.mouse.click(400, 300);
@@ -103,11 +103,11 @@ test('the music follows the floor, M is for quiet, and the choice is kept', asyn
   await expect.poll(async () => (await audio()).music.hushed).toBe(true);
   await card.locator('[data-ui=volume-music]').fill('30');
   expect((await audio()).volumes).toEqual({ sound: 0.8, music: 0.3, muted: false });
-  await page.keyboard.press('m');
-  await expect(card.locator('[data-ui=mute]')).toHaveText('Unmute');
+  await page.keyboard.press('n');
+  await expect(card.locator('[data-ui=mute]')).toContainText('Unmute');
 
   expect(await page.evaluate(() => JSON.parse(localStorage['fine-print-live.sound']))).toEqual({ sound: 0.8, music: 0.3, muted: true });
-  await page.keyboard.press('m');
+  await page.keyboard.press('n');
   expect((await audio()).volumes.muted).toBe(false);
   assertClean(diag);
 });

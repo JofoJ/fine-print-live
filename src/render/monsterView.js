@@ -126,11 +126,12 @@ export class MonsterView {
     }
     if (move?.leaps && enemy.state !== 'windup') lift += 2.4 * Math.max(0, 1 - (time - view.leapt) / LANDING_SECONDS);
     if (view.unfolded !== null) squash += 0.75 * (1 - ease((time - view.unfolded) / UNFOLD_SECONDS));
+    squash += 0.2 * enemy.hitFlash; // It takes a hit with the whole of itself.
     body.position.y = lift;
     body.rotation.set(lean, turn, tilt);
     body.scale.set(scale * (1 + squash * 0.6), scale * (1 - squash), scale * (1 + squash * 0.6));
     if (arm) arm.rotation.x = swing;
-    material.emissiveIntensity = Math.min(1, enemy.hitFlash) * 0.8;
+    material.emissiveIntensity = Math.min(1, enemy.hitFlash);
     if (enemy.enraged) {
       material.emissive.set(enemy.hitFlash > 0.01 ? 0xffffff : 0xff3a1a);
       material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12 + 0.06 * Math.sin(time * 7));
@@ -169,6 +170,8 @@ export class MonsterView {
       if (!view) continue;
       if (enemy.alive) view.died = null;
       else view.died ??= time;
+      // The blow that killed it is still throwing it.
+      if (!enemy.alive) view.root.position.set(enemy.x, 0, enemy.z);
       view.root.visible = shown || (!hidden && this.#fall(view, time - view.died));
       if (!shown) continue;
       this.#pose(view, enemy, time);
