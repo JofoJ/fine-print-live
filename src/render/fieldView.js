@@ -27,11 +27,15 @@ const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 const WAVE_SEGMENTS = 64;
 const HARMLESS_COLOR = '#dff4ff';
 
+/** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
+const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
+
 export const typeColor = (type) => TYPE_COLORS[type] ?? DEFAULT_COLOR;
 
 /** The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type, or else of its first status. */
 export function skillColor(skillId) {
   const skill = recordById(skillId);
+  if (OWN_COLORS[skillId]) return OWN_COLORS[skillId];
   if (skill?.cls && CLASSES[skill.cls].color) return CLASSES[skill.cls].color;
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;

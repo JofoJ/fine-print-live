@@ -5,6 +5,7 @@
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { movingDanger, safeSpot } from './botSense.js';
+import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { suitsRace } from './gearDrops.js';
 import { itemById } from './items.js';
@@ -160,6 +161,7 @@ export class AIController {
     this.holdTimer = 0;
     this.holdEnemyId = null;
     this.goalSwitches = 0;
+    this.skillUses = {}; // slot -> when the bot last pressed it
     this.lastProgressEvent = null;
     this.lastWatchdogGoal = null;
     this.lastOscillation = null;
@@ -198,6 +200,7 @@ export class AIController {
       this.goalSwitches = 0;
       this.maxProgressAge = 0;
       this.#resetFloor(false);
+      this.skillUses = {};
       this._onProgress(event?.type ?? 'runStarted');
     };
     this._onRunSeed = () => {
@@ -1095,6 +1098,7 @@ export class AIController {
 
     intent.moveX = 0;
     intent.moveZ = 0;
+    if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
 
     this.#fillBelt(floor, contestant);
 
@@ -1515,6 +1519,22 @@ export class AIController {
     const clamped = clampMagnitude(moveX, moveZ, 1);
     intent.moveX = clamped.x;
     intent.moveZ = clamped.z;
+    // A skill in reach comes before the next swing: the combo is let end for it.
+    const seen = target.kind === 'enemy' && target.enemy.held !== true
+      ? enemies.filter((enemy) => !enemy.held && (!floor.navGrid
+        || floor.navGrid.lineOfSight({ x: body.x, z: body.z }, { x: enemy.x, z: enemy.z }, { allowHazards: true })))
+      : [];
+    const skill = chooseSkill(contestant, seen, this.skillUses);
+    if (skill) {
+      wantAttack = false;
+      if (!body.busy) {
+        intent.skillPressed[skill.slot] = true;
+        this.skillUses[skill.slot] = time;
+        intent.aimX = skill.x;
+        intent.aimZ = skill.z;
+        intent.hasAim = true;
+      }
+    }
     if (wantAttack) intent.attackPressed = true;
     if (wantInteract || this.#atShutDoor(floor, body)) intent.interactPressed = true;
     this.lastIntent = {

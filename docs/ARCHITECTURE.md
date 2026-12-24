@@ -222,6 +222,18 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 | Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once; `fields.test.mjs`, for a zone, judged by where it lands and not by where its caster stands | A projectile or a wave. No zone, wave or projectile record uses it |
 
+## The classes
+
+- `careers.js` makes the offer (`classOffer`), says why in a line (`reasonLine`) and has the command `signClass`. Signing puts the class's two skills on the keys, empty ones first, then from the fourth back. `classSigned { id, cls, slots }` says which.
+- `content/live/classes.js` has each class's colour and its one-line loop. `content/live/classSkills.js` has its eight skills. The comment at the top of that file lists what an entry may hold.
+- **To balance the classes**, change `CLASS_WEIGHT` in `classSkills.js`, which scales a class's skill damage alone, and run `node scripts/balance.mjs`. It gives each class's seconds to clear four monsters and its seconds alive against four that cannot die, with the bot at the keys. The Electrician has no weight: its first bolt must leave a level 1 skeleton standing, so its later skills are what is tuned.
+- The shapes made for them: `shadow` (appear behind a foe), `blink`, `wave` (a ring that opens), a `circle` that follows its caster, marks that `spread`, a projectile with `turn`, `count` or a `wall`. The effects: `pull`, `shove`, `decoy`, `rush`, `hasten`, `refund`, `restore`, `vow`, `strip`, `steal`, `collect`, `discharge`. They are general rules on records, and none asks for a class.
+- After a `blink` or a `shadow` nothing can hit a contestant for a second (`slipAway`).
+- What stands on the floor makes a monster flinch the first time it lands and not on each tick, or a small fire would hold a room still.
+- **A swing that lands gives back MP**, `ATTACK_MP_PER_SECOND` in `swings.js` times how long the swing takes, once a swing.
+- `botSkills.js` picks the bot's skill from the same records. A new skill needs nothing there.
+- Pictures and sound: `render/skillFx.js`, `render/contestantKit.js` (weapon and garb) and `audio/skillSounds.js`, all by shape, weapon kind and class colour. A refused press is `skillFailed { id, skillId, slot, reason }`; a ranged swing is `swingShot`.
+
 ## The pack, the belt and the safe room
 
 `pack.js` has the pure functions over `sheet.gold`, `sheet.banked`, `sheet.items`, `sheet.locker` and `sheet.belt`. Three of an item are carried, and the rest go to the locker.

@@ -15,6 +15,8 @@ import {
 const AHEAD_HALF = Math.PI / 3;
 // Who steps out of nothing beside a foe stands this far from touching it.
 const BESIDE_GAP = 0.15;
+// Nothing can hit a contestant for this long after it steps from one place to another.
+const SLIP_SECONDS = 1;
 
 /** What a shape covers: the point its hits come from, and the test for being in it, walls aside. */
 function areaOf(shape, { source, origin, facing, point }) {
@@ -168,6 +170,7 @@ function resolveBlink(ctx, { source, record, origin, facing, aim, effects }) {
     radius: source.radius, collision: ctx.collision, as: CARRIED,
   });
   relocate(source, { x, z });
+  source.slipAway?.(SLIP_SECONDS);
   ctx.events?.emit('blink', { id: source.id, fromX: origin.x, fromZ: origin.z, x, z });
   const result = applyEffects(ctx, { source, target: source, record, from: { x, z }, effects });
   return { targets: [source], results: [result] };
@@ -203,6 +206,7 @@ function resolveShadow(ctx, { source, record, origin, facing, aim, effects, stat
     to = travel(origin, directionTo(origin, aim, facing), miss, { radius: source.radius, collision: ctx.collision, as: CARRIED });
   }
   relocate(source, to);
+  source.slipAway?.(SLIP_SECONDS);
   source.facing = turned;
   const cast = contestantOf(ctx.game, source)?.cast;
   if (cast) cast.facing = turned;
@@ -240,6 +244,8 @@ function startDash({ game }, { source, record, facing, castId }) {
     dirX: Math.sin(facing), dirZ: Math.cos(facing), left: record.shape.distance, castId, struck: [],
     ...(record.trail && { bare: 0 }), // the metres since it last left something behind
   };
+  const { through = false, distance, speed } = record.shape;
+  if (through) source.slipAway?.(distance / speed + SLIP_SECONDS / 2); // Straight through them is out of their reach.
   return [];
 }
 

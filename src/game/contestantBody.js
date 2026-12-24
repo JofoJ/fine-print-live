@@ -158,6 +158,11 @@ export class ContestantBody {
     this.z = z;
   }
 
+  /** Nothing can hit it for this long: it has just been somewhere else. */
+  slipAway(seconds) {
+    this.hurtInvuln = Math.max(this.hurtInvuln, seconds);
+  }
+
   get alive() {
     return !this.dead;
   }
