@@ -101,8 +101,8 @@ test('what is drawn sounds at the pitch that is written', () => {
 
 test('no loop clips, clicks where it starts again, or drowns the others', () => {
   for (const piece of pieces) {
-    const [first, second] = Object.keys(piece.layers);
-    for (const layer of [first, second]) {
+    const names = Object.keys(piece.layers);
+    for (const layer of names) {
       const data = dataOf(piece, layer);
       const { rms, peak } = measure(data);
       assert.ok(Math.abs(rms - piece.layers[layer].level) < 0.005, `${piece.label} ${layer}: ${rms}`);
@@ -115,9 +115,9 @@ test('no loop clips, clicks where it starts again, or drowns the others', () => 
       assert.ok(jump(data.length - 1) < most * 0.5, `${piece.label} ${layer} clicks: ${jump(data.length - 1)} of ${most}`);
       assert.ok(Math.abs(data.reduce((sum, value) => sum + value, 0) / data.length) < 0.002, `${piece.label} ${layer} has a lean`);
     }
-    const [a, b] = [dataOf(piece, first), dataOf(piece, second)];
-    assert.equal(a.length, b.length, 'layers of a length');
-    assert.ok(measure(a.map((value, i) => value + b[i])).peak < 0.95, `${piece.label} clips with both layers in`);
+    const all = names.map((layer) => dataOf(piece, layer));
+    for (const data of all) assert.equal(data.length, all[0].length, 'layers of a length');
+    assert.ok(measure(all[0].map((_, i) => all.reduce((sum, data) => sum + data[i], 0))).peak < 0.95, `${piece.label} clips with every layer in`);
   }
   const level = (name, layer) => pieces.filter(({ layers }) => layers[layer]).map(({ layers }) => layers[layer].level)[0];
   assert.ok(level('boss', 'boss') > level('floor', 'calm') * 1.4);
@@ -157,7 +157,7 @@ test('a live room turns up a layer that runs in step with the tune', () => {
   music.follow({ floor: 1, part: 'calm', hush: false });
   assert.equal(sources.length, 0, 'nothing is drawn yet, and nobody waits for it');
   run();
-  assert.deepEqual(music.getInfo().ready, ['floor:calm', 'floor:live', 'boss:boss', 'boss:last']);
+  assert.deepEqual(music.getInfo().ready, ['floor:calm', 'floor:live', 'floor:heat', 'boss:boss', 'boss:last']);
   assert.deepEqual([sources.length, heard()], [1, 1]);
   ctx.currentTime = 50;
   music.follow({ floor: 1, part: 'live', hush: false });
@@ -198,6 +198,10 @@ test('the music is told by the rooms, the bosses and who is down', () => {
   assert.deepEqual(now(), ['calm', false]);
   rooms[0].state = 'live';
   assert.deepEqual(now(), ['live', false]);
+  for (let i = 0; i < 5; i += 1) enemies.set(`m${i}`, { alive: true, roomId: 1 });
+  assert.deepEqual(now(), ['heat', false], 'a crowd');
+  enemies.get('m0').alive = false;
+  assert.deepEqual(now(), ['live', false], 'thinned out');
   Object.assign(rooms[0], { state: 'cleared' });
   rooms[1].state = 'live';
   assert.deepEqual(now(), ['boss', false]);

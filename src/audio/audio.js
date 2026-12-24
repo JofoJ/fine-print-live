@@ -4,24 +4,31 @@
 // with per-event throttling and spatial gain. music.js plays beside it. It listens to
 // events and reads state, and changes neither.
 
-import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { LIVE_MONSTERS, moveById } from '../game/content/live/monsters.js';
+import { ATTACK_ID } from '../game/derive.js';
 import { recordById } from '../game/items.js';
 import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
 import { castSound, noteOf, refusedSound } from './skillSounds.js';
-import { SOUNDS, UI_SOUNDS, cheerSound, comboSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
+import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
 /** No sound starts with this many voices already going, and none that hardly matters with half as many. */
 const MAX_VOICES = 18;
 const BUSY_VOICES = 9;
 const SMALL = new Set([
-  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick',
+  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot',
 ]);
 /** What is heard over and over, and so never twice at quite the same pitch. */
-const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected']);
+const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'shot', 'blast', 'blocked', 'dodge']);
 const VARIES_BY = 0.06;
+/** And each of its layers by a little more, and by how loud and long: the same blow is never made of quite the same parts. */
+const LAYER_PITCH = 0.025;
+const LAYER_SOFTER = 0.22;
+const LAYER_LENGTH = 0.15;
+/** From this radius a burst is heard as a blast. */
+const BLAST_RADIUS = 0.8;
 const DEFAULT_THROTTLE = 0.03;
 const MIN_GAIN = 0.0001;
 const CROWD_GAIN = 0.5; // with a full house
@@ -58,6 +65,8 @@ const THROTTLES = Object.freeze({
   trapTriggered: 0.06,
   torchRecoil: 0.06,
   torchSweep: 0.06,
+  shot: 0.06,
+  blast: 0.1,
   bossWindup: 0.12,
   bossPhase: 0.3,
   cheer: 0.45,
@@ -117,6 +126,7 @@ export class AudioSystem {
     this.lastGain = 0;
     this.lastDuration = 0;
     this.lastPlayed = new Map();
+    this.flying = new Map(); // projectile id -> the type of what it deals
     this.subscriptions = [];
     this.#subscribe();
   }
@@ -149,7 +159,7 @@ export class AudioSystem {
   #subscribe() {
     this.#on('userGesture', ({ source } = {}) => this.enable(source ?? 'gesture'));
     this.#hear(
-      'footstep', 'dodge', 'swingShot', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
+      'footstep', 'dodge', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
       'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
@@ -164,7 +174,9 @@ export class AudioSystem {
       this.#on(type, (event) => this.#play(type, swingSound(this.#heldBy(event.sourceId), Boolean(event.heavy)), event));
     }
     this.#on('hit', (event) => {
-      const layers = hitSound(event);
+      // Only a basic attack has a step, and what is held may have changed since a shot left it.
+      const held = Number.isInteger(event.comboStep) ? this.#heldBy(event.sourceId) : null;
+      const layers = hitSound({ ...event, weapon: held });
       // The thump of a hit that kills is the kill's own.
       this.#play(event.dot ? 'hitTick' : 'hit', event.killed && !event.dot ? layers.slice(1) : layers, event);
     });
@@ -196,7 +208,23 @@ export class AudioSystem {
       if (heard || !(kinds.includes('cleanse') || kinds.includes('strip'))) return;
       this.#zap(this.game.contestants.find((entry) => entry.id === id)?.body);
     });
-    this.#on('projectileSpawned', (event) => this.#play('torchSweep', SOUNDS.torchSweep(), event));
+    // A weapon's own shot is told by who holds it; any other by what it is.
+    this.#on('swingShot', (event) => {
+      const type = this.game.contestants?.find((entry) => entry.id === event.sourceId)?.derived?.attack.type;
+      this.#play('swingShot', [...SOUNDS.swingShot(event), ...flightSound(type)], event);
+    });
+    this.#on('projectileSpawned', (event) => {
+      if (event.skillId === ATTACK_ID) return;
+      const type = this.#typeOf(event.skillId);
+      this.flying.set(event.id, type);
+      this.#play('shot', flightSound(type), event);
+    });
+    this.#on('projectileBurst', (event) => {
+      const type = this.flying.get(event.id);
+      this.flying.delete(event.id);
+      if (event.radius >= BLAST_RADIUS) this.#play('blast', blastSound(type ?? 'blunt'), event);
+    });
+    this.#on('floorChanged', () => this.flying.clear());
     this.#on('chain', ({ points }) => this.#zap(points[0]));
     this.#on('beam', ({ points }) => this.#zap(points[0]));
     this.#on('zoneSpawned', (event) => {
@@ -226,6 +254,11 @@ export class AudioSystem {
 
   #zap(at) {
     this.#play('trapTriggered', SOUNDS.trapTriggered(), at);
+  }
+
+  /** What a skill, an item or a move deals, as a damage type, or null. */
+  #typeOf(id) {
+    return (recordById(id) ?? moveById(id))?.effects?.find(({ kind }) => kind === 'damage')?.type ?? null;
   }
 
   #restored() {
@@ -387,8 +420,17 @@ export class AudioSystem {
   #play(key, layers, event = null) {
     if (layers.length === 0 || !this.#mayPlay(key)) return;
     this.soundCounts[key] = (this.soundCounts[key] ?? 0) + 1;
-    const pitch = VARIED.has(key) ? 1 + VARIES_BY * this.vary() : 1;
-    for (const layer of layers) this.#voice(key, layer, event, pitch);
+    if (!VARIED.has(key)) {
+      for (const layer of layers) this.#voice(key, layer, event, 1);
+      return;
+    }
+    const pitch = 1 + VARIES_BY * this.vary();
+    for (const [i, layer] of layers.entries()) {
+      // The first is the weight of it, and always as written.
+      const gain = (layer.gain ?? 0.18) * (i === 0 ? 1 : 1 - LAYER_SOFTER * Math.abs(this.vary()));
+      const duration = (layer.duration ?? 0.15) * (i === 0 ? 1 : 1 + LAYER_LENGTH * this.vary());
+      this.#voice(key, { ...layer, gain, duration }, event, pitch * (1 + LAYER_PITCH * this.vary()));
+    }
   }
 
   /** Where a sound comes from: to one side of the listener, and fainter with distance. */

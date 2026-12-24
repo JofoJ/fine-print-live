@@ -15,6 +15,7 @@ import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
 import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
+import { TextRoom } from './hud/textRoom.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
@@ -22,6 +23,9 @@ export const HUD_CONFIG = Object.freeze({
   comboSeconds: 1.2,
   barWidth: 140, // shared by the three bars of the local contestant
 });
+
+/** How many lines up a label may move to be clear of another. */
+const LABEL_MOVES = 4;
 
 /** The three bars of that contestant, top to bottom. */
 /** The purse, what the bank holds if it holds anything, and the count of the fallen. */
@@ -198,11 +202,18 @@ export class Hud {
     };
   }
 
-  /** The names and statuses over combatants. Each label's lines run from the bottom up. */
-  #drawLabels({ width, height, scale, lineHeight }) {
+  /**
+   * The names and statuses over combatants. Each label's lines run from the bottom up. The contestants'
+   * come first and keep their place; in a crowd one that would end up far from its monster is left out.
+   */
+  #drawLabels({ width, height, scale, lineHeight }, room) {
     for (const { x, y, lines } of this.labels()) {
+      const tall = lines.length * lineHeight;
+      const wide = Math.max(...lines.map(({ text }) => pixelTextWidth(text, scale)));
+      const top = room.place({ x: x * width, top: y * height - tall, width: wide, height: tall, most: LABEL_MOVES * lineHeight });
+      if (top === null) continue;
       lines.forEach(({ text, color }, i) => {
-        drawPixelText(this.ctx, text, Math.round(x * width), y * height - pixelTextHeight(scale) - i * lineHeight, {
+        drawPixelText(this.ctx, text, Math.round(x * width), top + tall - pixelTextHeight(scale) - i * lineHeight, {
           scale, align: 'center', color,
         });
       });
@@ -250,8 +261,9 @@ export class Hud {
       ctx.fillRect(0, 0, width, height);
     }
 
-    this.#drawLabels(layout);
-    this.numbers?.draw(ctx, layout);
+    const room = new TextRoom();
+    this.#drawLabels(layout, room);
+    this.numbers?.draw(ctx, layout, room);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
     // For what stands over and beside it in HTML.

@@ -10,6 +10,7 @@ import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
 import { skillColor, typeColor } from './fieldView.js';
+import { ours } from './sides.js';
 import { requireIsHidden } from './hidden.js';
 import { rimMaterial } from './rimMaterial.js';
 import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
@@ -93,7 +94,7 @@ export class SkillFx {
 
   #classColor(id) {
     const cls = this.game.contestants.find((entry) => entry.id === id)?.sheet.cls;
-    return (cls && CLASSES[cls].color) || PLAIN;
+    return ours((cls && CLASSES[cls].color) || PLAIN);
   }
 
   #flash(geometry, color, { x, y = 0.09, z, seconds = 0.3, opacity = 0.8, from = [1, 1, 1], to = from, turn = [0, 0, 0], spin = 0 }) {
@@ -106,7 +107,8 @@ export class SkillFx {
     mesh.position.set(x, y, z);
     mesh.rotation.set(...turn);
     mesh.scale.set(...from);
-    mesh.renderOrder = 9;
+    // What lies on the floor is under the warnings, and under the mark round whoever is aimed at.
+    mesh.renderOrder = geometry === this.ring || geometry === this.disc ? 4.6 : 9;
     this.group.add(mesh);
     this.flashes.push({ mesh, material, age: 0, seconds, opacity, from, to, spin });
   }
@@ -375,7 +377,7 @@ export class SkillFx {
       shield.visible = seen && hasStatus(body, 'shielded');
       const debt = Math.min(1, (body.stored ?? 0) / Math.max(1, body.maxHp * 0.4));
       shield.material.color.set(color).lerp(new THREE.Color('#ffffff'), debt * 0.6);
-      shield.material.opacity = 0.6 + 0.25 * debt + 0.08 * Math.sin(time * (4 + 10 * debt));
+      shield.material.opacity = 0.42 + 0.25 * debt + 0.08 * Math.sin(time * (4 + 10 * debt));
       shield.position.set(body.x, 0.85, body.z);
       shield.scale.setScalar(1 + 0.12 * debt);
 

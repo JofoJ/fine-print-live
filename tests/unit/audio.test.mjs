@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
-import { UI_SOUNDS, comboSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
 import { SKILLS } from '../../src/game/skills.js';
@@ -136,7 +136,10 @@ test('each weapon, damage type and combo has a sound of its own', () => {
   for (const heavy of [false, true]) {
     unlike(['fists', 'blade', 'heavy', 'spear', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
     unlike(DAMAGE_TYPES.map((type) => hitSound({ type, heavy })), 'hits');
+    unlike(['fists', 'blade', 'heavy', 'spear', null].map((weapon) => hitSound({ type: 'blunt', heavy, weapon })), 'what they land with');
   }
+  unlike(DAMAGE_TYPES.map(flightSound), 'shots');
+  unlike(DAMAGE_TYPES.map(blastSound), 'blasts');
   unlike(COMBOS.map(({ id }) => comboSound(id)), 'combos');
   for (const { id } of COMBOS) assert.ok(comboSound(id).length > 3, `${id} is more than its three notes`);
 });
@@ -176,5 +179,35 @@ test('the panels ask for sounds by name, and one nobody made is silent', () => {
   wait(0.33);
   audio.ui('prize');
   assert.deepEqual(audio.getInfo().soundCounts, { 'ui:stamp': 1, 'ui:prize': 1 });
+  assert.equal(audio.getInfo().errors, 0);
+});
+
+test('the same blow twice is not the same sound twice, but it weighs the same', () => {
+  const { audio, game, wait } = listen();
+  const blow = { type: 'sharp', sourceId: 'c1', targetId: 'm1', kind: 'intern', x: 0, z: 0, damage: 5 };
+  const takes = Array.from({ length: 6 }, () => {
+    wait(1);
+    game.events.emit('hit', blow);
+    return audio.getInfo().recent.slice(-hitSound(blow).length).map(({ gain }) => gain);
+  });
+  assert.equal(new Set(takes.map(String)).size, 6);
+  assert.equal(new Set(takes.map(([thump]) => thump)).size, 1);
+});
+
+test('a skill\u2019s shot is heard as it goes, one that bursts wide as it ends, and a weapon\u2019s shot once', () => {
+  const { audio, game, wait } = listen();
+  const count = (key) => audio.getInfo().soundCounts[key] ?? 0;
+  game.events.emit('projectileSpawned', { id: 'p1', skillId: 'attack', x: 0, z: 0 });
+  assert.equal(count('shot'), 0);
+  game.events.emit('swingShot', { sourceId: 'c1', x: 0, z: 0 });
+  assert.equal(count('swingShot'), 1);
+  const bolt = Object.values(SKILLS).find(({ shape }) => shape.kind === 'projectile' && shape.burst >= 0.8);
+  game.events.emit('projectileSpawned', { id: 'p2', skillId: bolt.id, x: 0, z: 0 });
+  assert.equal(count('shot'), 1);
+  wait(1);
+  game.events.emit('projectileBurst', { id: 'p1', x: 0, z: 0, radius: 0 });
+  assert.equal(count('blast'), 0);
+  game.events.emit('projectileBurst', { id: 'p2', x: 0, z: 0, radius: bolt.shape.burst });
+  assert.equal(count('blast'), 1);
   assert.equal(audio.getInfo().errors, 0);
 });
