@@ -17,6 +17,7 @@ const SWEEP_SECONDS = 0.2;
 const STRIKE_TILT = 0.5;
 // The ring round a caster who used a skill on themselves: longer, as it is all there is to see.
 const SELF_SECONDS = 0.5;
+const SELF_COLOR = '#7ee08a';
 const ZERO_MATRIX = new THREE.Matrix4().makeScale(0, 0, 0);
 
 function clamp(value, min, max) {
