@@ -1,4 +1,4 @@
-// The floor's look: its name, palette, and light tints.
+// Each floor's look: its name, palette, and light tints.
 
 export const FLOOR_THEME = Object.freeze({
   id: 'orientation',
@@ -22,4 +22,24 @@ export const OFFICE_THEME = Object.freeze({
   ambientTint: 0xc4d2dc,
   flameTint: 0xdff4ff,
   coldTint: 0x9fe8ff,
+});
+
+/** The cruise ship: a warm evening that has gone on too long. */
+export const LIDO_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'lido_deck',
+  name: 'The Lido Deck',
+  look: 'lido',
+  ambientTint: 0xffc9a0,
+  coldTint: 0x45e0ff,
+});
+
+/** The county fair: midnight, and every bulb is on. */
+export const FAIR_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'fairgrounds',
+  name: 'The Fairgrounds',
+  look: 'fair',
+  ambientTint: 0x6f86d8,
+  coldTint: 0xffc060,
 });
