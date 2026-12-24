@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { chooseSkill } from '../../src/game/botSkills.js';
 import { CLASSES, SKILLS } from '../../src/game/content/index.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -54,4 +55,33 @@ test('the same seed plays every class the same way twice', () => {
     const [first, second] = [0, 1].map(() => hashSim(fight(id, { level: 15, seconds: 8, seed: 'twice' }).sim));
     assert.equal(first, second, id);
   }
+});
+
+test('the bot leaves alone a skill that could do nothing, and takes the one it left longest', () => {
+  const body = { alive: true, x: 0, z: 0, hp: 100, maxHp: 100, stamina: 50, mp: 50 };
+  const contestant = { body, cast: null, cooldowns: {}, sheet: { gold: 0, loadout: ['blink_strike', 'mend_sort_of', 'lacerate', null] } };
+  const near = [{ x: 0, z: 2, radius: 0.4 }];
+  assert.equal(chooseSkill(contestant, [], {}), null, 'nobody there');
+  assert.equal(chooseSkill(contestant, [{ x: 0, z: 30, radius: 0.4 }], {}), null, 'out of reach');
+  assert.equal(chooseSkill(contestant, near, { 0: 5, 2: 1 }).slot, 2);
+  assert.equal(chooseSkill(contestant, near, { 0: 1, 2: 5 }).slot, 0);
+  contestant.cooldowns = { blink_strike: 1, lacerate: 1 };
+  assert.equal(chooseSkill(contestant, near, {}), null, 'no heal at full Health');
+  body.hp = 40;
+  assert.equal(chooseSkill(contestant, near, {}).slot, 1);
+});
+
+test('nothing can hit a contestant for a second after it blinks', () => {
+  const sim = createSim({
+    seed: 'slip', fixture: true, contestant: { name: 'Runner', race: 'human', look: LOOK, cls: 'courier', level: 9 },
+  });
+  const { body } = sim.game.local();
+  sim.game.step();
+  body.slipAway(1);
+  const { hp } = body;
+  sim.combat.hurt(body, { amount: 20, type: 'blunt', x: 1, z: 0 });
+  assert.equal(body.hp, hp);
+  for (let step = 0; step < 62; step += 1) sim.game.step();
+  sim.combat.hurt(body, { amount: 20, type: 'blunt', x: 1, z: 0 });
+  assert.ok(body.hp < hp);
 });

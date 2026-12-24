@@ -18,6 +18,9 @@ const NAME_COLOR = '#f4eee0';
 // Slowed is not a status, so it has no color among theirs.
 const SLOWED_COLOR = '#9fb4c8';
 
+/** How many lines a monster may have over it. */
+const MONSTER_LINES = 2;
+
 /** How far above the floor a combatant's label hangs. */
 function labelHeight({ kind, side, boss, bossScale }) {
   if (boss) return (LIVE_MONSTERS[kind] ? 1.9 : 2.4) * (bossScale ?? 1.5);
@@ -35,6 +38,9 @@ export function combatLabels(combat) {
     const lines = Object.keys(target.statuses).map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] }));
     if (target.kind === 'dummy' && target.name) lines.unshift({ text: target.name, color: NAME_COLOR });
     if (target.slowed > 0) lines.push({ text: 'SLOWED', color: SLOWED_COLOR });
+    // In a crowd three lines over everyone hide the fight: a monster shows its two newest.
+    const extra = lines.length - MONSTER_LINES;
+    if (target.side === 'monster' && target.kind !== 'dummy' && extra > 0) lines.splice(0, extra);
     return { x: target.x, y: labelHeight(target), z: target.z, lines };
   }).filter(({ lines }) => lines.length > 0);
 }
