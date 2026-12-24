@@ -20,6 +20,7 @@ import { SHOPS as copiedShops } from './copied/shops.js';
 import { SKILLS as copiedSkills } from './copied/skills.js';
 import { VIEWS as copiedViews } from './copied/views.js';
 import { convertEffects } from './convert.js';
+import { BUILD_GEAR, BUILD_PERKS } from './live/buildGear.js';
 import { CLASS_LIVE } from './live/classes.js';
 import { CLASS_SKILLS, CLASS_WEIGHT } from './live/classSkills.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
@@ -37,6 +38,7 @@ export const LIVE_PERK_KINDS = deepFreeze([
   'dotSpread', 'statusTurns', 'perStatus', 'swing', 'opener', 'execute', 'loadout', 'generalMult', 'mpRegen', 'itemSave',
   'partyLeech', 'freeCast', 'momentum', 'echo', 'cheatDeath', 'lowHpDealt', 'onDodge',
   'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
+  'triggers', 'leaves',
 ]);
 
 const LIVE_SKILLS = { ...GENERAL_SKILLS, ...CLASS_SKILLS };
@@ -176,7 +178,7 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
 
 export const SKILLS = table(copiedSkills, TEXT.skills, joinSkill);
 
-export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => ({
+export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => ({
   ...perk,
   live: Object.keys(perk).every((key) => ['id', 'name', 'text'].includes(key) || LIVE_PERK_KINDS.includes(key)),
 }));
@@ -201,7 +203,7 @@ function joinGear(record) {
 }
 
 // A trinket's skillLevels may name a skill that is not live: they only raise one.
-export const GEAR = table({ ...copiedGear, ...LIVE_GEAR }, TEXT.gear, joinGear);
+export const GEAR = table({ ...copiedGear, ...LIVE_GEAR, ...BUILD_GEAR }, TEXT.gear, joinGear);
 
 export const DEPTS = table(copiedDepts, TEXT.depts);
 export const KNACKS = table(copiedKnacks, TEXT.knacks);

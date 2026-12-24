@@ -7,6 +7,8 @@ import { gearLines } from './panels/words.js';
 /** Where a piece of gear is chosen with its facts in view, so that a notice would only repeat them. */
 const SEEN_ALREADY = Object.freeze(['choice', 'shop']);
 
+const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press Tab to change.`;
+
 const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
 
 /** Listen for the local contestant's news. `isMe(event)` tells whose it is. */
@@ -35,9 +37,13 @@ export function listenForNews({ game, notices, isMe }) {
   on('skillLevelUp', ({ skillId, level }) => ({
     kind: 'practice', title: `${SKILLS[skillId].name} is level ${level}`, icon: () => skillIcon(skillId), text: 'Practice counts here. So does everything else.',
   }));
-  on('gearGained', ({ gearId, worn, from }) => (SEEN_ALREADY.includes(from) ? null : {
-    kind: 'gear', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: 3.4,
-    text: `${gearLines(gearId).join(' \u00b7 ')}. ${worn ? 'You have it on.' : 'Press Tab to try it on.'}`,
+  on('gearGained', ({ gearId, worn, from, over = null }) => (SEEN_ALREADY.includes(from) && !over ? null : {
+    kind: 'gear', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: over ? 5 : 3.4,
+    text: `${gearLines(gearId).join(' \u00b7 ')}. ${worn ? 'You have it on.' : over ? betterThan(over) : 'Press Tab to try it on.'}`,
+  }));
+  // A piece that was in the pack all along, and is worth a look now.
+  on('gearAdvice', ({ gearId, over }) => ({
+    kind: 'advice', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: 5, text: betterThan(over),
   }));
   // The ceremony has shown the class's first two skills already.
   on('classSigned', () => { notices.drop('skill'); });
