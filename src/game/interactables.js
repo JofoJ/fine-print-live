@@ -203,6 +203,12 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
+  /** The person or sign a press from this body would start, or null. */
+  speakerInReach(body) {
+    const thing = this.#pressTarget(body);
+    return thing?.lines ? thing : null;
+  }
+
   /** Do what a press asks of a thing. A station takes the press, and has nothing to do for it yet. */
   #use(thing, { hasKey }) {
     const { id, roomId, x, z } = thing;

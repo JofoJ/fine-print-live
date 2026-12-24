@@ -31,6 +31,14 @@ test('Interact shows what someone says a line at a time, and then nothing', () =
   assert.deepEqual(heard, dot.lines.map((_, i) => ['dot', i]));
 });
 
+test('the speaker in reach is the one a press would start', () => {
+  const sim = officeSim();
+  const { interactables } = sim.floor;
+  const dot = interactables.speakers.find(({ id }) => id === 'dot');
+  assert.equal(interactables.speakerInReach({ x: dot.x - 0.9, z: dot.z, statuses: {} })?.id, 'dot');
+  assert.equal(interactables.speakerInReach({ x: dot.x - 4, z: dot.z, statuses: {} }), null);
+});
+
 test('walking off ends what someone was saying', () => {
   const sim = officeSim();
   const dot = sim.floor.interactables.speakers.find(({ id }) => id === 'dot');

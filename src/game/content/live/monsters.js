@@ -203,3 +203,10 @@ export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
 export function moveOf(kind, moveId) {
   return LIVE_MONSTERS[kind]?.moves.find(({ id }) => id === moveId) ?? null;
 }
+
+const MOVES = new Map(Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])));
+
+/** A move by its id alone, whichever monster it is of. */
+export function moveById(moveId) {
+  return MOVES.get(moveId) ?? null;
+}

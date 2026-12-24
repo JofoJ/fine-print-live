@@ -194,6 +194,7 @@ export function createSim({
     getFloor: () => floor,
     pickups,
     collision,
+    fields,
     enabled: () => aiEnabled,
     seed: deriveSeed(game.runSeed, 'ai'),
   });

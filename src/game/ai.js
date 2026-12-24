@@ -5,7 +5,9 @@
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { BASIC_ATTACK } from './attacks.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { dodgeCost } from './stats.js';
+import { covers, telegraphOf } from './telegraph.js';
 
 export const AI_CONFIG = Object.freeze({
   watchdogSeconds: 6,
@@ -25,6 +27,7 @@ export const AI_CONFIG = Object.freeze({
   enemyTelegraphDodge: 0.55,
   bossTelegraphDodge: 0.68,
   bossChargeDodge: 0.72,
+  waveDodge: 1.1, // It rolls when the edge of a wave is this near.
   trapAvoidMargin: 0.7,
   doorReach: 1.35, // It opens a shut door this near, as any on its way will be.
 });
@@ -79,6 +82,7 @@ export class AIController {
     getFloor,
     pickups = null,
     collision = null,
+    fields = null,
     enabled = () => true,
     seed = null,
   }) {
@@ -86,6 +90,7 @@ export class AIController {
     this.getFloor = getFloor;
     this.pickups = pickups;
     this.collision = collision;
+    this.fields = fields;
     this.enabled = typeof enabled === 'function' ? enabled : () => Boolean(enabled);
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
 
@@ -747,7 +752,14 @@ export class AIController {
     const perpA = { x: -away.z, z: away.x };
     const perpB = { x: away.z, z: -away.x };
     let candidates;
-    if (enemy.boss && enemy.attackType === 'charge') {
+    const wave = reason === 'wave';
+    if (wave || LIVE_MONSTERS[enemy.kind]) {
+      // Through a wave; across a strip; out of anything else.
+      const toward = { x: -away.x, z: -away.z };
+      const across = telegraphOf(enemy).some(({ kind }) => kind === 'strip');
+      if (wave) candidates = [toward, perpA, perpB];
+      else candidates = across ? [perpA, perpB, away] : [away, perpA, perpB];
+    } else if (enemy.boss && enemy.attackType === 'charge') {
       const fx = Math.sin(enemy.facing ?? 0);
       const fz = Math.cos(enemy.facing ?? 0);
       candidates = [{ x: -fz, z: fx }, { x: fz, z: -fx }];
@@ -784,7 +796,23 @@ export class AIController {
       if (!enemy) return;
       if (!best || priority > best.priority) best = { enemy, reason, priority };
     };
+    for (const field of this.fields?.waves ?? []) {
+      const gap = distance(body.x, body.z, field.x, field.z) - field.radius;
+      if (field.side !== body.side && !field.struck.includes(body.id) && gap > 0 && gap < AI_CONFIG.waveDodge) {
+        consider(field, 'wave', 7);
+      }
+    }
+    for (const zone of this.fields?.zones ?? []) {
+      const left = zone.delay - zone.time;
+      if (zone.side !== body.side && left < 0.3 && covers({ ...zone, kind: 'disc' }, body)) consider(zone, 'zone', 5);
+    }
     for (const enemy of enemies) {
+      if (LIVE_MONSTERS[enemy.kind]) {
+        const warned = enemy.telegraph >= AI_CONFIG.enemyTelegraphDodge
+          && telegraphOf(enemy).some((area) => !area.helps && covers(area, body));
+        if (warned) consider(enemy, 'telegraph', enemy.boss ? 6 : 5);
+        continue;
+      }
       const dist = distance(body.x, body.z, enemy.x, enemy.z);
       if (dist > 5.4) continue;
       if (enemy.boss) {
@@ -1215,7 +1243,7 @@ export class AIController {
         // Nothing reaches it from out here: walk in.
         allowAttack = false;
         chase();
-      } else if (enemy.boss) {
+      } else if (enemy.boss && !LIVE_MONSTERS[enemy.kind]) {
         if (enemy.state === 'windup' || enemy.state === 'swing') {
           allowAttack = false;
           const away = normalize(body.x - enemy.x, body.z - enemy.z);
@@ -1312,7 +1340,7 @@ export class AIController {
           }
         }
       } else {
-        // Rats and slimes: chase into range and swing; dodges cover wind-ups.
+        // Everything else: chase into range and swing; dodges cover wind-ups.
         allowAttack = true;
         if (enemyDist > stop) {
           chase();
@@ -1484,7 +1512,7 @@ export class AIController {
   /** The bot's whole plan as plain data. A monster it targets is kept by id. */
   snapshot() {
     const {
-      game, getFloor, pickups, collision, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed,
+      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed,
       enabled, rng, target, blacklist, visitedRooms, ...state
     } = this;
     const { enemy, ...plainTarget } = target ?? {};
