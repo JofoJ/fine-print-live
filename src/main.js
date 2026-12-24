@@ -21,6 +21,7 @@ import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
 import { MonsterView } from './render/monsterView.js';
+import { RiderView, addRiderNames } from './render/riderView.js';
 import { LiveDropView } from './render/liveDropView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
@@ -156,6 +157,7 @@ const enemyView = new EnemyView({
   isHidden,
 });
 const monsterView = new MonsterView({ scene: pipeline.scene, isHidden });
+const riderView = new RiderView({ scene: pipeline.scene, isHidden });
 const telegraphView = new TelegraphView({
   scene: pipeline.scene,
   isHidden,
@@ -251,7 +253,7 @@ function signs() {
 }
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
     const point = projectPoint(x, y, z);
     return { x: point.x, y: 1 - point.y, lines };
   });
@@ -925,9 +927,9 @@ game.registerAction('testSpawnDebris', ({ kind = 'bone', x = game.local().body.x
   vfx.spawnDebris(kind, Number(x), Number(z), Number(count));
   return vfx.getInfo();
 });
-game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0 } = {}) => {
+game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0, rider = null } = {}) => {
   const info = floor.enemies.spawnEnemy(kind, {
-    x: Number(x), z: Number(z), hp, attackCooldown, roomId, facing,
+    x: Number(x), z: Number(z), hp, attackCooldown, roomId, facing, rider,
   });
   game.boss = floor.enemies.getBossInfo();
   return info;
@@ -1028,6 +1030,7 @@ function frame(now) {
   fieldView.sync();
   enemyView.sync(seconds);
   monsterView.sync(floor.enemies.enemies, seconds);
+  riderView.sync(floor.enemies.enemies, seconds);
   telegraphView.sync(floor.enemies.enemies, seconds);
   speakerView.sync(game.local().body, seconds, dt);
   floorView.animate?.(seconds);

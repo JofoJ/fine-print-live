@@ -313,6 +313,10 @@ where the detail lives.
   names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
   sponsor. Claude's: what each starting race's perk adds in Live, the wording of
   what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-24. Fine Print: Live's stronger monsters have a Rider attached: terms the
+  show adds to one party after the contestant has signed. They are contract words, so
+  they go on any floor: Underwriter, In Duplicate, Severance Package, Penalty Rate,
+  Repossessor. Claude's proposals.
 
 ## Sources
 

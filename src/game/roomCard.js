@@ -3,6 +3,7 @@
 // Read from state, and changes nothing.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { RIDERS } from './content/live/riders.js';
 import { ITEMS, MONSTERS, hasId } from './content/index.js';
 
 const HAZARDS = Object.freeze({ spikes: 'Floor Spikes', blade: 'Swinging Blade' });
@@ -32,6 +33,7 @@ function foeOf(monster) {
     recordId,
     name: monster.name ?? record?.name ?? monster.bossName ?? wordsOf(monster.kind),
     boss: Boolean(monster.boss),
+    ...(monster.rider && { rider: { name: RIDERS[monster.rider].name, does: RIDERS[monster.rider].does } }),
     weak: [...(monster.weak ?? record?.weak ?? [])],
     resist: [...(monster.resist ?? record?.resist ?? [])],
   };
@@ -46,8 +48,8 @@ export function roomCard({ floor, placed = [] }, room) {
   const traps = (floor.traps?.traps ?? []).filter(({ roomId }) => roomId === room.id);
   return {
     roomId: room.id,
-    foes: counted(monsters.map(foeOf), ({ recordId }) => recordId)
-      .sort((a, b) => Number(b.boss) - Number(a.boss) || byName(a, b)),
+    foes: counted(monsters.map(foeOf), ({ recordId, rider }) => (rider ? `${recordId}:${rider.name}` : recordId))
+      .sort((a, b) => Number(b.boss) - Number(a.boss) || Number(Boolean(b.rider)) - Number(Boolean(a.rider)) || byName(a, b)),
     hazards: counted(
       traps.map(({ kind, damageType }) => ({ name: HAZARDS[kind] ?? wordsOf(kind), type: damageType })),
       ({ name, type }) => `${name}:${type}`,

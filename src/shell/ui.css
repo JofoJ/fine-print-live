@@ -113,6 +113,8 @@
 #room-card .foe { display: grid; grid-template-columns: 2em 1fr; }
 #room-card .count { color: var(--brass); font-weight: 700; }
 #room-card .foe.boss strong { color: #ff8a6a; }
+#room-card .terms { color: var(--ink); font-size: var(--small); }
+#room-card .terms b { color: var(--arc); }
 #room-card .facts { display: flex; flex-direction: column; color: var(--muted); font-size: var(--small); }
 #room-card .chips b { margin-right: 0.5em; }
 #room-card .hazards { padding-top: 0.55em; border-top: 1px dashed var(--line); font-size: var(--small); }

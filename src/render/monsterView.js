@@ -10,6 +10,7 @@ import { glowMaterial, solidMaterial } from './paint.js';
 
 const ARM_REST = -0.25;
 const SMALL = 0.72; // Half of a split swarm.
+const RIDDEN = 1.18; // One the show has attached terms to.
 const LANDING_SECONDS = 0.14;
 const FALL_SECONDS = 0.55;
 const UNFOLD_SECONDS = 0.35;
@@ -76,7 +77,7 @@ export class MonsterView {
     const { root, body, arm, folded, material, figure, phase } = view;
     const live = LIVE_MONSTERS[enemy.kind];
     const move = moveOf(enemy.kind, enemy.move);
-    const scale = live.scale * (enemy.size === 'small' ? SMALL : 1);
+    const scale = live.scale * (enemy.size === 'small' ? SMALL : 1) * (enemy.rider ? RIDDEN : 1);
     root.position.set(enemy.x, 0, enemy.z);
     root.rotation.y = enemy.facing;
     if (folded) {

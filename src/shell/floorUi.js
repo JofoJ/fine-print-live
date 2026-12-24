@@ -3,6 +3,7 @@
 // It reads state, listens to events and queues commands. It never changes state.
 
 import { countOf } from '../game/pack.js';
+import { RIDERS } from '../game/content/live/riders.js';
 import { roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
@@ -84,7 +85,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   game.events.on('roomLive', ({ roomId }) => {
     const boss = bossIn(roomId);
     bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
-    say(boss ? 'bossLive' : 'roomLive', { monster: bossRoom?.monster });
+    const rider = [...sim.floor.enemies.enemies.values()].find((monster) => monster.rider && monster.roomId === roomId)?.rider;
+    say(boss ? 'bossLive' : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;

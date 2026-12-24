@@ -13,6 +13,11 @@ export const CLAUSE_LINES = Object.freeze({
     'Hostilities commence now. Initial here, here, and over there.',
     'Contestants are reminded that this encounter is billed as a learning opportunity.',
   ],
+  riderLive: [
+    'One party in this room has a Rider attached: {monster}. The terms are over its head.',
+    'Please note the Rider, {monster}. It was added after you signed. It pays accordingly.',
+    'A Rider applies in here: {monster}. Clause recommends reading it before it reads you.',
+  ],
   bossLive: [
     '{monster} will see you now, {name}. The exits have been informed.',
     'The audience asked for {monster}. {name} was included at no extra charge.',
