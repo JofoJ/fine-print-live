@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSim } from '../../src/game/sim.js';
+import { grantParcel } from '../../src/game/parcels.js';
+import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
+
+/** A small floor: start, a room, the key's room and the last one, west to east. */
+function facts(changes = {}) {
+  return {
+    playing: true, floorNumber: 1, hasKey: false, keyAt: null, contestantId: 'a',
+    contestants: [{ id: 'a', x: 0, z: 0, dead: false, parcels: 0, cls: null }],
+    rooms: [
+      { id: 0, state: 'cleared', seen: true, role: 'start' },
+      { id: 1, state: 'unseen', seen: false, role: null },
+      { id: 2, state: 'unseen', seen: false, role: 'key' },
+      { id: 3, state: 'unseen', seen: false, role: 'exit' },
+    ].map((room, i) => ({ ...room, ...(i === 0 ? { state: 'safe' } : {}), ...changes.rooms?.[i] })),
+    doors: [1, 2, 3].map((roomId) => ({ id: roomId, roomId, x: roomId * 10, z: 0, locked: roomId === 3, shut: true, ...changes.doors?.[roomId] })),
+    stations: [{ station: 'mail', roomId: 0, x: 1, z: 1 }, { station: 'careers', roomId: 0, x: 2, z: 1 }],
+    stairs: { x: 35, z: 0 },
+    monsters: [
+      { roomId: 2, x: 25, z: 0, boss: false, hasKey: true, name: 'Lifeguard' },
+      { roomId: 3, x: 34, z: 0, boss: true, hasKey: false, name: 'The Manager' },
+    ],
+    ...changes.top,
+  };
+}
+const seen = { seen: true, state: 'hold' };
+const cleared = { seen: true, state: 'cleared' };
+
+test('it goes from the first room to the stairs, one step after another', () => {
+  const steps = [
+    [{}, 'first', 10],
+    [{ rooms: { 1: { seen: true, state: 'live' } } }, 'fight', null],
+    [{ rooms: { 1: cleared } }, 'key', 20],
+    [{ rooms: { 1: cleared, 2: seen } }, 'keeper', 20],
+    [{ rooms: { 1: cleared, 2: { seen: true, state: 'live' } } }, 'keeper', null],
+    [{ rooms: { 1: cleared, 2: cleared }, top: { keyAt: { x: 24, z: 1 } } }, 'take', 24],
+    [{ rooms: { 1: cleared, 2: cleared }, top: { hasKey: true } }, 'unlock', 30],
+    [{ rooms: { 1: cleared, 2: cleared, 3: seen }, doors: { 3: { locked: false } }, top: { hasKey: true } }, 'boss', 30],
+    [{ rooms: { 1: cleared, 2: cleared, 3: { seen: true, state: 'live' } }, top: { hasKey: true } }, 'boss', null],
+    [{ rooms: { 1: cleared, 2: cleared, 3: cleared }, top: { hasKey: true } }, 'stairs', 35],
+  ];
+  for (const [changes, id, x] of steps) {
+    const objective = objectiveOf(facts(changes));
+    assert.equal(objective.id, id);
+    assert.equal(objective.target?.x ?? null, x, id);
+  }
+});
+
+test('nothing in a room nobody has seen is named, and a name keeps one "the"', () => {
+  const before = [facts(), facts({ rooms: { 1: cleared } }), facts({ rooms: { 1: cleared }, top: { hasKey: true } })];
+  for (const each of before) assert.doesNotMatch(objectiveOf(each).text, /Lifeguard|Manager/);
+  assert.equal(objectiveOf(facts({ rooms: { 3: seen } })).text, 'Beat the Manager');
+  assert.equal(objectiveOf(facts({ rooms: { 2: seen } })).text, 'Beat the Lifeguard. It has the key');
+});
+
+test('a Parcel and a class come before the next door, and after a fight and the stairs', () => {
+  const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 2, cls: null };
+  const withParcels = { contestants: [me] };
+  assert.equal(objectiveOf(facts({ top: withParcels })).text, 'Collect your Parcels at the mail slot');
+  assert.equal(objectiveOf(facts({ top: { contestants: [{ ...me, parcels: 1 }] } })).text, 'Collect your Parcel at the mail slot');
+  assert.equal(objectiveOf(facts({ top: { ...withParcels, floorNumber: 2 } })).id, 'careers');
+  assert.equal(objectiveOf(facts({ top: { contestants: [{ ...me, cls: 'x' }], floorNumber: 2 } })).id, 'parcels');
+  assert.equal(objectiveOf(facts({ top: withParcels, rooms: { 1: { seen: true, state: 'live' } } })).id, 'fight');
+  assert.equal(objectiveOf(facts({ top: withParcels, rooms: { 3: cleared } })).id, 'stairs');
+  assert.equal(objectiveOf(facts({ top: { ...withParcels, stations: [] } })).id, 'first', 'no mail slot that anybody has seen');
+});
+
+test('two contestants each have their own', () => {
+  const contestants = [
+    { id: 'a', x: 0, z: 0, dead: true, parcels: 0, cls: null }, { id: 'b', x: 19, z: 0, dead: false, parcels: 1, cls: null },
+  ];
+  const rooms = { 1: { seen: true, state: 'live' } };
+  assert.equal(objectiveOf(facts({ top: { contestants }, rooms })).id, 'down');
+  assert.equal(objectiveOf(facts({ top: { contestants, contestantId: 'b' }, rooms })).id, 'fight');
+  assert.equal(objectiveOf(facts({ top: { contestants, contestantId: 'b' } })).id, 'parcels');
+  assert.equal(objectiveOf(facts({ top: { contestants, contestantId: 'b' }, rooms: { 3: cleared } })).text, 'Take the stairs, together');
+});
+
+test('there is none on a card or in the practice room', () => {
+  assert.equal(objectiveOf(facts({ top: { playing: false } })), null);
+  assert.equal(objectiveOf(objectiveFacts(createSim({ seed: 'none', fixture: true }))), null);
+});
+
+test('every floor, drawn and made, starts with a room to clear, and asking changes nothing', () => {
+  for (const where of [{ floor: 1 }, { floor: 2 }, { floor: 3 }, { map: 'generated' }]) {
+    const sim = createSim({ seed: 'ask', ...where });
+    const before = JSON.stringify(sim.rooms.snapshot());
+    const objective = objectiveOf(objectiveFacts(sim));
+    const wanted = where.floor > 1 ? 'careers' : 'first';
+    assert.equal(objective.id, wanted, JSON.stringify(where));
+    assert.ok(objective.target && objective.text.length <= 60);
+    assert.equal(JSON.stringify(sim.rooms.snapshot()), before);
+  }
+});
+
+test('a real Parcel sends them to a real mail slot', () => {
+  const sim = createSim({ seed: 'mail', floor: 1 });
+  grantParcel({ game: sim.game, events: sim.game.events, rooms: sim.rooms, combat: sim.combat }, sim.game.local(), 'standard', 'rated');
+  const { id, target } = objectiveOf(objectiveFacts(sim));
+  assert.equal(id, 'parcels');
+  assert.ok(sim.floor.interactables.stations.some(({ station, x, z }) => station === 'mail' && x === target.x && z === target.z));
+});

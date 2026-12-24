@@ -1,4 +1,4 @@
-// The surfaces of the ship and the fair, drawn into canvases as those of textures.js are.
+// The surfaces of the office, the ship and the fair, drawn into canvases as those of textures.js are.
 // A floor's picture covers 4 m. A wall's covers 2 m across, and its lowest two fifths are
 // the part that always stands.
 
@@ -67,19 +67,19 @@ function checks(name, one, two, across, { grout = 0.2, strength = 5 } = {}) {
   return canvas;
 }
 
-/** The ship's carpet, chosen so that nothing spilled on it can ever be found. */
-function shipCarpet() {
-  const rng = new RNG('texture:ship-carpet');
+/** Carpet with a pattern of diamonds a metre apart, one inside another, as [radius, colour] from the largest. */
+function diamonds(name, base, rings, strength = 9) {
+  const rng = new RNG(`texture:${name}`);
   const size = 256;
   const [canvas, ctx] = canvasOf(size);
-  ctx.fillStyle = css([38, 46, 78]);
+  ctx.fillStyle = css(base);
   ctx.fillRect(0, 0, size, size);
   for (let row = 0; row < 4; row += 1) {
     for (let column = 0; column < 4; column += 1) {
       const x = column * 64 + (row % 2 ? 32 : 0);
       const y = row * 64 + 32;
       for (const dx of [0, -size, size]) {
-        for (const [radius, color] of [[24, [92, 78, 96]], [21, [38, 46, 78]], [13, [44, 96, 110]], [5, [176, 146, 92]]]) {
+        for (const [radius, color] of rings) {
           ctx.fillStyle = css(color);
           ctx.beginPath();
           ctx.moveTo(x + dx, y - radius);
@@ -91,7 +91,7 @@ function shipCarpet() {
       }
     }
   }
-  speckle(ctx, size, rng, 9);
+  speckle(ctx, size, rng, strength);
   return canvas;
 }
 
@@ -306,13 +306,95 @@ function bulbs(on) {
 const SHIP_WALL = { upper: [214, 208, 190], lower: [38, 62, 92], rail: [196, 146, 62] };
 const BRIDGE_WALL = { upper: [92, 62, 44], lower: [64, 42, 32], rail: [196, 146, 62] };
 
-/** Every surface of the floors below the office, by the name its material asks for. */
+const WALNUT_WALL = { upper: [118, 78, 50], lower: [84, 54, 36], rail: [198, 150, 72], seam: 0.26 };
+const CUBICLE_WALL = { upper: [186, 188, 174], lower: [74, 104, 116], rail: [222, 212, 186] };
+const EXEC_WALL = { upper: [54, 96, 84], lower: [88, 56, 38], rail: [204, 156, 74] };
+
+/** The city from a high window, by night: what is lit is all there is to see of it. */
+function skyline(ctx, x, y) {
+  const rng = new RNG('texture:skyline');
+  for (const [from, height, color] of [[-34, 26, [22, 30, 66]], [-10, 14, [46, 44, 92]], [4, 24, [92, 62, 104]]]) {
+    ctx.fillStyle = css(color);
+    ctx.fillRect(x - 27, y + from, 54, height);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const height = rng.int(14, 44);
+    ctx.fillStyle = css([12, 16, 34]);
+    ctx.fillRect(x - 27 + i * 9, y + 28 - height, 8, height);
+    for (let up = 3; up < height; up += 5) {
+      for (const side of [1, 5]) {
+        if (!rng.chance(0.55)) continue;
+        ctx.fillStyle = css(rng.chance(0.75) ? [255, 206, 120] : [150, 226, 255]);
+        ctx.fillRect(x - 27 + i * 9 + side, y + 28 - height + up, 2, 2);
+      }
+    }
+  }
+}
+
+/** The outside of a tower, four metres of it: rows of windows, most of them dark. With `on`, only the light in them. */
+function facade(on) {
+  const rng = new RNG('texture:facade');
+  const size = 128;
+  const [canvas, ctx] = canvasOf(size);
+  ctx.fillStyle = on ? '#000' : css([40, 48, 72]);
+  ctx.fillRect(0, 0, size, size);
+  for (let y = 4; y < size; y += 16) {
+    for (let x = 3; x < size; x += 16) {
+      const bright = rng.chance(0.16);
+      const color = rng.chance(0.8) ? [178, 120, 62] : [76, 134, 160];
+      if (on && !bright) continue;
+      ctx.fillStyle = css(on ? color : [20, 26, 46]);
+      ctx.fillRect(x, y, 10, 9);
+    }
+  }
+  return canvas;
+}
+
+/** Light that falls away from the middle, on black, to be added to what is behind it. */
+function lampGlow() {
+  const [canvas, ctx] = canvasOf(64);
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, 64, 64);
+  const light = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  for (const [at, by] of [[0, 1], [0.25, 0.62], [0.55, 0.22], [0.8, 0.05], [1, 0]]) light.addColorStop(at, css([255, 255, 255], by));
+  ctx.fillStyle = light;
+  ctx.fillRect(0, 0, 64, 64);
+  return canvas;
+}
+
+/** Every surface but the dungeon's own, by the name its material asks for. */
 export function drawFloorSurfaces() {
   const twice = (draw, glass) => (ctx) => { for (const dx of [0, 64]) draw(ctx, TILE_MIDDLE.x + dx, TILE_MIDDLE.y, glass); };
   return {
+    walnutWall: panel('walnut-wall', WALNUT_WALL),
+    cubicleWall: panel('cubicle-wall', CUBICLE_WALL),
+    cubicleWindow: panel('cubicle-wall', {
+      ...CUBICLE_WALL, extra: twice((ctx, x, y) => { for (const [by, color] of [[0, [64, 74, 80]], [3, [10, 12, 26]]]) { ctx.fillStyle = css(color); ctx.fillRect(x - 30 + by, y - 37 + by, 60 - by * 2, 68 - by * 2); } }),
+    }),
+    walnutWindow: panel('walnut-wall', {
+      ...WALNUT_WALL, extra: twice((ctx, x, y) => { for (const [by, color] of [[0, [198, 150, 72]], [3, [10, 12, 26]]]) { ctx.fillStyle = css(color); ctx.fillRect(x - 30 + by, y - 37 + by, 60 - by * 2, 68 - by * 2); } }),
+    }),
+    skylineLit: lit(skyline),
+    mintWall: panel('mint-wall', { upper: [196, 212, 190], lower: [104, 158, 146], rail: [226, 130, 92], seam: 0.2 }),
+    execWall: panel('exec-wall', EXEC_WALL),
+    concreteWall: panel('concrete-wall', { upper: [112, 114, 112], lower: [86, 90, 92], rail: [186, 154, 58], seam: 0.3 }),
+    facade: facade(false),
+    facadeLit: facade(true),
+    lampGlow: lampGlow(),
+    terrazzo: scatter('terrazzo', [140, 132, 120], [
+      [[196, 184, 160], 4, 3], [[96, 92, 92], 4, 4], [[168, 110, 82], 3, 3], [[84, 122, 120], 3, 4],
+    ], 520, 5),
+    cubicleCarpet: checks('cubicle-carpet', [70, 92, 108], [58, 78, 94], 4, { grout: 0.16, strength: 10 }),
+    openCarpet: checks('open-carpet', [66, 104, 100], [82, 92, 104], 4, { grout: 0.16, strength: 10 }),
+    breakTile: checks('break-tile', [178, 172, 150], [74, 120, 118], 8),
+    walnutPlanks: planks('walnut', [112, 74, 50], { boards: 10 }),
+    concrete: scatter('concrete', [94, 96, 98], [[[120, 122, 122], 3, 2], [[70, 72, 76], 5, 2], [[186, 154, 58], 2, 2]], 160, 8),
+    execCarpet: diamonds('exec-carpet', [40, 66, 66], [[24, [92, 92, 66]], [21, [40, 66, 66]], [9, [58, 92, 88]]], 7),
+    cornerCarpet: diamonds('corner-carpet', [36, 42, 74], [[26, [150, 116, 62]], [23, [36, 42, 74]], [14, [58, 62, 100]], [5, [176, 138, 74]]], 7),
     deckPlanks: planks('deck', [142, 118, 94]),
     bridgePlanks: planks('bridge', [98, 62, 42], { boards: 12 }),
-    shipCarpet: shipCarpet(),
+    // Chosen so that nothing spilled on it can ever be found.
+    shipCarpet: diamonds('ship-carpet', [38, 46, 78], [[24, [92, 78, 96]], [21, [38, 46, 78]], [13, [44, 96, 110]], [5, [176, 146, 92]]]),
     galleyTile: checks('galley', [196, 204, 204], [70, 96, 108], 8),
     marble: checks('marble', [196, 190, 178], [122, 104, 108], 4, { grout: 0.3 }),
     parquet: checks('parquet', [142, 90, 52], [116, 70, 42], 8),

@@ -38,6 +38,7 @@ import { TrapView } from './render/trapView.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
@@ -256,6 +257,7 @@ const hud = new Hud({
 });
 const audio = new AudioSystem({ game });
 const floorUi = createFloorUi({ sim, input, hud, two: Boolean(boot.two), play: (sound) => audio.ui?.(sound), again: boot.again, toReel: boot.toReel, teach: !boot.known });
+const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -383,6 +385,7 @@ function showFloor() {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
+  darkReady = false;
   updateActiveLighting();
 }
 
@@ -394,8 +397,24 @@ function showSeenRooms() {
   }
 }
 
+/**
+ * A dark room needs shaders of its own, which stop the game for a third of a second if they are first
+ * asked for at its door. The browser builds them in the background once somebody is near one. Not
+ * before, as it is slow work where there is no graphics card.
+ */
+let darkReady = false;
+const DARK_NEAR = 10;
+function prepareForTheDark({ x, z }) {
+  if (darkReady || !floor.dungeon) return;
+  const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
+  if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
+  darkReady = true;
+  lighting.inTheDark(() => pipeline.warm());
+}
+
 function updateActiveLighting() {
   const { body } = game.local();
+  prepareForTheDark(body);
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
   if (key !== floorView.lastActiveRoomKey) {
@@ -594,6 +613,7 @@ game.setTelemetryProvider(() => ({
   duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   ui: floorUi.getInfo(),
+  guide: guide.getInfo(),
   audio: audio.getInfo(),
   perf: {
     frames: perf.frames,
@@ -1015,6 +1035,7 @@ function frame(now) {
     hud.render();
   }
   floorUi.sync();
+  guide.sync();
   partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }

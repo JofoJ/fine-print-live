@@ -215,6 +215,14 @@ export class LightingRig {
     return this.darknessTarget;
   }
 
+  /** Call `fn` with the lantern lit, as in a dark room. One more light means other shaders. */
+  inTheDark(fn) {
+    const { visible } = this.lanternLight;
+    this.lanternLight.visible = true;
+    fn();
+    this.lanternLight.visible = visible;
+  }
+
   #applyDarkness(lanternFlicker) {
     const dark = this.darkness;
     this.keyLight.intensity = HOUSE_CONFIG.intensity * this.keyPower * (1 - dark * (1 - HOUSE_CONFIG.darkScale));
