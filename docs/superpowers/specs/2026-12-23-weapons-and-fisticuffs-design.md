@@ -1,6 +1,6 @@
 # Weapons and Fisticuffs — design
 
-Date: 2026-12-23. Status: draft, waiting for Jake's approval.
+Date: 2026-12-23. Status: approved by Jake, 2026-12-23.
 
 Lines marked **(Jake)** are his decisions. Everything else is Claude's call
 and can be overruled. The calls most worth checking are at the end.
