@@ -31,21 +31,21 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) 
     if (contestant && hasCot) contestant.cotRoomId = idOf(room);
   }
 
-  /** Whether a thing can lie where it lay: that is still floor of its room, or of a corridor, with nothing on it. */
-  const fits = ({ room, x, z }) => {
+  /** Whether the spot a thing lay on is still floor of its room, or of a corridor. */
+  const isThere = ({ room, x, z }) => {
     const tile = floorAtWorld(dungeon, x, z);
-    const isSame = room === null ? tile?.type === 'corridor' : tile?.type === 'room' && tile.id === idOf(room);
-    return isSame && rooms.collision.isFree(x, z, 0);
+    return room === null ? tile?.type === 'corridor' : tile?.type === 'room' && tile.id === idOf(room);
   };
   const middleFor = ({ room }) => {
     const { cx, cz } = dungeon.rooms[idOf(room) ?? dungeon.startRoomId];
     return { x: cx, z: cz };
   };
-  const placeOf = (thing) => (fits(thing) ? { x: thing.x, z: thing.z } : middleFor(thing));
-  /** The key does not come to whoever is near, so it may not lie in a table. */
-  const keyPlace = (key) => {
-    if (fits(key)) return { x: key.x, z: key.z };
-    const { x, z } = middleFor(key);
+  // Furniture is no matter: loot comes out of it to whoever is near.
+  const placeOf = (thing) => (isThere(thing) ? { x: thing.x, z: thing.z } : middleFor(thing));
+  /** The key comes to nobody, so it may not lie in a table. */
+  const keyPlace = (lying) => {
+    if (isThere(lying) && rooms.collision.isFree(lying.x, lying.z, 0)) return { x: lying.x, z: lying.z };
+    const { x, z } = middleFor(lying);
     return pickups.keySpot(x, z);
   };
   const { gold, items, key } = world;

@@ -205,6 +205,36 @@ test('loot in a wall, or in a room that has gone, is not lost', () => {
   assert.deepEqual(again.pickups.coins.map((coin) => again.rooms.roomAt(coin).id), [1, again.floor.dungeon.startRoomId]);
 });
 
+/** A spot of a room, off its middle, that is floor with furniture on it. */
+function inFurniture(sim, roomId) {
+  const { x, z, width, depth, cx, cz } = sim.floor.dungeon.rooms[roomId];
+  for (let atX = x + 0.5; atX < x + width; atX += 0.5) {
+    for (let atZ = z + 0.5; atZ < z + depth; atZ += 0.5) {
+      if (Math.hypot(atX - cx, atZ - cz) > 1 && !sim.collision.isFree(atX, atZ, 0)) return { x: atX, z: atZ };
+    }
+  }
+  return assert.fail('no furniture in this room');
+}
+
+test('gold and items at rest inside furniture come back where they lay', () => {
+  const sim = worldSim();
+  clearRoom(sim, 5);
+  const at = inFurniture(sim, 5);
+  sim.pickups.clear();
+  sim.pickups.lay({ gold: [{ ...at, value: 5, ownerId: null }], items: [{ ...at, itemId: 'healing_potion' }] });
+  const again = reloaded(sim);
+  for (const [thing] of [again.pickups.coins, again.pickups.items]) assert.deepEqual({ x: thing.x, z: thing.z }, at);
+  assert.deepEqual(saveOf(again), saveOf(sim));
+});
+
+test('a key whose spot has furniture on it now lies in its room where somebody can stand', () => {
+  const at = inFurniture(worldSim(), 5);
+  const { pickups, collision, rooms } = worldSim({ world: { ...newWorld('7'), key: { room: 'Copy Room', ...at } } });
+  assert.notDeepEqual({ x: pickups.key.x, z: pickups.key.z }, at);
+  assert.ok(collision.isFree(pickups.key.x, pickups.key.z, 0.3));
+  assert.equal(rooms.roomAt(pickups.key).id, 5);
+});
+
 test('a key whose room has gone lies where somebody can stand', () => {
   for (const floor of numbers) {
     const { pickups, collision, rooms } = worldSim({ world: { ...newWorld('7'), floor, key: { room: 'No Such Room', x: 0, z: 0 } } });
