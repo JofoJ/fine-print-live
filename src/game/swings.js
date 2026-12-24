@@ -42,7 +42,7 @@ const KINDS = deepFreeze({
   ranged: { time: 1.1, force: 0.5, projectile: { range: 7, speed: 14, radius: 0.2, burst: 0 } },
 });
 
-function swing({ kind, type, stat, power, pace, leaves }, base, step) {
+function swing({ kind, type, stat, power, pace, leaves, tap }, base, step) {
   const { time, ranges, arc, force, projectile, weight = 1 } = KINDS[kind];
   const [windup, active, recovery] = base.times.map((seconds) => Number((seconds * time * pace).toFixed(4)));
   return {
@@ -59,10 +59,11 @@ function swing({ kind, type, stat, power, pace, leaves }, base, step) {
     shape: projectile
       ? { kind: 'projectile', ...projectile }
       : { kind: 'arc', range: ranges?.[step] ?? base.range, arcHalf: base.arcHalf * arc },
+    taps: tap ? 2 : 1,
     effects: [
-      { kind: 'damage', type, power: SWING_POWERS[step] * power, stat },
+      { kind: 'damage', type, power: SWING_POWERS[step] * power * (tap || 1), stat },
       { kind: 'knockback', force: base.force * force },
-      { kind: 'restore', to: 'self', quiet: true, mp: Number((ATTACK_MP_PER_SECOND * (windup + active + recovery)).toFixed(4)) },
+      { kind: 'restore', to: 'self', quiet: true, mp: Number((ATTACK_MP_PER_SECOND * (windup + active + recovery) / (tap ? 2 : 1)).toFixed(4)) },
       ...(base.heavy ? leaves.map(({ id, seconds }) => ({ kind: 'status', id, seconds, to: 'target' })) : []),
     ],
     hits: 'foes',
@@ -75,12 +76,15 @@ function swing({ kind, type, stat, power, pace, leaves }, base, step) {
 
 const made = new Map();
 
-/** The three swings of an attack. Equal attacks share one frozen set. */
-export function swingsFor({ kind, type, stat, power, pace = 1, leaves = [] }) {
+/** Seconds between the two hits of a swing that lands twice. */
+export const TAP_SECONDS = 0.09;
+
+/** The three swings of an attack. Equal attacks share one frozen set. With a `tap` each lands twice, at that share. */
+export function swingsFor({ kind, type, stat, power, pace = 1, leaves = [], tap = 0 }) {
   if (!Object.hasOwn(KINDS, kind)) throw new TypeError(`No such kind of swing: ${kind}`);
-  const key = `${kind} ${type} ${stat} ${power} ${pace} ${leaves.map(({ id, seconds }) => id + seconds).join()}`;
+  const key = `${kind} ${type} ${stat} ${power} ${pace} ${tap} ${leaves.map(({ id, seconds }) => id + seconds).join()}`;
   if (!made.has(key)) {
-    made.set(key, deepFreeze(STEPS.map((base, step) => swing({ kind, type, stat, power, pace, leaves }, base, step))));
+    made.set(key, deepFreeze(STEPS.map((base, step) => swing({ kind, type, stat, power, pace, leaves, tap }, base, step))));
   }
   return made.get(key);
 }

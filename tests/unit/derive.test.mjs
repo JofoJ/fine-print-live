@@ -21,7 +21,7 @@ test('stats and maximums by race, class and level', () => {
   const rows = [
     [newSheet(), stats(5, 5, 5, 5, 5), [64, 32, 32]],
     [newSheet('human'), stats(6, 6, 6, 6, 6), [70, 36, 36]],
-    [newSheet('mallrat'), stats(5, 8, 4, 5, 7), [58, 32, 28]],
+    [newSheet('mallrat'), stats(5, 8, 4, 5, 7), [49, 32, 28]],
     [newSheet('gargoyle'), stats(7, 3, 9, 5, 5), [88, 32, 48]],
     [newSheet('mothfolk'), stats(5, 7, 4, 8, 5), [58, 44, 28]],
     [newSheet('bog_goblin'), stats(6, 5, 7, 7, 4), [76, 40, 40]],
@@ -63,6 +63,14 @@ test('everything a guest has', () => {
     killCooldown: 0,
     killHeal: 0,
     pickpocket: 0,
+    startStatus: null,
+    killStatus: null,
+    roomStand: 0,
+    regen: 0,
+    dodgeHaunt: 0,
+    wearsHide: false,
+    bareTaken: 1,
+    staminaMult: 1,
     parcelItems: 0,
     steady: false,
     odd: {},
@@ -88,12 +96,12 @@ test('everything a guest has', () => {
   });
 });
 
-test('the Electrician is promoted at 12', () => {
-  const before = derive(electrician(11));
+test('the Electrician is promoted at 18', () => {
+  const before = derive(electrician(17));
   assert.deepEqual(before.perks, ['read_the_terms', 'live_wire']);
   assert.deepEqual(before.mods.dealt, { shock: 1.2 });
   assert.equal(before.mods.spreadMult, 1);
-  const after = derive(electrician(12));
+  const after = derive(electrician(18));
   assert.deepEqual(after.perks, ['read_the_terms', 'live_wire', 'up_to_code']);
   assert.equal(after.mods.spreadMult, 2);
 });
@@ -213,7 +221,7 @@ test("the attack's name", () => {
 
 test('every weapon hits harder than untrained fists', () => {
   const starters = Object.values(RACES).filter((race) => race.starter).map((race) => race.id);
-  assert.equal(starters.length, 5);
+  assert.equal(starters.length, 12);
   const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon').map((gear) => gear.id);
   assert.equal(weapons.length, 15);
   /** A first swing at level 1 with no perks or statuses. */

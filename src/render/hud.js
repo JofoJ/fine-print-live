@@ -120,6 +120,12 @@ export class Hud {
     this.#on('hastened', ({ id }) => {
       if (id === this.game.localId) this.skillBar.flash();
     });
+    this.#on('hideWorn', ({ id, type }) => {
+      if (id === this.game.localId) this.pushToast(`WEARING ITS HIDE. ${type.toUpperCase()} HURTS LESS.`);
+    });
+    this.#on('barSwapped', ({ id }) => {
+      if (id === this.game.localId) this.skillBar.swapped();
+    });
     this.#on('skillFailed', (event) => {
       if (event.id === this.game.localId) this.skillBar.refuse(event);
     });
@@ -269,7 +275,8 @@ export class Hud {
     // For what stands over and beside it in HTML.
     const slots = this.skillBar.slots(state, layout).slots;
     this.skillBarTop = slots[0]?.y ?? height;
-    this.skillBarSides = slots.length > 0 ? [slots[0].x, slots.at(-1).x + slots.at(-1).size] : [width / 2, width / 2];
+    const last = this.skillBar.spare(state, layout)?.slots.at(-1) ?? slots.at(-1);
+    this.skillBarSides = slots.length > 0 ? [slots[0].x, last.x + last.size] : [width / 2, width / 2];
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;
@@ -478,6 +485,7 @@ export class Hud {
       }
       : null;
     const skills = this.skillBar.slots(state, layout).slots;
+    const spare = this.skillBar.spare(state, layout);
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
     const doorHint = this.doorHint();
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
@@ -490,6 +498,7 @@ export class Hud {
       if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
+    if (spare) visibleText.push('R', ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
@@ -511,6 +520,7 @@ export class Hud {
       skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
         slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
       })),
+      spareSkills: spare?.slots.map(({ slot, id, cooling, dim }) => ({ slot, id, cooling, dim })) ?? [],
       numbers: this.numbers?.readout() ?? [],
       skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),

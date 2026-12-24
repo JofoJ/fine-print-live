@@ -12,7 +12,7 @@ import { FLOORS } from '../../src/world/floors/index.js';
 import { local, press, stepFor } from './helpers.mjs';
 
 const look = { body: 0, color: 0 };
-const SPARK = { race: 'human', cls: 'electrician', level: 9 };
+const SPARK = { race: 'human', cls: 'electrician', level: 14 };
 const base = () => sheetAtLevel(SPARK);
 
 test('points, slots, items and the belt go on the sheet as if they had been chosen', () => {

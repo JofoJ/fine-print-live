@@ -121,13 +121,13 @@ export function dealtFactor(source) {
     * (1 + (source.momentum ?? 0)) * low;
 }
 
-/** What a target's own statuses do to the damage it takes. */
+/** What a target's own statuses do to the damage it takes, and its going `bare` with them. */
 export function takenFactor(target) {
-  return (hasStatus(target, 'shielded') ? 0.7 : 1) * (hasStatus(target, 'flagged') ? 1.25 : 1);
+  return (hasStatus(target, 'shielded') ? 0.7 : 1) * (hasStatus(target, 'flagged') ? 1.25 : 1) * (target.bare ?? 1);
 }
 
 export function typeFactor(target, type) {
   if (target.weak.includes(type)) return 1.5;
-  if (target.resist.includes(type)) return 0.5;
+  if (target.resist.includes(type) || target.hide === type) return 0.5;
   return 1;
 }

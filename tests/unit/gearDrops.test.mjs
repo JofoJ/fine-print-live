@@ -157,7 +157,7 @@ test('Floor 1\'s shop sells three pieces, and what is bought goes on', () => {
 test('the prompt says which weapon is best for the race, and only of that one', () => {
   assert.deepEqual(Object.keys(RACE_WEAPONS).sort(), Object.keys(RACES).sort());
   for (const race of Object.keys(RACES)) {
-    const marked = choice.filter((gearId) => offerWords({ gearId }, race).includes(`Best for a ${RACES[race].name}`));
+    const marked = choice.filter((gearId) => offerWords({ gearId }, race).includes(`${RACES[race].name}. `));
     assert.equal(marked.length, 1, race);
   }
 });

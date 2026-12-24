@@ -26,7 +26,7 @@ export function finishOf({ me, name, facts, beaten, verdict, actions, makePrevie
   } catch (error) {
     console.warn('The model could not be drawn.', error);
   }
-  const skills = sheet.loadout.filter(Boolean);
+  const skills = [...new Set([...sheet.loadout, ...sheet.spare])].filter(Boolean);
   const met = conquests(beaten);
   const node = el('div', { className: 'finish' },
     el('div', { className: 'rays' }),

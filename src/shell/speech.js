@@ -3,13 +3,14 @@
 
 import { GEAR, RACES } from '../game/content/index.js';
 import { suitsRace } from '../game/gearDrops.js';
+import { articleFor } from './clauseLines.js';
 import { el } from './dom.js';
 import { gearLines } from './panels/words.js';
 
 /** What the prompt says of a piece on offer: whose it is best for, and what it does. */
 export function offerWords({ gearId }, race) {
   const does = gearLines(gearId).join(' · ');
-  return suitsRace(gearId, race) ? `★ Best for a ${RACES[race].name}. ${does}` : does;
+  return suitsRace(gearId, race) ? `★ Best for ${articleFor(RACES[race].name)} ${RACES[race].name}. ${does}` : does;
 }
 
 /**

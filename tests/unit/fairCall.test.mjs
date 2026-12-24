@@ -15,14 +15,14 @@ function arriveOn(floor) {
 }
 
 test('the Career Fair opens for an unsigned contestant, after a look round, and once', () => {
-  const { opened } = arriveOn(2);
+  const { opened } = arriveOn(3);
   assert.equal(opened(LOOK_ROUND / 2), 0);
   assert.equal(opened(LOOK_ROUND), 1);
   assert.equal(opened(5), 1);
 });
 
 test('it waits for the screen to be free and for the contestant to be in its room', () => {
-  const { sim, screen, opened } = arriveOn(2);
+  const { sim, screen, opened } = arriveOn(3);
   screen.free = false;
   assert.equal(opened(LOOK_ROUND * 2), 0);
   screen.free = true;
@@ -35,9 +35,9 @@ test('it waits for the screen to be free and for the contestant to be in its roo
   assert.equal(opened(0.1), 1);
 });
 
-test('it never opens on Floor 1, nor for somebody who has signed', () => {
-  assert.equal(arriveOn(1).opened(LOOK_ROUND * 2), 0);
-  const { sim, opened } = arriveOn(2);
+test('it never opens on Floors 1 and 2, nor for somebody who has signed', () => {
+  for (const floor of [1, 2]) assert.equal(arriveOn(floor).opened(LOOK_ROUND * 2), 0);
+  const { sim, opened } = arriveOn(3);
   changeSheet({ game: sim.game, events: sim.game.events }, local(sim), { ...local(sim).sheet, cls: 'bouncer' });
   assert.equal(opened(LOOK_ROUND * 2), 0);
 });

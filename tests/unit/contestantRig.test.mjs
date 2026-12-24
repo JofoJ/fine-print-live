@@ -8,7 +8,7 @@ import { ContestantRig } from '../../src/render/contestantRig.js';
 import { createMaterialLibrary } from '../../src/render/materials.js';
 
 const PLAIN = { body: 0, color: 0 };
-const OTHER_RACES = ['mallrat', 'gargoyle', 'mothfolk', 'bog_goblin'];
+const OTHER_RACES = Object.keys(RACES).filter((id) => id !== 'human');
 const HATS = [1, 2, 3, 4, 5, 6, 7];
 const COVERING_HATS = [1, 2, 3, 4, 6, 7];
 const CAPE = 3;

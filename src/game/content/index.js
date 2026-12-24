@@ -27,6 +27,7 @@ import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
 import { LIVE_ITEMS } from './live/items.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
+import { RACE_LIVE } from './live/races.js';
 import { FORMATS, ODD_KEYS } from './live/formats.js';
 import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
 import { TEXT } from './live/text.js';
@@ -40,7 +41,11 @@ export const LIVE_PERK_KINDS = deepFreeze([
   'partyLeech', 'freeCast', 'momentum', 'echo', 'cheatDeath', 'lowHpDealt', 'onDodge',
   'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
   'triggers', 'leaves', ...ODD_KEYS,
+  'firstHit', 'healTaken', 'staminaMult', 'doubleTap', 'startStatus', 'killStatus', 'roomStand', 'thornSlow', 'regen',
+  'walkMult', 'wearsHide', 'bareTaken', 'dodgeHaunt',
 ]);
+/** What on a perk is only for reading. */
+const PERK_WORDS = Object.freeze(['id', 'name', 'text', 'drawback']);
 
 const LIVE_SKILLS = { ...GENERAL_SKILLS, ...CLASS_SKILLS };
 
@@ -179,12 +184,15 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
 
 export const SKILLS = table(copiedSkills, TEXT.skills, joinSkill);
 
-export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...FORMATS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => ({
-  ...perk,
-  live: Object.keys(perk).every((key) => ['id', 'name', 'text'].includes(key) || LIVE_PERK_KINDS.includes(key)),
-}));
+export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS, ...FORMATS, ...BUILD_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => {
+  // Live's half drops what it does not want of the copied perk by giving it as undefined.
+  const kept = Object.fromEntries(Object.entries(perk).filter(([, value]) => value !== undefined));
+  return { ...kept, live: Object.keys(kept).every((key) => PERK_WORDS.includes(key) || LIVE_PERK_KINDS.includes(key)) };
+});
 
-export const RACES = table(copiedRaces, TEXT.races, (race) => ({ ...race, live: PERKS[race.perk].live }));
+export const RACES = table(copiedRaces, TEXT.races, (race) => ({
+  ...race, tones: null, order: null, ...RACE_LIVE[race.id], live: PERKS[race.perk].live,
+}));
 
 export const CLASSES = table(copiedClasses, TEXT.classes, (cls) => ({
   ...cls,

@@ -34,7 +34,7 @@ test('an id that is not live, or not the table\'s own, is nothing', () => {
   }
   for (const cls of ['dog_walker']) assert.equal(read(`class=${cls}`).cls, null, cls);
   // A race the content has and no contestant starts as.
-  assert.equal(read('race=animatronic').race, null);
+  assert.equal(read('race=roadside_possum').race, null);
 });
 
 test('a level is a whole number held to 1 to 50, and anything else is 1', () => {

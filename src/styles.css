@@ -579,50 +579,133 @@ body {
   max-width: 1232px;
 }
 
-#screens .new-contestant form {
+#screens .race-step,
+#screens .look-step {
   display: grid;
-  grid-template-columns: minmax(0, 400px) 300px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 550px) 300px minmax(0, 1fr);
   gap: 10px;
   margin-top: 8px;
 }
 
+#screens .look-step {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+#screens .race-step[hidden],
+#screens .look-step[hidden],
+#screens .part[hidden] {
+  display: none;
+}
+
 #screens .races {
   display: grid;
-  gap: 5px;
-  margin: 8px 0 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
 }
 
 #screens .races button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px 0 0;
-  text-align: left;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
+  padding: 0 0 6px;
+  text-align: center;
 }
 
 #screens .races img {
-  width: 46px;
-  height: 46px;
+  width: 100%;
+  height: 58px;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+  object-fit: contain;
 }
 
 #screens .races strong {
   display: block;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.2;
 }
 
 #screens .races small {
   display: block;
+  padding: 0 6px;
   color: var(--muted);
   font-size: 14px;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 #screens .race-card {
   display: grid;
-  gap: 7px;
+  gap: 9px;
+  align-content: start;
   line-height: 1.35;
+}
+
+#screens .race-card h2.race-name {
+  color: var(--gold);
+  font-size: 26px;
+  line-height: 1;
+}
+
+#screens .race-card strong {
+  display: block;
+}
+
+#screens .race-card :is(.card-perk, .card-drawback, .card-class) {
+  padding-left: 12px;
+  border-left: 4px solid #a6dc7c;
+}
+
+#screens .race-card .card-perk strong {
+  color: #a6dc7c;
+}
+
+#screens .race-card .card-drawback {
+  border-color: #ff9a7a;
+}
+
+#screens .race-card .card-drawback strong {
+  color: #ff9a7a;
+}
+
+#screens .race-card .card-class {
+  border-color: var(--gold);
+}
+
+#screens .race-card .card-class strong {
+  color: var(--gold);
+}
+
+#screens .race-card .card-class button {
+  margin-top: 6px;
+  padding: 4px 12px;
+}
+
+#screens .step-words {
+  flex: 1 1 260px;
+  align-self: center;
+  color: var(--muted);
+}
+
+#screens .new-contestant [data-ui='next'] {
+  min-width: 260px;
+  font-size: 17px;
+}
+
+#screens .chosen-race {
+  flex: 1;
+  margin-left: 14px;
+  color: var(--gold);
+}
+
+#screens .tree-over {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+  background: rgba(6, 4, 9, 0.82);
 }
 
 #screens .new-contestant .panel {
@@ -743,7 +826,8 @@ body {
 
 /* Too narrow for the race, the model and the rows side by side. */
 @media (max-width: 1100px) {
-  #screens .new-contestant form {
+  #screens .race-step,
+  #screens .look-step {
     grid-template-columns: minmax(0, 1fr);
   }
 }

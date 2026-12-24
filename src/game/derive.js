@@ -13,11 +13,11 @@ export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trin
 export const ATTACK_ID = 'attack';
 
 /** The level at which a class gives its second perk. */
-export const PROMOTION_LEVEL = 12;
+export const PROMOTION_LEVEL = 18;
 /** What `reach` does to the length of a swing. */
 const LONG_REACH = 1.35;
 /** What a turn of the main game's status is worth, for a perk that adds turns. */
-const STATUS_TURN_SECONDS = 3;
+export const STATUS_TURN_SECONDS = 3;
 const CRIT_MULT = 1.5;
 const MAX_SKILL_LEVEL = 10;
 /** The most that perks and gear add up to: a chance to repeat a skill, and to keep an item. */
@@ -46,6 +46,9 @@ function countedStats(sheet, gear) {
     return [name, Math.max(1, total)];
   }));
 }
+
+/** The skill of a One-Trick Contract: key 1 of the first bar, whichever bar is at hand. */
+export const trickOf = ({ bar, loadout, spare }) => (bar === 0 ? loadout : spare)[0];
 
 /** Race and class counted, gear not. */
 export function ownStats(sheet) {
@@ -81,6 +84,8 @@ export function derive(sheet) {
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
   const has = (key) => records.some((perk) => perk[key]);
   const added = (key) => records.reduce((total, perk) => total + (perk[key] ?? 0), 0);
+  const most = (key) => Math.max(0, ...records.map((perk) => perk[key] ?? 0));
+  const first = (key) => records.find((perk) => perk[key])?.[key] ?? null;
   const listed = (key) => [...new Set(records.flatMap((perk) => perk[key] ?? []))];
 
   const dealt = {};
@@ -101,6 +106,7 @@ export function derive(sheet) {
     power: held.power,
     ...(held.pace && { pace: held.pace }),
     ...(leaves.length && { leaves }),
+    ...(has('doubleTap') && { tap: most('doubleTap') }),
   };
   const fists = attack.kind === 'fists';
 
@@ -133,8 +139,8 @@ export function derive(sheet) {
     const from = records.find((perk) => perk[key]);
     if (from) odd[key] = from[key];
   }
-  const [first] = sheet.loadout;
-  if (odd.solo && potency[first]) potency[first] *= odd.solo.potency;
+  const trick = trickOf(sheet);
+  if (odd.solo && potency[trick]) potency[trick] *= odd.solo.potency;
 
   return {
     stats,
@@ -158,11 +164,19 @@ export function derive(sheet) {
     killCooldown: added('killCooldown'),
     killHeal: added('killHeal'),
     pickpocket: added('pickpocket'),
+    startStatus: first('startStatus'),
+    killStatus: first('killStatus'),
+    roomStand: most('roomStand'),
+    regen: added('regen'),
+    dodgeHaunt: most('dodgeHaunt'),
+    wearsHide: has('wearsHide'),
+    bareTaken: product('bareTaken'),
+    staminaMult: product('staminaMult'),
     parcelItems: added('parcelItems'),
     steady: records.some((perk) => perk.steady),
     previewRooms: records.some((perk) => perk.previewRooms),
     rollMult: product('rollMult'),
-    standUp: Math.max(0, ...records.map((perk) => perk.standUp ?? 0)),
+    standUp: most('standUp'),
     mods: {
       dealt,
       spreadMult: product('spreadMult'),
@@ -175,13 +189,17 @@ export function derive(sheet) {
       critMult: Math.max(CRIT_MULT, ...records.map((perk) => perk.critMult ?? 0)),
       perStatus: added('perStatus'),
       opener: product('opener'),
+      firstHit: product('firstHit'),
       execute: product('execute'),
       swing: has('swing'),
       lowHpDealt: product('lowHpDealt'),
       momentum: added('momentum'),
       thorns: added('thorns'),
+      thornSlow: most('thornSlow'),
       reach: has('reach') ? LONG_REACH : 1,
       speedMult: product('speedMult'),
+      walkMult: product('walkMult'),
+      healTaken: product('healTaken'),
       statusSeconds: added('statusTurns') * STATUS_TURN_SECONDS,
       dotSpread: has('dotSpread'),
       killMp: records.reduce((sum, perk) => sum + (perk.onKill?.mp ?? 0), 0),

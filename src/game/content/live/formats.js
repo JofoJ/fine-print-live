@@ -18,7 +18,7 @@ export const FORMATS = {
   one_trick_contract: {
     id: 'one_trick_contract',
     name: 'One-Trick Contract',
-    text: 'The skill on key 1 hits 40% harder and recharges twice as fast. If it is one that hits, the others recharge at half speed.',
+    text: 'Key 1 of your first bar hits 40% harder and recharges twice as fast. If it is one that hits, the others recharge at half speed.',
     solo: { potency: 1.4, own: 2, others: 0.5 },
   },
   standing_engagement: {

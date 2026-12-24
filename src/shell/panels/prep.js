@@ -1,6 +1,7 @@
 // Who you are and what you carry (Tab): the sheet on the left; skills, gear and the belt
 // on the right, a tab each. Clear at a glance, and every change is one or two presses.
 
+import { SKILL_SLOTS } from '../../core/intent.js';
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
@@ -20,11 +21,15 @@ function spare(sheet, slot, gearId) {
   return sheet.gear[gearId] - elsewhere;
 }
 
+/** Both bars in the order they are kept in, whichever is at hand: eight slots, 4 to a bar. */
+const eightOf = ({ loadout, spare, bar }) => (bar === 0 ? [...loadout, ...spare] : [...spare, ...loadout]);
+const firstEmpty = (slots) => slots.indexOf(null);
+
 export function prepPanel({
   me, send, close, refresh, input, play, portrait = () => null, lobAt = () => null, tab: firstTab = 'skills', piece = null,
 }) {
   let tab = firstTab;
-  let slot = Math.max(0, me().sheet.loadout.indexOf(null));
+  let slot = Math.max(0, firstEmpty(eightOf(me().sheet))); // of the eight
   let gearSlot = 'weapon';
   if (piece) gearSlot = betterThanWorn(me().sheet, piece)?.slot ?? GEAR_SLOTS.find((each) => kindOf(each) === GEAR[piece].kind);
   let aimed = null; // the skill last pointed at or reached by keyboard, which a number key is for
@@ -37,38 +42,52 @@ export function prepPanel({
   };
 
   // ---- Skills ----------------------------------------------------------------
+  function sendEight(slots) {
+    const bars = [slots.slice(0, SKILL_SLOTS), slots.slice(SKILL_SLOTS)];
+    const { bar } = me().sheet;
+    send({ type: 'setLoadout', slots: bars[bar], spare: bars[1 - bar] });
+  }
+  /** Put a skill in one of the eight. On its own bar the two change places; it may be on the other bar as well. */
   function place(skillId, at) {
-    const slots = [...me().sheet.loadout];
-    const from = slots.indexOf(skillId);
+    const slots = eightOf(me().sheet);
+    const first = at - (at % SKILL_SLOTS);
+    const from = slots.slice(first, first + SKILL_SLOTS).indexOf(skillId) + first;
     if (from === at) return;
-    if (from >= 0) slots[from] = slots[at]; // the two change places
+    if (from >= first) slots[from] = slots[at];
     slots[at] = skillId;
-    send({ type: 'setLoadout', slots });
+    sendEight(slots);
     play('slot');
-    const empty = slots.indexOf(null);
+    const empty = firstEmpty(slots);
     slot = empty >= 0 ? empty : at;
     refresh();
   }
-  function skillsTab({ loadout, known, levels }) {
+  function skillsTab({ eight, bar, known, levels }) {
+    const slotButton = (id, i) => el('button', {
+      type: 'button', 'aria-pressed': String(i === slot), data: { slot: i, key: `slot-${i}` }, onclick: go(() => { slot = i; }), onfocus: () => { aimed = null; },
+      ondblclick: () => {
+        const slots = eightOf(me().sheet);
+        slots[i] = null;
+        sendEight(slots);
+      },
+    }, key(String((i % SKILL_SLOTS) + 1)), skillIcon(id), el('span', {}, id ? SKILLS[id].name : 'Empty'));
+    const barRow = (which) => el('div', { className: 'bar-row', data: { bar: which } },
+      el('span', { className: 'bar-name' }, el('b', {}, which === 0 ? 'First bar' : 'Second bar'), el('small', {}, ...(which === bar ? ['At hand'] : [key('R'), ' to swap']))),
+      el('div', { className: 'slots', role: 'group', 'aria-label': `Skill slots, ${which === 0 ? 'first' : 'second'} bar` },
+        ...eight.slice(which * SKILL_SLOTS, (which + 1) * SKILL_SLOTS).map((id, i) => slotButton(id, which * SKILL_SLOTS + i))));
+    const whereOn = (id) => eight.flatMap((each, i) => (each === id ? [`${i < SKILL_SLOTS ? 'First' : 'Second'} ${(i % SKILL_SLOTS) + 1}`] : []));
     return [
-      el('div', { className: 'slots', role: 'group', 'aria-label': 'Skill slots' }, ...loadout.map((id, i) => el('button', {
-        type: 'button', 'aria-pressed': String(i === slot), data: { slot: i, key: `slot-${i}` }, onclick: go(() => { slot = i; }), onfocus: () => { aimed = null; },
-        ondblclick: () => {
-          const slots = [...me().sheet.loadout];
-          slots[i] = null;
-          send({ type: 'setLoadout', slots });
-        },
-      }, key(String(i + 1)), skillIcon(id), el('span', {}, id ? SKILLS[id].name : 'Empty')))),
+      barRow(0),
+      barRow(1),
       el('p', { className: 'tip' }, 'Pick a slot, then a skill. Or press ', key('1'), ' to ', key('4'), ' on a skill.'),
       el('div', { className: 'list two', data: { scroll: 'skills' } }, ...known.map((id) => {
-        const at = loadout.indexOf(id);
+        const on = whereOn(id);
         return el('button', {
-          type: 'button', className: 'row', 'aria-pressed': String(at >= 0), data: { skill: id, key: `skill-${id}` },
+          type: 'button', className: 'row', 'aria-pressed': String(on.length > 0), data: { skill: id, key: `skill-${id}` },
           onclick: () => place(id, slot),
           onpointerover: () => { aimed = id; },
           onpointerleave: () => { aimed = null; },
           onfocus: () => { aimed = id; },
-        }, ...skillBlock(id, { level: levels[id] }), ...(at >= 0 ? [el('span', { className: 'worn' }, `In ${at + 1}`)] : []));
+        }, ...skillBlock(id, { level: levels[id] }), ...(on.length > 0 ? [el('span', { className: 'worn' }, on.join(', '))] : []));
       })),
     ];
   }
@@ -167,7 +186,7 @@ export function prepPanel({
       const items = Object.entries(sheet.items).filter(([id, count]) => count > 0 && hasId(ITEMS, id)).map(([id, count]) => ({ id, count }));
       if (lob && !(sheet.items[lob] > 0)) disarm();
       return {
-        tab, slot, gearSlot, lob, items, sheet, known: derived.known, levels: derived.skillLevels, loadout: sheet.loadout,
+        tab, slot, gearSlot, lob, items, sheet, known: derived.known, levels: derived.skillLevels, eight: eightOf(sheet), bar: sheet.bar,
         belt: sheet.belt, door: Boolean(lobAt()), stats: derived.stats,
       };
     },
@@ -194,9 +213,11 @@ export function prepPanel({
     },
     key({ code, repeat }) {
       const at = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
-      if (at < 0 || repeat || tab !== 'skills') return false;
-      if (aimed) place(aimed, at);
-      else go(() => { slot = at; })();
+      if (repeat || tab !== 'skills' || (at < 0 && code !== 'KeyR')) return false;
+      const first = slot - (slot % SKILL_SLOTS);
+      if (code === 'KeyR') go(() => { slot = (slot + SKILL_SLOTS) % (2 * SKILL_SLOTS); })();
+      else if (aimed) place(aimed, first + at);
+      else go(() => { slot = first + at; })();
       return true;
     },
     onDone({ type }) {

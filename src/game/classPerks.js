@@ -6,7 +6,7 @@
 import { resolveAttack } from './attacks.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateDecoys } from './decoys.js';
-import { hasten } from './pace.js';
+import { hasten, slow } from './pace.js';
 import { modsOf } from './power.js';
 import { skillById } from './skills.js';
 import { HASTE_SECONDS, TURN_SECONDS } from './content/convert.js';
@@ -82,7 +82,7 @@ export class ClassPerks {
     const contestant = this.#contestant(id);
     const { body } = contestant;
     if (dot || !body.alive) return;
-    const { thorns, guardGauge } = modsOf(body);
+    const { thorns, thornSlow, guardGauge } = modsOf(body);
     if (hasStatus(body, 'shielded')) {
       body.stored = Math.min(body.maxHp, body.stored + damage * CHARGE_PER_POINT);
       if (guardGauge > 0) hasten(contestant, guardGauge * GUARD_GAUGE_SECONDS);
@@ -90,6 +90,10 @@ export class ClassPerks {
     const attacker = this.ctx.combat.byId(sourceId);
     if (!(thorns > 0) || !attacker || attacker.side === body.side) return;
     if (Math.hypot(attacker.x - body.x, attacker.z - body.z) > THORNS_REACH + attacker.radius) return;
+    if (thornSlow > 0 && attacker.alive) {
+      slow(attacker, thornSlow);
+      this.ctx.events.emit('slowed', { targetId: attacker.id, seconds: thornSlow });
+    }
     this.ctx.combat.hurt(attacker, {
       amount: damage * thorns * THORNS_FACTOR, type: 'blunt', source: body, x: body.x, z: body.z, knockback: 3,
       bypassGuard: true, spread: true,
