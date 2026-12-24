@@ -17,7 +17,7 @@ export const DOT_SHARE = Object.freeze({ burning: 0.08, poisoned: 0.06, bleeding
 
 const DOT_TYPE = Object.freeze({ burning: 'fire', poisoned: 'toxic', bleeding: 'sharp' });
 const DOT_SECONDS = 3;
-// What a boss or a mini-boss takes of a damage status.
+// What a boss, the mini-boss among them, takes of a damage status.
 const BOSS_DOT = 1 / 3;
 
 export const KEPT_BY_CLEANSE = Object.freeze(['shielded', 'hyped', 'stuffed']);
