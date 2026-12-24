@@ -288,9 +288,10 @@ shape is fixed now: a perk never names a skill, a class or a race.
 Six slots: weapon, head, body, feet and two trinkets. Rarity common to epic.
 Gear adds stats, bars, a perk, skill levels or a skill, and a weapon changes
 what Flail is. All the rules are live. Floor 1's gear is its 15 trinkets, as
-in the main game, so the other four slots are shown and stay empty on this
-floor. Gear is changed in a safe room or while a room is on hold, and is
-fixed once a room is live.
+in the main game, and weapons, which are found here too, by
+`2026-12-23-weapons-and-fisticuffs-design.md`. The head, body and feet slots
+are shown and stay empty on this floor. Gear is changed in a safe room or while
+a room is on hold, and is fixed once a room is live.
 
 ## Items
 
@@ -359,7 +360,8 @@ rolls from that tier's table, a chance of a piece of gear and its rarity odds.
 - They come from the mini-boss (Priority), the boss (Express), rated rooms
   (rank 1 pays Priority, rank 2 Certified), two crates, the boss's gift basket,
   achievements and sponsors.
-- With the floor given, gear inside is Floor 1's.
+- With the floor given, a Floor 1 Parcel's gear is trinkets only, whatever
+  other gear has `floor: 1`.
 
 **Views** count as in the main game: 5 a kill, 25 the first time you beat a
 kind of monster, 10 an overkill, 15 for each combo on each target the first

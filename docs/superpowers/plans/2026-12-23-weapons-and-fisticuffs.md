@@ -209,10 +209,10 @@ export const BARE_SWINGS;             // swingsFor of bare hands
 **Interfaces:**
 - Produces: event `comboLanded { id, kind, live, hits }`, emitted by the body when a third hit lands on one foe or more. `live` is `inLiveRoom` as it was **before** the hit was resolved. `hits` leaves out blocked ones.
 
-**Rules:** `kind === 'fists'`, `live` and `hits > 0` make one `addUse(sheet, 'attack')` through `changeSheet`. A new level emits the same `skillLevelUp { id, skillId: 'attack', level }` as any skill. This replaces the content plan's "`attack` counts nothing".
+**Rules:** `kind === 'fists'`, `live` and `hits > 0` make one `addUse(sheet, 'attack')` through `changeSheet`. A new level emits the same `skillLevelUp { id, skillId: 'attack', level }` as any skill. This replaces the content plan's "`attack` counts nothing". `attack` is counted only from `comboLanded`, never from `effectsLanded`.
 
 - [ ] **Step 1: Write the failing tests**, through real swings in a sim whose room counts as live:
-  - A combo whose third hit lands is one use. On two dummies at once: one. The first and second hits: none. A third hit on air, or blocked by a skeleton's guard: none. With the dagger: none. Outside a live room: none.
+  - A combo whose third hit lands is one use. On two dummies at once: one. The first and second hits: none. A third hit on air, or blocked by a skeleton's guard: none. With the dagger: none. A wand's third hit: none. Outside a live room: none.
   - Four landed combos: one `skillLevelUp` to 2, and the next first hit deals 11 where it dealt 10.
   - A third hit that kills the only monster of a room to clear counts, though the room is then cleared (Review Focus 1).
   - `equip` of the dagger during a second swing: that swing deals blunt damage with the fists' reach, the next is the dagger's third (Review Focus 2).
@@ -244,8 +244,8 @@ export const BARE_SWINGS;             // swingsFor of bare hands
 
 **Files:**
 - Create: `src/render/weaponParts.js`, `tests/unit/weaponParts.test.mjs`
-- Modify: `src/render/contestantRig.js`, `src/render/vfx.js`, `src/audio/audio.js`, `src/main.js`, `src/game/attacks.js` (the swing events gain `swing` and `type`)
-- Test: `tests/unit/contestantRig.test.mjs`
+- Modify: `src/render/contestantRig.js`, `src/render/vfx.js`, `src/audio/audio.js`, `src/main.js`, `src/game/attacks.js` (the swing events gain `swing` and `type`), `src/render/fieldView.js`
+- Test: `tests/unit/contestantRig.test.mjs`, `tests/unit/fieldView.test.mjs` (new)
 
 **Interfaces:**
 - Produces:
@@ -262,9 +262,10 @@ rig.setWeapon({ weapon, kind });   // does nothing when neither has changed; dis
 - With the fists kind, steps 0, 1 and 2 are a right straight, a left, and a two-handed overhead. The left moves the shoulder and body, and keeps the torch flame within 0.25 m of where it rests, so the light does not jump. Heavy swings are the present poses over the longer time. The spear thrusts. Ranged points and recoils.
 - `main.js` passes the local body's attack to the rig each time the pose is drawn; the rig works out whether it has changed.
 - The sweep on the floor is built from the swinging record's own `shape`, tinted by its damage type with the colors `combatView.js` uses for types. A ranged swing has none.
+- A ranged shot is colored by its own damage type. `fieldView.js` finds a color through `skillById(skillId)`, which gives nothing for `attack`: read it from the projectile's own damage effect.
 - Sounds: `fists` higher and shorter, `heavy` lower and longer than today's; the rest are today's.
 
-- [ ] **Step 1: Write the failing tests:** each of the 15 weapons builds a group with at least one mesh, bare hands build null, and an unknown weapon of a known kind builds the kind's plain model. A new rig shows no sword. `setWeapon` twice with the same weapon keeps the same group; a change disposes of the old geometries. The torch stays within 0.25 m through a whole punch combo.
+- [ ] **Step 1: Write the failing tests:** each of the 15 weapons builds a group with at least one mesh, bare hands build null, and an unknown weapon of a known kind builds the kind's plain model. A new rig shows no sword. `setWeapon` twice with the same weapon keeps the same group; a change disposes of the old geometries. The torch stays within 0.25 m through a whole punch combo. In `fieldView.test.mjs`, a fire shot and a toxic one differ in color.
 - [ ] **Step 2: Run.** Expected: FAIL.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run** `npm run test:unit && npm run build`. Expected: PASS.
