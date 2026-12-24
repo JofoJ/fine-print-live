@@ -519,7 +519,8 @@ test('a sandbox has five dummies, on a generated floor too', () => {
   assert.deepEqual(dummiesOf(practice).map(({ x, z }) => [x, z]), [
     [-3.2, -0.4], [-1.2, -3.2], [3.1, -0.9], [2.3, -2.7], [4.4, -2.5],
   ]);
-  for (const seed of ['s1', 's2', 's3']) assertDummiesPlaced(createSim({ seed, sandbox: true }));
+  // Floors with room for all of it. On a tight one the group spreads out: sandbox.test.mjs.
+  for (const seed of ['s1', 's2', 's4']) assertDummiesPlaced(createSim({ seed, sandbox: true }));
 });
 
 test('a sharp hit is halved on RESISTS SHARP, and whole on WEAK TO SHOCK', () => {

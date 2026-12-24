@@ -176,6 +176,8 @@ test('a safe room has four stations against its walls and a free spot to wake on
 
       const cot = plan.stations.find(({ kind }) => kind === 'cot');
       const { wake } = cot;
+      // On the north or west wall. The camera is to the south-east, and the other two would hide it.
+      assert.ok(wake.x > cot.x - 1e-9 && wake.z > cot.z - 1e-9, `${where}: the cot is on a near wall`);
       assert.ok(Math.abs(wake.x - (cot.x + Math.sin(cot.facing))) < 1e-9, where);
       assert.ok(Math.abs(wake.z - (cot.z + Math.cos(cot.facing))) < 1e-9, where);
       assert.equal(collision.isFree(wake.x, wake.z, 0.42), true, `${where}: wake is not free`);
