@@ -1,4 +1,7 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { fullLook } from '../game/looks.js';
+import { buildParts } from './contestantParts.js';
 
 const TAU = Math.PI * 2;
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
@@ -56,36 +59,66 @@ function addLimb(parent, material, start, end, radiusStart, radiusEnd, radialSeg
   return mesh;
 }
 
+/** Each build's scale. The height goes with the middle one. */
+const BUILDS = [[0.9, 1.06, 0.9], [1.2, 0.97, 1.2], [1.18, 1, 1], [0.86, 0.86, 0.86]];
+const HEIGHT = 1.64;
+/** A head a little large for its body: faces, hair and hats are what tell contestants apart from above. */
+const HEAD_SCALE = 1.14;
+const PARTS = ['build', 'hair', 'hat', 'top', 'legs', 'extra', 'race'];
+
+/** `update()` turns the cloak and the mantle by this much, as it did the seven-sided ones they were made for. */
+const CLOAK_TURN = Math.PI / 7;
+
+/** Stands where a limb stands, so that one part can have pieces on several limbs. */
+class LimbMount extends THREE.Group {
+  constructor(limb) {
+    super();
+    this.limb = limb;
+  }
+
+  updateMatrix() {
+    this.limb.updateMatrix();
+    this.matrix.copy(this.limb.matrix);
+    this.matrixWorldNeedsUpdate = true;
+  }
+}
+
+/** One geometry out of several, without the texture coordinates: a part's colors are plain. */
+function mergePieces(pieces) {
+  const plain = pieces.map((piece) => {
+    const geometry = piece.index ? piece.toNonIndexed() : piece;
+    geometry.deleteAttribute('uv');
+    return geometry;
+  });
+  return mergeGeometries(plain, false);
+}
+
 /**
- * Procedural hooded adventurer. Local +Z is forward, +X is the sword side.
- * All animation is code-driven so gameplay state can pose it directly.
+ * A contestant, built from its look and race. Local +Z is forward, +X is the
+ * sword side. All animation is code-driven so gameplay state can pose it
+ * directly. The limbs, the sword and the torch are made once; what is worn on
+ * them is made again for each appearance.
  */
-export class HeroRig {
-  constructor(materials) {
+export class ContestantRig {
+  constructor(materials, { look = null, race = null } = {}) {
     this.materials = materials;
-    this.height = 1.64;
     this.walkPhase = 0;
     this.facing = 0.22;
     this.time = 0;
     this.lastAction = 'idle';
 
     const mat = {
-      cloak: materials.get('cloak'),
-      cloth: materials.get('cloth'),
       iron: materials.get('iron'),
       steel: materials.get('steel'),
-      leather: materials.get('leather'),
       leatherDark: materials.get('leatherDark'),
       wood: materials.get('wood'),
       blade: materials.get('blade'),
-      skin: materials.get('skin'),
       gold: materials.get('gold'),
-      stoneDark: materials.get('stoneDark'),
     };
     this.materialsByPart = mat;
 
     this.group = new THREE.Group();
-    this.group.name = 'Hero';
+    this.group.name = 'Contestant';
 
     // Roll pivot sits at hip height so a dodge roll can tumble the whole body.
     this.rollPivot = new THREE.Group();
@@ -96,88 +129,113 @@ export class HeroRig {
     this.body.position.y = -0.62;
     this.rollPivot.add(this.body);
 
-    this.#buildLegs();
-    this.#buildTorsoAndCloak();
-    this.#buildHead();
+    this.leftLeg = this.#addLimbGroup([-0.14, 0.62, 0]);
+    this.rightLeg = this.#addLimbGroup([0.14, 0.62, 0]);
+    this.head = this.#addLimbGroup([0, 1.14, 0]);
+    this.head.scale.setScalar(HEAD_SCALE);
     this.#buildTorchArm();
     this.#buildSwordArm();
+
+    this.parts = {};
+    for (const name of PARTS) {
+      this.parts[name] = new THREE.Group();
+      this.parts[name].name = name;
+      this.body.add(this.parts[name]);
+    }
+    this.#buildCloak();
+    this.worn = { geometries: [], materials: new Map() };
+    this.setAppearance({ look, race });
 
     this.update(0, 0, { speed: 0, action: 'idle', facing: this.facing });
   }
 
-  #buildLegs() {
-    const mat = this.materialsByPart;
-    const buildLeg = (side) => {
-      const leg = new THREE.Group();
-      leg.position.set(side * 0.14, 0.62, 0);
-      addLimb(leg, mat.leather, [0, 0, 0], [0, -0.28, 0], 0.09, 0.072).castShadow = true;
-      addSphere(leg, mat.steel, 0.075, [0, -0.28, 0.045], { scale: [1, 0.82, 0.82] });
-      addLimb(leg, mat.leatherDark, [0, -0.28, 0], [0, -0.53, 0], 0.072, 0.062).castShadow = true;
-      addBox(leg, mat.leatherDark, [0.17, 0.13, 0.29], [0, -0.555, 0.055]);
-      addBox(leg, mat.iron, [0.18, 0.06, 0.1], [0, -0.59, 0.175]);
-      this.body.add(leg);
-      return leg;
+  #addLimbGroup(position) {
+    const limb = new THREE.Group();
+    limb.position.set(...position);
+    this.body.add(limb);
+    return limb;
+  }
+
+  /**
+   * The cape hangs from its top edge. `update()` turns the cloak as a thing
+   * held at its middle, which would swing the hem forward through the legs, so
+   * it hangs in a mirror: every turn comes out the other way, hem to the back.
+   */
+  #buildCloak() {
+    this.cloakMirror = new THREE.Group();
+    this.cloakMirror.scale.z = -1;
+    this.cloak = new THREE.Group();
+    this.cloak.position.set(0, 1.09, 0.03);
+    this.mantle = new THREE.Group();
+    this.mantle.position.set(0, 1.09, 0);
+    this.cloakMirror.add(this.cloak, this.mantle);
+    this.parts.extra.add(this.cloakMirror);
+  }
+
+  /** Build the model again for a look and a race. The pose and the limbs stay as they are. */
+  setAppearance({ look = null, race = null } = {}) {
+    this.#removeWorn();
+    this.look = fullLook(look ?? { body: 0, color: 0 });
+    this.race = race;
+    const scale = BUILDS[this.look.body];
+    this.group.scale.set(...scale);
+    this.height = HEIGHT * scale[1];
+
+    const mounts = new Map();
+    const mountFor = (part, limb) => {
+      if (limb === 'body') return this.parts[part];
+      if (limb === 'cloak' || limb === 'mantle') return this[limb];
+      const key = `${part} ${limb}`;
+      if (!mounts.has(key)) {
+        mounts.set(key, new LimbMount(this[limb]));
+        this.parts[part].add(mounts.get(key));
+      }
+      return mounts.get(key);
     };
-    this.leftLeg = buildLeg(-1);
-    this.rightLeg = buildLeg(1);
-  }
-
-  #buildTorsoAndCloak() {
-    const mat = this.materialsByPart;
-
-    // Draped cloak: open cylinder wrapping the back, plus a shoulder mantle.
-    this.cloak = makeMesh(
-      new THREE.CylinderGeometry(0.22, 0.34, 0.8, 7, 1, true),
-      mat.cloak,
-      { position: [0, 0.74, -0.11], scale: [1, 1, 0.62], rotation: [0, Math.PI / 7, 0], name: 'HeroCloak', castShadow: true },
-    );
-    this.body.add(this.cloak);
-
-    this.mantle = makeMesh(
-      new THREE.CylinderGeometry(0.25, 0.37, 0.24, 7, 1, true),
-      mat.cloak,
-      { position: [0, 1.03, -0.05], scale: [1, 1, 0.72], rotation: [0, Math.PI / 7, 0], name: 'HeroMantle', castShadow: true },
-    );
-    this.body.add(this.mantle);
-
-    // Armoured torso with a leather belt and gold buckle.
-    addBox(this.body, mat.steel, [0.42, 0.42, 0.27], [0, 0.9, 0], { castShadow: true });
-    addBox(this.body, mat.steel, [0.33, 0.2, 0.055], [0, 0.97, 0.15]);
-    addBox(this.body, mat.iron, [0.28, 0.065, 0.03], [0, 0.825, 0.16]);
-    addBox(this.body, mat.cloak, [0.12, 0.31, 0.028], [0, 0.76, 0.158]);
-    addBox(this.body, mat.leather, [0.46, 0.078, 0.3], [0, 0.675, 0]);
-    addBox(this.body, mat.gold, [0.09, 0.09, 0.035], [0, 0.675, 0.17]);
-
-    // Pauldrons and a short scarf/neck wrap.
-    addSphere(this.body, mat.steel, 0.135, [-0.27, 1.07, 0], { scale: [1.08, 0.76, 1.0] });
-    addSphere(this.body, mat.steel, 0.135, [0.27, 1.07, 0], { scale: [1.08, 0.76, 1.0] });
-    addBox(this.body, mat.cloak, [0.3, 0.08, 0.25], [0, 1.12, 0]);
-
-    // Back clasp so the cloak reads from the side.
-    addBox(this.body, mat.gold, [0.08, 0.08, 0.03], [0, 1.02, -0.235]);
-  }
-
-  #buildHead() {
-    const mat = this.materialsByPart;
-    this.head = new THREE.Group();
-    this.head.position.set(0, 1.14, 0);
-    this.body.add(this.head);
-
-    // Pale face inside a dark hood opening.
-    addSphere(this.head, mat.stoneDark, 0.155, [0, 0.15, 0.055], { scale: [0.95, 1.05, 0.72] });
-    addSphere(this.head, mat.skin, 0.118, [0, 0.15, 0.128], { scale: [0.86, 0.98, 0.62] });
-    for (const side of [-1, 1]) {
-      addBox(this.head, mat.stoneDark, [0.024, 0.028, 0.018], [side * 0.043, 0.172, 0.2]);
-    }
-
-    // Hood shell and drooping point.
-    addSphere(this.head, mat.cloak, 0.242, [0, 0.17, -0.075], { scale: [1.02, 1.04, 0.95], castShadow: true });
-    const tip = makeMesh(new THREE.ConeGeometry(0.13, 0.3, 7), mat.cloak, {
-      position: [0, 0.37, -0.15],
-      rotation: [-0.5, 0, 0],
+    buildParts(this.look, this.race, (part, limb, hex, pieces, options) => {
+      mountFor(part, limb).add(this.#makeWorn(limb, hex, pieces, options));
     });
-    this.head.add(tip);
-    addBox(this.head, mat.cloak, [0.38, 0.1, 0.3], [0, 0.005, 0.01]);
+  }
+
+  #makeWorn(limb, hex, pieces, { castShadow = false } = {}) {
+    const geometry = mergePieces(pieces);
+    // Half a turn answers the mirror: a cape is the same on both sides.
+    if (limb === 'cloak' || limb === 'mantle') geometry.rotateY(Math.PI - CLOAK_TURN);
+    // The mesh stands at the middle of its own pieces.
+    geometry.computeBoundingBox();
+    const middle = geometry.boundingBox.getCenter(new THREE.Vector3());
+    geometry.translate(-middle.x, -middle.y, -middle.z);
+    this.worn.geometries.push(geometry);
+    return makeMesh(geometry, this.#colorMaterial(hex), { position: middle.toArray(), castShadow });
+  }
+
+  /** One plain cloth-like material a color. */
+  #colorMaterial(hex) {
+    const { materials } = this.worn;
+    if (!materials.has(hex)) {
+      const material = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.86, metalness: 0 });
+      material.userData.matte = true;
+      materials.set(hex, material);
+    }
+    return materials.get(hex);
+  }
+
+  #removeWorn() {
+    for (const part of Object.values(this.parts)) part.clear();
+    this.cloak.clear();
+    this.mantle.clear();
+    this.parts.extra.add(this.cloakMirror);
+    for (const geometry of this.worn.geometries) geometry.dispose();
+    for (const material of this.worn.materials.values()) material.dispose();
+    this.worn.geometries.length = 0;
+    this.worn.materials.clear();
+  }
+
+  /** Frees everything the rig made. The library's materials are not the rig's to free. */
+  dispose() {
+    this.#removeWorn();
+    this.group.traverse((node) => { if (node.isMesh) node.geometry.dispose(); });
+    this.group.removeFromParent();
   }
 
   #buildTorchArm() {
@@ -187,14 +245,8 @@ export class HeroRig {
     this.torchArmBase = this.torchArm.position.clone();
     this.body.add(this.torchArm);
 
-    const elbow = [-0.2, 0.17, 0.04];
     const hand = [-0.15, 0.35, 0.13];
     const flameBase = [-0.15, 0.75, 0.16];
-
-    addLimb(this.torchArm, mat.leather, [0, 0, 0], elbow, 0.08, 0.068);
-    addSphere(this.torchArm, mat.steel, 0.078, elbow, { scale: [1, 0.9, 0.9] });
-    addLimb(this.torchArm, mat.steel, elbow, hand, 0.066, 0.056);
-    addSphere(this.torchArm, mat.leather, 0.072, hand, { scale: [1, 0.95, 1] });
 
     // Torch handle rises from the raised hand to the flame cup.
     const handleTop = [flameBase[0], flameBase[1] - 0.07, flameBase[2]];
@@ -215,13 +267,7 @@ export class HeroRig {
     this.swordArm.position.set(0.27, 1.07, 0);
     this.body.add(this.swordArm);
 
-    const elbow = [0.12, -0.22, 0.08];
     const hand = [0.15, -0.42, 0.18];
-
-    addLimb(this.swordArm, mat.leather, [0, 0, 0], elbow, 0.08, 0.068);
-    addSphere(this.swordArm, mat.steel, 0.078, elbow, { scale: [1, 0.9, 0.9] });
-    addLimb(this.swordArm, mat.steel, elbow, hand, 0.066, 0.056);
-    addSphere(this.swordArm, mat.leather, 0.072, hand, { scale: [1, 0.95, 1] });
 
     this.sword = new THREE.Group();
     this.sword.name = 'HeroSword';
@@ -475,10 +521,10 @@ export class HeroRig {
         torchSwayX: Number(this.torchAnchor.rotation.x.toFixed(4)),
       },
       parts: {
-        hasCloak: Boolean(this.cloak),
-        hasHood: Boolean(this.head),
         hasSword: Boolean(this.sword),
         hasTorchAnchor: Boolean(this.torchAnchor),
+        look: { ...this.look },
+        race: this.race,
       },
     };
   }

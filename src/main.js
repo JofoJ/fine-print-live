@@ -13,10 +13,10 @@ import { DODGE, HURT, POTION } from './game/contestantBody.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
+import { ContestantRig } from './render/contestantRig.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
-import { HeroRig } from './render/heroRig.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
@@ -76,7 +76,7 @@ const lighting = new LightingRig({
   materials,
   textures: textureLibrary.textures,
 });
-const heroRig = new HeroRig(materials);
+const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
 
