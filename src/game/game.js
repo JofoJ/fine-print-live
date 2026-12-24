@@ -28,7 +28,8 @@ export class Game {
     this.gameState = 'playing';
     this.goal = 'idle';
 
-    this.depth = 1;
+    this.floorNumber = 1;
+    this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
     this.gold = 0;
     this.slain = 0;
     this.floorSeed = null;
@@ -171,7 +172,8 @@ export class Game {
         },
       })),
       localId: this.localId,
-      depth: this.depth,
+      floorNumber: this.floorNumber,
+      nextFloor: this.nextFloor,
       gold: this.gold,
       slain: this.slain,
       goal: this.goal,

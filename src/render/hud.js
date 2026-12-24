@@ -3,6 +3,7 @@
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
+import { FLOORS } from '../world/floors/index.js';
 import { skillById } from '../game/skills.js';
 import { AudienceHud, audienceResults } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
@@ -124,15 +125,20 @@ function isLowHealth(state) {
   return Boolean(entry) && state.gameState === 'playing' && entry.hp > 0 && entry.hp <= entry.maxHp * 0.25;
 }
 
+const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
+
 /** What the results card says, top to bottom. */
 function resultsLines(state) {
+  const next = FLOORS[state.nextFloor];
+  const last = !next && state.floorNumber === LAST_FLOOR;
   return [
-    'FLOOR CLEARED',
+    last ? 'YOU GOT OUT' : 'FLOOR CLEARED',
     `GOLD ${state.gold}`,
     `SLAIN ${state.slain}`,
     ...audienceResults(state),
-    'FLOOR 2 IS UNDER CONSTRUCTION.',
-    'PRESS E TO RUN IT AGAIN',
+    ...(next ? [`FLOOR ${next.number}: ${next.name.toUpperCase()}`, 'PRESS E TO TAKE THE STAIRS DOWN'] : []),
+    ...(last ? ['CLAUSE FINDS YOU IN SUBSTANTIAL COMPLIANCE.', 'FLOOR 4 IS WITH LEGAL.'] : []),
+    ...(next ? [] : ['PRESS E TO RUN IT AGAIN']),
   ];
 }
 
