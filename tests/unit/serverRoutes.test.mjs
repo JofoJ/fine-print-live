@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
-  existsSync, mkdtempSync, rmSync, statSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -301,6 +301,43 @@ test('the page is served as it is on disk, with or without a query', async (t) =
   assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
 });
 
+test('an answer is not kept, not guessed at, and the page is not framed', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, '<p>hi</p>');
+  const { call, signUp, db } = await start(t, { pagePath });
+  const token = await signUp();
+  const page = await call('GET', '/');
+  assert.equal(page.headers.get('content-security-policy'), "frame-ancestors 'none'");
+
+  t.mock.method(console, 'error', () => {});
+  const answers = [
+    page,
+    await call('GET', '/api/health'),
+    await call('GET', '/api/contestants', { token }),
+    await call('GET', '/api/contestants'),
+    await call('GET', '/api/nope'),
+    await call('GET', '/nope'),
+  ];
+  db.exec('DROP TABLE contestants');
+  answers.push(await call('GET', '/api/contestants', { token }));
+  assert.deepEqual(answers.map(({ status }) => status), [200, 200, 200, 401, 404, 404, 500]);
+  for (const { headers } of answers) {
+    assert.equal(headers.get('x-content-type-options'), 'nosniff');
+    assert.equal(headers.get('cache-control'), 'no-store');
+  }
+});
+
+test('Vercel serves the page itself, so it sends the page\'s headers too', () => {
+  const { headers } = JSON.parse(readFileSync(join(ROOT, 'vercel.json'), 'utf8'));
+  assert.deepEqual(headers, [{
+    source: '/(.*)',
+    headers: [
+      { key: 'x-content-type-options', value: 'nosniff' },
+      { key: 'content-security-policy', value: "frame-ancestors 'none'" },
+    ],
+  }]);
+});
+
 test('with no page there is nothing at the root', async (t) => {
   const { call } = await start(t);
   assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
@@ -356,6 +393,22 @@ test('the program makes a private folder, drops old sign-ins and logs no secrets
   const second = await run();
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM sessions').get().n, 1);
   await second.stop();
+});
+
+test('the database is private even in a folder that is open to others', async (t) => {
+  const folder = join(tempFolder(t), 'disk');
+  mkdirSync(folder);
+  chmodSync(folder, 0o755);
+  const env = { ...process.env, PORT: '0', DB_PATH: join(folder, 'live.db') };
+  // The usual umask, whatever the one these tests are run with.
+  const child = spawn('/bin/sh', ['-c', 'umask 022; exec "$0" server/index.js', process.execPath], { cwd: ROOT, env });
+  t.after(() => child.kill());
+  await once(child.stdout, 'data');
+  const files = readdirSync(folder);
+  assert.ok(files.includes('live.db'));
+  for (const file of files) assert.equal((statSync(join(folder, file)).mode & 0o777).toString(8), '600', file);
+  child.kill();
+  await once(child, 'exit');
 });
 
 function reset(args, { input = '', path }) {

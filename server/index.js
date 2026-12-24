@@ -7,9 +7,11 @@ import { dirname, join } from 'node:path';
 import { createApp } from './app.js';
 import { databasePath, openDb } from './db.js';
 
+// The file holds password hashes, so what this program makes is its owner's alone.
+process.umask(0o077);
+
 const path = databasePath();
-// The file holds password hashes. A folder that is already there keeps its mode.
-mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+mkdirSync(dirname(path), { recursive: true });
 const db = openDb(path);
 db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now());
 

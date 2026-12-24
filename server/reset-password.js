@@ -7,6 +7,9 @@ import { checkPassword } from '../src/game/validation.js';
 import { setPassword } from './accounts.js';
 import { databasePath, openDb } from './db.js';
 
+// As in `index.js`: what this program makes is its owner's alone.
+process.umask(0o077);
+
 /** The first line of stdin. A terminal is put in raw mode, so what is typed is not shown. */
 async function readPassword() {
   const { stdin } = process;
