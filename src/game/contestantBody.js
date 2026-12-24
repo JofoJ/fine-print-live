@@ -1,11 +1,10 @@
 import { normalizeMove } from '../core/intent.js';
 import { resolveAttack } from './attacks.js';
-import { NO_MODS } from './power.js';
-import {
-  STAMINA, createStats, dodgeCooldown, dodgeCost, maxHealth, maxMp, maxStamina,
-} from './stats.js';
+import { derive } from './derive.js';
+import { newSheet } from './sheet.js';
+import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
-import { BARE_SWINGS, swingsFor } from './swings.js';
+import { swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
   radius: 0.26,
@@ -88,25 +87,14 @@ export class ContestantBody {
     this.lastContacts = 0;
     this.lastDt = 0;
 
-    // As a level 1 sheet with nothing on would have it, until `applyDerived`.
-    this.stats = createStats();
-    this.level = 1;
-    this.maxHp = maxHealth(this.stats, this.level);
-    this.maxMp = maxMp(this.stats, this.level);
-    this.maxStamina = maxStamina(this.stats, this.level);
+    // Nothing in the bars until the sheet below gives them their maximums.
+    Object.assign(this, { hp: 0, mp: 0, stamina: 0, maxHp: 0, maxMp: 0, maxStamina: 0 });
+    this.owed = { hp: 0, mp: 0, stamina: 0 };
     this.staminaIdle = 0; // seconds since Stamina was last spent
-    this.refreshBars({ fill: true });
     this.dead = false;
     this.statuses = {};
     this.regen = null;
-    this.weak = [];
-    this.resist = [];
-    this.immune = [];
-    this.dodgeDiscount = 0;
-    this.mods = NO_MODS;
-    /** The three swings of what is in hand. `attack.record` is the one being swung, which may no longer be here. */
-    this.swings = BARE_SWINGS;
-    this.attack = null;
+    this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.dodgeCooldown = 0;
     this.comboStep = 0;
@@ -125,6 +113,8 @@ export class ContestantBody {
     this.pose = null;
     this.poseSeq = 0;
 
+    // As a level 1 sheet with nothing on has it, the three swings too, until the contestant's own is given.
+    this.applyDerived(derive(newSheet()), 1, { fill: true });
     this.setPosition(x, z, facing);
   }
 
@@ -194,7 +184,7 @@ export class ContestantBody {
   applyDerived(derived, level, { fill = false } = {}) {
     for (const [bar, max] of BARS) this.#moveMaximum(bar, max, derived[max]);
     this.refreshBars({ fill });
-    // A change of maximum does not raise the dead, and they owe nothing.
+    // A change of maximum does not raise the dead, and leaves them owing nothing.
     if (this.dead) {
       this.hp = 0;
       this.owed = { hp: 0, mp: 0, stamina: 0 };
@@ -206,7 +196,7 @@ export class ContestantBody {
     this.resist = [...derived.resist];
     this.immune = [...derived.immune];
     this.dodgeDiscount = derived.dodgeDiscount;
-    this.mods = derived.mods;
+    this.mods = structuredClone(derived.mods);
     this.swings = swingsFor(derived.attack);
   }
 
@@ -263,6 +253,7 @@ export class ContestantBody {
     this.comboResetTimer = 0;
     this.lastSpeed = 0;
     if (this.dead) {
+      this.owed = { hp: 0, mp: 0, stamina: 0 };
       this.action = 'dead';
       this.vx = 0;
       this.vz = 0;

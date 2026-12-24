@@ -503,6 +503,41 @@ test('a second strike that misses, or is cut short, does not land', () => {
   cancelCast(me);
   stepFor(sim, 0.5);
   assert.deepEqual([target.hp, hasStatus(target, 'bleeding'), seen.effectsLanded.length], [588, false, 1]);
+
+  const missed = setup('two_for_one');
+  const moved = missed.dummy(0, 1.5);
+  missed.cast();
+  missed.until(() => moved.hp < 600, 'struck');
+  moved.x = 5; // Out of the arc before the second cut.
+  stepFor(missed.sim, 0.5);
+  assert.deepEqual(
+    [moved.hp, hasStatus(moved, 'bleeding'), missed.seen.effectsLanded.length, missed.me.cast],
+    [588, false, 1, null],
+  );
+});
+
+test('a roll or a flinch between two strikes ends the rest of them', () => {
+  const stops = {
+    roll: ({ sim }) => press(sim, 'dodgePressed'),
+    flinch: ({ sim, body }) => sim.combat.hurt(body, { amount: 1, type: 'blunt', x: 0, z: -1 }),
+  };
+  for (const [what, stop] of Object.entries(stops)) {
+    const scene = setup('two_for_one');
+    const { sim, me, body, seen, cast, until, dummy } = scene;
+    const target = dummy(0, 1.5);
+    const cancelled = [];
+    sim.game.events.on('skillCancelled', (event) => cancelled.push(event));
+    cast();
+    until(() => target.hp < 600, 'struck');
+    stop(scene);
+    sim.game.step(); // The roll starts after this step's casting has run.
+    sim.game.step();
+    assert.equal(body.action, what === 'roll' ? 'dodge' : 'flinch');
+    stepFor(sim, 0.5);
+    assert.deepEqual([target.hp, hasStatus(target, 'bleeding'), me.cast], [588, false, null], what);
+    assert.deepEqual(cancelled, [{ id: 'c1', skillId: 'two_for_one', phase: 'active' }], what);
+    assert.ok(me.cooldowns.two_for_one > 0 && seen.effectsLanded.length === 1, what);
+  }
 });
 
 test('a cast that only its second strike hits reports then', () => {

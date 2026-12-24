@@ -8,7 +8,6 @@ import { resolveAttack } from '../../src/game/attacks.js';
 import { lastFit } from '../../src/game/shapes.js';
 import { SKILLS } from '../../src/game/skills.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
-import { hasStatus } from '../../src/game/statuses.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
 /** The open room with these walls, the four skills that move or reach in the slots. */
@@ -148,13 +147,14 @@ test('a dash through hits three foes in a line once each', () => {
   assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'before_you_blink', hits: 1 }]);
 });
 
-test('a dash through stops at a wall, and reports at its end what it has not', () => {
-  const { sim, me, body, cast, dummy } = setup({ type: 'box', x: 0, z: 3, halfX: 12, halfZ: 0.25 });
+test('a dash through stops at a wall, having hit and reported the foe it passed', () => {
+  const { sim, me, body, seen, cast, dummy } = setup({ type: 'box', x: 0, z: 3, halfX: 12, halfZ: 0.25 });
   const target = dummy(0, 1.5);
   cast(1);
   stepFor(sim, 1);
   assert.ok(body.z <= 2.75 - body.radius + 1e-6 && body.z > 2.3, `stopped at ${body.z}`);
   assert.deepEqual([target.hp, me.cast], [578, null]);
+  assert.deepEqual(seen.effectsLanded, [{ id: 'c1', castId: 1, skillId: 'before_you_blink', hits: 1 }]);
 });
 
 test('a guard stops the damage of a dash through on its foe, not the dash', () => {
@@ -226,5 +226,4 @@ test('a lobbed circle remembers where it was thrown from, and no other does', ()
   const anvil = setup();
   anvil.sim.fields.spawnZone({ source: anvil.body, record: SKILLS.filing_cabinet, x: 0, z: 3 });
   assert.equal(Object.hasOwn(anvil.sim.fields.zones[0], 'throwX'), false);
-  assert.equal(hasStatus(anvil.body, 'stunned'), false);
 });

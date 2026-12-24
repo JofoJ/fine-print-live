@@ -280,6 +280,12 @@ test('a sheet at a level wears what fits', () => {
   });
 });
 
+test('gear that is not live stays unworn, though a slot is free for it', () => {
+  const sheet = sheetAtLevel({ gear: ['map_scrap', 'ring_strength'] });
+  assert.deepEqual(sheet.equipped, { trinket1: 'ring_strength' });
+  assert.deepEqual(sheet.gear, { map_scrap: 1, ring_strength: 1 });
+});
+
 test('a sheet survives JSON', () => {
   const sheet = sheetAtLevel({ race: 'gargoyle', cls: 'electrician', level: 16, gear: ['rain_whistle'] });
   assert.deepEqual(JSON.parse(JSON.stringify(sheet)), sheet);

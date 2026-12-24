@@ -48,8 +48,13 @@ export function applyCommand(ctx, contestant) {
     events.emit('commandRejected', { id, type });
     return;
   }
+  const before = contestant.sheet.loadout;
   changeSheet(ctx, contestant, done.sheet);
-  if (type === 'setLoadout') events.emit('loadoutChanged', { id, loadout: [...done.sheet.loadout] });
+  // Gear can empty a slot and a point can teach a skill into one, as well as a new set of slots.
+  const { loadout } = done.sheet;
+  if (type === 'setLoadout' || loadout.some((skillId, slot) => skillId !== before[slot])) {
+    events.emit('loadoutChanged', { id, loadout: [...loadout] });
+  }
   // A skill taught for a slot was not earned, and is not announced.
   for (const skillId of done.learned) events.emit('skillLearned', { id, skillId });
 }

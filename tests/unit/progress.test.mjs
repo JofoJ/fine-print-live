@@ -407,8 +407,9 @@ test('a skill that gear gives goes with the gear, cast or cooling', () => {
     command({ type: 'equip', slot: 'weapon', gearId: null });
     assert.deepEqual(me.sheet.loadout, [null, 'stapler', null, null]);
     assert.deepEqual([me.cast, body.hold, body.castPose], [null, null, null], wait);
-    assert.deepEqual(seen, wait === 'windup'
-      ? [{ event: 'skillCancelled', id: 'c1', skillId: 'damp_smite', phase: 'windup' }] : []);
+    const cancelled = { event: 'skillCancelled', id: 'c1', skillId: 'damp_smite', phase: 'windup' };
+    const changed = { event: 'loadoutChanged', id: 'c1', loadout: [null, 'stapler', null, null] };
+    assert.deepEqual(seen, wait === 'windup' ? [cancelled, changed] : [changed]);
     assert.ok(me.cooldowns.damp_smite > 0);
     stepFor(sim, 10);
     assert.equal(me.cooldowns.damp_smite, 0);
@@ -438,7 +439,10 @@ test('spendPoints raises stats, and teaches what they earn', () => {
   const { me, body, seen, command } = setup({ level: 3 });
   command({ type: 'spendPoints', points: { brawn: 2 } });
   assert.deepEqual([me.sheet.unspent, me.sheet.stats.brawn, body.stats.brawn], [4, 7, 8]);
-  assert.deepEqual(seen, [{ event: 'skillLearned', id: 'c1', skillId: 'gravity_assist' }]);
+  assert.deepEqual(seen, [
+    { event: 'loadoutChanged', id: 'c1', loadout: ['stapler', 'walk_it_off', 'gravity_assist', null] },
+    { event: 'skillLearned', id: 'c1', skillId: 'gravity_assist' },
+  ]);
 });
 
 test('spendPoints and equip may come during a cast', () => {
@@ -502,6 +506,72 @@ test('outside a sandbox no points are spent and no gear changed', () => {
   assert.deepEqual(seen.map(({ event, type }) => [event, type]),
     [['commandRejected', 'spendPoints'], ['commandRejected', 'equip']]);
   assert.deepEqual(me.sheet, before);
+});
+
+// ---- Gear while something is running ----------------------------------------------
+
+test('gear that empties a slot says the loadout changed, and other gear does not', () => {
+  const { me, seen, command } = setup({ gear: ['rain_whistle', 'support_rock'] });
+  command({ type: 'equip', slot: 'trinket2', gearId: null });
+  assert.deepEqual(seen, []);
+  command({ type: 'setLoadout', slots: ['stapler', 'localized_weather', null, null] });
+  seen.length = 0;
+  command({ type: 'equip', slot: 'trinket1', gearId: null });
+  assert.deepEqual(me.sheet.loadout, ['stapler', null, null, null]);
+  assert.deepEqual(seen, [{ event: 'loadoutChanged', id: 'c1', loadout: ['stapler', null, null, null] }]);
+});
+
+test('gear taken off during a timed heal lowers the bar and leaves the heal running', () => {
+  const { sim, body, command } = setup({ gear: ['gambeson'] });
+  assert.equal(body.maxHp, 97);
+  body.hp = 50;
+  sim.combat.heal(body, 40, 4);
+  stepFor(sim, 1);
+  assert.equal(body.hp, 60);
+  command({ type: 'equip', slot: 'body', gearId: null });
+  assert.deepEqual([body.hp, body.maxHp], [33, 70]);
+  stepFor(sim, 3);
+  assert.deepEqual([body.hp, body.regen], [63, null]);
+
+  // And it stops at the new maximum.
+  command({ type: 'equip', slot: 'body', gearId: 'gambeson' });
+  body.hp = 90;
+  sim.combat.heal(body, 40, 4);
+  command({ type: 'equip', slot: 'body', gearId: null });
+  stepFor(sim, 4);
+  assert.deepEqual([body.hp, body.maxHp, body.regen], [70, 70, null]);
+});
+
+test('a zone outlives the gear that gave its skill', () => {
+  const { sim, me, command } = setup({ gear: ['rain_whistle'] });
+  const inside = dummyAt(sim, 0, 3);
+  command({ type: 'setLoadout', slots: ['localized_weather', null, null, null] });
+  castFromStart(sim, 0, 0.6);
+  assert.equal(sim.fields.zones.length, 1);
+  command({ type: 'equip', slot: 'trinket1', gearId: null });
+  assert.deepEqual([me.derived.known.includes('localized_weather'), me.sheet.loadout[0]], [false, null]);
+  sim.combat.removeStatus(inside, 'soaked');
+  stepFor(sim, 1);
+  assert.equal(sim.fields.zones.length, 1);
+  assert.equal(Object.hasOwn(inside.statuses, 'soaked'), true, 'it rains still');
+  stepFor(sim, 6);
+  assert.equal(sim.fields.zones.length, 0);
+});
+
+test('the body holds its own copy of what the perks change', () => {
+  const { me, body } = setup({ race: 'gargoyle' });
+  assert.deepEqual(body.mods, me.derived.mods);
+  assert.notEqual(body.mods, me.derived.mods);
+  assert.notEqual(body.mods.dealt, me.derived.mods.dealt);
+});
+
+test('what a bar owes is forgotten at death', () => {
+  const { sim, body, command } = setup({ gear: ['gambeson'] });
+  body.hp = 10;
+  command({ type: 'equip', slot: 'body', gearId: null });
+  assert.deepEqual([body.hp, body.owed.hp], [1, 18]);
+  sim.combat.hurt(body, { amount: 999, type: 'blunt', x: 0, z: 1 });
+  assert.deepEqual(body.owed, { hp: 0, mp: 0, stamina: 0 });
 });
 
 // ---- State -------------------------------------------------------------------------

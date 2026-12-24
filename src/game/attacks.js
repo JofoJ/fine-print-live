@@ -219,7 +219,10 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
   return over;
 }
 
-/** What one strike does: its own damage effect, and with the last, all that is no damage. */
+/**
+ * What one strike does to its targets: its own damage effect, and with the last, all
+ * that is no damage. Effects on the caster are `castLanded`'s, and come with the first.
+ */
 function strikeEffects(record, strike) {
   const damage = record.effects.filter(({ kind }) => kind === 'damage');
   const rest = strike === record.strikes.length - 1

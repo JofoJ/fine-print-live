@@ -59,7 +59,7 @@ function liveEffects(record, { extras = [], seconds = {}, healSeconds = 0, share
 const AREA_SHAPES = Object.freeze(['arc', 'cone', 'circle', 'self']);
 
 /** Throw, naming the skill, on an entry that cannot mean anything with these effects. */
-function checkEntry(id, { shape, hits, seconds = {}, behind = null, strikes = null }, effects) {
+function checkEntry(id, { shape, hits, seconds = {}, behind = null, strikes = null }, effects, activeAndRecovery) {
   const refuse = (why) => {
     throw new Error(`${id}: ${why}`);
   };
@@ -73,6 +73,10 @@ function checkEntry(id, { shape, hits, seconds = {}, behind = null, strikes = nu
   if (hits === 'downed' && !AREA_SHAPES.includes(shape.kind)) refuse(`a ${shape.kind} cannot reach the downed`);
   if (!strikes) return;
   if (strikes.length !== damage) refuse(`${strikes.length} strikes for ${damage} damage effects`);
+  // Each lands at its own time, counted from when the cast turns active, and before the cast is over.
+  if (strikes.some((time, i) => !(time >= (strikes[i - 1] ?? 0) && time <= activeAndRecovery + 1e-6))) {
+    refuse(`strikes at ${strikes.join(', ')} are out of order or outside the cast`);
+  }
   if (['projectile', 'leap', 'dash'].includes(shape.kind) || shape.delay || shape.duration) {
     refuse('strikes need a shape that lands at once');
   }
@@ -86,7 +90,8 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
     hitPause = 0, shake = 0, strikes = null, needs = null,
   } = entry;
   const { effects, recovery: extraRecovery } = liveEffects(record, entry);
-  checkEntry(record.id, entry, effects);
+  const fullRecovery = Math.round((recovery + extraRecovery) * 1000) / 1000;
+  checkEntry(record.id, entry, effects, active + fullRecovery);
   return {
     id: record.id,
     name: record.name,
@@ -101,7 +106,7 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
     cooldown,
     windup,
     active,
-    recovery: Math.round((recovery + extraRecovery) * 1000) / 1000,
+    recovery: fullRecovery,
     rooted,
     shape,
     effects,

@@ -195,6 +195,9 @@ test('an entry that cannot mean anything is refused, naming the skill', () => {
     'strikes of a projectile': ['stapler', { strikes: [0], shape: LIVE_SKILLS.hot_coffee.shape }],
     'strikes of a leap': ['stapler', { strikes: [0], shape: LIVE_SKILLS.gravity_assist.shape }],
     'strikes of a dash': ['stapler', { strikes: [0] }],
+    'strikes out of order': ['two_for_one', { strikes: [0.18, 0] }],
+    'a strike past the end of the cast': ['two_for_one', { strikes: [0, 0.46] }],
+    'a strike before the cast turns active': ['two_for_one', { strikes: [-0.1, 0] }],
     ...Object.fromEntries(['dash', 'leap', 'beam', 'projectile', 'chain', 'blink'].map((kind) => [
       `the downed by a ${kind}`, ['cpr_probably', { shape: { kind } }],
     ])),
@@ -206,6 +209,10 @@ test('an entry that cannot mean anything is refused, naming the skill', () => {
     assert.doesNotThrow(() => joinSkill(copied('cpr_probably'), entry('cpr_probably', { shape: { kind } })), kind);
   }
   assert.doesNotThrow(() => joinSkill(copied('stapler'), entry('stapler', { seconds: { bleeding: 1 } })));
+  // The last step of a cast, 0.3 s of it active and 0.15 of recovery, and two at once.
+  for (const strikes of [[0, 0.45], [0.18, 0.18]]) {
+    assert.doesNotThrow(() => joinSkill(copied('two_for_one'), entry('two_for_one', { strikes })), `${strikes}`);
+  }
 });
 
 test('the live words replace the copied ones', () => {
