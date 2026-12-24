@@ -2,6 +2,7 @@
 // monsters as targets, hit-pause, camera shake, knockback and hit flashes.
 
 import { comboFor } from './combos.js';
+import { impactOf, lastPush } from './impact.js';
 import { tickPace } from './pace.js';
 import { strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
@@ -37,7 +38,6 @@ export class CombatSystem {
      */
     this.lastStands = [];
     this.nextTargetId = 1;
-    this.shake = 0;
     this.time = 0;
     this.lastHit = null;
     this.hitCount = 0;
@@ -46,11 +46,6 @@ export class CombatSystem {
     this.comboCounts = [0, 0, 0];
     this.rng = null; // the dice of the perks, given by the sim
     this.openings = {}; // "striker target" -> when it last hit it, for a perk that counts first hits
-  }
-
-  triggerPauseAndShake(hitPause, shake) {
-    if (this.game && hitPause > 0) this.game.triggerHitPause(hitPause);
-    if (shake > 0) this.shake = Math.max(this.shake, shake);
   }
 
   spawnDummy({
@@ -291,9 +286,10 @@ export class CombatSystem {
       combo: null,
       crit: false,
     };
-    const emit = (name) => {
+    let felt = { hitPause, shake: dot ? 0 : shake };
+    const emit = (name, more) => {
       const payload = {
-        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot,
+        ...result, kind: target.kind, x: target.x, z: target.z, ...direction, heavy, comboStep, dot, shake: felt.shake, ...more,
       };
       this.lastHit = payload;
       this.events?.emit(name, payload);
@@ -307,7 +303,7 @@ export class CombatSystem {
       target.vx += direction.dirX * knockback * 0.2;
       target.vz += direction.dirZ * knockback * 0.2;
       this.blockedCount += 1;
-      this.triggerPauseAndShake(Math.min(hitPause, 0.03), shake * 0.5);
+      this.game?.triggerHitPause(Math.min(hitPause, 0.03));
       emit('blocked');
       return result;
     }
@@ -328,14 +324,13 @@ export class CombatSystem {
     const worth = Math.max(1, Math.round(scaled + EPSILON));
     // Only the Health that comes off. A lethal guard takes it all.
     result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
-    if (!dot) this.triggerPauseAndShake(hitPause, shake);
-
     if (isContestant) {
+      if (!dot) this.game?.triggerHitPause(hitPause);
       const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
       target.takeDamage(result.damage, { ...direction, knockback, dot, standAt });
       result.killed = !target.alive;
       this.events?.emit('contestantHit', {
-        id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot,
+        id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot, shake: felt.shake,
       });
       if (standAt > 0) this.events?.emit('stoodUp', { id: target.id, hp: target.hp, x: target.x, z: target.z });
       if (result.killed) {
@@ -348,14 +343,23 @@ export class CombatSystem {
 
     const overkill = !dot && worth >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
+    result.killed = target.hp <= 0;
     target.hitFlash = 1;
     target.lastHitBy = result.sourceId;
     if (!dot) {
       if (!soft) target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
-      target.vx += direction.dirX * knockback;
-      target.vz += direction.dirZ * knockback;
+      const { killed } = result;
+      const boss = Boolean(target.boss);
+      const push = killed ? lastPush({ knockback, overkill, boss }) : knockback;
+      target.vx += direction.dirX * push;
+      target.vz += direction.dirZ * push;
+      // What a contestant does is felt for what it did; a trap's blow, and the ticks of
+      // what stands on the floor, for what they ask.
+      if (source?.side === 'contestant' && !soft) {
+        felt = impactOf({ ...felt, share: result.damage / target.maxHp, crit: result.crit, killed, overkill, boss });
+      }
+      if (!soft) this.game?.triggerHitPause(felt.hitPause);
     }
-    result.killed = target.hp <= 0;
     this.hitCount += 1;
     if (comboStep !== null && comboStep < this.comboCounts.length) this.comboCounts[comboStep] += 1;
     if (result.killed) {
@@ -364,7 +368,7 @@ export class CombatSystem {
       this.killCount += 1;
       target.onDeath?.();
     }
-    emit('hit');
+    emit('hit', { overkill });
     if (result.killed) {
       const { statuses } = target;
       this.clearStatuses(target);
@@ -463,19 +467,6 @@ export class CombatSystem {
     }
   }
 
-  /** Presentation-only shake decay, called from the render frame. */
-  decayShake(dt) {
-    this.shake = Math.max(0, this.shake - Math.max(0, dt) * 2.4);
-  }
-
-  getShakeOffset(time) {
-    const amount = this.shake * this.shake;
-    return {
-      x: (Math.sin(time * 73.1) * 0.12 + Math.sin(time * 41.7) * 0.06) * amount,
-      y: (Math.cos(time * 67.3) * 0.09 + Math.sin(time * 53.9) * 0.04) * amount,
-    };
-  }
-
   targetInfo(target) {
     return {
       id: target.id,
@@ -497,11 +488,11 @@ export class CombatSystem {
   }
 
   /**
-   * Hits, counts and targets as plain data. The renderer decays `shake`, so it
-   * is left out. Monsters are listed by id; EnemySystem's snapshot holds them.
+   * Hits, counts and targets as plain data. Monsters are listed by id; EnemySystem's
+   * snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, shake, targets, lastStands, rng, ...state } = this;
+    const { events, game, collision, targets, lastStands, rng, ...state } = this;
     return structuredClone({
       ...state,
       rng: rng?.snapshot() ?? null,
@@ -514,7 +505,6 @@ export class CombatSystem {
       targets: [...this.targets.values()].map((target) => this.targetInfo(target)),
       targetCount: this.targets.size,
       aliveTargets: [...this.targets.values()].filter((target) => target.alive).length,
-      shake: Number(this.shake.toFixed(4)),
       hitCount: this.hitCount,
       blockedCount: this.blockedCount,
       killCount: this.killCount,

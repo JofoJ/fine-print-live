@@ -6,27 +6,16 @@ import { classOffer, reasonLine } from '../../game/careers.js';
 import { PROMOTION_LEVEL } from '../../game/derive.js';
 import { CLASS_SKILL_LEVELS } from '../../game/sheet.js';
 import { STAT_NAMES } from '../../game/stats.js';
-import { clauseLine } from '../clauseLines.js';
+import { articleFor, clauseLine } from '../clauseLines.js';
 import { button, el } from '../dom.js';
 import { createModelPreview } from '../modelPreview.js';
+import { confetti, paint } from './flair.js';
 import { key, priceTags, skillIcon } from './kit.js';
 import { capital, perkFact, skillDoes } from './words.js';
 
 const SLOT_WORDS = Object.freeze({ fit: 'Suits your file', sideways: 'Your stats, a different job', race: 'Reserved for your kind' });
 /** When each part of the signing happens, in milliseconds from the press. */
-const SIGNING = Object.freeze({ stamp: 1350, title: 2250, first: 3000, second: 3450, clause: 4000, done: 4700 });
-const CONFETTI = 70;
-
-/** Ink that reads on a colour: dark on the pale ones. */
-function inkOn(color) {
-  const [r, g, b] = [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16) / 255);
-  return 0.3 * r + 0.59 * g + 0.11 * b > 0.62 ? '#17120d' : '#fff';
-}
-/** The class's colour, for everything under this node. */
-function paint(node, { color = '#d6a060' }) {
-  node.style.setProperty('--class', color);
-  node.style.setProperty('--on-class', inkOn(color));
-}
+const SIGNING = Object.freeze({ stamp: 1350, title: 2250, first: 3000, second: 3400, clause: 3800, done: 4150 });
 
 const firstSkills = ({ skills }) => skills.filter((_, i) => CLASS_SKILL_LEVELS[i] === 1);
 const laterSkills = ({ skills }) => skills.map((id, i) => ({ id, level: CLASS_SKILL_LEVELS[i] })).filter(({ level }) => level > 1);
@@ -63,15 +52,6 @@ function contract({ cls: id, slot, reasons }, i, { onPick, onSign }) {
   paint(node, cls);
   return node;
 }
-
-/** Bits of paper in the class's colour, thrown from both wings. */
-const confetti = (color) => Array.from({ length: CONFETTI }, (_, i) => {
-  const bit = el('i', { className: 'bit' });
-  const share = Math.random; // only a picture: nothing is decided by where paper lands
-  bit.style.cssText = `--x:${(share() * 90 + 5).toFixed(1)}vw;--from:${i % 2 ? '-4vw' : '104vw'};--up:${(share() * 58 + 10).toFixed(1)}vh;`
-    + `--turn:${Math.round(share() * 1400 - 700)}deg;--wait:${(share() * 0.35).toFixed(2)}s;background:${[color, '#ffe0a8', '#f1ead8', '#7fd4ff'][i % 4]}`;
-  return bit;
-});
 
 export function careersPanel({ me, send, close, refresh, play, makePreview = createModelPreview, say = () => {} }) {
   const offers = classOffer(me().sheet);
@@ -161,7 +141,7 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
       el('div', { className: 'rays' }),
       el('div', { className: 'deed' },
         el('small', {}, `${DEPTS[cls.dept].name} division`), el('h3', {}, 'Contract of Service'),
-        el('p', {}, 'The undersigned, being of sound enough mind, is from this moment a'),
+        el('p', {}, `The undersigned, being of sound enough mind, is from this moment ${articleFor(cls.name)}`),
         el('strong', { className: 'deed-class' }, cls.name),
         el('p', {}, 'and accepts every monster that comes with it.'),
         el('div', { className: 'signature' }, el('span', {}, signer), el('i', { className: 'pen' })),
