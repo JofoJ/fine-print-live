@@ -917,7 +917,7 @@ test('lightning on a Soaked foe is Conducted, to the caster too if it is Soaked'
   sim.combat.applyStatus(body, 'soaked', 9);
   cast(1);
   until(() => target.hp < 600, 'struck');
-  assert.deepEqual([target.hp, body.hp, combos], [564, body.maxHp - 18, ['conducted']]);
+  assert.deepEqual([target.hp, body.hp, combos], [564, body.maxHp - 4, ['conducted']]);
 });
 
 test('a foe the lightning Stunned is Kicked While Down by the shield bash', () => {

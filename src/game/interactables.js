@@ -219,6 +219,11 @@ export class InteractableSystem {
     return nearest;
   }
 
+  /** Whatever a press from this body would act on now, or null. */
+  thingInReach(body) {
+    return this.#pressTarget(body);
+  }
+
   /** The shut door a press from this body would try to open now, or null. A barred one opens to nobody. */
   doorInReach(body) {
     const thing = this.#pressTarget(body);
