@@ -27,6 +27,10 @@ On the first screen choose **Play now, sign nothing**. Pick a race and a name. A
 | Indoor Fireworks, a Pyromancer | The Ride Operator, Floor 3 | One very large number |
 | Not on the List, a Bouncer | The Ringmaster, Floor 3 | Wins by being hit |
 
+**Each of the three starts outside a closed door. Press E to open it, then hold A to walk in.** The fight starts once you are through the Curtain; a skill pressed before that is wasted. Then face the boss, by walking at them, and press what "Try this" says.
+
+Played by key presses alone, and not cleverly, on the build of 24 December: the Stunt Double won in 11 seconds, the Pyromancer in 22 with one hit of 530, and the Bouncer had the Ringmaster nearly beaten after a minute.
+
 **Tab** opens skills, gear and belt, but not during a fight. Change a skill there to show that a build is a choice.
 
 ## 3. Signing a class (1 minute)
