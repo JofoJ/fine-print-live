@@ -12,7 +12,7 @@ export { GEAR_SLOTS };
 const XP_PER_LEVEL = 30;
 const POINTS_PER_LEVEL = 3;
 /** The level each of a class's eight skills is learned at, in the class's order. */
-const CLASS_SKILL_LEVELS = [1, 1, 12, 13, 15, 17, 19, 22];
+export const CLASS_SKILL_LEVELS = Object.freeze([1, 1, 8, 9, 11, 13, 15, 18]);
 
 export function xpToNext(level) {
   return XP_PER_LEVEL * level;

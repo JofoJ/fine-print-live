@@ -3,6 +3,7 @@
 
 import { comboFor } from './combos.js';
 import { tickPace } from './pace.js';
+import { strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
@@ -16,6 +17,13 @@ const CONDUCT_SHARE = 0.5;
 const INFECTED_SECONDS = 9;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
+
+/** What a target does about a hit on its way in. A decoy takes it, and has done its job. */
+function guardOf(target, hit) {
+  if (target.kind !== 'decoy') return target.onIncomingHit?.(hit) ?? null;
+  target.struck = true;
+  return { blocked: true };
+}
 
 export class CombatSystem {
   constructor({ events = null, game = null, collision = null } = {}) {
@@ -31,6 +39,8 @@ export class CombatSystem {
     this.killCount = 0;
     this.blockedCount = 0;
     this.comboCounts = [0, 0, 0];
+    this.rng = null; // the dice of the perks, given by the sim
+    this.openings = {}; // "striker target" -> when it last hit it, for a perk that counts first hits
   }
 
   triggerPauseAndShake(hitPause, shake) {
@@ -245,6 +255,7 @@ export class CombatSystem {
     bypassGuard = false,
     flat = false,
     spread = false,
+    crit = false,
   }) {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || target.held || !(amount > 0)) return null;
@@ -266,6 +277,7 @@ export class CombatSystem {
       guardBroken: false,
       killed: false,
       combo: null,
+      crit: false,
     };
     const emit = (name) => {
       const payload = {
@@ -276,7 +288,7 @@ export class CombatSystem {
     };
 
     // A monster may block the hit, lose its guard to it, or burst whatever it deals.
-    const guard = dot ? null : target.onIncomingHit?.({ x, z, heavy, bypassGuard });
+    const guard = dot ? null : guardOf(target, { x, z, heavy, bypassGuard });
     if (guard?.blocked) {
       result.blocked = true;
       target.hitFlash = Math.max(target.hitFlash, 0.55);
@@ -297,6 +309,9 @@ export class CombatSystem {
     if (!spread && !dot) {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
+      const strike = strikeOf(this, source, target, { crit });
+      scaled *= strike.factor;
+      result.crit = strike.crit;
     }
     const worth = Math.max(1, Math.round(scaled + EPSILON));
     // Only the Health that comes off. A lethal guard takes it all.
@@ -337,6 +352,7 @@ export class CombatSystem {
     }
     emit('hit');
     if (result.killed) {
+      const { statuses } = target;
       this.clearStatuses(target);
       this.events?.emit('kill', {
         targetId: target.id,
@@ -350,6 +366,7 @@ export class CombatSystem {
         heavy,
         unpaid: Boolean(target.unpaid),
         overkill,
+        statuses, // as it had them
       });
     }
     if (combo) this.#followCombo(combo, target, result, source);
@@ -459,9 +476,10 @@ export class CombatSystem {
    * is left out. Monsters are listed by id; EnemySystem's snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, shake, targets, ...state } = this;
+    const { events, game, collision, shake, targets, lastStands, rng, ...state } = this;
     return structuredClone({
       ...state,
+      rng: rng?.snapshot() ?? null,
       targets: [...targets.values()].map((target) => (target.isEnemy ? target.id : target)),
     });
   }

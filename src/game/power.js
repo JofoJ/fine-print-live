@@ -7,6 +7,10 @@ import { deepFreeze } from '../core/freeze.js';
 /** What the perks of a combatant that has none change: nothing. */
 export const NO_MODS = deepFreeze({
   dealt: {}, spreadMult: 1, healMult: 1, dotMult: 1, comboMult: 1, aoeMult: 1, potency: {},
+  crit: 0, critMult: 1.5, perStatus: 0, opener: 1, execute: 1, swing: false, lowHpDealt: 1, momentum: 0,
+  thorns: 0, reach: 1, speedMult: 1, statusSeconds: 0, dotSpread: false, killMp: 0, killHaste: 0, dodgeHaste: 0,
+  dodgeShield: false, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, freeCast: 0, mpRegen: 0, cheatDeath: false,
+  variety: false,
 });
 
 export function modsOf(combatant) {
@@ -29,11 +33,20 @@ export function gritFactor(target) {
   return 20 / (20 + (target.stats?.grit ?? 0));
 }
 
-/** What an effect of a record deals, before Grit. A fixed amount is only itself. */
+/**
+ * What an effect of a record deals, before Grit. A fixed amount is only itself. `release`
+ * adds that many times what its source has stored behind a Shield.
+ */
 export function damageOf(effect, { source, record }) {
   if (effect.amount !== undefined) return effect.amount;
   const mods = modsOf(source);
-  return powerOf(effect, source, record.id) * (mods.dealt[effect.type] ?? 1) * (record.aoe ? mods.aoeMult : 1);
+  const worth = powerOf(effect, source, record.id) * (mods.dealt[effect.type] ?? 1) * (record.aoe ? mods.aoeMult : 1);
+  return worth * hurtFactor(effect, source) + (effect.release ?? 0) * (source?.charge ?? 0);
+}
+
+/** `missing` is what an effect gains with none of its source's Health left. */
+function hurtFactor({ missing = 0 }, source) {
+  return missing && source?.maxHp > 0 ? 1 + missing * (1 - source.hp / source.maxHp) : 1;
 }
 
 /**

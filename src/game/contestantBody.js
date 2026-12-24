@@ -97,6 +97,10 @@ export class ContestantBody {
     this.statuses = {};
     this.regen = null;
     this.slowed = 0;
+    this.momentum = 0; // a share more damage, until the next fight
+    this.charge = 0; // what its Shield has soaked up, for a skill that releases it
+    this.cheated = false; // the once-a-fight perk that keeps it up is spent
+    this.vow = null; // { share, time }: what someone has promised to stand it up at
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -218,6 +222,11 @@ export class ContestantBody {
     this[bar] -= cost;
     if (bar === 'stamina') this.staminaIdle = 0;
     return true;
+  }
+
+  /** Pay in Health. It never takes the last point, and is no hit. */
+  bleed(cost) {
+    this.hp = Math.max(1, this.hp - cost);
   }
 
   /** The Stamina there will be after `step` more seconds of not spending any, and how long that makes it. */
