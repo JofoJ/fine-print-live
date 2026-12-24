@@ -45,6 +45,7 @@ import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
+import { SegmentSystem } from './segments.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
@@ -282,6 +283,8 @@ export function createSim({
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
   const gearDrops = installGearDrops(ctx, { isDrawn: () => !fixture && map === 'office' });
   installParcelPrizes(ctx);
+  // After what a clear lays out, so that its sign goes up beside it.
+  const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
@@ -646,6 +649,7 @@ export function createSim({
   // After everything that can kill a monster, so a room clears on that step.
   game.addSystem((dt) => {
     if (game.gameState === 'playing') {
+      segments.update(dt);
       rooms.updateClears(game.contestants);
       updateDowned(ctx, game.contestants, dt);
     }
@@ -764,6 +768,7 @@ export function createSim({
     loot,
     gearPowers,
     gearDrops,
+    segments,
     ai,
     get floor() {
       return floor;

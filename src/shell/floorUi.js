@@ -29,6 +29,7 @@ import { portraitOf } from './portraits.js';
 import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
+import { createSegmentCard, offerCard, playCard } from './segmentCard.js';
 import { SHOW_EVENTS, showLine } from './showLines.js';
 
 /** The kinds of station that open a panel, which has the same name. */
@@ -51,6 +52,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
+  const segmentCard = createSegmentCard(root);
   const beaten = new Map(); // floor number -> the boss that was beaten there, this run
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
@@ -93,6 +95,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
+  for (const type of ['segmentOffered', 'segmentStarted']) game.events.on(type, () => say(type));
+  game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -160,6 +164,17 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     hud.pushToast(sound.now.muted ? 'SOUND OFF. N FOR SOUND.' : 'SOUND ON');
   }, true); // Before the panels, which keep the keys they are open for.
 
+  function syncSegment() {
+    const floor = game.floorNumber;
+    const { segment } = game;
+    const playing = game.gameState === 'playing';
+    const alive = segment ? [...sim.floor.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === segment.roomId).length : 0;
+    segmentCard.sync(
+      playing && !panels.modal ? offerCard({ sign: sim.floor.interactables.sign, floor, contestant: game.local() }) : null,
+      playing ? playCard({ segment, floor, alive }) : null,
+    );
+  }
+
   function syncRoomCard() {
     const near = game.gameState === 'playing' && !panels.modal ? roomToRead(sim.rooms, game.local()) : null;
     const room = near?.room;
@@ -187,6 +202,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       if (two && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
       clause.sync(game.time);
       syncRoomCard();
+      syncSegment();
       fairCall.sync();
       panels.sync(game.time);
       const state = game.state();
@@ -200,7 +216,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       root.classList.toggle('over', results.shown);
     },
     getInfo: () => ({
-      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused,
+      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), paused: pause.paused,
     }),
   };
 }

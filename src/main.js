@@ -22,6 +22,7 @@ import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
 import { MonsterView } from './render/monsterView.js';
 import { RiderView, addRiderNames } from './render/riderView.js';
+import { SegmentView, addSignName } from './render/segmentView.js';
 import { LiveDropView } from './render/liveDropView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
@@ -158,6 +159,7 @@ const enemyView = new EnemyView({
 });
 const monsterView = new MonsterView({ scene: pipeline.scene, isHidden });
 const riderView = new RiderView({ scene: pipeline.scene, isHidden });
+const segmentView = new SegmentView({ scene: pipeline.scene, isHidden });
 const telegraphView = new TelegraphView({
   scene: pipeline.scene,
   isHidden,
@@ -253,7 +255,7 @@ function signs() {
 }
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...addSignName(signs(), sim.floor.interactables.sign, game.localId)].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
     const point = projectPoint(x, y, z);
     return { x: point.x, y: 1 - point.y, lines };
   });
@@ -275,7 +277,7 @@ function doorHint() {
   const thing = atHand();
   const text = pressHint(thing);
   if (!text) return null;
-  const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
+  const point = projectPoint(thing.x, { chest: 1.4, 'sign-up': 0.9 }[thing.kind] ?? 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };
 }
 const hud = new Hud({
@@ -913,6 +915,15 @@ game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   changeSheet(me.body.ctx, me, { ...me.sheet, gold: Math.max(0, Math.floor(value)) });
   return { gold: me.sheet.gold };
 });
+game.registerAction('testSegment', ({ segment } = {}) => {
+  // The room the contestant is in is cleared by hand, and has the sign of this one in it.
+  const { id } = sim.rooms.roomAt(game.local().body);
+  Object.assign(sim.rooms.byId(id), { state: 'cleared', seen: true, entryDoorId: floor.interactables.doors.find(({ roomId }) => roomId === id).id });
+  floor.enemies.removeRoom(id);
+  floor.interactables.openRoom(id);
+  sim.segments.open(id, segment);
+  return { ...floor.interactables.sign };
+});
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
 game.registerAction('testSpawnItem', ({ x, z, itemId = 'stale_bagel' } = {}) => pickups.spawnItem(Number(x), Number(z), itemId));
 game.registerAction('testRestartFloor', () => sim.restartFloor());
@@ -1031,6 +1042,7 @@ function frame(now) {
   enemyView.sync(seconds);
   monsterView.sync(floor.enemies.enemies, seconds);
   riderView.sync(floor.enemies.enemies, seconds);
+  segmentView.sync({ sign: floor.interactables.sign, segment: game.segment, contestantId: game.localId }, seconds);
   telegraphView.sync(floor.enemies.enemies, seconds);
   speakerView.sync(game.local().body, seconds, dt);
   floorView.animate?.(seconds);

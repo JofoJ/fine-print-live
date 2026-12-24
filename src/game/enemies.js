@@ -521,6 +521,14 @@ export class EnemySystem {
     }
   }
 
+  /** Have monsters walk into a room that is live, each at its spot { kind, x, z } and awake. They are worth nothing. */
+  walkIn(roomId, spots, rng) {
+    for (const { kind, x, z } of spots) {
+      const { id } = this.spawnEnemy(kind, { x, z, roomId, attackCooldown: rng.float(0.8, 1.8), unpaid: true, rng });
+      this.#notice(this.enemies.get(id));
+    }
+  }
+
   /** Take every monster of a room away, dead or alive, and those about to appear. */
   removeRoom(roomId) {
     for (const enemy of [...this.enemies.values()]) {

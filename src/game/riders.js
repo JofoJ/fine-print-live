@@ -47,6 +47,24 @@ export function ridersOf(runSeed, floor, rooms) {
   return found;
 }
 
+/** Riders for up to `count` of these monsters that have none, each a different one: [{ monster, rider }]. */
+export function drawRiders(rng, monsters, count) {
+  const riders = rng.shuffle([...RIDER_IDS]);
+  const drawn = [];
+  for (const monster of rng.shuffle(monsters.filter(({ rider }) => !rider))) {
+    if (drawn.length === count) break;
+    const at = riders.findIndex((rider) => fits({ monsters }, monster.kind, rider));
+    if (at >= 0) drawn.push({ monster, rider: riders.splice(at, 1)[0] });
+  }
+  return drawn;
+}
+
+/** Attach a rider to a monster that is there already. */
+export function attachRider(monster, rider) {
+  const maxHp = Math.round(monster.maxHp * RIDER_TUNING.health);
+  Object.assign(monster, { rider, hp: monster.hp + maxHp - monster.maxHp, maxHp });
+}
+
 const others = (enemies, enemy) => [...enemies.values()].filter((other) => (
   other !== enemy && other.alive && !other.held && other.roomId === enemy.roomId));
 

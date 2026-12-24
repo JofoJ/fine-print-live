@@ -183,6 +183,12 @@ export class PersonHabits {
       .sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
     if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
 
+    // It has a go at whatever the show puts on.
+    const { sign } = floor.interactables ?? {};
+    if (sign && !sign.closedTo.includes(body.id) && !blocked('sign')) {
+      return goTo('explore', 'segment', 'sign', { kind: 'sign-up', x: sign.x, z: sign.z, stop: 0.6, interact: true });
+    }
+
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
     const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= this.who.bravest);
     const next = ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];

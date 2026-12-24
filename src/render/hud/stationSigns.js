@@ -1,6 +1,7 @@
 // What stands over the machines of a safe room: the name of each, and what one of them has
 // for this contestant. And what the thing at hand does when E is pressed.
 
+import { SEGMENTS } from '../../game/content/live/segments.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
@@ -41,5 +42,6 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 export function pressHint(thing) {
   if (!thing || thing.barred || thing.sealed) return null;
   if (thing.kind === 'door' || thing.kind === 'chest') return 'E  OPEN';
+  if (thing.kind === 'sign-up') return SEGMENTS[thing.segment].deal ? 'E  SIGN' : 'E  START';
   return thing.kind === 'station' && NAMES[thing.station] ? `E  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
 }

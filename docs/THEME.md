@@ -317,6 +317,9 @@ where the detail lives.
   show adds to one party after the contestant has signed. They are contract words, so
   they go on any floor: Underwriter, In Duplicate, Severance Package, Penalty Rate,
   Repossessor. Claude's proposals.
+- 2026-12-24. Between fights the show puts on a Segment, at a lit sign: Double or
+  Nothing, Hit Your Marks, Hold the Shot, Unclaimed Property, Mutual Liability. They
+  are television and contract words, so they go on any floor. Claude's proposals.
 
 ## Sources
 
