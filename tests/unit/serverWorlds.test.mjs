@@ -425,6 +425,7 @@ test('an account has twenty worlds at most, made or joined', async () => {
 
 test('a world this server cannot read is listed, not entered and not written over', async () => {
   const { db, jake, ben, code } = await setUp();
+  join_(db, ben, code);
   const visit = visitOf(db, jake, code);
   const newer = JSON.stringify({ ...newWorld('7'), v: 99, floor: 4 });
   put(db, code, newer);
@@ -433,7 +434,6 @@ test('a world this server cannot read is listed, not entered and not written ove
   assert.deepEqual(enter(db, jake, code), NEWER);
   const [listed] = listWorlds(db, jake.id, NOW);
   assert.deepEqual([listed.code, listed.seed, listed.floor, listed.me.name], [code, '7', 4, 'Mags']);
-  assert.equal(join_(db, ben, code).ok, true);
   assert.equal(leaveWorld(db, ben.id, { code }, NOW + HOUR).ok, true);
   assert.equal(rowOf(db, code).save, newer);
   put(db, code, 'not JSON');
@@ -446,6 +446,58 @@ test('an unfinished world on a floor this server has not got is newer', async ()
   const { db, jake, code } = await setUp();
   put(db, code, { ...newWorld('7'), floor: 4 });
   assert.deepEqual(enter(db, jake, code), NEWER);
+});
+
+/** A world from a server with a further floor, as stored text: its gear and items are unknown here. */
+const fromAhead = (changes = {}) => JSON.stringify({
+  ...newWorld('7'),
+  floor: 4,
+  offers: [{ room: 'Vault', pieces: ['gear_from_ahead'], for: [1, 2], taken: [] }],
+  items: [{ room: null, x: 1, z: 2, itemId: 'item_from_ahead' }],
+  addedLater: true,
+  ...changes,
+});
+const memberCount = (db) => db.prepare('SELECT COUNT(*) AS n FROM world_members').get().n;
+
+test('nobody joins a world this server cannot read', async () => {
+  for (const record of [fromAhead(), fromAhead({ finished: true }), fromAhead({ v: 99, floor: 1 }), 'not JSON']) {
+    const { db, ben, code } = await setUp();
+    put(db, code, record);
+    assert.deepEqual(join_(db, ben, code), NEWER, record);
+    assert.equal(rowOf(db, code).save, record);
+    assert.equal(memberCount(db), 1);
+  }
+});
+
+test('leaving a world on a floor this server has not got leaves the record as it was', async () => {
+  const { db, jake, ben, code } = await setUp();
+  join_(db, ben, code);
+  put(db, code, fromAhead());
+  assert.equal(leaveWorld(db, ben.id, { code }, NOW).ok, true);
+  assert.equal(rowOf(db, code).save, fromAhead());
+  assert.equal(memberCount(db), 1);
+  assert.deepEqual(enter(db, jake, code), NEWER);
+});
+
+test('a visit from before cannot save over a world on a floor this server has not got', async () => {
+  const { db, jake, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  put(db, code, fromAhead());
+  const save = saveFrom(visit, 1, {}, [{ number: 1, sheet: sheetAt(3) }]);
+  assert.deepEqual(send(db, jake, visit, save), NEWER);
+  assert.deepEqual(send(db, jake, visit, {}), NEWER); // What is on file is looked at first.
+  assert.deepEqual(end(db, jake, visit, save), NEWER);
+  assert.equal(rowOf(db, code).save, fromAhead());
+  assert.equal(sheetOf(db, jake), null);
+});
+
+test('a save on a floor this server has not got is refused', async () => {
+  const { db, jake, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  const before = rowOf(db, code).save;
+  assert.deepEqual(send(db, jake, visit, saveFrom(visit, 1, { floor: 99 })),
+    refused('invalid', 'That save cannot be read.'));
+  assert.equal(rowOf(db, code).save, before);
 });
 
 test('a sheet this server cannot read is newer, and is left as it is', async () => {

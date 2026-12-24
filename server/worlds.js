@@ -65,6 +65,15 @@ function glance(json) {
   };
 }
 
+/**
+ * A record this server can read and has the floor of, or null. Any other is never written over:
+ * `readSave` drops the ids it does not know, and one from a server ahead of this one is full of them.
+ */
+function knownWorld(raw) {
+  const world = readSave(raw);
+  return world && FLOORS[world.floor] ? world : null;
+}
+
 const worldByCode = (db, code) => {
   const read = readWorldCode(code);
   return read === null ? undefined : db.prepare('SELECT * FROM worlds WHERE code = ?').get(read);
@@ -189,13 +198,14 @@ export function joinWorld(db, accountId, { code, contestant }, now) {
     const members = membersOf(db, row.id);
     if (members.some((each) => each.account_id === accountId)) return invalid('You are in that world already.');
     if (members.length >= MAX_MEMBERS) return fail('full', 'Eight contestants have signed that world already.');
+    // No number is given in a record that cannot be read, which may still name its last holder.
+    const world = knownWorld(parsed(row.save));
+    if (!world) return newer();
     const no = cannotSign(db, accountId, contestant);
     if (no) return no;
     let number = 1;
     while (members.some((each) => each.number === number)) number += 1;
-    // Whoever had it before may still be named. A record this server cannot read is left as it is.
-    const world = readSave(parsed(row.save));
-    if (world) storeWorld(db, row.id, withoutMember(world, number));
+    storeWorld(db, row.id, withoutMember(world, number)); // Whoever had it before may still be named.
     addMember(db, row.id, accountId, contestant, number, now);
     return done({ code: row.code });
   });
@@ -216,7 +226,7 @@ export function leaveWorld(db, accountId, { code }, now) {
     }
     if (visitors(row).includes(accountId)) closeVisit(db, row.id);
     // A record this server cannot read is left as it is.
-    const world = readSave(parsed(row.save));
+    const world = knownWorld(parsed(row.save));
     if (world) storeWorld(db, row.id, withoutMember(world, me.number));
     return done();
   });
@@ -230,10 +240,10 @@ export function enterWorld(db, accountId, { code }, now) {
     const { row, members, me } = place;
     const other = otherInside(row, members, accountId, now);
     if (other !== null) return inUse(other);
-    const world = readSave(parsed(row.save));
+    const world = knownWorld(parsed(row.save));
     const sheets = members.map(({ sheet, race }) => (sheet === null ? null : readSheet(parsed(sheet), race)));
     const lost = members.some(({ sheet }, i) => sheet !== null && sheets[i] === null);
-    if (!world || lost || (!world.finished && !FLOORS[world.floor])) return newer();
+    if (!world || lost) return newer();
     if (world.finished && !FLOORS[world.floor + 1]) return fail('finished', 'That world is finished.');
     const top = Math.max(1, ...sheets.map((sheet) => sheet?.level ?? 1));
     const key = randomBytes(18).toString('base64url');
@@ -265,11 +275,11 @@ const renew = (db, worldId, now) => db.prepare('UPDATE worlds SET visit_until = 
 
 /** Checks the whole of a save before writing any of it. */
 function write(db, { row, members }, save, now) {
-  const world = readSave(save?.world);
-  if (!world || !Array.isArray(save.members)) return unreadableSave();
-  // What is on file may be newer than this server, and is never written over.
-  const stored = readSave(parsed(row.save));
+  // What is on file may be newer than this server, so it is looked at first.
+  const stored = knownWorld(parsed(row.save));
   if (!stored) return newer();
+  const world = knownWorld(save?.world);
+  if (!world || !Array.isArray(save.members)) return unreadableSave();
   if (world.seed !== stored.seed) return invalid('That save is from another world.');
   if (world.saves <= row.saves) return fail('old', 'That save is older than the one on file.');
   const inside = visitors(row);
