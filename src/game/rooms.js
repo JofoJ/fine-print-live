@@ -111,7 +111,10 @@ export class RoomSystem {
    *
    * The first living contestant in is enough, and shuts the others out until the
    * room is cleared. The Live design names this as a rule co-op must decide on:
-   * whether a room should wait for everyone, or let the rest follow.
+   * whether a room should wait for everyone, or let the rest follow. Two more things
+   * go with it. If those inside die while someone is outside, the room stays live and
+   * barred, and nobody can get in: the death task must settle that. And a live room's
+   * monsters may choose a target who is outside the door.
    */
   updateCrossings(contestants) {
     for (const contestant of contestants) {

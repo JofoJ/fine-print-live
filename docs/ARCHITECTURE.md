@@ -67,7 +67,12 @@ Steps 2, 3, 4, 5, 6, 8, 9, 11, 12, 13 and 14 run only while the floor is being p
 - **What is drawn follows `seen` alone**, read every frame. Each room's own floor, walls and props are one group, shown or hidden whole. Anything that moves is asked for by where it is: `rooms.inUnseenRoom(point)`, handed to every view as `isHidden`. A new view must ask it too. Corridors, the walls beside them and all doors are always drawn. A wall between two rooms shows once either is seen.
 - A floor with no dungeon, the practice room, has no rooms. `rooms.countsAsLive(body)` is true there and `rooms.isLive(body)` is not.
 
-One contestant sets a room off and shuts the others out. Co-op must decide whether it should.
+One contestant sets a room off and shuts the others out. Co-op must decide whether it should. As it stands:
+
+- If those inside die while another contestant is outside, the room stays live and barred, and nobody can get in. The death task must settle this.
+- A live room's monsters may choose a target who is outside the door, and then go for someone they cannot reach.
+
+`containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
 
 ## Combat
 
@@ -115,6 +120,7 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 | No attack reaches through something solid | `sight.test.mjs`: each shape with and without a wall, a monster's attack, a door | That a new reach test calls `canReach` |
 | A guard stops melee only | `monsterHits.test.mjs` | |
 | Nothing is done to a held monster | `rooms.test.mjs`: every skill from the doorway, a direct hit and status, a torch sweep, a trap | `combat.heal`, which no record aims at a foe |
+| Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the caster stands at landing. No such record uses it |
 
 ## Stats and bars
