@@ -398,6 +398,7 @@ function showFloor() {
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
+  fightReady = false;
   updateActiveLighting();
 }
 
@@ -415,6 +416,7 @@ function showSeenRooms() {
  * before, as it is slow work where there is no graphics card.
  */
 let darkReady = false;
+let fightReady = false;
 const DARK_NEAR = 10;
 function prepareForTheDark({ x, z }) {
   if (darkReady || !floor.dungeon) return;
@@ -427,6 +429,10 @@ function prepareForTheDark({ x, z }) {
 function updateActiveLighting() {
   const { body } = game.local();
   prepareForTheDark(body);
+  if (!fightReady && floor.dungeon && !roomAtWorld(floor.dungeon, body.x, body.z)) {
+    fightReady = true; // in the first corridor, on the way to one
+    pipeline.warmForAFight();
+  }
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
   const key = ids.join(',');
   if (key !== floorView.lastActiveRoomKey) {

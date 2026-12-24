@@ -136,6 +136,14 @@ export class RenderPipeline {
     this.renderer.setRenderTarget(null);
   }
 
+  /** The same for what is thrown in a fight, whose material is made as it is thrown. */
+  warmForAFight() {
+    this.thrown ??= new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial({ flatShading: true }));
+    this.renderer.setRenderTarget(this.sceneTarget);
+    this.renderer.compile(this.thrown, this.camera, this.scene);
+    this.renderer.setRenderTarget(null);
+  }
+
   render(time = 0) {
     this.renderer.info.reset();
 

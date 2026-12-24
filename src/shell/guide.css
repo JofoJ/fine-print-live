@@ -25,6 +25,7 @@
   pointer-events: auto;
 }
 #guide .map:hover { border-color: #d6a060; }
+#guide.fight:not(.large) .map { opacity: 0.35; pointer-events: none; }
 #guide canvas { display: block; width: 100%; height: 100%; }
 #guide .pins { position: absolute; inset: 0; overflow: hidden; }
 #guide .pins i { position: absolute; top: 0; left: 0; }
@@ -60,7 +61,7 @@
 #guide .objective:empty { visibility: hidden; }
 
 #guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
-#guide.large .map { width: min(66em, 94vw); height: min(36em, 78vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
+#guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
 #guide.large .title { display: block; position: absolute; top: 0.6em; left: 0.8em; z-index: 1; color: #ffe0a8; font-size: 1.35em; }
 #guide.large .legend { position: absolute; bottom: 0.7em; left: 1em; display: flex; flex-wrap: wrap; gap: 0.2em 1.4em; }
 #guide .legend span::before { content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.45em; background: var(--swatch); }
@@ -68,8 +69,10 @@
 #guide .cleared { --swatch: #8b98a8; }
 #guide .safe { --swatch: #3f9d8f; }
 #guide .shut { --swatch: #ffe0a8; }
-#guide .locked { --swatch: #ff5a45; }
+#guide .live { --swatch: #e0503c; }
+#guide .locked { --swatch: #d48cff; }
 #guide.large .objective { font-size: 1.15em; }
+body:has(#guide.large) #ui .lower { visibility: hidden; }
 
 #way { position: fixed; top: 0; left: 0; z-index: 6; pointer-events: none; }
 #way i { position: absolute; width: 3.6em; height: 3.6em; margin: -1.8em 0 0 -1.8em; animation: guide-point 1.5s ease-in-out infinite; }
