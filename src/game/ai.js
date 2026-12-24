@@ -4,7 +4,7 @@
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
-import { PERSON, PersonHabits } from './botPerson.js';
+import { PLAYERS, PersonHabits } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -101,7 +101,7 @@ export class AIController {
     fields = null,
     enabled = () => true,
     seed = null,
-    person = false, // Whether it plays as a person does: see botPerson.js.
+    person = null, // Which of the PLAYERS of botPerson.js it plays as, if any.
   }) {
     this.game = game;
     this.getFloor = getFloor;
@@ -110,7 +110,7 @@ export class AIController {
     this.fields = fields;
     this.enabled = typeof enabled === 'function' ? enabled : () => Boolean(enabled);
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
-    this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person'))) : null;
+    this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
 
     this.goal = 'idle';
     this.goalReason = 'boot';
@@ -420,7 +420,7 @@ export class AIController {
       : null;
 
     // Low health: retreat from the nearest threat, then use an item when safe.
-    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? PERSON.healsAt : 0.75) && canHeal(game.local())
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.who.healsAt : 0.75) && canHeal(game.local())
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
@@ -1131,7 +1131,7 @@ export class AIController {
       this.progressAge += dt;
       if (this.progressAge > this.maxProgressAge) this.maxProgressAge = this.progressAge;
       game.progressAge = this.progressAge;
-      if (this.progressAge >= (this.person ? PERSON.watchdogSeconds : AI_CONFIG.watchdogSeconds)) {
+      if (this.progressAge >= (this.person ? this.person.who.watchdogSeconds : AI_CONFIG.watchdogSeconds)) {
         this.#triggerWatchdog(floor, time);
         decision = this.#decide(floor, body, enemies, time);
       }
@@ -1447,6 +1447,7 @@ export class AIController {
         moveX = toEnemy.x;
         moveZ = toEnemy.z;
       }
+      if (wantAttack && this.person) this.attackCooldown = Math.max(this.attackCooldown, this.person.who.swingPause);
       if (wantAttack) this.attackPresses += 1;
     } else if (inRange) {
       this.lastBranch = `nav:${target.kind}`;

@@ -1,4 +1,4 @@
-// How a person plays, for tests and for measuring how hard a floor is: `createSim({ ai: 'person' })`.
+// How a person plays, for tests and for measuring how hard a floor is: `createSim({ ai: 'person' })`, or 'firstTimer'.
 // The bot in ai.js sees and dodges nearly everything and has no use for skills or points. With these
 // habits it is late, misses half, presses its skills when they are ready, heals when it is nearly
 // too late, takes the rooms in order and goes back to a cot to spend its points.
@@ -11,6 +11,7 @@ import { priceFor, shopStock } from './shop.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 
+/** Someone who has played a game like this before. */
 export const PERSON = Object.freeze({
   reaction: 0.25, // seconds from the first sight of a danger to doing something about it
   dodges: 0.5, // the share of dangers it does something about
@@ -20,6 +21,7 @@ export const PERSON = Object.freeze({
   healSkillAt: 0.6,
   restsAt: 0.6,
   skillPause: Object.freeze([0.4, 1]), // seconds between one skill and the next
+  swingPause: 0, // seconds lost on each press of the attack
   pointsTrip: 6, // points in hand worth a walk to a cot
   cotNear: 8,
   lootNear: 9,
@@ -27,6 +29,14 @@ export const PERSON = Object.freeze({
   healsHeld: 3,
   watchdogSeconds: 30, // It walks back across a floor, which is no progress until it gets there.
 });
+
+/** Someone's first evening with it. */
+export const FIRST_TIMER = Object.freeze({
+  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([1.5, 4]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
+});
+
+/** Who can play, by the name given as a sim's `ai`. */
+export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER });
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -64,7 +74,8 @@ function slotToImprove(contestant, id) {
 }
 
 export class PersonHabits {
-  constructor(rng) {
+  constructor(rng, who = PERSON) {
+    this.who = who;
     this.restart(rng);
   }
 
@@ -80,11 +91,11 @@ export class PersonHabits {
    * first sees it. `warned` is how far along a wind-up is; what has been in sight for a while has none.
    */
   reacts(key, time, warned = null) {
-    for (const [old, { seen }] of this.dangers) if (time - seen > PERSON.forgets) this.dangers.delete(old);
-    if (!this.dangers.has(key)) this.dangers.set(key, { since: time, seen: time, acts: this.rng.chance(PERSON.dodges) });
+    for (const [old, { seen }] of this.dangers) if (time - seen > this.who.forgets) this.dangers.delete(old);
+    if (!this.dangers.has(key)) this.dangers.set(key, { since: time, seen: time, acts: this.rng.chance(this.who.dodges) });
     const danger = this.dangers.get(key);
     danger.seen = time;
-    return danger.acts && (warned === null || (warned >= PERSON.dodgesFrom && time - danger.since >= PERSON.reaction));
+    return danger.acts && (warned === null || (warned >= this.who.dodgesFrom && time - danger.since >= this.who.reaction));
   }
 
   /** The slot of the skill to press now, or -1. `gap` is from its middle to the foe's edge. */
@@ -94,11 +105,11 @@ export class PersonHabits {
     const slot = sheet.loadout.findIndex((id) => {
       const record = skillById(id);
       if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
-      if (record.effects.some(({ kind }) => kind === 'heal') && record.hits !== 'foes') return body.hp < body.maxHp * PERSON.healSkillAt;
+      if (record.effects.some(({ kind }) => kind === 'heal') && record.hits !== 'foes') return body.hp < body.maxHp * this.who.healSkillAt;
       if (record.hits === 'self' || record.hits === 'allies') return record.shape.kind !== 'blink' && gap < 4;
       return gap <= reachOfSkill(record.shape) * 0.9;
     });
-    if (slot >= 0) this.nextSkillAt = time + this.rng.float(...PERSON.skillPause);
+    if (slot >= 0) this.nextSkillAt = time + this.rng.float(...this.who.skillPause);
     return slot;
   }
 
@@ -119,7 +130,7 @@ export class PersonHabits {
       .sort((a, b) => (b.slot === 'weapon') - (a.slot === 'weapon') || GEAR[b.id].price - GEAR[a.id].price)[0];
     if (gear) return { type: 'buy', gearId: gear.id };
     const heals = (id) => itemById(id)?.use === 'restorative' && itemById(id).effects.some(({ kind, hp }) => kind === 'restore' && hp > 0);
-    if (sum(Object.keys(items).filter(heals).map((id) => countOf(items, id))) >= PERSON.healsHeld) return null;
+    if (sum(Object.keys(items).filter(heals).map((id) => countOf(items, id))) >= this.who.healsHeld) return null;
     const heal = stock.items.filter(heals).map((id) => ({ id })).filter(afforded(itemById)).at(-1);
     return heal ? { type: 'buy', itemId: heal.id } : null;
   }
@@ -147,7 +158,7 @@ export class PersonHabits {
 
     const things = [['item', pickups.items ?? []], ['coin', pickups.coins ?? []]];
     for (const [kind, list] of things) {
-      const thing = nearest(list.filter((each) => gapBetween(each, body) < PERSON.lootNear && !blocked(`${kind}:${each.id}`)));
+      const thing = nearest(list.filter((each) => gapBetween(each, body) < this.who.lootNear && !blocked(`${kind}:${each.id}`)));
       if (thing) return goTo('loot', kind, `${kind}:${thing.id}`, { kind, id: thing.id, x: thing.x, z: thing.z, stop: 0.22, pickup: true });
     }
     const chest = nearest((floor.interactables?.chests ?? [])
@@ -161,7 +172,7 @@ export class PersonHabits {
     if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
 
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
-    const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= PERSON.bravest);
+    const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= this.who.bravest);
     const next = ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];
 
     const stations = floor.interactables?.stations ?? [];
@@ -170,11 +181,11 @@ export class PersonHabits {
       kind: 'station', x: each.x, z: each.z, stop: 1.4, interact: each.station === 'cot',
     });
     const shop = near('shop');
-    if (shop && gapBetween(shop, body) < PERSON.cotNear && this.#purchase(contestant, floorNumber)) return station(shop);
+    if (shop && gapBetween(shop, body) < this.who.cotNear && this.#purchase(contestant, floorNumber)) return station(shop);
     const cot = stations.find(({ station: kind, roomId }) => kind === 'cot' && roomId === this.bound) ?? near('cot');
     const big = !next || next.id === keyRoomId || next.id === exitRoomId;
-    const points = sheet.unspent >= PERSON.pointsTrip || (sheet.unspent > 0 && (big || (cot && gapBetween(cot, body) < PERSON.cotNear)));
-    this.bound = cot && (points || body.hp < body.maxHp * (this.bound === null ? PERSON.restsAt : 1)) ? cot.roomId : null;
+    const points = sheet.unspent >= this.who.pointsTrip || (sheet.unspent > 0 && (big || (cot && gapBetween(cot, body) < this.who.cotNear)));
+    this.bound = cot && (points || body.hp < body.maxHp * (this.bound === null ? this.who.restsAt : 1)) ? cot.roomId : null;
     if (this.bound !== null) return station(cot);
 
     if (!next || next.id === keyRoomId || next.id === exitRoomId || blocked(`room:${next.id}`)) return null;
