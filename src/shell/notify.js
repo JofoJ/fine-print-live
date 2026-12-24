@@ -43,7 +43,8 @@ export function listenForNews({ game, notices, isMe }) {
   }));
   // A piece that was in the pack all along, and is worth a look now.
   on('gearAdvice', ({ gearId, over }) => ({
-    kind: 'advice', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: 5, text: betterThan(over),
+    kind: 'advice', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: 6,
+    text: `${gearLines(gearId).join(' \u00b7 ')}. ${betterThan(over)}`,
   }));
   // The ceremony has shown the class's first two skills already.
   on('classSigned', () => { notices.drop('skill'); });
