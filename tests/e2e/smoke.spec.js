@@ -119,7 +119,7 @@ test('standing on the stairs ends the floor', async ({ page }) => {
   expect(again.text).not.toContain('FLOOR CLEARED');
 });
 
-test('dying rebuilds the same floor with gold and kills reset', async ({ page }) => {
+test('dying wakes the contestant on the same floor without the gold carried', async ({ page }) => {
   await openFile(page, { query: '?seed=again' });
   const { before, dead, after, plans } = await page.evaluate(() => {
     const { act, state, telemetry } = window.__game;
@@ -139,7 +139,7 @@ test('dying rebuilds the same floor with gold and kills reset', async ({ page })
   expect(after.floorSeed).toBe(before.floorSeed);
   expect(plans[1]).toBe(plans[0]);
   expect(after.gold).toBe(0);
-  expect(after.slain).toBe(0);
+  expect(dead.deathCard.goldLost).toBe(7);
   expect(after.contestants[0].hp).toBe(after.contestants[0].maxHp);
 });
 

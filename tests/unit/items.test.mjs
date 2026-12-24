@@ -92,12 +92,14 @@ test('every live belt item can be used, and does something', () => {
     if (hits === 'downed') friend.body.dead = true;
     changeSheet(body.ctx, me, { ...me.sheet, stats: { brawn: 20, reflex: 20, grit: 20, smarts: 20, charm: 20 } });
     const foe = dummyAt(sim, 0, 2.2, 9999);
+    let marks = 0; // on the foe: some are over before the end
+    for (const type of ['slowed', 'statusApplied']) sim.game.events.on(type, ({ targetId }) => { if (targetId === foe.id) marks += 1; });
     const answer = use(id);
     if (id === 'smoke_pellet') { assert.equal(answer[2], 'not_live'); continue; }
     assert.equal(answer[0], 'itemStarted', `${id}: ${answer}`);
     const read = () => JSON.stringify([
       body.hp > 5, body.mp > 4, Object.keys(body.statuses), friend.body.dead,
-      foe.hp < foe.maxHp, Object.keys(foe.statuses), me.cooldowns.stapler < 18, // Time alone takes it to 18.4.
+      foe.hp < foe.maxHp, marks, me.cooldowns.stapler < 18, // Time alone takes it to 18.4.
     ]);
     const before = read();
     stepFor(sim, 1.6);
