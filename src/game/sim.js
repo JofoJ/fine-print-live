@@ -514,8 +514,8 @@ export function createSim({
   events.on('stationUsed', ({ id, station }) => {
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
   });
-  events.on('contestantDied', ({ id, x, z }) => {
-    cancelCast(game.contestants.find((contestant) => contestant.id === id));
+  /** Bring up the death card, if everyone is down. `x` and `z` are where the last one fell. */
+  function endIfAllDown({ x, z }) {
     if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
     game.gameState = 'deathCard';
     game.mode = startingMode();
@@ -529,6 +529,14 @@ export function createSim({
       total: DEATH_CARD_SECONDS,
     };
     for (const { intent } of game.contestants) clearIntent(intent);
+  }
+  events.on('contestantDied', ({ id, x, z }) => {
+    cancelCast(game.contestants.find((contestant) => contestant.id === id));
+    endIfAllDown({ x, z });
+  });
+  // The one who left may have been the last one standing.
+  events.on('contestantLeft', () => {
+    if (game.contestants.length > 0) endIfAllDown(game.contestants[0].body);
   });
 
   // ---- Fixed-step systems, in the order they run -----------------------------
