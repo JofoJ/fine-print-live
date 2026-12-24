@@ -1463,7 +1463,6 @@ export class AIController {
       if (slot >= 0 && !free) wantAttack = false;
       if (slot >= 0 && free) {
         intent.skillPressed[slot] = true;
-        Object.assign(intent, { aimX: enemy.x, aimZ: enemy.z, hasAim: true });
         wantAttack = false;
         moveX = toEnemy.x;
         moveZ = toEnemy.z;
