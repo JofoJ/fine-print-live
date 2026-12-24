@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyEffects } from '../../src/game/attacks.js';
+import { applyEffects } from '../../src/game/effects.js';
 import { NO_MODS, damageOf, gritFactor, modsOf, powerOf, settle } from '../../src/game/power.js';
 import { dummyAt, local, openRoom, practiceSim } from './helpers.mjs';
 

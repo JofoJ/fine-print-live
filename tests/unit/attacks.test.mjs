@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyEffects, resolveAttack } from '../../src/game/attacks.js';
+import { resolveAttack } from '../../src/game/attacks.js';
+import { applyEffects } from '../../src/game/effects.js';
 import { clampToRange, inArc, inCircle, pointAhead } from '../../src/game/shapes.js';
 import { applyStatus, hasStatus } from '../../src/game/statuses.js';
 import { BARE_SWINGS, swingsFor } from '../../src/game/swings.js';

@@ -15,6 +15,11 @@ export function startingSkills(stats = {}) {
   return { known, loadout: Array.from({ length: SLOTS }, (_, slot) => known[slot] ?? null) };
 }
 
+/** The entry of `game.contestants` whose body this is, or undefined: a monster, or a dummy. */
+export function contestantOf(game, body) {
+  return game?.contestants.find((entry) => entry.body === body);
+}
+
 /**
  * One entry of `game.contestants`: who it is, what it wants, where it stands
  * and what it can do. `stats` is the body's own object; the level is on the body.

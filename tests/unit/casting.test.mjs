@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { applyEffects } from '../../src/game/attacks.js';
+import { applyEffects } from '../../src/game/effects.js';
 import { inLiveRoom } from '../../src/game/casting.js';
 import { createSim } from '../../src/game/sim.js';
 import { SKILLS, skillById } from '../../src/game/skills.js';

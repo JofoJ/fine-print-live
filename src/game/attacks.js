@@ -1,157 +1,16 @@
 // Attacks as data. A record says what an attack costs, how long it takes, the
 // shape it covers and the effects it has; `resolveAttack` turns one into hits,
-// whoever the source is. `ctx` is the sim's { game, combat, events, collision, fields }.
+// whoever the source is, and effects.js does to each what the record says.
+// `ctx` is the sim's { game, combat, events, collision, fields }.
 
-import { cancelCast } from './casting.js';
-import { interruptWindup } from './enemies.js';
-import { hasten, slow } from './pace.js';
-import { damageOf, gritFactor, healOf, modsOf } from './power.js';
+import { contestantOf } from './contestants.js';
+import { applyEffects, castLanded, hitCount } from './effects.js';
 import {
   canReach, clampToRange, directionTo, inArc, inCircle, lastInSight, pointAhead, travel,
 } from './shapes.js';
 
-const BEHIND_COSINE = Math.cos(Math.PI / 3);
 // A foe counts as ahead of a cast when it is within this angle of the facing.
 const AHEAD_HALF = Math.PI / 3;
-/** The shapes a guard can stop. A zone or a projectile in play has no shape, and goes past one. */
-const MELEE_SHAPES = Object.freeze(['arc', 'dash']);
-
-/**
- * Whether a hit comes from within 60 degrees of directly behind the way the target
- * faces: from where the source stands, or for a field's source, which stands
- * nowhere, from where the effect comes from.
- */
-function isBehind(source, from, target) {
-  if (!source || !Number.isFinite(target.facing)) return false;
-  const at = Number.isFinite(source.x) ? source : from;
-  const dx = at.x - target.x;
-  const dz = at.z - target.z;
-  const distance = Math.hypot(dx, dz);
-  if (distance <= 1e-6) return false;
-  return (dx * Math.sin(target.facing) + dz * Math.cos(target.facing)) / distance <= -BEHIND_COSINE;
-}
-
-/** Stop what a target is winding up for, be it a monster's attack or a contestant's cast. */
-function interrupt(game, target) {
-  interruptWindup(target);
-  const contestant = game?.contestants.find(({ body }) => body === target);
-  if (contestant?.cast?.phase === 'windup') cancelCast(contestant);
-}
-
-/** What a record does to each of its targets. Effects `to: 'self'` are `castLanded`'s. */
-function onTargets(record) {
-  return record.effects.filter(({ to }) => to !== 'self');
-}
-
-/** Hastened: time off the cooldowns of a contestant. Nothing else has any. */
-function quicken({ game, events }, target, seconds) {
-  const contestant = game.contestants.find(({ body }) => body === target);
-  if (contestant) hasten(contestant, seconds);
-  events?.emit('hastened', { id: target.id, seconds });
-}
-
-/**
- * Run a record's effects on one target, in order. Returns what `combat.hurt` said
- * of its damage: null if the hit did not land, and { damage: 0 } if it deals none.
- * Effects after a hit that was blocked, did not land or killed are skipped. A
- * `flat` damage effect has the source's statuses worked into its amount already.
- * Potency is that of the skill cast; a field names it `skillId`.
- */
-export function applyEffects(ctx, {
-  source, target, record, from, comboStep = null, effects = onTargets(record),
-}) {
-  const { game, combat, events } = ctx;
-  const skillId = record.skillId ?? record.id;
-  const potency = modsOf(source).potency[skillId] ?? 1;
-  let result = { damage: 0 };
-  for (const effect of effects) {
-    switch (effect.kind) {
-      case 'damage': {
-        const behind = isBehind(source, from, target) ? effect.behind ?? 1 : 1;
-        const grit = (effect.grit ?? effect.amount === undefined) ? gritFactor(target) : 1;
-        result = combat.hurt(target, {
-          amount: damageOf(effect, { source, record }) * behind * grit,
-          type: effect.type,
-          source,
-          x: from.x,
-          z: from.z,
-          knockback: record.effects.find(({ kind }) => kind === 'knockback')?.force ?? 0,
-          heavy: record.heavy,
-          bypassGuard: !MELEE_SHAPES.includes(record.shape?.kind),
-          comboStep,
-          hitPause: record.hitPause,
-          shake: record.shake,
-          flat: effect.flat ?? false,
-        });
-        if (!result || result.blocked || result.killed) return result;
-        break;
-      }
-      case 'knockback': // The damage effect's hit carries it.
-        break;
-      case 'status':
-        if (effect.id === 'burning' && result.noBurning) break;
-        combat.applyStatus(target, effect.id, effect.seconds * (effect.id === 'stunned' ? 1 : potency), { source });
-        break;
-      case 'heal':
-        combat.heal(target, healOf(effect, { source, skillId }), effect.seconds);
-        break;
-      case 'interrupt':
-        interrupt(game, target);
-        break;
-      case 'hasten':
-        quicken(ctx, target, effect.seconds * potency);
-        break;
-      case 'slow':
-        if (slow(target, effect.seconds)) events?.emit('slowed', { targetId: target.id, seconds: effect.seconds });
-        break;
-      case 'cleanse':
-        combat.cleanse(target);
-        break;
-      case 'strip':
-        combat.strip(target);
-        break;
-      case 'revive':
-        combat.revive(target, effect.share);
-        break;
-      default:
-        throw new TypeError(`No such effect: ${effect.kind}`);
-    }
-  }
-  return result;
-}
-
-/** How many of these results are hits that landed: not null and not blocked. A kill counts. */
-export function hitCount(results) {
-  return results.filter((result) => result !== null && !result.blocked).length;
-}
-
-/**
- * A cast has landed on `hits` of its targets. `state` is what stays with the cast
- * while it can still land, a zone, a projectile or a dash: its `castId`, null for
- * what is no cast, and what it has done already.
- *
- * Effects `to: 'self'` are run once, on the caster, when the skill first lands,
- * hit or not; Hastened from a skill that hits foes waits for a foe to be hit.
- * `effectsLanded` is told once: for such a skill at its first hit, for any other
- * as it lands.
- */
-export function castLanded(ctx, state, { source, record, hits }) {
-  const atFoes = record.hits === 'foes' || record.hits === 'all';
-  const tells = !state.reported && (!atFoes || hits > 0);
-  const due = record.effects.filter((effect) => effect.to === 'self'
-    && (atFoes && effect.kind === 'hasten' ? tells : !state.landed));
-  state.landed = true;
-  const caster = ctx.combat.byId(source?.id);
-  if (caster?.alive) {
-    applyEffects(ctx, { source, target: caster, record, from: { x: caster.x, z: caster.z }, effects: due });
-  }
-  if (!tells) return;
-  state.reported = true;
-  if (state.castId === null) return;
-  ctx.events?.emit('effectsLanded', {
-    id: source.id, castId: state.castId, skillId: record.skillId ?? record.id, hits,
-  });
-}
 
 /** What a shape covers: the point its hits come from, and the test for being in it, walls aside. */
 function areaOf(shape, { source, origin, facing, point }) {
@@ -208,8 +67,9 @@ function nearestTo(point, targets) {
 }
 
 /**
- * Where a cast lands: on the nearest foe ahead (for the downed, the nearest of them), in range and in sight, held to the range,
- * for a chain or a circle that has one; otherwise as far ahead as the shape goes.
+ * Where a cast lands. For a chain, or a circle that has a range, it is on the
+ * nearest foe ahead (for the downed, the nearest of them) that is in range and in
+ * sight, held to the range. Otherwise it is as far ahead as the shape goes.
  */
 export function castPoint(ctx, { source, record, origin, facing }) {
   const { kind, range, distance } = record.shape;
@@ -261,7 +121,7 @@ function resolveBlink(ctx, { source, record, origin, facing, aim }) {
 
 /** Set the cast that a dash belongs to moving; the casting system calls `advanceDash` each step. */
 function startDash({ game }, { source, record, facing, castId }) {
-  const cast = game.contestants.find(({ body }) => body === source)?.cast;
+  const cast = contestantOf(game, source)?.cast;
   if (!cast) throw new TypeError('Only a cast can dash');
   cast.dash = { dirX: Math.sin(facing), dirZ: Math.cos(facing), left: record.shape.distance, castId };
   return [];

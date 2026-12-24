@@ -3,7 +3,8 @@
 // as worked out when it was made; of its source it keeps the id, the side and a
 // copy of the mods.
 
-import { applyEffects, castLanded, foesOf, hitCount, targetsFor } from './attacks.js';
+import { foesOf, targetsFor } from './attacks.js';
+import { applyEffects, castLanded, hitCount } from './effects.js';
 import { modsOf, settle } from './power.js';
 import { canReach, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
