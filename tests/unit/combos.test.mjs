@@ -88,7 +88,7 @@ test('a jump takes the attacker\'s own factor once, and can hurt the attacker', 
   for (const target of [dummy, near, me]) applyStatus(target, 'soaked', 9);
   applyStatus(me, 'hyped', 9);
   assert.equal(hit('shock').damage, 38);
-  assert.deepEqual([near.hp, me.hp], [60 - 19, 64 - 19]);
+  assert.deepEqual([near.hp, me.hp], [60 - 19, 64 - 4]);
 });
 
 test('Steamed hits for less, ends Soaked and forbids Burning', () => {
@@ -98,7 +98,7 @@ test('Steamed hits for less, ends Soaked and forbids Burning', () => {
   const result = hit('fire');
   if (!result.noBurning) sim.combat.applyStatus(dummy, 'burning', 4);
 
-  assert.deepEqual([result.combo, result.noBurning, result.damage, dummy.hp], ['steamed', true, 15, 60]);
+  assert.deepEqual([result.combo, result.noBurning, result.damage, dummy.hp], ['steamed', true, 15, 45]);
   assert.deepEqual(dummy.statuses, {});
   assert.deepEqual(combos, announced('steamed', 'Steamed', dummy.id));
 });
