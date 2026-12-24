@@ -796,6 +796,9 @@ game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
 });
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
 game.registerAction('testSpawnItem', ({ x, z, itemId = 'stale_bagel' } = {}) => pickups.spawnItem(Number(x), Number(z), itemId));
+game.registerAction('testCommand', (command) => {
+  game.local().intent.command = structuredClone(command);
+});
 game.registerAction('testClearPickups', () => {
   pickups.clear();
   return pickups.getInfo();

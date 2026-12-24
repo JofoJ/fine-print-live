@@ -29,6 +29,7 @@ import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { MAX_CARRIED } from './pack.js';
 import { PickupSystem } from './pickups.js';
+import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
@@ -252,6 +253,7 @@ export function createSim({
   const audience = new AudienceSystem({ game, rooms, events });
   // After the audience, which judges a clear by the Health it was won with: the pay may bring a level, and full bars.
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
+  watchLastItem(ctx);
 
   let floor = null;
   const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });

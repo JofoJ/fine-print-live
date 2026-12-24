@@ -251,10 +251,12 @@ export class ContestantBody {
 
   /**
    * The body's half of `CombatSystem.hurt`, the only caller: lose the Health and
-   * react to it. A `dot` hit is a status tick, which interrupts nothing.
+   * react to it. A `dot` hit is a status tick, which interrupts nothing. `standAt` is
+   * the share of its Health it stands up at if this would down it.
    */
-  takeDamage(damage, { dirX, dirZ, knockback, dot }) {
+  takeDamage(damage, { dirX, dirZ, knockback, dot, standAt = 0 }) {
     this.hp = Math.max(0, this.hp - damage);
+    if (this.hp <= 0 && standAt > 0) this.hp = Math.max(1, Math.round(standAt * this.maxHp));
     this.dead = this.hp <= 0;
     if (!this.dead && dot) return;
 

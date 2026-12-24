@@ -23,6 +23,11 @@ export class CombatSystem {
     this.game = game;
     this.collision = collision;
     this.targets = new Map();
+    /**
+     * What may keep a contestant up, asked in order when a hit would down one:
+     * (contestant, { dot }) => the share of maximum Health to stand at, or 0.
+     */
+    this.lastStands = [];
     this.nextTargetId = 1;
     this.shake = 0;
     this.time = 0;
@@ -307,11 +312,13 @@ export class CombatSystem {
     if (!dot) this.triggerPauseAndShake(hitPause, shake);
 
     if (isContestant) {
-      target.takeDamage(result.damage, { ...direction, knockback, dot });
+      const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
+      target.takeDamage(result.damage, { ...direction, knockback, dot, standAt });
       result.killed = !target.alive;
       this.events?.emit('contestantHit', {
         id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot,
       });
+      if (standAt > 0) this.events?.emit('stoodUp', { id: target.id, hp: target.hp, x: target.x, z: target.z });
       if (result.killed) {
         this.clearStatuses(target);
         this.events?.emit('contestantDied', { id: target.id, x: target.x, z: target.z });
@@ -357,6 +364,17 @@ export class CombatSystem {
     }
     if (combo) this.#followCombo(combo, target, result, source);
     return result;
+  }
+
+  /** The share of its Health a contestant about to go down stands up at, or 0. The first to give one is the only one used. */
+  #lastStand(body, blow) {
+    const contestant = this.game?.contestants?.find((entry) => entry.body === body);
+    if (!contestant) return 0;
+    for (const stand of this.lastStands) {
+      const share = stand(contestant, blow);
+      if (share > 0) return share;
+    }
+    return 0;
   }
 
   /** The `combo` event, and what a combo does besides its damage factor. */
@@ -462,7 +480,7 @@ export class CombatSystem {
    * is left out. Monsters are listed by id; EnemySystem's snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, shake, targets, ...state } = this;
+    const { events, game, collision, shake, targets, lastStands, ...state } = this;
     return structuredClone({
       ...state,
       targets: [...targets.values()].map((target) => (target.isEnemy ? target.id : target)),
