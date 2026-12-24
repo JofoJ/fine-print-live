@@ -6,7 +6,6 @@
 import { applySheet } from './contestants.js';
 import { CLASSES, DEPTS, hasId, liveRecord } from './content/index.js';
 import { HABITS, countHabits } from './habits.js';
-import { stationNear } from './safeRooms.js';
 import { learnEarned } from './sheet.js';
 import { STAT_NAMES, createStats } from './stats.js';
 
@@ -108,9 +107,11 @@ export function reasonLine({ kind, stat, points, dept, habit, count }) {
   return 'Nothing on file. We are prepared to take a chance.';
 }
 
-/** Whether a contestant stands where one signs. Anywhere will do in a sandbox. */
-function atCareerFair(ctx, contestant) {
-  return ctx.game.sandbox || stationNear(ctx, contestant, 'careers');
+/** Whether a contestant is where one signs: in the room the Career Fair is in, or anywhere in a sandbox. */
+export function atCareerFair({ game, rooms }, { body }) {
+  if (game.sandbox) return true;
+  const room = body.alive ? rooms.roomAt(body) : null;
+  return Boolean(room) && rooms.interactables.stations.some(({ station, roomId }) => station === 'careers' && roomId === room.id);
 }
 
 /**

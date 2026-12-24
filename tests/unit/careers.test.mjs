@@ -141,3 +141,28 @@ test('nobody signs for a class that does not exist, that is not live, or away fr
   assert.equal(events.at(-1).reason, 'away');
   assert.equal(sim.game.local().sheet.cls, null);
 });
+
+test('one signs anywhere in the room the Career Fair is in, and nowhere else on the floor', () => {
+  const sim = createSim({ seed: 'fair', floor: 2 });
+  const { game, floor, rooms } = sim;
+  const contestant = game.local();
+  const events = [];
+  for (const type of ['classSigned', 'commandRejected']) game.events.on(type, (event) => events.push({ type, ...event }));
+  const sign = () => {
+    contestant.intent.command = { type: 'signClass', cls: 'bouncer' };
+    sim.game.step();
+  };
+  const elsewhere = rooms.rooms.find(({ id }) => id !== rooms.roomAt(contestant.body).id && !floor.interactables.stations.some(({ roomId }) => roomId === id));
+  const { cx, cz } = floor.dungeon.rooms.find(({ id }) => id === elsewhere.id);
+  const { x, z } = contestant.body;
+  contestant.body.setPosition(cx, cz);
+  sign();
+  assert.ok(events.at(-1).reason, 'refused');
+  assert.equal(contestant.sheet.cls, null);
+
+  contestant.body.setPosition(x, z);
+  const desk = floor.interactables.stations.find(({ station, roomId }) => station === 'careers' && roomId === rooms.roomAt(contestant.body).id);
+  assert.ok(Math.hypot(desk.x - x, desk.z - z) > 2, 'the entrance is not at the desk itself');
+  sign();
+  assert.equal(contestant.sheet.cls, 'bouncer');
+});
