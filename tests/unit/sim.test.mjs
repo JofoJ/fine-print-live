@@ -87,7 +87,7 @@ test('the stairs end the floor once', () => {
   assert.equal(sim.game.gameState, 'playing');
   stepFor(sim, 2);
   assert.equal(sim.game.gameState, 'results');
-  assert.deepEqual(cleared, [{ floorSeed: sim.game.floorSeed, gold: 0, slain: 0 }]);
+  assert.deepEqual(cleared, [{ floor: 1, nextFloor: null, floorSeed: sim.game.floorSeed, gold: 0, slain: 0 }]);
 });
 
 /** A sim on the results card, with gold and kills to lose. */
