@@ -10,6 +10,7 @@ const videoNames = Object.fromEntries(Object.values(ITEMS)
 export const TEXT = {
   skills: {
     attack: { name: 'Fisticuffs' },
+    small_supernova: { text: 'The finale. The best seats were warned that they are all the best seats.' },
   },
   gear: {
     ring_everything: { name: 'Ring of Mild Everything' },
@@ -31,7 +32,6 @@ export const TEXT = {
     gary: { name: 'Gary, a sentient printer' },
   },
   perks: {
-    drawn_to_light: { text: 'Dodging costs 2 less Stamina. Fire hurts more.' },
     lucky: { text: 'Dodging costs a little less Stamina. Past luck does not guarantee future limbs.' },
     barrel_man: { text: 'Dodging costs less Stamina. It hit the one of you that was not.' },
   },

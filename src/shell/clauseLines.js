@@ -1,0 +1,87 @@
+// What Clause says as things happen, by event. Lines take turns, so a contestant hears
+// each before any again. `{name}`, `{monster}` and `{class}` are filled in by `clauseLine`.
+
+export const CLAUSE_LINES = Object.freeze({
+  runStarted: [
+    'Welcome, {name}. Your consent was gathered while you were still deciding.',
+    '{name} joins the program. Please locate the exits; they are decorative.',
+  ],
+  roomLive: [
+    'By passing the Curtain you accept all risks, including the ones Clause is saving for later.',
+    'The doors are locked. This is for the room’s protection.',
+    'Combat has begun. Please keep all limbs inside the hazard at all times.',
+    'Hostilities commence now. Initial here, here, and over there.',
+    'Contestants are reminded that this encounter is billed as a learning opportunity.',
+  ],
+  bossLive: [
+    '{monster} will see you now, {name}. The exits have been informed.',
+    'The audience asked for {monster}. {name} was included at no extra charge.',
+    'All liability for {monster} ends at this door, {name}. So does the coverage.',
+  ],
+  bossPhase: [
+    '{monster} has amended the agreement. The amendments are mostly physical.',
+    'Please note: {monster} is now operating under section two.',
+  ],
+  roomCleared: [
+    'The room is clear. Clause is mildly disappointed on behalf of the room.',
+    'Encounter closed in your favor. This is not a promise of future outcomes.',
+    'Victory logged. Please do not ask what it was worth.',
+    'All hostile parties have been dismissed. Applause is optional but noted.',
+  ],
+  bossCleared: [
+    'The audience is on its feet for {name}. The Show is checking whether that was permitted.',
+    'The waiver did not allow for this and will be amended. Congratulations, {name}.',
+  ],
+  combo: [
+    'Two conditions, one contestant, zero permits. The audience approves.',
+    'That was not in the brochure. It will be in the highlights.',
+    'Clause has no form for what just happened, and is drafting one.',
+  ],
+  contestantDied: [
+    'This concludes today’s attempt. Please collect your belongings and your dignity.',
+    'The Show regrets nothing. See clause 9,412.',
+    '{name} has been medically excused from the next few minutes.',
+    '{name} has fallen. The ground was there first, and has witnesses.',
+  ],
+  escaped: ['Retreat noted. Courage was never on the itemized list.', '{name} ran. The contract calls this cardio.'],
+  reviveUsed: [
+    'Resuscitation successful. Clause is as surprised as you are.',
+    '{name} rises again. The contract permits this, to a point.',
+  ],
+  rested: [
+    'You may sleep here. Clause will watch, as a service.',
+    'Rest is provided as a courtesy and may be revoked.',
+    'The cot is clean, by the standards of this dungeon.',
+  ],
+  deposited: [
+    'Funds received. The Show holds them in trust and in contempt.',
+    'Your savings are now safe from everything except the bank.',
+  ],
+  floorChanged: [
+    'The stairs lead downward. The brochure describes this as advancement.',
+    'Please mind the next floor. It has not been inspected.',
+  ],
+  careersOpen: [
+    'Five positions are available. The Show has read your file. Nobody has read theirs.',
+  ],
+  classSigned: [
+    '{name} is now a {class}. There is no cooling-off period. There is barely a floor.',
+    'Signed, sealed, and already regretted by someone. Welcome aboard, {class}.',
+  ],
+  victory: [
+    'Three floors, one contestant, and no refunds. Clause finds {name} in breach of every expectation it had.',
+  ],
+});
+
+/** The line for the `count`th time, from 0, that something has happened; null for what has no line. */
+export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant' } = {}) {
+  const lines = Object.hasOwn(CLAUSE_LINES, event) ? CLAUSE_LINES[event] : null;
+  if (!lines) return null;
+  const line = lines[count % lines.length];
+  return line
+    // Only a sentence may start with a monster's "The".
+    .replaceAll('{monster}', (_, at) => (/(^|[.!?:] )$/.test(line.slice(0, at)) ? monster : monster.replace(/^The /, 'the ')))
+    .replaceAll('{name}', name)
+    .replaceAll('{class}', cls)
+    .replace(/^./, (first) => first.toUpperCase());
+}

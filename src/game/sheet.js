@@ -12,7 +12,7 @@ export { GEAR_SLOTS };
 const XP_PER_LEVEL = 30;
 const POINTS_PER_LEVEL = 3;
 /** The level each of a class's eight skills is learned at, in the class's order. */
-const CLASS_SKILL_LEVELS = [1, 1, 12, 13, 15, 17, 19, 22];
+export const CLASS_SKILL_LEVELS = Object.freeze([1, 1, 8, 9, 11, 13, 15, 18]);
 
 export function xpToNext(level) {
   return XP_PER_LEVEL * level;
@@ -47,8 +47,14 @@ function blankSheet(raceId) {
     parcels: [],
     gear: {},
     equipped: {},
-    views: 0,
-    sponsors: 0,
+    subscribers: 0, // Only ever goes up.
+    subscriberPerks: [],
+    sponsors: [], // { id, favor, deliveries }
+    offers: [], // { id, liked }: none, or those a free slot is choosing between
+    offersDrawn: 0,
+    interest: {}, // sponsor id -> how often it has seen what it likes
+    dropped: [],
+    parcelsGiven: 0, // numbers every Parcel
     achievements: [],
     counters: {},
     seen: [],
@@ -60,10 +66,13 @@ export function newSheet(raceId = null) {
   return learnEarned(blankSheet(raceId)).sheet;
 }
 
+/** Whether a skill takes no slot by itself: one that only helps the downed is of no use to one alone. */
+const isChosen = (skillId) => SKILLS[skillId].hits === 'downed';
+
 /** The sheet with one more skill, in the first empty slot if it is not slotted already. */
 function withSkill(sheet, skillId) {
   const loadout = [...sheet.loadout];
-  const empty = loadout.indexOf(null);
+  const empty = isChosen(skillId) ? -1 : loadout.indexOf(null);
   if (empty >= 0 && !loadout.includes(skillId)) loadout[empty] = skillId;
   return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, loadout };
 }
@@ -174,7 +183,7 @@ export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fi
   const inOrder = [
     ...classSkills.filter((id) => skills.includes(id)),
     ...skills.filter((id) => !classSkills.includes(id)),
-  ];
+  ].filter((id) => !isChosen(id));
   sheet = { ...sheet, loadout: sheet.loadout.map((_, slot) => inOrder[slot] ?? null) };
   // Added after the slots are filled: the attack takes none.
   if (fisticuffs > 1) sheet = { ...sheet, skills: { ...sheet.skills, [ATTACK_ID]: usesForLevel(fisticuffs) } };

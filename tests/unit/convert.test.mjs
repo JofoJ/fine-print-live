@@ -35,12 +35,12 @@ test('a fixed amount, a restore and an escape convert too', () => {
 });
 
 test('every converted kind converts, in the order given', () => {
-  assert.deepEqual(CONVERTED_KINDS, ['damage', 'status', 'heal', 'gauge', 'cleanse', 'strip', 'revive', 'restore', 'escape']);
+  assert.deepEqual(CONVERTED_KINDS, ['damage', 'status', 'heal', 'gauge', 'cleanse', 'strip', 'revive', 'row', 'steal', 'restore', 'escape']);
   assert.deepEqual(convertEffects([{ kind: 'strip' }, { kind: 'cleanse' }]).map((effect) => effect.kind), ['strip', 'cleanse']);
 });
 
 test('a kind or a field it does not know is refused', () => {
-  for (const kind of ['steal', 'row', 'constructor']) assert.throws(() => one({ kind }), new RegExp(kind));
-  assert.throws(() => one({ kind: 'damage', type: 'sharp', power: 1, stat: 'brawn', crit: 0.2 }), /crit/);
+  for (const kind of ['duplicate', 'constructor']) assert.throws(() => one({ kind }), new RegExp(kind));
+  assert.throws(() => one({ kind: 'damage', type: 'sharp', power: 1, stat: 'brawn', luck: 0.2 }), /luck/);
   assert.throws(() => one({ kind: 'strip', on: 'target' }), /on/);
 });

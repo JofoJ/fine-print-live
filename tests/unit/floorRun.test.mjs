@@ -6,14 +6,14 @@ import { createSim } from '../../src/game/sim.js';
 import { local } from './helpers.mjs';
 
 for (const floor of [2, 3]) {
-  test(`a contestant with Health to spare gets from the entrance of Floor ${floor} to the stairs`, () => {
+  test(`a contestant with a weapon, and Health to spare, gets from the entrance of Floor ${floor} to the stairs`, () => {
     const sim = createSim({
-      seed: `floor-run-${floor}`, floor, ai: true, contestant: { name: 'Bot', race: 'human', look: { body: 1, color: 2 }, level: 4 + floor * 4 },
+      seed: `floor-run-${floor}`, floor, ai: true, contestant: { name: 'Bot', race: 'human', look: { body: 1, color: 2 }, level: 4 + floor * 4, gear: ['spear_shortened'] },
     });
     sim.game.mode = 'attract';
     const { body } = local(sim);
-    body.maxHp *= 40;
-    body.hp = body.maxHp;
+    // Not a bigger maximum: that is the sheet's, and the first coin picked up would put it back.
+    sim.onBeforeStep(() => { body.hp = body.maxHp; });
     const { dungeon } = sim.floor;
     const cleared = new Set();
     let arrived = false;

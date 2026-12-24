@@ -194,7 +194,7 @@ test('the monsters drawn are those of the rooms seen', () => {
   assert.ok(views.enemy.drawn > 0);
 });
 
-test('a Curtain hangs in each open doorway of a room on hold or not yet barred, and in no other', () => {
+test('a Curtain hangs in each open doorway of a room on hold, and in no other', () => {
   const sim = floorSim();
   const { interactables, dungeon } = sim.floor;
   const scene = new THREE.Scene();
@@ -227,7 +227,7 @@ test('a Curtain hangs in each open doorway of a room on hold or not yet barred, 
   assert.deepEqual(hung(), [first.id, second.id].sort(), 'a safe room has none');
 
   sim.rooms.byId(roomId).state = 'live';
-  assert.deepEqual(hung(), [first.id, second.id].sort(), 'live, and waiting for someone outside');
+  assert.deepEqual(hung(), [first.id, second.id].sort(), 'a live room still waits for whoever is outside');
   sim.rooms.byId(roomId).barred = true;
   assert.deepEqual(hung(), []);
   view.dispose();

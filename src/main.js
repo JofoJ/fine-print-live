@@ -19,20 +19,26 @@ import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
 import { MonsterView } from './render/monsterView.js';
+import { LiveDropView } from './render/liveDropView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
+import { lookOf } from './render/floorLooks.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { PartnerView } from './render/partnerView.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
+import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createFloorUi } from './shell/floorUi.js';
+import { createDuo } from './shell/duo.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -73,15 +79,16 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-// The bot is opt-in: without ?ai=1 the player has control from the first tick.
-let aiEnabled = params.get('ai') === '1';
+// The bot is opt-in: without ?ai=1 the player has control from the first tick. It plays in no game for two.
+let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
   seed: initialSeed(),
   ...whichFloor(),
   fixture: fixtureMode,
   ai: aiEnabled,
-  contestant: boot.contestant,
+  ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
   monsters: boot.monsters,
+  foes: boot.foes,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
@@ -103,6 +110,7 @@ const lighting = new LightingRig({
 const heroRig = new ContestantRig(materials, { look: game.local().look, race: game.local().sheet.race });
 pipeline.scene.add(heroRig.group);
 lighting.attachTorchTo(heroRig.getTorchAnchor());
+const partnerView = new PartnerView({ game, materials, scene: pipeline.scene, isHidden });
 
 const combatView = new CombatView({ combat, materials, scene: pipeline.scene });
 const fieldView = new FieldView({ fields, game, materials, scene: pipeline.scene, isHidden });
@@ -116,6 +124,9 @@ const vfx = new VfxSystem({
   events: game.events,
   seed: deriveSeed(game.runSeed, 'vfx'),
   isHidden,
+});
+const skillFx = new SkillFx({
+  game, combat, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
 });
 const enemyView = new EnemyView({
   game,
@@ -148,6 +159,7 @@ let curtainView = null;
 let placedView = null;
 let stationView = null;
 let speakerView = null;
+let liveDropView = null;
 
 const perf = {
   frames: 0,
@@ -180,7 +192,8 @@ const input = new InputController({
   ),
 });
 let bootCommand = loadoutCommand(); // goes out with the first step
-sim.onBeforeStep((dt) => {
+/** Write what the player is doing now to the local contestant's Intent. */
+function readControls(dt) {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
@@ -191,10 +204,13 @@ sim.onBeforeStep((dt) => {
   if (heroDemo.override) clearIntent(intent);
   if (bootCommand) intent.command = bootCommand;
   bootCommand = null;
-});
+}
+// In a game for two the Intent goes through the lockstep, which reads it a little ahead of its tick.
+const duo = boot.two && createDuo({ sim, table: boot.two.table, seat: boot.two.seat, readLocal: readControls });
+if (!duo) sim.onBeforeStep(readControls);
 /** The labels over the combatants, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return combatLabels(combat).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  return partnerView.addNames(combatLabels(combat)).filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
     const point = projectPoint(x, y, z);
     return { x: point.x, y: 1 - point.y, lines };
   });
@@ -222,6 +238,7 @@ const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden,
 });
 const audio = new AudioSystem({ game });
+const floorUi = createFloorUi({ sim, input, hud, play: (sound) => audio.ui?.(sound) });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
   audio.enable('sound-hint');
@@ -232,6 +249,7 @@ let shownPoseSeq = 0; // the body's pose count when the model was last drawn
 /** Draw the local contestant's model where and how its body stands. */
 function poseHeroRig(dt, time) {
   const { body } = game.local();
+  heroRig.wear(game.local());
   heroRig.group.position.set(body.x, 0, body.z);
   heroRig.update(dt, time, body.pose);
   shownPoseSeq = body.poseSeq;
@@ -255,6 +273,7 @@ function clearFloorView() {
   placedView.dispose();
   stationView.dispose();
   speakerView.dispose();
+  liveDropView.dispose();
   interactableView.dispose();
   interactableView = null;
   trapView?.dispose();
@@ -290,7 +309,9 @@ function buildFixtureView({ layout }) {
 function buildDungeonView({ dungeon, layout }) {
   const built = buildDungeonWorld({ dungeon, layout, materials });
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
-  lighting.setAmbient({ tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale });
+  lighting.setAmbient({
+    tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale, ...lookOf(dungeon.theme).light,
+  });
   cameraFollow.setBounds(built.cameraBounds);
   return {
     worldGroup: built.group,
@@ -298,6 +319,7 @@ function buildDungeonView({ dungeon, layout }) {
     stations: built.stations,
     setRoomSeen: built.setRoomSeen,
     hiddenRooms: built.hiddenRooms,
+    animate: built.animate,
     dispose: built.dispose,
     roomScreenBounds: { ...dungeon.bounds, floorY: 0, wallTop: 2.72 },
     activeRoomIdsFor: (x, z) => activeRoomsAt(dungeon, x, z),
@@ -320,15 +342,19 @@ function showFloor() {
   pipeline.scene.add(floorView.worldGroup);
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
-  interactableView = new InteractableView({ system: floor.interactables, materials, scene: pipeline.scene, isHidden });
+  interactableView = new InteractableView({
+    system: floor.interactables, materials, scene: pipeline.scene, isHidden, look: floor.dungeon?.theme.look,
+  });
   if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
   curtainView = new CurtainView(pipeline.scene);
   placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
+  liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
   showSeenRooms();
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
+  skillFx.resetFloor();
   fieldView.resetFloor();
 
   heroDemo.override = false;
@@ -384,6 +410,8 @@ game.events.on('contestantDied', () => {
 game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
+  skillFx.update(FIXED_STEP, time);
+  partnerView.update(FIXED_STEP, time);
   if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
 });
@@ -544,7 +572,9 @@ game.setTelemetryProvider(() => ({
   loot: loot.getInfo(),
   ai: ai.getInfo(),
   input: input.getInfo(),
+  duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
+  ui: floorUi.getInfo(),
   audio: audio.getInfo(),
   perf: {
     frames: perf.frames,
@@ -591,6 +621,14 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
   const nextFacing = Number.isFinite(Number(facing)) ? Number(facing) : body.facing;
   placeLocalContestant(px, pz, nextFacing, { snapCutaway: snapCutaway !== false });
   return body.getInfo();
+});
+/** Put the show in a state it takes a floor to reach: `sheet` is laid over the local contestant's own. */
+game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null } = {}) => {
+  const contestant = game.local();
+  changeSheet(contestant.body.ctx, contestant, { ...contestant.sheet, ...sheet });
+  if (viewers !== null) contestant.audience.viewers = Number(viewers);
+  if (health !== null) contestant.body.hp = contestant.body.maxHp * Number(health);
+  return { sheet: structuredClone(contestant.sheet), drops: structuredClone(sim.sponsors.drops) };
 });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
@@ -901,17 +939,21 @@ function frame(now) {
     }
   }
 
-  accumulator.advance(deltaSeconds, () => game.step());
+  // Two cannot stop the clock for each other.
+  if (duo) duo.advance(deltaSeconds);
+  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
   showSeenRooms();
   interactableView.sync();
   combatView.sync();
   fieldView.sync();
   enemyView.sync(seconds);
   monsterView.sync(floor.enemies.enemies, seconds);
-  telegraphView.sync(floor.enemies.enemies);
+  telegraphView.sync(floor.enemies.enemies, seconds);
   speakerView.sync(game.local().body, seconds, dt);
+  floorView.animate?.(seconds);
   syncSpeech();
   trapView?.sync(seconds);
+  liveDropView.sync(sim.sponsors.drops, seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   placedView.sync(game.rooms, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
@@ -948,6 +990,8 @@ function frame(now) {
   lighting.update(seconds, dt);
   pipeline.render(seconds);
   hud.render();
+  floorUi.sync();
+  partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }
 

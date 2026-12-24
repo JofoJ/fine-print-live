@@ -12,6 +12,7 @@ import {
   crateCollider,
   deskCollider,
   partitionCollider,
+  pieceCollider,
   pillarCollider,
   roundCollider,
   stationCollider,
@@ -110,7 +111,7 @@ export function layoutFloor(dungeon) {
     plans.set(room.id, plan);
     for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
     for (const prop of plan.props) {
-      const collider = PROP_COLLIDERS[prop.type];
+      const collider = prop.solid ? pieceCollider : PROP_COLLIDERS[prop.type];
       if (collider) colliders.push(collider(prop));
     }
     for (const { x, z, facing } of plan.stations) {

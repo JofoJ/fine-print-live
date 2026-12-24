@@ -3,13 +3,15 @@
 
 /** Each system describes itself; what no system owns is added here. */
 export function snapshotSim(sim) {
-  const { game, collision, combat, fields, rooms, pickups, placed, loot, ai, floor } = sim;
+  const { game, collision, combat, fields, rooms, perks, sponsors, pickups, placed, loot, ai, floor } = sim;
   const { navGrid } = floor;
   return {
     game: game.snapshot(),
     combat: combat.snapshot(),
     fields: fields.snapshot(),
     rooms: rooms.snapshot(),
+    perks: perks.snapshot(),
+    sponsors: sponsors.snapshot(),
     pickups: pickups.snapshot(),
     placed: placed.snapshot(),
     loot: loot.snapshot(),
@@ -35,7 +37,7 @@ export function snapshotSim(sim) {
 }
 
 /** 32-bit FNV-1a, as 8 hex characters. */
-function fnv1a(text) {
+export function fnv1a(text) {
   let hash = 0x811c9dc5;
   for (let i = 0; i < text.length; i += 1) {
     hash ^= text.charCodeAt(i);

@@ -93,6 +93,11 @@ export class ContestantBody {
     this.statuses = {};
     this.regen = null;
     this.slowed = 0;
+    this.momentum = 0; // a share more damage, until the next fight
+    this.stored = 0; // what its Shield has soaked up, for a skill that releases it
+    this.cheated = false; // the once-a-fight perk that keeps it up is spent
+    this.vow = null; // { share, time }: what someone has promised to stand it up at
+    this.rush = 0;
     this.attack = null; // its `record` is the swing under way, which may no longer be one of `swings`
     this.dodge = null;
     this.dodgeCooldown = 0;
@@ -199,6 +204,8 @@ export class ContestantBody {
     this.resist = [...derived.resist];
     this.immune = [...derived.immune];
     this.dodgeDiscount = derived.dodgeDiscount;
+    this.steady = derived.steady;
+    this.rollMult = derived.rollMult;
     this.mods = structuredClone(derived.mods);
     this.swings = swingsFor(derived.attack);
   }
@@ -218,6 +225,11 @@ export class ContestantBody {
     this[bar] -= cost;
     if (bar === 'stamina') this.staminaIdle = 0;
     return true;
+  }
+
+  /** Pay in Health. It never takes the last point, and is no hit. */
+  bleed(cost) {
+    this.hp = Math.max(1, this.hp - cost);
   }
 
   /** The Stamina there will be after `step` more seconds of not spending any, and how long that makes it. */
@@ -252,13 +264,19 @@ export class ContestantBody {
   /**
    * The body's half of `CombatSystem.hurt`, the only caller: lose the Health and
    * react to it. A `dot` hit is a status tick, which interrupts nothing. `standAt` is
-   * the share of its Health it stands up at if this would down it.
+   * the share of its Health it stands up at if this would down it. A steady body is
+   * neither pushed nor stopped, and is safe for as long after a hit as any other.
    */
   takeDamage(damage, { dirX, dirZ, knockback, dot, standAt = 0 }) {
     this.hp = Math.max(0, this.hp - damage);
     if (this.hp <= 0 && standAt > 0) this.hp = Math.max(1, Math.round(standAt * this.maxHp));
     this.dead = this.hp <= 0;
     if (!this.dead && dot) return;
+    if (!this.dead && this.steady) {
+      this.drink = null;
+      this.hurtInvuln = HURT.invuln;
+      return;
+    }
 
     this.attack = null;
     this.dodge = null;
@@ -465,7 +483,7 @@ export class ContestantBody {
     const dodge = this.dodge;
     dodge.time += step;
     const progress = Math.min(1, dodge.time / dodge.duration);
-    const speed = DODGE.speed * (1 - 0.35 * progress);
+    const speed = DODGE.speed * this.rollMult * (1 - 0.35 * progress);
     this.vx = dodge.dirX * speed;
     this.vz = dodge.dirZ * speed;
 

@@ -10,9 +10,11 @@ import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
 import { FLOORS } from '../world/floors/index.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
-import { AudienceSystem, createAudience } from './audience.js';
+import { AudienceSystem, createAudience, endFight } from './audience.js';
 import { installBeatTracker } from './beats.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
@@ -27,7 +29,10 @@ import { Game } from './game.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
+import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
+import { installParcelPrizes } from './parcels.js';
+import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
@@ -35,15 +40,18 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
+import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
-const LOCAL_ID = 'c1';
+/** The id of the contestant at each place in the list, from 0. */
+const idAt = (index) => `c${index + 1}`;
 /** The highest level a contestant may be given. */
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
+const START_APART = 1.2;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
 
@@ -92,7 +100,9 @@ function buildNavGrid(collision, bounds, dungeon) {
   for (let iz = 0; iz < navGrid.rows; iz += 1) {
     for (let ix = 0; ix < navGrid.cols; ix += 1) {
       const center = navGrid.cellToWorld(ix, iz);
-      if (!floorAtWorld(dungeon, center.x, center.z)) navGrid.setBlocked(ix, iz, true);
+      const open = floorAtWorld(dungeon, center.x, center.z)
+        && collision.isFree(center.x, center.z, navGrid.clearance, { as: 'monster' }); // Nobody walks over low furniture.
+      if (!open) navGrid.setBlocked(ix, iz, true);
     }
   }
   return navGrid;
@@ -208,16 +218,19 @@ function sandboxSheet(sheet) {
  * `map` is 'office' for the show's own floors, or 'generated', a floor made from the seed with
  * nothing below it. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
+ * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
  * a `level` and the `gear` it owns if it has them. A sandbox given none of race, class,
  * level and gear knows every live skill; any other contestant knows what it has earned.
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
+ * For more than one, give `contestants`, a list of the same, and `local`, the place in it
+ * of the one this screen plays. The place changes no rule.
  */
 export function createSim({
   seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  kit = sandbox ? 'all' : null,
+  foes = [], kit = sandbox ? 'all' : null, contestants = [contestant], local = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -225,6 +238,8 @@ export function createSim({
   if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
     throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
+
+  if (foes.length > MAX_MONSTERS || !foes.every((kind) => hasId(LIVE_MONSTERS, kind))) throw new TypeError(`No such foes: ${foes}`);
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
@@ -235,25 +250,33 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  const { bare, ...picked } = pickedContestant(contestant);
-  if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
-  if (kit === 'all') picked.sheet = withKit(picked.sheet);
-  game.addContestant(createContestant({
-    id: LOCAL_ID,
-    body: new ContestantBody({ id: LOCAL_ID, collision, ctx, events }),
-    ...picked,
-  }));
-  game.localId = LOCAL_ID;
+  contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
+    const id = idAt(index);
+    if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
+    if (kit === 'all') picked.sheet = withKit(picked.sheet);
+    game.addContestant(createContestant({
+      id,
+      body: new ContestantBody({ id, collision, ctx, events }),
+      ...picked,
+    }));
+  });
+  game.localId = idAt(local);
   game.floorNumber = firstFloor ?? 1;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
   const lootSeed = deriveSeed(game.runSeed, 'loot');
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   installBeatTracker(game);
-  const audience = new AudienceSystem({ game, rooms, events });
+  const audience = new AudienceSystem({ ctx, game, rooms, events });
   // After the audience, which judges a clear by the Health it was won with: the pay may bring a level, and full bars.
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
   watchLastItem(ctx);
+  const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  installParcelPrizes(ctx);
+  const sponsors = new SponsorSystem({ ctx, audience });
+  const classPerks = new ClassPerks(ctx, { pickups });
+  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  combat.rng = new RNG(perkSeed);
 
   let floor = null;
   const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });
@@ -283,15 +306,23 @@ export function createSim({
     floor = null;
   }
 
+  /** The first stands on the spot and each other beside it, or on it too where there is no room. */
+  function besideStart(index, { x, z }) {
+    const { radius } = game.contestants[index].body;
+    const spots = [{ x: x + index * START_APART, z }, { x: x - index * START_APART, z }, { x, z: z + index * START_APART }];
+    return spots.find((spot) => collision.isFree(spot.x, spot.z, radius)) ?? { x, z };
+  }
+
   function placeContestants({ x, z }, facing) {
-    for (const contestant of game.contestants) {
+    for (const [index, contestant] of game.contestants.entries()) {
       const { body, intent } = contestant;
       cancelCast(contestant);
       body.dead = false;
       body.slowed = 0;
       body.refreshBars({ fill: true });
       clearIntent(intent);
-      body.setPosition(x, z, facing);
+      const beside = index === 0 ? { x, z } : besideStart(index, { x, z });
+      body.setPosition(beside.x, beside.z, facing);
     }
   }
 
@@ -346,7 +377,8 @@ export function createSim({
     });
     enemies.populateFloor();
     if (fixture) {
-      for (const spot of ROOM_MONSTERS.slice(0, monsters)) enemies.spawnEnemy('skeleton', spot);
+      const kinds = foes.length > 0 ? foes : Array(monsters).fill('skeleton');
+      kinds.forEach((kind, i) => enemies.spawnEnemy(kind, ROOM_MONSTERS[i]));
     }
     for (const { body } of game.contestants) {
       body.onTorchSweep = (payload) => enemies.applyTorchRecoil(payload);
@@ -378,7 +410,7 @@ export function createSim({
       chestCells, // chest id -> nav cells to free when it opens
       time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
-      dummies: game.sandbox ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
+      dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
     placeContestants(layout.start, 0);
@@ -433,6 +465,8 @@ export function createSim({
     }
     pickups.rng = new RNG(pickupSeed);
     loot.rng = new RNG(lootSeed);
+    combat.rng = new RNG(perkSeed);
+    combat.openings = {};
     combat.shake = 0;
     combat.hitCount = 0;
     combat.killCount = 0;
@@ -466,7 +500,7 @@ export function createSim({
       contestant.downTime = 0;
       combat.clearStatuses(contestant.body);
       // The fight they were being watched in is over, and pays nothing.
-      Object.assign(contestant.audience, { roomId: null, pending: 0, combos: [], idle: 0 });
+      endFight(contestant.audience);
       changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, parcels: [] });
     }
     placeContestants(floor.layout.start, 0);
@@ -494,6 +528,10 @@ export function createSim({
   });
   events.on('stationUsed', ({ id, station }) => {
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
+  });
+  events.on('contestantLeft', () => {
+    const count = game.contestants.length;
+    resizeMonsters(floor.enemies.enemies.values(), count + 1, count);
   });
   /** Bring up the death card, if everyone is down. `x` and `z` are where the last one fell. */
   function endIfAllDown({ x, z }) {
@@ -534,6 +572,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     updateCasting(ctx, game.contestants, dt);
+    classPerks.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -606,6 +645,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     audience.update(dt);
+    sponsors.update(dt);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.
@@ -702,6 +742,8 @@ export function createSim({
     combat,
     fields,
     rooms,
+    perks,
+    sponsors,
     pickups,
     placed,
     /** What has been lobbed into a room, as [{ itemId }]. */

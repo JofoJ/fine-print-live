@@ -45,7 +45,9 @@ test('a death wakes you in the start room, with what you had but the gold you ca
   assert.deepEqual([me.body.hp, me.body.mp, me.body.stamina], [me.body.maxHp, me.body.maxMp, me.body.maxStamina]);
   assert.deepEqual([me.body.statuses, me.cooldowns, me.cast, me.body.dead], [{}, {}, null, false]);
   assert.notEqual(me.body.action, 'attack', 'a press on the card is dropped');
-  assert.deepEqual(me.sheet, { ...kept, gold: 0, parcels: [] });
+  const { subscribers } = me.sheet;
+  assert.ok(subscribers >= kept.subscribers, 'an audience is never lost');
+  assert.deepEqual(me.sheet, { ...kept, subscribers, gold: 0, parcels: [] });
 
   assert.equal(sim.rooms.byId(first).state, 'cleared');
   assert.ok(sim.pickups.coins.length >= lying, 'what lay on the floor still does');

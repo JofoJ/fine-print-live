@@ -6,10 +6,12 @@
 // to COMMANDS with one line. Such a file must not import this one.
 
 import { SKILL_SLOTS } from '../core/intent.js';
+import { CAREER_COMMANDS } from './careers.js';
 import { applySheet } from './contestants.js';
 import { ITEMS, hasId } from './content/index.js';
 import { LOB_COMMANDS } from './lobs.js';
 import { SAFE_ROOM_COMMANDS } from './safeRooms.js';
+import { SHOW_COMMANDS } from './showCommands.js';
 import { equip, setLoadout, teachSkill } from './sheet.js';
 import { skillById } from './skills.js';
 
@@ -66,6 +68,8 @@ export const COMMANDS = Object.freeze({
   ...PREP_COMMANDS,
   ...SAFE_ROOM_COMMANDS,
   ...LOB_COMMANDS,
+  ...SHOW_COMMANDS,
+  ...CAREER_COMMANDS,
 });
 
 /** Carry out the contestant's command, if it has one of these. The dead have none. */

@@ -13,7 +13,6 @@ function cardLines(race) {
     ['card-text', card.text],
     ['card-stats', card.statLine],
     ['card-perk', `Perk — ${card.perkName}: ${card.perkText}`],
-    ['card-pending', card.pending],
     ['card-skill', card.skillName && `Starts with ${card.skillName}.`],
     ['card-clause', `Clause: “${card.clause}”`],
   ];
@@ -50,7 +49,7 @@ function partRow({ key, label, kind, names, colors }, onChoose) {
  * `onBack` gives a promise that settles once another screen is up.
  * `preview` draws the model, and is null where it cannot be drawn.
  */
-export function newContestantScreen({ preview, onCreate, onBack }) {
+export function newContestantScreen({ preview, onCreate, onBack, createLabel = 'Create contestant' }) {
   let race = null;
   let look = fullLook({});
   const showModel = () => preview?.show({ look, race });
@@ -98,7 +97,7 @@ export function newContestantScreen({ preview, onCreate, onBack }) {
         el('div', {}, ...parts.map(([, { row }]) => row)))),
     el('div', { className: 'panel signing' },
       el('label', {}, el('span', { className: 'field-label' }, 'Name'), name),
-      button('create', 'Create contestant', { type: 'submit', className: 'primary' }),
+      button('create', createLabel, { type: 'submit', className: 'primary' }),
       back,
       note));
   const section = el('section', { className: 'new-contestant', data: { screen: 'new-contestant' } },

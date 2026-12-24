@@ -309,6 +309,10 @@ where the detail lives.
   Claude's proposals. Audience and sponsors design.
 - 2026-12-23. Fine Print: Live runs to Floor 18, and getting out is the goal.
   Jake. Only the four floors above have themes. Audience and sponsors design.
+- 2026-12-24. Fine Print: Live's sponsors and subscriber perks are built with the
+  names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
+  sponsor. Claude's: what each starting race's perk adds in Live, the wording of
+  what three sponsors like, and Clause's lines for the show. Built overnight.
 
 ## Sources
 

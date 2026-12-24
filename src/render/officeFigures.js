@@ -32,7 +32,7 @@ export const arm = (at, sleeve, skin, held = [], length = 0.48) => ({
   solid: [box(sleeve, [0.12, length, 0.14], [0, -length / 2, 0]), ball(skin, 0.07, [0, -length - 0.03, 0]), ...held],
 });
 
-const FIGURES = {
+export const OFFICE_FIGURES = {
   intern: () => ({
     solid: [
       ...worker({ skin: 0xe2b48c, hair: 0x7a4a26, top: 0xe8ecef, legs: 0x5a6272, tall: 0.92 }),
@@ -272,16 +272,17 @@ const FIGURES = {
   }),
 };
 
-export const FIGURE_NAMES = Object.freeze(Object.keys(FIGURES));
-
-/** A figure with its shapes merged: { solid, glow, arm: { at, solid } | null, hovers, spins }. */
-export function buildFigure(name) {
-  const { solid, glow, arm: limb = null, hovers = false, spins = false } = FIGURES[name]();
+/** A figure with its shapes merged: { solid, glow, arm: { at, solid } | null, folded, hovers, spins, rocks }. */
+export function buildFrom({ solid, glow, arm: limb = null, folded = null, hovers = false, spins = false, rocks = false }) {
   return {
     solid: merged(solid),
     glow: glow.length ? merged(glow) : null,
     arm: limb && { at: limb.at, solid: merged(limb.solid) },
+    folded: folded && merged(folded),
     hovers,
     spins,
+    rocks,
   };
 }
+
+export const buildFigure = (name) => buildFrom(OFFICE_FIGURES[name]());

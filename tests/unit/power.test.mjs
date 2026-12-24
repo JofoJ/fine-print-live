@@ -14,6 +14,10 @@ const RECORD = Object.freeze({ id: 'zap' });
 test('a combatant with no mods has the neutral ones, which cannot be changed', () => {
   assert.deepEqual(NO_MODS, {
     dealt: {}, spreadMult: 1, healMult: 1, dotMult: 1, comboMult: 1, aoeMult: 1, potency: {},
+    crit: 0, critMult: 1.5, perStatus: 0, opener: 1, execute: 1, swing: false, lowHpDealt: 1, momentum: 0,
+    thorns: 0, reach: 1, speedMult: 1, statusSeconds: 0, dotSpread: false, killMp: 0, killHaste: 0, dodgeHaste: 0,
+    dodgeShield: false, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, freeCast: 0, mpRegen: 0,
+    cheatDeath: false, variety: false,
   });
   assert.ok([NO_MODS, NO_MODS.dealt, NO_MODS.potency].every(Object.isFrozen));
   assert.equal(modsOf(null), NO_MODS);

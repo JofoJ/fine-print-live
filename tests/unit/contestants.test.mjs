@@ -306,7 +306,7 @@ test('gold with an owner waits for its owner', () => {
   assert.deepEqual(contestants.map(({ sheet }) => sheet.gold), [0, 6]);
 });
 
-test('each contestant interacts with its own Intent, and any of them can use the stairs', () => {
+test('each contestant interacts with its own Intent, and the stairs want them all', () => {
   const { game, collision, contestants } = makeRoom([{ x: -5, z: 0 }, { x: 5, z: 0 }]);
   const interactables = new InteractableSystem({
     dungeon: { doors: [], exitRoomId: 1, rooms: [{ id: 0 }, { id: 1, kind: 'combat' }] },
@@ -325,9 +325,14 @@ test('each contestant interacts with its own Intent, and any of them can use the
   contestants[0].intent.interactPressed = true;
   interactables.update(STEP, contestants);
   assert.equal(chest.opened, false, 'the far contestant pressed, not the near one');
-  assert.equal(interactables.stairs.inside, true);
-
+  assert.deepEqual([interactables.stairs.inside, interactables.stairs.waiting], [false, true]);
   contestants[0].intent.interactPressed = false;
+  const { body } = contestants[0];
+  Object.assign(body, { x: 5, z: 1 });
+  interactables.update(STEP, contestants);
+  assert.equal(interactables.stairs.inside, true);
+  Object.assign(body, { x: -5, z: 0 });
+
   contestants[1].intent.interactPressed = true;
   interactables.update(STEP, contestants);
   assert.equal(chest.opened, true);

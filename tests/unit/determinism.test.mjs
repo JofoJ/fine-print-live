@@ -287,7 +287,9 @@ test('the bot is deterministic too', () => {
 
 test('every skill, their combos and ten changes of loadout are deterministic', () => {
   const { hashes, seen } = runSkills();
-  assert.deepEqual([...seen.cast].sort(), Object.keys(SKILLS).sort());
+  // The other classes' are in classes.test.mjs.
+  const scripted = Object.values(SKILLS).filter(({ cls }) => cls === null || cls === 'electrician').map(({ id }) => id);
+  assert.deepEqual([...seen.cast].sort(), scripted.sort());
   assert.equal(seen.cast.size, 35);
   assert.ok(seen.combos.size >= 3, `combos: ${[...seen.combos]}`);
   assert.equal(seen.counts.loadoutChanged, 10);

@@ -1,0 +1,59 @@
+// Clause's one line, along the bottom of the screen over the skill bar.
+
+import { clauseLine } from './clauseLines.js';
+import { el } from './dom.js';
+
+const SECONDS = 4;
+const LETTERS_PER_SECOND = 90;
+/** What may talk over what: a line gives way only to one that matters as much or more. */
+const WEIGHT = Object.freeze({ combo: 0, contestantDied: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2 });
+const weightOf = (event) => WEIGHT[event] ?? 1;
+
+export function createClauseStrip(parent) {
+  const words = el('q');
+  const root = el('div', { id: 'clause', hidden: true, role: 'status', 'aria-live': 'polite', data: { ui: 'clause' } },
+    el('b', {}, 'Clause'), words);
+  parent.append(root);
+  const counts = {}; // how often each event has had its line
+  let shown = null; // { text, event, since, until }
+  let clock = 0;
+
+  function show(event, text) {
+    // Longer lines stay longer: about fourteen letters a second is a comfortable read.
+    shown = { text, event, since: clock, until: clock + Math.max(SECONDS, text.length / 14) };
+    root.setAttribute('aria-label', `Clause: ${text}`);
+    root.hidden = false;
+  }
+
+  return {
+    /** Say the next line there is for an event. `vars` fills in who and what. */
+    say(event, vars) {
+      const text = clauseLine(event, counts[event] ?? 0, vars);
+      if (!text || (shown && weightOf(event) < weightOf(shown.event))) return;
+      counts[event] = (counts[event] ?? 0) + 1;
+      show(event, text);
+    },
+    /** Say a line somebody else has written, unless something that matters more is up. */
+    sayLine(event, text) {
+      if (text && !(shown && weightOf(event) < weightOf(shown.event))) show(event, text);
+    },
+    clear() {
+      shown = null;
+      root.hidden = true;
+    },
+    sync(seconds) {
+      clock = seconds;
+      if (!shown) return;
+      if (clock >= shown.until) {
+        this.clear();
+        return;
+      }
+      const typed = shown.text.slice(0, Math.ceil((clock - shown.since) * LETTERS_PER_SECOND));
+      if (words.textContent !== typed) words.textContent = typed;
+      root.classList.toggle('leaving', shown.until - clock < 0.3);
+    },
+    get text() {
+      return shown?.text ?? null;
+    },
+  };
+}

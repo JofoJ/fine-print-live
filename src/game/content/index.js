@@ -20,16 +20,26 @@ import { SHOPS as copiedShops } from './copied/shops.js';
 import { SKILLS as copiedSkills } from './copied/skills.js';
 import { VIEWS as copiedViews } from './copied/views.js';
 import { convertEffects } from './convert.js';
+import { CLASS_LIVE } from './live/classes.js';
+import { CLASS_SKILLS } from './live/classSkills.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
 import { LIVE_ITEMS } from './live/items.js';
-import { LIVE_SKILLS } from './live/skills.js';
+import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
+import { LIVE_PERKS } from './live/perks.js';
+import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
 import { TEXT } from './live/text.js';
 
 /** The perk effects Live has rules for. A perk with any other is not live. */
 export const LIVE_PERK_KINDS = deepFreeze([
   'resist', 'weak', 'immune', 'priceMult', 'xpMult', 'dodge', 'dealt', 'spreadMult', 'viewsMult', 'healMult', 'hpMult',
   'mpMult', 'goldMult', 'dotMult', 'comboMult', 'itemMult', 'aoeMult',
+  'thorns', 'guardMult', 'guardGauge', 'reach', 'speedMult', 'onKill', 'runSure', 'crit', 'critMult',
+  'dotSpread', 'statusTurns', 'perStatus', 'swing', 'opener', 'execute', 'loadout', 'generalMult', 'mpRegen', 'itemSave',
+  'partyLeech', 'freeCast', 'momentum', 'echo', 'cheatDeath', 'lowHpDealt', 'onDodge',
+  'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
 ]);
+
+const LIVE_SKILLS = { ...GENERAL_SKILLS, ...CLASS_SKILLS };
 
 /**
  * A new frozen table: each copied record with Live's words over it, passed
@@ -41,19 +51,47 @@ function table(copied, words = {}, join = (record) => ({ ...record, live: false 
 }
 
 /** A live skill's effects: its damage, then Live's extras, then the rest in the copied order. */
-function liveEffects(record, { extras = [], seconds = {}, healSeconds = 0, share = 1, behind = null }) {
-  const converted = convertEffects(record.effects).map((effect) => {
-    if (effect.kind === 'status') return { ...effect, seconds: seconds[effect.id] ?? effect.seconds };
-    if (effect.kind === 'heal') return { ...effect, power: effect.power * share, seconds: healSeconds };
-    if (effect.kind === 'damage') return { ...effect, power: effect.power * share };
-    return effect;
+function liveEffects(record, {
+  extras = [], seconds = {}, healSeconds = 0, share = 1, behind = null, without = [], onSelf = false, merge = false,
+  repeat = 1, bonus = {},
+}) {
+  const converted = convertEffects(record.effects).filter(({ kind }) => !without.includes(kind)).map((effect) => {
+    if (effect.kind === 'damage') return { ...effect, power: share === 1 ? effect.power : round(effect.power * share), ...bonus };
+    const placed = onSelf ? { ...effect, to: 'self' } : effect;
+    if (effect.kind === 'status') return { ...placed, seconds: seconds[effect.id] ?? effect.seconds };
+    if (effect.kind === 'heal') return { ...placed, power: effect.power * share, seconds: healSeconds };
+    // A skill costs about twice in Live what it does in the main game, so it gives back twice.
+    if (effect.kind === 'restore') return { ...placed, mp: effect.mp * 2, sp: effect.sp * 2 };
+    return placed;
   });
-  const damage = converted.filter((effect) => effect.kind === 'damage');
+  let damage = converted.filter((effect) => effect.kind === 'damage');
+  if (merge) damage = [{ ...damage[0], power: round(damage.reduce((sum, { power }) => sum + power, 0)) }];
+  damage = Array.from({ length: repeat }, () => damage).flat();
   if (behind !== null && damage.length) damage[0] = { ...damage[0], behind };
   // A recovery is no effect on anyone: it lengthens the skill's own recovery.
   const rest = converted.filter((effect) => effect.kind !== 'damage' && effect.kind !== 'recovery');
   const recovery = converted.filter((effect) => effect.kind === 'recovery').reduce((sum, effect) => sum + effect.seconds, 0);
-  return { effects: [...damage, ...extras, ...rest], recovery };
+  // What a Shield has soaked up goes out once.
+  const spent = damage.some(({ release }) => release) ? [{ kind: 'discharge', to: 'self' }] : [];
+  return { effects: [...damage, ...extras, ...rest, ...spent], recovery };
+}
+
+/** To three places, so that three times 0.6 is 1.8. */
+const round = (value) => Math.round(value * 1000) / 1000;
+
+/** What lands beside a skill, under its id: a second record, for the other side or along a dash. */
+function besideOf(record, entry) {
+  if (!entry) return null;
+  return {
+    id: record.id, name: record.name, hits: 'foes', heavy: false, hitPause: 0, shake: 0, aoe: true, strikes: null, ...entry,
+  };
+}
+
+/** What a skill is paid out of: a bar, `hp` for a share of maximum Health, or `gold`. */
+function paidIn(record) {
+  if (record.hp) return 'hp';
+  if (record.gold) return 'gold';
+  return record.sp > 0 ? 'stamina' : 'mp';
 }
 
 /** The shapes that cover an area, the only ones that can reach the downed. */
@@ -78,7 +116,7 @@ function checkEntry(id, { shape, hits, seconds = {}, behind = null, strikes = nu
   if (strikes.some((time, i) => !(time >= (strikes[i - 1] ?? 0) && time <= activeAndRecovery + 1e-6))) {
     refuse(`strikes at ${strikes.join(', ')} are out of order or outside the cast`);
   }
-  if (['projectile', 'leap', 'dash'].includes(shape.kind) || shape.delay || shape.duration) {
+  if (['projectile', 'leap', 'dash', 'wave'].includes(shape.kind) || shape.delay || shape.duration) {
     refuse('strikes need a shape that lands at once');
   }
 }
@@ -88,7 +126,7 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
   if (!entry) return { ...record, live: false };
   const {
     cost, cooldown, times: [windup, active, recovery], shape, rooted = false, hits = 'foes', heavy = false,
-    hitPause = 0, shake = 0, strikes = null, needs = null,
+    hitPause = 0, shake = 0, strikes = null, needs = null, does = null, also = null, trail = null, safe = false,
   } = entry;
   const { effects, recovery: extraRecovery } = liveEffects(record, entry);
   const fullRecovery = Math.round((recovery + extraRecovery) * 1000) / 1000;
@@ -97,12 +135,13 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
     id: record.id,
     name: record.name,
     text: record.text,
+    does,
     live: true,
     learnAt: record.learnAt ?? null,
     learnStat: record.learnStat ?? null,
     video: record.video ?? false,
     cls: record.cls ?? null,
-    pays: record.sp > 0 ? 'stamina' : 'mp',
+    pays: paidIn(record),
     cost,
     cooldown,
     windup,
@@ -118,12 +157,15 @@ export function joinSkill(record, entry = Object.hasOwn(LIVE_SKILLS, record.id) 
     aoe: record.target === 'all_enemies',
     strikes,
     needs,
+    also: besideOf(record, also),
+    trail: besideOf(record, trail),
+    safe,
   };
 }
 
 export const SKILLS = table(copiedSkills, TEXT.skills, joinSkill);
 
-export const PERKS = table(copiedPerks, TEXT.perks, (perk) => ({
+export const PERKS = table({ ...copiedPerks, ...SUBSCRIBER_PERKS }, { ...TEXT.perks, ...LIVE_PERKS }, (perk) => ({
   ...perk,
   live: Object.keys(perk).every((key) => ['id', 'name', 'text'].includes(key) || LIVE_PERK_KINDS.includes(key)),
 }));
@@ -132,6 +174,9 @@ export const RACES = table(copiedRaces, TEXT.races, (race) => ({ ...race, live: 
 
 export const CLASSES = table(copiedClasses, TEXT.classes, (cls) => ({
   ...cls,
+  color: null,
+  plays: null,
+  ...CLASS_LIVE[cls.id],
   live: PERKS[cls.perk].live && PERKS[cls.promotion].live && cls.skills.every((id) => SKILLS[id].live),
 }));
 

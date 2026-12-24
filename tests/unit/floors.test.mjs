@@ -69,7 +69,7 @@ eachFloor('every room, crate, person, sign and station can be walked to, and sto
   const { floor, collision } = createSim({ seed: 'floors', floor: number });
   const { interactables, navGrid, layout, dungeon } = floor;
   interactables.openAllDoors();
-  const reach = (spot) => collision.isFree(spot.x, spot.z, 0.3) && navGrid.findPath(layout.start, spot).reached;
+  const reach = (spot) => collision.isFree(spot.x, spot.z, 0.3, { as: 'contestant' }) && navGrid.findPath(layout.start, spot).reached;
   const { chests, stations, speakers, stairs } = interactables;
   for (const thing of [...chests, ...stations, ...speakers, stairs]) {
     const beside = [0, 1, 2, 3, 4, 5, 6, 7]

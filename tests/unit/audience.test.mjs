@@ -38,7 +38,7 @@ function inRoom({ viewers = 1000, charm = 5, sim = officeSim() } = {}) {
   enterRoom(sim, id);
   untouchable(sim);
   const me = local(sim);
-  if (charm !== null) me.body.stats.charm = charm;
+  if (charm !== null) changeSheet(me.body.ctx, me, { ...me.sheet, stats: { ...me.sheet.stats, charm } });
   Object.assign(me.audience, { viewers, kinds: monstersIn(sim, id).map(({ kind }) => kind) });
   return { sim, roomId: id, me, audience: me.audience };
 }
@@ -181,7 +181,6 @@ test('a new contestant has the resting crowd and no following', () => {
   const { audience } = local(floorSim());
   assert.deepEqual(audience, createAudience());
   assert.equal(audience.viewers, 200);
-  assert.equal(audience.subscribers, 0);
 });
 
 test('viewers climb fast in a live room and drift off after it', () => {
@@ -262,12 +261,12 @@ test('a kill pays by how many are watching, once the room is cleared', () => {
   const [first, ...rest] = monstersIn(sim, roomId);
   strike(sim, first, first.hp);
   near(audience.pending, 10, 1e-9);
-  assert.equal(audience.subscribers, 0, 'not yet');
+  assert.equal(local(sim).sheet.subscribers, 0, 'not yet');
   for (const monster of rest) strike(sim, monster, monster.hp);
   const waiting = audience.pending;
   sim.game.step();
   assert.equal(sim.rooms.byId(roomId).state, 'cleared');
-  assert.equal(audience.subscribers, Math.round(waiting));
+  assert.equal(local(sim).sheet.subscribers, Math.round(waiting));
   assert.equal(audience.pending, 0);
   assert.deepEqual(paid, [{ id: 'c1', roomId, gained: Math.round(waiting), total: Math.round(waiting) }]);
 });
@@ -443,7 +442,7 @@ test('clearing a room nearly dead pays extra', () => {
     for (const monster of monstersIn(sim, roomId)) strike(sim, monster, monster.hp);
     sim.game.step();
     assert.equal(sim.rooms.byId(roomId).state, 'cleared');
-    return audience.subscribers;
+    return me.sheet.subscribers;
   };
   near(total(0.2) - total(1), 20, 1);
 });
@@ -455,9 +454,9 @@ test('dying loses what the room was holding, and pays its own once a room', () =
   assert.ok(audience.pending > 0);
   sim.game.events.emit('contestantDied', { id: 'c1', x: me.body.x, z: me.body.z });
   assert.equal(audience.pending, 0);
-  assert.equal(audience.subscribers, 30);
+  assert.equal(local(sim).sheet.subscribers, 30);
   sim.game.events.emit('contestantDied', { id: 'c1', x: me.body.x, z: me.body.z });
-  assert.equal(audience.subscribers, 30, 'they have seen that one');
+  assert.equal(local(sim).sheet.subscribers, 30, 'they have seen that one');
 });
 
 test('waiting around earns no more', () => {
@@ -470,7 +469,7 @@ test('waiting around earns no more', () => {
     stepFor(sim, wait);
     for (const monster of monstersIn(sim, id)) strike(sim, monster, monster.hp);
     sim.game.step();
-    return local(sim).audience.subscribers;
+    return local(sim).sheet.subscribers;
   };
   const atOnce = earned(0);
   assert.ok(atOnce > 0);
@@ -493,7 +492,7 @@ test('two contestants in a room keep their own counts', () => {
 
 test('a restart starts the audience over', () => {
   const { sim, me } = inRoom();
-  Object.assign(me.audience, { subscribers: 90, peak: 4000 });
+  Object.assign(me.audience, { peak: 4000 });
   sim.restartFloor();
   assert.deepEqual(local(sim).audience, createAudience());
 });
@@ -505,20 +504,19 @@ test('nobody watches the practice room', () => {
     strike(sim, dummyAt(sim, 2, 0, 5), 50);
     stepFor(sim, 1);
     assert.equal(local(sim).audience.pending, 0);
-    assert.equal(local(sim).audience.subscribers, 0);
+    assert.equal(local(sim).sheet.subscribers, 0);
     assert.deepEqual([local(sim).audience, shown], [createAudience(), []], `sandbox ${sandbox}`);
   }
 });
 
-test('a restart keeps the sheet, and the following goes with the audience', () => {
+test('a restart keeps the sheet, and the following on it', () => {
   const { sim, me } = inRoom();
-  changeSheet(me.body.ctx, me, { ...me.sheet, stats: { ...me.sheet.stats, charm: 9 } });
+  changeSheet(me.body.ctx, me, { ...me.sheet, subscribers: 90, stats: { ...me.sheet.stats, charm: 9 } });
   const { sheet } = me;
-  me.audience.subscribers = 90;
   sim.restartFloor();
   assert.deepEqual(local(sim).sheet, sheet);
   assert.equal(local(sim).body.stats.charm, me.derived.stats.charm);
-  assert.equal(local(sim).audience.subscribers, 0);
+  assert.equal(local(sim).sheet.subscribers, 90);
 });
 
 test('the same fight draws the same crowd twice, and the hash notices each part of it', () => {
@@ -535,7 +533,7 @@ test('the same fight draws the same crowd twice, and the hash notices each part 
   const first = play();
   const again = play();
   assert.deepEqual(again.hashes, first.hashes);
-  assert.ok(first.audience.subscribers > 0);
+  assert.ok(local(first.sim).sheet.subscribers > 0);
   assert.deepEqual(again.audience, first.audience);
   assert.deepEqual(structuredClone(first.audience), first.audience);
   let before = hashSim(first.sim);

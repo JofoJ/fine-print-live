@@ -4,6 +4,7 @@
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
+import { movingDanger, safeSpot } from './botSense.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
@@ -351,6 +352,7 @@ export class AIController {
     const dist = distance(body.x, body.z, enemy.x, enemy.z);
     let score = dist;
     if (enemy.boss) score -= 2.2;
+    if (enemy.unpaid) score -= 3.4; // Whoever a boss sends in goes first.
     if (enemy.keyGuardian) score -= 1.8;
     if (enemy.kind === 'skeleton') {
       if (enemy.guardBrokenTimer > 0) score -= 1.4;
@@ -745,7 +747,7 @@ export class AIController {
 
   #pointSafe(floor, body, x, z, extraTrapMargin = 0.05) {
     const collision = this.collision ?? floor.collision;
-    if (collision && !collision.isFree(x, z, body.radius ?? 0.26)) return false;
+    if (collision && !collision.isFree(x, z, body.radius ?? 0.26, { as: 'contestant' })) return false;
     const traps = floor.traps?.traps ?? [];
     for (const trap of traps) {
       if (distance(x, z, trap.x, trap.z) < this.#trapDanger(trap) + extraTrapMargin) return false;
@@ -766,7 +768,8 @@ export class AIController {
     const perpB = { x: away.z, z: -away.x };
     let candidates;
     const wave = reason === 'wave';
-    if (wave || LIVE_MONSTERS[enemy.kind]) {
+    if (enemy.dirs) candidates = enemy.dirs;
+    else if (wave || LIVE_MONSTERS[enemy.kind]) {
       // Through a wave; across a strip; out of anything else.
       const toward = { x: -away.x, z: -away.z };
       const across = telegraphOf(enemy).some(({ kind }) => kind === 'strip');
@@ -819,11 +822,15 @@ export class AIController {
       const left = zone.delay - zone.time;
       if (zone.side !== body.side && left < 0.3 && covers({ ...zone, kind: 'disc' }, body)) consider(zone, 'zone', 5);
     }
+    const moving = movingDanger(body, enemies, this.fields);
+    if (moving) consider(moving, 'moving', 8);
+    const spot = safeSpot(body, enemies);
     for (const enemy of enemies) {
       if (LIVE_MONSTERS[enemy.kind]) {
         const warned = enemy.telegraph >= AI_CONFIG.enemyTelegraphDodge
           && telegraphOf(enemy).some((area) => !area.helps && covers(area, body));
-        if (warned) consider(enemy, 'telegraph', enemy.boss ? 6 : 5);
+        const inward = spot && normalize(spot.x - body.x, spot.z - body.z);
+        if (warned) consider(inward ? { x: enemy.x, z: enemy.z, dirs: [inward] } : enemy, 'telegraph', enemy.boss ? 6 : 5);
         continue;
       }
       const dist = distance(body.x, body.z, enemy.x, enemy.z);
@@ -904,7 +911,7 @@ export class AIController {
     const dangerRadius = 1.32;
     const stepDist = 0.45;
     const clearanceAt = (x, z) => {
-      if (collision && !collision.isFree(x, z, radius)) return -Infinity;
+      if (collision && !collision.isFree(x, z, radius, { as: 'contestant' })) return -Infinity;
       let clearance = Infinity;
       for (const trap of dangerous) {
         clearance = Math.min(clearance, distance(x, z, trap.x, trap.z) - dangerRadius);
@@ -967,7 +974,7 @@ export class AIController {
         if (dir.length < 1e-4) continue;
         const nx = body.x + dir.x * stepDist;
         const nz = body.z + dir.z * stepDist;
-        if (collision && !collision.isFree(nx, nz, radius)) continue;
+        if (collision && !collision.isFree(nx, nz, radius, { as: 'contestant' })) continue;
         const clear = clearanceAt(nx, nz);
         if (clear > bestClear) {
           bestClear = clear;
@@ -1220,6 +1227,14 @@ export class AIController {
         this.#startAIDodge(floor, body, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
         return;
       }
+    }
+
+    const spot = safeSpot(body, enemies);
+    if (spot) {
+      const dir = normalize(spot.x - body.x, spot.z - body.z);
+      this.lastBranch = 'safe-spot';
+      if (!spot.inside || dir.length > 0.5) Object.assign(intent, { moveX: dir.x, moveZ: dir.z });
+      return;
     }
 
     const dx = target.x - body.x;

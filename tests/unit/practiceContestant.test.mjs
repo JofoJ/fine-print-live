@@ -10,7 +10,7 @@ import { local, practiceSim, stepFor } from './helpers.mjs';
 
 const LOOK = { body: 1, color: 2 };
 const read = (query) => practiceContestant(new URLSearchParams(query));
-const NOTHING = { race: null, cls: null, level: 1, gear: [], monsters: 0 };
+const NOTHING = { race: null, cls: null, level: 1, gear: [], monsters: 0, foes: [] };
 
 /** The practice room as this address opens it for a guest. */
 function open(query) {
@@ -32,7 +32,7 @@ test('an id that is not live, or not the table\'s own, is nothing', () => {
   for (const id of ['constructor', '__proto__', 'toString', 'hasOwnProperty', '', 'Human']) {
     assert.deepEqual(read(`race=${id}&class=${id}&gear=${id}`), NOTHING, id);
   }
-  for (const cls of ['bouncer', 'crossing_guard', 'forklift_operator']) assert.equal(read(`class=${cls}`).cls, null, cls);
+  for (const cls of ['dog_walker']) assert.equal(read(`class=${cls}`).cls, null, cls);
   // A race the content has and no contestant starts as.
   assert.equal(read('race=animatronic').race, null);
 });
@@ -44,6 +44,15 @@ test('a level is a whole number held to 1 to 50, and anything else is 1', () => 
   };
   for (const [text, level] of Object.entries(levels)) assert.equal(read(`level=${text}`).level, level, text);
   assert.equal(read('other=1').level, 1);
+});
+
+test('foes are kinds of live monster, four at most, and stand there alone', () => {
+  assert.deepEqual(read('foe=ringmaster').foes, ['ringmaster']);
+  assert.deepEqual(read('foe=skeleton,constructor,,slush').foes, ['slush']);
+  assert.equal(read(`foe=${Array(9).fill('intern')}`).foes.length, 4);
+  const sim = createSim({ seed: 'address', fixture: true, foes: ['slush', 'neon_sign'] });
+  assert.deepEqual([...sim.combat.targets.values()].map(({ kind }) => kind), ['slush', 'neon_sign']);
+  assert.throws(() => createSim({ seed: 'address', fixture: true, foes: ['constructor'] }), TypeError);
 });
 
 test('monsters is a whole number held to 0 to 4, and anything else is 0', () => {

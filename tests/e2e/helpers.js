@@ -6,6 +6,7 @@ import { expect } from 'playwright/test';
 
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
+import { attachPlay } from '../../server/play.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BUILT_FILE = path.join(ROOT, 'dist', 'fine-print-live.html');
@@ -158,7 +159,10 @@ export async function startStaticServer() {
 /** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
 export async function startGameServer() {
   const db = openDb();
-  return { db, ...await listen(createServer(createApp({ db, pagePath: BUILT_FILE }))) };
+  const server = createServer(createApp({ db, pagePath: BUILT_FILE }));
+  const play = attachPlay(server);
+  const listening = await listen(server);
+  return { db, ...listening, close: () => { play.close(); return listening.close(); } };
 }
 
 async function listen(server) {

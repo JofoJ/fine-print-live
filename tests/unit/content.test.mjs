@@ -6,6 +6,7 @@ import { GEAR as copiedGear } from '../../src/game/content/copied/gear.js';
 import { SKILLS as copiedSkills } from '../../src/game/content/copied/skills.js';
 import { TEXT } from '../../src/game/content/live/text.js';
 import { LIVE_SKILLS } from '../../src/game/content/live/skills.js';
+import { CLASS_SKILLS } from '../../src/game/content/live/classSkills.js';
 import { SKILLS as RUNNING } from '../../src/game/skills.js';
 
 const { RACES, CLASSES, PERKS, SKILLS, ITEMS, GEAR, ACHIEVEMENTS, LIVE_PERK_KINDS, joinSkill, liveRecord } = content;
@@ -26,12 +27,15 @@ const LIVE = [
 ];
 const ENTRY_KEYS = [
   'cost', 'cooldown', 'times', 'shape', 'rooted', 'hits', 'heavy', 'hitPause', 'shake', 'extras', 'seconds',
-  'healSeconds', 'share', 'strikes', 'needs', 'behind',
+  'healSeconds', 'share', 'strikes', 'needs', 'behind', 'does', 'safe', 'also', 'trail', 'repeat', 'merge', 'without',
+  'onSelf', 'bonus',
 ];
 
 test('the live skills are the ones with an entry', () => {
   assert.equal(LIVE.length, 35);
-  assert.deepEqual(liveIds(SKILLS).sort(), [...LIVE].sort());
+  assert.equal(Object.keys(CLASS_SKILLS).length, 23 * 8);
+  assert.deepEqual(liveIds(SKILLS).sort(), [...LIVE, ...Object.keys(CLASS_SKILLS)].sort());
+  for (const { id, live, does } of Object.values(SKILLS)) if (live) assert.ok(does.length > 10 && does.length <= 125, id);
 });
 
 test('the join', () => {
@@ -63,6 +67,10 @@ test('the join', () => {
     aoe: false,
     strikes: null,
     needs: null,
+    does: 'A short lunge into the nearest enemy ahead. It bleeds.',
+    also: null,
+    trail: null,
+    safe: false,
   });
   assert.equal(SKILLS.filing_cabinet.recovery, 0.5);
   assert.deepEqual(SKILLS.filing_cabinet.effects.map((effect) => effect.kind), ['damage']);
@@ -153,12 +161,12 @@ test('perks, races, classes and gear are live when all they use is', () => {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 40);
+  assert.equal(liveIds(PERKS).length, 85);
   const starters = Object.values(RACES).filter((race) => race.starter);
   assert.equal(starters.length, 5);
   for (const race of starters) assert.equal(race.live, true, race.id);
   for (const race of Object.values(RACES)) assert.equal(race.live, PERKS[race.perk].live, race.id);
-  assert.deepEqual(liveIds(CLASSES), ['electrician']);
+  assert.deepEqual(Object.keys(CLASSES).filter((id) => !CLASSES[id].live), ['dog_walker'], 'it needs companions');
   const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket');
   assert.equal(trinkets.length, 15);
   for (const trinket of trinkets) assert.equal(trinket.live, true, trinket.id);
@@ -171,7 +179,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
 });
 
 test('every entry in live/ names a copied record', () => {
-  for (const [id, entry] of Object.entries(LIVE_SKILLS)) {
+  for (const [id, entry] of Object.entries({ ...LIVE_SKILLS, ...CLASS_SKILLS })) {
     assert.ok(Object.hasOwn(SKILLS, id), id);
     assert.deepEqual(Object.keys(entry).filter((key) => !ENTRY_KEYS.includes(key)), [], id);
   }
@@ -225,7 +233,8 @@ test('the live words replace the copied ones', () => {
   assert.ok(Object.values(ITEMS).every((item) => !item.name.startsWith('Training Video')));
   assert.equal(ACHIEVEMENTS.first_chest.name, 'Finders, Keepers, Audited');
   assert.equal(content.COMPANIONS.gary.name, 'Gary, a sentient printer');
-  assert.equal(PERKS.drawn_to_light.text, 'Dodging costs 2 less Stamina. Fire hurts more.');
+  assert.equal(PERKS.drawn_to_light.text, 'Your dodge carries you 35% further and costs 2 less Stamina. Fire hurts more.');
+  assert.ok(Object.values(PERKS).every(({ live, text }) => !live || !/\bViews\b/.test(text)), 'viewers, in Live');
   assert.equal(PERKS.lucky.text, 'Dodging costs a little less Stamina. Past luck does not guarantee future limbs.');
   assert.equal(PERKS.barrel_man.text, 'Dodging costs less Stamina. It hit the one of you that was not.');
 });
@@ -238,8 +247,8 @@ test('names fit', () => {
 });
 
 test('no live text talks about turns', () => {
-  // "Turns off" and "turns out" are verbs.
-  const allowed = ['handheld_emp', 'starweave_robe'];
+  // "Turns off", "turns out" and "turns gold into violence" are verbs.
+  const allowed = ['handheld_emp', 'starweave_robe', 'do_some_harm', 'violent_transmutation', 'day_trader'];
   const found = TABLES.flatMap((table) => Object.values(content[table]))
     .filter((record) => record.live && !allowed.includes(record.id))
     .filter((record) => /\b(turns?|gauge|rows?)\b|points of dodge/i.test(record.text ?? ''))
