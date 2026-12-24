@@ -514,7 +514,8 @@ test('a command that is not allowed changes nothing and is refused', () => {
   for (const value of malformed) {
     seen.length = 0;
     command(value);
-    assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: value.type }], JSON.stringify(value));
+    const reason = { spendPoints: 'points', equip: 'gear', setLoadout: 'slots' }[value.type];
+    assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: value.type, reason }], JSON.stringify(value));
     assert.deepEqual(me.sheet, before, JSON.stringify(value));
   }
 });
@@ -524,18 +525,23 @@ test('a slot that cannot be read as a string is refused once, and the game goes 
   command(JSON.parse('{"type":"setLoadout","slots":[{"toString":1,"valueOf":1},null,null,null]}'));
   const { tick } = sim.game;
   sim.game.step();
-  assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: 'setLoadout' }]);
+  assert.deepEqual(seen, [{ event: 'commandRejected', id: 'c1', type: 'setLoadout', reason: 'slots' }]);
   assert.deepEqual([sim.game.tick, me.intent.command], [tick + 1, null]);
 });
 
-test('outside a sandbox no points are spent and no gear changed', () => {
-  const { me, seen, command } = setup({ level: 3, gear: ['support_rock'] }, { sandbox: false });
+test('outside a sandbox no points are spent away from a cot, and no gear changed during a cast', () => {
+  const { sim, me, seen, command } = setup({ level: 3, gear: ['support_rock'] }, { sandbox: false });
   const before = structuredClone(me.sheet);
   command({ type: 'spendPoints', points: { brawn: 1 } });
+  press(sim, 'skillPressed', 0);
+  sim.game.step();
   command({ type: 'equip', slot: 'trinket1', gearId: null });
-  assert.deepEqual(seen.map(({ event, type }) => [event, type]),
-    [['commandRejected', 'spendPoints'], ['commandRejected', 'equip']]);
+  assert.deepEqual(seen.map(({ event, type, reason }) => [event, type, reason]),
+    [['commandRejected', 'spendPoints', 'away'], ['commandRejected', 'equip', 'casting']]);
   assert.deepEqual(me.sheet, before);
+  stepFor(sim, 1);
+  command({ type: 'equip', slot: 'trinket1', gearId: null });
+  assert.deepEqual(me.sheet.equipped, {});
 });
 
 // ---- Gear while something is running ----------------------------------------------

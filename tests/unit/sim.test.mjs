@@ -74,7 +74,7 @@ test('a kill pays coins and counts', () => {
   assert.equal(sim.game.slain, 1);
   assert.equal(sim.pickups.coinCount, 4);
   stepFor(sim, 1);
-  assert.equal(sim.game.gold, 4);
+  assert.equal(local(sim).sheet.gold, 4);
   assert.equal(sim.game.slain, 1);
 });
 
@@ -87,14 +87,14 @@ test('the stairs end the floor once', () => {
   assert.equal(sim.game.gameState, 'playing');
   stepFor(sim, 2);
   assert.equal(sim.game.gameState, 'results');
-  assert.deepEqual(cleared, [{ floor: 1, nextFloor: null, floorSeed: sim.game.floorSeed, gold: 0, slain: 0 }]);
+  assert.deepEqual(cleared, [{ floor: 1, nextFloor: null, floorSeed: sim.game.floorSeed, slain: 0 }]);
 });
 
 /** A sim on the results card, with gold and kills to lose. */
 function finishFloor(seed) {
   const sim = createSim({ seed });
   standOnStairs(sim);
-  sim.game.gold = 7;
+  local(sim).sheet = { ...local(sim).sheet, gold: 7 };
   sim.game.slain = 2;
   stepFor(sim, 1);
   assert.equal(sim.game.gameState, 'results');
@@ -105,7 +105,7 @@ function assertRestarted(sim) {
   const { body } = sim.game.local();
   assert.equal(sim.game.gameState, 'playing');
   assert.deepEqual({ x: body.x, z: body.z }, sim.floor.layout.start);
-  assert.equal(sim.game.gold, 0);
+  assert.equal(local(sim).sheet.gold, 0);
   assert.equal(sim.game.slain, 0);
 }
 
@@ -124,7 +124,7 @@ test('the results card stays up until interact is pressed', () => {
   sim.game.act('attack');
   stepFor(sim, 10);
   assert.equal(sim.game.gameState, 'results');
-  assert.equal(sim.game.gold, 7);
+  assert.equal(local(sim).sheet.gold, 7);
   assert.equal(sim.game.slain, 2);
 });
 
@@ -197,7 +197,7 @@ test('gold does not change once the floor is cleared', () => {
   const { body } = sim.game.local();
   sim.pickups.spawnCoins(body.x, body.z, 3);
   stepFor(sim, 2);
-  assert.equal(sim.game.gold, 0);
+  assert.equal(local(sim).sheet.gold, 0);
   assert.equal(sim.pickups.coinCount, 3);
 });
 
@@ -207,7 +207,7 @@ test('death restarts the same floor', () => {
   const rooms = JSON.stringify(sim.floor.dungeon.rooms);
   const started = [];
   sim.game.events.on('runStarted', (payload) => started.push(payload));
-  sim.game.gold = 7;
+  local(sim).sheet = { ...local(sim).sheet, gold: 7 };
   sim.game.slain = 2;
   sim.game.local().body.potions = 2;
   local(sim).body.spend('mp', 20);
@@ -227,7 +227,7 @@ test('death restarts the same floor', () => {
   assert.equal(body.dead, false);
   assert.equal(body.potions, 0);
   assert.notEqual(body.action, 'attack');
-  assert.equal(sim.game.gold, 0);
+  assert.equal(local(sim).sheet.gold, 0);
   assert.equal(sim.game.slain, 0);
   assert.equal(started.length, 1);
 });
@@ -277,7 +277,7 @@ test('a dead contestant collects nothing', () => {
   sim.pickups.spawnCoins(body.x, body.z, 3);
   stepFor(sim, 2);
   assert.equal(sim.game.gameState, 'deathCard');
-  assert.equal(sim.game.gold, 0);
+  assert.equal(local(sim).sheet.gold, 0);
   assert.equal(sim.pickups.coinCount, 3);
 });
 

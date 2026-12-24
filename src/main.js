@@ -9,6 +9,7 @@ import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT, POTION } from './game/contestantBody.js';
+import { changeSheet } from './game/contestants.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
@@ -776,8 +777,9 @@ game.registerAction('testSetHeroHp', ({ hp = 1 } = {}) => {
 game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   const value = Number(gold);
   if (!Number.isFinite(value)) throw new TypeError('gold must be finite');
-  game.gold = Math.max(0, Math.floor(value));
-  return { gold: game.gold };
+  const me = game.local();
+  changeSheet(me.body.ctx, me, { ...me.sheet, gold: Math.max(0, Math.floor(value)) });
+  return { gold: me.sheet.gold };
 });
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
 game.registerAction('testSpawnPotion', ({ x, z } = {}) => pickups.spawnPotion(Number(x), Number(z)));

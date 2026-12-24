@@ -64,8 +64,32 @@ export class RoomSystem {
     return this.roomAt(point)?.seen === false;
   }
 
+  /**
+   * The live room a body is fighting in, or null. One pressed into its shut doorway is
+   * out of the room's square, and still in the fight.
+   */
+  fightOf(body) {
+    const room = this.roomAt(body);
+    if (room?.state === 'live') return room;
+    const door = (this.interactables?.doors ?? []).find((entry) => {
+      if (this.byId(entry.roomId)?.state !== 'live') return false;
+      const { depth, aside } = this.#within(entry, body);
+      return depth > 0 && depth < CLEAR_OF_DOOR && aside <= entry.width / 2;
+    });
+    return door ? this.byId(door.roomId) : null;
+  }
+
+  /** How far a point is into the room from a door, and how far to one side of the door's middle. */
+  #within(door, { x, z }) {
+    const inward = INWARD[door.side];
+    return {
+      depth: (x - door.x) * inward.x + (z - door.z) * inward.z,
+      aside: Math.abs((x - door.x) * inward.z + (z - door.z) * inward.x),
+    };
+  }
+
   isLive(body) {
-    return this.roomAt(body)?.state === 'live';
+    return this.fightOf(body) !== null;
   }
 
   /** In a live room, or on a floor with no rooms: the practice room. */
