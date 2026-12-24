@@ -89,7 +89,7 @@ for (const [how, start, dodge] of [['walking', 0, false], ['rolling', 1.2, true]
   });
 }
 
-test('a contestant is knocked back through it, but not through what stops contestants', () => {
+test('a push takes a contestant through what stops monsters alone, not through what stops effects or contestants', () => {
   const knocked = (stops) => {
     const { sim, body } = room(stops);
     body.setPosition(0, 1.2, 0);
@@ -97,7 +97,8 @@ test('a contestant is knocked back through it, but not through what stops contes
     stepFor(sim, 0.3);
     return body.z;
   };
-  assert.ok(knocked(CURTAIN) > 2.25, `ended at ${knocked(CURTAIN)}`);
+  assert.ok(knocked(['monster']) > 2.25, `ended at ${knocked(['monster'])}`);
+  assert.ok(knocked(CURTAIN) < 1.75, `ended at ${knocked(CURTAIN)}`);
   assert.ok(knocked(['contestant']) < 1.75, `ended at ${knocked(['contestant'])}`);
 });
 
