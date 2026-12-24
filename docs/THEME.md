@@ -216,6 +216,11 @@ animal. The twist does the joking ("in a pot, by a window"; "about one breath
 of it"), so the noun can be a plain genre word. A race's picture matches its
 name. A perk or knack is named for what the race is now.
 
+Fine Print: Live has twelve of them: Human, Ratfolk, Gargoyle, Mothfolk, Bog
+Goblin, Automaton, Nanite Swarm, Hologram, Closet Skeleton, Potted Dryad,
+Changeling and Overdue Ghost. Each has a perk and a drawback. A drawback says
+plainly what it costs; the joke, if there is one, comes after.
+
 Ids kept the old names: `mallrat` is the Ratfolk, `vendling` the Supply
 Drone, `balloon_animal` the Sylph.
 
@@ -313,6 +318,11 @@ where the detail lives.
   names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
   sponsor. Claude's: what each starting race's perk adds in Live, the wording of
   what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-24. Fine Print: Live has twelve races with a perk and a drawback each,
+  eight of them with a class nobody else may sign for, and a race is chosen
+  before anything else. Classes wait for Floor 3. Jake. Which race has which
+  class, the perks, the drawbacks and the writing are Claude's. Races, bars and
+  six floors design.
 
 ## Sources
 

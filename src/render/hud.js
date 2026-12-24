@@ -120,6 +120,9 @@ export class Hud {
     this.#on('hastened', ({ id }) => {
       if (id === this.game.localId) this.skillBar.flash();
     });
+    this.#on('hideWorn', ({ id, type }) => {
+      if (id === this.game.localId) this.pushToast(`WEARING ITS HIDE. ${type.toUpperCase()} HURTS LESS.`);
+    });
     this.#on('barSwapped', ({ id }) => {
       if (id === this.game.localId) this.skillBar.swapped();
     });

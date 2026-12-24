@@ -10,6 +10,7 @@ const ui = (page, name) => page.locator(`[data-ui="${name}"]`);
 
 async function signUp(page, name, race) {
   await page.locator(`button[data-race=${race}]`).click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill(name);
   await ui(page, 'create').click();
 }

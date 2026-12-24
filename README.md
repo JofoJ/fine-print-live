@@ -94,7 +94,7 @@ The address can also say who you are and what else is in the room:
 
 | Parameter | What it takes |
 | --- | --- |
-| `race` | `human`, `mallrat`, `gargoyle`, `mothfolk` or `bog_goblin` |
+| `race` | `human`, `mallrat`, `gargoyle`, `mothfolk`, `bog_goblin`, `animatronic`, `trenchcoat_bees`, `stock_model`, `closet_skeleton`, `potted_dryad`, `off_brand_mascot` or `overdue_ghost` |
 | `class` | `electrician`, the only class so far |
 | `level` | A whole number from 1 to 50. One outside that is held to it, and anything else is 1 |
 | `gear` | Gear ids with commas between them, each worn if there is a slot free for it |

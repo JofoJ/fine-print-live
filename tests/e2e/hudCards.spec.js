@@ -112,6 +112,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await page.goto(`${server.origin}/?floor=3`);
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await page.waitForFunction(() => Boolean(window.__game));

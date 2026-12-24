@@ -1,28 +1,90 @@
 // What Live adds to a copied perk: rules of its own beside the main game's numbers, and
-// a text that says so, or that says in Live's words what a gauge or a View was. The five starting races each get something to feel in the first
-// room they walk into. The keys are kinds of perk like any other: `derive` reads them,
+// a text that says so, or that says in Live's words what a gauge or a View was. Each race gets something to feel in the first room it
+// walks into. The keys are kinds of perk like any other: `derive` reads them,
 // and no rule asks what race anyone is.
 
 export const LIVE_PERKS = {
+  // ---- The races: a perk worth having, and its price in `drawback` -----------------
   read_the_terms: {
-    text: 'You earn 10% more XP. Each kill takes 2 seconds off all your cooldowns, as per clause 4.',
+    text: 'Each kill takes 2 seconds off all your cooldowns. You earn 10% more XP.',
+    drawback: 'Shops charge you 15% more. They can see you coming.',
     killCooldown: 2,
+    priceMult: 1.15,
   },
   five_finger: {
-    text: 'Your first hit on each monster shakes 2 gold out of it. Shop prices are 15% lower.',
-    pickpocket: 2,
+    text: 'Your first hit on each monster deals 40% more and shakes 3 gold out of it. Shop prices are 15% lower.',
+    drawback: 'Your max Health is 15% lower.',
+    firstHit: 1.4,
+    pickpocket: 3,
+    hpMult: 0.85,
   },
   load_bearing: {
     text: 'Hits do not push you, make you flinch or stop your swing. Blunt damage is resisted. You cannot bleed.',
+    drawback: 'Your dodge goes 30% less far and costs 3 more Stamina.',
     steady: true,
+    rollMult: 0.7,
+    dodge: -0.12,
   },
   drawn_to_light: {
-    text: 'Your dodge carries you 35% further and costs 2 less Stamina. Fire hurts more.',
+    text: 'Your dodge carries you 35% further and costs 2 less Stamina. Each hit you dodge takes a second off your cooldowns.',
+    drawback: 'Fire hurts more.',
     rollMult: 1.35,
+    onDodge: 0.2,
   },
   swamp_gut: {
     text: 'Each kill feeds you 6% of your max Health. Toxic damage is resisted. You cannot be poisoned.',
+    drawback: 'Emotional damage hurts more.',
     killHeal: 0.06,
+    weak: ['emotional'],
+  },
+  no_pulse: {
+    text: 'Your Stamina comes back twice as fast. You cannot bleed or be Demoralized.',
+    drawback: 'Healing does 35% less for you. Shock hurts more.',
+    staminaMult: 2,
+    healTaken: 0.65,
+  },
+  swarm: {
+    text: 'Each swing of your basic attack hits twice, at 62% strength each.',
+    drawback: 'Shock and fire hurt more. So does a strong magnet, emotionally.',
+    doubleTap: 0.62,
+    weak: ['shock', 'fire'],
+  },
+  camera_ready: {
+    text: 'You start every fight Hyped for 6 seconds, and each kill adds 3 more. Hyped deals 25% more damage.',
+    drawback: 'Your max Health is 20% lower. There is not much of you.',
+    killStatus: { status: 'hyped', seconds: 3, most: 12 },
+    hpMult: 0.8,
+  },
+  nothing_to_hit: {
+    text: 'Once a room, a hit that would down you leaves you standing at 25% Health. Sharp and toxic damage are resisted.',
+    drawback: 'Blunt hurts more. Healing does 20% less for you.',
+    roomStand: 0.25,
+    healTaken: 0.8,
+  },
+  prickly: {
+    text: 'Whoever hits you up close takes as much back and is Slowed. You heal 1% of your max Health a second, always.',
+    drawback: 'You walk 12% slower. Fire hurts more.',
+    thorns: 0.125,
+    thornSlow: 2,
+    regen: 0.01,
+    walkMult: 0.88,
+    weak: ['fire'],
+  },
+  padded_suit: {
+    text: 'After a kill you wear its hide: until the room ends, you resist the damage that monster dealt.',
+    drawback: 'You take 15% more damage until your first kill of a room.',
+    hpMult: undefined,
+    weak: undefined,
+    wearsHide: true,
+    bareTaken: 1.15,
+  },
+  haunt: {
+    text: 'You dodge through monsters, and each one you pass is Demoralized for 3 seconds: it deals 25% less.',
+    drawback: 'You cannot be Shielded. Your max Health is 10% lower.',
+    onDowned: undefined,
+    dodgeHaunt: 3,
+    immune: ['shielded'],
+    hpMult: 0.9,
   },
   quick_draw: { text: 'For the first 4 seconds of a fight you move faster and your cooldowns run twice as fast. Apologies can be drafted later.' },
   head_start: { hpMult: 1.25, text: 'For the first 10 seconds of a fight you move faster and your cooldowns run twice as fast. Your max Health is 25% higher.' },

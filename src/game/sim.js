@@ -595,6 +595,7 @@ export function createSim({
       holdPresses(contestant, dt);
     }
     updateCasting(ctx, game.contestants, dt);
+    perks.update(dt);
     classPerks.update(dt);
     gearPowers.update(dt);
   });

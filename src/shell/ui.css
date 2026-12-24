@@ -340,10 +340,12 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .contract-full .now-skill p { font-size: var(--small); line-height: 1.25; }
 #ui .contract-full .tags { color: #6b5b45; line-height: 1.25; }
 #ui .contract-full .tags .cost { color: #1d5a86; font-weight: 700; }
-.contract-full .later { display: flex; gap: 0.35em; justify-content: space-between; }
-.contract-full .later span { display: grid; justify-items: center; color: #6b5b45; font-size: var(--small); line-height: 1.2; white-space: nowrap; }
-.contract-full .later :is(.icon, b) { width: 1.9em; height: 1.9em; opacity: 0.8; }
-.contract-full .later b { display: grid; place-items: center; background: #5b4630; color: var(--gold); opacity: 1; }
+.careers .contract-full .later { display: flex; flex-wrap: wrap; gap: 0.35em; justify-content: space-between; width: 100%; min-height: 0; padding: 0.4em; border: 2px solid rgba(60, 40, 20, 0.45); background: rgba(255, 255, 255, 0.25); color: #221a14; }
+.careers .contract-full .later:enabled:hover { border-color: var(--class); background: #fff; }
+.contract-full .later .read-all { flex-basis: 100%; font-size: var(--small); text-align: center; }
+.contract-full .later > span { display: grid; justify-items: center; color: #6b5b45; font-size: var(--small); line-height: 1.2; white-space: nowrap; }
+.contract-full .later :is(.icon, .promotion b) { width: 1.9em; height: 1.9em; opacity: 0.8; }
+.contract-full .later .promotion b { display: grid; place-items: center; background: #5b4630; color: var(--gold); opacity: 1; }
 .contract-foot { margin-top: auto; }
 .careers .contract-foot button { width: 100%; min-height: 2.7em; border: 2px solid #000; background: #221a14; color: var(--gold); font-size: 1.1em; }
 .careers .contract-foot button:enabled:hover { background: #b83a2c; color: #fff; }
@@ -352,6 +354,8 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .binding > div { display: grid; gap: 0.9em; width: 34em; padding: 1.6em 1.8em; border: 3px solid var(--class); background: #15111b; box-shadow: 0.5em 0.5em 0 #000; }
 #ui .binding h3 { color: var(--gold); font-size: 1.7em; letter-spacing: 0.02em; text-transform: none; }
 #ui .binding .clause { font-size: 1.25em; }
+.binding.reading > div { display: flex; width: min(68em, 96%); padding: 1em 1.2em; }
+.class-tree .tree-foot button { min-height: 2.5em; padding: 0 1.2em; }
 .binding .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
 .binding button { min-height: 3em; text-align: center; }
 
@@ -664,3 +668,41 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 
 /* A narrow window has its map elsewhere. */
 @media (max-width: 760px) { #ui .lower { width: calc(100vw - 2em); } }
+
+/* ---- A class's whole skill tree: on the race screen and over the Career Fair ---- */
+
+.class-tree {
+  --class: #d6a060;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  box-sizing: border-box;
+  width: min(68em, 100%);
+  max-height: 100%;
+  padding: 1em 1.2em;
+  border: 3px solid var(--class);
+  background: #15111b;
+  box-shadow: 0.5em 0.5em 0 #000;
+  color: #f1ead8;
+  font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
+  line-height: 1.3;
+  text-align: left;
+}
+.class-tree :is(p, h3, ol) { margin: 0; padding: 0; }
+.class-tree header { display: flex; gap: 0.9em; align-items: center; }
+.class-tree header > div { flex: 1; }
+.class-tree h3 { color: var(--class); font-size: 1.6em; line-height: 1.1; }
+.class-tree .tree-bonus { color: #a6dc7c; font-weight: 700; white-space: pre-wrap; }
+.class-tree .icon { flex: none; width: 3.2em; height: 3.2em; border: 2px solid #000; image-rendering: pixelated; }
+.class-tree .star { display: grid; place-items: center; background: #5b4630; color: #ffe0a8; }
+.class-tree ol { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45em 0.8em; overflow: auto; min-height: 0; list-style: none; }
+.class-tree li { display: flex; gap: 0.7em; padding: 0.45em 0.6em; border-left: 4px solid #3a3028; background: #0c0b11; }
+.class-tree li.ready { border-color: var(--class); }
+.class-tree li > div { flex: 1; min-width: 0; }
+.class-tree .tree-line { display: flex; gap: 0.7em; justify-content: space-between; }
+.class-tree .at-level { flex: none; color: #ffe0a8; font-size: max(14px, 0.875em); }
+.class-tree .tags { display: flex; gap: 0.9em; color: #b5ab98; font-size: max(14px, 0.875em); }
+.class-tree .tags .cost { color: #7fd4ff; }
+.class-tree .tree-does { color: #d8cfbb; font-size: max(14px, 0.875em); }
+.class-tree .tree-foot { display: flex; gap: 0.8em; justify-content: flex-end; }
+@media (max-width: 760px) { .class-tree ol { grid-template-columns: 1fr; } }

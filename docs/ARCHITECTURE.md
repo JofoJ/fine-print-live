@@ -47,7 +47,7 @@ The rest of the game reads the joined tables through `index.js` (`convert.js` al
 |---|---|
 | Skill | It has an entry in `live/skills.js`, or for a class in `live/classSkills.js`. 219 skills are live, not counting the basic attack, which is `swings.js`'s |
 | Perk | Every field it has besides `id`, `name` and `text` is a kind in `LIVE_PERK_KINDS` |
-| Race | Its perk is live. That is not the same as playable: a contestant's race is one of the five starters (`raceById` in `races.js`) |
+| Race | Its perk is live. That is not the same as playable: a contestant's race is one of the twelve starters (`raceById` in `races.js`), which `live/races.js` names in the order the screen has them |
 | Class | Its perk, its promotion and all eight of its skills are live |
 | Gear | Its perk and its skill, if it has them, are live, and it does nothing for Wayfinding, the main game's maps, which Live has no rules for. A weapon also needs an entry in `WEAPON_ATTACKS` |
 | Monster | It is in `live/monsters.js`, with the office's or with those of Floors 2 and 3. `LIVE_MONSTERS` there is the table to ask, not `liveRecord` |
@@ -290,12 +290,22 @@ All of it is made in code. `src/audio` listens to events, reads state, and has i
 
 ## Perks that act at a moment
 
-`src/game/perkRules.js` has the perks that do something at a room going live, a hit, a kill or a last breath: `startGauge`, `pickpocket`, `killCooldown`, `killHeal` and `standUp`. `steady` and `rollMult` are read by the contestant's body, and `previewRooms` by `screening.js`. None asks what race or class anyone is. A kill or a first hit on an unpaid monster, one sent in or split off, earns nothing.
+`src/game/perkRules.js` has the perks that do something at a room going live, a hit, a kill or a last breath: `startGauge`, `startStatus`, `pickpocket`, `killCooldown`, `killHeal`, `killStatus`, `wearsHide`, `bareTaken`, `dodgeHaunt`, `regen`, `roomStand` and `standUp`. `steady` and `rollMult` are read by the contestant's body, and `previewRooms` by `screening.js`. None asks what race or class anyone is. A kill or a first hit on an unpaid monster, one sent in or split off, earns nothing.
 
 - **A rush** (`body.rush`, seconds) makes a contestant walk faster and its cooldowns run faster. `pace.js` has both numbers and counts it down.
 - **`combat.lastStands`** is what may keep a contestant up. When a hit would down one, `hurt` asks each `(contestant, { dot })` in order for the share of Health to stand up at. The first to answer above 0 is used, and `stoodUp` is sent. Nothing past it is asked, so nothing else is spent.
 
 `src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn. `hud.test.mjs` checks that it meets nothing else the HUD draws at 1280 x 720, 640 x 360 and 375 x 812. Text over combatants and doors can still pass under it, as under gold and slain.
+
+## Races
+
+A race is stats, a perk and what the perk costs. The perk's words are `text`, and `drawback` for the cost; the race screen shows both, and `raceCard.js` has what else that screen says. The numbers behind both are ordinary perk kinds, so a rule never asks who somebody is.
+
+Eight classes have a `races` list in `live/classes.js` with one race in it. `classOffer` always offers that race its own and nobody else ever sees it; a race without one gets a fourth class that fits instead. `RACES[id].cls` is the other way round, for the screens.
+
+A race's `tones` are the two colors of its parts in `contestantParts.js`, and a `skin` where the race decides it, which takes the Skin row off the look step. `contestantRig.test.mjs` holds every race to its two tones and clear of every hat: what goes higher than a hat's brim must also be further out than one.
+
+`src/shell/classTree.js` draws a class with all eight skills, its perk and its promotion. The race screen opens it for a race's own class, and the Career Fair for any class on the table.
 
 ## The sheet, stats and bars
 
