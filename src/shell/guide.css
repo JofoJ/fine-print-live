@@ -79,6 +79,9 @@
 #way i::after { inset: 0.42em 0.5em 0.5em; background: #ffd24a; }
 @keyframes guide-point { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.55; transform: translateY(-0.45em); } }
 
+/* What Clause says is in the middle, and wraps before it reaches the map. */
+@media (min-width: 761px) { #ui .lower { max-width: calc(100vw - 39em); } }
+
 /* A phone has no room for both, so it gets the words. */
 @media (max-width: 760px) {
   #guide:not(.large) { top: 200px; right: 10px; bottom: auto; width: 13em; }
