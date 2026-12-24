@@ -109,7 +109,6 @@ export class FieldView {
       floor.add(mesh);
     }
     const view = { root, discMaterial, color, landed: false, owned: [discMaterial, rimMaterial] };
-    const view = { root, discMaterial, rimMaterial, owned: [discMaterial, rimMaterial] };
     if (duration > 0 && skillById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
@@ -245,7 +244,7 @@ export class FieldView {
     this.#match(this.zones, zones, (zone) => this.#createZone(zone));
     for (const { id, x, z, delay, duration, time, harmless, throwX, throwZ, lit = 0 } of zones) {
       const view = this.zones.get(id);
-      const { root, discMaterial, ball } = view;
+      const { root, discMaterial, ball, turning, turnSpeed } = view;
       root.visible = time >= lit && !this.isHidden({ x, z });
       root.position.set(x, 0.05, z);
       if (turning) {
@@ -255,13 +254,15 @@ export class FieldView {
       // A harmless one never fills in: that is how to tell.
       if (harmless) discMaterial.opacity = 0.06;
       if (harmless || !(delay > 0)) continue;
-      if (time >= delay && turning) { // It is down, and stays: the shadow becomes what cast it.
-        discMaterial.color.copy(rimMaterial.color);
-        discMaterial.opacity = 0.24;
+      if (time >= delay && duration > 0) {
+        // It has landed, and what is left of it lies there.
+        if (!view.landed) discMaterial.color.set(view.color);
+        view.landed = true;
+        discMaterial.opacity = 0.34 * Math.min(1, (delay + duration - time) * 2);
         if (ball) ball.visible = false;
         continue;
       }
-      const along = Math.min(1, time / delay);
+      const along = Math.min(1, (time - lit) / Math.max(1e-6, delay - lit));
       discMaterial.opacity = 0.2 + 0.6 * along;
       // From the thrower's hand to the middle of the shadow, turning as it goes.
       ball?.rotation.set(along * 9, along * 5, 0);
