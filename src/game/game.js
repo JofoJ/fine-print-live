@@ -31,6 +31,7 @@ export class Game {
     this.floorNumber = 1;
     this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
     this.slain = 0;
+    this.deaths = 0; // times everyone was down at once
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
@@ -81,6 +82,14 @@ export class Game {
     return contestant;
   }
 
+  /** One has left the game for good. The rest play on without it. */
+  removeContestant(id) {
+    const index = this.contestants.findIndex((contestant) => contestant.id === id);
+    if (index < 0) return;
+    const [{ name }] = this.contestants.splice(index, 1);
+    this.events.emit('contestantLeft', { id, name });
+  }
+
   /** The contestant this screen plays and follows, or null. */
   local() {
     return this.contestants.find(({ id }) => id === this.localId) ?? null;
@@ -107,8 +116,12 @@ export class Game {
     }
   }
 
-  /** Freeze simulation systems briefly to sell impact (hit-stop). */
+  /**
+   * Freeze simulation systems briefly to sell impact (hit-stop). Only for one alone: it
+   * stops everybody, and nobody should stumble at each hit another contestant lands.
+   */
   triggerHitPause(seconds) {
+    if (this.contestants.length > 1) return this.hitPause;
     const value = Number(seconds);
     if (Number.isFinite(value) && value > 0) {
       this.hitPause = Math.max(this.hitPause, value);
@@ -162,13 +175,12 @@ export class Game {
         gear: { ...sheet.gear },
         equipped: { ...sheet.equipped },
         stats: { ...body.stats },
-        potions: body.potions,
         dead: body.dead,
         loadout: [...sheet.loadout],
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
-        cast: cast ? { skillId: cast.skillId, phase: cast.phase } : null,
+        cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,
           resting: restingViewers(sheet.subscribers) * derived.viewsMult,
@@ -183,6 +195,7 @@ export class Game {
       gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse
       banked: this.local()?.sheet.banked ?? 0,
       slain: this.slain,
+      deaths: this.deaths,
       goal: this.goal,
       mode: this.mode,
       gameState: this.gameState,
@@ -197,7 +210,7 @@ export class Game {
       progressAge: Number(this.progressAge.toFixed(4)),
       beats: { ...this.beats },
       deathCard: this.deathCard
-        ? { ...this.deathCard, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
+        ? { ...this.deathCard, goldLost: this.deathCard.lost?.[this.localId] ?? 0, timeLeft: Number(this.deathCard.timeLeft.toFixed(3)) }
         : null,
       lastToast: this.lastToast,
       hasKey: this.hasKey,

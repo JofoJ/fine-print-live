@@ -25,7 +25,7 @@ function make(cls,level,seed,mode){
   changeSheet(body.ctx,me,sheet);
   body.hp=body.maxHp; body.mp=body.maxMp; body.stamina=body.maxStamina;
   const f= mode==='alive'?1000: plain?1: level<=9?5:9;
-  for(const e of sim.enemies?.enemies.values() ?? sim.floor.enemies.enemies.values()){ e.maxHp=Math.round(e.maxHp*f); e.hp=e.maxHp; if(mode==='alive') e.damage*=2.5; /* So that they matter more than a slow heal. */ }
+  for(const e of sim.enemies?.enemies.values() ?? sim.floor.enemies.enemies.values()){ e.maxHp=Math.round(e.maxHp*f*(0.8+0.057*seed)); e.hp=e.maxHp; if(mode==='alive') e.damage*=level<=9?2.5:3.5; /* As deeper ones hit, so that they matter more than a slow heal. */ }
   return {sim,me,body};
 }
 const med=a=>[...a].sort((x,y)=>x-y)[a.length>>1];

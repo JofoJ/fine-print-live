@@ -1,0 +1,67 @@
+// What each look a theme can have is made of. A room's `style` picks from its look's
+// `styles`; a room with none, and every corridor, has the look's own.
+//
+//   wall     the lower part of a wall, which always stands
+//   upper    the taller part of a far wall; the same as `wall` unless given
+//   every    one in how many upper parts are `upper`, the others being `wall`
+//   cap      along the top of both
+//   floor    underfoot
+//   edge     'wall', or 'rail', 'fence' for a room open to the night, which has no walls to speak of
+
+const OFFICE = { wall: 'officeWall', cap: 'officeTrim', floor: 'carpet', corridor: 'linoleum' };
+const DUNGEON = { wall: 'stoneWall', cap: 'stoneLight', floor: 'flagstone', corridor: 'flagstone' };
+
+const LOOKS = Object.freeze({
+  dungeon: { ...DUNGEON, rubble: ['stoneWall', 'stoneDark', 'stoneLight'] },
+  office: { ...OFFICE, rubble: ['officeWall', 'officeTrim', 'officeWall'] },
+  lido: {
+    wall: 'shipWall',
+    cap: 'shipTrim',
+    floor: 'deckPlanks',
+    corridor: 'deckPlanks',
+    corridorEdge: 'rail',
+    rubble: ['shipWall', 'shipTrim', 'shipWall'],
+    /** What lies round the whole floor, how far down, and what the rooms stand on in it. */
+    around: { material: 'sea', y: -1.7, drifts: true },
+    skirt: 'hull',
+    light: { key: 0xffc9a4, power: 0.88 },
+    styles: {
+      atrium: { upper: 'portholeWall', every: 2, floor: 'marble', cap: 'brassTrim' },
+      dining: { upper: 'portholeWall', every: 2, floor: 'shipCarpet', cap: 'brassTrim' },
+      theater: { wall: 'theaterCurtain', floor: 'auditorium', cap: 'brassTrim' },
+      galley: { wall: 'tileWall', floor: 'galleyTile' },
+      cabins: { upper: 'portholeWall', every: 3, floor: 'shipCarpet' },
+      bridge: { wall: 'bridgeWall', upper: 'windowWall', every: 1, floor: 'bridgePlanks', cap: 'brassTrim' },
+      deck: { edge: 'rail' },
+    },
+  },
+  fair: {
+    wall: 'redStripes',
+    cap: 'bulbs',
+    floor: 'fairGround',
+    corridor: 'fairGround',
+    corridorEdge: 'fence',
+    rubble: ['barnBoards', 'barnTrim', 'barnBoards'],
+    around: { material: 'grass', y: -0.04 },
+    light: { key: 0x9db4ff, power: 0.62 },
+    styles: {
+      tent: { floor: 'sawdust' },
+      firstAid: { wall: 'greenStripes', floor: 'sawdust' },
+      bigTop: { floor: 'sawdust' },
+      barn: { wall: 'barnBoards', floor: 'straw', cap: 'barnTrim' },
+      funhouse: { wall: 'goldStripes', upper: 'mirrors', every: 1, floor: 'spiral' },
+      food: { wall: 'goldStripes' },
+      open: { edge: 'fence' },
+    },
+  },
+});
+
+export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;
+
+/** What a room is made of, or, with no style, a corridor or whatever stands between two rooms. */
+export function styleOf(look, room = null) {
+  const own = look.styles?.[room?.style] ?? {};
+  const { wall, cap, floor } = look;
+  const edge = room ? 'wall' : look.corridorEdge ?? 'wall';
+  return { wall, cap, floor, edge, every: 1, ...own, upper: own.upper ?? own.wall ?? wall };
+}

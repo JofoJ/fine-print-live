@@ -1,0 +1,48 @@
+// The card at a door: what is behind the Curtain, before anybody signs for it.
+
+import { el } from './dom.js';
+
+const chips = (label, types, className) => (types.length === 0 ? [] : [
+  el('span', { className: `chips ${className}` }, `${label} `,
+    ...types.map((type) => el('b', { data: { type } }, type))),
+]);
+
+function foeRow({ name, count, boss, weak, resist }) {
+  return el('li', { className: boss ? 'foe boss' : 'foe' },
+    el('span', { className: 'count' }, boss ? '★' : `${count}×`),
+    el('div', {},
+      el('strong', {}, name),
+      el('div', { className: 'facts' },
+        ...chips('Weak to', weak, 'weak'), ...chips('Resists', resist, 'resist'),
+        ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))));
+}
+
+export function createRoomCardView(parent) {
+  const root = el('aside', { id: 'room-card', hidden: true, 'aria-label': 'What is in the next room', data: { ui: 'room-card' } });
+  parent.append(root);
+  let shown = 'null';
+  return {
+    /** `card` is roomCard's, or null. `title` is the room's name, if it has one. */
+    sync(card, title = null) {
+      const key = JSON.stringify([card, title]);
+      if (key === shown) return;
+      shown = key;
+      root.hidden = !card;
+      if (!card) return;
+      root.replaceChildren(
+        el('h2', {}, title ?? 'Next room'),
+        el('p', { className: 'small' }, 'Disclosed under protest'),
+        el('ul', {}, ...card.foes.map(foeRow)),
+        ...(card.hazards.length === 0 ? [] : [el('ul', { className: 'hazards' },
+          ...card.hazards.map(({ name, type, count }) => el('li', {}, `${count}× ${name} `, el('b', { data: { type } }, type))))]),
+        ...(card.placed.length === 0 ? [] : [el('p', { className: 'placed' },
+          `Yours, inside: ${card.placed.map(({ name, count }) => (count > 1 ? `${name} ×${count}` : name)).join(', ')}`)]),
+        ...(card.noEscape ? [el('p', { className: 'no-escape' }, 'No early exit from this room.')] : []),
+        el('p', { className: 'tip' }, el('kbd', {}, 'Tab'), ' Prepare'),
+      );
+    },
+    /** What it says, a string for each piece of text; nothing while it is away. */
+    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .chips, .hazards li, .placed, .no-escape')]
+      .map((node) => node.textContent)),
+  };
+}

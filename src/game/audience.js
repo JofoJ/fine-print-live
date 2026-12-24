@@ -188,6 +188,7 @@ export class AudienceSystem {
       if (body.hp <= body.maxHp * VIEWS.CLOSE_CALL_PCT) this.#highlight(contestant, 'closeCall');
       this.#pay(contestant, roomId);
       endFight(audience);
+      this.events.emit('roomWon', { id: contestant.id, roomId });
     }
   }
 
@@ -231,7 +232,7 @@ export class AudienceSystem {
       const seconds = target > audience.viewers ? CLIMB_SECONDS : DRIFT_SECONDS;
       audience.viewers += (target - audience.viewers) * (1 - Math.exp(-dt / seconds));
       audience.peak = Math.max(audience.peak, audience.viewers);
-      audience.excitement *= 0.5 ** (dt / EXCITEMENT_HALF_LIFE);
+      audience.excitement *= Math.pow(0.5, dt / EXCITEMENT_HALF_LIFE); // Not `**`: see `exactMath.js`.
     }
   }
 }

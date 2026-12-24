@@ -1,0 +1,220 @@
+// Opens and shuts the panels over the floor: one at a time, never while the room is live,
+// shut by Esc, by walking off and by whatever makes them unlawful. A panel reads state and
+// sends commands; it never changes state. The clock runs on behind it.
+
+import { el } from '../dom.js';
+
+/** How far a contestant may stand from a station before its panel shuts, in metres. */
+const STATION_REACH = 2.5;
+const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+const ARROWS = Object.freeze({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] });
+
+const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
+
+/** The focusable thing nearest in a direction: straight ahead counts for more than off to the side. */
+function nearestAlong(from, others, [dx, dy]) {
+  const middle = (node) => {
+    const { left, top, width, height } = node.getBoundingClientRect();
+    return { x: left + width / 2, y: top + height / 2 };
+  };
+  const start = middle(from);
+  let best = null;
+  let bestCost = Infinity;
+  for (const node of others) {
+    if (node === from) continue;
+    const at = middle(node);
+    const ahead = (at.x - start.x) * dx + (at.y - start.y) * dy;
+    if (ahead < 2) continue;
+    const aside = Math.abs((at.x - start.x) * dy) + Math.abs((at.y - start.y) * dx);
+    const cost = ahead + aside * 2.5;
+    if (cost < bestCost) [best, bestCost] = [node, cost];
+  }
+  return best;
+}
+
+/**
+ * `makers` is by name: a function of what a panel is given, that returns
+ *   title           what it is called, for a screen reader
+ *   data()          everything it shows, as plain data; it is drawn again when that changes
+ *   draw(data)      the nodes inside it
+ *   first           optional selector of what has the focus when it opens
+ *   modal           true to hold every key and cover the floor
+ *   escape()        optional: true if it had something of its own to back out of
+ *   key(event)      optional: true if it used the key
+ *   onDone, onRefused   optional: a command of the local contestant's was carried out, or was not
+ *   step(seconds)   optional, every frame
+ *   close()         optional
+ */
+export function createPanelHost({ parent, sim, input, makers, toast, play = () => {} }) {
+  const { game } = sim;
+  const root = el('div', { id: 'panels' });
+  parent.append(root);
+  let open = null; // { name, panel, station, frame, body, shown }
+  let pointerDown = false;
+  let refused = null; // what the last refused command says
+
+  const me = () => game.local();
+  /** Whether a panel may be open here and now. */
+  const lawful = () => game.gameState === 'playing' && !me().body.dead && !sim.rooms.isLive(me().body);
+
+  function near(station) {
+    const { body } = me();
+    return !station || Math.hypot(station.x - body.x, station.z - body.z) <= STATION_REACH;
+  }
+
+  const send = (command) => {
+    refused = null;
+    input.queueCommand(command);
+  };
+
+  function close({ quiet = false } = {}) {
+    if (!open) return;
+    const { panel, frame } = open;
+    open = null;
+    panel.close?.();
+    frame.remove();
+    input.onFloorClick(null);
+    if (!quiet) play('close');
+  }
+
+  function draw(force = false) {
+    const { panel, body } = open;
+    const data = panel.data();
+    const key = JSON.stringify([data, refused]);
+    // A press that has begun must end on the button it began on.
+    if (!force && (key === open.shown || pointerDown)) return;
+    open.shown = key;
+    const focused = body.contains(document.activeElement) ? document.activeElement.dataset.key : null;
+    const scrolled = Object.fromEntries([...body.querySelectorAll('[data-scroll]')].map((node) => [node.dataset.scroll, node.scrollTop]));
+    body.replaceChildren(...panel.draw(data), el('p', { className: 'message', role: 'alert', data: { ui: 'message' } }, refused ?? ''));
+    for (const node of body.querySelectorAll('[data-scroll]')) node.scrollTop = scrolled[node.dataset.scroll] ?? 0;
+    if (focused) body.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+  }
+
+  /** Open a panel in place of any other; `false`, and why on the HUD, when it may not be. */
+  function show(name, { station = null, ...given } = {}) {
+    if (!makers[name]) return false;
+    if (!lawful()) {
+      if (game.gameState === 'playing' && !me().body.dead) toast('NOT WHILE THE ROOM IS LIVE');
+      return false;
+    }
+    close({ quiet: true });
+    refused = null;
+    pointerDown = false;
+    const panel = makers[name]({ sim, game, me, send, close, station, refresh: () => { if (open) open.shown = null; }, play, input, ...given });
+    const body = el('div', { className: 'panel-body' });
+    const frame = el('section', {
+      className: `panel-frame ${panel.modal ? 'modal' : ''} ${name}`, role: 'dialog', 'aria-label': panel.title, data: { ui: 'panel', panel: name },
+    }, body);
+    open = { name, panel, station, frame, body, shown: null };
+    root.append(frame);
+    draw(true);
+    (body.querySelector(panel.first ?? 'button:enabled') ?? body.querySelector('button:enabled'))?.focus({ preventScroll: true });
+    play('open');
+    return true;
+  }
+
+  function moveFocus(direction) {
+    const all = [...open.body.querySelectorAll('button:enabled, input:enabled')].filter((node) => node.offsetParent !== null);
+    if (all.length === 0) return;
+    const from = document.activeElement;
+    const next = all.includes(from) ? nearestAlong(from, all, direction) : all[0];
+    next?.focus();
+    next?.scrollIntoView({ block: 'nearest' });
+  }
+
+  /** Runs before the game hears a key. What a panel uses, and what would play the game behind it, stops here. */
+  function onKeyDown(event) {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const { code } = event;
+    if (!open) {
+      if (code !== 'Tab' || game.mode !== 'player' || game.gameState !== 'playing') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (!event.repeat) show('prep');
+      return;
+    }
+    const typing = isTyping(event.target);
+    if (!open.panel.modal && !typing && MOVE_KEYS.includes(code)) return;
+    event.stopPropagation();
+    if (open.panel.key?.(event)) {
+      event.preventDefault();
+      return;
+    }
+    if (code === 'Escape' || (!typing && !event.repeat && (code === 'Tab' || code === 'KeyE'))) {
+      event.preventDefault();
+      if (!open.panel.escape?.()) close();
+      return;
+    }
+    if (code === 'Tab') event.preventDefault();
+    if (ARROWS[code] && !typing) {
+      event.preventDefault();
+      moveFocus(ARROWS[code]);
+    }
+  }
+  function onKeyUp(event) {
+    // Letting go of a key held since before the panel opened must still reach the game.
+    if (open && (event.code === 'Space' || event.code === 'Enter')) event.stopPropagation();
+  }
+  window.addEventListener('keydown', onKeyDown, true);
+  window.addEventListener('keyup', onKeyUp, true);
+  root.addEventListener('pointerdown', () => { pointerDown = true; });
+  // The click comes after the pointer is up, so the hold ends a moment later.
+  for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => { pointerDown = false; }));
+
+  const mine = (handler) => (event) => {
+    if (open && event.id === game.localId) handler(event);
+  };
+  game.events.on('commandDone', mine((event) => { open.panel.onDone?.(event); }));
+  game.events.on('commandRejected', mine((event) => {
+    refused = open.panel.onRefused?.(event) ?? refusalWords(event.reason);
+    play('refused');
+  }));
+
+  return {
+    show,
+    close,
+    get name() { return open?.name ?? null; },
+    get modal() { return Boolean(open?.panel.modal); },
+    /** Every frame, after the steps. */
+    sync(seconds) {
+      if (!open) return;
+      if (!lawful() || !near(open.station)) {
+        close();
+        return;
+      }
+      open.panel.step?.(seconds);
+      if (open) draw();
+    },
+  };
+}
+
+const REFUSALS = Object.freeze({
+  live: 'Not while the room is live.',
+  casting: 'Finish the cast first.',
+  away: 'You have to be standing at it.',
+  points: 'There are not that many points to spend.',
+  amount: 'There is not that much gold.',
+  gold: 'Not enough gold.',
+  known: 'You already know that.',
+  not_sold: 'That is not for sale here.',
+  none: 'You do not have one.',
+  worn: 'Take it off first.',
+  no_price: 'Nobody here will buy that.',
+  pack_full: 'Your pack holds no more of those.',
+  not_video: 'There is nothing on it to watch.',
+  wrong_slot: 'It does not go in that slot.',
+  not_placed: 'That is not something to lob.',
+  no_door: 'Stand at an open door with the Curtain up.',
+  too_far: 'Too far. Aim nearer the door.',
+  outside: 'Aim past the Curtain, inside the room.',
+  blocked: 'Something is in the way there.',
+  not_yet: 'Not enough Subscribers yet.',
+  picked: 'That one is already picked.',
+  no_slot: 'Every sponsor slot is taken. Drop one first.',
+});
+
+/** Why a command was refused, in plain words. */
+export function refusalWords(reason) {
+  return REFUSALS[reason] ?? 'Clause declines. No reason was given.';
+}

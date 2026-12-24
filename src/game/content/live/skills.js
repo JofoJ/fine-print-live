@@ -251,7 +251,8 @@ export const LIVE_SKILLS = {
     cooldown: 4,
     times: [0.25, 0, 0.15],
     rooted: true,
-    shape: { kind: 'projectile', speed: 14, range: 9, radius: 0.25, burst: 0.6 },
+    shape: { kind: 'projectile', speed: 14, range: 9, radius: 0.25, burst: 1.5 },
+    share: 1.25,
   },
   forked_lightning: {
     does: 'Lightning that jumps through six of them.',
@@ -260,6 +261,7 @@ export const LIVE_SKILLS = {
     times: [0.35, 0, 0.25],
     rooted: true,
     shape: { kind: 'chain', range: 8, jumps: 5, jumpRange: 5 },
+    share: 2,
   },
   jump_start: {
     does: 'Takes time off the cooldowns of you and allies near you.',

@@ -1,5 +1,6 @@
 // Sign in: one form for both an old account and a new one.
 
+import { boot } from './bootOptions.js';
 import { button, el, heading, whileBusy } from './dom.js';
 
 function field({ label, hint, ...input }) {
@@ -35,15 +36,19 @@ export function signInScreen({ message, onSubmit }) {
       createAccount),
     note);
 
+  const friend = button('play-friend', 'Play with a friend', { className: 'quiet', hidden: !boot.friends });
   const section = el('section', { className: 'sign-in', data: { screen: 'sign-in' } },
     el('header', {},
       heading('FINE PRINT: ', el('span', { className: 'on-air' }, 'LIVE')),
       el('p', { className: 'tagline' }, 'You clicked “I agree.” This is what you agreed to.')),
     form,
+    friend,
     el('p', { className: 'fine-print' },
       'By signing in you accept all terms, including clause 9,412, which you have not read. '
       + 'The Show thanks you for not reading it.'));
 
+  // Another address, so that nothing of a game for two is in the page for one.
+  friend.addEventListener('click', () => window.location.assign(`${window.location.pathname}?play=friend`));
   async function submit(how) {
     note.textContent = '';
     note.textContent = await whileBusy(section, () => onSubmit(how, username.control.value, password.control.value)) ?? '';

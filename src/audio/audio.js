@@ -3,7 +3,9 @@
 // through a compressed master bus with per-event throttling and spatial gain.
 
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { recordById } from '../game/items.js';
 import { skillById } from '../game/skills.js';
+import { cheerFor, crowdLevel } from './crowd.js';
 import { castSound, refusedSound } from './skillSounds.js';
 
 const MAX_VOICES = 28;
@@ -29,9 +31,9 @@ const THROTTLES = Object.freeze({
   slimeSplit: 0.08,
   kill: 0.04,
   coinCollected: 0.03,
-  potionCollected: 0.05,
-  potionDrunk: 0.1,
-  potionHealed: 0.1,
+  itemPicked: 0.05,
+  itemStarted: 0.1,
+  restored: 0.1,
   chestOpened: 0.1,
   keyCollected: 0.15,
   keySpawned: 0.15,
@@ -45,7 +47,12 @@ const THROTTLES = Object.freeze({
   torchSweep: 0.06,
   bossWindup: 0.12,
   bossPhase: 0.3,
+  cheer: 0.45,
 });
+
+/** The murmur of a full house, and how many seconds it takes to follow the count. */
+const CROWD_GAIN = 0.5;
+const CROWD_SECONDS = 0.6;
 
 export class AudioSystem {
   constructor({ game, windowTarget = null } = {}) {
@@ -63,6 +70,7 @@ export class AudioSystem {
     this.loopBus = null;
     this.noiseBuffer = null;
     this.loops = [];
+    this.crowdGain = null;
     this.voiceCount = 0;
     this.totalVoices = 0;
     this.throttled = 0;
@@ -119,10 +127,10 @@ export class AudioSystem {
     this.#on('chain', ({ points }) => this.#playTrap(points[0]));
     this.#on('beam', ({ points }) => this.#playTrap(points[0]));
     this.#on('zoneSpawned', (event) => {
-      if (skillById(event.skillId)?.shape.lobbed) this.#playTorch(event, 'torchSweep');
+      if (recordById(event.skillId)?.shape.lobbed) this.#playTorch(event, 'torchSweep');
     });
     this.#on('heal', ({ targetId }) => {
-      if (targetId === this.game.localId) this.#playPotionHeal(this.game.local().body);
+      if (targetId === this.game.localId) this.#playRestored(this.game.local().body);
     });
     this.#on('hit', (event) => this.#playHit(event));
     this.#on('blocked', (event) => this.#playBlocked(event));
@@ -134,9 +142,12 @@ export class AudioSystem {
     this.#on('slimeSplit', (event) => this.#playSlimeSplit(event));
     this.#on('kill', (event) => this.#playKill(event));
     this.#on('coinCollected', (event) => this.#playCoin(event));
-    this.#on('potionCollected', (event) => this.#playPotionPickup(event));
-    this.#on('potionDrunk', (event) => this.#playPotionDrink(event));
-    this.#on('potionHealed', (event) => this.#playPotionHeal(event));
+    this.#on('itemPicked', (event) => this.#playItemPickup(event));
+    this.#on('itemStarted', (event) => this.#playItemUse(event));
+    this.#on('restored', ({ targetId, hp }) => {
+      // One that gave Health is heard as a heal.
+      if (targetId === this.game.localId && hp <= 0) this.#playRestored(this.game.local().body);
+    });
     this.#on('chestOpened', (event) => this.#playChest(event));
     this.#on('keyCollected', (event) => this.#playKey(event, true));
     this.#on('keySpawned', (event) => this.#playKey(event, false));
@@ -150,6 +161,27 @@ export class AudioSystem {
     this.#on('torchSweep', (event) => this.#playTorch(event, 'torchSweep'));
     this.#on('bossWindup', (event) => this.#playBossWindup(event));
     this.#on('bossPhase', (event) => this.#playBossPhase(event));
+    // The show: the crowd, and what comes in the mail.
+    this.#on('tick', () => this.#followCrowd());
+    this.#onLocal('highlight', ({ kind }) => this.#playCheer(cheerFor(kind, this.#viewers())));
+    this.#onLocal('stoodUp', () => this.#playCheer(1));
+    this.#onLocal('milestoneReached', () => this.#playFanfare('milestone', [523, 659, 784, 1047]));
+    this.#onLocal('sponsorOffer', () => this.#playFanfare('sponsorOffer', [587, 880]));
+    this.#onLocal('sponsorSigned', () => this.#playFanfare('sponsorSigned', [440, 554, 659, 880]));
+    this.#onLocal('sponsorDelivery', () => this.#playFanfare('delivery', [784, 988]));
+    this.#onLocal('parcelGranted', () => this.#playFanfare('parcel', [659, 784]));
+    this.#onLocal('parcelOpened', ({ contents }) => {
+      this.#playFanfare('parcelOpened', contents.some(({ kind }) => kind === 'gear') ? [523, 659, 784, 1047, 1319] : [523, 659, 784]);
+    });
+    this.#on('liveDrop', (event) => {
+      this.#tone('liveDrop', { event, type: 'sine', freq: 1500, endFreq: 260, duration: event.seconds, gain: 0.12, attack: 0.1 });
+    });
+    this.#on('liveDropLanded', (event) => {
+      this.#tone('liveDropLanded', { event, type: 'triangle', freq: 130, endFreq: 40, duration: 0.35, gain: 0.34 });
+      this.#noise('liveDropThud', { event, duration: 0.3, gain: 0.24, filterType: 'lowpass', freq: 700, q: 0.7 });
+      if (event.id === this.game.localId) this.#playCheer(0.9);
+    });
+    this.#onLocal('liveDropTaken', () => this.#playFanfare('liveDropTaken', [784, 1175]));
   }
 
   enable(source = 'gesture') {
@@ -279,9 +311,36 @@ export class AudioSystem {
       flutterGain.connect(crackleGain.gain);
       flutter.start();
 
+      // The crowd: noise in the band where voices sit, with a slow surge in it. Silent until there is one.
+      const crowd = ctx.createBufferSource();
+      crowd.buffer = this.noiseBuffer;
+      crowd.loop = true;
+      const voices = ctx.createBiquadFilter();
+      voices.type = 'bandpass';
+      voices.frequency.value = 520;
+      voices.Q.value = 0.8;
+      const surge = ctx.createGain();
+      surge.gain.value = 0.8;
+      this.crowdGain = ctx.createGain();
+      this.crowdGain.gain.value = 0;
+      crowd.connect(voices);
+      voices.connect(surge);
+      surge.connect(this.crowdGain);
+      this.crowdGain.connect(this.loopBus);
+      crowd.start();
+      const breath = ctx.createOscillator();
+      breath.type = 'sine';
+      breath.frequency.value = 0.31;
+      const breathGain = ctx.createGain();
+      breathGain.gain.value = 0.2;
+      breath.connect(breathGain);
+      breathGain.connect(surge.gain);
+      breath.start();
+
       this.loops = [
         { name: 'dungeonDrone', nodes: [oscA, oscB, lfo] },
         { name: 'torchCrackle', nodes: [crackle, flutter] },
+        { name: 'crowd', nodes: [crowd, breath] },
       ];
     } catch {
       this.errors += 1;
@@ -570,17 +629,17 @@ export class AudioSystem {
     this.#tone('coinCollected', { event, type: 'triangle', freq: 1760, duration: 0.07, gain: 0.06, delay: 0.035 });
   }
 
-  #playPotionPickup(event) {
-    this.#tone('potionCollected', { event, type: 'sine', freq: 520, endFreq: 760, duration: 0.12, gain: 0.09 });
+  #playItemPickup(event) {
+    this.#tone('itemPicked', { event, type: 'sine', freq: 520, endFreq: 760, duration: 0.12, gain: 0.09 });
   }
 
-  #playPotionDrink(event) {
-    this.#tone('potionDrunk', { event, type: 'sine', freq: 240, endFreq: 180, duration: 0.16, gain: 0.1 });
-    this.#noise('potionDrunk', { event, duration: 0.14, gain: 0.08, filterType: 'bandpass', freq: 520, q: 1.2 });
+  #playItemUse(event) {
+    this.#tone('itemStarted', { event, type: 'sine', freq: 240, endFreq: 180, duration: 0.16, gain: 0.1 });
+    this.#noise('itemStarted', { event, duration: 0.14, gain: 0.08, filterType: 'bandpass', freq: 520, q: 1.2 });
   }
 
-  #playPotionHeal(event) {
-    this.#tone('potionHealed', { event, type: 'sine', freq: 660, endFreq: 990, duration: 0.2, gain: 0.09 });
+  #playRestored(event) {
+    this.#tone('restored', { event, type: 'sine', freq: 660, endFreq: 990, duration: 0.2, gain: 0.09 });
   }
 
   #playChest(event) {
@@ -636,6 +695,37 @@ export class AudioSystem {
     this.#noise('bossPhase', { event, duration: 0.45, gain: 0.15, filterType: 'bandpass', freq: 520, q: 0.8 });
   }
 
+  #viewers() {
+    return this.game.local()?.audience?.viewers ?? 0;
+  }
+
+  /** The murmur follows the count, a little behind it. Heard once a step, so it is only ever nudged. */
+  #followCrowd() {
+    if (!this.enabled || !this.crowdGain) return;
+    const { gain } = this.crowdGain;
+    const target = CROWD_GAIN * crowdLevel(this.#viewers()) ** 1.5;
+    gain.value += (target - gain.value) * (1 / 60 / CROWD_SECONDS);
+  }
+
+  /** A roar, and a few people in it who whistle. */
+  #playCheer(force) {
+    if (force <= 0) return;
+    const made = this.#noise('cheer', {
+      pan: 0, duration: 0.7 + 0.7 * force, gain: 0.3 * force, freq: 620, endFreq: 1150, q: 0.7, attack: 0.18,
+    });
+    if (!made) return;
+    this.#noise('cheerHigh', { pan: 0, duration: 0.5 + 0.5 * force, gain: 0.1 * force, freq: 1900, endFreq: 2600, q: 1.2, attack: 0.12, delay: 0.06 });
+    if (force > 0.6) this.#tone('whistle', { pan: 0.4, freq: 1700, endFreq: 2500, duration: 0.32, gain: 0.035, delay: 0.16, attack: 0.05 });
+  }
+
+  /** Notes one after another. Each has a key of its own, or the throttle would stop all but the first. */
+  #playFanfare(key, notes) {
+    notes.forEach((freq, i) => {
+      const last = i === notes.length - 1;
+      this.#tone(`${key}${i}`, { pan: 0, type: 'triangle', freq, duration: last ? 0.4 : 0.14, gain: 0.11, delay: i * 0.09 });
+    });
+  }
+
   getInfo() {
     return {
       supported: this.supported,
@@ -645,6 +735,7 @@ export class AudioSystem {
       masterGain: this.master ? Number(this.master.gain.value.toFixed(3)) : 0,
       compressor: Boolean(this.compressor),
       loops: this.loops.map((loop) => loop.name),
+      crowd: this.crowdGain ? Number(this.crowdGain.gain.value.toFixed(3)) : 0,
       activeVoices: this.voiceCount,
       maxVoices: MAX_VOICES,
       totalVoices: this.totalVoices,

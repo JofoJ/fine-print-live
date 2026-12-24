@@ -49,10 +49,10 @@ const TABLE = {
   'charm_offensive': ['mp', 12, 8, 0.25, 0.1, 0.25, true],
   'loophole': ['mp', 13, 8, 0.3, 0, 0.2, true],
   'damp_smite': ['stamina', 10, 6, 0.2, 0.1, 0.25, false],
-  'bolt_from_the_blue': ['mp', 9, 3.2, 0.3, 0, 0.2, true],
-  'static_cling': ['mp', 9, 6, 0.25, 0, 0.15, true],
-  'forked_lightning': ['mp', 14, 8, 0.35, 0, 0.25, true],
-  'jump_start': ['mp', 12, 14, 0.2, 0, 0.1, true],
+  'bolt_from_the_blue': ['mp', 6, 2, 0.3, 0, 0.2, true],
+  'static_cling': ['mp', 7, 4, 0.25, 0, 0.15, true],
+  'forked_lightning': ['mp', 11, 5, 0.35, 0, 0.25, true],
+  'jump_start': ['mp', 8, 14, 0.2, 0, 0.1, true],
   'plasma_lance': ['mp', 16, 9, 0.4, 0, 0.3, true],
   'handheld_emp': ['mp', 14, 10, 0.25, 0.1, 0.2, true],
   'unsafe_voltage': ['mp', 20, 14, 0.35, 0, 0.2, true],
@@ -820,8 +820,8 @@ test('no skill paid in Stamina keeps its caster Shielded all the time', () => {
     assert.ok(gaps > 0, `${id} never let its Shield run out`);
   }
   assert.deepEqual(shielding.sort(), [
-    'attention_beacon', 'bulwark', 'last_one_standing', 'lie_in_wait', 'make_a_scene', 'phase_step',
-    'safe_passage', 'scar_tissue', 'several_of_me', 'stand_there', 'stoke', 'volunteer_target', 'wrong_dimension',
+    'attention_beacon', 'blink_strike', 'bulwark', 'last_one_standing', 'lie_in_wait', 'make_a_scene', 'phase_step',
+    'safe_passage', 'scar_tissue', 'several_of_me', 'shadowstep', 'stand_there', 'stoke', 'volunteer_target', 'wrong_dimension',
   ]);
 });
 
@@ -843,7 +843,7 @@ test('a stand-in ally is hurt, healed and downed like any target, with no word o
   assert.deepEqual(combat.downed('contestant'), [beside]);
   assert.deepEqual(combat.downed('monster'), []);
   body.dead = true;
-  assert.deepEqual(combat.downed('contestant'), [beside], 'no body is listed');
+  assert.deepEqual(combat.downed('contestant').map(({ id }) => id), ['c1', beside.id], 'a contestant who is down is listed');
 });
 
 test('a stand-in ally may have Grit', () => {
@@ -864,9 +864,10 @@ test('revive stands a downed target up with a share of its Health and no statuse
   assert.deepEqual(seen.revived, [{ targetId: beside.id, hp: 240 }]);
   combat.revive(beside, 1);
   combat.revive(dummy(0, 3), 1);
+  assert.deepEqual([beside.hp, seen.revived.length], [240, 1], 'the living are left alone');
   body.dead = true;
-  combat.revive(body, 1);
-  assert.deepEqual([beside.hp, seen.revived.length, body.dead], [240, 1, true], 'the living and bodies are left alone');
+  combat.revive(body, 0.5);
+  assert.deepEqual([body.dead, body.hp, body.isInvulnerable(), seen.revived.length], [false, 32, true, 2], 'a contestant gets up, safe for a moment');
   combat.hurt(beside, { amount: 999, type: 'blunt', x: 0, z: 0 });
   combat.revive(beside, 0);
   assert.equal(beside.hp, 1);

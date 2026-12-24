@@ -755,3 +755,136 @@ body {
 #speech.hint span {
   margin-left: 10px;
 }
+
+/* Playing with a friend */
+
+#screens .friend {
+  display: grid;
+  gap: 24px;
+  justify-items: center;
+  max-width: 560px;
+  text-align: center;
+}
+
+#screens .friend > * {
+  width: 100%;
+}
+
+#screens .friend .panel,
+#screens .friend form,
+#screens .friend .invite {
+  display: grid;
+  gap: 14px;
+}
+
+#screens .friend .invite[hidden] {
+  display: none;
+}
+
+#screens .friend .panel {
+  padding: 24px;
+}
+
+#screens .friend hr {
+  width: 100%;
+  margin: 4px 0;
+  border: 0;
+  border-top: 2px solid var(--line);
+}
+
+#screens .friend input[name='code'] {
+  text-align: center;
+  text-transform: uppercase;
+  letter-spacing: 0.3em;
+}
+
+#screens .friend .code {
+  color: var(--gold);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.24em;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+#screens .friend .link {
+  display: flex;
+  gap: 8px;
+  align-items: end;
+}
+
+#screens .friend .link button {
+  flex: none;
+  min-width: 8em;
+}
+
+#screens .friend .seats {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+#screens .friend .seats li {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-left: 6px solid var(--top-color, var(--line));
+  text-align: left;
+}
+
+#screens .friend .seats .nobody {
+  border-style: dashed;
+  color: var(--muted);
+}
+
+#screens .friend .seats strong {
+  color: var(--brass);
+}
+
+#screens .friend .actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+/* What a game for two has to say on the floor. */
+#duo {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  z-index: 12;
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: min(34em, calc(100vw - 48px));
+  padding: 12px 18px;
+  transform: translateX(-50%);
+  border: 2px solid #5b4630;
+  background: rgba(18, 16, 22, 0.94);
+  color: #ffe0a8;
+  font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  text-align: center;
+}
+
+#duo[hidden],
+#duo [hidden] {
+  display: none;
+}
+
+#duo p {
+  margin: 0;
+}
+
+#duo button {
+  min-height: 36px;
+  padding: 4px 14px;
+  border: 2px solid #ffe0a8;
+  background: #d6a060;
+  color: #17110a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

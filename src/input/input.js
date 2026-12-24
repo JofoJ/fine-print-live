@@ -67,6 +67,8 @@ export class InputController {
 
     this.keys = new Set();
     this.pending = new Set(); // actions pressed since the last step
+    this.commands = []; // queued by the panels, one to a step
+    this.floorClick = null; // what has asked for the next press on the floor
     this.pointer = null; // last seen screen position, { x, y }
     this.aimStale = false; // the pad was used since the pointer last moved
     this.prevGamepadButtons = [false, false, false, false];
@@ -108,6 +110,16 @@ export class InputController {
     this.gestureCount += 1;
     this.game.events?.emit('userGesture', { source });
     this.onGesture?.(source, this.game);
+  }
+
+  /** A panel's choice, for the Intent: one goes out with each step. */
+  queueCommand(command) {
+    this.commands.push(command);
+  }
+
+  /** `fn({ x, z })` hears a press on the floor before it is an attack, and returns true to keep it. Null for nobody. */
+  onFloorClick(fn) {
+    this.floorClick = fn;
   }
 
   /** The keyboard, mouse and pad only ever drive the local contestant. */
@@ -162,6 +174,8 @@ export class InputController {
       if (action === 'interact' && !event.repeat) this.pending.add(action);
       return;
     }
+    // A direction held as they wake on the cot takes effect then, with no new press.
+    if (this.game.gameState === 'deathCard' && move) this.keys.add(code);
     if (!this.#canPlay()) return;
     this.#gesture('keyboard');
     if (this.game.mode === 'attract') {
@@ -201,6 +215,10 @@ export class InputController {
     this.game.controlIdleSeconds = 0;
     const target = event?.target;
     if (target && typeof target.closest === 'function' && target.closest('[data-ui]')) return;
+    if (this.floorClick) {
+      const point = this.aimAt(event.clientX, event.clientY);
+      if (point && this.floorClick(point)) return;
+    }
     if (event?.button === 0 && source === 'pointer') this.pending.add('attack');
   }
 
@@ -297,7 +315,8 @@ export class InputController {
       return;
     }
     if (game.gameState !== 'playing') {
-      this.#clearTransient();
+      this.pending.clear();
+      if (game.gameState !== 'deathCard') this.keys.clear();
       return;
     }
     const pad = this.#readGamepad();
@@ -360,6 +379,8 @@ export class InputController {
 
     const intent = game.local()?.intent;
     if (!intent) return;
+    const command = this.commands.shift();
+    if (command) intent.command = command;
     intent.moveX = move.x;
     intent.moveZ = move.z;
     this.#writeAim(intent);

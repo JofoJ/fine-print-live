@@ -73,10 +73,10 @@ export class CurtainView {
     this.sheets.set(id, sheet);
   }
 
-  /** Hang one in every doorway that has been opened of a room on hold, and take down the rest. */
+  /** Hang one in every doorway that has been opened of a room on hold, or live and still waiting for someone, and take down the rest. */
   sync(doors, rooms, time) {
     this.material.uniforms.uTime.value = time;
-    const onHold = new Set(rooms.filter(({ state }) => state === 'hold').map(({ id }) => id));
+    const onHold = new Set(rooms.filter(({ state, barred }) => state === 'hold' || (state === 'live' && !barred)).map(({ id }) => id));
     for (const door of doors) {
       const wanted = onHold.has(door.roomId) && door.state !== 'closed' && door.state !== 'locked';
       if (wanted === this.sheets.has(door.id)) continue;

@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { hashSim } from '../../src/game/stateHash.js';
+import { changeSheet } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 import { killMonsters, local, press, stepFor } from './helpers.mjs';
 
@@ -52,9 +53,7 @@ test('the stairs show the card, and Interact there goes down with everything car
   for (const type of ['floorCleared', 'floorChanged']) sim.game.events.on(type, (event) => events.push([type, event.floor]));
   finishFloor(sim);
   assert.equal(sim.game.state().nextFloor, 2);
-  me.sheet = { ...me.sheet, gold: 41 };
-  me.body.potions = 2;
-  me.audience.subscribers = 120;
+  changeSheet(me.body.ctx, me, { ...me.sheet, gold: 41, subscribers: 120 });
   me.body.hp = 3;
   me.body.mp = 0;
   me.body.statuses.slowed = { time: 5 };
@@ -71,7 +70,7 @@ test('the stairs show the card, and Interact there goes down with everything car
   assert.equal(sim.floor.dungeon.theme.id, 'lido_deck');
   assert.equal(sim.rooms.roomAt(me.body).id, sim.floor.dungeon.startRoomId);
   assert.equal(me.sheet, sheet);
-  assert.deepEqual([me.sheet.gold, me.body.potions, me.audience.subscribers, sim.game.slain], [41, 2, 120, slain]);
+  assert.deepEqual([me.sheet.gold, me.sheet.subscribers, sim.game.slain], [41, 120, slain]);
   assert.deepEqual([me.body.hp, me.body.mp, me.body.stamina], [me.body.maxHp, me.body.maxMp, me.body.maxStamina]);
   assert.deepEqual([me.body.statuses, me.cooldowns, sim.game.hasKey], [{}, {}, false]);
   assert.deepEqual(events, [['floorCleared', 1], ['floorChanged', 2]]);
@@ -83,7 +82,7 @@ test('the last floor ends the run, and Interact begins it again as it began', ()
   const first = me.sheet;
   finishFloor(sim);
   assert.equal(sim.game.state().nextFloor, null);
-  me.sheet = { ...me.sheet, level: 12 };
+  me.sheet = { ...me.sheet, level: 12, gold: 7, subscribers: 300 };
   pressInteract(sim);
   assert.deepEqual([sim.game.floorNumber, sim.game.gameState, me.sheet.gold], [3, 'playing', 0]);
   assert.deepEqual(me.sheet, first);

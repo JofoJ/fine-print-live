@@ -1,0 +1,75 @@
+// The drawing of the show's floors, as far as it can be checked without a browser.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { fixturesOf } from '../../src/render/fixtures.js';
+import { FIGURE_NAMES } from '../../src/render/monsterFigures.js';
+import { lookOf, styleOf } from '../../src/render/floorLooks.js';
+import { buildPerson } from '../../src/render/floorPeople.js';
+import { FURNITURE, furnish } from '../../src/render/furniture.js';
+import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+
+const built = Object.values(FLOORS).map((floor) => ({ ...floor, dungeon: floor.build({ seed: 'views' }) }));
+
+const boundsOf = (geometries) => geometries.filter(Boolean).reduce((all, geometry) => {
+  geometry.computeBoundingBox();
+  return all ? all.union(geometry.boundingBox) : geometry.boundingBox.clone();
+}, null);
+
+test('every piece of furniture is drawn, on the tiles it covers', () => {
+  for (const { dungeon } of built) {
+    const seen = new Set();
+    for (const { props } of dungeon.plans.values()) {
+      for (const prop of props) {
+        if (seen.has(prop.type)) continue;
+        seen.add(prop.type);
+        assert.ok(FURNITURE.includes(prop.type), prop.type);
+        const { solid, glow } = furnish([{ ...prop, x: 0, z: 0, runs: 'x' }]);
+        const { min, max } = boundsOf([solid, glow]);
+        const [halfX, halfZ] = [(prop.width ?? 1) / 2 + 0.35, (prop.depth ?? 1) / 2 + 0.35]; // Leaves and lids may hang over.
+        assert.ok(min.x >= -halfX && max.x <= halfX && min.z >= -halfZ && max.z <= halfZ, `${prop.type} is too big`);
+        assert.ok(min.y >= -0.1 && max.y < 3.4, `${prop.type} height`);
+      }
+    }
+  }
+});
+
+test('every person has a figure of their own', () => {
+  for (const { dungeon } of built) {
+    for (const { kind, id } of dungeon.speakers) {
+      if (kind !== 'person') continue;
+      const { solid } = buildPerson(id);
+      assert.ok(solid.getAttribute('position').count > 0, id);
+      if (dungeon.depth > 1) assert.ok(!FIGURE_NAMES.includes(id), id);
+    }
+  }
+});
+
+test('every look and every style of room is made of materials that there are', () => {
+  const known = (name) => assert.ok(MESH_DEFINITIONS[name] ?? BASIC_DEFINITIONS[name], name);
+  for (const { theme, dungeon } of built) {
+    const look = lookOf(theme);
+    for (const room of [null, ...dungeon.rooms]) {
+      if (room?.style) assert.ok(look.styles[room.style], room.style);
+      const { wall, upper, cap, floor, edge, every } = styleOf(look, room);
+      [wall, upper, cap, floor].forEach(known);
+      assert.ok(['wall', 'rail', 'fence'].includes(edge) && every >= 1);
+    }
+    known(look.corridor);
+    if (look.around) known(look.around.material);
+  }
+});
+
+test('each floor has doors, crates and stairs of its own, within what blocks', () => {
+  assert.equal(fixturesOf('dungeon'), null);
+  for (const { theme } of built) {
+    const { door, crate, lid, stairs } = fixturesOf(theme.look);
+    const leaf = boundsOf(Object.values(door(2)));
+    assert.ok(leaf.min.x >= -0.1 && leaf.max.x <= 2 && leaf.max.y <= 2.2 && leaf.max.z <= 0.2, theme.look);
+    const box = boundsOf([...Object.values(crate()), ...Object.values(lid())]);
+    assert.ok(box.max.x <= 0.5 && box.max.y < 1);
+    const steps = boundsOf(Object.values(stairs()));
+    assert.ok(steps.max.x <= 1.3 && steps.max.z <= 1.3);
+  }
+});

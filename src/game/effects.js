@@ -3,6 +3,7 @@
 // landed. `ctx` is the sim's { game, combat, events, collision, fields }.
 
 import { cancelCast } from './castState.js';
+import { ITEMS, hasId } from './content/index.js';
 import { contestantOf } from './contestants.js';
 import { spawnDecoys } from './decoys.js';
 import { interruptWindup } from './enemies.js';
@@ -64,13 +65,23 @@ function move(target, from, { kind, reach, gap = PULL_GAP, force }) {
   target.vz += (dz / distance) * speed;
 }
 
+function emitRestored(events, target, before) {
+  events?.emit('restored', {
+    targetId: target.id,
+    hp: target.hp - before.hp,
+    mp: (target.mp ?? 0) - before.mp,
+    stamina: (target.stamina ?? 0) - before.stamina,
+  });
+}
+
 /** Fill a combatant's bars by what an effect gives; `share` is of its maximum Health. A monster has only the one. */
-function restore({ combat, events }, target, { hp = 0, mp = 0, sp = 0, share = 0, quiet = false }) {
+function refill({ combat, events }, target, { hp = 0, mp = 0, sp = 0, share = 0, quiet = false }) {
+  const before = { hp: target.hp, mp: target.mp ?? 0, stamina: target.stamina ?? 0 };
   if (hp + share > 0) combat.heal(target, hp + share * target.maxHp);
   if (target.maxMp === undefined) return;
   target.mp = Math.min(target.maxMp, target.mp + mp);
   target.stamina = Math.min(target.maxStamina, target.stamina + sp);
-  if (!quiet) events?.emit('restored', { id: target.id, mp, sp });
+  if (!quiet) emitRestored(events, target, before);
 }
 
 /** What a hit earns whoever dealt it: the effects with a `when` that this one met. */
@@ -82,10 +93,35 @@ function reward(ctx, { source, record, from, result, wasBehind }) {
   applyEffects(ctx, { source, target: caster, record, from, effects });
 }
 
-/** Hastened: time off the cooldowns of a contestant. Nothing else has any. */
+const STUFFED_SECONDS = 6;
+
+/**
+ * Fill bars by fixed amounts: more from one whose perks say so, half for a target still
+ * Stuffed from the last. It leaves its target Stuffed.
+ */
+export function restore({ game, combat, events }, { source, target, effect }) {
+  const mult = (contestantOf(game, source)?.derived.itemMult ?? 1) * (hasStatus(target, 'stuffed') ? 0.5 : 1);
+  const before = { hp: target.hp, mp: target.mp ?? 0, stamina: target.stamina ?? 0 };
+  combat.heal(target, effect.hp * mult);
+  if (target.maxMp) target.mp = Math.min(target.maxMp, target.mp + Math.round(effect.mp * mult));
+  if (target.maxStamina) target.stamina = Math.min(target.maxStamina, target.stamina + Math.round(effect.sp * mult));
+  combat.applyStatus(target, 'stuffed', STUFFED_SECONDS, { source });
+  emitRestored(events, target, before);
+}
+
+/** Get everyone out of the live room a target is in. */
+function escape({ game, rooms, fields }, target) {
+  const room = rooms.fightOf(target);
+  if (!room || room.noEscape) return;
+  fields.clear();
+  rooms.backOut(room.id, game.contestants);
+}
+
+/** Hastened: time off the cooldowns of a contestant at once, or a quicker monster for so long. */
 function quicken({ game, events }, target, seconds) {
   const contestant = contestantOf(game, target);
   if (contestant) hasten(contestant, seconds);
+  else if (target.isEnemy) target.hastened = Math.max(target.hastened ?? 0, seconds);
   events?.emit('hastened', { id: target.id, seconds });
 }
 
@@ -158,8 +194,9 @@ export function applyEffects(ctx, {
       case 'shove':
         if (target.side !== source?.side && typeof target.takeDamage !== 'function') move(target, from, effect);
         break;
-      case 'restore':
-        restore(ctx, target, effect);
+      case 'restore': // Food and drink leave their target Stuffed. A skill does not.
+        if (hasId(ITEMS, skillId)) restore(ctx, { source, target, effect });
+        else refill(ctx, target, effect);
         break;
       case 'steal': // Once from each: what is gone is gone.
         if (target.robbed || !source || target.unpaid) break;
@@ -198,6 +235,9 @@ export function applyEffects(ctx, {
         break;
       case 'revive':
         combat.revive(target, effect.share);
+        break;
+      case 'escape':
+        escape(ctx, target);
         break;
       default:
         throw new TypeError(`No such effect: ${effect.kind}`);

@@ -6,9 +6,11 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
+import { installTraits } from './monsterTraits.js';
 import { paceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
+import { healthFactor } from './party.js';
 import { pickTarget } from './targeting.js';
 
 const TAU = Math.PI * 2;
@@ -143,6 +145,7 @@ export const BOSS_CONFIGS = Object.freeze({
 });
 
 const INTERRUPT_COOLDOWN = 1;
+const LIGHT_STAGGER = 0.24;
 
 function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -198,11 +201,14 @@ export class EnemySystem {
     this.nextId = 1;
     this.time = 0;
     this.pendingSpawns = [];
+    this.lastSkills = {}; // contestant id -> the skill it cast last
     /** What the live monsters' brain needs of this system. */
     this.den = {
       ctx,
       rng: this.rng,
       enemies: this.enemies,
+      contestants,
+      lastSkills: this.lastSkills,
       moveToward: (...args) => this.#moveToward(...args),
       sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
     };
@@ -238,6 +244,11 @@ export class EnemySystem {
       };
       events.on('blocked', this.onBlocked);
       events.on('kill', this.onKill);
+      if (ctx) {
+        this.dropTraits = installTraits({
+          events, enemies: this.enemies, interrupt: interruptWindup, lastSkills: this.lastSkills, ctx,
+        });
+      }
     }
   }
 
@@ -245,6 +256,7 @@ export class EnemySystem {
     if (this.events) {
       if (this.onBlocked) this.events.off('blocked', this.onBlocked);
       if (this.onKill) this.events.off('kill', this.onKill);
+      this.dropTraits?.();
     }
     this.clearEnemies();
     this.pendingSpawns.length = 0;
@@ -275,7 +287,7 @@ export class EnemySystem {
     const cfg = live ?? bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
-    const maxHp = Math.max(1, hasHp ? Number(hp) : cfg.hp);
+    const maxHp = Math.max(1, hasHp ? Number(hp) : Math.round(cfg.hp * healthFactor(this.contestants.length)));
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.
@@ -388,6 +400,18 @@ export class EnemySystem {
         struck: [],
         charge: null,
         sentIn: 0,
+        sweep: null,
+        queued: live.opens ? { move: live.opens, wait: 1.2, near: false } : null, // The move it has promised to make.
+        follows: false,
+        braced: false, // A light hit does not stop its next wind-up.
+        borrowed: null, // The shape of somebody else's skill, for the move it is making.
+        fit: null,
+        breakAt: null,
+        hushed: 0, // Seconds in which it can make no move.
+        hastened: 0,
+        watched: false,
+        folded: Boolean(live.folds) && !unpaid,
+        foldedFor: 0,
       });
     }
 
@@ -523,6 +547,18 @@ export class EnemySystem {
         ...more,
       },
     });
+  }
+
+  /**
+   * Past Floor 1 a light hit stops a monster's wind-up once. It braces, and sees the next
+   * one through, so nothing can be held still for ever by swinging at it. A Stun, an
+   * interrupt or a heavy hit still stops it.
+   */
+  #brace(enemy) {
+    if (!(LIVE_MONSTERS[enemy.kind]?.floor > 1) || !(enemy.stagger > 0)) return;
+    if (enemy.state !== 'windup' && enemy.state !== 'swing') return;
+    if (enemy.braced && enemy.stagger <= LIGHT_STAGGER) enemy.stagger = 0;
+    else if (enemy.state === 'windup') enemy.braced = true;
   }
 
   /** The first hit that does not kill a swarm splits it: each half has half of what is left. */
@@ -666,6 +702,14 @@ export class EnemySystem {
     if (moved < paced * step * 0.15) {
       enemy.repathTimer = 0;
     }
+  }
+
+  /** Whom a monster may go for: in a live room those in the fight, and never one outside its door. */
+  #opponentsOf({ roomId }) {
+    const rooms = this.ctx?.rooms;
+    const room = rooms?.byId(roomId);
+    if (room?.state !== 'live') return this.contestants;
+    return this.contestants.filter(({ body }) => rooms.fightOf(body) === room);
   }
 
   /** Bodies of the living contestants in a monster's attack, and not behind a wall from it. */
@@ -1456,6 +1500,7 @@ export class EnemySystem {
       enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
       if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;
+      this.#brace(enemy);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
       const stunned = hasStatus(enemy, 'stunned');
@@ -1476,6 +1521,7 @@ export class EnemySystem {
         enemy.telegraph = 0;
         enemy.moveSpeed = 0;
         if (enemy.charge) enemy.charge = null;
+        if (enemy.sweep) enemy.sweep = null;
         continue;
       }
       if (enemy.state === 'stagger') {
@@ -1485,7 +1531,14 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const target = pickTarget(enemy, this.contestants, decoysOf(this.combat));
+      const target = pickTarget(enemy, this.#opponentsOf(enemy), [...(this.ctx?.placed?.decoysIn(enemy.roomId) ?? []), ...decoysOf(this.combat)]);
+      if (!target && this.contestants.some(({ body }) => !body.dead)) {
+        // Whoever is left is on their way in: wait for them.
+        interruptWindup(enemy);
+        enemy.charge = null;
+        enemy.moveSpeed = 0;
+        continue;
+      }
       if (!target) {
         // Everyone is dead: stand down.
         enemy.aggro = false;
@@ -1570,7 +1623,7 @@ export class EnemySystem {
    */
   snapshot() {
     const {
-      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, rng, enemies, ctx, den, ...state
+      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, dropTraits, rng, enemies, ctx, den, ...state
     } = this;
     return structuredClone({
       ...state,

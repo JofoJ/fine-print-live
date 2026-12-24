@@ -74,7 +74,7 @@ export class InteractableSystem {
           z: slot.z,
           rotation: slot.rotation ?? 0,
           loot: slot.loot ?? null, // What a drawn floor says it holds.
-          sealed: Boolean(slot.loot) && dungeon.rooms[plan.roomId].kind === 'sealed', // Until its room is cleared.
+          sealed: dungeon.rooms[plan.roomId].kind === 'sealed', // Until its room is cleared.
           opened: false,
           state: 'closed',
           openProgress: 0,
@@ -104,6 +104,7 @@ export class InteractableSystem {
         radius: 1.0,
         ready: false, // Whether stepping on them ends the floor.
         inside: false,
+        waiting: false, // Some are on them and the rest are not.
         triggeredCount: 0,
       };
     }
@@ -156,6 +157,17 @@ export class InteractableSystem {
     for (const door of this.#doorsOf(roomId)) door.barred = true;
   }
 
+  /** Unbar a room and leave it shut, but for one door that then stands open. */
+  unbarRoom(roomId, openDoorId = null) {
+    this.shutRoom(roomId);
+    for (const door of this.#doorsOf(roomId)) {
+      door.barred = false;
+      if (door.id !== openDoorId) continue;
+      door.state = 'opening';
+      this.#removeBlocker(door);
+    }
+  }
+
   /** Unbar and open every door of a room, with no event for each, and unseal its crates. */
   openRoom(roomId) {
     for (const chest of this.chests) if (chest.roomId === roomId) chest.sealed = false;
@@ -190,7 +202,9 @@ export class InteractableSystem {
     let gap = Infinity;
     const roomId = this.stations.length ? roomAtWorld(this.dungeon, x, z)?.id : null;
     const things = [
-      ...this.doors.filter(({ collider }) => collider), ...this.chests.filter(({ opened }) => !opened), ...this.stations.filter((station) => station.roomId === roomId),
+      ...this.doors.filter(({ collider }) => collider),
+      ...this.chests.filter(({ opened }) => !opened),
+      ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
     ];
     for (const thing of things) {
@@ -306,7 +320,12 @@ export class InteractableSystem {
       const occupied = near(this.stairs, this.stairs.radius);
       if (!stairsOpen) this.stairs.ready = false;
       else if (!occupied) this.stairs.ready = true;
-      const inside = this.stairs.ready && occupied;
+      // They take everybody who is alive, or nobody.
+      const inside = this.stairs.ready && occupied && contestants.every(({ body }) => (
+        body.dead || Math.hypot(body.x - this.stairs.x, body.z - this.stairs.z) < this.stairs.radius));
+      const waiting = this.stairs.ready && occupied && !inside;
+      if (waiting && !this.stairs.waiting) this.#emit('stairsWaiting', { x: this.stairs.x, z: this.stairs.z });
+      this.stairs.waiting = waiting;
       if (inside && !this.stairs.inside) {
         this.stairs.inside = true;
         this.stairs.triggeredCount += 1;

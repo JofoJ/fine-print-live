@@ -3,9 +3,7 @@
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
-import { FLOORS } from '../world/floors/index.js';
-import { skillById } from '../game/skills.js';
-import { AudienceHud, audienceResults } from './audienceHud.js';
+import { AudienceHud } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
 import {
@@ -13,21 +11,17 @@ import {
   pixelTextHeight,
   pixelTextWidth,
 } from './pixelFont.js';
-import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
+import { drawDeathCard, drawResultsCard, resultsLines } from './hud/cards.js';
+import { localEntry } from './hud/local.js';
+import { SkillBar, nameplate } from './hud/skillBar.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
   toastSeconds: 2.6,
   comboSeconds: 1.2,
-  flashSeconds: 0.4, // the skill bar, when Hastened takes time off its cooldowns
   barWidth: 140, // shared by the three bars of the local contestant
 });
 const DOOR_HINT = 'E  OPEN';
-
-/** The contestant this screen belongs to, or null. */
-function localEntry(state) {
-  return state.contestants.find(({ id }) => id === state.localId) ?? null;
-}
 
 /** The three bars of that contestant, top to bottom. */
 function localBars(state) {
@@ -41,78 +35,6 @@ function localBars(state) {
   ].map((bar) => ({ ...bar, text: `${bar.label} ${Math.floor(bar.value)}/${Math.floor(bar.max)}` }));
 }
 
-/** The frame round a skill slot, by what the slot is doing. */
-const SLOT_FRAME = Object.freeze({
-  ready: '#d6a060',
-  cooling: '#8a6a44',
-  dim: '#4a4640',
-  hovered: '#ffe0a8',
-});
-
-/** The seconds left on a cooldown as the icon shows them, or null when there are none. */
-function cooldownText(left) {
-  if (left <= 0) return null;
-  // Rounded up, so that a skill still cooling never reads 0.0. Whole seconds from ten
-  // up, so that the number fits on the icon.
-  const tenths = Math.ceil(left * 10 - 1e-6);
-  return tenths >= 100 ? String(Math.ceil(tenths / 10)) : (tenths / 10).toFixed(1);
-}
-
-/**
- * The skill bar, one entry per slot. `cooldown` is the text on the icon and `cooling`
- * the share of the cooldown left; `dim` marks a skill the contestant cannot pay for.
- * `flash` is the seconds left of the bar's flash, which the filled slots show.
- */
-function skillEntries(state, flash) {
-  const entry = localEntry(state);
-  if (!entry) return [];
-  return entry.loadout.map((id, slot) => {
-    const skill = id === null ? null : skillById(id);
-    const key = String(slot + 1);
-    if (!skill) {
-      return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, flash: 0 };
-    }
-    const left = entry.cooldowns[id] ?? 0;
-    return {
-      slot,
-      id,
-      key,
-      name: skill.name.toUpperCase(),
-      level: entry.skillLevels[id],
-      cooldown: cooldownText(left),
-      cooling: left / skill.cooldown,
-      dim: entry[skill.pays] < skill.cost,
-      flash,
-    };
-  });
-}
-
-/**
- * Where `count` square slots sit along the bottom of the screen. `cell` is the size of
- * one icon pixel: as large as the HUD's scale allows, and smaller in a narrow window.
- */
-function skillBarSlots(count, { width, height, scale, margin }) {
-  const frame = scale;
-  const gap = 2 * scale;
-  const sizeAt = (cell) => ICON_SIZE * cell + frame * 2;
-  const widthAt = (cell) => count * sizeAt(cell) + (count - 1) * gap;
-  let cell = scale + 1;
-  while (cell > 1 && widthAt(cell) > width - margin * 2) cell -= 1;
-  const size = sizeAt(cell);
-  const left = Math.round((width - widthAt(cell)) / 2);
-  const y = height - margin - size;
-  return {
-    cell,
-    frame,
-    slots: Array.from({ length: count }, (_, i) => ({ x: left + i * (size + gap), y, size })),
-  };
-}
-
-/** What a slot is called under the mouse: its skill, and the level from 2 on. */
-function nameplate({ name, level }) {
-  return level > 1 ? `${name} \u00b7 ${level}` : name;
-}
-
 /** One line per status on a combatant, with the whole seconds left. */
 function statusLines(body) {
   return Object.entries(body?.statuses ?? {}).map(([id, { time }]) => ({
@@ -123,23 +45,6 @@ function statusLines(body) {
 function isLowHealth(state) {
   const entry = localEntry(state);
   return Boolean(entry) && state.gameState === 'playing' && entry.hp > 0 && entry.hp <= entry.maxHp * 0.25;
-}
-
-const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
-
-/** What the results card says, top to bottom. */
-function resultsLines(state) {
-  const next = FLOORS[state.nextFloor];
-  const last = !next && state.floorNumber === LAST_FLOOR;
-  return [
-    last ? 'YOU GOT OUT' : 'FLOOR CLEARED',
-    `GOLD ${state.gold}`,
-    `SLAIN ${state.slain}`,
-    ...audienceResults(state),
-    ...(next ? [`FLOOR ${next.number}: ${next.name.toUpperCase()}`, 'PRESS E TO TAKE THE STAIRS DOWN'] : []),
-    ...(last ? ['CLAUSE FINDS YOU IN SUBSTANTIAL COMPLIANCE.', 'FLOOR 4 IS WITH LEGAL.'] : []),
-    ...(next ? [] : ['PRESS E TO RUN IT AGAIN']),
-  ];
 }
 
 export class Hud {
@@ -159,13 +64,12 @@ export class Hud {
     this.ctx = canvas.getContext('2d');
     this.game = game;
     this.labels = labels;
-    this.pointer = pointer;
     this.doorHint = doorHint;
     this.isHidden = requireIsHidden(isHidden, 'Hud');
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
-    this.flashUntil = 0; // when the skill bar stops flashing
+    this.skillBar = new SkillBar({ game, pointer });
     this.audience = new AudienceHud({ game });
     this.bossVisual = null;
     this.lastBossTime = 0;
@@ -193,16 +97,17 @@ export class Hud {
     this.#on('doorLocked', () => this.pushToast('LOCKED. SOMEONE HERE HAS THE KEY.'));
     this.#on('doorBarred', () => this.pushToast('BARRED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('chestSealed', () => this.pushToast('SEALED UNTIL THIS ROOM IS CLEAR.'));
-    this.#on('combo', ({ name }) => {
+    this.#on('combo', ({ name, sourceId }) => {
+      if (sourceId !== this.game.localId && this.game.contestants.some(({ id }) => id === sourceId)) return; // a partner's
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
     });
     this.#on('hastened', ({ id }) => {
-      if (id === this.game.localId) this.flashUntil = this.game.time + HUD_CONFIG.flashSeconds;
+      if (id === this.game.localId) this.skillBar.flash();
     });
     this.#on('runStarted', () => {
       this.audience.clear();
       this.combo = null;
-      this.flashUntil = 0;
+      this.skillBar.clear();
       this.toast = null;
       this.toastQueue = [];
       this.game.lastToast = null;
@@ -270,24 +175,6 @@ export class Hud {
     };
   }
 
-  /** Dim the screen and draw a card's panel in the middle; returns its top edge. */
-  #drawCardPanel(width, height, panelW, panelH, alpha = 1) {
-    const { ctx } = this;
-    const panelX = Math.round((width - panelW) / 2);
-    const panelY = Math.round((height - panelH) / 2);
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    ctx.fillStyle = 'rgba(4,5,9,0.72)';
-    ctx.fillRect(0, 0, width, height);
-    ctx.fillStyle = 'rgba(15,13,18,0.92)';
-    ctx.fillRect(panelX, panelY, panelW, panelH);
-    ctx.strokeStyle = 'rgba(214,160,96,0.55)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
-    ctx.restore();
-    return panelY;
-  }
-
   /** The names and statuses over combatants. Each label's lines run from the bottom up. */
   #drawLabels({ width, height, scale, lineHeight }) {
     for (const { x, y, lines } of this.labels()) {
@@ -311,76 +198,6 @@ export class Hud {
     ctx.fillStyle = 'rgba(8,10,16,0.86)';
     ctx.fillRect(Math.round(x - panelW / 2), y - pad, panelW, pixelTextHeight(scale) + pad * 2);
     drawPixelText(ctx, DOOR_HINT, x, y, { scale, align: 'center', color: '#ffe0a8' });
-  }
-
-  /** Each slot of the skill bar: what is in it, where it is, and whether the mouse is on it. */
-  #skillBar(state, layout) {
-    // Rounded, so that the last step of a flash is not left a hair above nothing.
-    const flash = Number(Math.max(0, this.flashUntil - this.game.time).toFixed(3));
-    const entries = skillEntries(state, flash);
-    const { cell, frame, slots } = skillBarSlots(entries.length, layout);
-    const at = this.pointer();
-    const under = at
-      ? slots.findIndex(({ x, y, size }) => at.x >= x && at.x < x + size && at.y >= y && at.y < y + size)
-      : -1;
-    return {
-      cell,
-      frame,
-      slots: entries.map((entry, i) => ({ ...entry, ...slots[i], hovered: i === under && entry.name !== null })),
-    };
-  }
-
-  /** The skill bar, and the name of the skill under the mouse; returns its top edge. */
-  #drawSkillBar(state, layout) {
-    const { ctx } = this;
-    const { width, height, scale, margin } = layout;
-    const { cell, frame, slots } = this.#skillBar(state, layout);
-    const textScale = Math.min(scale, cell);
-    let top = height - margin;
-    for (const { x, y, size, id, key, cooldown, cooling, dim, hovered, flash } of slots) {
-      top = Math.min(top, y);
-      ctx.fillStyle = SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
-      ctx.fillRect(x, y, size, size);
-      // An empty slot, or a skill nobody has drawn yet, is a dark square.
-      if (!drawSkillIcon(ctx, id, x + frame, y + frame, cell, { grey: dim, cooling })) {
-        ctx.fillStyle = '#0c0e14';
-        ctx.fillRect(x + frame, y + frame, size - frame * 2, size - frame * 2);
-      }
-      ctx.fillStyle = 'rgba(8,10,16,0.8)';
-      ctx.fillRect(
-        x + frame,
-        y + frame,
-        pixelTextWidth(key, textScale) + textScale * 2,
-        pixelTextHeight(textScale) + textScale * 2,
-      );
-      drawPixelText(ctx, key, x + frame + textScale, y + frame + textScale, {
-        scale: textScale, color: dim ? '#8a847c' : '#ffe0a8', shadow: null,
-      });
-      // Over the icon and under the seconds left, which still have to be read.
-      if (flash > 0) {
-        ctx.fillStyle = `rgba(255,244,214,${(0.75 * flash / HUD_CONFIG.flashSeconds).toFixed(3)})`;
-        ctx.fillRect(x, y, size, size);
-      }
-      if (cooldown) {
-        drawPixelText(ctx, cooldown, x + size / 2, y + (size - pixelTextHeight(textScale)) / 2, {
-          scale: textScale, align: 'center', color: '#fff4d6', shadow: 'rgba(0,0,0,0.9)',
-        });
-      }
-    }
-    const named = slots.find(({ hovered }) => hovered);
-    if (named) {
-      const pad = 3 * scale;
-      const text = nameplate(named);
-      const panelW = pixelTextWidth(text, scale) + pad * 2;
-      const panelH = pixelTextHeight(scale) + pad * 2;
-      // Over its slot, and never off the side of the screen.
-      const panelX = Math.max(margin, Math.min(width - margin - panelW, Math.round(named.x + named.size / 2 - panelW / 2)));
-      top = named.y - 2 * scale - panelH;
-      ctx.fillStyle = 'rgba(8,10,16,0.86)';
-      ctx.fillRect(panelX, top, panelW, panelH);
-      drawPixelText(ctx, text, panelX + pad, top + pad, { scale, color: '#ffe0a8' });
-    }
-    return top;
   }
 
   render() {
@@ -412,7 +229,8 @@ export class Hud {
 
     this.#drawLabels(layout);
     this.#drawDoorHint(layout);
-    const skillBarTop = this.#drawSkillBar(state, layout);
+    const skillBarTop = this.skillBar.draw(ctx, state, layout);
+    this.skillBarTop = this.skillBar.slots(state, layout).slots[0]?.y ?? height; // for what stands over it in HTML
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;
@@ -588,42 +406,8 @@ export class Hud {
       });
     }
 
-    // ---- Death card --------------------------------------------------------
-    if (state.gameState === 'deathCard' && state.deathCard) {
-      const card = state.deathCard;
-      const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
-      const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
-      const panelY = this.#drawCardPanel(width, height, Math.min(460, width - 48), 210, cardAlpha);
-      const dScale = layout.deathScale;
-      drawPixelText(ctx, 'YOU DIED', Math.round(width / 2), panelY + 28, {
-        scale: dScale,
-        align: 'center',
-        color: '#f0d6b4',
-        alpha: cardAlpha,
-      });
-      drawPixelText(ctx, `SLAIN ${card.slain}`, Math.round(width / 2), panelY + 122, {
-        scale,
-        align: 'center',
-        color: '#e8e2d4',
-        alpha: cardAlpha,
-      });
-    }
-
-    // ---- Results card ------------------------------------------------------
-    if (state.gameState === 'results') {
-      const [title, ...lines] = resultsLines(state);
-      const dScale = layout.deathScale;
-      const widest = Math.max(pixelTextWidth(title, dScale), ...lines.map((line) => pixelTextWidth(line, scale)));
-      const lineStep = pixelTextHeight(scale) + 14;
-      const linesTop = 28 + pixelTextHeight(dScale) + 28;
-      const panelW = Math.min(Math.max(460, widest + 56), width - 48);
-      const panelY = this.#drawCardPanel(width, height, panelW, linesTop + lines.length * lineStep + 14);
-      const centerX = Math.round(width / 2);
-      drawPixelText(ctx, title, centerX, panelY + 28, { scale: dScale, align: 'center', color: '#f0d6b4' });
-      lines.forEach((line, i) => {
-        drawPixelText(ctx, line, centerX, panelY + linesTop + i * lineStep, { scale, align: 'center', color: '#e8e2d4' });
-      });
-    }
+    drawDeathCard(ctx, state, layout);
+    drawResultsCard(ctx, state, layout);
   }
 
   getInfo() {
@@ -661,7 +445,7 @@ export class Hud {
         phase: shownBoss.phase,
       }
       : null;
-    const skills = this.#skillBar(state, layout).slots;
+    const skills = this.skillBar.slots(state, layout).slots;
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
     const hintAt = this.doorHint();
     const doorHint = hintAt ? { text: DOOR_HINT, x: hintAt.x, y: hintAt.y } : null;

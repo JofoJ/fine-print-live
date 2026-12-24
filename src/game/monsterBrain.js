@@ -1,19 +1,33 @@
 // What runs a monster of the live content: it stands off or closes in, picks one of
-// its moves, warns, attacks and recovers. The moves are data, in content/live/monsters.js.
+// its moves, warns, attacks and recovers. The moves are data, in content/live/monsters.js,
+// and what a kind does besides them is a trait there and one rule here or in monsterTraits.js.
 //
-// `den` is what the EnemySystem lends it: { ctx, rng, enemies, moveToward, sendIn }.
+// `den` is what the EnemySystem lends it:
+// { ctx, rng, enemies, contestants, lastSkills, moveToward, sendIn }.
 
 import { resolveAttack } from './attacks.js';
-import { LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
+import { borrowShape, reachOf } from './borrow.js';
+import { HELPING, LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
 import { applyEffects } from './effects.js';
+import { fittingOrbit } from './hazards.js';
+import { isWatched } from './monsterTraits.js';
 import { paceOf } from './pace.js';
-import { canReach, clampToRange, inCircle, pointAhead, travel } from './shapes.js';
+import { canReach, clampToRange, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel } from './shapes.js';
+import { skillById } from './skills.js';
+import { hasStatus } from './statuses.js';
+import { loopOf, moveNow } from './telegraph.js';
 
 /** The seconds before a move lands in which it no longer follows its target. */
 const SETTLED = 0.35;
 const TURN_RATE = 9;
 const HURT_SHARE = 0.75; // An ally below this share of its Health is worth helping.
 const TRAIL_STEP = 1.1;
+const HASTENED_PACE = 1.4;
+const SWEEP_LEAD = 0.85; // Radians behind its foe that a sweep starts, so that it is seen to come.
+const SWEEP_TURN_SECONDS = 0.5; // How long a sweep that reverses stands still first.
+const CHORUS_REACH = 7;
+const BUSY = ['windup', 'swing', 'recover'];
+const ENRAGED_PHASE = 2;
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const facingTo = (from, to) => Math.atan2(to.x - from.x, to.z - from.z);
@@ -37,7 +51,8 @@ function alliesOf({ enemies }, enemy) {
 /** Who a helping move would help now, or null: the worst off of those it may. */
 function helped(den, enemy, { shape }) {
   return alliesOf(den, enemy)
-    .filter(({ kind, hp, maxHp }) => (!shape.only || kind === shape.only) && hp < maxHp * HURT_SHARE)
+    .filter((other) => (!shape.only || other.kind === shape.only)
+      && (shape.unless ? !hasStatus(other, shape.unless) : other.hp < other.maxHp * HURT_SHARE))
     .reduce((worst, other) => (worst && worst.hp / worst.maxHp <= other.hp / other.maxHp ? worst : other), null);
 }
 
@@ -47,39 +62,100 @@ function maySendIn(den, enemy, { shape }) {
     && !alliesOf(den, enemy).some(({ kind }) => kind === shape.only);
 }
 
-function isUsable(den, enemy, target, distance, move) {
-  if ((enemy.cooldowns[move.id] ?? 0) > 0) return false;
-  if (move.shape.kind === 'aid') return helped(den, enemy, move) !== null || maySendIn(den, enemy, move);
-  if (move.hits === 'allies') return alliesOf(den, enemy).length > 0 || enemy.hp < enemy.maxHp;
-  return distance >= move.from && distance <= move.to && canReach(den.ctx.collision, enemy, target);
+/** The shape of the last skill its foe used, for a move that borrows one, or null. */
+function borrowedFor(den, target) {
+  return borrowShape(skillById(den.lastSkills[target.id])?.shape);
 }
+
+function isUsable(den, enemy, target, distance, move) {
+  if ((enemy.cooldowns[move.id] ?? 0) > 0 || (move.phase ?? 1) > enemy.phase) return false;
+  if (move.shape.kind === 'aid') return helped(den, enemy, move) !== null || maySendIn(den, enemy, move);
+  if (move.shape.kind === 'summon') {
+    return enemy.sentIn < move.shape.times && alliesOf(den, enemy).filter(({ unpaid }) => unpaid).length < move.shape.most;
+  }
+  if (move.hits === 'self') return enemy.hp < enemy.maxHp;
+  if (move.hits === 'others') return alliesOf(den, enemy).length > 0;
+  if (move.hits === 'allies') return alliesOf(den, enemy).length > 0 || enemy.hp < enemy.maxHp;
+  const borrowed = move.borrows ? borrowedFor(den, target) : null;
+  const to = borrowed ? Math.min(move.to, reachOf(borrowed)) : move.to;
+  return distance >= move.from && distance <= to && canReach(den.ctx.collision, enemy, target);
+}
+
+const isHelp = (move) => move.shape.kind === 'aid' || HELPING.includes(move.hits);
 
 /** The next move: help comes first, and the same attack twice only when there is no other. */
 function pickMove(den, enemy, target, distance) {
   const usable = LIVE_MONSTERS[enemy.kind].moves.filter((move) => isUsable(den, enemy, target, distance, move));
-  const help = usable.find((move) => move.shape.kind === 'aid' || move.hits === 'allies');
+  const help = usable.find(isHelp);
   if (help) return help;
   const fresh = usable.filter(({ id }) => id !== enemy.lastMove);
   const pool = fresh.length > 0 ? fresh : usable;
   return pool.length > 0 ? den.rng.pick(pool) : null;
 }
 
+/** The move it has promised, once its wait is over: a follow-up, a boss's signature, or one of a chorus. */
+function takeQueued(enemy, distance, step) {
+  const { queued } = enemy;
+  if (!queued) return null;
+  queued.wait -= step;
+  if (queued.wait > 0) return null;
+  enemy.queued = null;
+  const move = moveOf(enemy.kind, queued.move);
+  return queued.near && distance > move.to + 0.6 ? null : move;
+}
+
+/** Where a move that is `placed` goes: between its foe and the middle of its own ground, a short run off. */
+function placeNear(den, enemy, target, distance) {
+  const home = { x: enemy.homeX, z: enemy.homeZ };
+  const gap = gapBetween(home, target);
+  const wish = gap > 1.4 ? clampToRange(target, home, distance) : pointAhead(target, den.rng.float(0, Math.PI * 2), distance);
+  const spot = lastInSight(den.ctx.collision, target, wish);
+  return canReach(den.ctx.collision, enemy, spot) ? spot : { x: enemy.x, z: enemy.z };
+}
+
+/** Where a move is aimed: at its foe, or ahead of one that runs. */
+function markOf(target, { leads = 0 }) {
+  return { x: target.x + (target.vx ?? 0) * leads, z: target.z + (target.vz ?? 0) * leads };
+}
+
+/** The others of a chorus do what this one does, one after another. */
+function joinIn(den, enemy, move) {
+  const { chorus } = LIVE_MONSTERS[enemy.kind];
+  if (!chorus || enemy.follows || isHelp(move)) return;
+  alliesOf(den, enemy)
+    .filter((other) => other.kind === enemy.kind && !BUSY.includes(other.state) && !other.queued && gapBetween(other, enemy) < CHORUS_REACH)
+    .forEach((other, i) => {
+      other.queued = { move: move.id, wait: chorus * (i + 1), near: true };
+      other.follows = true;
+    });
+}
+
 function startMove(den, enemy, move, target) {
   setState(enemy, 'windup');
+  joinIn(den, enemy, move);
   const ally = move.shape.kind === 'aid' ? helped(den, enemy, move) : null;
+  const { shape } = move;
+  let mark = markOf(target, move);
+  if (shape.placed) mark = placeNear(den, enemy, target, shape.placed);
+  if (shape.path === 'orbit') mark = { x: enemy.homeX, z: enemy.homeZ };
+  if (['train', 'hunt'].includes(shape.path)) mark = { x: enemy.x, z: enemy.z }; // It sets out from whoever sends it.
   Object.assign(enemy, {
     move: move.id,
     lastMove: move.id,
-    attack: { name: move.name, type: move.shape.kind },
+    attack: { name: move.name, type: shape.kind },
     allyId: ally?.id ?? null,
-    aimX: target.x,
-    aimZ: target.z,
+    aimX: mark.x,
+    aimZ: mark.z,
     telegraph: 0,
     windupDuration: move.windup,
-    lie: move.lies ? den.rng.int(0, move.shape.marks - 1) : null,
+    lie: move.lies ? den.rng.int(0, shape.marks - 1) : null,
     struck: [],
     guarding: false,
     moveSpeed: 0,
+    follows: false,
+    borrowed: move.borrows ? borrowedFor(den, target) : null,
+    fit: shape.path === 'orbit' ? fittingOrbit(den.ctx.collision, mark, shape.orbit, shape.radius) : null,
+    breakAt: move.breakable ? Math.max(0, enemy.hp - move.breakable.share * enemy.maxHp) : null,
   });
   enemy.cooldowns[move.id] = move.cooldown;
   den.ctx.events?.emit(enemy.boss ? 'bossWindup' : 'enemyWindup', {
@@ -90,8 +166,12 @@ function startMove(den, enemy, move, target) {
 /** Follow the target with the aim until the move has settled. */
 function takeAim(enemy, target, step, move) {
   if ((1 - enemy.telegraph) * move.windup <= SETTLED) return;
-  turnTo(enemy, facingTo(enemy, target), step * 2);
-  const aim = move.shape.range > 0 ? clampToRange(enemy, target, move.shape.range) : target;
+  const { shape } = move;
+  const behind = shape.kind === 'sweep' ? -SWEEP_LEAD * enemy.circleDir : 0;
+  turnTo(enemy, facingTo(enemy, target) + behind, step * 2);
+  if (shape.placed || shape.path) return;
+  const mark = markOf(target, move);
+  const aim = shape.range > 0 ? clampToRange(enemy, mark, shape.range) : mark;
   enemy.aimX = aim.x;
   enemy.aimZ = aim.z;
 }
@@ -105,6 +185,16 @@ function layTrail({ ctx }, enemy, { shape, trail }) {
   }
 }
 
+/** Leave a puddle under each of a move's circles, there from when that circle lands. */
+function layPuddles({ ctx }, enemy, { shape, leaves }, aim) {
+  marksOf(shape, shape.range > 0 && !shape.landed ? aim : enemy, enemy.facing).forEach((mark, i) => {
+    const wait = i * (shape.gap ?? 0);
+    ctx.fields.spawnZone({
+      source: enemy, record: leaves, ...lastInSight(ctx.collision, enemy, mark), wait, lit: wait + (shape.delay ?? 0),
+    });
+  });
+}
+
 function giveAid(den, enemy, move) {
   const ally = den.enemies.get(enemy.allyId);
   if (ally?.alive) {
@@ -116,22 +206,46 @@ function giveAid(den, enemy, move) {
   for (let i = 0; i < move.shape.sendsIn.count; i += 1) den.sendIn(enemy, move.shape.sendsIn.kind, i === 0 ? -1 : 1);
 }
 
+/** Set going what a running move needs while it runs. True if it is one. */
+function startRunning(enemy, { shape }, aim) {
+  if (shape.kind === 'charge') {
+    enemy.charge = { dirX: Math.sin(enemy.facing), dirZ: Math.cos(enemy.facing), left: shape.distance, back: false };
+  } else if (shape.kind === 'loop') {
+    const { x, z, radius } = loopOf(shape, enemy, aim);
+    const whole = radius * Math.PI * 2;
+    enemy.charge = { x, z, radius, left: whole, whole, angle: facingTo({ x, z }, enemy) };
+  } else if (shape.kind === 'sweep') {
+    enemy.sweep = { left: shape.seconds, dir: enemy.circleDir, hold: 0, turned: false };
+  } else return false;
+  return true;
+}
+
 function release(den, enemy, move) {
   setState(enemy, 'swing');
   enemy.telegraph = 0;
   enemy.swingProgress = 0;
+  enemy.braced = false;
   const { ctx } = den;
   const aim = { x: enemy.aimX, z: enemy.aimZ };
   ctx.events?.emit('enemySwing', {
     enemyId: enemy.id, kind: enemy.kind, attack: move.name, x: enemy.x, z: enemy.z, facing: enemy.facing,
   });
-  if (move.shape.kind === 'charge') {
-    enemy.charge = { dirX: Math.sin(enemy.facing), dirZ: Math.cos(enemy.facing), left: move.shape.distance, back: false };
-    return;
-  }
-  if (move.shape.kind === 'aid') {
-    giveAid(den, enemy, move);
-    return;
+  if (startRunning(enemy, move, aim)) return;
+  switch (move.shape.kind) {
+    case 'aid':
+      giveAid(den, enemy, move);
+      return;
+    case 'summon':
+      move.shape.acts[enemy.sentIn % move.shape.acts.length].forEach((kind, i) => den.sendIn(enemy, kind, i % 2 === 0 ? -1 : 1));
+      enemy.sentIn += 1;
+      return;
+    case 'hazard':
+      ctx.fields.spawnHazard({
+        source: enemy, record: move, ...aim, facing: enemy.facing, fit: enemy.fit,
+        count: move.shape.count + (enemy.phase >= ENRAGED_PHASE ? move.shape.more ?? 0 : 0),
+      });
+      return;
+    default:
   }
   if (move.leaps) {
     const landing = travel(enemy, { x: Math.sin(facingTo(enemy, aim)), z: Math.cos(facingTo(enemy, aim)) }, gapBetween(enemy, aim), {
@@ -143,27 +257,40 @@ function release(den, enemy, move) {
     source: enemy, record: move, origin: { x: enemy.x, z: enemy.z }, facing: enemy.facing, aim, harmless: enemy.lie,
   });
   if (move.trail) layTrail(den, enemy, move);
+  if (move.leaves) layPuddles(den, enemy, move, aim);
+}
+
+/** Hit each living body that `reaches` says this step of a running move meets, once. */
+function strikeMet({ ctx }, enemy, move, from, reaches) {
+  for (const { body } of ctx.game.contestants) {
+    if (body.dead || enemy.struck.includes(body.id) || !reaches(body)) continue;
+    enemy.struck.push(body.id);
+    applyEffects(ctx, { source: enemy, target: body, record: move, from });
+  }
 }
 
 /** Run on along a charge, hitting each body in the way once each way. True when it is over. */
-function runCharge({ ctx }, enemy, move, step) {
+function runCharge(den, enemy, move, step) {
+  const { ctx } = den;
   const { charge } = enemy;
   const { shape } = move;
   const from = { x: enemy.x, z: enemy.z };
-  const path = travel(enemy, { x: charge.dirX, z: charge.dirZ }, Math.min(charge.left, shape.speed * step), {
-    radius: enemy.radius, collision: ctx.collision, as: 'monster',
-  });
+  const length = Math.min(charge.left, shape.speed * step);
+  let direction = { x: charge.dirX, z: charge.dirZ };
+  if (shape.kind === 'loop') {
+    charge.angle += (enemy.circleDir * length) / charge.radius;
+    const next = pointAhead(charge, charge.angle, charge.radius);
+    const gap = Math.max(1e-6, gapBetween(from, next));
+    direction = { x: (next.x - from.x) / gap, z: (next.z - from.z) / gap };
+    enemy.facing = Math.atan2(direction.x, direction.z);
+  }
+  const path = travel(enemy, direction, length, { radius: enemy.radius, collision: ctx.collision, as: 'monster' });
   enemy.x = path.x;
   enemy.z = path.z;
   enemy.moveSpeed = path.distance / step;
   charge.left -= path.distance;
-  for (const { body } of ctx.game.contestants) {
-    if (body.dead || enemy.struck.includes(body.id)) continue;
-    const within = [from, path].some((point) => inCircle(point, shape.width / 2, body) && canReach(ctx.collision, point, body));
-    if (!within) continue;
-    enemy.struck.push(body.id);
-    applyEffects(ctx, { source: enemy, target: body, record: move, from });
-  }
+  strikeMet(den, enemy, move, from, (body) => (
+    [from, path].some((point) => inCircle(point, shape.width / 2, body) && canReach(ctx.collision, point, body))));
   if (!path.blocked && charge.left > 1e-6) return false;
   if (path.blocked && shape.wallStun) ctx.combat.applyStatus(enemy, 'stunned', shape.wallStun);
   if (!shape.returns || charge.back) return true;
@@ -174,13 +301,53 @@ function runCharge({ ctx }, enemy, move, step) {
   return false;
 }
 
+/** Turn a sweep on, hitting each body its strips pass once each way. True when it is over. */
+function runSweep(den, enemy, move, step) {
+  const { sweep } = enemy;
+  const { shape } = move;
+  if (sweep.hold > 0) {
+    sweep.hold -= step;
+    return false;
+  }
+  sweep.left -= step;
+  enemy.facing += sweep.dir * shape.turn * step;
+  strikeMet(den, enemy, move, enemy, (body) => linesOf(shape, enemy, enemy.facing).some((strip) => inLine(strip, body))
+    && canReach(den.ctx.collision, enemy, body));
+  if (shape.reverses && enemy.phase >= ENRAGED_PHASE && !sweep.turned && sweep.left <= shape.seconds / 2) {
+    Object.assign(sweep, { dir: -sweep.dir, hold: SWEEP_TURN_SECONDS, turned: true, left: shape.seconds });
+    enemy.struck = [];
+  }
+  return sweep.left <= 1e-6;
+}
+
+/** What it walks at now: its own speed, quicker enraged, called or unwatched. */
+function strideOf(den, enemy) {
+  const { speed, enrage, shy } = LIVE_MONSTERS[enemy.kind];
+  if (shy) enemy.watched = isWatched(enemy, den.contestants, (body) => canReach(den.ctx.collision, enemy, body));
+  return speed * (enemy.enraged ? enrage : 1) * (enemy.hastened > 0 ? HASTENED_PACE : 1)
+    * (shy ? shy[enemy.watched ? 'watched' : 'unwatched'] : 1);
+}
+
+/** Stand between a foe and the nearest ally. False when there is nobody to stand before. */
+function standBetween(den, enemy, target, pace, step) {
+  const ward = alliesOf(den, enemy).reduce((best, other) => (
+    best && gapBetween(best, target) <= gapBetween(other, target) ? best : other), null);
+  if (!ward) return false;
+  const spot = clampToRange(ward, target, Math.max(0, Math.min(1.6, gapBetween(ward, target) - 1)));
+  if (gapBetween(enemy, spot) > 0.3) den.moveToward(enemy, spot.x, spot.z, pace, step, 0.15);
+  else enemy.moveSpeed = 0;
+  return true;
+}
+
 /** Where a monster would rather be while it waits: circling, at its distance, or up against its target. */
 function stand(den, enemy, target, distance, step) {
-  const { keep, orbit, speed } = LIVE_MONSTERS[enemy.kind];
-  const pace = speed * (enemy.enraged ? LIVE_MONSTERS[enemy.kind].enrage : 1);
+  const { keep, orbit, between } = LIVE_MONSTERS[enemy.kind];
+  const pace = strideOf(den, enemy);
   const seen = canReach(den.ctx.collision, enemy, target);
   const away = facingTo(target, enemy);
-  if (pace > 0 && orbit !== null && enemy.attackCooldown > 0.2 && distance < orbit + 1.5 && seen) {
+  if (between && standBetween(den, enemy, target, pace, step)) {
+    // It has somewhere to be.
+  } else if (pace > 0 && orbit !== null && enemy.attackCooldown > 0.2 && distance < orbit + 1.5 && seen) {
     const spot = pointAhead(target, away + enemy.circleDir * 0.5, orbit);
     const was = { x: enemy.x, z: enemy.z };
     den.moveToward(enemy, spot.x, spot.z, pace, step, 0.15);
@@ -206,11 +373,44 @@ function reachAlly(den, enemy, move, step) {
 }
 
 function checkRage({ ctx }, enemy) {
-  const { enrage, name } = LIVE_MONSTERS[enemy.kind];
+  const { enrage, name, signature } = LIVE_MONSTERS[enemy.kind];
   if (!enrage || enemy.enraged || enemy.hp > enemy.maxHp / 2) return;
   enemy.enraged = true;
-  enemy.phase = 2;
+  enemy.phase = ENRAGED_PHASE;
+  if (signature) enemy.queued = { move: signature, wait: 0, near: false };
   ctx.events?.emit('bossPhase', { enemyId: enemy.id, kind: enemy.kind, name, phase: 2, x: enemy.x, z: enemy.z });
+}
+
+/** Whether one that lies folded stays so this step. As it opens, it goes for whoever woke it. */
+function staysFolded(den, enemy, distance, step) {
+  const { folds } = LIVE_MONSTERS[enemy.kind];
+  if (!enemy.folded) return false;
+  enemy.moveSpeed = 0;
+  enemy.foldedFor += step;
+  const alone = !alliesOf(den, enemy).some(({ folded }) => !folded);
+  if (enemy.hp >= enemy.maxHp && distance > folds.near && enemy.foldedFor < (alone ? 1.5 : folds.seconds)) return true;
+  enemy.folded = false;
+  enemy.queued = { move: folds.opens, wait: 0, near: true };
+  enemy.attackCooldown = 0;
+  den.ctx.events?.emit('monsterUnfolds', { enemyId: enemy.id, kind: enemy.kind, x: enemy.x, z: enemy.z });
+  return false;
+}
+
+/** Someone has hurt it enough to stop what it was doing: it falls over instead. */
+function breaksOff(den, enemy, move) {
+  if (!move.breakable || enemy.hp > enemy.breakAt) return false;
+  Object.assign(enemy, { attack: null, telegraph: 0, breakAt: null });
+  setState(enemy, 'chase');
+  den.ctx.combat.applyStatus(enemy, 'stunned', move.breakable.stun);
+  den.ctx.events?.emit('bossBroken', { enemyId: enemy.id, kind: enemy.kind, attack: move.name, x: enemy.x, z: enemy.z });
+  return true;
+}
+
+function countDown(enemy, step, haste) {
+  const quick = haste * (enemy.hastened > 0 ? HASTENED_PACE : 1);
+  for (const id of Object.keys(enemy.cooldowns)) enemy.cooldowns[id] = Math.max(0, enemy.cooldowns[id] - step * quick);
+  enemy.hastened = Math.max(0, enemy.hastened - step);
+  enemy.hushed = Math.max(0, enemy.hushed - step);
 }
 
 /** One step of an awake monster with someone to fight. */
@@ -218,11 +418,13 @@ export function updateMonster(den, enemy, target, distance, step) {
   const live = LIVE_MONSTERS[enemy.kind];
   const haste = enemy.enraged ? live.enrage : 1;
   checkRage(den, enemy);
-  for (const id of Object.keys(enemy.cooldowns)) enemy.cooldowns[id] = Math.max(0, enemy.cooldowns[id] - step * haste);
-  const move = moveOf(enemy.kind, enemy.move);
+  countDown(enemy, step, haste);
+  if (staysFolded(den, enemy, distance, step)) return;
+  const move = moveNow(enemy);
 
   switch (enemy.state) {
     case 'windup': {
+      if (breaksOff(den, enemy, move)) break;
       enemy.stateTime += step * haste * paceOf(enemy);
       enemy.telegraph = Math.min(1, enemy.stateTime / move.windup);
       takeAim(enemy, target, step, move);
@@ -231,12 +433,23 @@ export function updateMonster(den, enemy, target, distance, step) {
     }
     case 'swing': {
       enemy.stateTime += step;
-      const running = move.shape.kind === 'charge';
-      enemy.swingProgress = running ? 1 - enemy.charge.left / move.shape.distance : Math.min(1, enemy.stateTime / 0.18);
-      if (running ? !runCharge(den, enemy, move, step) : enemy.swingProgress < 1) break;
+      let over;
+      if (enemy.charge) {
+        over = runCharge(den, enemy, move, step);
+        enemy.swingProgress = 1 - Math.max(0, enemy.charge.left) / (enemy.charge.whole ?? move.shape.distance);
+      } else if (enemy.sweep) {
+        over = runSweep(den, enemy, move, step);
+        enemy.swingProgress = Math.min(1, 1 - enemy.sweep.left / move.shape.seconds);
+      } else {
+        enemy.swingProgress = Math.min(1, enemy.stateTime / 0.18);
+        over = enemy.swingProgress >= 1;
+      }
+      if (!over) break;
       setState(enemy, 'recover');
       enemy.charge = null;
+      enemy.sweep = null;
       enemy.moveSpeed = 0;
+      if (move.then && enemy.phase >= (move.then.phase ?? 1)) enemy.queued = { move: move.then.move, wait: 0, near: false };
       break;
     }
     case 'recover':
@@ -252,8 +465,10 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.stateTime += step;
       enemy.telegraph = 0;
       enemy.charge = null;
+      enemy.sweep = null;
       enemy.guarding = live.armoured && enemy.guardBrokenTimer <= 0;
-      const next = enemy.attackCooldown > 0 ? null : pickMove(den, enemy, target, distance);
+      const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0;
+      const next = takeQueued(enemy, distance, step) ?? (ready ? pickMove(den, enemy, target, distance) : null);
       if (!next) stand(den, enemy, target, distance, step);
       else if (next.shape.kind !== 'aid' || reachAlly(den, enemy, next, step)) startMove(den, enemy, next, target);
     }

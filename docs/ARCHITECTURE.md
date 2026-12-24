@@ -34,7 +34,7 @@ The races, skills, gear and the rest are the main game's records, joined to what
 | Layer | What it is | Who writes it |
 |---|---|---|
 | `copied/` | The main game's records as plain data: races, classes, departments, perks, knacks, skills, items, gear, monsters, Floor 1's encounters, Parcels, achievements, shops, Gary and the Views numbers. `source.js` has the commit they were read at | `scripts/copy-content.mjs`. Never edited by hand |
-| `live/` | What is Live's own. `skills.js`: each live skill's cost, cooldown, times, shape and corrections. `gear.js`: Live's two weapons, and how every weapon swings. `monsters.js`: the office's fourteen, which it joins to their copied records itself. `text.js`: names and texts shown in place of copied ones, for a name too long for Live's screens or a text about turns | By hand |
+| `live/` | What is Live's own. `skills.js`: each live skill's cost, cooldown, times, shape and corrections. `gear.js`: Live's two weapons, and how every weapon swings. `monsters.js`, `shipMonsters.js`, `fairMonsters.js`: the monsters of Floors 1, 2 and 3, and `monsterTuning.js` how much Health and damage each floor's have. `monsters.js`: the office's fourteen, which it joins to their copied records itself. `text.js`: names and texts shown in place of copied ones, for a name too long for Live's screens or a text about turns | By hand |
 | `index.js` | Joins the two, freezes the result and marks each record `live`. Live's words go over the copied ones, and `convert.js` turns a skill's turn-based effects into seconds | By hand |
 
 The rest of the game reads the joined tables through `index.js` (`convert.js` also lends its constants). No id is ever shown to a player.
@@ -50,7 +50,7 @@ The rest of the game reads the joined tables through `index.js` (`convert.js` al
 | Race | Its perk is live. That is not the same as playable: a contestant's race is one of the five starters (`raceById` in `races.js`) |
 | Class | Its perk, its promotion and all eight of its skills are live |
 | Gear | Its perk and its skill, if it has them, are live, and it does nothing for Wayfinding, the main game's maps, which Live has no rules for. A weapon also needs an entry in `WEAPON_ATTACKS` |
-| Monster | It is one of the fourteen in `live/monsters.js`. `LIVE_MONSTERS` there is the table to ask, not `liveRecord` |
+| Monster | It is in `live/monsters.js`, with the office's or with those of Floors 2 and 3. `LIVE_MONSTERS` there is the table to ask, not `liveRecord` |
 | Departments, knacks, items, encounters, Parcels, achievements, shops, companions | None yet |
 
 Ask with `liveRecord(table, id)`, which also refuses an id that the table does not itself hold.
@@ -72,25 +72,25 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 2. The bot, if it has control, writes the local contestant's Intent.
 3. Casting: the commands that change a sheet (`commands.js`), cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
-5. Crossings: a room on hold that a contestant has just walked into goes live.
-6. Fields: zones, waves, then projectiles.
+5. Crossings: a room on hold that a contestant has just walked into goes live, and is barred once everyone living is in it.
+6. Fields: zones, waves, then projectiles. Then what has been lobbed into a live room.
 7. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
 8. Monsters.
 9. Statuses, Slows and timed heals: each counts down, and status damage that falls due is dealt.
 10. Bookkeeping: monsters alive, current room.
 11. Traps.
-12. Room clears: a live room whose last monster died this step is cleared, and every living contestant gets MP.
+12. Room clears: a live room whose last monster died this step is cleared and pays, and every living contestant gets MP.
 13. The audience: each contestant's viewers move.
 14. Pickups.
 15. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
 16. The results card, where interact from any contestant goes down to `game.nextFloor`. When that is null the run is over: a drawn floor starts the run again from its first floor and the sheets it began with, and a generated one is run again.
-17. The death card's countdown, which restarts the floor.
+17. The death card's countdown, after which everyone wakes.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
 
 Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
-**Hit pause stops the whole simulation for every contestant.** One contestant's sword hit, or a monster's hit on one contestant, freezes everybody's movement, casts, monsters and timers for a few steps; only the clock moves on. With one player that is the intended weight of a hit. Co-op must decide what to do about it before it is built.
+**Hit pause stops the whole simulation, so there is none with two contestants.** With one player, a sword hit or a monster's hit freezes movement, casts, monsters and timers for a few steps; only the clock moves on. With two, one player's hits would freeze the other, so `game.triggerHitPause` does nothing.
 
 ## Rooms
 
@@ -101,10 +101,10 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 | `safe` | Open to Interact | None | Never changes |
 | `unseen` | Shut | Held | A door of it opens: `hold` |
 | `hold` | Those opened have a Curtain in them | Held | A living contestant's centre is inside: `live` |
-| `live` | Shut and barred | Awake, all of them | None living and none about to appear: `cleared` |
+| `live` | Shut and barred, once everyone living is in | Awake, all of them | None living and none about to appear: `cleared` |
 | `cleared` | Open for good | None | Never changes |
 
-- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A station does nothing with it yet. `doorInReach(body)` makes the same choice for the hint on screen. The start room's doors are open from the start.
+- **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A shut door in reach wins over a station, and a station must be in the contestant's own room. `doorInReach(body)` makes the same choice for the hint on screen. The start room's doors are open from the start.
 - **The Curtain** is a collider that fills the doorway and stops effects and monsters. The box is the shut door's own, so the one takes over from the other with no gap. A contestant walks or rolls through it. What a skill moves goes no further than the skill does (`CARRIED` in `shapes.js`): a dash, a leap or a blink stops at a Curtain, and only leaves one it starts in. A push meets it as it meets a wall, and slides along it: a contestant flinching from a hit is `CARRIED` as well (`also` in `resolveCircle`). One who already stands in a Curtain is held to that depth, not thrown out, and a push away from the room gets them out.
 - **A held monster** does nothing and nothing is done to it: `enemies.update` skips it, `foesOf` leaves it out, and `applyEffects`, `combat.hurt` and `combat.applyStatus` refuse it, so that a skill never counts it as struck.
 - **A room is cleared after everything in the step that can kill**, traps included, and only while a contestant lives. Trading last blows clears nothing.
@@ -112,10 +112,11 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 - **What is drawn follows `seen` alone**, read every frame. Each room's own floor, walls and props are one group, shown or hidden whole. Anything that moves is asked for by where it is: `rooms.inUnseenRoom(point)`, handed to every view as `isHidden`. A new view must ask it too. Corridors, the walls beside them and all doors are always drawn. A wall between two rooms shows once either is seen.
 - A floor with no dungeon, the practice room, has no rooms. `rooms.countsAsLive(body)` is true there and `rooms.isLive(body)` is not. `inLiveRoom` in `casting.js` asks the first, and is always true in a sandbox: it decides whether a skill's use is counted and whether Second Wind can be cast.
 
-One contestant sets a room off and shuts the others out. Co-op must decide whether it should. As it stands:
+**Two contestants.** The first in sets a room off. While another living one is outside, its doors stay as they are, Curtain and all, for up to `gathering` seconds (5). Then those outside are brought in just inside the door (`broughtIn`) and the room is barred (`roomBarred`). `room.barred` says which it is. A monster picks its target only from those in its own live room, and waits if there is nobody. If those inside go down before the others are in, the others are still brought in. One who is down gets up beside a standing partner, with 30% of their Health, 1.5 s after no room is live (`downed.js`).
 
-- If those inside die while another contestant is outside, the room stays live and barred, and nobody can get in. The death task must settle this.
-- A live room's monsters may choose a target who is outside the door, and then go for someone they cannot reach.
+**Pay** (`roomPay.js`, `loot.js`). A kill in a live room adds its worth to `room.pay`. The clear pays it: the XP to every contestant, gold, items and the key onto the floor where they were earned. A death loses it. Crates of sealed rooms are sealed until the clear. A crate's gold and items fall on the floor, for whoever picks them up; its gear goes onto every contestant's sheet, and is not put on. The audience is built before `LootSystem` so that it judges a clear by the Health of the fight, before a level can fill the bars.
+
+**Death** is `wake()` in `sim.js`, once the card has run and everyone is down. Live rooms are as if never opened (`rooms.reset`), cleared ones stay cleared, and one that was opened but not entered stays open. Everyone stands up in the floor's first safe room without the gold they carried and without unopened Parcels. All else on the sheet stays. A test that wants a new floor calls `sim.restartFloor()`, or `testRestartFloor` in the browser: dying no longer gives one.
 
 `containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
 
@@ -125,6 +126,8 @@ One contestant sets a room off and shuts the others out. Co-op must decide wheth
 
 `sim.goToFloor(n)` takes everyone to the entrance of a floor with the sheet, gold, items and audience they have, their bars full and no status or cooldown left. It emits `floorChanged { floor, floorSeed, theme }`, as every new floor does. A floor's seed comes from the run's seed and the floor's number, so it is the same floor however it is reached.
 
+A piece of furniture gives its own size as `solid`. One that is also `low`, a pool or a row of seats, stops whoever walks and nothing that flies; `buildNavGrid` in `sim.js` blocks its cells, which it does for no other collider with `stops`. One with a `light` is a lamp: `lamps.js` keeps six real lights for a floor and lends them to the lamps nearest the camera's focus, so the count of lights, and with it the shaders, never changes. How a floor looks is in `src/render/floorLooks.js`, by the theme's `look` and each room's `style`; furniture is in a file for each floor beside `furniture.js`, the rail and the fence in `openEdges.js`, and doors, crates and stairs in `fixtures.js`.
+
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
 
 ## The office
@@ -132,12 +135,21 @@ The first monster listed in the room with the role `key` has the key to the room
 | What | Where |
 |---|---|
 | The map | `src/world/floors/orientation.js`. `ROWS` is the floor, one letter to a metre; `ROOMS`, `OBJECTS` and `FURNITURE` say what the letters are |
-| Monsters | `src/game/content/live/monsters.js` has the fourteen kinds, their numbers and their moves. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
+| Monsters | `src/game/content/live/monsters.js` has the office's kinds, their numbers and their moves, and joins those of `shipMonsters.js` and `fairMonsters.js`. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
 | Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer |
 | People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |
-| Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` and `officeFigures.js` hold the shapes, and `monsterView.js` moves every monster with one set of motions |
+| Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` holds the furniture; `officeFigures.js`, `shipFigures.js` and `fairFigures.js` the monsters, and `monsterView.js` moves every monster with one set of motions |
 
-To add a monster, give it a record in `monsters.js`, a figure of the same name in `officeFigures.js` and a place in a room's `monsters` list, with a `*` on the map where it stands.
+To add a monster, give it a record in its floor's table, a figure of the same name in that floor's figures and a place in a room's `monsters` list, with a `*` on the map where it stands.
+
+What a monster does beyond that is data too, and each word has one general rule:
+
+- **Traits** are fields of the record, listed at the head of `monsters.js`. Those that answer to an event (`hush`, `topples`, `feeds`, `spills`, `bursts`) are in `monsterTraits.js`; those that change how it stands or picks (`between`, `folds`, `shy`, `chorus`, `signature`, `opens`) are in `monsterBrain.js`.
+- **Shapes** are built by the short names in `live/moveShapes.js`. Besides the skills' shapes there are `ring` (a circle with a safe middle), `loop`, `sweep`, `lattice`, `summon` and `hazard`.
+- **A hazard** is a field of several bodies that keeps moving after its move is over: `hazards.js` moves it, `fields.hazards` holds it and `hazardView.js` draws it. It cannot hurt for its first 0.7 s, and it ends with whoever set it going.
+- **A move may be hurried, never its warning below 0.4 s.** `monsters.test.mjs` checks each against its boss's `enrage`.
+
+`?fixture=test-room&foe=ringmaster` stands one kind alone in the practice room, and up to four with commas. `foes` does the same in `createSim`.
 
 - A telegraph lasts at least 0.4 s. A move with a `delay` in its shape is drawn by the zones it leaves, and one that helps an ally by a green disc under that ally.
 - A strip is drawn only as far as a wall. The hit stops there too, because `canReach` says so.
@@ -201,6 +213,28 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 | Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once; `fields.test.mjs`, for a zone, judged by where it lands and not by where its caster stands | A projectile or a wave. No zone, wave or projectile record uses it |
 
+## The classes
+
+- `careers.js` makes the offer (`classOffer`), says why in a line (`reasonLine`) and has the command `signClass`. Signing puts the class's two skills on the keys, empty ones first, then from the fourth back. `classSigned { id, cls, slots }` says which.
+- `content/live/classes.js` has each class's colour and its one-line loop. `content/live/classSkills.js` has its eight skills. The comment at the top of that file lists what an entry may hold.
+- **To balance the classes**, change `CLASS_WEIGHT` in `classSkills.js`, which scales a class's skill damage alone, and run `node scripts/balance.mjs`. It gives each class's seconds to clear four monsters and its seconds alive against four that cannot die, with the bot at the keys. The Electrician has no weight: its first bolt must leave a level 1 skeleton standing, so its later skills are what is tuned.
+- The shapes made for them: `shadow` (appear behind a foe), `blink`, `wave` (a ring that opens), a `circle` that follows its caster, marks that `spread`, a projectile with `turn`, `count` or a `wall`. The effects: `pull`, `shove`, `decoy`, `rush`, `hasten`, `refund`, `restore`, `vow`, `strip`, `steal`, `collect`, `discharge`. They are general rules on records, and none asks for a class.
+- After a `blink` or a `shadow` nothing can hit a contestant for a second (`slipAway`).
+- What stands on the floor makes a monster flinch the first time it lands and not on each tick, or a small fire would hold a room still.
+- **A swing that lands gives back MP**, `ATTACK_MP_PER_SECOND` in `swings.js` times how long the swing takes, once a swing.
+- `botSkills.js` picks the bot's skill from the same records. A new skill needs nothing there.
+- Pictures and sound: `render/skillFx.js`, `render/contestantKit.js` (weapon and garb) and `audio/skillSounds.js`, all by shape, weapon kind and class colour. A refused press is `skillFailed { id, skillId, slot, reason }`; a ranged swing is `swingShot`.
+
+## The pack, the belt and the safe room
+
+`pack.js` has the pure functions over `sheet.gold`, `sheet.banked`, `sheet.items`, `sheet.locker` and `sheet.belt`. Three of an item are carried, and the rest go to the locker.
+
+- **Commands** are one table, `COMMANDS` in `commands.js`: `(ctx, contestant, command) => null`, or the reason it is refused. A system keeps its own in its own file and spreads them in. Each answer is a `commandDone` or a `commandRejected` event.
+- **The belt** (`items.js`) is two casts, run by `casting.js` like a skill's, with the item's record from `content/live/items.js`. The item is used up as it takes effect. A blow stops it and it is kept.
+- **A revive on the belt** goes off by itself when its holder would go down, once a live room (`lastItem.js`). It asks through `combat.lastStands`, which perks use too: the first in the list to answer is the only one used.
+- **Safe rooms** (`safeRooms.js`, `shop.js`): the bank, shop and locker each need their station in the contestant's room. Gear is sold from Floor 2.
+- **Placed items** (`placed.js`, `lobs.js`) are thrown from within 3 m of the doorway of a room on hold, to land within 4 m of it. `lobProblem` is the rule, for the command and for the screen that aims. They are plain data in `sim.placed.items`. Nothing of them runs until the room is live, and a clear or a reset takes them away. A line of chalk is also a collider that stops monsters, and navigation cells: `clear()` must run before the floor's own are gone.
+
 ## The audience
 
 `src/game/audience.js` decides who watches each contestant and who stays. The design is `docs/superpowers/specs/2026-12-23-audience-and-sponsors-design.md`.
@@ -214,6 +248,15 @@ A damage status takes a share of its target's maximum Health, and its ticks feel
 - **Charm** is `body.stats.charm`, so race, points and gear count. `derived.viewsMult`, from perks and gear, multiplies the target, at rest and in a fight.
 - **Subscribers are on the sheet** and only go up, so a death and a new floor keep them. A new floor numbers its rooms afresh, so `floorChanged` clears what is keyed by room.
 - **Milestones** (`subscriberPerks.js`) at 100, 400, 1,000, 2,500 and 5,000 each offer one of two perks for good, in any order, by the `pickPerk` command at a cot. Passing one sends `milestoneReached`. The ten are records in `content/live/subscriberPerks.js`, joined into `PERKS`, and act through `derive` like any other perk.
+
+## Parcels and sponsors
+
+- **A Parcel is sealed.** `sheet.parcels` holds `{ id, tier, from }` and nothing of what is inside. `parcels.js` rolls that as it opens, from the run's seed, the contestant and the Parcel's number, so the order they open in changes nothing. `grantParcel` is the only way to give one. Thirty are held at most; `parcelRefused` tells of one turned away. A cleared mini-boss, boss or rated room pays everyone standing.
+- **Sponsors** are records in `content/live/sponsors.js`. `like` names what one counts, and `sponsors.js` has a listener for each kind. Five a room count, for interest and for favor alike, and the count is by contestant and room, so dying and going back in earns nothing more. A like is worth the viewers in thousands, 0.5 to 3, times the sponsor's `worth`, which is higher for what is done less often. A first delivery takes 3 favor and each after it 6: the design's 5 and 10 gave the bot one delivery on a whole floor.
+- `sheet` has the contracts, offers, interest and who was let go: a death and a new floor keep them. What has been seen in this floor's rooms, what has been thrown and what is in the air are the system's own, in its `snapshot()`.
+- **`roomWon { id, roomId }`** is sent for each contestant paid for a room, after its subscribers. Deliveries go out then, never in a fight.
+- **The live drop** lands where the contestant stood, and interrupts, slows and pushes what is near without hurting it. The item takes its place on the belt until it is used or the fight is over, and then the belt is as it was. A sponsor throws the first of its `drops` whose needs the contestant meets, so every sponsor has one with none.
+- `showCommands.js` has `pickPerk` at a cot, and `openParcel`, `signSponsor` and `dropSponsor` at a mail slot. `showLines.js` has Clause's line for each event, `liveDropView.js` draws the crate, and `audio/crowd.js` says how loud the crowd is and what it cheers.
 
 ## Perks that act at a moment
 
@@ -232,13 +275,13 @@ A contestant is its character sheet: `contestant.sheet` is plain data (race, cla
 
 | What changes a sheet | Where | Events |
 |---|---|---|
-| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. The last two only where `mayPrepare` allows, which for now is a sandbox. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
-| XP | `awardXp` in `contestants.js`, raised by `xpMult`. A level fills the three bars. Nothing in the game awards any yet | `levelUp`, `skillLearned`, `loadoutChanged` |
+| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. `setLoadout` and `equip` are refused in a live room, and `spendPoints` needs the cot. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
+| XP | `awardXp` in `contestants.js`, raised by `xpMult`. A level fills the three bars. A cleared room awards it | `levelUp`, `skillLearned`, `loadoutChanged` |
 | A use of a skill | `sim.js`, on `effectsLanded` in a live room. The basic attack's are not counted | `skillLevelUp` |
 
 A command is the Intent's `command`, applied by the casting system before anything else that step. One that is refused changes nothing and emits `commandRejected`. One sent while the contestant is dead, or while a card is up, is dropped without `commandRejected`.
 
-`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. `derive` also returns `priceMult`, `goldMult` and `itemMult`, which wait for a shop and items. `skillLevels` runs from 1 to 10. Each level past the first adds 5% to a skill's `power` and to how long its statuses and Hastened last, Stunned excepted: that is `derived.mods.potency`. The HUD shows the level from 2 on.
+`races.js` is what the screens, the server and the model read of a race, built from the content; only the tones are written there. A combatant is never given a status that is in its `immune` list. `applyStatus` in `statuses.js` refuses it. A dodge's discount is taken off after the price's floor of 4. `derive` also returns `priceMult`, `goldMult`, `itemMult` and `viewsMult`, read by the shop, by gold as it is earned, by items and by the audience. `skillLevels` runs from 1 to 10. Each level past the first adds 5% to a skill's `power` and to how long its statuses and Hastened last, Stunned excepted: that is `derived.mods.potency`. The HUD shows the level from 2 on.
 
 ## State and its hash
 
@@ -250,6 +293,19 @@ A snapshot takes every field of its object except the ones it names, so a new fi
 
 Left out: `game.lastToast`, `game.audioEnabled` and `combat.shake`, which the shell writes and no rule reads, and `body.pose` and `body.poseSeq`, which only say how to draw the body.
 
+## Playing for two
+
+Two browsers each run the whole simulation from the same seed and the same two contestants, and send each other only Intents. The Node server passes those on and knows no rules.
+
+- **The way in.** `?play=friend` starts or joins a game, and `?join=CODE` is the link for a friend. `boot.js` imports `net/firstOfAll.js` before anything else: at those two addresses it replaces the parts of `Math` that browsers may round differently (`net/exactMath.js`). The page for one player never does that.
+- **The relay.** `server/play.js` takes WebSockets at `/api/play`, on the server's own origin or localhost. `server/rooms.js` holds the games: a code, two seats, the seed and both setups, and the last 30 seconds of Intents, for a page that reconnects. A dropped connection keeps its seat for 20 seconds. Nothing is written to disk, and names are not logged.
+- **The clock.** `net/lockstep.js` runs a tick once it has both Intents for it. A page's own Intent is held back by a few ticks, more on a slower connection, and rounded as it is for the wire (`net/wire.js`), so both pages use the same numbers. A page that has no Intent for a tick waits. It never guesses.
+- **Coming apart.** Once a second the pages compare a hash of the state (`net/digest.js`). If they differ, the game stops and says so, and the console names the first tick and the part of the state that differs.
+- **Leaving.** The relay names the tick at which one who left stands down, and `game.removeContestant` takes them out. The other plays on.
+- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses.
+
+A new Intent field must be added to `net/wire.js`. `wire.test.mjs` fails until it is.
+
 ## The co-op rules and their tests
 
 The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
@@ -257,7 +313,7 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 | Rule | Guarded by | Not guarded |
 |---|---|---|
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import, in `races.js`, `looks.js` and `validation.js` as in every rule file. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state. A bare `fetch` or `localStorage` in a rule would pass |
-| 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants. Hit pause, which freezes every contestant for one contestant's hit |
+| 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants, except that one who leaves in the middle of them breaks nothing (`party.test.mjs`) |
 | 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
 | 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a generated floor, with a picked contestant of a race, through every skill, with skills against a floor's monsters, a Taunt and a Slow among them, and with an Electrician who spends points and changes gear. `officeDeterminism.test.mjs`: the same of the office, with the bot and with an Electrician. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |

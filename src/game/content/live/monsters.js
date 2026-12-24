@@ -5,25 +5,33 @@
 // `keep` is how far off a monster likes to stand, and `orbit` how far off it circles
 // between attacks. A move is used from `from` to `to` metres off. `rest` is the pause
 // after any move, and `cooldown` the wait before the same one again.
+//
+// This file has the office's; shipMonsters.js and fairMonsters.js have Floors 2 and 3, and
+// monsterTuning.js how much Health and damage each floor's have. What else a kind may have:
+//   hush       a hit of this type stops what it is doing and keeps it quiet for so long
+//   between    it stands between its foe and one of its own
+//   folds      it lies folded until somebody comes near, hits it or waits long enough
+//   feeds      it gets back this much of the damage it deals, as a share
+//   chorus     when one uses a move, the others of its kind follow, so many seconds apart
+//   shy        its pace while a contestant looks at it, and while none does
+//   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
+//   topples    a hit of this type, while it recovers from the move, knocks it over
+//   signature  the move a boss makes at half Health, and `opens` its first
+// And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
+// `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
+// `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
+// and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
 import { convertEffects } from '../convert.js';
 import { MONSTERS } from '../copied/monsters.js';
 import { SKILLS } from '../copied/skills.js';
+import { FAIR_KINDS } from './fairMonsters.js';
+import { tuningOf } from './monsterTuning.js';
+import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
+import { SHIP_KINDS } from './shipMonsters.js';
 
-const line = (length, width, more) => ({ kind: 'line', length, width, ...more });
-const arc = (range, arcHalf) => ({ kind: 'arc', range, arcHalf });
-const cone = (range, arcHalf) => ({ kind: 'cone', range, arcHalf });
-const around = (radius) => ({ kind: 'circle', range: 0, radius });
-const circle = (range, radius, more) => ({ kind: 'circle', range, radius, ...more });
-const wave = (radius, speed, width) => ({ kind: 'wave', radius, speed, width });
-const bolt = (speed, range, radius, burst, more) => ({ kind: 'projectile', speed, range, radius, burst, ...more });
-/** Runs at its foe in a straight line. */
-const charge = (distance, width, speed, more) => ({ kind: 'charge', distance, width, speed, ...more });
-/** Goes to one of its own and does its effects to it. */
-const aid = (range, more) => ({ kind: 'aid', range, ...more });
-
-const KINDS = {
+const OFFICE_KINDS = {
   intern: {
     radius: 0.34, speed: 2.9, orbit: 2.5, rest: 1.5, potionChance: 0.16,
     moves: {
@@ -148,15 +156,28 @@ function shared(effects, share = 1) {
 }
 
 /** What a move does. One that hits its own side does it to everyone it reaches, whoever the copied skill is for. */
-function moveEffects(id, { hits, effects = convertEffects(SKILLS[id].effects) }) {
-  return hits === 'allies' ? effects.map((effect) => ({ ...effect, to: 'target' })) : effects;
+function moveEffects(id, { hits, shape, effects = convertEffects(SKILLS[id]?.effects ?? []) }) {
+  if (shape.kind === 'summon') return [];
+  return HELPING.includes(hits) ? effects.map((effect) => ({ ...effect, to: 'target' })) : effects;
 }
 
-function joinMove(id, { share, trail = null, ...move }) {
+/** Whom a move may be for that is not for foes. */
+export const HELPING = Object.freeze(['allies', 'others', 'self']);
+
+/** A wet patch: it soaks and Slows whoever stands in it, on either side. */
+function puddle({ radius, duration }, delay = 0) {
+  return {
+    id: 'wet_floor', name: 'Wet Floor', hits: 'all', heavy: false, hitPause: 0, shake: 0,
+    shape: { kind: 'circle', range: 0, radius, duration, delay, tick: 0.5 },
+    effects: [{ kind: 'status', id: 'soaked', seconds: 3 }, { kind: 'slow', seconds: 0.6 }],
+  };
+}
+
+function joinMove(id, { share, trail = null, leaves = null, force = null, name = SKILLS[id]?.name, ...move }, tuning) {
   const effects = moveEffects(id, move);
   const record = {
     id,
-    name: SKILLS[id].name,
+    name,
     from: 0,
     to: Infinity,
     cooldown: 0,
@@ -165,36 +186,60 @@ function joinMove(id, { share, trail = null, ...move }) {
     hitPause: 0.05,
     shake: 0.2,
     ...move,
-    effects: shared(effects, share),
+    effects: shared(effects, (share ?? 1) * tuning.damage)
+      .map((effect) => (effect.kind === 'heal' && tuning.health !== 1 ? { ...effect, power: effect.power * tuning.health } : effect)),
   };
   if (record.effects.some(({ kind }) => kind === 'damage')) {
-    record.effects.push({ kind: 'knockback', force: ['charge', 'wave'].includes(move.shape.kind) ? 5 : 3 });
+    record.effects.push({ kind: 'knockback', force: force ?? (['charge', 'wave', 'loop'].includes(move.shape.kind) ? 5 : 3) });
   }
   if (trail) {
     const { share: trailShare, ...shape } = trail;
-    record.trail = { ...record, shape: { kind: 'circle', range: 0, ...shape }, effects: shared(effects, trailShare) };
+    record.trail = { ...record, shape: { kind: 'circle', range: 0, ...shape }, effects: shared(effects, trailShare * tuning.damage) };
   }
+  if (leaves) record.leaves = puddle(leaves, move.shape.delay);
   return record;
 }
 
+/** What a kind that bursts leaves where it dies: one of its own moves, on the spot. */
+function burstOf({ bursts, spills }, moves) {
+  if (spills) return puddle(spills);
+  if (!bursts) return null;
+  const { move, ...shape } = bursts;
+  const record = moves.find(({ id }) => id === move);
+  return { ...record, shape: { ...record.shape, range: 0, lobbed: false, ...shape } };
+}
+
+const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...body }]) => {
+  const { name, level, hp, stats, xp, gold, weak, resist } = MONSTERS[kind];
+  const tuning = tuningOf(kind, floor, Boolean(body.boss));
+  const joined = Object.entries(moves).map(([id, move]) => joinMove(id, move, tuning));
+  return [kind, {
+    id: kind, floor, name, level, hp: Math.round(hp * tuning.health), stats, xp, gold, weak, resist,
+    keep: 0, orbit: null, splits: false, armoured: false, poise: false, boss: false, scale: 1, enrage: null,
+    detectionRadius: 14,
+    ...body,
+    moves: joined,
+    leftBehind: burstOf({ bursts, spills }, joined),
+  }];
+};
+
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  Object.entries(KINDS).map(([kind, { moves, ...body }]) => {
-    const { name, level, hp, stats, xp, gold, weak, resist } = MONSTERS[kind];
-    return [kind, {
-      id: kind, name, level, hp, stats, xp, gold, weak, resist,
-      keep: 0, orbit: null, splits: false, armoured: false, poise: false, boss: false, scale: 1, enrage: null,
-      detectionRadius: 14,
-      ...body,
-      moves: Object.entries(moves).map(([id, move]) => joinMove(id, move)),
-    }];
-  }),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {
   return LIVE_MONSTERS[kind]?.moves.find(({ id }) => id === moveId) ?? null;
 }
 
-const MOVES = new Map(Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])));
+/** The kinds of one floor. */
+export function monstersOfFloor(floor) {
+  return Object.values(LIVE_MONSTERS).filter((live) => live.floor === floor);
+}
+
+const MOVES = new Map([
+  ['wet_floor', deepFreeze(puddle({ radius: 1, duration: 1 }))],
+  ...Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])),
+]);
 
 /** A move by its id alone, whichever monster it is of. */
 export function moveById(moveId) {

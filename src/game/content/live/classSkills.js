@@ -165,12 +165,12 @@ const RUNNER = {
   blink_strike: {
     does: 'Appear behind the nearest enemy and cut it. If it dies, this is ready again.',
     cost: 5, cooldown: 2.2, times: [0.04, 0, 0.12], shape: { kind: 'shadow', range: 6.5, miss: 3 },
-    behind: 1.3, extras: [refund], hitPause: 0.03,
+    behind: 1.3, extras: [refund, onSelf('shielded', 1)], hitPause: 0.03,
   },
   wrong_dimension: {
     does: 'Pass straight through everyone in your way, leaving them hurt and slow. You come out Shielded.',
     cost: 6, cooldown: 3, times: [0.04, 0.2, 0.08], shape: { kind: 'dash', distance: 5, width: 1.2, speed: 34, through: true },
-    extras: [onSelf('shielded', 1.5)],
+    extras: [onSelf('shielded', 2)],
   },
   fast_forward: {
     does: 'Two and a half seconds off every cooldown, then 4 seconds of running and recharging faster.',
@@ -208,9 +208,9 @@ const REPO = {
     extras: [pull(6), give({ share: 0.1 })],
   },
   shadowstep: {
-    does: 'Step behind an enemy. From there you hit it twice as hard, and everything recharges.',
+    does: 'Step behind an enemy. Hits twice as hard, recharges the rest, and Shields you.',
     cost: 7, cooldown: 5, times: [0.05, 0, 0.15], shape: { kind: 'shadow', range: 7, miss: 4 }, behind: 1.6,
-    extras: [status('stunned', 1.3)], hitPause: 0.05,
+    extras: [status('stunned', 1.3), onSelf('shielded', 2)], hitPause: 0.05,
   },
   creeping_dread: {
     does: 'Something slow and dark that follows an enemy until it catches it.',
@@ -246,9 +246,9 @@ const REPO = {
 
 const COOK = {
   thousand_cuts: {
-    does: 'Three quick chops. They bleed, and you eat: 6% of your Health. A combo takes a second off your cooldowns.',
+    does: 'Three quick chops. They bleed, and you eat: 4% of your Health. A combo takes a second off your cooldowns.',
     cost: 8, cooldown: 3.5, times: [0.08, 0.26, 0.12], shape: { kind: 'arc', range: 1.9, arcHalf: HALF * 0.35 },
-    share: 0.36, repeat: 3, strikes: [0, 0.11, 0.22], extras: [hasten(1, 'combo'), give({ share: 0.06 })], hitPause: 0.02,
+    share: 0.36, repeat: 3, strikes: [0, 0.11, 0.22], extras: [hasten(1, 'combo'), give({ share: 0.04 })], hitPause: 0.02,
   },
   sear: {
     does: 'A tongue of flame that sets everyone in front alight, and hits the bleeding harder.',
@@ -261,9 +261,9 @@ const COOK = {
     also: { shape: aura(1.8, 5, 0.5), effects: [damage('fire', 0.22, 'smarts'), status('burning', 3)] },
   },
   small_flaming_sword: {
-    does: 'A cut, then the same cut on fire, which throws them back. It feeds you 6% of your Health.',
+    does: 'A cut, then the same cut on fire, which throws them back. It feeds you 4% of your Health.',
     cost: 12, cooldown: 5, times: [0.1, 0.3, 0.15], shape: { kind: 'arc', range: 2.2, arcHalf: HALF * 0.45 },
-    strikes: [0, 0.2], extras: [hasten(1, 'combo'), give({ share: 0.06 }), knock(8)], heavy: true, hitPause: 0.04, shake: 0.2,
+    strikes: [0, 0.2], extras: [hasten(1, 'combo'), give({ share: 0.04 }), knock(8)], heavy: true, hitPause: 0.04, shake: 0.2,
   },
   wildfire: {
     does: 'Lights six burners on the floor in front of you.',
@@ -340,9 +340,9 @@ const PLAGUE = {
     shape: { kind: 'circle', radius: 1.8, range: 7, delay: 0.4, duration: 4, tick: 1, lobbed: true }, share: 0.35,
   },
   quagmire: {
-    does: 'A bog, for 6 seconds. It holds them where the poison is.',
-    cost: 9, cooldown: 8, times: [0.25, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 6, tick: 0.5 },
-    share: 0.2, extras: [pull(0.35, 0.4)],
+    does: 'A bog, for 4 seconds and a half. It holds them where the poison is.',
+    cost: 9, cooldown: 10, times: [0.25, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 4.5, tick: 0.5 },
+    share: 0.2, without: ['slow'], extras: [pull(0.35, 0.4), slow(1)],
   },
   wasting_curse: {
     does: 'A curse that finds its own way to somebody, and poisons and demoralizes everyone near.',
@@ -400,7 +400,7 @@ const PYRO = {
   },
   smokescreen: {
     does: 'Smoke where you stand for 5 seconds. You are Shielded in it, and they are slow.',
-    cost: 10, cooldown: 14, times: [0.1, 0, 0.1], shape: { kind: 'circle', radius: 2.8, range: 0, duration: 5, tick: 0.5 },
+    cost: 10, cooldown: 17, times: [0.1, 0, 0.1], shape: { kind: 'circle', radius: 2.8, range: 0, duration: 5, tick: 0.5 },
     hits: 'allies', seconds: { shielded: 1.2 },
     also: { shape: { kind: 'circle', radius: 2.8, range: 0, duration: 5, tick: 0.5 }, effects: [slow(1.2)] },
   },
@@ -433,17 +433,17 @@ const PYRO = {
 const NOTARY = {
   rune_of_doubt: {
     does: 'A rune under them that goes off: damage, and they lose heart for 12 seconds.',
-    cost: 8, cooldown: 3.5, times: [0.2, 0, 0.15], shape: { kind: 'circle', radius: 1.7, range: 8, delay: 0.45 },
+    cost: 6, cooldown: 3, times: [0.2, 0, 0.15], shape: { kind: 'circle', radius: 1.7, range: 8, delay: 0.45 },
     bonus: { each: 0.15 }, shake: 0.12,
   },
   binding_seal: {
     does: 'A seal on the floor that draws them in and holds them for 4 seconds.',
-    cost: 10, cooldown: 7, times: [0.2, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 4, tick: 0.4 },
+    cost: 8, cooldown: 7, times: [0.2, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 4, tick: 0.4 },
     extras: [damage('emotional', 0.12, 'smarts'), pull(0.7, 0.3)],
   },
   fine_print: {
     does: 'A line of very small text through everyone ahead. More for each curse on them.',
-    cost: 11, cooldown: 5, times: [0.2, 0, 0.15], shape: { kind: 'beam', range: 9, width: 0.6, pierce: true },
+    cost: 8, cooldown: 5, times: [0.2, 0, 0.15], shape: { kind: 'beam', range: 9, width: 0.6, pierce: true },
     bonus: { each: 0.25 },
   },
   seal_of_approval: {
@@ -641,13 +641,13 @@ const GROUND = { kind: 'circle', radius: 2.8, range: 0, duration: 6, tick: 1 };
 const CLERIC = {
   healing_light: {
     does: 'Holy ground under you for 6 seconds. Every second it heals you and burns whoever is on it.',
-    cost: 11, cooldown: 9, times: [0.25, 0, 0.12], shape: GROUND, hits: 'allies', share: 0.1,
+    cost: 11, cooldown: 9, times: [0.25, 0, 0.12], shape: GROUND, hits: 'allies', share: 0.08,
     also: { shape: GROUND, effects: [damage('fire', 0.4, 'smarts')] },
   },
   cleansing_touch: {
     does: 'A burst of light. Clears your ailments, heals you and pushes everyone else off.',
-    cost: 8, cooldown: 5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.42,
-    also: { shape: round(3), shake: 0.2, effects: [damage('fire', 0.9, 'smarts'), knock(8)] },
+    cost: 8, cooldown: 6.5, times: [0.15, 0, 0.12], shape: round(3), hits: 'allies', share: 0.22,
+    also: { shape: round(3), shake: 0.2, effects: [damage('fire', 0.9, 'smarts'), knock(5)] },
   },
   not_yet: {
     does: 'For 25 seconds, a hit that would end you or an ally near you leaves half your Health instead.',
@@ -656,7 +656,7 @@ const CLERIC = {
   },
   radiance: {
     does: 'Light in every direction: healing for you, and damage for the rest of the room.',
-    cost: 14, cooldown: 9, times: [0.3, 0, 0.15], shape: round(6), hits: 'allies', share: 0.5,
+    cost: 14, cooldown: 9, times: [0.3, 0, 0.15], shape: round(6), hits: 'allies', share: 0.3,
     also: { shape: { kind: 'wave', radius: 6.5, speed: 12, width: 0.9 }, effects: [damage('fire', 1.1, 'smarts'), knock(4)] },
   },
   quicken: {
@@ -742,7 +742,7 @@ const PHARMACIST = {
   },
   generic_potion: {
     does: 'Drink half, throw half. It heals you at once.',
-    cost: 9, cooldown: 9, times: [0.25, 0, 0.1], shape: round(4), hits: 'allies',
+    cost: 9, cooldown: 9, times: [0.25, 0, 0.1], shape: round(4), hits: 'allies', share: 0.7,
   },
   mana_tonic: {
     does: 'Gives back 28 MP. Stains the teeth.',
@@ -942,9 +942,9 @@ const STUNT = {
     heavy: true, hitPause: 0.1, shake: 0.6,
   },
   scar_tissue: {
-    does: 'Shields you for 7 seconds, and gives back 12% of your Health.',
+    does: 'Shields you for 7 seconds, and gives back 15% of your Health.',
     cost: 10, cooldown: 13, times: [0.08, 0, 0.08], shape: SELF, hits: 'self', seconds: { shielded: 7 },
-    extras: [give({ share: 0.12 })],
+    extras: [give({ share: 0.15 })],
   },
   burn_with_me: {
     does: 'Set yourself on fire for 6 seconds and stand near people.',
@@ -976,7 +976,7 @@ const ILLUSIONIST = {
   over_here: {
     does: 'You are over there now. The one they are hitting is not you, and it explodes.',
     cost: 8, cooldown: 6, times: [0.05, 0, 0.1], shape: { kind: 'blink', distance: 4.5 }, hits: 'self', without: ['status'],
-    extras: [decoy(1, 4)],
+    extras: [decoy(1, 3)],
   },
   conjure_puddle: {
     does: 'A puddle that was not there. They are soaked, slow and embarrassed by it.',
@@ -986,7 +986,7 @@ const ILLUSIONIST = {
   several_of_me: {
     does: 'Three more of you, all round. Each one they hit goes off in their faces.',
     cost: 10, cooldown: 13, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', without: ['status'],
-    extras: [onSelf('shielded', 2), decoy(3, 6, 1.9)],
+    extras: [onSelf('shielded', 2), decoy(3, 4.5, 1.9)],
   },
   phantom_pie: {
     does: 'A pie. It is not real. What it does to their confidence is.',
@@ -1020,11 +1020,11 @@ const ILLUSIONIST = {
  * the only numbers to change for that: `node scripts/balance.mjs` measures what they do.
  */
 export const CLASS_WEIGHT = {
-  crossing_guard: 1.45, forklift_operator: 1.05, bouncer: 1.3, repo_agent: 0.75, courier: 1.05,
-  line_cook: 0.7, barber: 1.2, exterminator: 1.45, pyrotechnician: 0.95,
-  notary: 1.8, auditor: 0.8, day_trader: 0.85, process_server: 1.05, temp: 1.2,
-  lifeguard: 2.2, pharmacist: 0.7, grief_counselor: 1.4,
-  roadie: 0.6, influencer: 1.4, auctioneer: 0.95, stunt_double: 0.55, rodeo_clown: 0.85,
+  crossing_guard: 1.95, forklift_operator: 1.4, bouncer: 1, repo_agent: 0.72, courier: 1.05,
+  line_cook: 0.72, barber: 1.3, exterminator: 0.68, pyrotechnician: 0.78,
+  notary: 2.2, auditor: 0.74, day_trader: 0.7, temp: 2.15, process_server: 1.05,
+  lifeguard: 2.1, pharmacist: 0.68, grief_counselor: 1.25, paramedic: 1.05,
+  roadie: 0.78, influencer: 1.75, auctioneer: 0.88, stunt_double: 0.68, rodeo_clown: 0.82,
 };
 
 export const CLASS_SKILLS = {

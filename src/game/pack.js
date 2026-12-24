@@ -18,11 +18,21 @@ function changed(counts, itemId, by) {
   return next;
 }
 
-/** One more of an item, as { sheet, to: 'pack' | 'locker' }, or null for no such item. */
+/** The belt with an item in its place, if what is there has run out. */
+function refilled({ belt, items }, itemId) {
+  const { use } = ITEMS[itemId];
+  if (!Object.hasOwn(belt, use) || (belt[use] && countOf(items, belt[use]) > 0)) return belt;
+  return { ...belt, [use]: itemId };
+}
+
+/**
+ * One more of an item, as { sheet, to: 'pack' | 'locker' }, or null for no such item. One
+ * for the pack goes on the belt too when its place there is empty or has run out.
+ */
 export function addItem(sheet, itemId) {
   if (!hasId(ITEMS, itemId)) return null;
   if (countOf(sheet.items, itemId) < MAX_CARRIED) {
-    return { sheet: { ...sheet, items: changed(sheet.items, itemId, 1) }, to: 'pack' };
+    return { sheet: { ...sheet, items: changed(sheet.items, itemId, 1), belt: refilled(sheet, itemId) }, to: 'pack' };
   }
   return { sheet: { ...sheet, locker: changed(sheet.locker, itemId, 1) }, to: 'locker' };
 }
