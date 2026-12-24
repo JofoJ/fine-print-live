@@ -34,7 +34,7 @@ The races, skills, gear and the rest are the main game's records, joined to what
 | Layer | What it is | Who writes it |
 |---|---|---|
 | `copied/` | The main game's records as plain data: races, classes, departments, perks, knacks, skills, items, gear, monsters, Floor 1's encounters, Parcels, achievements, shops, Gary and the Views numbers. `source.js` has the commit they were read at | `scripts/copy-content.mjs`. Never edited by hand |
-| `live/` | What is Live's own. `skills.js`: each live skill's cost, cooldown, times, shape and corrections. `gear.js`: Live's two weapons, and how every weapon swings. `monsters.js`: the office's fourteen, which it joins to their copied records itself. `text.js`: names and texts shown in place of copied ones, for a name too long for Live's screens or a text about turns | By hand |
+| `live/` | What is Live's own. `skills.js`: each live skill's cost, cooldown, times, shape and corrections. `gear.js`: Live's two weapons, and how every weapon swings. `monsters.js`, `shipMonsters.js`, `fairMonsters.js`: the monsters of Floors 1, 2 and 3, and `monsterTuning.js` how much Health and damage each floor's have. `monsters.js`: the office's fourteen, which it joins to their copied records itself. `text.js`: names and texts shown in place of copied ones, for a name too long for Live's screens or a text about turns | By hand |
 | `index.js` | Joins the two, freezes the result and marks each record `live`. Live's words go over the copied ones, and `convert.js` turns a skill's turn-based effects into seconds | By hand |
 
 The rest of the game reads the joined tables through `index.js` (`convert.js` also lends its constants). No id is ever shown to a player.
@@ -50,7 +50,7 @@ The rest of the game reads the joined tables through `index.js` (`convert.js` al
 | Race | Its perk is live. That is not the same as playable: a contestant's race is one of the five starters (`raceById` in `races.js`) |
 | Class | Its perk, its promotion and all eight of its skills are live |
 | Gear | Its perk and its skill, if it has them, are live, and it does nothing for Wayfinding, the main game's maps, which Live has no rules for. A weapon also needs an entry in `WEAPON_ATTACKS` |
-| Monster | It is one of the fourteen in `live/monsters.js`. `LIVE_MONSTERS` there is the table to ask, not `liveRecord` |
+| Monster | It is in `live/monsters.js`, with the office's or with those of Floors 2 and 3. `LIVE_MONSTERS` there is the table to ask, not `liveRecord` |
 | Departments, knacks, items, encounters, Parcels, achievements, shops, companions | None yet |
 
 Ask with `liveRecord(table, id)`, which also refuses an id that the table does not itself hold.
@@ -132,12 +132,21 @@ The first monster listed in the room with the role `key` has the key to the room
 | What | Where |
 |---|---|
 | The map | `src/world/floors/orientation.js`. `ROWS` is the floor, one letter to a metre; `ROOMS`, `OBJECTS` and `FURNITURE` say what the letters are |
-| Monsters | `src/game/content/live/monsters.js` has the fourteen kinds, their numbers and their moves. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
+| Monsters | `src/game/content/live/monsters.js` has the office's kinds, their numbers and their moves, and joins those of `shipMonsters.js` and `fairMonsters.js`. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
 | Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer |
 | People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |
-| Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` and `officeFigures.js` hold the shapes, and `monsterView.js` moves every monster with one set of motions |
+| Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` holds the furniture; `officeFigures.js`, `shipFigures.js` and `fairFigures.js` the monsters, and `monsterView.js` moves every monster with one set of motions |
 
-To add a monster, give it a record in `monsters.js`, a figure of the same name in `officeFigures.js` and a place in a room's `monsters` list, with a `*` on the map where it stands.
+To add a monster, give it a record in its floor's table, a figure of the same name in that floor's figures and a place in a room's `monsters` list, with a `*` on the map where it stands.
+
+What a monster does beyond that is data too, and each word has one general rule:
+
+- **Traits** are fields of the record, listed at the head of `monsters.js`. Those that answer to an event (`hush`, `topples`, `feeds`, `spills`, `bursts`) are in `monsterTraits.js`; those that change how it stands or picks (`between`, `folds`, `shy`, `chorus`, `signature`, `opens`) are in `monsterBrain.js`.
+- **Shapes** are built by the short names in `live/moveShapes.js`. Besides the skills' shapes there are `ring` (a circle with a safe middle), `loop`, `sweep`, `lattice`, `summon` and `hazard`.
+- **A hazard** is a field of several bodies that keeps moving after its move is over: `hazards.js` moves it, `fields.hazards` holds it and `hazardView.js` draws it. It cannot hurt for its first 0.7 s, and it ends with whoever set it going.
+- **A move may be hurried, never its warning below 0.4 s.** `monsters.test.mjs` checks each against its boss's `enrage`.
+
+`?fixture=test-room&foe=ringmaster` stands one kind alone in the practice room, and up to four with commas. `foes` does the same in `createSim`.
 
 - A telegraph lasts at least 0.4 s. A move with a `delay` in its shape is drawn by the zones it leaves, and one that helps an ally by a green disc under that ally.
 - A strip is drawn only as far as a wall. The hit stops there too, because `canReach` says so.

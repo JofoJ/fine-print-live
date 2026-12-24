@@ -27,7 +27,7 @@ export const FAIR_KINDS = {
     },
   },
   fried_thing: {
-    radius: 0.38, speed: 2.2, keep: 4.5, rest: 1.5, potionChance: 0.2,
+    radius: 0.38, speed: 2.2, keep: 4.5, rest: 1.9, potionChance: 0.2,
     bursts: { move: 'hot_oil', radius: 1.9, delay: 0.8, duration: 2 },
     moves: {
       hot_oil: {
