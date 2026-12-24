@@ -10,8 +10,7 @@ import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { circleVsBox } from '../../src/world/collision.js';
 import {
-  clearRoom, dummyAt, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf, openRoom,
-  practiceSim, press, stepFor, withLoadout,
+  clearRoom, dummyAt, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf, openRoom, practiceSim, press, settle, stepFor, withLoadout,
 } from './helpers.mjs';
 
 const doorsOf = (sim, roomId) => sim.floor.interactables.doors.filter((door) => door.roomId === roomId);
@@ -756,7 +755,7 @@ test('a slime killed against the wall beside a door leaves both halves in the ro
         : sim.combat.byId(sim.floor.enemies.spawnEnemy('slime', { ...spot, size: 'big', roomId }).id);
       Object.assign(victim, spot);
       sim.combat.hurt(victim, { amount: 20, type: 'sharp', source: body, x: body.x, z: body.z });
-      sim.game.step();
+      settle(sim);
       const halves = monstersIn(sim, roomId).filter(({ size }) => size === 'small');
       assert.equal(halves.length, 2, side);
       for (const half of halves) assert.equal(sim.rooms.roomAt(half)?.id, roomId, `${side}, past end ${end}`);
