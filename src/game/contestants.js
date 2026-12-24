@@ -1,4 +1,5 @@
 import { createIntent } from '../core/intent.js';
+import { createAudience } from './audience.js';
 import { LEARNED } from './skills.js';
 
 const STARTING_SKILLS = Object.freeze(['pointy-end', 'walk-it-off']);
@@ -23,6 +24,7 @@ export function startingSkills(stats = {}) {
  * `cooldowns` holds the seconds left by skill id. `cast` is null, or { skillId, slot,
  * phase, time, facing, aim, resolved }, where `time` is the seconds into the phase.
  * A cast that dashes also has `dash`: { dirX, dirZ, left } while it moves.
+ * `audience` is who watches it: see `audience.js`.
  */
 export function createContestant({ id, body, name = null, race = null, look = null }) {
   return {
@@ -36,5 +38,6 @@ export function createContestant({ id, body, name = null, race = null, look = nu
     ...startingSkills(body.stats),
     cooldowns: {},
     cast: null,
+    audience: createAudience(),
   };
 }

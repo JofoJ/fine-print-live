@@ -307,6 +307,8 @@ where the detail lives.
   sponsors, who are characters, in place of Views. Jake. Sponsors travel, so
   they are fantasy and sci-fi. The eight sponsors and ten subscriber perks are
   Claude's proposals. Audience and sponsors design.
+- 2026-12-23. Fine Print: Live runs to Floor 18, and getting out is the goal.
+  Jake. Only the four floors above have themes. Audience and sponsors design.
 
 ## Sources
 

@@ -43,14 +43,15 @@ The shell hears about changes through `game.events`. It redraws the floor on `fl
 10. Bookkeeping: monsters alive, current room.
 11. Traps.
 12. Room clears: a live room whose last monster died this step is cleared.
-13. Pickups.
-14. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
-15. The results card, where interact from any contestant restarts the floor.
-16. The death card's countdown, which restarts the floor.
+13. The audience: each contestant's viewers move.
+14. Pickups.
+15. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
+16. The results card, where interact from any contestant restarts the floor.
+17. The death card's countdown, which restarts the floor.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
 
-Steps 2, 3, 4, 5, 6, 8, 9, 11, 12, 13 and 14 run only while the floor is being played.
+Steps 2, 3, 4, 5, 6, 8, 9, 11, 12, 13, 14 and 15 run only while the floor is being played.
 
 **Hit pause stops the whole simulation for every contestant.** One contestant's sword hit, or a monster's hit on one contestant, freezes everybody's movement, casts, monsters and timers for a few steps; only the clock moves on. With one player that is the intended weight of a hit. Co-op must decide what to do about it before it is built.
 
@@ -145,6 +146,18 @@ A zone or projectile keeps its source by id only. The source's stats and statuse
 | Nothing is done to a held monster | `rooms.test.mjs`: every skill from the doorway, a direct hit and status, a torch sweep, a trap | `combat.heal`, which no record aims at a foe |
 | Crossings run before fields within a step, so that what is in flight at a doorway meets the shut door | | The order. No test fails if the two are swapped |
 | `behind` multiplies damage from behind the target | `attacks.test.mjs`, for an attack that lands at once | For a zone or a projectile it is judged from where the caster stands at landing. No such record uses it |
+
+## The audience
+
+`src/game/audience.js` decides who watches each contestant and who stays. The design is `docs/superpowers/specs/2026-12-23-audience-and-sponsors-design.md`.
+
+- `contestant.audience` is plain data: viewers, subscribers, what the room will pay (`pending`), and what has been paid already. `createAudience()` is a new one, and a restart gives everyone one.
+- **Viewers chase a target** every step: the resting crowd, times what is in front of the camera (`stageOf`) and what the contestant just did (`excitement`).
+- **A highlight** turns viewers into subscribers. They wait on the room, are paid when `roomCleared` is sent, and are lost if the contestant dies first. It sends `highlight` and, when a room pays, `subscribersGained`.
+- It hears about fights from combat's events, so a new way to hurt or kill needs nothing here as long as it goes through `combat.hurt` with a `source`. A kill with no source, a trap's, is nobody's.
+- A highlight must be something a room holds a limited number of. One that can be repeated for ever, like a dodge, may excite viewers but must never pay subscribers: `audience.test.mjs` checks that waiting earns no more.
+
+`src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn.
 
 ## Stats and bars
 

@@ -7,6 +7,8 @@ import {
   DAMAGE_TYPES, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, tickStatuses, typeFactor,
 } from './statuses.js';
 
+/** A blow this many times the Health a monster had left is an overkill, as in the main game. */
+const OVERKILL_FACTOR = 2;
 const CONDUCT_RANGE = 3;
 const CONDUCT_SHARE = 0.5;
 const INFECTED_SECONDS = 4;
@@ -214,7 +216,10 @@ export class CombatSystem {
     if (!DAMAGE_TYPES.includes(type)) throw new TypeError(`No such damage type: ${type}`);
     if (!target.alive || target.held || !(amount > 0)) return null;
     const isContestant = target.side === 'contestant';
-    if (isContestant && !dot && target.isInvulnerable()) return null;
+    if (isContestant && !dot && target.isInvulnerable()) {
+      if (target.evade?.()) this.events?.emit('evaded', { id: target.id, sourceId: source?.id ?? null, x: target.x, z: target.z });
+      return null;
+    }
 
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
@@ -276,6 +281,7 @@ export class CombatSystem {
       return result;
     }
 
+    const overkill = !dot && past >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
     target.hitFlash = 1;
     target.lastHitBy = result.sourceId;
@@ -307,6 +313,7 @@ export class CombatSystem {
         comboStep,
         heavy,
         unpaid: Boolean(target.unpaid),
+        overkill,
       });
     }
     if (combo) this.#followCombo(combo, target, result, source);

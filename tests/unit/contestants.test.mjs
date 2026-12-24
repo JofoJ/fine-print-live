@@ -111,6 +111,7 @@ test('state lists every contestant as plain data', () => {
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, potions: 2, dead: false,
     loadout: ['pointy-end', 'walk-it-off', null, null], cooldowns: {}, cast: null,
     name: null, race: null, look: null,
+    audience: { viewers: 200, resting: 200, subscribers: 0, pending: 0, peak: 200 },
   });
   assert.equal('hero' in state, false);
 });

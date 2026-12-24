@@ -1,6 +1,7 @@
 # The audience: viewers, subscribers and sponsors — design
 
-**Status:** draft for Jake's approval. Nothing here is built.
+**Status:** approved by Jake on 2026-12-23, with "The climb" added from what he
+said then.
 
 This replaces the "Views" paragraph and the Sponsor Parcel milestones of
 `2026-12-23-systems-and-floor-1-design.md`, and changes what the stairs do.
@@ -14,6 +15,19 @@ dealing more damage or fighting a boss. A subscriber count that builds slowly
 and unlocks perks. Charm makes it easier to turn viewers into subscribers.
 Sponsors are separate: three at most, characters in their own right, who send
 premium Parcels or particular items to the contestants they back.
+
+### The climb
+
+**(Jake)** Think of it as close to a roguelike, but not the same. You make a
+contestant on Floor 1 and try to get all the way out, through **Floor 18**,
+building up their skills, following and style of play as you go. Progress comes
+in the safe rooms on each floor. Death sends you back to the floor's starting
+safe room and costs the gold and Parcels you were holding. Sponsors change how
+you play, and a new contestant can take different ones for a different run.
+
+So three things must hold: the numbers have to last 18 floors, a death must
+never cost subscribers, perks or sponsors, and two playthroughs must not be
+offered the same sponsors.
 
 *Fine Print* is a show, and today nobody is watching. This gives a fight a
 second question. The first is "can I win this?" The second is "can I win it in
@@ -42,10 +56,11 @@ So the best play is to build a crowd, then do something in front of it.
 
 1. You can feel the count move because of what you just did, without reading a
    rule.
-2. Playing with style on Floor 1 earns about twice what playing plainly does.
+2. Playing with style on Floor 1 earns clearly more than playing plainly does.
    Playing plainly still gets a perk and a sponsor.
 3. Charm is worth points to someone who never casts a Charm skill.
-4. Two contestants who fight differently are courted by different sponsors.
+4. A sponsor gives you a reason to fight differently, and a new contestant is
+   offered different ones.
 5. A later floor adds sponsors and perks as records, not rules.
 
 ## Non-goals
@@ -77,7 +92,10 @@ So the best play is to build a crowd, then do something in front of it.
 Each contestant has their own count. It chases a target, quickly up and slowly
 down: most of the way up in about 1.5 seconds, most of the way down in about 6.
 
-`target = (200 + 10% of subscribers) × (1 + stage + excitement) × viewer perks`
+`target = (200 + 5 × √subscribers) × (1 + stage + excitement) × viewer perks`
+
+The square root is what lets this last 18 floors. Taking a share of subscribers
+instead makes them grow on themselves, into the millions.
 
 **Stage** is what is in front of the camera. It counts only in a live room.
 
@@ -135,26 +153,26 @@ The weights are the main game's Views numbers, already copied into
 
 ### What a floor earns
 
-Worked out from recordings of the bot playing the real office, with this
-formula applied afterwards. Three seeds, main path only.
+Measured in the built game: the bot plays the main path of the real office.
 
 | Contestant | Subscribers from Floor 1 | Highest viewers |
 |---|---|---|
-| Plays plainly, Charm 5 | 442 to 475 | about 2,900 |
-| Plays plainly, Charm 8 | 558 to 602 | about 3,000 |
-| Showy, Charm 5 | 939 to 1,010 | about 3,500 |
-| Showy, Charm 8 | 1,211 to 1,307 | about 3,800 |
-| Plain, but at half the speed | 358 to 374 | about 2,500 |
-| Plain, starting with 1,000 | 663 to 713 more | about 4,400 |
+| Charm 5, seven seeds | 747 to 912 | 3,900 to 4,400 |
+| Charm 8, two seeds | 1,003 and 1,038 | 4,200 to 4,400 |
+| Charm 12, one seed | 1,312 | 4,700 |
+| Charm 5, starting with 1,000, two seeds | 1,094 and 1,132 more | 5,300 to 5,600 |
 
-The crowd in one plain run peaked at about 850 in the first room, 1,600 at the
-Performance Review and 3,000 at the Regional Manager.
+In one run the crowd peaked at about 1,050 in the first room, 2,500 at the
+Performance Review and 4,300 at the Regional Manager. Nearly half the bot's
+kills were overkills.
 
 **What these numbers are not.** The bot had twenty times normal Health, so
-nobody was ever in danger. It sets off no combos: "showy" adds a combo on every
-second monster, an overkill on every fourth kill and two close calls to the
-recording. Dodges, rated rooms, deaths and people are not in it. They are a
-starting point for tuning by play.
+nobody was ever in danger. It sets off no combos and visits no rated rooms, and
+no person has played it yet. Adding combos and close calls to recordings of the
+bot suggested about 500 more for a showy contestant.
+
+If every floor paid like Floor 1, plain play would reach about 6,000 by Floor 5
+and 39,000 by Floor 18, and showy play about 11,000 and 75,000.
 
 ## Subscriber perks
 
@@ -170,20 +188,24 @@ race's or a trinket's.
 | 2,500 | **Walk-On Music.** Hasted for the first 5 seconds of a live room | **Bulk Mail.** Each Parcel holds one more item |
 | 5,000 | **Renewed for a Season.** Once a floor, stand up at 30% Health instead of dying | **Superfan Supplies.** Your items are 20% stronger |
 
-A plain Floor 1 reaches the second milestone and a showy one about the third.
-The last two are for later floors, and are written now so the ladder has
-somewhere to go.
+A plain Floor 1 reaches the second milestone and a showy one the third. After
+5,000 the milestones go on at 10,000, 20,000, 40,000 and 80,000, about one every
+two or three floors. Their pairs are designed with those floors.
 
 ## Sponsors
 
 Three at most. A slot opens at **150, 500 and 1,500** subscribers. In a plain
-run the first opens around the Copy Room, just before the Break Room, and the
+run the first opens after the Open Plan, well before the Break Room, and the
 second at the end of the floor.
 
-**Being courted.** Every sponsor watches from the start and counts how often
-you do the thing it likes. When a slot opens, the three most interested each
-leave a contract at the mail slot. You sign one in any safe room, or none yet.
-Ties go by the run's seed.
+**Being courted.** When a slot opens, three sponsors each leave a contract at the
+mail slot. You sign one in any safe room, or none yet.
+
+- **One already likes you.** Every sponsor counts, from the start, how often you
+  do the thing it likes. This is the one with the highest count.
+- **Two are drawn from the run's seed.** They want something you may not be
+  doing. If every offer matched your habits, sponsors would never change how you
+  play, and every contestant you made would sign the same three.
 
 **Being backed.** Signing gets you one of the sponsor's items at once. From then
 on each thing it likes adds **favor**: 1 for every 1,000 viewers watching, and
@@ -203,8 +225,9 @@ for interest and for favor. Dodging one monster for ten minutes pleases nobody.
   at least 1,500 viewers watching. One drop a room, at your feet, from the
   sponsor with the most favor.
 
-**Dropping one.** You can end a contract in a safe room. That sponsor does not
-come back for this contestant.
+**Dropping one.** You can end a contract in a safe room, which opens the slot to
+three new offers. That sponsor does not come back for this contestant. Over 18
+floors this is how you change direction.
 
 ### The roster
 
@@ -235,6 +258,10 @@ new for it."
 next floor: the easy time to open Parcels, level up and update your contestant.
 
 - **Every floor starts with a safe room.** Floor 1's is the Lobby.
+- **Death sends you back to it (Jake),** without the gold and Parcels you were
+  holding. It was the last safe room you had entered. Subscribers, perks,
+  sponsors, levels and banked gold are kept, and cleared rooms stay cleared.
+  The Break Room is still a place to open mail, bank and rest on the way.
 - Taking the stairs shows the results card, then puts you in
   **The Food Court, Entrance**: cot, mail slot, bank, shop and locker.
 - **Unopened Parcels come with you.** The Regional Manager's Express Parcel is
@@ -273,10 +300,8 @@ This adds one room of Floor 2 to a build that had none.
 - **Rules** in `src/game/audience.js`: a system stepped after rooms, with no
   Three.js or DOM. It listens to the events combat and rooms already send, as
   `RoomSystem` does. It rolls nothing except ties, from the run's seed.
-- **Two events are missing.** A hit that a dodge avoided sends nothing today:
-  `combat.hurt` returns early. The new event is for the dodge's own window only,
-  not the moment of safety after being hurt, and counts once a dodge. And `hit`
-  does not say how much was dealt past zero, which overkill needs.
+- **Two facts were missing from combat** and came with stage 1: `evaded`, once a
+  dodge, for a hit the dodge's own window avoided; and `overkill` on `kill`.
 - **Records** in `src/game/content/live/sponsors.js` and
   `src/game/content/live/subscriberPerks.js`, frozen and checked like the rest.
 - **On the sheet, and saved:** `subscribers`, `subscriberPerks`, `sponsors`
@@ -297,7 +322,8 @@ This adds one room of Floor 2 to a build that had none.
   Charm. A room lost pays nothing. A second death in a room pays nothing.
 - **Stalling:** the same fight with a minute of waiting added earns no more.
 - Each milestone offers its pair once, and a pick changes `derive`.
-- Each sponsor's "likes" from real events, five a room at most; offers in order of interest; favor,
+- Each sponsor's "likes" from real events, five a room at most; one offer by interest and
+  two by seed, never one sponsor twice; favor,
   the turns deliveries take, one live drop a room and one a floor; never a
   fourth sponsor.
 - Two runs of the same Intents give the same hash. A saved sheet loads the same.
@@ -306,9 +332,10 @@ This adds one room of Floor 2 to a build that had none.
 
 ## Order of work
 
-1. **Viewers and subscribers:** the two missing events, the rules, the HUD.
+1. **Viewers and subscribers** (built 2026-12-23): the two missing events, the rules, the HUD.
    Needs nothing from the unfinished branches. Ends with a count you can watch
-   move on today's Floor 1.
+   move on today's Floor 1. A death still starts the whole run over there, so it
+   clears subscribers too, until stage 2 builds death.
 2. **Perks and the stairs room.** Needs the character sheet in the game
    (stage 1) and the safe room panels (stage 2).
 3. **Sponsors.** Needs the backpack and Parcels.
@@ -320,8 +347,8 @@ This adds one room of Floor 2 to a build that had none.
    enough to follow.
 2. **Subscribers never drop,** not even when you die.
 3. **Perks are a choice of two,** not a fixed reward.
-4. **You sign sponsors yourself** from up to three offers, and how you fight
-   decides who offers.
+4. **You sign sponsors yourself** from three offers: one that likes how you
+   fight, two drawn fresh for each contestant.
 5. **Sponsor deliveries can be lost** if you die before a mail slot.
 6. **Live drops** reach you in the middle of a fight.
 7. **The eight sponsors:** names, characters and tastes.

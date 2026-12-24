@@ -37,3 +37,30 @@ test('the monsters of a room are drawn once its door is open', async ({ page }) 
   await expect.poll(drawn).toBe(3);
   assertClean(diag);
 });
+
+test('the crowd grows as a room goes live, and the screen says so', async ({ page }) => {
+  const diag = await openFile(page, { map: 'office' });
+  const shown = () => page.evaluate(() => window.__game.telemetry().hud.audience);
+  expect((await shown()).lines).toEqual(['VIEWERS 200', 'SUBSCRIBERS 0']);
+  // Nothing of the page's own sits on the count, in the top right corner.
+  const hint = await page.locator('#sound-hint').boundingBox();
+  expect(hint.y).toBeGreaterThan(180);
+  // Just outside the first room's door, then through it.
+  const inward = await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    const { interactables, world } = telemetry();
+    const door = interactables.doors.find((each) => each.roomId === 1);
+    const room = world.dungeon.rooms[1];
+    const way = door.orientation === 'vertical'
+      ? { x: Math.sign(room.cx - door.x), z: 0 } : { x: 0, z: Math.sign(room.cz - door.z) };
+    act('testPlaceHero', { x: door.x - way.x * 0.8, z: door.z - way.z * 0.8, facing: Math.atan2(way.x, way.z) });
+    return { x: door.x + way.x * 2.5, z: door.z + way.z * 2.5 };
+  });
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => window.__game.telemetry().world.drawnEnemies)).toBe(3);
+  await page.evaluate((spot) => window.__game.act('testPlaceHero', { ...spot, facing: 0 }), inward);
+  const viewers = async () => Number((await shown()).lines[0].replace(/\D/g, ''));
+  await expect.poll(viewers).toBeGreaterThan(300);
+  assertClean(diag);
+});

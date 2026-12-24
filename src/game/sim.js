@@ -10,6 +10,7 @@ import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
 import { buildOffice } from '../world/office.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
+import { AudienceSystem, createAudience } from './audience.js';
 import { installBeatTracker } from './beats.js';
 import { cancelCast, clearCasting, updateCasting } from './casting.js';
 import { CombatSystem } from './combat.js';
@@ -187,6 +188,7 @@ export function createSim({
   const pickups = new PickupSystem({ events, game, seed: pickupSeed });
   const loot = new LootSystem({ events, pickups, seed: lootSeed });
   installBeatTracker(game);
+  const audience = new AudienceSystem({ game, rooms, events });
 
   let floor = null;
   const ai = new AIController({
@@ -318,6 +320,7 @@ export function createSim({
     for (const contestant of game.contestants) {
       const { body } = contestant;
       clearCasting(contestant);
+      contestant.audience = createAudience();
       body.potions = 0;
       combat.clearStatuses(body);
       body.setTorchTier(0);
@@ -430,6 +433,11 @@ export function createSim({
     game.clearedRooms = rooms.rooms
       .filter(({ state }) => state === 'safe' || state === 'cleared')
       .map(({ id }) => id);
+  });
+
+  game.addSystem((dt) => {
+    if (game.gameState !== 'playing') return;
+    audience.update(dt);
   });
 
   // Only while playing: gold is final once floorCleared has reported it.

@@ -2,6 +2,7 @@ import { EventBus } from '../core/events.js';
 import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
+import { restingViewers } from './audience.js';
 
 export const GAME_VERSION = '0.1.0';
 
@@ -131,7 +132,7 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, name, race, look, body, loadout, cooldowns, cast }) => ({
+      contestants: this.contestants.map(({ id, name, race, look, body, loadout, cooldowns, cast, audience }) => ({
         id,
         name,
         race,
@@ -155,6 +156,13 @@ export class Game {
         loadout: [...loadout],
         cooldowns: { ...cooldowns },
         cast: cast ? { skillId: cast.skillId, phase: cast.phase } : null,
+        audience: {
+          viewers: audience.viewers,
+          resting: restingViewers(audience.subscribers),
+          subscribers: audience.subscribers,
+          pending: audience.pending,
+          peak: audience.peak,
+        },
       })),
       localId: this.localId,
       depth: this.depth,
