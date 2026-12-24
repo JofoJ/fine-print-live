@@ -65,6 +65,28 @@ test('the card at the stairs goes down by its button', async ({ page }) => {
   assertClean(diag);
 });
 
+test('the Career Fair opens by itself for whoever comes down unsigned, once, and one signs where one stands', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=card', map: 'office' });
+  await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('The Career Fair is at the foot of the stairs');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.contract')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.contract')).toHaveCount(0);
+  await page.waitForTimeout(400);
+  expect((await readout(page)).panel).toBe(null); // It asks once. The desk is still there.
+
+  await finishFloor(page);
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await floorOf(page)).floor).toBe(3);
+  await page.locator('.contract.open [data-ui="sign"]').click();
+  await page.locator('[data-ui="sign-here"]').click();
+  await expect(page.locator('.ceremony.over')).toBeVisible();
+  expect(await page.evaluate(() => window.__game.state().contestants[0].cls)).not.toBe(null);
+  assertClean(diag);
+});
+
 test('after the last floor Clause gives a verdict, and one press sends the same one again or somebody else', async ({ page, server }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = attachDiagnostics(page);
