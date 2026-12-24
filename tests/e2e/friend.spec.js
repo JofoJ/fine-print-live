@@ -100,7 +100,8 @@ test('two browsers meet by a code, see each other move, and play one game', asyn
     for (const [a, b] of await sharedHashes([ana, ben], dropped.tick + 20)) expect(a).toBe(b);
 
     await ben.close();
-    await expect(ui(ana, 'duo')).toContainText('Ben has left');
+    // A goodbye lost on the way out leaves the seat held for 20 seconds (rooms.js, awayMs).
+    await expect(ui(ana, 'duo')).toContainText('Ben has left', { timeout: 40_000 });
     const { tick: then } = await duoOf(ana);
     await expect.poll(async () => (await duoOf(ana)).tick).toBeGreaterThan(then + 30);
     expect(await ana.evaluate(() => window.__game.state().contestants.length)).toBe(1);

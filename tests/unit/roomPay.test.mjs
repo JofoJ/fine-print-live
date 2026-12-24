@@ -6,7 +6,9 @@ import { ITEMS, MONSTERS } from '../../src/game/content/index.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { createPay, earn, worthOf } from '../../src/game/roomPay.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { clearRoom, enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, stepFor } from './helpers.mjs';
+import {
+  clearRoom, enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, settle, stepFor,
+} from './helpers.mjs';
 
 const goldOnFloor = (sim) => sim.pickups.coins.reduce((sum, { value }) => sum + value, 0);
 const firstRoom = (sim) => sim.floor.dungeon.rooms.find(({ id, kind }) => kind === 'sealed' && id !== sim.floor.dungeon.exitRoomId).id;
@@ -51,7 +53,7 @@ test('a room holds its pay until its last monster is dead, and pays it once', ()
   me.body.setPosition(sim.floor.dungeon.rooms[roomId].cx, sim.floor.dungeon.rooms[roomId].cz);
   for (let i = 0; i < 5 && sim.rooms.byId(roomId).state === 'live'; i += 1) {
     killMonsters(sim, roomId);
-    sim.game.step();
+    settle(sim);
   }
   assert.equal(paid.length, 1);
   assert.equal(goldOnFloor(sim) + me.sheet.gold, paid[0].gold);
