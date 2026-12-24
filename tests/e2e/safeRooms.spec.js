@@ -63,21 +63,21 @@ test('the bank takes gold and gives it back', async ({ page }) => {
 });
 
 test('the shop says what gear would change, sells it, buys it back, and refuses what is too dear', async ({ page }) => {
-  const diag = await at(page, 'shop', { gold: 100, gear: { starter_club: 1, targeting_visor: 1 }, equipped: { weapon: 'starter_club', head: 'targeting_visor' } });
+  const diag = await at(page, 'shop', { gold: 500, gear: { starter_club: 1, targeting_visor: 1 }, equipped: { weapon: 'starter_club', head: 'targeting_visor' } });
   const shop = panel(page, 'shop');
-  await expect(shop.locator('[data-buy="rental_helm"]')).toContainText('Grit');
-  await expect(shop.locator('[data-buy="rental_helm"] .up').first()).toBeVisible();
-  await shop.locator('[data-buy="rental_helm"]').click();
-  await expect.poll(async () => (await sheet(page)).gear.rental_helm).toBe(1);
+  await expect(shop.locator('[data-buy="loud_crown"]')).toContainText('Reflex');
+  await expect(shop.locator('[data-buy="loud_crown"] .up').first()).toBeVisible();
+  await shop.locator('[data-buy="loud_crown"]').click();
+  await expect.poll(async () => (await sheet(page)).gear.loud_crown).toBe(1);
   const { gold } = await sheet(page);
-  expect(gold).toBeLessThan(100);
-  await shop.locator('[data-buy="ogre_helm"]').click();
+  expect(gold).toBeLessThan(500);
+  await shop.locator('[data-buy="thunder_sandals"]').click();
   await expect(shop.locator('[data-ui="message"]')).not.toBeEmpty();
   expect((await sheet(page)).gold).toBe(gold);
 
   await shop.locator('[data-tab="sell"]').click();
   await expect(shop.locator('[data-sell="starter_club"]')).toHaveCount(0); // It is worn.
-  await shop.locator('[data-sell="rental_helm"]').click();
+  await shop.locator('[data-sell="loud_crown"]').click();
   await expect.poll(async () => (await sheet(page)).gold).toBeGreaterThan(gold);
   assertClean(diag);
 });
