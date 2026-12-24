@@ -99,7 +99,7 @@ test('resolveAttack: arc hits, damage, knockback, hit-pause, flash, kill, and ev
   assert.ok(Math.abs(target.vz - 3) < 1e-9);
   assert.ok(Math.abs(target.vx) < 1e-9);
   assert.ok(Math.abs(game.hitPause - 0.05) < 1e-9);
-  assert.ok(Math.abs(combat.shake - 0.2) < 1e-9);
+  assert.equal(seen.find((entry) => entry.type === 'hit').payload.shake, 0.2);
   assert.equal(seen.filter((entry) => entry.type === 'hit').length, 1);
   assert.equal(seen.filter((entry) => entry.type === 'swingHit').length, 1);
 

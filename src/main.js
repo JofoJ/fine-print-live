@@ -7,6 +7,8 @@ import { SKILL_SLOTS, clearIntent, copyIntent, createIntent } from './core/inten
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
+import { musicScene } from './audio/scene.js';
+import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
@@ -35,6 +37,7 @@ import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
+import { CameraShake } from './render/shake.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
@@ -42,6 +45,7 @@ import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
+import { pageStorage } from './shell/storage.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -255,8 +259,16 @@ function doorHint() {
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
 });
-const audio = new AudioSystem({ game });
-const floorUi = createFloorUi({ sim, input, hud, two: Boolean(boot.two), play: (sound) => audio.ui?.(sound), again: boot.again, toReel: boot.toReel, teach: !boot.known });
+const cameraShake = new CameraShake({
+  events: game.events,
+  isLocal: (id) => id === game.localId,
+  calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+});
+const soundSettings = createSoundSettings({ storage: pageStorage() });
+const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
+const floorUi = createFloorUi({
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, sound: soundSettings, play: (sound) => audio.ui(sound),
+});
 const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
@@ -1024,10 +1036,10 @@ function frame(now) {
   cameraFollow.update(dt, body.x, body.z, lookX, lookZ);
   lighting.setFocus(pipeline.isoCamera.target.x, pipeline.isoCamera.target.z);
   pipeline.setFocusScreenY(heroScreenInfo().y);
-  const shake = combat.getShakeOffset(seconds);
+  cameraShake.update(dt);
+  const shake = cameraShake.offset(seconds);
   pipeline.camera.position.x += shake.x;
   pipeline.camera.position.y += shake.y;
-  combat.decayShake(dt);
 
   lighting.update(seconds, dt);
   if (!floorUi.covers) { // a panel over the whole screen hides the floor: there is nothing to draw
@@ -1036,6 +1048,7 @@ function frame(now) {
   }
   floorUi.sync();
   guide.sync();
+  audio.sync({ paused: floorUi.paused && !duo });
   partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
   requestAnimationFrame(frame);
 }

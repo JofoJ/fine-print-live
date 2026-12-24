@@ -32,8 +32,12 @@ import { SHOW_EVENTS, showLine } from './showLines.js';
 /** The kinds of station that open a panel, which has the same name. */
 const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
 
-/** `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel; null when there is none. */
-export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null, toReel = null, teach = false }) {
+/**
+ * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
+ * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
+ * makes one of the panels' sounds.
+ */
+export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -54,7 +58,7 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
   });
-  const pause = createPauseCard({ parent: root, two });
+  const pause = createPauseCard({ parent: root, sound, two });
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
   const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
@@ -143,6 +147,11 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {}, a
     if (event.code !== 'Escape' || event.repeat || panels.name || game.gameState !== 'playing' || game.mode !== 'player') return;
     pause.toggle();
   });
+  window.addEventListener('keydown', (event) => {
+    if (event.code !== 'KeyN' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
+    sound.set({ muted: !sound.now.muted });
+    hud.pushToast(sound.now.muted ? 'SOUND OFF. N FOR SOUND.' : 'SOUND ON');
+  }, true); // Before the panels, which keep the keys they are open for.
 
   function syncRoomCard() {
     const near = game.gameState === 'playing' && !panels.modal ? roomToRead(sim.rooms, game.local()) : null;

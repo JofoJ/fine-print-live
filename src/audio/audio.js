@@ -1,20 +1,33 @@
-// Lazy Web Audio synthesizer: no AudioContext is created until the first user
-// gesture. All sounds are generated from oscillators and filtered noise, routed
-// through a compressed master bus with per-event throttling and spatial gain.
+// Procedural Web Audio for dungeon ambience and gameplay cues. Nothing is
+// created until the first real user gesture; every sound is synthesized on
+// demand from what sounds.js and skillSounds.js say, through a compressed master bus
+// with per-event throttling and spatial gain. music.js plays beside it. It listens to
+// events and reads state, and changes neither.
 
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { recordById } from '../game/items.js';
 import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
-import { castSound, refusedSound } from './skillSounds.js';
+import { Music } from './music.js';
+import { castSound, noteOf, refusedSound } from './skillSounds.js';
+import { SOUNDS, UI_SOUNDS, cheerSound, comboSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
+import { noiseSource } from './synth.js';
 
-const MAX_VOICES = 28;
+/** No sound starts with this many voices already going, and none that hardly matters with half as many. */
+const MAX_VOICES = 18;
+const BUSY_VOICES = 9;
+const SMALL = new Set([
+  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick',
+]);
+/** What is heard over and over, and so never twice at quite the same pitch. */
+const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected']);
+const VARIES_BY = 0.06;
 const DEFAULT_THROTTLE = 0.03;
 const MIN_GAIN = 0.0001;
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
-}
+const CROWD_GAIN = 0.5; // with a full house
+const CROWD_SECONDS = 0.6; // for the murmur to follow the count
+const SOUND_GAIN = 1.5;
+const MUSIC_GAIN = 0.45;
 
 const THROTTLES = Object.freeze({
   footstep: 0.085,
@@ -48,16 +61,34 @@ const THROTTLES = Object.freeze({
   bossWindup: 0.12,
   bossPhase: 0.3,
   cheer: 0.45,
+  hitTick: 0.12,
+  combo: 0.12,
+  roomLive: 1,
 });
 
-/** The murmur of a full house, and how many seconds it takes to follow the count. */
-const CROWD_GAIN = 0.5;
-const CROWD_SECONDS = 0.6;
+const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+
+/**
+ * A narrow filter lets little of the noise through, and that little sounds faint. This is
+ * what to turn it up by, so that a `gain` is about as loud in every band.
+ */
+function noiseBoost({ filterType = 'bandpass', freq, endFreq = freq, q = 0.9 }, sampleRate) {
+  if (filterType === 'highpass') return 1;
+  const middle = Math.sqrt(freq * endFreq);
+  const band = filterType === 'lowpass' ? middle : (Math.PI / 2) * (middle / q);
+  return clamp(0.6 / Math.sqrt(band / (sampleRate / 2)), 1, 4);
+}
 
 export class AudioSystem {
-  constructor({ game, windowTarget = null } = {}) {
+  /**
+   * `scene()` says which music the moment asks for, as scene.js gives it; without one there
+   * is no music. `settings` is what settings.js makes: how loud the player wants it.
+   */
+  constructor({ game, windowTarget, scene = null, settings = null } = {}) {
     if (!game) throw new Error('AudioSystem requires a game');
     this.game = game;
+    this.scene = scene;
+    this.settings = settings;
     this.windowTarget = windowTarget ?? (typeof window !== 'undefined' ? window : null);
     this.supported = Boolean(this.windowTarget
       && (this.windowTarget.AudioContext || this.windowTarget.webkitAudioContext));
@@ -68,10 +99,15 @@ export class AudioSystem {
     this.compressor = null;
     this.sfxBus = null;
     this.loopBus = null;
+    this.musicVolume = null;
+    this.output = null;
+    this.music = null;
     this.noiseBuffer = null;
     this.loops = [];
     this.crowdGain = null;
+    this.vary = noiseSource(0x9e3779b9);
     this.voiceCount = 0;
+    this.mostVoices = 0;
     this.totalVoices = 0;
     this.throttled = 0;
     this.errors = 0;
@@ -97,91 +133,112 @@ export class AudioSystem {
     });
   }
 
+  /** Play an event's own entry of SOUNDS, where it happened. */
+  #hear(...types) {
+    for (const type of types) this.#on(type, (event) => this.#play(type, SOUNDS[type](event ?? {}), event));
+  }
+
+  #hearLocal(...types) {
+    for (const type of types) this.#onLocal(type, (event) => this.#play(type, SOUNDS[type](event), event));
+  }
+
+  #heldBy(id) {
+    return this.game.contestants?.find((entry) => entry.id === id)?.derived?.attack.kind;
+  }
+
   #subscribe() {
     this.#on('userGesture', ({ source } = {}) => this.enable(source ?? 'gesture'));
-    this.#on('footstep', (event) => this.#playFootstep(event));
-    this.#on('swingHit', (event) => this.#playSwing(event));
-    this.#on('swingMiss', (event) => this.#playSwing(event));
-    this.#on('dodge', (event) => this.#playDodge(event));
+    this.#hear(
+      'footstep', 'dodge', 'swingShot', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
+      'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
+      'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
+      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
+    );
+    this.#hearLocal(
+      'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
+      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken',
+    );
+
+    // ---- A fight ---------------------------------------------------------------
+    for (const type of ['swingHit', 'swingMiss']) {
+      this.#on(type, (event) => this.#play(type, swingSound(this.#heldBy(event.sourceId), Boolean(event.heavy)), event));
+    }
+    this.#on('hit', (event) => {
+      const layers = hitSound(event);
+      // The thump of a hit that kills is the kill's own.
+      this.#play(event.dot ? 'hitTick' : 'hit', event.killed && !event.dot ? layers.slice(1) : layers, event);
+    });
+    this.#on('kill', (event) => {
+      const boss = LIVE_MONSTERS[event.kind]?.boss ?? String(event.kind).includes('-');
+      this.#play('kill', killSound({ ...event, boss }), event);
+      if (boss) this.music?.duck(0.15, 0.9);
+      else if (event.overkill) this.music?.duck(0.45, 0.2);
+    });
+    this.#on('combo', (event) => this.#play('combo', comboSound(event.id), event));
+    this.#on('bossPhase', () => this.music?.duck(0.2, 0.5));
+    this.#on('decoyBurst', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
+
+    // ---- Skills ----------------------------------------------------------------
     this.#on('skillCast', (event) => {
       const skill = skillById(event.skillId);
-      if (['dash', 'leap'].includes(skill?.shape.kind)) this.#playDodge(event);
-      if (skill) this.#playLayers('skillCast', castSound(skill), event);
+      if (['dash', 'leap'].includes(skill?.shape.kind)) this.#play('dodge', SOUNDS.dodge(), event);
+      if (skill) this.#play('skillCast', castSound(skill), event);
     });
-    this.#on('blink', (event) => this.#playDodge(event));
-    this.#on('swingShot', (event) => this.#playSwingShot(event));
+    this.#on('blink', (event) => this.#play('dodge', SOUNDS.dodge(), event));
     // Busy is no refusal to be told of: the key was only pressed early.
     this.#onLocal('skillFailed', ({ reason }) => {
-      if (reason !== 'busy') this.#playLayers('skillFailed', refusedSound(reason), this.game.local().body);
+      if (reason !== 'busy') this.#play('skillFailed', refusedSound(reason), this.game.local().body);
     });
-    this.#on('decoyBurst', (event) => this.#playGuardBroken(event));
-    this.#onLocal('classSigned', () => this.#playSigned(this.game.local().body));
     // A cleanse and a strip make no hit and no heal, so such a skill is heard as it lands, at its caster.
     this.#on('effectsLanded', ({ id, skillId }) => {
       const kinds = skillById(skillId)?.effects.map(({ kind }) => kind) ?? [];
       const heard = kinds.includes('damage') || kinds.includes('heal');
       if (heard || !(kinds.includes('cleanse') || kinds.includes('strip'))) return;
-      this.#playTrap(this.game.contestants.find((entry) => entry.id === id)?.body);
+      this.#zap(this.game.contestants.find((entry) => entry.id === id)?.body);
     });
-    this.#on('projectileSpawned', (event) => this.#playTorch(event, 'torchSweep'));
-    this.#on('chain', ({ points }) => this.#playTrap(points[0]));
-    this.#on('beam', ({ points }) => this.#playTrap(points[0]));
+    this.#on('projectileSpawned', (event) => this.#play('torchSweep', SOUNDS.torchSweep(), event));
+    this.#on('chain', ({ points }) => this.#zap(points[0]));
+    this.#on('beam', ({ points }) => this.#zap(points[0]));
     this.#on('zoneSpawned', (event) => {
-      if (recordById(event.skillId)?.shape.lobbed) this.#playTorch(event, 'torchSweep');
+      if (recordById(event.skillId)?.shape.lobbed) this.#play('torchSweep', SOUNDS.torchSweep(), event);
     });
     this.#on('heal', ({ targetId }) => {
-      if (targetId === this.game.localId) this.#playRestored(this.game.local().body);
+      if (targetId === this.game.localId) this.#restored();
     });
-    this.#on('hit', (event) => this.#playHit(event));
-    this.#on('blocked', (event) => this.#playBlocked(event));
-    this.#on('guardBroken', (event) => this.#playGuardBroken(event));
-    this.#onLocal('contestantHit', (event) => this.#playContestantHit(event));
-    this.#on('enemyWindup', (event) => this.#playEnemyWindup(event));
-    this.#on('enemySwing', (event) => this.#playEnemySwing(event));
-    this.#on('slimeHop', (event) => this.#playSlimeHop(event));
-    this.#on('slimeSplit', (event) => this.#playSlimeSplit(event));
-    this.#on('kill', (event) => this.#playKill(event));
-    this.#on('coinCollected', (event) => this.#playCoin(event));
-    this.#on('itemPicked', (event) => this.#playItemPickup(event));
-    this.#on('itemStarted', (event) => this.#playItemUse(event));
     this.#on('restored', ({ targetId, hp }) => {
       // One that gave Health is heard as a heal.
-      if (targetId === this.game.localId && hp <= 0) this.#playRestored(this.game.local().body);
+      if (targetId === this.game.localId && hp <= 0) this.#restored();
     });
-    this.#on('chestOpened', (event) => this.#playChest(event));
-    this.#on('keyCollected', (event) => this.#playKey(event, true));
-    this.#on('keySpawned', (event) => this.#playKey(event, false));
-    this.#on('doorOpened', (event) => this.#playDoorOpened(event));
-    this.#on('doorUnlocked', (event) => this.#playDoorUnlocked(event));
-    this.#on('doorLocked', (event) => this.#playDoorLocked(event));
-    this.#on('stairsReached', (event) => this.#playStairs(event));
-    this.#onLocal('contestantDied', (event) => this.#playDeath(event));
-    this.#on('trapTriggered', (event) => this.#playTrap(event));
-    this.#on('torchRecoil', (event) => this.#playTorch(event, 'torchRecoil'));
-    this.#on('torchSweep', (event) => this.#playTorch(event, 'torchSweep'));
-    this.#on('bossWindup', (event) => this.#playBossWindup(event));
-    this.#on('bossPhase', (event) => this.#playBossPhase(event));
-    // The show: the crowd, and what comes in the mail.
+
+    // ---- The show: a class, gear, the crowd ---------------------------------------
+    this.#onLocal('classSigned', ({ cls }) => {
+      this.#play('classSigned', signedSound(noteOf(cls)));
+      this.music?.duck(0.3, 0.8);
+    });
+    this.#on('chestLooted', ({ gear }) => {
+      if (gear?.length > 0) this.#play('gearFound', SOUNDS.gearFound());
+    });
     this.#on('tick', () => this.#followCrowd());
-    this.#onLocal('highlight', ({ kind }) => this.#playCheer(cheerFor(kind, this.#viewers())));
-    this.#onLocal('stoodUp', () => this.#playCheer(1));
-    this.#onLocal('milestoneReached', () => this.#playFanfare('milestone', [523, 659, 784, 1047]));
-    this.#onLocal('sponsorOffer', () => this.#playFanfare('sponsorOffer', [587, 880]));
-    this.#onLocal('sponsorSigned', () => this.#playFanfare('sponsorSigned', [440, 554, 659, 880]));
-    this.#onLocal('sponsorDelivery', () => this.#playFanfare('delivery', [784, 988]));
-    this.#onLocal('parcelGranted', () => this.#playFanfare('parcel', [659, 784]));
-    this.#onLocal('parcelOpened', ({ contents }) => {
-      this.#playFanfare('parcelOpened', contents.some(({ kind }) => kind === 'gear') ? [523, 659, 784, 1047, 1319] : [523, 659, 784]);
-    });
-    this.#on('liveDrop', (event) => {
-      this.#tone('liveDrop', { event, type: 'sine', freq: 1500, endFreq: 260, duration: event.seconds, gain: 0.12, attack: 0.1 });
-    });
-    this.#on('liveDropLanded', (event) => {
-      this.#tone('liveDropLanded', { event, type: 'triangle', freq: 130, endFreq: 40, duration: 0.35, gain: 0.34 });
-      this.#noise('liveDropThud', { event, duration: 0.3, gain: 0.24, filterType: 'lowpass', freq: 700, q: 0.7 });
-      if (event.id === this.game.localId) this.#playCheer(0.9);
-    });
-    this.#onLocal('liveDropTaken', () => this.#playFanfare('liveDropTaken', [784, 1175]));
+    this.#onLocal('highlight', ({ kind }) => this.#cheer(cheerFor(kind, this.#viewers())));
+    this.#onLocal('stoodUp', () => this.#cheer(1));
+    this.#onLocal('liveDropLanded', () => this.#cheer(0.9));
+  }
+
+  #zap(at) {
+    this.#play('trapTriggered', SOUNDS.trapTriggered(), at);
+  }
+
+  #restored() {
+    this.#play('restored', SOUNDS.restored(), this.game.local().body);
+  }
+
+  #cheer(force) {
+    if (force > 0) this.#play('cheer', cheerSound(force));
+  }
+
+  /** A sound the panels ask for by name. One there is no such sound for does nothing. */
+  ui(name) {
+    if (Object.hasOwn(UI_SOUNDS, name)) this.#play(`ui:${name}`, UI_SOUNDS[name]());
   }
 
   enable(source = 'gesture') {
@@ -204,6 +261,11 @@ export class AudioSystem {
     return true;
   }
 
+  /** Once a frame: the music follows the moment. */
+  sync({ paused = false } = {}) {
+    if (this.enabled && this.music && this.scene) this.music.follow(this.scene({ paused }));
+  }
+
   #createGraph() {
     try {
       const AC = this.windowTarget.AudioContext || this.windowTarget.webkitAudioContext;
@@ -215,6 +277,8 @@ export class AudioSystem {
       this.context = ctx;
       this.created = true;
 
+      // Everything a hit can make goes through one compressor, the music beside it, so that
+      // the band does not pump with every blow. A last limiter keeps the two from clipping.
       this.master = ctx.createGain();
       this.master.gain.value = 0.55;
       this.compressor = ctx.createDynamicsCompressor();
@@ -227,90 +291,51 @@ export class AudioSystem {
       this.sfxBus.gain.value = 0.9;
       this.loopBus = ctx.createGain();
       this.loopBus.gain.value = 0.4;
+      this.soundVolume = ctx.createGain();
+      this.musicVolume = ctx.createGain();
+      this.output = ctx.createGain();
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.value = -6;
+      limiter.knee.value = 0;
+      limiter.ratio.value = 20;
+      limiter.attack.value = 0.001;
+      limiter.release.value = 0.12;
       this.sfxBus.connect(this.master);
       this.loopBus.connect(this.master);
       this.master.connect(this.compressor);
-      this.compressor.connect(ctx.destination);
+      this.compressor.connect(this.soundVolume);
+      this.soundVolume.connect(this.output);
+      this.musicVolume.connect(this.output);
+      this.output.connect(limiter);
+      limiter.connect(ctx.destination);
 
-      // Shared noise buffer for footsteps, swings, impacts, and crackle.
+      // Shared noise buffer for footsteps, swings and impacts.
       const length = Math.max(1, Math.floor(ctx.sampleRate * 2));
       const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
       const data = buffer.getChannelData(0);
-      let seed = 0x1234567;
-      for (let i = 0; i < length; i += 1) {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        data[i] = (seed / 0xffffffff) * 2 - 1;
-      }
+      const next = noiseSource();
+      for (let i = 0; i < length; i += 1) data[i] = next();
       this.noiseBuffer = buffer;
       this.#startLoops(ctx);
+      if (this.scene) this.music = new Music({ ctx, out: this.musicVolume });
+      if (this.settings) this.settings.onChange((choice) => this.#setVolumes(choice));
+      else this.#setVolumes({ sound: 1, music: 1, muted: false });
     } catch {
       this.errors += 1;
       this.context = null;
     }
   }
 
+  /** What the ear calls half as loud is a good deal less than half. */
+  #setVolumes({ sound, music, muted }) {
+    const now = this.context.currentTime;
+    this.soundVolume.gain.setTargetAtTime(SOUND_GAIN * sound ** 1.6, now, 0.02);
+    this.musicVolume.gain.setTargetAtTime(MUSIC_GAIN * music ** 1.6, now, 0.02);
+    this.output.gain.setTargetAtTime(muted ? 0 : 1, now, 0.02);
+  }
+
   #startLoops(ctx) {
     try {
-      // Low dungeon drone: two detuned low oscillators through a lowpass.
-      const droneGain = ctx.createGain();
-      droneGain.gain.value = 0.06;
-      const droneFilter = ctx.createBiquadFilter();
-      droneFilter.type = 'lowpass';
-      droneFilter.frequency.value = 170;
-      droneFilter.Q.value = 0.7;
-      const oscA = ctx.createOscillator();
-      oscA.type = 'sine';
-      oscA.frequency.value = 46;
-      const oscB = ctx.createOscillator();
-      oscB.type = 'triangle';
-      oscB.frequency.value = 69;
-      const oscBGain = ctx.createGain();
-      oscBGain.gain.value = 0.32;
-      oscA.connect(droneFilter);
-      oscB.connect(oscBGain);
-      oscBGain.connect(droneFilter);
-      droneFilter.connect(droneGain);
-      droneGain.connect(this.loopBus);
-      oscA.start();
-      oscB.start();
-
-      const lfo = ctx.createOscillator();
-      lfo.type = 'sine';
-      lfo.frequency.value = 0.13;
-      const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.025;
-      lfo.connect(lfoGain);
-      lfoGain.connect(droneGain.gain);
-      lfo.start();
-
-      // Torch crackle: looping bandpassed noise with a slow flutter.
-      const crackle = ctx.createBufferSource();
-      crackle.buffer = this.noiseBuffer;
-      crackle.loop = true;
-      const band = ctx.createBiquadFilter();
-      band.type = 'bandpass';
-      band.frequency.value = 950;
-      band.Q.value = 0.9;
-      const high = ctx.createBiquadFilter();
-      high.type = 'highpass';
-      high.frequency.value = 380;
-      const crackleGain = ctx.createGain();
-      crackleGain.gain.value = 0.026;
-      crackle.connect(band);
-      band.connect(high);
-      high.connect(crackleGain);
-      crackleGain.connect(this.loopBus);
-      crackle.start();
-
-      const flutter = ctx.createOscillator();
-      flutter.type = 'sawtooth';
-      flutter.frequency.value = 6.7;
-      const flutterGain = ctx.createGain();
-      flutterGain.gain.value = 0.012;
-      flutter.connect(flutterGain);
-      flutterGain.connect(crackleGain.gain);
-      flutter.start();
-
       // The crowd: noise in the band where voices sit, with a slow surge in it. Silent until there is one.
       const crowd = ctx.createBufferSource();
       crowd.buffer = this.noiseBuffer;
@@ -338,8 +363,6 @@ export class AudioSystem {
       breath.start();
 
       this.loops = [
-        { name: 'dungeonDrone', nodes: [oscA, oscB, lfo] },
-        { name: 'torchCrackle', nodes: [crackle, flutter] },
         { name: 'crowd', nodes: [crowd, breath] },
       ];
     } catch {
@@ -347,17 +370,12 @@ export class AudioSystem {
     }
   }
 
-  #canPlay(key) {
-    if (!this.enabled || !this.context) return false;
-    if (this.context.state === 'closed') return false;
-    if (this.voiceCount >= MAX_VOICES) {
-      this.throttled += 1;
-      return false;
-    }
-    const interval = THROTTLES[key] ?? DEFAULT_THROTTLE;
+  /** Whether there is room for one more sound of this kind. A sound is asked for once, however many layers it has. */
+  #mayPlay(key) {
+    if (!this.enabled || !this.context || this.context.state === 'closed') return false;
     const now = this.context.currentTime;
-    const last = this.lastPlayed.get(key) ?? -Infinity;
-    if (now - last < interval) {
+    const full = this.voiceCount >= (SMALL.has(key) ? BUSY_VOICES : MAX_VOICES);
+    if (full || now - (this.lastPlayed.get(key) ?? -Infinity) < (THROTTLES[key] ?? DEFAULT_THROTTLE)) {
       this.throttled += 1;
       return false;
     }
@@ -365,9 +383,18 @@ export class AudioSystem {
     return true;
   }
 
-  #spatial(event, baseGain = 1) {
+  /** Play a sound's layers together, at the event's place if it has one. */
+  #play(key, layers, event = null) {
+    if (layers.length === 0 || !this.#mayPlay(key)) return;
+    this.soundCounts[key] = (this.soundCounts[key] ?? 0) + 1;
+    const pitch = VARIED.has(key) ? 1 + VARIES_BY * this.vary() : 1;
+    for (const layer of layers) this.#voice(key, layer, event, pitch);
+  }
+
+  /** Where a sound comes from: to one side of the listener, and fainter with distance. */
+  #spatial(event) {
     let pan = 0;
-    let gain = baseGain;
+    let gain = 1;
     const x = Number(event?.x);
     const z = Number(event?.z);
     if (Number.isFinite(x) && Number.isFinite(z)) {
@@ -395,10 +422,10 @@ export class AudioSystem {
     return null;
   }
 
-  #track(key, source, gainNode, gain, duration) {
+  #track(key, source, amp, gain, duration) {
     this.voiceCount += 1;
+    this.mostVoices = Math.max(this.mostVoices, this.voiceCount);
     this.totalVoices += 1;
-    this.soundCounts[key] = (this.soundCounts[key] ?? 0) + 1;
     this.lastSound = key;
     this.lastGain = Number(gain.toFixed(4));
     this.lastDuration = Number(duration.toFixed(4));
@@ -412,287 +439,57 @@ export class AudioSystem {
     source.onended = () => {
       this.voiceCount = Math.max(0, this.voiceCount - 1);
       try {
-        gainNode.disconnect();
+        amp.disconnect();
       } catch {
         // already disconnected
       }
     };
   }
 
-  #tone(key, {
-    event = null,
+  /** One layer: a tone, or noise through a filter. Both glide from `freq` to `endFreq`. */
+  #voice(key, {
+    noise = false,
     type = 'sine',
+    filterType = 'bandpass',
     freq = 440,
     endFreq = null,
+    q = 0.9,
     duration = 0.15,
     gain = 0.18,
-    attack = 0.006,
+    attack = noise ? 0.004 : 0.006,
     pan = null,
     delay = 0,
-    baseGain = 1,
-  } = {}) {
-    if (!this.#canPlay(key)) return false;
+  }, event, pitch) {
     try {
       const ctx = this.context;
-      const spatial = pan === null ? this.#spatial(event, baseGain) : { pan, gain: baseGain };
-      const finalGain = clamp(gain * spatial.gain, MIN_GAIN, 0.85);
+      const spatial = pan === null ? this.#spatial(event) : { pan, gain: 1 };
+      const boost = noise ? noiseBoost({ filterType, freq, endFreq: endFreq ?? freq, q }, ctx.sampleRate) : 1;
+      const finalGain = clamp(gain * boost * spatial.gain, MIN_GAIN, 0.85);
       const start = ctx.currentTime + delay;
-      const osc = ctx.createOscillator();
-      const amp = ctx.createGain();
-      osc.type = type;
-      osc.frequency.setValueAtTime(Math.max(1, freq), start);
-      if (endFreq !== null) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(1, endFreq), start + duration);
+      const source = noise ? ctx.createBufferSource() : ctx.createOscillator();
+      const shaped = noise ? ctx.createBiquadFilter() : source;
+      shaped.type = noise ? filterType : type;
+      shaped.frequency.setValueAtTime(Math.max(20, freq * pitch), start);
+      if (endFreq !== null) shaped.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq * pitch), start + duration);
+      if (noise) {
+        source.buffer = this.noiseBuffer;
+        source.loop = true;
+        shaped.Q.value = q;
+        source.connect(shaped);
       }
-      amp.gain.setValueAtTime(MIN_GAIN, start);
-      amp.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN * 2, finalGain), start + Math.min(attack, duration * 0.5));
-      amp.gain.exponentialRampToValueAtTime(MIN_GAIN, start + duration);
-      osc.connect(amp);
-      this.#route(amp, spatial.pan);
-      this.#track(key, osc, amp, finalGain, duration);
-      osc.start(start);
-      osc.stop(start + duration + 0.03);
-      return true;
-    } catch {
-      this.errors += 1;
-      return false;
-    }
-  }
-
-  #noise(key, {
-    event = null,
-    duration = 0.16,
-    gain = 0.16,
-    filterType = 'bandpass',
-    freq = 800,
-    endFreq = null,
-    q = 0.9,
-    attack = 0.004,
-    pan = null,
-    delay = 0,
-    baseGain = 1,
-  } = {}) {
-    if (!this.#canPlay(key)) return false;
-    try {
-      const ctx = this.context;
-      const spatial = pan === null ? this.#spatial(event, baseGain) : { pan, gain: baseGain };
-      const finalGain = clamp(gain * spatial.gain, MIN_GAIN, 0.85);
-      const start = ctx.currentTime + delay;
-      const source = ctx.createBufferSource();
-      source.buffer = this.noiseBuffer;
-      source.loop = false;
-      const filter = ctx.createBiquadFilter();
-      filter.type = filterType;
-      filter.frequency.setValueAtTime(Math.max(20, freq), start);
-      if (endFreq !== null) {
-        filter.frequency.exponentialRampToValueAtTime(Math.max(20, endFreq), start + duration);
-      }
-      filter.Q.value = q;
       const amp = ctx.createGain();
       amp.gain.setValueAtTime(MIN_GAIN, start);
       amp.gain.exponentialRampToValueAtTime(Math.max(MIN_GAIN * 2, finalGain), start + Math.min(attack, duration * 0.5));
       amp.gain.exponentialRampToValueAtTime(MIN_GAIN, start + duration);
-      source.connect(filter);
-      filter.connect(amp);
+      shaped.connect(amp);
       this.#route(amp, spatial.pan);
       this.#track(key, source, amp, finalGain, duration);
-      source.start(start, (this.totalVoices * 0.137) % 1.5, duration + 0.03);
-      return true;
+      if (noise) source.start(start, (this.totalVoices * 0.137) % 1.5);
+      else source.start(start);
+      source.stop(start + duration + 0.03);
     } catch {
       this.errors += 1;
-      return false;
     }
-  }
-
-  /** Several sounds that make one. Each layer keeps its own time, or the first would silence the rest. */
-  #playLayers(key, layers, event) {
-    layers.forEach(({ noise, ...sound }, i) => {
-      const name = i === 0 ? key : `${key}:${i}`;
-      if (noise) this.#noise(name, { event, ...sound });
-      else this.#tone(name, { event, ...sound });
-    });
-  }
-
-  #playSwingShot(event) {
-    const heavy = Boolean(event?.heavy);
-    this.#playLayers('swingShot', [
-      { type: 'triangle', freq: heavy ? 520 : 720, endFreq: heavy ? 180 : 300, duration: heavy ? 0.16 : 0.1, gain: heavy ? 0.16 : 0.12 },
-      { noise: true, filterType: 'bandpass', freq: 1700, endFreq: 700, q: 1.3, duration: 0.09, gain: 0.08 },
-    ], event);
-  }
-
-  #playSigned(event) {
-    this.#playLayers('classSigned', [262, 330, 392, 523].map((freq, i) => ({
-      type: 'triangle', freq, duration: i === 3 ? 0.6 : 0.18, gain: 0.16, delay: i * 0.11,
-    })), event);
-  }
-
-  #playFootstep(event) {
-    const speed = clamp(Number(event?.speedFraction) || 0.6, 0.25, 1);
-    const gain = 0.075 + speed * 0.055;
-    this.#noise('footstep', { event, duration: 0.07, gain, filterType: 'bandpass', freq: 210, q: 1.1 });
-    this.#tone('footstep', { event, type: 'sine', freq: 92, endFreq: 58, duration: 0.06, gain: gain * 0.6 });
-  }
-
-  #playSwing(event) {
-    const key = event?.hits > 0 || event?.blocked > 0 ? 'swingHit' : 'swingMiss';
-    const heavy = Boolean(event?.heavy);
-    this.#noise(key, {
-      event,
-      duration: heavy ? 0.2 : 0.14,
-      gain: heavy ? 0.17 : 0.13,
-      filterType: 'bandpass',
-      freq: heavy ? 700 : 950,
-      endFreq: 320,
-      q: 1.4,
-    });
-  }
-
-  #playDodge(event) {
-    this.#noise('dodge', {
-      event,
-      duration: 0.22,
-      gain: 0.14,
-      filterType: 'bandpass',
-      freq: 600,
-      endFreq: 260,
-      q: 1.1,
-    });
-  }
-
-  #playHit(event) {
-    const heavy = Boolean(event?.heavy);
-    const gain = event?.dot ? 0.07 : heavy ? 0.3 : 0.22;
-    this.#tone('hit', { event, type: 'triangle', freq: heavy ? 170 : 210, endFreq: 85, duration: 0.12, gain });
-    this.#noise('hit', { event, duration: 0.09, gain: gain * 0.65, filterType: 'lowpass', freq: 900, q: 0.7 });
-    if (!event?.crit) return;
-    this.#tone('hitCrit', { event, type: 'triangle', freq: 1900, endFreq: 2700, duration: 0.14, gain: 0.13 });
-  }
-
-  #playBlocked(event) {
-    this.#tone('blocked', { event, type: 'square', freq: 520, endFreq: 360, duration: 0.09, gain: 0.12 });
-    this.#noise('blocked', { event, duration: 0.08, gain: 0.1, filterType: 'highpass', freq: 1800, q: 0.8 });
-  }
-
-  #playGuardBroken(event) {
-    this.#tone('guardBroken', { event, type: 'sawtooth', freq: 240, endFreq: 70, duration: 0.26, gain: 0.22 });
-    this.#noise('guardBroken', { event, duration: 0.18, gain: 0.16, filterType: 'bandpass', freq: 1400, q: 0.9 });
-  }
-
-  #playContestantHit(event) {
-    const gain = event?.dot ? 0.08 : 0.24;
-    this.#noise('contestantHit', { event, duration: 0.16, gain, filterType: 'lowpass', freq: 520, q: 0.7 });
-    this.#tone('contestantHit', { event, type: 'sine', freq: 96, endFreq: 52, duration: 0.2, gain });
-  }
-
-  #playEnemyWindup(event) {
-    if (event?.kind === 'rat') {
-      this.#tone('enemyWindup', { event, type: 'square', freq: 980, endFreq: 1420, duration: 0.12, gain: 0.07 });
-    } else if (event?.kind === 'slime') {
-      this.#tone('enemyWindup', { event, type: 'sine', freq: 190, endFreq: 290, duration: 0.18, gain: 0.1 });
-    } else {
-      this.#tone('enemyWindup', { event, type: 'triangle', freq: 190, endFreq: 140, duration: 0.2, gain: 0.1 });
-      this.#noise('enemyWindup', { event, duration: 0.14, gain: 0.06, filterType: 'bandpass', freq: 620, q: 1 });
-    }
-  }
-
-  #playEnemySwing(event) {
-    this.#noise('enemySwing', {
-      event,
-      duration: 0.14,
-      gain: event?.hit ? 0.14 : 0.09,
-      filterType: 'bandpass',
-      freq: event?.kind === 'rat' ? 1500 : 520,
-      endFreq: 240,
-      q: 1.2,
-    });
-  }
-
-  #playSlimeHop(event) {
-    this.#tone('slimeHop', { event, type: 'sine', freq: 210, endFreq: 340, duration: 0.12, gain: 0.08 });
-  }
-
-  #playSlimeSplit(event) {
-    this.#noise('slimeSplit', { event, duration: 0.22, gain: 0.18, filterType: 'bandpass', freq: 420, endFreq: 180, q: 0.9 });
-    this.#tone('slimeSplit', { event, type: 'sine', freq: 280, endFreq: 120, duration: 0.18, gain: 0.1 });
-  }
-
-  #playKill(event) {
-    const boss = LIVE_MONSTERS[event?.kind]?.boss ?? String(event?.kind).includes('-');
-    const gain = boss ? 0.32 : 0.18;
-    this.#tone('kill', { event, type: 'triangle', freq: boss ? 110 : 180, endFreq: boss ? 42 : 90, duration: boss ? 0.42 : 0.16, gain });
-    this.#noise('kill', { event, duration: boss ? 0.35 : 0.16, gain: gain * 0.7, filterType: 'lowpass', freq: boss ? 700 : 1200, q: 0.8 });
-  }
-
-  #playCoin(event) {
-    this.#tone('coinCollected', { event, type: 'sine', freq: 1180, endFreq: 1620, duration: 0.09, gain: 0.1 });
-    this.#tone('coinCollected', { event, type: 'triangle', freq: 1760, duration: 0.07, gain: 0.06, delay: 0.035 });
-  }
-
-  #playItemPickup(event) {
-    this.#tone('itemPicked', { event, type: 'sine', freq: 520, endFreq: 760, duration: 0.12, gain: 0.09 });
-  }
-
-  #playItemUse(event) {
-    this.#tone('itemStarted', { event, type: 'sine', freq: 240, endFreq: 180, duration: 0.16, gain: 0.1 });
-    this.#noise('itemStarted', { event, duration: 0.14, gain: 0.08, filterType: 'bandpass', freq: 520, q: 1.2 });
-  }
-
-  #playRestored(event) {
-    this.#tone('restored', { event, type: 'sine', freq: 660, endFreq: 990, duration: 0.2, gain: 0.09 });
-  }
-
-  #playChest(event) {
-    this.#noise('chestOpened', { event, duration: 0.26, gain: 0.16, filterType: 'bandpass', freq: 420, endFreq: 240, q: 1.1 });
-    this.#tone('chestOpened', { event, type: 'triangle', freq: 130, endFreq: 88, duration: 0.2, gain: 0.14 });
-  }
-
-  #playKey(event, collected) {
-    const key = collected ? 'keyCollected' : 'keySpawned';
-    this.#tone(key, { event, type: 'sine', freq: 880, duration: 0.14, gain: 0.1 });
-    this.#tone(key, { event, type: 'sine', freq: 1320, duration: 0.18, gain: 0.09, delay: 0.07 });
-  }
-
-  #playDoorOpened(event) {
-    this.#noise('doorOpened', { event, duration: 0.22, gain: 0.11, filterType: 'bandpass', freq: 360, endFreq: 190, q: 1.2 });
-  }
-
-  #playDoorUnlocked(event) {
-    this.#tone('doorUnlocked', { event, type: 'triangle', freq: 420, endFreq: 620, duration: 0.12, gain: 0.12 });
-    this.#tone('doorUnlocked', { event, type: 'sine', freq: 840, duration: 0.2, gain: 0.08, delay: 0.08 });
-  }
-
-  #playDoorLocked(event) {
-    this.#tone('doorLocked', { event, type: 'square', freq: 160, endFreq: 110, duration: 0.12, gain: 0.12 });
-  }
-
-  #playStairs(event) {
-    this.#tone('stairsReached', { event, type: 'sine', freq: 520, endFreq: 210, duration: 0.34, gain: 0.12 });
-    this.#noise('stairsReached', { event, duration: 0.28, gain: 0.08, filterType: 'lowpass', freq: 600, q: 0.7 });
-  }
-
-  #playDeath(event) {
-    this.#tone('contestantDied', { event, type: 'sawtooth', freq: 240, endFreq: 52, duration: 0.85, gain: 0.22 });
-    this.#noise('contestantDied', { event, duration: 0.6, gain: 0.16, filterType: 'lowpass', freq: 480, q: 0.7 });
-  }
-
-  #playTrap(event) {
-    this.#noise('trapTriggered', { event, duration: 0.1, gain: 0.16, filterType: 'highpass', freq: 1500, q: 0.8 });
-    this.#tone('trapTriggered', { event, type: 'square', freq: 760, endFreq: 280, duration: 0.1, gain: 0.1 });
-  }
-
-  #playTorch(event, key = 'torchRecoil') {
-    this.#noise(key, { event, duration: 0.16, gain: 0.1, filterType: 'bandpass', freq: 820, endFreq: 420, q: 1.2 });
-  }
-
-  #playBossWindup(event) {
-    this.#tone('bossWindup', { event, type: 'sawtooth', freq: 84, endFreq: 60, duration: 0.34, gain: 0.16 });
-    this.#noise('bossWindup', { event, duration: 0.3, gain: 0.1, filterType: 'lowpass', freq: 420, q: 0.7 });
-  }
-
-  #playBossPhase(event) {
-    this.#tone('bossPhase', { event, type: 'sawtooth', freq: 130, endFreq: 48, duration: 0.6, gain: 0.22 });
-    this.#noise('bossPhase', { event, duration: 0.45, gain: 0.15, filterType: 'bandpass', freq: 520, q: 0.8 });
   }
 
   #viewers() {
@@ -707,25 +504,6 @@ export class AudioSystem {
     gain.value += (target - gain.value) * (1 / 60 / CROWD_SECONDS);
   }
 
-  /** A roar, and a few people in it who whistle. */
-  #playCheer(force) {
-    if (force <= 0) return;
-    const made = this.#noise('cheer', {
-      pan: 0, duration: 0.7 + 0.7 * force, gain: 0.3 * force, freq: 620, endFreq: 1150, q: 0.7, attack: 0.18,
-    });
-    if (!made) return;
-    this.#noise('cheerHigh', { pan: 0, duration: 0.5 + 0.5 * force, gain: 0.1 * force, freq: 1900, endFreq: 2600, q: 1.2, attack: 0.12, delay: 0.06 });
-    if (force > 0.6) this.#tone('whistle', { pan: 0.4, freq: 1700, endFreq: 2500, duration: 0.32, gain: 0.035, delay: 0.16, attack: 0.05 });
-  }
-
-  /** Notes one after another. Each has a key of its own, or the throttle would stop all but the first. */
-  #playFanfare(key, notes) {
-    notes.forEach((freq, i) => {
-      const last = i === notes.length - 1;
-      this.#tone(`${key}${i}`, { pan: 0, type: 'triangle', freq, duration: last ? 0.4 : 0.14, gain: 0.11, delay: i * 0.09 });
-    });
-  }
-
   getInfo() {
     return {
       supported: this.supported,
@@ -734,9 +512,12 @@ export class AudioSystem {
       contextState: this.context ? this.context.state : 'none',
       masterGain: this.master ? Number(this.master.gain.value.toFixed(3)) : 0,
       compressor: Boolean(this.compressor),
+      volumes: this.settings ? { ...this.settings.now } : null,
+      music: this.music?.getInfo() ?? null,
       loops: this.loops.map((loop) => loop.name),
       crowd: this.crowdGain ? Number(this.crowdGain.gain.value.toFixed(3)) : 0,
       activeVoices: this.voiceCount,
+      mostVoices: this.mostVoices,
       maxVoices: MAX_VOICES,
       totalVoices: this.totalVoices,
       throttled: this.throttled,
@@ -753,6 +534,7 @@ export class AudioSystem {
     for (const [type, handler] of this.subscriptions) this.game.events?.off(type, handler);
     this.subscriptions = [];
     try {
+      this.music?.dispose();
       for (const loop of this.loops) {
         for (const node of loop.nodes) {
           try {
