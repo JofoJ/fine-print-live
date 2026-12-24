@@ -502,7 +502,7 @@ export class AIController {
     const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
 
     // A weapon to choose comes before anything else that does not bite.
-    const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
+    const open = (inter?.offers ?? []).filter((offer) => inter.mayTake(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
     if (open.length > 0) {
       const offer = open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
       return {

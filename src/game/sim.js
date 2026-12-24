@@ -49,9 +49,9 @@ import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
+import { floorToEnter, restoreFloor } from './worldRestore.js';
+import { contestantId } from './worldSave.js';
 
-/** The id of the contestant at each place in the list, from 0. */
-const idAt = (index) => `c${index + 1}`;
 /** The highest level a contestant may be given. */
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
@@ -177,18 +177,26 @@ function placeDummies({ start, collision, navGrid }) {
   return placed;
 }
 
+/** A contestant's name and look, checked with its race: they may come from outside. A null race is a guest's. */
+function checkedWho({ name, race, look }) {
+  const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
+  if (problem) throw new TypeError(problem);
+  return { name: name.trim(), look: fullLook(look) };
+}
+
+/** A member of a saved world, with the sheet it has there. */
+const memberContestant = ({ sheet, ...who }) => ({ ...checkedWho(who), sheet, bare: false });
+
 /**
  * The picked contestant's name, look and sheet. They may come from outside, so
- * they are checked first; a null race is a guest's. `bare` says that no level,
- * race, class or gear was given.
+ * they are checked first. `bare` says that no level, race, class or gear was given.
  */
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
     name, race, look, cls = null, level = 1, gear = [], sheet = {},
   } = picked;
-  const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
-  if (problem) throw new TypeError(problem);
+  const who = checkedWho({ name, race, look });
   if (cls !== null && !liveRecord(CLASSES, cls)) throw new TypeError(`No such class: ${String(cls)}`);
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
     throw new TypeError(`Level must be a whole number from 1 to ${MAX_LEVEL}`);
@@ -196,8 +204,7 @@ function pickedContestant(picked) {
   if (!Array.isArray(gear)) throw new TypeError('Gear must be a list');
   const owned = gear.filter((id) => hasId(GEAR, id));
   return {
-    name: name.trim(),
-    look: fullLook(look),
+    ...who,
     sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
@@ -234,9 +241,11 @@ function sandboxSheet(sheet) {
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
  * For more than one, give `contestants`, a list of the same, and `local`, the place in it
  * of the one this screen plays. The place changes no rule.
+ * `save` is the world to go on in, as `readSave` gives it: the seed and the floor are the
+ * world's, and each of the `contestants` is a member, { number, name, race, look, sheet }.
  */
 export function createSim({
-  seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  save = null, seed = save?.seed, floor: firstFloor = save && floorToEnter(save), map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
   foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
@@ -249,7 +258,7 @@ export function createSim({
 
   if (foes.length > MAX_MONSTERS || !foes.every((kind) => hasId(LIVE_MONSTERS, kind))) throw new TypeError(`No such foes: ${foes}`);
 
-  const game = new Game({ seed: String(seed) });
+  const game = new Game({ seed: String(seed), save });
   game.sandbox = Boolean(sandbox);
   const { events } = game;
   const collision = new CollisionWorld();
@@ -258,8 +267,9 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
-    const id = idAt(index);
+  const ids = contestants.map((picked, index) => contestantId(save ? picked.number : index + 1));
+  contestants.map(save ? memberContestant : pickedContestant).forEach(({ bare, ...picked }, index) => {
+    const id = ids[index];
     if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
     if (kit === 'all') picked.sheet = withKit(picked.sheet);
     game.addContestant(createContestant({
@@ -268,11 +278,13 @@ export function createSim({
       ...picked,
     }));
   });
-  game.localId = idAt(local);
+  game.localId = ids[local];
   game.floorNumber = firstFloor ?? 1;
 
-  const pickupSeed = deriveSeed(game.runSeed, 'pickups');
-  const lootSeed = deriveSeed(game.runSeed, 'loot');
+  /** The seed of a generator that rolls on through the run. Each save starts it afresh, so that coming back does not repeat its rolls. */
+  const rollSeed = (name) => deriveSeed(game.runSeed, name, ...(game.saves > 0 ? [game.saves] : []));
+  const pickupSeed = rollSeed('pickups');
+  const lootSeed = rollSeed('loot');
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   installBeatTracker(game);
   const audience = new AudienceSystem({ ctx, game, rooms, events });
@@ -285,7 +297,7 @@ export function createSim({
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
-  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
   let floor = null;
@@ -359,7 +371,8 @@ export function createSim({
   /** The seed of one of this floor's generators. The first floor's are named without their number. */
   const seedOf = (name) => deriveSeed(game.runSeed, name, ...(game.floorNumber === 1 ? [] : [game.floorNumber]));
 
-  function loadFloor() {
+  /** Fill the floor, with what has been done on it if it is that of a saved `world`. */
+  function loadFloor(world = null) {
     disposeFloor();
     const floorSeed = fixture ? null : seedOf('floor');
     const makeFloor = map === 'generated' ? generateDungeon : ({ seed: from }) => buildShowFloor(game.floorNumber, from);
@@ -430,6 +443,7 @@ export function createSim({
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
       : openWayTo(startAt, { game, rooms, floor });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
@@ -467,6 +481,7 @@ export function createSim({
     disposeFloor();
     game.slain = 0;
     game.deaths = 0;
+    game.beaten = [];
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();
@@ -528,6 +543,17 @@ export function createSim({
   // ---- Events that change state ----------------------------------------------
   events.on('kill', (kill) => {
     if (kill.kind !== 'dummy') game.slain += 1;
+  });
+  // A boss may be long gone by the time its room is cleared, so its name is kept.
+  events.on('roomLive', ({ roomId }) => {
+    const boss = [...floor.enemies.enemies.values()].find((monster) => monster.boss && monster.roomId === roomId);
+    game.liveBoss = boss ? { roomId, name: boss.bossName ?? boss.name } : null;
+  });
+  events.on('roomCleared', ({ roomId }) => {
+    if (game.liveBoss?.roomId !== roomId) return;
+    const { floorNumber, liveBoss, beaten } = game;
+    game.beaten = [...beaten.filter((each) => each.floor !== floorNumber), { floor: floorNumber, name: liveBoss.name }];
+    game.liveBoss = null;
   });
   events.on('chestOpened', ({ chestId }) => {
     for (const { ix, iz } of floor.chestCells.get(chestId) ?? []) floor.navGrid.setBlocked(ix, iz, false);
@@ -703,6 +729,7 @@ export function createSim({
     if (game.gameState !== 'results') return;
     if (!game.contestants.some(({ intent }) => intent.interactPressed)) return;
     if (game.nextFloor !== null) goToFloor(game.nextFloor);
+    else if (game.saved) return; // The world is finished, and what was won in it is kept.
     else if (map === 'generated') restartFloor();
     else startOver();
   });
@@ -754,7 +781,7 @@ export function createSim({
   registerPress('potion', 'restorativePressed');
   registerPress('interact', 'interactPressed');
 
-  loadFloor();
+  loadFloor(save?.finished ? null : save); // Nothing has been done yet on the floor after a finished one.
 
   return {
     game,

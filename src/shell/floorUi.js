@@ -50,12 +50,11 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
-  const beaten = new Map(); // floor number -> the boss that was beaten there, this run
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again, toReel, beaten,
+    parent: root, game, again, toReel,
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
   });
@@ -88,7 +87,6 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
-    if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
@@ -117,7 +115,6 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     };
   }
   game.events.on('runStarted', () => {
-    beaten.clear();
     clause.clear();
     notices.clear();
     panels.close({ quiet: true });

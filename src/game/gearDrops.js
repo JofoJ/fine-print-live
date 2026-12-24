@@ -78,14 +78,19 @@ export function installGearDrops(ctx, { isDrawn }) {
     return best ?? want;
   }
 
-  function offer(roomId, gearIds) {
+  /** Lay pieces in the middle of a room, for the contestants with these ids to take one each. */
+  function layOut(roomId, gearIds, forIds) {
     const { cx, cz } = rooms.dungeon.rooms[roomId];
     const spots = [];
     gearIds.forEach((gearId, i) => {
       const want = { x: cx + (i - (gearIds.length - 1) / 2) * OFFERS.apart, z: cz };
       spots.push({ gearId, ...spotNear(want, roomId, spots) });
     });
-    rooms.interactables.offer(roomId, spots);
+    rooms.interactables.offer(roomId, spots, forIds);
+  }
+
+  function offer(roomId, gearIds) {
+    layOut(roomId, gearIds, game.contestants.map(({ id }) => id));
     events.emit('gearOffered', { roomId, gearIds: [...gearIds] });
   }
 
@@ -120,13 +125,19 @@ export function installGearDrops(ctx, { isDrawn }) {
     }
   });
 
-  /** Take the offers of every room away in which everyone has chosen. */
-  const tidy = () => rooms.interactables?.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
+  /** Take the offers of every room away in which everyone they are for has chosen. */
+  const tidy = () => rooms.interactables?.dropOffers();
   events.on('offerTaken', ({ id, gearId }) => {
     gainGear(ctx, game.contestants.find((contestant) => contestant.id === id), gearId, { from: 'choice', wear: true });
     tidy();
   });
-  events.on('contestantLeft', tidy);
+  events.on('contestantLeft', ({ id }) => {
+    // In a saved world they may come back, and find theirs waiting.
+    if (!game.saved) {
+      for (const each of rooms.interactables?.offers ?? []) each.forIds = each.forIds.filter((other) => other !== id);
+    }
+    tidy();
+  });
 
   /** Say once of each piece in the pack that it now beats what is worn: a class changes what is good, and a Parcel says less. */
   const advise = ({ id }) => {
@@ -142,5 +153,15 @@ export function installGearDrops(ctx, { isDrawn }) {
   events.on('gearGained', ({ id, gearId, over }) => { if (over) advised.push(`${id} ${gearId}`); });
   events.on('classSigned', advise);
   events.on('parcelOpened', advise);
-  return { snapshot: () => ({ advised: [...advised] }) };
+
+  /** Lay out what a saved world still offers, as [{ roomId, gearIds, forIds, takenIds }], with no event. */
+  function restore(offers) {
+    for (const { roomId, gearIds, forIds, takenIds } of offers) {
+      layOut(roomId, gearIds, forIds);
+      // Who has chosen counts for the whole room, whichever piece it was.
+      rooms.interactables.offers.find((each) => each.roomId === roomId)?.takenBy.push(...takenIds);
+    }
+    tidy();
+  }
+  return { snapshot: () => ({ advised: [...advised] }), restore };
 }

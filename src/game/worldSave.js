@@ -5,9 +5,11 @@
 // `docs/superpowers/specs/2026-12-24-saved-worlds-design.md` has the why.
 
 import { SKILL_SLOTS } from '../core/intent.js';
+import { floorAtWorld } from '../world/dungeon.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
+import { addItem } from './pack.js';
 import { GEAR_SLOTS, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
 
@@ -21,6 +23,7 @@ const RESERVED = Object.freeze(['__proto__', 'constructor', 'prototype']);
 const UPGRADES = {};
 
 export const contestantId = (number) => `c${number}`;
+const numberOf = (id) => Number(id.slice(1));
 
 export function checkSeed(seed) {
   return typeof seed === 'string' && SEED.test(seed)
@@ -293,5 +296,82 @@ export function withoutMember(world, number) {
     segment: now && {
       ...now, signed: others(now.signed), sign: now.sign && { ...now.sign, closedTo: others(now.sign.closedTo) },
     },
+  };
+}
+
+// ---- Writing -------------------------------------------------------------------
+
+/** Metres, to the centimetre. */
+const rounded = (value) => Math.round(value * 100) / 100;
+
+/** The fields of a world that hold what has been done on the floor a game is on. */
+function floorRecord({ game, rooms, floor, pickups }) {
+  const { dungeon, interactables } = floor;
+  const nameOf = (roomId) => dungeon.rooms[roomId].name;
+  const namesOf = (test) => rooms.rooms.filter(test).map(({ id }) => nameOf(id));
+  // The room is asked of the rounded spot, which is the one that is looked up again.
+  const spotOf = (thing) => {
+    const [x, z] = [rounded(thing.x), rounded(thing.z)];
+    const tile = floorAtWorld(dungeon, x, z);
+    return { room: tile?.type === 'room' ? nameOf(tile.id) : null, x, z };
+  };
+  const offerOf = (roomId) => {
+    const pieces = interactables.offers.filter((each) => each.roomId === roomId);
+    return {
+      room: nameOf(roomId),
+      pieces: pieces.map(({ gearId }) => gearId),
+      for: pieces[0].forIds.map(numberOf),
+      taken: pieces.flatMap(({ takenBy }) => takenBy).map(numberOf),
+    };
+  };
+  const { key } = pickups;
+  return {
+    rooms: namesOf(({ state }) => state === 'cleared'),
+    safeRooms: namesOf(({ kind, seen }) => kind === 'safe' && seen),
+    crates: interactables.chests.filter(({ opened }) => opened).map(({ roomId }) => nameOf(roomId)),
+    offers: [...new Set(interactables.offers.map(({ roomId }) => roomId))].map(offerOf),
+    gold: pickups.coins.map((each) => ({
+      ...spotOf(each), value: each.value, owner: each.ownerId === null ? null : numberOf(each.ownerId),
+    })),
+    items: pickups.items.map((each) => ({ ...spotOf(each), itemId: each.itemId })),
+    key: game.hasKey ? 'held' : key && spotOf(key),
+    cots: game.contestants.filter(({ cotRoomId }) => cotRoomId !== null)
+      .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
+  };
+}
+
+/** A contestant's sheet with what it has only lent out: its belt, and what it lobbed into a room nobody has entered. */
+function sheetRecord({ game, rooms, placed, sponsors }, { id, sheet }) {
+  const lent = sponsors.lent[id];
+  const own = lent && sheet.belt[lent.slot] === lent.itemId
+    ? { ...sheet, belt: { ...sheet.belt, [lent.slot]: lent.was } } : sheet;
+  if (game.gameState === 'results') return own; // What lies on a finished floor is left there.
+  return placed.items.filter(({ ownerId, roomId }) => ownerId === id && rooms.byId(roomId)?.state === 'hold')
+    .reduce((so, { itemId }) => addItem(so, itemId).sheet, own);
+}
+
+/**
+ * The save of a running game: { world, members: [{ number, sheet }] }, a member for each
+ * contestant in it now. Once a floor's results are up the world stands at the entrance of
+ * the next, or is finished. Changes nothing.
+ */
+export function saveOf(sim) {
+  const { game } = sim;
+  const isOver = game.gameState === 'results';
+  return {
+    world: {
+      ...newWorld(game.seed),
+      ...(isOver ? {} : floorRecord(sim)),
+      floor: (isOver && game.nextFloor) || game.floorNumber,
+      finished: isOver && game.nextFloor === null,
+      saves: game.saves,
+      slain: game.slain,
+      deaths: game.deaths,
+      beaten: game.beaten.map((each) => ({ ...each })),
+      seconds: Math.floor(game.playedBefore + game.time),
+    },
+    members: game.contestants.map((contestant) => ({
+      number: numberOf(contestant.id), sheet: sheetRecord(sim, contestant),
+    })),
   };
 }

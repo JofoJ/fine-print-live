@@ -20,8 +20,8 @@ export function verdict(name, subscribers) {
   return VERDICTS.findLast(([from]) => subscribers >= from)[1].replaceAll('{name}', name);
 }
 
-/** `beaten` has the bosses beaten this run, by floor number. `toReel` goes to the Highlight Reel, or is null. */
-export function createResultsCard({ parent, game, press, again, toReel = null, beaten = new Map() }) {
+/** `toReel` goes to the Highlight Reel, or is null. */
+export function createResultsCard({ parent, game, press, again, toReel = null }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
   let drawnFor = null;
@@ -47,6 +47,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     if (won) {
       const reel = toReel ? button('results-reel', 'The Highlight Reel') : null;
       reel?.addEventListener('click', toReel);
+      const beaten = new Map(game.beaten.map((each) => [each.floor, each.name]));
       finish = finishOf({
         me, name, beaten, verdict: verdict(name, audience.subscribers), actions: [on, reel, other].filter(Boolean),
         facts: [...facts, ['Times down', number(state.deaths)]],

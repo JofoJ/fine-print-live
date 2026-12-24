@@ -4,7 +4,9 @@ import { ContestantBody } from '../../src/game/contestantBody.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { SKILLS, hasId } from '../../src/game/content/index.js';
 import { derive } from '../../src/game/derive.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
+import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
 export function practiceSim(options = {}) {
@@ -14,6 +16,29 @@ export function practiceSim(options = {}) {
 /** A generated floor of six rooms. */
 export function floorSim(options = {}) {
   return createSim({ seed: 'rooms', ...options });
+}
+
+/** The members of a saved world, as a page is given them. */
+export const MEMBERS = ['Ana', 'Dov', 'Pip'].map((name, i) => ({
+  number: i + 1, name, race: 'human', look: { body: i, color: i }, sheet: newSheet('human'),
+}));
+
+/** A game in a saved world: a new one with one member in it, unless given. */
+export function worldSim({ world = newWorld('7'), members = MEMBERS.slice(0, 1), local: seat = 0 } = {}) {
+  return createSim({ save: world, contestants: members, local: seat });
+}
+
+/** The game built again from the save of this one, as it is after a trip to the server. */
+export function reloaded(sim) {
+  const { world, members } = JSON.parse(JSON.stringify(saveOf(sim)));
+  return worldSim({
+    world: readSave(world),
+    members: members.map(({ number, sheet }, i) => {
+      const { name, look } = sim.game.contestants[i];
+      return { number, name, race: sheet.race, look, sheet: readSheet(sheet, sheet.race) };
+    }),
+    local: sim.game.contestants.indexOf(sim.game.local()),
+  });
 }
 
 export function stepFor(sim, seconds) {
