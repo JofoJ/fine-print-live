@@ -33,7 +33,7 @@ export const FAIR_KINDS = {
       hot_oil: {
         shape: circle(8, 1.25, { delay: 0.8, duration: 4, tick: 1, lobbed: true }), share: 0.5, windup: 0.55, recovery: 0.5, cooldown: 4, to: 8,
       },
-      heartburn: { shape: bolt(4.8, 10, 0.24, 0.5, { turn: 1.2 }), share: 0.8, windup: 0.65, recovery: 0.5, to: 9 },
+      heartburn: { shape: bolt(4.8, 10, 0.24, 0.5, { turn: 0.7 }), share: 0.8, windup: 0.65, recovery: 0.5, to: 9 },
     },
   },
   carousel_horse: {
@@ -74,7 +74,7 @@ export const FAIR_KINDS = {
 
   // ---- Bosses ---------------------------------------------------------------
   ride_operator: {
-    radius: 0.55, speed: 2, rest: 1, boss: true, keyholder: true, scale: 1.55, color: 0xffa13a, enrage: 1.2,
+    radius: 0.55, speed: 2, rest: 1, boss: true, scale: 1.55, color: 0xffa13a, enrage: 1.2,
     signature: 'faster', opens: 'pull_lever', potionChance: 1,
     moves: {
       arms_inside: {
@@ -121,8 +121,8 @@ export const FAIR_KINDS = {
       },
       // He sits down. Hurt him enough and he falls off the chair.
       intermission: {
-        shape: around(1.4), hits: 'self', phase: 2, windup: 5, recovery: 0.6, cooldown: 30, breakable: { share: 0.035, stun: 3 },
-        effects: [{ kind: 'heal', power: 2.4, stat: 'smarts', seconds: 0 }],
+        shape: around(1.4), hits: 'self', phase: 2, windup: 5, recovery: 0.6, cooldown: 40, breakable: { share: 0.022, stun: 3 },
+        effects: [{ kind: 'heal', power: 0.9, stat: 'smarts', seconds: 0 }],
       },
     },
   },

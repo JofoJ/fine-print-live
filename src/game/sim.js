@@ -7,7 +7,7 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
-import { buildOffice } from '../world/office.js';
+import { FLOORS } from '../world/floors/index.js';
 import { NavGrid } from '../world/navigation.js';
 import { AIController } from './ai.js';
 import { AudienceSystem, createAudience } from './audience.js';
@@ -15,6 +15,7 @@ import { installBeatTracker } from './beats.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
 import { inLiveRoom, updateCasting } from './casting.js';
+import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
 import { CLASSES, GEAR, hasId, liveRecord } from './content/index.js';
@@ -28,8 +29,10 @@ import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { PickupSystem } from './pickups.js';
 import { RoomSystem } from './rooms.js';
+import { useStation } from './safeRooms.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
+import { standInFor } from './standIns.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
@@ -92,8 +95,15 @@ function buildNavGrid(collision, bounds, dungeon) {
   return navGrid;
 }
 
-/** The floors a sim can be asked for: one made from the seed, or the drawn office. */
-const MAPS = Object.freeze({ generated: generateDungeon, office: buildOffice });
+/** What a sim can be asked for: a floor made from the seed, or the show's own floors, of which the office is the first. */
+const MAPS = Object.freeze(['generated', 'office']);
+
+/** One of the show's floors, with every monster in it one that Live can run. */
+function buildShowFloor(number, seed) {
+  const dungeon = FLOORS[number].build({ seed });
+  for (const room of dungeon.rooms) room.monsters = room.monsters.map(standInFor);
+  return dungeon;
+}
 
 /** Block the free cells around a point; returns them so they can be freed. */
 function blockNavCircle(navGrid, x, z, radius) {
@@ -185,7 +195,9 @@ function sandboxSheet(sheet) {
  * Assemble a game and load its floor.
  *
  * `seed` is required and read as text, so 12345 and '12345' are the same run.
- * `map` is 'generated' or 'office'. `fixture` loads the hand-built test room, and
+ * `floor` is the number of the floor to start on, and going down from it leads to the next.
+ * `map` is 'office' for the show's own floors, or 'generated', a floor made from the seed with
+ * nothing below it. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play; to change that later, replace `sim.ai.enabled`. In a
@@ -195,11 +207,12 @@ function sandboxSheet(sheet) {
  * level and gear knows every live skill; any other contestant knows what it has earned.
  */
 export function createSim({
-  seed, map = 'generated', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
   foes = [],
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
-  if (!Object.hasOwn(MAPS, map)) throw new TypeError(`No such map: ${map}`);
+  if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
+  if (firstFloor !== null && !Object.hasOwn(FLOORS, firstFloor)) throw new TypeError(`No such floor: ${firstFloor}`);
   if (!Number.isInteger(monsters) || monsters < 0 || monsters > MAX_MONSTERS) {
     throw new TypeError(`Monsters must be a whole number from 0 to ${MAX_MONSTERS}`);
   }
@@ -223,10 +236,11 @@ export function createSim({
     ...picked,
   }));
   game.localId = LOCAL_ID;
+  game.floorNumber = firstFloor ?? 1;
 
   const pickupSeed = deriveSeed(game.runSeed, 'pickups');
   const lootSeed = deriveSeed(game.runSeed, 'loot');
-  const pickups = new PickupSystem({ events, game, seed: pickupSeed });
+  const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   const loot = new LootSystem({ events, pickups, seed: lootSeed });
   installBeatTracker(game);
   const audience = new AudienceSystem({ game, rooms, events });
@@ -284,10 +298,14 @@ export function createSim({
     }
   }
 
+  /** The seed of one of this floor's generators. The first floor's are named without their number. */
+  const seedOf = (name) => deriveSeed(game.runSeed, name, ...(game.floorNumber === 1 ? [] : [game.floorNumber]));
+
   function loadFloor() {
     disposeFloor();
-    const floorSeed = fixture ? null : deriveSeed(game.runSeed, 'floor');
-    const dungeon = fixture ? null : MAPS[map]({ seed: floorSeed });
+    const floorSeed = fixture ? null : seedOf('floor');
+    const makeFloor = map === 'generated' ? generateDungeon : ({ seed: from }) => buildShowFloor(game.floorNumber, from);
+    const dungeon = fixture ? null : makeFloor({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
 
@@ -310,7 +328,7 @@ export function createSim({
       game,
       dungeon,
       plans,
-      seed: deriveSeed(game.runSeed, 'enemies'),
+      seed: seedOf('enemies'),
       ctx,
     });
     enemies.populateFloor();
@@ -330,11 +348,12 @@ export function createSim({
       contestants: game.contestants,
       events,
       game,
-      seed: deriveSeed(game.runSeed, 'traps'),
+      seed: seedOf('traps'),
     });
 
     game.floorSeed = floorSeed;
     game.hasKey = false;
+    game.nextFloor = null;
     game.boss = enemies.getBossInfo();
     floor = {
       fixture,
@@ -351,14 +370,42 @@ export function createSim({
     };
     rooms.load({ dungeon, interactables, enemies });
     placeContestants(layout.start, 0);
-    events.emit('floorChanged', fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id });
+    events.emit('floorChanged', {
+      floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
+    });
+  }
+
+  /**
+   * Take everyone to the entrance of a floor. What they are and carry goes with them: the sheet,
+   * gold, items and the audience. Bars are full, and nothing of a fight is left on them.
+   */
+  function goToFloor(number) {
+    if (fixture || map === 'generated' || !Object.hasOwn(FLOORS, number)) throw new RangeError(`No floor ${number} to go to`);
+    disposeFloor();
+    game.floorNumber = Number(number);
+    game.deathCard = null;
+    game.gameState = 'playing';
+    game.mode = startingMode();
+    game.controlIdleSeconds = 0;
+    for (const contestant of game.contestants) {
+      clearCasting(contestant);
+      combat.clearStatuses(contestant.body);
+    }
+    combat.shake = 0;
+    loadFloor();
+  }
+
+  /** The run again, from the floor and the sheets it started with. */
+  function startOver() {
+    game.floorNumber = firstFloor ?? 1;
+    for (const contestant of game.contestants) changeSheet(ctx, contestant, contestant.firstSheet);
+    restartFloor();
   }
 
   /** Start the run again on the same floor, with the same drops. */
   function restartFloor() {
     disposeFloor();
     game.slain = 0;
-    game.gold = 0;
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();
@@ -368,6 +415,7 @@ export function createSim({
       clearCasting(contestant);
       contestant.audience = createAudience();
       body.potions = 0;
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0 });
       combat.clearStatuses(body);
       body.setTorchTier(0);
     }
@@ -401,6 +449,9 @@ export function createSim({
     changeSheet(ctx, contestant, sheet);
     const level = contestant.derived.skillLevels[skillId];
     if (level > before) events.emit('skillLevelUp', { id, skillId, level });
+  });
+  events.on('stationUsed', ({ id, station }) => {
+    useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);
   });
   events.on('keyDropped', ({ x, z }) => {
     if (!game.hasKey && !pickups.key) pickups.spawnKey(x, z);
@@ -442,6 +493,8 @@ export function createSim({
   game.addSystem(() => {
     if (game.gameState !== 'playing') return;
     rooms.updateCrossings(game.contestants);
+    // Once the rooms know who has walked in: what is asked for on that step is asked for in a live room.
+    for (const contestant of game.contestants) runCommand(ctx, contestant);
   });
 
   game.addSystem((dt) => {
@@ -516,7 +569,10 @@ export function createSim({
       if (floor.stairsHold >= STAIRS_HOLD_SECONDS) {
         game.gameState = 'results';
         for (const { intent } of game.contestants) clearIntent(intent);
-        events.emit('floorCleared', { floorSeed: game.floorSeed, gold: game.gold, slain: game.slain });
+        game.nextFloor = map === 'office' && FLOORS[game.floorNumber + 1] ? game.floorNumber + 1 : null;
+        events.emit('floorCleared', {
+          floor: game.floorNumber, nextFloor: game.nextFloor, floorSeed: game.floorSeed, slain: game.slain,
+        });
       }
     } else {
       floor.stairsHold = 0;
@@ -527,7 +583,10 @@ export function createSim({
   // as the floor ends does not count: the system above has just cleared it.
   game.addSystem(() => {
     if (game.gameState !== 'results') return;
-    if (game.contestants.some(({ intent }) => intent.interactPressed)) restartFloor();
+    if (!game.contestants.some(({ intent }) => intent.interactPressed)) return;
+    if (game.nextFloor !== null) goToFloor(game.nextFloor);
+    else if (map === 'generated') restartFloor();
+    else startOver();
   });
 
   game.addSystem((dt) => {
@@ -593,6 +652,7 @@ export function createSim({
     },
     loadFloor,
     restartFloor,
+    goToFloor,
     /** Run fn(dt, time) first in every step the game is not frozen by a hit. */
     onBeforeStep(fn) {
       if (typeof fn !== 'function') throw new TypeError('onBeforeStep requires a function');

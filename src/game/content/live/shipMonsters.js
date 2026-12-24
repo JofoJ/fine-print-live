@@ -89,7 +89,7 @@ export const SHIP_KINDS = {
 
   // ---- Bosses ---------------------------------------------------------------
   mall_cop: {
-    radius: 0.55, speed: 2.5, rest: 0.9, boss: true, keyholder: true, scale: 1.55, color: 0xff5a3c, enrage: 1.2,
+    radius: 0.55, speed: 2.5, rest: 0.9, boss: true, scale: 1.55, color: 0xff5a3c, enrage: 1.2,
     signature: 'radio_backup', potionChance: 1,
     moves: {
       // Out and back: it shoves you off, then brings you in.

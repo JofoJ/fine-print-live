@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { MONSTERS, ITEMS } from '../../src/game/content/index.js';
 import { createSim } from '../../src/game/sim.js';
 import { activeRoomsAt, corridorAtWorld, roomAtWorld, summarizeDungeon } from '../../src/world/dungeon.js';
-import { buildOffice } from '../../src/world/office.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
-const office = buildOffice({ seed: 'office' });
+const office = FLOORS[1].build({ seed: 'office' });
 const named = (name) => office.rooms.find((room) => room.name === name);
 
 const EXPECTED = {

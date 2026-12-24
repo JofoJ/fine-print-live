@@ -17,7 +17,6 @@
 //   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
 //   topples    a hit of this type, while it recovers from the move, knocks it over
 //   signature  the move a boss makes at half Health, and `opens` its first
-//   keyholder  it drops the key to the floor's last room
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
@@ -87,7 +86,7 @@ const OFFICE_KINDS = {
     },
   },
   performance_review: {
-    radius: 0.75, speed: 1.6, rest: 1.1, boss: true, keyholder: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
+    radius: 0.75, speed: 1.6, rest: 1.1, boss: true, scale: 1.7, color: 0xff5a4a, potionChance: 1,
     moves: {
       needs_improvement: { shape: cone(4.4, 0.6), windup: 0.9, recovery: 0.8, to: 3.8 },
       paper_trail: {

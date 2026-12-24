@@ -72,7 +72,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   };
   const lightsByRoom = new Map();
   const { plans, walls, tallWalls, bounds } = layout;
-  const palette = PALETTES[dungeon.theme.look ?? 'dungeon'];
+  const palette = PALETTES[dungeon.theme.look] ?? PALETTES.dungeon;
 
   // Floor slabs for every room and corridor.
   for (const room of dungeon.rooms) {

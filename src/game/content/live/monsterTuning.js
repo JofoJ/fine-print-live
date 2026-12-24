@@ -15,10 +15,10 @@ export const MONSTER_TUNING = deepFreeze({
     3: { health: 2.2, damage: 1, boss: { health: 1, damage: 1 } },
   },
   KINDS: {
-    mall_cop: 2.2,
-    combo_meal: 4.2,
-    ride_operator: 4.8,
-    ringmaster: 6.5,
+    mall_cop: 2.4,
+    combo_meal: 3.5,
+    ride_operator: 5.5,
+    ringmaster: 5.5,
   },
 });
 

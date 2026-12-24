@@ -165,7 +165,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
   assert.equal(GEAR.map_scrap.live, false);
   assert.equal(GEAR.rain_whistle.live, true, 'its skill is live');
   assert.equal(GEAR.tide_staff.live, true, 'its skill is live');
-  for (const name of TABLES.filter((table) => !['RACES', 'CLASSES', 'PERKS', 'SKILLS', 'GEAR'].includes(table))) {
+  for (const name of TABLES.filter((table) => !['RACES', 'CLASSES', 'PERKS', 'SKILLS', 'GEAR', 'ITEMS'].includes(table))) {
     assert.ok(Object.values(content[name]).every((record) => record.live === false), name);
   }
 });

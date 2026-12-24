@@ -385,7 +385,6 @@ export class EnemySystem {
         name: live.name,
         level: live.level,
         stats: { ...live.stats },
-        keyGuardian: Boolean(live.keyholder),
         unpaid, // Sent in or split off: it is worth nothing.
         size: size ?? 'big',
         canSplit: live.splits && size !== 'small',
@@ -442,7 +441,9 @@ export class EnemySystem {
     if (room.monsters) {
       return room.monsters.map((kind, i) => {
         const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });
-        this.enemies.get(info.id).held = true;
+        const enemy = this.enemies.get(info.id);
+        enemy.held = true;
+        enemy.keyGuardian = room.role === 'key' && i === 0; // The first on its list has the key.
         return info;
       });
     }

@@ -9,8 +9,8 @@ test('a contestant with Health to spare gets from the lobby to the stairs', () =
   const sim = createSim({ seed: 'office-run', map: 'office', ai: true });
   sim.game.mode = 'attract';
   const { body } = local(sim);
-  body.maxHp *= 20;
-  body.hp = body.maxHp;
+  // Not a bigger maximum: that is the sheet's, and the first coin picked up would put it back.
+  sim.onBeforeStep(() => { body.hp = body.maxHp; });
   const cleared = [];
   let arrived = false;
   sim.game.events.on('roomCleared', ({ roomId }) => cleared.push(sim.floor.dungeon.rooms[roomId].name));
