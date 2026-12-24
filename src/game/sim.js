@@ -35,6 +35,7 @@ import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
+import { installGearDrops } from './gearDrops.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
@@ -277,6 +278,7 @@ export function createSim({
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
   watchLastItem(ctx);
   const perks = new PerkRules({ game, rooms, combat, pickups, events });
+  installGearDrops(ctx, { isDrawn: () => !fixture && map === 'office' });
   installParcelPrizes(ctx);
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });

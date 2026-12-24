@@ -1,10 +1,9 @@
 // What falls: the pay of a room, once it is cleared, and what a crate holds.
 
-import { RNG } from '../core/rng.js';
-import { changeSheet } from './contestants.js';
-import { GEAR, ITEMS, hasId } from './content/index.js';
+import { RNG, deriveSeed } from '../core/rng.js';
+import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
+import { gainGear, insteadOf } from './gearDrops.js';
 import { createPay, earn, payOut } from './roomPay.js';
-import { addGear } from './sheet.js';
 
 /** What a crate holds on a floor that does not say. */
 export const CHEST_LOOT = Object.freeze({ goldMin: 9, goldMax: 14, beltItems: 2, placedItems: 1 });
@@ -91,14 +90,21 @@ export class LootSystem {
   #onChest({ chestId, roomId, x, z, loot }) {
     if (!this.pickups) return;
     const { gold, items, gear = [] } = loot
-      ? { gold: loot.gold, gear: (loot.gear ?? []).filter((id) => hasId(GEAR, id)), items: Object.entries(loot.items).flatMap(([id, count]) => Array(count).fill(id)) }
+      ? {
+        gold: loot.gold,
+        gear: (loot.gear ?? []).filter((id) => hasId(GEAR, id)),
+        // What Live cannot use yet does not drop.
+        items: Object.entries(loot.items).filter(([id]) => liveRecord(ITEMS, id)).flatMap(([id, count]) => Array(count).fill(id)),
+      }
       : this.#drawLoot();
     const coins = this.#spillGold(x, z, gold, { most: 14, spread: 2.8 });
     for (const itemId of items) this.#dropItem(x, z, itemId);
-    // As with XP, everyone gets the gear, whoever opened the crate. It is not put on.
-    if (gear.length > 0) {
-      for (const contestant of this.ctx.game.contestants) {
-        changeSheet(this.ctx, contestant, gear.reduce((sheet, id) => addGear(sheet, id), contestant.sheet));
+    // As with XP, everyone gets the gear, whoever opened the crate.
+    const { game } = this.ctx ?? {};
+    for (const contestant of gear.length > 0 ? game.contestants : []) {
+      const rng = new RNG(deriveSeed(game.runSeed, 'crate', game.floorNumber, chestId, contestant.id));
+      for (const gearId of gear) {
+        gainGear(this.ctx, contestant, insteadOf(rng, contestant.sheet, gearId, game.floorNumber), { from: 'crate' });
       }
     }
     this.eventCounts.chestsLooted += 1;

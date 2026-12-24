@@ -95,6 +95,7 @@ export function derive(sheet) {
     // The weapon's own stat only when it beats Brawn, so no weapon costs a strong contestant damage.
     stat: stats[held.stat] > stats.brawn ? held.stat : 'brawn',
     power: held.power,
+    ...(held.pace && { pace: held.pace }),
   };
   const fists = attack.kind === 'fists';
 

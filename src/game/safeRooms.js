@@ -3,6 +3,7 @@
 
 import { applySheet } from './contestants.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
+import { gainGear } from './gearDrops.js';
 import { addItem, changeGold, countOf, spendItem, stowItem, takeItem } from './pack.js';
 import { addGear, allocateStats, teachSkill } from './sheet.js';
 import { priceFor, sellPrice, shopStock } from './shop.js';
@@ -71,7 +72,8 @@ export const SAFE_ROOM_COMMANDS = {
     if (record.teaches && hasSeen(contestant, record)) return 'known';
     const paid = changeGold(contestant.sheet, -priceFor(contestant, record));
     if (!paid) return 'gold';
-    applySheet(ctx, contestant, itemId !== null ? addItem(paid, itemId).sheet : addGear(paid, gearId));
+    if (itemId !== null) applySheet(ctx, contestant, addItem(paid, itemId).sheet);
+    else gainGear(ctx, contestant, gearId, { from: 'shop', sheet: paid });
     return null;
   },
   /** At the shop, a `kind` 'item' from the pack, or 'gear' that is not worn. */
