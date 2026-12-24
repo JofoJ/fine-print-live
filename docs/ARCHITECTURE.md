@@ -17,7 +17,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/test` | `window.__game`, the handle the browser tests use |
 | `src/main.js` | The floor's shell: creates a sim, feeds it input, draws it, and registers the test actions. It starts as it loads, so nothing loads it before a contestant is picked |
 
-The first three are the rules, the content included, which is in `src/game/content`. They import only each other and run in Node. `createSim({ seed, map, fixture, ai, sandbox, contestant, monsters })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `map` is `'office'`, the drawn Floor 1, or `'generated'`, a floor made from the seed, which is the default here. The page asks for the office unless the address has `?floor=generated`, and most browser tests ask for the generated one. `fixture` is the practice room in place of either, and `monsters` is how many skeletons, up to four, stand in it; that does nothing on a floor. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look, cls, level, gear }`, checked before use; the last three may be left out, a null race is a guest's, and with no contestant at all nothing changes. A sandbox given no race, class, level or gear knows every live skill; any other contestant knows what it has earned.
+The first three are the rules, the content included, which is in `src/game/content`. They import only each other and run in Node. `createSim({ seed, floor, map, fixture, ai, sandbox, contestant, monsters })` returns a whole game with its floor loaded; `game.step()` advances it one tick. `floor` is the number of one of the show's drawn floors, 1 to 3. `map` is `'office'`, which means the same with Floor 1 unless told, or `'generated'`, a floor made from the seed with nothing below it, which is the default when neither is given. The page asks for Floor 1 unless the address has `?floor=2` or `?floor=generated`, and most browser tests ask for the generated one. `fixture` is the practice room in place of either, and `monsters` is how many skeletons, up to four, stand in it; that does nothing on a floor. `sandbox` follows `fixture` unless given; in a sandbox MP refills by itself and five dummies stand about, each back 3 s after it dies. `contestant` is `{ name, race, look, cls, level, gear }`, checked before use; the last three may be left out, a null race is a guest's, and with no contestant at all nothing changes. A sandbox given no race, class, level or gear knows every live skill; any other contestant knows what it has earned.
 
 `src/game/races.js`, `looks.js` and `validation.js` are used by the screens and the server as well as by the rules, so all of them refuse the same names, races and looks in the same words. The server imports them from `src/game`. The two are deployed separately, so an account can hold a contestant whose race or look this page does not know: Contestants on File lists it with the reason, and it cannot be picked.
 
@@ -83,7 +83,7 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 13. The audience: each contestant's viewers move.
 14. Pickups.
 15. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
-16. The results card, where interact from any contestant restarts the floor.
+16. The results card, where interact from any contestant goes down to `game.nextFloor`. When that is null the run is over: a drawn floor starts the run again from its first floor and the sheets it began with, and a generated one is run again.
 17. The death card's countdown, which restarts the floor.
 
 After the last system, `game.step()` clears every contestant's presses and command, the only place a step does so. Any system can therefore read a press, wherever it is in the order, and no press reaches the next step.
@@ -119,11 +119,19 @@ One contestant sets a room off and shuts the others out. Co-op must decide wheth
 
 `containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
 
+## The floors
+
+`FLOORS` in `src/world/floors/index.js` has each floor's number, name, `build({ seed })`, theme, shop and gear floor. `drawnFloor.js` turns a drawing into the same kind of dungeon the generator makes, so nothing after it knows the difference. A floor is drawn as one map, like the office, or as pieces: each room has `rows` of its own and a place, and `halls` join them.
+
+`sim.goToFloor(n)` takes everyone to the entrance of a floor with the sheet, gold, items and audience they have, their bars full and no status or cooldown left. It emits `floorChanged { floor, floorSeed, theme }`, as every new floor does. A floor's seed comes from the run's seed and the floor's number, so it is the same floor however it is reached.
+
+The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
+
 ## The office
 
 | What | Where |
 |---|---|
-| The map | `src/world/office.js`. `ROWS` is the floor, one letter to a metre; `ROOMS` and `OBJECTS` say what the letters are. `buildOffice` turns it into the same kind of dungeon the generator makes, so nothing after it knows the difference |
+| The map | `src/world/floors/orientation.js`. `ROWS` is the floor, one letter to a metre; `ROOMS`, `OBJECTS` and `FURNITURE` say what the letters are |
 | Monsters | `src/game/content/live/monsters.js` has the fourteen kinds, their numbers and their moves. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
 | Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer |
 | People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |

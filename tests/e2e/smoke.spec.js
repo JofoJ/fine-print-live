@@ -104,7 +104,7 @@ test('standing on the stairs ends the floor', async ({ page }) => {
   expect(brief.gameState).toBe('playing');
   expect(after.gameState).toBe('results');
   expect(after.floorSeed).toBe(before.floorSeed);
-  const card = ['FLOOR CLEARED', 'GOLD 7', 'SLAIN 0', 'SUBSCRIBERS 0', 'MOST WATCHED 200', 'FLOOR 2 IS UNDER CONSTRUCTION.', 'PRESS E TO RUN IT AGAIN'];
+  const card = ['FLOOR CLEARED', 'GOLD 7', 'SLAIN 0', 'SUBSCRIBERS 0', 'MOST WATCHED 200', 'PRESS E TO RUN IT AGAIN'];
   const top = text.indexOf(card[0]);
   expect(text.slice(top, top + card.length)).toEqual(card);
   await page.waitForTimeout(200);
