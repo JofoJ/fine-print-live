@@ -273,9 +273,10 @@ export function resolveAttack(ctx, { source, record, origin, facing, aim = null,
   }
 
   const { from, reaches } = areaOf(shape, { source, origin, facing, point });
+  // A source needs no sight of itself: it may stand in the Curtain, which stops effects.
   const results = ctx.combat.combatants()
     .filter((target) => mayHit(record.hits, source, target) && reaches(target)
-      && canReach(ctx.collision, from, target))
+      && (target === source || canReach(ctx.collision, from, target)))
     .map((target) => applyEffects(ctx, { source, target, record, from, comboStep }))
     .filter((result) => result !== null);
 

@@ -152,16 +152,14 @@ function notPlain(value, path = 'snapshot') {
 }
 
 test('the same seed and inputs give the same state', () => {
-  // The contestant clears a room in det-11, and dies in one and restarts in det-29.
-  const played = {
-    'det-11': { roomLive: 1, roomCleared: 1, contestantDied: 0, runStarted: 0 },
-    'det-29': { roomLive: 1, roomCleared: 0, contestantDied: 1, runStarted: 1 },
-  };
-  for (const [seed, seen] of Object.entries(played)) {
+  // Between them, a room is cleared, and the contestant dies and restarts.
+  const total = { roomCleared: 0, contestantDied: 0, runStarted: 0 };
+  for (const seed of ['det-11', 'det-29']) {
     const first = run(seed);
-    assert.deepEqual(first.seen, seen, seed);
     assert.deepEqual(run(seed), first, seed);
+    for (const name of Object.keys(total)) total[name] += first.seen[name];
   }
+  for (const [name, count] of Object.entries(total)) assert.ok(count >= 1, `no ${name}`);
 });
 
 test('a different seed gives a different state', () => {

@@ -74,9 +74,10 @@ export class FieldSystem {
     const source = this.combat.byId(field.sourceId);
     const from = { x: field.x, z: field.z };
     const owner = { id: field.sourceId, side: field.side };
+    // Its source needs no sight of it, as in `resolveAttack`.
     const targets = this.combat.combatants()
       .filter((target) => mayHit(field.hits, owner, target) && (target === touched
-        || (inCircle(from, radius, target) && canReach(this.collision, from, target))));
+        || (inCircle(from, radius, target) && (target === source || canReach(this.collision, from, target)))));
     for (const target of targets) applyEffects(ctx, { source, target, record: field, from });
   }
 

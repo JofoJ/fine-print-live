@@ -9,8 +9,8 @@ import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { circleVsBox } from '../../src/world/collision.js';
 import {
-  clearRoom, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf, practiceSim, press,
-  stepFor, withLoadout,
+  clearRoom, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf,
+  practiceSim, press, stepFor, withLoadout,
 } from './helpers.mjs';
 
 const doorsOf = (sim, roomId) => sim.floor.interactables.doors.filter((door) => door.roomId === roomId);
@@ -249,6 +249,70 @@ test('no skill cast from the doorway does anything to a room on hold', () => {
       assert.equal(stateOf(sim, roomId), 'hold', `${id} from ${back}`);
       assert.deepEqual(untouched(sim, roomId), before, `${id} from ${back}`);
     }
+  }
+});
+
+/** Stand this far out from a door on hold, facing in. At 0.1 m the centre is inside the Curtain. */
+function standAtCurtain(sim, back = 0.1) {
+  const door = openDoorOf(sim, sealedRoom(sim));
+  const inward = inwardOf(sim, door);
+  local(sim).body.setPosition(door.x - inward.x * back, door.z - inward.z * back, Math.atan2(inward.x, inward.z));
+  return { door, inward };
+}
+
+test('what a skill does to its own caster, it does from inside the Curtain too', () => {
+  /** The caster's Health and statuses at each step after a cast this far out. */
+  const castFrom = (back, id) => {
+    const sim = quietSim();
+    const { door } = standAtCurtain(sim, back);
+    const { body } = local(sim);
+    withLoadout(sim, [id, null, null, null]);
+    body.hp = 10;
+    press(sim, 'skillPressed', 0);
+    const steps = [];
+    for (let i = 0; i < 180; i += 1) {
+      sim.game.step();
+      steps.push(structuredClone({ hp: body.hp, statuses: body.statuses }));
+    }
+    assert.equal(stateOf(sim, door.roomId), 'hold');
+    return steps;
+  };
+  const onCaster = [];
+  for (const id of Object.keys(SKILLS)) {
+    // Clear of the Curtain, but near enough that a zone stopped by it covers the caster.
+    const expected = castFrom(1, id);
+    if (expected.every(({ hp, statuses }) => hp === 10 && Object.keys(statuses).length === 0)) continue;
+    onCaster.push(id);
+    assert.deepEqual(castFrom(0.1, id), expected, id);
+  }
+  for (const id of Object.keys(SKILLS).filter((key) => SKILLS[key].shape.kind === 'self')) {
+    assert.ok(onCaster.includes(id), `${id} did nothing from 1 m`);
+  }
+  assert.ok(onCaster.some((id) => SKILLS[id].shape.kind === 'circle'), 'no zone landed on its caster');
+});
+
+test('from inside the Curtain no skill reaches into the room, held monsters or not', () => {
+  /** Whether a skill does anything to a monster just inside, with the Curtain there or taken away. */
+  const reachesIn = (id, curtain) => {
+    const sim = quietSim();
+    const { door, inward } = standAtCurtain(sim);
+    const near = monstersIn(sim, door.roomId).find(({ kind }) => kind === 'rat'); // It has no guard.
+    // Not held, so that the Curtain alone is between them.
+    Object.assign(near, { x: door.x + inward.x * 0.9, z: door.z + inward.z * 0.9, held: false });
+    if (!curtain) sim.collision.remove(curtainsOf(sim)[0]);
+    withLoadout(sim, [id, null, null, null]);
+    let reached = false;
+    press(sim, 'skillPressed', 0);
+    for (let i = 0; i < 150; i += 1) {
+      sim.game.step();
+      reached ||= near.hp < near.maxHp || Object.keys(near.statuses).length > 0;
+    }
+    return reached;
+  };
+  for (const [id, { hits }] of Object.entries(SKILLS)) {
+    if (hits === 'self') continue;
+    assert.equal(reachesIn(id, false), true, `${id} misses even without the Curtain`);
+    assert.equal(reachesIn(id, true), false, `${id} went through`);
   }
 });
 
