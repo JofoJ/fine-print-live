@@ -257,7 +257,7 @@ const COOK = {
   },
   stoke: {
     does: 'Three seconds off every cooldown, 5 seconds Shielded, and you are on fire, in a way that suits you.',
-    cost: 9, cooldown: 12, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', extras: [onSelf('shielded', 5)],
+    cost: 9, cooldown: 10, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', extras: [onSelf('shielded', 5)],
     also: { shape: aura(1.8, 5, 0.5), effects: [damage('fire', 0.22, 'smarts'), status('burning', 3)] },
   },
   small_flaming_sword: {
@@ -341,13 +341,13 @@ const PLAGUE = {
   },
   quagmire: {
     does: 'A bog, for 4 seconds and a half. It holds them where the poison is.',
-    cost: 9, cooldown: 10, times: [0.25, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 4.5, tick: 0.5 },
-    share: 0.2, without: ['slow'], extras: [pull(0.35, 0.4), slow(1)],
+    cost: 9, cooldown: 12, times: [0.25, 0, 0.15], shape: { kind: 'circle', radius: 2.6, range: 7, duration: 4.5, tick: 1 },
+    share: 0.4, without: ['slow'], extras: [pull(0.5, 0.4)],
   },
   wasting_curse: {
     does: 'A curse that finds its own way to somebody, and poisons and demoralizes everyone near.',
-    cost: 11, cooldown: 5, times: [0.2, 0, 0.15],
-    shape: { kind: 'projectile', speed: 6.5, range: 16, radius: 0.35, burst: 1.8, turn: 6 },
+    cost: 11, cooldown: 8, times: [0.2, 0, 0.15],
+    shape: { kind: 'projectile', speed: 6.5, range: 16, radius: 0.35, burst: 1.8, turn: 6 }, seconds: { demoralized: 1.5 },
   },
   plague_cloud: {
     does: 'You walk about in a cloud for 6 seconds. Nobody else enjoys it.',
@@ -656,7 +656,7 @@ const CLERIC = {
   },
   radiance: {
     does: 'Light in every direction: healing for you, and damage for the rest of the room.',
-    cost: 14, cooldown: 9, times: [0.3, 0, 0.15], shape: round(6), hits: 'allies', share: 0.3,
+    cost: 14, cooldown: 9, times: [0.3, 0, 0.15], shape: round(6), hits: 'allies', share: 0.2,
     also: { shape: { kind: 'wave', radius: 6.5, speed: 12, width: 0.9 }, effects: [damage('fire', 1.1, 'smarts'), knock(4)] },
   },
   quicken: {
@@ -976,7 +976,7 @@ const ILLUSIONIST = {
   over_here: {
     does: 'You are over there now. The one they are hitting is not you, and it explodes.',
     cost: 8, cooldown: 6, times: [0.05, 0, 0.1], shape: { kind: 'blink', distance: 4.5 }, hits: 'self', without: ['status'],
-    extras: [decoy(1, 3)],
+    extras: [decoy(1, 2.7)],
   },
   conjure_puddle: {
     does: 'A puddle that was not there. They are soaked, slow and embarrassed by it.',
@@ -986,7 +986,7 @@ const ILLUSIONIST = {
   several_of_me: {
     does: 'Three more of you, all round. Each one they hit goes off in their faces.',
     cost: 10, cooldown: 13, times: [0.1, 0, 0.1], shape: SELF, hits: 'self', without: ['status'],
-    extras: [onSelf('shielded', 2), decoy(3, 4.5, 1.9)],
+    extras: [onSelf('shielded', 2), decoy(3, 4, 1.9)],
   },
   phantom_pie: {
     does: 'A pie. It is not real. What it does to their confidence is.',
@@ -1022,7 +1022,7 @@ const ILLUSIONIST = {
 export const CLASS_WEIGHT = {
   crossing_guard: 1.95, forklift_operator: 1.4, bouncer: 1, repo_agent: 0.72, courier: 1.05,
   line_cook: 0.72, barber: 1.3, exterminator: 0.68, pyrotechnician: 0.78,
-  notary: 2.2, auditor: 0.74, day_trader: 0.7, temp: 2.15, process_server: 1.05,
+  notary: 2.2, auditor: 0.74, day_trader: 0.7, temp: 2.9, process_server: 1.05,
   lifeguard: 2.1, pharmacist: 0.68, grief_counselor: 1.25, paramedic: 1.05,
   roadie: 0.78, influencer: 1.75, auctioneer: 0.88, stunt_double: 0.68, rodeo_clown: 0.82,
 };
