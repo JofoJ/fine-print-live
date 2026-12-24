@@ -361,7 +361,7 @@ body {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 8px 8px 16px;
+  padding: 0 8px 0 0;
   border: 2px solid var(--line);
   border-left: 8px solid var(--top-color);
   background: #15131a;
@@ -376,7 +376,16 @@ body {
   background: #2b2013;
 }
 
+#screens .contestants img {
+  align-self: stretch;
+  width: 64px;
+  min-height: 64px;
+  object-fit: cover;
+  background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+}
+
 #screens .contestant-name {
+  flex: 1;
   overflow-wrap: anywhere;
   font-size: 16px;
 }
@@ -427,12 +436,12 @@ body {
 /* New Contestant */
 
 #screens .new-contestant {
-  max-width: 1160px;
+  max-width: 1232px;
 }
 
 #screens .new-contestant form {
   display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   gap: 14px;
   margin-top: 14px;
 }
@@ -487,6 +496,25 @@ body {
   align-items: center;
   justify-content: space-between;
   margin-top: -7px;
+}
+
+/* The model, and the rows that change it beside it. */
+#screens .look-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 18px;
+}
+
+#screens .stage canvas {
+  position: sticky;
+  top: 0;
+  display: block;
+  width: 220px;
+  height: 300px;
+  /* A lit wall, and the model's shadow on the floor: some looks are as dark as the panel. */
+  background:
+    radial-gradient(ellipse 28% 4% at 50% 87%, rgba(0, 0, 0, 0.5), transparent),
+    radial-gradient(ellipse 85% 65% at 50% 45%, #5d5a68, #2a2832);
 }
 
 #screens .part {
@@ -549,9 +577,20 @@ body {
   flex-basis: 100%;
 }
 
+/* Too narrow for the race, the model and the rows side by side. */
+@media (max-width: 1100px) {
+  #screens .new-contestant form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 860px) {
   #screens {
     padding: 16px 12px;
+  }
+
+  #screens:has(.stage) {
+    scroll-padding-top: 210px;
   }
 
   #screens h1 {
@@ -567,8 +606,26 @@ body {
     padding: 14px;
   }
 
-  #screens .new-contestant form {
+  #screens .look-body {
     grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  /* The model stays in sight over the rows as they scroll. */
+  #screens .stage {
+    position: sticky;
+    top: -16px;
+    z-index: 1;
+    margin: 0 -14px;
+    padding: 8px 0;
+    background: #121016;
+  }
+
+  #screens .stage canvas {
+    position: static;
+    width: 132px;
+    height: 180px;
+    margin: auto;
   }
 
   #screens .part {
@@ -604,8 +661,13 @@ body {
 
 /* A phone on its side has no height to spare for a fixed bar. */
 @media (max-height: 480px) {
-  #screens {
-    scroll-padding-bottom: 0;
+  #screens,
+  #screens:has(.stage) {
+    scroll-padding-block: 0;
+  }
+
+  #screens .stage {
+    position: static;
   }
 
   #screens .new-contestant .signing {

@@ -7,8 +7,9 @@ import { button, el, heading, pressOnly } from './dom.js';
 
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
 
+/** `portrait(contestant)` gives the address of its picture, or null where none can be drawn. */
 export function rosterScreen({
-  username, contestants, picked, seed, message, onPick, onSeed, onNew, onSignOut, onStart,
+  username, contestants, picked, seed, message, portrait, onPick, onSeed, onNew, onSignOut, onStart,
 }) {
   const note = el('p', { className: 'message', role: 'status', data: { ui: 'message' } }, message);
   const signHere = button('sign-here', 'Sign here', { className: 'primary', disabled: picked === null });
@@ -24,7 +25,10 @@ export function rosterScreen({
       onPick(contestant);
     });
     picks.push(pick);
+    const picture = portrait(contestant);
     const row = el('li', { data: { ui: 'contestant', id } },
+      // The name is beside it, so it has no words of its own.
+      ...(picture ? [el('img', { src: picture, alt: '', data: { ui: 'portrait' } })] : []),
       el('span', { className: 'contestant-name' }, `${name} · ${RACES[race].name}`), pick);
     row.style.setProperty('--top-color', TOP_COLORS[look.color]);
     return row;

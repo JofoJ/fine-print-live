@@ -45,10 +45,14 @@ function partRow({ key, label, kind, names, colors }, onChoose) {
   };
 }
 
-/** `onCreate({ name, race, look })` gives a promise of the message to show, or null. */
-export function newContestantScreen({ onCreate, onBack }) {
+/**
+ * `onCreate({ name, race, look })` gives a promise of the message to show, or null.
+ * `preview` draws the model, and is null where it cannot be drawn.
+ */
+export function newContestantScreen({ preview, onCreate, onBack }) {
   let race = null;
   let look = fullLook({});
+  const showModel = () => preview?.show({ look, race });
 
   const card = el('div', { className: 'race-card', 'aria-live': 'polite', data: { ui: 'race-card' } },
     el('p', { className: 'empty' }, 'No race chosen. Choose with care; Clause will not.'));
@@ -58,6 +62,7 @@ export function newContestantScreen({ onCreate, onBack }) {
       race = id;
       pressOnly(raceButtons, each);
       card.replaceChildren(...cardLines(id));
+      showModel();
     });
     return each;
   });
@@ -66,6 +71,7 @@ export function newContestantScreen({ onCreate, onBack }) {
   function setLook(next) {
     look = next;
     for (const [key, { press }] of parts) press(look[key]);
+    showModel();
   }
   setLook(look);
   const surprise = button('surprise', 'Surprise me', { className: 'quiet' });
@@ -86,7 +92,9 @@ export function newContestantScreen({ onCreate, onBack }) {
       card),
     el('div', { className: 'panel look', role: 'group', 'aria-labelledby': 'look-title' },
       el('div', { className: 'look-head' }, el('h2', { id: 'look-title' }, 'Look'), surprise),
-      ...parts.map(([, { row }]) => row)),
+      el('div', { className: 'look-body' },
+        ...(preview ? [el('div', { className: 'stage' }, preview.canvas)] : []),
+        el('div', {}, ...parts.map(([, { row }]) => row)))),
     el('div', { className: 'panel signing' },
       el('label', {}, el('span', { className: 'field-label' }, 'Name'), name),
       button('create', 'Create contestant', { type: 'submit', className: 'primary' }),

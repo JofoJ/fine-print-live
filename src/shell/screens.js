@@ -2,6 +2,7 @@
 // Sign in, then Contestants on File, with New Contestant beside it.
 
 import { el } from './dom.js';
+import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
 import { rosterScreen } from './rosterScreen.js';
 import { signInScreen } from './signInScreen.js';
@@ -13,6 +14,13 @@ export function runScreens({ root, api, initialSeed }) {
     let contestants = [];
     let picked = null;
     let seed = initialSeed;
+
+    /** The one preview, which takes a moment to make: not before there is somebody to draw. Null if it cannot be made. */
+    let preview;
+    function modelPreview() {
+      if (preview === undefined) preview = createModelPreview();
+      return preview;
+    }
 
     /** A screen is { section, focus }, where `focus` is what has the focus when it opens. */
     function show({ section, focus }) {
@@ -50,6 +58,7 @@ export function runScreens({ root, api, initialSeed }) {
         picked,
         seed,
         message,
+        portrait: ({ look, race }) => modelPreview()?.portrait({ look, race }) ?? null,
         onPick(contestant) { picked = contestant; },
         onSeed(text) { seed = text; },
         onNew: showNewContestant,
@@ -59,6 +68,7 @@ export function runScreens({ root, api, initialSeed }) {
           showSignIn();
         },
         onStart() {
+          preview?.dispose(); // the floor has a renderer of its own
           const { name, race, look } = picked;
           resolve({ seed: seed.trim(), contestant: { name, race, look } });
         },
@@ -67,6 +77,7 @@ export function runScreens({ root, api, initialSeed }) {
 
     function showNewContestant() {
       show(newContestantScreen({
+        preview: modelPreview(),
         onBack: () => showRoster(),
         /** Gives the message to show, or null once another screen is up. */
         async onCreate(choices) {
