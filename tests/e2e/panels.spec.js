@@ -121,3 +121,39 @@ test('nothing in a panel is smaller than 14 pixels', async ({ page }) => {
     expect(smallest, tab).toBeGreaterThanOrEqual(14);
   }
 });
+
+test('the Career Fair offers five contracts, asks once, and signs one with its first skills', async ({ page }) => {
+  const diag = await openFile(page, { query: '?seed=fair&floor=2', map: 'office' });
+  await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    const { x, z } = telemetry().interactables.stations.find(({ station }) => station === 'careers');
+    act('testPlaceHero', { x, z: z + 1.2 });
+  });
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.contract')).toHaveCount(5);
+
+  // Read along the table by keyboard, and take the one it stops at.
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  const chosen = page.locator('.contract.open');
+  await expect(chosen).toHaveCount(1);
+  const cls = await chosen.getAttribute('data-class');
+  expect(cls).toBe(await page.locator('.contract').nth(2).getAttribute('data-class'));
+  await chosen.locator('[data-ui="sign"]').click();
+
+  // Esc goes back to the table, not out of the fair.
+  await expect(page.locator('.binding')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.binding')).toBeHidden();
+  expect((await me(page)).cls).toBe(null);
+
+  await chosen.locator('[data-ui="sign"]').click();
+  await page.locator('[data-ui="sign-here"]').click();
+  await expect(page.locator('.ceremony.over')).toBeVisible();
+  expect(await me(page)).toMatchObject({ cls });
+  await expect(page.locator('.drop-slot:has(.fallen)')).toHaveCount(2);
+
+  await page.keyboard.press('Enter');
+  await expect(panel(page, 'careers')).toHaveCount(0);
+  assertClean(diag);
+});

@@ -9,13 +9,16 @@ const KEYS = Object.freeze([
   [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'],
 ]);
 
-export function createPauseCard({ parent }) {
+/** `two` is a game for two, which goes on behind the card. */
+export function createPauseCard({ parent, two = false }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
   const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': 'Paused', data: { ui: 'pause' } },
     el('section', {},
-      el('h2', {}, 'Paused'),
-      el('p', { className: 'clause' }, 'A recess has been granted. The dungeon was not consulted.'),
+      el('h2', {}, two ? 'Not paused' : 'Paused'),
+      el('p', { className: 'clause' }, two
+        ? 'There are two of you, so there is no recess. The dungeon is still working.'
+        : 'A recess has been granted. The dungeon was not consulted.'),
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
       el('div', { className: 'actions' }, resume, leave)));
   parent.append(root);

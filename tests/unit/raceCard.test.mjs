@@ -13,6 +13,13 @@ test('a card carries the race and its perk', () => {
   }
 });
 
+test('a race says in one short line what it is like to play', () => {
+  for (const id of RACE_IDS) {
+    const { gist } = raceCard(id);
+    assert.ok(gist.length > 10 && gist.length <= 36, `${id}: ${gist}`);
+  }
+});
+
 test('the stat line has the changes, largest first', () => {
   assert.deepEqual(RACE_IDS.map((id) => raceCard(id).statLine), [
     'Brawn +1  Reflex +1  Grit +1  Smarts +1  Charm +1',

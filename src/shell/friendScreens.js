@@ -169,6 +169,14 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
       }
       show(newContestantScreen({
         preview: modelPreview(),
+        portrait({ look, race }) {
+          try {
+            return modelPreview()?.portrait({ look, race }) ?? null;
+          } catch (error) {
+            console.error(error);
+            return null; // The button has its words.
+          }
+        },
         createLabel: code ? 'Join the game' : 'Get a code',
         async onCreate(choices) {
           me = choices;

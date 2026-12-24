@@ -136,6 +136,7 @@ The first monster listed in the room with the role `key` has the key to the room
 |---|---|
 | The map | `src/world/floors/orientation.js`. `ROWS` is the floor, one letter to a metre; `ROOMS`, `OBJECTS` and `FURNITURE` say what the letters are |
 | Monsters | `src/game/content/live/monsters.js` has the office's kinds, their numbers and their moves, and joins those of `shipMonsters.js` and `fairMonsters.js`. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
+| Early presses | `holdPresses` in `src/game/heldPress.js` keeps a dodge or a skill pressed during a swing, a roll or a cast for 0.4 s, and presses it again on the first step it can be answered. It runs before anything reads the Intent, and what it keeps is on the contestant |
 | Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer |
 | People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |
 | Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` holds the furniture; `officeFigures.js`, `shipFigures.js` and `fairFigures.js` the monsters, and `monsterView.js` moves every monster with one set of motions |
