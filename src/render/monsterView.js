@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { LIVE_MONSTERS, moveOf } from '../game/content/live/monsters.js';
+import { typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { buildFigure } from './monsterFigures.js';
 import { glowMaterial, solidMaterial } from './paint.js';
@@ -14,14 +15,28 @@ const LANDING_SECONDS = 0.14;
 const FALL_SECONDS = 0.55;
 const UNFOLD_SECONDS = 0.35;
 
+const RECOIL_SECONDS = 0.45;
+const WHITE = new THREE.Color('#ffffff');
+
 const ease = (t) => {
   const x = Math.max(0, Math.min(1, t));
   return x * x * (3 - 2 * x);
 };
 
+/**
+ * How far over a blow has one that faces `facing`, as turns about its own x and z: it goes
+ * the way the blow went, whichever way it looks, and swings back past upright once.
+ */
+export function recoilOf({ dirX, dirZ, power }, facing, since) {
+  if (since < 0 || since >= RECOIL_SECONDS) return { lean: 0, tilt: 0 };
+  const far = power * Math.exp(-since * 7) * Math.cos(since * 15);
+  const [sine, cosine] = [Math.sin(facing), Math.cos(facing)];
+  return { lean: (dirX * sine + dirZ * cosine) * far, tilt: -(dirX * cosine - dirZ * sine) * far };
+}
+
 export class MonsterView {
-  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. */
-  constructor({ scene, isHidden }) {
+  /** `isHidden` tells whether a point { x, z } is in a room nobody has seen. Without `events` nobody recoils. */
+  constructor({ scene, isHidden, events = null }) {
     this.isHidden = requireIsHidden(isHidden, 'MonsterView');
     this.group = new THREE.Group();
     this.group.name = 'Monsters';
@@ -30,6 +45,20 @@ export class MonsterView {
     this.figures = new Map(); // kind -> its figure, shared by all of the kind
     this.views = new Map(); // monster id -> its drawing
     this.drawn = 0;
+    this.time = 0;
+    events?.on('hit', (hit) => this.#struck(hit));
+  }
+
+  /** Remember the blow: which way it went, how hard, and the colour of what it dealt. */
+  #struck({ targetId, dirX = 0, dirZ = 0, type, heavy, crit, dot, killed, proc }) {
+    const view = this.views.get(targetId);
+    if (!view) return;
+    const strong = heavy || crit || killed;
+    view.flash.color.set(typeColor(type)).lerp(WHITE, dot ? 0 : 0.45);
+    view.flash.strength = dot || proc ? 0.3 : strong ? 0.9 : 0.6;
+    if (dot) return;
+    const weight = view.boss ? 0.4 : 1;
+    view.recoil = { dirX, dirZ, power: (strong ? 0.62 : 0.36) * weight, at: this.time };
   }
 
   #figureOf(kind) {
@@ -69,7 +98,10 @@ export class MonsterView {
       root.add(folded);
     }
     this.group.add(root);
-    return { folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9 };
+    return {
+      boss: Boolean(LIVE_MONSTERS[kind].boss), recoil: null, flash: { color: new THREE.Color('#ffffff'), strength: 0.6 },
+      folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9,
+    };
   }
 
   #pose(view, enemy, time) {
@@ -114,7 +146,7 @@ export class MonsterView {
       lean = 0.26 * (1 - p);
       swing = 0.2 + (ARM_REST - 0.2) * p;
     } else if (enemy.state === 'stagger') {
-      tilt = 0.16 * Math.sin(time * 24 + phase);
+      tilt = 0.07 * Math.sin(time * 24 + phase);
       lean = -0.12;
     } else {
       const walking = enemy.moveSpeed > 0.2;
@@ -127,32 +159,41 @@ export class MonsterView {
     if (move?.leaps && enemy.state !== 'windup') lift += 2.4 * Math.max(0, 1 - (time - view.leapt) / LANDING_SECONDS);
     if (view.unfolded !== null) squash += 0.75 * (1 - ease((time - view.unfolded) / UNFOLD_SECONDS));
     squash += 0.2 * enemy.hitFlash; // It takes a hit with the whole of itself.
+    if (view.recoil) {
+      const away = recoilOf(view.recoil, enemy.facing, time - view.recoil.at);
+      lean += away.lean;
+      tilt += away.tilt;
+    }
     body.position.y = lift;
     body.rotation.set(lean, turn, tilt);
     body.scale.set(scale * (1 + squash * 0.6), scale * (1 - squash), scale * (1 + squash * 0.6));
     if (arm) arm.rotation.x = swing;
-    material.emissiveIntensity = Math.min(1, enemy.hitFlash);
+    material.emissive.copy(view.flash.color);
+    material.emissiveIntensity = Math.min(1, enemy.hitFlash) * view.flash.strength;
     if (enemy.enraged) {
-      material.emissive.set(enemy.hitFlash > 0.01 ? 0xffffff : 0xff3a1a);
+      if (!(enemy.hitFlash > 0.01)) material.emissive.set(0xff3a1a);
       material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12 + 0.06 * Math.sin(time * 7));
     }
   }
 
-  /** Over it goes, and away. False once it is gone. */
-  #fall({ root, body, arm, folded, material }, since) {
+  /** Over it goes, the way the last blow went, and away. False once it is gone. */
+  #fall({ root, body, arm, folded, material, recoil, flash }, since) {
     const p = since / FALL_SECONDS;
     if (p >= 1) return false;
     if (folded) folded.visible = false;
     body.visible = true;
-    body.rotation.set(-1.45 * ease(p * 1.8), 0, 0.12);
+    const over = recoil ? recoilOf({ ...recoil, power: 1.45 }, root.rotation.y, 0) : { lean: -1.45, tilt: 0.12 };
+    body.rotation.set(over.lean * ease(p * 1.8), 0, over.tilt * ease(p * 1.8));
     body.position.y = 0.5 * Math.sin(Math.min(1, p * 1.8) * Math.PI);
     root.scale.setScalar(1 - ease((p - 0.55) / 0.45));
     if (arm) arm.rotation.x = -2.6;
-    material.emissiveIntensity = 0.8 * (1 - ease(p * 3));
+    material.emissive.copy(flash.color);
+    material.emissiveIntensity = 0.7 * (1 - ease(p * 3));
     return true;
   }
 
   sync(enemies, time) {
+    this.time = time;
     this.drawn = 0;
     const live = [...enemies.values()].filter(({ kind }) => LIVE_MONSTERS[kind]);
     const ids = new Set(live.map(({ id }) => id));

@@ -106,6 +106,9 @@ function eachDrawnPoint(scene, visit) {
         object.getMatrixAt(i, instance);
         if (instance.getMaxScaleOnAxis() > 0) visitVertices(object, instance.premultiply(object.matrixWorld));
       }
+    } else if (object.geometry?.isInstancedBufferGeometry) {
+      const { iPos } = object.geometry.attributes;
+      for (let i = 0; i < object.geometry.instanceCount; i += 1) visit(object.name, point.fromBufferAttribute(iPos, i));
     } else if (object.isMesh) visitVertices(object, object.matrixWorld);
   });
 }
@@ -152,7 +155,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
   const seen = drawnInRooms(scene, dungeon);
   const everywhere = new Set([...seen.values()].flatMap((names) => [...names]));
   for (const { id } of dungeon.rooms) assert.ok(seen.get(id).size > 5, `room ${id} shows only ${[...seen.get(id)]}`);
-  for (const name of ['CoinInstances', 'ItemCases', 'ItemGlows', 'Debris:bone', 'SparkCloud', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
+  for (const name of ['CoinInstances', 'ItemCases', 'ItemGlows', 'Debris:bone', 'ImpactSprites', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
     assert.ok([...everywhere].some((drawn) => drawn.startsWith(name)), `${name} is never drawn, so nothing shows it hides`);
   }
 

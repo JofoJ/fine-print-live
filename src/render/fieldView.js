@@ -1,5 +1,6 @@
 // Draws what an attack leaves in play: zones on the floor, what is lobbed at one, waves
-// that spread over the floor, projectiles in the air, and the line of a chain or a beam.
+// that spread over the floor and projectiles in the air. The line of a chain or a beam is
+// impactFx.js's, with all else that is over in a moment.
 // Zones, waves and projectiles are read from the FieldSystem each frame, so whatever it
 // drops is gone from the screen as well.
 
@@ -12,8 +13,6 @@ import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
 
-export const CHAIN_FADE_SECONDS = 0.15;
-
 const TYPE_COLORS = Object.freeze({
   blunt: '#d8c7a4', sharp: '#ffe8bd', fire: '#ff8a2a', shock: '#7cc4ff', toxic: '#8fd44a', emotional: '#e07ad8',
 });
@@ -21,8 +20,6 @@ const DEFAULT_COLOR = '#f0e6d2';
 const FLIGHT_HEIGHT = 0.9;
 const BALL_RADIUS = 0.15;
 const CHAIN_WIDTH = 0.08;
-const CHAIN_THICKNESS = 1.4;
-const BEAM_THICKNESS = 2; // times a chain's
 const LOB_ARC = 2.2; // how far over the straight line a lobbed ball flies
 const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 const WAVE_SEGMENTS = 64;
@@ -43,6 +40,12 @@ export function skillColor(skillId) {
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
   return TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+}
+
+/** The colour of a projectile or a zone: its skill's, and for a basic attack's shot that of what the weapon deals. */
+export function shotColor({ skillId, effects = [] }) {
+  const type = effects.find(({ kind }) => kind === 'damage')?.type;
+  return type && (!skillId || skillId === 'attack') ? typeColor(type) : skillColor(skillId);
 }
 
 function overlayMaterial(options) {
@@ -94,9 +97,6 @@ export class FieldView {
     this.hazards = new Map(); // hazard id -> its drawing
     this.hazardView = new HazardView();
     this.tubeGeometry = new THREE.TorusGeometry(0.34, 0.11, 8, 20).rotateX(Math.PI / 2);
-    this.chains = []; // { root, material, born }, of a chain or a beam, where `born` is a game time
-    game.events.on('chain', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), CHAIN_THICKNESS));
-    game.events.on('beam', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), BEAM_THICKNESS));
   }
 
   /** The edges of the room a mark lies in, which it is cut off at. */
@@ -177,10 +177,10 @@ export class FieldView {
     return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
   }
 
-  #createProjectile({ skillId, returns, wall = 0, dirX, dirZ }) {
+  #createProjectile({ skillId, effects, returns, wall = 0, dirX, dirZ }) {
     if (returns) return this.#createTube();
     const root = new THREE.Group();
-    const color = skillColor(skillId);
+    const color = shotColor({ skillId, effects });
     root.rotation.y = Math.atan2(dirX, dirZ);
     if (wall > 0) return this.#createWall(root, color, wall);
     const ballMaterial = new THREE.MeshBasicMaterial({ color: '#fff3d6', toneMapped: false });
@@ -214,28 +214,6 @@ export class FieldView {
       owned.push(material);
     }
     return { root, owned };
-  }
-
-  #addBolts(points, color, thickness = 1) {
-    const root = new THREE.Group();
-    const material = overlayMaterial({ color });
-    for (let i = 1; i < points.length; i += 1) {
-      const from = new THREE.Vector3(points[i - 1].x, FLIGHT_HEIGHT, points[i - 1].z);
-      const to = new THREE.Vector3(points[i].x, FLIGHT_HEIGHT, points[i].z);
-      const bolt = new THREE.Mesh(this.boltGeometry, material);
-      bolt.position.lerpVectors(from, to, 0.5);
-      bolt.lookAt(to);
-      bolt.scale.set(thickness, thickness, from.distanceTo(to));
-      bolt.renderOrder = 9;
-      root.add(bolt);
-    }
-    this.group.add(root);
-    this.chains.push({ root, material, born: this.game.time });
-  }
-
-  #dropChain(chain) {
-    this.group.remove(chain.root);
-    chain.material.dispose();
   }
 
   /** Give everything in `list` a drawing, and take away the drawing of what is gone. */
@@ -306,23 +284,14 @@ export class FieldView {
 
     this.#match(this.hazards, hazards, (hazard) => this.hazardView.create(hazard));
     for (const hazard of hazards) this.hazardView.pose(this.hazards.get(hazard.id), hazard, this.isHidden);
-
-    this.chains = this.chains.filter((chain) => {
-      const left = 1 - (this.game.time - chain.born) / CHAIN_FADE_SECONDS;
-      chain.material.opacity = Math.max(0, left);
-      if (left <= 0) this.#dropChain(chain);
-      return left > 0;
-    });
   }
 
-  /** Drop the chains when the floor changes; the rest goes with the fields themselves. */
+  /** What is drawn goes with the fields themselves. */
   resetFloor() {
-    for (const chain of this.chains) this.#dropChain(chain);
-    this.chains = [];
     this.sync();
   }
 
   getInfo() {
-    return { zones: this.zones.size, projectiles: this.projectiles.size, chains: this.chains.length };
+    return { zones: this.zones.size, projectiles: this.projectiles.size };
   }
 }
