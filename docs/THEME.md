@@ -62,8 +62,8 @@ The frame is the contract, not the office. It is the same on every floor.
 | Floor | Name | Looks like | Its monsters and boss |
 |---|---|---|---|
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
-| 2 | The Food Court | A rotting mega-mall where the mascots went feral | Boss: the Combo Meal, a mascot amalgam. |
-| 3 | The Fairgrounds | A county fair stuck at midnight | Boss: the Ringmaster. Holds the Career Fair. |
+| 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
+| 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
 | 4 | The Archive | An infinite library whose shelves rearrange | Boss: the Head Librarian. |
 
 A floor's theme is used on that floor only. It does not leak into what the

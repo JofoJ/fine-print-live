@@ -20,7 +20,7 @@ export function contestantOf(game, body) {
  * those mean. A cast that dashes has `dash`: { dirX, dirZ, left, castId, struck }
  * while it moves; one that leaps has `leap`: { fromX, fromZ, x, z, share } while
  * it is in the air; one with strikes counts those landed in `strikes`.
- * `audience` is who watches it: see `audience.js`.
+ * `audience` is who watches it: see `audience.js`. `firstSheet` is the sheet it began the run with.
  */
 export function createContestant({ id, body, name = null, look = null, sheet = newSheet() }) {
   const derived = derive(sheet);
@@ -32,6 +32,7 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     intent: createIntent(),
     body,
     sheet,
+    firstSheet: sheet,
     derived,
     cooldowns: {},
     cast: null,
@@ -54,7 +55,19 @@ export function changeSheet(ctx, contestant, sheet, { fill = false } = {}) {
   contestant.sheet = sheet;
   contestant.derived = derive(sheet);
   contestant.body.applyDerived(contestant.derived, sheet.level, { fill });
-  if (contestant.cast && !contestant.derived.known.includes(contestant.cast.skillId)) cancelCast(contestant);
+  const { cast, derived } = contestant;
+  if (cast?.skillId && !derived.known.includes(cast.skillId)) cancelCast(contestant);
+}
+
+/**
+ * Change the sheet as a command does, and tell of what follows: slots that changed, or
+ * that `always` says to tell of, and the skills newly `learned`.
+ */
+export function applySheet(ctx, contestant, sheet, { learned = [], always = false } = {}) {
+  const before = contestant.sheet.loadout;
+  changeSheet(ctx, contestant, sheet);
+  reportLoadout(ctx, contestant, before, { always });
+  for (const skillId of learned) ctx.events.emit('skillLearned', { id: contestant.id, skillId });
 }
 
 /** Give XP, raised by the sheet's perks. A level fills all three bars and teaches what it earns. */

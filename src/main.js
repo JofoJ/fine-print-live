@@ -9,6 +9,7 @@ import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT, POTION } from './game/contestantBody.js';
+import { changeSheet } from './game/contestants.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
@@ -41,6 +42,7 @@ import {
   summarizeDungeon,
   tileKey,
 } from './world/dungeon.js';
+import { FLOORS } from './world/floors/index.js';
 
 const params = new URLSearchParams(window.location.search);
 const fixtureMode = params.get('fixture') === 'test-room';
@@ -48,6 +50,13 @@ const fixtureMode = params.get('fixture') === 'test-room';
 /** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {
   return (boot.seed ?? params.get('seed')) || randomSeed();
+}
+
+/** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
+function whichFloor() {
+  const asked = params.get('floor');
+  if (asked === 'generated') return { map: 'generated' };
+  return { floor: Object.hasOwn(FLOORS, asked) ? Number(asked) : 1 };
 }
 
 /** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
@@ -67,8 +76,7 @@ function clamp(value, min, max) {
 let aiEnabled = params.get('ai') === '1';
 const sim = createSim({
   seed: initialSeed(),
-  // `?floor=generated` is the floor that was here before the office, made from the seed.
-  map: params.get('floor') === 'generated' ? 'generated' : 'office',
+  ...whichFloor(),
   fixture: fixtureMode,
   ai: aiEnabled,
   contestant: boot.contestant,
@@ -769,8 +777,9 @@ game.registerAction('testSetHeroHp', ({ hp = 1 } = {}) => {
 game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   const value = Number(gold);
   if (!Number.isFinite(value)) throw new TypeError('gold must be finite');
-  game.gold = Math.max(0, Math.floor(value));
-  return { gold: game.gold };
+  const me = game.local();
+  changeSheet(me.body.ctx, me, { ...me.sheet, gold: Math.max(0, Math.floor(value)) });
+  return { gold: me.sheet.gold };
 });
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
 game.registerAction('testSpawnPotion', ({ x, z } = {}) => pickups.spawnPotion(Number(x), Number(z)));

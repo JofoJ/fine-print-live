@@ -1,6 +1,7 @@
 // Doors, chests, people, signs and stairs triggers. Pure simulation logic: colliders
 // and events only, so the view layer and tests can inspect plain state.
 
+import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
@@ -178,19 +179,24 @@ export class InteractableSystem {
     return this.getInfo();
   }
 
-  /** What a press from this body acts on now: the nearest thing in reach, or null. */
+  /**
+   * What a press from this body acts on now: the nearest thing in reach, or null. A
+   * station has to be in the same room as the body, and gives way to a shut door.
+   */
   #pressTarget(body) {
     if (body.dead || hasStatus(body, 'stunned')) return null;
     const { x, z } = body;
     let nearest = null;
     let gap = Infinity;
+    const roomId = this.stations.length ? roomAtWorld(this.dungeon, x, z)?.id : null;
     const things = [
-      ...this.doors.filter(({ collider }) => collider), ...this.chests.filter(({ opened }) => !opened), ...this.stations,
+      ...this.doors.filter(({ collider }) => collider), ...this.chests.filter(({ opened }) => !opened), ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
     ];
     for (const thing of things) {
       const distance = Math.hypot(x - thing.x, z - thing.z);
       if (distance >= REACH[thing.kind] || distance >= gap) continue;
+      if (nearest?.kind === 'door' && thing.kind === 'station') continue;
       nearest = thing;
       gap = distance;
     }
@@ -209,7 +215,7 @@ export class InteractableSystem {
     return thing?.lines ? thing : null;
   }
 
-  /** Do what a press asks of a thing. A station takes the press, and has nothing to do for it yet. */
+  /** Do what a press asks of a door or a chest. */
   #use(thing, { hasKey }) {
     const { id, roomId, x, z } = thing;
     if (thing.kind === 'chest' && thing.sealed) {
@@ -271,9 +277,12 @@ export class InteractableSystem {
     // One press does one thing, and two contestants at one door open it once.
     const pressed = contestants.filter(({ intent }) => intent.interactPressed);
     const targets = pressed.map(({ id, body }) => ({ id, thing: this.#pressTarget(body) }));
-    for (const { id, thing } of targets) if (thing?.lines) this.#listen(id, thing);
+    for (const { id, thing } of targets) {
+      if (thing?.lines) this.#listen(id, thing);
+      if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
+    }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && thing.kind !== 'station') this.#use(thing, { hasKey });
     }
     this.#dropLines(contestants);
 

@@ -1,0 +1,129 @@
+// What holds for every one of the show's floors. What is the office's alone is in office.test.mjs.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ITEMS, GEAR, MONSTERS } from '../../src/game/content/index.js';
+import { createSim } from '../../src/game/sim.js';
+import { corridorAtWorld, roomAtWorld, summarizeDungeon } from '../../src/world/dungeon.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+
+const floors = Object.values(FLOORS);
+const EVERYWHERE = ['cot', 'bank', 'shop', 'locker', 'mail'];
+const INWARD = { west: [-1, 0], east: [1, 0], north: [0, -1], south: [0, 1] };
+
+/** The same check on each floor, as a test of its own. */
+function eachFloor(what, check) {
+  for (const floor of floors) {
+    test(`${floor.name}: ${what}`, () => check(floor, floor.build({ seed: 'floors' })));
+  }
+}
+
+test('the floors are numbered from 1, each with a name, a theme and a shop', () => {
+  assert.deepEqual(floors.map(({ number }) => number), [1, 2, 3]);
+  assert.deepEqual(Object.keys(FLOORS).map(Number), [1, 2, 3]);
+  assert.equal(new Set(floors.map(({ theme }) => theme.look)).size, 3);
+  for (const { name, shop, gearFloor, number } of floors) {
+    assert.ok(name.length <= 26, name);
+    assert.deepEqual([shop, gearFloor], [number, number]);
+  }
+});
+
+eachFloor('it is sound, and names only monsters, items and gear that exist', ({ number }, dungeon) => {
+  assert.deepEqual(summarizeDungeon(dungeon).validation.errors, []);
+  assert.equal(dungeon.depth, number);
+  const names = dungeon.rooms.map(({ name }) => name);
+  assert.equal(new Set(names).size, names.length);
+  for (const { name, kind, monsters } of dungeon.rooms) {
+    assert.ok(name.length <= 26, name);
+    assert.equal(monsters.length > 0, kind === 'sealed', name);
+    for (const id of monsters) assert.ok(MONSTERS[id], id);
+  }
+  for (const { chestSlots } of dungeon.plans.values()) {
+    for (const { loot } of chestSlots) {
+      assert.ok(loot.gold > 0);
+      for (const id of Object.keys(loot.items)) assert.ok(ITEMS[id], id);
+      for (const id of loot.gear ?? []) assert.ok(GEAR[id], id);
+    }
+  }
+});
+
+eachFloor('its safe rooms have every station, and a class is signed for below the first', ({ number }, dungeon) => {
+  const stationsOf = (id) => dungeon.plans.get(id).stations.map(({ kind }) => kind).sort();
+  const entrance = number === 1 ? EVERYWHERE : [...EVERYWHERE, 'careers'];
+  assert.deepEqual(stationsOf(dungeon.startRoomId), [...entrance].sort());
+  assert.deepEqual(stationsOf(dungeon.safeRoomId), [...EVERYWHERE].sort());
+  assert.equal(dungeon.rooms.filter(({ kind }) => kind === 'safe').length, 2);
+});
+
+eachFloor('every door is two tiles wide and joins a corridor to its own room, and the last room has one', (_, dungeon) => {
+  for (const door of dungeon.doors) {
+    const [x, z] = INWARD[door.side];
+    assert.equal(roomAtWorld(dungeon, door.x + x * 0.5, door.z + z * 0.5)?.id, door.roomId);
+    assert.ok(corridorAtWorld(dungeon, door.x - x * 0.5, door.z - z * 0.5));
+    assert.equal(door.width, 2, `${dungeon.rooms[door.roomId].name} at ${door.x}, ${door.z}`);
+  }
+  assert.equal(dungeon.doors.filter(({ roomId }) => roomId === dungeon.exitRoomId).length, 1);
+});
+
+eachFloor('every room, crate, person, sign and station can be walked to, and stood beside', ({ number }) => {
+  const { floor, collision } = createSim({ seed: 'floors', floor: number });
+  const { interactables, navGrid, layout, dungeon } = floor;
+  interactables.openAllDoors();
+  const reach = (spot) => collision.isFree(spot.x, spot.z, 0.3) && navGrid.findPath(layout.start, spot).reached;
+  const { chests, stations, speakers, stairs } = interactables;
+  for (const thing of [...chests, ...stations, ...speakers, stairs]) {
+    const beside = [0, 1, 2, 3, 4, 5, 6, 7]
+      .map((i) => ({ x: thing.x + Math.sin(i * Math.PI / 4) * 1.1, z: thing.z + Math.cos(i * Math.PI / 4) * 1.1 }));
+    assert.ok(beside.some(reach), `${thing.kind} at ${thing.x}, ${thing.z}`);
+  }
+  for (const door of dungeon.doors) {
+    const [x, z] = INWARD[door.side];
+    assert.ok(reach({ x: door.x + x * 0.8, z: door.z + z * 0.8 }), `${dungeon.rooms[door.roomId].name}, inside its door`);
+  }
+});
+
+eachFloor('monsters stand clear of doors, hazards and furniture, at posts the seed picks', ({ number }) => {
+  const posts = (seed) => {
+    const sim = createSim({ seed, floor: number });
+    const { dungeon, layout, enemies } = sim.floor;
+    for (const { id, name, monsters } of dungeon.rooms) {
+      assert.ok(layout.plans.get(id).spawnSlots.length >= monsters.length, `${name} has too few posts`);
+    }
+    for (const enemy of enemies.enemies.values()) {
+      const room = dungeon.rooms[enemy.roomId].name;
+      for (const door of dungeon.doors.filter(({ roomId }) => roomId === enemy.roomId)) {
+        assert.ok(Math.hypot(door.x - enemy.x, door.z - enemy.z) >= 2, `${enemy.id} by a door of ${room}`);
+      }
+      const { x, z } = layout.plans.get(enemy.roomId).spawnSlots
+        .reduce((a, b) => (Math.hypot(a.x - enemy.x, a.z - enemy.z) <= Math.hypot(b.x - enemy.x, b.z - enemy.z) ? a : b));
+      assert.ok(Math.hypot(x - enemy.x, z - enemy.z) < 0.05, `${enemy.id} pushed off its post in ${room}`);
+    }
+    return [...enemies.enemies.values()].map(({ kind, x, z }) => [kind, x, z]);
+  };
+  assert.deepEqual(posts('a'), posts('a'));
+  assert.notDeepEqual(posts('a'), posts('b'));
+});
+
+eachFloor('one monster has the key, in the room of the mini-boss, and it is to the last room', ({ number }) => {
+  const sim = createSim({ seed: 'floors', floor: number });
+  const { dungeon, enemies, interactables } = sim.floor;
+  const keepers = [...enemies.enemies.values()].filter(({ keyGuardian }) => keyGuardian);
+  assert.deepEqual(keepers.map(({ roomId }) => roomId), [dungeon.keyRoomId]);
+  sim.combat.hurt(Object.assign(keepers[0], { held: false }), {
+    amount: 99999, type: 'toxic', x: 0, z: 0, bypassGuard: true,
+  });
+  assert.ok(sim.pickups.key);
+  assert.deepEqual(interactables.doors.filter(({ locked }) => locked).map(({ roomId }) => roomId), [dungeon.exitRoomId]);
+});
+
+eachFloor('no line is long, none speaks of turns, and nobody shares an id', (_, { speakers }) => {
+  assert.equal(new Set(speakers.map(({ id }) => id)).size, speakers.length);
+  assert.ok(speakers.some(({ kind }) => kind === 'person') && speakers.some(({ kind }) => kind === 'sign'));
+  for (const { name, lines } of speakers) {
+    assert.ok(name.length <= 26, name);
+    for (const line of lines) {
+      assert.ok(line.length <= 120, `${line.length}: ${line}`);
+      assert.doesNotMatch(line, /\bturns?\b|gauge|\brow\b/i);
+    }
+  }
+});

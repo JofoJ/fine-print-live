@@ -117,3 +117,33 @@ export function clearRoom(sim, roomId, door) {
   }
   assert.equal(sim.rooms.byId(roomId).state, 'cleared');
 }
+
+/** Send one command, step, and return its answer as { event, id, type, reason }, or undefined if there was none. */
+export function send(sim, command, contestant = local(sim)) {
+  const answers = [];
+  const { events } = sim.game;
+  const onDone = (answer) => answers.push({ event: 'commandDone', ...answer });
+  const onRejected = (answer) => answers.push({ event: 'commandRejected', ...answer });
+  events.on('commandDone', onDone);
+  events.on('commandRejected', onRejected);
+  contestant.intent.command = command;
+  sim.game.step();
+  events.off('commandDone', onDone);
+  events.off('commandRejected', onRejected);
+  assert.ok(answers.length <= 1, 'a command is answered once');
+  return answers[0];
+}
+
+/** A station of the start room, of this kind. */
+export function stationOf(sim, kind) {
+  return sim.floor.interactables.stations
+    .find(({ station, roomId }) => station === kind && roomId === sim.floor.dungeon.startRoomId);
+}
+
+/** Stand a contestant this far from a station of the start room, toward the room's middle. */
+export function standAtStation(sim, kind, off = 1, { body } = local(sim)) {
+  const { cx, cz } = sim.floor.dungeon.rooms[sim.floor.dungeon.startRoomId];
+  const { x, z } = stationOf(sim, kind);
+  const length = Math.hypot(cx - x, cz - z);
+  body.setPosition(x + ((cx - x) / length) * off, z + ((cz - z) / length) * off);
+}

@@ -121,6 +121,301 @@ export const ENCOUNTERS = {
     "noRun": true,
     "parcel": "express"
   },
+  "free_samples": {
+    "id": "free_samples",
+    "name": "Nothing Is Free",
+    "floor": 2,
+    "zone": 1,
+    "monsters": [
+      "sample_pusher"
+    ]
+  },
+  "kiosk": {
+    "id": "kiosk",
+    "name": "Just One Minute",
+    "floor": 2,
+    "zone": 1,
+    "monsters": [
+      "hawker"
+    ]
+  },
+  "sample_line": {
+    "id": "sample_line",
+    "name": "Back of the Line",
+    "floor": 2,
+    "zone": 1,
+    "monsters": [
+      "sample_pusher",
+      "sample_pusher"
+    ]
+  },
+  "slush_stand": {
+    "id": "slush_stand",
+    "name": "Lunch and a Headache",
+    "floor": 2,
+    "zone": 2,
+    "monsters": [
+      "sample_pusher",
+      "slush"
+    ]
+  },
+  "bad_wiring": {
+    "id": "bad_wiring",
+    "name": "Wet Deck, Live Mic",
+    "floor": 2,
+    "zone": 2,
+    "monsters": [
+      "neon_sign",
+      "slush"
+    ]
+  },
+  "twisty": {
+    "id": "twisty",
+    "name": "Turndown Service",
+    "floor": 2,
+    "zone": 2,
+    "monsters": [
+      "pretzel"
+    ]
+  },
+  "upsell": {
+    "id": "upsell",
+    "name": "Today Only, Every Day",
+    "floor": 2,
+    "zone": 2,
+    "monsters": [
+      "hawker",
+      "neon_sign"
+    ]
+  },
+  "grease_trap": {
+    "id": "grease_trap",
+    "name": "It Never Closes",
+    "floor": 2,
+    "zone": 3,
+    "monsters": [
+      "fryer_sludge"
+    ]
+  },
+  "twist_and_shout": {
+    "id": "twist_and_shout",
+    "name": "Salt and Voltage",
+    "floor": 2,
+    "zone": 3,
+    "monsters": [
+      "pretzel",
+      "neon_sign"
+    ]
+  },
+  "deep_fryer": {
+    "id": "deep_fryer",
+    "name": "Hot Buffet, Cold Drink",
+    "floor": 2,
+    "zone": 3,
+    "monsters": [
+      "fryer_sludge",
+      "slush"
+    ]
+  },
+  "loss_prevention": {
+    "id": "loss_prevention",
+    "name": "Adult Swim",
+    "floor": 2,
+    "zone": 3,
+    "monsters": [
+      "mall_cop"
+    ],
+    "miniboss": true,
+    "parcel": "priority"
+  },
+  "combo_meal": {
+    "id": "combo_meal",
+    "name": "The Captain's Table",
+    "floor": 2,
+    "zone": 3,
+    "monsters": [
+      "side_order",
+      "side_order",
+      "combo_meal"
+    ],
+    "boss": true,
+    "noRun": true,
+    "parcel": "express"
+  },
+  "stage_act": {
+    "id": "stage_act",
+    "name": "Open Mic",
+    "floor": 2,
+    "zone": 2,
+    "monsters": [
+      "neon_sign",
+      "pretzel",
+      "neon_sign"
+    ],
+    "act": {
+      "views": 40
+    }
+  },
+  "admission": {
+    "id": "admission",
+    "name": "Admit One",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "ticket_taker"
+    ]
+  },
+  "two_tickets": {
+    "id": "two_tickets",
+    "name": "Admit Two",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "ticket_taker",
+      "ticket_taker"
+    ]
+  },
+  "top_shelf": {
+    "id": "top_shelf",
+    "name": "Top Shelf",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "prize_plush"
+    ]
+  },
+  "fried_dough": {
+    "id": "fried_dough",
+    "name": "Dinner and a Stub",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "ticket_taker",
+      "fried_thing"
+    ]
+  },
+  "merry_go": {
+    "id": "merry_go",
+    "name": "Not So Merry",
+    "floor": 3,
+    "zone": 2,
+    "monsters": [
+      "carousel_horse",
+      "carousel_horse"
+    ]
+  },
+  "consolation": {
+    "id": "consolation",
+    "name": "Everybody Loses",
+    "floor": 3,
+    "zone": 2,
+    "monsters": [
+      "prize_plush",
+      "fried_thing"
+    ]
+  },
+  "the_pitch": {
+    "id": "the_pitch",
+    "name": "Three for a Coin",
+    "floor": 3,
+    "zone": 2,
+    "monsters": [
+      "barker",
+      "prize_plush"
+    ]
+  },
+  "hall_of_mirrors": {
+    "id": "hall_of_mirrors",
+    "name": "Look at Yourselves",
+    "floor": 3,
+    "zone": 3,
+    "monsters": [
+      "reflection",
+      "reflection"
+    ]
+  },
+  "upsold": {
+    "id": "upsold",
+    "name": "Slimming, Isn't It",
+    "floor": 3,
+    "zone": 3,
+    "monsters": [
+      "barker",
+      "reflection",
+      "fried_thing"
+    ]
+  },
+  "night_ride": {
+    "id": "night_ride",
+    "name": "After Closing",
+    "floor": 3,
+    "zone": 3,
+    "monsters": [
+      "carousel_horse",
+      "reflection",
+      "fried_thing"
+    ]
+  },
+  "ride_operator": {
+    "id": "ride_operator",
+    "name": "You Must Be This Tall",
+    "floor": 3,
+    "zone": 3,
+    "monsters": [
+      "ride_operator"
+    ],
+    "miniboss": true,
+    "parcel": "priority"
+  },
+  "big_top": {
+    "id": "big_top",
+    "name": "The Big Top",
+    "floor": 3,
+    "zone": 3,
+    "monsters": [
+      "stilt_walker",
+      "stilt_walker",
+      "ringmaster"
+    ],
+    "boss": true,
+    "noRun": true,
+    "parcel": "express"
+  },
+  "game_striker": {
+    "id": "game_striker",
+    "name": "Test Your Strength",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "high_striker"
+    ],
+    "challenge": true
+  },
+  "game_ducks": {
+    "id": "game_ducks",
+    "name": "Duck Pond",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "pond_duck",
+      "pond_duck",
+      "pond_duck",
+      "pond_duck",
+      "pond_duck"
+    ],
+    "challenge": true
+  },
+  "game_dunk": {
+    "id": "game_dunk",
+    "name": "Dunk the Heckler",
+    "floor": 3,
+    "zone": 1,
+    "monsters": [
+      "netting",
+      "heckler"
+    ],
+    "challenge": true
+  },
   "suggestions": {
     "id": "suggestions",
     "name": "Anonymous Feedback",
@@ -157,5 +452,19 @@ export const ENCOUNTERS = {
     ],
     "rank": 2,
     "noRun": true
+  },
+  "the_rider": {
+    "id": "the_rider",
+    "name": "Attached Hereto",
+    "floor": 3,
+    "zone": 3,
+    "monsters": [
+      "codicil",
+      "the_rider",
+      "codicil"
+    ],
+    "rank": 3,
+    "noRun": true,
+    "secret": true
   }
 };
