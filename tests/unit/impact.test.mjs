@@ -75,6 +75,30 @@ test('a kill stops the clock longer than a hit, a status that kills does not, an
   assert.equal(pause(2, { amount: 100, hitPause: 0.05 }), 0);
 });
 
+test('blows that come thick and fast stop the clock once, unless one lands harder', () => {
+  const { sim, strike } = ring(1, 6000);
+  const { game } = sim;
+  /** The pause a blow starts, waited out, and then so many seconds. */
+  const paused = (fields, wait) => {
+    strike({ amount: 1, ...fields });
+    const seconds = game.hitPause;
+    while (game.hitPause > 0) game.step();
+    for (let i = 0; i < Math.round(wait * 60); i += 1) game.step();
+    return seconds;
+  };
+  const cuts = [0.05, 0.05, 0.05, 0.05].map((hitPause) => paused({ hitPause }, 0.05));
+  assert.deepEqual(cuts.slice(0, 3), [0.05, 0, 0]);
+  paused({ hitPause: 0.05 }, 0.3);
+  assert.equal(paused({ hitPause: 0.05 }, 0.05), 0.05, 'the next swing has its own');
+  assert.ok(paused({ amount: 9000, hitPause: 0.05 }, 0) >= 0.09, 'and a kill always lands');
+});
+
+test('the ticks of what stands on the floor do not stop the clock', () => {
+  const { sim, strike } = ring();
+  strike({ amount: 40, crit: true, soft: true });
+  assert.equal(sim.game.hitPause, 0);
+});
+
 test('the camera shakes at what the one it follows gives and takes, and settles', () => {
   const events = new EventBus();
   const shake = new CameraShake({ events, isLocal: (id) => id === 'c1' });

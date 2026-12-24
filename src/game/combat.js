@@ -243,7 +243,7 @@ export class CombatSystem {
    * passes i-frames and guards, moves nobody and sets off no combo, and only weakness
    * and resistance change its amount; `bypassGuard` passes guards alone. A `flat` hit
    * skips what the source's statuses do to damage. A `spread` hit is Conducted's: its
-   * amount is only rounded, and it sets off no combo. Nothing hurts a monster that is
+   * amount is only rounded, and it sets off no combo. A `soft` hit makes no monster flinch. Nothing hurts a monster that is
    * `held`. Returns null if nothing happened.
    */
   hurt(target, {
@@ -258,6 +258,7 @@ export class CombatSystem {
     hitPause = 0,
     shake = 0,
     dot = false,
+    soft = false,
     bypassGuard = false,
     flat = false,
     spread = false,
@@ -346,17 +347,18 @@ export class CombatSystem {
     target.hitFlash = 1;
     target.lastHitBy = result.sourceId;
     if (!dot) {
-      target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
+      if (!soft) target.stagger = Math.max(target.stagger, heavy ? 0.5 : 0.24);
       const { killed } = result;
       const boss = Boolean(target.boss);
       const push = killed ? lastPush({ knockback, overkill, boss }) : knockback;
       target.vx += direction.dirX * push;
       target.vz += direction.dirZ * push;
-      // What a contestant does is felt for what it did; a trap's blow for what it asks.
-      if (source?.side === 'contestant') {
+      // What a contestant does is felt for what it did; a trap's blow, and the ticks of
+      // what stands on the floor, for what they ask.
+      if (source?.side === 'contestant' && !soft) {
         felt = impactOf({ ...felt, share: result.damage / target.maxHp, crit: result.crit, killed, overkill, boss });
       }
-      this.game?.triggerHitPause(felt.hitPause);
+      if (!soft) this.game?.triggerHitPause(felt.hitPause);
     }
     this.hitCount += 1;
     if (comboStep !== null && comboStep < this.comboCounts.length) this.comboCounts[comboStep] += 1;

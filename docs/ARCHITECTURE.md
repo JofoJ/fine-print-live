@@ -90,7 +90,7 @@ After the last system, `game.step()` clears every contestant's presses and comma
 
 Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
-**How hard a blow lands** is `impactOf` in `src/game/impact.js`: the pause and the shake a record asks for, or more for what the blow did (a quarter or half of the target's Health, a critical hit, a kill, an overkill, a boss). The pause is the rules'. The shake goes out in the `hit` and `contestantHit` events, and each player's `render/shake.js` shakes only at that player's own. The killing blow also pushes harder, by `lastPush`, and `monsterView.js` lets the body fly.
+**How hard a blow lands** is `impactOf` in `src/game/impact.js`: the pause and the shake a record asks for, or more for what the blow did (a quarter or half of the target's Health, a critical hit, a kill, an overkill, a boss). The pause is the rules'; for 0.15 s after one only a longer one counts, and a `soft` hit has none. The shake goes out in the `hit` and `contestantHit` events, and each player's `render/shake.js` shakes only at that player's own. The killing blow also pushes harder, by `lastPush`, and `monsterView.js` lets the body fly.
 
 **Hit pause stops the whole simulation, so there is none with two contestants.** With one player, a sword hit or a monster's hit freezes movement, casts, monsters and timers for a few steps; only the clock moves on. With two, one player's hits would freeze the other, so `game.triggerHitPause` does nothing.
 

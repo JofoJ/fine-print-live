@@ -303,6 +303,7 @@ export function createSim({
     combat.targets.clear();
     collision.clear();
     game.hitPause = 0;
+    game.lastPause = { seconds: 0, until: 0 };
     floor = null;
   }
 
