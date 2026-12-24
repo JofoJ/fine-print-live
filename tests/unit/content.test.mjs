@@ -161,7 +161,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 104);
+  assert.equal(liveIds(PERKS).length, 114);
   const starters = Object.values(RACES).filter((race) => race.starter);
   assert.equal(starters.length, 5);
   for (const race of starters) assert.equal(race.live, true, race.id);

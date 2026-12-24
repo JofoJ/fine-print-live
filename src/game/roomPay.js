@@ -21,11 +21,11 @@ export function worthOf(kind) {
   return { xp, gold, drops: copied?.drops ?? [] };
 }
 
-/** Add a kill to what the room holds. `goldMult` is the killer's. */
-export function earn(pay, { kind, x, z }, { rng, goldMult = 1 }) {
+/** Add a kill to what the room holds. `goldMult` is the killer's; `times` is how much more than usual it is worth. */
+export function earn(pay, { kind, x, z }, { rng, goldMult = 1, times = { xp: 1, gold: 1 } }) {
   const { xp, gold, drops } = worthOf(kind);
-  pay.xp += xp;
-  const amount = Math.round(rng.int(...gold) * goldMult);
+  pay.xp += xp * times.xp;
+  const amount = Math.round(rng.int(...gold) * goldMult * times.gold);
   if (amount > 0) pay.gold.push({ x, z, amount });
   for (const { item, chance } of drops) {
     const dropped = rng.chance(chance); // Rolled for one that is not live too, so the rest fall as they did.

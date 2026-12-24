@@ -10,6 +10,14 @@ const piece = (id, name, floor, kind, rarity, perk, ways, stats, text, rest = {}
 });
 
 const PIECES = [
+  piece('occupied_boots', 'Boots, Still Occupied', 2, 'feet', 'rare', 'understudy', ['dodge', 'hurt', 'opener', 'heal'], { charm: 1, reflex: 1 },
+    'Whoever is in there already knows the steps, and is waiting for you to miss one.'),
+  piece('undertow_sandals', 'Sandals With a Tide', 2, 'feet', 'rare', 'low_tide', ['dodge', 'crowd', 'soaked', 'stun'], { reflex: 1, smarts: 1 },
+    'High water is at six and at half past. Please dry the floor behind you.'),
+  piece('used_orrery', 'Orrery, Slightly Used', 2, 'trinket', 'rare', 'in_orbit', ['kill', 'crowd', 'hurt', 'dot'], { reflex: 1, brawn: 1 },
+    'Three of the planets are missing. The other three have been sharpened.'),
+  piece('megaphone_helm', 'Helm With a Megaphone', 2, 'head', 'rare', 'carrying_voice', ['third', 'thorns', 'echo', 'crit'], { brawn: 1, charm: 1 },
+    'Tested in a library. It is no longer a library.'),
   piece('ember_jar', 'Jar of Angry Embers', 2, 'trinket', 'uncommon', 'short_temper', ['third', 'burning'], { smarts: 1 },
     'Kept angry for freshness. Do not apologize to them. They can tell.'),
   piece('pocket_raincloud', 'Raincloud, Housebroken', 2, 'trinket', 'uncommon', 'local_shower', ['soaked'], { reflex: 1 },
@@ -46,6 +54,8 @@ const PIECES = [
     'Swing gently. Breathe through your mouth. Do not breathe through your mouth.'),
   piece('storm_mantle', 'Mantle of Loose Storms', 3, 'body', 'rare', 'loose_storms', ['cast', 'soaked'], { smarts: 3 },
     'The storms are no longer attached. They have asked to stay on as consultants.'),
+  piece('ceremonial_cuffs', 'Handcuffs, Ceremonial', 3, 'trinket', 'epic', 'joined_parties', ['ailments', 'cast', 'crit', 'shield'], { charm: 2, smarts: 2 },
+    'They were cut from a longer ribbon at the opening of something regrettable.'),
   piece('pocket_star', 'Star, Not Fully Grown', 3, 'trinket', 'epic', 'growing_pains', ['kill', 'crowd'], { smarts: 2, brawn: 2 },
     'Keep away from children, curtains, and any planet you are fond of.'),
 ];
@@ -60,6 +70,26 @@ export const BUILD_GEAR = Object.fromEntries(PIECES.map((gear) => [gear.id, gear
  * damage type its wearer's class deals. No trigger sets off a combo, a crit or a leech.
  */
 const PERKS = {
+  understudy: {
+    name: 'Understudy', understudy: { every: 4, seconds: 3, power: 1.1 },
+    text: 'A dodge leaves a likeness of you behind. Monsters go for it, and it bursts among them. It has learned all your lines.',
+  },
+  low_tide: {
+    name: 'Low Tide', dragBack: { every: 2.5 },
+    text: 'A dodge drags the enemies near you to where you left from. Swim between the flags.',
+  },
+  in_orbit: {
+    name: 'In Orbit', orbit: { power: 0.35, more: 2, most: 8 },
+    text: 'A kill sets three blades circling you for 5 seconds, and each kill keeps them circling longer. Keep your arms inside.',
+  },
+  carrying_voice: {
+    name: 'Carrying Voice', carry: { power: 0.9 },
+    text: 'Your third swing sends a wall of noise ahead of it, through everyone in the way. It carries.',
+  },
+  joined_parties: {
+    name: 'Joined Parties', joined: { seconds: 4, share: 0.2, most: 3 },
+    text: 'Enemies you hit are joined for 4 seconds, and a fifth of each hit on one is dealt to the others. None of them read it first.',
+  },
   short_temper: {
     name: 'Short Temper', leaves: [{ id: 'burning', seconds: 3 }],
     text: 'Your third swing sets them alight. The embers had been meaning to bring something up.',

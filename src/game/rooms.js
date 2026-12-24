@@ -56,6 +56,7 @@ export class RoomSystem {
       barred: false, // Live, with everyone who lives inside.
       gathering: null, // Seconds left until those outside a live room are brought in.
       pay: createPay(), // What it holds for whoever clears it.
+      encore: false, // Live again after it was cleared, for a segment: segments.js ends it.
       revived: [], // The contestants who have been stood up in it once.
     }));
     this.game.rooms = this.rooms;
@@ -237,9 +238,30 @@ export class RoomSystem {
     this.enemies.populateRoom(room.id);
   }
 
-  /** Put a live room back as nobody had ever opened it. */
+  /** Make a cleared room live once more, with nobody in it to fight yet. Its doors shut as those of any live room do. */
+  encore(roomId, contestants) {
+    const room = this.byId(roomId);
+    Object.assign(room, { state: 'live', encore: true });
+    if (this.#outsideOf(room, contestants).length === 0) this.#bar(room, contestants);
+    else for (const door of this.#doorsOf(roomId)) this.#hangCurtain(door);
+  }
+
+  /** The end of that: whatever is left in it goes, and it is as cleared as it was. */
+  endEncore(roomId) {
+    const room = this.byId(roomId);
+    Object.assign(room, { state: 'cleared', encore: false, barred: false, gathering: null, pay: createPay() });
+    this.#dropCurtains(roomId);
+    this.enemies.removeRoom(roomId);
+    this.interactables.openRoom(roomId);
+  }
+
+  /** Put a live room back as nobody had ever opened it. One that was cleared before stays cleared. */
   reset(roomId) {
     const room = this.byId(roomId);
+    if (room.encore) {
+      this.endEncore(roomId);
+      return;
+    }
     this.#undo(room);
     Object.assign(room, { state: 'unseen', seen: false, entryDoorId: null, revived: [] });
     this.interactables.unbarRoom(roomId);
@@ -250,10 +272,13 @@ export class RoomSystem {
   backOut(roomId, contestants) {
     const room = this.byId(roomId);
     const inside = contestants.filter(({ body }) => this.fightOf(body) === room || this.roomAt(body) === room);
-    this.#undo(room);
-    this.interactables.unbarRoom(roomId, room.entryDoorId);
-    room.state = 'hold';
-    this.#hangCurtain(this.interactables.doors.find(({ id }) => id === room.entryDoorId));
+    if (room.encore) this.endEncore(roomId);
+    else {
+      this.#undo(room);
+      this.interactables.unbarRoom(roomId, room.entryDoorId);
+      room.state = 'hold';
+      this.#hangCurtain(this.interactables.doors.find(({ id }) => id === room.entryDoorId));
+    }
     inside.forEach((contestant, i) => {
       cancelCast(contestant);
       const { x, z, facing } = this.#spotByEntry(room, -BACKED_OUT, i);
@@ -282,7 +307,7 @@ export class RoomSystem {
    */
   updateClears(contestants) {
     for (const room of this.rooms) {
-      if (room.state !== 'live' || this.#isOccupied(room.id)) continue;
+      if (room.state !== 'live' || room.encore || this.#isOccupied(room.id)) continue;
       Object.assign(room, { state: 'cleared', barred: false, gathering: null });
       this.#dropCurtains(room.id);
       this.interactables.openRoom(room.id);

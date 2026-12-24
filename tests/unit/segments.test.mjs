@@ -1,0 +1,302 @@
+// Segments: what the show puts on in a room that was just cleared, and how each ends.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING as TUNING, segmentWords } from '../../src/game/content/live/segments.js';
+import { changeSheet } from '../../src/game/contestants.js';
+import { segmentsOf } from '../../src/game/segments.js';
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { createSim } from '../../src/game/sim.js';
+import { hashSim } from '../../src/game/stateHash.js';
+import { stepFor } from './helpers.mjs';
+
+const SEEDS = Array.from({ length: 60 }, (_, i) => `segment-${i}`);
+const seedWith = (id, floor) => SEEDS.find((seed) => segmentsOf(seed)[floor].id === id);
+const STEP = 1 / 60;
+
+const ctxOf = (sim) => ({ game: sim.game, combat: sim.combat, events: sim.game.events, rooms: sim.rooms });
+const living = (sim, roomId) => [...sim.floor.enemies.enemies.values()].filter((enemy) => enemy.alive && enemy.roomId === roomId);
+const killAll = (sim, roomId) => {
+  for (const enemy of living(sim, roomId)) sim.combat.hurt(enemy, { amount: 1e6, type: 'blunt', x: enemy.x + 1, z: enemy.z });
+  sim.game.hitPause = 0;
+};
+const free = (sim) => { sim.game.hitPause = 0; for (const { body } of sim.game.contestants) Object.assign(body, { hurtInvuln: 1e6, hp: body.maxHp }); };
+const run = (sim, seconds, each = () => {}) => {
+  for (let i = 0; i < Math.round(seconds / STEP); i += 1) {
+    free(sim);
+    each(i);
+    sim.game.step();
+    if (sim.game.segment === null) return;
+  }
+};
+
+/** A sim at the sign of this segment, its room cleared by hand. */
+function atSign(id, { floor = 2, two = false, gold = 200 } = {}) {
+  const seed = seedWith(id, floor);
+  const sim = createSim({ seed, floor, ...(two && { contestants: [null, null] }) });
+  const heard = [];
+  for (const type of ['segmentOffered', 'segmentStarted', 'segmentOver', 'ridersAttached', 'markHit', 'markMissed', 'roomCleared', 'gearGained', 'parcelGranted']) {
+    sim.game.events.on(type, (event) => heard.push({ type, ...event }));
+  }
+  const rooms = sim.floor.dungeon.rooms.filter(({ role, rank }) => role === 'combat' && !rank);
+  const { after } = segmentsOf(seed)[floor];
+  for (const { id: roomId, cx, cz } of rooms.slice(0, after)) {
+    for (const contestant of sim.game.contestants) contestant.body.setPosition(cx, cz);
+    const door = sim.floor.interactables.doors.find((entry) => entry.roomId === roomId);
+    if (sim.rooms.byId(roomId).state === 'unseen') sim.game.events.emit('doorOpened', { doorId: door.id, roomId, x: door.x, z: door.z });
+    for (let i = 0; i < 20 && sim.rooms.byId(roomId).state !== 'cleared'; i += 1) {
+      stepFor(sim, 0.05);
+      killAll(sim, roomId);
+    }
+    assert.equal(sim.rooms.byId(roomId).state, 'cleared');
+  }
+  const { sign } = sim.floor.interactables;
+  assert.equal(sign?.segment, id);
+  for (const contestant of sim.game.contestants) {
+    changeSheet(ctxOf(sim), contestant, { ...contestant.sheet, gold });
+    contestant.body.setPosition(sign.x, sign.z);
+  }
+  sim.pickups.clear();
+  return { sim, sign, heard, room: sim.rooms.byId(sign.roomId) };
+}
+function press(sim, index = 0) {
+  sim.game.contestants[index].intent.interactPressed = true;
+  sim.game.step();
+}
+const over = (heard) => heard.find(({ type }) => type === 'segmentOver');
+
+test('a run has a different segment on each floor, and two runs differ', () => {
+  for (const seed of SEEDS) {
+    const drawn = segmentsOf(seed);
+    assert.equal(new Set(Object.values(drawn).map(({ id }) => id)).size, 3);
+    assert.ok(!SEGMENTS[drawn[1].id].deal);
+    assert.ok(Object.values(drawn).filter(({ id }) => SEGMENTS[id].deal).length <= 1);
+    for (const { after } of Object.values(drawn)) assert.ok(after >= 2 && after <= 3);
+    assert.deepEqual(segmentsOf(seed), drawn);
+  }
+  for (const id of SEGMENT_IDS) assert.ok(SEEDS.some((seed) => Object.values(segmentsOf(seed)).some((each) => each.id === id)), id);
+});
+
+test('its words have every number filled in, and every monster of it exists', () => {
+  for (const id of SEGMENT_IDS) {
+    for (const floor of (SEGMENTS[id].deal ? [2, 3] : [1, 2, 3])) {
+      const words = Object.values(segmentWords(id, floor));
+      for (const text of words) assert.ok(!/[{}]|undefined|NaN|\[object/.test(text), text);
+      assert.ok(words[0].length <= 22);
+    }
+  }
+  for (const kinds of Object.values(TUNING.cast)) for (const kind of kinds) assert.ok(LIVE_MONSTERS[kind], kind);
+});
+
+test('nobody has to play: the room is clear, its doors are open, and the sign stays', () => {
+  const { sim, room } = atSign('wager');
+  stepFor(sim, 5);
+  assert.equal(room.state, 'cleared');
+  assert.ok(sim.floor.interactables.doors.filter(({ roomId }) => roomId === room.id).every(({ collider }) => !collider));
+  assert.ok(sim.floor.interactables.sign);
+  assert.equal(sim.game.segment, null);
+});
+
+test('Double or Nothing: beaten in time it pays three times the stake, and the room opens again', () => {
+  const { sim, room, heard } = atSign('wager');
+  const { sheet: { gold } } = sim.game.contestants[0];
+  press(sim);
+  assert.equal(room.state, 'live');
+  assert.equal(sim.game.contestants[0].sheet.gold, gold - TUNING.wager.stake[2]);
+  let most = 0;
+  run(sim, 20, () => {
+    most = Math.max(most, living(sim, room.id).length);
+    if (sim.game.segment.phase === 'on') killAll(sim, room.id);
+  });
+  assert.equal(most, TUNING.wager.count[2]);
+  assert.equal(over(heard).won, true);
+  assert.equal(room.state, 'cleared');
+  assert.equal(sim.pickups.coins.reduce((sum, { value }) => sum + value, 0) + sim.game.contestants[0].sheet.gold, gold + TUNING.wager.stake[2] * 2);
+  assert.equal(heard.filter(({ type, roomId }) => type === 'roomCleared' && roomId === room.id).length, 1, 'a room pays once');
+});
+
+test('Double or Nothing: out of time the stake is gone, and so are the monsters', () => {
+  const { sim, room, heard } = atSign('wager');
+  press(sim);
+  run(sim, 60);
+  assert.equal(over(heard).won, false);
+  assert.equal(room.state, 'cleared');
+  assert.equal(living(sim, room.id).length, 0);
+  assert.equal(sim.game.contestants[0].sheet.gold, 200 - TUNING.wager.stake[2]);
+  stepFor(sim, 0.5);
+  assert.ok(sim.floor.interactables.doors.filter(({ roomId }) => roomId === room.id).every(({ collider }) => !collider));
+});
+
+test('it costs nobody more than they carry', () => {
+  const { sim } = atSign('wager', { gold: 7 });
+  press(sim);
+  assert.equal(sim.game.contestants[0].sheet.gold, 0);
+});
+
+test('Hit Your Marks: each mark can be reached in its time, pays, and goes off behind whoever took it', () => {
+  for (const floor of [1, 2, 3]) {
+    const { sim, heard } = atSign('marks', { floor });
+    const { body } = sim.game.contestants[0];
+    press(sim);
+    let last = null;
+    let zones = 0;
+    run(sim, 60, () => {
+      const { mark } = sim.game.segment;
+      zones = Math.max(zones, sim.fields.zones.length);
+      if (!mark || mark === last) return;
+      assert.ok(Math.hypot(mark.x - body.x, mark.z - body.z) < 7.6 * mark.total * 0.6, 'a short run');
+      assert.ok(sim.collision.isFree(mark.x, mark.z, body.radius, { as: 'contestant' }));
+      last = mark;
+      body.setPosition(mark.x, mark.z);
+    });
+    assert.equal(heard.filter(({ type }) => type === 'markHit').length, 8);
+    assert.ok(zones > 0);
+    assert.deepEqual([over(heard).won, over(heard).gold, over(heard).parcel], [true, 8 * TUNING.marks.each[floor], true]);
+  }
+  assert.ok(TUNING.marks.blast.delay >= 0.4);
+});
+
+test('Hit Your Marks: one who stands still misses them all, and it ends', () => {
+  const { sim, heard, room } = atSign('marks');
+  press(sim);
+  sim.game.contestants[0].body.setPosition(room.id && sim.floor.dungeon.rooms[room.id].x + 1, sim.floor.dungeon.rooms[room.id].z + 1);
+  run(sim, 60);
+  assert.equal(over(heard).won, false);
+  assert.equal(room.state, 'cleared');
+});
+
+test('the blast of a mark hurts who stands in it, and nobody who has left', () => {
+  const { sim } = atSign('marks');
+  const [{ body }] = sim.game.contestants;
+  press(sim);
+  while (!sim.game.segment.mark) { sim.game.hitPause = 0; sim.game.step(); }
+  const { x, z } = sim.game.segment.mark;
+  body.setPosition(x, z);
+  body.hurtInvuln = 0;
+  const before = body.hp;
+  stepFor(sim, 1.2);
+  assert.ok(before - body.hp >= 5, `${before} to ${body.hp}`);
+});
+
+test('Hold the Shot: the clock of the light runs only with somebody in it', () => {
+  const { sim, room, heard } = atSign('hold');
+  const [{ body }] = sim.game.contestants;
+  press(sim);
+  const { spot } = sim.game.segment;
+  const { x, z } = sim.floor.dungeon.rooms[room.id];
+  run(sim, 6, () => { body.setPosition(x + 1, z + 1); });
+  assert.equal(sim.game.segment.held, 0);
+  run(sim, TUNING.hold.need + 1, () => { body.setPosition(spot.x, spot.z); });
+  assert.deepEqual([over(heard).won, over(heard).parcel], [true, true]);
+  assert.equal(living(sim, room.id).length, 0);
+});
+
+test('Hold the Shot: with nobody in the light it ends by itself', () => {
+  const { sim, room, heard } = atSign('hold');
+  press(sim);
+  const { x, z } = sim.floor.dungeon.rooms[room.id];
+  run(sim, 80, () => { sim.game.contestants[0].body.setPosition(x + 1, z + 1); });
+  assert.equal(over(heard).won, false);
+  assert.equal(room.state, 'cleared');
+});
+
+test('Unclaimed Property: a rare piece now, and riders in the next room until it is cleared', () => {
+  const { sim, heard } = atSign('property');
+  press(sim);
+  assert.equal(sim.game.segment, null, 'there is nothing to play');
+  assert.equal(heard.filter(({ type, from }) => type === 'gearGained' && from === 'property').length, 1);
+  const next = sim.floor.dungeon.rooms.find(({ role, id, monsters }) => role === 'combat' && monsters.length > 2 && sim.rooms.byId(id).state !== 'cleared');
+  const enter = () => {
+    const door = sim.floor.interactables.doors.find((entry) => entry.roomId === next.id);
+    sim.game.events.emit('doorOpened', { doorId: door.id, roomId: next.id, x: door.x, z: door.z });
+    sim.game.contestants[0].body.setPosition(next.cx, next.cz);
+    sim.game.step();
+    return living(sim, next.id).filter(({ rider }) => rider);
+  };
+  const first = enter();
+  assert.ok(first.length >= 2, `${first.length}`);
+  for (const { maxHp, kind } of first) assert.ok(maxHp > LIVE_MONSTERS[kind].hp);
+  const said = (list) => list.map(({ kind, rider }) => `${kind} ${rider}`).sort();
+  sim.rooms.reset(next.id);
+  assert.deepEqual(said(enter()), said(first), 'the same ones, if it has to be fought again');
+  stepFor(sim, 0.1);
+  for (let i = 0; i < 40 && sim.rooms.byId(next.id).state !== 'cleared'; i += 1) { killAll(sim, next.id); stepFor(sim, 0.05); }
+  assert.equal(sim.segments.lien, null);
+});
+
+test('Mutual Liability: hits land harder both ways, for whoever signed, until the stairs', () => {
+  const { sim } = atSign('liability', { two: true });
+  const [a, b] = sim.game.contestants;
+  const dealt = (source, target) => {
+    target.hurtInvuln = 0;
+    target.hp = target.maxHp;
+    const { damage } = sim.combat.hurt(target, { amount: 20, type: 'blunt', source, x: target.x + 1, z: target.z, flat: true });
+    sim.game.hitPause = 0;
+    return damage;
+  };
+  const monster = { id: 'someone', side: 'monster' };
+  const before = [dealt(monster, a.body), dealt(monster, b.body)];
+  press(sim, 0);
+  assert.deepEqual(sim.segments.signed, [a.id]);
+  assert.ok(sim.floor.interactables.sign, 'the other may still sign');
+  assert.ok(Math.abs(dealt(monster, a.body) / before[0] - 1.35) < 0.06);
+  assert.equal(dealt(monster, b.body), before[1]);
+  press(sim, 0);
+  assert.deepEqual(sim.segments.signed, [a.id], 'once each');
+  press(sim, 1);
+  assert.equal(sim.floor.interactables.sign, null);
+  sim.goToFloor(3);
+  assert.deepEqual(sim.segments.signed, []);
+});
+
+test('everybody down during one: the room is clear when they wake, and pays nothing', () => {
+  const { sim, room, heard } = atSign('hold');
+  const [{ body }] = sim.game.contestants;
+  press(sim);
+  stepFor(sim, 5);
+  body.hurtInvuln = 0;
+  sim.combat.hurt(body, { amount: 1e6, type: 'blunt', x: body.x + 1, z: body.z });
+  assert.equal(sim.game.gameState, 'deathCard');
+  for (let i = 0; i < 1200 && sim.game.gameState !== 'playing'; i += 1) { sim.game.hitPause = 0; sim.game.step(); }
+  sim.game.step();
+  assert.equal(sim.game.segment, null);
+  assert.equal(room.state, 'cleared');
+  assert.equal(living(sim, room.id).length, 0);
+  assert.deepEqual([over(heard).won, over(heard).gold], [false, 0]);
+});
+
+test('a way out ends one, and leaves the room clear', () => {
+  const { sim, room, heard } = atSign('wager');
+  press(sim);
+  stepFor(sim, 4);
+  sim.rooms.backOut(room.id, sim.game.contestants);
+  stepFor(sim, 0.1);
+  assert.equal(room.state, 'cleared');
+  assert.equal(over(heard).won, false);
+});
+
+test('a partner who is elsewhere is brought in, and each is paid', () => {
+  const { sim, room, heard } = atSign('hold', { two: true });
+  const [, b] = sim.game.contestants;
+  const start = sim.floor.dungeon.rooms[sim.floor.dungeon.startRoomId];
+  b.body.setPosition(start.cx, start.cz);
+  press(sim);
+  const { spot } = sim.game.segment;
+  run(sim, 40, () => { sim.game.contestants[0].body.setPosition(spot.x, spot.z); });
+  assert.equal(over(heard).won, true);
+  assert.equal(sim.rooms.roomAt(b.body)?.id, room.id);
+  assert.deepEqual(heard.filter(({ type, from }) => type === 'parcelGranted' && from === 'segment').map(({ id }) => id).sort(), sim.game.contestants.map(({ id }) => id).sort());
+});
+
+test('one is played the same twice', () => {
+  for (const id of SEGMENT_IDS) {
+    const hashes = [0, 1].map(() => {
+      const { sim } = atSign(id);
+      press(sim);
+      stepFor(sim, 8);
+      return hashSim(sim);
+    });
+    assert.equal(hashes[0], hashes[1], id);
+  }
+});

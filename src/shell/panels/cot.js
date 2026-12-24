@@ -4,6 +4,7 @@ import { STAT_NAMES, dodgeCost } from '../../game/stats.js';
 import { allocateStats } from '../../game/sheet.js';
 import { derive } from '../../game/derive.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
+import { FORMATS } from '../../game/content/live/formats.js';
 import { button, el } from '../dom.js';
 import { panelHead } from './kit.js';
 import { statRows } from './sheetColumn.js';
@@ -32,15 +33,16 @@ export function pointsPreview(sheet, points) {
 function perkRows(sheet, onPick) {
   const all = milestonesOf(sheet);
   const next = all.find(({ reached }) => !reached);
-  const shown = [...all.filter(({ reached, picked }) => reached && !picked), ...(next ? [next] : [])];
+  const open = all.filter(({ reached, picked }) => reached && !picked);
+  const shown = [...open, ...(next && open.length < 2 ? [next] : [])];
   const had = all.filter(({ picked }) => picked).map(({ picked, perks }) => perks.find(({ id }) => id === picked));
   return el('div', { className: 'milestones' },
     el('h3', {}, 'What your Subscribers voted for', el('small', {}, `${sheet.subscribers.toLocaleString('en-US')} Subscribers`)),
     ...shown.map(({ at, reached, perks }) => el('div', { className: 'milestone', data: { milestone: at } },
-      el('p', { className: reached ? 'open' : '' }, el('b', {}, at.toLocaleString('en-US')), reached ? ' Pick one. The other goes back.' : ' Subscribers. Not yet.'),
+      el('p', { className: reached ? 'open' : '' }, el('b', {}, at.toLocaleString('en-US')), reached ? ' Pick one. The others go back.' : ' Subscribers. Not yet.'),
       ...perks.map(({ id, name }) => el('button', {
-        type: 'button', className: 'row', disabled: !reached, data: { perk: id, key: `perk-${id}` }, onclick: () => onPick(id),
-      }, el('span', { className: 'words' }, el('strong', {}, name), el('span', { className: 'does' }, `${perkFact(id)}.`)))))),
+        type: 'button', className: Object.hasOwn(FORMATS, id) ? 'row format' : 'row', disabled: !reached, data: { perk: id, key: `perk-${id}` }, onclick: () => onPick(id),
+      }, el('span', { className: 'words' }, ...(Object.hasOwn(FORMATS, id) ? [el('small', {}, 'Format Change')] : []), el('strong', {}, name), el('span', { className: 'does' }, `${perkFact(id)}.`)))))),
     ...(had.length ? [el('ul', { className: 'had' }, ...had.map(({ id, name }) => el('li', { title: perkFact(id) }, el('strong', {}, name), ` ${perkFact(id)}.`)))] : []));
 }
 

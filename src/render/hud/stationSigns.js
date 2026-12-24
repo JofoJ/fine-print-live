@@ -1,6 +1,7 @@
 // What stands over the machines of a safe room: the name of each, and what one of them has
 // for this contestant. And what the thing at hand does when E is pressed.
 
+import { SEGMENTS } from '../../game/content/live/segments.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
@@ -18,8 +19,8 @@ const ELBOW_ROOM = 3; // metres round the thing at hand in which only its hint i
 const count = (many, one) => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 /** What waits for a contestant to come and get it, by the machine it waits at, in a few words each. */
-export function waitingFor({ unspent, subscribers, subscriberPerks, parcels, offers }) {
-  const perks = milestonesOf({ subscribers, subscriberPerks }).filter(({ reached, picked }) => reached && !picked).length;
+export function waitingFor({ unspent, subscribers, subscriberPerks, formats, parcels, offers }) {
+  const perks = milestonesOf({ subscribers, subscriberPerks, formats }).filter(({ reached, picked }) => reached && !picked).length;
   return {
     cot: [unspent > 0 && count(unspent, 'point'), perks > 0 && (perks === 1 ? 'a perk' : `${perks} perks`)].filter(Boolean),
     mail: [parcels.length > 0 && count(parcels.length, 'Parcel'), offers.length > 0 && 'sponsors'].filter(Boolean),
@@ -41,5 +42,6 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 export function pressHint(thing) {
   if (!thing || thing.barred || thing.sealed) return null;
   if (thing.kind === 'door' || thing.kind === 'chest') return 'E  OPEN';
+  if (thing.kind === 'sign-up') return SEGMENTS[thing.segment].deal ? 'E  SIGN' : 'E  START';
   return thing.kind === 'station' && NAMES[thing.station] ? `E  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
 }
