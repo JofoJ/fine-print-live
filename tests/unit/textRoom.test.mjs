@@ -32,3 +32,14 @@ test('a heap of blows on one boss with two statuses over it can all be read, at 
     assert.ok(apart(room.taken), `after blow ${i + 1}`);
   }
 });
+
+test('a text that is pushed off the top of the screen finds its place, and the page goes on', () => {
+  // These froze the game: worked out in fractions, the place just over another still seemed to touch it.
+  const room = new TextRoom();
+  room.taken = [
+    { left: 211.04074529044124, right: 269.04074529044124, top: 95.97837457070125, bottom: 113.97837457070125 },
+    { left: 208.03798128771342, right: 350.0379812877134, top: -11.613611587077237, bottom: 60.38638841292276 },
+  ];
+  assert.equal(room.place({ x: 325.272366237034, top: 60.56305866677097, width: 154, height: 54 }), -11.613611587077237 - 2 - 54);
+  assert.ok(apart(room.taken));
+});
