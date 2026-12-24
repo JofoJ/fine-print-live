@@ -18,6 +18,7 @@ export function snapshotSim(sim) {
     gearPowers: gearPowers.snapshot(),
     gearDrops: gearDrops.snapshot(),
     ai: ai.snapshot(),
+    checkpoints: sim.checkpoints?.snapshot() ?? null,
     floor: {
       fixture: floor.fixture,
       time: floor.time,

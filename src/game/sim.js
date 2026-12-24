@@ -15,6 +15,7 @@ import { installBeatTracker } from './beats.js';
 import { PLAYERS } from './botPerson.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { createCheckpoints } from './checkpoints.js';
 import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
@@ -783,7 +784,7 @@ export function createSim({
 
   loadFloor(save?.finished ? null : save); // Nothing has been done yet on the floor after a finished one.
 
-  return {
+  const sim = {
     game,
     collision,
     combat,
@@ -811,5 +812,13 @@ export function createSim({
       if (typeof fn !== 'function') throw new TypeError('onBeforeStep requires a function');
       beforeStep.push(fn);
     },
+    checkpoints: null, // only a saved world has them
+    /** What a page that is closing sends, or null. */
+    closingSave: () => sim.checkpoints?.closingSave() ?? null,
   };
+  if (save) {
+    sim.checkpoints = createCheckpoints(sim);
+    game.addSystem((dt) => sim.checkpoints.update(dt)); // the last system
+  }
+  return sim;
 }

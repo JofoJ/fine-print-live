@@ -1,0 +1,242 @@
+// When a saved world is filed: the rules say so, on a tick.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { changeSheet } from '../../src/game/contestants.js';
+import { createSim } from '../../src/game/sim.js';
+import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
+import { saveOf } from '../../src/game/worldSave.js';
+import {
+  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, send, standAtStation, stepFor, worldSim,
+} from './helpers.mjs';
+
+/** The numbers of the checkpoints of a sim, from now on. */
+function heard(sim) {
+  const numbers = [];
+  sim.game.events.on('checkpoint', ({ number }) => numbers.push(number));
+  return numbers;
+}
+
+const change = (sim, fields, who = local(sim)) => changeSheet(who.body.ctx, who, { ...who.sheet, ...fields });
+
+/** Everyone takes a blow that kills, and the step it lands on is run. */
+function fell(sim) {
+  for (const { body } of sim.game.contestants) sim.combat.hurt(body, { amount: 9999, type: 'blunt', x: body.x, z: body.z });
+  sim.game.step();
+  assert.equal(sim.game.gameState, 'deathCard');
+}
+
+/** Stand on the stairs of a floor whose boss is dead until the results are up. */
+function takeStairs(sim) {
+  const { stairs } = sim.floor.interactables;
+  const { body } = local(sim);
+  body.setPosition(stairs.x + 1.6, stairs.z, 0);
+  stepFor(sim, 0.2);
+  body.setPosition(stairs.x, stairs.z, 0);
+  stepFor(sim, 0.8);
+  assert.equal(sim.game.gameState, 'results');
+}
+
+test('a clear saves on its own tick, with the pay on the ground', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  const ticks = [];
+  sim.game.events.on('roomCleared', () => ticks.push(sim.game.tick));
+  sim.game.events.on('checkpoint', () => ticks.push(sim.game.tick));
+  clearRoom(sim, 1);
+  assert.deepEqual(numbers, [1]);
+  assert.equal(ticks[0], ticks[1]);
+  assert.equal(sim.game.saves, 1);
+  assert.equal(saveOf(sim).world.saves, 1);
+  assert.ok(saveOf(sim).world.gold.length > 0);
+});
+
+test('nothing is saved while a room is live', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  enterRoom(sim, 2);
+  for (let second = 0; second < 20; second += 1) {
+    local(sim).body.hp = local(sim).body.maxHp;
+    change(sim, { gold: second + 1 });
+    stepFor(sim, 1);
+  }
+  assert.equal(sim.rooms.byId(2).state, 'live');
+  assert.deepEqual(numbers, []);
+  assert.equal(sim.closingSave(), null);
+});
+
+test('a save that falls due in a live room waits until it is over', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  enterRoom(sim, 2);
+  // Only one room is live at a time, so a moment from elsewhere is told by hand.
+  sim.game.events.emit('contestantsWoke', { rooms: {} });
+  stepFor(sim, 0.1);
+  assert.equal(sim.rooms.byId(2).state, 'live');
+  assert.deepEqual(numbers, []);
+  killMonsters(sim, 2);
+  stepFor(sim, 0.5);
+  assert.equal(sim.rooms.byId(2).state, 'cleared');
+  assert.deepEqual(numbers, [1]); // one save for both
+});
+
+test('a change outside a fight is saved within 5 seconds, and once', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  change(sim, { unspent: 1 });
+  standAtStation(sim, 'cot');
+  stepFor(sim, 5.1);
+  const before = numbers.length;
+  assert.equal(send(sim, { type: 'spendPoints', points: { grit: 1 } }).event, 'commandDone');
+  stepFor(sim, 5.1);
+  assert.equal(numbers.length, before + 1);
+  stepFor(sim, 20);
+  assert.equal(numbers.length, before + 1);
+});
+
+test('standing about saves nothing, after the first look', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  stepFor(sim, 4.9);
+  assert.deepEqual(numbers, []); // Building the floor is not a checkpoint.
+  stepFor(sim, 0.2);
+  assert.deepEqual(numbers, [1]); // The first look always differs.
+  stepFor(sim, 30);
+  assert.deepEqual(numbers, [1]);
+});
+
+test('waking, the results and the next floor each save', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  clearRoom(sim, sim.floor.dungeon.exitRoomId);
+  const n = numbers.length;
+  fell(sim);
+  stepFor(sim, 3);
+  assert.equal(numbers.length, n, 'nothing while the death card is up');
+  assert.equal(sim.closingSave(), null);
+  stepFor(sim, 2);
+  assert.equal(sim.game.gameState, 'playing');
+  const afterWaking = numbers.at(-1);
+  assert.equal(numbers.length, n + 1);
+  takeStairs(sim);
+  const afterResults = numbers.at(-1);
+  assert.equal(saveOf(sim).world.floor, 2);
+  press(sim, 'interactPressed');
+  sim.game.step();
+  assert.equal(sim.game.floorNumber, 2);
+  const afterFloor = numbers.at(-1);
+  assert.deepEqual([afterWaking, afterResults, afterFloor], [n + 1, n + 2, n + 3]);
+  assert.equal(numbers.length, n + 3);
+});
+
+test('the last save on the way out is the next one, and changes nothing', () => {
+  const sim = worldSim();
+  clearRoom(sim, 1);
+  const numbers = heard(sim);
+  const hash = hashSim(sim);
+  const closing = sim.closingSave();
+  const now = saveOf(sim);
+  assert.deepEqual(closing, { ...now, world: { ...now.world, saves: now.world.saves + 1 } });
+  assert.equal(sim.game.saves, 1);
+  assert.equal(hashSim(sim), hash);
+  assert.deepEqual(numbers, []);
+});
+
+test('a game that is not saved never says so', () => {
+  const sim = createSim({ seed: '7', floor: 1 });
+  const numbers = heard(sim);
+  clearRoom(sim, 1);
+  stepFor(sim, 12);
+  assert.deepEqual(numbers, []);
+  assert.equal(sim.closingSave(), null);
+  assert.equal(snapshotSim(sim).checkpoints, null);
+});
+
+/** A page's play, done by the first contestant whoever the page belongs to. */
+function playBy(seat) {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2), local: seat });
+  const saves = [];
+  sim.game.events.on('checkpoint', ({ number }) => saves.push({ number, tick: sim.game.tick, record: saveOf(sim) }));
+  const [first] = sim.game.contestants;
+  const door = sim.floor.interactables.doors.find(({ roomId }) => roomId === 1);
+  const inward = inwardOf(sim, door);
+  first.body.setPosition(door.x - inward.x * 0.8, door.z - inward.z * 0.8, Math.atan2(inward.x, inward.z));
+  first.intent.interactPressed = true;
+  sim.game.step();
+  for (let i = 0; i < 120 && sim.rooms.byId(1).state !== 'live'; i += 1) {
+    Object.assign(first.intent, { moveX: inward.x, moveZ: inward.z });
+    sim.game.step();
+  }
+  Object.assign(first.intent, { moveX: 0, moveZ: 0 });
+  assert.equal(sim.rooms.byId(1).state, 'live');
+  for (let i = 0; i < 5 && sim.rooms.byId(1).state !== 'cleared'; i += 1) {
+    killMonsters(sim, 1);
+    stepFor(sim, 0.5);
+  }
+  assert.equal(sim.rooms.byId(1).state, 'cleared');
+  stepFor(sim, 6);
+  change(sim, { gold: 99 }, first);
+  stepFor(sim, 6);
+  fell(sim);
+  stepFor(sim, 6);
+  return { sim, saves };
+}
+
+test('two pages of one game save the same thing on the same ticks', () => {
+  const [a, b] = [playBy(0), playBy(1)];
+  assert.ok(a.saves.length >= 3);
+  assert.deepEqual(a.saves, b.saves);
+  assert.deepEqual(snapshotSim(a.sim).checkpoints, snapshotSim(b.sim).checkpoints);
+});
+
+test('two sims of one save count alike', () => {
+  const [a, b] = [playBy(0), playBy(0)];
+  assert.deepEqual(a.saves, b.saves);
+  assert.equal(hashSim(a.sim), hashSim(b.sim));
+});
+
+/** `saved` goes in the record, `rebuilt` is made again from it or from the seed, `let go` starts afresh. */
+const SIM = {
+  game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'rebuilt',
+  loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
+};
+const GAME = {
+  seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
+  gameState: 'saved', // results up: the record stands at the next floor
+  slain: 'saved', deaths: 'saved', beaten: 'saved', saves: 'saved', hasKey: 'saved', // as `key`
+  time: 'saved', playedBefore: 'saved', // together, as `seconds`
+  contestants: 'saved',
+  version: 'rebuilt', runSeed: 'rebuilt', localId: 'rebuilt', saved: 'rebuilt', floorSeed: 'rebuilt', sandbox: 'rebuilt',
+  mode: 'rebuilt', currentRoom: 'rebuilt', clearedRooms: 'rebuilt', enemiesAlive: 'rebuilt', boss: 'rebuilt',
+  tick: 'let go', // this visit's clock
+  rng: 'let go', // starts from the seed again
+  liveBoss: 'let go', // set only in a live room, which is never saved
+  deathCard: 'let go', // nothing is saved while it is up
+  goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
+  beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
+  hitPause: 'let go', lastPause: 'let go', // a held clock
+  nextCastId: 'let go', // only tells casts apart
+};
+const CONTESTANT = {
+  id: 'saved', // as the member's number
+  sheet: 'saved', cotRoomId: 'saved',
+  name: 'rebuilt', look: 'rebuilt', // the member's own, given to createSim
+  firstSheet: 'rebuilt', derived: 'rebuilt',
+  body: 'rebuilt', // stood at the entrance with full bars
+  intent: 'let go', cooldowns: 'let go', cast: 'let go', held: 'let go', downTime: 'let go',
+  audience: 'let go', // the crowd and an unpaid room: the subscribers it paid are on the sheet
+  lastSkill: 'let go', echo: 'let go', // of the last cast
+};
+/** Fields a contestant has only once it has cast. */
+const LATER = ['lastSkill', 'echo'];
+
+test('every part of the state is saved, rebuilt or let go', () => {
+  const snapshot = snapshotSim(worldSim());
+  const names = (table) => Object.keys(table).sort();
+  assert.deepEqual(Object.keys(snapshot).sort(), names(SIM));
+  assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+  const [contestant] = snapshot.game.contestants;
+  const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
+  assert.deepEqual(Object.keys(contestant).sort(), known);
+});
