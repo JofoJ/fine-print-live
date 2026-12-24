@@ -1,0 +1,96 @@
+import { test as base, expect as baseExpect } from 'playwright/test';
+import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer, visibleText } from './helpers.js';
+
+const expect = baseExpect.configure({ timeout: 20_000 });
+base.describe.configure({ timeout: 90_000 });
+
+const test = base.extend({
+  server: async ({}, use) => {
+    const server = await startGameServer();
+    await use(server);
+    await server.close();
+  },
+});
+
+const ui = (page, name) => page.locator(`[data-ui="${name}"]`);
+const readout = (page) => page.evaluate(() => window.__game.telemetry().ui);
+const floorOf = (page) => page.evaluate(() => ({ gameState: window.__game.state().gameState, floor: window.__game.state().floorNumber }));
+
+/** Stand on the stairs of a floor with nobody left on it, until the card comes up. */
+const finishFloor = (page) => page.evaluate(() => {
+  const { act, telemetry } = window.__game;
+  act('testClearEnemies');
+  act('testOpenAllDoors');
+  const { x, z } = telemetry().interactables.stairs;
+  act('testPlaceHero', { x: x + 1.3, z });
+  act('advance', { seconds: 0.1 });
+  act('testPlaceHero', { x, z });
+  act('advance', { seconds: 5 });
+});
+
+test('the floor has a name, and the strip shows the level and the belt', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=strip&floor=2', map: 'office' });
+  await expect(ui(page, 'floor-title')).toContainText('The Lido Deck');
+  const { strip } = await readout(page);
+  expect(strip).toMatchObject({ level: 'Level 1', className: 'Unsigned' });
+  expect(strip.belt[0]).toBe('Q 2');
+  await expect(ui(page, 'floor-title')).toBeHidden();
+  assertClean(diag);
+});
+
+test('a skill pressed again too soon says so on its slot', async ({ page }) => {
+  const diag = await openTestRoom(page, { seed: 'refused' });
+  await page.evaluate(() => {
+    window.__game.act('skill', { slot: 0 });
+    window.__game.act('advance', { seconds: 1.5 });
+    window.__game.act('skill', { slot: 0 });
+    window.__game.act('advance', { seconds: 0.05 });
+    window.__said = window.__game.telemetry().hud.visibleText;
+  });
+  expect(await page.evaluate(() => window.__said)).toContain('NOT YET');
+  await expect.poll(() => visibleText(page)).not.toContain('NOT YET');
+  assertClean(diag);
+});
+
+test('the card at the stairs goes down by its button', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = await openFile(page, { query: '?seed=card', map: 'office' });
+  await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('Next: Floor 2, The Lido Deck');
+  await expect(ui(page, 'results-on')).toBeFocused();
+  await ui(page, 'results-on').click();
+  await expect.poll(() => floorOf(page)).toEqual({ gameState: 'playing', floor: 2 });
+  await expect(ui(page, 'results')).toBeHidden();
+  assertClean(diag);
+});
+
+test('after the last floor Clause gives a verdict, and one press sends the same one again or somebody else', async ({ page, server }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  const diag = attachDiagnostics(page);
+  diag.allowedOrigins.push(server.origin);
+  await page.goto(`${server.origin}/?floor=3`);
+  await ui(page, 'play').click();
+  await page.locator('button[data-race=human]').click();
+  await page.locator('input[name=name]').fill('Pip');
+  await ui(page, 'create').click();
+  await page.waitForFunction(() => Boolean(window.__game));
+  await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('You got out');
+  await expect(ui(page, 'results')).toContainText('Clause finds Pip');
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => floorOf(page)).toMatchObject({ gameState: 'playing' });
+
+  await finishFloor(page);
+  // Going again starts at the top, so there may be a floor to go down to.
+  const other = ui(page, 'results-new');
+  for (let floor = 0; floor < 3 && !(await other.isVisible()); floor += 1) {
+    await ui(page, 'results-on').click();
+    await expect.poll(async () => (await floorOf(page)).gameState).toBe('playing');
+    await finishFloor(page);
+    await expect(ui(page, 'results-on')).toBeVisible();
+  }
+  await other.click();
+  await expect(page.getByRole('heading', { name: 'NEW CONTESTANT' })).toBeVisible();
+  assertClean(diag);
+});

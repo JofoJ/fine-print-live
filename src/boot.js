@@ -31,12 +31,15 @@ function asGuest() {
 
 async function choose() {
   if (guest) return asGuest();
+  // Asked for once: a reload starts at the first screen again.
+  if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   return runScreens({
     root,
     api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),
     initialSeed: params.get('seed') ?? '',
     storage: pageStorage(),
+    startNew: params.get('sign') === 'new',
     onFriend: boot.friends ? () => window.location.assign(`${window.location.pathname}?play=friend`) : null,
   });
 }
@@ -44,6 +47,7 @@ async function choose() {
 async function start() {
   try {
     Object.assign(boot, await choose());
+    if (!guest) boot.again = () => window.location.assign(`${window.location.pathname}?sign=new`);
     root.hidden = true;
     // `main.js` starts the floor as it loads, so it is not loaded before now.
     await import('./main.js');

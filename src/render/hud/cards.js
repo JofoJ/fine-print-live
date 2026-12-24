@@ -1,8 +1,9 @@
-// The cards over the middle of the screen: the death card and the results card.
+// The cards over the middle of the screen: the death card, and the words of the results
+// card, which `src/shell/resultsCard.js` draws.
 
 import { FLOORS } from '../../world/floors/index.js';
 import { audienceResults } from '../audienceHud.js';
-import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
+import { drawPixelText } from '../pixelFont.js';
 
 const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
 
@@ -58,25 +59,6 @@ export function drawDeathCard(ctx, state, layout) {
       align: 'center',
       color: '#e8e2d4',
       alpha: cardAlpha,
-    });
-  }
-}
-
-/** Draw it while it is up. */
-export function drawResultsCard(ctx, state, layout) {
-  const { width, scale } = layout;
-  if (state.gameState === 'results') {
-    const [title, ...lines] = resultsLines(state);
-    const dScale = layout.deathScale;
-    const widest = Math.max(pixelTextWidth(title, dScale), ...lines.map((line) => pixelTextWidth(line, scale)));
-    const lineStep = pixelTextHeight(scale) + 14;
-    const linesTop = 28 + pixelTextHeight(dScale) + 28;
-    const panelW = Math.min(Math.max(460, widest + 56), width - 48);
-    const panelY = drawCardPanel(ctx, layout, panelW, linesTop + lines.length * lineStep + 14);
-    const centerX = Math.round(width / 2);
-    drawPixelText(ctx, title, centerX, panelY + 28, { scale: dScale, align: 'center', color: '#f0d6b4' });
-    lines.forEach((line, i) => {
-      drawPixelText(ctx, line, centerX, panelY + linesTop + i * lineStep, { scale, align: 'center', color: '#e8e2d4' });
     });
   }
 }

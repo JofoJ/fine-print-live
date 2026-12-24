@@ -91,7 +91,7 @@
 #clause q { font-family: var(--serif); font-size: 1.12em; font-style: italic; }
 #clause.leaving { opacity: 0.4; }
 /* A panel says enough for itself. */
-#ui.panel-open #clause { visibility: hidden; }
+#ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
 
 /* ---- The card at a door */
 
@@ -417,3 +417,104 @@
   from { transform: translate(var(--from), 20vh); } 35% { transform: translate(var(--x), calc(-1 * var(--up))) rotate(var(--turn)); }
   to { transform: translate(calc(var(--x) + 2vw), 40vh) rotate(calc(var(--turn) * 2.5)); }
 }
+
+/* ---- Round the skill bar: the level to its left, the belt to its right */
+
+#xp { position: absolute; bottom: 16px; left: calc(var(--bar-left) - 14.8em); display: grid; grid-template-columns: auto 1fr; gap: 0.15em 0.6em; align-items: baseline; width: 14em; padding: 0.35em 0.6em 0.45em; background: rgba(8, 10, 16, 0.62); font-size: var(--small); line-height: 1.2; }
+#xp .level { color: var(--gold); font-weight: 700; }
+#xp b { overflow: hidden; color: var(--ink); text-align: right; white-space: nowrap; }
+#xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
+#xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
+#xp .xp-left { grid-column: 1 / -1; color: var(--muted); }
+#held { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.5em; align-items: end; }
+#held .sealed-held { position: relative; display: block; }
+#held .icon { width: 2.9em; height: 2.9em; }
+#held .parcel-art { border: 0; background: none; }
+#held b, #belt .count { position: absolute; right: -0.15em; bottom: -0.15em; padding: 0 0.3em; background: rgba(8, 10, 16, 0.9); color: var(--gold); font-size: var(--small); line-height: 1.25; }
+
+#belt { position: absolute; bottom: 16px; left: calc(var(--bar-right) + 0.8em); display: flex; gap: 0.45em; }
+#belt .place { position: relative; display: block; }
+#belt .icon { display: block; width: 2.9em; height: 2.9em; border: 2px solid var(--brass); background-color: var(--well); }
+#belt .out .icon { border-color: #4a4640; opacity: 0.55; }
+#belt kbd { position: absolute; top: -0.35em; left: -0.35em; min-width: 0; padding: 0 0.3em; border-bottom-width: 2px; line-height: 1.2; }
+#belt em { position: absolute; bottom: calc(100% + 0.4em); left: 50%; padding: 0.1em 0.5em; background: rgba(8, 10, 16, 0.9); color: var(--bad); font-weight: 700; white-space: nowrap; transform: translateX(-50%); }
+#belt .refused { animation: refuse 0.28s linear; }
+#belt .refused .icon { border-color: #ff6a52; }
+@keyframes refuse { 20%, 60% { transform: translateX(-0.3em); } 40%, 80% { transform: translateX(0.3em); } }
+
+/* ---- Notices along the top, and the name of a floor */
+
+#notice {
+  position: absolute;
+  top: 4.6em;
+  left: 50%;
+  display: flex;
+  gap: 0.8em;
+  align-items: center;
+  max-width: 34em;
+  padding: 0.5em 1.1em 0.55em 0.9em;
+  border-left: 5px solid var(--brass);
+  background: linear-gradient(90deg, rgba(40, 27, 13, 0.96), rgba(14, 12, 19, 0.92));
+  box-shadow: 0.3em 0.3em 0 rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+  animation: drop-in 0.2s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes drop-in { from { opacity: 0; transform: translate(-50%, -1em); } }
+#notice strong { display: block; color: var(--gold); font-size: 1.15em; line-height: 1.2; }
+#notice p { font-size: var(--small); line-height: 1.3; }
+#notice .icon { width: 2.7em; height: 2.7em; }
+#notice.level { border-color: var(--arc); }
+#notice.level strong { color: var(--arc); font-size: 1.5em; }
+#notice.paid { border-color: var(--good); }
+#notice.milestone, #notice.offer { border-color: #ff8f7a; }
+#notice.leaving, #floor-title.leaving { opacity: 0; transition: opacity 0.22s; }
+
+#floor-title { position: absolute; top: 33%; left: 0; right: 0; padding: 1em 0 1.2em; background: radial-gradient(ellipse 34em 100% at 50% 50%, rgba(8, 7, 13, 0.82) 35%, transparent); display: grid; justify-items: center; gap: 0.1em; text-align: center; animation: title-in 0.5s ease-out; }
+#floor-title small { color: var(--brass); font-size: 1.1em; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; text-shadow: 0 0.1em 0.3em #000; }
+#floor-title strong { color: var(--gold); font-size: 3.6em; line-height: 1.05; text-shadow: 0.07em 0.07em 0 #000, 0 0 0.5em rgba(0, 0, 0, 0.8); }
+#ui #floor-title em { color: var(--ink); font-family: var(--serif); font-size: 1.15em; font-style: italic; }
+@keyframes title-in { from { opacity: 0; transform: scale(1.06); } }
+
+/* ---- The card at the foot of the stairs */
+
+#results { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 5, 10, 0.74); pointer-events: auto; }
+#results section {
+  position: relative;
+  display: grid;
+  gap: 0.75em;
+  width: 40em;
+  padding: 2em 2.4em 1.8em;
+  background: linear-gradient(175deg, #f3ebd8, #d8cbb0);
+  color: #221a14;
+  box-shadow: 0.6em 0.6em 0 rgba(0, 0, 0, 0.55);
+  animation: open-up 0.2s ease-out;
+}
+#results small { color: #6b4a2c; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+#results h2 { color: #221a14; font-family: var(--serif); font-size: 3em; letter-spacing: 0; text-shadow: none; }
+#results .who { font-size: 1.1em; }
+#results dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5em; padding: 0.8em 0; border-block: 2px solid #221a14; }
+#results dt { color: #6b4a2c; font-size: var(--small); }
+#results dd { font-size: 1.6em; font-weight: 700; line-height: 1.2; }
+#results .verdict { font-family: var(--serif); font-size: 1.3em; font-style: italic; line-height: 1.3; }
+#results .verdict b { margin-right: 0.4em; font: 700 var(--small) var(--mono); letter-spacing: 0.1em; text-transform: uppercase; }
+#results .legal, #results .next { font-size: 1.1em; }
+#results .actions { display: flex; gap: 0.7em; }
+#results button { flex: 1; min-height: 3em; padding: 0 1em; border: 2px solid #221a14; background: transparent; color: #221a14; font: 700 1em var(--mono); cursor: pointer; }
+#results button.primary { flex: 2; background: #221a14; color: var(--gold); }
+#results button:is(:hover, :focus-visible) { outline: 3px solid #b83a2c; outline-offset: 2px; }
+#results .stamp-mark {
+  position: absolute;
+  top: 0.9em;
+  right: 0.9em;
+  padding: 0.1em 0.5em;
+  border: 0.16em solid #b83a2c;
+  color: #b83a2c;
+  font-size: 1.7em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: rotate(8deg);
+  animation: stamp-down 0.32s 0.25s cubic-bezier(0.3, 1.6, 0.5, 1) backwards;
+}
+@keyframes stamp-down { from { opacity: 0; transform: rotate(-6deg) scale(2.6); } }
+#results.won .stamp-mark { border-color: #2f7a3a; color: #2f7a3a; }

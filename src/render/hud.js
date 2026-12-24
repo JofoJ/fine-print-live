@@ -11,7 +11,8 @@ import {
   pixelTextHeight,
   pixelTextWidth,
 } from './pixelFont.js';
-import { drawDeathCard, drawResultsCard, resultsLines } from './hud/cards.js';
+import { drawDeathCard, resultsLines } from './hud/cards.js';
+import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
 
@@ -56,7 +57,7 @@ export class Hud {
    * room nobody has seen.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -71,6 +72,7 @@ export class Hud {
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
     this.skillBar = new SkillBar({ game, pointer });
     this.audience = new AudienceHud({ game });
+    this.numbers = project ? new CombatNumbers({ game, project, isHidden }) : null;
     this.bossVisual = null;
     this.lastBossTime = 0;
     this.soundHint = typeof document !== 'undefined'
@@ -103,7 +105,12 @@ export class Hud {
     this.#on('hastened', ({ id }) => {
       if (id === this.game.localId) this.skillBar.flash();
     });
+    this.#on('skillFailed', (event) => {
+      if (event.id === this.game.localId) this.skillBar.refuse(event);
+    });
+    this.#on('floorChanged', () => this.numbers?.clear());
     this.#on('runStarted', () => {
+      this.numbers?.clear();
       this.audience.clear();
       this.combo = null;
       this.skillBar.clear();
@@ -227,9 +234,13 @@ export class Hud {
     }
 
     this.#drawLabels(layout);
+    this.numbers?.draw(ctx, layout);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
-    this.skillBarTop = this.skillBar.slots(state, layout).slots[0]?.y ?? height; // for what stands over it in HTML
+    // For what stands over and beside it in HTML.
+    const slots = this.skillBar.slots(state, layout).slots;
+    this.skillBarTop = slots[0]?.y ?? height;
+    this.skillBarSides = slots.length > 0 ? [slots[0].x, slots.at(-1).x + slots.at(-1).size] : [width / 2, width / 2];
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;
@@ -406,7 +417,6 @@ export class Hud {
     }
 
     drawDeathCard(ctx, state, layout);
-    drawResultsCard(ctx, state, layout);
   }
 
   getInfo() {
@@ -454,7 +464,8 @@ export class Hud {
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
     visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
-    for (const { key, cooldown, name, level, hovered } of skills) {
+    for (const { key, cooldown, name, level, hovered, refusal } of skills) {
+      if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
     if (boss) visibleText.push(String(boss.name).toUpperCase());
@@ -475,9 +486,10 @@ export class Hud {
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
-      skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash }) => ({
-        slot, id, key, name, level, cooldown, dim, hovered, flash,
+      skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
+        slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
       })),
+      numbers: this.numbers?.readout() ?? [],
       skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),
       stats,
@@ -503,5 +515,6 @@ export class Hud {
     for (const [type, handler] of this.listeners) this.game.events?.off(type, handler);
     this.listeners = [];
     this.audience.dispose();
+    this.numbers?.dispose();
   }
 }

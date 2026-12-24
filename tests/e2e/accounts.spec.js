@@ -579,7 +579,7 @@ test('a portrait that fails leaves its row without a picture', async ({ page, se
 
   // The half-made portrait is cleared away: the model has its canvas to itself again.
   await ui(page, 'new-contestant').click();
-  expect(await preview(page).evaluate(({ width, height }) => [width, height])).toEqual([220, 300]);
+  expect(await preview(page).evaluate(({ width, height }) => [width, height])).toEqual([300, 410]);
   expect(contrast(await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
   expect(diag.consoleErrors.every((text) => text.includes('no picture')), String(diag.consoleErrors)).toBe(true);
   assertClean({ ...diag, consoleErrors: [] });

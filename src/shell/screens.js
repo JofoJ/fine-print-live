@@ -18,8 +18,11 @@ import { createWalkOn, numberedName } from './walkOn.js';
 /** How large the model stands on New Contestant, in CSS pixels. */
 const MODEL = Object.freeze({ width: 300, height: 410 });
 
-/** Settles once, on "Sign here" or for a walk-on: { seed, contestant: { name, race, look } }. A blank `seed` asks for a new one. */
-export function runScreens({ root, api, initialSeed, storage = null, onReel = null, onFriend = null }) {
+/**
+ * Settles once, on "Sign here" or for a walk-on: { seed, contestant: { name, race, look } }. A blank `seed` asks for a new one.
+ * `startNew` opens on New Contestant for somebody with no account, who has just finished with the last one.
+ */
+export function runScreens({ root, api, initialSeed, storage = null, startNew = false, onReel = null, onFriend = null }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
     let picked = null;
@@ -102,10 +105,7 @@ export function runScreens({ root, api, initialSeed, storage = null, onReel = nu
         last,
         portrait,
         onAgain: () => goOn({ seed: null, contestant: last }),
-        onPlay() {
-          walkingOn = true;
-          showNewContestant();
-        },
+        onPlay: walkOnAnew,
         onReel,
         onFriend,
         /** `how` is 'login' or 'register'. Gives the message to show, or null once the next screen is up. */
@@ -207,6 +207,11 @@ export function runScreens({ root, api, initialSeed, storage = null, onReel = nu
       }
     }, true);
 
+    function walkOnAnew() {
+      walkingOn = true;
+      showNewContestant();
+    }
+
     async function open() {
       if (api.hasToken()) {
         root.replaceChildren(el('p', { className: 'screen-note', role: 'status' }, 'Finding your file…'));
@@ -214,6 +219,7 @@ export function runScreens({ root, api, initialSeed, storage = null, onReel = nu
       // A reload on New Contestant keeps its step but not its screen.
       await step.leave();
       if (api.hasToken()) await openFile({ quiet: true });
+      else if (startNew) walkOnAnew();
       else showSignIn();
     }
     open();

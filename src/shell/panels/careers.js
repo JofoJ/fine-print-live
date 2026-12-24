@@ -10,7 +10,6 @@ import { clauseLine } from '../clauseLines.js';
 import { button, el } from '../dom.js';
 import { createModelPreview } from '../modelPreview.js';
 import { key, priceTags, skillIcon } from './kit.js';
-import { slotsWith } from './loadoutWith.js';
 import { capital, perkFact, skillDoes } from './words.js';
 
 const SLOT_WORDS = Object.freeze({ fit: 'Suits your file', sideways: 'Your stats, a different job', race: 'Reserved for your kind' });
@@ -235,12 +234,6 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
       if (!asking) return false;
       unask();
       return true;
-    },
-    onDone({ type }) {
-      if (type !== 'signClass') return;
-      const { loadout, cls } = me().sheet;
-      const slots = slotsWith(loadout, firstSkills(CLASSES[cls]));
-      if (slots.some((id, i) => id !== loadout[i])) send({ type: 'setLoadout', slots });
     },
     onRefused({ type }) {
       if (type !== 'signClass' || !sent) return null;

@@ -4,20 +4,27 @@
 
 import { roomCard } from '../game/roomCard.js';
 import { SKILLS } from '../game/content/index.js';
+import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { createFloorTitle } from './floorTitle.js';
+import { createHudStrip } from './hudStrip.js';
+import { createNotices } from './notices.js';
+import { listenForNews } from './notify.js';
 import { careersPanel } from './panels/careers.js';
 import { cotPanel } from './panels/cot.js';
 import { createPanelHost } from './panels/host.js';
 import { prepPanel } from './panels/prep.js';
 import { createPauseCard } from './pauseCard.js';
 import { portraitOf } from './portraits.js';
+import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
 
 /** The panel each kind of station opens. */
 const STATION_PANELS = Object.freeze({ cot: 'cot', careers: 'careers' });
 
-export function createFloorUi({ sim, input, hud, two = false, play = () => {} }) {
+/** `again` leaves for a new contestant, or is null when there is no way to. */
+export function createFloorUi({ sim, input, hud, two = false, play = () => {}, again = null }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -27,6 +34,14 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {} })
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
+  const strip = createHudStrip({ parent: root, game });
+  const notices = createNotices(root);
+  const title = createFloorTitle(root);
+  const results = createResultsCard({
+    parent: root, game, again,
+    // The stairs are the interact key, so the button is one more way to press it.
+    press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
+  });
   const pause = createPauseCard({ parent: root, two });
 
   const doorOnHold = () => (sim.rooms.onHoldNear ? sim.rooms.onHoldNear(game.local().body) : null);
@@ -57,11 +72,21 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {} })
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested', 'deposited']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
   }
+  listenForNews({ game, notices, isMe });
   game.events.on('runStarted', () => {
     clause.clear();
+    notices.clear();
     panels.close({ quiet: true });
   });
-  game.events.on('floorChanged', () => panels.close({ quiet: true }));
+  /** Only the show's own floors have a name to put up. */
+  const announceFloor = () => {
+    if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
+  };
+  game.events.on('floorChanged', () => {
+    panels.close({ quiet: true });
+    announceFloor();
+  });
+  announceFloor();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS[station]) return;
     if (station === 'careers' && game.local().sheet.cls) {
@@ -103,8 +128,17 @@ export function createFloorUi({ sim, input, hud, two = false, play = () => {} })
       clause.sync(game.time);
       syncRoomCard();
       panels.sync(game.time);
+      const state = game.state();
+      const playing = state.gameState === 'playing';
+      strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
+      notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
+      title.sync(game.time, playing && !panels.name && !sim.rooms.isLive(game.local().body));
+      results.sync(state);
       root.classList.toggle('panel-open', Boolean(panels.name));
+      root.classList.toggle('over', results.shown);
     },
-    getInfo: () => ({ panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused }),
+    getInfo: () => ({
+      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, panel: panels.name, clause: clause.text, roomCard: card.text(), paused: pause.paused,
+    }),
   };
 }

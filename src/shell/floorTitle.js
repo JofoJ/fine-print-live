@@ -1,0 +1,33 @@
+// The name of a floor, for a moment, as a contestant arrives on it.
+
+import { FLOORS } from '../world/floors/index.js';
+import { el } from './dom.js';
+
+const SECONDS = 3.4;
+const FEET = Object.freeze({
+  1: 'Attendance is mandatory. Survival is a stretch goal.',
+  2: 'All inclusive. That includes you.',
+  3: 'Every game is winnable. Ask to see the odds.',
+});
+
+export function createFloorTitle(parent) {
+  const root = el('div', { id: 'floor-title', hidden: true, data: { ui: 'floor-title' } });
+  parent.append(root);
+  let until = 0;
+  let from = 0;
+  return {
+    show(number, seconds) {
+      const floor = FLOORS[number];
+      if (!floor) return;
+      from = seconds;
+      until = seconds + SECONDS;
+      root.replaceChildren(el('small', {}, `Floor ${number}`), el('strong', {}, floor.name), el('em', {}, FEET[number] ?? ''));
+      root.hidden = false;
+    },
+    sync(seconds, playing) {
+      if (root.hidden) return;
+      if (!playing || seconds >= until || seconds < from) root.hidden = true;
+      root.classList.toggle('leaving', until - seconds < 0.4);
+    },
+  };
+}

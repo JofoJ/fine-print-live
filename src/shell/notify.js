@@ -1,0 +1,47 @@
+// Which events are worth a notice, and what each says.
+
+import { ITEMS, SKILLS } from '../game/content/index.js';
+import { nameOf, parcelIcon, skillIcon } from './panels/kit.js';
+
+const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
+
+/** Listen for the local contestant's news. `isMe(event)` tells whose it is. */
+export function listenForNews({ game, notices, isMe }) {
+  const on = (type, make) => game.events.on(type, (event) => {
+    if (!isMe(event)) return;
+    const notice = make(event);
+    if (notice) notices.push(notice);
+  });
+
+  on('levelUp', ({ level }) => {
+    const { unspent } = game.local().sheet;
+    return {
+      kind: 'level', title: `Level ${level}`, join: () => ({}),
+      text: unspent > 0 ? `${unspent} points to spend at a cot.` : 'The paperwork now says so.',
+    };
+  });
+  on('skillLearned', ({ skillId }) => ({
+    kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: 'Press Tab to put it on a key.',
+  }));
+  on('skillLevelUp', ({ skillId, level }) => ({
+    kind: 'practice', title: `${SKILLS[skillId].name} is level ${level}`, icon: () => skillIcon(skillId), text: 'Practice counts here. So does everything else.',
+  }));
+  // The ceremony has shown the class's first two skills already.
+  on('classSigned', () => { notices.drop('skill'); });
+  on('milestoneReached', ({ at }) => ({
+    kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: 'Pick a perk at a cot.',
+  }));
+  on('parcelGranted', ({ tier }) => ({
+    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: 'Open it at a mail slot.',
+    join: ({ title }) => ({ title: title === 'A Parcel for you' ? 'Two Parcels for you' : 'A pile of Parcels' }),
+  }));
+  on('sponsorOffer', () => ({ kind: 'offer', title: 'Sponsors want you', text: 'Three contracts wait at a mail slot.', join: () => ({}) }));
+  on('sponsorSigned', () => null);
+  on('sponsorDelivery', () => null); // Its Parcel has a notice of its own.
+  game.events.on('roomPaid', ({ xp = 0, gold = 0, items = [] }) => {
+    const names = items.map((id) => ITEMS[id]?.name ?? nameOf(id));
+    const paid = [xp > 0 && `${xp} XP`, gold > 0 && `${gold} gold`, ...upTo(names, 2)].filter(Boolean);
+    if (paid.length > 0) notices.push({ kind: 'paid', title: 'Room paid', text: paid.join(' \u00b7 '), seconds: 2.2 });
+  });
+}
+

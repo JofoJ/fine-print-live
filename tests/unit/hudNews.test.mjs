@@ -1,0 +1,57 @@
+// What the HUD says of a refused skill and of a hit, and Clause's verdict: read back from
+// a canvas that draws nothing.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { Hud } from '../../src/render/hud.js';
+import { verdict } from '../../src/shell/resultsCard.js';
+import { local, practiceSim } from './helpers.mjs';
+
+function hudFor(sim) {
+  const canvas = { width: 1280, height: 720, getContext: () => ({}) };
+  return new Hud({ canvas, game: sim.game, isHidden: () => false, project: () => ({ x: 0.5, y: 0.5 }) });
+}
+
+test('a skill that cannot be used says why on its slot, for a moment', () => {
+  const sim = practiceSim();
+  const hud = hudFor(sim);
+  const { id, sheet } = local(sim);
+  const refused = () => hud.getInfo().skills.map(({ refused: why }) => why);
+  const fail = (event) => sim.game.events.emit('skillFailed', { id, slot: 1, skillId: sheet.loadout[1], ...event });
+
+  assert.deepEqual(refused(), [null, null, null, null]);
+  fail({ reason: 'cost' });
+  assert.equal(refused()[1], 'NO MANA');
+  fail({ reason: 'not_live' });
+  assert.deepEqual(refused(), [null, 'NOT LIVE', null, null]);
+  assert.ok(hud.getInfo().visibleText.includes('NOT LIVE'));
+  sim.game.time += 1;
+  assert.deepEqual(refused(), [null, null, null, null]);
+
+  fail({ reason: 'busy' });
+  fail({ id: 'somebody else', reason: 'cost' });
+  assert.deepEqual(refused(), [null, null, null, null]);
+});
+
+test('a critical and a combo are the large numbers, and a tick is a small one', () => {
+  const sim = practiceSim();
+  const hud = hudFor(sim);
+  const hit = (event) => sim.game.events.emit('hit', { x: 1, z: 1, damage: 7, type: 'sharp', dot: false, crit: false, combo: null, ...event });
+  hit({});
+  hit({ damage: 30, crit: true });
+  hit({ damage: 22, combo: 'steamed' });
+  hit({ damage: 2, dot: true });
+  hit({ damage: 0 });
+  assert.deepEqual(hud.getInfo().numbers, [
+    { text: '7', size: 'plain' }, { text: '30!', size: 'large' }, { text: '22', size: 'large' }, { text: '2', size: 'small' },
+  ]);
+  sim.game.time += 2;
+  assert.deepEqual(hud.getInfo().numbers, []);
+});
+
+test('the verdict names the contestant, and changes with the following', () => {
+  const said = [0, 100, 1000].map((subscribers) => verdict('Marlow', subscribers));
+  assert.equal(new Set(said).size, 3);
+  for (const line of said) assert.match(line, /Marlow/);
+});
