@@ -16,7 +16,7 @@ function field({ label, hint, ...input }) {
 }
 
 /** What there is to press before anybody is asked for a password. */
-function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
+function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend, onSettings }) {
   const again = last && button('play-again', '', { className: 'primary play' });
   if (again) {
     const picture = portrait(last);
@@ -32,11 +32,12 @@ function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
   const more = [
     onReel && button('reel', 'The Highlight Reel', { onclick: onReel, title: 'Start at any boss with a finished build' }),
     onFriend && button('play-friend', 'Play with a friend', { onclick: onFriend }),
+    button('settings', 'Settings', { onclick: onSettings }),
   ].filter(Boolean);
   return {
     first: again || play,
     node: el('div', { className: 'panel play-now' }, ...(again ? [again] : []), play,
-      ...(more.length ? [el('div', { className: 'more' }, ...more)] : [])),
+      el('div', { className: 'more' }, ...more)),
   };
 }
 
@@ -45,8 +46,8 @@ function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
  * `invited` is somebody with a link to a friend's world, which is no use without an account.
  * `last` is the walk-on this browser remembers, or null. `onReel` and `onFriend` are null where there is no such thing.
  */
-export function signInScreen({ message, invited = false, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null }) {
-  const play = playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend });
+export function signInScreen({ message, invited = false, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null, onSettings }) {
+  const play = playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend, onSettings });
   const username = field({
     label: 'Username', name: 'username', autocomplete: 'username', autocapitalize: 'none',
     'aria-describedby': invited ? 'invited username-hint' : 'username-hint',

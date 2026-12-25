@@ -7,7 +7,9 @@ import { FLOORS } from '../world/floors/index.js';
 import { drawMap, fitMap, headingOnMap, mapOf, tilesOf, toMap } from '../render/hud/floorMap.js';
 import { paintWorldMap } from '../render/hud/worldMap.js';
 import { Nudge, alongPath, arrowTo } from '../render/hud/nudge.js';
+import { actionOf } from '../input/keys.js';
 import { el } from './dom.js';
+import { keyFor } from './panels/kit.js';
 
 const LOOK_SECONDS = 0.1; // between two looks at what the map and the objective say
 const PATH_SECONDS = 0.4;
@@ -26,8 +28,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   const goal = el('i', { className: 'goal', hidden: true });
   pins.append(goal);
   const title = el('b', { className: 'title' });
-  const map = el('div', { className: 'map', data: { ui: 'map' }, title: 'Map (M)' },
-    title, canvas, pins, el('kbd', {}, 'M'),
+  const map = el('div', { className: 'map', data: { ui: 'map' }, title: 'Map' },
+    title, canvas, pins, keyFor('map'),
     el('p', { className: 'legend' }, ...LEGEND.map(([kind, text]) => el('span', { className: kind }, text))));
   const words = el('p', { className: 'objective', role: 'status', data: { ui: 'objective' } });
   const favours = el('ul', { className: 'favours', hidden: true, data: { ui: 'favours' } });
@@ -58,7 +60,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   map.addEventListener('click', () => setLarge(!large));
   window.addEventListener('keydown', (event) => {
     if (root.hidden || event.repeat || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
-    if (event.code === 'KeyM') setLarge(!large);
+    if (actionOf(event.code) === 'map') setLarge(!large);
     else if (event.code === 'Escape' && large) {
       setLarge(false);
       event.stopImmediatePropagation(); // it shut the map, so it does not pause as well

@@ -7,9 +7,9 @@ import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
 import { waitingFor } from '../render/hud/stationSigns.js';
 import { el } from './dom.js';
-import { classOf, crestIcon, itemIcon, key, nameOf, parcelIcon } from './panels/kit.js';
+import { classOf, cornerKey, crestIcon, itemIcon, nameOf, parcelIcon } from './panels/kit.js';
 
-const BELT = Object.freeze([['restorative', 'Q'], ['gadget', '5']]);
+const BELT = Object.freeze(['restorative', 'gadget']);
 const REFUSED_SECONDS = 0.7;
 const BROKEN_SECONDS = 1.4;
 const PLEASED_SECONDS = 0.6;
@@ -80,14 +80,14 @@ export function createHudStrip({ parent, game }) {
         owed.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
       });
       if (refused && game.time >= refused.until) refused = null;
-      const places = BELT.map(([slot, code]) => {
+      const places = BELT.map((slot) => {
         const id = sheet.belt?.[slot] ?? null;
-        return { slot, code, id, count: id ? countOf(sheet, id) : 0, refused: refused?.slot === slot ? refused.text : null };
+        return { slot, id, count: id ? countOf(sheet, id) : 0, refused: refused?.slot === slot ? refused.text : null };
       });
       when('belt', places, () => {
-        belt.replaceChildren(...places.map(({ slot, code, id, count, refused: why }) => el('span', {
+        belt.replaceChildren(...places.map(({ slot, id, count, refused: why }) => el('span', {
           className: `place ${id && count > 0 ? '' : 'out'} ${why ? 'refused' : ''}`, title: id ? nameOf(id) : `${slot}: nothing on the belt`, data: { belt: slot },
-        }, itemIcon(id), key(code), id ? el('b', { className: 'count' }, String(count)) : null, why ? el('em', {}, why) : null)));
+        }, itemIcon(id), cornerKey(slot), id ? el('b', { className: 'count' }, String(count)) : null, why ? el('em', {}, why) : null)));
       });
       when('sponsors', sheet.sponsors.map((entry) => ({ id: entry.id, favor: entry.favor, needed: favorNeeded(entry) })), (all) => {
         sponsors.replaceChildren(...all.map(({ id, favor, needed }) => {

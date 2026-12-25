@@ -99,15 +99,20 @@ test('the music follows the floor, N is for quiet, and the choice is kept', asyn
   expect((await audio()).music).toMatchObject({ floor: 1, part: 'calm', hushed: false });
 
   await page.keyboard.press('Escape');
-  const card = page.locator('#pause');
+  await page.locator('#pause [data-ui=settings]').click();
+  const card = page.locator('#settings');
   await expect(card).toBeVisible();
   await expect.poll(async () => (await audio()).music.hushed).toBe(true);
   await card.locator('[data-ui=volume-music]').fill('30');
   expect((await audio()).volumes).toEqual({ sound: 0.8, music: 0.3, muted: false });
+  await page.keyboard.press('Escape'); // Back to the pause card, which leaves N to the sound.
+  await expect(page.locator('#pause')).toBeVisible();
   await page.keyboard.press('n');
-  await expect(card.locator('[data-ui=mute]')).toContainText('Unmute');
+  await page.locator('#pause [data-ui=settings]').click();
+  await expect(card.locator('[data-ui=mute]')).toHaveText('Unmute');
 
   expect(await page.evaluate(() => JSON.parse(localStorage['fine-print-live.sound']))).toEqual({ sound: 0.8, music: 0.3, muted: true });
+  await page.keyboard.press('Escape');
   await page.keyboard.press('n');
   expect((await audio()).volumes.muted).toBe(false);
   assertClean(diag);

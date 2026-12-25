@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { comfort } from './comfort.js';
 
 export const STATUS_COLORS = Object.freeze({
   burning: '#ff8a2a',
@@ -113,7 +114,7 @@ export class CombatView {
       view.root.visible = target.alive;
       view.root.rotation.z = target.stagger > 0 ? Math.sin(target.stagger * 28) * 0.09 : 0;
       view.flash.visible = target.hitFlash > 0.01;
-      view.flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.32;
+      view.flashMaterial.opacity = Math.min(1, target.hitFlash) * 0.32 * comfort.flash;
       view.flash.scale.setScalar(0.7 + target.hitFlash * 0.25);
     }
     for (const [id, view] of this.views) {

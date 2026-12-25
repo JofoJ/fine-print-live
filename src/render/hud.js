@@ -3,6 +3,8 @@
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
+import { shortNameFor } from '../input/keys.js';
+import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
@@ -200,7 +202,7 @@ export class Hud {
   }
 
   #layout(width, height) {
-    const scale = width >= 1600 ? 3 : 2;
+    const scale = (width >= 1600 ? 3 : 2) + Number(comfort.large);
     const titleScale = Math.max(3, Math.min(6, Math.floor(width / 280)));
     const deathScale = Math.max(3, Math.min(5, Math.floor(width / 320)));
     const lineHeight = pixelTextHeight(scale) + 2 * scale;
@@ -267,7 +269,7 @@ export class Hud {
 
     // ---- Low-health pulse (soft red edge vignette) -------------------------
     if (isLowHealth(state)) {
-      const pulse = 0.55 + 0.3 * Math.sin(this.game.time * 6.4);
+      const pulse = 0.55 + 0.3 * comfort.flash * Math.sin(this.game.time * 6.4);
       const gradient = ctx.createRadialGradient(
         width / 2, height / 2, Math.min(width, height) * 0.32,
         width / 2, height / 2, Math.max(width, height) * 0.72,
@@ -510,7 +512,7 @@ export class Hud {
       if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
-    if (spare) visibleText.push('R', ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
+    if (spare) visibleText.push(shortNameFor('swap'), ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);

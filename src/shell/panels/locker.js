@@ -2,6 +2,7 @@
 
 import { ITEMS, SKILLS, hasId } from '../../game/content/index.js';
 import { MAX_CARRIED } from '../../game/pack.js';
+import { nameFor } from '../../input/keys.js';
 import { button, el } from '../dom.js';
 import { itemIcon, nameOf, panelHead, skillIcon } from './kit.js';
 import { itemDoes } from './words.js';
@@ -30,7 +31,7 @@ export function lockerPanel({ me, send, close, play }) {
       const held = (record) => Object.entries(record).filter(([id]) => hasId(ITEMS, id));
       return [
         panelHead({ title: 'The locker', line: 'The Show is not responsible for items left in it. It does look through them.', close, out: 'Shut it' }),
-        ...(learned ? [el('p', { className: 'learned' }, skillIcon(learned), el('span', {}, el('strong', {}, `You have learned ${SKILLS[learned].name}.`), ' Put it in a slot from the sheet, on Tab.'))] : []),
+        ...(learned ? [el('p', { className: 'learned' }, skillIcon(learned), el('span', {}, el('strong', {}, `You have learned ${SKILLS[learned].name}.`), ` Put it in a slot from the sheet, on ${nameFor('prep')}.`))] : []),
         el('div', { className: 'halves' },
           side('stow', 'On you', `Press to leave it here. You carry ${MAX_CARRIED} of a kind.`, held(items), 'Your pack is empty. It has never been lighter.'),
           side('take', 'In here', 'Press to take it.', held(locker), 'Nothing. What your pack cannot hold is sent here.')),

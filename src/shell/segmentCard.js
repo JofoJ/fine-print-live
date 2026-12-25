@@ -3,6 +3,7 @@
 
 import { SEGMENTS, SEGMENT_TUNING as TUNING, byFloor, segmentWords } from '../game/content/live/segments.js';
 import { el } from './dom.js';
+import { keyFor } from './panels/kit.js';
 
 const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
 
@@ -90,7 +91,7 @@ export function createSegmentCard(parent) {
           offer.replaceChildren(
             el('h2', {}, offered.name), el('p', {}, offered.offer), el('p', { className: 'risk' }, offered.risk), ...(offered.care ? [el('p', {}, offered.care)] : []),
             ...(offered.agreed ? [el('p', { className: 'agreed' }, offered.agreed)] : []),
-            el('p', { className: 'tip' }, el('kbd', {}, 'E'), ` ${offered.press}`));
+            el('p', { className: 'tip' }, keyFor('interact'), ` ${offered.press}`));
         }
       }
       play.hidden = !played;
