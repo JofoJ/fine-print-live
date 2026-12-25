@@ -3,8 +3,10 @@
 import { CLASSES, GEAR, ITEMS, RACES, SKILLS, hasId } from '../../game/content/index.js';
 import { ICON_SIZE, drawSkillIcon } from '../../render/skillIcons.js';
 import { drawItemIcon } from '../../render/itemIcons.js';
+import { PICTURE_SIZE, drawSwings } from '../../render/swingPicture.js';
 import { drawCrest, drawParcel } from '../../render/crests.js';
 import { el } from '../dom.js';
+import { derive } from '../../game/derive.js';
 import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
 
 const pictures = new Map(); // key -> data URL
@@ -45,6 +47,19 @@ export function skillIcon(id, className = '') {
 export function itemIcon(id, className = '') {
   if (!id) return el('span', { className: `icon empty ${className}` });
   return image(picture(`item:${id}`, (ctx) => drawItemIcon(ctx, id, 0, 0, 4)), className);
+}
+
+/** What a weapon's swings cover, from above, over the outline of those of whatever this sheet has in hand. */
+export function swingIcon(id, sheet = null) {
+  const { kind } = GEAR[id].attack;
+  const held = sheet && sheet.equipped.weapon !== id ? derive(sheet).attack.kind : null;
+  return el('img', {
+    src: picture(`swing:${kind}:${held}`, (ctx) => {
+      ctx.scale(ctx.canvas.width / PICTURE_SIZE, ctx.canvas.height / PICTURE_SIZE);
+      drawSwings(ctx, kind, held);
+    }),
+    className: 'icon swing', alt: 'What its swings reach, from above', draggable: false,
+  });
 }
 
 export const nameOf = (id) => (hasId(ITEMS, id) ? ITEMS[id] : hasId(GEAR, id) ? GEAR[id] : null)?.name ?? id;
@@ -91,6 +106,7 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
       el('span', { className: 'does' }, gearLines(id).join(' · ')),
       ...(slot ? [changeTags(gearChanges(sheet, slot, id))] : []),
       ...extra),
+    ...(GEAR[id].attack ? [swingIcon(id, sheet)] : []),
   ];
 }
 

@@ -1,12 +1,13 @@
 // Which gear suits a contestant, how much a piece is worth to it, and so what to give it.
 // Pure functions of sheets and records; whoever rolls brings the RNG.
 
+import { thirdOfAKind } from './arms.js';
 import { CLASSES, GEAR, SKILLS } from './content/index.js';
 import { BUILD_GEAR, CLASS_WAYS } from './content/live/buildGear.js';
 import { ownStats } from './derive.js';
 import { GEAR_SLOTS, freeSlotFor, kindOf } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
-import { swingsFor } from './swings.js';
+import { rateOf } from './swings.js';
 
 /** How many pieces in three suit the class of whoever gets them. The rest are a surprise. */
 const LEAN = 2 / 3;
@@ -14,7 +15,9 @@ const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic']);
 /** How much more a piece must be worth than the one worn to be called better. */
 const BETTER_BY = 1;
 /** What things are worth beside a point in a stat the class uses. */
-const WORTH = Object.freeze({ otherStat: 0.4, hp: 0.1, mp: 0.12, sp: 0.12, suitedPerk: 6, perk: 2, levels: 1.2, weapon: 14 });
+const WORTH = Object.freeze({ otherStat: 0.4, hp: 0.1, mp: 0.12, sp: 0.12, suitedPerk: 6, perk: 2, levels: 1.2, weapon: 5.8 });
+/** What share of pieces is a weapon, where there are weapons and others to give. */
+const WEAPONS_IN = 0.2;
 
 const owns = ({ gear }, id) => (gear[id] ?? 0) > 0;
 const profiles = new Map();
@@ -59,9 +62,8 @@ function worthOf(sheet, gearId) {
   let worth = hp * WORTH.hp + mp * WORTH.mp + sp * WORTH.sp;
   for (const name of STAT_NAMES) worth += (stats[name] ?? 0) * (used.includes(name) ? 1 : WORTH.otherStat);
   if (attack) {
-    const seconds = swingsFor(attack).reduce((sum, { windup, active, recovery }) => sum + windup + active + recovery, 0);
     const best = Math.max(...STAT_NAMES.map((name) => own[name]));
-    worth += (WORTH.weapon * attack.power * (6 + 2 * Math.max(own.brawn, own[attack.stat]))) / (seconds * (6 + 2 * best));
+    worth += (WORTH.weapon * rateOf(attack) * (6 + 2 * Math.max(own.brawn, own[attack.stat]))) / (6 + 2 * best);
   }
   const suited = suitsClass(gearId, sheet.cls);
   if (perk) worth += suited && isBuildPiece(gearId) ? WORTH.suitedPerk : WORTH.perk;
@@ -84,16 +86,18 @@ export function betterThanWorn(sheet, gearId) {
   return { slot: worn.slot, over: worn.over };
 }
 
-/** Of these, the ones a contestant has none of, and first of all those it has an empty slot for. */
-function freshOf(sheet, ids) {
-  const fresh = ids.filter((id) => GEAR[id]?.live && !owns(sheet, id));
-  const wearable = fresh.filter((id) => freeSlotFor(sheet, id));
-  return wearable.length ? wearable : fresh;
-}
-
-/** One of these a contestant has none of, or null. */
+/**
+ * One of these a contestant has none of, or null. One in five is a weapon, however many of
+ * these are, and never of the same kind as the last two; of the rest, what it has an empty
+ * slot for comes first.
+ */
 export function freshPiece(rng, sheet, ids) {
-  const from = freshOf(sheet, ids);
+  const fresh = ids.filter((id) => GEAR[id]?.live && !owns(sheet, id) && !thirdOfAKind(sheet.gear, id));
+  const weapons = fresh.filter((id) => GEAR[id].attack);
+  const others = fresh.filter((id) => !GEAR[id].attack);
+  const wearable = others.filter((id) => freeSlotFor(sheet, id));
+  const armed = weapons.length > 0 && (others.length === 0 || rng.chance(WEAPONS_IN));
+  const from = armed ? weapons : wearable.length ? wearable : others;
   return from.length ? rng.pick(from) : null;
 }
 

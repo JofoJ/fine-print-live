@@ -1014,12 +1014,12 @@ showFloor();
 
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
-  const { id, body, sheet: { race } } = game.local();
+  const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
     playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
-    race,
+    sheet,
   );
 }
 

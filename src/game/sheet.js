@@ -61,6 +61,7 @@ function blankSheet(raceId) {
     counters: {},
     seen: [],
     companions: {},
+    racked: false, // whether it has taken its weapon from the rack a run starts by
   };
 }
 

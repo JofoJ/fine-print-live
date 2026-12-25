@@ -960,6 +960,38 @@ body {
   font-size: 14px;
 }
 
+#speech .against {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 6px;
+}
+
+#speech .against:empty {
+  display: none;
+}
+
+#speech .against .swing {
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(230, 205, 160, 0.35);
+}
+
+#speech .against .changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+#speech .against .up {
+  color: #8fd17a;
+}
+
+#speech .against .down {
+  color: #f08a78;
+}
+
 #speech.best {
   border-color: #ffc23a;
   box-shadow: 0 0 18px rgba(255, 194, 58, 0.35);

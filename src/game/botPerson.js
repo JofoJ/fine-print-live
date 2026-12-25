@@ -11,6 +11,7 @@ import { countOf } from './pack.js';
 import { priceFor, shopStock } from './shop.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
+import { BARE_ATTACK, rateOf } from './swings.js';
 
 /** Someone who has played a game like this before. */
 export const PERSON = Object.freeze({
@@ -45,6 +46,7 @@ export const NEWCOMER = Object.freeze({
 
 /** The share of its Health that nobody spends on a skill. */
 const SPARE_HEALTH = 0.5;
+const BARE_RATE = rateOf(BARE_ATTACK);
 /** What `skillFor` says in place of a slot: put the other bar at hand. */
 export const SWAP = -2;
 
@@ -71,7 +73,7 @@ function mainStat({ sheet: { cls } }) {
 /** What a piece of gear is worth to it: a weapon what it would hit for, anything else its price. */
 function worth({ derived: { stats } }, id) {
   const { attack, price } = GEAR[id];
-  return attack ? (attack.power / (attack.pace ?? 1)) * (6 + 2 * Math.max(stats.brawn, stats[attack.stat])) : price ?? 0;
+  return attack ? rateOf(attack) * (6 + 2 * Math.max(stats.brawn, stats[attack.stat])) : price ?? 0;
 }
 
 const slotsFor = (kind) => GEAR_SLOTS.filter((slot) => slot.replace(/\d$/, '') === kind);
@@ -81,7 +83,7 @@ function slotToImprove(contestant, id) {
   const { equipped } = contestant.sheet;
   if (Object.values(equipped).includes(id)) return null;
   return slotsFor(GEAR[id].kind).find((slot) => {
-    const now = equipped[slot] ? worth(contestant, equipped[slot]) : slot === 'weapon' ? 6 + 2 * contestant.derived.stats.brawn : 0;
+    const now = equipped[slot] ? worth(contestant, equipped[slot]) : slot === 'weapon' ? BARE_RATE * (6 + 2 * contestant.derived.stats.brawn) : 0;
     return worth(contestant, id) > now;
   }) ?? null;
 }
@@ -200,7 +202,7 @@ export class PersonHabits {
 
     // One of the weapons a room offers: whichever it would hit hardest with.
     const { offers = [] } = floor.interactables ?? {};
-    const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && !floor.interactables.hasChosen(roomId, body.id))
+    const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && floor.interactables.mayTake(roomId, body.id))
       .sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
     if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
 

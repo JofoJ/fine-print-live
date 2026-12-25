@@ -45,6 +45,7 @@ test('a new sheet', () => {
     counters: {},
     seen: [],
     companions: {},
+    racked: false,
   });
 });
 

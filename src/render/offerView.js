@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEAR } from '../game/content/index.js';
-import { suitsRace } from '../game/gearDrops.js';
+import { suitsRace } from '../game/arms.js';
 import { buildWeapon } from './contestantKit.js';
 import { requireIsHidden } from './hidden.js';
 

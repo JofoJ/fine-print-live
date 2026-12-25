@@ -31,7 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
-    this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, takenBy }
+    this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, forIds, takenBy }
     this.sign = null; // where a segment is started: { id, kind, segment, roomId, x, z, closedTo, agreed } (segments.js)
     this.stairs = null;
     this.eventCounts = {};
@@ -208,7 +208,7 @@ export class InteractableSystem {
       ...this.chests.filter(({ opened }) => !opened),
       ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
-      ...this.offers.filter((offer) => !this.hasChosen(offer.roomId, body.id)),
+      ...this.offers.filter((offer) => this.mayTake(offer.roomId, body.id)),
       ...(this.sign && !this.sign.closedTo.includes(body.id) ? [this.sign] : []),
     ];
     for (const thing of things) {
@@ -232,23 +232,23 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
-  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }]. */
-  offer(roomId, choices) {
-    this.offers.push(...choices.map(({ gearId, x, z }) => ({
-      id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, takenBy: [],
+  /** Lay out what the contestants with these ids may each take one of, as [{ gearId, x, z }], with `rack` if it stands on one. */
+  offer(roomId, choices, ids) {
+    this.offers.push(...choices.map(({ gearId, x, z, rack = false }) => ({
+      id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, forIds: [...ids], takenBy: [], ...(rack && { rack }),
     })));
   }
 
-  /** Whether a contestant has taken its one from what a room offers. */
-  hasChosen(roomId, contestantId) {
-    return this.offers.some((offer) => offer.roomId === roomId && offer.takenBy.includes(contestantId));
+  /** Whether a contestant may take one of what a room offers: it is for them, and they have not chosen yet. */
+  mayTake(roomId, contestantId) {
+    const offers = this.offers.filter((offer) => offer.roomId === roomId);
+    return offers.some(({ forIds }) => forIds.includes(contestantId))
+      && !offers.some(({ takenBy }) => takenBy.includes(contestantId));
   }
 
-  /** Take away what each room offers where `isDone` says so of those who have chosen, by id. */
-  dropOffers(isDone) {
-    const done = [...new Set(this.offers.map(({ roomId }) => roomId))].filter((roomId) => (
-      isDone(this.offers.filter((offer) => offer.roomId === roomId).flatMap(({ takenBy }) => takenBy))));
-    this.offers = this.offers.filter(({ roomId }) => !done.includes(roomId));
+  /** Take away what each room offers that nobody may take any more. */
+  dropOffers() {
+    this.offers = this.offers.filter(({ roomId, forIds }) => forIds.some((id) => this.mayTake(roomId, id)));
   }
 
   /** What is on offer that a press from this body would take, or null. */
