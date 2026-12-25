@@ -117,9 +117,9 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
 
     /**
      * Looks the waiting code up: a member is shown the world on the list, and anybody else picks who joins it.
-     * Gives the refusal, or null once another screen is up.
+     * `problem` is what to say to whoever picks. Gives the refusal, or null once another screen is up.
      */
-    async function openWaiting({ quiet = false } = {}) {
+    async function openWaiting({ quiet = false, problem = '' } = {}) {
       const result = await api.lookUpWorld(waiting);
       if (result.error === 'bad_token') {
         showSignIn(quiet ? '' : result.message);
@@ -134,17 +134,17 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         await openWorlds({ focusOn: code });
       } else {
         joining = { code, floor, names };
-        await openFile();
+        await openFile({ problem });
       }
       return null;
     }
 
-    /** Asks the server for the contestants and shows them, or what went wrong. */
-    async function openFile() {
+    /** Asks the server for the contestants and shows them, or what went wrong. `problem` is what to say with them. */
+    async function openFile({ problem = '' } = {}) {
       walkingOn = false;
       const result = await file.load();
       picked = null;
-      if (result.ok) showRoster();
+      if (result.ok) showRoster({ problem });
       else if (result.error === 'bad_token') showSignIn(result.message);
       else showTryAgain(result.message, openFile);
     }
@@ -181,8 +181,8 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         showSignIn(signed.message);
         return null;
       }
-      // Perhaps joined already, and the answer was lost.
-      if (joining && signed.error === 'invalid') return (await openWaiting())?.message ?? null;
+      // Perhaps joined already, and the answer was lost. If not, the pick is no good.
+      if (joining && signed.error === 'invalid') return (await openWaiting({ problem: signed.message }))?.message ?? null;
       return signed.message;
     }
 
@@ -235,10 +235,10 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         await openFile();
         return null;
       }
-      /** The message to show for a refusal. A world that is gone, being left somewhere else, goes from the list too. */
-      async function heard(refused) {
-        if (refused?.error !== 'no_world') return refused?.message ?? null;
-        await openWorlds({ problem: refused.message });
+      /** The message to show for a refusal. A world left or finished somewhere else is put right on the list too. */
+      async function heard(code, refused) {
+        if (!['no_world', 'finished'].includes(refused?.error)) return refused?.message ?? null;
+        await openWorlds({ focusOn: code, problem: refused.message });
         return null;
       }
       try {
@@ -250,12 +250,12 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,
-          onEnter: async (code) => heard(await goIn(code)),
+          onEnter: async (code) => heard(code, await goIn(code)),
           async onLeave(code) {
             const result = await api.leaveWorld(code);
             if (result.ok) await openWorlds({ message: `You have left ${code}. The Show has stopped forwarding your mail.` });
             else if (result.error === 'bad_token') showSignIn(result.message);
-            else return heard(result);
+            else return heard(code, result);
             return null;
           },
           async onJoin(code) {
