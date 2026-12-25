@@ -11,6 +11,8 @@ import { REEL_BUILDS, classNameOf, reelContestant, reelPlaces, wearingOf } from 
 const MODEL = Object.freeze({ width: 270, height: 370 });
 /** The rows of the table. Who stands before the boss is not the same on every floor, so each place says that itself. */
 const PLACE_KINDS = Object.freeze({ entrance: 'Entrance', keeper: 'Before the boss', boss: 'The boss' });
+/** A name without its "The": there is a column for each floor, and they are narrow. */
+const short = (name) => name.replace(/^The /, '');
 const colorOf = ({ cls }) => (cls ? CLASSES[cls].color : '#a89f8e');
 
 function makePreview() {
@@ -71,7 +73,7 @@ export function runReel({ root, onBack }) {
 
     const places = reelPlaces().map((each) => {
       const spot = el('button', { type: 'button', 'aria-pressed': 'false', data: { place: `${each.floor}-${each.startAt}` } },
-        el('small', {}, each.kind ?? PLACE_KINDS[each.startAt]), el('strong', {}, each.name));
+        el('small', {}, each.kind ?? PLACE_KINDS[each.startAt]), el('strong', {}, short(each.name)));
       spot.addEventListener('click', () => put(each));
       return { ...each, spot };
     });
@@ -110,7 +112,7 @@ export function runReel({ root, onBack }) {
         ...floors.map((floor) => {
           const here = places.filter((each) => each.floor === floor);
           return el('div', { role: 'group', 'aria-label': `Floor ${floor}` },
-            el('h2', {}, el('span', {}, `Floor ${floor}`), ` ${here[0].floorName.replace(/^The /, '')}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
+            el('h2', {}, el('span', {}, `Floor ${floor}`), ` ${short(here[0].floorName)}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
         }),
         el('div', { className: 'go' }, roll, back))));
     pick(REEL_BUILDS[0]);
