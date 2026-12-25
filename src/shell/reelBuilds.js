@@ -30,12 +30,12 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'one_take', title: 'One Take, No Notes', name: 'Bruise', race: 'gargoyle', look: { body: 2, color: 0 },
-    cls: 'stunt_double', level: 23, stats: ['brawn', 'brawn', 'grit'],
+    cls: 'stunt_double', level: 36, stats: ['brawn', 'brawn', 'grit'],
     gear: ['comet_mallet', 'gladiator_harness', 'ogre_helm', 'iron_greaves', 'troll_knuckle', 'borrowed_heart'],
     loadout: ['blood_price', 'open_vein', 'blood_oath', 'bonebreaker'],
     spare: ['burn_with_me', 'hurt_us_both', 'scar_tissue', 'transfusion'],
     items: { recovery_gel: 2, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
-    floor: 5, startAt: 'entrance', show: 'Press 3, 4, 2, 1. Each costs you Health, and the less you have, the harder you hit.',
+    floor: 8, startAt: 'boss', show: 'Press 3, 4, 2, 1. Each costs you Health, and the less you have, the harder you hit.',
   },
   {
     id: 'supernova', title: 'Indoor Fireworks', name: 'Cinder', race: 'mothfolk', look: { body: 0, color: 1, hat: 2 },
