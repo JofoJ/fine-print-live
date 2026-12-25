@@ -213,6 +213,7 @@ export class CollisionWorld {
   constructor({ bounds = null } = {}) {
     this.colliders = [];
     this.bounds = null;
+    this.ground = null;
     this.setBounds(bounds);
   }
 
@@ -229,6 +230,16 @@ export class CollisionWorld {
       minZ: Math.min(minZ, maxZ),
       maxZ: Math.max(minZ, maxZ),
     };
+  }
+
+  /** Say where there is floor: whatever `has` the keys of its tiles, 'x,z'. Until it is said, there is floor everywhere. */
+  setGround(tiles) {
+    this.ground = tiles;
+  }
+
+  /** Whether there is floor at a point. A river has none, though what stands at its edge is low. */
+  hasFloor(x, z) {
+    return !this.ground || this.ground.has(`${Math.floor(x)},${Math.floor(z)}`);
   }
 
   add(collider) {
@@ -254,6 +265,16 @@ export class CollisionWorld {
 
   clear() {
     this.colliders.length = 0;
+    this.ground = null;
+  }
+
+  /** The same world with only what is within `reach` of a point in it, to ask many things of one place. */
+  around(x, z, reach) {
+    const near = new CollisionWorld();
+    near.bounds = this.bounds;
+    near.ground = this.ground;
+    near.colliders.push(...this.colliders.filter((collider) => overlapOf(x, z, reach, collider)));
+    return near;
   }
 
   /**
