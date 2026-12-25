@@ -20,6 +20,15 @@ test('what the tide does is said only where nothing else is, and a boss who step
   }
 });
 
+test('what a switch does is said only where nothing else is, and a boss with a line of its own has it heard', () => {
+  for (const event of ['switchThrown', 'switchHeld', 'slammed.monster', 'slammed.contestant']) {
+    for (const shown of ['roomLive', 'hardshipLive', 'bossLive', 'bossLive.mission_control', 'countOut']) assert.equal(givesWay(shown, event), false, `${event} over ${shown}`);
+  }
+  assert.equal(givesWay('bossLive.mission_control', 'countOut'), false);
+  assert.equal(givesWay('roomLive', 'bossLive.life_support'), true);
+  assert.equal(givesWay('hardshipLive', 'bossLive.life_support'), false);
+});
+
 test('whoever is put on the cart is told of the cart, and not only that they stood up', () => {
   // Both are said on one tick, the cart first: neighbours.js, and then the show's.
   assert.equal(givesWay('neighbour.cart', 'stoodUp'), false);

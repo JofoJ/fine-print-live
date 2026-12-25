@@ -65,8 +65,8 @@ export const CLAUSE_LINES = Object.freeze({
     'All liability for {monster} ends at this door, {name}. So does the coverage.',
   ],
   // A boss with a line of its own: `bossLive.` and which.
-  'bossLive.life_support': ['{monster} has kept this station going for years, {name}. You are asked to end that, and then to breathe normally.'],
-  'bossLive.mission_control': ['{monster} will need a go or a no-go from you, {name}. It has not stopped for either since we lost the paperwork.'],
+  'bossLive.life_support': ['{monster} has kept this station going for years, {name}. Please end that, and then breathe normally.'],
+  'bossLive.mission_control': ['{monster} would like a go or a no-go from you, {name}. It has never stopped for either.'],
   bossPhase: [
     '{monster} has amended the agreement. The amendments are mostly physical.',
     'Please note: {monster} is now operating under section two.',
