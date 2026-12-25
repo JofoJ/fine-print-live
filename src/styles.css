@@ -1072,7 +1072,7 @@ body {
 
 #screens .rundown h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: 19px;
 }
 
 #screens .rundown p {
@@ -1090,10 +1090,10 @@ body {
 }
 
 #screens .rundown .try {
-  padding: 7px 10px;
+  padding: 5px 9px;
   border-left: 3px solid var(--gold);
   background: rgba(255, 224, 168, 0.09);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 #screens .rundown .try strong {
@@ -1113,7 +1113,7 @@ body {
 #screens .rundown .keys {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
+  gap: 4px 10px;
   margin: 0;
   padding: 0;
   list-style: none;

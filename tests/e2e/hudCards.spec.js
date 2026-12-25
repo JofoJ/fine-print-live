@@ -1,8 +1,10 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer, visibleText } from './helpers.js';
+import { reelPlaces } from '../../src/shell/reelBuilds.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
 const LAST = Object.keys(FLOORS).length;
+const lastBoss = reelPlaces().find(({ floor, startAt }) => floor === LAST && startAt === 'boss').name;
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 90_000 });
@@ -98,7 +100,7 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
 
 test('the finish names the boss that was beaten, and leads to the Highlight Reel', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
-  await openFile(page, { query: '?seed=card', map: '3' });
+  await openFile(page, { query: '?seed=card', map: String(LAST) });
   await page.evaluate(() => {
     const { act, telemetry } = window.__game;
     act('testOpenAllDoors');
@@ -107,7 +109,7 @@ test('the finish names the boss that was beaten, and leads to the Highlight Reel
     act('advance', { seconds: 0.3 });
   });
   await finishFloor(page);
-  await expect(ui(page, 'results')).toContainText('The Ringmaster, beaten');
+  await expect(ui(page, 'results')).toContainText(`${lastBoss}, beaten`);
   const { bottom } = await page.locator('.finish section').evaluate((node) => node.getBoundingClientRect().toJSON());
   expect(bottom).toBeLessThanOrEqual(540);
   await ui(page, 'results-reel').click();

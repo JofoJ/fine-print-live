@@ -26,7 +26,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['blink_strike', 'terminal_velocity', 'wrong_dimension', 'fast_forward'],
     spare: ['phase_blades', 'everywhere_at_once', 'target_lock', 'walk_it_off'],
     items: { vigor_tonic: 3, throwing_knife: 3 }, belt: { restorative: 'vigor_tonic', gadget: 'throwing_knife' },
-    floor: 4, startAt: 'keeper', show: 'Press 3, 1, 2, 1. You are behind them each time, and a kill makes 1 ready again.',
+    floor: 4, startAt: 'keeper', show: 'Press 3, 1, 2, 1. You land behind them, and a kill makes 1 ready again.',
   },
   {
     id: 'one_take', title: 'One Take, No Notes', name: 'Bruise', race: 'gargoyle', look: { body: 2, color: 0 },
