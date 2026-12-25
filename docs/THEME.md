@@ -70,6 +70,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 7 | The Blocks | A neon city block at night, in sponsored rain, and a tower at the end of the street | Three gangs that void warranties, collect exact change and sing in static. Leaders: Factory Reset, Out of Order, the Headliner. Boss: the Kingpin. |
 | 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
 | 9 | Lesser Haven, booked as the Eviction | The same town in the grey before the last morning of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
+| 10 | Undertow | A temple town the sea moved into, lit by candles that do not mind | Whoever stayed: acolytes, a hermit in somebody else's font, a bell rope that is an eel. Mini-boss: the Diving Oracle. Boss: the High Tide, who is only in for half of it. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -425,6 +426,13 @@ where the detail lives.
   the thing they said they would bring. Claude's calls.
 - 2026-12-25. Floor 9's gear is things too large to be carried, carried: a horizon, a sea, a
   moon on a stick. None of it is of the town. Claude's names.
+- 2026-12-25. The themes of Floors 10 to 18 are Jake's choice from Claude's list, as a mix
+  of fantasy and sci-fi: Undertow, Low Orbit, Lesser Haven (Holding Over), the Glasshouse, the
+  Giant's Kitchen, Lesser Haven (Double Booked), the Appeal, Previous Contestants, Lesser Haven
+  (Out of Contract). Their names, rules and bosses are Claude's.
+- 2026-12-25. Floor 10 is a temple to nobody in particular: no god is named, and no faith of
+  this world is. What was taught there is about the tide, which was always going to win. Its
+  gear is not of the sea: that stays on the floor. Claude's calls.
 
 ## Sources
 

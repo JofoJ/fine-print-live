@@ -1,54 +1,47 @@
-# Floors 10 to 18: proposals
+# Floors 10 to 18
 
-Written on 2026-12-25 for Jake to choose from. Nothing here is built.
+Written on 2026-12-25. **Jake approved the themes of all nine that day**, after asking for a mix of fantasy and sci-fi. The recurring world on 12, 15 and 18, and that Floor 18 is the last, are Jake's from 2026-12-22. The names, rules and bosses are Claude's proposals. One floor goes live at a time.
 
-**Already Jake's** (recurring world design, 2026-12-22): Floors 12, 15 and 18 are the same world as 3, 6 and 9, larger each time and with more towns. Floor 18 is the last floor of the game. **Everything else below is Claude's proposal.**
-
-## The floors
-
-**10. Undertow.** A drowned temple town, run by whoever stayed when the sea moved in.
+**10. Undertow.** *Fantasy.* A drowned temple town, run by whoever stayed when the sea moved in.
 *Rule:* the tide. It comes and goes on a clock you can see; low water opens the short ways, high water shuts them and soaks whoever is in it.
 *Boss:* the High Tide, who is only on the floor for half of it.
+Design: `2026-12-25-floor-10-undertow-design.md`.
 
-**11. The Weatherworks.** The plant where the show makes its storms, and bottles the ones that went well.
-*Rule:* each room has a valve. Whoever turns it sets the weather for both sides: rain soaks, frost slows, lightning looks for the tallest.
-*Boss:* the Long Range Forecast, who says what comes next and is right.
+**11. Low Orbit.** *Sci-fi.* The show's own space station.
+*Rule:* each room has a gravity switch. With it down, a hit throws everybody further, contestants included.
+*Boss:* Mission Control, who is always counting down.
 
-**12. Lesser Haven: Holding Over.** The lease ran out on Floor 9 and nobody left. The show is gone from town, and so are its stalls. Four towns.
+**12. Lesser Haven: Holding Over.** *Both.* The show left its machines behind, and the villagers have put them to work.
 *Rule:* the towns are yours to hold. You choose which to stand in, and the neighbours you helped hold the others.
 *Boss:* the Receiver, appointed to take possession of everything, politely.
 
-**13. The Glasshouse.** A jungle under one roof, planted by somebody who meant to come back.
-*Rule:* it grows. Ways you cut close behind you, and nothing grows where you have put a light.
+**13. The Glasshouse.** *Sci-fi.* The garden of a starship, centuries overgrown, with its robot gardeners still at it.
+*Rule:* it closes behind you, except where there is light.
 *Boss:* the Perennial, who dies, and comes up again in another bed.
 
-**14. The Giant's Kitchen.** You are an inch high. It is nearly dinner.
+**14. The Giant's Kitchen.** *Fantasy.* You are an inch high. It is nearly dinner.
 *Rule:* the Cook looks in. You hear the steps first; whoever is in the open when the door opens is put back on the board, monsters too.
 *Boss:* Second Helping, which is what was left of the first.
 
-**15. Lesser Haven: Double Booked.** Another show has booked the same town for the same night. Five towns.
+**15. Lesser Haven: Double Booked.** *Both.* The rival show has landed its ship in the village, for the same night.
 *Rule:* a rival crew takes places on the map while you do. What they reach first is theirs, and has to be won from them.
 *Boss:* the Other Host, who is having a wonderful time.
 
-**16. The Appeal.** A court for things that cannot die. You have asked for your contract to be read again.
+**16. The Appeal.** *Fantasy.* A court for things that cannot die. You have asked for your contract to be read again.
 *Rule:* what you did is evidence. Those you spared, helped or finished off speak for or against you, and each juror won takes one move away from the boss.
 *Boss:* the Presiding Horror.
 
-**17. Previous Contestants.** Where the show keeps everybody who got this far, on plinths.
+**17. Previous Contestants.** *Sci-fi.* A vault where past players are kept frozen. It is thawing.
 *Rule:* they fight as contestants do, with real skills, combos and a dodge.
-*Boss:* the Reigning Champion, who has your own bars, as you wore them down from Floor 16.
+*Boss:* the Reigning Champion.
 
-**18. Lesser Haven: Out of Contract.** The whole map. The survey line is gone and there is a door in the far hill. Six towns.
-*Rule:* the way out needs signatures. Each town has one to give; how many you bring is how the last fight begins.
-*Boss:* the Counterparty, the other name on your contract. Clause has to read it out, and may read it your way.
+**18. Lesser Haven: Out of Contract.** *Both.* The door in the hill shows the machinery behind the world.
+*Rule:* each town won over signs you out; how many have is how the last fight begins.
+*Boss:* the Counterparty, the other name on your contract.
 
-**Spares, to swap in anywhere between:** *The Observatory* (light a constellation and the floor leans toward it). *The Clockworks* (every room plays its last ten seconds again, with you still in it).
+**Spares:** *The Weatherworks* (each room has a valve that sets the weather for both sides). *The Observatory* (light a constellation and the floor leans toward it). *The Clockworks* (every room plays its last ten seconds again, with you still in it).
 
-## Questions only Jake can answer
-
-1. Which of 10, 11, 13, 14, 16 and 17 stay, go, or change places?
-2. Is the last boss the Counterparty, with Clause taking a side at the end? It gives the narrator a part in the ending.
-3. Floor 9 is written as the last visit to Lesser Haven. If the show goes on to 18, its last lines need to leave the door open. Is that all right?
+Still Jake's to decide: the level cap, and which later skills. Floor 10 is built so that it needs neither.
 
 ## What limits the game at eighteen floors
 
