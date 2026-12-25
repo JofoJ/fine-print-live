@@ -27,8 +27,11 @@ const SCRIPT = {
 
 const digest = (body, as) => createHash('sha256').update(body).digest(as);
 
-/** Where the small page goes if its script is gone, cut short or changed on the way. There is none of this in the whole page, so no loop. */
-const OUT = "const all = new URL(location.href); all.searchParams.set('whole', '1'); location.replace(all)";
+/**
+ * Where the small page goes if its script is gone, cut short or changed on the way. There is none of this in the whole
+ * page, so no loop. `window.URL`, as a bare `URL` in an attribute is the document's own: a string.
+ */
+const OUT = "const all = new window.URL(location.href); all.searchParams.set('whole', '1'); location.replace(all)";
 
 /** The small page and its script, or null for a page that is not built as expected: that one is only sent whole. */
 export function split(html) {
