@@ -173,8 +173,11 @@ export class RenderPipeline {
   /** Ask for the shaders the scene needs as it stands, without waiting for them. */
   warm(object = this.scene) { // or one thing, as the scene would light it
     this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
-    this.renderer.compile(object, this.camera, this.scene);
-    this.renderer.setRenderTarget(null);
+    try {
+      this.renderer.compile(object, this.camera, this.scene);
+    } finally {
+      this.renderer.setRenderTarget(null);
+    }
   }
 
   /** The same for what is thrown in a fight, whose material is made as it is thrown. */

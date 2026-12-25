@@ -138,6 +138,20 @@ test('a lost graphics card is asked for nothing, and once it is back for all of 
   assert.equal(programs.length, shelf.shelf.length);
 });
 
+test('a graphics card that refuses to be asked ahead is asked once for each floor, and the game goes on', (t) => {
+  const { shelf, draw } = shelfOver(t, { atOnce: true });
+  t.mock.method(console, 'warn', () => {});
+  let asked = 0;
+  shelf.ask = () => { asked += 1; throw new Error('no shader today'); };
+  shelf.floorUp();
+  draw(100);
+  assert.deepEqual([asked, shelf.waiting.length, shelf.timer], [1, 0, null]);
+  shelf.floorUp();
+  draw(100);
+  assert.equal(asked, 2);
+  assert.equal(console.warn.mock.callCount(), 2);
+});
+
 test('a new floor drops what was still to be built for the last', (t) => {
   const { shelf, scene } = shelfOver(t);
   const last = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial());
