@@ -1,6 +1,7 @@
 // Saved worlds: what has been done in each, who its members are, and who is in it now. One
-// visit at a time holds a secret key, and only its page may save. A call that can be refused
-// answers { ok: true, value } or { ok: false, error, message }. `now` is milliseconds, passed in.
+// visit at a time holds a secret key, and only its page may save, or the two pages that share it. A
+// call that can be refused answers { ok: true, value } or { ok: false, error, message }. `now` is
+// milliseconds, passed in.
 // `docs/superpowers/specs/2026-12-24-saved-worlds-design.md` has the why.
 
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
@@ -18,6 +19,8 @@ export const MAX_WORLDS = 20;
 /** A page counts one up at each checkpoint, so one that could send nothing for a day is far under this. */
 export const MAX_SAVES_AHEAD = 100_000;
 const CODE_LENGTH = 6; // One longer than a game without an account, so the two cannot be confused.
+/** As `openVisit` makes them: 18 bytes in base64url. */
+const VISIT_KEY = /^[\w-]{24}$/;
 
 const done = (value = {}) => ({ ok: true, value });
 const fail = (error, message) => ({ ok: false, error, message });
@@ -102,11 +105,24 @@ function placeIn(db, accountId, code) {
 
 const visitors = (row) => parsed(row.visit_accounts) ?? [];
 
-/** The name of another account's contestant in a visit that has not lapsed, or null. */
-function otherInside(row, members, accountId, now) {
+/** What a member is to anybody they play with. */
+const contestantOf = ({ number, name, race, look }) => ({ number, name, race, look: fullLook(JSON.parse(look)) });
+
+export function memberOf(db, accountId, code) {
+  const place = placeIn(db, accountId, code);
+  return place && contestantOf(place.me);
+}
+
+/**
+ * The name of whoever keeps these accounts out, or null: somebody else in a visit that has not lapsed, or either
+ * of the two in one for two, which nobody takes over.
+ */
+function otherInside(row, members, accountIds, now) {
   if (!(now < row.visit_until)) return null;
   const inside = visitors(row);
-  return members.find((each) => each.account_id !== accountId && inside.includes(each.account_id))?.name ?? null;
+  const there = members.filter((each) => inside.includes(each.account_id));
+  const other = there.find((each) => !accountIds.includes(each.account_id)) ?? (there.length > 1 ? there[0] : null);
+  return other?.name ?? null;
 }
 
 const storeWorld = (db, worldId, world) => db.prepare('UPDATE worlds SET save = ? WHERE id = ?')
@@ -115,6 +131,13 @@ const storeWorld = (db, worldId, world) => db.prepare('UPDATE worlds SET save = 
 const closeVisit = (db, worldId) => db.prepare(
   'UPDATE worlds SET visit_key = NULL, visit_accounts = NULL, visit_until = NULL WHERE id = ?',
 ).run(worldId);
+
+/** Takes one account out of the visit. For another in it, it goes on under the same key. */
+function stepOut(db, row, accountId) {
+  const left = visitors(row).filter((each) => each !== accountId);
+  if (left.length === 0) closeVisit(db, row.id);
+  else db.prepare('UPDATE worlds SET visit_accounts = ? WHERE id = ?').run(JSON.stringify(left), row.id);
+}
 
 /**
  * The world with every number that no member has taken out of it. A visit that loaded it before
@@ -161,7 +184,7 @@ export function listWorlds(db, accountId, now) {
       ...glance(row.save),
       me: { name: me.name, race: me.race, look: fullLook(JSON.parse(me.look)), level: Number.isSafeInteger(level) ? level : 1 },
       others: members.filter((each) => each !== me).map(({ name }) => name),
-      inUseBy: otherInside(row, members, accountId, now),
+      inUseBy: otherInside(row, members, [accountId], now),
       playedAt: row.played_at,
     };
   });
@@ -224,14 +247,14 @@ export function leaveWorld(db, accountId, { code }, now) {
     const place = placeIn(db, accountId, code);
     if (!place) return noWorld();
     const { row, members, me } = place;
-    const other = otherInside(row, members, accountId, now);
+    const other = otherInside(row, members, [accountId], now);
     if (other !== null) return inUse(other);
     db.prepare('DELETE FROM world_members WHERE world_id = ? AND account_id = ?').run(row.id, accountId);
     if (members.length === 1) {
       db.prepare('DELETE FROM worlds WHERE id = ?').run(row.id);
       return done();
     }
-    if (visitors(row).includes(accountId)) closeVisit(db, row.id);
+    stepOut(db, row, accountId);
     // A record this server cannot read is left as it is.
     const world = knownWorld(parsed(row.save));
     if (world) storeWorld(db, row.id, withoutMember(world, me.number));
@@ -239,9 +262,28 @@ export function leaveWorld(db, accountId, { code }, now) {
   });
 }
 
+/** Opens a visit for these members, with a new key, and gives what a page needs to build the world. */
+function openVisit(db, { row, members }, going, now) {
+  const world = knownWorld(parsed(row.save));
+  const sheets = members.map(({ sheet, race }) => (sheet === null ? null : readSheet(parsed(sheet), race)));
+  const lost = members.some(({ sheet }, i) => sheet !== null && sheets[i] === null);
+  if (!world || lost) return newer();
+  if (world.finished && !FLOORS[world.floor + 1]) return fail('finished', 'That world is finished.');
+  const top = Math.max(1, ...sheets.map((sheet) => sheet?.level ?? 1));
+  const key = randomBytes(18).toString('base64url');
+  db.prepare('UPDATE worlds SET visit_key = ?, visit_accounts = ?, visit_until = ?, played_at = ? WHERE id = ?')
+    .run(key, JSON.stringify(going.map((each) => each.account_id)), now + VISIT_MS, now, row.id);
+  const sheetOf = ({ number, race }) => (
+    sheetToGoIn(sheets[members.findIndex((each) => each.number === number)], race, top)
+  );
+  return done({
+    code: row.code, key, world, members: going.map((each) => ({ ...contestantOf(each), sheet: sheetOf(each) })),
+  });
+}
+
 /**
- * Opens a visit, with a new key, and gives what the page needs to build the world. `mark` is the
- * page's `contentMark`. Only going in asks for it: a page that is in goes on saving after an update.
+ * `mark` is the page's `contentMark`. Only going in asks for it: a page that is in goes on saving
+ * after an update.
  */
 export function enterWorld(db, accountId, { code, mark }, now) {
   return together(db, () => {
@@ -249,22 +291,23 @@ export function enterWorld(db, accountId, { code, mark }, now) {
     if (!place) return noWorld();
     if (mark !== contentMark()) return newer();
     const { row, members, me } = place;
-    const other = otherInside(row, members, accountId, now);
+    const other = otherInside(row, members, [accountId], now);
     if (other !== null) return inUse(other);
-    const world = knownWorld(parsed(row.save));
-    const sheets = members.map(({ sheet, race }) => (sheet === null ? null : readSheet(parsed(sheet), race)));
-    const lost = members.some(({ sheet }, i) => sheet !== null && sheets[i] === null);
-    if (!world || lost) return newer();
-    if (world.finished && !FLOORS[world.floor + 1]) return fail('finished', 'That world is finished.');
-    const top = Math.max(1, ...sheets.map((sheet) => sheet?.level ?? 1));
-    const key = randomBytes(18).toString('base64url');
-    db.prepare('UPDATE worlds SET visit_key = ?, visit_accounts = ?, visit_until = ?, played_at = ? WHERE id = ?')
-      .run(key, JSON.stringify([accountId]), now + VISIT_MS, now, row.id);
-    const { number, name, race, look } = me;
-    const sheet = sheetToGoIn(sheets[members.indexOf(me)], race, top);
-    return done({
-      code: row.code, key, world, members: [{ number, name, race, look: fullLook(JSON.parse(look)), sheet }], local: 0,
-    });
+    const visit = openVisit(db, place, [me], now);
+    return visit.ok ? done({ ...visit.value, local: 0 }) : visit;
+  });
+}
+
+/** One visit for them all, its members in the order of `accountIds`. */
+export function enterTogether(db, code, accountIds, { mark }, now) {
+  return together(db, () => {
+    const places = accountIds.map((accountId) => placeIn(db, accountId, code));
+    if (places.includes(null)) return noWorld();
+    if (mark !== contentMark()) return newer();
+    const [{ row, members }] = places;
+    const other = otherInside(row, members, accountIds, now);
+    if (other !== null) return inUse(other);
+    return openVisit(db, places[0], places.map(({ me }) => me), now);
   });
 }
 
@@ -330,11 +373,31 @@ export function saveVisit(db, accountId, { code, key, save }, now) {
   return inVisit(db, accountId, { code, key }, (place) => write(db, place, save, now));
 }
 
-/** The visit ends whether or not its last save is taken, and the answer says if it was not. */
+/**
+ * The visit becomes this account's alone, under the key `next`, which its page makes. The page asks
+ * again with the same one if no answer came, and by then that may be the key.
+ */
+export function claimVisit(db, accountId, { code, key, next }, now) {
+  const row = worldByCode(db, code);
+  const inside = row ? visitors(row) : [];
+  const claimed = inside.length === 1 && inside[0] === accountId && sameKey(next, row.visit_key);
+  return inVisit(db, accountId, { code, key: claimed ? next : key }, (place) => {
+    if (typeof next !== 'string' || !VISIT_KEY.test(next)) return invalid('That key cannot be read.');
+    db.prepare('UPDATE worlds SET visit_key = ?, visit_accounts = ? WHERE id = ?')
+      .run(next, JSON.stringify([accountId]), place.row.id);
+    renew(db, place.row.id, now);
+    return done();
+  });
+}
+
+/**
+ * The visit ends for this account whether or not its last save is taken, and the answer says if it
+ * was not. Another who shares it plays on.
+ */
 export function endVisit(db, accountId, { code, key, save = null }, now) {
   return inVisit(db, accountId, { code, key }, (place) => {
     const result = save === null ? done() : write(db, place, save, now);
-    closeVisit(db, place.row.id);
+    stepOut(db, place.row, accountId);
     return result;
   });
 }

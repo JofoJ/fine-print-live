@@ -7,7 +7,7 @@ import { accountForToken, login, logout, register } from './accounts.js';
 import { addContestant, listContestants } from './roster.js';
 import { createThrottle } from './throttle.js';
 import {
-  createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
+  claimVisit, createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
 } from './worlds.js';
 
 const MAX_BODY_BYTES = 10 * 1024;
@@ -207,6 +207,7 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     'POST /api/worlds/leave': worldRoute(leaveWorld),
     'POST /api/worlds/enter': worldRoute(enterWorld),
     'POST /api/worlds/keep': worldRoute(keepVisit),
+    'POST /api/worlds/claim': worldRoute(claimVisit),
     'POST /api/worlds/save': worldRoute(saveVisit, MAX_SAVE_BYTES),
     'POST /api/worlds/end': worldRoute(endVisit, MAX_SAVE_BYTES),
   };

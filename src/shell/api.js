@@ -137,6 +137,7 @@ export function createApi({ fetch, storage, base = '/api' }) {
       && visit.key && visit.world && Array.isArray(visit.members) && Number.isInteger(visit.local)),
 
     keepVisit: ({ code, key }) => askInVisit('/worlds/keep', { code, key }),
+    claimVisit: ({ code, key, next }) => askInVisit('/worlds/claim', { code, key, next }),
     saveVisit: ({ code, key, save }) => askInVisit('/worlds/save', { code, key, save }),
     // `keepalive`, so that it outlives the page.
     endVisit: ({ code, key, save }) => askInVisit('/worlds/end', { code, key, save }, { keepalive: true }),

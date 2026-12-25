@@ -478,7 +478,7 @@ test('the reset script makes no database where there is none', (t) => {
   assert.equal(existsSync(path), false);
 });
 
-const WORLD_ROUTES = ['look', 'join', 'leave', 'enter', 'keep', 'save', 'end'].map((name) => `/api/worlds/${name}`);
+const WORLD_ROUTES = ['look', 'join', 'leave', 'enter', 'keep', 'claim', 'save', 'end'].map((name) => `/api/worlds/${name}`);
 const NO_WORLD = { error: 'no_world', message: 'No world has that code.' };
 const TOO_LARGE = { error: 'too_large', message: 'Request body is too large.' };
 const NOBODYS = 'ZZZZZZ';
@@ -543,8 +543,11 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assertAnswer(await jake.post('/enter', { code, mark: 'old' }), 409, { error: 'newer', message: 'Reload the page to go in.' });
   assertAnswer(await jake.post('/keep', { code, key }), 200, {});
   assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
-  assertAnswer(await jake.post('/end', { code, key, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
+  const next = 'n'.repeat(24);
+  assertAnswer(await jake.post('/claim', { code, key, next }), 200, {});
   assert.equal((await jake.post('/keep', { code, key })).body.error, 'replaced');
+  assertAnswer(await jake.post('/end', { code, key: next, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
+  assert.equal((await jake.post('/keep', { code, key: next })).body.error, 'replaced');
 
   const bens = await list(ben);
   assert.equal(bens.body.worlds[0].code, code);
@@ -575,7 +578,7 @@ test('a save may be 32 KB and no more, and every other body 10 KB', async (t) =>
   assertAnswer(await post('/save', paddedTo(32 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
   assertAnswer(await post('/end', paddedTo(33 * 1024, saveBody(3))), 413, TOO_LARGE);
   assertAnswer(await post('/end', paddedTo(32 * 1024, saveBody(3))), 200, {});
-  for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep']) {
+  for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep', '/claim']) {
     assertAnswer(await post(route, 'x'.repeat(11_000)), 413, TOO_LARGE);
   }
 });
@@ -630,8 +633,8 @@ test('a field that is missing or of the wrong type is refused, never a failure',
   for (const value of odd) {
     await answered('', { contestant: value, seed: value });
     await answered('', { contestant, seed: value });
-    for (const route of ['/look', '/join', '/leave', '/enter', '/keep', '/save', '/end']) {
-      await answered(route, { code: value, contestant: value, key: value, save: value });
+    for (const route of ['/look', '/join', '/leave', '/enter', '/keep', '/claim', '/save', '/end']) {
+      await answered(route, { code: value, contestant: value, key: value, next: value, save: value });
     }
     await answered('/join', { code, contestant: value });
     await answered('/enter', { code, mark: value });
@@ -640,6 +643,7 @@ test('a field that is missing or of the wrong type is refused, never a failure',
     for (const save of [value, { world: value, members: value }, { world: saveBody(1).save.world, members: [value] },
       { world: saveBody(1).save.world, members: [{ number: 1, sheet: value }] }]) {
       const { key } = (await enter(code)).body;
+      await answered('/claim', { code, key, next: value });
       await answered('/save', { code, key, save });
       await answered('/end', { code, key, save });
     }
