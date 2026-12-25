@@ -48,7 +48,7 @@ export function readRecord(raw) {
 /** Write down each boss and mini-boss that falls, and each room that is cleared. */
 export function installRecord({ game, rooms, events }) {
   events.on('kill', ({ targetId, kind }) => {
-    if (rooms.enemies?.enemies.get(targetId)?.boss) noteDown(game, beatEntry(game.floorNumber, kind));
+    if (kind && rooms.enemies?.enemies.get(targetId)?.boss) noteDown(game, beatEntry(game.floorNumber, kind));
   });
   events.on('roomCleared', ({ roomId }) => {
     const name = rooms.dungeon.rooms[roomId]?.name; // A generated floor's rooms have none.

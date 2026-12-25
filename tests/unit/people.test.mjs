@@ -391,7 +391,8 @@ test('nobody stands in a doorway, across a way back, at a station or on the rack
     assert.ok(gates.length >= 2);
     if (floor === 1) assert.ok(interactables.offers.some(({ rack }) => rack));
     const clearOf = (person) => {
-      for (const door of [...interactables.doors, ...gates]) for (const spot of sidesOf(door)) assert.ok(near(spot, person) > 1.6, `${person.id} by a door at ${door.x}, ${door.z}`);
+      // The Automatic Door is one, and stands by it.
+      if (person.id !== 'f2_greeter') for (const door of [...interactables.doors, ...gates]) for (const spot of sidesOf(door)) assert.ok(near(spot, person) > 1.6, `${person.id} by a door at ${door.x}, ${door.z}`);
       for (const station of interactables.stations) assert.ok(near(station, person) > 1.3, `${person.id} at ${station.station}`);
       for (const offer of interactables.offers) assert.ok(near(offer, person) > 1.5, `${person.id} on the rack`);
     };
