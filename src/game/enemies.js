@@ -1513,7 +1513,7 @@ export class EnemySystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // Children from slime splits enter on the next fixed step, after the swing
     // that caused them has finished iterating its targets.
@@ -1623,7 +1623,6 @@ export class EnemySystem {
     }
 
     this.#separate();
-    return this.getInfo();
   }
 
   enemyInfo(enemy) {
