@@ -79,6 +79,21 @@ export const MADE_OF = Object.freeze({
   lawn_unicorn: ['magic', 'leaves'],
   toll_troll: ['stone', 'tickets'],
   chairdragon: ['fire', 'paper'],
+  // Floor 7, The Blocks
+  aftermarket: ['metal', 'machine'],
+  tinkerer: ['machine', 'cloth'],
+  extended_warranty: ['metal', 'paper'],
+  factory_reset: ['machine', 'metal'],
+  vendetta: ['machine', 'food'],
+  expired_meter: ['metal', 'tickets'],
+  keep_the_change: ['machine', 'water'],
+  out_of_order: ['glass', 'plush'],
+  backup_singer: ['music', 'cloth'],
+  feedback: ['machine', 'music'],
+  opening_act: ['music', 'party'],
+  headliner: ['music', 'magic'],
+  stringer: ['glass', 'metal'],
+  kingpin: ['cloth', 'glass'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');

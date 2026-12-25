@@ -12,4 +12,5 @@ export const LIVE_SHOPS = {
   4: shop(4, ['well_read_blade', 'inkwell_wand', 'arc_lance', 'holo_crown', 'starweave_robe', 'grav_boots']),
   5: shop(5, ['comet_mallet', 'polite_raygun', 'gladiator_harness', 'salamander_faceplate', 'troll_knuckle']),
   6: shop(6, ['formal_lance', 'thirsty_heirloom', 'swung_shield', 'runner_up_laurel', 'prophecy_chip']),
+  7: shop(7, ['chained_moon', 'quiet_thunder', 'gladiator_harness', 'holo_crown', 'starweave_robe']),
 };
