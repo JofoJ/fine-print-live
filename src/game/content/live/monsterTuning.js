@@ -80,7 +80,7 @@ export const MONSTER_TUNING = deepFreeze({
     rehoused_hermit: 0.85, // It is armoured, and in a font.
     diving_oracle: 15,
     the_high_tide: 19, // She is out for a third of the fight, and what she leaves has to be beaten too.
-    freeze_dried_dinner: 0.65, // There are three or four of them.
+    freeze_dried_dinner: 0.65, // There are six of them in the first room.
     life_support: 16,
     mission_control: 20,
   },

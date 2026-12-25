@@ -17,6 +17,7 @@ import { hasOut } from './propKit.js';
 import { canReach, clampToRange, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel } from './shapes.js';
 import { skillById } from './skills.js';
 import { hasStatus } from './statuses.js';
+import { isItsGround } from './strays.js';
 import { loopOf, moveNow } from './telegraph.js';
 
 /** The seconds before a move lands in which it no longer follows its target. */
@@ -394,12 +395,6 @@ function standBehind(den, enemy, target, pace, step) {
   return true;
 }
 
-/** Whether a monster belongs at a point: there is floor, and it is of the room that is barred until it is beaten. */
-function isItsGround({ ctx }, { roomId }, spot) {
-  if (!ctx.collision.hasFloor(spot.x, spot.z)) return false;
-  return !ctx.rooms?.byId(roomId) || ctx.rooms.roomAt(spot)?.id === roomId;
-}
-
 /**
  * Be somewhere else at once: as far from a foe as `far`, where it can still be seen, and on its own ground:
  * a river stops nobody's sight. False when there is nowhere.
@@ -410,7 +405,7 @@ function slip(den, enemy, target, { again, far }) {
   const turn = den.rng.float(1.2, 2.4) * (den.rng.chance(0.5) ? 1 : -1);
   for (const by of [turn, -turn, turn + Math.PI, 0]) {
     const spot = lastInSight(collision, target, pointAhead(target, away + by, far));
-    if (gapBetween(spot, target) < far * 0.6 || !collision.isFree(spot.x, spot.z, enemy.radius) || !isItsGround(den, enemy, spot)) continue;
+    if (gapBetween(spot, target) < far * 0.6 || !collision.isFree(spot.x, spot.z, enemy.radius) || !isItsGround(den.ctx, enemy, spot)) continue;
     const from = { fromX: enemy.x, fromZ: enemy.z };
     Object.assign(enemy, { x: spot.x, z: spot.z, slipIn: again, facing: facingTo(spot, target), moveSpeed: 0 });
     events?.emit('slipped', { enemyId: enemy.id, ...from, x: spot.x, z: spot.z });

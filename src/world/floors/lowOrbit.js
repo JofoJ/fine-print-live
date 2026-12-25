@@ -23,6 +23,7 @@
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks, or is thrown, and nothing that flies.
 
+import { personMark } from '../../game/content/live/people/index.js';
 import { LOW_ORBIT_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
 
@@ -45,8 +46,8 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Reheating Bay', x: 12, z: 50, style: 'galley',
-    monsters: ['freeze_dried_dinner', 'freeze_dried_dinner', 'the_vacuum', 'freeze_dried_dinner', 'unoccupied_suit', 'freeze_dried_dinner'],
-    loot: { gold: 330, items: { frag_grenade: 1, healing_potion: 1 } },
+    monsters: [...Array(6).fill('freeze_dried_dinner'), 'unoccupied_suit'], // All six that the Off-Duty Astronaut asks for, on the way that nobody can leave out.
+    loot: { gold: 330, items: { frag_grenade: 1, healing_potion: 1 }, gear: ['sworn_silence'] },
     rows: [
       'lk__......k__..l',
       '................',
@@ -56,7 +57,7 @@ const ROOMS = Object.freeze([
       '................',
       '..*.......*.....',
       '.......V........',
-      '..*.............',
+      '..*..........*..',
       '................',
       '....t__..t__....',
       '................',
@@ -67,7 +68,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Tomato Module', x: 8, z: 26, style: 'garden',
     monsters: ['slack_tether', 'unoccupied_suit', 'the_vacuum', 'unoccupied_suit'],
-    loot: { gold: 370, items: { travel_meteor: 1, pocket_storm: 1 } },
+    loot: { gold: 370, items: { travel_meteor: 1, pocket_storm: 1 }, gear: ['solid_moonlight'] },
     rows: [
       'l................l',
       '..................',
@@ -90,7 +91,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Mandatory Gym', x: 64, z: 50, style: 'gym',
     monsters: ['the_ballast', 'unoccupied_suit', 'the_ballast', 'night_shift'],
-    loot: { gold: 390, items: { stim_injector: 1, healing_potion: 1 } },
+    loot: { gold: 390, items: { stim_injector: 1, healing_potion: 1 }, gear: ['pound_of_luck'] },
     rows: [
       'lu__..........u__l',
       '..................',
@@ -111,7 +112,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Big Window', x: 64, z: 26, style: 'window', rank: 1,
     monsters: ['slack_tether', 'the_ballast', 'lapsed_satellite', 'night_shift', 'lapsed_satellite'],
-    loot: { gold: 420, items: { panacea: 1, stim_injector: 1 } },
+    loot: { gold: 420, items: { panacea: 1, stim_injector: 1 }, gear: ['half_ounce_thunder'] },
     rows: [
       'l.i__..i__..i__..l',
       '..................',
@@ -133,8 +134,8 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'Sock Recovery', x: 10, z: 72, style: 'laundry',
-    monsters: ['the_vacuum', 'freeze_dried_dinner', 'lapsed_satellite', 'freeze_dried_dinner', 'freeze_dried_dinner', 'night_shift'],
-    loot: { gold: 360, items: { decoy_hologram: 1, healing_potion: 1 } },
+    monsters: ['the_vacuum', 'freeze_dried_dinner', 'lapsed_satellite', 'the_vacuum', 'night_shift'],
+    loot: { gold: 360, items: { decoy_hologram: 1, healing_potion: 1 }, gear: ['boxed_second_thought'] },
     rows: [
       'lw_.w_......w_.w_l',
       '..................',
@@ -155,7 +156,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Unlit Module', x: 64, z: 72, style: 'unlit', rank: 2, dark: true,
     monsters: ['the_ballast', 'slack_tether', 'the_vacuum', 'lapsed_satellite', 'night_shift'],
-    loot: { gold: 520, items: { panacea: 1, phoenix_feather: 1 } },
+    loot: { gold: 520, items: { panacea: 1, phoenix_feather: 1 }, gear: ['forty_pound_breeze'] },
     rows: [
       'l..............l',
       '................',
@@ -190,7 +191,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Breathing Room', x: 44, z: 1, role: 'key', style: 'breathing', monsters: ['life_support'],
-    loot: { gold: 580, items: { phoenix_feather: 1 } },
+    loot: { gold: 580, items: { phoenix_feather: 1 }, gear: ['net_mercy'] },
     rows: [
       'l..d_........d_....l',
       '...__........__.....',
@@ -280,9 +281,6 @@ const HALLS = Object.freeze([
   { x: 63, z: 28, rows: Array(12).fill(0).map((_, i) => (i === 4 || i === 5 ? ',' : '"')) },
 ]);
 
-/** personMark does this once they are in people/index.js: until then it knows nobody of these. */
-const person = (id, name, facing) => ({ kind: 'person', id, name, facing });
-
 const OBJECTS = Object.freeze({
   b: { kind: 'station', station: 'cot' },
   T: { kind: 'station', station: 'bank' },
@@ -325,11 +323,11 @@ const OBJECTS = Object.freeze({
       'What comes at nothing depends on the switch. With weight, it falls. Without, it goes off, and so do you.',
     ],
   },
-  A: person('f11_attendant', 'The Airlock Attendant', -Math.PI / 2),
-  H: person('f11_relief', 'The Relief Crew, Early', Math.PI / 4),
-  M: person('f11_ground', 'The Voice From the Ground', -Math.PI / 4),
-  K: person('f11_gardener', 'The Gardener, Tethered', (3 * Math.PI) / 4),
-  D: person('f11_sleeper', 'The Off-Duty Astronaut', Math.PI / 2),
+  A: personMark('f11_attendant', { facing: -Math.PI / 2 }),
+  H: personMark('f11_relief', { facing: Math.PI / 4 }),
+  M: personMark('f11_ground', { facing: -Math.PI / 4 }),
+  K: personMark('f11_gardener', { facing: (3 * Math.PI) / 4 }),
+  D: personMark('f11_sleeper', { facing: Math.PI / 2 }),
 });
 
 const STRIP = 0xcfe4ff;

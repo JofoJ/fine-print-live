@@ -54,6 +54,8 @@ test('nothing in a room nobody has seen is named, and a name keeps one "the"', (
   for (const each of before) assert.doesNotMatch(objectiveOf(each).text, /Lifeguard|Manager/);
   assert.equal(objectiveOf(facts({ rooms: { 3: seen } })).text, 'Beat the Manager');
   assert.equal(objectiveOf(facts({ rooms: { 2: seen } })).text, 'Beat the Lifeguard. It has the key');
+  const monsters = [{ roomId: 3, x: 34, z: 0, boss: true, hasKey: false, name: 'Mission Control' }];
+  assert.equal(objectiveOf(facts({ rooms: { 3: seen }, top: { monsters } })).text, 'Beat Mission Control');
 });
 
 test('a Parcel and a class come before the next door, and after a fight and the stairs', () => {

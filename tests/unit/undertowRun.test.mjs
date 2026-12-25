@@ -6,20 +6,25 @@ import assert from 'node:assert/strict';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { shutUnder } from '../../src/game/tide.js';
+import { REEL_BUILDS, reelContestant } from '../../src/shell/reelBuilds.js';
 import { local } from './helpers.mjs';
-import { pairAt, playTwoPages } from './twoPages.mjs';
+import { playTwoPages } from './twoPages.mjs';
+
+/** Somebody with the points and gear of whoever has come this far. */
+const ready = (build) => reelContestant({ ...REEL_BUILDS.find(({ id }) => id === build), level: 44 });
+
+/** Short fights, but for the last, which is to go on through a few tides: this is about the way. */
+function shorten({ floor: { dungeon, enemies } }) {
+  for (const enemy of enemies.enemies.values()) enemy.hp *= enemy.roomId === dungeon.exitRoomId ? 0.5 : 0.25;
+}
 
 function played(seed, most) {
-  const sim = createSim({
-    seed, floor: 10, ai: true,
-    contestant: { name: 'Bot', race: 'human', look: { body: 1, color: 2 }, level: 44, cls: 'bouncer', gear: ['swung_shield', 'ogre_helm', 'mirror_plate', 'iron_greaves', 'ring_strength', 'borrowed_heart'] },
-  });
+  const sim = createSim({ seed, floor: 10, ai: true, contestant: ready('one_take') });
   sim.game.mode = 'attract';
   const { body, intent } = local(sim);
   const { dungeon } = sim.floor;
-  // Health to spare, and short fights but for the last: this is about the way.
-  sim.onBeforeStep(() => { body.hp = body.maxHp; });
-  for (const enemy of sim.floor.enemies.enemies.values()) if (enemy.roomId !== dungeon.exitRoomId) enemy.hp *= 0.25;
+  sim.onBeforeStep(() => { body.hp = body.maxHp; }); // Health to spare.
+  shorten(sim);
   const seen = { cleared: new Set(), ebbed: 0, arrived: false, against: 0, seconds: 0 };
   sim.game.events.on('roomCleared', ({ roomId }) => seen.cleared.add(roomId));
   sim.game.events.on('bossEbbed', () => { seen.ebbed += 1; });
@@ -51,6 +56,6 @@ test('the floor is the same twice', () => {
 });
 
 test('two get from the Landing to the stairs, and both pages have one game all the way', () => {
-  const { sims: [{ rooms, floor: { dungeon } }] } = playTwoPages({ seed: 'undertow-two', floor: 10, who: pairAt(44), limit: 60 * 900 });
+  const { sims: [{ rooms, floor: { dungeon } }] } = playTwoPages({ seed: 'undertow-two', floor: 10, who: [ready('one_take'), ready('supernova')], limit: 60 * 900, prepare: shorten });
   for (const id of [dungeon.keyRoomId, dungeon.exitRoomId]) assert.equal(rooms.byId(id).state, 'cleared');
 });

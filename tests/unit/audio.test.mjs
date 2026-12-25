@@ -115,6 +115,26 @@ test('the air of a place comes up when it is entered, and only where somebody sa
   assert.deepEqual(listen().audio.getInfo().loops, ['crowd']);
 });
 
+test('a count is said once for each number, and a blow rings on only where there is no weight', () => {
+  let now = { pitch: 200, level: 1, light: false, said: { number: 9, loud: true } };
+  const { audio, game, wait } = listen({ place: () => now });
+  const heard = (name) => audio.getInfo().soundCounts[name] ?? 0;
+  const hit = () => { wait(1); game.events.emit('hit', { sourceId: 'c1', targetId: 'm', type: 'blunt', amount: 5, x: 0, z: 0 }); };
+  const ticks = () => { for (let i = 0; i < 30; i += 1) game.events.emit('tick', {}); };
+  ticks();
+  assert.equal(heard('countSaid'), 0, 'it was up already');
+  now = { ...now, light: true, said: { number: 8, loud: true } };
+  wait(1);
+  ticks();
+  assert.equal(heard('countSaid'), 1);
+  hit();
+  assert.equal(heard('ringsOn'), 1);
+  now = { pitch: 200, level: 1 };
+  ticks();
+  hit();
+  assert.deepEqual([heard('countSaid'), heard('ringsOn'), audio.getInfo().errors], [1, 1, 0]);
+});
+
 test('a highlight is cheered by those it is about, if enough are there to see it', () => {
   assert.equal(cheerFor('kill', 2000), 0);
   assert.ok(cheerFor('combo', 2000) > cheerFor('overkill', 2000));

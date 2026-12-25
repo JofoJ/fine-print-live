@@ -68,10 +68,10 @@ A wheel. The Spindle is the hub, with the Airlock south of it, the Big Board nor
 | Room | Role | Switch | Who |
 |---|---|---|---|
 | The Airlock | start | none | Shop, cot and the rest, and the Career Fair |
-| The Reheating Bay | fight | up | four dinners, a vacuum, a suit |
+| The Reheating Bay | fight | up | six dinners, a suit |
 | The Tomato Module | fight | **down** | a tether, two suits, a vacuum |
 | The Mandatory Gym | fight | up | two ballasts, a suit, a night shift |
-| Sock Recovery | fight | up | three dinners, a vacuum, a satellite, a night shift |
+| Sock Recovery | fight | up | a dinner, two vacuums, a satellite, a night shift |
 | The Big Window | fight, rank 1 | **down** | two satellites, a tether, a ballast, a night shift |
 | The Unlit Module | fight, rank 2, dark | **down** | a ballast, a tether, a vacuum, a satellite, a night shift |
 | The Bunk Room | safe | none | Shop, cot |
@@ -148,7 +148,7 @@ And what every new floor needs: `floors/index.js`, `themes.js` (`LOW_ORBIT_THEME
 | `f11_relief` | The Relief Crew, Early | One person, nine years early for a crew of six. Will not start before the time on the form. Favour, `visit`: have the other four sign the handover |
 | `f11_ground` | The Voice From the Ground | On a screen, with a delay: answers what you asked the time before. Knows what Mission Control used to be like |
 | `f11_gardener` | The Gardener, Tethered | Tied on, on purpose. Her tomatoes do better light. Favour, `bring`: the first tomato, from the Tomato Module. One more line if that room was left light |
-| `f11_sleeper` | The Off-Duty Astronaut | Has been about to go to bed since the count began. Favour, `beat`: eight dinners, as nobody else is going to |
+| `f11_sleeper` | The Off-Duty Astronaut | Has been about to go to bed since the count began. Favour, `beat`: six dinners, all in the Reheating Bay, as nobody else is going to |
 
 What each says of earlier floors is one line, with a form for an empty record.
 

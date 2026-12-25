@@ -288,14 +288,14 @@ test('a record of every version still loads', () => {
   }
 });
 
-test('a world of version 1 has nothing on its record and no revolves, and is otherwise as it was', () => {
+test('a world of version 1 has nothing on its record, no revolves and no tide, and is otherwise as it was', () => {
   const { world } = saved(1);
-  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, revolves: [] });
+  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, revolves: [], tide: null });
 });
 
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
-  assert.deepEqual(readSave(world), { ...world, turf: null, revolves: [] }); // It is from before there were any to keep.
+  assert.deepEqual(readSave(world), { ...world, turf: null, revolves: [], tide: null }); // It is from before there were any to keep.
   assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, talksOn: 0 }); // It did not say on which floor they were.
 });
 

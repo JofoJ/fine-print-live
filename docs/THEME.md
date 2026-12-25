@@ -71,6 +71,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
 | 9 | Lesser Haven, booked as the Eviction | The same town in the grey before the last morning of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
 | 10 | Undertow | A temple town the sea moved into, lit by candles that do not mind | Whoever stayed: acolytes, a hermit in somebody else's font, a bell rope that is an eel. Mini-boss: the Diving Oracle. Boss: the High Tide, who is only in for half of it. |
+| 11 | Low Orbit | The show's own space station, a wheel over a small blue world, that nobody has been up to look at in some time | What was left running: suits with nobody in them, dinners that got loose, a night shift that was never relieved. Mini-boss: Life Support. Boss: Mission Control, who is always counting down. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -442,6 +443,12 @@ where the detail lives.
   not true. Its people are the five who stayed when the water came: the Ferryman, the
   Candlewright, the Bell Ringer, the Cartographer and the clerk of Lost Property. What the
   Candlewright gives is a Flame, Passed On. The names of its monsters and moves are Claude's.
+- 2026-12-25. Floor 11's gear is things that ought to weigh nothing, sold by weight: a silence, a
+  breeze, a second thought, a grudge. None of it is of the station, which stays on the floor. Its
+  people are the Airlock Attendant, the Relief Crew, who is one person and early, the Voice From
+  the Ground, the Gardener and the Off-Duty Astronaut. What the Gardener gives is a Seed, Mind Made
+  Up. Nobody up there says how long they have been, and nobody is a joke about anybody who has
+  really gone. Claude's calls.
 
 ## Sources
 

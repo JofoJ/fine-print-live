@@ -112,9 +112,9 @@ test('what a room wins back stands on its furniture, and its mess lies flat and 
     for (let n = 0; n < 6; n += 1) for (const part of Object.values(returnsOf(type, n)).flat()) assert.ok(top(part).max.y < 2.4, type);
   }
   for (const floor of LIVING) {
-    const { rooms, plans, seed } = FLOORS[floor].build({ seed: 'life' });
+    const { rooms, plans, seed, theme } = FLOORS[floor].build({ seed: 'life' });
     for (const room of rooms) {
-      const traces = tracesOf(room, plans.get(room.id), seed);
+      const traces = tracesOf(room, plans.get(room.id), seed, theme.look);
       assert.equal(traces === null, room.kind === 'safe', room.name);
       if (!traces) continue;
       assert.ok(traces.after.solid.length + traces.after.glow.length > 0 && traces.lights.length > 0, room.name);

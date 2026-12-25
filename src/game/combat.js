@@ -277,6 +277,7 @@ export class CombatSystem {
       return null;
     }
 
+    knockback *= source?.mods?.pushMult ?? 1; // Whoever it is, and wherever: a push goes as far as it is fast.
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
       targetId: target.id,
