@@ -76,10 +76,18 @@ export function createApi({ fetch, storage, base = '/api' }) {
    */
   async function askInVisit(path, body, options) {
     token ??= stored();
-    const result = await send('POST', path, body, options);
+    const result = await sendInVisit(path, body, options);
     if (result.error !== 'bad_token' || token !== null) return result;
     token = stored();
-    return token === null ? result : send('POST', path, body, options);
+    return token === null ? result : sendInVisit(path, body, options);
+  }
+
+  /** Somebody else's sign-in is let go of, so that the next call looks for the owner's. It stays stored: it is good. */
+  async function sendInVisit(path, body, options) {
+    const sentWith = token;
+    const result = await send('POST', path, body, options);
+    if (result.error === 'other_account' && token === sentWith) token = null;
+    return result;
   }
 
   async function signIn(path, username, password) {

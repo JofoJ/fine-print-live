@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { once } from 'node:events';
+import { createServer } from 'node:http';
+
+import { createApp } from '../../server/app.js';
+import { openDb } from '../../server/db.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { createApi, TOKEN_KEY } from '../../src/shell/api.js';
 import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
 
@@ -260,7 +266,7 @@ test('an onChange that throws is written down, and stops nothing', async (t) => 
 });
 
 // Each checkpoint sends at once, so with a server that hangs the state is 'filing' most of the time.
-test('it is behind from the first answer that failed until a save is filed, whatever is out', async () => {
+test('it is behind once a save has been out for 3 seconds, and until a save is filed, whatever is out', async () => {
   const timers = fakeTimers();
   let hangs = true;
   const keeper = createWorldKeeper({
@@ -279,8 +285,8 @@ test('it is behind from the first answer that failed until a save is filed, what
     if (keeper.behind && keeper.state === 'filing') filing += 1;
     await timers.pass(1_000);
   }
-  assert.equal(behindAt.indexOf(true), 15);
-  assert.ok(behindAt.slice(15).every(Boolean));
+  assert.equal(behindAt.indexOf(true), 3);
+  assert.ok(behindAt.slice(3).every(Boolean));
   assert.ok(filing > 20, `${filing} seconds of filing while behind`);
   assert.equal(keeper.problem, 'offline');
   hangs = false;
@@ -338,4 +344,123 @@ test('a sign-in that is lost and made again in another tab files the newest reco
   await answered();
   assert.deepEqual(filed, [1, 3, 4]);
   assert.equal(kept.get(TOKEN_KEY), 'third');
+});
+
+test('a save that is slow and then filed leaves nothing behind, and no timer', async () => {
+  for (const error of [null, 'old']) {
+    const { keeper, states, timers, answer } = setUp();
+    keeper.save(1);
+    await timers.pass(2_999);
+    assert.equal(keeper.behind, false);
+    await timers.pass(1);
+    assert.equal(keeper.behind, true);
+    assert.equal(keeper.problem, null);
+    assert.deepEqual(states, ['filing']);
+    keeper.save(2);
+    await answer(error ? no(error) : OK);
+    assert.equal(keeper.behind, false, 'the next one is out, and has 3 seconds of its own');
+    await answer();
+    await timers.pass(5_000);
+    assert.equal(keeper.behind, false);
+    assert.equal(timers.due.size, 1, 'only the speaking');
+    assert.deepEqual(states, ['filing', 'filed']);
+  }
+});
+
+test('a slow save is not behind once the world is lost or closed, and leaves no timer', async () => {
+  for (const wait of [1_000, 4_000]) {
+    const lost = setUp();
+    lost.keeper.save(1);
+    await lost.timers.pass(wait);
+    await lost.answer(no('replaced'));
+    assert.equal(lost.keeper.behind, false);
+    assert.equal(lost.timers.due.size, 0);
+
+    const spoken = setUp({ keep: no('replaced') });
+    await spoken.timers.pass(30_000 - wait);
+    spoken.keeper.save(1);
+    await spoken.timers.pass(wait);
+    assert.equal(spoken.keeper.state, 'lost');
+    assert.equal(spoken.keeper.behind, false);
+    assert.equal(spoken.timers.due.size, 0);
+
+    const closed = setUp();
+    closed.keeper.save(1);
+    await closed.timers.pass(wait);
+    closed.keeper.close();
+    assert.equal(closed.timers.due.size, 0);
+  }
+});
+
+/** A server of its own, and `tab(storage)`, a page of a browser with that storage. */
+async function serve(t) {
+  const server = createServer(createApp({ db: openDb() }));
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const base = `http://127.0.0.1:${server.address().port}/api`;
+  return (storage) => createApi({ fetch, storage, base });
+}
+
+function browser() {
+  const kept = new Map();
+  return { kept, getItem: (name) => kept.get(name) ?? null, setItem: (name, value) => kept.set(name, value), removeItem: (name) => kept.delete(name) };
+}
+
+test('somebody else signing in in another tab does not end the visit, which files once its owner is back', async (t) => {
+  const newTab = await serve(t);
+  const PASSWORD = 'correct horse';
+  const LOOK = { race: 'human', look: { body: 0, color: 0 } };
+  for (const member of [false, true]) {
+    const [ana, ben] = [`ana_${member}`, `ben_${member}`];
+    const shared = browser();
+    const game = newTab(shared);
+    await game.register(ana, PASSWORD);
+    const { value: hers } = await game.createContestant({ name: 'Ana', ...LOOK });
+    const { value: { code } } = await game.createWorld({ contestant: hers.id, seed: '7' });
+    const elsewhere = newTab(browser());
+    await elsewhere.register(ben, PASSWORD);
+    if (member) {
+      const { value: his } = await elsewhere.createContestant({ name: 'Ben', ...LOOK });
+      assert.equal((await elsewhere.joinWorld({ code, contestant: his.id })).ok, true);
+    }
+    const { value: visit } = await game.enterWorld(code);
+    const states = [];
+    const timers = fakeTimers();
+    const keeper = createWorldKeeper({
+      api: game, code, key: visit.key, onChange: (state) => states.push(state), setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+    });
+    const save = (saves) => keeper.save({ world: { ...visit.world, saves }, members: [{ number: 1, sheet: { ...newSheet('human'), gold: saves } }] });
+    const answered = async () => {
+      for (let i = 0; i < 500 && keeper.state === 'filing'; i += 1) await new Promise((resolve) => { setTimeout(resolve, 5); });
+    };
+    save(1);
+    await answered();
+    assert.equal(keeper.state, 'filed');
+
+    const tab = newTab(shared);
+    await tab.logout();
+    await tab.login(ben, PASSWORD);
+    const bens = shared.kept.get(TOKEN_KEY);
+    for (const saves of [2, 3]) {
+      save(saves);
+      await answered();
+      assert.equal(keeper.state, 'failing', `member ${member}`);
+      assert.equal(keeper.problem, 'other_account');
+      assert.equal(keeper.behind, true);
+      assert.equal(shared.kept.get(TOKEN_KEY), bens);
+    }
+
+    await tab.logout();
+    await tab.login(ana, PASSWORD);
+    await timers.pass(10_000);
+    await answered();
+    assert.equal(keeper.state, 'filed');
+    assert.equal(keeper.behind, false);
+    assert.ok(!states.includes('lost'));
+    assert.equal((await keeper.close()).ok, true);
+    const again = await tab.enterWorld(code);
+    assert.equal(again.value.world.saves, 3);
+    assert.equal(again.value.members[0].sheet.gold, 3);
+  }
 });

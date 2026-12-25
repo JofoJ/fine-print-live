@@ -4,6 +4,8 @@
 const RETRY_MS = 10_000;
 /** Well inside the 90 seconds after which the server lets a visit lapse. */
 const SPEAK_MS = 30_000;
+/** How long a save may be out before it counts as not filed. */
+const SLOW_MS = 3_000;
 /** The answers that say this page's visit is over. Any other failure is tried again. */
 export const LOSES = ['replaced', 'no_world'];
 
@@ -14,6 +16,8 @@ export function createWorldKeeper({
   let problem = null; // The last failure's error, until a save is filed.
   let newest = null; // { record } not yet filed.
   let out = false;
+  let slow = false; // The save that is out has been for SLOW_MS.
+  let slowing = null;
   let retrying = null;
   let speaking = null;
   let lostWith = null;
@@ -32,7 +36,14 @@ export function createWorldKeeper({
     }
   }
 
+  /** The save that was out is answered, or no longer matters. */
+  function endWait() {
+    clearTimer(slowing);
+    slow = false;
+  }
+
   function stop() {
+    endWait();
     clearTimer(retrying);
     clearTimer(speaking);
   }
@@ -48,11 +59,13 @@ export function createWorldKeeper({
     clearTimer(retrying);
     const sending = newest;
     out = true;
+    slowing = setTimer(() => { slow = true; }, SLOW_MS);
     const answered = api.saveVisit({ code, key, save: sending.record });
     change('filing');
     const answer = await answered;
     out = false;
     if (over()) return;
+    endWait();
     // 'old' says the server has this one or a later one.
     if (answer.ok || answer.error === 'old') {
       problem = null;
@@ -84,9 +97,9 @@ export function createWorldKeeper({
     },
     /** Whether something is not filed that should be. `state` does not say: each save made meanwhile is 'filing' at first. */
     get behind() {
-      return problem !== null;
+      return slow || problem !== null;
     },
-    /** Why it is behind, as the server's error, or null. */
+    /** Why the last save was not filed, as the server's error, or null. */
     get problem() {
       return problem;
     },

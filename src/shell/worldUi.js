@@ -17,6 +17,8 @@ const LEAVING = 'Filing';
 const TAKEN = ['This world was opened somewhere else.', 'Nothing more is saved here.'];
 const NOT_FILED = ['The last of this run could not be filed.', 'Everything before it is safe.'];
 
+/** The failures that go away once the player signs in again. */
+const NEEDS_SIGN_IN = ['bad_token', 'other_account'];
 /** Whether there is nothing to tell: 'old' says the server has this save or a later one. */
 const isSettled = (answer) => answer.ok || answer.error === 'old';
 
@@ -119,7 +121,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     /** What the keeper's `onChange` is told. While a save is out, what was said last stands. */
     show(state) {
       if (state === 'failing') {
-        say(keeper.problem === 'bad_token' ? SIGNED_OUT : FAILING, { news: true });
+        say(NEEDS_SIGN_IN.includes(keeper.problem) ? SIGNED_OUT : FAILING, { news: true });
         isNews = true;
       } else if (state === 'filed') {
         say('Filed', { news: isNews });

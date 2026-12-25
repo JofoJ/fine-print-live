@@ -59,6 +59,7 @@ const put = (db, code, world) => db.prepare('UPDATE worlds SET save = ? WHERE co
 const refused = (error, message) => ({ ok: false, error, message });
 const NO_WORLD = refused('no_world', 'No world has that code.');
 const REPLACED = refused('replaced', 'This world was opened somewhere else.');
+const OTHER_ACCOUNT = refused('other_account', 'This world was opened by another account.');
 const OLD = refused('old', 'That save is older than the one on file.');
 const NEWER = refused('newer', 'Reload the page to go in.');
 const inUse = (name) => refused('in_use', `${name} is in there now. One visit at a time.`);
@@ -221,10 +222,33 @@ test('a wrong key is told the world was opened elsewhere', async () => {
     assert.deepEqual(send(db, jake, wrong, saveFrom(visit, 1)), REPLACED);
     assert.deepEqual(end(db, jake, wrong), REPLACED);
   }
-  // The right key in another account's hands is no better.
-  assert.deepEqual(send(db, ben, visit, saveFrom(visit, 1)), REPLACED);
-  assert.deepEqual(end(db, ben, visit), REPLACED);
   assert.equal(keep(db, jake, visit).ok, true);
+});
+
+// The page has changed accounts under the visit, which is still the one who opened it's.
+test('the right key in another account\'s hands does nothing, and says so to nobody without it', async () => {
+  for (const member of [false, true]) {
+    const { db, jake, ben, code } = await setUp();
+    if (member) join_(db, ben, code);
+    const visit = visitOf(db, jake, code);
+    const before = rowOf(db, code);
+    const save = saveFrom(visit, 1, { rooms: ['Suggestions'] }, [{ number: 1, sheet: sheetAt(3) }]);
+    const later = NOW + 60_000;
+    for (const act of [
+      (held) => keep(db, ben, held, later), (held) => send(db, ben, held, save, later), (held) => end(db, ben, held, save, later),
+    ]) {
+      assert.deepEqual(act(visit), OTHER_ACCOUNT, `member ${member}`);
+      for (const key of ['x', 'x'.repeat(visit.key.length), undefined, null, 7]) {
+        assert.deepEqual(act({ ...visit, key }), member ? REPLACED : NO_WORLD, `member ${member}, key ${key}`);
+      }
+    }
+    assert.deepEqual(rowOf(db, code), before);
+    assert.equal(sheetOf(db, jake), null);
+    assert.equal(send(db, jake, visit, save, later).ok, true);
+    // The key of a visit that is over is nobody's.
+    assert.equal(end(db, jake, visit).ok, true);
+    assert.deepEqual(keep(db, ben, visit), member ? REPLACED : NO_WORLD);
+  }
 });
 
 test('a save sent again changes nothing', async () => {
