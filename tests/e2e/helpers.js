@@ -282,3 +282,42 @@ export async function fakePad(page, id = 'Xbox Wireless Controller (STANDARD GAM
   const tap = async (button) => { await hold(button, true); await frames(); await hold(button, false); await frames(); };
   return { tap, tilt, hold, frames };
 }
+
+/**
+ * Runs in the page before the game, as an init script: notes in `__built` each shader program the game
+ * has built in the middle of a frame, which stops it, with `__now`, which says what is on. Those that
+ * src/render/shaderShelf.js has built ahead are between frames.
+ */
+export function watchShaders() {
+  window.__built = [];
+  window.__now = 'the floor';
+  let inFrame = false;
+  const ask = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (draw) => ask((now) => {
+    inFrame = true;
+    try { draw(now); } finally { inFrame = false; }
+  });
+  const gl = WebGL2RenderingContext.prototype;
+  const { attachShader, linkProgram, shaderSource } = gl;
+  const sources = new WeakMap(); // of a shader, and of a program both of its own
+  gl.shaderSource = function (shader, text) { sources.set(shader, text); return shaderSource.call(this, shader, text); };
+  gl.attachShader = function (program, shader) {
+    sources.set(program, `${sources.get(program) ?? ''}\n${sources.get(shader)}`);
+    return attachShader.call(this, program, shader);
+  };
+  gl.linkProgram = function (program) {
+    const text = sources.get(program);
+    const word = (name) => new RegExp(`#define ${name} (\\w+)`).exec(text)?.[1] ?? '';
+    const flags = ['USE_MAP', 'USE_BUMPMAP', 'USE_EMISSIVEMAP', 'USE_COLOR_ALPHA', 'USE_COLOR', 'USE_INSTANCING', 'USE_INSTANCING_COLOR', 'FLAT_SHADED', 'DOUBLE_SIDED', 'FLIP_SIDED', 'USE_ALPHATEST', 'OPAQUE', 'HAS_NORMAL']
+      .filter((flag) => new RegExp(`#define ${flag}\\b`).test(text));
+    if (/#if 4 > 0\s+(varying|in) vec3 vClipPosition/.test(text)) flags.push('CLIPPED');
+    if (inFrame && this.canvas.id === 'game') window.__built.push(`${window.__now}: ${word('SHADER_TYPE')} ${word('SHADER_NAME')} ${flags.join(' ')}`);
+    return linkProgram.call(this, program);
+  };
+}
+
+/** Wait until all the shaders that are built ahead have been, and note only what comes after them. */
+export async function shadersReady(page) {
+  await page.waitForFunction(() => window.__game?.telemetry().render.shadersAhead === 0, null, { timeout: 60_000 });
+  await page.evaluate(() => { window.__built = []; });
+}

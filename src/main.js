@@ -512,6 +512,7 @@ function showFloor() {
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
   fightReady = false;
+  pipeline.shelf.floorUp();
   updateActiveLighting();
 }
 
