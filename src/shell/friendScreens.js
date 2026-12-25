@@ -1,13 +1,15 @@
 // The screens of a game for two: start one or join one by its code, say who you are, and
-// wait at the table until both are ready. Nobody needs an account.
+// wait at the table until both are ready. Nobody needs an account. Two members of a saved
+// world meet at the same table, and there their sign-ins say who they are.
 
 import { LOOK_PARTS } from '../game/looks.js';
 import { RACES } from '../game/races.js';
 import { CANNOT_REACH, createTable, relayUrl } from '../net/table.js';
-import { copyLink } from './copyLink.js';
+import { copyLink, linkToWorld } from './copyLink.js';
 import { button, el, heading } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
+import { TOO_NEW, readVisit } from './worldFile.js';
 
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
 const CODE_LENGTH = 5;
@@ -20,6 +22,11 @@ function buildOf(document) {
   for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
   return `${text.length}-${(hash >>> 0).toString(16)}`;
 }
+
+/** The refusals that trying again cannot help. */
+const FINAL = ['no_world', 'no_game', 'finished', 'invalid'];
+/** Those that the page itself is too old for. */
+const NEEDS_RELOAD = ['newer', 'build'];
 
 const friendSection = (screen, ...parts) => el('section', { className: 'friend', data: { screen } }, ...parts);
 
@@ -64,7 +71,12 @@ function tableScreen({ seat, code, link, onReady, onLeave }) {
     el('p', {}, 'Send your friend this link, or read them the code.'),
     el('div', { className: 'link' }, address, copy));
   const status = el('p', { className: 'empty', role: 'status', data: { ui: 'table-status' } });
+  const note = el('p', { className: 'message', role: 'alert', data: { ui: 'message' } });
   let isReady = false;
+  function setReady(on) {
+    isReady = on;
+    ready.setAttribute('aria-pressed', String(on));
+  }
 
   copy.addEventListener('click', async () => {
     copy.textContent = await copyLink(link);
@@ -72,8 +84,8 @@ function tableScreen({ seat, code, link, onReady, onLeave }) {
   });
   address.addEventListener('focus', () => address.select());
   ready.addEventListener('click', () => {
-    isReady = !isReady;
-    ready.setAttribute('aria-pressed', String(isReady));
+    note.textContent = '';
+    setReady(!isReady);
     onReady(isReady);
   });
   leave.addEventListener('click', onLeave);
@@ -81,7 +93,7 @@ function tableScreen({ seat, code, link, onReady, onLeave }) {
   const title = heading('CO-SIGNERS');
   const section = friendSection('table',
     el('header', {}, title),
-    el('div', { className: 'panel' }, invite, el('ul', { className: 'seats' }, ...slots), status,
+    el('div', { className: 'panel' }, invite, el('ul', { className: 'seats' }, ...slots), status, note,
       el('div', { className: 'actions' }, ready, leave)),
     el('p', { className: 'fine-print' }, 'The floor does not stop for anybody while two are on it. Read your pockets somewhere safe.'));
 
@@ -103,15 +115,47 @@ function tableScreen({ seat, code, link, onReady, onLeave }) {
     invite.hidden = Boolean(friend);
     ready.disabled = !friend;
     if (!friend) {
-      isReady = false;
-      ready.setAttribute('aria-pressed', 'false');
+      setReady(false);
+      note.textContent = '';
     }
     if (!friend) status.textContent = 'Waiting for a friend to sign.';
     else if (!isReady) status.textContent = `${friend.name} is here. Press Ready when you are.`;
     else status.textContent = `Waiting for ${friend.name} to be ready.`;
   }
-  return { section, focus: title, show };
+
+  /** Why the two could not go in. Nobody is ready any more. */
+  function problem(message) {
+    setReady(false);
+    note.textContent = message;
+  }
+  return { section, focus: title, show, problem };
 }
+
+/** There is no chair for whoever came. `onRetry` is null where trying again cannot help. */
+function noTableScreen({ message, onRetry, onBack }) {
+  const again = onRetry && button('try-again', 'Try again', { className: 'primary' });
+  again?.addEventListener('click', onRetry);
+  const back = button('back-to-worlds', 'Back to your worlds', { className: again ? '' : 'primary' });
+  back.addEventListener('click', onBack);
+  return {
+    section: friendSection('no-table',
+      el('header', {}, heading('CO-SIGNERS')),
+      el('div', { className: 'panel' },
+        el('p', { className: 'message', role: 'alert', data: { ui: 'message' } }, message),
+        el('div', { className: 'actions' }, again, back)),
+      el('p', { className: 'fine-print' }, 'The chairs remain the property of the Show.')),
+    focus: again ?? back,
+  };
+}
+
+function show(root, { section, focus }) {
+  root.replaceChildren(section);
+  root.scrollTop = 0;
+  focus.focus();
+}
+
+/** What is up on the way to a table, with nothing to press. */
+export const showFinding = (root) => root.replaceChildren(el('p', { className: 'screen-note', role: 'status' }, 'Finding you both a table…'));
 
 /** Settles once, when both are ready: { seed, contestants, seat, table }. `code` is from a friend's link, or null. */
 export function runFriendScreens({ root, code: linked, seed, location }) {
@@ -134,17 +178,11 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
       return preview;
     }
 
-    function show({ section, focus }) {
-      root.replaceChildren(section);
-      root.scrollTop = 0;
-      focus.focus();
-    }
-
     /** Back to the page for one, which is another address: this one has its own arithmetic. */
     const toFirstScreen = () => location.assign(location.pathname);
 
     function showDoor(problem = url ? '' : `${CANNOT_REACH} Open the game from its server’s address to play with a friend.`) {
-      show(doorScreen({
+      show(root, doorScreen({
         code: code ?? '',
         problem,
         onStart() { code = null; identify(); },
@@ -163,7 +201,7 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
         sitDown();
         return;
       }
-      show(newContestantScreen({
+      show(root, newContestantScreen({
         preview: modelPreview(),
         portrait({ look, race }) {
           try {
@@ -184,7 +222,7 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
     }
 
     function sitDown() {
-      root.replaceChildren(el('p', { className: 'screen-note', role: 'status' }, 'Finding you both a table…'));
+      showFinding(root);
       let view = null;
       const stop = (problem) => {
         table?.leave();
@@ -202,7 +240,7 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
             view = tableScreen({
               seat, code: given, link: link.href, onReady: (on) => table.ready(on), onLeave: () => stop(''),
             });
-            show(view);
+            show(root, view);
           },
           lobby: (players) => view?.show(players),
           refused: stop,
@@ -219,5 +257,71 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
 
     if (code) identify();
     else showDoor();
+  });
+}
+
+/**
+ * The table of the saved world with this code. Settles once, when both are ready and are let in:
+ * { seed, contestants, seat, table, world }, where `world` is the visit the two share. Whoever has not signed in or
+ * is no member goes to the world's link first. That leads back here, so nobody the relay refuses is sent there.
+ */
+export function runWorldTable({ root, api, code: linked, location }) {
+  return new Promise((resolve) => {
+    const build = buildOf(document);
+    const toWorlds = () => location.assign(location.pathname);
+
+    function stop(message, error) {
+      const retry = NEEDS_RELOAD.includes(error) ? () => location.reload() : sitDown;
+      show(root, noTableScreen({ message, onRetry: FINAL.includes(error) ? null : retry, onBack: toWorlds }));
+    }
+
+    async function sitDown() {
+      showFinding(root);
+      const found = api.hasToken() ? await api.lookUpWorld(linked) : { error: 'bad_token' };
+      if (found.error === 'bad_token' || found.value?.member === false) {
+        location.replace(`${location.pathname}?world=${encodeURIComponent(linked)}`);
+      } else if (!found.ok) {
+        stop(found.message, found.error);
+      } else if (found.value.finished) {
+        stop('That world is finished.', 'finished');
+      } else {
+        meet(found.value.code);
+      }
+    }
+
+    function meet(code) {
+      let view = null;
+      const table = createTable({
+        url: relayUrl(location),
+        build,
+        on: {
+          seated({ seat }) {
+            view = tableScreen({
+              seat, code, link: linkToWorld(code), onReady: (on) => table.ready(on),
+              onLeave() { table.leave(); toWorlds(); },
+            });
+            show(root, view);
+          },
+          lobby: (players) => view?.show(players),
+          problem: (message) => view?.problem(message),
+          refused: stop,
+          lost: (message) => stop(message),
+          start({ seed, seat, players, world: sent }) {
+            const world = readVisit({ ...sent, local: seat });
+            if (world) {
+              resolve({ seed, contestants: players, seat, table, world });
+              return;
+            }
+            // The other page is of the same build, so it cannot read this either. Nobody is to wait for the visit to lapse.
+            table.leave();
+            api.endVisit({ code: sent.code, key: sent.key, save: null });
+            stop(TOO_NEW.message, TOO_NEW.error);
+          },
+        },
+      });
+      table.atWorld(code, api.token());
+    }
+
+    sitDown();
   });
 }

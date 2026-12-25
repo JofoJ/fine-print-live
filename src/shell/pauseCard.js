@@ -49,7 +49,7 @@ function worldRow({ code, link }) {
     address.focus();
   });
   const row = el('div', { className: 'world' },
-    el('div', {}, el('p', {}, 'World code ', el('strong', {}, code)), el('small', {}, 'One of you at a time, for now.')), copy);
+    el('div', {}, el('p', {}, 'World code ', el('strong', {}, code)), el('small', {}, 'Two of you can go in together.')), copy);
   return {
     row,
     reset() {

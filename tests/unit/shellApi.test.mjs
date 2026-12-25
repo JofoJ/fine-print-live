@@ -76,6 +76,15 @@ test('a stored token is used by a new page', async () => {
   assert.equal(calls[0].init.headers.authorization, 'Bearer abc');
 });
 
+test('the token is there for the relay, for as long as the sign-in is', async () => {
+  const { api } = signedInApi([200, { ok: true }], [200, { token: 'new', username: 'Jo' }]);
+  assert.equal(api.token(), 'abc');
+  await api.logout();
+  assert.equal(api.token(), null);
+  await api.login('Jo', 'hunter2hunter2');
+  assert.equal(api.token(), 'new');
+});
+
 test('createContestant posts the pick and gives back the contestant', async () => {
   const contestant = { id: 1, name: 'Sam', race: 'human', look: {}, createdAt: 5 };
   const { api, calls } = signedInApi([201, { contestant }]);

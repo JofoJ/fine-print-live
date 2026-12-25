@@ -25,11 +25,12 @@ function progress({ floor, finished, cleared }) {
  * `worlds` is the server's list, the last played first. `focusOn` is the code of the one to show, or null, and `typed`
  * is what the code field starts with. `message` is good news and `problem` is bad; there is one at most.
  * `linkTo(code)` is the address that asks somebody into a world. `onSameSeed(seed)` and `onNew()` start a new one.
+ * `onFriend(code)` goes to a world's table, or is null where there can be none.
  * All the rest but `onSignOut` give a promise of the message to show, or null once another screen is up.
  */
 export function worldsScreen({
   username, worlds, focusOn = null, typed = '', message = '', problem = '',
-  linkTo, onEnter, onLeave, onSameSeed, onNew, onJoin, onSignOut,
+  linkTo, onFriend = null, onEnter, onLeave, onSameSeed, onNew, onJoin, onSignOut,
 }) {
   const note = el('p', { className: 'message', role: problem ? 'alert' : 'status', data: { ui: 'message' } }, problem || message);
 
@@ -58,6 +59,8 @@ export function worldsScreen({
 
     const goIn = !finished && label(button('go-in', '', { className: 'primary' }), 'Go in');
     if (goIn) goIn.addEventListener('click', () => press(() => onEnter(code)));
+    const together = !finished && onFriend && label(button('with-friend', ''), 'With a friend');
+    if (together) together.addEventListener('click', () => onFriend(code));
     const sameSeed = finished && seed !== null && label(button('same-seed', ''), 'Same seed, new world');
     if (sameSeed) sameSeed.addEventListener('click', () => press(() => onSameSeed(seed)));
 
@@ -101,7 +104,7 @@ export function worldsScreen({
       el('div', { className: 'world-ids' },
         el('p', {}, 'code ', el('span', {}, code)),
         seed !== null ? el('p', {}, 'seed ', el('span', {}, seed)) : null),
-      el('div', { className: 'world-actions' }, goIn || null, sameSeed || null, finished ? null : copy, leave));
+      el('div', { className: 'world-actions' }, goIn || null, together || null, sameSeed || null, finished ? null : copy, leave));
     return row;
   }
 

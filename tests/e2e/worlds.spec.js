@@ -228,7 +228,7 @@ test('a friend joins by the link, after signing in, and both see the other', asy
   await expect(screen(ben, 'roster')).toBeVisible();
   await expect(ui(ben, 'joining')).toContainText('Ana');
   await expect(ui(ben, 'joining')).toContainText('Floor 1, Orientation');
-  await expect(ui(ben, 'joining')).toContainText('One of you at a time, for now.');
+  await expect(ui(ben, 'joining')).toContainText('Two of you can go in together.');
   await expect(ben.getByLabel('Seed')).toHaveCount(0);
   await createContestant(ben, 'Ben');
   await expect(ui(ben, 'joining')).toBeVisible();
@@ -907,7 +907,7 @@ test('the pause card has the code and copies the link, with a clipboard or witho
   const { key } = await (await answered).json();
   await page.keyboard.press('Escape');
   await expect(ui(page, 'pause')).toContainText(code);
-  await expect(ui(page, 'pause')).toContainText('One of you at a time, for now.');
+  await expect(ui(page, 'pause')).toContainText('Two of you can go in together.');
   const link = `${server.origin}/?world=${code}`;
   const copy = page.locator('#pause [data-ui=copy-world]');
   await copy.click();

@@ -997,6 +997,11 @@ body {
     flex-direction: column;
   }
 
+  /* The last button lines up with the edge on a line of its own, and keeps clear of the one before it on a shared one. */
+  #screens .world-actions {
+    column-gap: 16px;
+  }
+
   #screens .world-actions .quiet {
     margin-left: -10px;
   }
@@ -1478,6 +1483,7 @@ body {
   border: 2px solid var(--line);
   border-left: 6px solid var(--top-color, var(--line));
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 #screens .friend .seats .nobody {
@@ -1486,6 +1492,7 @@ body {
 }
 
 #screens .friend .seats strong {
+  flex: none;
   color: var(--brass);
 }
 

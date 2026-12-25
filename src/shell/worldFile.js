@@ -4,13 +4,13 @@ import { checkLook } from '../game/validation.js';
 import { readSave, readSheet } from '../game/worldSave.js';
 import { FLOORS } from '../world/floors/index.js';
 
-const TOO_NEW = Object.freeze({ ok: false, error: 'newer', message: 'Reload the page to go in.' });
+export const TOO_NEW = Object.freeze({ ok: false, error: 'newer', message: 'Reload the page to go in.' });
 
 /**
  * A visit with its world and its sheets read, or null. The server checked them, but it and the page
  * are put up separately, so either may know a floor or a race that the other does not.
  */
-function readVisit(visit) {
+export function readVisit(visit) {
   const world = readSave(visit.world);
   // A finished world was let in because there is a further floor.
   if (!world || !Object.hasOwn(FLOORS, world.finished ? world.floor + 1 : world.floor)) return null;

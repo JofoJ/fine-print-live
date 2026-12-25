@@ -6,7 +6,7 @@ import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
-import { runFriendScreens } from './shell/friendScreens.js';
+import { runFriendScreens, runWorldTable } from './shell/friendScreens.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
@@ -19,6 +19,15 @@ const reel = params.get('reel') === '1';
 const root = document.getElementById('screens');
 /** This page again, with another address: `''` is the first screen. */
 const goTo = (query) => window.location.assign(`${window.location.pathname}${query}`);
+
+/** A browser may keep a page for its Back button. One with an old list, or a table that was left, is loaded afresh. */
+const loadAfreshOnBack = () => window.addEventListener('pageshow', ({ persisted }) => { if (persisted) window.location.reload(); });
+
+/** To the table of a saved world. */
+function goToTable(code) {
+  loadAfreshOnBack();
+  goTo(`?table=${code}`);
+}
 
 /** A guest, who in the practice room is whatever the address asks for. */
 function asGuest() {
@@ -43,22 +52,32 @@ async function choose() {
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
+  const storage = pageStorage();
+  const api = createApi({ fetch: window.fetch.bind(window), storage });
+  if (params.has('table')) {
+    loadAfreshOnBack();
+    const { seed, world, ...two } = await runWorldTable({ root, api, code: params.get('table').trim(), location: window.location });
+    // The two are gone from the table by the time of a reload, which is to lead to the list.
+    window.history.replaceState(null, '', window.location.pathname);
+    return { seed, two, world, api };
+  }
   if (forTwo) {
     const { seed, ...two } = await runFriendScreens({
       root, code: params.get('join'), seed: params.get('seed'), location: window.location,
     });
     return { seed, two };
   }
-  const api = createApi({ fetch: window.fetch.bind(window), storage: pageStorage() });
   const chosen = await runScreens({
     root,
     api,
     initialSeed: params.get('seed') ?? '',
-    storage: pageStorage(),
+    storage,
     startNew: params.get('sign') === 'new',
     worldCode: takeWorldCode(),
     onReel: () => goTo('?reel=1'),
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
+    // With storage blocked a sign-in ends with its page, and the table is another one.
+    onTable: storage ? goToTable : null,
   });
   return { ...chosen, api };
 }
@@ -68,7 +87,7 @@ async function start() {
     Object.assign(boot, await choose());
     if (boot.two) needExactMath();
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
-    else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
+    else if (boot.two && !boot.world) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     if (!reel && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
     root.hidden = true;

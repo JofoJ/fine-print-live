@@ -103,6 +103,8 @@ export function createApi({ fetch, storage, base = '/api' }) {
 
   return {
     hasToken: () => Boolean(token),
+    /** The sign-in itself, for the relay alone. It goes in no address and no log. */
+    token: () => token,
 
     register: (username, password) => signIn('/register', username, password),
     login: (username, password) => signIn('/login', username, password),

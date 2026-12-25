@@ -4,7 +4,9 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 
 import { attachPlay } from '../../server/play.js';
+import { Refused } from '../../server/rooms.js';
 import { createIntent } from '../../src/core/intent.js';
+import { contentMark } from '../../src/game/contentMark.js';
 import { createTable, relayUrl } from '../../src/net/table.js';
 import { packInput, packIntent, readInput } from '../../src/net/wire.js';
 
@@ -12,9 +14,9 @@ const LOOK = { body: 1, color: 2 };
 const FRAME = packIntent(createIntent());
 const input = (first, count) => packInput({ first, at: first, lead: 0, peak: 0, frames: Array(count).fill(FRAME) });
 
-async function relay(t) {
+async function relay(t, options) {
   const server = createServer();
-  const play = attachPlay(server);
+  const play = attachPlay(server, options);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address();
@@ -27,13 +29,15 @@ async function relay(t) {
     const heard = [];
     const wake = new Set();
     const note = (type) => (value) => { heard.push([type, value]); for (const each of wake) each(); };
-    const on = Object.fromEntries(['seated', 'lobby', 'start', 'refused', 'lost'].map((type) => [type, note(type)]));
+    const on = Object.fromEntries(['seated', 'lobby', 'problem', 'start', 'refused', 'lost'].map((type) => [type, note(type)]));
     const table = createTable({
       url: relayUrl({ protocol: 'http:', host: `127.0.0.1:${port}` }), build: 'b1', me: { name, race: null, look: LOOK }, on, Socket,
     });
     t.after(() => table.leave());
     return {
       table,
+      /** All that `refused` is given. */
+      onRefused(hear) { on.refused = (...given) => hear(given); },
       heard: note('game'),
       until: (type) => new Promise((resolve, reject) => {
         const late = setTimeout(() => reject(new Error(`No ${type}`)), 5000);
@@ -100,4 +104,55 @@ test('a wrong code is refused, and a server that is not there is said to be lost
     createTable({ url: 'ws://127.0.0.1:1/api/play', build: 'b1', me: {}, on: { lost: resolve } }).join('AAAAA');
   });
   assert.match(await lost, /cannot be reached/);
+});
+
+test('two at a saved world\'s table hear why they cannot go in, stay seated, and then go in', async (t) => {
+  const asked = [];
+  let busy = true;
+  const world = { code: 'K7PXMR', key: 'k', world: { seed: '7' }, members: [] };
+  const page = await relay(t, {
+    worlds: {
+      seat(token, code, mark) {
+        asked.push([code, mark]);
+        return { accountId: token, me: { name: token, race: null, look: LOOK } };
+      },
+      enter() {
+        if (busy) throw new Refused('in_use', 'Dov is in there now. One visit at a time.');
+        return world;
+      },
+    },
+  });
+  const pages = [page(), page()];
+  const [ana, ben] = pages;
+  ana.table.atWorld('K7PXMR', 'Ana');
+  assert.equal((await ana.until('seated')).code, 'K7PXMR');
+  ben.table.atWorld('K7PXMR', 'Ben');
+  await ben.until('seated');
+  assert.deepEqual(asked, [['K7PXMR', contentMark()], ['K7PXMR', contentMark()]]);
+
+  for (const { table } of pages) table.ready(true);
+  for (const each of pages) assert.equal(await each.until('problem'), 'Dov is in there now. One visit at a time.');
+  busy = false;
+  for (const { table } of pages) table.ready(true);
+  for (const [seat, each] of pages.entries()) {
+    const start = await each.until('start');
+    assert.deepEqual([start.seat, start.seed, start.world], [seat, '7', world]);
+  }
+
+  // In play it comes back by the world's own code.
+  ana.table.play({ have: () => 0, framesAfter: () => [], hear: ana.heard });
+  ben.table.play({ have: () => 0, framesAfter: () => [], hear: ben.heard });
+  ben.table.drop();
+  assert.equal((await ana.until('game')).t, 'away');
+  assert.equal((await ana.until('game')).t, 'back');
+});
+
+test('whoever is refused is told what kind of refusal it is', async (t) => {
+  const page = await relay(t);
+  const heard = await new Promise((resolve) => {
+    const ana = page('Ana');
+    ana.onRefused(resolve);
+    ana.table.atWorld('K7PXMR', 'Ana');
+  });
+  assert.deepEqual(heard, ['No world of yours has that code.', 'no_game']);
 });

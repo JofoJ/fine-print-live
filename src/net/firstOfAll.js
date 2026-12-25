@@ -5,6 +5,6 @@ import { installExactMath } from './exactMath.js';
 
 const params = new URLSearchParams(window.location.search);
 
-/** Whether this page is for playing with a friend: to start a game, or to join the one with this code. */
-export const forTwo = params.get('play') === 'friend' || params.has('join');
+/** Whether this page is for playing with a friend: to start a game, to join the one with this code, or at a saved world's table. */
+export const forTwo = params.get('play') === 'friend' || params.has('join') || params.has('table');
 if (forTwo) installExactMath();

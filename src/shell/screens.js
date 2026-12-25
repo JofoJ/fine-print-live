@@ -9,6 +9,7 @@ import { MAX_CONTESTANTS } from '../game/validation.js';
 import { createAccountFile } from './accountFile.js';
 import { linkToWorld } from './copyLink.js';
 import { el } from './dom.js';
+import { showFinding } from './friendScreens.js';
 import { createHistoryStep } from './historyStep.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
@@ -27,8 +28,11 @@ const MODEL = Object.freeze({ width: 300, height: 410 });
  * `world` is the Visit, or null for a walk-on, whose null `seed` asks for a new one.
  * `startNew` opens on New Contestant for somebody with no account, who has just finished with the last one.
  * `worldCode` is a friend's, from a link, or null.
+ * `onTable(code)` goes to a saved world's table, which is another page, or is null where there can be none.
  */
-export function runScreens({ root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null }) {
+export function runScreens({
+  root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onTable = null,
+}) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
     const worldFile = createWorldFile(api);
@@ -115,8 +119,15 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
       else showTryAgain(result.message, () => openWorlds({ focusOn: shown.focusOn, typed: shown.typed }));
     }
 
+    /** To a world's table. Nothing on this page may be pressed while the browser is on its way. */
+    function sitDown(code) {
+      showFinding(root);
+      onTable(code);
+    }
+
     /**
-     * Looks the waiting code up: a member is shown the world on the list, and anybody else picks who joins it.
+     * Looks the waiting code up: a member goes to its table if somebody waits there, and else is shown the world on
+     * the list. Anybody else picks who joins it.
      * `problem` is what to say to whoever picks. Gives the refusal, or null once another screen is up.
      */
     async function openWaiting({ quiet = false, problem = '' } = {}) {
@@ -126,12 +137,13 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         return null;
       }
       if (!result.ok) return result;
-      const { code, floor, names, finished, member } = result.value;
+      const { code, floor, names, finished, member, table } = result.value;
       // To sign for it would put a world on the list that has no way in.
       if (finished && !member) return { ok: false, error: 'finished', message: 'That world is finished.' };
       if (member) {
         letGo();
-        await openWorlds({ focusOn: code });
+        if (table && !finished && onTable) sitDown(code);
+        else await openWorlds({ focusOn: code });
       } else {
         joining = { code, floor, names };
         await openFile({ problem });
@@ -170,8 +182,14 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         ? await api.joinWorld({ code: joining.code, contestant: picked.id })
         : await worldFile.make({ contestant: picked, seed: seed.trim() });
       if (signed.ok) {
-        letGo();
         const { code } = signed.value;
+        const isFriends = joining !== null;
+        letGo();
+        // Whoever sent the link may be waiting.
+        if (isFriends && onTable && (await api.lookUpWorld(code)).value?.table) {
+          sitDown(code);
+          return null;
+        }
         const refused = await goIn(code);
         // It is on the list by now. Here a second press would make a second one.
         if (refused) await openWorlds({ focusOn: code, problem: refused.message });
@@ -247,6 +265,7 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
           username: worldFile.username,
           worlds: worldFile.worlds,
           linkTo: linkToWorld,
+          onFriend: onTable && sitDown,
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,

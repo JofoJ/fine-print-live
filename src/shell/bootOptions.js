@@ -12,7 +12,7 @@
  * `world` is the visit to a saved world, { code, key, world, members: [{ number, name, race, look, sheet }], local }, or null.
  * Its key lets a page save there, so it goes in no address, log or storage.
  * `api` is the page's client for the server, with the sign-in that world was entered with, or null.
- * `two` is a game with a friend: { contestants, seat, table }, or null.
+ * `two` is a game with a friend: { contestants, seat, table }, or null. With a `world` too, the two are in that one.
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
