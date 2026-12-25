@@ -101,6 +101,15 @@ export const REEL_BUILDS = Object.freeze([
     floor: 6, startAt: 'boss', show: 'Press 3, then 2, then 4. The Chair has never been spoken to like this.',
   },
   {
+    id: 'moon_rig', title: 'Rated for One Moon', name: 'Ballast', race: 'mallrat', look: { body: 2, color: 4 },
+    cls: 'forklift_operator', level: 29, stats: ['brawn', 'brawn', 'grit'],
+    gear: ['chained_moon', 'load_bearing_halo', 'folded_mail', 'unannounced_boots', 'tethered_comet', 'devoted_lodestone'],
+    loadout: ['servo_punch', 'gravity_shove', 'overclock', 'all_the_gravity'],
+    spare: ['gravity_assist', 'tractor_beam', 'containment_foam', 'walk_it_off'],
+    items: { recovery_gel: 3, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
+    floor: 7, startAt: 'entrance', show: 'Pick a block. Press 3, then 4, and 1 for whoever is left. R brings the comet round.',
+  },
+  {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
     cls: null, level: 10, stats: ['brawn', 'reflex', 'grit'],
     gear: ['dull_dagger', 'gambeson', 'loaner_boots', 'ring_strength'],
@@ -145,7 +154,7 @@ export function wearingOf(build) {
 
 export const classNameOf = ({ cls }) => (cls ? CLASSES[cls].name : 'Unsigned');
 
-/** Every place there is to start: { floor, startAt, floorName, name }. A door goes by the name of who is behind it. */
+/** Every place there is to start: { floor, startAt, floorName, name }, and what the keeper is there as, its `kind`. A door goes by the name of who is behind it. */
 export function reelPlaces() {
   return Object.values(FLOORS).flatMap(({ number, name, build }) => {
     const { rooms, startRoomId, keyRoomId, exitRoomId } = build({ seed: 'reel' });
@@ -155,7 +164,7 @@ export function reelPlaces() {
     };
     return [
       { startAt: 'entrance', name: rooms[startRoomId].name },
-      { startAt: 'keeper', name: bossOf(keyRoomId) },
+      { startAt: 'keeper', kind: keyRoomId === null ? 'Leads a gang' : 'Has the key', name: bossOf(keyRoomId ?? rooms.find(({ role }) => role === 'home').id) },
       { startAt: 'boss', name: bossOf(exitRoomId) },
     ].map((place) => ({ floor: number, floorName: name, ...place }));
   });

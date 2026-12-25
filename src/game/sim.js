@@ -57,6 +57,7 @@ import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
+import { TurfSystem } from './turf.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 import { stepWalkways, walkwaysOf } from './walkways.js';
 import { floorToEnter, restoreFloor, restoreSegment } from './worldRestore.js';
@@ -313,6 +314,7 @@ export function createSim({
   // After what a clear lays out, so that its sign goes up beside it.
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
+  const turf = new TurfSystem(ctx);
   const people = new PeopleSystem(ctx);
   ctx.people = people;
   const classPerks = new ClassPerks(ctx, { pickups });
@@ -401,6 +403,7 @@ export function createSim({
     const dungeon = fixture ? null : makeFloor({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
+    turf.load(dungeon);
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
@@ -464,11 +467,12 @@ export function createSim({
       dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
+    turf.tendStalls();
     people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor, shortcuts });
+      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
@@ -717,6 +721,7 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       rooms.updateClears(game.contestants);
+      turf.update(dt);
       shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
@@ -843,6 +848,7 @@ export function createSim({
     oddPerks,
     gearDrops,
     segments,
+    turf,
     ai,
     get floor() {
       return floor;

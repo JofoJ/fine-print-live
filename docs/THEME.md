@@ -67,6 +67,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
 | 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 7 | The Blocks | A neon city block at night, in sponsored rain, and a tower at the end of the street | Three gangs that void warranties, collect exact change and sing in static. Leaders: Factory Reset, Out of Order, the Headliner. Boss: the Kingpin. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -388,6 +389,11 @@ where the detail lives.
   holds it is a permit. Claude's words.
 - 2026-12-25. While the fair is in Lesser Haven, the shop is "The Show's Stall", a tent
   on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
+- 2026-12-25. Floor 7 is the Blocks. The theme and the turf war are Jake's, chosen for
+  the turn-based game, where it is Floor 5. Claude's: that it is played with six blocks
+  and doors on an open street, four blocks for the tower, two raids a gang, a stall in
+  each block, a guard fewer for a leader with each block held of his gang's or next door, the gangs' colours (orange, yellow and pink, with green for the
+  contestants, as red is a monster's), and its gear.
 
 ## Sources
 

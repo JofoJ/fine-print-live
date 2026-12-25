@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { derive } from '../../src/game/derive.js';
-import { readySheet } from '../../src/game/readyMade.js';
+import { laidOver, readySheet } from '../../src/game/readyMade.js';
 import { sheetAtLevel, usesForLevel } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { FLOORS } from '../../src/world/floors/index.js';
@@ -79,7 +79,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     for (const type of ['roomCleared', 'roomPaid', 'levelUp', 'parcelGranted']) sim.game.events.on(type, () => paid.push(type));
     const { dungeon, interactables, enemies } = sim.floor;
     const { body, sheet } = local(sim);
-    assert.equal(sim.game.hasKey, true);
+    assert.equal(sim.game.hasKey, dungeon.keyRoomId !== null);
     assert.equal(sheet.xp, 0);
 
     const door = interactables.doorInReach(body);
@@ -88,8 +88,8 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     const cleared = sim.rooms.rooms.filter(({ state }) => state === 'cleared').map(({ id }) => id);
     for (const { roomId } of enemies.enemies.values()) assert.ok(!cleared.includes(roomId), 'nobody left on the way');
     // Every room on the way can be walked through, back to where a contestant wakes.
-    // A safe room on the way is open too, though nothing there is ever cleared.
-    const open = [...cleared, ...sim.rooms.rooms.filter(({ kind, seen }) => kind === 'safe' && seen).map(({ id }) => id)];
+    // A safe room on the way is open too, and so is a street, though nothing there is ever cleared.
+    const open = [...cleared, ...sim.rooms.rooms.filter(({ kind, seen }) => kind !== 'sealed' && seen).map(({ id }) => id)];
     const joined = new Set([dungeon.startRoomId]);
     for (const id of open.flatMap(() => open)) {
       if (dungeon.rooms[id].connections.some((other) => joined.has(other))) joined.add(id);
@@ -140,4 +140,22 @@ test('the floor after it begins at its entrance, and a run begun again is back a
   assert.equal(sim.game.floorNumber, 2);
   assert.deepEqual([local(sim).body.x, local(sim).body.z], [x, z]);
   assert.equal(sim.game.hasKey, true);
+});
+
+test('a sheet laid over another keeps all five stats, and refuses one there is not', () => {
+  const laid = laidOver(base(), { gold: 9, stats: { grit: 90 } });
+  assert.deepEqual([laid.gold, laid.stats.grit, laid.stats.smarts], [9, 90, base().stats.smarts]);
+  assert.throws(() => laidOver(base(), { stats: { wits: 20 } }), TypeError);
+  assert.throws(() => laidOver(base(), { stats: { smarts: undefined } }), TypeError);
+});
+
+test('whoever arrives on the last floor has bars that are numbers, signed or not', () => {
+  const last = Math.max(...Object.keys(FLOORS).map(Number));
+  for (const cls of [null, 'electrician']) {
+    const sim = createSim({ seed: 'bars', floor: last - 1, contestant: { name: 'Bot', race: 'human', look, level: 33, cls } });
+    sim.goToFloor(last);
+    const { body, derived } = local(sim);
+    for (const key of ['hp', 'maxHp', 'mp', 'maxMp', 'stamina', 'maxStamina']) assert.ok(Number.isFinite(body[key]) && body[key] > 0, `${key} is ${body[key]}`);
+    assert.ok([derived.maxHp, derived.maxMp, derived.maxStamina].every(Number.isFinite));
+  }
 });

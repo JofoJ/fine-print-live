@@ -68,6 +68,13 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.09, 4), 0xc08aff, [x, 1.38, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
   }),
+  // Steel, with a slot to be looked at through.
+  blocks: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x3c4258, [w - 0.02, 2, THICK], [x, 1, 0]), ...[0.3, 1.0, 1.7].flatMap((y) => faces((z) => box(0x565e7a, [w - 0.06, 0.08, 0.025], [x, y, z]))), ...faces((z) => box(0x14161f, [0.3, 0.09, 0.02], [x, 1.46, z * 1.06])), ...faces((z) => box(0x98a2b2, [0.05, 0.3, 0.04], [x + w * 0.34, 1, z * 1.1])),
+    ]),
+    glow: leaves(width, (x, w) => [...faces((z) => box(0xff5ad0, [w - 0.16, 0.03, 0.02], [x, 1.88, z * 1.08])), ...faces((z) => box(0x5ae8ff, [0.12, 0.03, 0.02], [x, 1.46, z * 1.14]))]),
+  }),
 };
 
 /** Dropped by the show, so the same on every floor. */
@@ -151,6 +158,16 @@ const STAIRS = {
       box(0xe6ddcc, [2.06, 0.36, 0.2], [0, 2.02, -0.95]), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => box(0xe6ddcc, [0.22, 0.2, 0.2], [x, 2.28, -0.95])), box(0x6a3a9c, [0.8, 0.34, 0.02], [0, 1.98, -0.84]),
     ],
     glow: [box(0xd8a63c, [0.05, 0.2, 0.02], [0, 2.02, -0.82]), ...[-0.7, 0.7].map((turn) => box(0xd8a63c, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.92, -0.82], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffa850, 0.09, [x, 1.1, 0.85], [1, 1.4, 1]))],
+  }),
+  // A service hatch, still sparking, and a sign that has said OUT since it was hung upside down.
+  blocks: () => ({
+    solid: [
+      ...well(0x3c4258, 0x2a2e40), ...[-0.92, 0.92].flatMap((x) => [box(0x565e7a, [0.12, 2.3, 0.12], [x, 1.15, -0.95]), rod(0xffb04a, 0.04, 0.9, [x, 0.5, 0.85])]), box(0x14161f, [1.96, 0.5, 0.14], [0, 2.2, -0.95]),
+    ],
+    glow: [
+      box(0xff5ad0, [1.8, 0.04, 0.02], [0, 2.4, -0.87]), box(0xff5ad0, [1.8, 0.04, 0.02], [0, 2.0, -0.87]), box(0x5ae8ff, [0.06, 0.24, 0.02], [0, 2.22, -0.87]), ...[-0.7, 0.7].map((turn) => box(0x5ae8ff, [0.06, 0.18, 0.02], [Math.sign(turn) * 0.055, 2.12, -0.87], [0, 0, -turn])),
+      ...[-0.92, 0.92].flatMap((x) => [box(0xffb04a, [0.03, 1.6, 0.03], [x, 1.2, -0.87]), ball(0xffb04a, 0.06, [x, 0.98, 0.85])]), ...[-0.85, 0.85].map((x) => box(0xff5ad0, [0.03, 0.03, 1.7], [x, 0.03, 0])),
+    ],
   }),
 };
 

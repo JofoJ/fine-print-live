@@ -1,6 +1,5 @@
 // Riders: which monsters of a run have terms attached, and what each set of terms does.
 
-import { FLOORS } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -12,10 +11,10 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { createSim } from '../../src/game/sim.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { worthOf } from '../../src/game/roomPay.js';
-import { floorSim, local, stepFor } from './helpers.mjs';
+import { floorSim, local, showFloors, stepFor } from './helpers.mjs';
 import { STEP, duel } from './monsterHelpers.mjs';
 
-const BUILT = Object.keys(FLOORS).map(Number);
+const BUILT = showFloors();
 const SEEDS = Array.from({ length: 40 }, (_, i) => `rider-${i}`);
 const roomsOf = (floor) => createSim({ seed: 'x', floor }).floor.dungeon.rooms;
 /** Kill it, without the moment the clock stops for. */

@@ -3,7 +3,7 @@
 // and each is one rule here.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
-import { changeSheet } from './contestants.js';
+import { levy } from './levy.js';
 
 /** Listen for what the traits answer to. Returns what stops it. */
 export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
@@ -27,7 +27,7 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
     },
     contestantHit({ id, sourceId, damage, dot }) {
       const { enemy, live } = liveOf(sourceId) ?? {};
-      if (enemy?.alive && live.tolls && !dot) takeToll(ctx, enemy, live.tolls, id);
+      if (enemy?.alive && live.tolls && !dot) levy(ctx, enemy, { id }, live.tolls);
       if (enemy?.alive && live.feeds) ctx.combat.heal(enemy, damage * live.feeds);
     },
     kill({ targetId }) {
@@ -42,17 +42,6 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
   return () => {
     for (const [name, hear] of Object.entries(heard)) events.off(name, hear);
   };
-}
-
-/** Take a share of the gold of whoever was hit. It is on the monster until somebody beats it: see loot.js. */
-function takeToll(ctx, enemy, { share, least }, id) {
-  const contestant = ctx.game.contestants.find((entry) => entry.id === id);
-  const gold = contestant?.sheet.gold ?? 0;
-  const amount = Math.min(gold, Math.max(least, Math.round(gold * share)));
-  if (amount <= 0) return;
-  changeSheet(ctx, contestant, { ...contestant.sheet, gold: gold - amount });
-  enemy.taken += amount;
-  ctx.events?.emit('repossessed', { id, enemyId: enemy.id, amount, x: enemy.x, z: enemy.z });
 }
 
 /** Whether any living contestant within sight looks a monster's way. */

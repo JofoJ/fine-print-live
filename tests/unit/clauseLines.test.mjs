@@ -42,3 +42,11 @@ test('a class takes the article its name asks for', () => {
   assert.match(signed('Electrician'), /now an Electrician\./);
   assert.match(signed('Bouncer'), /now a Bouncer\./);
 });
+
+test('a block and a gang keep their "The", small in the middle of a sentence', () => {
+  const names = { block: 'The Wash', gang: 'The Void Warranties' };
+  assert.match(clauseLine('blockTaken', 0, names), /^The Wash is now yours/);
+  assert.match(clauseLine('blockTaken', 1, names), /^Title to the Wash has/);
+  assert.match(clauseLine('raidCalled', 0, names), /title to the Wash is disputed by the Void Warranties\./);
+  assert.match(clauseLine('raidCalled', 0, { ...names, gang: 'Exact Change' }), /disputed by Exact Change\./);
+});

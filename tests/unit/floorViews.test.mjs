@@ -127,7 +127,7 @@ test('every look and every style of room is made of materials that there are', (
       if (room?.style) assert.ok(look.styles[room.style], room.style);
       const { wall, upper, cap, floor, edge, every } = styleOf(look, room);
       [wall, upper, cap, floor].forEach(known);
-      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement'].includes(edge) && every >= 1);
+      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement', 'parapet'].includes(edge) && every >= 1);
     }
     known(look.corridor);
     if (look.around) known(look.around.material);

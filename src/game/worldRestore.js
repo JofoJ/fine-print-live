@@ -5,6 +5,7 @@
 import { floorAtWorld } from '../world/dungeon.js';
 import { openCleared } from './readyMade.js';
 import { clearedEntry, readRecord } from './record.js';
+import { blockOf } from './turf.js';
 import { contestantId } from './worldSave.js';
 
 /** The floor a world is entered on: a finished one goes on to the next, if that has been built. */
@@ -24,13 +25,15 @@ export function restoreSegment({ segment }, { floor, segments }) {
   });
 }
 
-export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) {
+export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
   const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
   const isHere = (id) => game.contestants.some((contestant) => contestant.id === id);
 
-  for (const id of idsOf(world.rooms)) openCleared(rooms.byId(id), floor);
+  // Whether a block is open says who holds it, so the war opens those. One cleared with no word of a war is the gang's.
+  for (const id of idsOf(world.rooms)) if (!blockOf(game.turf, id)) openCleared(rooms.byId(id), floor);
+  if (world.turf && game.turf) turf.restore(world.turf);
   // A world from before the record has none of these. What was won on earlier floors is not known.
   const won = rooms.rooms.filter(({ state }) => state === 'cleared')
     .map(({ id }) => clearedEntry(game.floorNumber, dungeon.rooms[id].name));
@@ -80,6 +83,6 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) 
     items: items.map((item) => ({ ...placeOf(item, pickups.itemMagnetRadius), itemId: item.itemId })),
     key: key === null || key === 'held' ? null : keyPlace(key),
   });
-  // Its keeper is dead, so a key that is nowhere would never be found.
-  game.hasKey = key === 'held' || (key === null && rooms.byId(dungeon.keyRoomId).state === 'cleared');
+  // Its keeper is dead, so a key that is nowhere would never be found. Not every floor has one.
+  game.hasKey = key === 'held' || (key === null && rooms.byId(dungeon.keyRoomId)?.state === 'cleared');
 }

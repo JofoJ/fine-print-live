@@ -115,16 +115,21 @@ eachFloor('monsters stand clear of doors, hazards and furniture, at posts the se
   assert.notDeepEqual(posts('a'), posts('b'));
 });
 
-eachFloor('one monster has the key, in the room of the mini-boss, and it is to the last room', ({ number }) => {
+eachFloor('one monster has the key, in the room of the mini-boss, and it is to the last room; or nobody has one, and the floor has another way in', ({ number }) => {
   const sim = createSim({ seed: 'floors', floor: number });
   const { dungeon, enemies, interactables } = sim.floor;
   const keepers = [...enemies.enemies.values()].filter(({ keyGuardian }) => keyGuardian);
+  assert.deepEqual(interactables.doors.filter(({ locked }) => locked).map(({ roomId }) => roomId), [dungeon.exitRoomId]);
+  if (dungeon.keyRoomId === null) {
+    assert.equal(keepers.length, 0);
+    assert.ok(sim.game.turf, 'the tower of a turf war: see turf.test.mjs');
+    return;
+  }
   assert.deepEqual(keepers.map(({ roomId }) => roomId), [dungeon.keyRoomId]);
   sim.combat.hurt(Object.assign(keepers[0], { held: false }), {
     amount: 99999, type: 'toxic', x: 0, z: 0, bypassGuard: true,
   });
   assert.ok(sim.pickups.key);
-  assert.deepEqual(interactables.doors.filter(({ locked }) => locked).map(({ roomId }) => roomId), [dungeon.exitRoomId]);
 });
 
 eachFloor('no line is long, none speaks of turns, and nobody shares an id', (_, { speakers }) => {

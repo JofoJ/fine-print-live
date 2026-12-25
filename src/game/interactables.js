@@ -107,7 +107,7 @@ export class InteractableSystem {
     }
 
     this.stations = planList.flatMap(({ roomId, stations = [] }) => (
-      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z }))));
+      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, closed: false }))));
 
     const exitPlan = planList.find((plan) => plan.roomId === dungeon.exitRoomId);
     if (exitPlan?.stairsSlot) {
@@ -186,6 +186,11 @@ export class InteractableSystem {
     }
   }
 
+  /** Seal the crates of a room that is to be fought for again, but for what has been opened. */
+  sealCrates(roomId) {
+    for (const chest of this.chests) if (chest.roomId === roomId && !chest.opened) chest.sealed = true;
+  }
+
   /** Unbar and open every door of a room, with no event for each, and unseal its crates. */
   openRoom(roomId) {
     for (const chest of this.chests) if (chest.roomId === roomId) chest.sealed = false;
@@ -223,7 +228,7 @@ export class InteractableSystem {
     const things = [
       ...this.doors.filter(({ collider, edge }) => collider && !edge),
       ...this.chests.filter(({ opened }) => !opened),
-      ...this.stations.filter((station) => station.roomId === roomId),
+      ...this.stations.filter((station) => station.roomId === roomId && !station.closed),
       ...this.speakers.filter((speaker) => !this.people || this.people.mayTalk(body, speaker)),
       ...this.finds.filter(({ forIds }) => forIds.includes(body.id)),
       ...this.offers.filter((offer) => this.mayTake(offer.roomId, body.id)),
@@ -307,7 +312,8 @@ export class InteractableSystem {
       this.#emit('chestOpened', { chestId: id, roomId, x, z, ...(thing.loot && { loot: { ...thing.loot } }) });
     } else if (thing.kind === 'door') {
       if (thing.barred) this.#emit('doorBarred', { doorId: id, roomId });
-      else if (thing.locked && !hasKey) this.#emit('doorLocked', { doorId: id, roomId, x, z });
+      // What seals the last door where gangs hold the floor is no lock, and there is no key to it.
+      else if (thing.locked && (!hasKey || this.dungeon.keyRoomId === null)) this.#emit('doorLocked', { doorId: id, roomId, x, z });
       else this.#openDoor(thing);
     }
   }

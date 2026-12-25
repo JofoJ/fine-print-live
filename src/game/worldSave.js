@@ -9,6 +9,7 @@ import { floorAtWorld } from '../world/dungeon.js';
 import { isOpenTo } from './careers.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
 import { FORMATS } from './content/live/formats.js';
+import { GANGS } from './content/live/gangs.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
@@ -55,6 +56,7 @@ export function newWorld(seed) {
     items: [], // { room, x, z, itemId }
     key: null, // null | 'held' | { room, x, z }
     cots: [], // { number, room }: the last cot each contestant in the visit used on this floor
+    turf: null, // null | { blocks: [{ room, gang, holder, holdouts }], gangs: { id: { broken, raids } }, unsealed, called }: turf.js
     segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
     slain: 0,
     deaths: 0,
@@ -292,6 +294,21 @@ const segment = (value) => {
     sign: up && hasId(SEGMENTS, up.id) ? up : null,
   };
 };
+const block = (value) => {
+  const { room, gang, holder, holdouts } = object(value);
+  need(holder === 'gang' || holder === 'contestants');
+  return { room: text(room), gang: text(gang), holder, holdouts: flag(holdouts) };
+};
+const war = (value) => {
+  const { blocks, gangs, unsealed, called } = object(value);
+  return {
+    blocks: known(GANGS, block, 'gang')(blocks),
+    gangs: Object.fromEntries(Object.entries(object(gangs)).filter(([id]) => hasId(GANGS, id))
+      .map(([id, gang]) => [id, { broken: flag(object(gang).broken), raids: count(gang.raids) }])),
+    unsealed: flag(unsealed),
+    called: count(called),
+  };
+};
 const beaten = (value) => {
   const { floor, name } = object(value);
   return { floor: fromOne(floor), name: text(name) };
@@ -317,6 +334,7 @@ export function readSave(raw) {
       items: known(ITEMS, item, 'itemId')(record.items),
       key: record.key === 'held' ? 'held' : nullOr(spot)(record.key),
       cots: list(cot)(record.cots),
+      turf: nullOr(war)(record.turf ?? null), // A save from before there was a war has none.
       segment: nullOr(segment)(record.segment),
       slain: count(record.slain),
       deaths: count(record.deaths),
@@ -398,6 +416,7 @@ function floorRecord(sim) {
     key: game.hasKey ? 'held' : key && spotOf(key),
     cots: game.contestants.filter(({ cotRoomId }) => cotRoomId !== null)
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
+    turf: sim.turf.record(),
     segment: segmentRecord(sim),
   };
 }

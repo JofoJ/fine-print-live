@@ -19,7 +19,7 @@ export const isWon = ({ state, encore }) => state === 'cleared' || Boolean(encor
 
 /** How a floor stands: how many of the rooms that can be won have been, of how many, and how each does. */
 export function tallyOf(rooms) {
-  const sealed = rooms.filter(({ kind }) => kind !== 'safe');
+  const sealed = rooms.filter(({ kind }) => kind === 'sealed');
   const lamps = sealed.map((room) => (isWon(room) ? 'won' : room.state === 'live' ? 'live' : 'ahead'));
   // Those won come first: the board says how many there are to go, not which.
   const order = Object.keys(LAMPS);

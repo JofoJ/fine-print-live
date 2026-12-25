@@ -9,6 +9,7 @@ import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { priceFor, shopStock } from './shop.js';
+import { stallOff } from './turf.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 import { BARE_ATTACK, rateOf } from './swings.js';
@@ -154,10 +155,10 @@ export class PersonHabits {
   }
 
   /** What it would buy with the gold it carries, as a command, or null. */
-  #purchase(contestant, floorNumber, runSeed) {
+  #purchase(contestant, floorNumber, runSeed, off = 0) {
     const stock = shopStock(floorNumber, { runSeed, contestant });
     const { gold, items } = contestant.sheet;
-    const afforded = (table) => ({ id }) => priceFor(contestant, table(id)) <= gold;
+    const afforded = (table) => ({ id }) => priceFor(contestant, table(id), off) <= gold;
     const gear = stock.gear.map((id) => ({ id, slot: slotToImprove(contestant, id) }))
       .filter(({ slot }) => slot).filter(afforded((id) => GEAR[id]))
       .sort((a, b) => (b.slot === 'weapon') - (a.slot === 'weapon') || GEAR[b.id].price - GEAR[a.id].price)[0];
@@ -169,22 +170,24 @@ export class PersonHabits {
   }
 
   /** What it can do where it stands, between fights, as a command: put on better gear, spend, buy. */
-  prepare(contestant, { stations, floorNumber, runSeed }) {
+  prepare(contestant, { stations, floorNumber, runSeed, turf = null }) {
     const { sheet, body } = contestant;
     for (const id of Object.keys(sheet.gear)) {
       const slot = slotToImprove(contestant, id);
       if (slot) return { type: 'equip', slot, gearId: id };
     }
-    const at = (kind) => stations.some((each) => each.station === kind && gapBetween(each, body) < 1.6);
+    const at = (kind) => stations.find((each) => each.station === kind && !each.closed && gapBetween(each, body) < 1.6);
     if (sheet.unspent > 0 && at('cot')) return { type: 'spendPoints', points: this.#points(contestant) };
-    return at('shop') ? this.#purchase(contestant, floorNumber, runSeed) : null;
+    const shop = at('shop');
+    return shop ? this.#purchase(contestant, floorNumber, runSeed, stallOff(turf, shop)) : null;
   }
 
   /**
    * Where to go with nobody to fight, as a goal for ai.js, or null for the key and the stairs, which
-   * it finds as the bot does. Rooms are taken in the order they are drawn.
+   * it finds as the bot does. Rooms are taken in the order they are drawn. Where there is a turf war
+   * ai.js says which `block` is next, and how to get there.
    */
-  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber, runSeed, time, alone = true }) {
+  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber, runSeed, time, alone = true, atWar = false, block = null }) {
     const { body, sheet } = contestant;
     const goTo = (goal, reason, key, target) => ({ goal, reason, key, target });
     const nearest = (list) => [...list].sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
@@ -213,7 +216,7 @@ export class PersonHabits {
 
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
     const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= this.who.bravest);
-    const next = ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];
+    const next = atWar ? block : ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];
 
     const stations = floor.interactables?.stations ?? [];
     const near = (kind) => nearest(stations.filter(({ station, roomId }) => station === kind && cleared.includes(roomId) && !blocked(`station:${kind}:${roomId}`)));
@@ -223,12 +226,12 @@ export class PersonHabits {
     const shop = near('shop');
     if (shop && gapBetween(shop, body) < this.who.cotNear && this.#purchase(contestant, floorNumber, runSeed)) return station(shop);
     const cot = stations.find(({ station: kind, roomId }) => kind === 'cot' && roomId === this.bound) ?? near('cot');
-    const big = !next || next.id === keyRoomId || next.id === exitRoomId;
+    const big = !next || next.id === keyRoomId || next.id === exitRoomId || next.rank > this.who.bravest;
     const points = sheet.unspent >= this.who.pointsTrip || (sheet.unspent > 0 && (big || (cot && gapBetween(cot, body) < this.who.cotNear)));
     this.bound = cot && (points || body.hp < body.maxHp * (this.bound === null ? this.who.restsAt : 1)) ? cot.roomId : null;
     if (this.bound !== null) return station(cot);
 
-    if (!next || next.id === keyRoomId || next.id === exitRoomId || blocked(`room:${next.id}`)) return null;
+    if (atWar || !next || next.id === keyRoomId || next.id === exitRoomId || blocked(`room:${next.id}`)) return null;
     return goTo('explore', 'next-room', `room:${next.id}`, { kind: 'room', id: next.id, x: next.cx, z: next.cz, stop: 0.3 });
   }
 }

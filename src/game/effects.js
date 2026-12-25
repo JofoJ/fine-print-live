@@ -8,6 +8,7 @@ import { contestantOf } from './contestants.js';
 import { spawnDecoys } from './decoys.js';
 import { interruptWindup } from './enemies.js';
 import { hasten, slow } from './pace.js';
+import { levy } from './levy.js';
 import { AILMENTS, conditionOf } from './perkFactors.js';
 import { damageOf, gritFactor, healOf, modsOf } from './power.js';
 import { DAMAGE_TYPES, hasStatus } from './statuses.js';
@@ -202,6 +203,9 @@ export function applyEffects(ctx, {
         if (target.robbed || !source || target.unpaid) break;
         target.robbed = true;
         events?.emit('stolen', { id: source.id, targetId: target.id, gold: STOLEN_GOLD, x: target.x, z: target.z });
+        break;
+      case 'levy':
+        levy(ctx, source, target, effect);
         break;
       case 'rush':
         target.rush = Math.max(target.rush ?? 0, effect.seconds);

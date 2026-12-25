@@ -2,9 +2,11 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
 import { isKnown } from './rooms.js';
 import { countFor } from './shortcuts.js';
+import { adviceOn } from './turf.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
@@ -18,6 +20,8 @@ function wayIn(from, door) {
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
 /** "the Lifeguard", whether or not its name has a "The" of its own. */
 const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
+/** A name as it is in the middle of a sentence: "the Wash", but "Chop Row". */
+const inLine = (name) => name.replace(/^The /, 'the ');
 
 /** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
 const POINTS = Object.freeze({ near: 9, many: 6 });
@@ -25,6 +29,17 @@ const POINTS = Object.freeze({ near: 9, many: 6 });
 const RACK_NEAR = 5;
 
 const NUMBERS = Object.freeze(['no', 'one', 'two', 'three', 'four', 'five']);
+
+/** The way up to the last room of a floor that gangs hold, and how many of them have somebody there. */
+const towerWords = (gangs) => `The tower is unsealed. ${gangs ? `${gangs} ${gangs === 1 ? 'gang still guards' : 'gangs still guard'} it` : 'Go on up'}`;
+
+/** What `adviceOn` a turf war comes to in names: { leader, blocks: [{ roomId, name }] }, or null. */
+function adviceFor(game, dungeon, enemies) {
+  const advice = adviceOn(game, dungeon.exitRoomId);
+  if (!advice) return null;
+  const leader = [...enemies.enemies.values()].find(({ boss, roomId }) => boss && roomId === advice.roomId);
+  return { leader: leader.bossName ?? leader.name, blocks: advice.blocks.map((roomId) => ({ roomId, name: dungeon.rooms[roomId].name })) };
+}
 
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
@@ -45,8 +60,14 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     doors: interactables.doors.map(({ id, roomId, x, z, locked, collider, edge = false, width, orientation }) => ({
       id, roomId, x, z, locked, shut: Boolean(collider), ...(edge ? { edge, width, orientation } : {}),
     })),
-    stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
+    stations: interactables.stations.filter(({ closed }) => !closed).map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
     stairs: at(interactables.stairs),
+    turf: game.turf ? {
+      gangs: Object.values(game.turf.gangs).filter(({ broken }) => !broken).length,
+      advice: adviceFor(game, dungeon, enemies),
+      held: game.turf.blocks.filter(({ holder }) => holder === 'contestants').length,
+      raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
+    } : null,
     rack: interactables.offers.filter(({ rack, roomId }) => rack && interactables.mayTake(roomId, contestantId)).map(at),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
@@ -85,6 +106,12 @@ export function objectiveOf(facts) {
   }
   if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);
 
+  // It counts down by fives, as whoever has it read to them hears it each time it changes.
+  const { turf = null } = facts;
+  if (turf?.raid) {
+    return say('raid', `${turf.raid.gang} want ${turf.raid.room}. Be there in ${Math.max(5, Math.ceil(turf.raid.left / 5) * 5)} s`, doorTo(rooms.find(({ id }) => id === turf.raid.roomId)));
+  }
+
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));
   const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
   // Who clears a room unsigned has seen the desk and thought better of it.
@@ -99,10 +126,15 @@ export function objectiveOf(facts) {
   if (cot && gap(me, cot) < POINTS.near) return points();
   const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
   if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
+  if (turf?.advice) {
+    const { leader, blocks } = turf.advice;
+    const door = nearest(me, doors.filter(({ roomId }) => blocks.some((block) => block.roomId === roomId)));
+    return say('guards', `Take ${inLine(blocks.find(({ roomId }) => roomId === door.roomId).name)}. It costs ${inLine(leader)} a guard`, door);
+  }
   if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
   // Left alone, a room is unseen again, but its door stays unlocked.
   const lastDoor = exit && !lockedDoor ? doorTo(exit) : null;
-  if (lastDoor) return say('enter', 'Go through the door you unlocked', lastDoor);
+  if (lastDoor) return say('enter', turf ? towerWords(turf.gangs) : 'Go through the door you unlocked', lastDoor);
   const mail = me.parcels > 0 || me.offers > 0 ? stationOf('mail') : null;
   if (mail && !me.parcels) return say('sponsors', 'Choose a sponsor at the mail slot', mail);
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
@@ -113,6 +145,8 @@ export function objectiveOf(facts) {
   const toClear = rooms.filter(({ state, shut }) => !shut && (state === 'unseen' || state === 'hold')).map(({ id }) => id);
   const nextDoor = nearestDoor(doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));
   if (permit) return say('permit', `Clear any ${NUMBERS[permit.needs]} places to open ${permit.name}: ${permit.count}`, nextDoor);
+  if (turf && !turf.held) return say('first', 'Take a block from a gang. Any gang will do', nextDoor);
+  if (turf) return say('blocks', `Hold ${TURF_TUNING.needed} blocks to unseal the tower. You hold ${turf.held}`, nextDoor);
   if (!begun && nextDoor?.edge) return say('first', 'Clear a stretch of ground. Any will do', nextDoor);
   if (!begun) return say('first', 'Clear a room. Any door will do', nextDoor);
   return say('key', 'Find the key. Somebody on this floor has it', nextDoor);
