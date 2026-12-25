@@ -258,6 +258,8 @@ function sandboxSheet(sheet) {
  * skill; any other contestant knows what it has earned.
  * `startAt` is where on its first floor: 'entrance', or the door of the 'keeper' or the 'boss'.
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
+ * `signsAs` is for a rehearsal: the desk of the Career Fair, and what a second contract teaches, go by
+ * that floor in place of the one it is on.
  * For more than one, give `contestants`, a list of the same, and `local`, the place in it
  * of the one this screen plays. The place changes no rule.
  * `save` is the world to go on in, as `readSave` gives it: the seed and the floor are the
@@ -265,7 +267,7 @@ function sandboxSheet(sheet) {
  */
 export function createSim({
   save = null, seed = save?.seed, floor: firstFloor = save && floorToEnter(save), map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, signsAs = null,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -302,6 +304,7 @@ export function createSim({
   });
   game.localId = ids[local];
   game.floorNumber = firstFloor ?? 1;
+  if (signsAs !== null) game.signsAs = signsAs;
 
   /** The seed of a generator that rolls on through the run. Each save starts it afresh, so that coming back does not repeat its rolls. */
   const rollSeed = (name) => deriveSeed(game.runSeed, name, ...(game.saves > 0 ? [game.saves] : []));

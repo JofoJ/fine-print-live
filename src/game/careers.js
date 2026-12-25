@@ -6,6 +6,7 @@
 import { applySheet } from './contestants.js';
 import { CLASSES, DEPTS, hasId, liveRecord } from './content/index.js';
 import { HABITS, countHabits } from './habits.js';
+import { pairLine, pairWorth } from './pairs.js';
 import { SECOND_FLOOR, learnEarned, teachSecond } from './sheet.js';
 import { STAT_NAMES, createStats } from './stats.js';
 
@@ -16,6 +17,8 @@ const FIT_HABITS = 0.2;
 /** Every class's signing bonus adds up to this. */
 const BONUS_POINTS = 3;
 const BEST_CLASSES = 3;
+/** How many contracts lie on the table at once. */
+export const TABLE_PAGE = 5;
 const MAX_REASONS = 2;
 
 const DEPT_IDS = Object.freeze(Object.keys(DEPTS));
@@ -140,11 +143,52 @@ function signedSheet(sheet, cls) {
   return { sheet: taught.sheet, learned: [...signed, ...taught.learned], slots };
 }
 
+/** The floor the desk goes by. A rehearsal signs as if it were on a floor it is not on: `signsAs`, see createSim. */
+export const deskFloor = (game) => game.signsAs ?? game.floorNumber;
+
 /** Whether a sheet may sign for a second class on this floor. */
 export const maySignSecond = (sheet, floor) => sheet.cls !== null && sheet.second === null && floor >= SECOND_FLOOR;
 
+/** The floors on which the desk calls whoever has one class for a second. On the rest it waits to be asked. */
+const SECOND_CALLS = Object.freeze([SECOND_FLOOR, SECOND_FLOOR + 3, SECOND_FLOOR + 6]);
+
+/** What the desk has for a sheet: 'first', 'second' or null. `fair` is whether the floor has a desk, for whoever has signed for nothing. */
+export function contractDue(sheet, floor, { fair = true } = {}) {
+  if (sheet.cls === null) return fair ? 'first' : null;
+  return maySignSecond(sheet, floor) ? 'second' : null;
+}
+
+/** Whether the desk calls somebody over on arriving: for a first class on every floor with a desk, for a second on three of them. */
+export function deskCalls(sheet, floor, { fair }) {
+  const due = contractDue(sheet, floor, { fair });
+  return due === 'first' || (due === 'second' && SECOND_CALLS.includes(floor));
+}
+
 /** Every class a sheet may take as its second: all that are open to its race, but the first. */
 export const secondOffer = ({ race, cls }) => SHORTLIST.filter((id) => id !== cls && isOpenTo(race, id));
+
+/** How much more of a say two classes' records have in the order than how one has built and played. */
+const PAIR_SAYS = 0.1;
+
+/**
+ * The second table: every class a sheet may take as its second, as [{ cls, slot, line }], the best
+ * for it first. On the first page is the best of each department (`slot` 'dept'), and after it come
+ * the rest. `line` is what the two would do for each other, a different one for each of a page.
+ */
+export function secondTable(sheet) {
+  const profile = buildProfile(sheet);
+  const worth = new Map(secondOffer(sheet).map((id) => [id, PAIR_SAYS * pairWorth(sheet.cls, id) + classFit(profile, id).fit]));
+  const byWorth = ranked([...worth.keys()], (id) => worth.get(id));
+  const best = byWorth.filter((id, i) => byWorth.findIndex((other) => CLASSES[other].dept === CLASSES[id].dept) === i);
+  const order = [...best, ...byWorth.filter((id) => !best.includes(id))];
+  const said = [];
+  return order.map((cls, i) => {
+    if (i % TABLE_PAGE === 0) said.length = 0;
+    const line = pairLine(sheet.cls, cls, said);
+    said.push(line);
+    return { cls, slot: best.includes(cls) ? 'dept' : 'pair', line };
+  });
+}
 
 /**
  * The sheet signed for a second class, with all it has taught by this floor. Its first two go on
@@ -174,7 +218,7 @@ function signSecond(ctx, contestant, cls) {
   const { sheet } = contestant;
   if (!liveRecord(CLASSES, cls)) return 'class';
   if (!secondOffer(sheet).includes(cls)) return 'not_offered';
-  const { sheet: signed, learned, slots } = signedSecond(sheet, cls, ctx.game.floorNumber);
+  const { sheet: signed, learned, slots } = signedSecond(sheet, cls, deskFloor(ctx.game));
   applySheet(ctx, contestant, signed, { learned });
   ctx.events.emit('classSigned', { id: contestant.id, cls, slots, second: true });
   return null;
@@ -182,7 +226,7 @@ function signSecond(ctx, contestant, cls) {
 
 /** On a new floor: what its second class teaches there. */
 export function teachDue(ctx, contestant) {
-  const { sheet, learned } = teachSecond(contestant.sheet, ctx.game.floorNumber);
+  const { sheet, learned } = teachSecond(contestant.sheet, deskFloor(ctx.game));
   if (learned.length > 0) applySheet(ctx, contestant, sheet, { learned });
 }
 
@@ -194,7 +238,7 @@ export const CAREER_COMMANDS = {
   signClass: (ctx, contestant, { cls }) => {
     const { sheet } = contestant;
     if (!atCareerFair(ctx, contestant)) return 'away';
-    if (maySignSecond(sheet, ctx.game.floorNumber)) return signSecond(ctx, contestant, cls);
+    if (maySignSecond(sheet, deskFloor(ctx.game))) return signSecond(ctx, contestant, cls);
     if (sheet.cls !== null) return 'signed';
     if (!hasId(CLASSES, cls) || !liveRecord(CLASSES, cls)) return 'class';
     if (!ctx.game.sandbox && !classOffer(sheet).some((offer) => offer.cls === cls)) return 'not_offered';

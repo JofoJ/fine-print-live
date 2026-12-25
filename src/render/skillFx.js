@@ -5,8 +5,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { countersignById, countersignId } from '../game/content/live/countersigns.js';
-import { GLOW_SECONDS } from '../game/countersign.js';
+import { GLOW_SECONDS, countersignById, countersignId } from '../game/content/live/countersigns.js';
 import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';

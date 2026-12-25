@@ -8,6 +8,10 @@
 
 import { deepFreeze } from '../../../core/freeze.js';
 
+// Everything there is to tune is in this file, and nothing else goes by what the numbers are now.
+
+/** How long a glow lasts, in seconds: the time there is to answer it with a skill of the other contract. */
+export const GLOW_SECONDS = 4;
 /** Turn all of them up or down: it scales what they deal and what they heal. */
 export const COUNTERSIGN_WEIGHT = 1;
 /** How far from the caster the foe may be that one lands on. */

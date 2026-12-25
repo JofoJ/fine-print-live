@@ -5,8 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { CLASSES, SKILLS } from '../../src/game/content/index.js';
-import { COUNTERSIGNS } from '../../src/game/content/live/countersigns.js';
-import { GLOW_SECONDS, contractOf, countersignFor } from '../../src/game/countersign.js';
+import { COUNTERSIGNS, GLOW_SECONDS } from '../../src/game/content/live/countersigns.js';
+import { contractOf, countersignFor } from '../../src/game/countersign.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
@@ -114,7 +114,7 @@ test('the Tidecaller soaks them, and the lightning that comes with it is Conduct
   assert.ok(!hasStatus(foe, 'soaked'), 'the water is used up');
 });
 
-test('the glow is gone after four seconds, and what is pressed in time counts though it lands late', () => {
+test('the glow is gone when its time is up, and what is pressed in time counts though it lands late', () => {
   const { sim, me, signs, cast } = bench('lifeguard', 'electrician');
   cast(CLASSES.lifeguard.skills[0]);
   for (let i = 0; i <= GLOW_SECONDS * 60; i += 1) sim.game.step();

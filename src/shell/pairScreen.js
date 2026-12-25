@@ -2,7 +2,7 @@
 // The arrows move, Enter presses, and Start has the focus to begin with.
 
 import { CLASSES, SKILLS } from '../game/content/index.js';
-import { COUNTERSIGNS } from '../game/content/live/countersigns.js';
+import { COUNTERSIGNS, GLOW_SECONDS } from '../game/content/live/countersigns.js';
 import { sheetAtLevel } from '../game/sheet.js';
 import { classColor } from '../render/classColors.js';
 import { button, el, heading, pressOnly } from './dom.js';
@@ -84,7 +84,7 @@ export function runPair({ root }) {
         el('p', { className: 'keys' }, bar(loadout)),
         el('p', {}, nameOf(now.second), ` signs: ${COUNTERSIGNS[now.second].does}`),
         el('p', { className: 'keys' }, keyFor('swap'), ' ', bar(spare)),
-        el('p', { className: 'try' }, 'Use a skill of one, swap, and use a skill of the other within four seconds. While your hands glow, the keys in that colour are Countersigned.'));
+        el('p', { className: 'try' }, `Use a skill of one, swap, and use a skill of the other within ${GLOW_SECONDS} seconds. While your hands glow, the keys in that colour are Countersigned.`));
     }
 
     const start = button('start-pair', 'Start', { className: 'primary' });

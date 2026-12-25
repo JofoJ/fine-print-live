@@ -8,10 +8,9 @@
 // loses nothing. The glow changes as the skill lands, so one that is broken off costs nothing.
 
 import { AHEAD_HALF, foesOf, resolveAttack } from './attacks.js';
-import { COUNTERSIGNS, COUNTERSIGN_REACH } from './content/live/countersigns.js';
+import { COUNTERSIGNS, COUNTERSIGN_REACH, GLOW_SECONDS } from './content/live/countersigns.js';
 import { canReach, inArc, inCircle } from './shapes.js';
 
-export const GLOW_SECONDS = 4;
 /** With nobody ahead, a foe this near is meant all the same. */
 const NEAR = 4;
 /** The shapes that carry their caster off: what is for the caster waits until it has arrived. */
