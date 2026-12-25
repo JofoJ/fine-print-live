@@ -25,6 +25,7 @@ const invalid = (message) => fail('invalid', message);
 const noWorld = () => fail('no_world', 'No world has that code.');
 const inUse = (name) => fail('in_use', `${name} is in there now. One visit at a time.`);
 const replaced = () => fail('replaced', 'This world was opened somewhere else.');
+const otherAccount = () => fail('other_account', 'This world was opened by another account.');
 const newer = () => fail('newer', 'Reload the page to go in.');
 const unreadableSave = () => invalid('That save cannot be read.');
 
@@ -270,13 +271,18 @@ export function enterWorld(db, accountId, { code, mark }, now) {
 const sameKey = (given, held) => typeof given === 'string' && held !== null
   && Buffer.byteLength(given) === Buffer.byteLength(held) && timingSafeEqual(Buffer.from(given), Buffer.from(held));
 
-/** Runs `work` for the holder of the current visit, lapsed or not. */
+/**
+ * Runs `work` for the holder of the current visit, lapsed or not. Its page may have changed accounts under it, and is
+ * told so, as the visit still stands. That takes the right key: without it a stranger hears no more than of any code.
+ */
 function inVisit(db, accountId, { code, key }, work) {
   return together(db, () => {
+    const row = worldByCode(db, code);
+    const holdsKey = row !== undefined && sameKey(key, row.visit_key);
+    if (holdsKey && !visitors(row).includes(accountId)) return otherAccount();
     const place = placeIn(db, accountId, code);
     if (!place) return noWorld();
-    if (!sameKey(key, place.row.visit_key) || !visitors(place.row).includes(accountId)) return replaced();
-    return work(place);
+    return holdsKey ? work(place) : replaced();
   });
 }
 

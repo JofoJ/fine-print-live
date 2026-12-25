@@ -338,6 +338,18 @@ test('only a visit goes on with the sign-in of another tab', async () => {
   }
 });
 
+test('a visit in another account\'s hands lets go of its sign-in, which stays stored, and looks again', async () => {
+  const other = [409, { error: 'other_account', message: 'This world was opened by another account.' }];
+  const { api, calls, storage } = signedInApi(other, [200, { ok: true }]);
+  const visit = { code: 'ABCDEF', key: 'k' };
+  assert.equal((await api.keepVisit(visit)).error, 'other_account');
+  assert.equal(calls.length, 1);
+  assert.equal(storage.map.get(TOKEN_KEY), 'abc');
+  storage.map.set(TOKEN_KEY, 'owner');
+  assert.equal((await api.keepVisit(visit)).ok, true);
+  assert.equal(calls[1].init.headers.authorization, 'Bearer owner');
+});
+
 test('a visit refused twice asks no third time', async () => {
   const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
   const { api, calls, storage } = signedInApi(refused, refused);

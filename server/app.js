@@ -16,6 +16,7 @@ const MAX_SAVE_BYTES = 32 * 1024;
 export const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
   no_world: 404, full: 409, in_use: 409, world_limit: 409, replaced: 409, old: 409, newer: 409, finished: 409,
+  other_account: 409,
 };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -111,7 +112,8 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
   };
 
   // For the two routes where a stranger learns that a code is somebody's. The others answer
-  // no_world to every stranger, right code or wrong, so there is nothing to guess at there.
+  // no_world to every stranger, right code or wrong, so there is nothing to guess at there. (Only
+  // whoever has the key of a visit hears more.)
   const codeRoute = (work) => async (req) => {
     const { id } = signedIn(req);
     const body = await readBody(req);

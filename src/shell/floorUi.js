@@ -75,7 +75,11 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   }
   const pause = createPauseCard({
     parent: root, sound, two, world: world && {
-      code: world.code, link: world.link, onLeave: () => world.leave(), inFight: () => sim.rooms.isLive(game.local().body),
+      code: world.code, link: world.link, onLeave: () => world.leave(),
+      undoes() {
+        const room = sim.rooms.fightOf(game.local().body);
+        return room && (room.encore ? 'segment' : 'room');
+      },
     },
   });
 
