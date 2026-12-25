@@ -63,7 +63,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Scene Dock', x: 62, z: 43, style: 'dock', rank: 1,
     monsters: ['safety_curtain', 'limelight', 'stand_in', 'breakaway', 'breakaway'],
-    loot: { gold: 260, items: { panacea: 1, stim_injector: 1 }, gear: ['borrowed_blade'] },
+    loot: { gold: 260, items: { panacea: 1, stim_injector: 1 }, gear: ['borrowed_tomorrow'] },
     rows: [
       'w.o__.........r__..w',
       '....................',
@@ -86,7 +86,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Wardrobe', x: 64, z: 22, style: 'wardrobe',
     monsters: ['pantomime_half', 'pantomime_half', 'stand_in', 'stand_in', 'pantomime_half'],
-    loot: { gold: 240, items: { decoy_hologram: 1, healing_potion: 1 }, gear: ['second_shadow'] },
+    loot: { gold: 240, items: { decoy_hologram: 1, healing_potion: 1 }, gear: ['small_moon_crown'] },
     rows: [
       'wy_..............w',
       '..................',
@@ -107,7 +107,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Fly Tower', x: 12, z: 18, style: 'tower',
     monsters: ['counterweight', 'limelight', 'counterweight', 'safety_curtain'],
-    loot: { gold: 250, items: { travel_meteor: 1, pocket_storm: 1 }, gear: ['cloud_harness'] },
+    loot: { gold: 250, items: { travel_meteor: 1, pocket_storm: 1 }, gear: ['housebroken_storm'] },
     rows: [
       'w..............w',
       '................',
@@ -132,7 +132,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Trap Room', x: 62, z: 66, style: 'trap', dark: true,
     monsters: ['trapdoor', 'trapdoor', 'counterweight', 'pantomime_half', 'trapdoor'],
-    loot: { gold: 260, items: { travel_meteor: 1, stim_injector: 1 }, gear: ['exit_wound'] },
+    loot: { gold: 260, items: { travel_meteor: 1, stim_injector: 1 }, gear: ['third_law_boots'] },
     rows: [
       'w..............w',
       '................',
@@ -153,7 +153,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Works', x: 12, z: 0, style: 'works', rank: 2,
     monsters: ['counterweight', 'safety_curtain', 'limelight', 'trapdoor', 'counterweight'],
-    loot: { gold: 330, items: { panacea: 1, phoenix_feather: 1 }, gear: ['spare_gravity'] },
+    loot: { gold: 330, items: { panacea: 1, phoenix_feather: 1 }, gear: ['patient_star'] },
     rows: [
       'w................w',
       '........*.........',
@@ -186,7 +186,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Rehearsal Room', x: 38, z: 0, role: 'key', style: 'rehearsal', monsters: ['dress_rehearsal'],
-    loot: { gold: 360, items: { phoenix_feather: 1 }, gear: ['last_nights_crown'] },
+    loot: { gold: 360, items: { phoenix_feather: 1 }, gear: ['spare_heartbeat'] },
     rows: [
       'w.y_...a____...y_..w',
       '....................',
