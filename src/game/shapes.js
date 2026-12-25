@@ -5,6 +5,17 @@
 const PATH_STEP = 0.1;
 // The pieces a line is stepped back in, to find where a body fits.
 const FIT_STEP = 0.05;
+// To tell whether a body is stuck it is walked this many ways, this far, at two paces no faster than a contestant
+// makes against furniture, as the length of a step can decide in a narrow place. Where it then fits it must be able
+// to get CLEAR metres off, in steps of ROAM_STEP. A spot for one that is stuck is looked for within LOOK of it.
+const WAYS = 16;
+const WALKED = 2;
+const STOOD = 12; // steps that it stands first, as after a skill
+const PACES = [0.04, 0.055];
+const CLEAR = 1.6;
+const ROAM_STEP = 0.05;
+const LOOK = 3;
+const LOOK_STEP = 0.1;
 // A body pushed back to a wall can overlap it by a rounding error, and is free to leave.
 const SKIN = 1e-6;
 // A point stopped by a wall stays this far short of it, so that it can see along the wall.
@@ -130,6 +141,68 @@ export function lastFit(collision, origin, point, radius) {
     const share = left / distance;
     const spot = { x: origin.x + dx * share, z: origin.z + dz * share };
     if (collision.isFree(spot.x, spot.z, radius - SKIN, { as: CARRIED })) return spot;
+  }
+  return { x: origin.x, z: origin.z };
+}
+
+/** One of the ways round about, as a unit vector. */
+const turnOf = (way) => [Math.sin((way * 2 * Math.PI) / WAYS), Math.cos((way * 2 * Math.PI) / WAYS)];
+
+/** Whether a body of this size fits at a point. */
+const fits = (collision, { x, z }, radius, as) => collision.isFree(x, z, radius - SKIN, { as });
+
+/** Whether a body fits at a point and can get well away from it: closed in by furniture, it cannot. */
+function roams(collision, spot, radius, as) {
+  const seen = new Set();
+  const open = [[0, 0]];
+  while (open.length) {
+    const [i, j] = open.pop();
+    const at = { x: spot.x + i * ROAM_STEP, z: spot.z + j * ROAM_STEP };
+    if (seen.has(`${i},${j}`) || !fits(collision, at, radius, as)) continue;
+    if (Math.hypot(i, j) * ROAM_STEP >= CLEAR) return true;
+    seen.add(`${i},${j}`);
+    open.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]);
+  }
+  return false;
+}
+
+/** Whether a body can walk away from a spot. In something, it is most often pushed clear while it stands. */
+function canWalkOff(collision, spot, radius, as) {
+  let stood = spot;
+  for (let i = 0; i < STOOD; i += 1) stood = collision.resolveCircle(stood.x, stood.z, radius, { as });
+  // Pushed out through a wall is not out.
+  const isOff = (at) => canReach(collision, spot, at) && roams(collision, at, radius, as);
+  if (isOff(stood)) return true;
+  for (const pace of PACES) {
+    for (let way = 0; way < WAYS; way += 1) {
+      const [dx, dz] = turnOf(way);
+      let at = stood;
+      let fitted = false;
+      for (let gone = 0; gone < WALKED; gone += pace) {
+        at = collision.resolveCircle(at.x + dx * pace, at.z + dz * pace, radius, { as }); // As a contestant's own step is.
+        const fitting = fits(collision, at, radius, as);
+        if (fitting && !fitted && isOff(at)) return true;
+        fitted = fitting;
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Where a body that a skill has moved to `spot` is set down: there, unless it is stuck
+ * there, as it is between a sofa and the wall behind it. Then it is the nearest spot
+ * that it can walk off from, with nothing solid between, or else `origin`, which it came from.
+ */
+export function setDown(world, origin, spot, radius, as) {
+  const collision = world.around(spot.x, spot.z, CLEAR + WALKED + LOOK);
+  if (canWalkOff(collision, spot, radius, as)) return { x: spot.x, z: spot.z };
+  for (let away = LOOK_STEP; away <= LOOK; away += LOOK_STEP) {
+    for (let way = 0; way < WAYS; way += 1) {
+      const [dx, dz] = turnOf(way);
+      const near = { x: spot.x + dx * away, z: spot.z + dz * away };
+      if (canReach(collision, spot, near) && roams(collision, near, radius, as)) return near;
+    }
   }
   return { x: origin.x, z: origin.z };
 }

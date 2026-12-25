@@ -256,6 +256,14 @@ export class CollisionWorld {
     this.colliders.length = 0;
   }
 
+  /** The same world with only what is within `reach` of a point in it, to ask many things of one place. */
+  around(x, z, reach) {
+    const near = new CollisionWorld();
+    near.bounds = this.bounds;
+    near.colliders.push(...this.colliders.filter((collider) => overlapOf(x, z, reach, collider)));
+    return near;
+  }
+
   /**
    * Push a circle out of every obstacle and the walkable bounds. Returns the
    * corrected position and contact normals (pointing away from the obstacle),
