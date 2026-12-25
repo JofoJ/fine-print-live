@@ -86,19 +86,29 @@ export function betterThanWorn(sheet, gearId) {
   return { slot: worn.slot, over: worn.over };
 }
 
+/** The weapons among these that a contestant has none of, and that would not be the third of a kind running. */
+const freshWeapons = (sheet, ids) => ids
+  .filter((id) => GEAR[id]?.live && GEAR[id].attack && !owns(sheet, id) && !thirdOfAKind(sheet.gear, id));
+
 /**
- * One of these a contestant has none of, or null. One in five is a weapon, however many of
- * these are, and never of the same kind as the last two; of the rest, what it has an empty
- * slot for comes first.
+ * One of these a contestant has none of, or null. What goes in an empty slot comes first, so
+ * that no weapon to choose from costs anybody a piece they would wear. After that, and for
+ * whoever holds no weapon, one in five is a weapon, however many of these are.
  */
 export function freshPiece(rng, sheet, ids) {
-  const fresh = ids.filter((id) => GEAR[id]?.live && !owns(sheet, id) && !thirdOfAKind(sheet.gear, id));
-  const weapons = fresh.filter((id) => GEAR[id].attack);
-  const others = fresh.filter((id) => !GEAR[id].attack);
+  const weapons = freshWeapons(sheet, ids);
+  const others = ids.filter((id) => GEAR[id]?.live && !GEAR[id].attack && !owns(sheet, id));
   const wearable = others.filter((id) => freeSlotFor(sheet, id));
-  const armed = weapons.length > 0 && (others.length === 0 || rng.chance(WEAPONS_IN));
+  const mayArm = weapons.length > 0 && (wearable.length === 0 || !sheet.equipped.weapon);
+  const armed = mayArm && (others.length === 0 || rng.chance(WEAPONS_IN));
   const from = armed ? weapons : wearable.length ? wearable : others;
   return from.length ? rng.pick(from) : null;
+}
+
+/** One time in five a weapon of these, to go in the pack on top of what a room gives. Or null. */
+export function weaponBesides(rng, sheet, ids) {
+  const weapons = freshWeapons(sheet, ids);
+  return weapons.length > 0 && rng.chance(WEAPONS_IN) ? rng.pick(weapons) : null;
 }
 
 /** Whether a class was signed for and no piece in the pack makes a way of playing yet. */

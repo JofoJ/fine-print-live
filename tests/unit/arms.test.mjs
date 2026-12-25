@@ -8,7 +8,7 @@ import { ARMS, EARLY_WEAPONS, WEAPON_STYLES } from '../../src/game/content/live/
 import { crateGear } from '../../src/game/gearDrops.js';
 import { freshPiece, piecesOf } from '../../src/game/gearFit.js';
 import { RACES } from '../../src/game/races.js';
-import { addGear, newSheet } from '../../src/game/sheet.js';
+import { GEAR_SLOTS, addGear, newSheet } from '../../src/game/sheet.js';
 import { shopStock } from '../../src/game/shop.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -176,6 +176,28 @@ test('about one piece in five is a weapon, however many weapons there are to giv
   const weapons = given.filter(kind);
   assert.ok(weapons.length > 150 && weapons.length < 250, `${weapons.length}`);
   assert.ok(new Set(kindsOf(weapons)).size >= 6, 'of many kinds');
+});
+
+test('a weapon to choose from costs nobody a piece they would wear', () => {
+  const pool = piecesOf(2, 'uncommon');
+  const armed = addGear(newSheet(), 'dull_dagger');
+  armed.equipped = { ...armed.equipped, weapon: 'dull_dagger' };
+  for (const seed of SEEDS) assert.equal(kind(freshPiece(new RNG(seed), armed, pool)), null, 'five slots are empty');
+  // By the end of Floor 1 every slot has something in it, however the weapons fell.
+  let found = 0;
+  for (const seed of SEEDS.slice(0, 12)) {
+    const sim = createSim({ seed, floor: 1 });
+    const { rooms } = sim.floor.dungeon;
+    const last = ({ role }) => ['key', 'exit'].indexOf(role);
+    for (const { id } of rooms.filter(({ monsters }) => monsters?.length).sort((a, b) => last(a) - last(b))) {
+      sim.rooms.byId(id).state = 'cleared';
+      sim.game.events.emit('roomCleared', { roomId: id });
+    }
+    const { equipped, gear } = local(sim).sheet;
+    assert.deepEqual(GEAR_SLOTS.filter((slot) => !equipped[slot] && slot !== 'weapon'), [], seed);
+    found += Object.keys(gear).filter(kind).length;
+  }
+  assert.ok(found >= 12, `${found}`);
 });
 
 test('Floor 1\'s shop has a stall of two kinds nobody was offered, and Floor 2\'s no kind twice', () => {

@@ -1,7 +1,7 @@
 // The gear a floor gives, besides what its crates and Parcels hold. Floor 1's crates have
 // none, so the first floor need not be fought bare-handed: a rack by its entrance and its
 // first cleared room each offer a choice of weapon, dealt from earlyArms.js, and after that
-// every second room gives a piece.
+// every second room gives a piece, and at times a weapon with it.
 //
 // `room`, `key` and `exit` are what a piece is drawn from: for an ordinary room, along with
 // the weapons a run has left over, the mini-boss's and the boss's. `shop` is on sale
