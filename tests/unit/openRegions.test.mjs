@@ -135,6 +135,107 @@ test('one left outside is waited for, and brought in by where the first went in'
   assert.ok(Math.hypot(far.body.x - entered.x, far.body.z - entered.z) < 6, 'nowhere near where the first went in');
 });
 
+/** Every place by an end of an edge from which open ground can be walked onto, as { door, aside }, in all of its regions. */
+function* endsOf(sim) {
+  for (const door of sim.floor.interactables.doors.filter(({ edge: isEdge }) => isEdge)) {
+    if (sim.rooms.byId(door.roomId).shut) sim.shortcuts.openRound(door.roomId);
+    for (const end of [-1, 1]) {
+      for (const from of [0.1, 0.3, 0.5]) {
+        const aside = end * (door.width / 2 - from);
+        const at = over(door, -0.6, aside);
+        if (!sim.rooms.roomAt(at) && sim.collision.isFree(at.x, at.z, 0.27, { as: 'contestant' })) yield { door, aside };
+      }
+    }
+  }
+}
+/** Walk over an edge near its end, or be stopped by what stands there. Returns the room that went live. */
+function stepOver(sim, { door, aside }, contestants) {
+  const from = over(door, -0.6, aside);
+  const [moveX, moveZ] = INWARD[door.side];
+  for (const { body } of contestants) body.setPosition(from.x, from.z);
+  let live = null;
+  for (let i = 0; i < 40 && !live; i += 1) {
+    for (const { intent, body } of contestants) {
+      Object.assign(intent, { moveX, moveZ });
+      body.hurtInvuln = 1;
+    }
+    sim.game.step();
+    live = sim.rooms.rooms.find(({ state }) => state === 'live') ?? null;
+  }
+  for (const { intent } of contestants) Object.assign(intent, { moveX: 0, moveZ: 0 });
+  return live;
+}
+
+test('whichever end of an edge one walks over, the other is brought in to them, and nobody is shut out', () => {
+  const sim = havenSim({ contestants: [null, null] });
+  const [one, other] = sim.game.contestants;
+  const home = { x: other.body.x, z: other.body.z };
+  const seen = new Set();
+  for (const end of endsOf(sim)) {
+    const room = stepOver(sim, end, [one]);
+    if (!room) continue;
+    seen.add(room.id);
+    const said = `${sim.floor.dungeon.rooms[room.id].name}, ${end.door.side} ${end.aside}`;
+    room.gathering = 0.01; // As five seconds later.
+    sim.game.step();
+    for (const { body } of [one, other]) {
+      assert.equal(sim.rooms.roomAt(body), room, said);
+      assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 0.02, { as: 'contestant' }), said);
+    }
+    assert.ok(room.barred, said);
+    sim.rooms.reset(room.id);
+    for (const { body } of [one, other]) body.setPosition(home.x, home.z);
+    sim.game.step();
+  }
+  const fought = sim.rooms.rooms.filter(({ id, kind }) => sim.rooms.open.has(id) && kind === 'sealed');
+  assert.deepEqual([...seen].sort(), fought.map(({ id }) => id).sort());
+});
+
+test('from whichever end of an edge two came in, the way out leaves both outside, and the fight is over', () => {
+  const sim = havenSim({ contestants: [null, null] });
+  const { contestants } = sim.game;
+  const home = { x: contestants[0].body.x, z: contestants[0].body.z };
+  for (const end of endsOf(sim)) {
+    const room = stepOver(sim, end, contestants);
+    if (!room) continue;
+    const said = `${sim.floor.dungeon.rooms[room.id].name}, ${end.door.side} ${end.aside}`;
+    room.gathering = 0.01;
+    sim.game.step();
+    sim.rooms.backOut(room.id, contestants);
+    for (const { body } of contestants) assert.equal(sim.rooms.roomAt(body), null, said);
+    sim.game.step();
+    assert.equal(room.state, 'hold', said);
+    for (const { body } of contestants) body.setPosition(home.x, home.z);
+    sim.game.step();
+  }
+});
+
+test('a fight with nobody left in it ends, though one is outside whom there is no bringing in', () => {
+  const sim = havenSim({ contestants: [null, null] });
+  const [one, other] = sim.game.contestants;
+  walkOnto(sim, edge(sim, FOOD, 'east'), 0, one);
+  other.body.setPosition = () => {}; // Whatever keeps them there.
+  const { id } = sim.rooms.byId(FOOD);
+  sim.combat.hurt(one.body, { amount: 1e6, type: 'blunt', x: one.body.x, z: one.body.z, dot: true });
+  assert.ok(one.body.dead);
+  for (let i = 0; i < 60 * 5 + 2; i += 1) sim.game.step();
+  assert.equal(sim.rooms.byId(id).state, 'hold');
+  for (let i = 0; i < 60 * 2; i += 1) sim.game.step();
+  assert.deepEqual([one.body.alive, other.body.alive, sim.game.gameState], [true, true, 'playing']);
+});
+
+test('while one is inside to whom the other cannot be brought, nothing is barred between them', () => {
+  const sim = havenSim({ contestants: [null, null] });
+  const [one, other] = sim.game.contestants;
+  walkOnto(sim, edge(sim, FOOD, 'east'), 0, one);
+  other.body.setPosition = () => {};
+  for (let i = 0; i < 60 * 11; i += 1) {
+    Object.assign(one.body, { hurtInvuln: 1, hp: one.body.maxHp });
+    sim.game.step();
+  }
+  assert.deepEqual([sim.rooms.byId(FOOD).state, sim.rooms.byId(FOOD).barred], ['live', false]);
+});
+
 test('left alone it is as it was: to be seen, on hold, with its edge hung again', () => {
   const sim = havenSim();
   walkOnto(sim, edge(sim, FOOD, 'east'));
