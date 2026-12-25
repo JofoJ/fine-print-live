@@ -46,6 +46,16 @@ test('what was done for them on an earlier visit is remembered on a later one', 
   }
 });
 
+test('four who are met in the town on Floor 6 say something else to whoever they knew on Floor 3', () => {
+  const known = ['f3:beat:ringmaster', 'f3:told:believed', ...['haven_letters', 'haven_bell'].map((id) => entryOf(FAVOURS[id]))];
+  const inTown = HAVEN_PEOPLE.filter(({ id }) => HAVEN_PLACES[id].spot !== 'bridge_foot' && !HAVEN_PLACES[id].moved?.[6]);
+  const first = (person, record) => nextWords(person, factsOn(6, { record })).group.id;
+  const who = inTown.filter((person) => first(person, known) !== first(person, [])).map(({ id }) => id);
+  assert.deepEqual(who, ['haven_innkeeper', 'haven_post', 'haven_sexton', 'haven_child']);
+  // Whoever comes from Floor 3 has beaten the Ringmaster, so one of them always does.
+  assert.notEqual(first(PEOPLE.haven_innkeeper, ['f3:beat:ringmaster']), first(PEOPLE.haven_innkeeper, []));
+});
+
 test('who stands with the contestants on Floor 9 is whoever was done a favour', () => {
   for (const { person, record, brings } of HAVEN_STANDS) {
     const favour = Object.values(FAVOURS).find((each) => entryOf(each) === record);
