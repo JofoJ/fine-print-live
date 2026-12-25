@@ -25,7 +25,9 @@ test('with the key in hand and one room never opened, the bot goes round to the 
   body.setPosition(from.cx, from.cz, 0);
   sim.game.mode = 'attract';
   let time = 0;
-  for (; time < 90 && sim.rooms.byId(dungeon.exitRoomId).state === 'unseen'; time += 1 / 60) sim.game.step();
-  assert.notEqual(sim.rooms.byId(dungeon.exitRoomId).state, 'unseen', `after ${time.toFixed(0)} s it was at ${body.x.toFixed(1)}, ${body.z.toFixed(1)}, for ${sim.ai.goalKey}`);
-  assert.equal(sim.rooms.byId(unseen.id).state, 'unseen');
+  const boss = sim.rooms.byId(dungeon.exitRoomId);
+  assert.ok(['unseen', 'hold'].includes(boss.state));
+  for (; time < 90 && boss.state !== 'live'; time += 1 / 60) sim.game.step();
+  assert.equal(boss.state, 'live', `after ${time.toFixed(0)} s it was at ${body.x.toFixed(1)}, ${body.z.toFixed(1)}, for ${sim.ai.goalKey}`);
+  assert.equal(sim.rooms.byId(unseen.id).state, 'hold', 'open ground nobody has set foot on');
 });
