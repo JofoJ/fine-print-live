@@ -148,10 +148,10 @@ function planet({ canvasOf, css, RNG }) {
   for (const [cx, cy] of [[70, 84], [196, 190]]) {
     for (let i = 0; i < 12; i += 1) blot(cx + rng.float(-26, 26), cy + rng.float(-16, 16), rng.float(6, 18), rng.float(4, 11), rng.float(0, 3), css(rng.pick([[40, 72, 58], [64, 80, 58], [84, 82, 60]]), 0.75));
   }
-  // Weather goes one way round, so it lies in bands.
-  for (let band = 0; band < 6; band += 1) {
-    const [y, x] = [rng.float(0, size), rng.float(0, size)];
-    for (let i = 0; i < 16; i += 1) blot(x + i * 7 + rng.float(-6, 6), y + Math.sin(i * 0.4 + band) * 12 + rng.float(-5, 5), rng.float(5, 17), rng.float(1.5, 5), rng.float(-0.3, 0.3), css([150, 180, 208], rng.float(0.1, 0.3)));
+  // Weather goes one way round, so it lies in bands, thin at the edges and torn.
+  for (let band = 0; band < 8; band += 1) {
+    const [y, x, bend] = [rng.float(0, size), rng.float(0, size), rng.float(0.2, 0.5)];
+    for (let i = 0; i < 46; i += 1) blot(x + i * 3 + rng.float(-5, 5), y + Math.sin(i * bend * 0.3 + band) * 13 + rng.float(-8, 8), rng.float(2, 9), rng.float(0.8, 2.6), rng.float(-0.5, 0.5), css([140, 168, 196], rng.float(0.06, 0.24)));
   }
   return canvas;
 }

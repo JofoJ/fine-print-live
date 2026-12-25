@@ -47,9 +47,9 @@ export const ORBIT_SHAPES = {
   gravitySwitch: () => ({
     solid: [
       disc(DARK, 0.3, 0.34, 0.07, [0, 0.035, 0]), ...upTo(6, (i) => [ball(FOIL, 0.025, [Math.sin(i * 1.047) * 0.26, 0.08, Math.cos(i * 1.047) * 0.26])]),
-      box(ORANGE, [0.26, 1.0, 0.26], [0, 0.55, 0]), box(ORANGE_DARK, [0.3, 0.08, 0.3], [0, 0.12, 0]), box(DARK, [0.34, 0.36, 0.32], [0, 1.08, 0]), box(ORANGE, [0.38, 0.05, 0.36], [0, 1.28, 0]),
+      box(ORANGE, [0.26, 1.0, 0.26], [0, 0.55, 0]), box(ORANGE_DARK, [0.3, 0.08, 0.3], [0, 0.12, 0]), box(DARK, [0.34, 0.36, 0.32], [0, 1.08, 0], [0, Math.PI / 4, 0]), box(ORANGE, [0.38, 0.05, 0.36], [0, 1.28, 0], [0, Math.PI / 4, 0]),
       // The slot that the lever goes in, and which way is which.
-      disc(BLACK, 0.13, 0.13, 0.03, [0, 1.06, 0.165], LYING), ...label([0, 0.78, 0.135], 0.2, 0.12), ...label([0, 0.56, 0.135], 0.2, 0.06), rod(DARK, 0.035, 0.14, [0, 1.36, 0]),
+      paint(new THREE.CylinderGeometry(0.13, 0.13, 0.03, 16).rotateX(Math.PI / 2), BLACK, [0.117, 1.06, 0.117], [0, Math.PI / 4, 0]), ...label([0, 0.78, 0.135], 0.2, 0.12), ...label([0, 0.56, 0.135], 0.2, 0.06), rod(DARK, 0.035, 0.14, [0, 1.36, 0]),
     ],
     glow: [],
   }),

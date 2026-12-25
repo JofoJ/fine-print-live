@@ -427,7 +427,9 @@ const SOCK_PACE = 0.55; // times a second it draws itself up
 
 class Helpers {
   constructor({ group, dungeon, rng, solid }) {
-    const tiles = dryTiles(dungeon);
+    // They have been told to keep out of the way of the count.
+    const boards = dungeon.halls?.props.filter(({ type }) => type === 'spindle') ?? [];
+    const tiles = dryTiles(dungeon).filter(([x, z]) => boards.every((board) => Math.hypot(board.x - x, board.z - z) > 4));
     this.helpers = Array.from({ length: tiles.length ? HELPERS : 0 }, () => {
       const [x, z] = rng.pick(tiles);
       return { x: x + 0.5, z: z + 0.5, back: 0, turn: rng.float(0, 6.28), at: rng.float(0, 9), high: rng.float(1.7, 2.3) };

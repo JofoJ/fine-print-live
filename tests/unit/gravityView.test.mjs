@@ -29,7 +29,8 @@ const stateOf = (view, i = 0) => [...view.state.array.slice(i * 3, i * 3 + 3)].m
 test('all the rooms are one draw and all the switches another, with no light of their own', () => {
   const { view, scene } = viewOf();
   view.sync({ game: gameWith(), enemies: none, rooms }, 1);
-  assert.deepEqual(view.group.children.map(({ name }) => name), ['GravityRooms', 'GravityLevers', 'CountInHalls', 'CountInRoom']);
+  assert.deepEqual(view.group.children.map(({ name }) => name), ['GravityRooms', 'GravityLevers', 'CountInHalls', 'CountInRoom', 'CountOverhead']);
+  assert.equal(view.overhead.visible, false, 'nobody is counting');
   assert.equal(view.levers.geometry.instanceCount, dungeon.switches.length);
   assert.ok(view.rooms.geometry.index.count / 3 < 12000, `${view.rooms.geometry.index.count / 3} triangles`);
   assert.equal(scene.getObjectByProperty('isLight', true), undefined);
@@ -131,8 +132,11 @@ test('the count goes round by itself until it is fought, is the boss\'s own whil
   assert.equal(countNow({ ...boss, alive: false }, 3, true), null);
   assert.equal(countNow(null, 3, false), null);
   const { view } = viewOf();
-  view.sync({ game: { ...gameWith(), time: 4.5 }, enemies: new Map([['b', { ...boss, count: 3.1 }]]), rooms }, 0);
+  view.sync({ game: { ...gameWith(), time: 4.5 }, enemies: new Map([['b', { ...boss, x: 47, z: 25, count: 3.1 }]]), rooms }, 0);
   assert.equal(view.getInfo().count, 4);
+  assert.deepEqual([view.overhead.visible, view.overhead.position.x, view.overhead.position.z], [true, 47, 25]);
+  view.sync({ game: gameWith(), enemies: new Map([['b', { ...boss, alive: false, count: 3.1 }]]), rooms }, 0);
+  assert.deepEqual([view.overhead.visible, view.getInfo().count], [false, null]);
   view.dispose();
 });
 

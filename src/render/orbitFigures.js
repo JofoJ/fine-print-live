@@ -142,7 +142,7 @@ export const ORBIT_FIGURES = {
     ],
     glow: [...eyes(LIT, 1.4, 0.31, 0.12, 0.045), ...each([-1, 1], (side) => [torus(LIT, 0.21, 0.016, [side * 0.474, 1.5, 0.62], [1.9 - Math.PI / 2, 0, 0])]), ...upTo(4, (i) => [box(i === 2 ? RED : SCREEN, [0.05, 0.05, 0.02], [-0.44 + i * 0.03 + (i > 1 ? 0.8 : 0), 0.66 + (i % 2) * 0.09, 0.27])])],
   }),
-  // Two rows of desks on wheels, forty headsets standing over them as if over heads, and a mast that has the count.
+  // Two rows of desks on wheels, forty headsets standing over them as if over heads, and a mast. The number over it is gravityView.js's.
   mission_control: () => {
     const sets = [[8, 0.62, 0.9, 0.34], [8, 0.72, 1.08, 0.16], [8, 0.78, 1.26, -0.02], [8, 0.72, 1.44, -0.2], [8, 0.62, 1.62, -0.38]].flatMap(([count, half, y, z]) => (
       Array.from({ length: count }, (_, i) => {
@@ -162,8 +162,8 @@ export const ORBIT_FIGURES = {
         ...along([[0.6, 0.4, -0.3], [0.86, 0.1, -0.44], [0.62, 0.05, -0.7], [0.9, 0.05, -0.86]], 9, [0.035, 0.03], DARK), ...sets.flatMap(({ solid }) => solid),
       ],
       glow: [
-        ...each([[0.36, 0.62], [-0.12, 0.86]], ([z, tall], row) => each([-1, 0, 1], (at) => [box([SCREEN, AMBER, LIT][(at + row + 1) % 3], [0.33, 0.17, 0.01], [at * 0.58 - Math.sin(at * 0.42) * 0.0, tall + 0.14, z - Math.abs(at) * 0.14 - 0.012], [-0.2, -at * 0.42, 0])])),
-        box(RED, [0.6, 0.05, 0.012], [0, 2.03, -0.385]), ...each([-0.14, 0.14], (x) => [box(RED, [0.18, 0.045, 0.012], [x, 1.94, -0.385]), box(RED, [0.18, 0.045, 0.012], [x, 1.78, -0.385]), box(RED, [0.045, 0.2, 0.012], [x + 0.07, 1.86, -0.385])]), ...sets.flatMap(({ glow }) => glow),
+        ...each([[0.36, 0.62], [-0.12, 0.86]], ([z, tall], row) => each([-1, 0, 1], (at) => [box([SCREEN, AMBER, LIT][(at + row + 1) % 3], [0.33, 0.17, 0.01], [at * 0.58, tall + 0.14, z - Math.abs(at) * 0.14 - 0.012], [-0.2, -at * 0.42, 0])])),
+        box(RED, [0.6, 0.05, 0.012], [0, 2.03, -0.385]), ...upTo(5, (i) => [box(i % 2 ? AMBER : RED, [0.07, 0.07, 0.012], [-0.24 + i * 0.12, 1.86, -0.385])]), ...sets.flatMap(({ glow }) => glow),
       ],
     };
   },

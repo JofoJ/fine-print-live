@@ -22,7 +22,7 @@ import { FLOOR_MARK_ORDER } from './tideView.js';
 const LYING = 0.024; // above the rugs, and below the telegraphs
 const LINE_HALF = 0.11; // of the width of the line with its glow
 const DUST_EVERY = 4; // tiles, on average, to a speck
-const CABLE_EVERY = 3.2; // metres of wall
+const CABLE_EVERY = 2.4; // metres of wall
 const CABLE_JOINTS = 6;
 const KIND = Object.freeze({ line: 0, dust: 1, cable: 2 });
 /** What hurts is what does not move: the posts and racks of a room, and its walls, and its doors while they are shut. */
@@ -62,7 +62,7 @@ void main() {
   view.xy += corner * mix(0.028, 0.05, light);
   vKind = aKind;
   vOwn = aOwn.x;
-  vAt = aKind > 1.5 ? vec2(aGo.z * 40.0, aGo.y) : aGo.xy;
+  vAt = aKind > 1.5 ? vec2(aGo.z * 28.0, aGo.y) : aGo.xy;
   vLight = light;
   gl_Position = level < 0.0 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * view;
 }
@@ -85,7 +85,7 @@ void main() {
   } else {
     float far = abs(vAt.x);
     float core = 1.0 - smoothstep(0.2, 0.36, far);
-    fragColor = vec4(mix(vec3(0.16, 0.5, 1.0), vec3(0.6, 0.88, 1.0), core), vLight * max(core * 0.95, 0.42 * (1.0 - smoothstep(0.2, 1.0, far))));
+    fragColor = vec4(mix(vec3(0.08, 0.36, 1.0), vec3(0.3, 0.7, 1.0), core), vLight * max(core * 0.95, 0.42 * (1.0 - smoothstep(0.2, 1.0, far))));
   }
 }
 `;
@@ -108,7 +108,11 @@ void main() {
     mat2 swing = mat2(cos(turn), sin(turn), -sin(turn), cos(turn));
     at.xy = swing * at.xy;
     facing.xy = swing * facing.xy;
-    at += vec3(0.0, 1.06, 0.22);
+    at += vec3(0.0, 1.06, 0.24);
+    // Square to the camera, which looks along both.
+    mat2 round = mat2(0.7071, -0.7071, 0.7071, 0.7071);
+    at.xz = round * at.xz;
+    facing.xz = round * facing.xz;
   }
   vColor = color * (0.55 + 0.45 * max(0.0, dot(facing, normalize(vec3(-0.35, 0.85, 0.45)))));
   vRing = position.xz;
@@ -194,7 +198,7 @@ class Corners {
 
   cable(slot, own, far, x, z, turn, long) {
     for (let i = 0; i < CABLE_JOINTS; i += 1) {
-      this.four(slot, KIND.cable, own, far, [[i, -1], [i, 1], [i + 1, -1], [i + 1, 1]].map(([joint, side]) => ({ at: [x, LYING, z], go: [turn, (joint / CABLE_JOINTS) * long, side * 0.025] })));
+      this.four(slot, KIND.cable, own, far, [[i, -1], [i, 1], [i + 1, -1], [i + 1, 1]].map(([joint, side]) => ({ at: [x, LYING, z], go: [turn, (joint / CABLE_JOINTS) * long, side * 0.036] })));
     }
   }
 
@@ -243,7 +247,7 @@ function furnishRoom(corners, slot, { dungeon, room, at, rng }) {
         since += 1;
         if (since < CABLE_EVERY) continue;
         since = rng.float(-1, 1);
-        corners.cable(slot, rng.float(0, 1), far, ex - dx * 0.12, ez - dz * 0.12, Math.atan2(-dx, -dz) + rng.float(-0.9, 0.9), rng.float(0.6, 1.15));
+        corners.cable(slot, rng.float(0, 1), far, ex - dx * 0.12, ez - dz * 0.12, Math.atan2(-dx, -dz) + rng.float(-0.9, 0.9), rng.float(0.8, 1.4));
       }
       if (!rng.chance(1 / DUST_EVERY)) continue;
       const [px, pz] = [x + rng.float(0, 1), z + rng.float(0, 1)];
@@ -264,6 +268,8 @@ function furnishRoom(corners, slot, { dungeon, room, at, rng }) {
 // ---- The count --------------------------------------------------------------------
 
 const BOARD = Object.freeze({ width: 1.9, height: 1.07, y: 1.82, apart: 11 });
+/** And the one over whoever is counting, for as long as they are fought. It is turned to the camera. */
+const OVERHEAD = Object.freeze({ width: 1.5, height: 0.84, y: 4.45, turn: Math.PI / 4 });
 /** Its faces on what is built to carry it, from the middle of that: spindle and boardScreen in orbitFurniture.js. */
 const FACES = Object.freeze({
   spindle: [{ dx: 0, dz: 0.77, y: 1.66, turn: 0, width: 1.16, height: 0.65 }, { dx: 0.77, dz: 0, y: 1.66, turn: Math.PI / 2, width: 1.16, height: 0.65 }],
@@ -298,7 +304,7 @@ function drawCount(canvas, count) {
   ctx.fillRect(8, 8, width - 16, height - 16);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  const [says, color, size] = count === null ? ['HOLD', '#7fe0b0', 104] : count === 0 ? ['NOTHING', '#ff6a4a', 72] : [String(count), count <= 3 ? '#ff6a4a' : '#ffd890', 150];
+  const [says, color, size] = count === null ? ['HOLD', '#7fe0b0', 104] : count === 0 ? ['NOTHING', '#ff6a4a', 72] : [String(count), count <= 3 ? '#ff6a4a' : '#ffe9b0', 150];
   ctx.fillStyle = color;
   ctx.font = `800 ${size}px system-ui, sans-serif`;
   ctx.fillText(says, width / 2, height / 2 + 6, width - 40);
@@ -387,6 +393,10 @@ export class GravityView {
       this.group.add(mesh);
       return { mesh, where: where && { x: where.cx, z: where.cz } };
     });
+    this.overhead = new THREE.Mesh(face({ x: 0, z: 0, ...OVERHEAD }), this.paper);
+    this.overhead.name = 'CountOverhead';
+    this.overhead.visible = false;
+    this.group.add(this.overhead);
   }
 
   /**
@@ -413,7 +423,11 @@ export class GravityView {
       this.levels[this.switches.length + i] = own.now?.collider ? this.levels[own.of] : -1;
     }
     this.rooms.material.uniforms.uTime.value = seconds;
-    this.#showCount(countNow(counterOf(enemies), game.time ?? 0, rooms[this.lastRoom]?.state === 'live'));
+    const counter = counterOf(enemies);
+    const live = rooms[this.lastRoom]?.state === 'live';
+    this.overhead.visible = Boolean(live && counter?.alive && Number.isFinite(counter.count) && !this.isHidden(counter));
+    if (this.overhead.visible) this.overhead.position.set(counter.x, 0, counter.z);
+    this.#showCount(countNow(counter, game.time ?? 0, live));
   }
 
   /** 1 for whoever looks at this screen, 2 for another contestant, 3 for a monster, and 0 for nobody. */
@@ -433,12 +447,12 @@ export class GravityView {
     this.texture.needsUpdate = true;
   }
 
-  /** It goes over: a ring runs out from it, in the color of what the room is to be. */
+  /** It goes over: a small ring, in the color of what the room is to be. That the rest of it changes is told by the room. */
   #thrown({ x, z, light }) {
     const { recipes } = this;
     if (!recipes || this.isHidden({ x, z })) return;
     const color = light ? '#5ab4ff' : '#ff9a4a';
-    recipes.ring(x, z, 5.5, color, { life: CHANGE_SECONDS, from: 0.1, opacity: 0.25 + 0.35 * comfort.flash, y: 0.04 });
+    recipes.ring(x, z, 1.5, color, { life: 0.35, from: 0.3, opacity: 0.12 + 0.33 * comfort.flash, y: 0.04 });
     recipes.streaks(x, 1.2, z, color, 8, { speed: 3, up: light ? 3 : 0.6, life: 0.3 });
   }
 
@@ -455,9 +469,9 @@ export class GravityView {
     const hard = Math.min(1.6, 0.6 + (into ?? 3) / 8);
     const color = contestant ? '#ff7a5a' : '#8ad0ff';
     recipes.star(x, 0.95, z, '#eaf6ff', 0.5 * hard * (0.5 + 0.5 * flash), 0.13);
-    for (let i = 0; i < 2; i += 1) recipes.floor.add({ x, y: 0.08, z, shape: SHAPES.floorRing, ...lit(color, 0.9 + 0.5 * flash), size: 0.4 * hard, grow: 3.2, life: 0.42, age: -0.09 * i, opacity: 0.25 + 0.45 * flash, hold: 0.2 });
+    for (let i = 0; i < 2; i += 1) recipes.floor.add({ x, y: 0.08, z, shape: SHAPES.floorRing, ...lit(color, 0.9 + 0.5 * flash), size: 0.35 * hard, grow: 2.6, life: 0.36, age: -0.09 * i, opacity: 0.2 + 0.35 * flash, hold: 0.2 });
     recipes.streaks(x, 0.9, z, color, Math.round(10 * hard), { speed: 5 * hard, up: 2.6, life: 0.32 });
-    recipes.puffs(x, 0.6, z, Math.round(6 * hard), { color: '#d8d0bc', size: 0.34 * hard, speed: 1.9, rise: 0.9, life: 0.6, opacity: 0.5 });
+    recipes.puffs(x, 0.6, z, Math.round(6 * hard), { color: '#d8d0bc', size: 0.2 * hard, speed: 2.4, rise: 0.9, life: 0.5, opacity: 0.4 });
   }
 
   getInfo() {
