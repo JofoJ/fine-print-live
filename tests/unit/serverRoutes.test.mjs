@@ -531,7 +531,7 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assert.equal(made.status, 201);
   const { code } = made.body;
   const looked = await ben.post('/look', { code });
-  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false, table: false });
+  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
   assertAnswer(await ben.post('/join', { code, contestant: ben.contestant }), 200, { code });
 
   const entered = await jake.enter(code);
@@ -560,7 +560,7 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assertAnswer(await ben.enter(code), 404, NO_WORLD);
 });
 
-test('looking a code up says whether a table is open there', async (t) => {
+test('looking a code up says to a member, and to nobody else, whether a table is open there', async (t) => {
   const tables = new Set();
   const server = await start(t, { hasTable: (code) => tables.has(code) });
   const jake = await player(server);
@@ -568,6 +568,10 @@ test('looking a code up says whether a table is open there', async (t) => {
   assert.equal((await jake.post('/look', { code })).body.table, false);
   tables.add(code);
   assert.equal((await jake.post('/look', { code: code.toLowerCase() })).body.table, true);
+  const ben = await player(server, 'ben_account');
+  assertAnswer(await ben.post('/look', { code }), 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
+  assert.equal((await ben.post('/join', { code, contestant: ben.contestant })).status, 200);
+  assert.equal((await ben.post('/look', { code })).body.table, true);
   assertAnswer(await jake.post('/look', { code: 'AAAAAA' }), 404, NO_WORLD);
 });
 

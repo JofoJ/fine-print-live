@@ -91,12 +91,15 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
     stopWith(words);
   }
 
-  /** Until the shared step has been played that saves and says that this player leaves, or there is nobody to share it with. */
+  /**
+   * Until the shared step has been played that saves and says that this player leaves, or there is nobody to share it
+   * with. Gives whether their sheet is on file as it stands, which it may not be while a room is live.
+   */
   function saidToBoth() {
     const { events, localId } = sim.game;
     return new Promise((resolve) => {
-      events.on('contestantLeaving', ({ id }) => { if (id === localId) resolve(); });
-      events.on('contestantLeft', resolve);
+      events.on('contestantLeaving', ({ id, filed }) => { if (id === localId) resolve(filed); });
+      events.on('contestantLeft', () => resolve(true));
       input.askToLeave();
     });
   }
@@ -116,17 +119,19 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
     say(LEAVING, { news: true });
     const late = setTimeout(() => {
       close(); // The friend's line may have stalled, and the step not have come.
-      stopTold(NOT_FILED);
+      stopTold(stopped ? lostWords() : NOT_FILED); // Stopped already, the world was lost meanwhile.
     }, LEAVE_MS);
+    let isFiled = true;
     // Two games that have come apart save nothing.
     if (sim.game.contestants.length > 1 && keeper.state !== 'held') {
-      await saidToBoth();
+      isFiled = await saidToBoth();
       if (closing) return; // Too late: the player has been told.
     }
     const answer = await close(); // With that step's save, if it is not on file yet.
     clearTimeout(late);
-    if (isSettled(answer)) goOn(); // Even when it comes late, with the card up.
-    else stopTold(LOSES.includes(answer.error) ? lostWords() : NOT_FILED);
+    if (!isSettled(answer)) stopTold(LOSES.includes(answer.error) ? lostWords() : NOT_FILED);
+    else if (isFiled) goOn(); // Even when it comes late, with the card up.
+    else stopTold(NOT_FILED);
   }
 
   /** Not `disabled` meanwhile, which would take the focus from the button. */
@@ -191,7 +196,8 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
       } else if (state === 'idle') {
         say(''); // Nothing was sent. An old "Not filed" is over all the same.
       } else if (state === 'lost') {
-        stopWith(lostWords(), { mayPlayOn: keeper.shared });
+        // Whoever is on the way out has done with the floor, which stands still behind the card.
+        stopWith(lostWords(), { mayPlayOn: keeper.shared && !leaving });
       }
     },
   };

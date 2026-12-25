@@ -99,6 +99,8 @@ A new system emits `checkpoint` with a number that counts up:
 
 - when a room is cleared, when a floor is entered, and when everybody wakes after a death;
 - when a floor's results come up. That save already stands at the next floor's entrance, or marks the world finished;
+- when a piece of gear on offer is taken, and just before a room goes live if the record has changed. Of two, one can
+  drop out of the fight, and what they took before it must be on their sheet and not only gone from the world;
 - otherwise, while no room is live, when 5 seconds have passed since the last one and the record has changed. This
   catches the gold and crates after a clear, and shopping, points, gear and signing for a class.
 

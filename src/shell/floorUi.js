@@ -87,6 +87,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       code: world.code, link: world.link, onLeave: () => world.leave(),
       undoes() {
         if (world.unsaved) return null; // The room is the friend's now, and nothing in it is undone.
+        if (together()) return sim.rooms.rooms.some(({ state }) => state === 'live') ? 'apart' : null;
         const room = sim.rooms.fightOf(game.local().body);
         return room && (room.encore ? 'segment' : 'room');
       },

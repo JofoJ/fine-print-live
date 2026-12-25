@@ -291,9 +291,13 @@ test('in a saved world, two lockstep pages emit the same checkpoints with equal 
     sim.game.events.on('checkpoint', ({ number }) => records.push({ number, tick: sim.game.tick, ...saveOf(sim) }));
     return records;
   });
+  let live = null;
+  two.pages[0].sim.game.events.on('roomLive', () => { live = two.pages[0].sim.game.tick; });
   two.run(15);
   assertOneGame(two);
   assert.ok(recordsA.length >= 2, `${recordsA.length}`);
+  assert.equal(recordsA[0].tick, live, 'the first is from as the room goes live');
+  assert.deepEqual(recordsA[0].world.rooms, []);
   assert.equal(recordsA.at(-1).world.rooms.length, 1);
   assert.deepEqual(recordsA.map(({ members }) => members.length), recordsA.map(() => 2));
   assert.deepEqual(recordsA, recordsB);

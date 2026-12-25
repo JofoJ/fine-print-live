@@ -216,6 +216,7 @@ export class RoomSystem {
   }
 
   #goLive(room, { id, body }, contestants) {
+    this.events.emit('roomGoingLive', { roomId: room.id }); // with nothing of it changed yet
     room.state = 'live';
     const entry = this.#nearestCurtain(body, room.id);
     room.entryDoorId = entry.id;

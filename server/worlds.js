@@ -116,15 +116,15 @@ export function memberOf(db, accountId, code) {
 }
 
 /**
- * The name of whoever keeps these accounts out, or null: somebody else in a visit that has not lapsed, or either
- * of the two in one for two, which nobody takes over.
+ * The name of whoever keeps these accounts out, or null: somebody else in a visit that has not lapsed. An account
+ * takes over from its own old page, and so do two together from theirs: a new visit has a new key, and what the old
+ * pages still send is refused. One of two alone does not, as the other may be playing.
  */
 function otherInside(row, members, accountIds, now) {
   if (!(now < row.visit_until)) return null;
   const inside = visitors(row);
   const there = members.filter((each) => inside.includes(each.account_id));
-  const other = there.find((each) => !accountIds.includes(each.account_id)) ?? (there.length > 1 ? there[0] : null);
-  return other?.name ?? null;
+  return there.find((each) => !accountIds.includes(each.account_id))?.name ?? null;
 }
 
 const storeWorld = (db, worldId, world) => db.prepare('UPDATE worlds SET save = ? WHERE id = ?')

@@ -157,13 +157,13 @@ export async function startStaticServer() {
   return { origin, url: `${origin}/${path.basename(BUILT_FILE)}`, close };
 }
 
-/** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
+/** The real server on a free port, with a database that lives as long as it does. `db` is that database, and `play` the relay. */
 export async function startGameServer() {
   const db = openDb();
   const server = createServer(createApp({ db, pagePath: BUILT_FILE, hasTable: (code) => play.rooms.hasTable(code) }));
   const play = attachPlay(server, { worlds: worldsForPlay({ db }) });
   const listening = await listen(server);
-  return { db, http: server, ...listening, close: () => { play.close(); return listening.close(); } };
+  return { db, play, http: server, ...listening, close: () => { play.close(); return listening.close(); } };
 }
 
 async function listen(server) {

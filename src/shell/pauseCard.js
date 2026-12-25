@@ -11,10 +11,11 @@ const KEYS = Object.freeze([
   [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'The map, large'],
 ]);
 
-/** What leaving a saved world in the middle of a fight costs. */
+/** What leaving a saved world in the middle of a fight costs. `apart` is for one of two: the other plays on, and nothing is done again. */
 const UNDONE = Object.freeze({
   room: 'Leave now and this room is done again.',
   segment: 'Leave now and this Segment is undone.',
+  apart: 'Leave now and what you did since the last save is lost.',
 });
 
 /** Two sliders and a switch. `sound` keeps the choice, and can be changed by the N key too. */
@@ -82,8 +83,10 @@ export function createPauseCard({ parent, sound, two = false, together = () => f
       el('div', { className: 'actions' }, resume, undone, leave)));
   parent.append(root);
   let shown = false;
+  let undoes = null; // what the line over the Leave button says
   let forTwo = null; // whether the words on it are those for two
   function sync() {
+    if (world && shown) showUndone(world.undoes()); // For two the floor goes on behind it.
     if (together() === forTwo) return;
     forTwo = together();
     root.setAttribute('aria-label', forTwo ? 'Keys' : 'Paused');
@@ -95,6 +98,8 @@ export function createPauseCard({ parent, sound, two = false, together = () => f
   sync();
   /** `what` is one of UNDONE, or null. A screen reader reads out a description that is hidden, so the button has none then. */
   function showUndone(what) {
+    if (what === undoes) return;
+    undoes = what;
     undone.hidden = !what;
     undone.textContent = UNDONE[what] ?? '';
     if (what) leave.setAttribute('aria-describedby', undone.id);
@@ -118,7 +123,7 @@ export function createPauseCard({ parent, sound, two = false, together = () => f
   return {
     get shown() { return shown; },
     get paused() { return shown && !together(); },
-    /** The friend may leave while it is up. */
+    /** The friend may leave while it is up, and a room go live or be cleared. */
     sync,
     toggle: () => set(!shown),
     set,
