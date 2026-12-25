@@ -19,7 +19,9 @@ function wayIn(from, door) {
 }
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
 /** "the Lifeguard", whether or not its name has a "The" of its own. */
-const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
+const theOne = (name) => (PLAIN_NAMES.has(name) ? name : `the ${name.replace(/^the /i, '')}`);
+/** Bosses who go without one. */
+const PLAIN_NAMES = new Set(['Life Support', 'Mission Control']);
 /** A name as it is in the middle of a sentence: "the Wash", but "Chop Row". */
 const inLine = (name) => name.replace(/^The /, 'the ');
 
