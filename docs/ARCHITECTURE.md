@@ -25,6 +25,8 @@ A saved look is a set of places in the lists in `looks.js`. Add a choice at the 
 
 What belongs to one floor (navigation grid, monsters, traps, doors, chests, stations, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor. `sim.rooms` is the one exception: it lives as long as the sim, and `load` starts it on each new floor.
 
+The rules step 60 times a second on any screen. On one of 120, 180 or 240 Hz a refresh without a step is not drawn (`shell/fastScreen.js`); other screens, a pause and a game for two are drawn at every refresh.
+
 The shell hears about changes through `game.events`. It redraws the floor on `floorChanged`, and after each `tick` moves the model if `body.poseSeq` has changed.
 
 ## Content
