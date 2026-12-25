@@ -176,7 +176,7 @@ const NO_FLOOR = [
   ['the river', (kind) => kind === GROUND.water],
   ['the tape', (kind) => kind === GROUND.open],
 ];
-const FLOORS_OF_OPEN_GROUND = [3];
+const FLOORS_OF_OPEN_GROUND = [3, 6];
 
 /** Tiles of the open country with this in front of them, two metres on and for three metres more, and the way it lies. */
 function facing({ floor: { dungeon } }, isIt) {
