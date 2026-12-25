@@ -171,6 +171,7 @@ export class Game {
         name,
         race: sheet.race,
         cls: sheet.cls,
+        second: sheet.second,
         look: look ? { ...look } : null,
         x: body.x,
         z: body.z,

@@ -212,10 +212,10 @@ const memberContestant = ({ sheet, ...who }) => ({ ...checkedWho(who), sheet, ba
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
-    name, race, look, cls = null, level = 1, gear = [], sheet = {},
+    name, race, look, cls = null, second = null, level = 1, gear = [], sheet = {},
   } = picked;
   const who = checkedWho({ name, race, look });
-  if (cls !== null && !liveRecord(CLASSES, cls)) throw new TypeError(`No such class: ${String(cls)}`);
+  for (const id of [cls, second]) if (id !== null && !liveRecord(CLASSES, id)) throw new TypeError(`No such class: ${String(id)}`);
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
     throw new TypeError(`Level must be a whole number from 1 to ${MAX_LEVEL}`);
   }
@@ -223,7 +223,7 @@ function pickedContestant(picked) {
   const owned = gear.filter((id) => hasId(GEAR, id));
   return {
     ...who,
-    sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
+    sheet: readySheet(sheetAtLevel({ race, cls, second, level, gear: owned }), sheet),
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
 }
@@ -251,7 +251,7 @@ function sandboxSheet(sheet) {
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
- * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
+ * is the { name, race, look } a player picked, for the local contestant, with a `cls`, a `second` one,
  * a `level` and the `gear` it owns if it has them, and a `sheet` of choices made already
  * (see readyMade.js). A sandbox given none of race, class, level and gear knows every live
  * skill; any other contestant knows what it has earned.

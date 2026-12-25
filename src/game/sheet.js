@@ -15,6 +15,12 @@ const XP_PER_LEVEL = 30;
 const POINTS_PER_LEVEL = 3;
 /** The level each of a class's eight skills is learned at, in the class's order. */
 export const CLASS_SKILL_LEVELS = Object.freeze([1, 1, 13, 15, 17, 19, 21, 23]);
+/** The floor from which a second class may be signed for. */
+export const SECOND_FLOOR = 12;
+/** How many of a second class's skills have come by each floor from that one on: by floor, so that no level is waited for. */
+const SECOND_SKILLS = Object.freeze([2, 3, 4, 6, 7, 8]);
+/** The level a second class's skills start at. */
+const SECOND_SKILL_LEVEL = 5;
 
 export function xpToNext(level) {
   return XP_PER_LEVEL * level;
@@ -37,6 +43,7 @@ function blankSheet(raceId) {
     xp: 0,
     race: raceId,
     cls: null,
+    second: null, // the class of a second contract, from Floor 12 on: see `teachSecond`
     stats: createStats(),
     unspent: 0,
     skills: {},
@@ -78,12 +85,12 @@ export function newSheet(raceId = null) {
 const isChosen = (skillId) => SKILLS[skillId].hits === 'downed';
 
 /** The sheet with one more skill, in the first empty slot of the bar at hand, or else of the other, if it is on neither. */
-function withSkill(sheet, skillId) {
+function withSkill(sheet, skillId, uses = 0) {
   const bars = { loadout: [...sheet.loadout], spare: [...sheet.spare] };
   const slotted = Object.values(bars).some((slots) => slots.includes(skillId));
   const open = slotted || isChosen(skillId) ? null : Object.values(bars).find((slots) => slots.includes(null));
   if (open) open[open.indexOf(null)] = skillId;
-  return { ...sheet, skills: { ...sheet.skills, [skillId]: 0 }, ...bars };
+  return { ...sheet, skills: { ...sheet.skills, [skillId]: Math.max(uses, sheet.skills[skillId] ?? 0) }, ...bars };
 }
 
 /** Every skill the sheet's level, own stats and class teach, in the order they are learned. */
@@ -101,7 +108,19 @@ function earnedSkills(sheet) {
 
 export function learnEarned(sheet) {
   const learned = earnedSkills(sheet).filter((id) => !Object.hasOwn(sheet.skills, id));
-  return { sheet: learned.reduce(withSkill, sheet), learned };
+  return { sheet: learned.reduce((so, id) => withSkill(so, id), sheet), learned };
+}
+
+/** What a second class has taught by a floor, in the class's order. */
+export function secondSkills(cls, floor) {
+  const count = floor < SECOND_FLOOR ? 0 : SECOND_SKILLS[Math.min(floor - SECOND_FLOOR, SECOND_SKILLS.length - 1)];
+  return CLASSES[cls].skills.slice(0, count).filter((id) => liveRecord(SKILLS, id));
+}
+
+/** The sheet with all that its second class has taught by a floor, and what of it is new. */
+export function teachSecond(sheet, floor) {
+  const learned = sheet.second === null ? [] : secondSkills(sheet.second, floor).filter((id) => !Object.hasOwn(sheet.skills, id));
+  return { sheet: learned.reduce((so, id) => withSkill(so, id, usesForLevel(SECOND_SKILL_LEVEL)), sheet), learned };
 }
 
 /** For a training video. */
@@ -197,14 +216,30 @@ export function equip(sheet, slot, gearId) {
   return { ...next, loadout: kept(sheet.loadout), spare: kept(sheet.spare) };
 }
 
+/** Four skills of a class for a bar: those already on the keys, then its first two, then the last it taught. */
+function barOfClass(sheet, cls) {
+  const has = CLASSES[cls].skills.filter((id) => Object.hasOwn(sheet.skills, id) && !isChosen(id));
+  const keyed = has.filter((id) => sheet.loadout.includes(id) || sheet.spare.includes(id));
+  const picked = [...new Set([...keyed, ...has.slice(0, 2), ...has.slice(2).reverse()])].slice(0, SKILL_SLOTS);
+  const bar = has.filter((id) => picked.includes(id));
+  return Array.from({ length: SKILL_SLOTS }, (_, slot) => bar[slot] ?? null);
+}
+
+/** The sheet with a bar for each of its two contracts, the first one's at hand. */
+export function layByContract(sheet) {
+  return { ...sheet, loadout: barOfClass(sheet, sheet.cls), spare: barOfClass(sheet, sheet.second), bar: 0 };
+}
+
 /**
  * A sheet as it would stand at a level, its points unspent. Its class's skills
  * take the slots first, and each piece of gear is worn if there is room for it.
- * `fisticuffs` is the level the basic attack has been trained to.
+ * `fisticuffs` is the level the basic attack has been trained to. With a `second` class it
+ * has been taught all of that, and each class has a bar.
  */
-export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fisticuffs = 1 }) {
-  if (cls !== null && !hasId(CLASSES, cls)) throw new TypeError(`no class ${cls}`);
-  let { sheet } = learnEarned({ ...blankSheet(race), cls, level, unspent: pointsEarned(level) });
+export function sheetAtLevel({ race = null, cls = null, second = null, level = 1, gear = [], fisticuffs = 1 }) {
+  for (const id of [cls, second]) if (id !== null && !hasId(CLASSES, id)) throw new TypeError(`no class ${id}`);
+  if (second !== null && (cls === null || second === cls)) throw new TypeError(`no second class ${second} beside ${cls}`);
+  let { sheet } = learnEarned({ ...blankSheet(race), cls, second, level, unspent: pointsEarned(level) });
 
   const classSkills = cls === null ? [] : CLASSES[cls].skills;
   const skills = Object.keys(sheet.skills);
@@ -214,6 +249,9 @@ export function sheetAtLevel({ race = null, cls = null, level = 1, gear = [], fi
   ].filter((id) => !isChosen(id));
   const barFrom = (first) => Array.from({ length: SKILL_SLOTS }, (_, slot) => inOrder[first + slot] ?? null);
   sheet = { ...sheet, loadout: barFrom(0), spare: barFrom(SKILL_SLOTS) };
+  if (second !== null) {
+    sheet = layByContract({ ...teachSecond(sheet, Infinity).sheet, loadout: [], spare: [] });
+  }
   // Added after the slots are filled: the attack takes none.
   if (fisticuffs > 1) sheet = { ...sheet, skills: { ...sheet.skills, [ATTACK_ID]: usesForLevel(fisticuffs) } };
 

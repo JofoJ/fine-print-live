@@ -338,6 +338,7 @@ A damage status takes a share of its target's maximum Health (half of it from a 
 ## The classes
 
 - `careers.js` makes the offer (`classOffer`), says why in a line (`reasonLine`) and has the command `signClass`. Signing puts the class's two skills on the keys, empty ones first, then from the fourth back. `classSigned { id, cls, slots }` says which.
+- **A second class** is `sheet.second`, a class id or null; the design is `docs/superpowers/specs/2026-12-25-second-class-design.md`. It gives its stats, its perk (but not that perk's `hpMult`) and its eight skills, and no promotion. `derived.mods.reads` lets its skills go by the best stat of the first class's where that is higher. It teaches by the floor entered (`secondSkills` in `sheet.js`), never by level. Code that asks whether a skill is one's own must ask about both `cls` and `second`.
 - `content/live/classes.js` has each class's colour and its one-line loop. `content/live/classSkills.js` has its eight skills. The comment at the top of that file lists what an entry may hold.
 - **To balance the classes**, change `CLASS_WEIGHT` in `classSkills.js`, which scales a class's skill damage alone, and run `node scripts/balance.mjs`. It gives each class's seconds to clear four monsters and its seconds alive against four that cannot die, with the bot at the keys. The Electrician has no weight: its first bolt must leave a level 1 skeleton standing, so its later skills are what is tuned.
 - The shapes made for them: `shadow` (appear behind a foe), `blink`, `wave` (a ring that opens), a `circle` that follows its caster, marks that `spread`, a projectile with `turn`, `count` or a `wall`. The effects: `pull`, `shove`, `decoy`, `rush`, `hasten`, `refund`, `restore`, `vow`, `strip`, `steal`, `collect`, `discharge`. They are general rules on records, and none asks for a class.
@@ -465,6 +466,13 @@ When you change the rules:
 - New gear, items, rooms and sheet fields need nothing: `game/contentMark.js` makes a mark from the names of all that a save can hold, and the server lets a page into a world only with its own mark. An older tab is told to reload, and one that is in already goes on saving. A new table that a save is checked against must be added to it. The highest level is in it too, as a sheet above that is refused whole: a build to go back to needs a cap no lower.
 - A floor needs unique room names and at most one crate a room, because a save goes by the room's name.
 - A segment that keeps something past its end must save it too (`segments.restore`).
+
+**To take back a version with a second class** (levels above 50, or `second` on a sheet), the build that goes back in its place needs, before that version goes out:
+
+1. `MAX_LEVEL` 99 in `sheet.js`. With a lower one `readSheet` refuses any sheet above it, and its world with it.
+2. `second: null` in `blankSheet`, and the lines of `readSheet` that read it. Without them the class is dropped at the first save, for good; its skills stay known.
+3. The lines of `derive.js` for `second`, or that contestant is weaker until the newer version is back. This one can be left out: nothing is lost.
+4. A content mark that is its own, as ever: a page of the newer version is told to reload.
 
 ## Playing for two
 
