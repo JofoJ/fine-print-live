@@ -26,6 +26,7 @@
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
+// `hint` says in a few words what to do about a boss's move, while it winds up,
 // and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';

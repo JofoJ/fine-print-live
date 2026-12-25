@@ -204,7 +204,7 @@ export const DEPARTURES_KINDS = {
       },
       // The one safe place is beside it.
       brace_for_impact: {
-        name: 'Brace for Impact', phase: 2, shape: ring(3.4, 26), windup: 3.2, recovery: 1.2, cooldown: 30, to: 26, force: 9,
+        name: 'Brace for Impact', hint: 'Stand close to it', phase: 2, shape: ring(3.4, 26), windup: 3.2, recovery: 1.2, cooldown: 30, to: 26, force: 9,
         effects: [damage('fire', 1.6, 'smarts')],
       },
     },
