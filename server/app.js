@@ -127,7 +127,7 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
   const built = pagePath === null ? notFound : createPage(pagePath);
   async function page(req) {
     try {
-      return await built(req);
+      return await built(req) ?? notFound();
     } catch (error) {
       if (error.code === 'ENOENT') notFound();
       throw error;
@@ -207,7 +207,8 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     try {
       // HEAD is GET without the body, which Node leaves off by itself.
       const method = req.method === 'HEAD' ? 'GET' : req.method;
-      const route = routes[`${method} ${req.url.split('?')[0]}`] ?? notFound;
+      const asked = `${method} ${req.url.split('?')[0]}`;
+      const route = routes[asked] ?? (asked.startsWith('GET /app.') ? page : notFound);
       answer = await route(req);
     } catch (error) {
       if (error instanceof Refusal) {

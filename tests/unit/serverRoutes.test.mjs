@@ -6,14 +6,16 @@ import {
   chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync,
   writeFileSync,
 } from 'node:fs';
-import { createServer } from 'node:http';
+import { createServer, get } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { inspect } from 'node:util';
+import { brotliDecompressSync } from 'node:zlib';
 
 import { SESSION_TTL_MS, login, register } from '../../server/accounts.js';
 import { STATUS_OF, createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
+import { split } from '../../server/page.js';
 import { createThrottle } from '../../server/throttle.js';
 import { contentMark } from '../../src/game/contentMark.js';
 
@@ -62,7 +64,7 @@ async function start(t, { pagePath = null, db = openDb() } = {}) {
     headers: from ? { 'x-forwarded-for': from } : {},
   });
 
-  return { call, signUp, signIn, clock, db };
+  return { base, call, signUp, signIn, clock, db };
 }
 
 function tempFolder(t) {
@@ -305,7 +307,7 @@ test('anything else is not a route', async (t) => {
   assertAnswer(await call('DELETE', '/api/contestants'), 404, NOT_FOUND);
 });
 
-test('the page is served as it is on disk, with or without a query', async (t) => {
+test('a page with no script in it is served as it is on disk, with or without a query', async (t) => {
   const pagePath = join(tempFolder(t), 'page.html');
   writeFileSync(pagePath, '<p>hi</p>');
   const { call } = await start(t, { pagePath });
@@ -384,6 +386,106 @@ test('a page that could not be read is read again the next time', async (t) => {
   assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
   writeFileSync(pagePath, '<p>back</p>');
   assertAnswer(await call('GET', '/'), 200, '<p>back</p>');
+});
+
+const SCRIPT = 'game("é <script>");'.repeat(20);
+const BUILT = `<head><title>T</title><style>p{}</style></head><body><p>é</p><script>${SCRIPT}</script>\n</body>`;
+
+/** What is sent, as it is on the wire: `fetch` would undo the compression. */
+const raw = (base, path, headers = {}) => new Promise((resolve, reject) => {
+  get(base + path, { headers }, (response) => {
+    const parts = [];
+    response.on('data', (part) => parts.push(part)).on('error', reject)
+      .on('end', () => resolve({ status: response.statusCode, headers: response.headers, body: Buffer.concat(parts) }));
+  }).on('error', reject);
+});
+
+async function startBuilt(t, html = BUILT) {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, html);
+  const { call, base } = await start(t, { pagePath });
+  const page = await call('GET', '/');
+  return { call, base, pagePath, page, path: /"(\/app\.[0-9a-f]{32}\.js)"/.exec(page.body)?.[1] };
+}
+
+test('the page\'s script has an address of its own, where it is kept for good', async (t) => {
+  const { call, page, path } = await startBuilt(t);
+  assert.ok(page.body.startsWith('<head><script>'));
+  assert.ok(page.body.endsWith('</script>\n  <title>T</title><style>p{}</style></head><body><p>é</p>\n</body>'));
+  assert.ok(!page.body.includes('game('));
+  assert.equal(page.headers.get('cache-control'), 'no-cache');
+  const script = await call('GET', path);
+  assertAnswer(script, 200, SCRIPT);
+  assert.equal(script.headers.get('cache-control'), 'public, max-age=31536000, immutable');
+  assert.equal(script.headers.get('content-type'), 'text/javascript; charset=utf-8');
+  assert.equal(script.headers.get('x-content-type-options'), 'nosniff');
+  for (const at of ['/app.js', '/app.0123456789abcdef0123456789abcdef.js', `${path}x`, `/x${path}`, path.toUpperCase()]) {
+    const answer = await call('GET', at);
+    assertAnswer(answer, 404, NOT_FOUND);
+    assert.equal(answer.headers.get('cache-control'), 'no-store');
+  }
+  assertAnswer(await call('POST', path), 404, NOT_FOUND);
+});
+
+test('the whole page is there to fall back on, byte for byte, and has none of the loading in it', async (t) => {
+  const { call, page } = await startBuilt(t);
+  for (const at of ['/?whole=1', '/?join=K7PXM&whole=1', '/fine-print-live.html?whole=1']) {
+    const whole = await call('GET', at);
+    assertAnswer(whole, 200, BUILT);
+    assert.equal(whole.headers.get('cache-control'), 'no-cache');
+    assert.notEqual(whole.headers.get('etag'), page.headers.get('etag'));
+  }
+});
+
+test('a page that is not built as expected is only sent whole', async (t) => {
+  assert.notEqual(split(Buffer.from(BUILT)), null);
+  const odd = [
+    '', '<p>hi</p>',
+    BUILT.replace('<title>', '<TITLE>'),
+    BUILT.replace('<script>', '<script type="module">'),
+    BUILT.replace('</script>', ''),
+    BUILT.replace('</body>', '<script>more()</script></body>'),
+    `<script>first()</script>${BUILT}`,
+    '</script><title>T</title><script>',
+  ];
+  for (const html of odd) assert.equal(split(Buffer.from(html)), null, html);
+  const { page } = await startBuilt(t, odd.at(-3));
+  assertAnswer(page, 200, odd.at(-3));
+});
+
+test('page and script go out compressed to whoever takes that, and plain to anybody else', async (t) => {
+  const { base, path } = await startBuilt(t);
+  const plain = { '/': (await raw(base, '/')).body, [path]: Buffer.from(SCRIPT) };
+  for (const at of Object.keys(plain)) {
+    let answer;
+    // Compressed as the page is read, and sent plain until then.
+    do answer = await raw(base, at, { 'accept-encoding': 'br' }); while (!answer.headers['content-encoding']);
+    for (const accept of ['br', 'gzip, br', 'gzip, deflate, br, zstd', 'BR;q=1.0', 'gzip;q=1, br;q=0.5']) {
+      answer = await raw(base, at, { 'accept-encoding': accept });
+      assert.equal(answer.headers['content-encoding'], 'br', accept);
+      assert.deepEqual(brotliDecompressSync(answer.body), plain[at], accept);
+      assert.equal(answer.headers.vary, 'accept-encoding');
+    }
+    for (const accept of ['', 'gzip', 'identity', '*', 'br;q=0', 'br; q=0.000', 'gzip, br;q=0.0', 'brotli', 'xbr']) {
+      answer = await raw(base, at, { 'accept-encoding': accept });
+      assert.equal(answer.headers['content-encoding'], undefined, accept);
+      assert.deepEqual(answer.body, plain[at], accept);
+      assert.equal(answer.headers.vary, 'accept-encoding');
+    }
+  }
+  // The way out is as simple as it can be: the host's edge compresses it, as it always has.
+  const whole = await raw(base, '/?whole=1', { 'accept-encoding': 'br' });
+  assert.equal(whole.headers['content-encoding'], undefined);
+  assert.deepEqual(whole.body, Buffer.from(BUILT));
+});
+
+test('after a new build the old script is gone, and the new page names the new one', async (t) => {
+  const { call, pagePath, path } = await startBuilt(t);
+  writeFileSync(pagePath, BUILT.replace('game', 'second'));
+  assertAnswer(await call('GET', path), 404, NOT_FOUND);
+  const next = /"(\/app\.[0-9a-f]{32}\.js)"/.exec((await call('GET', '/')).body)[1];
+  assert.notEqual(next, path);
+  assert.equal((await call('GET', next)).body, SCRIPT.replace('game', 'second'));
 });
 
 test('no answer but the page is kept, none is guessed at, and the page is not framed', async (t) => {
