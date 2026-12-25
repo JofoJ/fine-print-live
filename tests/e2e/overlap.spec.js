@@ -3,7 +3,7 @@
 import { test, expect } from 'playwright/test';
 import { assertClean, openFile, startGameServer } from './helpers.js';
 
-const PARTS = ['#guide .map', '#guide .objective', '#clause', '#prompt', '#notices', '#room-card', '#left-of-bar', '#xp', '#sound-hint'];
+const PARTS = ['#guide .map', '#guide .objective', '#clause', '#prompt', '#notice', '#room-card', '#left-of-bar', '#xp', '#sound-hint'];
 
 /** Every pair of the parts on the screen that share any of it, and which parts there are. */
 const overlaps = (page, among = PARTS) => page.evaluate((parts) => {
@@ -72,7 +72,7 @@ test('what is said of the filing covers nothing, and nothing covers it', async (
   test.setTimeout(120_000);
   const server = await startGameServer();
   // Not every one of these keeps clear of the others in a small window, but the filing does of them all.
-  const parts = ['#filing', ...PARTS, '#notice', '#belt', '#way i'];
+  const parts = ['#filing', ...PARTS, '#belt', '#way i'];
   const filing = page.locator('#filing');
   const clear = async (words, size) => {
     await expect(filing).toHaveText(words, { timeout: 20_000 });
