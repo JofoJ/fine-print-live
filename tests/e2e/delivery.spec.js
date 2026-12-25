@@ -157,7 +157,7 @@ for (const [name, wrong] of Object.entries(WRONG)) {
       // Time for a loop, if there were one.
       await page.waitForTimeout(1500);
       expect(pagesAsked()).toEqual(['/?join=K7PXM', '/?join=K7PXM&whole=1']);
-      expect(asked.filter(([url]) => isScript(url))).toHaveLength(2);
+      expect(asked.filter(([url]) => isScript(url))).toHaveLength(1);
       // It stays whole for a reload, and is as good as ever.
       asked.length = 0;
       await page.reload();
@@ -166,33 +166,15 @@ for (const [name, wrong] of Object.entries(WRONG)) {
       // The invite went along: the code is on the door, which is behind New Contestant.
       await ui(page, 'back').click();
       await expect(page.locator('input[name=code]')).toHaveValue('K7PXM');
-      // Whatever came before is not kept against the player.
+      // Another visit works too, on a good script or, if the browser has kept the bad one, whole again.
       broken = false;
       asked.length = 0;
       await page.goto(origin);
       await showing(page, 1);
-      expect(asked.map(([url]) => isScript(url))).toEqual([false, true]);
+      expect(['/', '/,/?whole=1']).toContain(pagesAsked().join());
     }, edge);
   });
 }
-
-test('a script that fails once is asked for once more, and the good copy is the one kept', async ({ page }) => {
-  let failures = 1;
-  const edge = (request, response) => {
-    if (!isScript(request.url) || failures === 0) return false;
-    failures -= 1;
-    return cutShort(request, response, true);
-  };
-  await withBuilds(same, async ({ origin, asked }) => {
-    await page.goto(origin);
-    await showing(page, 1);
-    expect(asked.map(([url]) => isScript(url))).toEqual([false, true, true]);
-    asked.length = 0;
-    await page.reload();
-    await showing(page, 1);
-    expect(asked).toEqual([['/', 304]]);
-  }, edge);
-});
 
 test('a new build between the page and its script brings the new build', async ({ page }) => {
   let swap = true;
@@ -206,7 +188,7 @@ test('a new build between the page and its script brings the new build', async (
   await withBuilds(same, async ({ origin, asked }) => {
     await page.goto(`${origin}/?join=K7PXM`);
     await showing(page, 2);
-    expect(asked.map(([url, status]) => [isScript(url), status])).toEqual([[false, 200], [true, 404], [true, 404], [false, 200]]);
+    expect(asked.map(([url, status]) => [isScript(url), status])).toEqual([[false, 200], [true, 404], [false, 200]]);
   }, edge);
 });
 

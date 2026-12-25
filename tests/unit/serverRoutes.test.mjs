@@ -18,6 +18,7 @@ import { openDb } from '../../server/db.js';
 import { split } from '../../server/page.js';
 import { createThrottle } from '../../server/throttle.js';
 import { contentMark } from '../../src/game/contentMark.js';
+import { buildMark } from '../../src/net/buildMark.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const PASSWORD = 'correct horse';
@@ -410,7 +411,9 @@ async function startBuilt(t, html = BUILT) {
 
 test('the page\'s script has an address of its own, where it is kept for good', async (t) => {
   const { call, page, path } = await startBuilt(t);
-  assert.ok(page.body.startsWith('<head><script>'));
+  assert.ok(page.body.startsWith('<head><script defer src="/app.'));
+  // Two pages of one build have to agree on which it is, though one has the script in it and the other has not.
+  assert.ok(page.body.includes(` data-build="${buildMark(SCRIPT)}" `));
   assert.ok(page.body.endsWith('</script>\n  <title>T</title><style>p{}</style></head><body><p>é</p>\n</body>'));
   assert.ok(!page.body.includes('game('));
   assert.equal(page.headers.get('cache-control'), 'no-cache');

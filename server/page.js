@@ -9,8 +9,11 @@ import { readFile, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { brotliCompress, constants } from 'node:zlib';
 
+import { buildMark } from '../src/net/buildMark.js';
+
 const squeeze = promisify(brotliCompress);
-const QUALITY = { params: { [constants.BROTLI_PARAM_QUALITY]: 9 } };
+/** Smaller than the host's edge makes it. A better one leaves up to 48 MB behind in this process, this one some 7. */
+const QUALITY = { params: { [constants.BROTLI_PARAM_QUALITY]: 5, [constants.BROTLI_PARAM_LGWIN]: 18 } };
 
 const HTML = {
   'content-type': 'text/html; charset=utf-8',
@@ -24,30 +27,8 @@ const SCRIPT = {
 
 const digest = (body, as) => createHash('sha256').update(body).digest(as);
 
-/**
- * Runs in the player's browser, not here: it is sent as text, so it can use nothing outside itself.
- * The game's script goes into the page as it stands in the built file, so a game for two takes the small page and
- * the whole one for the same build (`buildOf` in friendScreens.js).
- */
-async function openGame(src, integrity) {
-  document.currentScript.remove();
-  // The browser refuses what is cut short, changed on the way or not there, by its hash.
-  const load = (cache) => fetch(src, { integrity, cache }).then((answer) => answer.text());
-  let text;
-  try {
-    text = await load('default').catch(() => load('reload'));
-  } catch {
-    // Nothing is tried again here, and the whole page has none of this in it, so there can be no loop.
-    const whole = new URL(location.href);
-    whole.searchParams.set('whole', '1');
-    location.replace(whole);
-    return;
-  }
-  if (document.readyState === 'loading') await new Promise((ready) => { document.addEventListener('DOMContentLoaded', ready); });
-  const game = document.createElement('script');
-  game.textContent = text;
-  document.body.append(game);
-}
+/** Where the small page goes if its script is gone, cut short or changed on the way. There is none of this in the whole page, so no loop. */
+const OUT = "const all = new URL(location.href); all.searchParams.set('whole', '1'); location.replace(all)";
 
 /** The small page and its script, or null for a page that is not built as expected: that one is only sent whole. */
 export function split(html) {
@@ -59,8 +40,9 @@ export function split(html) {
   if (top < 0 || at < top || end < at || html.indexOf('<script') !== at || html.indexOf(close) !== end) return null;
   const script = html.subarray(at + open.length, end);
   const path = `/app.${digest(script, 'hex').slice(0, 32)}.js`;
-  // First of all, so that the script is on its way before the styles are.
-  const loader = `${open}(${openGame})("${path}", "sha256-${digest(script, 'base64')}")${close}\n  `;
+  // In the head, so that it is on its way before the styles are, and `defer`, so that it runs where it used to. The
+  // browser refuses whatever does not have this hash. A file, as a browser keeps no compiled code of an inline script.
+  const loader = `<script defer src="${path}" integrity="sha256-${digest(script, 'base64')}" data-build="${buildMark(script.toString())}" onerror="${OUT}">${close}\n  `;
   return {
     path,
     script,
