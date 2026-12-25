@@ -1,8 +1,8 @@
 // The page's entry: the screens first, then the floor. A guest goes straight to the floor.
 
+import { forTwo } from './net/firstOfAll.js';
 import { createSoundSettings } from './audio/settings.js';
 import { useKeys } from './input/keys.js';
-import { forTwo } from './net/firstOfAll.js';
 import { needExactMath } from './net/exactMath.js';
 import { fullLook } from './game/looks.js';
 import { useComfort } from './render/comfort.js';
