@@ -79,7 +79,7 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 9. Statuses, Slows and timed heals: each counts down, and status damage that falls due is dealt.
 10. Bookkeeping: monsters alive, current room.
 11. Traps.
-12. Room clears: a live room whose last monster died this step is cleared and pays, and every living contestant gets MP.
+12. Room clears: a live room whose last monster died this step is cleared and pays, and every living contestant gets MP. Then the ways back that this opens.
 13. The audience: each contestant's viewers move.
 14. Pickups.
 15. Doors, chests, stations and stairs, which read interact. A door that opens hangs its Curtain at once.
@@ -112,6 +112,7 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 - **A room is cleared after everything in the step that can kill**, traps included, and only while a contestant lives. Trading last blows clears nothing.
 - The stairs work once their room is cleared and no living contestant is on them, so the last kill never ends the floor under anyone's feet.
 - **What is drawn follows `seen` alone**, read every frame. Each room's own floor, walls and props are one group, shown or hidden whole. Anything that moves is asked for by where it is: `rooms.inUnseenRoom(point)`, handed to every view as `isHidden`. A new view must ask it too. Corridors, the walls beside them and all doors are always drawn. A wall between two rooms shows once either is seen.
+- **Glass is the one exception.** A room behind a pane is drawn, dim, to whoever stands in the hall within 9 m of it, with the monsters that wait in it: `render/glimpse.js`. It stays drawn from then on. It is the drawing's alone: `seen` does not change, so the map, the objective, the card at the door and every rule still know nothing of the room. `main.js` hands `isOutOfSight` to the views of what stands in a room, and `isHidden` to the rest.
 - A floor with no dungeon, the practice room, has no rooms. `rooms.countsAsLive(body)` is true there and `rooms.isLive(body)` is not. `inLiveRoom` in `casting.js` asks the first, and is always true in a sandbox: it decides whether a skill's use is counted and whether Second Wind can be cast.
 
 **Two contestants.** The first in sets a room off. While another living one is outside, its doors stay as they are, Curtain and all, for up to `gathering` seconds (5). Then those outside are brought in just inside the door (`broughtIn`) and the room is barred (`roomBarred`). `room.barred` says which it is. A monster picks its target only from those in its own live room, and waits if there is nobody. If those inside go down before the others are in, the others are still brought in. One who is down gets up beside a standing partner, with 30% of their Health, 1.5 s after no room is live (`downed.js`).
@@ -143,6 +144,25 @@ From Floor 2 on, gear leans toward the class (`gearFit.js`). A piece suits a cla
 A piece of furniture gives its own size as `solid`. One that is also `low`, a pool or a row of seats, stops whoever walks and nothing that flies; `buildNavGrid` in `sim.js` blocks its cells, which it does for no other collider with `stops`. One with a `light` is a lamp: `lamps.js` keeps six real lights for a floor and lends them to the lamps nearest the camera's focus, so the count of lights, and with it the shaders, never changes. One with a `halo` has only painted light, a pool on the floor and a glow in the air: that costs next to nothing, where six real lights double the time a frame takes when it is drawn in software, as the browser tests draw it. What the ship's rooms stand on, one lower deck and the sea, is `shipOutside.js`. How a floor looks is in `src/render/floorLooks.js`, by the theme's `look` and each room's `style`; furniture is in a file for each floor beside `furniture.js`, the rail and the fence in `openEdges.js`, and doors, crates and stairs in `fixtures.js`.
 
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
+
+### Halls, glass and ways back
+
+A drawn floor has more than rooms, for any floor that asks for it:
+
+- **Furniture in a hall** is a mark in the hall like any other. It is in `dungeon.halls.props`, is solid by the same rules, and is always drawn. `floorLife.test.mjs` walks from each door of a hall to each other one.
+- **`"` is glass**: a low wall with a pane on it. `dungeon.panes` has each with the rooms it looks into. Not beside a boss or a dark room.
+- **A mark of kind `gate` is a way back**: `{ kind: 'gate', shortcut, name, says, opensWith: [room names] }`, drawn as a line right across a hall. `src/game/shortcuts.js` keeps it shut, a collider and blocked cells, until every room of `opensWith` is cleared, and then opens it for good. The floor must be whole without it: `shortcuts.test.mjs` reaches every room with all of them shut, and asks that each saves at least 10 m once it is open. `shortcutOpened { shortcutId, says, x, z }` goes to Clause, by the line named in `says`, and to the audio.
+- **A gate remembers nothing.** On the first step after a floor is loaded, those whose rooms are cleared already are open, with no event. So nothing about them is saved.
+
+### What changes as a floor is won
+
+All of it is read off the state of the rooms, each frame, so it is right however the rooms came to be cleared. None of it is in the hash.
+
+- `render/roomLight.js` gives each room materials of its own, brought to one of three looks: glimpsed, seen or cleared. `render/traces.js` says what lies about before (flat, and out of the middle) and what comes back after. What comes back stands on furniture that was there, so nothing solid is ever added. A new style needs a line in `STYLES`, a new piece of furniture one in `RETURNS`.
+- `render/hallLights.js` hangs a light every few metres of hall. Each waits for the nearest room off that hall. The lights are painted pools (`lightPools.js`), not real ones.
+- `render/boardView.js` keeps the boards, the lamps over the lifts, and the floor's landmark: `atriumTree` in the office, `anchor` on the ship.
+- `render/floorLife.js` is what moves: robots and paper, gulls and crew, by the theme's `look` (`LIFE`). It draws from its own seeded generator, reads who is about, and keeps out of any room that is not won.
+- `placeScene` in `audio/scene.js` is the air of the place, by `look`.
 
 ### Finding the way
 

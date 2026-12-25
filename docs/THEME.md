@@ -341,6 +341,12 @@ where the detail lives.
   it is a choice too: Fisticuffs. Thirteen early weapons, among them Flail, Fully
   Rotational and Leash, Astral, Extending. They travel, so they are fantasy and sci-fi
   with a deadpan qualifier, and none is an office joke. Claude's calls.
+- 2026-12-25. The ways back: Fire Stairs and Service Corridor in the office, Crew
+  Gates and Crew Stairs on the ship. They stay on their floor, so they are named for
+  it. The office's landmark is an atrium tree that grows back as the floor is won, and
+  the ship's an anchor whose bulbs light. The office has cleaning robots, the ship
+  gulls and a crew below. The horizon does not tilt: the camera looks down, and it
+  would only make people ill. Claude's calls.
 
 ## Sources
 
