@@ -240,6 +240,7 @@ export function readSheet(raw, race) {
       seen: read('seen', texts),
       racked: record.racked === undefined ? isPastRack(record) : flag(record.racked),
       talks: read('talks', readBy(readTalks)),
+      talksOn: read('talksOn', count),
       favours: read('favours', readBy(readFavours)),
       companions: {},
     };

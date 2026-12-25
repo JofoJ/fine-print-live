@@ -364,6 +364,23 @@ test('a floor put back with no events has everybody where they went, and nothing
   assert.match(sim.people.linesFor(me)[0].text, /1 more/, 'two of the three died in the Theater');
 });
 
+test('whoever comes back to a town is greeted again, as what was said was said on another floor', () => {
+  const said = { haven_innkeeper: { times: 2, said: ['hello'], last: 'hello' } };
+  const settled = (talksOn) => {
+    const sim = onFloor(6);
+    const me = local(sim);
+    me.sheet = { ...me.sheet, talks: said, talksOn };
+    sim.loadFloor();
+    return [me.sheet.talks, me.sheet.talksOn];
+  };
+  assert.deepEqual(settled(3)[0], {}, 'they have the same id on Floor 3');
+  assert.deepEqual(settled(6), [said, 6], 'a floor that is come back to is as it was left');
+  assert.deepEqual(settled(0), [said, 6], 'a save from before the number was kept');
+  const sim = onFloor(1);
+  talkTo(sim, 'dot');
+  assert.equal(local(sim).sheet.talksOn, 1, 'the number is of the floor it was said on');
+});
+
 test('talks and favours are read back from a save, less what the game no longer has', () => {
   const sim = onFloor(1);
   talkTo(sim, 'dot');
