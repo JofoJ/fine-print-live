@@ -16,7 +16,7 @@ const MAX_SAVE_BYTES = 32 * 1024;
 export const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
   no_world: 404, full: 409, in_use: 409, world_limit: 409, replaced: 409, old: 409, newer: 409, finished: 409,
-  other_account: 409,
+  other_account: 409, wait: 409,
 };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };

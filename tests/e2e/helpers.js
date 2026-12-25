@@ -162,7 +162,7 @@ export async function startGameServer() {
   const server = createServer(createApp({ db, pagePath: BUILT_FILE }));
   const play = attachPlay(server);
   const listening = await listen(server);
-  return { db, ...listening, close: () => { play.close(); return listening.close(); } };
+  return { db, http: server, ...listening, close: () => { play.close(); return listening.close(); } };
 }
 
 async function listen(server) {

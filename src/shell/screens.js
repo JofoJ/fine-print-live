@@ -10,10 +10,12 @@ import { createAccountFile } from './accountFile.js';
 import { linkToWorld } from './copyLink.js';
 import { el } from './dom.js';
 import { createHistoryStep } from './historyStep.js';
+import { createLastSave } from './lastSave.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
 import { rosterScreen, unfitReason } from './rosterScreen.js';
 import { signInScreen } from './signInScreen.js';
+import { tabStorage } from './storage.js';
 import { tryAgainScreen } from './tryAgainScreen.js';
 import { createWalkOn, numberedName } from './walkOn.js';
 import { createWorldFile } from './worldFile.js';
@@ -31,7 +33,7 @@ const MODEL = Object.freeze({ width: 300, height: 410 });
 export function runScreens({ root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
-    const worldFile = createWorldFile(api);
+    const worldFile = createWorldFile(api, { lastSave: createLastSave(tabStorage()) });
     let picked = null;
     let seed = initialSeed;
     const walkOn = createWalkOn(storage);

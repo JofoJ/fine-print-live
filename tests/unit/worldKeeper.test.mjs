@@ -193,6 +193,44 @@ test('close sends the last record with the end of the visit, once', async () => 
   assert.equal(timers.due.size, 0);
 });
 
+/** A record as `saveOf` gives it, as far as the keeper looks. */
+const recordAt = (saves) => ({ world: { saves }, members: [] });
+
+test('close remembers which save it sends before it sends it, until the server has answered', async () => {
+  for (const [end, forgets] of [[OK, true], [no('old'), true], [no('replaced'), true], [no('offline'), false]]) {
+    const done = [];
+    const lastSave = {
+      remember: (code, saves) => done.push(['remember', code, saves]),
+      forget: (code) => done.push(['forget', code]),
+    };
+    const api = { endVisit: async () => { done.push(['end']); return end; } };
+    const timers = fakeTimers();
+    const keeper = createWorldKeeper({
+      api, code: CODE, key: KEY, onChange: () => {}, lastSave, setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+    });
+    const closed = keeper.close(recordAt(5));
+    assert.deepEqual(done, [['remember', CODE, 5], ['end']], 'in the same turn');
+    assert.deepEqual(await closed, end);
+    assert.deepEqual(done.slice(2), forgets ? [['forget', CODE]] : [], end.error);
+  }
+});
+
+test('close remembers the newest save not yet filed, and nothing where it sends none', async () => {
+  for (const [lost, unfiled, remembered] of [[false, true, [6]], [false, false, []], [true, true, []]]) {
+    const saves = [];
+    const timers = fakeTimers();
+    const keeper = createWorldKeeper({
+      api: { saveVisit: async () => (lost ? no('replaced') : no('offline')), endVisit: async () => OK },
+      code: CODE, key: KEY, onChange: () => {}, lastSave: { remember: (code, number) => saves.push(number), forget: () => {} },
+      setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+    });
+    if (unfiled) keeper.save(recordAt(6));
+    await settle();
+    await keeper.close();
+    assert.deepEqual(saves, remembered);
+  }
+});
+
 test('close without a record sends the newest one not yet filed, or null', async () => {
   const cases = [
     [async () => {}, null],

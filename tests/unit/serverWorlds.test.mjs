@@ -349,6 +349,41 @@ test('ending a visit saves and opens the world to others', async () => {
   assert.deepEqual(keep(db, jake, visit), REPLACED);
 });
 
+const WAIT = refused('wait', 'The last of that run has not reached the server yet.');
+
+test('a page that comes back before its last save waits for it, and the visit it closed still stands', async () => {
+  const { db, jake, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 1)).ok, true);
+  const before = rowOf(db, code);
+  const again = () => enterWorld(db, jake.id, { code, mark: contentMark(), after: 2 }, NOW);
+  assert.deepEqual(again(), WAIT);
+  assert.deepEqual(rowOf(db, code), before);
+  assert.equal(end(db, jake, visit, saveFrom(visit, 2, { rooms: ['Suggestions'] })).ok, true);
+  assert.deepEqual(again().value.world.rooms, ['Suggestions']);
+});
+
+test('nobody waits for a save that is on file, nor for what is no number of one', async () => {
+  const { db, jake, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 3)).ok, true);
+  for (const after of [3, 2, 0, -1, undefined, null, '4', 4.5, NaN, Infinity, 2 ** 53, true, [4], { saves: 4 }]) {
+    assert.equal(enterWorld(db, jake.id, { code, mark: contentMark(), after }, NOW).ok, true, String(after));
+  }
+});
+
+test('a stranger, an old page and one kept out by a friend hear of that, not of a save to wait for', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const asBen = (mark = contentMark()) => enterWorld(db, ben.id, { code, mark, after: 9 }, NOW);
+  assert.deepEqual(asBen(), NO_WORLD);
+  join_(db, ben, code);
+  const visit = visitOf(db, jake, code);
+  assert.deepEqual(asBen('old'), NEWER);
+  assert.deepEqual(asBen(), inUse('Mags'));
+  assert.equal(end(db, jake, visit).ok, true);
+  assert.deepEqual(asBen(), WAIT);
+});
+
 test('a visit ends even when its save is refused, and says why', async () => {
   const { db, jake, ben, code } = await setUp();
   join_(db, ben, code);

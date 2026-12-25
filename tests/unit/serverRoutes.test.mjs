@@ -541,6 +541,8 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assert.equal(shut.status, 409);
   assert.equal(shut.body.error, 'in_use');
   assertAnswer(await jake.post('/enter', { code, mark: 'old' }), 409, { error: 'newer', message: 'Reload the page to go in.' });
+  assertAnswer(await jake.post('/enter', { code, mark: contentMark(), after: 1 }), 409,
+    { error: 'wait', message: 'The last of that run has not reached the server yet.' });
   assertAnswer(await jake.post('/keep', { code, key }), 200, {});
   assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
   assertAnswer(await jake.post('/end', { code, key, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
@@ -635,6 +637,7 @@ test('a field that is missing or of the wrong type is refused, never a failure',
     }
     await answered('/join', { code, contestant: value });
     await answered('/enter', { code, mark: value });
+    await answered('/enter', { code, mark: contentMark(), after: value });
     await answered('/keep', { code, key: value });
     // With the right key, to get as far as reading the save.
     for (const save of [value, { world: value, members: value }, { world: saveBody(1).save.world, members: [value] },

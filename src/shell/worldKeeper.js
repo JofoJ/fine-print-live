@@ -9,8 +9,9 @@ const SLOW_MS = 3_000;
 /** The answers that say this page's visit is over. Any other failure is tried again. */
 export const LOSES = ['replaced', 'no_world'];
 
+/** `lastSave` is from lastSave.js, for the page after this one, or null. */
 export function createWorldKeeper({
-  api, code, key, onChange, setTimer = setTimeout, clearTimer = clearTimeout,
+  api, code, key, onChange, lastSave = null, setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
   let state = 'filed';
   let problem = null; // The last failure's error, until a save is filed.
@@ -89,6 +90,15 @@ export function createWorldKeeper({
     if (!over() && !answer.ok && LOSES.includes(answer.error)) lose(answer);
   }
 
+  /** The page may be gone before the answer comes, so the save is remembered first. */
+  async function end(save) {
+    if (save) lastSave?.remember(code, save.world.saves);
+    const answer = await api.endVisit({ code, key, save });
+    // Any other answer is the server's own: the save is on file, or never will be.
+    if (answer.error !== 'offline') lastSave?.forget(code);
+    return answer;
+  }
+
   speaking = setTimer(speak, SPEAK_MS);
 
   return {
@@ -116,7 +126,7 @@ export function createWorldKeeper({
       stop();
       closing = state === 'lost'
         ? Promise.resolve(lostWith)
-        : api.endVisit({ code, key, save: record ?? newest?.record ?? null });
+        : end(record ?? newest?.record ?? null);
       return closing;
     },
   };

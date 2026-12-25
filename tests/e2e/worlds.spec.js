@@ -130,6 +130,17 @@ async function inWorldNotFiled(page) {
   await expect(ui(page, 'pause')).toBeVisible();
   return code;
 }
+
+/** The server hears of the end of a visit so much later. Playwright's routes miss it: a page sends it as it closes. */
+function holdEnds({ http }, ms) {
+  const [handle] = http.listeners('request');
+  http.removeListener('request', handle);
+  http.on('request', async (req, res) => {
+    if (req.url === '/api/worlds/end') await new Promise((resolve) => { setTimeout(resolve, ms); });
+    handle(req, res);
+  });
+}
+
 const savesOnFile = ({ db }, code) => JSON.parse(db.prepare('SELECT save FROM worlds WHERE code = ?').get(code).save);
 
 // The list stays in the page while a game is on, hidden: whoever is back on it can see it.
@@ -956,6 +967,20 @@ test('leaving by the pause card keeps the last gold picked up', async ({ open })
   assertClean(page.diag);
 });
 
+test('a quick reload waits for the last save of the page before it', async ({ server, open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  await expect(filing(page)).toHaveText('Filed'); // The next is not for 5 seconds.
+  holdEnds(server, 1500);
+  await act(page, 'testSetGold', { gold: 33 });
+  await page.reload();
+  await ui(page, 'go-in').click();
+  expect(goldOnFile(server, code)).not.toBe(33); // It has not landed yet.
+  await floorStarted(page);
+  expect((await sheetOf(page)).gold).toBe(33);
+  assertCleanBut(page.diag, 409); // Each time it asks too soon.
+});
+
 test('leaving waits two seconds for a server that does not answer, and then says so', async ({ open }) => {
   const page = await open();
   const asked = questions(page);
@@ -1117,6 +1142,10 @@ test('the way to the Highlight Reel files the last of a world too, or says that 
   for (const gone of [true, false]) {
     store(server, code, { floor: LAST, finished: false });
     await page.reload();
+    if (!gone) { // What was lost the first time is told of once.
+      await ui(page, 'go-in').click();
+      await expect(message(page)).toHaveText('The last of that run never reached the server. Go in again to go on without it.');
+    }
     await goIn(page, code);
     await takeTheStairs(page);
     const before = ends();

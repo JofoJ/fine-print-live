@@ -133,7 +133,7 @@ export function createApi({ fetch, storage, base = '/api' }) {
       && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'),
     joinWorld: ({ code, contestant }) => ask('POST', '/worlds/join', { code, contestant }, (world) => world.code),
     leaveWorld: (code) => ask('POST', '/worlds/leave', { code }),
-    enterWorld: (code) => ask('POST', '/worlds/enter', { code, mark: contentMark() }, (visit) => visit.code
+    enterWorld: (code, { after = null } = {}) => ask('POST', '/worlds/enter', { code, mark: contentMark(), after }, (visit) => visit.code
       && visit.key && visit.world && Array.isArray(visit.members) && Number.isInteger(visit.local)),
 
     keepVisit: ({ code, key }) => askInVisit('/worlds/keep', { code, key }),

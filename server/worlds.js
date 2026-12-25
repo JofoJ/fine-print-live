@@ -27,6 +27,7 @@ const inUse = (name) => fail('in_use', `${name} is in there now. One visit at a 
 const replaced = () => fail('replaced', 'This world was opened somewhere else.');
 const otherAccount = () => fail('other_account', 'This world was opened by another account.');
 const newer = () => fail('newer', 'Reload the page to go in.');
+const waitForLast = () => fail('wait', 'The last of that run has not reached the server yet.');
 const unreadableSave = () => invalid('That save cannot be read.');
 
 /** The code as typed, or null. */
@@ -242,8 +243,10 @@ export function leaveWorld(db, accountId, { code }, now) {
 /**
  * Opens a visit, with a new key, and gives what the page needs to build the world. `mark` is the
  * page's `contentMark`. Only going in asks for it: a page that is in goes on saving after an update.
+ * `after` is the number of the last save the page sent. Until it is on file no visit is opened, as that
+ * would end the one it is to come by.
  */
-export function enterWorld(db, accountId, { code, mark }, now) {
+export function enterWorld(db, accountId, { code, mark, after = null }, now) {
   return together(db, () => {
     const place = placeIn(db, accountId, code);
     if (!place) return noWorld();
@@ -251,6 +254,7 @@ export function enterWorld(db, accountId, { code, mark }, now) {
     const { row, members, me } = place;
     const other = otherInside(row, members, accountId, now);
     if (other !== null) return inUse(other);
+    if (Number.isSafeInteger(after) && after > row.saves) return waitForLast();
     const world = knownWorld(parsed(row.save));
     const sheets = members.map(({ sheet, race }) => (sheet === null ? null : readSheet(parsed(sheet), race)));
     const lost = members.some(({ sheet }, i) => sheet !== null && sheets[i] === null);
