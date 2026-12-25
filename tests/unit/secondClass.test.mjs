@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { isOpenTo } from '../../src/game/careers.js';
+import { isOpenTo, secondOffer } from '../../src/game/careers.js';
 import { CLASSES, PERKS, SKILLS } from '../../src/game/content/index.js';
 import { derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
 import { powerOf } from '../../src/game/power.js';
@@ -12,6 +12,8 @@ import { RACE_IDS } from '../../src/game/races.js';
 import {
   layByContract, learnEarned, newSheet, secondSkills, sheetAtLevel, teachSecond,
 } from '../../src/game/sheet.js';
+import { createSim } from '../../src/game/sim.js';
+import { sharedState } from '../../src/net/digest.js';
 import { STAT_NAMES } from '../../src/game/stats.js';
 import { readSheet } from '../../src/game/worldSave.js';
 
@@ -123,4 +125,103 @@ test('laid out by contract, what is on the keys already stays on them', () => {
   const laid = layByContract(mixed);
   assert.ok(laid.loadout.includes(third) && laid.loadout.includes(fourth) && laid.spare.includes(CLASSES.bouncer.skills[4]));
   assert.ok([...laid.loadout, ...laid.spare].every((id) => id && id !== 'stapler'));
+});
+
+const LOOK = { body: 1, color: 2 };
+const picked = (more) => ({ name: 'Pat', race: 'human', look: LOOK, cls: 'bouncer', level: 40, ...more });
+
+/** The practice room as if it were on a floor. There is no Floor 12 yet. */
+function onFloor(number, contestants = [picked()], more = {}) {
+  const sim = createSim({ seed: 'second', fixture: true, contestants, ...more });
+  sim.game.floorNumber = number;
+  const events = [];
+  for (const type of ['classSigned', 'commandRejected', 'skillLearned']) {
+    sim.game.events.on(type, (event) => events.push({ type, ...event }));
+  }
+  const sign = (cls, at = 0) => {
+    sim.game.contestants[at].intent.command = { type: 'signClass', cls };
+    sim.game.step(1);
+  };
+  return { sim, events, sign, me: sim.game.contestants[0] };
+}
+
+test('the table has every class open to the race but the first', () => {
+  for (const race of RACE_IDS) {
+    for (const cls of LIVE.filter((id) => isOpenTo(race, id))) {
+      const offer = secondOffer({ race, cls });
+      assert.ok(offer.length === 15 || offer.length === 16, `${race}: ${offer.length}`);
+      assert.ok(!offer.includes(cls) && offer.every((id) => isOpenTo(race, id)));
+    }
+  }
+});
+
+test('a second class is signed for from Floor 12 on, once and for good', () => {
+  const early = onFloor(11);
+  early.sign('courier');
+  assert.deepEqual([early.events.at(-1).reason, early.me.sheet.second], ['signed', null]);
+
+  const { events, sign, me } = onFloor(12);
+  for (const [cls, reason] of [['bouncer', 'not_offered'], ['crossing_guard', 'not_offered'], ['dog_walker', 'class'], ['constructor', 'class'], [undefined, 'class']]) {
+    sign(cls);
+    assert.equal(events.at(-1).reason, reason, `${cls}`);
+  }
+  events.length = 0;
+  sign('courier');
+  const [first, next] = CLASSES.courier.skills;
+  assert.deepEqual([me.sheet.cls, me.sheet.second], ['bouncer', 'courier']);
+  assert.deepEqual(me.sheet.spare.slice(2), [first, next]);
+  assert.deepEqual(events.filter(({ type }) => type === 'classSigned'), [{ type: 'classSigned', id: 'c1', cls: 'courier', slots: [2, 3], second: true }]);
+  assert.ok(events.some(({ type, skillId }) => type === 'skillLearned' && skillId === first));
+  sign('electrician');
+  assert.deepEqual([events.at(-1).reason, me.sheet.second], ['signed', 'courier']);
+});
+
+test('what the first two skills push off the keys takes an empty one, or stays known', () => {
+  const four = CLASSES.bouncer.skills.slice(4);
+  for (const loadout of [[...CLASSES.bouncer.skills.slice(0, 3), null], CLASSES.bouncer.skills.slice(0, 4)]) {
+    for (const bar of [0, 1]) {
+      const { sign, me } = onFloor(12);
+      me.sheet = { ...me.sheet, bar, loadout: bar === 0 ? loadout : four, spare: bar === 0 ? four : loadout };
+      sign('courier');
+      const firstBar = bar === 0 ? me.sheet.loadout : me.sheet.spare;
+      const secondBar = bar === 0 ? me.sheet.spare : me.sheet.loadout;
+      assert.deepEqual(secondBar, [four[0], four[1], ...CLASSES.courier.skills.slice(0, 2)]);
+      assert.deepEqual(firstBar, loadout.map((id) => id ?? four[2]));
+      assert.deepEqual(four.filter((id) => !me.derived.known.includes(id)), []);
+    }
+  }
+});
+
+test('late to sign, one gets all that is due; and a new floor teaches what is next', () => {
+  const late = onFloor(15);
+  late.sign('courier');
+  assert.deepEqual(CLASSES.courier.skills.filter((id) => late.me.derived.known.includes(id)), CLASSES.courier.skills.slice(0, 6));
+
+  const { sim, events, sign, me } = onFloor(12);
+  sign('courier');
+  events.length = 0;
+  sim.game.floorNumber = 13;
+  sim.restartFloor();
+  assert.deepEqual(events.filter(({ type }) => type === 'skillLearned').map(({ skillId }) => skillId), [CLASSES.courier.skills[2]]);
+  sim.restartFloor();
+  assert.equal(events.filter(({ type }) => type === 'skillLearned').length, 1, 'taught twice');
+  assert.equal(me.derived.known.filter((id) => SKILLS[id].cls === 'courier').length, 3);
+});
+
+test('two who sign on different ticks are the same on both pages', () => {
+  const play = (local) => {
+    const { sim, sign } = onFloor(12, [picked(), picked({ name: 'Sam', race: 'mothfolk', cls: 'roadie' })], { local });
+    const hashes = [];
+    for (let tick = 0; tick < 240; tick += 1) {
+      if (tick === 20) sign('electrician', 0);
+      else if (tick === 77) sign('paramedic', 1);
+      else sim.game.step(1);
+      if (tick % 40 === 0) hashes.push(sharedState(sim).hash);
+    }
+    assert.deepEqual(sim.game.contestants.map(({ sheet }) => sheet.second), ['electrician', 'paramedic']);
+    return hashes;
+  };
+  const first = play(0);
+  assert.deepEqual(play(1), first, 'the page of the other one');
+  assert.ok(new Set(first).size > 1);
 });

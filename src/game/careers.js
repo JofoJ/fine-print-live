@@ -6,7 +6,7 @@
 import { applySheet } from './contestants.js';
 import { CLASSES, DEPTS, hasId, liveRecord } from './content/index.js';
 import { HABITS, countHabits } from './habits.js';
-import { learnEarned } from './sheet.js';
+import { SECOND_FLOOR, learnEarned, teachSecond } from './sheet.js';
 import { STAT_NAMES, createStats } from './stats.js';
 
 /** What each part of a class's fit is worth. */
@@ -140,11 +140,61 @@ function signedSheet(sheet, cls) {
   return { sheet: taught.sheet, learned: [...signed, ...taught.learned], slots };
 }
 
+/** Whether a sheet may sign for a second class on this floor. */
+export const maySignSecond = (sheet, floor) => sheet.cls !== null && sheet.second === null && floor >= SECOND_FLOOR;
+
+/** Every class a sheet may take as its second: all that are open to its race, but the first. */
+export const secondOffer = ({ race, cls }) => SHORTLIST.filter((id) => id !== cls && isOpenTo(race, id));
+
+/**
+ * The sheet signed for a second class, with all it has taught by this floor. Its first two go on
+ * the last keys of the second bar; what they push out goes to an empty key, or stays known. A
+ * later one takes an empty key if there is one.
+ */
+function signedSecond(sheet, cls, floor) {
+  const { sheet: taught, learned } = teachSecond({ ...sheet, second: cls, loadout: [], spare: [] }, floor);
+  const [atHand, other] = sheet.bar === 0 ? ['loadout', 'spare'] : ['spare', 'loadout'];
+  const signed = CLASSES[cls].skills.slice(0, 2);
+  const without = (slots) => slots.map((id) => (signed.includes(id) ? null : id)); // Gear may have taught one.
+  const bars = { [atHand]: without(sheet[atHand]), [other]: without(sheet[other]) };
+  const place = (id) => {
+    if (Object.values(bars).some((slots) => slots.includes(id))) return;
+    const open = Object.values(bars).find((slots) => slots.includes(null));
+    if (open) open[open.indexOf(null)] = id;
+  };
+  const slots = signed.map((_, i) => bars[other].length - signed.length + i);
+  const pushed = slots.map((slot) => bars[other][slot]).filter(Boolean);
+  slots.forEach((slot, i) => { bars[other][slot] = signed[i]; });
+  [...pushed, ...learned].forEach(place);
+  const general = learnEarned({ ...taught, ...bars }); // Its bonus may teach by a stat.
+  return { sheet: general.sheet, learned: [...learned, ...general.learned], slots };
+}
+
+function signSecond(ctx, contestant, cls) {
+  const { sheet } = contestant;
+  if (!liveRecord(CLASSES, cls)) return 'class';
+  if (!secondOffer(sheet).includes(cls)) return 'not_offered';
+  const { sheet: signed, learned, slots } = signedSecond(sheet, cls, ctx.game.floorNumber);
+  applySheet(ctx, contestant, signed, { learned });
+  ctx.events.emit('classSigned', { id: contestant.id, cls, slots, second: true });
+  return null;
+}
+
+/** On a new floor: what its second class teaches there. */
+export function teachDue(ctx, contestant) {
+  const { sheet, learned } = teachSecond(contestant.sheet, ctx.game.floorNumber);
+  if (learned.length > 0) applySheet(ctx, contestant, sheet, { learned });
+}
+
 export const CAREER_COMMANDS = {
-  /** Sign for a class, once and for good: its bonus, its perk and its first skills, on the keys, come at once. */
+  /**
+   * Sign for a class, once and for good: its bonus, its perk and its first skills, on the keys, come
+   * at once. The same command signs for a second one, from Floor 12 on.
+   */
   signClass: (ctx, contestant, { cls }) => {
     const { sheet } = contestant;
     if (!atCareerFair(ctx, contestant)) return 'away';
+    if (maySignSecond(sheet, ctx.game.floorNumber)) return signSecond(ctx, contestant, cls);
     if (sheet.cls !== null) return 'signed';
     if (!hasId(CLASSES, cls) || !liveRecord(CLASSES, cls)) return 'class';
     if (!ctx.game.sandbox && !classOffer(sheet).some((offer) => offer.cls === cls)) return 'not_offered';

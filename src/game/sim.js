@@ -22,6 +22,7 @@ import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
 import { CLASSES, GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
+import { teachDue } from './careers.js';
 import { changeSheet, createContestant } from './contestants.js';
 import { ATTACK_ID } from './derive.js';
 import { updateDowned } from './downed.js';
@@ -490,6 +491,7 @@ export function createSim({
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
     });
     if (world) restoreSegment(world, { floor, segments });
+    for (const contestant of game.contestants) teachDue(ctx, contestant);
   }
 
   /**
