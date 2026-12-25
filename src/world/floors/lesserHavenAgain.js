@@ -39,10 +39,10 @@ const TOWN = Object.freeze({
 const TOLL_HOUSE = Object.freeze({
   name: 'The Toll House', x: 159, z: 70, role: 'safe', style: 'town',
   rows: [
-    '..#####...',
-    '..#####...',
-    '..#####...',
-    '...b.$....',
+    '.########.',
+    '.########.',
+    '.########.',
+    '.b.T.$.LP.',
     '..........',
     '..........',
     '.v_......l',
@@ -118,7 +118,7 @@ const LET_AGAIN = Object.freeze([
 
 const BUILDINGS = Object.freeze([
   { id: 'desk', name: 'Human Resources', x: 144, z: 111, width: 4, depth: 3, style: 'office', height: 2.2 },
-  { id: 'toll_house', name: 'The Toll House', x: 161, z: 70, width: 5, depth: 3, style: 'office', height: 2.2 },
+  { id: 'toll_house', name: 'The Toll House', x: 160, z: 70, width: 8, depth: 3, style: 'office', height: 2.2 },
   { id: 'barn', name: 'The Barn', x: 172, z: 68, width: 14, depth: 4, style: 'barn', height: 3.6 },
   ...HILL_BUILDINGS,
 ]);
