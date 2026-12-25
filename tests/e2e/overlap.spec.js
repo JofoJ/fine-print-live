@@ -1,7 +1,7 @@
 // What is laid over the floor keeps clear of itself, with as much of it up at once as there can be.
 
 import { test, expect } from 'playwright/test';
-import { assertClean, openFile, startGameServer } from './helpers.js';
+import { assertClean, openFile, soon, startGameServer } from './helpers.js';
 
 const PARTS = ['#guide .map', '#guide .objective', '#clause', '#prompt', '#notice', '#room-card', '#left-of-bar', '#xp', '#sound-hint'];
 
@@ -130,7 +130,7 @@ test('what is said of the filing covers nothing, and nothing covers it', async (
       await page.unroute('**/api/worlds/save');
       await page.evaluate((kept) => { localStorage['fine-print-live.token'] = kept; }, token);
       // Out of the fight, so that the next size is saved as well.
-      await page.evaluate(() => window.__game.act('testAtTick', { tick: window.__game.state().tick + 5, finish: true }));
+      await soon(page, { finish: true });
       await expect.poll(() => page.evaluate(() => window.__game.state().rooms.some(({ state }) => state === 'live'))).toBe(false);
     }
   } finally {

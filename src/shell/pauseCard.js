@@ -11,6 +11,12 @@ const KEYS = Object.freeze([
   [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'The map, large'],
 ]);
 
+/** What leaving a saved world in the middle of a fight costs. */
+const UNDONE = Object.freeze({
+  room: 'Leave now and this room is done again.',
+  segment: 'Leave now and this Segment is undone.',
+});
+
 /** Two sliders and a switch. `sound` keeps the choice, and can be changed by the N key too. */
 function soundRow(sound) {
   const slider = (name, label) => {
@@ -55,16 +61,14 @@ function worldRow({ code, link }) {
 
 /**
  * `two` is a game for two, which goes on behind the card. `world` is the saved world this is, or null:
- * { code, link, onLeave, inFight }, where `onLeave` files it and goes back to the list, and `inFight()` says
- * whether the room the player is in would have to be done again.
+ * { code, link, onLeave, undoes }, where `onLeave` files it and goes back to the list, and `undoes()` says what
+ * leaving now would undo: one of UNDONE, or null.
  */
 export function createPauseCard({ parent, sound, two = false, world = null }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
   const invite = world && worldRow(world);
-  const undone = world && el('p', { id: 'leave-undoes', className: 'undone', hidden: true, data: { ui: 'leave-undoes' } },
-    'Leave now and this room is done again.');
-  if (undone) leave.setAttribute('aria-describedby', undone.id);
+  const undone = world && el('p', { id: 'leave-undoes', className: 'undone', hidden: true, data: { ui: 'leave-undoes' } });
   const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
     el('section', {},
       el('h2', {}, two ? 'Not paused' : 'Paused'),
@@ -77,10 +81,17 @@ export function createPauseCard({ parent, sound, two = false, world = null }) {
       el('div', { className: 'actions' }, resume, undone, leave)));
   parent.append(root);
   let shown = false;
+  /** `what` is one of UNDONE, or null. A screen reader reads out a description that is hidden, so the button has none then. */
+  function showUndone(what) {
+    undone.hidden = !what;
+    undone.textContent = UNDONE[what] ?? '';
+    if (what) leave.setAttribute('aria-describedby', undone.id);
+    else leave.removeAttribute('aria-describedby');
+  }
   function set(next) {
     shown = next;
     invite?.reset();
-    if (undone) undone.hidden = !(next && world.inFight());
+    if (world) showUndone(next ? world.undoes() : null);
     root.hidden = !next;
     if (next) resume.focus();
     else document.activeElement?.blur?.();
