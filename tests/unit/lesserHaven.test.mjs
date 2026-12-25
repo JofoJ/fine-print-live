@@ -175,7 +175,7 @@ function answer(sim, words) {
 }
 
 test('every favour of theirs can be taken on its floor', () => {
-  for (const visit of [3, 6]) {
+  for (const visit of [3, 6, 9]) {
     const sim = createSim({ seed: 'favours', floor: visit });
     for (const { id, floor } of Object.values(FAVOURS)) if (floor === visit) assert.equal(stateOf(sim, id), 'open', id);
   }
