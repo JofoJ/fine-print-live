@@ -5,12 +5,11 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { CLASSES } from '../game/content/index.js';
 import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
+import { classColor } from './classColors.js';
 import { skillColor, typeColor } from './fieldView.js';
-import { ours } from './sides.js';
 import { requireIsHidden } from './hidden.js';
 import { rimMaterial } from './rimMaterial.js';
 import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
@@ -94,7 +93,7 @@ export class SkillFx {
 
   #classColor(id) {
     const cls = this.game.contestants.find((entry) => entry.id === id)?.sheet.cls;
-    return ours((cls && CLASSES[cls].color) || PLAIN);
+    return classColor(cls) ?? PLAIN;
   }
 
   #flash(geometry, color, { x, y = 0.09, z, seconds = 0.3, opacity = 0.8, from = [1, 1, 1], to = from, turn = [0, 0, 0], spin = 0 }) {
