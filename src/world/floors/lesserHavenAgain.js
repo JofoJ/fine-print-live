@@ -27,9 +27,10 @@ function laid(width, depth, marks) {
 
 const TOWN = Object.freeze({
   name: 'Lesser Haven', role: 'start', style: 'town', town: 'lesser_haven',
-  // The Career Fair has a cabin now. Hedges have come in round the green, each with a stick to be measured by.
+  // The Career Fair has a cabin now, with the show's shop at the other end of it, as Oswin's is to let.
+  // Hedges have come in round the green, each with a stick to be measured by.
   over: laid(38, 22, [
-    [12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6'], [29, 9, 'G'],
+    [12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6$'], [29, 9, 'G....'],
     [3, 11, 'sssssu'], [10, 11, '7'], [16, 11, 'sssu'], [8, 20, 'ssssu'], [20, 20, 'sssu'], [27, 21, 'u'],
   ]),
 });

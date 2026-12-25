@@ -1,4 +1,4 @@
-// Two contestants through Lesser Haven, in two sims that are handed the same Intents, as two
+// Two contestants through each visit to Lesser Haven, in two sims that are handed the same Intents, as two
 // pages are. In a file of its own, as it is slow; lockstep.test.mjs has the network between them.
 
 import test from 'node:test';
@@ -9,8 +9,8 @@ import { createSim } from '../../src/game/sim.js';
 import { sharedState } from '../../src/net/digest.js';
 
 const LIMIT = 60 * 900;
-const WHO = [0, 1].map((i) => ({
-  name: ['Ana', 'Ben'][i], race: 'human', look: { body: i, color: 2 + i }, level: 16, gear: ['spear_shortened'],
+const whoAt = (level) => [0, 1].map((i) => ({
+  name: ['Ana', 'Ben'][i], race: 'human', look: { body: i, color: 2 + i }, level, gear: ['spear_shortened'],
 }));
 
 /** The bot at one contestant's keyboard. What it keeps for itself is no part of the state. */
@@ -27,8 +27,8 @@ function botFor(sim, seat) {
   };
 }
 
-test('two get from the town to the stairs, and both pages have one game all the way', () => {
-  const sims = [0, 1].map((seat) => createSim({ seed: 'haven-two', floor: 3, contestants: WHO, local: seat }));
+for (const [number, level] of [[3, 16], [6, 28]]) test(`floor ${number}: two get from the town to the stairs, and both pages have one game all the way`, () => {
+  const sims = [0, 1].map((seat) => createSim({ seed: 'haven-two', floor: number, contestants: whoAt(level), local: seat }));
   const bots = sims.map((sim, seat) => botFor(sim, seat));
   const [{ game, rooms, floor }] = sims;
   const heard = { cleared: [], arrived: false };

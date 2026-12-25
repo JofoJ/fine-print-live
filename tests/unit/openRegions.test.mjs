@@ -360,8 +360,8 @@ test('a rider may be on open ground, drawn from the seed, and there after the gr
   assert.deepEqual(ridersOf(sim), before);
 });
 
-test('there is nowhere on open ground that a monster can be shoved and not be got at', () => {
-  const { floor: { dungeon, navGrid, enemies }, collision, rooms } = havenSim();
+for (const floor of [3, 6]) test(`floor ${floor}: there is nowhere on open ground that a monster can be shoved and not be got at`, () => {
+  const { floor: { dungeon, navGrid, enemies }, collision, rooms } = havenSim({ floor });
   for (const { id, name, ...room } of dungeon.rooms) {
     if (!rooms.byId(id) || !dungeon.doors.some((door) => door.edge && door.roomId === id)) continue;
     const monsters = [...enemies.enemies.values()].filter(({ roomId }) => roomId === id);

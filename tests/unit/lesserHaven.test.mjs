@@ -215,3 +215,12 @@ test('nobody passes the fair without seeing a shop: one is by where they come in
   const last = doors.find(({ roomId }) => roomId === dungeon.exitRoomId);
   for (const [what, at, within] of [['the way in', layout.start, 5], ['the cot', cot, 6], ['the Big Top', last, 9]]) assert.ok(gap(shop, at) < within, `${gap(shop, at).toFixed(1)} m from ${what}`);
 });
+
+test('nor does anybody on Floor 6: one is by where they come in, by each cot on the hill and near the door of the last fight', () => {
+  const { floor: { interactables: { stations, doors }, dungeon, layout } } = createSim({ seed: 'shop', floor: 6 });
+  const shops = stations.filter(({ station }) => station === 'shop');
+  const toShop = (at) => Math.min(...shops.map(({ x, z }) => Math.hypot(x - at.x, z - at.z)));
+  assert.ok(toShop(layout.start) < 9, `${toShop(layout.start)}`);
+  for (const cot of stations.filter(({ station, roomId }) => station === 'cot' && roomId !== dungeon.startRoomId)) assert.ok(toShop(cot) < 5);
+  assert.ok(toShop(doors.find(({ roomId }) => roomId === dungeon.exitRoomId)) < 13);
+});
