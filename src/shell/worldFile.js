@@ -4,7 +4,14 @@ import { checkLook } from '../game/validation.js';
 import { readSave, readSheet } from '../game/worldSave.js';
 import { FLOORS } from '../world/floors/index.js';
 
+/** How often to ask whether the last save has landed, and how long after the first answer to go on. */
+const ASK_MS = 500;
+const WAIT_MS = 5_000;
+
 export const TOO_NEW = Object.freeze({ ok: false, error: 'newer', message: 'Reload the page to go in.' });
+const NEVER_CAME = Object.freeze({
+  ok: false, error: 'wait', message: 'The last of that run never reached the server. Go in again to go on without it.',
+});
 
 /**
  * A visit with its world and its sheets read, or null. The server checked them, but it and the page
@@ -19,8 +26,14 @@ export function readVisit(visit) {
   return { ...visit, world, members };
 }
 
-/** Every call answers as `api` does: { ok: true, value } or { ok: false, error, message }. */
-export function createWorldFile(api) {
+/**
+ * Every call answers as `api` does: { ok: true, value } or { ok: false, error, message }.
+ * `lastSave` is from lastSave.js, `wait` gives a promise that settles so many milliseconds later, and `now` is
+ * the clock.
+ */
+export function createWorldFile(api, {
+  lastSave, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), now = () => performance.now(),
+}) {
   let username = '';
   let worlds = [];
   /** A new world was asked for and no answer came, so the server may have made it. */
@@ -32,6 +45,23 @@ export function createWorldFile(api) {
       ({ username, worlds } = result.value);
       inDoubt = false;
     }
+    return result;
+  }
+
+  /** Goes in once the last save this tab sent has landed. If it never does, that is said once and it is let go of. */
+  async function enterAfterLast(code) {
+    const after = lastSave.of(code);
+    let result = await api.enterWorld(code, { after });
+    const since = now();
+    while (result.error === 'wait') {
+      await wait(ASK_MS);
+      if (now() - since >= WAIT_MS) {
+        lastSave.forget(code, after);
+        return NEVER_CAME;
+      }
+      result = await api.enterWorld(code, { after });
+    }
+    if (result.ok) lastSave.forget(code, after);
     return result;
   }
 
@@ -54,9 +84,16 @@ export function createWorldFile(api) {
       return result;
     },
 
+    /** Whoever joins it again has nothing to wait for. */
+    async leave(code) {
+      const result = await api.leaveWorld(code);
+      if (result.ok) lastSave.forget(code, lastSave.of(code));
+      return result;
+    },
+
     /** Gives the Visit to play. One this page cannot read is ended, so that nobody waits for it to lapse. */
     async enter(code) {
-      const result = await api.enterWorld(code);
+      const result = await enterAfterLast(code);
       if (!result.ok) return result;
       const visit = readVisit(result.value);
       if (visit) return { ok: true, value: visit };

@@ -130,6 +130,20 @@ async function inWorldNotFiled(page) {
   await expect(ui(page, 'pause')).toBeVisible();
   return code;
 }
+
+/** The server hears of the end of a visit once it has told a page to wait. Playwright's routes miss it: a page sends it as it closes. */
+function holdEnds({ http }) {
+  let letGo;
+  const toldToWait = new Promise((resolve) => { letGo = resolve; });
+  const [handle] = http.listeners('request');
+  http.removeListener('request', handle);
+  http.on('request', async (req, res) => {
+    if (req.url === '/api/worlds/enter') res.on('finish', () => { if (res.statusCode === 409) letGo(); });
+    if (req.url === '/api/worlds/end') await toldToWait;
+    handle(req, res);
+  });
+}
+
 const savesOnFile = ({ db }, code) => JSON.parse(db.prepare('SELECT save FROM worlds WHERE code = ?').get(code).save);
 
 // The list stays in the page while a game is on, hidden: whoever is back on it can see it.
@@ -954,6 +968,19 @@ test('leaving by the pause card keeps the last gold picked up', async ({ open })
   await goIn(page, code);
   expect(await sheetOf(page)).toEqual(before);
   assertClean(page.diag);
+});
+
+test('a quick reload waits for the last save of the page before it', async ({ server, open }) => {
+  const page = await open();
+  await inWorld(page);
+  await expect(filing(page)).toHaveText('Filed'); // The next is not for 5 seconds.
+  holdEnds(server);
+  await act(page, 'testSetGold', { gold: 33 });
+  await page.reload();
+  await ui(page, 'go-in').click();
+  await floorStarted(page);
+  expect((await sheetOf(page)).gold).toBe(33);
+  assertCleanBut(page.diag, 409); // Each time it asks too soon.
 });
 
 test('leaving waits two seconds for a server that does not answer, and then says so', async ({ open }) => {

@@ -541,6 +541,8 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assert.equal(shut.status, 409);
   assert.equal(shut.body.error, 'in_use');
   assertAnswer(await jake.post('/enter', { code, mark: 'old' }), 409, { error: 'newer', message: 'Reload the page to go in.' });
+  assertAnswer(await jake.post('/enter', { code, mark: contentMark(), after: 1 }), 409,
+    { error: 'wait', message: 'The last of that run has not reached the server yet.' });
   assertAnswer(await jake.post('/keep', { code, key }), 200, {});
   assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
   const next = 'n'.repeat(24);
@@ -649,6 +651,7 @@ test('a field that is missing or of the wrong type is refused, never a failure',
     }
     await answered('/join', { code, contestant: value });
     await answered('/enter', { code, mark: value });
+    await answered('/enter', { code, mark: contentMark(), after: value });
     await answered('/keep', { code, key: value });
     // With the right key, to get as far as reading the save.
     for (const save of [value, { world: value, members: value }, { world: saveBody(1).save.world, members: [value] },
@@ -656,7 +659,7 @@ test('a field that is missing or of the wrong type is refused, never a failure',
       const { key } = (await enter(code)).body;
       await answered('/claim', { code, key, next: value });
       await answered('/save', { code, key, save });
-      await answered('/end', { code, key, save });
+      await answered('/end', { code, key, next: value, save });
     }
   }
   assert.equal(logged.mock.callCount(), 0);
@@ -673,8 +676,9 @@ test('nothing written to the console holds a token or a key', async (t) => {
   const claim = { code, key: visit.key, next };
   assert.equal((await post('/claim', claim)).status, 200);
   await post('/claim', `${JSON.stringify(claim)}{`);
+  await post('/end', `${JSON.stringify({ ...saveBody(2), next })}{`);
   server.db.exec('DROP TABLE world_members');
-  assert.equal((await post('/end', { ...saveBody(2), key: next })).status, 500);
+  assert.equal((await post('/end', { ...saveBody(2), next })).status, 500);
   assert.equal((await post('/claim', claim)).status, 500);
   const output = written.flatMap((mock) => mock.mock.calls).map((each) => inspect(each.arguments, { depth: 9 })).join('\n');
   assert.match(output, /world_members/);

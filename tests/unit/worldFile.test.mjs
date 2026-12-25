@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { fullLook } from '../../src/game/looks.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { newWorld } from '../../src/game/worldSave.js';
+import { createLastSave } from '../../src/shell/lastSave.js';
 import { createWorldFile } from '../../src/shell/worldFile.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
@@ -11,15 +12,20 @@ const OFFLINE = { ok: false, error: 'offline', message: 'The server cannot be re
 const LAST = Math.max(...Object.keys(FLOORS).map(Number));
 const MAGS = { id: 4, name: 'Mags' };
 
-/** A server with worlds of its own. `script` says how each call goes: 'ok', 'lost' (done, not heard) or 'down'. */
-function fakeApi(script, visit = null) {
+const WAIT = { ok: false, error: 'wait', message: 'The last of that run has not reached the server yet.' };
+const NEVER_CAME = { ok: false, error: 'wait', message: 'The last of that run never reached the server. Go in again to go on without it.' };
+
+/** A server with worlds of its own. `script` says how each call goes: 'ok', 'lost' (done, not heard), 'down' or 'wait'. */
+function fakeApi(script, visit, time) {
   const calls = [];
   const ended = [];
   const server = [];
+  const afters = [];
   function answer(call, act) {
     calls.push(call);
     const how = script.shift();
     if (how === 'down') return OFFLINE;
+    if (how === 'wait') return WAIT;
     const value = act();
     return how === 'lost' ? OFFLINE : { ok: true, value };
   }
@@ -27,22 +33,33 @@ function fakeApi(script, visit = null) {
     calls,
     ended,
     server,
+    afters,
     listWorlds: async () => answer('list', () => ({ username: 'jake', worlds: structuredClone(server) })),
     createWorld: async ({ seed }) => answer('create', () => {
       const code = `CODE${server.length}`;
       server.unshift({ code, seed: seed || '20418', me: { name: 'Mags' } });
       return { code };
     }),
-    enterWorld: async () => answer('enter', () => structuredClone(visit)),
+    leaveWorld: async () => answer('leave', () => ({})),
+    enterWorld: async (code, { after } = {}) => {
+      afters.push(after);
+      time.now += time.asking;
+      return answer('enter', () => structuredClone(visit));
+    },
     endVisit: async (sent) => { ended.push(sent); return { ok: true, value: {} }; },
   };
 }
 
-async function open(script, visit) {
-  const api = fakeApi(['ok', ...script], visit);
-  const file = createWorldFile(api);
+/** `asking` is how many milliseconds the server takes to answer each going in. */
+async function open(script, visit = null, { asking = 0 } = {}) {
+  const time = { now: 1_000, asking };
+  const api = fakeApi(['ok', ...script], visit, time);
+  const kept = new Map();
+  const lastSave = createLastSave({ getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) });
+  const waits = [];
+  const file = createWorldFile(api, { lastSave, wait: async (ms) => { waits.push(ms); time.now += ms; }, now: () => time.now });
   assert.equal((await file.load()).ok, true);
-  return { api, file };
+  return { api, file, lastSave, waits };
 }
 
 test('a world whose answer was lost is found, not made twice', async () => {
@@ -99,4 +116,50 @@ test('a finished world is let in where there is a further floor', async () => {
 test('a refusal is passed on as it came', async () => {
   const { file } = await open(['down']);
   assert.deepEqual(await file.enter('K7PXMR'), OFFLINE);
+});
+
+test('a last save that lands while the page asks again is waited for, and nothing is said', async () => {
+  const { api, file, lastSave, waits } = await open(['wait', 'wait', 'ok'], visitOf());
+  lastSave.remember('K7PXMR', 4);
+  lastSave.remember('OTHERS', 9);
+  assert.deepEqual(await file.enter('K7PXMR'), { ok: true, value: visitOf() });
+  assert.deepEqual(api.afters, [4, 4, 4]);
+  assert.deepEqual(waits, [500, 500]);
+  assert.equal(lastSave.of('K7PXMR'), null);
+  assert.equal(lastSave.of('OTHERS'), 9);
+});
+
+test('a last save that never lands is told of once, after 5 seconds, and the next press goes in without it', async () => {
+  const { api, file, lastSave, waits } = await open([...Array(10).fill('wait'), 'ok'], visitOf());
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.enter('K7PXMR'), NEVER_CAME);
+  assert.deepEqual(waits, Array(10).fill(500));
+  assert.deepEqual(api.afters, Array(10).fill(4));
+  assert.equal((await file.enter('K7PXMR')).ok, true);
+  assert.equal(api.afters.at(-1), null);
+  assert.equal(waits.length, 10);
+});
+
+test('any other refusal ends the waiting, and the save is still asked for on the next press', async () => {
+  const { api, file, lastSave } = await open(['wait', 'down', 'ok'], visitOf());
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.enter('K7PXMR'), OFFLINE);
+  assert.equal((await file.enter('K7PXMR')).ok, true);
+  assert.deepEqual(api.afters, [4, 4, 4]);
+});
+
+test('the 5 seconds run from the first answer, and the time the server takes counts', async () => {
+  const { api, file, lastSave } = await open(Array(3).fill('wait'), visitOf(), { asking: 2_000 });
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.enter('K7PXMR'), NEVER_CAME);
+  assert.equal(api.afters.length, 3); // The third is answered 5 s after the first.
+});
+
+test('a world that is left is not waited for if it is joined again, and one that is not left still is', async () => {
+  const { file, lastSave } = await open(['down', 'ok']);
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.leave('K7PXMR'), OFFLINE);
+  assert.equal(lastSave.of('K7PXMR'), 4);
+  assert.equal((await file.leave('K7PXMR')).ok, true);
+  assert.equal(lastSave.of('K7PXMR'), null);
 });

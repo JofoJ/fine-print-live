@@ -67,6 +67,12 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     return closing;
   }
 
+  /** The last word on the way out, which the list need not say again. */
+  function stopTold(words) {
+    keeper.told();
+    stopWith(words);
+  }
+
   /** Files the last of it and goes to the list, or where `goOn` goes, or says that it was not filed. */
   async function leave(goOn = toWorlds) {
     // The browser asks first, and whoever stays plays on, with the keeper still trying. `pagehide` closes for the rest.
@@ -79,11 +85,11 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     // For good: from here the page is left, or the last word comes up.
     for (const each of parent.querySelectorAll('#pause button, #results button')) each.disabled = true;
     say(LEAVING, { news: true });
-    const late = setTimeout(() => stopWith(NOT_FILED), LEAVE_MS);
+    const late = setTimeout(() => stopTold(NOT_FILED), LEAVE_MS);
     const answer = await close();
     clearTimeout(late);
     if (isSettled(answer)) goOn(); // Even when it comes late, with the card up.
-    else stopWith(LOSES.includes(answer.error) ? TAKEN : NOT_FILED);
+    else stopTold(LOSES.includes(answer.error) ? TAKEN : NOT_FILED);
   }
 
   back.addEventListener('click', toWorlds);

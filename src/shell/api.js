@@ -137,7 +137,7 @@ export function createApi({ fetch, storage, base = '/api' }) {
       && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'),
     joinWorld: ({ code, contestant }) => ask('POST', '/worlds/join', { code, contestant }, (world) => world.code),
     leaveWorld: (code) => ask('POST', '/worlds/leave', { code }),
-    enterWorld: (code) => ask('POST', '/worlds/enter', { code, mark: contentMark() }, (visit) => visit.code
+    enterWorld: (code, { after = null } = {}) => ask('POST', '/worlds/enter', { code, mark: contentMark(), after }, (visit) => visit.code
       && visit.key && visit.world && Array.isArray(visit.members) && Number.isInteger(visit.local)),
 
     keepVisit: ({ code, key }) => askInVisit('/worlds/keep', { code, key }),
@@ -145,7 +145,7 @@ export function createApi({ fetch, storage, base = '/api' }) {
       await askInVisit('/worlds/claim', { code, key, next }), ({ saves }) => Number.isSafeInteger(saves),
     ),
     saveVisit: ({ code, key, save }) => askInVisit('/worlds/save', { code, key, save }),
-    // `keepalive`, so that it outlives the page.
-    endVisit: ({ code, key, save }) => askInVisit('/worlds/end', { code, key, save }, { keepalive: true }),
+    // `keepalive`, so that it outlives the page. `next` is there only when a claim has had no answer.
+    endVisit: ({ code, key, next, save }) => askInVisit('/worlds/end', { code, key, next, save }, { keepalive: true }),
   };
 }

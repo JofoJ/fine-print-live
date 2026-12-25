@@ -280,7 +280,9 @@ const WORLD_CALLS = [
     { code: 'ABCDEF', contestant: 1 }, { code: 'ABCDEF' }],
   [(api) => api.leaveWorld('ABCDEF'), 'POST', '/worlds/leave', { code: 'ABCDEF' }, {}],
   [(api) => api.enterWorld('ABCDEF'), 'POST', '/worlds/enter',
-    { code: 'ABCDEF', mark: contentMark() }, ENTERED],
+    { code: 'ABCDEF', mark: contentMark(), after: null }, ENTERED],
+  [(api) => api.enterWorld('ABCDEF', { after: 7 }), 'POST', '/worlds/enter',
+    { code: 'ABCDEF', mark: contentMark(), after: 7 }, ENTERED],
   [(api) => api.keepVisit({ code: 'ABCDEF', key: 'k' }), 'POST', '/worlds/keep', { code: 'ABCDEF', key: 'k' }, {}],
   [(api) => api.claimVisit({ code: 'ABCDEF', key: 'k', next: 'n' }), 'POST', '/worlds/claim',
     { code: 'ABCDEF', key: 'k', next: 'n' }, { saves: 3 }],
@@ -288,6 +290,8 @@ const WORLD_CALLS = [
     { code: 'ABCDEF', key: 'k', save: KEPT }, {}],
   [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', save: null }), 'POST', '/worlds/end',
     { code: 'ABCDEF', key: 'k', save: null }, {}],
+  [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', next: 'n', save: KEPT }), 'POST', '/worlds/end',
+    { code: 'ABCDEF', key: 'k', next: 'n', save: KEPT }, {}],
 ];
 
 test('each call for worlds asks its route and gives the answer, and only ending a visit outlives the page', async () => {

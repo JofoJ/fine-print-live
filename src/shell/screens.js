@@ -11,10 +11,12 @@ import { linkToWorld } from './copyLink.js';
 import { el } from './dom.js';
 import { showFinding } from './friendScreens.js';
 import { createHistoryStep } from './historyStep.js';
+import { createLastSave } from './lastSave.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
 import { rosterScreen, unfitReason } from './rosterScreen.js';
 import { signInScreen } from './signInScreen.js';
+import { tabStorage } from './storage.js';
 import { tryAgainScreen } from './tryAgainScreen.js';
 import { createWalkOn, numberedName } from './walkOn.js';
 import { createWorldFile } from './worldFile.js';
@@ -35,7 +37,7 @@ export function runScreens({
 }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
-    const worldFile = createWorldFile(api);
+    const worldFile = createWorldFile(api, { lastSave: createLastSave(tabStorage()) });
     let picked = null;
     let seed = initialSeed;
     const walkOn = createWalkOn(storage);
@@ -271,7 +273,7 @@ export function runScreens({
           onSignOut: signOut,
           onEnter: async (code) => heard(code, await goIn(code)),
           async onLeave(code) {
-            const result = await api.leaveWorld(code);
+            const result = await worldFile.leave(code);
             if (result.ok) await openWorlds({ message: `You have left ${code}. The Show has stopped forwarding your mail.` });
             else if (result.error === 'bad_token') showSignIn(result.message);
             else return heard(code, result);

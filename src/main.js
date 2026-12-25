@@ -58,10 +58,11 @@ import { boot } from './shell/bootOptions.js';
 import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
+import { createLastSave } from './shell/lastSave.js';
 import { isNew } from './shell/prompts.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
-import { pageStorage } from './shell/storage.js';
+import { pageStorage, tabStorage } from './shell/storage.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
@@ -341,6 +342,7 @@ const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
 const keeper = boot.world && createWorldKeeper({
   api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
+  lastSave: createLastSave(tabStorage()),
 });
 const floorUi = createFloorUi({
   sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
