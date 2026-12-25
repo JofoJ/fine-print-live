@@ -127,6 +127,41 @@ test('in a fight nobody is set down out of the room, nor past a Curtain or a doo
   }
 });
 
+for (const floor of [1, 2, 3, 4, 5, 6]) {
+  test(`Floor ${floor}: in the fight for a boss, a key or the way out nobody is set down out of the room`, () => {
+    const rooms = floorSim({ floor }).floor.dungeon.rooms.filter(({ role, rank }) => rank || role === 'key' || role === 'exit');
+    assert.ok(rooms.length > 1);
+    for (const { id, role } of rooms) {
+      const sim = floorSim({ floor });
+      enterRoom(sim, id);
+      const { body } = local(sim);
+      const inIt = (at) => sim.rooms.roomAt(at)?.id === id;
+      assert.equal(sim.rooms.byId(id).state, 'live', `the ${role} room ${id}`);
+      let ends = 0;
+      for (const { origin, end } of endsOn(sim, body.radius, 5, inIt)) {
+        ends += 1;
+        const down = setDown(sim.collision, origin, end, body.radius, 'contestant');
+        assert.ok(inIt(down) || !inIt(end), `out of the ${role} room ${id} to ${down.x}, ${down.z}`);
+      }
+      assert.ok(ends > 100, `${ends} ends in the ${role} room ${id}`);
+    }
+  });
+
+  test(`Floor ${floor}: with every door shut nobody is set down on the other side of one`, () => {
+    const sim = floorSim({ floor });
+    const { doors } = sim.floor.interactables;
+    const sideOf = (at) => sim.rooms.roomAt(at)?.id ?? 'hall';
+    const byDoor = (at) => doors.some(({ x, z }) => Math.hypot(x - at.x, z - at.z) < 5);
+    let ends = 0;
+    for (const { origin, end } of endsOn(sim, local(sim).body.radius, 9, byDoor)) {
+      ends += 1;
+      const down = setDown(sim.collision, origin, end, local(sim).body.radius, 'contestant');
+      assert.equal(sideOf(down), sideOf(end), `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`);
+    }
+    assert.ok(doors.some(({ locked }) => locked) && ends > 400, `${ends} ends by the doors`);
+  });
+}
+
 test('who is stuck with nowhere in reach goes back to where the skill began', () => {
   const sim = createSim({ seed: 'set-down', floor: 1, sandbox: true });
   const { collision } = sim;
