@@ -14,7 +14,7 @@ import { joinAt, killMonsters, local, monstersIn, settle } from './helpers.mjs';
 const MIDWAY = 1;
 const FOOD = 3;
 const HALL = 5;
-const FLOORS_OF_OPEN_GROUND = [3];
+const FLOORS_OF_OPEN_GROUND = [3, 6];
 const havenSim = (options = {}) => createSim({ seed: 'open', floor: 3, ...options });
 const edgesOf = (sim, roomId) => sim.floor.interactables.doors.filter((door) => door.roomId === roomId);
 const curtainsOf = (sim) => sim.collision.colliders.filter(({ tag }) => tag === 'curtain');
@@ -167,7 +167,7 @@ function stepOver(sim, { door, aside }, contestants) {
   return live;
 }
 
-for (const floor of [3, 6]) test(`floor ${floor}: whichever end of an edge one walks over, the other is brought in to them, and nobody is shut out`, () => {
+for (const floor of FLOORS_OF_OPEN_GROUND) test(`floor ${floor}: whichever end of an edge one walks over, the other is brought in to them, and nobody is shut out`, () => {
   const sim = havenSim({ floor, contestants: [null, null] });
   const [one, other] = sim.game.contestants;
   const home = { x: other.body.x, z: other.body.z };
@@ -192,7 +192,7 @@ for (const floor of [3, 6]) test(`floor ${floor}: whichever end of an edge one w
   assert.deepEqual([...seen].sort(), fought.map(({ id }) => id).sort());
 });
 
-for (const floor of [3, 6]) test(`floor ${floor}: from whichever end of an edge two came in, the way out leaves both outside, and the fight is over`, () => {
+for (const floor of FLOORS_OF_OPEN_GROUND) test(`floor ${floor}: from whichever end of an edge two came in, the way out leaves both outside, and the fight is over`, () => {
   const sim = havenSim({ floor, contestants: [null, null] });
   const { contestants } = sim.game;
   const home = { x: contestants[0].body.x, z: contestants[0].body.z };
@@ -387,7 +387,7 @@ test('a rider may be on open ground, drawn from the seed, and there after the gr
   assert.deepEqual(ridersOf(sim), before);
 });
 
-for (const floor of [3, 6]) test(`floor ${floor}: there is nowhere on open ground that a monster can be shoved and not be got at`, () => {
+for (const floor of FLOORS_OF_OPEN_GROUND) test(`floor ${floor}: there is nowhere on open ground that a monster can be shoved and not be got at`, () => {
   const { floor: { dungeon, navGrid, enemies }, collision, rooms } = havenSim({ floor });
   for (const { id, name, ...room } of dungeon.rooms) {
     if (!rooms.byId(id) || !dungeon.doors.some((door) => door.edge && door.roomId === id)) continue;
