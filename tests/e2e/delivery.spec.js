@@ -176,6 +176,15 @@ for (const [name, wrong] of Object.entries(WRONG)) {
   });
 }
 
+test('a script that something in the browser blocks costs one step to the whole page', async ({ page }) => {
+  await page.route('**/app.*', (route) => route.abort('blockedbyclient'));
+  await withBuilds(same, async ({ origin, asked }) => {
+    await page.goto(origin);
+    await showing(page, 1);
+    expect(asked).toEqual([['/', 200], ['/?whole=1', 200]]);
+  });
+});
+
 test('a new build between the page and its script brings the new build', async ({ page }) => {
   let swap = true;
   const edge = (request, response, build) => {
@@ -200,13 +209,18 @@ async function sign(page, name) {
   await ui(page, 'create').click();
 }
 
-for (const [name, second, together] of [['the same build', 1, true], ['another build', 2, false]]) {
-  test(`a whole page and a split one of ${name} ${together ? 'play' : 'do not play'} together`, async ({ browser }) => {
+for (const [first, whole, name, second, together] of [
+  ['whole', '&whole=1', 'the same build', 1, true],
+  ['whole', '&whole=1', 'another build', 2, false],
+  ['split', '', 'another build', 2, false],
+]) {
+  test(`a ${first} page and a split one of ${name} ${together ? 'play' : 'do not play'} together`, async ({ browser }) => {
     await withBuilds(same, async ({ origin, build, asked }) => {
       const [ana, ben] = await Promise.all([1, 2].map(async () => (await browser.newContext()).newPage()));
-      await ana.goto(`${origin}/?play=friend&whole=1`);
+      await ana.goto(`${origin}/?play=friend${whole}`);
       await showing(ana, 1);
-      expect(asked.some(([url]) => isScript(url))).toBe(false);
+      expect(asked.some(([url]) => isScript(url))).toBe(!whole);
+      asked.length = 0;
       build(second);
       await ben.goto(`${origin}/?play=friend`);
       await showing(ben, second);
