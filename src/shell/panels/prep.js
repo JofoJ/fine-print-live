@@ -87,7 +87,7 @@ export function prepPanel({
           onpointerover: () => { aimed = id; },
           onpointerleave: () => { aimed = null; },
           onfocus: () => { aimed = id; },
-        }, ...skillBlock(id, { level: levels[id] }), ...(on.length > 0 ? [el('span', { className: 'worn' }, on.join(', '))] : []));
+        }, ...skillBlock(id, { level: levels[id], extra: on.length > 0 ? [el('span', { className: 'on-bars' }, on.join(', '))] : [] }));
       })),
     ];
   }

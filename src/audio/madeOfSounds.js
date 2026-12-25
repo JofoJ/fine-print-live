@@ -28,7 +28,7 @@ export const MADE_OF_SOUNDS = Object.freeze({
   bones: several(5, 0.05, (i) => ({ type: 'triangle', freq: [740, 620, 830, 560, 690][i], duration: 0.045, gain: 0.09 })),
   water: splash,
   party: [...rustle(4200), ...tinkle([1047, 1319, 1568])],
-  coins: tinkle([1976, 2637, 1976, 2637]),
+  tickets: rustle(3000),
   music: several(3, 0.09, (i) => ({ type: 'triangle', freq: [659, 554, 440][i], endFreq: [640, 530, 400][i], duration: 0.2, gain: 0.08 })),
   photos: [hiss('highpass', 3000, { duration: 0.04, gain: 0.14 }), ...rustle(2600)],
   luggage: [{ type: 'square', freq: 420, endFreq: 260, duration: 0.05, gain: 0.05 }, ...crack],

@@ -23,7 +23,7 @@ export const MADE_OF = Object.freeze({
   toner_wraith: ['ink'],
   executive_assistant: ['cloth', 'paper'],
   performance_review: ['paper', 'wood'],
-  regional_manager: ['cloth', 'coins'],
+  regional_manager: ['cloth', 'paper'],
   suggestion_box: ['wood', 'paper'],
   fun_coordinator: ['party', 'cloth'],
   icebreaker: ['ice'],
@@ -43,7 +43,7 @@ export const MADE_OF = Object.freeze({
   ticket_taker: ['paper', 'metal'],
   prize_plush: ['plush', 'party'],
   fried_thing: ['food'],
-  carousel_horse: ['wood', 'coins'],
+  carousel_horse: ['wood', 'tickets'],
   barker: ['paper', 'cloth'],
   reflection: ['glass'],
   stilt_walker: ['wood', 'cloth'],
@@ -77,8 +77,8 @@ export const MADE_OF = Object.freeze({
   crypt_tenant: ['bones'],
   garden_hydra: ['water', 'leaves'],
   lawn_unicorn: ['magic', 'leaves'],
-  toll_troll: ['stone', 'coins'],
-  chairdragon: ['fire', 'coins'],
+  toll_troll: ['stone', 'tickets'],
+  chairdragon: ['fire', 'paper'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');
@@ -106,7 +106,7 @@ const WAYS = Object.freeze({
  * for the monster's own]. `also` is one more thing from the recipes, given the place.
  */
 export const MATERIALS = Object.freeze({
-  cloth: { pieces: [['button', 3, 0.3, 'bounce', ['#e9e0c8', '#c9a35a']], ['chip', 6, 0.26, 'flutter']] },
+  cloth: { pieces: [['button', 3, 0.3, 'bounce', ['#e9e0c8', '#a9b4d6']], ['chip', 6, 0.26, 'flutter']] },
   paper: { pieces: [['page', 6, 0.42, 'flutter', ['#f4ead2', '#fffaf0']], ['memo', 3, 0.34, 'flutter', ['#fff08a', '#f4ead2']]] },
   metal: { pieces: [['gear', 3, 0.42, 'bounce', ['#aeb9c6', '#d5dbe4']], ['spring', 2, 0.42, 'bounce', ['#d5dbe4']], ['shard', 4, 0.32, 'bounce', ['#8f9aa8']]], also: (recipes, { x, y, z }) => recipes.streaks(x, y, z, '#ffd98a', 9, { speed: 6, size: 0.05, up: 3 }) },
   machine: { pieces: [['gear', 3, 0.42, 'bounce', ['#c7d0da']], ['shard', 3, 0.3, 'bounce']], also: (recipes, { x, y, z }) => { recipes.bolts(x, y, z, 5, { reach: 0.9 }); recipes.puffs(x, y, z, 3, { color: '#4a4c55', rise: 1.6, life: 0.8 }); } },
@@ -122,7 +122,8 @@ export const MATERIALS = Object.freeze({
   bones: { pieces: [['bone', 6, 0.44, 'bounce', ['#efe6cf', '#d6cbb0']], ['skull', 1, 0.6, 'heavy', ['#efe6cf']]], also: (recipes, { x, z }) => recipes.puffs(x, 0.2, z, 6, { color: '#a89f8c', size: 0.3 }) },
   water: { pieces: [], also: (recipes, { x, y, z }) => { recipes.drops(x, y, z, 18, { speed: 3.4, up: 5, size: 0.09 }); recipes.pool(x, z, 1.4, '#62bfff', { life: 1, opacity: 0.5 }); } },
   party: { pieces: [['chip', 14, 0.2, 'flutter', ['#ffd84a', '#59d8ff', '#c98bff', '#8df06a', '#ff8fd8']], ['star', 2, 0.4, 'flutter', ['#ffe27a']]] },
-  coins: { pieces: [['coin', 7, 0.36, 'bounce', ['#ffd84a']]] },
+  // No coins: those on a floor are there to be picked up.
+  tickets: { pieces: [['ticket', 7, 0.42, 'flutter', ['#8fe3d2', '#ffb9dc', '#f4ead2']]] },
   music: { pieces: [['note', 6, 0.46, 'drift', ['#ff8fd8', '#59d8ff', '#ffe27a']]] },
   photos: { pieces: [['camera', 1, 0.5, 'bounce', ['#aeb4be']], ['memo', 5, 0.4, 'flutter', ['#e6e8ee', '#c3c8d2']]], also: (recipes, { x, y, z }) => recipes.star(x, y + 0.4, z, '#f2fdff', 0.45, 0.14) },
   luggage: { pieces: [['button', 2, 0.3, 'bounce', ['#e9e0c8']], ['flask', 2, 0.42, 'bounce', ['#8fd6f5', '#ff9bd2']], ['spring', 1, 0.4, 'bounce', ['#d5dbe4']], ['chip', 8, 0.32, 'flutter', ['#59a8d8', '#f4ead2', '#e3b04a']]] },

@@ -18,7 +18,8 @@ export const BURST_AT = 1.25;
 const CHEERS_FOR = 3.2;
 const THROWN_A_SECOND = 16;
 const CONFETTI = Object.freeze(['#ffd84a', '#59d8ff', '#c98bff', '#8df06a', '#ff8fd8', '#fff6e0']);
-const FLOWERS = Object.freeze([['petal', '#ff9bd2'], ['heart', '#ff9bd2'], ['star', '#ffe27a'], ['coin', '#ffd84a'], ['coin', '#ffd84a']]);
+/** Nothing here looks like gold: what lies on a floor and shines is there to be picked up. */
+const FLOWERS = Object.freeze([['petal', '#ff9bd2'], ['heart', '#ff9bd2'], ['star', '#ffe27a'], ['ticket', '#8fe3d2'], ['ticket', '#ffb9dc']]);
 const SPOT = '#ffe9b8';
 
 export class BossShow {
@@ -94,7 +95,7 @@ export class BossShow {
     this.moment('defeated', { id, kind, name: boss.bossName ?? boss.name, x, z });
   }
 
-  /** The end of it: rings over the floor, coins and paper up in the air. */
+  /** The end of it: rings over the floor, tickets and paper up in the air. */
   #burst(x, z) {
     const age = -BURST_AT;
     for (const [i, wide] of [2.6, 4.2, 6].entries()) {
@@ -102,7 +103,7 @@ export class BossShow {
     }
     this.floor.add({ x, y: 0.04, z, shape: SHAPES.floorGlow, ...lit(SPOT, 1.2), size: 3.4, life: 0.9, age, opacity: 0.8, hold: 0.2 });
     this.air.add({ x, y: 1.2, z, shape: SHAPES.star, ...lit('#fff3cf', 1.4), size: 1.1, grow: 1.3, life: 0.18, age });
-    for (let i = 0; i < 14; i += 1) this.#fly(x, z, age, { shape: SHAPES.glyph, glyph: GLYPHS.coin, ...lit('#ffd84a', 1.15), size: 0.2, bounce: true, gravity: 11, spin: 5, life: 1.5 });
+    for (let i = 0; i < 14; i += 1) this.#fly(x, z, age, { shape: SHAPES.glyph, glyph: GLYPHS.ticket, ...lit(i % 2 ? '#8fe3d2' : '#ffb9dc'), size: 0.22, gravity: 4, drag: 1.4, sway: 1, life: 1.9 });
     for (let i = 0; i < 44; i += 1) {
       this.#fly(x, z, age - this.rng.float(0, 0.08), {
         shape: SHAPES.chip, ...lit(CONFETTI[i % CONFETTI.length], 1.1), size: this.rng.float(0.07, 0.12), gravity: 3.4, drag: 1.7, sway: 1, spin: 6, life: this.rng.float(1.6, 2.6),
@@ -116,14 +117,14 @@ export class BossShow {
     this.air.add({ x, y: 1.2, z, age, glow: 0, hold: 0.8, vx: Math.sin(turn) * pace, vz: Math.cos(turn) * pace, vy: this.rng.float(5, 9), ...look });
   }
 
-  /** From the stands, which are over the light of the lamps: flowers, hearts and money. */
+  /** From the stands, which are over the light of the lamps: flowers, hearts and tickets. */
   #throw({ x, z }) {
     const [glyph, color] = this.rng.pick(FLOWERS);
     const turn = this.rng.float(0, TAU);
     const far = this.rng.float(0.8, 4.2);
     this.air.add({
       x: x + Math.sin(turn) * far, y: 5.5, z: z + Math.cos(turn) * far, shape: SHAPES.glyph, glyph: GLYPHS[glyph], ...lit(color, 1.1), glow: 0, size: 0.2,
-      vy: -2.5, gravity: 5, bounce: true, sway: glyph === 'coin' ? 0 : 1.1, spin: glyph === 'coin' ? 6 : 0, life: 1.7, hold: 0.8,
+      vy: -2.5, gravity: 5, bounce: true, sway: 1.1, life: 1.7, hold: 0.8,
     });
   }
 
