@@ -217,7 +217,8 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = 
     }
   }
   if (text) {
-    for (const { name, x, z } of places) {
+    // A town is a room as well. Once that is known, one name will do.
+    for (const { name, x, z } of places.filter((town) => !map.rooms.some((room) => room.name === town.name))) {
       const at = place({ x, z });
       ctx.font = `italic 700 ${text * 1.5}px Georgia, serif`;
       ctx.textAlign = 'center';

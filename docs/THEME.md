@@ -66,7 +66,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 3 | Lesser Haven | A country town on the Demised Premises, with a county fair stuck at midnight beside it | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
-| 6 | Lesser Haven, booked as the Gated Community | The same country town a year on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 6 | Lesser Haven, booked as the Gated Community | The same country town three years on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -395,6 +395,9 @@ where the detail lives.
   holds it is a permit. Claude's words.
 - 2026-12-25. While the fair is in Lesser Haven, the shop is "The Show's Stall", a tent
   on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
+- 2026-12-25. On Floor 6 the show's shop is at the end of the Career Fair's cabin, by where
+  contestants come in, and Oswin's is to let. Tansy knows who put the fair's music out, and
+  Wren who took her letters. Three years have gone by, as Wren was fifteen. Claude's calls.
 
 ## Sources
 

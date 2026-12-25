@@ -1,4 +1,4 @@
-// Floor 6, the second visit to the Demised Premises. The place is Lesser Haven, a year on, and
+// Floor 6, the second visit to the Demised Premises. The place is Lesser Haven, three years on, and
 // the booking is the Gated Community, which has the hill (hillEstate.js) and opinions about the
 // rest. The fair is gone, the bridge north is mended, and whoever could not pay the dues is in
 // the Lower Town across the river.
