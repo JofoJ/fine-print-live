@@ -208,7 +208,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       const state = game.state();
       const playing = state.gameState === 'playing';
       strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
-      notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
+      notices.sync(game.time, { hold: !playing || Boolean(panels.name) || Boolean(root.querySelector('#boss-card:not([hidden])')) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && !sim.rooms.isLive(game.local().body));
       results.sync(state);
       prompts?.sync(lesson());

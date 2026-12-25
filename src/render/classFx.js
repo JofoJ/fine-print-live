@@ -31,7 +31,7 @@ export const CLASS_FX = Object.freeze({
   crossing_guard: { glyphs: ['hexagon'], casts: 'shield', strikes: 'pop', lands: 'hexagon' },
   forklift_operator: { glyphs: ['gear', 'hazard'], casts: 'turn', strikes: 'press', lands: 'gear' },
   courier: { glyphs: ['arrow'], casts: 'rush', strikes: 'pass', lands: 'arrow' },
-  repo_agent: { glyphs: ['hand', 'coin'], casts: 'grab', strikes: 'grab', lands: 'hand', second: '#ffd84a' },
+  repo_agent: { glyphs: ['hand', 'lock'], casts: 'grab', strikes: 'grab', lands: 'hand', second: '#d5dbe4' },
   line_cook: { glyphs: ['dagger'], casts: 'fan', strikes: 'chop', lands: 'dagger', second: '#ffb340' },
   barber: { glyphs: ['petal'], casts: 'swirl', strikes: 'cuts', lands: 'petal' },
   electrician: { glyphs: ['bolt'], casts: 'arcs', strikes: 'strike' },
@@ -39,7 +39,7 @@ export const CLASS_FX = Object.freeze({
   pyrotechnician: { glyphs: ['star'], casts: 'rocket', strikes: 'crackle' },
   notary: { glyphs: ['stamp', 'seal', 'page'], casts: 'papers', strikes: 'slam', lands: 'seal', word: 'VOID' },
   auditor: { glyphs: ['eye'], casts: 'watch', strikes: 'watch', lands: 'eye' },
-  day_trader: { glyphs: ['coin', 'spade', 'diamond'], casts: 'fountain', strikes: 'toss', lands: 'coin' },
+  day_trader: { glyphs: ['chart', 'spade', 'diamond'], casts: 'fountain', strikes: 'toss', lands: 'chart' },
   process_server: { glyphs: ['dagger'], casts: 'implode', strikes: 'plunge', lands: 'spiral' },
   temp: { glyphs: ['memo'], casts: 'flutter', strikes: 'stick', lands: 'memo', second: '#fff08a' },
   paramedic: { glyphs: ['cross'], casts: 'halo', strikes: 'pop', lands: 'cross' },
@@ -158,13 +158,13 @@ export class Signatures {
   }
 
   fountain({ x, z }, { glyphs, color }) {
-    this.#round(9, (s, c, i) => this.#glyph(i % 4 === 3 ? glyphs[1 + (i % 2)] : 'coin', color, {
-      x, y: 1, z, size: 0.42, vx: s * 1.9, vz: c * 1.9, vy: this.rng.float(3.6, 5.4), gravity: 11, bounce: true, spin: 6, life: 0.95, hold: 0.8,
+    this.#round(9, (s, c, i) => this.#glyph(i % 4 === 3 ? glyphs[1 + (i % 2)] : glyphs[0], color, {
+      x, y: 1, z, size: 0.42, vx: s * 1.9, vz: c * 1.9, vy: this.rng.float(3.6, 5.4), gravity: 9, sway: 0.6, life: 0.95, hold: 0.8,
     }));
   }
 
-  toss({ x, y, z }, { color }) {
-    this.#round(4, (s, c) => this.#glyph('coin', color, { x, y, z, size: 0.46, vx: s * 1.6, vz: c * 1.6, vy: 4, gravity: 11, bounce: true, life: 0.75 }));
+  toss({ x, y, z }, { glyphs, color }) {
+    this.#round(3, (s, c) => this.#glyph(glyphs[0], color, { x, y, z, size: 0.5, vx: s * 1.5, vz: c * 1.5, vy: 3.6, gravity: 7, life: 0.75 }));
   }
 
   /** A rocket goes up out of the hand and bursts over the room, a ball of colored stars. */
@@ -226,9 +226,9 @@ export class Signatures {
   }
 
   /** A hand goes out, shuts on it, and comes back with something. */
-  grab({ x, y, z, dirX, dirZ }, { color, second }) {
+  grab({ x, y, z, dirX, dirZ }, { glyphs, color, second }) {
     this.#glyph('hand', color, { x: x + dirX * 0.5, y: y + 0.2, z: z + dirZ * 0.5, size: 0.75, grow: 0.8, vx: -dirX * 3.4, vz: -dirZ * 3.4, drag: 2, life: 0.42, hold: 0.6 });
-    this.#glyph('coin', second, { x: x + dirX * 0.4, y: y + 0.5, z: z + dirZ * 0.4, size: 0.46, vx: -dirX * 3, vz: -dirZ * 3, vy: 2.4, gravity: 7, life: 0.5 });
+    this.#glyph(glyphs[1], second, { x: x + dirX * 0.4, y: y + 0.5, z: z + dirZ * 0.4, size: 0.46, vx: -dirX * 3, vz: -dirZ * 3, vy: 2.4, gravity: 7, life: 0.5 });
   }
 
   fan({ x, z, dirX, dirZ }, { color, second }) {
