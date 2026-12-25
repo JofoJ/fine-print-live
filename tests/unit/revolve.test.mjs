@@ -306,9 +306,9 @@ test('nothing can be lobbed onto a revolve or over its rim', () => {
   const sim = backstage();
   const { x, z, radius } = stateOf(sim, 'dock');
   const me = local(sim);
-  me.sheet.items = { ...me.sheet.items, proximity_mine: 1 };
+  me.sheet.items = { ...me.sheet.items, explosive_rune: 1 };
   openDoorOf(sim, dockOf(sim), sim.floor.interactables.doors.find((door) => door.roomId === dockOf(sim) && door.x < x - radius));
-  const problem = (off) => lobProblem(me.body.ctx, me, { itemId: 'proximity_mine', x: x - radius - off, z });
+  const problem = (off) => lobProblem(me.body.ctx, me, { itemId: 'explosive_rune', x: x - radius - off, z });
   assert.deepEqual([problem(1), problem(2.5)], ['blocked', null]);
 });
 
