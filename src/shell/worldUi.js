@@ -70,7 +70,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
   /** Files the last of it and goes to the list, or where `goOn` goes, or says that it was not filed. */
   async function leave(goOn = toWorlds) {
     // The browser asks first, and whoever stays plays on, with the keeper still trying. `pagehide` closes for the rest.
-    if (keeper.behind) {
+    if (keeper.problem !== null) {
       goOn();
       return;
     }
