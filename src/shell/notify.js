@@ -12,7 +12,7 @@ const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press Tab
 const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
 
 /** Listen for the local contestant's news. `isMe(event)` tells whose it is. */
-export function listenForNews({ game, notices, isMe }) {
+export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2', '3', '4'] }) {
   const on = (type, make) => game.events.on(type, (event) => {
     if (!isMe(event)) return;
     const notice = make(event);
@@ -23,13 +23,13 @@ export function listenForNews({ game, notices, isMe }) {
     const { unspent } = game.local().sheet;
     return {
       kind: 'level', title: `Level ${level}`, join: () => ({}),
-      text: unspent > 0 ? `${unspent} points to spend at a cot.` : 'The paperwork now says so.',
+      text: game.season ? 'Three points went where your class needs them.' : unspent > 0 ? `${unspent} points to spend at a cot.` : 'The paperwork now says so.',
     };
   });
   /** What to do about a skill just learned: one that took an empty slot is ready. */
   const whereIs = (skillId) => {
     const slot = game.local().sheet.loadout.indexOf(skillId);
-    return slot >= 0 ? `It is on key ${slot + 1}.` : 'Press Tab to put it on a key.';
+    return slot >= 0 ? `It is on key ${slotKeys()[slot]}.` : 'Press Tab to put it on a key.';
   };
   on('skillLearned', ({ skillId }) => ({
     kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: whereIs(skillId),

@@ -50,6 +50,7 @@ const PROGRESS_EVENTS = [
   'doorUnlocked',
   'stairsReached',
   'floorChanged',
+  'chamberChanged',
   'runStarted',
   'enemySwing',
   'torchRecoil',
@@ -215,7 +216,7 @@ export class AIController {
       for (const type of PROGRESS_EVENTS) {
         game.events.on(type, () => this._onProgress(type));
       }
-      game.events.on('floorChanged', (payload) => this._onFloorChanged({ type: 'floorChanged', ...payload }));
+      for (const type of ['floorChanged', 'chamberChanged']) game.events.on(type, (payload) => this._onFloorChanged({ type, ...payload }));
       game.events.on('runStarted', (payload) => this._onRunStarted({ type: 'runStarted', ...payload }));
       game.events.on('guardBroken', () => this._onGuardBroken());
     }
@@ -638,6 +639,17 @@ export class AIController {
           target: { kind: 'chest', id: chest.id, x: chest.x, z: chest.z, stop: 1.42, interact: true },
         };
       }
+    }
+
+    // ---- The way out of a season's chamber ----------------------------------
+    const wayOut = inter?.doors?.find((door) => door.way === 'out' && door.collider && !door.barred);
+    if (wayOut) {
+      return {
+        goal: 'exit',
+        reason: 'way-out',
+        key: `door:${wayOut.id}`,
+        target: { kind: 'door', id: wayOut.id, x: wayOut.x, z: wayOut.z, stop: 1.12, interact: true },
+      };
     }
 
     // ---- Exit flow once the key is held ------------------------------------
@@ -1421,6 +1433,13 @@ export class AIController {
           moveX = toEnemy.x * 0.18;
           moveZ = toEnemy.z * 0.18;
         }
+      }
+
+      // A shot goes the way it is begun, so it is begun at the target and not along the way to it.
+      const { shape } = body.swings[0];
+      if (shape.kind === 'projectile' && allowAttack && enemyDist <= shape.range) {
+        allowAttack = hasLos;
+        if (hasLos) [moveX, moveZ] = [toEnemy.x, toEnemy.z];
       }
 
       this.lastCombatDebug = {

@@ -93,13 +93,15 @@ export class AudienceSystem {
     events.on('evaded', ({ id }) => this.#excite(this.#byId(id), EXCITES.dodge));
     events.on('contestantDied', ({ id }) => this.#onDeath(this.#byId(id)));
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
-    // Rooms are numbered afresh on each floor.
-    events.on('floorChanged', () => {
-      for (const { audience } of game.contestants) {
-        endFight(audience);
-        audience.diedIn = [];
-      }
-    });
+    // Rooms are numbered afresh on each floor, and in each chamber of a season.
+    for (const type of ['floorChanged', 'chamberChanged']) {
+      events.on(type, () => {
+        for (const { audience } of game.contestants) {
+          endFight(audience);
+          audience.diedIn = [];
+        }
+      });
+    }
   }
 
   #byId(id) {
@@ -200,6 +202,7 @@ export class AudienceSystem {
     const total = sheet.subscribers + gained;
     changeSheet(this.ctx, contestant, { ...sheet, subscribers: total });
     this.events.emit('subscribersGained', { id, roomId, gained, total });
+    if (this.game.season) return; // Its perks are picked at a cot, and a season has none.
     for (const at of milestonesBetween(sheet.subscribers, total)) this.events.emit('milestoneReached', { id, at });
   }
 

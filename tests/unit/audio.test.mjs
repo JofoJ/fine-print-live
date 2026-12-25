@@ -178,3 +178,27 @@ test('the panels ask for sounds by name, and one nobody made is silent', () => {
   assert.deepEqual(audio.getInfo().soundCounts, { 'ui:stamp': 1, 'ui:prize': 1 });
   assert.equal(audio.getInfo().errors, 0);
 });
+
+test('a pad the browser gives no leave to make a sound leaves the sound off, until it does', async () => {
+  let allow;
+  let state = 'suspended';
+  class Held {
+    constructor() { Object.assign(this, { currentTime: 0, sampleRate: 100, destination: node() }); }
+    get state() { return state; }
+    resume() { return new Promise((done) => { allow = done; }); }
+    createGain() { return node({ gain: param() }); }
+    createDynamicsCompressor() { return node({ threshold: param(), knee: param(), ratio: param(), attack: param(), release: param() }); }
+    createBuffer(channels, length) { const data = new Float32Array(length); return { getChannelData: () => data }; }
+    createOscillator() { return node({ frequency: param() }); }
+    createBiquadFilter() { return node({ frequency: param(), Q: param() }); }
+    createBufferSource() { return node(); }
+  }
+  const game = { events: new EventBus(), audioEnabled: false };
+  const audio = new AudioSystem({ game, windowTarget: { AudioContext: Held } });
+  assert.equal(audio.enable('gamepad'), false);
+  assert.equal(game.audioEnabled, false, 'the page still says how to get some');
+  state = 'running';
+  allow();
+  await new Promise((done) => { setTimeout(done); });
+  assert.equal(game.audioEnabled, true);
+});

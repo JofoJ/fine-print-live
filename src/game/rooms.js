@@ -46,12 +46,13 @@ export class RoomSystem {
   load({ dungeon, interactables, enemies }) {
     Object.assign(this, { dungeon, interactables, enemies });
     this.curtains.clear();
+    const chamber = Boolean(dungeon?.chamber); // Its way in stands open, so its room is on hold already.
     this.rooms = (dungeon?.rooms ?? []).map(({ id, kind }) => ({
       id,
       kind,
-      state: kind === 'safe' ? 'safe' : 'unseen',
-      seen: id === dungeon.startRoomId,
-      noEscape: id === dungeon.exitRoomId, // It stands in for the boss's room.
+      state: kind === 'safe' ? 'safe' : chamber ? 'hold' : 'unseen',
+      seen: chamber || id === dungeon.startRoomId,
+      noEscape: chamber || id === dungeon.exitRoomId, // It stands in for the boss's room.
       entryDoorId: null,
       barred: false, // Live, with everyone who lives inside.
       gathering: null, // Seconds left until those outside a live room are brought in.
@@ -59,6 +60,7 @@ export class RoomSystem {
       revived: [], // The contestants who have been stood up in it once.
     }));
     this.game.rooms = this.rooms;
+    if (chamber) for (const door of interactables.doors) if (door.way === 'in') this.#hangCurtain(door);
   }
 
   byId(roomId) {

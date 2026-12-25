@@ -20,6 +20,7 @@ const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic']);
 export function grantParcel(ctx, contestant, tier, from) {
   if (!hasId(PARCELS, tier)) throw new TypeError(`No such Parcel: ${tier}`);
   const { id, sheet } = contestant;
+  if (ctx.game?.season) return null; // Nobody could open it: a season has no mail slot.
   if (sheet.parcels.length >= MAX_PARCELS) {
     ctx.events.emit('parcelRefused', { id, tier, from });
     return null;

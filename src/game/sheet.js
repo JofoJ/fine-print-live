@@ -91,6 +91,7 @@ function earnedSkills(sheet) {
 }
 
 export function learnEarned(sheet) {
+  if (sheet.coached) return { sheet, learned: [] }; // In a season skills come from Coaching alone: see season.js.
   const learned = earnedSkills(sheet).filter((id) => !Object.hasOwn(sheet.skills, id));
   return { sheet: learned.reduce(withSkill, sheet), learned };
 }

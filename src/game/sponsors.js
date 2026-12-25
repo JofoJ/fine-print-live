@@ -108,6 +108,8 @@ export class SponsorSystem {
     this.#forgetFloor();
     const { events } = ctx;
     events.on('floorChanged', () => this.#forgetFloor());
+    // The next chamber's room has the same number, and may be liked as often again.
+    events.on('chamberChanged', () => { this.seen = {}; this.drops = []; });
     events.on('hit', (hit) => this.#onHit(hit));
     events.on('kill', (kill) => this.#onKill(kill));
     events.on('combo', (combo) => this.#onCombo(combo));
@@ -218,6 +220,7 @@ export class SponsorSystem {
   }
 
   #court(contestant) {
+    if (this.ctx.game.season) return; // Its sponsors are behind its doors, and there is no mail.
     const sheet = withOffers(contestant.sheet, this.#seeds(contestant));
     if (!sheet) return;
     changeSheet(this.ctx, contestant, sheet);

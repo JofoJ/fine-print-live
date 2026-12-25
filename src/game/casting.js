@@ -6,7 +6,7 @@
 // lands as that ends. While a cast lasts, `body.hold` and `body.castPose` tell
 // the body how far it may move and how it looks.
 
-import { advanceDash, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
+import { advanceDash, bentFacing, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
 import { ECHO_SECONDS } from './classPerks.js';
@@ -181,6 +181,7 @@ function tryCast(ctx, contestant, slot, dt) {
   }
   body.endSwing();
   body.faceMove(intent);
+  body.facing = bentFacing(ctx, { source: body, record, origin: body, facing: body.facing });
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
   ctx.game.nextCastId += 1;
@@ -209,6 +210,7 @@ function tryItem(ctx, contestant, slot, dt) {
   const record = itemById(itemId);
   body.endSwing();
   body.faceMove(intent);
+  body.facing = bentFacing(ctx, { source: body, record, origin: body, facing: body.facing });
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   contestant.cast = {
     skillId: null, itemId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId: null,

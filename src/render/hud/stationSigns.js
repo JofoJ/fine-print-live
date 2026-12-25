@@ -37,9 +37,10 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
   });
 }
 
-/** What E does to the thing at hand, or null where a press would do nothing or the thing speaks for itself. */
-export function pressHint(thing) {
+/** What a press of `key` does to the thing at hand, or null where a press would do nothing or the thing speaks for itself. */
+export function pressHint(thing, key = 'E') {
   if (!thing || thing.barred || thing.sealed) return null;
-  if (thing.kind === 'door' || thing.kind === 'chest') return 'E  OPEN';
-  return thing.kind === 'station' && NAMES[thing.station] ? `E  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
+  if (thing.way === 'out') return `${key}  NEXT ROOM`;
+  if (thing.kind === 'door' || thing.kind === 'chest') return `${key}  OPEN`;
+  return thing.kind === 'station' && NAMES[thing.station] ? `${key}  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
 }

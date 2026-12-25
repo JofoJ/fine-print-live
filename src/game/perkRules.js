@@ -13,6 +13,8 @@ export class PerkRules {
     this.stood = []; // ids of the contestants who have stood up on this floor
     this.picked = []; // "contestant monster" for each pocket picked
     events.on('floorChanged', () => { this.stood = []; this.picked = []; });
+    // Monsters are numbered afresh in each chamber of a season. A stand is still one for the whole run.
+    events.on('chamberChanged', () => { this.picked = []; });
     events.on('roomLive', ({ roomId }) => this.#onLive(roomId));
     events.on('hit', (hit) => this.#onHit(hit));
     events.on('kill', (kill) => this.#onKill(kill));

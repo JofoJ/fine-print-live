@@ -50,6 +50,7 @@ export class Game {
     this.hasKey = false;
     this.hitPause = 0;
     this.lastPause = { seconds: 0, until: 0 }; // the longest of late, and until when it counts
+    this.season = null; // the run of The Season, from season.js, or null on the show's floors
     this.sandbox = false; // a room to practise in, where MP refills
     this.nextCastId = 1; // numbers every skill cast
     this.telemetryProvider = null;
@@ -197,6 +198,7 @@ export class Game {
         },
       })),
       localId: this.localId,
+      season: this.season && { run: this.season.run, fight: this.season.fight + 1, fights: this.season.chambers.length },
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,
       gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse

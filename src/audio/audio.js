@@ -241,6 +241,7 @@ export class AudioSystem {
     if (Object.hasOwn(UI_SOUNDS, name)) this.#play(`ui:${name}`, UI_SOUNDS[name]());
   }
 
+  /** A browser may not take a pad's button for leave to make a sound. Then it is on once the browser says so. */
   enable(source = 'gesture') {
     if (!this.supported) return false;
     if (!this.context) this.#createGraph();
@@ -248,11 +249,14 @@ export class AudioSystem {
     try {
       if (this.context.state === 'suspended' && typeof this.context.resume === 'function') {
         const result = this.context.resume();
-        if (result && typeof result.catch === 'function') result.catch(() => {});
+        if (result && typeof result.catch === 'function') {
+          result.then(() => { if (source === 'gamepad' && this.context.state === 'running') this.enable(source); }).catch(() => {});
+        }
       }
     } catch {
       this.errors += 1;
     }
+    if (source === 'gamepad' && this.context.state !== 'running') return false;
     if (!this.enabled) {
       this.enabled = true;
       this.game.audioEnabled = true;

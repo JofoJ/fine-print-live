@@ -36,6 +36,7 @@ export class GearPowers {
     events.on('skillCast', ({ id, x, z }) => this.#set('cast', id, { x, z }));
     events.on('heal', ({ targetId, amount }) => this.#set('heal', targetId, { healed: amount }));
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
+    events.on('chamberChanged', () => { this.pending = []; });
   }
 
   #contestant(id) {

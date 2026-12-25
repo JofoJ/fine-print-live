@@ -253,7 +253,7 @@ export function drawnFloor({ number, theme, map = null, rooms: drawn, halls = []
     const doors = buildDoors(rooms, corridors, floorMap);
     joinRooms(rooms, corridors, doors, floorMap);
     const { wallSet, walls } = buildWalls(floorMap);
-    const idOf = (role) => rooms.find((room) => room.role === role).id;
+    const idOf = (role) => rooms.find((room) => room.role === role)?.id ?? null; // A chamber has none of the four.
     return {
       seed: baseSeed,
       depth: number,

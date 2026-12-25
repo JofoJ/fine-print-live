@@ -72,12 +72,12 @@ export function applySheet(ctx, contestant, sheet, { learned = [], always = fals
   for (const skillId of learned) ctx.events.emit('skillLearned', { id: contestant.id, skillId });
 }
 
-/** Give XP, raised by the sheet's perks. A level fills all three bars and teaches what it earns. */
+/** Give XP, raised by the sheet's perks. A level teaches what it earns and fills all three bars, but in a season none. */
 export function awardXp(ctx, contestant, amount) {
   const { sheet, levelsGained, learned } = grantXp(contestant.sheet, Math.round(amount * contestant.derived.xpMult));
   const { id } = contestant;
   const before = contestant.sheet.loadout;
-  changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 });
+  changeSheet(ctx, contestant, sheet, { fill: levelsGained > 0 && !ctx.game.season });
   reportLoadout(ctx, contestant, before); // A skill learned takes an empty slot.
   if (levelsGained > 0) ctx.events.emit('levelUp', { id, level: sheet.level });
   for (const skillId of learned) ctx.events.emit('skillLearned', { id, skillId });

@@ -16,6 +16,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
   return {
+    season: Boolean(game.season),
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     floorNumber: game.floorNumber,
     hasKey: game.hasKey,
@@ -25,7 +26,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     })),
     contestantId,
     rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
-    doors: interactables.doors.map(({ id, roomId, x, z, locked, collider }) => ({ id, roomId, x, z, locked, shut: Boolean(collider) })),
+    doors: interactables.doors.map(({ id, roomId, x, z, locked, collider, way }) => ({ id, roomId, x, z, locked, shut: Boolean(collider), way })),
     stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
     stairs: at(interactables.stairs),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
@@ -57,8 +58,9 @@ export function objectiveOf(facts) {
   if (live) {
     if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
     if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);
-    return say('fight', 'Clear this room. The doors open when you do');
+    return say('fight', facts.season ? 'Clear this room' : 'Clear this room. The doors open when you do');
   }
+  if (facts.season) return say('way-out', 'Go through the door to the next room', doors.find(({ way }) => way === 'out'));
   if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);
 
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));

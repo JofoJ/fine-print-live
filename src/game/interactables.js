@@ -40,7 +40,7 @@ export class InteractableSystem {
 
     const lockedDoor = dungeon.doors.find((door) => door.roomId === dungeon.exitRoomId) ?? null;
     for (const door of dungeon.doors) {
-      const open = door.roomId === dungeon.startRoomId;
+      const open = door.way === 'in' || door.roomId === dungeon.startRoomId;
       const entity = {
         id: door.id,
         kind: 'door',
@@ -52,10 +52,11 @@ export class InteractableSystem {
         orientation: door.orientation,
         width: door.width,
         locked: door === lockedDoor,
-        barred: false, // Shut for a fight: Interact does not open it.
+        barred: door.way === 'out', // Shut for a fight: Interact does not open it.
         state: open ? 'open' : door === lockedDoor ? 'locked' : 'closed',
         openProgress: open ? 1 : 0,
         collider: null, // It has one whenever it is shut.
+        ...(door.way && { way: door.way }), // Of a chamber: 'in', or 'out' to the next one.
       };
       if (!open) this.#addDoorBlocker(entity);
       this.doors.push(entity);
@@ -169,12 +170,16 @@ export class InteractableSystem {
     }
   }
 
-  /** Unbar and open every door of a room, with no event for each, and unseal its crates. */
+  /**
+   * Unbar and open every door of a room, with no event for each, and unseal its crates. Of a
+   * chamber's, the way in stays barred, and the way out is left shut for Interact to open.
+   */
   openRoom(roomId) {
     for (const chest of this.chests) if (chest.roomId === roomId) chest.sealed = false;
     for (const door of this.#doorsOf(roomId)) {
+      if (door.way === 'in') continue;
       door.barred = false;
-      if (!door.collider) continue;
+      if (!door.collider || door.way) continue;
       door.locked = false;
       door.state = 'opening';
       this.#removeBlocker(door);

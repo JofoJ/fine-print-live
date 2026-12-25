@@ -4,6 +4,7 @@ import { FLOORS } from '../world/floors/index.js';
 import { el } from './dom.js';
 
 const SECONDS = 3.4;
+const ROOM_SECONDS = 1.6;
 const FEET = Object.freeze({
   1: 'Attendance is mandatory. Survival is a stretch goal.',
   2: 'All inclusive. That includes you.',
@@ -15,14 +16,20 @@ export function createFloorTitle(parent) {
   parent.append(root);
   let until = 0;
   let from = 0;
+  function put(seconds, small, strong, foot, stay) {
+    from = seconds;
+    until = seconds + stay;
+    root.replaceChildren(el('small', {}, small), el('strong', {}, strong), el('em', {}, foot));
+    root.hidden = false;
+  }
   return {
     show(number, seconds) {
       const floor = FLOORS[number];
-      if (!floor) return;
-      from = seconds;
-      until = seconds + SECONDS;
-      root.replaceChildren(el('small', {}, `Floor ${number}`), el('strong', {}, floor.name), el('em', {}, FEET[number] ?? ''));
-      root.hidden = false;
+      if (floor) put(seconds, `Floor ${number}`, floor.name, FEET[number] ?? '', SECONDS);
+    },
+    /** A room of a season: `fight` of `fights`. Shorter, as the room is live already. */
+    showRoom({ fight, fights }, name, seconds) {
+      put(seconds, `Room ${fight} of ${fights}`, name, '', ROOM_SECONDS);
     },
     sync(seconds, playing) {
       if (root.hidden) return;

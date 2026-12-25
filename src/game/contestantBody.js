@@ -1,5 +1,5 @@
 import { normalizeMove } from '../core/intent.js';
-import { resolveAttack } from './attacks.js';
+import { bentFacing, resolveAttack } from './attacks.js';
 import { derive } from './derive.js';
 import { newSheet } from './sheet.js';
 import { CARRIED } from './shapes.js';
@@ -384,6 +384,7 @@ export class ContestantBody {
   #startAttack(stepIndex) {
     this.turnTo = null;
     const record = this.swings[stepIndex];
+    this.facing = bentFacing(this.ctx, { source: this, record, origin: this, facing: this.facing });
     this.attack = {
       record,
       step: stepIndex,

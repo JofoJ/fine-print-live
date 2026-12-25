@@ -9,7 +9,7 @@ import { waitingFor } from '../render/hud/stationSigns.js';
 import { el } from './dom.js';
 import { classOf, crestIcon, itemIcon, key, nameOf, parcelIcon } from './panels/kit.js';
 
-const BELT = Object.freeze([['restorative', 'Q'], ['gadget', '5']]);
+const BELT = Object.freeze(['restorative', 'gadget']);
 const REFUSED_SECONDS = 0.7;
 const BROKEN_SECONDS = 1.4;
 const PLEASED_SECONDS = 0.6;
@@ -24,7 +24,7 @@ const countOf = (sheet, id) => sheet.items?.[id] ?? 0;
 const TIERS = ['crumpled', 'standard', 'priority', 'express', 'certified', 'notarized'];
 const bestOf = (parcels) => parcels.reduce((best, { tier }) => (TIERS.indexOf(tier) > TIERS.indexOf(best) ? tier : best), 'crumpled');
 
-export function createHudStrip({ parent, game }) {
+export function createHudStrip({ parent, game, keyNames }) {
   const name = el('b', {});
   const level = el('span', { className: 'level' });
   const fill = el('i', {});
@@ -70,7 +70,7 @@ export function createHudStrip({ parent, game }) {
       parent.style.setProperty('--bar-left', `${sides[0]}px`);
       parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
-      const { cot } = waitingFor(sheet);
+      const { cot } = game.season ? { cot: [] } : waitingFor(sheet); // A season has no cot to spend anything at.
       when('xp', [sheet.level, sheet.xp, sheet.cls, ...cot], () => {
         level.textContent = `Level ${sheet.level}`;
         name.textContent = classOf(sheet)?.name ?? 'Unsigned';
@@ -80,7 +80,9 @@ export function createHudStrip({ parent, game }) {
         owed.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
       });
       if (refused && game.time >= refused.until) refused = null;
-      const places = BELT.map(([slot, code]) => {
+      const names = keyNames();
+      const places = BELT.map((slot) => {
+        const code = names[slot];
         const id = sheet.belt?.[slot] ?? null;
         return { slot, code, id, count: id ? countOf(sheet, id) : 0, refused: refused?.slot === slot ? refused.text : null };
       });

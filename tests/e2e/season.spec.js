@@ -1,0 +1,123 @@
+import { test, expect as baseExpect } from 'playwright/test';
+import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
+
+const expect = baseExpect.configure({ timeout: 20_000 });
+test.describe.configure({ timeout: 90_000 });
+
+const ui = (page, name) => page.locator(`[data-ui="${name}"]`);
+const focused = (page) => page.evaluate(() => document.activeElement.dataset.ui ?? null);
+const state = (page) => page.evaluate(() => window.__game.state());
+const readyToPlay = (page) => page.waitForFunction(() => window.__game?.state().season && document.getElementById('ui'));
+
+/** A controller the test holds: `buttons` are the ones that are down. */
+async function plugIn(page) {
+  await page.addInitScript(() => {
+    window.pad = { connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    navigator.getGamepads = () => [window.pad, null, null, null];
+  });
+  const set = (button, pressed) => page.evaluate(([at, on]) => { window.pad.buttons[at] = { pressed: on, value: Number(on) }; }, [button, pressed]);
+  const frames = () => page.evaluate(() => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done))); }));
+  return {
+    /** A press that opens another page is over with the page it was made on. */
+    async tap(button) {
+      try {
+        await set(button, true);
+        await frames();
+        await set(button, false);
+        await frames();
+      } catch (error) {
+        if (!/navigation|closed/.test(error.message)) throw error;
+        await page.waitForLoadState();
+      }
+    },
+    stick: (x, y) => page.evaluate((axes) => { window.pad.axes = [...axes, 0, 0]; }, [x, y]),
+  };
+}
+
+test('a season is started, played and paused with the keyboard alone', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(fileUrl());
+  await expect(ui(page, 'play')).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(ui(page, 'season')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('heading', { name: 'BACKSTAGE' })).toBeVisible();
+  await expect(ui(page, 'play-bouncer')).toBeFocused();
+  // It all fits with nothing to scroll to.
+  expect(await page.evaluate(() => { const { clientHeight, scrollHeight } = document.getElementById('screens'); return scrollHeight - clientHeight; })).toBe(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(ui(page, 'play-pyrotechnician')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await readyToPlay(page);
+
+  const first = await state(page);
+  expect(first.season).toEqual({ run: 1, fight: 1, fights: 8 });
+  expect(first.contestants[0].cls).toBe('pyrotechnician');
+  await expect(ui(page, 'objective')).toHaveText('Clear this room');
+
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'pause')).toBeVisible();
+  await expect(ui(page, 'pause')).toContainText('K');
+  await page.keyboard.press('ArrowRight');
+  await expect(ui(page, 'leave')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'pause')).toBeHidden();
+
+  await page.keyboard.press('KeyK');
+  await expect.poll(async () => Object.keys((await state(page)).contestants[0].cooldowns).length).toBeGreaterThan(0);
+  assertClean(diag);
+});
+
+test('a season is started, played and paused with a controller alone', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await plugIn(page);
+  await page.goto(fileUrl());
+  await expect(ui(page, 'play')).toBeFocused();
+  await pad.tap(13);
+  await expect(ui(page, 'season')).toBeFocused();
+  await pad.tap(0);
+  await expect(ui(page, 'play-bouncer')).toBeFocused();
+  await pad.stick(1, 0);
+  await expect.poll(() => focused(page)).not.toBe('play-bouncer');
+  await pad.stick(0, 0);
+  await page.locator('[data-ui=play-pyrotechnician]').focus();
+  await pad.tap(0);
+  await readyToPlay(page);
+
+  await pad.tap(9);
+  await expect(ui(page, 'pause')).toBeVisible();
+  await pad.tap(1);
+  await expect(ui(page, 'pause')).toBeHidden();
+  await pad.tap(9);
+  await expect(ui(page, 'pause')).toContainText('LB');
+  await pad.tap(0);
+  await expect(ui(page, 'pause')).toBeHidden();
+  expect(await page.evaluate(() => window.__game.telemetry().input.device)).toBe('pad');
+
+  await pad.tap(4);
+  await expect.poll(async () => Object.keys((await state(page)).contestants[0].cooldowns).length).toBeGreaterThan(0);
+  assertClean(diag);
+});
+
+test('the next room is drawn as the way out is taken, and today’s floors have no season', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&ai=1&seed=doors`);
+  await ui(page, 'play-bouncer').click();
+  await readyToPlay(page);
+  const before = await page.evaluate(() => window.__game.telemetry().world.floorSeed);
+  // The bot plays; its foes are nearly down already.
+  await page.evaluate(() => {
+    const { enemies } = window.__game.telemetry().enemies;
+    enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 1 }));
+  });
+  await expect.poll(async () => (await state(page)).season.fight, { timeout: 60_000 }).toBe(2);
+  const world = await page.evaluate(() => window.__game.telemetry().world);
+  expect(world.floorSeed).not.toBe(before);
+  expect(world.currentRoom).toBe(0);
+  assertClean(diag);
+
+  await page.goto(`${fileUrl()}?guest=1`);
+  await page.waitForFunction(() => Boolean(window.__game));
+  expect((await state(page)).season).toBe(null);
+});

@@ -499,7 +499,8 @@ export function activeRoomsAt(dungeon, x, z) {
 }
 
 export function summarizeDungeon(dungeon) {
-  const validation = validateDungeon(dungeon);
+  // The checks are for a whole floor, with a start and an exit. A chamber has neither, and a test of its own.
+  const validation = dungeon.chamber ? null : validateDungeon(dungeon);
   return {
     seed: dungeon.seed,
     depth: dungeon.depth,
@@ -534,7 +535,7 @@ export function summarizeDungeon(dungeon) {
     doors: dungeon.doors.map((door) => ({ ...door })),
     wallCount: dungeon.walls.length,
     floorTiles: dungeon.floorMap.size,
-    validation: {
+    validation: validation && {
       ok: validation.ok,
       connected: validation.connected,
       errors: validation.errors,

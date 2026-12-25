@@ -4,6 +4,8 @@
 // few idle seconds. With the bot off there is no hand-over in either direction.
 
 import { clearIntent, normalizeMove } from '../core/intent.js';
+import { PAD, readPad } from './gamepad.js';
+import { keyNames } from './keyNames.js';
 
 export const INPUT_CONFIG = Object.freeze({
   idleReturnSeconds: 4,
@@ -32,29 +34,23 @@ const ACTION_KEYS = Object.freeze({
   Digit3: 'skill3',
   Digit4: 'skill4',
   Digit5: 'gadget',
+  KeyK: 'skill1', // beside J, for a hand that never leaves it
+  KeyL: 'skill2',
+  KeyU: 'skill3',
+  KeyI: 'skill4',
+  KeyO: 'gadget',
 });
 
-const GAMEPAD_BUTTONS = Object.freeze({
-  attack: 0,
-  dodge: 1,
-  restorative: 2,
-  interact: 3,
-  dpadUp: 12,
-  dpadDown: 13,
-  dpadLeft: 14,
-  dpadRight: 15,
+/** What each button of the pad does in play. Start, Select and the menus are padMenu.js's. */
+const PAD_ACTIONS = Object.freeze({
+  attack: PAD.a, dodge: PAD.b, restorative: PAD.x, interact: PAD.y,
+  skill1: PAD.lb, skill2: PAD.rb, skill3: PAD.lt, skill4: PAD.rt,
 });
-
-function buttonPressed(button) {
-  if (button === null || button === undefined) return false;
-  if (typeof button === 'number') return button > 0.5;
-  return Boolean(button.pressed ?? (Number(button.value) > 0.5));
-}
 
 export class InputController {
   constructor({
     game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false,
-    aimAt = () => null, isPaused = () => false,
+    aimAt = () => null, isPaused = () => false, inMenu = () => false,
   } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
@@ -64,6 +60,7 @@ export class InputController {
     this.onGesture = onGesture;
     this.botEnabled = botEnabled;
     this.aimAt = aimAt; // screen point to floor point, or null off the floor
+    this.inMenu = inMenu; // while a menu is up the pad moves in it, and not the contestant
     this.isPaused = isPaused; // while the clock stands still, no press waits for it to go on
 
     this.keys = new Set();
@@ -74,7 +71,9 @@ export class InputController {
     this.floorClick = null; // what has asked for the next press on the floor
     this.pointer = null; // last seen screen position, { x, y }
     this.aimStale = false; // the pad was used since the pointer last moved
-    this.prevGamepadButtons = [false, false, false, false];
+    this.padWasDown = new Set(); // the actions whose buttons were down at the last look
+    this.padKept = new Set(); // actions whose buttons were last pressed in a menu: nothing until they are let go
+    this.device = 'keys'; // or 'pad': what was last played with
     this.gamepadSuppressed = false;
     this.handoverCount = 0;
     this.resumeCount = 0;
@@ -118,6 +117,16 @@ export class InputController {
     this.gestureCount += 1;
     this.game.events?.emit('userGesture', { source });
     this.onGesture?.(source, this.game);
+  }
+
+  /** The buttons that are down now were pressed in a menu: they do nothing in play until they are let go. */
+  leavePad() {
+    this.padKept = this.#padState(readPad(this.navigatorTarget)).down;
+  }
+
+  /** What to call the keys of whatever is being played with. */
+  keyNames() {
+    return keyNames({ pad: this.device === 'pad', season: Boolean(this.game.season) });
   }
 
   /** A panel's choice, for the Intent: one goes out with each step. */
@@ -174,6 +183,7 @@ export class InputController {
   #handleKeyDown(event) {
     // Browser and system shortcuts are not game keys.
     if (event?.metaKey || event?.ctrlKey || event?.altKey) return;
+    if (!event?.fromPad) this.device = 'keys'; // What a pad does in a menu comes as keys too: see padMenu.js.
     const code = event?.code;
     const move = KEY_MOVES[code];
     const action = ACTION_KEYS[code];
@@ -254,71 +264,31 @@ export class InputController {
     }
   }
 
-  #readGamepad() {
-    const nav = this.navigatorTarget;
-    if (!nav || typeof nav.getGamepads !== 'function') return null;
-    let pads;
-    try {
-      pads = nav.getGamepads();
-    } catch {
-      return null;
+  /** The pad as the rules want it: which way it moves, and the actions whose buttons are down. */
+  #padState(pad) {
+    if (!pad) return { active: false, moveX: 0, moveZ: 0, down: new Set() };
+    let [screenX, screenY] = pad.axes;
+    const magnitude = Math.hypot(screenX, screenY);
+    const pushed = magnitude >= INPUT_CONFIG.deadzone;
+    if (!pushed) [screenX, screenY] = [0, 0];
+    else if (magnitude > 1) [screenX, screenY] = [screenX / magnitude, screenY / magnitude];
+    // In a season the D-pad is for the belt. Elsewhere it walks, and the belt is under the right stick.
+    const { season } = this.game;
+    if (!season) {
+      screenX += Number(pad.pressed(PAD.right)) - Number(pad.pressed(PAD.left));
+      screenY += Number(pad.pressed(PAD.down)) - Number(pad.pressed(PAD.up));
     }
-    if (!pads) return null;
-    for (const pad of pads) {
-      if (pad && pad.connected !== false) return pad;
-    }
-    return null;
-  }
-
-  #gamepadState(pad) {
-    if (!pad) {
-      return { active: false, moveX: 0, moveZ: 0, buttons: [false, false, false, false] };
-    }
-    const axis = (index) => {
-      const value = pad.axes?.[index];
-      return Number.isFinite(value) ? value : 0;
-    };
-    let lx = axis(0);
-    let ly = axis(1);
-    const rawMagnitude = Math.hypot(lx, ly);
-    if (rawMagnitude < INPUT_CONFIG.deadzone) {
-      lx = 0;
-      ly = 0;
-    }
-    const magnitude = Math.min(1, rawMagnitude);
-    if (magnitude > 0) {
-      const scaled = magnitude / rawMagnitude;
-      lx *= scaled;
-      ly *= scaled;
-    }
-    let screenX = lx;
-    let screenY = ly;
-    const dpadUp = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadUp]);
-    const dpadDown = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadDown]);
-    const dpadLeft = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadLeft]);
-    const dpadRight = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadRight]);
-    if (dpadUp) screenY -= 1;
-    if (dpadDown) screenY += 1;
-    if (dpadLeft) screenX -= 1;
-    if (dpadRight) screenX += 1;
     const move = normalizeMove((screenX + screenY) / Math.SQRT2, (-screenX + screenY) / Math.SQRT2);
-    const buttons = [
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.attack]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dodge]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.restorative]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.interact]),
-    ];
-    const anyButton = Array.from(pad.buttons ?? []).some(buttonPressed);
-    const active = anyButton || dpadUp || dpadDown || dpadLeft || dpadRight
-      || Math.hypot(lx, ly) >= INPUT_CONFIG.deadzone;
-    return { active, moveX: move.x, moveZ: move.z, buttons };
+    const buttons = { ...PAD_ACTIONS, gadget: season ? PAD.up : PAD.rightStick };
+    const down = new Set(Object.keys(buttons).filter((action) => pad.pressed(buttons[action])));
+    return { active: pad.any || pushed, moveX: move.x, moveZ: move.z, down };
   }
 
   /** On the results card only a fresh interact press gets through. */
   #updateResults() {
-    const { buttons } = this.#gamepadState(this.#readGamepad());
-    const padInteract = buttons[GAMEPAD_BUTTONS.interact] && !this.prevGamepadButtons[GAMEPAD_BUTTONS.interact];
-    this.prevGamepadButtons = buttons;
+    const { down } = this.#padState(readPad(this.navigatorTarget));
+    const padInteract = down.has('interact') && !this.padWasDown.has('interact');
+    this.padWasDown = down;
     const intent = this.game.local()?.intent;
     if (intent && (this.pending.has('interact') || padInteract)) intent.interactPressed = true;
     this.#clearTransient();
@@ -337,37 +307,36 @@ export class InputController {
       if (game.gameState !== 'deathCard') this.keys.clear();
       return;
     }
-    const pad = this.#readGamepad();
-    const padState = this.#gamepadState(pad);
-    if (padState.active) this.aimStale = true;
+    const pad = readPad(this.navigatorTarget);
+    const padState = this.#padState(pad);
+    if (padState.active) {
+      this.aimStale = true;
+      this.device = 'pad';
+    }
     if (game.mode === 'attract') {
       this.#clearTransient();
       if (padState.active) {
         this.#gesture('gamepad');
         this.takeOver('gamepad');
         this.gamepadSuppressed = true;
-        this.prevGamepadButtons = padState.buttons.slice();
+        this.padWasDown = padState.down;
       }
       return;
     }
     if (game.mode !== 'player') return;
 
-    if (this.gamepadSuppressed) {
-      if (!padState.active) {
-        this.gamepadSuppressed = false;
-        this.prevGamepadButtons = [false, false, false, false];
-      }
+    if (this.gamepadSuppressed && !padState.active) {
+      this.gamepadSuppressed = false;
+      this.padWasDown = new Set();
     }
-    const usePad = pad && !this.gamepadSuppressed;
-    const padEdges = { attack: false, dodge: false, restorative: false, interact: false };
-    if (usePad) {
-      const names = ['attack', 'dodge', 'restorative', 'interact'];
-      for (let i = 0; i < names.length; i += 1) {
-        padEdges[names[i]] = padState.buttons[i] && !this.prevGamepadButtons[i];
-      }
-      this.prevGamepadButtons = padState.buttons.slice();
-    } else if (!this.gamepadSuppressed) {
-      this.prevGamepadButtons = [false, false, false, false];
+    const usePad = pad && !this.gamepadSuppressed && !this.inMenu();
+    this.padKept = new Set([...this.padKept].filter((action) => padState.down.has(action)));
+    const padDown = new Set(usePad ? [...padState.down].filter((action) => !this.padKept.has(action)) : []);
+    if (!this.gamepadSuppressed) {
+      const fresh = [...padDown].filter((action) => !this.padWasDown.has(action));
+      for (const action of fresh) this.pending.add(action);
+      if (fresh.length > 0 && !game.audioEnabled) this.#gesture('gamepad'); // The sound waits for one.
+      this.padWasDown = padDown;
     }
 
     let moveX = 0;
@@ -403,12 +372,12 @@ export class InputController {
     intent.moveX = move.x;
     intent.moveZ = move.z;
     this.#writeAim(intent);
-    if (this.pending.has('attack') || this.attacking.size > 0 || (usePad && padState.buttons[GAMEPAD_BUTTONS.attack])) {
+    if (this.pending.has('attack') || this.attacking.size > 0 || padDown.has('attack')) {
       intent.attackPressed = true;
     }
-    if (this.pending.has('dodge') || padEdges.dodge) intent.dodgePressed = true;
-    if (this.pending.has('restorative') || padEdges.restorative) intent.restorativePressed = true;
-    if (this.pending.has('interact') || padEdges.interact) intent.interactPressed = true;
+    if (this.pending.has('dodge')) intent.dodgePressed = true;
+    if (this.pending.has('restorative')) intent.restorativePressed = true;
+    if (this.pending.has('interact')) intent.interactPressed = true;
     for (let slot = 0; slot < intent.skillPressed.length; slot += 1) {
       if (this.pending.has(`skill${slot + 1}`)) intent.skillPressed[slot] = true;
     }
@@ -431,6 +400,7 @@ export class InputController {
       mode: this.game?.mode ?? 'player',
       idleSeconds: Number((this.game?.controlIdleSeconds ?? 0).toFixed(4)),
       keys: [...this.keys],
+      device: this.device,
       gamepadSuppressed: this.gamepadSuppressed,
       handoverCount: this.handoverCount,
       resumeCount: this.resumeCount,

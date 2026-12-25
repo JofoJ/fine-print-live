@@ -39,12 +39,12 @@ function cooldownText(left) {
  * the share of the cooldown left; `dim` marks a skill the contestant cannot pay for.
  * `flash` is the seconds left of the bar's flash, which the filled slots show.
  */
-function skillEntries(state, flash, me) {
+function skillEntries(state, flash, me, keys) {
   const entry = localEntry(state);
   if (!entry) return [];
   return entry.loadout.map((id, slot) => {
     const skill = id === null ? null : skillById(id);
-    const key = String(slot + 1);
+    const key = keys[slot];
     if (!skill) {
       return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, flash: 0, cost: null };
     }
@@ -91,8 +91,9 @@ export function nameplate({ name, level }) {
 }
 
 export class SkillBar {
-  /** `pointer()` returns where the mouse is, in pixels from the canvas's top left corner, or null. */
-  constructor({ game, pointer }) {
+  /** `pointer()` returns where the mouse is, in pixels from the canvas's top left corner, or null. `keys()` names the keys of the four slots. */
+  constructor({ game, pointer, keys = () => ['1', '2', '3', '4'] }) {
+    this.keys = keys;
     this.game = game;
     this.pointer = pointer;
     this.flashUntil = 0; // when the bar stops flashing
@@ -135,7 +136,7 @@ export class SkillBar {
     // Rounded, so that the last step of a flash is not left a hair above nothing.
     const flash = Number(Math.max(0, this.flashUntil - this.game.time).toFixed(3));
     const me = this.game.local?.() ?? null;
-    const entries = skillEntries(state, flash, me);
+    const entries = skillEntries(state, flash, me, this.keys());
     const { cell, frame, slots } = skillBarSlots(entries.length, layout);
     const at = this.pointer();
     const under = at

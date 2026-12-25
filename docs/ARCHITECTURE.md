@@ -25,7 +25,7 @@ A saved look is a set of places in the lists in `looks.js`. Add a choice at the 
 
 What belongs to one floor (navigation grid, monsters, traps, doors, chests, stations, time on the stairs) is on `sim.floor`, which is replaced on a restart. Always read it from there; never keep a reference to an old floor. `sim.rooms` is the one exception: it lives as long as the sim, and `load` starts it on each new floor.
 
-The shell hears about changes through `game.events`. It redraws the floor on `floorChanged`, and after each `tick` moves the model if `body.poseSeq` has changed.
+The shell hears about changes through `game.events`. It redraws the floor on `floorChanged` and on a season's `chamberChanged`, and after each `tick` moves the model if `body.poseSeq` has changed.
 
 ## Content
 
@@ -141,6 +141,20 @@ The first monster listed in the room with the role `key` has the key to the room
 ### Finding the way
 
 `objectiveOf(facts)` in `src/game/objective.js` says what one contestant should do next, as `{ id, text, target }`; `objectiveFacts(sim, contestantId)` gathers what it goes by. The Career Fair is the objective only until a room is cleared, and with the key in hand the locked door comes before a Parcel, as does the room behind it. It keeps nothing, so it is right after a descent and for each of two players, and it names nobody and nowhere that has not been seen. `src/shell/floorGuide.js` shows it under a small map, bottom right, and M or a click makes the map large. `src/render/hud/floorMap.js` lays the map out as the camera sees the floor and `mapOf` is all it shows: it is drawn again only when that changes, and the contestants are pins moved over it. After 20 seconds with nothing done (`Nudge` in `src/render/hud/nudge.js`) an arrow points along the way. All of it reads the state, and none of it is in the hash.
+
+## The Season
+
+The roguelite mode beside the show, with a design of its own: `docs/superpowers/specs/2026-12-25-the-season-design.md`. Stage 1 of its six is built. `createSim({ map: 'season', contestant })` runs it, for a contestant with a class from `seasonContestant` in `season.js`. The page is `?season=1`, whose screen is `backstageScreen.js`.
+
+- **A run is plain data**, `game.season`: `{ run, fight, chambers, leaving }`, drawn whole from the run's seed by `drawSeason`. It is null on the show's floors, and that is the one thing a rule may ask to know which mode it is in.
+- **A chamber is a floor of one room** (`world/floors/chambers.js`): a room of Floor 1 cut out of its drawing, with a hall to come in by and one to leave by. It has no start, key, exit or safe room, so those ids are null. Its doors have a `way`, `'in'` or `'out'`. The way in stands open with its Curtain up and the contestant starts inside it, so the room is live before it is drawn. The way in is never unbarred; the clear unbars the way out, and Interact opens it.
+- **Moving on is `chamberChanged { fight, floorSeed }`, not `floorChanged`.** Health, MP, cooldowns and what a perk does once a floor carry over. A cast and every status end, monsters are numbered afresh, and what lay on the floor goes to whoever is nearest. Whoever keeps something by room or monster id has to listen to both; whoever keeps something once a floor, only to `floorChanged`.
+- **Every generator of a chamber** is seeded with the run and the fight (`seedOf` in `sim.js`, the posts in `enemies.js`).
+- **What the show has and a season does not:** a level fills no bar, teaches no skill (`coached` on the sheet) and spends its own points (`spendPoints`). There are no gear drops, sponsors' offers, Parcels or milestones, as there is no cot and no mail slot.
+- **The bend.** Nobody aims by hand, so `bentFacing` in `attacks.js` turns a projectile, a beam, a line or a dash up to 20 degrees to the nearest foe ahead that is in range and in sight. It is asked once, as the attack begins.
+- **Drawing the dark room.** Its shaders stop the game for most of a second where there is no graphics card, so the first room of a run draws one unseen frame in the dark (`prepareForTheDark` in `main.js`).
+
+**Menus without a mouse.** `focusMoves.js` moves the focus to what is nearest in a direction. `menuKeys.js` does it for the arrows on the screens, the pause card and the results card, and `panels/host.js` for the panels. `padMenu.js` reads the controller while any of them is up and turns it into those same keys and clicks; `InputController` reads it in play. `input.leavePad()` keeps a button pressed in a menu from being a swing when the menu shuts. `input.keyNames()` is what the keys are called on the screen, by what was last played with.
 
 ## The office
 
@@ -340,8 +354,8 @@ The rules are in `CLAUDE.md`. All tests are in `tests/unit`.
 |---|---|---|
 | 1. Rules and pictures are separate | `purity.test.mjs`: no renderer, browser or outside import, in `races.js`, `looks.js` and `validation.js` as in every rule file. `sim.test.mjs`: a floor runs in Node | That the renderer, HUD and audio never change state. A bare `fetch` or `localStorage` in a rule would pass |
 | 2. Contestants are a list | `contestants.test.mjs`: targets, traps, pickups and doors with two contestants | That the camera follows the local id. Casting, fields and statuses with two contestants, except that one who leaves in the middle of them breaks nothing (`party.test.mjs`) |
-| 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built |
-| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a generated floor, with a picked contestant of a race, through every skill, with skills against a floor's monsters, a Taunt and a Slow among them, and with an Electrician who spends points and changes gear. `officeDeterminism.test.mjs`: the same of the office, with the bot and with an Electrician. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
+| 3. All input is an Intent | `core.test.mjs`: its shape. `input.test.mjs`: keys write it. `purity.test.mjs`: no rule reads the browser | Prep and safe-room actions, which are not built. `season.test.mjs` checks a season's rules, not its menus |
+| 4. The simulation is deterministic | `determinism.test.mjs`: the same seed and Intents twice give the same hashes, on a generated floor, with a picked contestant of a race, through every skill, with skills against a floor's monsters, a Taunt and a Slow among them, and with an Electrician who spends points and changes gear. `officeDeterminism.test.mjs`: the same of the office, with the bot and with an Electrician. `season.test.mjs`: the same of a season, through its doors. `purity.test.mjs`: no clock, timer, `Math.random` or `randomSeed()` | That two JavaScript engines agree |
 | 5. State is plain data | `determinism.test.mjs`: snapshots are plain data through a minute of play and through every skill, and the hash notices a change in each system | The live objects, which still hold a few hooks and references that snapshots drop |
 
 The page and the server agree on what a contestant may be only because both call the checks in `validation.js`. No test compares the two.

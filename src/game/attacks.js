@@ -13,6 +13,9 @@ import {
 
 // A foe counts as ahead of a cast when it is within this angle of the facing.
 const AHEAD_HALF = Math.PI / 3;
+// In a season nobody aims by hand, so a narrow attack bends up to this far to the nearest foe ahead.
+const BEND = Math.PI / 9;
+const NARROW = Object.freeze(['projectile', 'beam', 'dash', 'line']);
 // Who steps out of nothing beside a foe stands this far from touching it.
 const BESIDE_GAP = 0.15;
 // Nothing can hit a contestant for this long after it steps from one place to another.
@@ -113,6 +116,15 @@ export function castPoint(ctx, { source, record, origin, facing }) {
     : [];
   const foe = nearestTo(origin, ahead);
   return foe ? clampToRange(origin, foe, range) : pointAhead(origin, facing, range ?? distance ?? 0);
+}
+
+/** The way an attack begun along `facing` goes: in a season, a narrow one goes at the nearest foe it all but points at. */
+export function bentFacing(ctx, { source, record, origin, facing }) {
+  const { kind, range, distance, length } = record.shape;
+  if (!ctx?.game?.season || record.hits !== 'foes' || !NARROW.includes(kind)) return facing;
+  const foe = nearestTo(origin, foesOf(ctx.combat, source.side)
+    .filter((each) => inArc(origin, facing, range ?? distance ?? length, BEND, each) && canReach(ctx.collision, origin, each)));
+  return foe && Math.hypot(foe.x - origin.x, foe.z - origin.z) > 1e-6 ? Math.atan2(foe.x - origin.x, foe.z - origin.z) : facing;
 }
 
 function resolveChain(ctx, { source, record, origin, aim, effects }) {

@@ -11,9 +11,9 @@ const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
 /** What the results card says, top to bottom. */
 export function resultsLines(state) {
   const next = FLOORS[state.nextFloor];
-  const last = !next && state.floorNumber === LAST_FLOOR;
+  const last = !next && !state.season && state.floorNumber === LAST_FLOOR;
   return [
-    last ? 'YOU GOT OUT' : 'FLOOR CLEARED',
+    state.season ? 'RUN FINISHED' : last ? 'YOU GOT OUT' : 'FLOOR CLEARED',
     `GOLD ${state.gold}`,
     `SLAIN ${state.slain}`,
     ...audienceResults(state),
@@ -30,7 +30,13 @@ const LESSONS = 3;
 const byWhom = (name) => `BY ${/^the /i.test(name) ? '' : /^[aeiou]/i.test(name) ? 'AN ' : 'A '}${name.toUpperCase()}`;
 
 /** What the death card says, top to bottom. `by` names whoever did it. A room that was fought in is as it was before. */
-export function deathLines({ deathCard: { slain, goldLost, roomId }, floorNumber, deaths }, by = null) {
+export function deathLines({ deathCard: { slain, goldLost, roomId }, floorNumber, deaths, season = null }, by = null) {
+  if (season) {
+    return [
+      'YOU HAVE BEEN DOWNED', ...(by ? [byWhom(by)] : []),
+      `ROOM ${season.fight} OF ${season.fights}`, `SLAIN ${slain}`, 'THE NEXT RUN STARTS AT ONCE',
+    ];
+  }
   return [
     'YOU HAVE BEEN DOWNED',
     ...(by ? [byWhom(by)] : []),

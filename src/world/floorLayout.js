@@ -130,7 +130,8 @@ export function layoutFloor(dungeon) {
     if (!allTrapSlots.some((slot) => slot.type === 'spikes')) allTrapSlots[allTrapSlots.length - 1].type = 'spikes';
   }
 
-  const { wake } = plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot');
+  // A floor starts at the cot of its first room, and a chamber just inside the way in.
+  const start = dungeon.entry ?? plans.get(dungeon.startRoomId).stations.find(({ kind }) => kind === 'cot').wake;
 
   return {
     plans,
@@ -138,7 +139,7 @@ export function layoutFloor(dungeon) {
     walls,
     tallWalls,
     bounds: { ...dungeon.bounds },
-    start: { ...wake },
+    start: { ...start },
   };
 }
 

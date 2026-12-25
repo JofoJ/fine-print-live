@@ -69,6 +69,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
+  if (boot.season) return { map: 'season' };
   if (boot.two) return { floor: 1 }; // Both must start on the same one.
   if (boot.start) return boot.start;
   const asked = params.get('floor');
@@ -208,6 +209,7 @@ const input = new InputController({
   ai,
   botEnabled: ai.enabled,
   isPaused: () => floorUi.paused,
+  inMenu: () => floorUi.menuOpen,
   aimAt: (clientX, clientY) => screenToGround(
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
@@ -271,14 +273,14 @@ function hudPointer() {
 /** What E does to the thing at hand, and where to say so in fractions of the screen, or null. */
 function doorHint() {
   const thing = atHand();
-  const text = pressHint(thing);
+  const text = pressHint(thing, input.keyNames().interact);
   if (!text) return null;
   const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };
 }
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
-  nameOf: (id) => combat.byId(id)?.name ?? null,
+  nameOf: (id) => combat.byId(id)?.name ?? null, skillKeys: () => input.keyNames().skills,
 });
 const cameraShake = new CameraShake({
   events: game.events,
@@ -418,8 +420,8 @@ function showFloor() {
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
-  darkReady = false;
-  fightReady = false;
+  darkReady = Boolean(game.season) && darkReady;
+  fightReady = Boolean(game.season) && fightReady; // Every room of a season has the same theme.
   updateActiveLighting();
 }
 
@@ -442,16 +444,17 @@ const DARK_NEAR = 10;
 function prepareForTheDark({ x, z }) {
   if (darkReady || !floor.dungeon) return;
   const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
-  if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
+  // In a season the next room is one step away, so it is made ready as the first is shown.
+  if (!game.season && !floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
   darkReady = true;
-  lighting.inTheDark(() => pipeline.warm());
+  lighting.inTheDark(() => (game.season ? pipeline.drawUnseen() : pipeline.warm()));
 }
 
 function updateActiveLighting() {
   const { body } = game.local();
   prepareForTheDark(body);
-  if (!fightReady && floor.dungeon && !roomAtWorld(floor.dungeon, body.x, body.z)) {
-    fightReady = true; // in the first corridor, on the way to one
+  if (!fightReady && floor.dungeon && (game.season || !roomAtWorld(floor.dungeon, body.x, body.z))) {
+    fightReady = true; // in the first corridor, on the way to one, or in the first room of a season
     pipeline.warmForAFight();
   }
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
@@ -466,7 +469,7 @@ function updateActiveLighting() {
 }
 
 // ---- Following the sim ------------------------------------------------------
-game.events.on('floorChanged', showFloor);
+for (const type of ['floorChanged', 'chamberChanged']) game.events.on(type, showFloor);
 /** After the local contestant is put somewhere at once, the camera is there too. */
 function followMove(id = game.localId) {
   if (id !== game.localId) return;

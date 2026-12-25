@@ -30,6 +30,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   const words = el('p', { className: 'objective', role: 'status', data: { ui: 'objective' } });
   const root = el('div', { id: 'guide', hidden: true }, map, words);
   const arrow = el('div', { id: 'way', hidden: true, 'aria-hidden': 'true' }, el('i', {}));
+  root.classList.toggle('no-map', Boolean(game.season));
   parent.append(root, arrow);
 
   let large = false;
@@ -52,7 +53,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   }
   map.addEventListener('click', () => setLarge(!large));
   window.addEventListener('keydown', (event) => {
-    if (root.hidden || event.repeat || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
+    if (root.hidden || game.season || event.repeat || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
     if (event.code === 'KeyM') setLarge(!large);
     else if (event.code === 'Escape' && large) {
       setLarge(false);
@@ -88,7 +89,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     const { clientWidth: width, clientHeight: height } = canvas;
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const says = JSON.stringify([shown, width, height, sharp, large]);
-    if (says === drawn || width === 0) return;
+    if (says === drawn || width === 0 || game.season) return;
     drawn = says;
     draws += 1;
     title.textContent = dungeon.theme.name;

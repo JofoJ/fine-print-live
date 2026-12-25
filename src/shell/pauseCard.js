@@ -4,11 +4,18 @@
 import { button, el } from './dom.js';
 import { key } from './panels/kit.js';
 
-const KEYS = Object.freeze([
-  [['W', 'A', 'S', 'D'], 'Move'], [['Click', 'J'], 'Attack the way you face'], [['Space'], 'Dodge: nothing touches you'],
-  [['1', '2', '3', '4'], 'Skills'], [['Q'], 'Drink or eat from the belt'], [['5'], 'Use the gadget'],
-  [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'The map, large'],
-]);
+/** The keys of whatever is being played with. `input` knows which, and what they are called in this mode. */
+function keysOf(input, season) {
+  const { skills, restorative, gadget, interact } = input.keyNames();
+  const pad = input.device === 'pad';
+  return [
+    [pad ? ['Stick'] : ['W', 'A', 'S', 'D'], 'Move'], [pad ? ['A'] : season ? ['J', 'F'] : ['Click', 'J'], 'Attack the way you face'],
+    [pad ? ['B'] : ['Space'], 'Dodge: nothing touches you'],
+    [skills, 'Skills'], [[restorative], 'Drink or eat from the belt'], [[gadget], 'Use the gadget'],
+    [[interact], 'Open, talk, use'], [[pad ? 'Select' : 'Tab'], 'Skills, gear and belt'],
+    ...(season || pad ? [] : [[['M'], 'The map, large']]),
+  ];
+}
 
 /** Two sliders and a switch. `sound` keeps the choice, and can be changed by the N key too. */
 function soundRow(sound) {
@@ -31,7 +38,8 @@ function soundRow(sound) {
 }
 
 /** `two` is a game for two, which goes on behind the card. */
-export function createPauseCard({ parent, sound, two = false }) {
+export function createPauseCard({ parent, sound, input, season = false, two = false }) {
+  const keys = el('ul', { className: 'keys' });
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
   const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
@@ -40,7 +48,7 @@ export function createPauseCard({ parent, sound, two = false }) {
       el('p', { className: 'clause' }, two
         ? 'There are two of you, so there is no recess. The dungeon is still working.'
         : 'A recess has been granted. The dungeon was not consulted.'),
-      el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
+      keys,
       soundRow(sound),
       el('div', { className: 'actions' }, resume, leave)));
   parent.append(root);
@@ -48,6 +56,7 @@ export function createPauseCard({ parent, sound, two = false }) {
   function set(next) {
     shown = next;
     root.hidden = !next;
+    if (next) keys.replaceChildren(...keysOf(input, season).map(([names, what]) => el('li', {}, el('span', {}, ...names.map(key)), what)));
     if (next) resume.focus();
     else document.activeElement?.blur?.();
   }
@@ -58,6 +67,7 @@ export function createPauseCard({ parent, sound, two = false }) {
     else window.location.reload();
   });
   return {
+    root,
     get shown() { return shown; },
     get paused() { return shown && !two; },
     toggle: () => set(!shown),

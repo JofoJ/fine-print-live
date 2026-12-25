@@ -6,14 +6,14 @@ import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
-function makeInput({ bot = false, aimAt, isPaused, navigatorTarget = {} } = {}) {
+function makeInput({ bot = false, aimAt, isPaused, inMenu, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
   const { intent } = game.addContestant(createContestant({ id: 'c1', body: { applyDerived() {} } }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
-    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused,
+    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused, inMenu,
   });
   const press = (code, modifiers = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
@@ -289,4 +289,87 @@ test('a move key tapped between two steps still turns them, for one step', () =>
   assert.ok(intent.moveX < 0 && intent.moveZ > 0);
   input.update(1 / 60);
   assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+});
+
+/** A pad with these buttons down, which the test changes as it goes. */
+function padOf(...down) {
+  const pad = { connected: true, axes: [0, 0], down: new Set(down), get buttons() { return Array.from({ length: 16 }, (_, i) => ({ pressed: this.down.has(i) })); } };
+  return { pad, navigatorTarget: { getGamepads: () => [null, pad] } };
+}
+
+test('K, L, U and I press the four skills as well, and O the gadget', () => {
+  const { intent, input, press } = makeInput();
+  for (const code of ['KeyK', 'KeyI', 'KeyO']) press(code);
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [true, false, false, true]);
+  assert.equal(intent.gadgetPressed, true);
+});
+
+test('the shoulders of a pad press the four skills, once for each press', () => {
+  const { pad, navigatorTarget } = padOf(4, 7);
+  const { intent, input } = makeInput({ navigatorTarget });
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [true, false, false, true]);
+  clearEdges(intent);
+  pad.down = new Set([4, 5, 7]);
+  input.update(1 / 60);
+  assert.deepEqual(intent.skillPressed, [false, true, false, false]);
+});
+
+test('the D-pad walks on the show and is for the gadget in a season', () => {
+  const { navigatorTarget } = padOf(12);
+  const { intent, input } = makeInput({ navigatorTarget });
+  input.update(1 / 60);
+  assert.ok(intent.moveX < 0 && intent.moveZ < 0);
+  assert.equal(intent.gadgetPressed, false);
+
+  const other = makeInput({ navigatorTarget });
+  other.game.season = {};
+  other.input.update(1 / 60);
+  assert.equal(other.intent.moveX, 0);
+  assert.equal(other.intent.gadgetPressed, true);
+});
+
+test('a pad does nothing in play while a menu is up, nor with what it pressed there until that is let go', () => {
+  const { pad, navigatorTarget } = padOf(0);
+  let menu = true;
+  const { intent, input } = makeInput({ navigatorTarget, inMenu: () => menu });
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false);
+  input.leavePad();
+  menu = false;
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false, 'the press that shut the menu');
+  pad.down = new Set();
+  input.update(1 / 60);
+  pad.down = new Set([0]);
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, true);
+});
+
+test('the names of the keys follow what is being played with', () => {
+  const { pad, navigatorTarget } = padOf();
+  const { game, input, press } = makeInput({ navigatorTarget });
+  assert.deepEqual(input.keyNames().skills, ['1', '2', '3', '4']);
+  game.season = {};
+  assert.deepEqual(input.keyNames().skills, ['K', 'L', 'U', 'I']);
+  pad.down = new Set([1]);
+  input.update(1 / 60);
+  assert.deepEqual(input.keyNames().skills, ['LB', 'RB', 'LT', 'RT']);
+  press('KeyW');
+  assert.equal(input.keyNames().interact, 'E');
+});
+
+test('a press on the pad asks for the sound until there is some', () => {
+  const { pad, navigatorTarget } = padOf(0);
+  const { game, input } = makeInput({ navigatorTarget });
+  const asked = [];
+  game.events.on('userGesture', ({ source }) => asked.push(source));
+  input.update(1 / 60);
+  input.update(1 / 60);
+  assert.deepEqual(asked, ['gamepad'], 'once for a button that is held');
+  game.audioEnabled = true;
+  pad.down = new Set([1]);
+  input.update(1 / 60);
+  assert.equal(asked.length, 1);
 });

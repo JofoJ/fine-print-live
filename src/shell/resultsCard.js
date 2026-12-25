@@ -8,6 +8,9 @@ import { button, el } from './dom.js';
 import { finishOf } from './finish.js';
 import { classOf, key } from './panels/kit.js';
 
+/** What Clause makes of a finished run of The Season. */
+const SEASON_VERDICT = '{name} has finished the run. Clause has checked, and is not required to look pleased.';
+
 const number = (value) => Math.round(value).toLocaleString('en-US');
 
 /** Clause's finding, by how many were still watching. The last that fits is the one given. */
@@ -32,13 +35,14 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     const { sheet } = me;
     const name = me.name ?? 'the contestant';
     const next = FLOORS[state.nextFloor];
+    const { season } = state;
     const won = resultsLines(state)[0] === 'YOU GOT OUT';
     const audience = state.contestants.find(({ id }) => id === state.localId)?.audience ?? { subscribers: 0, peak: 0 };
     const facts = [
       ['Slain', number(state.slain)], ['Gold carried', number(state.gold)],
       ['Subscribers', number(audience.subscribers)], ['Most watched', number(audience.peak)],
     ];
-    const on = button('results-on', next ? 'Take the stairs down' : won ? `Go again as ${name}` : 'Run it again', { className: 'primary' });
+    const on = button('results-on', next ? 'Take the stairs down' : season ? 'Next run' : won ? `Go again as ${name}` : 'Run it again', { className: 'primary' });
     on.append(' ', key('E'));
     on.addEventListener('click', press);
     const other = again && !next ? button('results-new', again.text) : null;
@@ -58,11 +62,12 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     }
     root.replaceChildren(el('section', {},
       el('p', { className: 'stamp-mark' }, 'Cleared'),
-      el('small', {}, `Floor ${state.floorNumber}: ${FLOORS[state.floorNumber]?.name ?? 'Unlisted'}`),
-      el('h2', {}, 'Floor cleared'),
+      el('small', {}, season ? `The Season, run ${season.run}` : `Floor ${state.floorNumber}: ${FLOORS[state.floorNumber]?.name ?? 'Unlisted'}`),
+      el('h2', {}, season ? 'All eight rooms' : 'Floor cleared'),
       el('p', { className: 'who' }, `${name}, level ${sheet.level}${classOf(sheet) ? ` ${classOf(sheet).name}` : ', unsigned'}`),
       el('dl', {}, ...facts.map(([what, value]) => el('div', {}, el('dt', {}, what), el('dd', {}, value)))),
       next ? el('p', { className: 'next' }, 'Next: ', el('strong', {}, `Floor ${next.number}, ${next.name}`)) : null,
+      season ? el('p', { className: 'next' }, SEASON_VERDICT.replace('{name}', name)) : null,
       next && !sheet.cls ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ', el('strong', {}, 'Have a pen ready.')) : null,
       el('div', { className: 'actions' }, on, other)));
     root.hidden = false;
@@ -70,8 +75,9 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
   }
 
   return {
+    root,
     sync(state) {
-      const up = state.gameState === 'results' ? `${state.floorNumber}` : null;
+      const up = state.gameState === 'results' ? `${state.season?.run ?? ''} ${state.floorNumber}` : null;
       if (up === drawnFor) return;
       drawnFor = up;
       finish?.dispose();
