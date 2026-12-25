@@ -75,8 +75,9 @@ export class PeopleSystem {
       const talks = onlyThose(sheet.talks, (id) => isOfHere && speakers.some((speaker) => speaker.id === id));
       const favours = onlyThose(sheet.favours, (id) => hasId(FAVOURS, id) && FAVOURS[id].floor === floorNumber);
       const isAsWas = (kept, was) => Object.keys(kept).length === Object.keys(was).length;
-      if (sheet.talksOn === floorNumber && isAsWas(talks, sheet.talks) && isAsWas(favours, sheet.favours)) continue;
-      contestant.sheet = { ...sheet, talks, talksOn: floorNumber, favours };
+      const talksOn = Object.keys(talks).length > 0 ? floorNumber : sheet.talksOn; // Of nothing said there is no floor to keep.
+      if (talksOn === sheet.talksOn && isAsWas(talks, sheet.talks) && isAsWas(favours, sheet.favours)) continue;
+      contestant.sheet = { ...sheet, talks, talksOn, favours };
     }
     for (const room of dungeon?.rooms ?? []) {
       if (this.ctx.rooms.byId(room.id).state !== 'cleared') continue;
@@ -188,7 +189,9 @@ export class PeopleSystem {
 
   #setTalk(contestant, speaker, changes) {
     const { sheet } = contestant;
-    contestant.sheet = { ...sheet, talks: { ...sheet.talks, [speaker.id]: { ...this.#talkOf(contestant, speaker), ...changes } } };
+    contestant.sheet = {
+      ...sheet, talks: { ...sheet.talks, [speaker.id]: { ...this.#talkOf(contestant, speaker), ...changes } }, talksOn: this.ctx.game.floorNumber,
+    };
   }
 
   /** The words of a group, once what they hand over has been handed over. */
