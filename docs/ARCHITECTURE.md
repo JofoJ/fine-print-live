@@ -157,6 +157,8 @@ A floor whose drawing gives `revolves` has rounds of floor that go round a quart
 
 `revolve.test.mjs` looks at every degree of a whole round of each, and at whoever stands anywhere on or by one through every turn. `revolveFloor.test.mjs` looks at the whole floor in all 64 positions of its three: that the key, the exit, the start of a ready-made run and every spot where loot can land can be walked to. Neither checks how a turn feels to be on.
 
+**The way round.** The key is at the end of the ring's long side, past the Prop Store, the Fly Tower and the Works. The short side has a gate, the Pass Door, which opens once the key's keeper is dead. The Scene Dock, the Wardrobe and the Trap Room can be left out, and somebody asks a favour in each.
+
 **The Prop Master** fights with props of the bosses that the run has beaten (`src/game/propKit.js`). `kitFrom(record, seed)` reads entries like `f3:beat:ringmaster` in `game.record` and gives up to five, one a floor, filled up to three from `STOCK`. A move with `prop` is only used while its boss is in `enemy.kit`. The kit follows from the record and the run's seed, so it is not saved. A new boss needs a line in `PROPS` and a move with that `prop`, which `propKit.test.mjs` asks for.
 
 To add a floor, give it: a drawing in `src/world/floors` and an entry in `FLOORS`; a theme; a look in `floorLooks.js` with its surfaces in `lateTextures.js` and `materials.js`; furniture, figures, people, and doors and stairs; monsters, with a row in `monsterTuning.js`; a shop; songs; and a line in `floorTitle.js`. The tests that hold for every floor go by `FLOORS`.

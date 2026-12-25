@@ -373,6 +373,10 @@ where the detail lives.
   the revolve, the Prop Master's props and its gear are Claude's. A prop is named for the
   thing and not for the boss it is from, so a contestant who never met that boss is not
   told of one. "Struck" here is the theatre's word: taken down and put away.
+- 2026-12-25. The people of Floor 8 are its crew: the Doorkeeper, the Fly Hand, the
+  Prompter, the Set Painter and the Dresser. Its way back is the Pass Door, the theatre's
+  name for the door between the stage and everybody else. What the Painter gives is the
+  Key to a Painted Door. Claude's calls.
 
 ## Sources
 
