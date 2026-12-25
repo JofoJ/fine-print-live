@@ -16,6 +16,12 @@ test('the reel puts a finished build at the boss door it was asked for', async (
   await expect(page.locator('[data-place]')).toHaveCount(21);
   // It all fits with nothing to scroll to.
   expect(await page.evaluate(() => { const { clientHeight, scrollHeight } = document.getElementById('screens'); return scrollHeight - clientHeight; })).toBe(0);
+  expect(await page.evaluate(() => {
+    const top = document.querySelector('.places').getBoundingClientRect().top;
+    const covered = [...document.querySelectorAll('[data-build]')].filter((card) => card.getBoundingClientRect().bottom > top);
+    const cut = [...document.querySelectorAll('.places h2, [data-place]')].filter((each) => each.scrollHeight > each.clientHeight + 1 || each.scrollWidth > each.clientWidth + 1);
+    return [...covered, ...cut].map(({ textContent }) => textContent);
+  })).toEqual([]);
 
   await page.locator('[data-build=blink]').click();
   await expect(ui(page, 'rundown')).toContainText('Phase Runner');
