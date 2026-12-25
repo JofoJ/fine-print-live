@@ -22,6 +22,13 @@ test('no two are alike or start in the same place, and between them they start o
   assert.equal(each('startAt'), 3);
 });
 
+test('who stands before the boss is said to have the key only on a floor that has one', () => {
+  for (const { floor, startAt, kind } of reelPlaces()) {
+    const { keyRoomId } = FLOORS[floor].build({ seed: 'reel' });
+    assert.equal(kind, startAt !== 'keeper' ? undefined : keyRoomId === null ? 'Leads a gang' : 'Has the key', `${floor} ${startAt}`);
+  }
+});
+
 test('nobody on the reel has a class before Floor 3, and everybody past Floor 1 has two bars', () => {
   for (const { id, cls, floor, spare } of REEL_BUILDS) {
     assert.equal(Boolean(cls), floor >= 3, id);

@@ -154,7 +154,7 @@ export function wearingOf(build) {
 
 export const classNameOf = ({ cls }) => (cls ? CLASSES[cls].name : 'Unsigned');
 
-/** Every place there is to start: { floor, startAt, floorName, name }. A door goes by the name of who is behind it. */
+/** Every place there is to start: { floor, startAt, floorName, name }, and what the keeper is there as, its `kind`. A door goes by the name of who is behind it. */
 export function reelPlaces() {
   return Object.values(FLOORS).flatMap(({ number, name, build }) => {
     const { rooms, startRoomId, keyRoomId, exitRoomId } = build({ seed: 'reel' });
@@ -164,7 +164,7 @@ export function reelPlaces() {
     };
     return [
       { startAt: 'entrance', name: rooms[startRoomId].name },
-      { startAt: 'keeper', name: bossOf(keyRoomId ?? rooms.find(({ role }) => role === 'home').id) },
+      { startAt: 'keeper', kind: keyRoomId === null ? 'Leads a gang' : 'Has the key', name: bossOf(keyRoomId ?? rooms.find(({ role }) => role === 'home').id) },
       { startAt: 'boss', name: bossOf(exitRoomId) },
     ].map((place) => ({ floor: number, floorName: name, ...place }));
   });
