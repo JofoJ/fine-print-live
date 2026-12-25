@@ -136,7 +136,8 @@ export const ORBIT_KINDS = {
   // ---- Bosses ---------------------------------------------------------------
   // Out, and in. In a light room each breath out throws it back as well, and a wall behind it stuns it.
   life_support: {
-    softer: 'light', radius: 0.7, speed: 2, rest: 1.2, boss: true, scale: 1.6, color: 0x8ae8ff, enrage: 1.2, slamStun: 1.8,
+    // Light is the better way up for what it does to itself: a blow is worth no more.
+    softer: 'light', softerBy: 1, radius: 0.7, speed: 2, rest: 1.2, boss: true, scale: 1.6, color: 0x8ae8ff, enrage: 1.2, slamStun: 1.8,
     signature: 'holding_its_breath', opens: 'breathe_out', potionChance: 1,
     moves: {
       breathe_out: {
