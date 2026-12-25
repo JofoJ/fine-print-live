@@ -52,6 +52,7 @@ import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
+import { TurfSystem } from './turf.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 import { stepWalkways, walkwaysOf } from './walkways.js';
 
@@ -291,6 +292,7 @@ export function createSim({
   // After what a clear lays out, so that its sign goes up beside it.
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
+  const turf = new TurfSystem(ctx);
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
@@ -375,6 +377,7 @@ export function createSim({
     const dungeon = fixture ? null : makeFloor({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
+    turf.load(dungeon);
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
@@ -437,8 +440,9 @@ export function createSim({
       dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
+    turf.tendStalls();
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor });
+      : openWayTo(startAt, { game, rooms, floor, turf });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
@@ -674,6 +678,7 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       rooms.updateClears(game.contestants);
+      turf.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
     // The rooms with nothing in them to fight, safe ones included.
@@ -794,6 +799,7 @@ export function createSim({
     oddPerks,
     gearDrops,
     segments,
+    turf,
     ai,
     get floor() {
       return floor;

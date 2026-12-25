@@ -1,4 +1,4 @@
-// The bot fights each boss of Floors 2 to 6 alone, with a strong contestant and its own
+// The bot fights each boss of Floors 2 to 7 alone, with a strong contestant and its own
 // Health. In a file of its own, as it is slow.
 
 import test from 'node:test';
@@ -36,7 +36,7 @@ function fight(kind, level, { grit = 0.7, most = 180, cls = null, gear = ['spear
 }
 
 const EARLY = ['mall_cop', 'combo_meal', 'ride_operator', 'ringmaster'];
-const LATE = ['the_index', 'head_librarian', 'customs_officer', 'autopilot', 'toll_troll', 'chairdragon'];
+const LATE = ['the_index', 'head_librarian', 'customs_officer', 'autopilot', 'toll_troll', 'chairdragon', 'factory_reset', 'out_of_order', 'headliner', 'kingpin'];
 /** By Floor 4 everybody has signed for a class, and wears what the floors before it give. */
 const SIGNED = { cls: 'bouncer', gear: ['swung_shield', 'ogre_helm', 'mirror_plate', 'iron_greaves', 'ring_strength', 'borrowed_heart'] };
 

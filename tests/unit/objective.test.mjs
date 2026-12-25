@@ -80,6 +80,18 @@ test('two contestants each have their own', () => {
   assert.equal(objectiveOf(facts({ top: { contestants, contestantId: 'b' }, rooms: { 3: cleared } })).text, 'Take the stairs, together');
 });
 
+test('where gangs hold the floor it counts the blocks, sends them to one that is disputed, and then to the tower', () => {
+  const raid = { roomId: 2, room: 'The Antenna Farm', gang: 'The Void Warranties', left: 71.2 };
+  const war = (held, more = {}, changes = {}) => objectiveOf(facts({ rooms: { 1: cleared }, ...changes, top: { turf: { held, raid: null, ...more } } }));
+  assert.equal(war(0).id, 'first');
+  assert.match(war(2).text, /Hold 4 blocks .* You hold 2/);
+  assert.deepEqual([war(2, { raid }).id, war(2, { raid }).target.x], ['raid', 20]);
+  assert.match(war(2, { raid }).text, /75 s$/);
+  assert.ok(war(2, { raid }).text.length <= 60);
+  assert.deepEqual([war(4, {}, { doors: { 3: { locked: false } } }).id, war(4, {}, { doors: { 3: { locked: false } } }).target.x], ['enter', 30]);
+  assert.equal(war(2, { raid }, { rooms: { 1: { seen: true, state: 'live' } } }).id, 'fight', 'a fight comes first');
+});
+
 test('there is none on a card or in the practice room', () => {
   assert.equal(objectiveOf(facts({ top: { playing: false } })), null);
   assert.equal(objectiveOf(objectiveFacts(createSim({ seed: 'none', fixture: true }))), null);

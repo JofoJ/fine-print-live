@@ -102,6 +102,7 @@ export function installGearDrops(ctx, { isDrawn }) {
   }
 
   events.on('roomCleared', ({ roomId }) => {
+    if (rooms.byId(roomId).clears > 1) return;
     if (isDrawn() && BOSS_GEAR[game.floorNumber]) giveLater(roomId, rooms.dungeon.rooms[roomId].role);
     const table = tableOf();
     if (!table) return;

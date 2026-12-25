@@ -1,0 +1,453 @@
+// The turf war of Floor 7: who holds each block, what taking one opens, the raids on it, and what is left of it for the boss.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { GANGS, TURF_TUNING } from '../../src/game/content/live/gangs.js';
+import { shopStock } from '../../src/game/shop.js';
+import { createSim } from '../../src/game/sim.js';
+import { hashSim } from '../../src/game/stateHash.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+import { clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, settle, stepFor } from './helpers.mjs';
+
+const { needed, raids, first, answer } = TURF_TUNING;
+const STRIP = 'The Strip';
+const LEADERS = ['Chop Row', 'The Arcade', 'Karaoke Alley'];
+const OUTPOSTS = ['The Underpass', 'The Wash', 'The Antenna Farm'];
+
+function blocks(options = {}) {
+  const sim = createSim({ seed: 'turf', floor: 7, contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40 }, ...options });
+  const heard = [];
+  for (const name of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost', 'gearGained', 'parcelGranted', 'warOver']) {
+    sim.game.events.on(name, (event) => heard.push({ name, ...event }));
+  }
+  const idOf = (name) => sim.floor.dungeon.rooms.find((room) => room.name === name).id;
+  const blockOf = (name) => sim.game.turf.blocks.find(({ roomId }) => roomId === idOf(name));
+  const count = (name) => heard.filter((event) => event.name === name).length;
+  const inStreet = () => {
+    const { cx, cz } = sim.floor.dungeon.rooms[idOf(STRIP)];
+    local(sim).body.setPosition(cx, cz, 0);
+    local(sim).body.hp = local(sim).body.maxHp;
+  };
+  const take = (...names) => {
+    for (const name of names) {
+      const { body } = local(sim);
+      body.hp = body.maxHp;
+      clearRoom(sim, idOf(name), streetDoor(sim, idOf(name)));
+      settle(sim);
+    }
+    inStreet();
+    settle(sim);
+  };
+  /** Let the clock run out, and give a raid two seconds to be called. The time itself has a test of its own. */
+  const awaitRaid = () => {
+    const { turf } = sim.game;
+    turf.clock = Math.min(turf.clock, 0.05);
+    for (let i = 0; i < 120 && !turf.raid; i += 1) sim.game.step();
+    return turf.raid;
+  };
+  /** Let the raid's notice run out with nobody there. */
+  const ignoreRaid = () => {
+    sim.game.turf.raid.left = 0.05;
+    stepFor(sim, 0.2);
+  };
+  return { sim, heard, idOf, blockOf, count, take, awaitRaid, ignoreRaid, inStreet };
+}
+
+const streetDoor = (sim, roomId) => {
+  const { cx } = sim.floor.dungeon.rooms.find(({ name }) => name === STRIP);
+  return sim.floor.interactables.doors.filter((door) => door.roomId === roomId)
+    .reduce((a, b) => (Math.abs(a.x - cx) <= Math.abs(b.x - cx) ? a : b));
+};
+const exitDoor = ({ floor }) => floor.interactables.doors.find(({ roomId }) => roomId === floor.dungeon.exitRoomId);
+const kindsIn = (sim, roomId) => monstersIn(sim, roomId).map(({ kind }) => kind).sort();
+
+test('three gangs hold two blocks each, one with its leader and one with a lieutenant', () => {
+  const { sim, blockOf } = blocks();
+  const { turf } = sim.game;
+  assert.equal(turf.blocks.length, 6);
+  for (const id of Object.keys(GANGS)) {
+    const held = turf.blocks.filter(({ gang, holder }) => gang === id && holder === 'gang');
+    assert.deepEqual(held.map(({ home }) => home).sort(), [false, true], id);
+    assert.deepEqual(turf.gangs[id], { broken: false, raids });
+  }
+  for (const name of LEADERS) assert.equal(blockOf(name).home, true, name);
+  for (const name of OUTPOSTS) assert.equal(blockOf(name).home, false, name);
+  assert.equal(turf.unsealed, false);
+});
+
+test('a floor without gangs has no turf', () => {
+  assert.equal(createSim({ seed: 'turf', floor: 6 }).game.turf, null);
+  assert.equal(createSim({ seed: 'turf' }).game.turf, null);
+});
+
+test('the street is open from the start: nobody lives there, and no door is in the way', () => {
+  const { sim, idOf } = blocks();
+  const street = sim.floor.dungeon.rooms[idOf(STRIP)];
+  assert.deepEqual([street.kind, street.monsters], ['street', []]);
+  assert.equal(sim.rooms.byId(street.id).state, 'safe');
+  assert.equal(sim.rooms.byId(street.id).seen, true);
+  assert.ok(sim.floor.interactables.doors.every(({ roomId }) => roomId !== street.id));
+  assert.ok(sim.floor.navGrid.findPath(sim.floor.layout.start, { x: street.cx, z: street.cz }).reached);
+  assert.ok(Math.min(street.width, street.depth) >= 10, 'it is wide');
+});
+
+test('beating who holds a block takes it, and opens its stall and its back alley', () => {
+  const { sim, idOf, blockOf, count, take } = blocks();
+  const roomId = idOf('The Underpass');
+  const stall = sim.floor.interactables.stations.find((station) => station.roomId === roomId);
+  const alley = sim.floor.interactables.doors.find((door) => door.roomId === roomId && door !== streetDoor(sim, roomId));
+  assert.deepEqual([stall.station, stall.closed], ['shop', true]);
+  assert.ok(alley.collider);
+  take('The Underpass');
+  assert.equal(blockOf('The Underpass').holder, 'contestants');
+  assert.equal(count('blockTaken'), 1);
+  assert.equal(stall.closed, false);
+  assert.equal(alley.collider, null);
+});
+
+test('the map is whole without its alleys: every block has a door of its own on the street', () => {
+  const { sim, idOf } = blocks();
+  const street = sim.floor.dungeon.rooms[idOf(STRIP)];
+  for (const { roomId } of sim.game.turf.blocks) {
+    const door = streetDoor(sim, roomId);
+    assert.ok(sim.floor.dungeon.corridors[door.corridorId].rooms.includes(street.id), sim.floor.dungeon.rooms[roomId].name);
+  }
+});
+
+test('beating a leader breaks the gang, and it never raids; its other block is still its own', () => {
+  const { sim, blockOf, count, take, awaitRaid } = blocks();
+  take('Chop Row');
+  assert.equal(sim.game.turf.gangs.warranties.broken, true);
+  assert.equal(count('gangBroken'), 1);
+  assert.equal(blockOf('The Underpass').holder, 'gang');
+  take('Karaoke Alley', 'The Arcade');
+  assert.equal(awaitRaid(), null, 'nobody is left to raid');
+});
+
+for (const [order, names] of [['leaders first', [...LEADERS, 'The Wash']], ['lieutenants first', [...OUTPOSTS, 'Chop Row']]]) {
+  test(`${needed} blocks at once unseal the tower for good, ${order}`, () => {
+    const { sim, count, take } = blocks();
+    take(...names.slice(0, needed - 1));
+    assert.equal(exitDoor(sim).locked, true);
+    assert.equal(sim.game.turf.unsealed, false);
+    if (sim.game.turf.raid) sim.game.turf.raid.left = 1e6;
+    take(names[needed - 1]);
+    const held = sim.game.turf.blocks.filter(({ holder }) => holder === 'contestants').length;
+    assert.equal(held, needed);
+    assert.deepEqual([sim.game.turf.unsealed, exitDoor(sim).locked, count('towerUnsealed')], [true, false, 1]);
+    assert.ok(exitDoor(sim).collider, 'unsealed, and still shut');
+  });
+}
+
+test('the key of another floor does not open the tower', () => {
+  const { sim, inStreet } = blocks();
+  inStreet();
+  const door = exitDoor(sim);
+  const refused = [];
+  sim.game.events.on('doorLocked', (event) => refused.push(event));
+  local(sim).body.setPosition(door.x, door.z + 1, Math.PI);
+  local(sim).intent.interactPressed = true;
+  sim.game.step();
+  assert.equal(refused.length, 1);
+  assert.ok(door.collider);
+});
+
+test('a gang left standing raids a held block, and says so; it is on hold until somebody walks in', () => {
+  const { sim, idOf, blockOf, count, take, awaitRaid } = blocks();
+  take('The Underpass');
+  assert.ok(sim.game.turf.clock > first - 2 && sim.game.turf.clock <= first, 'not at once');
+  const before = sim.game.turf.clock;
+  stepFor(sim, 2);
+  assert.ok(Math.abs(before - sim.game.turf.clock - 2) < 0.05, 'the clock runs in seconds');
+  const raid = awaitRaid();
+  assert.ok(raid.left > answer - 1, 'with all the notice there is');
+  assert.equal(raid.roomId, idOf('The Underpass'));
+  assert.equal(count('raidCalled'), 1);
+  assert.equal(sim.rooms.byId(raid.roomId).state, 'hold');
+  assert.deepEqual(kindsIn(sim, raid.roomId), [...GANGS[raid.gang].raid].sort());
+  assert.ok(monstersIn(sim, raid.roomId).every(({ held }) => held));
+  assert.equal(blockOf('The Underpass').holder, 'contestants', 'it is disputed, not lost');
+  assert.equal(sim.floor.interactables.stations.find((station) => station.roomId === raid.roomId).closed, true);
+  assert.equal(sim.game.turf.gangs[raid.gang].raids, raids - 1);
+});
+
+test('a raid that is beaten leaves the block held, and gives no second leader\'s prize', () => {
+  const { sim, blockOf, heard, count, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const given = heard.filter(({ name }) => name === 'gearGained' || name === 'parcelGranted').length;
+  const { roomId } = awaitRaid();
+  clearRoom(sim, roomId, streetDoor(sim, roomId));
+  assert.equal(count('raidWon'), 1);
+  assert.equal(count('blockTaken'), 1);
+  assert.equal(sim.game.turf.raid, null);
+  assert.equal(blockOf('The Underpass').holder, 'contestants');
+  assert.equal(heard.filter(({ name }) => name === 'gearGained' || name === 'parcelGranted').length, given);
+});
+
+test('a raid nobody answers gives the block back, with a crew and without whoever was beaten there', () => {
+  const { sim, idOf, blockOf, count, take, awaitRaid, ignoreRaid } = blocks();
+  take('The Underpass');
+  const { gang } = awaitRaid();
+  ignoreRaid();
+  const roomId = idOf('The Underpass');
+  assert.equal(count('blockLost'), 1);
+  assert.deepEqual([blockOf('The Underpass').holder, blockOf('The Underpass').gang], ['gang', gang]);
+  assert.equal(sim.rooms.byId(roomId).state, 'unseen');
+  assert.deepEqual(kindsIn(sim, roomId), [...GANGS[gang].holdouts].sort());
+  assert.ok(sim.floor.interactables.doors.filter((door) => door.roomId === roomId).every(({ collider }) => collider));
+  take('The Underpass');
+  assert.equal(blockOf('The Underpass').holder, 'contestants', 'and it can be taken again');
+  assert.equal(count('blockTaken'), 2);
+});
+
+test('the tower stays unsealed when a block is lost', () => {
+  const { sim, take, awaitRaid, ignoreRaid } = blocks();
+  take(...OUTPOSTS, 'Chop Row');
+  assert.equal(sim.game.turf.unsealed, true);
+  awaitRaid();
+  ignoreRaid();
+  assert.ok(sim.game.turf.blocks.filter(({ holder }) => holder === 'contestants').length < needed);
+  assert.deepEqual([sim.game.turf.unsealed, exitDoor(sim).locked], [true, false]);
+});
+
+test('no time runs out, and no raid is called, while anybody is in a fight', () => {
+  const { sim, idOf, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const raid = awaitRaid();
+  enterRoom(sim, idOf('The Wash'), streetDoor(sim, idOf('The Wash')));
+  const { left } = sim.game.turf.raid;
+  const { body } = local(sim);
+  sim.onBeforeStep(() => { body.hp = body.maxHp; });
+  stepFor(sim, 5);
+  assert.equal(sim.rooms.byId(idOf('The Wash')).state, 'live');
+  assert.equal(sim.game.turf.raid.left, left);
+  assert.equal(sim.game.turf.raid.roomId, raid.roomId);
+});
+
+test('a raid is never called on a block somebody is standing in, nor on one that is not held', () => {
+  const { sim, idOf, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const { cx, cz } = sim.floor.dungeon.rooms[idOf('The Underpass')];
+  local(sim).body.setPosition(cx, cz + 1, 0);
+  assert.equal(awaitRaid(), null);
+  const { length } = sim.game.turf.blocks.filter(({ holder }) => holder === 'gang');
+  assert.equal(length, 5);
+});
+
+test('every raid can be answered in time, from anywhere, at a walk, twice over', () => {
+  const { sim, take } = blocks();
+  take(...LEADERS, ...OUTPOSTS);
+  sim.floor.interactables.openAllDoors();
+  const { rooms } = sim.floor.dungeon;
+  const { speed } = local(sim).body.constructor;
+  const walk = Number.isFinite(speed) ? speed : 3.8;
+  for (const from of rooms) {
+    for (const { roomId } of sim.game.turf.blocks) {
+      const to = streetDoor(sim, roomId);
+      const start = from.kind === 'sealed' ? sim.floor.layout.plans.get(from.id).spawnSlots[0] : { x: from.cx, z: from.cz };
+      const { points } = sim.floor.navGrid.findPath(start, { x: to.x, z: to.z });
+      const length = points.reduce((sum, point, i) => sum + (i ? Math.hypot(point.x - points[i - 1].x, point.z - points[i - 1].z) : 0), 0);
+      assert.ok(length > 0 || from.id === roomId, `${from.name} to ${rooms[roomId].name}`);
+      assert.ok(length / walk < answer / 2, `${from.name} to ${rooms[roomId].name}: ${length.toFixed(0)} m`);
+    }
+  }
+});
+
+test('a gang raids so many times and no more', () => {
+  const { sim, count, take } = blocks();
+  take(...OUTPOSTS);
+  for (let i = 0; i < 60 * 60 * 24 && Object.values(sim.game.turf.gangs).some(({ raids: left }) => left > 0); i += 1) {
+    if (sim.game.turf.raid) { sim.game.turf.raid.left = 0; }
+    if (!sim.game.turf.raid && sim.game.turf.blocks.every(({ holder }) => holder === 'gang')) take('The Wash');
+    sim.game.turf.clock = Math.min(sim.game.turf.clock, 0.1);
+    sim.game.step();
+  }
+  assert.equal(count('raidCalled'), raids * Object.keys(GANGS).length);
+});
+
+test('losing a fight against a raid loses the block, and backing out of one does not', () => {
+  const { sim, blockOf, count, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const { roomId } = awaitRaid();
+  enterRoom(sim, roomId, streetDoor(sim, roomId));
+  sim.rooms.backOut(roomId, sim.game.contestants);
+  sim.game.step();
+  assert.deepEqual([sim.rooms.byId(roomId).state, blockOf('The Underpass').holder], ['hold', 'contestants']);
+  enterRoom(sim, roomId, streetDoor(sim, roomId));
+  const { body } = local(sim);
+  sim.combat.hurt(body, { amount: 1e7, type: 'blunt', x: 0, z: 0, bypassGuard: true, dot: true });
+  stepFor(sim, 6);
+  assert.equal(body.dead, false, 'up again by the cot');
+  assert.equal(count('blockLost'), 1);
+  assert.equal(blockOf('The Underpass').holder, 'gang');
+  assert.equal(sim.game.turf.raid, null);
+});
+
+test('no door shuts on somebody: a block is not given back while they stand in its doorway', () => {
+  const { sim, blockOf, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const { roomId } = awaitRaid();
+  const door = streetDoor(sim, roomId);
+  local(sim).body.setPosition(door.x + 0.4, door.z, 0);
+  sim.game.turf.raid.left = 0.01;
+  stepFor(sim, 1);
+  assert.equal(blockOf('The Underpass').holder, 'contestants');
+  local(sim).body.setPosition(door.x + 5, door.z, 0);
+  sim.game.step();
+  assert.equal(blockOf('The Underpass').holder, 'gang');
+});
+
+test('each gang still in business sends the Kingpin one more, and he fights alone when none is', () => {
+  const { sim, take } = blocks();
+  const { exitRoomId } = sim.floor.dungeon;
+  const all = Object.values(GANGS).map(({ bodyguard }) => bodyguard);
+  assert.deepEqual(kindsIn(sim, exitRoomId), ['kingpin', ...all].sort());
+  take('Chop Row');
+  assert.deepEqual(kindsIn(sim, exitRoomId), ['kingpin', GANGS.change.bodyguard, GANGS.choir.bodyguard].sort());
+  take('The Arcade', 'Karaoke Alley');
+  assert.deepEqual(kindsIn(sim, exitRoomId), ['kingpin']);
+});
+
+test('beating the Kingpin ends the war, and the stairs open', () => {
+  const { sim, count, take, awaitRaid } = blocks();
+  take(...OUTPOSTS, 'Chop Row');
+  clearRoom(sim, sim.floor.dungeon.exitRoomId);
+  assert.equal(count('warOver'), 1);
+  local(sim).body.setPosition(sim.floor.layout.start.x, sim.floor.layout.start.z, 0);
+  stepFor(sim, 0.5);
+  assert.equal(sim.floor.interactables.stairs.ready, true);
+  assert.equal(awaitRaid(), null);
+});
+
+test('the war is plain data in the state, and the same from the same seed', () => {
+  const play = () => {
+    const war = blocks();
+    war.take('The Wash', 'The Antenna Farm');
+    war.awaitRaid();
+    return war.sim;
+  };
+  const [one, two] = [play(), play()];
+  assert.deepEqual(structuredClone(one.game.turf), one.game.turf);
+  assert.deepEqual(one.game.turf, two.game.turf);
+  assert.equal(hashSim(one), hashSim(two));
+  one.game.turf.raid.left -= 1;
+  assert.notEqual(hashSim(one), hashSim(two), 'the hash covers it');
+});
+
+/** What a save keeps of the war, put on a floor as it is built, by a room's name and with no event. */
+function reloaded(record) {
+  const war = blocks();
+  war.sim.turf.restore(JSON.parse(JSON.stringify(record)));
+  return war;
+}
+
+test('the war can be saved and put back: who holds what, what is lost, the raids that are left and the tower, with no event', () => {
+  const { sim, take, awaitRaid, ignoreRaid, blockOf } = blocks();
+  take('Chop Row', 'The Underpass', 'The Wash');
+  awaitRaid();
+  ignoreRaid();
+  const lost = sim.game.turf.blocks.find(({ holdouts }) => holdouts);
+  const nameOf = (roomId) => sim.floor.dungeon.rooms[roomId].name;
+  const record = sim.turf.record();
+  assert.ok(JSON.stringify(record).length < 700, 'it is small');
+
+  const { sim: next, heard, take: takeNext, idOf } = reloaded(record);
+  assert.deepEqual(heard, []);
+  assert.deepEqual(next.game.turf.blocks, sim.game.turf.blocks);
+  assert.deepEqual(next.game.turf.gangs, sim.game.turf.gangs);
+  assert.equal(next.game.turf.called, 1);
+  assert.deepEqual(next.turf.record(), record);
+  for (const { roomId, holder } of next.game.turf.blocks) {
+    assert.equal(next.rooms.byId(roomId).state, holder === 'contestants' ? 'cleared' : 'unseen', nameOf(roomId));
+    assert.equal(monstersIn(next, roomId).length > 0, holder === 'gang');
+    assert.equal(next.floor.interactables.stations.find((station) => station.roomId === roomId).closed, holder === 'gang');
+  }
+  assert.deepEqual(kindsIn(next, lost.roomId), [...GANGS[lost.gang].holdouts].sort());
+  assert.ok(!kindsIn(next, next.floor.dungeon.exitRoomId).includes(GANGS.warranties.bodyguard));
+  assert.equal(blockOf(nameOf(lost.roomId)).holder, 'gang');
+  takeNext(nameOf(lost.roomId));
+  assert.ok(!heard.some(({ name }) => name === 'gearGained' || name === 'parcelGranted'), 'its prize was given before the save');
+  assert.ok(idOf(nameOf(lost.roomId)) === lost.roomId);
+});
+
+test('a block that is disputed as the world is saved is held when it comes back, and that raid is spent', () => {
+  const { sim, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const { gang } = awaitRaid();
+  const { sim: next, blockOf } = reloaded(sim.turf.record());
+  assert.equal(blockOf('The Underpass').holder, 'contestants');
+  assert.equal(next.game.turf.raid, null);
+  assert.equal(next.game.turf.gangs[gang].raids, raids - 1);
+  assert.ok(next.game.turf.clock > 0, 'and no raid is waiting at the door');
+});
+
+test('a tower that was unsealed is unsealed again, and what no floor has any more is left out', () => {
+  const { sim, take } = blocks();
+  take(...LEADERS, 'The Wash');
+  const record = sim.turf.record();
+  record.blocks.push({ room: 'The Old Town', gang: 'choir', holder: 'contestants', holdouts: false });
+  record.gangs.nobody = { broken: true, raids: 1 };
+  const { sim: next } = reloaded(record);
+  assert.deepEqual([next.game.turf.unsealed, exitDoor(next).locked], [true, false]);
+  assert.equal(next.game.turf.blocks.length, 6);
+  assert.deepEqual(Object.keys(next.game.turf.gangs).sort(), Object.keys(GANGS).sort());
+  assert.equal(createSim({ seed: 'turf', floor: 6 }).turf.record(), null);
+});
+
+test('a stall sells for less than the shop on the street, and to nobody while it is shut', () => {
+  const { sim, idOf, take } = blocks();
+  const contestant = local(sim);
+  const { items: [itemId] } = shopStock(7, { runSeed: sim.game.runSeed, contestant });
+  /** What one costs at the shop of a room, or null if it sells none. */
+  const paidAt = (name) => {
+    const { x, z } = sim.floor.interactables.stations.find(({ station, roomId }) => station === 'shop' && roomId === idOf(name));
+    contestant.body.setPosition(x, z + 0.8, 0);
+    contestant.sheet = { ...contestant.sheet, gold: 10_000 };
+    contestant.intent.command = { type: 'buy', itemId };
+    sim.game.step();
+    return contestant.sheet.gold === 10_000 ? null : 10_000 - contestant.sheet.gold;
+  };
+  assert.equal(paidAt('The Wash'), null);
+  take('The Wash');
+  const [street, stall] = [paidAt('The Noodle Bar'), paidAt('The Wash')];
+  assert.ok(Math.abs(stall - street * (1 - TURF_TUNING.off)) <= 1, `${stall} against ${street}`);
+});
+
+test('the bot takes the blocks in the order it is given, a disputed one first, and then goes for the tower', () => {
+  const { sim, idOf, take, awaitRaid } = blocks({ ai: true });
+  sim.ai.blockOrder = ['The Wash', 'Karaoke Alley'];
+  /** What it makes for from the middle of the street, with nobody near. */
+  const next = () => {
+    sim.ai.reset?.();
+    for (let i = 0; i < 90 && !['block', 'raid', 'stairs'].includes(sim.ai.goalReason); i += 1) sim.game.step();
+    return [sim.ai.goalReason, sim.ai.target?.id];
+  };
+  assert.deepEqual(next(), ['block', idOf('The Wash')]);
+  take('The Wash', 'The Underpass');
+  assert.deepEqual(next(), ['block', idOf('Karaoke Alley')]);
+  const { roomId } = awaitRaid();
+  assert.deepEqual(next(), ['raid', roomId]);
+});
+
+test('a start at the boss has beaten the leaders and holds enough', () => {
+  const sim = createSim({ seed: 'turf', floor: 7, startAt: 'boss' });
+  assert.deepEqual([sim.game.turf.unsealed, exitDoor(sim).locked, sim.game.hasKey], [true, false, false]);
+  assert.deepEqual(kindsIn(sim, sim.floor.dungeon.exitRoomId), ['kingpin']);
+  assert.ok(createSim({ seed: 'turf', floor: 7, startAt: 'keeper' }));
+});
+
+test('a block two are fighting for is taken once, for both', () => {
+  const { sim, idOf, count } = blocks();
+  const roomId = idOf('The Wash');
+  enterRoom(sim, roomId, streetDoor(sim, roomId));
+  const { body } = local(sim);
+  joinAt(sim, 'c2', body.x, body.z);
+  killMonsters(sim, roomId);
+  settle(sim);
+  settle(sim);
+  assert.equal(count('blockTaken'), 1);
+});
+
+test('its floor follows the sixth', () => {
+  assert.equal(FLOORS[7].name, 'The Blocks');
+});

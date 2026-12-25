@@ -9,6 +9,7 @@ import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { priceFor, shopStock } from './shop.js';
+import { stallOff } from './turf.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 
@@ -152,10 +153,10 @@ export class PersonHabits {
   }
 
   /** What it would buy with the gold it carries, as a command, or null. */
-  #purchase(contestant, floorNumber, runSeed) {
+  #purchase(contestant, floorNumber, runSeed, off = 0) {
     const stock = shopStock(floorNumber, { runSeed, contestant });
     const { gold, items } = contestant.sheet;
-    const afforded = (table) => ({ id }) => priceFor(contestant, table(id)) <= gold;
+    const afforded = (table) => ({ id }) => priceFor(contestant, table(id), off) <= gold;
     const gear = stock.gear.map((id) => ({ id, slot: slotToImprove(contestant, id) }))
       .filter(({ slot }) => slot).filter(afforded((id) => GEAR[id]))
       .sort((a, b) => (b.slot === 'weapon') - (a.slot === 'weapon') || GEAR[b.id].price - GEAR[a.id].price)[0];
@@ -167,15 +168,16 @@ export class PersonHabits {
   }
 
   /** What it can do where it stands, between fights, as a command: put on better gear, spend, buy. */
-  prepare(contestant, { stations, floorNumber, runSeed }) {
+  prepare(contestant, { stations, floorNumber, runSeed, turf = null }) {
     const { sheet, body } = contestant;
     for (const id of Object.keys(sheet.gear)) {
       const slot = slotToImprove(contestant, id);
       if (slot) return { type: 'equip', slot, gearId: id };
     }
-    const at = (kind) => stations.some((each) => each.station === kind && gapBetween(each, body) < 1.6);
+    const at = (kind) => stations.find((each) => each.station === kind && !each.closed && gapBetween(each, body) < 1.6);
     if (sheet.unspent > 0 && at('cot')) return { type: 'spendPoints', points: this.#points(contestant) };
-    return at('shop') ? this.#purchase(contestant, floorNumber, runSeed) : null;
+    const shop = at('shop');
+    return shop ? this.#purchase(contestant, floorNumber, runSeed, stallOff(turf, shop)) : null;
   }
 
   /**

@@ -64,7 +64,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     for (const type of ['roomCleared', 'roomPaid', 'levelUp', 'parcelGranted']) sim.game.events.on(type, () => paid.push(type));
     const { dungeon, interactables, enemies } = sim.floor;
     const { body, sheet } = local(sim);
-    assert.equal(sim.game.hasKey, true);
+    assert.equal(sim.game.hasKey, dungeon.keyRoomId !== null);
     assert.equal(sheet.xp, 0);
 
     const door = interactables.doorInReach(body);
@@ -73,7 +73,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     const cleared = sim.rooms.rooms.filter(({ state }) => state === 'cleared').map(({ id }) => id);
     for (const { roomId } of enemies.enemies.values()) assert.ok(!cleared.includes(roomId), 'nobody left on the way');
     // Every room on the way can be walked through, back to where a contestant wakes.
-    const joined = new Set([dungeon.startRoomId]);
+    const joined = new Set([dungeon.startRoomId, ...dungeon.rooms.filter(({ role }) => role === 'street').map(({ id }) => id)]);
     for (const id of [...cleared, ...cleared]) {
       if (dungeon.rooms[id].connections.some((other) => joined.has(other))) joined.add(id);
     }

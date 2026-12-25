@@ -132,7 +132,7 @@ export function openParcel(ctx, contestant, parcelId) {
 
 /** What a cleared room's own Parcel is, or null: the mini-boss's, the boss's, or a rated room's. */
 export function prizeOf(room) {
-  if (room?.role === 'key') return { tier: 'priority', from: 'mini_boss' };
+  if (room?.role === 'key' || room?.role === 'home') return { tier: 'priority', from: 'mini_boss' };
   if (room?.role === 'exit') return { tier: 'express', from: 'boss' };
   if (!room?.rank) return null;
   return { tier: ['priority', 'certified'][room.rank - 1] ?? 'notarized', from: 'rated' };
@@ -142,7 +142,7 @@ export function prizeOf(room) {
 export function installParcelPrizes(ctx) {
   ctx.events.on('roomCleared', ({ roomId }) => {
     const prize = prizeOf(ctx.rooms.dungeon.rooms[roomId]);
-    if (!prize) return;
+    if (!prize || ctx.rooms.byId(roomId).clears > 1) return;
     for (const contestant of ctx.game.contestants) {
       if (contestant.body.alive) grantParcel(ctx, contestant, prize.tier, prize.from);
     }

@@ -95,7 +95,7 @@ export class InteractableSystem {
     }
 
     this.stations = planList.flatMap(({ roomId, stations = [] }) => (
-      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z }))));
+      stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, closed: false }))));
 
     const exitPlan = planList.find((plan) => plan.roomId === dungeon.exitRoomId);
     if (exitPlan?.stairsSlot) {
@@ -206,7 +206,7 @@ export class InteractableSystem {
     const things = [
       ...this.doors.filter(({ collider }) => collider),
       ...this.chests.filter(({ opened }) => !opened),
-      ...this.stations.filter((station) => station.roomId === roomId),
+      ...this.stations.filter((station) => station.roomId === roomId && !station.closed),
       ...this.speakers,
       ...this.offers.filter((offer) => !this.hasChosen(offer.roomId, body.id)),
       ...(this.sign && !this.sign.closedTo.includes(body.id) ? [this.sign] : []),
@@ -275,7 +275,8 @@ export class InteractableSystem {
       this.#emit('chestOpened', { chestId: id, roomId, x, z, ...(thing.loot && { loot: { ...thing.loot } }) });
     } else if (thing.kind === 'door') {
       if (thing.barred) this.#emit('doorBarred', { doorId: id, roomId });
-      else if (thing.locked && !hasKey) this.#emit('doorLocked', { doorId: id, roomId, x, z });
+      // What seals the last door where gangs hold the floor is no lock, and there is no key to it.
+      else if (thing.locked && (!hasKey || this.dungeon.keyRoomId === null)) this.#emit('doorLocked', { doorId: id, roomId, x, z });
       else this.#openDoor(thing);
     }
   }

@@ -2,6 +2,7 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -28,8 +29,12 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     segment: game.segment ? { goal: segmentWords(game.segment.id, game.floorNumber).goal, spot: at(game.segment.mark ?? game.segment.spot) } : null,
     rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
     doors: interactables.doors.map(({ id, roomId, x, z, locked, collider }) => ({ id, roomId, x, z, locked, shut: Boolean(collider) })),
-    stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
+    stations: interactables.stations.filter(({ closed }) => !closed).map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
     stairs: at(interactables.stairs),
+    turf: game.turf ? {
+      held: game.turf.blocks.filter(({ holder }) => holder === 'contestants').length,
+      raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
+    } : null,
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
       hasKey: Boolean(monster.keyGuardian), name: monster.name ?? monster.bossName ?? null,
@@ -64,6 +69,12 @@ export function objectiveOf(facts) {
   }
   if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);
 
+  // It counts down by fives, as whoever has it read to them hears it each time it changes.
+  const { turf = null } = facts;
+  if (turf?.raid) {
+    return say('raid', `${turf.raid.gang} want ${turf.raid.room}. Be there in ${Math.max(5, Math.ceil(turf.raid.left / 5) * 5)} s`, doorTo(rooms.find(({ id }) => id === turf.raid.roomId)));
+  }
+
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));
   const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
   // Who clears a room unsigned has seen the desk and thought better of it.
@@ -79,7 +90,7 @@ export function objectiveOf(facts) {
   if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
   // Left alone, a room is unseen again, but its door stays unlocked.
   const lastDoor = exit && !lockedDoor ? doorTo(exit) : null;
-  if (lastDoor) return say('enter', 'Go through the door you unlocked', lastDoor);
+  if (lastDoor) return say('enter', turf ? 'The tower is unsealed. Go on up' : 'Go through the door you unlocked', lastDoor);
   const mail = me.parcels > 0 || me.offers > 0 ? stationOf('mail') : null;
   if (mail && !me.parcels) return say('sponsors', 'Choose a sponsor at the mail slot', mail);
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);
@@ -89,6 +100,8 @@ export function objectiveOf(facts) {
 
   const toClear = rooms.filter(({ state }) => state === 'unseen' || state === 'hold').map(({ id }) => id);
   const nextDoor = nearest(me, doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));
+  if (turf && !turf.held) return say('first', 'Take a block from a gang. Any gang will do', nextDoor);
+  if (turf) return say('blocks', `Hold ${TURF_TUNING.needed} blocks to unseal the tower. You hold ${turf.held}`, nextDoor);
   if (!begun) return say('first', 'Clear a room. Any door will do', nextDoor);
   return say('key', 'Find the key. Somebody on this floor has it', nextDoor);
 }

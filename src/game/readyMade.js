@@ -65,20 +65,22 @@ function wayBetween({ rooms }, fromId, toId) {
  * outside it. The floor has to be filled first. Rooms on the way are as good as cleared,
  * with nothing paid; the boss's own door is shut, and opens to whoever has the key.
  */
-export function openWayTo(startAt, { game, rooms, floor }) {
+export function openWayTo(startAt, { game, rooms, floor, turf }) {
   const { dungeon, interactables, enemies } = floor;
-  const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId;
+  // Where nobody has a key, the first leader of a gang is who stands in for its keeper.
+  const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId ?? dungeon.rooms.find(({ role }) => role === 'home').id;
   const way = wayBetween(dungeon, dungeon.startRoomId, targetId);
   for (const id of way.slice(0, -1)) {
     const room = rooms.byId(id);
     room.seen = true;
-    if (room.kind !== 'safe') {
+    if (room.kind === 'sealed') {
       room.state = 'cleared';
       enemies.removeRoom(id);
     }
     interactables.openRoom(id);
   }
-  game.hasKey = startAt === 'boss';
+  game.hasKey = startAt === 'boss' && dungeon.keyRoomId !== null;
+  if (startAt === 'boss' && game.turf) turf.winForStart();
   game.boss = enemies.getBossInfo();
 
   const corridor = dungeon.corridors.find(({ rooms: ends }) => ends.includes(targetId) && ends.includes(way.at(-2)));

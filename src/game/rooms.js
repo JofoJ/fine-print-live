@@ -1,7 +1,8 @@
 // The state of every room of a floor, and each change from one to the next: a
 // sealed room is unseen until a door of it opens, on hold behind the Curtain until
 // a contestant walks in, live until its last monster is dead, and then cleared.
-// A safe room is always safe.
+// A safe room is always safe, and so is a street, which has no doors. A cleared room may be
+// disputed: it is on hold again, with somebody else in it (turf.js).
 
 import { roomAtWorld } from '../world/dungeon.js';
 import { cancelCast } from './castState.js';
@@ -49,8 +50,9 @@ export class RoomSystem {
     this.rooms = (dungeon?.rooms ?? []).map(({ id, kind }) => ({
       id,
       kind,
-      state: kind === 'safe' ? 'safe' : 'unseen',
-      seen: id === dungeon.startRoomId,
+      state: kind === 'sealed' ? 'unseen' : 'safe',
+      seen: id === dungeon.startRoomId || kind === 'street',
+      clears: 0, // How often it has been cleared: what it gives once it gives the first time.
       noEscape: id === dungeon.exitRoomId, // It stands in for the boss's room.
       entryDoorId: null,
       barred: false, // Live, with everyone who lives inside.
@@ -234,8 +236,27 @@ export class RoomSystem {
   #undo(room) {
     this.#dropCurtains(room.id);
     Object.assign(room, { barred: false, gathering: null, pay: createPay() });
-    this.enemies.removeRoom(room.id);
-    this.enemies.populateRoom(room.id);
+    this.refill(room.id);
+  }
+
+  /** Put whoever is in a room now in place of who was, at its posts and held. */
+  refill(roomId) {
+    this.enemies.removeRoom(roomId);
+    this.enemies.populateRoom(roomId);
+  }
+
+  /** Make a room cleared, as it was before the floor was loaded: its doors stand open, and nothing is paid. */
+  settle(roomId) {
+    Object.assign(this.byId(roomId), { state: 'cleared', seen: true, clears: 1 });
+    this.enemies.removeRoom(roomId);
+    this.interactables.openRoom(roomId);
+  }
+
+  /** Put a cleared room on hold again, with a Curtain in each doorway that stands open. */
+  dispute(roomId) {
+    Object.assign(this.byId(roomId), { state: 'hold', entryDoorId: null, pay: createPay(), revived: [] });
+    this.refill(roomId);
+    for (const door of this.#doorsOf(roomId)) if (!door.collider && !this.curtains.has(door.id)) this.#hangCurtain(door);
   }
 
   /** Make a cleared room live once more, with nobody in it to fight yet. Its doors shut as those of any live room do. */
@@ -308,7 +329,7 @@ export class RoomSystem {
   updateClears(contestants) {
     for (const room of this.rooms) {
       if (room.state !== 'live' || room.encore || this.#isOccupied(room.id)) continue;
-      Object.assign(room, { state: 'cleared', barred: false, gathering: null });
+      Object.assign(room, { state: 'cleared', barred: false, gathering: null, clears: room.clears + 1 });
       this.#dropCurtains(room.id);
       this.interactables.openRoom(room.id);
       for (const { body } of contestants) {

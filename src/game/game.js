@@ -42,6 +42,7 @@ export class Game {
     this.enemiesAlive = 0;
     this.boss = null;
     this.segment = null; // the one being played: segments.js
+    this.turf = null; // who holds what, on a floor that gangs hold: turf.js
     this.controlIdleSeconds = 0;
     this.progressAge = 0;
     this.beats = {};
