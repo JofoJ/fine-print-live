@@ -85,8 +85,8 @@ for (const [width, height] of [[1280, 720], [640, 360], [375, 812]]) {
   });
 }
 
-// The same, and a window that is wide enough for the largest scale, with the text at each size.
-for (const [width, height] of [[1280, 720], [640, 360], [375, 812], [1600, 700]]) {
+// The same, the widths either side of where it says less, and one wide enough for the largest scale.
+for (const [width, height] of [[1280, 720], [640, 360], [375, 812], [500, 700], [530, 700], [629, 700], [630, 700], [790, 500], [1600, 700]]) {
   for (const large of [false, true]) {
     test(`at ${width} x ${height} the tide's dial is clear of everything else, ${large ? 'in large text' : 'in plain text'}`, (t) => {
       t.after(() => { comfort.large = false; });
@@ -120,8 +120,7 @@ for (const [width, height] of [[1280, 720], [640, 360], [375, 812], [1600, 700]]
         assert.ok(panel && panel[2] < width, 'the dial is drawn, and on the screen');
         // What meets its panel is what the dial draws by itself, and nothing more.
         const alone = recorder();
-        const { scale } = hud.getInfo().layout;
-        drawTideDial(alone.ctx, game.tide, { left: 8, top: panel[1], width, scale, pad: 8, time: game.time });
+        drawTideDial(alone.ctx, game.tide, { left: 8, top: panel[1], width, scale: hud.lastLayout.dialScale, pad: 8, time: game.time });
         const here = drawn.filter((one) => meet(one, panel) && (one[0] > 0 || one[2] < width));
         assert.deepEqual(here, alone.filled, `${tide}: something runs into it`);
       }

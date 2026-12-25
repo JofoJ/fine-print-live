@@ -8,7 +8,7 @@ import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js'
 const RIM = Object.freeze([5, 7, 9, 9, 9, 9, 9, 7, 5]);
 const GLASS = Object.freeze([0, 3, 5, 7, 7, 7, 5, 3, 0]);
 const ROWS = 7; // of glass
-const NARROW = 480;
+const NARROW = 260; // dots across, under which the audience would be in its way
 const SOON = 5; // seconds of low water left when it says so in another colour
 
 const BRASS = '#c79a4c';
@@ -19,10 +19,10 @@ const TEXT = Object.freeze({ calm: '#a8e4d6', high: '#7fd4ff', soon: '#ffc06a' }
 const SAYS = Object.freeze({ low: 'HIGH TIDE IN', rising: 'TIDE COMING IN', high: 'LOW TIDE IN', falling: 'TIDE GOING OUT' });
 const SHORT = Object.freeze({ low: 'HIGH IN', rising: 'RISING', high: 'LOW IN', falling: 'FALLING' });
 
-/** What the dial says in a window this wide, or null on a floor with no tide. */
-export function tideText(tide, width) {
+/** What the dial says in a window this wide with dots this large, or null on a floor with no tide. */
+export function tideText(tide, width, scale) {
   if (!tide) return null;
-  return `${(width < NARROW ? SHORT : SAYS)[tide.phase]} ${Math.max(0, Math.ceil(tide.clock - 1e-6))}`;
+  return `${(width < NARROW * scale ? SHORT : SAYS)[tide.phase]} ${Math.max(0, Math.ceil(tide.clock - 1e-6))}`;
 }
 
 /** How many rows of the glass are under water. */
@@ -35,7 +35,7 @@ function depthOf({ phase, clock }) {
 
 /** Draw it with its panel's top left corner here. Returns the bottom of the panel. */
 export function drawTideDial(ctx, tide, { left, top, width, scale, pad, time }) {
-  const text = tideText(tide, width);
+  const text = tideText(tide, width, scale);
   const size = RIM.length * scale;
   const inset = scale;
   ctx.fillStyle = 'rgba(8,10,16,0.52)';

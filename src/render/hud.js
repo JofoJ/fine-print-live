@@ -214,7 +214,8 @@ export class Hud {
       height,
       scale,
       // In a narrow window a full-size audience would reach the bars and statuses on the left.
-      audienceScale: width < 480 ? 1 : scale,
+      audienceScale: width < (comfort.large ? 630 : 480) ? 1 : scale,
+      dialScale: width < 480 ? 2 : scale, // The tide's dial, which has the same neighbour.
       titleScale,
       deathScale,
       lineHeight,
@@ -325,7 +326,7 @@ export class Hud {
     // ---- The tide (under the bars, on a floor that has one) ----------------
     const { tide } = this.game;
     this.dialBottom = tide && bars.length > 0 ? drawTideDial(ctx, tide, {
-      left: layout.margin - panelPad, top: layout.margin + bars.length * barStep + panelPad + scale, width, scale, pad: panelPad, time: this.game.time,
+      left: layout.margin - panelPad, top: layout.margin + bars.length * barStep + panelPad + scale, width, scale: layout.dialScale, pad: panelPad, time: this.game.time,
     }) : 0;
 
     // ---- Statuses on the local contestant (under those) --------------------
@@ -509,7 +510,7 @@ export class Hud {
     const skills = this.skillBar.slots(state, layout).slots;
     const spare = this.skillBar.spare(state, layout);
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
-    const tide = bars.length > 0 ? tideText(this.game.tide, width) : null;
+    const tide = bars.length > 0 ? tideText(this.game.tide, width, layout.dialScale) : null;
     const doorHint = this.doorHint();
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const audience = this.audience.readout(state);
