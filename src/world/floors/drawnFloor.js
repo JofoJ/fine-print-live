@@ -38,7 +38,7 @@ function composeRows(pieces) {
 }
 
 /** `rows`, `loot` and the like stay with the drawing: a room of the dungeon is plain and says where it is. */
-function buildRooms(rooms) {
+export function buildRooms(rooms) {
   return rooms.map(({
     loot, rows, role = 'combat', monsters = [], rank = null, dark = false, ...room
   }, id) => {
@@ -180,14 +180,14 @@ function runOf({ markAt }, x, z) {
 }
 
 /** A piece of furniture as a prop. `width` and `depth` are the tiles it covers, from its mark east and south. */
-function placeFurniture(drawing, { joins = false, width = 1, depth = 1, ...piece }, x, z) {
+export function placeFurniture(drawing, { joins = false, width = 1, depth = 1, ...piece }, x, z) {
   const prop = { ...piece, x: x + width / 2, z: z + depth / 2 };
   if (joins) prop.runs = runOf(drawing, x, z);
   if (width > 1 || depth > 1) Object.assign(prop, { width, depth });
   return prop;
 }
 
-function planRoom(drawing, room, doors, seed) {
+export function planRoom(drawing, room, doors, seed) {
   const { markAt, furniture, objects, rooms } = drawing;
   const plan = {
     roomId: room.id,
@@ -221,8 +221,8 @@ function planRoom(drawing, room, doors, seed) {
   return plan;
 }
 
-/** The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its tile. */
-function placeSpeakers({ rows, objects }, floorMap) {
+/** The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its tile, or stands on a `post`. */
+export function placeSpeakers({ rows, objects }, floorMap) {
   return rows.flatMap((row, z) => [...row].flatMap((mark, x) => {
     const object = objects[mark];
     if (object?.kind !== 'person' && object?.kind !== 'sign') return [];
@@ -233,7 +233,7 @@ function placeSpeakers({ rows, objects }, floorMap) {
       lines: [...object.lines],
       roomId: tile.type === 'room' ? tile.id : null,
       x: x + 0.5,
-      z: object.kind === 'sign' ? z + 0.1 : z + 0.5,
+      z: object.kind === 'sign' && !object.post ? z + 0.1 : z + 0.5,
     }];
   }));
 }

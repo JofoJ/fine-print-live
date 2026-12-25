@@ -2,6 +2,10 @@
 // sealed room is unseen until a door of it opens, on hold behind the Curtain until
 // a contestant walks in, live until its last monster is dead, and then cleared.
 // A safe room is always safe.
+//
+// Open ground, on a floor that is a world, goes through the same states without a door to
+// open. It is seen and on hold from the start, with a Curtain along each `edge` that lets
+// contestants over and nothing else, and `barred` is that Curtain gone solid all round.
 
 import { roomAtWorld } from '../world/dungeon.js';
 import { cancelCast } from './castState.js';
@@ -15,6 +19,7 @@ const CLEAR_MP_FRACTION = 0.25;
 const GATHER_SECONDS = 5;
 /** How far inside the door one who is brought in stands, and how far apart two of them are. */
 const BROUGHT_IN = Object.freeze({ depth: 1.2, apart: 0.7, safe: 1 });
+const ROOM_TO_STAND = 0.4;
 const BACKED_OUT = 1; // How far outside the door a way out leaves everyone.
 const EPSILON = 1e-6;
 /** The way into the room, by which end of its corridor a door is on. */
@@ -25,7 +30,22 @@ const INWARD = Object.freeze({
   south: Object.freeze({ x: 0, z: 1 }),
 });
 
+/** How near the edge of open ground somebody has to come to know who has it. */
+const SIGHTED_FROM = 9;
+
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** How far along a door from its middle a point is: towards the east or the south. */
+const alongOf = (door, { x, z }) => (door.orientation === 'vertical' ? z - door.z : x - door.x);
+/** The place on a door nearest a point: its middle, or for the edge of open ground anywhere along it. */
+function nearestOn(door, point) {
+  if (!door.edge) return door;
+  const along = Math.max(-door.width / 2, Math.min(door.width / 2, alongOf(door, point)));
+  return door.orientation === 'vertical' ? { x: door.x, z: door.z + along } : { x: door.x + along, z: door.z };
+}
+const gapTo = (door, point) => gapBetween(nearestOn(door, point), point);
+/** Whether anybody knows what is in a room. Open ground is drawn from the start, and known from close to. */
+export const isKnown = ({ seen, sighted = true }) => seen && sighted;
 
 export class RoomSystem {
   constructor({ game, combat, collision, events }) {
@@ -37,6 +57,7 @@ export class RoomSystem {
     this.interactables = null;
     this.enemies = null;
     this.rooms = [];
+    this.open = new Set(); // the ids of the rooms that are open ground
     this.curtains = new Map(); // door id -> the collider that fills its doorway
     // At once, not on the next step: a blink would go through a doorway left bare for one.
     for (const type of ['doorOpened', 'doorUnlocked']) events.on(type, (door) => this.#onDoorOpened(door));
@@ -46,13 +67,16 @@ export class RoomSystem {
   load({ dungeon, interactables, enemies }) {
     Object.assign(this, { dungeon, interactables, enemies });
     this.curtains.clear();
+    this.open = new Set((dungeon?.world ? dungeon.rooms : []).filter(({ indoors }) => !indoors).map(({ id }) => id));
     this.rooms = (dungeon?.rooms ?? []).map(({ id, kind }) => ({
       id,
       kind,
-      state: kind === 'safe' ? 'safe' : 'unseen',
-      seen: id === dungeon.startRoomId,
+      state: kind === 'safe' ? 'safe' : this.open.has(id) ? 'hold' : 'unseen',
+      seen: id === dungeon.startRoomId || this.open.has(id),
+      ...(this.open.has(id) && kind === 'sealed' ? { sighted: false } : {}),
       noEscape: id === dungeon.exitRoomId, // It stands in for the boss's room.
       entryDoorId: null,
+      entryAlong: 0, // How far along that door from its middle: an edge is wide.
       barred: false, // Live, with everyone who lives inside.
       gathering: null, // Seconds left until those outside a live room are brought in.
       pay: createPay(), // What it holds for whoever clears it.
@@ -60,6 +84,7 @@ export class RoomSystem {
       revived: [], // The contestants who have been stood up in it once.
     }));
     this.game.rooms = this.rooms;
+    for (const { id, state } of this.rooms) if (state === 'hold') this.#hangAll(id);
   }
 
   byId(roomId) {
@@ -113,7 +138,7 @@ export class RoomSystem {
   /** The nearest doorway within 3 m that has a Curtain in it, as { room, door }, or null. */
   onHoldNear(body) {
     const door = this.#nearestCurtain(body);
-    return door && gapBetween(door, body) <= HOLD_REACH ? { room: this.byId(door.roomId), door } : null;
+    return door && gapTo(door, body) <= HOLD_REACH ? { room: this.byId(door.roomId), door } : null;
   }
 
   #doorsOf(roomId) {
@@ -124,13 +149,18 @@ export class RoomSystem {
   #nearestCurtain(point, roomId = null) {
     return (this.interactables?.doors ?? [])
       .filter((door) => this.curtains.has(door.id) && (roomId === null || door.roomId === roomId))
-      .reduce((best, door) => (best && gapBetween(best, point) <= gapBetween(door, point) ? best : door), null);
+      .reduce((best, door) => (best && gapTo(best, point) <= gapTo(door, point) ? best : door), null);
   }
 
   #hangCurtain(door) {
     this.curtains.set(door.id, this.collision.add({
       ...doorBox(door), tag: 'curtain', stops: ['effect', 'monster'],
     }));
+  }
+
+  /** Hang a Curtain in every door of a room that has none. */
+  #hangAll(roomId) {
+    for (const door of this.#doorsOf(roomId)) if (!this.curtains.has(door.id)) this.#hangCurtain(door);
   }
 
   /** Show the room, and hang a Curtain in the doorway of one that has not been fought in. */
@@ -158,6 +188,8 @@ export class RoomSystem {
    * through, monsters and what they throw may not. While one room is live no other starts.
    */
   updateCrossings(contestants, dt = 0) {
+    this.#dropLeftOver();
+    this.#lookRound(contestants);
     for (const contestant of contestants) {
       if (this.rooms.some(({ state }) => state === 'live')) break;
       const room = contestant.body.alive ? this.roomAt(contestant.body) : null;
@@ -166,9 +198,20 @@ export class RoomSystem {
     for (const room of this.rooms) if (room.state === 'live') this.#gather(room, contestants, dt);
   }
 
+  /** Notice each stretch of open ground that somebody has come near. */
+  #lookRound(contestants) {
+    for (const room of this.rooms) {
+      if (room.sighted !== false) continue;
+      room.sighted = contestants.some(({ body }) => body.alive
+        && this.#doorsOf(room.id).some((door) => gapTo(door, body) <= SIGHTED_FROM));
+    }
+  }
+
   #goLive(room, { id, body }, contestants) {
     room.state = 'live';
-    room.entryDoorId = this.#nearestCurtain(body, room.id).id;
+    const entry = this.#nearestCurtain(body, room.id);
+    room.entryDoorId = entry.id;
+    room.entryAlong = entry.edge ? alongOf(entry, nearestOn(entry, body)) : 0;
     if (this.#outsideOf(room, contestants).length === 0) this.#bar(room, contestants);
     this.enemies.release(room.id);
     this.events.emit('roomLive', { roomId: room.id, id });
@@ -200,6 +243,12 @@ export class RoomSystem {
     this.events.emit('roomBarred', { roomId: room.id });
   }
 
+  /** A floor that is come back to has rooms that were cleared before: nothing hangs round those. */
+  #dropLeftOver() {
+    if (this.curtains.size === 0) return;
+    for (const { id, state } of this.rooms) if (state === 'cleared') this.#dropCurtains(id);
+  }
+
   #dropCurtains(roomId) {
     for (const door of this.#doorsOf(roomId)) {
       if (!this.curtains.has(door.id)) continue;
@@ -213,11 +262,20 @@ export class RoomSystem {
     const door = this.interactables.doors.find(({ id }) => id === room.entryDoorId);
     const inward = INWARD[door.side];
     const aside = (i % 2 === 0 ? 1 : -1) * Math.ceil(i / 2) * BROUGHT_IN.apart;
-    return {
-      x: door.x + inward.x * depth + inward.z * aside,
-      z: door.z + inward.z * depth + inward.x * aside,
+    const along = door.orientation === 'vertical' ? { x: 0, z: room.entryAlong } : { x: room.entryAlong, z: 0 };
+    const spot = {
+      x: door.x + along.x + inward.x * depth + inward.z * aside,
+      z: door.z + along.z + inward.z * depth + inward.x * aside,
       facing: Math.atan2(inward.x, inward.z) + (depth < 0 ? Math.PI : 0),
     };
+    // Nothing is set down by a doorway. By an edge there may be anything.
+    return door.edge ? { ...spot, ...this.#clearSpot(spot) } : spot;
+  }
+
+  /** The nearest place to a spot where a contestant can stand. */
+  #clearSpot({ x, z }) {
+    const { x: px, z: pz } = this.collision.resolveCircle(x, z, ROOM_TO_STAND, { as: 'contestant' });
+    return { x: px, z: pz };
   }
 
   /** Stand a contestant just inside the entry, safe for a moment, whatever it was doing. */
@@ -243,7 +301,7 @@ export class RoomSystem {
     const room = this.byId(roomId);
     Object.assign(room, { state: 'live', encore: true });
     if (this.#outsideOf(room, contestants).length === 0) this.#bar(room, contestants);
-    else for (const door of this.#doorsOf(roomId)) this.#hangCurtain(door);
+    else this.#hangAll(roomId);
   }
 
   /** The end of that: whatever is left in it goes, and it is as cleared as it was. */
@@ -255,7 +313,7 @@ export class RoomSystem {
     this.interactables.openRoom(roomId);
   }
 
-  /** Put a live room back as nobody had ever opened it. One that was cleared before stays cleared. */
+  /** Put a live room back as nobody had ever opened it, or walked onto it. One that was cleared before stays cleared. */
   reset(roomId) {
     const room = this.byId(roomId);
     if (room.encore) {
@@ -263,8 +321,10 @@ export class RoomSystem {
       return;
     }
     this.#undo(room);
-    Object.assign(room, { state: 'unseen', seen: false, entryDoorId: null, revived: [] });
+    const open = this.open.has(roomId);
+    Object.assign(room, { state: open ? 'hold' : 'unseen', seen: open, entryDoorId: null, entryAlong: 0, revived: [] });
     this.interactables.unbarRoom(roomId);
+    if (open) this.#hangAll(roomId);
     this.events.emit('roomReset', { roomId });
   }
 
@@ -277,7 +337,8 @@ export class RoomSystem {
       this.#undo(room);
       this.interactables.unbarRoom(roomId, room.entryDoorId);
       room.state = 'hold';
-      this.#hangCurtain(this.interactables.doors.find(({ id }) => id === room.entryDoorId));
+      if (this.open.has(roomId)) this.#hangAll(roomId);
+      else this.#hangCurtain(this.interactables.doors.find(({ id }) => id === room.entryDoorId));
     }
     inside.forEach((contestant, i) => {
       cancelCast(contestant);

@@ -71,6 +71,8 @@
 #guide .shut { --swatch: #ffe0a8; }
 #guide .live { --swatch: #e0503c; }
 #guide .locked { --swatch: #d48cff; }
+#guide .unleased { --swatch: repeating-linear-gradient(90deg, #5a5a78 0 2px, #17182a 2px 5px); }
+#guide:not(.land) .unleased { display: none; }
 #guide.large .objective { font-size: 1.15em; }
 body:has(#guide.large) #ui .lower { visibility: hidden; }
 

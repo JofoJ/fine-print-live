@@ -88,13 +88,46 @@ function roomsRoundWall(wall, floorMap) {
   return [...ids];
 }
 
+/**
+ * The walls of a world as few long boxes: every box is asked after on every step, and there are a
+ * great many tiles of wood and water. Each runs as far east as it goes, or south if that is further.
+ */
+function wallBoxes(walls) {
+  const left = new Map(walls.map((wall) => [tileKey(wall.x, wall.z), wall]));
+  const boxes = [];
+  for (const wall of walls) {
+    if (!left.has(tileKey(wall.x, wall.z))) continue;
+    const same = (other) => other && other.low === wall.low && other.tall === wall.tall;
+    let [width, depth] = [1, 1];
+    while (same(left.get(tileKey(wall.x + width, wall.z)))) width += 1;
+    while (same(left.get(tileKey(wall.x, wall.z + depth)))) depth += 1;
+    if (width >= depth) depth = 1;
+    else width = 1;
+    for (let i = 0; i < width * depth; i += 1) left.delete(tileKey(wall.x + (depth === 1 ? i : 0), wall.z + (depth === 1 ? 0 : i)));
+    boxes.push({
+      type: 'box',
+      x: wall.x + width / 2,
+      z: wall.z + depth / 2,
+      halfX: width / 2,
+      halfZ: depth / 2,
+      ...(wall.low ? { tag: 'low', stops: ['monster', 'contestant'] } : { tag: wall.tall ? 'wall-tall' : 'wall-low' }),
+    });
+  }
+  return boxes;
+}
+
 export function layoutFloor(dungeon) {
   const plans = new Map();
-  const colliders = [];
+  const colliders = dungeon.world ? wallBoxes(dungeon.walls) : [];
   const walls = [];
   const tallWalls = [];
 
-  for (const wall of dungeon.walls) {
+  for (const wall of dungeon.world ? dungeon.walls : []) {
+    const placed = { x: wall.x, z: wall.z, roomId: wall.roomId, rooms: wall.roomId === null ? [] : [wall.roomId] };
+    walls.push(placed);
+    if (wall.tall) tallWalls.push(placed);
+  }
+  for (const wall of dungeon.world ? [] : dungeon.walls) {
     const tall = isTallWall(wall, dungeon.floorMap);
     // `rooms` is empty beside a corridor. `roomId` is the one room it belongs to, or null.
     const rooms = roomsRoundWall(wall, dungeon.floorMap);
@@ -123,6 +156,8 @@ export function layoutFloor(dungeon) {
       colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
     }
   }
+
+  for (const prop of dungeon.props ?? []) if (prop.solid) colliders.push(pieceCollider(prop));
 
   for (const { kind, x, z } of dungeon.speakers ?? []) {
     if (kind === 'person') colliders.push(roundCollider(x, z));

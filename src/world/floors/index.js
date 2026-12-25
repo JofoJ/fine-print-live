@@ -14,7 +14,7 @@ import { buildOrientation } from './orientation.js';
 export const FLOORS = Object.freeze({
   1: Object.freeze({ number: 1, name: 'Orientation', build: buildOrientation, theme: OFFICE_THEME, shop: 1, gearFloor: 1, fair: false }),
   2: Object.freeze({ number: 2, name: 'The Lido Deck', build: buildLidoDeck, theme: LIDO_THEME, shop: 2, gearFloor: 2, fair: false }),
-  3: Object.freeze({ number: 3, name: 'The Fairgrounds', build: buildFairgrounds, theme: FAIR_THEME, shop: 3, gearFloor: 3, fair: true }),
+  3: Object.freeze({ number: 3, name: 'Lesser Haven', build: buildFairgrounds, theme: FAIR_THEME, shop: 3, gearFloor: 3, fair: true }),
   4: Object.freeze({ number: 4, name: 'The Archive', build: buildArchive, theme: ARCHIVE_THEME, shop: 4, gearFloor: 4, fair: true }),
   5: Object.freeze({ number: 5, name: 'Departures', build: buildDepartures, theme: DEPARTURES_THEME, shop: 5, gearFloor: 5, fair: true }),
 });

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
 import { summarizePlan } from '../world/templates.js';
+import { buildCountryside } from './countryside.js';
 import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
@@ -21,6 +22,9 @@ import {
   addPuddle,
   addRubble,
 } from './props.js';
+
+/** The painted light of a lamp in the open: there are more of them than there are real lights to lend. */
+const OUTDOORS = Object.freeze({ y: 2.1, pool: 6.4 });
 
 function shrinkRange(min, max, shrink) {
   if (max - min > shrink * 2 + 0.5) return [min + shrink, max - shrink];
@@ -138,10 +142,15 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     side(depth, -(z + depth / 2), [x + width / 2, y, z], Math.PI / 2);
   };
   const corridorStyle = styleOf(palette);
-  const styleOfWall = (wall) => wallStyle(wall, dungeon.floorMap, styles, corridorStyle);
+  const styleOfWall = (wall) => (wall.roomId !== null && dungeon.world ? styles[wall.roomId] : wallStyle(wall, dungeon.floorMap, styles, corridorStyle));
+
+  // A world has land of its own, and only what is indoors has a floor and walls.
+  const { world = null } = dungeon;
+  const country = world ? buildCountryside({ dungeon, materials }) : null;
+  const drawnWalls = world ? walls.filter(({ roomId }) => roomId !== null) : walls;
 
   // Floor slabs for every room and corridor.
-  for (const room of dungeon.rooms) {
+  for (const room of world ? dungeon.rooms.filter(({ indoors }) => indoors) : dungeon.rooms) {
     builderFor([room.id]).addBox(styles[room.id].floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,
@@ -155,7 +164,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       });
     }
   }
-  for (const corridor of dungeon.corridors) {
+  for (const corridor of world ? [] : dungeon.corridors) {
     builderFor([]).addBox(palette.corridor, [corridor.width, 0.5, corridor.depth], [
       corridor.x + corridor.width / 2,
       -0.25,
@@ -172,7 +181,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   }
 
   const open = []; // the walls that are a rail or a fence instead
-  for (const wall of walls) {
+  for (const wall of drawnWalls) {
     const style = styleOfWall(wall);
     if (style.edge === 'wall') addWallGeometry(builderFor(wall.rooms), wall, style);
     else {
@@ -184,7 +193,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     const showsSide = [[1, 0], [0, 1]].some(([dx, dz]) => !dungeon.wallSet.has(tileKey(wall.x + dx, wall.z + dz)));
     if (palette.skirt && showsSide) addSkirt(builderFor(wall.rooms), 1, 1, wall.x + 0.5, wall.z + 0.5);
   }
-  if (palette.around) addSurroundings(builderFor([]), palette.around, bounds);
+  if (palette.around && !world) addSurroundings(builderFor([]), palette.around, bounds);
   const ship = palette.around?.ship ? shipOutside(dungeon, bounds) : null;
   if (ship) addShip(builderFor([]), ship, { ...palette.around.ship, y: palette.around.y });
 
@@ -291,8 +300,14 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     for (const prop of plan.props) {
       if (prop.light) lamps.push({ x: prop.x, z: prop.z, ...prop.light });
       if (prop.halo) addHalo(builder, prop);
+      else if (world && !room.indoors && prop.light) addHalo(builder, { ...prop, halo: OUTDOORS });
     }
     lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
+  }
+
+  if (country) {
+    for (const prop of dungeon.props) if (prop.light) addHalo(builderFor([]), { ...prop, halo: OUTDOORS });
+    lightsByRoom.set('country', { flameSlots: [], coldAccents: [], lamps: country.lamps });
   }
 
   const drifting = palette.around?.drifts ? materials.get(palette.around.material).map : null;
@@ -364,6 +379,15 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     materials,
     parent: root,
   });
+  if (country) {
+    root.add(country.group);
+    // Houses and canvas give way to whoever is behind them when the walls do.
+    const lower = cutaway.update.bind(cutaway);
+    cutaway.update = (x, z, dt = 0, options = {}) => {
+      country.look(x, z, dt, options);
+      return lower(x, z, dt, options);
+    };
+  }
 
   let staticTriangles = 0;
   for (const mesh of meshes) staticTriangles += mesh.geometry.getAttribute('position').count / 3;
@@ -373,6 +397,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
 
   return {
     group: root,
+    country,
     lightsByRoom,
     cutaway,
     stations: [...plans.values()].flatMap(({ roomId, stations }) => stations.map((station) => ({ ...station, roomId }))),
@@ -391,11 +416,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     /** What moves by itself: the sea, and the carousel. */
     animate(time) {
       for (const { mesh, speed } of turning) mesh.rotation.y = time * speed;
+      country?.animate(time);
       drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * 0.02);
     },
     hiddenRooms: () => dungeon.rooms.map(({ id }) => id).filter((id) => !seenRooms.has(id)),
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
+      country?.dispose();
       cutaway.dispose();
       for (const material of Object.values(paints)) material.dispose();
     },

@@ -2,7 +2,9 @@
 // open on and the doors that are shut. Laid out as the camera sees it, from the same corner
 // and as steeply, so up on the map is up on the screen.
 
+import { isKnown } from '../../game/rooms.js';
 import { ISO_DIRECTION } from '../camera.js';
+import { outlineOf } from './worldMap.js';
 
 const DIAGONAL = Math.SQRT1_2;
 const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO_DIRECTION.z);
@@ -35,11 +37,12 @@ export function mapOf({ dungeon, rooms, doors, stairs, hasKey }) {
     rooms: [...seen.values()].map((room) => {
       const { name = null, role = null, cx, cz } = dungeon.rooms[room.id];
       const look = lookOf(room);
-      const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
+      const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && isKnown(room) && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
       return { id: room.id, look, mark, name, x: cx, z: cz };
     }),
     corridors,
-    doors: doors.filter(({ roomId, corridorId, collider }) => collider && (seen.has(roomId) || corridors.includes(corridorId)))
+    // The edge of open ground is no door, whatever is hung on it.
+    doors: doors.filter(({ roomId, corridorId, collider, edge }) => collider && !edge && (seen.has(roomId) || corridors.includes(corridorId)))
       .map(({ x, z, orientation, width, locked }) => ({ x, z, vertical: orientation === 'vertical', width, locked })),
   };
 }
@@ -127,14 +130,45 @@ function drawMark(ctx, mark, { x, y }, size) {
   ctx.restore();
 }
 
-/** Draw a map. `fit` is from `fitMap`; `text` is the size to write the rooms' names at, or 0 for none. */
-export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
+/** The rooms of a world, tinted by how each stands, over the painted land they are part of. */
+function drawOnLand(ctx, map, tiles, fit, land) {
+  const by = fit.scale / land.scale;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(land.canvas, fit.x - land.x * by, fit.y - land.y * by, land.canvas.width * by, land.canvas.height * by);
+  ctx.lineJoin = 'round';
+  for (const { id, look } of map.rooms) {
+    const path = new Path2D();
+    for (const loop of outlineOf(tiles.room.get(id) ?? [])) {
+      loop.forEach((corner, i) => {
+        const { x, y } = toMap(corner);
+        path[i ? 'lineTo' : 'moveTo'](x * fit.scale + fit.x, y * fit.scale + fit.y);
+      });
+      path.closePath();
+    }
+    ctx.fillStyle = COLORS[look];
+    ctx.globalAlpha = look === 'safe' ? 0.16 : look === 'cleared' ? 0.3 : 0.4;
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
+    for (const [color, wide] of [[COLORS.line, 4.5], [COLORS[look], 2.2]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide;
+      ctx.stroke(path);
+    }
+  }
+}
+
+/**
+ * Draw a map. `fit` is from `fitMap`; `text` is the size to write the rooms' names at, or 0 for none.
+ * `land` is a world's, from `paintWorldMap`, and `places` what is written on it: { name, x, z }.
+ */
+export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = null, places = [] }) {
   ctx.clearRect(0, 0, width, height);
   const place = (point) => {
     const at = toMap(point);
     return { x: at.x * fit.scale + fit.x, y: at.y * fit.scale + fit.y };
   };
-  const shapes = [
+  if (land) drawOnLand(ctx, map, tiles, fit, land);
+  const shapes = land ? [] : [
     ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), color: COLORS.corridor })),
     ...map.rooms.map(({ id, look }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: COLORS[look] })),
   ];
@@ -165,6 +199,19 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
       ctx.moveTo(a.x, a.y);
       ctx.lineTo(b.x, b.y);
       ctx.stroke();
+    }
+  }
+  if (text) {
+    for (const { name, x, z } of places) {
+      const at = place({ x, z });
+      ctx.font = `italic 700 ${text * 1.5}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = COLORS.line;
+      ctx.fillStyle = '#ffe0a8';
+      ctx.strokeText(name, at.x, at.y);
+      ctx.fillText(name, at.x, at.y);
     }
   }
   const size = Math.max(11, Math.min(26, fit.scale * 4));

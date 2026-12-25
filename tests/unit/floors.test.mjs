@@ -56,12 +56,14 @@ eachFloor('its safe rooms have every station, and a class is signed for from Flo
   assert.equal(dungeon.rooms.filter(({ kind }) => kind === 'safe').length, 2);
 });
 
-eachFloor('every door is two tiles wide and joins a corridor to its own room, and the last room has one', (_, dungeon) => {
+eachFloor('every door is two tiles wide, or the edge of open ground, and joins a corridor to its own room, and the last room has one', (_, dungeon) => {
   for (const door of dungeon.doors) {
     const [x, z] = INWARD[door.side];
     assert.equal(roomAtWorld(dungeon, door.x + x * 0.5, door.z + z * 0.5)?.id, door.roomId);
     assert.ok(corridorAtWorld(dungeon, door.x - x * 0.5, door.z - z * 0.5));
-    assert.equal(door.width, 2, `${dungeon.rooms[door.roomId].name} at ${door.x}, ${door.z}`);
+    const name = `${dungeon.rooms[door.roomId].name} at ${door.x}, ${door.z}`;
+    if (door.edge) assert.ok(door.width >= 1 && !dungeon.rooms[door.roomId].indoors, name);
+    else assert.equal(door.width, 2, name);
   }
   assert.equal(dungeon.doors.filter(({ roomId }) => roomId === dungeon.exitRoomId).length, 1);
 });
@@ -79,7 +81,10 @@ eachFloor('every room, crate, person, sign and station can be walked to, and sto
   }
   for (const door of dungeon.doors) {
     const [x, z] = INWARD[door.side];
-    assert.ok(reach({ x: door.x + x * 0.8, z: door.z + z * 0.8 }), `${dungeon.rooms[door.roomId].name}, inside its door`);
+    // A stall may stand at the middle of an edge, so long as there is a way in beside it.
+    const along = door.edge ? Array.from({ length: door.width }, (__, i) => i + 0.5 - door.width / 2) : [0];
+    const ways = along.map((a) => ({ x: door.x + x * 0.8 + Math.abs(z) * a, z: door.z + z * 0.8 + Math.abs(x) * a }));
+    assert.ok(ways.some(reach), `${dungeon.rooms[door.roomId].name}, inside its door`);
   }
 });
 
@@ -93,7 +98,9 @@ eachFloor('monsters stand clear of doors, hazards and furniture, at posts the se
     for (const enemy of enemies.enemies.values()) {
       const room = dungeon.rooms[enemy.roomId].name;
       for (const door of dungeon.doors.filter(({ roomId }) => roomId === enemy.roomId)) {
-        assert.ok(Math.hypot(door.x - enemy.x, door.z - enemy.z) >= 2, `${enemy.id} by a door of ${room}`);
+        const half = door.edge ? door.width / 2 : 0;
+        const [across, along] = door.orientation === 'vertical' ? [enemy.x - door.x, enemy.z - door.z] : [enemy.z - door.z, enemy.x - door.x];
+        assert.ok(Math.hypot(across, Math.max(0, Math.abs(along) - half)) >= 2, `${enemy.id} by a door of ${room}`);
       }
       const { x, z } = layout.plans.get(enemy.roomId).spawnSlots
         .reduce((a, b) => (Math.hypot(a.x - enemy.x, a.z - enemy.z) <= Math.hypot(b.x - enemy.x, b.z - enemy.z) ? a : b));

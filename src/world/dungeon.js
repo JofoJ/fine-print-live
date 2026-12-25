@@ -475,7 +475,12 @@ export function floorAtWorld(dungeon, x, z) {
   return dungeon.floorMap.get(tileKey(Math.floor(x), Math.floor(z))) ?? null;
 }
 
+/** On a floor that is a world a room is the tiles it says it is, and its square is only what they fit in. */
 export function roomAtWorld(dungeon, x, z) {
+  if (dungeon.world) {
+    const tile = floorAtWorld(dungeon, x, z);
+    return tile?.type === 'room' ? dungeon.rooms[tile.id] : null;
+  }
   for (const room of dungeon.rooms) {
     if (x >= room.x && x < room.x + room.width && z >= room.z && z < room.z + room.depth) return room;
   }
@@ -483,6 +488,7 @@ export function roomAtWorld(dungeon, x, z) {
 }
 
 export function corridorAtWorld(dungeon, x, z) {
+  if (dungeon.world) return floorAtWorld(dungeon, x, z)?.type === 'corridor' ? dungeon.corridors[0] : null;
   for (const corridor of dungeon.corridors) {
     if (x >= corridor.x && x < corridor.x + corridor.width
       && z >= corridor.z && z < corridor.z + corridor.depth) return corridor;

@@ -3,9 +3,17 @@
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
 import { segmentWords } from './content/live/segments.js';
+import { isKnown } from './rooms.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
+/** Where a way in is come to from a point: a door's middle, or the nearest of an edge that is walked over. */
+function wayIn(from, door) {
+  if (!door.edge) return door;
+  const half = Math.max(0, door.width / 2 - 1);
+  const near = (value, middle) => Math.max(middle - half, Math.min(middle + half, value));
+  return { ...door, ...(door.orientation === 'vertical' ? { z: near(from.z, door.z) } : { x: near(from.x, door.x) }) };
+}
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
 /** "the Lifeguard", whether or not its name has a "The" of its own. */
 const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
@@ -26,8 +34,10 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     })),
     contestantId,
     segment: game.segment ? { goal: segmentWords(game.segment.id, game.floorNumber).goal, spot: at(game.segment.mark ?? game.segment.spot) } : null,
-    rooms: rooms.rooms.map(({ id, state, seen }) => ({ id, state, seen, role: dungeon.rooms[id].role })),
-    doors: interactables.doors.map(({ id, roomId, x, z, locked, collider }) => ({ id, roomId, x, z, locked, shut: Boolean(collider) })),
+    rooms: rooms.rooms.map((room) => ({ id: room.id, state: room.state, seen: isKnown(room), role: dungeon.rooms[room.id].role })),
+    doors: interactables.doors.map(({ id, roomId, x, z, locked, collider, edge = false, width, orientation }) => ({
+      id, roomId, x, z, locked, shut: Boolean(collider), ...(edge ? { edge, width, orientation } : {}),
+    })),
     stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
     stairs: at(interactables.stairs),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
@@ -47,7 +57,9 @@ export function objectiveOf(facts) {
   if (!playing || !me) return null;
   const say = (id, text, target = null) => ({ id, text, target: at(target) });
   const inRoom = (room, test) => monsters.find((monster) => monster.roomId === room?.id && test(monster)) ?? null;
-  const doorTo = (room) => nearest(me, doors.filter(({ roomId }) => roomId === room.id));
+  const nearestDoor = (some) => nearest(me, some.map((door) => wayIn(me, door)));
+  const doorTo = (room) => nearestDoor(doors.filter(({ roomId }) => roomId === room.id));
+  const isOpen = (room) => doors.some(({ roomId, edge }) => edge && roomId === room.id);
   const exit = rooms.find(({ role }) => role === 'exit');
   const keyRoom = rooms.find(({ role }) => role === 'key');
   const boss = inRoom(exit, (monster) => monster.boss);
@@ -60,6 +72,7 @@ export function objectiveOf(facts) {
   if (live) {
     if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
     if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);
+    if (isOpen(live)) return say('fight', 'Clear this ground. The Curtain comes down when you do');
     return say('fight', 'Clear this room. The doors open when you do');
   }
   if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);
@@ -88,7 +101,8 @@ export function objectiveOf(facts) {
   if (keyRoom?.seen && keeper?.name) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`, doorTo(keyRoom));
 
   const toClear = rooms.filter(({ state }) => state === 'unseen' || state === 'hold').map(({ id }) => id);
-  const nextDoor = nearest(me, doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));
+  const nextDoor = nearestDoor(doors.filter(({ roomId, locked }) => toClear.includes(roomId) && !locked));
+  if (!begun && nextDoor?.edge) return say('first', 'Clear a stretch of ground. Any will do', nextDoor);
   if (!begun) return say('first', 'Clear a room. Any door will do', nextDoor);
   return say('key', 'Find the key. Somebody on this floor has it', nextDoor);
 }

@@ -14,10 +14,14 @@ function clampStep(dt) {
   return Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
 }
 
-/** The box a door fills when it is shut. */
-export function doorBox({ x, z, orientation, width }) {
+/** Half the thickness of a shut door. */
+const THICK = 0.18;
+
+/** The box a door fills when it is shut. Two edges of open ground meet at its corners. */
+export function doorBox({ x, z, orientation, width, edge = false }) {
   const vertical = orientation === 'vertical';
-  return { type: 'box', x, z, halfX: vertical ? 0.18 : width / 2, halfZ: vertical ? width / 2 : 0.18 };
+  const along = width / 2 + (edge ? THICK : 0);
+  return { type: 'box', x, z, halfX: vertical ? THICK : along, halfZ: vertical ? along : THICK };
 }
 
 export class InteractableSystem {
@@ -41,7 +45,9 @@ export class InteractableSystem {
 
     const lockedDoor = dungeon.doors.find((door) => door.roomId === dungeon.exitRoomId) ?? null;
     for (const door of dungeon.doors) {
-      const open = door.roomId === dungeon.startRoomId;
+      // The edge of open ground is a door that nobody shuts but the Curtain: it stands open, and is barred for a fight.
+      const edge = Boolean(door.edge);
+      const open = edge || door.roomId === dungeon.startRoomId;
       const entity = {
         id: door.id,
         kind: 'door',
@@ -52,6 +58,7 @@ export class InteractableSystem {
         z: door.z,
         orientation: door.orientation,
         width: door.width,
+        edge,
         locked: door === lockedDoor,
         barred: false, // Shut for a fight: Interact does not open it.
         state: open ? 'open' : door === lockedDoor ? 'locked' : 'closed',
@@ -147,7 +154,7 @@ export class InteractableSystem {
   /** Shut every door of a room. Each blocks at once, and Interact opens it again. */
   shutRoom(roomId) {
     for (const door of this.#doorsOf(roomId)) {
-      if (door.collider) continue;
+      if (door.collider || door.edge) continue;
       door.state = 'closing';
       this.#addDoorBlocker(door);
     }
@@ -156,7 +163,10 @@ export class InteractableSystem {
   /** Shut every door of a room, and bar it. */
   barRoom(roomId) {
     this.shutRoom(roomId);
-    for (const door of this.#doorsOf(roomId)) door.barred = true;
+    for (const door of this.#doorsOf(roomId)) {
+      door.barred = true;
+      if (door.edge && !door.collider) this.#addDoorBlocker(door);
+    }
   }
 
   /** Unbar a room and leave it shut, but for one door that then stands open. */
@@ -164,7 +174,8 @@ export class InteractableSystem {
     this.shutRoom(roomId);
     for (const door of this.#doorsOf(roomId)) {
       door.barred = false;
-      if (door.id !== openDoorId) continue;
+      if (door.edge) this.#removeBlocker(door);
+      if (door.edge || door.id !== openDoorId) continue;
       door.state = 'opening';
       this.#removeBlocker(door);
     }
@@ -176,9 +187,10 @@ export class InteractableSystem {
     for (const door of this.#doorsOf(roomId)) {
       door.barred = false;
       if (!door.collider) continue;
+      this.#removeBlocker(door);
+      if (door.edge) continue;
       door.locked = false;
       door.state = 'opening';
-      this.#removeBlocker(door);
     }
   }
 
@@ -204,7 +216,7 @@ export class InteractableSystem {
     let gap = Infinity;
     const roomId = this.stations.length ? roomAtWorld(this.dungeon, x, z)?.id : null;
     const things = [
-      ...this.doors.filter(({ collider }) => collider),
+      ...this.doors.filter(({ collider, edge }) => collider && !edge),
       ...this.chests.filter(({ opened }) => !opened),
       ...this.stations.filter((station) => station.roomId === roomId),
       ...this.speakers,
@@ -399,6 +411,7 @@ export class InteractableSystem {
         z: door.z,
         orientation: door.orientation,
         width: door.width,
+        edge: door.edge,
         locked: door.locked,
         barred: door.barred,
         state: door.state,

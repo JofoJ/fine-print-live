@@ -122,9 +122,9 @@ function buildNavGrid(collision, bounds, dungeon) {
 /** What a sim can be asked for: a floor made from the seed, or the show's own floors, of which the office is the first. */
 const MAPS = Object.freeze(['generated', 'office']);
 
-/** One of the show's floors, with every monster in it one that Live can run. */
-function buildShowFloor(number, seed) {
-  const dungeon = FLOORS[number].build({ seed });
+/** One of the show's floors, as the record of the run leaves it on arrival, with every monster in it one that Live can run. */
+function buildShowFloor(number, seed, record) {
+  const dungeon = FLOORS[number].build({ seed, record });
   for (const room of dungeon.rooms) room.monsters = room.monsters.map(standInFor);
   return dungeon;
 }
@@ -373,7 +373,7 @@ export function createSim({
   function loadFloor() {
     disposeFloor();
     const floorSeed = fixture ? null : seedOf('floor');
-    const makeFloor = map === 'generated' ? generateDungeon : ({ seed: from }) => buildShowFloor(game.floorNumber, from);
+    const makeFloor = map === 'generated' ? generateDungeon : ({ seed: from }) => buildShowFloor(game.floorNumber, from, [...game.record]);
     const dungeon = fixture ? null : makeFloor({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;

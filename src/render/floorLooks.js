@@ -73,6 +73,7 @@ const LOOKS = Object.freeze({
       funhouse: { wall: 'goldStripes', upper: 'mirrors', every: 1, floor: 'spiral' },
       food: { wall: 'goldStripes' },
       open: { edge: 'fence' },
+      town: { edge: 'fence' },
     },
   },
   archive: {

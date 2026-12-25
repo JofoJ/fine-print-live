@@ -23,13 +23,16 @@ test('it shows the rooms that have been seen and no others, on every floor', () 
     const sim = createSim({ seed: 'map', ...where });
     const { dungeon } = sim.floor;
     const before = mapFrom(sim);
-    assert.deepEqual(before.rooms.map(({ id }) => id), [dungeon.startRoomId]);
+    // Out of doors, all the ground there is can be seen from the start; what is indoors is as anywhere.
+    const outside = dungeon.world ? dungeon.rooms.filter(({ indoors }) => !indoors).map(({ id }) => id) : [dungeon.startRoomId];
+    assert.deepEqual(before.rooms.map(({ id }) => id), outside);
+    assert.ok(!before.doors.some(({ x, z }) => sim.floor.interactables.doors.some((door) => door.edge && door.x === x && door.z === z)));
     assert.ok(before.corridors.length > 0);
     assert.ok(!before.rooms.some(({ mark }) => mark === 'key' || mark === 'stairs'), 'neither is given away');
     const names = before.rooms.map(({ name }) => name);
     for (const room of dungeon.rooms) if (room.name && !names.includes(room.name)) assert.ok(!JSON.stringify(before).includes(room.name));
 
-    for (const id of [dungeon.keyRoomId, dungeon.exitRoomId]) sim.rooms.byId(id).seen = true;
+    for (const id of [dungeon.keyRoomId, dungeon.exitRoomId]) Object.assign(sim.rooms.byId(id), { seen: true, sighted: true });
     const after = mapFrom(sim);
     assert.equal(after.rooms.find(({ id }) => id === dungeon.keyRoomId).mark, 'key');
     assert.equal(after.rooms.find(({ id }) => id === dungeon.exitRoomId).mark, 'stairs');

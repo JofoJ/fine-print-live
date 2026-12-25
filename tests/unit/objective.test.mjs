@@ -145,3 +145,16 @@ test('sponsors waiting for an answer are at the mail slot too', () => {
   assert.equal(told({}).text, 'Choose a sponsor at the mail slot');
   assert.equal(told({ parcels: 1 }).id, 'parcels');
 });
+
+test('open ground has no doors to speak of, and is gone to by the nearest of its edge', () => {
+  const edge = { edge: true, shut: false, width: 12, orientation: 'vertical', x: 10, z: 8 };
+  const first = objectiveOf(facts({ rooms: { 1: seen }, doors: { 1: edge } }));
+  assert.equal(first.id, 'first');
+  assert.doesNotMatch(first.text, /door/);
+  assert.deepEqual(first.target, { x: 10, z: 3 }, 'a step in from the end of it');
+  const beside = { contestants: [{ id: 'a', x: 0, z: 9, dead: false, parcels: 0, cls: null }] };
+  assert.deepEqual(objectiveOf(facts({ rooms: { 1: seen }, doors: { 1: edge }, top: beside })).target, { x: 10, z: 9 });
+  const fight = objectiveOf(facts({ rooms: { 1: { seen: true, state: 'live' } }, doors: { 1: edge } }));
+  assert.equal(fight.id, 'fight');
+  assert.doesNotMatch(fight.text, /door|room/);
+});

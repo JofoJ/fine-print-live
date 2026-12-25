@@ -40,6 +40,7 @@ import { PartnerView } from './render/partnerView.js';
 import { pressHint, stationSigns } from './render/hud/stationSigns.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
+import { DEFAULT_VIEW_HEIGHT, OUTDOORS_VIEW_HEIGHT } from './render/camera.js';
 import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { CameraShake } from './render/shake.js';
@@ -354,6 +355,7 @@ function clearFloorView() {
 function buildFixtureView({ layout }) {
   const room = createTestRoom({ layout, materials });
   const { cameraBounds, screenBounds, flameSlots, coldAccents } = room.userData;
+  pipeline.setViewHeight(DEFAULT_VIEW_HEIGHT);
   lighting.addRoom('test-room', { flameSlots, coldAccents });
   lighting.setAmbient();
   cameraFollow.setBounds(cameraBounds);
@@ -382,6 +384,7 @@ function buildDungeonView({ dungeon, layout }) {
     tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale, ...lookOf(dungeon.theme).light,
   });
   cameraFollow.setBounds(built.cameraBounds);
+  pipeline.setViewHeight(dungeon.world ? OUTDOORS_VIEW_HEIGHT : DEFAULT_VIEW_HEIGHT);
   return {
     worldGroup: built.group,
     cutaway: built.cutaway,
