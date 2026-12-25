@@ -45,7 +45,7 @@ export const EARLY_ATTACKS = {
   distant_pike: { kind: 'spear', stat: 'brawn', power: 1.36 },
   bell_flail: { kind: 'flail', stat: 'brawn', power: 1.6 },
   paired_fangs: { kind: 'twin', stat: 'reflex', power: 0.9 },
-  loyal_disc: { kind: 'thrown', stat: 'reflex', power: 0.74 },
+  loyal_disc: { kind: 'thrown', stat: 'reflex', power: 0.8 },
   astral_leash: { kind: 'lash', stat: 'charm', power: 1.55 },
   seismic_maul: { kind: 'quake', stat: 'brawn', power: 1.6 },
   star_blunderbuss: { kind: 'scatter', stat: 'smarts', power: 1.38 },
