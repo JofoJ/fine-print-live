@@ -66,13 +66,13 @@ Written on 2026-12-25 for Jake to choose from. Nothing here is built.
 
 ## Later class skills: three ways, for Jake to choose from
 
-Nothing of this is built. Each makes contestants stronger from about Floor 6 on, so the floors after it would be tuned for it.
+Nothing of this is built. Each makes contestants stronger, so whatever is chosen should start on Floor 10: before that it would make the floors that are there easier, and Jake wants those left alone. The new floors are then tuned for it.
 
 1. **A second signing.** The Career Fair is back in Lesser Haven on Floor 12, and you sign for a second class. Its eight skills come at levels 45 to 60, into the same two bars.
    *Cost:* smallest, as the skills are there. The work is in how pairs of classes play together, and in the level cap.
-2. **Amendments (my pick).** At set levels you change one of your own skills, one of two ways each time: wider, twice, leaves a field, costs Health in place of MP.
-   *Cost:* medium. About ten amendments that fit any skill of the right shape, and a panel to choose in. It makes the skills you know new again, on every floor from 5 on, which the second signing does not.
-3. **New skills for every class.** Two more each, at levels 30 and 40.
+2. **Amendments (my pick).** From Floor 10 on, once a floor, you change one of your own skills, one of two ways each time: wider, twice, leaves a field, costs Health in place of MP.
+   *Cost:* medium. About ten amendments that fit any skill of the right shape, and a panel to choose in. It makes the skills you know new again, one at a time, and needs no higher level.
+3. **New skills for every class.** Two more each, on Floors 10 and 14.
    *Cost:* largest. About fifty new skills with icons, effects and tests, and two bars that are full already.
 
 No difficulty is changed by any of this: Jake's word of 2026-12-25 is that what is live stays as it is.
