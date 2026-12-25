@@ -277,6 +277,15 @@ export class CollisionWorld {
     return near;
   }
 
+  /** The same world with only what a circle of this radius can touch from the line at `z`, to ask of a whole row of places. */
+  alongRow(z, radius) {
+    const near = new CollisionWorld();
+    near.bounds = this.bounds;
+    near.ground = this.ground;
+    near.colliders.push(...this.colliders.filter((collider) => Math.abs(z - collider.z) <= (collider.reach ?? collider.radius) + radius + 1e-6));
+    return near;
+  }
+
   /**
    * Push a circle out of every obstacle and the walkable bounds. Returns the
    * corrected position and contact normals (pointing away from the obstacle),
