@@ -666,7 +666,7 @@ export class ContestantBody {
   update(dt, time, intent = {}) {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.lastDt = step;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     this.dodgeCooldown = Math.max(0, this.dodgeCooldown - step);
     this.hurtInvuln = Math.max(0, this.hurtInvuln - step);
@@ -679,33 +679,33 @@ export class ContestantBody {
       this.vz = 0;
       this.lastSpeed = 0;
       this.action = 'dead';
-      return this.getInfo();
+      return;
     }
     Object.assign(this, this.#refilledStamina(step));
 
     if (hasStatus(this, 'stunned')) {
       this.#updateStunned(step);
-      return this.getInfo();
+      return;
     }
 
     if (this.flinchTime > 0) {
       this.#updateFlinch(step);
-      return this.getInfo();
+      return;
     }
 
     if (this.dodge) {
       this.#updateDodge(step);
-      return this.getInfo();
+      return;
     }
 
     if (this.attack) {
       this.#updateAttack(step, intent);
-      return this.getInfo();
+      return;
     }
 
     if (this.hold === 'rooted') {
       this.#updateRooted();
-      return this.getInfo();
+      return;
     }
 
     const move = normalizeMove(intent?.moveX ?? 0, intent?.moveZ ?? 0);
@@ -715,14 +715,14 @@ export class ContestantBody {
     // Combat actions take priority over movement. A cast leaves only the roll.
     if (intent?.dodgePressed && this.#payForDodge()) {
       this.#startDodge(move, moving);
-      return this.getInfo();
+      return;
     }
     if (!casting && intent?.attackPressed) {
       const stepIndex = this.comboResetTimer > 0
         ? (this.comboStep + 1) % this.swings.length
         : 0;
       this.#startAttack(stepIndex, intent);
-      return this.getInfo();
+      return;
     }
 
     // Accelerate toward the desired velocity, or brake to a stop.
@@ -806,7 +806,7 @@ export class ContestantBody {
     this.lastMove.z = move.z;
     if (casting) {
       this.#setCastPose();
-      return this.getInfo();
+      return;
     }
     this.action = speedFraction > 0.04 ? 'walk' : 'idle';
 
@@ -816,8 +816,6 @@ export class ContestantBody {
       facing: this.facing,
       walkPhase: this.walkPhase,
     });
-
-    return this.getInfo();
   }
 
   /** The body as plain data. The pose and its count only say how to draw it. */

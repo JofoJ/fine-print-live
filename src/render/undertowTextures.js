@@ -163,19 +163,19 @@ export function drawUndertowSurfaces(kit) {
   const { lit, twice, css } = kit;
   const inWall = (draw) => twice((ctx, x, y) => draw(ctx, x, y, kit));
   return {
-    drownedStone: ashlar(kit),
-    lancetWall: ashlar(kit, inWall(lancet(false))),
-    lancetWallLit: lit((ctx, x, y) => lancet(true)(ctx, x, y, kit)),
-    nicheWall: ashlar(kit, inWall(niche(false))),
-    nicheWallLit: lit((ctx, x, y) => niche(true)(ctx, x, y, kit)),
-    goldLeafWall: goldLeaf(kit, 128, 8, {
+    drownedStone: () => ashlar(kit),
+    lancetWall: () => ashlar(kit, inWall(lancet(false))),
+    lancetWallLit: () => lit((ctx, x, y) => lancet(true)(ctx, x, y, kit)),
+    nicheWall: () => ashlar(kit, inWall(niche(false))),
+    nicheWallLit: () => lit((ctx, x, y) => niche(true)(ctx, x, y, kit)),
+    goldLeafWall: () => goldLeaf(kit, 128, 8, {
       // Rays from a middle that nobody is in any more.
       bright: (x, y) => 0.2 + 0.55 * Math.max(0, Math.cos(Math.atan2(y - 0.42, ((x * 2) % 1) - 0.5) * 9)) * (y < 0.62 ? 1 : 0.2),
       border: (ctx) => { ctx.fillStyle = css(LEAF); ctx.fillRect(0, 88, 128, 3); ctx.fillStyle = css([70, 92, 74], 0.7); ctx.fillRect(0, 104, 128, 24); },
     }),
-    drownedFlags: flags(kit),
+    drownedFlags: () => flags(kit),
     // It is fought on, so no warning may be lost in it: a ring that can just be made out, and a tile here and there.
-    goldLeafFloor: goldLeaf(kit, 256, 16, {
+    goldLeafFloor: () => goldLeaf(kit, 256, 16, {
       bright: () => 0.03, leaf: [150, 118, 58],
       tarnished: (x, y) => (Math.abs(Math.hypot(x - 0.5, y - 0.5) - 0.34) < 0.06 ? 0.7 : 0.12),
     }),

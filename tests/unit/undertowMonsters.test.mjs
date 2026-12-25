@@ -302,7 +302,7 @@ test('at half Health the Oracle foretells, and the High Tide is a spring tide', 
     blow(sim, other, body, 1e6);
     const enemy = spawn(kind, { x: 0, z: 0 });
     assert.equal(nextMove(sim, enemy, 5), first);
-    blow(sim, enemy, body, enemy.maxHp * 0.55);
+    blow(sim, enemy, body, enemy.maxHp * 0.55, 'toxic');
     assert.equal(nextMove(sim, enemy, 14, signature), signature);
     assert.equal(enemy.phase, 2);
   }
@@ -323,9 +323,10 @@ test('the spring tide goes back out again, and the one dry place is beside her',
 });
 
 test('who is left behind when she goes out is of this floor, small, and three at most', () => {
-  const { ebbs: { low, high, leaves } } = LIVE_MONSTERS.the_high_tide;
+  const { ebbs: { low, high, most, share, leaves } } = LIVE_MONSTERS.the_high_tide;
   assert.deepEqual([low, high], [12, 22]);
-  assert.ok(leaves.length > 0);
+  assert.equal(leaves.length, most, 'each time out has its own');
+  assert.ok(share * (most + 1) >= 1, 'what is left when she stays is no more than one visit is worth');
   for (const kinds of leaves) {
     assert.ok(kinds.length >= 1 && kinds.length <= 3);
     for (const kind of kinds) {

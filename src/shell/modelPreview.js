@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { fullLook } from '../game/looks.js';
 import { ContestantRig } from '../render/contestantRig.js';
 import { createMaterialLibrary } from '../render/materials.js';
-import { createTextureLibrary } from '../render/textures.js';
+import { createKitTextures } from '../render/textures.js';
 import { el } from './dom.js';
 
 /** On New Contestant, in CSS pixels. */
@@ -67,7 +67,7 @@ export function createModelPreview({ width, height } = DEFAULT_SIZE) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(width, height, false);
 
-  const textures = createTextureLibrary();
+  const textures = createKitTextures();
   const materials = createMaterialLibrary(textures);
   const scene = new THREE.Scene();
   addLights(scene);

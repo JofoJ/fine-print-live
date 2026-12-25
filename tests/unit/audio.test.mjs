@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
+import { wakeAudio } from '../../src/audio/wake.js';
 import { SOUNDS, UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
@@ -245,4 +246,43 @@ test('a skill\u2019s shot is heard as it goes, one that bursts wide as it ends, 
   game.events.emit('projectileBurst', { id: 'p2', x: 0, z: 0, radius: bolt.shape.burst });
   assert.equal(count('blast'), 1);
   assert.equal(audio.getInfo().errors, 0);
+});
+
+/** A Chromium page that has drawn nothing yet. `setSinkId` is what an audio element of it does with one. */
+function freshPage(setSinkId) {
+  const waiting = { requestAnimationFrame: [], requestIdleCallback: [] };
+  return {
+    navigator: { userAgentData: {} },
+    Audio: class { setSinkId = setSinkId; },
+    requestAnimationFrame: (fn) => waiting.requestAnimationFrame.push(fn),
+    requestIdleCallback: (fn) => waiting.requestIdleCallback.push(fn),
+    draw() { for (const fn of waiting.requestAnimationFrame.splice(0)) fn(); },
+    idle() { for (const fn of waiting.requestIdleCallback.splice(0)) fn(); },
+  };
+}
+
+test('the audio service is woken once, when the page has drawn something and is idle', () => {
+  const asked = [];
+  const page = freshPage((id) => { asked.push(id); return new Promise(() => {}); });
+  wakeAudio(page);
+  page.idle();
+  page.draw();
+  assert.deepEqual(asked, [], 'not while the page opens');
+  page.idle();
+  page.draw();
+  page.idle();
+  assert.deepEqual(asked, [''], 'and with the speakers it has already');
+});
+
+test('a browser that will not wake its audio service, or is not known to gain by it, goes on without', async () => {
+  const no = new Error('no');
+  // A rejection that nobody took would fail this file.
+  for (const setSinkId of [() => Promise.reject(no), () => { throw no; }, undefined]) {
+    const page = freshPage(setSinkId);
+    wakeAudio(page);
+    page.draw();
+    page.idle();
+  }
+  await new Promise((done) => { setTimeout(done); });
+  wakeAudio({ navigator: {}, requestAnimationFrame() { assert.fail('asked'); } });
 });

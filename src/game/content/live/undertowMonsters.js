@@ -19,7 +19,7 @@ const mend = (power) => ({ kind: 'heal', power, stat: 'smarts', seconds: 0 });
 
 export const UNDERTOW_RECORDS = monsterRecords({
   damp_acolyte: {
-    name: 'The Damp Acolyte', level: 36, hp: 240, stats: [25, 13, 15, 27, 15], xp: 94, gold: [70, 94], weak: ['shock'], resist: ['emotional'],
+    name: 'The Damp Acolyte', level: 36, hp: 240, stats: [25, 13, 15, 27, 15], xp: 94, gold: [70, 94], weak: ['shock'], resist: ['blunt'],
     text: 'Has not missed a service since the water came in. Has not been dry for one either.',
   },
   rehoused_hermit: {
@@ -47,11 +47,11 @@ export const UNDERTOW_RECORDS = monsterRecords({
     text: 'Seats eight. It has stopped waiting for them to sit down.',
   },
   diving_oracle: {
-    name: 'The Diving Oracle', level: 40, hp: 1040, stats: [28, 14, 24, 29, 16], xp: 730, gold: [540, 670], weak: ['shock'], resist: ['blunt'],
+    name: 'The Diving Oracle', level: 40, hp: 1040, stats: [28, 14, 24, 29, 16], xp: 730, gold: [540, 670], weak: ['sharp'], resist: ['emotional'],
     text: 'Foresaw the flood and bought a bell. Told nobody, and has been insufferable about it since.',
   },
   the_high_tide: {
-    name: 'The High Tide', level: 43, hp: 1290, stats: [30, 18, 25, 30, 21], xp: 2150, gold: [1340, 1650], weak: ['shock'], resist: ['fire'],
+    name: 'The High Tide', level: 43, hp: 1290, stats: [30, 18, 25, 30, 21], xp: 2150, gold: [1340, 1650], weak: ['shock'], resist: ['emotional'],
     text: 'Comes in twice a day, and has not once been asked. She is early, if anything.',
   },
 });
@@ -176,11 +176,11 @@ export const UNDERTOW_KINDS = {
     },
   },
   // She is in, and then she is out. Who minds the door meanwhile is in `leaves`, in the order they come:
-  // small, as whoever beats all of them has her back at once.
+  // small, as whoever beats all of them has her back at once. A quarter of her Health is a visit: tide.js.
   the_high_tide: {
     radius: 0.9, speed: 2.1, rest: 1.1, boss: true, scale: 1.8, color: 0x3fc6b4, enrage: 1.2,
     ebbs: {
-      low: 12, high: 22, leaves: [['limpet_choir', 'limpet_choir'], ['damp_acolyte', 'limpet_choir'], ['limpet_choir', 'limpet_choir', 'limpet_choir']],
+      low: 12, high: 22, most: 3, share: 0.25, leaves: [['limpet_choir', 'limpet_choir'], ['damp_acolyte', 'limpet_choir'], ['limpet_choir', 'limpet_choir', 'limpet_choir']],
     },
     signature: 'spring_tide', opens: 'pillars_of_water', potionChance: 1,
     moves: {

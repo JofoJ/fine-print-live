@@ -113,7 +113,7 @@ test('the mosaic is dark enough to be warned on: a few tiles catch the light, an
   };
   const none = () => {};
   const { goldLeafFloor } = drawUndertowSurfaces({ canvasOf, css: (color) => color, shade: (color, by) => color.map((part) => part + by), speckle: none, lit: none, twice: none, RNG });
-  goldLeafFloor.tiles.forEach((color, i) => painted.set(i, brightnessOf(color)));
+  goldLeafFloor().tiles.forEach((color, i) => painted.set(i, brightnessOf(color)));
   const all = [...painted.values()];
   assert.equal(all.length, 256);
   const catching = all.filter((bright) => bright > 0.11).length;

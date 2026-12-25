@@ -1,9 +1,8 @@
 // The routes: the accounts, contestants and saved worlds at /api, and the built page at /.
 // Request bodies and Authorization headers hold secrets, so nothing here logs them.
 
-import { readFile } from 'node:fs/promises';
-
 import { accountForToken, login, logout, register } from './accounts.js';
+import { createPage } from './page.js';
 import { addContestant, listContestants } from './roster.js';
 import { createThrottle } from './throttle.js';
 import {
@@ -24,12 +23,6 @@ export const STATUS_OF = {
 };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-/** Vercel serves the page itself, so `vercel.json` sends the framing rule and `nosniff` too. */
-const PAGE_HEADERS = {
-  'content-type': 'text/html; charset=utf-8',
-  'cache-control': 'no-store',
-  'content-security-policy': "frame-ancestors 'none'",
-};
 
 /** A request that is turned away, with what the player is told. */
 class Refusal extends Error {
@@ -135,16 +128,14 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     return answerFor(result, 200);
   };
 
-  async function page() {
-    if (pagePath === null) notFound();
-    let html;
+  const built = pagePath === null ? notFound : createPage(pagePath);
+  async function page(req) {
     try {
-      html = await readFile(pagePath);
+      return await built(req);
     } catch (error) {
       if (error.code === 'ENOENT') notFound();
       throw error;
     }
-    return [200, html, PAGE_HEADERS];
   }
 
   const routes = {

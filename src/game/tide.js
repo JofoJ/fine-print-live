@@ -14,12 +14,19 @@
 //
 // The bot's grid has a causeway shut from the moment the water starts to rise.
 //
-// Then there is a boss that `ebbs`, who comes and goes with the water: { low, high, leaves }. While her
-// room is live the tide keeps her times, and unless the water is high she is out: `ebbed`, and `held`
-// as in a room that nobody has opened, so she does nothing and nothing reaches her. She leaves some of
-// the floor's own behind, those of `leaves` that it is the time for. Once nobody but her is left there
-// the water starts to rise at once. So she is never out for longer than one low water, and as she is
-// alive all the while her room cannot clear without her.
+// Then there is a boss that `ebbs`, who comes and goes with the water: { low, high, most, share, leaves }.
+// While her room is live the tide keeps her times, `low` and `high`, and unless the water is high she is
+// out: `ebbed`, and `held` as in a room that nobody has opened, so she does nothing and nothing reaches
+// her. She leaves some of the floor's own behind, those of `leaves` that it is the time for. Once nobody
+// but her is left there the water starts to rise at once, and whoever is still up as she comes in goes
+// out: they are for low water, and one who is slow with them has her alone at high. So she is never out
+// for longer than one low water, and as she is alive all the while her room cannot clear without her.
+//
+// Quick and slow alike meet her about as often:
+//   the first thing in a fight is her. Until she has been in, low water is over as it starts, and she
+//   leaves nobody.
+//   with `share` of her Health gone since she came in, the water falls early and takes her along.
+//   she goes out `most` times. After that the water leaves without her, and she stays to the end.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { carry } from './shapes.js';
@@ -192,10 +199,26 @@ export class TideSystem {
     const { phase } = this.ctx.game.tide;
     if (phase === 'high') {
       if (boss.ebbed) this.#comeBack(boss);
+      const { most, share } = ebbsOf(boss);
+      if (!boss.met) Object.assign(boss, { met: true, cameIn: boss.hp });
+      if (boss.outs < most && boss.hp <= boss.cameIn - boss.maxHp * share) this.cue('low');
       return;
     }
-    if (!boss.ebbed) this.#goOut(boss);
-    if (phase === 'low' && this.#othersIn(boss) === 0) this.cue('high');
+    if (!boss.ebbed) {
+      if (boss.outs >= ebbsOf(boss).most) {
+        this.#stay(boss);
+        return;
+      }
+      this.#goOut(boss);
+    }
+    if (phase === 'low' && (!boss.met || this.#othersIn(boss) === 0)) this.cue('high');
+  }
+
+  /** She has been out as often as she may: the water goes, and she does not. Said the first time. */
+  #stay(boss) {
+    if (boss.stays) return;
+    boss.stays = true;
+    this.ctx.events?.emit('bossStayed', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x: boss.x, z: boss.z });
   }
 
   /** How many are to be beaten in her room besides her, those about to appear with them. */
@@ -205,7 +228,7 @@ export class TideSystem {
       + pendingSpawns.filter(({ opts }) => opts.roomId === roomId).length;
   }
 
-  /** Out she goes, and whatever she was at is dropped. A wind-up that this cuts short she makes when she is back. */
+  /** Out she goes, and whatever she was at is dropped. It is no news of one whom nobody has seen yet. A wind-up that this cuts short she makes when she is back. */
   #goOut(boss) {
     const { combat, events, game } = this.ctx;
     if (boss.state === 'windup' && boss.move) boss.queued ??= { move: boss.move, wait: BACK_SECONDS, near: false };
@@ -214,9 +237,9 @@ export class TideSystem {
       ebbed: true, held: true, state: 'chase', stateTime: 0, attack: null, telegraph: 0, telegraphRadius: 0, swingProgress: 0,
       charge: null, sweep: null, braced: false, breakAt: null, guarding: false, moveSpeed: 0, vx: 0, vz: 0, stagger: 0,
     });
-    events?.emit('bossEbbed', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x: boss.x, z: boss.z });
-    // With the water on its way back already there is no time for anybody else.
-    if (game.tide.phase === 'rising') return;
+    if (boss.met) events?.emit('bossEbbed', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x: boss.x, z: boss.z });
+    // With the water on its way back, as it is for one who has not met her yet, there is no time for anybody else.
+    if (game.tide.phase === 'rising' || !boss.met) return;
     const { leaves } = ebbsOf(boss);
     const kinds = (leaves[boss.outs % leaves.length] ?? []).slice(0, Math.max(0, LEFT_MOST - this.#othersIn(boss)));
     boss.outs += 1;
@@ -227,10 +250,12 @@ export class TideSystem {
   }
 
   #comeBack(boss) {
+    const { enemies } = this.ctx.rooms;
+    for (const { id, roomId, unpaid } of [...this.#monsters.values()]) if (unpaid && roomId === boss.roomId) enemies.remove(id);
     const { x, z } = this.#freePost(boss);
-    Object.assign(boss, { x, z, ebbed: false, held: false, attackCooldown: Math.max(boss.attackCooldown, BACK_SECONDS) });
+    Object.assign(boss, { x, z, ebbed: false, held: false, cameIn: boss.hp, attackCooldown: Math.max(boss.attackCooldown, BACK_SECONDS) });
     if (boss.queued) boss.queued.wait = Math.max(boss.queued.wait, BACK_SECONDS);
-    this.ctx.events?.emit('bossReturned', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x, z });
+    this.ctx.events?.emit('bossReturned', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x, z, first: !boss.met });
   }
 
   /** The post of her room that has the most room round it: furthest from whoever is nearest to it. */

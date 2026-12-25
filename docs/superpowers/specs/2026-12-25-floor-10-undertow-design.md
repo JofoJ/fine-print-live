@@ -69,6 +69,7 @@ Ids, names and what each does. Levels 36 to 38; the mini-boss 40, the boss 43. N
 **The High Tide** (`the_high_tide`, exit). She comes in with the water and goes out with it. In a live Sea Door the floor's tide keeps other times: `low` 12, `high` 22.
 - **High water:** she is there. Waves across the room, pillars of water, a pull to the middle, a long sweep.
 - **Low water:** she is out. `ebbed` is true on her and she is `held`: she does nothing, nothing reaches her, no bar is lost. She has left behind up to three of the floor's own, the ones on the way out worth nothing. **Beating all of them turns the tide at once**, so nobody waits for her. Otherwise it turns by the clock.
+- **As built, so that a quick contestant and a slow one meet the same fight** (Claude's call, measured with every build of the reel at level 44): the first thing in a fight is her, as low water is over at once until she has been in. A quarter of her Health lost in one visit turns the tide early. Whoever she left goes as she returns. She goes out three times, and after that the water leaves without her.
 - **At half Health** the signature, *Spring Tide*: from then on the pool of the Sea Door is wider.
 - She never moves while she is out, and comes back at a post of the room that is free. If the room is live and she is the last alive she cannot be out for longer than one low water: a test holds that for every state of the clock.
 - The trait is `ebbs`, in `monsterTraits.js`, for whoever may want it later.

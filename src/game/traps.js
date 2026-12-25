@@ -194,7 +194,7 @@ export class TrapSystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0 || !this.enabled) return this.getInfo();
+    if (step <= 0 || !this.enabled) return;
 
     for (const trap of this.traps) {
       if (trap.kind === 'spikes') {
@@ -239,7 +239,6 @@ export class TrapSystem {
         }
       }
     }
-    return this.getInfo();
   }
 
   /** Every trap as plain data. */

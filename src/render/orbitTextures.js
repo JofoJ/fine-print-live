@@ -159,10 +159,10 @@ function planet({ canvasOf, css, RNG }) {
 export function drawOrbitSurfaces(kit) {
   const { lit, twice } = kit;
   return {
-    cabinWall: cabin(kit),
-    cabinWindow: cabin(kit, twice((ctx, x, y) => viewport(false)(ctx, x, y, kit))),
-    planetLit: lit((ctx, x, y) => viewport(true)(ctx, x, y, kit)),
-    cabinFloor: deck(kit),
-    planet: planet(kit),
+    cabinWall: () => cabin(kit),
+    cabinWindow: () => cabin(kit, twice((ctx, x, y) => viewport(false)(ctx, x, y, kit))),
+    planetLit: () => lit((ctx, x, y) => viewport(true)(ctx, x, y, kit)),
+    cabinFloor: () => deck(kit),
+    planet: () => planet(kit),
   };
 }

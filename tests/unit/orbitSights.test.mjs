@@ -105,7 +105,7 @@ function plates() {
   const none = () => {};
   return drawOrbitSurfaces({ canvasOf, css: (color, alpha = 1) => ({ color, alpha }), shade: (color, by) => color.map((part) => part + by), speckle: none, lit: none, twice: none, RNG });
 }
-const deck = plates().cabinFloor.rects.filter(({ width }) => width === 64).slice(0, 48).filter(({ height }) => height === 64).map(({ color }) => linear(color.color));
+const deck = plates().cabinFloor().rects.filter(({ width }) => width === 64).slice(0, 48).filter(({ height }) => height === 64).map(({ color }) => linear(color.color));
 /** The darker of the two shades each borrowed floor is laid in, from floorTextures.js and its neighbours. */
 const LAID = { cabinFloor: Math.min(...deck), platedFloor: linear([92, 104, 118]), launderTile: linear([86, 142, 158]), capsuleFloor: linear([124, 138, 158]), greenCarpet: linear([92, 118, 92]) };
 const LIGHTEST = { ...LAID, cabinFloor: Math.max(...deck), launderTile: linear([178, 200, 206]), capsuleFloor: linear([136, 150, 168]) };

@@ -434,7 +434,7 @@ export class EnemySystem {
         downFor: 0, // Seconds it still lies where it fell. Any hit then is its last.
         slipIn: 0,
       });
-      if (live.ebbs) Object.assign(target, { ebbed: false, outs: 0 }); // Whether it is out with the tide, and how often it has left others behind.
+      if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
     }
 
@@ -565,12 +565,14 @@ export class EnemySystem {
 
   /** Take every monster of a room away, dead or alive, and those about to appear. */
   removeRoom(roomId) {
-    for (const enemy of [...this.enemies.values()]) {
-      if (enemy.roomId !== roomId) continue;
-      this.enemies.delete(enemy.id);
-      this.combat.targets.delete(enemy.id);
-    }
+    for (const enemy of [...this.enemies.values()]) if (enemy.roomId === roomId) this.remove(enemy.id);
     this.pendingSpawns = this.pendingSpawns.filter(({ opts }) => opts.roomId !== roomId);
+  }
+
+  /** Take one away, as if it had never come: it is not beaten, and pays nobody. */
+  remove(id) {
+    this.enemies.delete(id);
+    this.combat.targets.delete(id);
   }
 
   /**
@@ -1517,7 +1519,7 @@ export class EnemySystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // Children from slime splits enter on the next fixed step, after the swing
     // that caused them has finished iterating its targets.
@@ -1628,7 +1630,6 @@ export class EnemySystem {
 
     this.#separate();
     fetchStrays(this.ctx, all, (roomId) => this.plans?.get(roomId)?.spawnSlots?.[0] ?? null, step);
-    return this.getInfo();
   }
 
   enemyInfo(enemy) {
