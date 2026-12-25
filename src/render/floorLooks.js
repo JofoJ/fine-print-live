@@ -144,6 +144,30 @@ const LOOKS = Object.freeze({
       hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall' },
     },
   },
+  blocks: {
+    wall: 'brickWall',
+    cap: 'blocksTrim',
+    floor: 'wetStreet',
+    corridor: 'wetStreet',
+    rubble: ['brickWall', 'blocksTrim', 'brickWall'],
+    /** Roofs, and whoever is still up under them. */
+    around: { material: 'farRoofs', y: -0.04 },
+    light: { key: 0x9ab4ff, power: 0.62 },
+    /** It rains on the corridors and on each style that is `open`. See weatherView.js. */
+    rain: true,
+    styles: {
+      noodle: { wall: 'noodleWall', upper: 'noodleSign', every: 2, floor: 'noodleTile' },
+      street: { upper: 'shopFront', every: 1, floor: 'wetStreet', open: true },
+      garage: { wall: 'shutterWall', floor: 'oilFloor' },
+      underpass: { wall: 'underpassWall', floor: 'underpassRoad' },
+      rooftop: { edge: 'parapet', floor: 'roofTar', open: true },
+      laundry: { wall: 'launderWall', floor: 'launderTile' },
+      arcade: { wall: 'arcadeWall', upper: 'arcadeSign', every: 2, floor: 'arcadeCarpet' },
+      lounge: { wall: 'loungeWall', upper: 'loungeSign', every: 2, floor: 'loungeFloor' },
+      capsules: { wall: 'capsuleWall', floor: 'capsuleFloor' },
+      penthouse: { wall: 'towerWall', cap: 'goldTrim', upper: 'towerWindow', every: 1, floor: 'towerFloor' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;
