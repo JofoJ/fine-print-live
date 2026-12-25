@@ -1,7 +1,8 @@
 // The small harmless life of a floor. It is drawn and no more: no rule knows of it, it stops
 // nobody, and it keeps out of any room there could be a fight in. The office has cleaning robots,
 // whose round grows with what has been won, and paper that nobody files. The ship has gulls on
-// its rails, and a crew on the deck below, more of whom come out as more of it is won.
+// its rails, and a crew on the deck below, more of whom come out as more of it is won. Undertow
+// has small crabs, and a roof that has never been seen to.
 
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
@@ -330,10 +331,96 @@ class Crew {
   }
 }
 
+// ---- Crabs, and the wet -----------------------------------------------------------------
+
+const CRABS = 16;
+const FRIGHT = 1.5; // metres
+const DRIPS = 24;
+const FALLS_FROM = 4.2;
+
+/** The tiles of the halls that the tide does not come into. */
+function dryTiles({ floorMap, tidal = [] }) {
+  const isLow = (x, z) => tidal.some((low) => x + 0.5 > low.x && x + 0.5 < low.x + low.width && z + 0.5 > low.z && z + 0.5 < low.z + low.depth);
+  return [...floorMap].filter(([, { type }]) => type === 'corridor').map(([key]) => key.split(',').map(Number)).filter(([x, z]) => !isLow(x, z));
+}
+
+class Crabs {
+  constructor({ group, dungeon, rng, solid }) {
+    const tiles = dryTiles(dungeon);
+    this.crabs = Array.from({ length: tiles.length ? CRABS : 0 }, () => {
+      const [x, z] = rng.pick(tiles);
+      return { x: x + 0.5, z: z + 0.5, turn: rng.float(0, 6.28), at: rng.float(0, 40), size: rng.float(0.7, 1.15), hid: 0 };
+    });
+    const shell = 0xc8684a;
+    const crab = merged([
+      ball(shell, 0.1, [0, 0.07, 0], [1.25, 0.6, 0.95]), ...[-1, 1].flatMap((side) => [
+        ball(shell, 0.045, [side * 0.11, 0.06, 0.1], [0.9, 0.7, 1.3]), ...[-0.05, 0.02].map((z) => box(shell, [0.1, 0.015, 0.02], [side * 0.15, 0.04, z], [0, 0, side * -0.4])), ball(0x1a1c1e, 0.014, [side * 0.035, 0.14, 0.07]),
+      ]),
+    ]);
+    this.mesh = new THREE.InstancedMesh(crab, solid, Math.max(1, this.crabs.length));
+    this.mesh.name = 'Crabs';
+    this.mesh.count = this.crabs.length;
+    this.mesh.frustumCulled = false;
+    group.add(this.mesh);
+    this.at = new THREE.Object3D();
+  }
+
+  /** Each goes a little way sideways and back, and lies flat while there is somebody by. */
+  sync({ bodies }, dt, time) {
+    for (let i = 0; i < this.crabs.length; i += 1) {
+      const crab = this.crabs[i];
+      let near = false;
+      for (const { x, z } of bodies) near ||= Math.hypot(crab.x - x, crab.z - z) < FRIGHT;
+      crab.hid = Math.max(0, Math.min(1, crab.hid + (near ? dt * 6 : -dt * 0.7)));
+      crab.at += dt * (1 - crab.hid);
+      const pace = Math.sin(crab.at * 0.6);
+      const along = 0.3 * pace * Math.abs(pace);
+      this.at.position.set(crab.x + Math.cos(crab.turn) * along, 0.01 + 0.012 * Math.abs(Math.sin(crab.at * 9)) * (1 - crab.hid), crab.z - Math.sin(crab.turn) * along);
+      this.at.rotation.set(0, crab.turn, 0);
+      this.at.scale.set(crab.size, crab.size * (1 - 0.6 * crab.hid), crab.size);
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+class Drips {
+  constructor({ group, dungeon, rng, glow }) {
+    const tiles = dryTiles(dungeon);
+    this.drips = Array.from({ length: tiles.length ? DRIPS : 0 }, () => {
+      const [x, z] = rng.pick(tiles);
+      return { x: x + rng.float(0.2, 0.8), z: z + rng.float(0.2, 0.8), at: rng.float(0, 9), every: rng.float(2.4, 6) };
+    });
+    this.mesh = new THREE.InstancedMesh(merged([ball(0x8ac8bc, 0.03, [0, 0, 0])]), glow, Math.max(1, this.drips.length));
+    this.mesh.name = 'Drips';
+    this.mesh.count = this.drips.length;
+    this.mesh.frustumCulled = false;
+    group.add(this.mesh);
+    this.at = new THREE.Object3D();
+  }
+
+  /** A drop falls, and for a moment lies flat where it fell. */
+  sync(now, dt, time) {
+    for (let i = 0; i < this.drips.length; i += 1) {
+      const { x, z, at, every } = this.drips[i];
+      const since = (time + at) % every;
+      const y = FALLS_FROM - 6 * since * since;
+      const lying = y > 0 ? 0 : Math.max(0, 1 - (since - Math.sqrt(FALLS_FROM / 6)) / 0.3);
+      this.at.position.set(x, Math.max(0.02, y), z);
+      if (y > 0) this.at.scale.set(0.5, 2.6, 0.5);
+      else this.at.scale.set(4 * lying * (1.4 - lying), 0.12 * lying, 4 * lying * (1.4 - lying));
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // ---- All of it ------------------------------------------------------------------------
 
 /** What lives on each look of floor. */
-const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew] };
+const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew], undertow: [Crabs, Drips] };
 
 export class FloorLife {
   /** `onDeck` is the tiles of a ship's lower deck that something stands on. */

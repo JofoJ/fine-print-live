@@ -62,6 +62,20 @@ const RETURNS = {
   }),
   parasol: () => ({ solid: [rod(0xe8e2d0, 0.16, 0.02, [0, 0.72, 0.42])], glow: [ball(0xffd890, 0.06, [0.05, 0.78, -0.4])] }),
   lounger: () => ({ solid: [ball(0xf0eadb, 0.1, [0, 0.46, -0.24], [2, 0.8, 0.8])] }),
+  // Undertow. What was put out by the water is lit again.
+  votiveRack: () => ({ glow: Array.from({ length: 7 }, (_, i) => cone(0xffd88a, 0.032, 0.12, [-0.72 + i * 0.24, 1.36, -0.24])) }),
+  candleHeap: () => ({ glow: Array.from({ length: 5 }, (_, i) => cone(0xffd88a, 0.04, 0.14, [Math.sin(i * 1.257) * 0.4, 0.2, Math.cos(i * 1.257) * 0.4])) }),
+  brokenColumn: () => ({ solid: [rod(0xeee2c4, 0.05, 0.16, [0.04, 0.78, 0])], glow: [cone(0xffd88a, 0.04, 0.14, [0.04, 0.93, 0])] }),
+  pew: (n) => ({ solid: [rod(0xeee2c4, 0.045, 0.2, [n % 2 ? -1.36 : 1.36, 1.2, -0.16])], glow: [cone(0xffd88a, 0.036, 0.13, [n % 2 ? -1.36 : 1.36, 1.36, -0.16])] }),
+  font: (n) => ({ solid: [0, 1, 2].map((i) => ball(FLOWERS[(n + i) % 3], 0.055, [Math.sin(i * 2.1 + n) * 0.24, 0.88, Math.cos(i * 2.1 + n) * 0.24], [1, 0.6, 1])) }),
+  idol: (n) => ({
+    solid: Array.from({ length: 7 }, (_, i) => ball(FLOWERS[(n + i) % 3], 0.08, [(i - 3) * 0.2, 0.66, 0.6 - Math.abs(i - 3) * 0.04])),
+    glow: [-0.5, 0.5].map((x) => ball(0xffd88a, 0.07, [x * 1.04, 1.62, 0.6])),
+  }),
+  wetStall: () => ({ solid: [rod(0x3e4442, 0.02, 0.24, [0, 1.8, 0.4])], glow: [ball(0xffc880, 0.09, [0, 1.62, 0.4], [1, 1.3, 1])] }),
+  boatHull: () => ({ solid: [box(0x3e4442, [0.14, 0.04, 0.14], [-0.2, 0.92, 0])], glow: [rod(0xffc880, 0.055, 0.16, [-0.2, 1.02, 0])] }),
+  reliquaryCase: () => ({ glow: [box(0xffd88a, [1.3, 0.02, 0.36], [0, 0.79, 0])] }),
+  coralHead: () => ({ glow: [0, 1, 2, 3].map((i) => ball(0x8af0d8, 0.045, [Math.sin(i * 1.6) * 0.3, 0.46 + (i % 2) * 0.12, Math.cos(i * 1.6) * 0.3])) }),
   pool: () => ({
     solid: [
       ball(0xffd84a, 0.26, [-2.6, 0.24, 0.9], [1.2, 0.8, 1]), ball(0xffd84a, 0.15, [-2.38, 0.5, 0.9]), cone(0xf28a2e, 0.05, 0.12, [-2.2, 0.5, 0.9], [0, 0, -Math.PI / 2]),
@@ -78,8 +92,10 @@ export const returnsOf = (type, n) => ({ solid: [], glow: [], ...RETURNS[type]?.
 /** What is strewn about, and the color the lights come up in. Any style not here stays as it is. */
 const OFFICE = { mess: 'papers', light: 0xffe2b4 };
 const SHIP = { mess: 'confetti', light: 0xffc88a };
+const TOWN = { mess: 'wrack', light: 0xffd8a0 };
 const STYLES = {
   cubicles: OFFICE, openPlan: OFFICE, copyRoom: OFFICE, meeting: OFFICE, records: OFFICE, executive: OFFICE, corner: OFFICE,
+  market: TOWN, cloister: TOWN, votive: TOWN, belfry: TOWN, reliquary: TOWN, cistern: { ...TOWN, light: 0xa8e0d0 }, pool: TOWN, seaDoor: TOWN,
   dining: SHIP, theater: SHIP, galley: { ...SHIP, light: 0xe8f4ff }, cabins: SHIP, deck: SHIP, bridge: SHIP,
 };
 
@@ -88,6 +104,11 @@ const MESSES = {
   confetti: (rng, x, z) => Array.from({ length: 3 }, () => box(rng.pick([0xe0604a, 0x2f9a9c, 0xffd24a, PAPER]), [0.09, 0.008, 0.09], [
     x + rng.float(-0.3, 0.3), 0.014, z + rng.float(-0.3, 0.3),
   ], [0, rng.float(0, 6.28), 0])),
+  // What the last tide left: weed, and shells.
+  wrack: (rng, x, z) => [
+    box(rng.pick([0x4a6a44, 0x3a5a40, 0x6a7244]), [0.07, 0.008, rng.float(0.3, 0.7)], [x, 0.014, z], [0, rng.float(0, 6.28), 0]),
+    ball(rng.pick([0xe8eee4, 0xd8b09a, 0xb8a88c]), 0.05, [x + rng.float(-0.4, 0.4), 0.015, z + rng.float(-0.4, 0.4)], [1.2, 0.2, 1]),
+  ],
 };
 const PIECES_OF_MESS = 12;
 const OUT_OF_THE_WAY = 0.27; // how far from the middle a mess lies, as a share of the room: the fight is in the middle
