@@ -2,15 +2,20 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 
 import { deepFreeze } from '../../src/core/freeze.js';
 import { changeSheet } from '../../src/game/contestants.js';
+import { FORMATS } from '../../src/game/content/live/formats.js';
+import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING } from '../../src/game/content/live/segments.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { newWorld, saveOf } from '../../src/game/worldSave.js';
+import { MILESTONES, dealFormats } from '../../src/game/subscriberPerks.js';
+import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
-  MEMBERS, clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, openDoorOf, press, reloaded, send, settle, stepFor, worldSim,
+  MEMBERS, clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, openDoorOf, ordinaryRooms, press, pressTogether, reloaded, send,
+  settle, stepFor, worldAtSign, worldSim,
 } from './helpers.mjs';
 
 const BREAK_ROOM = 7; // Floor 1's second safe room.
@@ -441,6 +446,186 @@ test('interact on any other card goes down, to a floor nothing was done on', () 
   again.game.step();
   assert.equal(again.game.floorNumber, 2);
   assert.deepEqual(saveOf(again).world.rooms, []);
+});
+
+// ---- Segments ------------------------------------------------------------------
+
+const signOf = (sim) => sim.floor.interactables.sign;
+const nextRoom = (sim) => ordinaryRooms(sim).find(({ id }) => sim.rooms.byId(id).state === 'unseen').id;
+/** The world of a save with its segment changed. */
+const withSegment = (sim, change) => {
+  const { world } = saveOf(sim);
+  return worldSim({ world: { ...world, ...change(world) } });
+};
+
+test('a sign that is up is still up, and one that was used does not come back', () => {
+  for (const id of SEGMENT_IDS) {
+    const sim = worldAtSign(id);
+    const again = reloaded(sim);
+    assert.ok(signOf(again), id);
+    assert.deepEqual(signOf(again), signOf(sim));
+    assert.deepEqual(saveOf(again), saveOf(sim));
+    assert.deepEqual(again.segments.snapshot(), sim.segments.snapshot());
+    pressTogether(sim);
+    if (!SEGMENTS[id].deal) sim.rooms.backOut(sim.game.segment.roomId, sim.game.contestants);
+    settle(sim);
+    assert.equal(sim.game.segment, null, id);
+    const used = reloaded(sim);
+    assert.equal(signOf(used), null, id);
+    clearRoom(used, nextRoom(used));
+    assert.equal(signOf(used), null, id);
+  }
+});
+
+test('a sign that nobody has used asks everybody again', () => {
+  const sim = worldAtSign('hold', { members: MEMBERS.slice(0, 2) });
+  press(sim, 'interactPressed');
+  settle(sim);
+  assert.deepEqual(signOf(sim).agreed, ['c1']);
+  assert.deepEqual(signOf(reloaded(sim)), { ...signOf(sim), agreed: [] });
+});
+
+test('the next sign goes up after as many rooms as without a break', () => {
+  const roomOfTheSign = (seed, onClear) => {
+    let sim = worldSim({ world: { ...newWorld(seed), floor: 2 } });
+    for (const { id } of ordinaryRooms(sim)) {
+      clearRoom(sim, id);
+      sim = onClear(sim);
+      if (signOf(sim)) return signOf(sim).roomId;
+    }
+    return null;
+  };
+  const found = ['7', '8', '9', '10'].map((seed) => {
+    const unbroken = roomOfTheSign(seed, (sim) => sim);
+    assert.notEqual(unbroken, null);
+    assert.equal(roomOfTheSign(seed, reloaded), unbroken);
+    return unbroken;
+  });
+  assert.ok(new Set(found).size > 1);
+});
+
+test('who signed Mutual Liability is still bound by it, and may not sign twice', () => {
+  const sim = worldAtSign('liability', { members: MEMBERS.slice(0, 2) });
+  press(sim, 'interactPressed');
+  settle(sim);
+  const again = reloaded(sim);
+  assert.deepEqual(again.segments.signed, ['c1']);
+  assert.deepEqual(signOf(again).closedTo, ['c1']);
+  const [ana, dov] = again.game.contestants;
+  const taken = ({ body }) => {
+    Object.assign(body, { hurtInvuln: 0, hp: body.maxHp });
+    const { damage } = again.combat.hurt(body, { amount: 20, type: 'blunt', x: body.x + 1, z: body.z, flat: true });
+    return damage;
+  };
+  assert.ok(taken(ana) > taken(dov));
+});
+
+test('Riders still come for unclaimed property, once', () => {
+  const sim = worldAtSign('property');
+  pressTogether(sim);
+  assert.equal(sim.segments.lien, 'next');
+  const again = reloaded(sim);
+  const ridden = (roomId) => monstersIn(again, roomId).filter(({ rider }) => rider).length;
+  const roomId = nextRoom(again);
+  const before = ridden(roomId);
+  enterRoom(again, roomId);
+  assert.ok(ridden(roomId) > before);
+  killMonsters(again, roomId);
+  stepFor(again, 2);
+  killMonsters(again, roomId); // Some get up again.
+  stepFor(again, 1);
+  assert.equal(again.rooms.byId(roomId).state, 'cleared');
+  assert.equal(reloaded(again).segments.lien, null);
+});
+
+test('a sign whose spot has furniture on it now stands clear in its room', () => {
+  const sim = worldAtSign('hold');
+  const { roomId, x, z } = signOf(sim);
+  const at = inFurniture(sim, roomId);
+  const again = withSegment(sim, ({ segment }) => ({ segment: { ...segment, sign: { ...segment.sign, ...at } } }));
+  assert.deepEqual([signOf(again).roomId, signOf(again).x, signOf(again).z], [roomId, x, z]);
+});
+
+test('a sign whose room has gone goes up in another that is cleared, or not at all', () => {
+  const sim = worldAtSign('hold');
+  const moved = withSegment(sim, ({ segment }) => ({ segment: { ...segment, sign: { ...segment.sign, room: 'No Such Room' } } }));
+  const { roomId, x, z } = signOf(moved);
+  assert.equal(moved.rooms.byId(roomId).state, 'cleared');
+  assert.equal(moved.rooms.roomAt({ x, z }).id, roomId);
+  const none = withSegment(sim, () => ({ rooms: [] }));
+  assert.equal(signOf(none), null);
+  assert.equal(none.segments.offered, true);
+});
+
+test('in a room cleared before the break, a partner is brought in and the way out works', () => {
+  const sim = reloaded(worldAtSign('hold', { members: MEMBERS.slice(0, 2) }));
+  const { roomId, x, z } = signOf(sim);
+  const [ana, dov] = sim.game.contestants;
+  for (const { body } of [ana, dov]) body.setPosition(x, z, 0);
+  pressTogether(sim);
+  assert.equal(sim.game.segment.id, 'hold');
+  const { cx, cz } = sim.floor.dungeon.rooms[sim.floor.dungeon.startRoomId];
+  dov.body.setPosition(cx, cz, 0);
+  stepFor(sim, 6);
+  assert.equal(sim.rooms.roomAt(dov.body)?.id, roomId);
+  sim.rooms.backOut(roomId, sim.game.contestants);
+  settle(sim);
+  assert.equal(sim.game.segment, null);
+  assert.notEqual(sim.rooms.roomAt(ana.body)?.id, roomId);
+});
+
+test('a wager quit half way gives the stake back', () => {
+  const sim = worldAtSign('wager');
+  change(sim, { gold: 200 });
+  let filed = null;
+  sim.game.events.on('checkpoint', () => { filed = JSON.parse(JSON.stringify(saveOf(sim))); });
+  stepFor(sim, 5.1);
+  pressTogether(sim);
+  stepFor(sim, 6);
+  assert.equal(local(sim).sheet.gold, 200 - SEGMENT_TUNING.wager.stake[2]);
+  assert.equal(sim.closingSave(), null);
+  const again = worldSim({ world: readSave(filed.world), members: [{ ...MEMBERS[0], sheet: readSheet(filed.members[0].sheet, 'human') }] });
+  assert.equal(local(again).sheet.gold, 200);
+  assert.equal(signOf(again)?.segment, 'wager');
+  assert.equal(again.game.segment, null);
+});
+
+test('the next floor starts with no segment, also from the save made at the results', () => {
+  const sim = worldAtSign('liability');
+  pressTogether(sim);
+  assert.deepEqual(saveOf(sim).world.segment, { offered: true, lien: false, signed: [1], sign: null });
+  finishFloor(sim);
+  assert.equal(saveOf(sim).world.segment, null);
+  const again = reloaded(sim);
+  press(sim, 'interactPressed');
+  sim.game.step();
+  assert.equal(sim.game.floorNumber, 3);
+  for (const each of [sim, again]) {
+    assert.deepEqual(each.segments.snapshot(), { cleared: 0, offered: false, signed: [], lien: null });
+    assert.equal(saveOf(each).world.segment, null);
+  }
+});
+
+test('Format Changes are dealt once', () => {
+  const sim = worldSim();
+  const dealt = local(sim).sheet.formats;
+  assert.deepEqual(dealt, dealFormats(sim.game.runSeed, 'c1'));
+  const [other] = Object.keys(FORMATS).filter((id) => !dealt.includes(id));
+  const formats = dealt.map((id) => id && other); // As they would be from an older deck.
+  change(sim, { formats });
+  assert.deepEqual(local(reloaded(sim)).sheet.formats, formats);
+});
+
+test('a sheet of version 1 is dealt its Format Changes, by the number of its member', () => {
+  const raw = JSON.parse(readFileSync(new URL('./saves/v1.json', import.meta.url)));
+  const sheet = readSheet(raw.sheet, raw.sheet.race);
+  assert.equal('formats' in sheet, false);
+  const sim = worldSim({ world: readSave(raw.world), members: [{ ...MEMBERS[2], sheet }] });
+  const { formats } = local(sim).sheet;
+  assert.equal(formats.length, MILESTONES.length);
+  assert.deepEqual(formats, dealFormats(sim.game.runSeed, 'c3'));
+  assert.deepEqual(local(reloaded(sim)).sheet.formats, formats);
+  assert.equal(signOf(sim).segment, 'liability');
 });
 
 test('the generators do not repeat the rolls of the first room', () => {

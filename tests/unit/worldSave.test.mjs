@@ -5,6 +5,11 @@ import {
   MAX_MEMBERS, SAVE_VERSION, checkSeed, contestantId, newWorld, readSave, readSheet, sheetToGoIn, withoutMember,
 } from '../../src/game/worldSave.js';
 import { deepFreeze } from '../../src/core/freeze.js';
+import { GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
+import { FORMATS } from '../../src/game/content/live/formats.js';
+import { SEGMENTS } from '../../src/game/content/live/segments.js';
+import { GEAR_SLOTS, kindOf } from '../../src/game/sheet.js';
+import { MILESTONES } from '../../src/game/subscriberPerks.js';
 import { newSheet } from '../../src/game/sheet.js';
 
 const json = (value) => JSON.parse(JSON.stringify(value));
@@ -28,7 +33,8 @@ const full = deepFreeze({
   gear: { dull_dagger: 1, whetstone_pendant: 2 },
   equipped: { weapon: 'dull_dagger', trinket1: 'whetstone_pendant', trinket2: 'whetstone_pendant' },
   subscribers: 520,
-  subscriberPerks: ['tip_jar', 'crowdfunded_vitality'],
+  subscriberPerks: ['tip_jar', 'crowdfunded_vitality', 'pay_per_cast'],
+  formats: [null, null, 'pay_per_cast', 'contact_sport', null],
   sponsors: [{ id: 'grubb', favor: 1.5, deliveries: 2 }],
   offers: [{ id: 'vex', liked: true }, { id: 'murn', liked: false }],
   offersDrawn: 2,
@@ -80,7 +86,8 @@ test('a seed is 1 to 40 letters, digits, spaces, hyphens or underscores', () => 
 });
 
 test('every field of a sheet is kept', () => {
-  assert.deepEqual(Object.keys(readSheet(full, 'human')).sort(), Object.keys(newSheet('human')).sort());
+  // `formats` are dealt by createSim, so a new sheet has none.
+  assert.deepEqual(Object.keys(readSheet(full, 'human')).sort(), [...Object.keys(newSheet('human')), 'formats'].sort());
   assert.deepEqual(readSheet(json(full), 'human'), full);
 });
 
@@ -97,6 +104,42 @@ test('what the game no longer has is dropped, and the rest kept', () => {
   assert.equal(sheet.items.gone_soup, undefined);
   assert.equal(sheet.loadout[0], null);
   assert.equal(sheet.level, full.level);
+});
+
+test('Format Changes are kept if there is one place for each milestone, and otherwise left out', () => {
+  const ids = Object.keys(FORMATS);
+  const none = MILESTONES.map(() => null);
+  for (const id of ids) {
+    const formats = none.with(0, id);
+    const sheet = readSheet({ ...full, formats, subscriberPerks: [id] }, 'human');
+    assert.deepEqual([sheet.formats, sheet.subscriberPerks], [formats, [id]]);
+  }
+  for (const formats of [undefined, null, {}, 'none', [], none.slice(1), [...none, null], none.with(0, 'gone_format'),
+    none.with(0, [ids[0]]), none.with(0, 'tip_jar'), none.with(0, 'constructor')]) {
+    const sheet = readSheet({ ...full, formats }, 'human');
+    assert.equal('formats' in sheet, false, JSON.stringify(formats));
+    assert.equal(sheet.level, full.level);
+  }
+});
+
+test('every piece and item of the game is kept, and every live piece stays on', () => {
+  const gear = Object.fromEntries(Object.keys(GEAR).map((id) => [id, 1]));
+  const items = Object.fromEntries(Object.keys(ITEMS).map((id) => [id, 1]));
+  const sheet = readSheet(json({ ...full, gear, items }), 'human');
+  assert.deepEqual([sheet.gear, sheet.items], [gear, items]);
+  for (const { id, kind } of Object.values(GEAR).filter(({ live }) => live)) {
+    const slot = GEAR_SLOTS.find((each) => kindOf(each) === kind);
+    assert.deepEqual(readSheet({ ...full, gear, equipped: { [slot]: id } }, 'human').equipped, { [slot]: id });
+  }
+  const perks = Object.values(PERKS).filter(({ live }) => live).map(({ id }) => id);
+  assert.deepEqual(readSheet({ ...full, subscriberPerks: perks }, 'human').subscriberPerks, perks);
+});
+
+test('a sign for a segment the game does not have is taken down, and the show has still made its offer', () => {
+  const withSign = (id) => readSave({ ...json(busy), segment: { ...busy.segment, sign: { ...busy.segment.sign, id } } }).segment;
+  for (const id of Object.keys(SEGMENTS)) assert.equal(withSign(id).sign.id, id);
+  for (const id of ['gone_segment', 'constructor']) assert.deepEqual(withSign(id), { ...busy.segment, sign: null });
+  assert.equal(readSave({ ...json(busy), segment: { ...busy.segment, sign: { ...busy.segment.sign, id: 7 } } }), null);
 });
 
 test('ids the game no longer has are dropped from a world too', () => {

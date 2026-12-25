@@ -7,11 +7,14 @@
 import { SKILL_SLOTS } from '../core/intent.js';
 import { floorAtWorld } from '../world/dungeon.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
+import { FORMATS } from './content/live/formats.js';
+import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
 import { addItem } from './pack.js';
 import { GEAR_SLOTS, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
+import { MILESTONES } from './subscriberPerks.js';
 
 export const SAVE_VERSION = 1;
 export const MAX_MEMBERS = 8;
@@ -146,6 +149,13 @@ function readLoadout(slots, sheet) {
   });
 }
 
+/** The Format Changes a sheet was dealt, a place for each milestone, or null for createSim to deal them. */
+function readFormats(value) {
+  const isDealt = Array.isArray(value) && value.length === MILESTONES.length
+    && value.every((id) => id === null || hasId(FORMATS, id));
+  return isDealt ? [...value] : null;
+}
+
 const parcel = (value) => {
   const { id, tier, from } = object(value);
   return { id: text(id), tier: text(tier), from: text(from) };
@@ -169,6 +179,7 @@ export function readSheet(raw, race) {
     const read = (field, reader) => (record[field] === undefined ? start[field] : reader(record[field]));
     const gear = read('gear', held(GEAR));
     const cls = read('cls', nullOr(text));
+    const formats = readFormats(record.formats);
     const sheet = {
       ...start,
       level: read('level', fromOne),
@@ -190,6 +201,7 @@ export function readSheet(raw, race) {
       equipped: read('equipped', (value) => readEquipped(value, gear)),
       subscribers: read('subscribers', count),
       subscriberPerks: read('subscriberPerks', (value) => texts(value).filter((id) => liveRecord(PERKS, id))),
+      ...(formats && { formats }),
       sponsors: read('sponsors', known(SPONSORS, sponsor, 'id')),
       offers: read('offers', known(SPONSORS, offered, 'id')),
       offersDrawn: read('offersDrawn', count),
@@ -246,8 +258,10 @@ const sign = (value) => {
 };
 const segment = (value) => {
   const record = object(value);
+  const up = nullOr(sign)(record.sign);
   return {
-    offered: flag(record.offered), lien: flag(record.lien), signed: members(record.signed), sign: nullOr(sign)(record.sign),
+    offered: flag(record.offered), lien: flag(record.lien), signed: members(record.signed),
+    sign: up && hasId(SEGMENTS, up.id) ? up : null,
   };
 };
 const beaten = (value) => {
@@ -304,8 +318,25 @@ export function withoutMember(world, number) {
 /** Metres, to the centimetre. */
 const rounded = (value) => Math.round(value * 100) / 100;
 
+/**
+ * What has come of the floor's segment, or null if none has been offered. One that is being played
+ * is left out: its room is live, so nothing is saved until it is over.
+ */
+function segmentRecord({ segments: { offered, lien, signed }, floor: { dungeon, interactables: { sign: up } } }) {
+  if (!offered) return null;
+  return {
+    offered,
+    lien: lien !== null,
+    signed: signed.map(numberOf),
+    sign: up && {
+      id: up.segment, room: dungeon.rooms[up.roomId].name, x: rounded(up.x), z: rounded(up.z), closedTo: up.closedTo.map(numberOf),
+    },
+  };
+}
+
 /** The fields of a world that hold what has been done on the floor a game is on. */
-function floorRecord({ game, rooms, floor, pickups }) {
+function floorRecord(sim) {
+  const { game, rooms, floor, pickups } = sim;
   const { dungeon, interactables } = floor;
   const nameOf = (roomId) => dungeon.rooms[roomId].name;
   const namesOf = (test) => rooms.rooms.filter(test).map(({ id }) => nameOf(id));
@@ -337,6 +368,7 @@ function floorRecord({ game, rooms, floor, pickups }) {
     key: game.hasKey ? 'held' : key && spotOf(key),
     cots: game.contestants.filter(({ cotRoomId }) => cotRoomId !== null)
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
+    segment: segmentRecord(sim),
   };
 }
 

@@ -9,9 +9,23 @@ import { contestantId } from './worldSave.js';
 /** The floor a world is entered on: a finished one goes on to the next, if that has been built. */
 export const floorToEnter = ({ floor, finished }) => (finished ? floor + 1 : floor);
 
+const roomNamed = ({ rooms }, name) => rooms.find((room) => room.name === name)?.id ?? null;
+
+/** What a saved world says of its floor's segment. Apart from the rest, because `floorChanged` empties that system. */
+export function restoreSegment({ segment }, { floor, segments }) {
+  const sign = segment?.sign;
+  segments.restore(segment && {
+    ...segment,
+    signed: segment.signed.map(contestantId),
+    sign: sign && {
+      segment: sign.id, roomId: roomNamed(floor.dungeon, sign.room), x: sign.x, z: sign.z, closedTo: sign.closedTo.map(contestantId),
+    },
+  });
+}
+
 export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
-  const idOf = (name) => dungeon.rooms.find((room) => room.name === name)?.id ?? null;
+  const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
   const isHere = (id) => game.contestants.some((contestant) => contestant.id === id);
 
