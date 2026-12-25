@@ -14,7 +14,7 @@ import { joinAt, killMonsters, local, monstersIn, settle } from './helpers.mjs';
 const MIDWAY = 1;
 const FOOD = 3;
 const HALL = 5;
-const FLOORS_OF_OPEN_GROUND = [3, 6];
+const FLOORS_OF_OPEN_GROUND = [3, 6, 9];
 const havenSim = (options = {}) => createSim({ seed: 'open', floor: 3, ...options });
 const edgesOf = (sim, roomId) => sim.floor.interactables.doors.filter((door) => door.roomId === roomId);
 const curtainsOf = (sim) => sim.collision.colliders.filter(({ tag }) => tag === 'curtain');
