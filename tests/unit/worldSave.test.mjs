@@ -324,16 +324,18 @@ test('with a full record, and two who have heard everything a floor has to say, 
   const record = Array.from({ length: RECORD_LIMITS.entries }, (_, i) => `f10:cleared:${String(i).padStart(4, '0')}`.padEnd(RECORD_LIMITS.letters, 'x'));
   const world = readSave({ ...json(busy), record });
   assert.equal(world.record.length, RECORD_LIMITS.entries);
-  // What a sheet holds of people is of one floor alone.
+  // What a sheet holds of people is of one floor alone. Whoever's id names no floor is counted for Floor 1.
+  const ownFloor = (id) => Number(id.match(/^f(\d+)_/)?.[1] ?? 1);
   const on = (floor) => {
     const favours = Object.values(FAVOURS).filter((favour) => favour.floor === floor);
-    const people = Object.values(PEOPLE).filter(({ id }) => id.startsWith('f2_') === (floor === 2));
+    const people = Object.values(PEOPLE).filter(({ id }) => ownFloor(id) === floor);
     return {
       talks: Object.fromEntries(people.map(({ id, groups }) => [id, { times: 99, said: groups.map((group) => group.id), last: groups[0].id }])),
       favours: Object.fromEntries(favours.map(({ id, people: seen = [] }) => [id, { state: 'taken', seen: [...seen] }])),
     };
   };
-  const sheets = [1, 2].map((floor) => readSheet({ ...full, ...on(floor) }, 'human'));
+  const sheets = [...new Set(Object.keys(PEOPLE).map(ownFloor))].map((floor) => readSheet({ ...full, ...on(floor) }, 'human'));
+  assert.ok(sheets.length >= 4);
   for (const sheet of sheets) {
     assert.ok(sheet);
     const save = { world, members: [1, 2].map((number) => ({ number, sheet })) };
