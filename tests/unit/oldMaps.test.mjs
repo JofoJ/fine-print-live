@@ -1,5 +1,6 @@
-// Worlds saved on Floors 1 and 2 as they were drawn at first, opened on the floors as they are
-// drawn now. The rooms kept their names and moved, so what lay about lies somewhere else.
+// Worlds saved on Floors 1 to 3 as they were drawn at first, opened on the floors as they are
+// drawn now. The rooms kept their names and moved, so what lay about lies somewhere else. Floor 3
+// was a fairground with halls between its rooms, and is a town with the fair in the country round it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -63,6 +64,30 @@ const OLD = [
     keyRoom: 'Adult Swim',
     gone: ['f2_lobster', 'f2_winner'],
     stayed: ['f2_stowaway'],
+  },
+  {
+    floor: 3,
+    rooms: {
+      'The Career Fair': [3, 37, 17, 12],
+      'The Midway': [2, 19, 20, 13],
+      'The Livestock Barn': [5, 1, 14, 13],
+      'Food Row': [27, 18, 19, 11],
+      'First Aid': [31, 4, 11, 9],
+      'The Hall of Mirrors': [51, 1, 16, 10],
+      'The Carousel': [51, 15, 17, 17],
+      'Ride Operations': [50, 37, 19, 16],
+      'The Big Top': [24, 35, 20, 18],
+    },
+    halls: [
+      [59, 11, 2, 4], [61, 12, 1, 2], [36, 13, 2, 5], [11, 14, 2, 5], [13, 15, 1, 2], [22, 23, 5, 2], [46, 23, 5, 2], [24, 25, 1, 1],
+      [11, 32, 2, 5], [59, 32, 2, 5], [13, 34, 1, 1], [46, 46, 1, 1], [44, 44, 6, 2],
+    ],
+    cleared: ['The Midway', 'The Livestock Barn', 'Food Row', 'The Carousel', 'The Hall of Mirrors', 'Ride Operations'],
+    safe: ['The Career Fair', 'First Aid'],
+    keyRoom: 'Ride Operations',
+    thin: 2, // It takes four times as long to make as the others, so fewer spots are tried.
+    gone: [],
+    stayed: ['f3_carny', 'haven_innkeeper'],
   },
 ];
 
@@ -128,7 +153,7 @@ const said = ({ x, z }) => `at ${x}, ${z}`;
 const CELL = 0.36;
 
 for (const old of OLD) {
-  const { floor, rooms, halls, cleared, keyRoom } = old;
+  const { floor, rooms, halls, cleared, keyRoom, thin = 1 } = old;
 
   test(`floor ${floor}: rooms won on the old map are won, open and on the record, and the ways back stand open`, () => {
     const sim = comeBack(old);
@@ -205,7 +230,7 @@ for (const old of OLD) {
 
   test(`floor ${floor}: the key can be reached wherever it lay in its old room`, () => {
     let isNear = null;
-    for (const at of [...spotsOf(rooms[keyRoom], keyRoom, 2.5), { room: null, x: halls.at(-1)[0] + 0.5, z: halls.at(-1)[1] + 0.5 }]) {
+    for (const at of [...spotsOf(rooms[keyRoom], keyRoom, 2.5 * thin), { room: null, x: halls.at(-1)[0] + 0.5, z: halls.at(-1)[1] + 0.5 }]) {
       const sim = comeBack(old, { key: at });
       const { x, z } = sim.pickups.key;
       assert.equal(sim.game.hasKey, false);
@@ -220,7 +245,7 @@ for (const old of OLD) {
   test(`floor ${floor}: a sign up in an old room is up in the same one, where it can be walked to`, () => {
     let isNear = null;
     for (const name of cleared.filter((each) => each !== keyRoom)) {
-      for (const { x, z } of spotsOf(rooms[name], name, 4)) {
+      for (const { x, z } of spotsOf(rooms[name], name, 4 * thin)) {
         const sign = { id: 'liability', room: name, x, z, closedTo: [] };
         const sim = comeBack(old, { segment: { offered: true, lien: false, signed: [], sign } });
         const now = sim.floor.interactables.sign;
@@ -265,3 +290,57 @@ for (const old of OLD) {
     assert.ok(cleared.every((name) => sim.game.record.includes(clearedEntry(floor, name))));
   });
 }
+
+// ---- Made by the code that was live before Floor 3 was a town --------------------------------
+
+const FAIR = JSON.parse(readFileSync(new URL('./saves/floor3.json', import.meta.url)));
+/** That world, as both who were in it come back to it. */
+function backToTheFair(changes = {}) {
+  const world = readSave({ ...FAIR.world, ...changes });
+  assert.ok(world);
+  return worldSim({ world, members: FAIR.members.map(({ sheet }, i) => ({ ...MEMBERS[i], sheet: readSheet(sheet, sheet.race) })) });
+}
+const isGateOpen = (sim) => sim.shortcuts.shortcuts.find(({ id }) => id === 'ride_permit').open;
+
+test('a world saved at the old fair has all its gold, its items and its key, each to be had', () => {
+  const sim = backToTheFair();
+  const { pickups, collision } = sim;
+  const { gold, items, key } = FAIR.world;
+  const at = (things) => things.map(({ x, z }) => ({ x, z }));
+  const [coins, things] = [at(pickups.coins), at(pickups.items)];
+  assert.deepEqual([coins.length, things.length, sim.game.hasKey], [gold.length, items.length, false]);
+  assert.equal(pickups.coins.reduce((sum, { value }) => sum + value, 0), gold.reduce((sum, { value }) => sum + value, 0));
+  assert.deepEqual(pickups.items.map(({ itemId }) => itemId).sort(), items.map(({ itemId }) => itemId).sort());
+  [...gold.map((was, i) => [was, coins[i]]), ...items.map((was, i) => [was, things[i]]), [key, pickups.key]].forEach(([was, now]) => {
+    if (was.room) assert.equal(sim.rooms.roomAt(now)?.id, roomNamed(sim, was.room).id);
+    assert.ok(collision.isFree(now.x, now.z, 0.1, { as: 'contestant' }), `${was.room}: ${said(now)}`);
+  });
+  const lying = { ...pickups.key };
+  pickups.coins.length = 0;
+  pickups.items.length = 0;
+  sim.game.step();
+  const isNear = walkFrom(sim, { wonOnly: true });
+  for (const spot of [...coins, ...things, lying]) assert.ok(isNear(spot, pickups.itemMagnetRadius + CELL), said(spot));
+  assert.ok(isGateOpen(sim));
+  assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
+});
+
+test('Ride Operations could only be come to by way of three others, so whoever had it open has it open', () => {
+  const rooms = FAIR.world.rooms.filter((name) => name !== 'Ride Operations');
+  for (const [won, open] of [[rooms, true], [['The Midway', 'Food Row', 'The Carousel'], true], [['The Midway'], false]]) {
+    const sim = backToTheFair({ rooms: won, key: null, crates: [] });
+    sim.game.step();
+    assert.equal(isGateOpen(sim), open, won.join());
+    assert.equal(sim.game.hasKey, false);
+    assert.equal(monstersIn(sim, roomNamed(sim, 'Ride Operations').id).length, 1);
+  }
+});
+
+test('whoever had the key in hand has it, and the locked door opens to it', () => {
+  const sim = backToTheFair({ key: 'held' });
+  sim.game.step();
+  assert.deepEqual([sim.game.hasKey, sim.pickups.key], [true, null]);
+  const { exitRoomId } = sim.floor.dungeon;
+  clearRoom(sim, exitRoomId);
+  assert.equal(sim.rooms.byId(exitRoomId).state, 'cleared');
+});
