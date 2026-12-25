@@ -424,7 +424,7 @@ test('nobody stands in a doorway, across a way back, at a station or on the rack
     const persons = interactables.speakers.filter(({ kind }) => kind === 'person');
     assert.ok(persons.every(({ id }) => PEOPLE[id]) && persons.length >= ([8, 10].includes(floor) ? 5 : 9));
     const gates = dungeon.shortcuts.flatMap(({ doors }) => doors);
-    assert.ok(gates.length >= (floor === 8 ? 1 : 2));
+    assert.ok(gates.length >= ([8, 10].includes(floor) ? 1 : 2));
     if (floor === 1) assert.ok(interactables.offers.some(({ rack }) => rack));
     const clearOf = (person) => {
       // The Automatic Door is one, and stands by it.

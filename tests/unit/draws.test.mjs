@@ -9,12 +9,13 @@ import { DRAWN, SEEDS, drawsOn, segmentText } from './drawTable.mjs';
 
 const TABLE = JSON.parse(readFileSync(new URL('./draws/floors1to6.json', import.meta.url), 'utf8'));
 /** The floors of a show that goes on to the ninth, whichever of them there are yet. */
-const NINE = Object.freeze({ ...TUNING.after, 7: [2, 3], 8: [2, 3], 9: [2, 3] });
+const { 10: TENTH, ...BEFORE_TEN } = TUNING.after;
+const NINE = Object.freeze({ ...BEFORE_TEN, 7: [2, 3], 8: [2, 3], 9: [2, 3] });
 
 test('the segments of Floors 1 to 6 are what they were when there were six, whatever floors come after', () => {
   assert.deepEqual(SEGMENT_IDS.slice(0, TABLE.ids.length), TABLE.ids);
   const { 7: seventh, 8: eighth, 9: _, ...six } = NINE;
-  for (const [what, after] of [['now', TUNING.after], ['six', six], ['seven', { ...six, 7: seventh }], ['six and the eighth', { ...six, 8: eighth }], ['nine', NINE]]) {
+  for (const [what, after] of [['now', TUNING.after], ['six', six], ['seven', { ...six, 7: seventh }], ['six and the eighth', { ...six, 8: eighth }], ['nine', NINE], ['ten', { ...NINE, 10: TENTH }]]) {
     const other = SEEDS.filter((seed) => segmentText(segmentsOf(seed, after)) !== TABLE.segments[seed]);
     assert.deepEqual(other, [], `with ${what}`);
   }
@@ -30,6 +31,9 @@ test('no segment comes twice in a run of nine floors, and one more floor changes
     assert.ok([1, 2, 3, 4, 5, 6, 7, 8].filter((floor) => SEGMENTS[all[floor]?.id]?.deal).length <= 1, seed);
     const { 9: last, ...before } = all;
     assert.deepEqual(segmentsOf(seed, eight), before, `${seed}, without ${last.id}`);
+    const { 10: tenth, ...nine } = segmentsOf(seed, { ...NINE, 10: TENTH });
+    assert.deepEqual(nine, all, `${seed}, with a tenth`);
+    assert.ok(tenth && !ids.includes(tenth.id), seed);
   }
 });
 
