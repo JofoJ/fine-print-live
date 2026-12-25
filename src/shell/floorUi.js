@@ -34,7 +34,7 @@ import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
 import { createSegmentCard, offerCard, playCard } from './segmentCard.js';
-import { SHOW_EVENTS, showLine } from './showLines.js';
+import { SHOW_EVENTS, cameFor, showLine } from './showLines.js';
 import { createWorldUi } from './worldUi.js';
 
 /** The kinds of station that open a panel, which has the same name. */
@@ -119,7 +119,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     say(boss ? 'bossCleared' : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
   });
   game.events.on('shortcutOpened', ({ says }) => say(says));
-  game.events.on('neighbourCame', ({ does }) => say(`neighbour.${does}`, { monster: bossRoom?.monster }));
+  game.events.on('neighbourCame', (event) => say(`neighbour.${event.does}`, { ...cameFor(event, game.contestants), monster: bossRoom?.monster }));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
   game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));
