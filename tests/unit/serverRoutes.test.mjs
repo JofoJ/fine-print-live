@@ -14,6 +14,7 @@ import { SESSION_TTL_MS, login, register } from '../../server/accounts.js';
 import { STATUS_OF, createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
 import { createThrottle } from '../../server/throttle.js';
+import { contentMark } from '../../src/game/contentMark.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const PASSWORD = 'correct horse';
@@ -482,21 +483,22 @@ const NO_WORLD = { error: 'no_world', message: 'No world has that code.' };
 const TOO_LARGE = { error: 'too_large', message: 'Request body is too large.' };
 const NOBODYS = 'ZZZZZZ';
 
-/** Signed in with one contestant, and a `post` to /api/worlds as that account. */
+/** Signed in with one contestant, with a `post` to /api/worlds and an `enter` as that account. */
 async function player({ call, signUp }, username = 'jake') {
   const token = await signUp(username);
   const made = await call('POST', '/api/contestants', { token, body: { name: 'Mags', race: 'human', look: LOOK } });
   const post = (route, body, { from } = {}) => call('POST', `/api/worlds${route}`, {
     token, body, headers: from ? { 'x-forwarded-for': from } : {},
   });
-  return { token, contestant: made.body.contestant.id, post };
+  const enter = (code) => post('/enter', { code, mark: contentMark() });
+  return { token, contestant: made.body.contestant.id, post, enter };
 }
 
 /** A player in a visit to a world of their own, and the body that saves it. */
 async function visiting(server) {
   const who = await player(server);
   const { code } = (await who.post('', { contestant: who.contestant, seed: '7' })).body;
-  const visit = (await who.post('/enter', { code })).body;
+  const visit = (await who.enter(code)).body;
   const saveBody = (saves) => ({
     code, key: visit.key, save: { world: { ...visit.world, saves }, members: [] },
   });
@@ -532,12 +534,13 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
   assertAnswer(await ben.post('/join', { code, contestant: ben.contestant }), 200, { code });
 
-  const entered = await jake.post('/enter', { code });
+  const entered = await jake.enter(code);
   assert.equal(entered.status, 200);
   const { key, world } = entered.body;
-  const shut = await ben.post('/enter', { code });
+  const shut = await ben.enter(code);
   assert.equal(shut.status, 409);
   assert.equal(shut.body.error, 'in_use');
+  assertAnswer(await jake.post('/enter', { code, mark: 'old' }), 409, { error: 'newer', message: 'Reload the page to go in.' });
   assertAnswer(await jake.post('/keep', { code, key }), 200, {});
   assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
   assertAnswer(await jake.post('/end', { code, key, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
@@ -549,7 +552,7 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assert.doesNotMatch(JSON.stringify(bens.body.worlds), /jake|ben_account/);
   assertAnswer(await ben.post('/leave', { code }), 200, {});
   assertAnswer(await list(ben), 200, { username: 'ben_account', worlds: [] });
-  assertAnswer(await ben.post('/enter', { code }), 404, NO_WORLD);
+  assertAnswer(await ben.enter(code), 404, NO_WORLD);
 });
 
 test('every error a saved world can answer has its status', () => {
@@ -579,14 +582,14 @@ test('a save may be 32 KB and no more, and every other body 10 KB', async (t) =>
 
 test('the 21st wrong code in a minute is refused, and a right one is not counted', async (t) => {
   const server = await start(t);
-  const { post, code, contestant } = await visiting(server);
+  const { post, enter, code, contestant } = await visiting(server);
   const wrong = (i, from) => post(i % 2 ? '/join' : '/look', { code: NOBODYS, contestant }, { from });
   for (let i = 0; i < 19; i += 1) assertAnswer(await wrong(i), 404, NO_WORLD);
   // Right codes, whatever they are answered, and no_world from a route a stranger learns nothing by.
   for (let i = 0; i < 3; i += 1) {
     assert.equal((await post('/look', { code })).status, 200);
     assert.equal((await post('/join', { code, contestant })).status, 400);
-    assert.equal((await post('/enter', { code: NOBODYS })).status, 404);
+    assert.equal((await enter(NOBODYS)).status, 404);
   }
   assertAnswer(await wrong(19), 404, NO_WORLD);
   assertAnswer(await wrong(20), 429, RATE_LIMITED);
@@ -617,7 +620,7 @@ test('wrong codes are counted by account and by address, each on its own', async
 test('a field that is missing or of the wrong type is refused, never a failure', async (t) => {
   const server = await start(t);
   const logged = t.mock.method(console, 'error', () => {});
-  const { post, code, contestant, saveBody } = await visiting(server);
+  const { post, enter, code, contestant, saveBody } = await visiting(server);
   const odd = [undefined, null, 7, -1, 1.5, true, '', 'x'.repeat(9000), [], {}, ['a'], { length: 99 }];
   const answered = async (route, body) => {
     server.clock.now += 60_000; // So that no code is refused for the ones before it.
@@ -631,11 +634,12 @@ test('a field that is missing or of the wrong type is refused, never a failure',
       await answered(route, { code: value, contestant: value, key: value, save: value });
     }
     await answered('/join', { code, contestant: value });
+    await answered('/enter', { code, mark: value });
     await answered('/keep', { code, key: value });
     // With the right key, to get as far as reading the save.
     for (const save of [value, { world: value, members: value }, { world: saveBody(1).save.world, members: [value] },
       { world: saveBody(1).save.world, members: [{ number: 1, sheet: value }] }]) {
-      const { key } = (await post('/enter', { code })).body;
+      const { key } = (await enter(code)).body;
       await answered('/save', { code, key, save });
       await answered('/end', { code, key, save });
     }

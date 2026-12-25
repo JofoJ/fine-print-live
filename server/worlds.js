@@ -5,6 +5,7 @@
 
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 
+import { contentMark } from '../src/game/contentMark.js';
 import { fullLook } from '../src/game/looks.js';
 import {
   MAX_MEMBERS, checkSeed, newWorld, readSave, readSheet, sheetToGoIn, withoutMember,
@@ -14,6 +15,8 @@ import { CODE_LETTERS } from './rooms.js';
 
 export const VISIT_MS = 90_000;
 export const MAX_WORLDS = 20;
+/** A page counts one up at each checkpoint, so one that could send nothing for a day is far under this. */
+export const MAX_SAVES_AHEAD = 100_000;
 const CODE_LENGTH = 6; // One longer than a game without an account, so the two cannot be confused.
 
 const done = (value = {}) => ({ ok: true, value });
@@ -232,11 +235,15 @@ export function leaveWorld(db, accountId, { code }, now) {
   });
 }
 
-/** Opens a visit, with a new key, and gives what the page needs to build the world. */
-export function enterWorld(db, accountId, { code }, now) {
+/**
+ * Opens a visit, with a new key, and gives what the page needs to build the world. `mark` is the
+ * page's `contentMark`. Only going in asks for it: a page that is in goes on saving after an update.
+ */
+export function enterWorld(db, accountId, { code, mark }, now) {
   return together(db, () => {
     const place = placeIn(db, accountId, code);
     if (!place) return noWorld();
+    if (mark !== contentMark()) return newer();
     const { row, members, me } = place;
     const other = otherInside(row, members, accountId, now);
     if (other !== null) return inUse(other);
@@ -282,6 +289,7 @@ function write(db, { row, members }, save, now) {
   if (!world || !Array.isArray(save.members)) return unreadableSave();
   if (world.seed !== stored.seed) return invalid('That save is from another world.');
   if (world.saves <= row.saves) return fail('old', 'That save is older than the one on file.');
+  if (world.saves > row.saves + MAX_SAVES_AHEAD) return unreadableSave();
   const inside = visitors(row);
   const sheets = [];
   for (const entry of save.members) {

@@ -45,7 +45,7 @@ import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
-import { addUse, newSheet, sheetAtLevel } from './sheet.js';
+import { MAX_LEVEL, addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { SKILLS } from './skills.js';
 import { SegmentSystem } from './segments.js';
 import { SponsorSystem } from './sponsors.js';
@@ -56,8 +56,6 @@ import { checkContestantName, checkLook, checkRace } from './validation.js';
 import { floorToEnter, restoreFloor, restoreSegment } from './worldRestore.js';
 import { contestantId } from './worldSave.js';
 
-/** The highest level a contestant may be given. */
-export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
 const START_APART = 1.2;
