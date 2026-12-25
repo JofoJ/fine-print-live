@@ -12,6 +12,7 @@ import { suitsRace } from './gearDrops.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
+import { PLAYS } from './plays/index.js';
 import { covers, telegraphOf } from './telegraph.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -753,6 +754,8 @@ export class AIController {
   /** Where a segment wants somebody to stand: on the lit mark, or in the light while nobody is on top of it. */
   #segmentGoal(segment, body, threat) {
     const spot = segment?.mark ?? segment?.spot ?? null;
+    const aim = segment?.phase === 'on' ? PLAYS[segment.id]?.aim(segment, { id: body.id, body }, { collision: this.collision }) : null;
+    if (aim) return { goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', ...aim } };
     if (!spot) return null;
     const goal = (stop) => ({
       goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', x: spot.x, z: spot.z, stop },

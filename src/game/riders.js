@@ -1,11 +1,11 @@
 // The rules of riders, the terms the show attaches to an ordinary monster: which rooms of
 // a floor have one, and what each does. content/live/riders.js describes them. What a rider
-// keeps is on its monster: `rider` its id, `coverIn` and `taken`.
+// keeps is on its monster: `rider` its id, `coverIn`, `renewIn` and `taken`.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { changeSheet } from './contestants.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
-import { RIDER_IDS, RIDER_TUNING } from './content/live/riders.js';
+import { RIDER_IDS, RIDER_TUNING, ridersFrom } from './content/live/riders.js';
 import { hasStatus } from './statuses.js';
 
 /** Nobody's first fight has one. */
@@ -23,8 +23,9 @@ export function mayRide(kind, rider) {
 /** The posts of a room whose monsters may have some rider. */
 const postsOf = ({ monsters }) => monsters.map((kind, i) => ({ kind, i })).filter(({ kind }) => RIDER_IDS.some((id) => mayRide(kind, id)));
 
-/** An underwriter needs somebody to cover. */
-const fits = ({ monsters }, kind, rider) => mayRide(kind, rider) && (rider !== 'underwriter' || monsters.length > 1);
+/** These two are about the others in the room, so there have to be some. */
+const NEEDS_COMPANY = Object.freeze(['underwriter', 'insurance']);
+const fits = ({ monsters }, kind, rider) => mayRide(kind, rider) && (!NEEDS_COMPANY.includes(rider) || monsters.length > 1);
 
 /**
  * Which monsters of a floor have a rider in this run, as a Map: room id -> { post, rider }.
@@ -36,7 +37,7 @@ export function ridersOf(runSeed, floor, rooms) {
     kind === 'sealed' && role === 'combat' && !rank && monsters?.length > 1
       && !(floor === FIRST_ROOM.floor && id === FIRST_ROOM.roomId)));
   const count = rng.int(...(RIDER_TUNING.rooms[floor] ?? [0, 0]));
-  const riders = rng.shuffle([...RIDER_IDS]);
+  const riders = rng.shuffle(ridersFrom(floor));
   const found = new Map();
   for (const room of rng.shuffle([...open]).slice(0, count)) {
     const { kind, i } = rng.pick(postsOf(room));
@@ -47,9 +48,9 @@ export function ridersOf(runSeed, floor, rooms) {
   return found;
 }
 
-/** Riders for up to `count` of these monsters that have none, each a different one: [{ monster, rider }]. */
-export function drawRiders(rng, monsters, count) {
-  const riders = rng.shuffle([...RIDER_IDS]);
+/** Riders of this floor for up to `count` of these monsters that have none, each a different one: [{ monster, rider }]. */
+export function drawRiders(rng, monsters, count, floor) {
+  const riders = rng.shuffle(ridersFrom(floor));
   const drawn = [];
   for (const monster of rng.shuffle(monsters.filter(({ rider }) => !rider))) {
     if (drawn.length === count) break;
@@ -99,6 +100,9 @@ const AT_DEATH = {
       sendIn(enemy, enemy.kind, i % 2 === 0 ? 1 : -1, { hp: Math.max(1, Math.round(enemy.maxHp * share)), size: 'small' });
     }
   },
+  insurance({ ctx, enemies }, enemy) {
+    for (const other of others(enemies, enemy)) ctx.combat.heal(other, RIDER_TUNING.insurance.share * other.maxHp);
+  },
   severance({ ctx }, enemy) {
     for (const side of ['contestant', 'monster']) {
       ctx.fields.spawnZone({ source: enemy, record: blastOf(enemy, side), x: enemy.x, z: enemy.z });
@@ -109,6 +113,10 @@ const AT_DEATH = {
 /** Listen for what riders answer to. `sendIn(enemy, kind, side, more)` is the EnemySystem's. Returns what stops it. */
 export function installRiders({ events, enemies, sendIn, ctx }) {
   const heard = {
+    hit({ targetId }) {
+      const enemy = enemies.get(targetId);
+      if (enemy?.rider === 'renewal') enemy.renewIn = RIDER_TUNING.renewal.wait;
+    },
     kill({ targetId }) {
       const enemy = enemies.get(targetId);
       if (!enemy?.rider) return;
@@ -143,6 +151,13 @@ export function updateRider({ ctx, enemies }, enemy, step) {
     enemy.coverIn = RIDER_TUNING.cover.again;
     for (const other of others(enemies, enemy)) {
       if (!hasStatus(other, 'shielded')) ctx.combat.applyStatus(other, 'shielded', RIDER_TUNING.cover.seconds, { source: enemy });
+    }
+  }
+  if (enemy.rider === 'renewal') {
+    enemy.renewIn = Math.max(0, enemy.renewIn - step);
+    if (enemy.renewIn === 0 && enemy.hp < enemy.maxHp) {
+      enemy.renewIn = RIDER_TUNING.renewal.every;
+      ctx.combat.heal(enemy, RIDER_TUNING.renewal.share * enemy.maxHp);
     }
   }
   if (enemy.rider === 'penalty' && isRoused(enemy)) {

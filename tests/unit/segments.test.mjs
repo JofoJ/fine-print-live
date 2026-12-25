@@ -3,17 +3,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING as TUNING, segmentWords } from '../../src/game/content/live/segments.js';
+import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING as TUNING, byFloor, segmentWords } from '../../src/game/content/live/segments.js';
 import { changeSheet } from '../../src/game/contestants.js';
-import { segmentsOf } from '../../src/game/segments.js';
+import { castOf, segmentsOf } from '../../src/game/segments.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { createSim } from '../../src/game/sim.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { stepFor } from './helpers.mjs';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => `segment-${i}`);
 const seedWith = (id, floor) => SEEDS.find((seed) => segmentsOf(seed)[floor].id === id);
 const STEP = 1 / 60;
+const BUILT = Object.keys(FLOORS).map(Number);
 
 const ctxOf = (sim) => ({ game: sim.game, combat: sim.combat, events: sim.game.events, rooms: sim.rooms });
 const living = (sim, roomId) => [...sim.floor.enemies.enemies.values()].filter((enemy) => enemy.alive && enemy.roomId === roomId);
@@ -61,6 +63,7 @@ function atSign(id, { floor = 2, two = false, gold = 200 } = {}) {
   return { sim, sign, heard, room: sim.rooms.byId(sign.roomId) };
 }
 function press(sim, index = 0) {
+  sim.game.hitPause = 0; // Something may still be burning where it was fought.
   sim.game.contestants[index].intent.interactPressed = true;
   sim.game.step();
 }
@@ -74,7 +77,9 @@ const over = (heard) => heard.find(({ type }) => type === 'segmentOver');
 test('a run has a different segment on each floor, and two runs differ', () => {
   for (const seed of SEEDS) {
     const drawn = segmentsOf(seed);
-    assert.equal(new Set(Object.values(drawn).map(({ id }) => id)).size, 3);
+    const ids = Object.values(drawn).map(({ id }) => id);
+    assert.equal(new Set(ids).size, ids.length);
+    for (const floor of BUILT) assert.ok(SEGMENTS[drawn[floor].id], `floor ${floor}`);
     assert.ok(!SEGMENTS[drawn[1].id].deal);
     assert.ok(Object.values(drawn).filter(({ id }) => SEGMENTS[id].deal).length <= 1);
     for (const { after } of Object.values(drawn)) assert.ok(after >= 2 && after <= 3);
@@ -85,13 +90,23 @@ test('a run has a different segment on each floor, and two runs differ', () => {
 
 test('its words have every number filled in, and every monster of it exists', () => {
   for (const id of SEGMENT_IDS) {
-    for (const floor of (SEGMENTS[id].deal ? [2, 3] : [1, 2, 3])) {
+    for (const floor of (SEGMENTS[id].deal ? TUNING.deals : [...BUILT, 4, 5, 6, 7])) {
       const words = Object.values(segmentWords(id, floor));
       for (const text of words) assert.ok(!/[{}]|undefined|NaN|\[object/.test(text), text);
       assert.ok(words[0].length <= 22);
     }
   }
-  for (const kinds of Object.values(TUNING.cast)) for (const kind of kinds) assert.ok(LIVE_MONSTERS[kind], kind);
+  for (const floor of BUILT) for (const kind of TUNING.cast[floor]) assert.ok(LIVE_MONSTERS[kind], kind);
+});
+
+test('a floor nobody has written numbers for still has some, and a cast', () => {
+  assert.deepEqual([0, 1, 2, 4, 9].map((floor) => byFloor({ 1: 'a', 2: 'b', 5: 'c' }, floor)), ['a', 'a', 'b', 'b', 'c']);
+  const rooms = FLOORS[2].build({ seed: 'cast' }).rooms;
+  assert.deepEqual(castOf(2, rooms), TUNING.cast[2]);
+  const own = castOf(99, rooms);
+  assert.equal(own.length, 3);
+  for (const kind of own) assert.ok(LIVE_MONSTERS[kind] && !LIVE_MONSTERS[kind].boss, kind);
+  assert.equal(segmentsOf('any')[99], undefined);
 });
 
 test('nobody has to play: the room is clear, its doors are open, and the sign stays', () => {
@@ -140,7 +155,7 @@ test('it costs nobody more than they carry', () => {
 });
 
 test('Hit Your Marks: each mark can be reached in its time, pays, and goes off behind whoever took it', () => {
-  for (const floor of [1, 2, 3]) {
+  for (const floor of BUILT) {
     const { sim, heard } = atSign('marks', { floor });
     const { body } = sim.game.contestants[0];
     press(sim);
@@ -479,4 +494,41 @@ test('a yes is in the hash, whoever was first, and the stairs end an offer nobod
   assert.equal(signOf(sim), null);
   stepFor(sim, 0.1);
   assert.equal(sim.game.segment, null);
+});
+
+test('everybody is patched up in full, also one whom healing does less for', () => {
+  for (const race of ['animatronic', 'closet_skeleton', 'human']) {
+    const { sim } = atSign('marks');
+    const [contestant] = sim.game.contestants;
+    changeSheet(ctxOf(sim), contestant, { ...contestant.sheet, race });
+    contestant.body.hp = 1;
+    press(sim);
+    assert.equal(contestant.body.hp, contestant.body.maxHp, race);
+  }
+});
+
+test('a Changeling takes off what it wore, and is bare no longer, as a segment ends', () => {
+  const { sim, heard } = atSign('marks');
+  const [contestant] = sim.game.contestants;
+  changeSheet(ctxOf(sim), contestant, { ...contestant.sheet, race: 'off_brand_mascot' });
+  press(sim);
+  run(sim, 1);
+  assert.ok(contestant.body.bare > 1, 'nothing is killed yet');
+  contestant.body.hide = 'fire';
+  run(sim, 60);
+  assert.ok(over(heard));
+  assert.deepEqual([contestant.body.hide, contestant.body.bare], [null, 1]);
+});
+
+test('no sign and no light stands on a trap, in any room of any floor', () => {
+  for (const floor of BUILT) {
+    const sim = createSim({ seed: 'traps', floor });
+    for (const { id, role, rank, name } of sim.floor.dungeon.rooms) {
+      if (role !== 'combat' || rank) continue;
+      sim.segments.open(id, 'hold');
+      const { x, z } = signOf(sim);
+      assert.ok(!sim.floor.navGrid.isHazardAt(x, z), `floor ${floor}, ${name}`);
+      assert.equal(sim.rooms.roomAt({ x, z })?.id, id);
+    }
+  }
 });

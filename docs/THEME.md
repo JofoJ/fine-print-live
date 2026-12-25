@@ -326,9 +326,11 @@ where the detail lives.
 - 2026-12-24. Fine Print: Live's stronger monsters have a Rider attached: terms the
   show adds to one party after the contestant has signed. They are contract words, so
   they go on any floor: Underwriter, In Duplicate, Severance Package, Penalty Rate,
-  Repossessor. Claude's proposals.
+  Repossessor; from Floor 2 also Auto-Renewal, from Floor 3 Life Insurance. Claude's
+  proposals.
 - 2026-12-24. Between fights the show puts on a Segment, at a lit sign: Double or
-  Nothing, Hit Your Marks, Hold the Shot, Unclaimed Property, Mutual Liability. They
+  Nothing, Hit Your Marks, Hold the Shot, Handle With Care, Clear the Set, Flight
+  Risk, Read It Back, Unclaimed Property, Mutual Liability. They
   are television and contract words, so they go on any floor. Claude's proposals.
 - 2026-12-24. A Format Change stands beside the two perks of three milestones: Contact
   Sport, Billable Swings, One-Trick Contract, Standing Engagement, Pay Per Cast. Five

@@ -24,6 +24,13 @@ const CRESTS = {
   clock: (c) => [
     paint(new THREE.TorusGeometry(0.2, 0.045, 6, 20), c, [0, 0, 0]), box('#ffffff', [0.04, 0.16, 0.05], [0, 0.06, 0]), box('#ffffff', [0.13, 0.04, 0.05], [0.05, 0, 0]),
   ],
+  loop: (c) => [
+    paint(new THREE.TorusGeometry(0.19, 0.05, 6, 20, Math.PI * 1.6), c, [0, 0, 0]), cone('#ffffff', 0.1, 0.17, [0.06, -0.18, 0], [0, 0, Math.PI / 2]),
+  ],
+  heart: (c) => [
+    ball(c, 0.13, [-0.1, 0.09, 0]), ball(c, 0.13, [0.1, 0.09, 0]), cone(c, 0.21, 0.3, [0, -0.1, 0], [Math.PI, 0, 0]),
+    box('#ffffff', [0.05, 0.17, 0.3], [0, 0.03, 0]), box('#ffffff', [0.17, 0.05, 0.3], [0, 0.03, 0]),
+  ],
   coin: (c) => [paint(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 20), c, [0, 0, 0], [Math.PI / 2, 0, 0]), box('#7a4a00', [0.06, 0.22, 0.09], [0, 0, 0])],
 };
 
