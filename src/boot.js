@@ -4,6 +4,7 @@ import { forTwo } from './net/firstOfAll.js';
 import { createSoundSettings } from './audio/settings.js';
 import { useKeys } from './input/keys.js';
 import { needExactMath } from './net/exactMath.js';
+import { wakeAudio } from './audio/wake.js';
 import { fullLook } from './game/looks.js';
 import { useComfort } from './render/comfort.js';
 import { createApi } from './shell/api.js';
@@ -107,4 +108,7 @@ async function start() {
 // build: as it was left, or from its cache. The page is loaded afresh then. After a reload the type is `reload`.
 window.addEventListener('pageshow', ({ persisted }) => { if (persisted) window.location.reload(); });
 if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') window.location.reload();
-else start();
+else {
+  start();
+  wakeAudio();
+}
