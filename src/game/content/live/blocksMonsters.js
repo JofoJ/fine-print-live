@@ -230,7 +230,7 @@ export const BLOCKS_KINDS = {
       },
       // He holds the button in for five seconds. Hurt him enough and he lets go of it.
       restore_defaults: {
-        name: 'Restore Defaults', shape: around(1.4), hits: 'self', phase: 2, windup: 5, recovery: 0.6, cooldown: 32, breakable: { share: 0.03, stun: 3 },
+        name: 'Restore Defaults', hint: 'Hit him until he lets go of the button', shape: around(1.4), hits: 'self', phase: 2, windup: 5, recovery: 0.6, cooldown: 32, breakable: { share: 0.03, stun: 3 },
         effects: [mend(1.7)],
       },
     },
