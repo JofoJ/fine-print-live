@@ -144,21 +144,27 @@ The first monster listed in the room with the role `key` has the key to the room
 
 ### A floor that is a visit to a world
 
-Floor 3 is the first visit to Lesser Haven on the Demised Premises, and Floors 6 and 9 are meant as larger visits to the same map. Three things make one:
+Floor 3 is the first visit to Lesser Haven on the Demised Premises, Floor 6 is the second, and Floor 9 is meant as a larger one to the same map. Three things make one:
 
 | What | Where |
 |---|---|
 | The engine | `worldFloor({ world, visit, record, seed })` in `src/world/worldFloor.js`. Pure, and it gives the dungeon a drawn floor gives, with the country beside it in `dungeon.world` and the furniture between rooms in `dungeon.props` |
 | The world | `PREMISES` in `src/world/floors/demisedPremises.js`: rivers, roads, bridges, woods, the town and its ten places for residents, and `leases`, a chart with the floor each plot opens on. Everything is in tiles of the whole world and nothing in it ever moves |
-| The visit | `src/world/floors/fairgrounds.js`: who is there this time. Rooms, their monsters and crates, and what is set out in the country |
+| The visit | `src/world/floors/fairgrounds.js` and `lesserHavenAgain.js`: who is there this time. Rooms, their monsters and crates, and what is set out in the country |
 
-- **A piece of the world changes by `variants`**, each `from` a floor on, or `when` the record has an entry, or both. The bridge north, the hill and the keep have theirs for Floors 6 and 9 written already.
+- **A piece of the world changes by `variants`**, each `from` a floor on, or `when` the record has an entry, or both. A piece that is new on a later floor is `gone` until then, so that adding it changes nothing on the floors before it.
 - **What is not leased is solid.** A road that leads there ends in tape and a sign. Tape and water stop whoever walks and nothing that flies.
 - **Open ground is a room with an `edge` for each straight run of its outside**: a door that is always open, never offered to Interact, and as wide as the run. The room starts on `hold` with a Curtain along every edge, goes live on the first step over one, is barred all round once everyone is in, and lets go when it is cleared. `entryAlong` is how far along the edge the first came in, for whoever is brought in after. Everything else in Rooms, above, holds as it is written. A room marked `indoors` has walls and doors, as anywhere.
 - **Open ground is `seen` from the start and known only from near.** `isKnown(room)` is false until a living contestant has been within 9 m of an edge (`sighted`), and the objective and the map name nothing in a room that is not known.
 - **Nothing of it needs saving but which rooms are cleared.** The world comes from the seed, the floor and the record; the Curtains of a cleared region come down on the first step, with no event.
 
 It is drawn by `render/countryside.js`, with the ground in `land.js`, the sky in `backdrop.js` and the houses, tents and bridge in `countryBuildings.js`. The ground is one sheet with a painted picture of what each tile is, and trees, rocks, grass and flowers are instanced. A house or tent that is in front of the local contestant is drawn thin, and trees are kept lower than what they could hide. Out of doors the camera shows 12.8 m and not 11.2. The map (M) is painted once by `render/hud/worldMap.js`, and `floorMap.js` lays the rooms on it.
+
+**Floor 6** is Lesser Haven a year on, booked as the Gated Community (`FLOORS[6].place` is over `name` on the title card). The Gated Community's ten rooms are still `gatedCommunity.js`'s: `hillEstate.js` builds that floor, reads its rooms, furniture, people and signs back off it, and says only where each stands on the hill. So a change to its monsters, loot or lines is made in `gatedCommunity.js`, as before. The Drawbridge is not on the hill but at the far end of the North Bridge. What the record says of Floor 3 is read in `secondVisit(record)`, but for the crossing by the stones, which is a `variant`; none of it changes which rooms there are, since saves go by their names. An empty record has a form of its own for each.
+
+**The coach** (`game/coach.js`) is a station in each of two towns. A press at one puts that contestant down at the next, once the key's room is cleared; it asks the room each time and keeps nothing. It emits `coachRode`, or `coachRefused`.
+
+`world.mood` is the hour, and picks the sky, the mist and whether there are lights on wires, from `SKIES` in `backdrop.js`.
 
 To add the next visit, write a file like `fairgrounds.js` that calls `worldFloor({ world: PREMISES, visit })` with the new floor's number, and list it in `floors/index.js`. The plots marked with that floor open by themselves. New ground needs roads and woods in `demisedPremises.js`, and a new kind of house a style in `countryBuildings.js`.
 

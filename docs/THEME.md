@@ -66,7 +66,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 3 | Lesser Haven | A country town on the Demised Premises, with a county fair stuck at midnight beside it | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
-| 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 6 | Lesser Haven, booked as the Gated Community | The same country town a year on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -348,6 +348,12 @@ where the detail lives.
   out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold
   sign are there to be seen and not reached. The fair's rooms keep their names.
   Claude's proposals. `docs/ARCHITECTURE.md`, "A floor that is a visit to a world".
+- 2026-12-25. Floor 6 is Lesser Haven again, and the Gated Community is what it is
+  booked as: a walled estate on the Hill, whose rooms keep their names. New names: the
+  Lower Town, for those the dues priced out, the Old Midway, the Allotments, the Far
+  Bank, the Stepping Stones. The Toll Troll has the North Bridge, the association
+  writes to hedges and nails it up, and a coach runs between the towns once the bridge
+  is free. Claude's proposals.
 
 ## Sources
 

@@ -9,11 +9,13 @@ import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
 import { GROUND, isLeased } from '../world/worldFloor.js';
-import { MIST, buildBackdrop } from './backdrop.js';
+import { SKIES, buildBackdrop } from './backdrop.js';
+import { bulb } from './buildingBits.js';
 import {
-  SIGHTS, bigTopParts, bridgeParts, buildingParts, bulb, funhouseParts,
+  SIGHTS, bigTopParts, bridgeParts, buildingParts, funhouseParts,
 } from './countryBuildings.js';
 import { FURNITURE, furnish } from './furniture.js';
+import { castleParts, cryptParts, hallParts } from './hillBuildings.js';
 import { buildLand } from './land.js';
 import { box, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
 
@@ -235,6 +237,9 @@ class Thinning {
 
 // ---- All of it --------------------------------------------------------------
 
+/** What is over an indoor room, by its style. */
+const COVERS = Object.freeze({ bigTop: bigTopParts, funhouse: funhouseParts, castle: castleParts, hall: hallParts, crypt: cryptParts });
+
 const FLIES = 46;
 
 /** Everything of a world floor but its rooms' own things. `look` follows the contestant; `animate` is what moves by itself. */
@@ -242,7 +247,8 @@ export function buildCountryside({ dungeon, materials }) {
   const { world } = dungeon;
   const group = new THREE.Group();
   group.name = 'Countryside';
-  const land = buildLand({ world, materials, mist: MIST });
+  const sky = SKIES[world.mood];
+  const land = buildLand({ world, materials, mist: sky.mist });
   const backdrop = buildBackdrop(world);
   group.add(land.mesh, backdrop.mesh);
 
@@ -299,7 +305,8 @@ export function buildCountryside({ dungeon, materials }) {
   }));
   for (const room of dungeon.rooms.filter(({ indoors }) => indoors)) {
     const way = dungeon.doors.find(({ roomId }) => roomId === room.id);
-    const parts = { bigTop: bigTopParts, funhouse: funhouseParts }[room.style]?.({ ...room, door: way.x - room.cx });
+    const east = way.orientation === 'vertical';
+    const parts = COVERS[room.style]?.({ ...room, east, door: east ? way.z - room.cz : way.x - room.cx });
     if (!parts) continue;
     thinning.push(new Thinning({
       parts, x: room.x - 1, z: room.z - 1, width: room.width + 2, depth: room.depth + 2, height: 3, inside: room, name: `Canvas:${room.id}`,
@@ -309,7 +316,7 @@ export function buildCountryside({ dungeon, materials }) {
 
   // Lights on wires, half of which are brighter at a time.
   const wires = { solid: [], glow: [] };
-  for (const [a, b] of stringsOf(dungeon)) strung(a, b, wires);
+  if (sky.strung) for (const [a, b] of stringsOf(dungeon)) strung(a, b, wires);
   const tent = dungeon.rooms.find(({ style }) => style === 'bigTop');
   const beams = [];
   if (tent) {
