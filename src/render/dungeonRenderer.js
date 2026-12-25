@@ -9,7 +9,8 @@ import { StaticMeshBuilder } from './geometry.js';
 import { edgePieces } from './openEdges.js';
 import { LightPools, poolMaterial } from './lightPools.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
-import { panePieces } from './panes.js';
+import { glassMesh, paneFrames, paneTiles } from './panes.js';
+import { byPlot } from './plots.js';
 import { RoomLight } from './roomLight.js';
 import { LOWER_DECK, shipOutside } from './shipOutside.js';
 import { tracesOf } from './traces.js';
@@ -341,16 +342,21 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     addPainted(group, { solid: merged(ship.solid), glow: merged(ship.glow) });
     root.add(group);
   }
+  const glazed = paneTiles(dungeon, (wall) => styleOfWall(wall).edge === 'wall');
+  const isFurniture = ({ type }) => FURNITURE.includes(type);
+  const edgesOf = (rooms) => open.filter((wall) => wall.rooms.join() === rooms.join());
   const places = [
-    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: halls },
+    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], pieces: props.filter(isFurniture), edges: edgesOf([roomId]) })),
+    // The halls run all over the floor, so what is in them is drawn plot by plot, and only where one looks.
+    ...byPlot({ pieces: halls.filter(isFurniture), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
   ];
-  for (const { rooms, props } of places) {
-    const pieces = props.filter(({ type }) => FURNITURE.includes(type));
-    const edges = open.filter((wall) => wall.rooms.join() === rooms.join());
-    if (pieces.length + edges.length === 0) continue;
+  for (const { rooms, pieces, edges, panes = [] } of places) {
+    if (pieces.length + edges.length + panes.length === 0) continue;
+    const shapes = edgePieces(edges, dungeon);
+    shapes.solid.push(...paneFrames(panes, glazed));
     const group = new THREE.Group();
     group.name = `Furniture:${rooms.join()}`;
-    addPainted(group, furnish(pieces.filter(({ type }) => !TURNING[type]), edgePieces(edges, dungeon)));
+    addPainted(group, furnish(pieces.filter(({ type }) => !TURNING[type]), shapes));
     for (const piece of pieces.filter(({ type }) => TURNING[type])) {
       const own = new THREE.Group();
       group.add(own);
@@ -365,16 +371,10 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     group.visible = false;
     roomParts.push({ rooms, group });
   }
-  const glass = panePieces(dungeon, (wall) => styleOfWall(wall).edge === 'wall');
+  const glass = glassMesh(glazed);
   if (glass) {
-    const group = new THREE.Group();
-    group.name = 'Glass';
-    addPainted(group, { solid: glass.frames });
-    const mesh = new THREE.Mesh(glass.panes, glass.material);
-    mesh.renderOrder = 2;
-    group.add(mesh);
-    meshes.push(mesh);
-    root.add(group);
+    meshes.push(glass);
+    root.add(glass);
   }
   // What a room is before it is cleared, and what it is from then on.
   const overhead = poolMaterial(materials, 0.24);
