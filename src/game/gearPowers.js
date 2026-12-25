@@ -38,7 +38,7 @@ export class GearPowers {
     events.on('heal', ({ targetId, amount }) => this.#set('heal', targetId, { healed: amount }));
     events.on('barSwapped', ({ id }) => this.#set('swap', id, {}));
     events.on('itemUsed', ({ id }) => this.#set('item', id, {}));
-    events.on('hit', ({ targetId }) => this.#set('hurt', targetId, {}));
+    events.on('contestantHit', ({ id, dot, damage }) => { if (!dot && damage > 0) this.#set('hurt', id, {}); });
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
   }
 

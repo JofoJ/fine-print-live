@@ -377,6 +377,22 @@ function standBehind(den, enemy, target, pace, step) {
   return true;
 }
 
+/** Be somewhere else at once: as far from a foe as `far`, where it can still be seen. False when there is nowhere. */
+function slip(den, enemy, target, { again, far }) {
+  const { collision, events } = den.ctx;
+  const away = facingTo(target, enemy);
+  const turn = den.rng.float(1.2, 2.4) * (den.rng.chance(0.5) ? 1 : -1);
+  for (const by of [turn, -turn, turn + Math.PI, 0]) {
+    const spot = lastInSight(collision, target, pointAhead(target, away + by, far));
+    if (gapBetween(spot, target) < far * 0.6 || !collision.isFree(spot.x, spot.z, enemy.radius)) continue;
+    const from = { fromX: enemy.x, fromZ: enemy.z };
+    Object.assign(enemy, { x: spot.x, z: spot.z, slipIn: again, facing: facingTo(spot, target), moveSpeed: 0 });
+    events?.emit('slipped', { enemyId: enemy.id, ...from, x: spot.x, z: spot.z });
+    return true;
+  }
+  return false;
+}
+
 /** Where a monster would rather be while it waits: circling, at its distance, or up against its target. */
 function stand(den, enemy, target, distance, step) {
   const { keep, orbit, between, behind } = LIVE_MONSTERS[enemy.kind];
@@ -449,6 +465,7 @@ function countDown(enemy, step, haste) {
   for (const id of Object.keys(enemy.cooldowns)) enemy.cooldowns[id] = Math.max(0, enemy.cooldowns[id] - step * quick);
   enemy.hastened = Math.max(0, enemy.hastened - step);
   enemy.hushed = Math.max(0, enemy.hushed - step);
+  enemy.slipIn = Math.max(0, enemy.slipIn - step);
 }
 
 /** One step of an awake monster with someone to fight. */
@@ -505,6 +522,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.charge = null;
       enemy.sweep = null;
       enemy.guarding = live.armoured && enemy.guardBrokenTimer <= 0;
+      if (live.slips && enemy.slipIn <= 0 && distance < live.slips.near && slip(den, enemy, target, live.slips)) break;
       const opening = enemy.lastMove === null && enemy.queued !== null; // A boss's first move is the one it promised.
       const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening;
       const next = takeQueued(enemy, distance, step) ?? (ready ? pickMove(den, enemy, target, distance) : null);

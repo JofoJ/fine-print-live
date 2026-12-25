@@ -124,6 +124,27 @@ const LOOKS = Object.freeze({
       pad: { edge: 'glassRail', floor: 'padPlate' },
     },
   },
+  estate: {
+    wall: 'castleWall',
+    cap: 'castleTrim',
+    floor: 'flagstones',
+    corridor: 'gravelPath',
+    corridorEdge: 'hedgeRow',
+    rubble: ['castleWall', 'castleTrim', 'castleWall'],
+    /** Lawn, as far as the bylaws go. */
+    around: { material: 'stripedLawn', y: -0.04 },
+    light: { key: 0xffc890, power: 0.78 },
+    styles: {
+      gatehouse: { upper: 'arrowWindow', every: 2 },
+      garden: { edge: 'hedgeRow', floor: 'stripedLawn' },
+      cottage: { wall: 'timberWall', upper: 'timberWindow', every: 2, floor: 'cobbles' },
+      terrace: { edge: 'battlement', floor: 'flagstones' },
+      castle: { wall: 'bannerWall', floor: 'marbleHall' },
+      crypt: { wall: 'cryptWall', cap: 'stoneDark', floor: 'cryptFloor' },
+      clubhouse: { wall: 'clubWall', upper: 'arrowWindow', every: 3, floor: 'clubRug' },
+      hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;

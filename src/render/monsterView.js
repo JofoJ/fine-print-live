@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { LIVE_MONSTERS, moveOf } from '../game/content/live/monsters.js';
+import { BURST_AT, FALL_SECONDS as BOSS_FALLS } from './bossShow.js';
 import { typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { buildFigure } from './monsterFigures.js';
@@ -13,6 +14,7 @@ const ARM_REST = -0.25;
 const SMALL = 0.72; // Half of a split swarm.
 const RIDDEN = 1.18; // One the show has attached terms to.
 const LANDING_SECONDS = 0.14;
+const RISE_SECONDS = 0.45;
 const FALL_SECONDS = 0.55;
 const UNFOLD_SECONDS = 0.35;
 
@@ -101,7 +103,7 @@ export class MonsterView {
     this.group.add(root);
     return {
       boss: Boolean(LIVE_MONSTERS[kind].boss), recoil: null, flash: { color: new THREE.Color('#ffffff'), strength: 0.6 },
-      folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9,
+      folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9, rose: -9,
     };
   }
 
@@ -146,6 +148,15 @@ export class MonsterView {
       const p = ease(enemy.stateTime / move.recovery);
       lean = 0.26 * (1 - p);
       swing = 0.2 + (ARM_REST - 0.2) * p;
+    } else if (enemy.state === 'down') {
+      // Flat on its back. It shakes before it gets up.
+      const p = ease(enemy.stateTime / 0.35);
+      const stirs = enemy.downFor < 0.9 ? 1 - enemy.downFor / 0.9 : 0;
+      lean = -1.45 * p;
+      lift = 0.12 * p;
+      tilt = 0.09 * stirs * Math.sin(time * 38);
+      swing = -2.6;
+      view.rose = time;
     } else if (enemy.state === 'stagger') {
       tilt = 0.07 * Math.sin(time * 24 + phase);
       lean = -0.12;
@@ -158,6 +169,7 @@ export class MonsterView {
       squash = 0.012 * Math.sin(time * 2.4 + phase);
     }
     if (move?.leaps && enemy.state !== 'windup') lift += 2.4 * Math.max(0, 1 - (time - view.leapt) / LANDING_SECONDS);
+    if (enemy.state !== 'down') lean -= 1.45 * (1 - ease((time - view.rose) / RISE_SECONDS));
     if (view.unfolded !== null) squash += 0.75 * (1 - ease((time - view.unfolded) / UNFOLD_SECONDS));
     squash += 0.2 * enemy.hitFlash; // It takes a hit with the whole of itself.
     if (view.recoil) {
@@ -175,6 +187,23 @@ export class MonsterView {
       if (!(enemy.hitFlash > 0.01)) material.emissive.set(0xff3a1a);
       material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12 + 0.06 * Math.sin(time * 7));
     }
+  }
+
+  /** A boss gives way first: it shakes where it stands, glowing, sinks, and then goes over. False once it is gone. */
+  #give({ root, body, arm, folded, material, recoil }, since) {
+    if (since >= BOSS_FALLS) return false;
+    if (folded) folded.visible = false;
+    body.visible = true;
+    const shaking = 1 - ease(since / BURST_AT);
+    const down = ease((since - 0.55) / (BURST_AT - 0.55));
+    const over = recoil ? recoilOf({ ...recoil, power: 1.4 }, root.rotation.y, 0) : { lean: -1.4, tilt: 0.1 };
+    body.rotation.set(over.lean * down * down, 0, over.tilt * down * down + 0.05 * shaking * Math.sin(since * 38));
+    body.position.y = 0.35 * Math.sin(down * Math.PI);
+    root.scale.setScalar(1 - ease((since - BURST_AT) / (BOSS_FALLS - BURST_AT)));
+    if (arm) arm.rotation.x = -2.6 * ease(since * 3);
+    material.emissive.set(0xffe2a0);
+    material.emissiveIntensity = 0.5 * ease(since / BURST_AT);
+    return true;
   }
 
   /** Over it goes, the way the last blow went, and away. False once it is gone. */
@@ -214,7 +243,7 @@ export class MonsterView {
       else view.died ??= time;
       // The blow that killed it is still throwing it.
       if (!enemy.alive) view.root.position.set(enemy.x, 0, enemy.z);
-      view.root.visible = shown || (!hidden && this.#fall(view, time - view.died));
+      view.root.visible = shown || (!hidden && (view.boss ? this.#give(view, time - view.died) : this.#fall(view, time - view.died)));
       if (!shown) continue;
       this.#pose(view, enemy, time);
       this.drawn += 1;

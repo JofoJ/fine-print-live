@@ -11,6 +11,9 @@ import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
 import { castSound, noteOf, refusedSound, swapSound } from './skillSounds.js';
+import { madeOf } from '../render/madeOf.js';
+import { BOSS_SOUNDS } from './bossSounds.js';
+import { MADE_OF_SOUNDS } from './madeOfSounds.js';
 import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
@@ -21,7 +24,7 @@ const SMALL = new Set([
   'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot',
 ]);
 /** What is heard over and over, and so never twice at quite the same pitch. */
-const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'shot', 'blast', 'blocked', 'dodge']);
+const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'comesApart', 'shot', 'blast', 'blocked', 'dodge']);
 const VARIES_BY = 0.06;
 /** And each of its layers by a little more, and by how loud and long: the same blow is never made of quite the same parts. */
 const LAYER_PITCH = 0.025;
@@ -163,6 +166,7 @@ export class AudioSystem {
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
       'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
@@ -183,11 +187,15 @@ export class AudioSystem {
     this.#on('kill', (event) => {
       const boss = LIVE_MONSTERS[event.kind]?.boss ?? String(event.kind).includes('-');
       this.#play('kill', killSound({ ...event, boss }), event);
+      if (!boss) this.#play('comesApart', MADE_OF_SOUNDS[madeOf(event.kind)[0]] ?? [], event);
       if (boss) this.music?.duck(0.15, 0.9);
       else if (event.overkill) this.music?.duck(0.45, 0.2);
     });
     this.#on('combo', (event) => this.#play('combo', comboSound(event.id), event));
     this.#on('bossPhase', () => this.music?.duck(0.2, 0.5));
+    this.#on('wentDown', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
+    this.#on('gotUp', (event) => this.#play('trapTriggered', SOUNDS.trapTriggered(), event));
+    this.#on('slipped', (event) => this.#play('dodge', SOUNDS.dodge(), event));
     this.#on('decoyBurst', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
 
     // ---- Skills ----------------------------------------------------------------
@@ -268,6 +276,11 @@ export class AudioSystem {
 
   #cheer(force) {
     if (force > 0) this.#play('cheer', cheerSound(force));
+  }
+
+  /** One of a boss's moments, for bossShow.js. */
+  moment(kind) {
+    this.#play(`boss:${kind}`, BOSS_SOUNDS[kind]());
   }
 
   /** A sound the panels ask for by name. One there is no such sound for does nothing. */

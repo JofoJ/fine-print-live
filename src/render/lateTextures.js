@@ -210,6 +210,117 @@ function plates({ canvasOf, css, shade, speckle, RNG }, name, base, { across = 4
   return canvas;
 }
 
+/** Courses of cut stone, each laid half a block along from the last. `tall` courses to a wall's height. */
+function stonework(kit, name, base, { size = 128, tall = 8, across = 4, joint = -34, spread = 9, moss = false, extra = null } = {}) {
+  const { canvasOf, css, shade, speckle, RNG } = kit;
+  const rng = new RNG(`texture:${name}`);
+  const [canvas, ctx] = canvasOf(size);
+  ctx.fillStyle = css(shade(base, joint));
+  ctx.fillRect(0, 0, size, size);
+  const [high, wide] = [size / tall, size / across];
+  for (let row = 0; row < tall; row += 1) {
+    for (let column = -1; column < across; column += 1) {
+      const x = column * wide + (row % 2 ? wide / 2 : 0);
+      const color = css(shade(base, rng.float(-spread, spread)));
+      // The one that runs off the edge comes back on the other side, the same colour.
+      for (const dx of column === -1 ? [0, size] : [0]) {
+        ctx.fillStyle = color;
+        ctx.fillRect(x + dx + 1, row * high + 1, wide - 2, high - 2);
+      }
+    }
+  }
+  if (moss) {
+    for (let i = 0; i < 60; i += 1) {
+      ctx.fillStyle = css(rng.pick([[74, 104, 72], [58, 86, 66]]), 0.5);
+      ctx.fillRect(rng.int(0, size - 6), rng.int(0, size - 3), rng.int(2, 6), rng.int(1, 3));
+    }
+  }
+  speckle(ctx, size, rng, 5);
+  extra?.(ctx, size);
+  return canvas;
+}
+
+/** A narrow pointed window with somebody in, or at least with the lights on. */
+function arrowSlit(on) {
+  return (ctx, x, y, { css }) => {
+    const pane = (inset, color) => {
+      ctx.fillStyle = css(color);
+      ctx.beginPath();
+      ctx.moveTo(x - 12 + inset, y + 26 - inset);
+      ctx.lineTo(x - 12 + inset, y - 12);
+      ctx.lineTo(x, y - 32 + inset * 1.6);
+      ctx.lineTo(x + 12 - inset, y - 12);
+      ctx.lineTo(x + 12 - inset, y + 26 - inset);
+      ctx.fill();
+    };
+    if (!on) pane(0, [120, 104, 92]);
+    pane(3, on ? [236, 160, 70] : [255, 190, 96]);
+    ctx.fillStyle = css(on ? [0, 0, 0] : [96, 80, 72]);
+    ctx.fillRect(x - 1, y - 28, 2, 52);
+    ctx.fillRect(x - 9, y - 4, 18, 2);
+  };
+}
+
+/** The association's colours, hung at every second metre, whether or not it is a day for it. */
+function hungBanner(ctx, x, y, { css }) {
+  ctx.fillStyle = css([104, 56, 156]);
+  ctx.fillRect(x - 13, y - 36, 26, 50);
+  ctx.beginPath();
+  ctx.moveTo(x - 13, y + 14);
+  ctx.lineTo(x, y + 26);
+  ctx.lineTo(x + 13, y + 14);
+  ctx.fill();
+  ctx.fillStyle = css([218, 170, 72]);
+  for (const dx of [-13, 11]) ctx.fillRect(x + dx, y - 36, 2, 50);
+  ctx.fillRect(x - 15, y - 38, 30, 3);
+  ctx.fillRect(x - 6, y - 12, 12, 10);
+  ctx.beginPath();
+  ctx.moveTo(x - 8, y - 12);
+  ctx.lineTo(x, y - 21);
+  ctx.lineTo(x + 8, y - 12);
+  ctx.fill();
+}
+
+/** Plaster between black beams, crossed. */
+function timbers(kit, name, extra = null) {
+  const { canvasOf, css, speckle, RNG } = kit;
+  const size = 128;
+  const [canvas, ctx] = canvasOf(size);
+  ctx.fillStyle = css([226, 210, 180]);
+  ctx.fillRect(0, 0, size, size);
+  ctx.strokeStyle = css([74, 50, 38]);
+  ctx.lineWidth = 6;
+  for (const x of [0, 64]) {
+    ctx.beginPath();
+    ctx.moveTo(x + 4, 80);
+    ctx.lineTo(x + 60, 124);
+    ctx.stroke();
+  }
+  ctx.fillStyle = css([74, 50, 38]);
+  for (const x of [0, 61, 122]) ctx.fillRect(x, 0, 6, size);
+  for (const y of [0, 76, 122]) ctx.fillRect(0, y, size, 6);
+  speckle(ctx, size, new RNG(`texture:${name}`), 5);
+  extra?.(ctx, size);
+  return canvas;
+}
+
+/** Mown one way and then the other. */
+function mown({ canvasOf, css, shade, RNG }) {
+  const rng = new RNG('texture:striped-lawn');
+  const size = 256;
+  const [canvas, ctx] = canvasOf(size);
+  for (const [i, color] of [[0, [70, 112, 58]], [1, [84, 128, 66]]]) {
+    ctx.fillStyle = css(color);
+    ctx.fillRect(0, (i * size) / 2, size, size / 2);
+  }
+  for (let i = 0; i < 1100; i += 1) {
+    const y = rng.int(0, size - 5);
+    ctx.fillStyle = css(shade(y < size / 2 ? [70, 112, 58] : [84, 128, 66], rng.float(-16, 20)), 0.7);
+    ctx.fillRect(rng.int(0, size - 1), y, 1, rng.int(2, 5));
+  }
+  return canvas;
+}
+
 export function drawLateSurfaces(kit) {
   const { panel, planks, checks, scatter, lit, twice, css } = kit;
   const glass = (ctx, x, y) => greenGlass(ctx, x, y, kit);
@@ -252,6 +363,22 @@ export function drawLateSurfaces(kit) {
     stationHull: plates(kit, 'station-hull', [54, 64, 82], { across: 8 }),
     gateCarpet: scatter('gate-carpet', [44, 62, 92], [[[64, 96, 128], 3, 1], [[84, 148, 156], 1, 1], [[34, 46, 72], 3, 2]], 620, 5),
     starfield: stars(kit),
+    // ---- The Gated Community --------------------------------------------------
+    castleWall: stonework(kit, 'castle-wall', [218, 206, 186]),
+    arrowWindow: stonework(kit, 'castle-wall', [218, 206, 186], { extra: twice(withKit(arrowSlit(false))) }),
+    arrowLit: lit(withKit(arrowSlit(true))),
+    bannerWall: stonework(kit, 'castle-wall', [218, 206, 186], { extra: twice(withKit(hungBanner)) }),
+    timberWall: timbers(kit, 'timber-wall'),
+    timberWindow: timbers(kit, 'timber-wall', twice(withKit(arrowSlit(false)))),
+    cryptWall: stonework(kit, 'crypt-wall', [112, 106, 124], { tall: 6, across: 3, moss: true }),
+    clubWall: panel('club-wall', { upper: [92, 58, 128], lower: [96, 64, 42], rail: [216, 168, 74] }),
+    flagstones: stonework(kit, 'flagstones', [176, 164, 146], { size: 256, tall: 4, across: 3, joint: -26, spread: 7, moss: true }),
+    cobbles: stonework(kit, 'cobbles', [138, 124, 116], { size: 256, tall: 16, across: 12, joint: -30, spread: 13 }),
+    gravelPath: scatter('gravel-path', [170, 150, 122], [[[196, 178, 150], 2, 2], [[140, 122, 100], 2, 2], [[214, 200, 176], 1, 1]], 1100, 6),
+    stripedLawn: mown(kit),
+    marbleHall: checks('marble-hall', [220, 210, 196], [128, 96, 158], 4, { grout: 0.25, strength: 4 }),
+    cryptFloor: stonework(kit, 'crypt-floor', [88, 84, 100], { size: 256, tall: 4, across: 4, joint: -28, moss: true }),
+    clubRug: scatter('club-rug', [94, 48, 96], [[[128, 72, 124], 3, 1], [[200, 156, 84], 1, 1], [[70, 34, 76], 3, 2]], 620, 5),
     deepDark: scatter('deep-dark', [10, 14, 16], [[[24, 34, 32], 3, 2], [[60, 48, 26], 1, 1]], 120, 3),
   };
 }
