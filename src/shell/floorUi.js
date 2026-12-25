@@ -4,6 +4,7 @@
 
 import { countOf } from '../game/pack.js';
 import { RIDERS } from '../game/content/live/riders.js';
+import { PLAYS } from '../game/plays/index.js';
 import { roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
@@ -95,7 +96,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  for (const type of ['segmentOffered', 'segmentStarted']) game.events.on(type, () => say(type));
+  game.events.on('segmentOffered', () => say('segmentOffered'));
+  game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
   game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
