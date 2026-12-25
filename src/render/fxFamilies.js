@@ -299,12 +299,12 @@ export class Recipes {
   }
 
   /** One that dies goes in a puff, with bits of its own colour. */
-  death({ x, z, y = 0.8, colors, scale = 1, power = 1, dirX = 0, dirZ = 0 }) {
+  death({ x, z, y = 0.8, colors, scale = 1, power = 1, bits: share = 1, dirX = 0, dirZ = 0 }) {
     this.star(x, y, z, '#fff6e0', 0.6 * scale * (0.7 + 0.5 * power), 0.13);
     this.ring(x, z, 1.1 * scale * (0.7 + 0.5 * power), '#ffe2b0', { life: 0.3 });
     this.puffs(x, 0.2, z, Math.round(3 + 4 * power), { color: '#8d8578', opacity: 0.55, size: 0.22 * scale, speed: 2.2, rise: 0.8, life: 0.5, dirX: dirX * 0.5, dirZ: dirZ * 0.5 });
     this.streaks(x, y, z, '#ffe2b0', Math.round(4 + 5 * power), { dirX: dirX * 0.7, dirZ: dirZ * 0.7, speed: 7, size: 0.06, up: 3, spread: 0.9, life: 0.3 });
-    const bits = Math.round(9 + 9 * power);
+    const bits = Math.round((9 + 9 * power) * share);
     for (let i = 0; i < bits; i += 1) {
       const [vx, vz] = this.#around(1, 4.4);
       const { r, g, b } = colors[i % colors.length];

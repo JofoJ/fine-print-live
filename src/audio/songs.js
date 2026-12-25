@@ -321,7 +321,7 @@ const fair = () => ({
 });
 
 const late = lateSongs(piece);
-const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5] };
+const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5], 6: late[6] };
 export const SONG_FLOORS = Object.freeze(Object.keys(FLOORS).map(Number));
 
 /** What sounds in each part of a floor: a piece, and which of its layers. */

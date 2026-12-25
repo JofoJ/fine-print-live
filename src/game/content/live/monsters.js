@@ -16,12 +16,17 @@
 //   chorus     when one uses a move, the others of its kind follow, so many seconds apart
 //   shy        its pace while a contestant looks at it, and while none does
 //   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
+//   rises      it goes down in place of dying, once, and gets up after so long with a share of
+//              its Health unless it is hit as it lies there
+//   slips      it is `far` off at once when a foe comes `near`, and `again` so many seconds later
+//   tolls      each of its hits takes a share of a contestant's gold, until it is beaten
 //   topples    a hit of this type, while it recovers from the move, knocks it over
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
+// `hint` says in a few words what to do about a boss's move, while it winds up,
 // and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
@@ -30,13 +35,14 @@ import { MONSTERS as copiedMonsters } from '../copied/monsters.js';
 import { SKILLS } from '../copied/skills.js';
 import { ARCHIVE_KINDS, ARCHIVE_RECORDS } from './archiveMonsters.js';
 import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
+import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
 import { SHIP_KINDS } from './shipMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -233,7 +239,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {

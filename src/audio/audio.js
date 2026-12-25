@@ -11,6 +11,9 @@ import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
 import { castSound, noteOf, refusedSound, swapSound } from './skillSounds.js';
+import { madeOf } from '../render/madeOf.js';
+import { BOSS_SOUNDS } from './bossSounds.js';
+import { MADE_OF_SOUNDS } from './madeOfSounds.js';
 import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
@@ -21,7 +24,7 @@ const SMALL = new Set([
   'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot',
 ]);
 /** What is heard over and over, and so never twice at quite the same pitch. */
-const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'shot', 'blast', 'blocked', 'dodge']);
+const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'comesApart', 'shot', 'blast', 'blocked', 'dodge']);
 const VARIES_BY = 0.06;
 /** And each of its layers by a little more, and by how loud and long: the same blow is never made of quite the same parts. */
 const LAYER_PITCH = 0.025;
@@ -32,6 +35,8 @@ const BLAST_RADIUS = 0.8;
 const DEFAULT_THROTTLE = 0.03;
 const MIN_GAIN = 0.0001;
 const CROWD_GAIN = 0.5; // with a full house
+const AIR_GAIN = 0.05;
+const AIR_SECONDS = 0.9; // to pass from the air of one place to the next's
 const CROWD_SECONDS = 0.6; // for the murmur to follow the count
 const SOUND_GAIN = 1.5;
 const MUSIC_GAIN = 0.45;
@@ -93,10 +98,11 @@ export class AudioSystem {
    * `scene()` says which music the moment asks for, as scene.js gives it; without one there
    * is no music. `settings` is what settings.js makes: how loud the player wants it.
    */
-  constructor({ game, windowTarget, scene = null, settings = null } = {}) {
+  constructor({ game, windowTarget, scene = null, place = null, settings = null } = {}) {
     if (!game) throw new Error('AudioSystem requires a game');
     this.game = game;
     this.scene = scene;
+    this.place = place; // what the air sounds like where the listener is: `{ pitch, level }`
     this.settings = settings;
     this.windowTarget = windowTarget ?? (typeof window !== 'undefined' ? window : null);
     this.supported = Boolean(this.windowTarget
@@ -114,6 +120,7 @@ export class AudioSystem {
     this.noiseBuffer = null;
     this.loops = [];
     this.crowdGain = null;
+    this.air = null;
     this.vary = noiseSource(0x9e3779b9);
     this.voiceCount = 0;
     this.mostVoices = 0;
@@ -162,7 +169,8 @@ export class AudioSystem {
       'footstep', 'dodge', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
-      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'roomLive', 'roomCleared', 'shortcutOpened', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
@@ -183,11 +191,15 @@ export class AudioSystem {
     this.#on('kill', (event) => {
       const boss = LIVE_MONSTERS[event.kind]?.boss ?? String(event.kind).includes('-');
       this.#play('kill', killSound({ ...event, boss }), event);
+      if (!boss) this.#play('comesApart', MADE_OF_SOUNDS[madeOf(event.kind)[0]] ?? [], event);
       if (boss) this.music?.duck(0.15, 0.9);
       else if (event.overkill) this.music?.duck(0.45, 0.2);
     });
     this.#on('combo', (event) => this.#play('combo', comboSound(event.id), event));
     this.#on('bossPhase', () => this.music?.duck(0.2, 0.5));
+    this.#on('wentDown', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
+    this.#on('gotUp', (event) => this.#play('trapTriggered', SOUNDS.trapTriggered(), event));
+    this.#on('slipped', (event) => this.#play('dodge', SOUNDS.dodge(), event));
     this.#on('decoyBurst', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
 
     // ---- Skills ----------------------------------------------------------------
@@ -212,7 +224,10 @@ export class AudioSystem {
     // A weapon's own shot is told by who holds it; any other by what it is.
     this.#on('swingShot', (event) => {
       const type = this.game.contestants?.find((entry) => entry.id === event.sourceId)?.derived?.attack.type;
-      this.#play('swingShot', [...SOUNDS.swingShot(event), ...flightSound(type)], event);
+      this.#play('swingShot', [...SOUNDS.swingShot({ ...event, weapon: this.#heldBy(event.sourceId) }), ...flightSound(type)], event);
+    });
+    this.#on('waveSpawned', (event) => {
+      if (event.skillId === 'aftershock') this.#play('blast', blastSound('blunt'), event);
     });
     this.#on('projectileSpawned', (event) => {
       if (event.skillId === ATTACK_ID) return;
@@ -247,7 +262,10 @@ export class AudioSystem {
     this.#on('chestLooted', ({ gear }) => {
       if (gear?.length > 0) this.#play('gearFound', SOUNDS.gearFound());
     });
-    this.#on('tick', () => this.#followCrowd());
+    this.#on('tick', () => {
+      this.#followCrowd();
+      this.#followPlace();
+    });
     this.#onLocal('highlight', ({ kind }) => this.#cheer(cheerFor(kind, this.#viewers())));
     this.#onLocal('stoodUp', () => this.#cheer(1));
     this.#onLocal('liveDropLanded', () => this.#cheer(0.9));
@@ -268,6 +286,11 @@ export class AudioSystem {
 
   #cheer(force) {
     if (force > 0) this.#play('cheer', cheerSound(force));
+  }
+
+  /** One of a boss's moments, for bossShow.js. */
+  moment(kind) {
+    this.#play(`boss:${kind}`, BOSS_SOUNDS[kind]());
   }
 
   /** A sound the panels ask for by name. One there is no such sound for does nothing. */
@@ -399,9 +422,38 @@ export class AudioSystem {
       this.loops = [
         { name: 'crowd', nodes: [crowd, breath] },
       ];
+      if (this.place) this.#startAir(ctx);
     } catch {
       this.errors += 1;
     }
+  }
+
+  /** The air of the place: the same noise, low, with a swell in it slow enough for a sea. */
+  #startAir(ctx) {
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    noise.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    const swell = ctx.createGain();
+    swell.gain.value = 0.75;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    noise.connect(filter);
+    filter.connect(swell);
+    swell.connect(gain);
+    gain.connect(this.loopBus);
+    noise.start();
+    const tide = ctx.createOscillator();
+    tide.type = 'sine';
+    tide.frequency.value = 0.13;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.25;
+    tide.connect(depth);
+    depth.connect(swell.gain);
+    tide.start();
+    this.air = { filter, gain };
+    this.loops.push({ name: 'air', nodes: [noise, tide] });
   }
 
   /** Whether there is room for one more sound of this kind. A sound is asked for once, however many layers it has. */
@@ -547,6 +599,15 @@ export class AudioSystem {
     gain.value += (target - gain.value) * (1 / 60 / CROWD_SECONDS);
   }
 
+  #followPlace() {
+    if (!this.enabled || !this.air) return;
+    const { pitch, level } = this.place();
+    const share = 1 / 60 / AIR_SECONDS;
+    const { gain, filter } = this.air;
+    gain.gain.value += (AIR_GAIN * level - gain.gain.value) * share;
+    filter.frequency.value = pitch;
+  }
+
   getInfo() {
     return {
       supported: this.supported,
@@ -558,6 +619,7 @@ export class AudioSystem {
       volumes: this.settings ? { ...this.settings.now } : null,
       music: this.music?.getInfo() ?? null,
       loops: this.loops.map((loop) => loop.name),
+      air: this.air ? Number(this.air.gain.gain.value.toFixed(3)) : 0,
       crowd: this.crowdGain ? Number(this.crowdGain.gain.value.toFixed(3)) : 0,
       activeVoices: this.voiceCount,
       mostVoices: this.mostVoices,

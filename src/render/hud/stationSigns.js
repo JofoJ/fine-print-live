@@ -38,6 +38,19 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
   });
 }
 
+const BY_THE_GATE = 2.6; // metres
+
+/** What a gate that is still shut has to say to whoever stands at it: `{ text, x, z }`, or null. It names no room that has not been seen. */
+export function gateHint({ shortcuts, rooms, nameOf, body }) {
+  for (const { open, opensWith, doors } of shortcuts) {
+    const door = !open && doors.find(({ x, z }) => Math.hypot(x - body.x, z - body.z) <= BY_THE_GATE);
+    if (!door) continue;
+    const next = rooms.find(({ id, state }) => opensWith.includes(id) && state !== 'cleared');
+    return { text: next?.seen ? `OPENS ONCE YOU WIN ${nameOf(next.id).toUpperCase()}` : 'OPENS ONCE YOU WIN A ROOM FURTHER ON', x: door.x, z: door.z };
+  }
+  return null;
+}
+
 /** What E does to the thing at hand, or null where a press would do nothing or the thing speaks for itself. */
 export function pressHint(thing, { id = null, alone = true } = {}) {
   if (!thing || thing.barred || thing.sealed) return null;

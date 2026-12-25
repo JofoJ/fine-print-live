@@ -9,6 +9,8 @@ import { STAT_NAMES, createStats } from './stats.js';
 
 export { GEAR_SLOTS };
 
+/** The highest level there is, by XP or given. */
+export const MAX_LEVEL = 50;
 const XP_PER_LEVEL = 30;
 const POINTS_PER_LEVEL = 3;
 /** The level each of a class's eight skills is learned at, in the class's order. */
@@ -61,6 +63,7 @@ function blankSheet(raceId) {
     counters: {},
     seen: [],
     companions: {},
+    racked: false, // whether it has taken its weapon from the rack a run starts by
     talks: {}, // what has been said to them on this floor, by who said it: people.js
     favours: {}, // what they have been asked to do on it, by id: favours.js
   };
@@ -119,7 +122,7 @@ export function grantXp(sheet, amount) {
   if (!(gained > 0 && gained <= Number.MAX_SAFE_INTEGER)) return { sheet, levelsGained: 0, learned: [] };
   let { level } = sheet;
   let xp = sheet.xp + gained;
-  while (xp >= xpToNext(level)) {
+  while (level < MAX_LEVEL && xp >= xpToNext(level)) {
     xp -= xpToNext(level);
     level += 1;
   }

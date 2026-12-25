@@ -44,6 +44,8 @@ export class PeopleSystem {
     });
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     events.on('floorChanged', () => this.#settleIn());
+    // Or they would wait for good on one who is not there to hear the end of it.
+    events.on('contestantLeft', ({ id }) => { delete this.floor?.interactables.reading[id]; });
   }
 
   /** Start on a floor, before anything on it is put back as it was. */
@@ -67,11 +69,10 @@ export class PeopleSystem {
     const { contestants, floorNumber } = this.ctx.game;
     for (const contestant of contestants) {
       const { sheet } = contestant;
-      contestant.sheet = {
-        ...sheet,
-        talks: onlyThose(sheet.talks, (id) => speakers.some((speaker) => speaker.id === id)),
-        favours: onlyThose(sheet.favours, (id) => hasId(FAVOURS, id) && FAVOURS[id].floor === floorNumber),
-      };
+      const talks = onlyThose(sheet.talks, (id) => speakers.some((speaker) => speaker.id === id));
+      const favours = onlyThose(sheet.favours, (id) => hasId(FAVOURS, id) && FAVOURS[id].floor === floorNumber);
+      const isAsWas = (kept, was) => Object.keys(kept).length === Object.keys(was).length;
+      if (!isAsWas(talks, sheet.talks) || !isAsWas(favours, sheet.favours)) contestant.sheet = { ...sheet, talks, favours };
     }
     for (const room of dungeon?.rooms ?? []) {
       if (this.ctx.rooms.byId(room.id).state !== 'cleared') continue;
@@ -471,4 +472,3 @@ export const PEOPLE_COMMANDS = {
   /** `group` is the question, and `choice` the answer's place in its list. Both come with the question. */
   answer: ({ people }, contestant, { speaker, group, choice }) => people.answer(contestant, { speaker, group, choice }),
 };
-

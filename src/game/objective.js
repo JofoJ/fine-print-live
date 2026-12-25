@@ -20,6 +20,8 @@ const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
 
 /** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
 const POINTS = Object.freeze({ near: 9, many: 6 });
+/** Whoever is further than this from the rack has walked on. */
+const RACK_NEAR = 5;
 
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
@@ -40,6 +42,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     })),
     stations: interactables.stations.map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
     stairs: at(interactables.stairs),
+    rack: interactables.offers.filter(({ rack, roomId }) => rack && interactables.mayTake(roomId, contestantId)).map(at),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
       hasKey: Boolean(monster.keyGuardian), name: monster.name ?? monster.bossName ?? null,
@@ -52,7 +55,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
  * { x, z }, or null in a fight, when nobody needs telling where.
  */
 export function objectiveOf(facts) {
-  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs } = facts;
+  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [] } = facts;
   const me = contestants.find(({ id }) => id === contestantId);
   if (!playing || !me) return null;
   const say = (id, text, target = null) => ({ id, text, target: at(target) });
@@ -81,6 +84,8 @@ export function objectiveOf(facts) {
   const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
   // Who clears a room unsigned has seen the desk and thought better of it.
   const begun = rooms.some(({ state }) => state === 'cleared');
+  const weapon = begun ? null : nearest(me, rack);
+  if (weapon && gap(me, weapon) < RACK_NEAR) return say('rack', 'Choose a weapon, or walk on with your fists', weapon);
   const careers = !me.cls && !begun ? stationOf('careers') : null;
   if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
   if (keyAt) return say('take', 'Pick up the key', keyAt);

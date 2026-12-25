@@ -4,16 +4,22 @@
 // One that is played shuts its room again, as `encore` (rooms.js): the room is live, but it
 // is this system and not the last monster that ends it. Each has a clock that only runs down,
 // so each ends, whatever its contestants do; what is left in the room then goes with it.
+// Three are played here, and those that are not about a crowd, a mark or a light in plays/.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { changeSheet } from './contestants.js';
-import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING as TUNING } from './content/live/segments.js';
+import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING as TUNING, byFloor } from './content/live/segments.js';
 import { gainGear } from './gearDrops.js';
 import { leaningPiece, piecesOf } from './gearFit.js';
 import { grantParcel } from './parcels.js';
+import { PLAYS } from './plays/index.js';
 import { attachRider, drawRiders } from './riders.js';
 
-const FLOORS = Object.freeze([1, 2, 3]);
+/** The floors that have a segment. The draw is the same however many of them the show has built. */
+const FLOORS = Object.freeze(Object.keys(TUNING.after).map(Number));
+/** How many kinds a floor with no cast of its own sends. */
+const EXTRAS = 3;
 /** How a sign and a light look for a place: so far from the middle of the room, and from what lies there. */
 const PLACE = Object.freeze({ reach: 5, step: 0.5, free: 0.7, clear: 2.4 });
 const EPSILON = 1e-6;
@@ -28,9 +34,17 @@ export function segmentsOf(runSeed) {
   const rng = new RNG(deriveSeed(runSeed, 'segments'));
   const played = rng.shuffle(SEGMENT_IDS.filter((id) => !SEGMENTS[id].deal));
   const deals = rng.shuffle(SEGMENT_IDS.filter((id) => SEGMENTS[id].deal));
-  const dealOn = rng.pick([2, 3, null]);
+  const dealOn = rng.pick([...TUNING.deals, null]);
   return Object.fromEntries(FLOORS.map((floor) => (
-    [floor, { id: (floor === dealOn ? deals : played).pop(), after: rng.int(...TUNING.after[floor]) }])));
+    [floor, { id: (floor === dealOn ? deals : played).pop(), after: rng.int(...TUNING.after[floor]) }])).filter(([, { id }]) => id));
+}
+
+/** Who may walk in on a floor whose rooms these are: its cast, or the smallest of the ordinary monsters in it. */
+export function castOf(floor, rooms) {
+  const cast = (TUNING.cast[floor] ?? []).filter((kind) => Object.hasOwn(LIVE_MONSTERS, kind));
+  if (cast.length > 0) return cast;
+  const kinds = [...new Set(rooms.flatMap(({ monsters }) => monsters ?? []))].filter((kind) => LIVE_MONSTERS[kind] && !LIVE_MONSTERS[kind].boss);
+  return kinds.sort((a, b) => LIVE_MONSTERS[a].hp - LIVE_MONSTERS[b].hp || (a < b ? -1 : 1)).slice(0, EXTRAS);
 }
 
 export class SegmentSystem {
@@ -45,6 +59,8 @@ export class SegmentSystem {
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     events.on('roomLive', ({ roomId }) => this.#object(roomId));
     events.on('segmentChosen', ({ id }) => this.#choose(id));
+    events.on('contestantHit', ({ id, dot }) => { if (!dot) this.#struck(id); });
+    events.on('skillCast', ({ id }) => this.#struck(id));
     ctx.combat.terms.push((source, target) => this.#harder(source, target));
   }
 
@@ -72,8 +88,8 @@ export class SegmentSystem {
   #onCleared(roomId) {
     if (!this.isDrawn()) return;
     if (this.lien === roomId) this.lien = null;
-    const { rooms, game } = this.ctx;
-    if (rooms.dungeon.rooms[roomId].role !== 'combat') return;
+    const { game } = this.ctx;
+    if (!this.#counts(roomId)) return;
     this.cleared += 1;
     const drawn = segmentsOf(game.runSeed)[this.#floor];
     if (this.offered || !drawn || this.cleared < drawn.after) return;
@@ -82,15 +98,47 @@ export class SegmentSystem {
 
   /** Put the sign of a segment up in a cleared room. */
   open(roomId, id) {
-    const { rooms, events } = this.ctx;
     this.offered = true;
-    rooms.interactables.sign = { id: 'sign', kind: 'sign-up', segment: id, roomId, ...this.#place(roomId), closedTo: [], agreed: [] };
-    events.emit('segmentOffered', { segment: id, roomId });
+    this.#putUp(id, roomId, this.#place(roomId));
+    this.ctx.events.emit('segmentOffered', { segment: id, roomId });
   }
 
-  /** The free spot nearest the middle of a room, clear of the crates, machines and gear that are there. */
-  #place(roomId) {
+  #putUp(id, roomId, { x, z }, closedTo = []) {
+    this.ctx.rooms.interactables.sign = { id: 'sign', kind: 'sign-up', segment: id, roomId, x, z, closedTo, agreed: [] };
+  }
+
+  /**
+   * Go on from a save, on a floor that is as it was, with no event: { offered, lien, signed, sign }, or
+   * null where none was offered. A segment that keeps anything else past its end has to save it too.
+   */
+  restore(saved) {
+    const { rooms } = this.ctx;
+    const cleared = rooms.rooms.filter(({ id, state }) => state === 'cleared' && this.#counts(id)).map(({ id }) => id);
+    this.cleared = cleared.length;
+    if (!saved) return;
+    const { offered, lien, signed, sign } = saved;
+    Object.assign(this, { offered, lien: lien ? 'next' : null, signed });
+    if (!sign || cleared.length === 0) return;
+    // The floor may have been redrawn. An encore needs a room that was fought in.
+    const roomId = cleared.includes(sign.roomId) ? sign.roomId : cleared[0];
+    this.#putUp(sign.segment, roomId, this.#isOpen(sign, roomId) ? sign : this.#place(roomId), sign.closedTo);
+  }
+
+  /** Whether a room is one of those that a sign waits for, and may go up in. */
+  #counts(roomId) {
+    return this.ctx.rooms.dungeon.rooms[roomId].role === 'combat';
+  }
+
+  /** Whether a spot is floor of a room, off its traps, with space for a sign or a light. */
+  #isOpen(spot, roomId) {
     const { rooms, collision } = this.ctx;
+    return rooms.roomAt(spot)?.id === roomId && !rooms.enemies.navGrid.isHazardAt(spot.x, spot.z)
+      && collision.isFree(spot.x, spot.z, PLACE.free, { as: 'contestant' });
+  }
+
+  /** The free spot nearest the middle of a room, off its traps and clear of the crates, machines and gear that are there. */
+  #place(roomId) {
+    const { rooms } = this.ctx;
     const { cx, cz } = rooms.dungeon.rooms[roomId];
     const { chests, offers, stations } = rooms.interactables;
     const things = [...chests, ...offers, ...stations].filter((thing) => thing.roomId === roomId);
@@ -101,9 +149,9 @@ export class SegmentSystem {
         for (let j = -steps; j <= steps; j += 1) {
           const spot = { x: cx + i * PLACE.step, z: cz + j * PLACE.step };
           const gap = Math.hypot(spot.x - cx, spot.z - cz);
-          if ((best && gap >= best.gap) || rooms.roomAt(spot)?.id !== roomId) continue;
+          if (best && gap >= best.gap) continue;
           if (things.some((thing) => gapBetween(thing, spot) < clear)) continue;
-          if (collision.isFree(spot.x, spot.z, PLACE.free, { as: 'contestant' })) best = { ...spot, gap };
+          if (this.#isOpen(spot, roomId)) best = { ...spot, gap };
         }
       }
       if (best) return { x: best.x, z: best.z };
@@ -164,7 +212,7 @@ export class SegmentSystem {
       this.#handOver();
       return;
     }
-    this.now = { id, roomId, x: sign.x, z: sign.z, phase: 'ready', left: TUNING.ready, total: TUNING.ready, next: null, ...this.#setUp(id, roomId) };
+    this.now = { id, roomId, x: sign.x, z: sign.z, phase: 'ready', left: TUNING.ready, total: TUNING.ready, next: null, ...this.#setUp(id, roomId, { x: sign.x, z: sign.z }) };
     this.#mend();
     events.emit('segmentStarted', started);
     rooms.encore(roomId, game.contestants);
@@ -172,7 +220,8 @@ export class SegmentSystem {
 
   /** Medical is on the show: whoever takes part starts one, and ends one, with full Health. */
   #mend() {
-    for (const { body } of this.ctx.game.contestants) this.ctx.combat.heal(body, body.maxHp);
+    // In full for one whom healing does less for, too.
+    for (const { body } of this.ctx.game.contestants) this.ctx.combat.heal(body, body.maxHp / (body.mods?.healTaken || 1));
   }
 
   // ---- Those that are over at once -------------------------------------------------
@@ -191,7 +240,7 @@ export class SegmentSystem {
     if (this.lien === null) return;
     const { rooms, events } = this.ctx;
     const monsters = [...rooms.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === roomId);
-    const drawn = drawRiders(this.#rng('lien', roomId), monsters, TUNING.property.riders);
+    const drawn = drawRiders(this.#rng('lien', roomId), monsters, TUNING.property.riders, this.ctx.game.floorNumber);
     if (drawn.length === 0) return; // A boss alone has its own terms: it waits for the room after.
     this.lien = roomId;
     for (const { monster, rider } of drawn) attachRider(monster, rider);
@@ -207,19 +256,31 @@ export class SegmentSystem {
 
   // ---- Those that are played ---------------------------------------------------------
 
-  #setUp(id, roomId) {
+  /** What a play is given: what it keeps, its numbers, and what it may ask of the show. */
+  #stage(id, now) {
+    return { ctx: this.ctx, now, tuning: TUNING[id], floor: this.#floor, rng: (...parts) => this.#rng(id, ...parts), send: (count) => this.#send(count) };
+  }
+
+  /** Somebody was hit, or used a skill. */
+  #struck(id) {
+    const { now } = this;
+    if (now?.phase === 'on') PLAYS[now.id]?.struck?.(this.#stage(now.id, now), id);
+  }
+
+  #setUp(id, roomId, where) {
     const floor = this.#floor;
     if (id === 'wager') {
       const stakes = {};
       for (const contestant of this.ctx.game.contestants) {
         const { sheet } = contestant;
-        const stake = Math.min(sheet.gold, TUNING.wager.stake[floor]);
+        const stake = Math.min(sheet.gold, byFloor(TUNING.wager.stake, floor));
         stakes[contestant.id] = stake;
         if (stake > 0) changeSheet(this.ctx, contestant, { ...sheet, gold: sheet.gold - stake });
       }
       return { stakes, sent: 0 };
     }
     if (id === 'marks') return { taken: 0, lit: 0, mark: null };
+    if (PLAYS[id]) return PLAYS[id].setUp(this.#stage(id, { roomId, ...where }));
     return { spot: { ...this.#place(roomId), radius: TUNING.hold.radius }, held: 0, inside: false, sent: 0, waveIn: 0 };
   }
 
@@ -239,12 +300,17 @@ export class SegmentSystem {
     this.#walkIn(dt);
     if (now.phase === 'ready') {
       // What walks in first is on its way as the clock starts.
-      if (now.left <= TUNING.notice && now.sent === 0) this.#send(now.id === 'wager' ? TUNING.wager.count[this.#floor] : TUNING.hold.wave);
+      if (now.left <= TUNING.notice && now.sent === 0) this.#send(now.id === 'wager' ? byFloor(TUNING.wager.count, this.#floor) : byFloor(TUNING[now.id].wave, this.#floor));
       if (now.left > EPSILON) return;
-      const total = now.id === 'marks' ? TUNING.marks.count * TUNING.marks.window : TUNING[now.id].seconds[this.#floor] ?? TUNING[now.id].seconds;
+      const total = now.id === 'marks' ? TUNING.marks.count * TUNING.marks.window : typeof TUNING[now.id].seconds === 'number' ? TUNING[now.id].seconds : byFloor(TUNING[now.id].seconds, this.#floor);
       Object.assign(now, { phase: 'on', left: total, total });
       if (now.id === 'marks') this.#light();
       this.ctx.events.emit('segmentOn', { segment: now.id, roomId: now.roomId });
+      return;
+    }
+    if (PLAYS[now.id]) {
+      const won = PLAYS[now.id].step(this.#stage(now.id, now), dt) ?? (now.left <= EPSILON ? false : null);
+      if (won !== null) this.#finish(won);
       return;
     }
     if (now.id === 'wager') this.#wager();
@@ -263,9 +329,10 @@ export class SegmentSystem {
     const { now } = this;
     const { rooms, game } = this.ctx;
     const rng = this.#rng('cast', now.sent);
+    const cast = castOf(this.#floor, rooms.dungeon.rooms);
     const near = (post) => Math.min(...game.contestants.filter(({ body }) => body.alive).map(({ body }) => gapBetween(body, post)));
     const posts = rng.shuffle([...rooms.enemies.plans.get(now.roomId).spawnSlots]).sort((a, b) => near(b) - near(a));
-    const spots = Array.from({ length: count }, (_, i) => ({ x: posts[i % posts.length].x, z: posts[i % posts.length].z, kind: rng.pick(TUNING.cast[this.#floor]) }));
+    const spots = Array.from({ length: count }, (_, i) => ({ x: posts[i % posts.length].x, z: posts[i % posts.length].z, kind: rng.pick(cast) }));
     now.sent += count;
     now.next = { in: TUNING.notice, spots };
   }
@@ -298,9 +365,9 @@ export class SegmentSystem {
       return;
     }
     now.waveIn += dt;
-    if (now.waveIn < every || now.sent >= most[this.#floor] || now.next) return;
+    if (now.waveIn < every || now.sent >= byFloor(most, this.#floor) || now.next) return;
     now.waveIn = 0;
-    this.#send(wave);
+    this.#send(byFloor(wave, this.#floor));
   }
 
   /** Light the next mark: on open floor, a short run from the one before, that can be walked to. */
@@ -313,7 +380,7 @@ export class SegmentSystem {
     const from = now.mark ?? game.contestants.find(({ body }) => body.alive)?.body ?? now;
     const { navGrid } = rooms.enemies;
     const spots = Array.from({ length: 60 }, () => ({ x: rng.float(x, x + width), z: rng.float(z, z + depth) }))
-      .filter((spot) => rooms.roomAt(spot)?.id === now.roomId && collision.isFree(spot.x, spot.z, 0.7, { as: 'contestant' }));
+      .filter((spot) => rooms.roomAt(spot)?.id === now.roomId && !navGrid.isHazardAt(spot.x, spot.z) && collision.isFree(spot.x, spot.z, 0.7, { as: 'contestant' }));
     const isNear = (spot) => gapBetween(spot, from) >= least && gapBetween(spot, from) <= most;
     const spot = spots.find((each) => isNear(each) && navGrid.lineOfSight(from, each, { allowHazards: true }))
       ?? spots.find((each) => gapBetween(each, from) >= least / 2 && navGrid.lineOfSight(from, each, { allowHazards: true }))
@@ -337,7 +404,7 @@ export class SegmentSystem {
         record: {
           id: 'mark', name: SEGMENTS.marks.name, hits: 'foes', heavy: false, hitPause: 0, shake: 0.2,
           shape: { kind: 'circle', range: 0, radius: blast.radius, delay: blast.delay },
-          effects: [{ kind: 'damage', type: 'fire', amount: blast.damage[this.#floor], flat: true }],
+          effects: [{ kind: 'damage', type: 'fire', amount: byFloor(blast.damage, this.#floor), flat: true }],
         },
       });
     } else this.ctx.events.emit('markMissed', { x: mark.x, z: mark.z });
@@ -347,14 +414,15 @@ export class SegmentSystem {
 
   /** The end of one, however it came: what is owed is paid, and the room is as it was. One that was `abandoned` pays nothing. */
   #finish(won, { abandoned = false } = {}) {
-    const { id, roomId, x, z, taken = 0 } = this.now;
+    const { now } = this;
+    const { id, roomId, x, z, taken = 0 } = now;
     const { rooms, game, events } = this.ctx;
     const floor = this.#floor;
     const gold = abandoned ? 0 : {
-      wager: won ? TUNING.wager.stake[floor] * TUNING.wager.back : 0,
-      marks: taken * TUNING.marks.each[floor],
-      hold: won ? TUNING.hold.gold[floor] : 0,
-    }[id];
+      wager: won ? byFloor(TUNING.wager.stake, floor) * TUNING.wager.back : 0,
+      marks: taken * byFloor(TUNING.marks.each, floor),
+      hold: won ? byFloor(TUNING.hold.gold, floor) : 0,
+    }[id] ?? PLAYS[id].gold(now, TUNING[id], floor);
     const parcel = won && id !== 'wager';
     if (!abandoned) this.#mend();
     this.now = null;

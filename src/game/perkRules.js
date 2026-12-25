@@ -25,7 +25,7 @@ export class PerkRules {
     this.picked = []; // "contestant monster" for each pocket picked
     events.on('floorChanged', () => { this.stood = []; this.picked = []; });
     events.on('roomLive', ({ roomId }) => this.#onLive(roomId));
-    for (const over of ['roomCleared', 'roomReset', 'floorChanged']) events.on(over, () => this.#undress());
+    for (const over of ['roomCleared', 'roomReset', 'segmentOver', 'floorChanged']) events.on(over, () => this.#undress());
     events.on('hit', (hit) => this.#onHit(hit));
     events.on('kill', (kill) => this.#onKill(kill));
     combat.lastStands.push((contestant) => this.#stand(contestant));

@@ -4,7 +4,10 @@ import { ContestantBody } from '../../src/game/contestantBody.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { SKILLS, hasId } from '../../src/game/content/index.js';
 import { derive } from '../../src/game/derive.js';
+import { segmentsOf } from '../../src/game/segments.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
+import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
 export function practiceSim(options = {}) {
@@ -14,6 +17,54 @@ export function practiceSim(options = {}) {
 /** A generated floor of six rooms. */
 export function floorSim(options = {}) {
   return createSim({ seed: 'rooms', ...options });
+}
+
+/** The members of a saved world, as a page is given them. */
+export const MEMBERS = ['Ana', 'Dov', 'Pip'].map((name, i) => ({
+  number: i + 1, name, race: 'human', look: { body: i, color: i }, sheet: newSheet('human'),
+}));
+
+/** A game in a saved world: a new one with one member in it, unless given. */
+export function worldSim({ world = newWorld('7'), members = MEMBERS.slice(0, 1), local: seat = 0 } = {}) {
+  return createSim({ save: world, contestants: members, local: seat });
+}
+
+/** The game built again from the save of this one, as it is after a trip to the server. */
+export function reloaded(sim) {
+  const { world, members } = JSON.parse(JSON.stringify(saveOf(sim)));
+  return worldSim({
+    world: readSave(world),
+    members: members.map(({ number, sheet }, i) => {
+      const { name, look } = sim.game.contestants[i];
+      return { number, name, race: sheet.race, look, sheet: readSheet(sheet, sheet.race) };
+    }),
+    local: sim.game.contestants.indexOf(sim.game.local()),
+  });
+}
+
+/** The ordinary rooms of a floor, in the order they are drawn. */
+export const ordinaryRooms = (sim) => sim.floor.dungeon.rooms.filter(({ role, rank }) => role === 'combat' && !rank);
+
+/** A saved world with everybody at the sign of this segment, the rooms before it just cleared. */
+export function worldAtSign(id, { floor = 2, members = MEMBERS.slice(0, 1) } = {}) {
+  const seed = Array.from({ length: 200 }, (_, i) => `sign-${i}`).find((each) => segmentsOf(each)[floor]?.id === id);
+  const sim = worldSim({ world: { ...newWorld(seed), floor }, members });
+  for (const room of ordinaryRooms(sim).slice(0, segmentsOf(seed)[floor].after)) clearRoom(sim, room.id);
+  const { sign } = sim.floor.interactables;
+  assert.equal(sign?.segment, id);
+  for (const { body } of sim.game.contestants) {
+    body.setPosition(sign.x, sign.z, 0);
+    body.hurtInvuln = 1e6;
+  }
+  sim.pickups.clear();
+  settle(sim);
+  return sim;
+}
+
+/** Everybody presses Interact on one tick. */
+export function pressTogether(sim) {
+  for (const { intent } of sim.game.contestants) intent.interactPressed = true;
+  settle(sim);
 }
 
 export function stepFor(sim, seconds) {

@@ -60,6 +60,16 @@ function wayBetween({ rooms }, fromId, toId) {
   return way;
 }
 
+/** Make a room as good as cleared: seen, open and empty, with nothing paid and no event. A safe one stays safe. */
+export function openCleared(room, { interactables, enemies }) {
+  room.seen = true;
+  if (room.kind !== 'safe') {
+    room.state = 'cleared';
+    enemies.removeRoom(room.id);
+  }
+  interactables.openRoom(room.id);
+}
+
 /**
  * Open the way from the entrance to a boss's door, and return the { x, z, facing } just
  * outside it. The floor has to be filled first. Rooms on the way are as good as cleared,
@@ -69,20 +79,13 @@ export function openWayTo(startAt, { game, rooms, floor }) {
   const { dungeon, interactables, enemies } = floor;
   const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId;
   const way = wayBetween(dungeon, dungeon.startRoomId, targetId);
-  for (const id of way.slice(0, -1)) {
-    const room = rooms.byId(id);
-    room.seen = true;
-    if (room.kind !== 'safe') {
-      room.state = 'cleared';
-      enemies.removeRoom(id);
-    }
-    interactables.openRoom(id);
-  }
+  for (const id of way.slice(0, -1)) openCleared(rooms.byId(id), floor);
   game.hasKey = startAt === 'boss';
   game.boss = enemies.getBossInfo();
 
-  const corridor = dungeon.corridors.find(({ rooms: ends }) => ends.includes(targetId) && ends.includes(way.at(-2)));
-  const door = interactables.doors.find(({ corridorId, roomId }) => corridorId === corridor.id && roomId === targetId);
+  // A hall is made of several corridors, not all of which have a door, so it is the door that is looked for.
+  const door = interactables.doors.find(({ corridorId, roomId }) => roomId === targetId
+    && dungeon.corridors.find(({ id }) => id === corridorId).rooms.includes(way.at(-2)));
   const { cx, cz } = dungeon.rooms[targetId];
   const inward = door.orientation === 'vertical' ? { x: Math.sign(cx - door.x), z: 0 } : { x: 0, z: Math.sign(cz - door.z) };
   return { x: door.x - inward.x * OUTSIDE, z: door.z - inward.z * OUTSIDE, facing: Math.atan2(inward.x, inward.z) };

@@ -2,7 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EventEmitter } from 'node:events';
+import { EventBus } from '../../src/core/events.js';
 import { MONSTERS } from '../../src/game/content/index.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { BOSS_CONFIGS } from '../../src/game/enemies.js';
@@ -61,8 +61,9 @@ test('every monster and every room there is can be written down, on the deepest 
 });
 
 test('a kill or a clear never throws because of the record', () => {
-  const { game } = office();
-  const events = new EventEmitter(); // Not the game's own, where another record is listening.
+  // A bus of its own: the office's rules would write down its own rooms by the same events.
+  const events = new EventBus();
+  const game = { floorNumber: 1, record: [], events };
   const enemies = new Map([['e1', { boss: true }]]);
   installRecord({ game, events, rooms: { enemies: { enemies }, dungeon: { rooms: [{ name: '!?' }, { name: 'A Room' }] } } });
   for (const kind of ['Bad Id', '', undefined, 'x'.repeat(99)]) events.emit('kill', { targetId: 'e1', kind });
@@ -109,6 +110,14 @@ test('it is in the hash, goes down the stairs, outlasts a death, and ends with t
   assert.ok(hasRecord(sim.game, 'f1:cleared:copy_room'));
   sim.restartFloor();
   assert.deepEqual(sim.game.record, []);
+});
+
+test('a boss with a hyphen in its id is written down', () => {
+  const sim = floorSim();
+  const { x, z } = sim.game.local().body;
+  const boss = sim.floor.enemies.enemies.get(sim.floor.enemies.spawnEnemy('bone-colossus', { x: x + 2, z }).id);
+  sim.combat.hurt(boss, { amount: 99999, type: 'blunt', x, z, bypassGuard: true });
+  assert.deepEqual(sim.game.record, ['f1:beat:bone-colossus']);
 });
 
 test('each floor writes its own number', () => {

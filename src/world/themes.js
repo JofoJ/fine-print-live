@@ -62,3 +62,12 @@ export const DEPARTURES_THEME = Object.freeze({
   ambientTint: 0x8fa8c8,
   coldTint: 0x6fe8ff,
 });
+
+export const ESTATE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'estate',
+  name: 'The Gated Community',
+  look: 'estate',
+  ambientTint: 0xc0a888,
+  coldTint: 0xc8a0ff,
+});

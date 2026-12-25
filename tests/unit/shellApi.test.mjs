@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { contentMark } from '../../src/game/contentMark.js';
 import { createApi, TOKEN_KEY } from '../../src/shell/api.js';
 
 const OFFLINE = { ok: false, error: 'offline', message: 'The server cannot be reached.' };
@@ -254,4 +255,105 @@ test('with storage blocked, a sign-in lasts as long as the page', async () => {
   assert.equal(calls[1].init.headers.authorization, 'Bearer abc');
   await api.logout();
   assert.equal(api.hasToken(), false);
+});
+
+const KEPT = { world: { saves: 2 }, members: [] };
+const ENTERED = { code: 'ABCDEF', key: 'k', world: { saves: 1 }, members: [], local: 0 };
+const LOOKED = { code: 'ABCDEF', floor: 1, finished: false, names: ['Sam'], member: false };
+
+/** Each call for worlds: how it is made, what it sends, a good answer, and what it gives for it. */
+const WORLD_CALLS = [
+  [(api) => api.listWorlds(), 'GET', '/worlds', undefined, { username: 'Jo', worlds: [] }],
+  [(api) => api.createWorld({ contestant: 1, seed: 's' }), 'POST', '/worlds', { contestant: 1, seed: 's' },
+    { code: 'ABCDEF' }],
+  [(api) => api.lookUpWorld('ABCDEF'), 'POST', '/worlds/look', { code: 'ABCDEF' }, LOOKED],
+  [(api) => api.joinWorld({ code: 'ABCDEF', contestant: 1 }), 'POST', '/worlds/join',
+    { code: 'ABCDEF', contestant: 1 }, { code: 'ABCDEF' }],
+  [(api) => api.leaveWorld('ABCDEF'), 'POST', '/worlds/leave', { code: 'ABCDEF' }, {}],
+  [(api) => api.enterWorld('ABCDEF'), 'POST', '/worlds/enter',
+    { code: 'ABCDEF', mark: contentMark() }, ENTERED],
+  [(api) => api.keepVisit({ code: 'ABCDEF', key: 'k' }), 'POST', '/worlds/keep', { code: 'ABCDEF', key: 'k' }, {}],
+  [(api) => api.saveVisit({ code: 'ABCDEF', key: 'k', save: KEPT }), 'POST', '/worlds/save',
+    { code: 'ABCDEF', key: 'k', save: KEPT }, {}],
+  [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', save: null }), 'POST', '/worlds/end',
+    { code: 'ABCDEF', key: 'k', save: null }, {}],
+];
+
+test('each call for worlds asks its route and gives the answer, and only ending a visit outlives the page', async () => {
+  for (const [call, method, path, body, answer] of WORLD_CALLS) {
+    const { api, calls } = signedInApi([200, answer]);
+    assert.deepEqual(await call(api), { ok: true, value: answer }, path);
+    const [{ url, init }] = calls;
+    assert.equal(url, `/api${path}`);
+    assert.equal(init.method, method, path);
+    assert.equal(init.headers.authorization, 'Bearer abc');
+    assert.deepEqual(init.body === undefined ? undefined : JSON.parse(init.body), body, path);
+    assert.equal(init.keepalive, path === '/worlds/end' ? true : undefined, path);
+  }
+});
+
+test('a call for worlds without the fields it should have is offline', async () => {
+  const cases = [
+    [(api) => api.listWorlds(), { username: 'Jo' }],
+    [(api) => api.listWorlds(), { worlds: [] }],
+    [(api) => api.createWorld({}), {}],
+    [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, names: undefined }],
+    [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, member: undefined }],
+    [(api) => api.joinWorld({}), {}],
+    [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, key: undefined }],
+    [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, world: undefined }],
+    [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, members: undefined }],
+    [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, local: undefined }],
+  ];
+  for (const [call, body] of cases) {
+    const { api } = signedInApi([200, body]);
+    assert.deepEqual(await call(api), OFFLINE, JSON.stringify(body));
+  }
+});
+
+// `pagehide` waits for nothing, so a request not started by the time the call returns is never made.
+test('ending a visit has reached fetch before the call returns', () => {
+  let reached = 0;
+  const fetch = () => {
+    reached += 1;
+    return new Promise(() => {});
+  };
+  const api = createApi({ fetch, storage: fakeStorage({ [TOKEN_KEY]: 'abc' }) });
+  api.endVisit({ code: 'ABCDEF', key: 'k', save: null });
+  assert.equal(reached, 1);
+});
+
+// Its key is what says whose a visit is. Anything else would be done to the account of whoever signed in there.
+test('only a visit goes on with the sign-in of another tab', async () => {
+  const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
+  const VISIT = ['/worlds/keep', '/worlds/save', '/worlds/end'];
+  for (const [call, , path, , answer] of WORLD_CALLS) {
+    const { api, calls, storage } = signedInApi(refused, [200, answer]);
+    storage.map.set(TOKEN_KEY, 'other');
+    const result = await call(api);
+    const sent = calls.map(({ init }) => init.headers.authorization);
+    assert.equal(result.ok, VISIT.includes(path), path);
+    assert.deepEqual(sent, VISIT.includes(path) ? ['Bearer abc', 'Bearer other'] : ['Bearer abc'], path);
+    assert.equal(storage.map.get(TOKEN_KEY), 'other');
+  }
+});
+
+test('a visit in another account\'s hands lets go of its sign-in, which stays stored, and looks again', async () => {
+  const other = [409, { error: 'other_account', message: 'This world was opened by another account.' }];
+  const { api, calls, storage } = signedInApi(other, [200, { ok: true }]);
+  const visit = { code: 'ABCDEF', key: 'k' };
+  assert.equal((await api.keepVisit(visit)).error, 'other_account');
+  assert.equal(calls.length, 1);
+  assert.equal(storage.map.get(TOKEN_KEY), 'abc');
+  storage.map.set(TOKEN_KEY, 'owner');
+  assert.equal((await api.keepVisit(visit)).ok, true);
+  assert.equal(calls[1].init.headers.authorization, 'Bearer owner');
+});
+
+test('a visit refused twice asks no third time', async () => {
+  const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
+  const { api, calls, storage } = signedInApi(refused, refused);
+  storage.map.set(TOKEN_KEY, 'other');
+  assert.equal((await api.keepVisit({ code: 'ABCDEF', key: 'k' })).error, 'bad_token');
+  assert.equal(calls.length, 2);
 });

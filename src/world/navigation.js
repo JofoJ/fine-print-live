@@ -143,6 +143,12 @@ export class NavGrid {
     return this.isBlocked(ix, iz) || (this.fenced.has(within) && this.areas[this.index(ix, iz)] !== within);
   }
 
+  /** Whether a trap reaches here. */
+  isHazardAt(x, z) {
+    const { ix, iz } = this.worldToCell(x, z);
+    return this.isHazard(ix, iz);
+  }
+
   setBlocked(ix, iz, value = true) {
     if (!this.inBounds(ix, iz)) return false;
     this.blocked[this.index(ix, iz)] = value ? 1 : 0;

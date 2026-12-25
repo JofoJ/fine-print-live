@@ -144,20 +144,22 @@ export function layoutFloor(dungeon) {
     });
   }
 
+  const addProp = (prop) => {
+    const collider = prop.solid ? pieceCollider : PROP_COLLIDERS[prop.type];
+    if (collider) colliders.push(collider(prop));
+  };
   for (const room of dungeon.rooms) {
     const plan = dungeon.plans?.get(room.id) ?? planRoom(room, dungeon);
     plans.set(room.id, plan);
     for (const spot of plan.torchSpots) colliders.push(brazierCollider(spot.x, spot.z));
-    for (const prop of plan.props) {
-      const collider = prop.solid ? pieceCollider : PROP_COLLIDERS[prop.type];
-      if (collider) colliders.push(collider(prop));
-    }
+    plan.props.forEach(addProp);
     for (const { x, z, facing } of plan.stations) {
       colliders.push(stationCollider(x, z, { ...STATION_SIZE, facing }));
     }
   }
 
-  for (const prop of dungeon.props ?? []) if (prop.solid) colliders.push(pieceCollider(prop));
+  for (const prop of dungeon.props ?? []) addProp(prop);
+  dungeon.halls?.props.forEach(addProp);
 
   for (const { kind, x, z } of dungeon.speakers ?? []) {
     if (kind === 'person') colliders.push(roundCollider(x, z));

@@ -3,9 +3,10 @@
 // are about to walk in. Reads the floor's sign and the game's segment, and changes nothing.
 
 import * as THREE from 'three';
-import { SEGMENTS } from '../game/content/live/segments.js';
+import { SEGMENTS, SEGMENT_TUNING } from '../game/content/live/segments.js';
 import { requireIsHidden } from './hidden.js';
 import { ball, box, cone, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
+import { PlayView } from './playView.js';
 
 const LABEL_HEIGHT = 2.75;
 const ARRIVAL = '#ff5a4a';
@@ -17,6 +18,10 @@ const CRESTS = {
   mark: (c) => [box(c, [0.62, 0.13, 0.06], [0, 0, 0], [0, 0, Math.PI / 4]), box(c, [0.62, 0.13, 0.06], [0, 0, 0], [0, 0, -Math.PI / 4])],
   camera: (c) => [box(c, [0.42, 0.28, 0.24], [-0.05, 0, 0]), cone('#ffffff', 0.15, 0.2, [0.25, 0, 0], [0, 0, Math.PI / 2]), rod(c, 0.09, 0.08, [-0.16, 0.2, 0], [Math.PI / 2, 0, 0]), rod(c, 0.09, 0.08, [0.05, 0.2, 0], [Math.PI / 2, 0, 0])],
   crate: (c) => [box(c, [0.46, 0.36, 0.36], [0, 0, 0]), box('#ffffff', [0.48, 0.06, 0.38], [0, 0.08, 0]), box('#ffffff', [0.08, 0.38, 0.38], [0, 0, 0])],
+  parcel: (c) => [box('#b98a55', [0.46, 0.38, 0.3], [-0.08, 0, 0]), box(c, [0.48, 0.08, 0.32], [-0.08, 0, 0]), box('#ffffff', [0.3, 0.07, 0.05], [0.3, 0.12, 0.1]), cone('#ffffff', 0.11, 0.16, [0.46, 0.12, 0.1], [0, 0, -Math.PI / 2])],
+  strips: (c) => [-0.24, 0, 0.24].map((y, i) => box(i === 1 ? '#ffffff' : c, [0.68, 0.13, 0.06], [0, y, 0])),
+  legs: (c) => [box(c, [0.46, 0.36, 0.2], [0, 0.1, 0]), rod('#ffffff', 0.08, 0.06, [0.05, 0.1, 0.12], [Math.PI / 2, 0, 0]), box('#ffffff', [0.07, 0.2, 0.07], [-0.13, -0.18, 0], [0, 0, 0.5]), box('#ffffff', [0.07, 0.2, 0.07], [0.13, -0.18, 0], [0, 0, 0.5])],
+  plates: () => [['#ff6f61', 0, 0.2], ['#ffd23f', 0.22, 0], ['#4fd27a', 0, -0.2], ['#5aa9ff', -0.22, 0]].map(([c, x, y]) => paint(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 18), c, [x, y, 0], [Math.PI / 2, 0, 0])),
   scales: (c) => [box(c, [0.05, 0.5, 0.05], [0, 0, 0]), box(c, [0.6, 0.05, 0.05], [0, 0.22, 0]), box(c, [0.24, 0.05, 0.16], [-0.28, 0, 0]), box(c, [0.24, 0.05, 0.16], [0.28, 0, 0]), box(c, [0.02, 0.22, 0.02], [-0.28, 0.11, 0]), box(c, [0.02, 0.22, 0.02], [0.28, 0.11, 0]), box(c, [0.26, 0.05, 0.16], [0, -0.26, 0])],
 };
 
@@ -53,6 +58,7 @@ export class SegmentView {
     this.spot = null;
     this.mark = null;
     this.arrivals = [];
+    this.plays = new PlayView({ scene });
   }
 
   #light(color, opacity, extra = {}) {
@@ -175,9 +181,10 @@ export class SegmentView {
     this.#syncMark(segment?.mark ?? null, time);
     this.#syncSpot(segment, time);
     this.#syncArrivals(segment?.next ?? null, time);
+    this.plays.sync(segment, SEGMENT_TUNING[segment?.id], time);
   }
 
   get drawn() {
-    return { sign: this.sign?.key ?? null, mark: Boolean(this.mark), spot: Boolean(this.spot), arrivals: this.arrivals.length };
+    return { sign: this.sign?.key ?? null, mark: Boolean(this.mark), spot: Boolean(this.spot), arrivals: this.arrivals.length, play: this.plays.drawn };
   }
 }
