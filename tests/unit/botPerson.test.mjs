@@ -3,9 +3,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RNG } from '../../src/core/rng.js';
-import { FIRST_TIMER, PERSON, PersonHabits, SWAP } from '../../src/game/botPerson.js';
+import { FIRST_TIMER, NEWCOMER, PERSON, PersonHabits, SWAP } from '../../src/game/botPerson.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { REEL_BUILDS, reelContestant } from '../../src/shell/reelBuilds.js';
 import { local } from './helpers.mjs';
 
 const habits = (seed = 'person') => new PersonHabits(new RNG(seed));
@@ -62,6 +63,42 @@ test('hurt, it heals before it hits, with whichever bar the heal is on', () => {
   assert.equal(pressed({ loadout: heals, spare: hits, health: 0.9 }), 0);
   assert.equal(pressed({ loadout: hits, spare: heals, health: 0.9 }), 0);
   assert.equal(pressed({ loadout: hits, spare: heals, health: 0.5, cooldowns: { walk_it_off: 3 } }), 0);
+});
+
+test('it drinks sooner once a blow has taken more than it would have waited for', () => {
+  const drinksAt = (who, shares) => {
+    const person = new PersonHabits(new RNG('person'), who);
+    let hp = 200;
+    person.feel({ hp, maxHp: 200 });
+    for (const share of shares) {
+      hp -= share * 200;
+      person.feel({ hp, maxHp: 200 });
+    }
+    person.feel({ hp: 200, maxHp: 200 }); // Healed again. It has not forgotten.
+    return Number(person.drinksAt().toFixed(2));
+  };
+  assert.equal(drinksAt(PERSON, []), PERSON.healsAt);
+  assert.equal(drinksAt(PERSON, [0.1, 0.2, 0.15]), PERSON.healsAt);
+  assert.equal(drinksAt(PERSON, [0.1, 0.5]), 0.5);
+  assert.equal(drinksAt(PERSON, [0.9]), PERSON.healSkillAt, 'never above the mark for a heal that costs no bottle');
+  assert.equal(drinksAt(FIRST_TIMER, [0.5]), FIRST_TIMER.healsAt, 'somebody on a first evening has not learnt that yet');
+  assert.equal(drinksAt(NEWCOMER, [0.5]), 0);
+});
+
+test('that is the mark at which it goes for the bottle', () => {
+  const goalAt = (blow) => {
+    const sim = createSim({ seed: 'drinks', floor: 1, ai: 'person', contestant: reelContestant(REEL_BUILDS.find(({ id }) => id === 'unsigned')) }); // It has potions on its belt.
+    sim.game.mode = 'attract';
+    const { body } = local(sim);
+    sim.game.step();
+    body.hp = body.maxHp * (1 - blow);
+    sim.game.step();
+    body.hp = body.maxHp * 0.48;
+    sim.game.step();
+    return sim.ai.goal;
+  };
+  assert.equal(goalAt(0.5), 'heal');
+  assert.notEqual(goalAt(0.2), 'heal');
 });
 
 /** What it did in its first four minutes on Floor 1, and the hash after each second. */

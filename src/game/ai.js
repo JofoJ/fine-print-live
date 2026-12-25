@@ -431,7 +431,7 @@ export class AIController {
       : null;
 
     // Low health: retreat from the nearest threat, then use an item when safe.
-    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.who.healsAt : 0.75) && canHeal(game.local())
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.drinksAt() : 0.75) && canHeal(game.local())
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
@@ -1146,6 +1146,7 @@ export class AIController {
     intent.moveZ = 0;
     if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
 
+    this.person?.feel(body);
     this.#fillBelt(floor, contestant);
     if (this.person && !body.dead) this.#prepare(floor, contestant);
 
