@@ -211,15 +211,15 @@ export const BLOCKS_KINDS = {
 
   // ---- Leaders ---------------------------------------------------------------
   factory_reset: {
-    radius: 0.78, speed: 2.1, rest: 1.2, boss: true, scale: 1.6, color: 0xff7a3a, enrage: 1.2,
+    radius: 0.78, speed: 2.1, rest: 1.5, boss: true, scale: 1.6, color: 0xff7a3a, enrage: 1.2,
     signature: 'restore_defaults', opens: 'recall_notice', topples: { type: 'shock', move: 'assembly_line', seconds: 1.6 }, potionChance: 1,
     moves: {
       recall_notice: {
         name: 'Recall Notice', shape: bolt(8, 12, 0.28, 0.6, { angles: [-0.5, -0.25, 0, 0.25, 0.5] }), windup: 0.85, recovery: 0.8, cooldown: 4, from: 2, to: 11,
         effects: [damage('blunt', 0.75, 'brawn')],
       },
-      both_left_arms: { name: 'Both Left Arms', shape: arc(3.5, 1.05), windup: 0.75, recovery: 0.2, cooldown: 1.5, to: 3.2, force: 6, effects: [damage('blunt', 0.85, 'brawn')], then: { move: 'and_the_right' } },
-      and_the_right: { name: 'And the Right', shape: around(3.1), windup: 0.7, recovery: 1, to: 0, force: 9, effects: [damage('blunt', 0.95, 'brawn')] },
+      both_left_arms: { name: 'Both Left Arms', shape: arc(3.5, 1.05), windup: 0.75, recovery: 0.2, cooldown: 1.5, to: 3.2, force: 6, effects: [damage('blunt', 0.7, 'brawn')], then: { move: 'and_the_right' } },
+      and_the_right: { name: 'And the Right', shape: around(3.1), windup: 0.75, recovery: 1.3, to: 0, force: 9, effects: [damage('blunt', 0.8, 'brawn')] },
       assembly_line: {
         name: 'Assembly Line', shape: line(11, 1.3, { angles: [-0.55, 0, 0.55], through: true }), windup: 1, recovery: 1.6, cooldown: 7, from: 2.5, to: 10,
         effects: [damage('shock', 1, 'smarts')],
