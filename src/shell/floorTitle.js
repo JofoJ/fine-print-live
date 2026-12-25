@@ -8,6 +8,9 @@ const FEET = Object.freeze({
   1: 'Attendance is mandatory. Survival is a stretch goal.',
   2: 'All inclusive. That includes you.',
   3: 'Every game is winnable. Ask to see the odds.',
+  4: 'Quiet, please. Something is reading.',
+  5: 'Your departure has been noted, and delayed.',
+  6: 'Residents only. You will be made a resident.',
 });
 
 export function createFloorTitle(parent) {

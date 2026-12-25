@@ -30,7 +30,7 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
     },
     kill({ targetId }) {
       const { enemy, live } = liveOf(targetId) ?? {};
-      if (enemy && live.leftBehind) ctx.fields.spawnZone({ source: enemy, record: live.leftBehind, x: enemy.x, z: enemy.z });
+      if (enemy && live.leftBehind && !enemy.spent) ctx.fields.spawnZone({ source: enemy, record: live.leftBehind, x: enemy.x, z: enemy.z });
     },
     skillCast({ id, skillId }) {
       lastSkills[id] = skillId;

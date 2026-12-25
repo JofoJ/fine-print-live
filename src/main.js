@@ -46,6 +46,7 @@ import { CameraShake } from './render/shake.js';
 import { OddPerkView } from './render/oddPerkView.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
+import { WalkwayView } from './render/walkwayView.js';
 import { boot } from './shell/bootOptions.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
@@ -192,6 +193,7 @@ let placedView = null;
 let offerView = null;
 let stationView = null;
 let speakerView = null;
+let walkwayView = null;
 let liveDropView = null;
 
 const perf = {
@@ -339,6 +341,7 @@ function clearFloorView() {
   offerView.dispose();
   stationView.dispose();
   speakerView.dispose();
+  walkwayView.dispose();
   liveDropView.dispose();
   interactableView.dispose();
   interactableView = null;
@@ -418,6 +421,7 @@ function showFloor() {
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
+  walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   showSeenRooms();
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
@@ -1056,6 +1060,7 @@ function frame(now) {
   telegraphView.sync(floor.enemies.enemies, seconds);
   aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds);
   speakerView.sync(game.local().body, seconds, dt);
+  walkwayView.sync(floor.time);
   floorView.animate?.(seconds);
   syncSpeech();
   trapView?.sync(seconds);

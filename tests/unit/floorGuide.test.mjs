@@ -1,3 +1,4 @@
+import { FLOORS as BUILT } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../../src/game/sim.js';
@@ -8,7 +9,7 @@ const mapFrom = (sim) => mapOf({
   dungeon: sim.floor.dungeon, rooms: sim.rooms.rooms, doors: sim.floor.interactables.doors,
   stairs: sim.floor.interactables.stairs, hasKey: sim.game.hasKey,
 });
-const FLOORS = [{ floor: 1 }, { floor: 2 }, { floor: 3 }, { map: 'generated' }];
+const FLOORS = [...Object.keys(BUILT).map((floor) => ({ floor: Number(floor) })), { map: 'generated' }];
 
 test('the map is turned as the camera is: away from it is up', () => {
   const middle = toMap({ x: 0, z: 0 });

@@ -415,6 +415,7 @@ export class EnemySystem {
         borrowed: null, // The shape of somebody else's skill, for the move it is making.
         fit: null,
         breakAt: null,
+        spent: false, // It ended itself with a move, and leaves nothing behind.
         hushed: 0, // Seconds in which it can make no move.
         hastened: 0,
         watched: false,
