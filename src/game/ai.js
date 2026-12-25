@@ -444,7 +444,7 @@ export class AIController {
       : null;
 
     // Low health: retreat from the nearest threat, then use an item when safe.
-    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.who.healsAt : 0.75) && canHeal(game.local())
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.drinksAt() : 0.75) && canHeal(game.local())
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
@@ -1231,6 +1231,7 @@ export class AIController {
     intent.moveZ = 0;
     if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
 
+    this.person?.feel(body);
     this.#fillBelt(floor, contestant);
     if (this.person && !body.dead) this.#prepare(floor, contestant);
 
@@ -1313,7 +1314,15 @@ export class AIController {
         return;
       }
       this.retreatTime = 0;
-      if (this.attackCooldown <= 0 && canHeal(contestant)
+      // Nobody can roll out of a drink. A person who sees a blow coming lets it come first.
+      if (this.person) {
+        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
+        if (dodgeThreat && this.#canDodge(body)) {
+          this.#startAIDodge(floor, body, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
+          return;
+        }
+      }
+      if (this.attackCooldown <= 0 && canHeal(contestant) && !this.person?.isWary(time)
         && (body.action === 'idle' || body.action === 'walk')) {
         intent.restorativePressed = true;
         this.itemPresses += 1;

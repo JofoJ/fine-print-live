@@ -21,6 +21,7 @@ export const PERSON = Object.freeze({
   dodgesFrom: 0.5, // how far a wind-up has gone before it rolls, however early it saw it
   forgets: 0.3, // seconds out of sight before the same danger is a new one
   healsAt: 0.4, // of its Health
+  learnsBlows: true, // It drinks sooner than that once one blow has taken more, but never above `healSkillAt`.
   healSkillAt: 0.6,
   restsAt: 0.6,
   skillPause: Object.freeze([0.4, 1]), // seconds between one skill and the next
@@ -37,7 +38,7 @@ export const PERSON = Object.freeze({
 
 /** Someone's first evening with it. */
 export const FIRST_TIMER = Object.freeze({
-  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([3, 5.5]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
+  ...PERSON, learnsBlows: false, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([3, 5.5]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
 });
 
 /** Someone who only walks up and swings: no roll, no healing, and hardly a skill. What the first room must bear. */
@@ -107,6 +108,19 @@ export class PersonHabits {
     this.nextSkillAt = 0;
     this.offer = null; // { floorNumber, refuses, until }: what it makes of a sign that everybody has to agree at
     this.bound = null; // the room of the cot it is on its way to
+    this.hp = null; // as it was a step ago
+    this.hardest = 0; // the most of its Health that it has lost at once, as a share
+  }
+
+  /** Take note of its Health, once a step. */
+  feel({ hp, maxHp }) {
+    if (this.who.learnsBlows && this.hp !== null) this.hardest = Math.max(this.hardest, (this.hp - hp) / maxHp);
+    this.hp = hp;
+  }
+
+  /** The share of its Health at which it reaches for a bottle: in time for one more like the hardest it has taken. */
+  drinksAt() {
+    return Math.max(this.who.healsAt, Math.min(this.hardest, this.who.healSkillAt));
   }
 
   /**
@@ -119,6 +133,11 @@ export class PersonHabits {
     const danger = this.dangers.get(key);
     danger.seen = time;
     return danger.acts && (warned === null || (warned >= this.who.dodgesFrom && time - danger.since >= this.who.reaction));
+  }
+
+  /** Whether it sees a danger now that it means to do something about, though it may not be time yet. */
+  isWary(time) {
+    return [...this.dangers.values()].some(({ seen, acts }) => acts && seen === time);
   }
 
   /**
