@@ -44,7 +44,7 @@
 :is(#ui, #settings) h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
 
 .keys-for { display: contents; }
-.tip .keys-for kbd + kbd { margin-left: 0.25em; }
+:is(.tip, .lobbing) .keys-for kbd + kbd { margin-left: 0.25em; }
 :is(#ui, #settings) kbd {
   display: inline-block;
   min-width: 1.6em;
@@ -211,7 +211,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 
 /* What the larger text takes comes out of what is under the panel. */
 .panel-frame:not(.modal) { max-width: calc(100vw - 2em); }
-.large-text .panel-frame:not(.modal) { height: calc(100vh - 2em); }
+.large-text .panel-frame:not(.modal, :has(.lobbing)) { height: calc(100vh - 2em); }
 
 .panel-frame .panel-body { display: flex; gap: 1.2em; height: 100%; padding: 1.2em 1.3em; }
 .panel-frame .message { position: absolute; right: 1.2em; bottom: 0.8em; left: 1.2em; padding: 0.5em 0.9em; background: #4a1f16; color: #ffd9c8; font-weight: 700; }
@@ -313,6 +313,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 /* A lob in hand: the panel gets out of the way of the doorway. */
 .panel-frame:has(.lobbing) { width: auto; height: auto; }
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
+.panel-frame .lobbing .does { line-height: 1.8; }
 
 /* The cot */
 .panel-frame.cot { width: 60em; }

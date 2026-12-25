@@ -43,7 +43,7 @@ export class InputController {
     this.tapped = new Set(); // move keys pressed since the last step: one already up again still turns them
     this.pending = new Set(); // actions pressed since the last step
     this.commands = []; // queued by the panels, one to a step
-    this.floorClick = null; // what has asked for the next press on the floor
+    this.aiming = null; // what has the controls in place of the contestant, while a lob is aimed
     this.pointer = null; // last seen screen position, { x, y }
     this.aimStale = false; // the pad was used since the pointer last moved
     this.padWas = []; // the actions whose buttons were down on the pad at the last step
@@ -106,9 +106,16 @@ export class InputController {
     return true;
   }
 
-  /** `fn({ x, z })` hears a press on the floor before it is an attack, and returns true to keep it. Null for nobody. */
-  onFloorClick(fn) {
-    this.floorClick = fn;
+  /**
+   * Give the controls to `aim` until this is called with null: move(way, seconds) for the walking keys and the
+   * stick, at({ x, z }) for the mouse, throw() for attack, interact and a click on the floor, back() for dodge.
+   * What is held at the end of it does nothing until it is pressed again.
+   */
+  aimWith(aim) {
+    if (!aim && !this.aiming) return;
+    this.aiming = aim;
+    this.#clearTransient();
+    this.yieldPad();
   }
 
   /** The keyboard, mouse and pad only ever drive the local contestant. */
@@ -212,9 +219,13 @@ export class InputController {
     this.game.controlIdleSeconds = 0;
     const target = event?.target;
     if (target && typeof target.closest === 'function' && target.closest('[data-ui]')) return;
-    if (this.floorClick) {
+    if (this.aiming) {
       const point = this.aimAt(event.clientX, event.clientY);
-      if (point && this.floorClick(point)) return;
+      if (point) {
+        this.aiming.at(point);
+        this.aiming.throw();
+        return;
+      }
     }
     if (event?.button === 0 && source === 'pointer' && !this.isPaused()) {
       this.pending.add('attack');
@@ -226,6 +237,8 @@ export class InputController {
     this.#trackPointer(event);
     this.aimStale = false;
     if (event?.buttons === 0) this.attacking.delete('pointer'); // It was let go outside the window.
+    const point = this.aiming && this.pointer && this.aimAt(this.pointer.x, this.pointer.y);
+    if (point) this.aiming.at(point);
     if (this.game.mode === 'player') this.game.controlIdleSeconds = 0;
   }
 
@@ -340,6 +353,11 @@ export class InputController {
     if (!intent) return;
     const command = this.commands.shift();
     if (command) intent.command = command;
+    if (this.aiming) {
+      [intent.moveX, intent.moveZ] = [0, 0];
+      this.#aim(move, dt);
+      return;
+    }
     intent.moveX = move.x;
     intent.moveZ = move.z;
     this.#writeAim(intent);
@@ -355,6 +373,17 @@ export class InputController {
     if (this.pending.has('gadget')) intent.gadgetPressed = true;
     if (this.pending.has('swap')) intent.swapPressed = true;
     this.pending.clear();
+  }
+
+  /** The contestant stands still, and what is pressed goes to what is aimed. */
+  #aim(way, dt) {
+    const { aiming, pending } = this;
+    const [back, thrown] = [pending.has('dodge'), pending.has('attack') || pending.has('interact')];
+    pending.clear();
+    this.attacking.clear();
+    aiming.move(way, dt);
+    if (back) aiming.back();
+    else if (thrown) aiming.throw();
   }
 
   /** Asked again every step: the camera moves under a pointer that is still. */

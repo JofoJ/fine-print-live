@@ -1,5 +1,6 @@
 // Draws what lies in a room, lobbed through the Curtain: faint while the room is on
 // hold, solid once it is live. What reaches past its own spot has a ring for its reach.
+// One that is being aimed is drawn where it would land, in a pale ring, or a red one where it cannot.
 
 import * as THREE from 'three';
 import { PLACED } from '../game/placed.js';
@@ -13,6 +14,8 @@ const COLORS = {
 const RINGS = { explosive_rune: PLACED.explosive_rune.radius, war_banner: PLACED.war_banner.radius };
 const RING_WIDTH = 0.08;
 const FAINT = 0.35;
+const AIMED = 'aimed'; // stands in for the id of what is not thrown yet
+const MARK = Object.freeze({ free: 0xffe9b0, taken: 0xff4a38 });
 
 /** The solid parts of an item, as [geometry name, scale, height] each. */
 const PARTS = {
@@ -43,6 +46,10 @@ export class PlacedView {
       this.geometry[itemId] = new THREE.RingGeometry(radius - RING_WIDTH, radius, 56).rotateX(-Math.PI / 2);
     }
     this.drawn = new Map(); // item id -> { root, material, reach }
+    this.mark = new THREE.Mesh(this.geometry.ring, new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, toneMapped: false }));
+    this.mark.renderOrder = 6;
+    this.mark.visible = false;
+    this.group.add(this.mark);
   }
 
   #draw({ itemId, x, z, along }) {
@@ -82,10 +89,27 @@ export class PlacedView {
     this.drawn.delete(id);
   }
 
-  sync(rooms, time) {
+  /** `spot` is where a lob would land, from src/shell/lobAim.js. */
+  #aim(spot, time) {
+    this.mark.visible = Boolean(spot);
+    const was = this.drawn.get(AIMED);
+    if (was && was.itemId !== spot?.itemId) this.#drop(AIMED);
+    if (!spot) return;
+    if (!this.drawn.has(AIMED)) this.drawn.set(AIMED, { ...this.#draw(spot), itemId: spot.itemId });
+    const { root, material, reach } = this.drawn.get(AIMED);
+    root.position.set(spot.x, 0, spot.z);
+    material.opacity = spot.free ? 0.8 : FAINT;
+    if (reach) reach.material.opacity = 0.4;
+    this.mark.position.set(spot.x, 0.07, spot.z);
+    this.mark.scale.setScalar(0.75 + 0.06 * Math.sin(time * 5));
+    this.mark.material.color.set(spot.free ? MARK.free : MARK.taken);
+  }
+
+  sync(rooms, time, spot = null) {
+    this.#aim(spot, time);
     const live = new Set(rooms.filter(({ state }) => state === 'live').map(({ id }) => id));
     const here = new Set(this.placed.items.map(({ id }) => id));
-    for (const id of [...this.drawn.keys()]) if (!here.has(id)) this.#drop(id);
+    for (const id of [...this.drawn.keys()]) if (id !== AIMED && !here.has(id)) this.#drop(id);
     for (const item of this.placed.items) {
       if (!this.drawn.has(item.id)) this.drawn.set(item.id, this.#draw(item));
       const { root, material, reach } = this.drawn.get(item.id);
@@ -104,6 +128,7 @@ export class PlacedView {
   dispose() {
     for (const id of [...this.drawn.keys()]) this.#drop(id);
     this.group.removeFromParent();
+    this.mark.material.dispose();
     for (const geometry of Object.values(this.geometry)) geometry.dispose();
   }
 }

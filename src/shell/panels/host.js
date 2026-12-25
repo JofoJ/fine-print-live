@@ -9,6 +9,7 @@ import { ARROWS, moveFocus } from '../moveFocus.js';
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
 const MOVES = Object.freeze(['up', 'left', 'down', 'right']);
+const AIMS = Object.freeze([...MOVES, 'attack', 'interact', 'dodge']);
 
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -21,6 +22,7 @@ const isTyping = (node) => node instanceof HTMLInputElement || node instanceof H
  *   modal           true to hold every key and cover the floor
  *   escape()        optional: true if it had something of its own to back out of
  *   key(event)      optional: true if it used the key
+ *   aiming()        optional: true while the controls aim something over the floor (see InputController.aimWith)
  *   onDone, onRefused   optional: a command of the local contestant's was carried out, or was not
  *   step(seconds)   optional, every frame
  *   close()         optional
@@ -55,7 +57,6 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     open = null;
     panel.close?.();
     frame.remove();
-    input.onFloorClick(null);
     if (!quiet) play('close');
   }
 
@@ -111,6 +112,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       return;
     }
     const typing = isTyping(event.target);
+    if (open.panel.aiming?.() && AIMS.includes(action)) return;
     if (!open.panel.modal && !typing && !ARROWS[code] && MOVES.includes(action)) return;
     event.stopPropagation();
     if (open.panel.key?.(event)) {

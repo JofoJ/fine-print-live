@@ -386,3 +386,48 @@ test('a standard pad is read before anything else that is plugged in', () => {
   assert.equal(readPad({ getGamepads() { throw new Error('not allowed'); } }), null);
   assert.equal(readPad({}), null);
 });
+
+test('while something is aimed it has the controls, and the contestant stands still', () => {
+  const pad = { connected: true, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false })) };
+  const { input, press, release, pointer, intent } = makeInput({ aimAt: (x, z) => ({ x, z }), navigatorTarget: { getGamepads: () => [pad] } });
+  const heard = [];
+  const aim = {
+    move: ({ x, z }) => { if (x || z) heard.push('move'); }, at: ({ x, z }) => heard.push(`at ${x},${z}`), throw: () => heard.push('throw'), back: () => heard.push('back'),
+  };
+  const step = () => {
+    clearEdges(intent);
+    input.update(1 / 60);
+    return [intent.moveX, intent.moveZ, intent.attackPressed, intent.dodgePressed, intent.interactPressed];
+  };
+  const still = [0, 0, false, false, false];
+  press('KeyW');
+  assert.ok(step()[0] < 0);
+  input.aimWith(aim);
+  assert.deepEqual(step(), still, 'a walk ends there');
+  press('KeyW');
+  assert.deepEqual(step(), still);
+  for (const code of ['KeyJ', 'KeyE', 'Space']) {
+    press(code);
+    assert.deepEqual(step(), still);
+  }
+  release('KeyW');
+  pointer('pointermove', { clientX: 3, clientY: 4 });
+  pointer('pointerdown', { clientX: 5, clientY: 6, button: 0 });
+  assert.deepEqual(step(), still);
+  assert.deepEqual(heard.splice(0), ['move', 'move', 'throw', 'move', 'throw', 'move', 'back', 'at 3,4', 'at 5,6', 'throw']);
+
+  pad.axes[0] = 1;
+  pad.buttons[0].pressed = true;
+  assert.deepEqual(step(), still);
+  assert.deepEqual(heard.splice(0), ['move', 'throw']);
+  // What is still held as it ends neither swings nor walks through the door, until it is pressed again.
+  press('KeyW');
+  input.aimWith(null);
+  assert.deepEqual(step(), still);
+  assert.deepEqual(heard, []);
+  pad.axes[0] = 0;
+  pad.buttons[0].pressed = false;
+  step();
+  pad.buttons[0].pressed = true;
+  assert.equal(step()[2], true);
+});

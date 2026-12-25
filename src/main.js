@@ -748,6 +748,7 @@ game.setTelemetryProvider(() => ({
   duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   ui: floorUi.getInfo(),
+  aimedLob: input.aiming?.spot ?? null,
   guide: guide.getInfo(),
   audio: audio.getInfo(),
   perf: {
@@ -1182,7 +1183,7 @@ function frame(now) {
   safely('trapView', () => trapView?.sync(seconds));
   safely('liveDropView', () => liveDropView.sync(sim.sponsors.drops, seconds));
   safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, seconds));
-  safely('placedView', () => placedView.sync(game.rooms, seconds));
+  safely('placedView', () => placedView.sync(game.rooms, seconds, input.aiming?.spot));
   safely('offerView', () => offerView.sync(game.local(), seconds));
   safely('findView', () => findView.sync(game.localId, seconds));
   safely('stationView', () => stationView.sync(floorView.stations, game.rooms, seconds));

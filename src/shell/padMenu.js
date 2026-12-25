@@ -14,7 +14,7 @@ const WAYS = Object.freeze({ up: [0, -1, 'ArrowUp'], down: [0, 1, 'ArrowDown'], 
 
 /** Whatever has the pad to itself while it is up, the topmost first. */
 const MENUS = Object.freeze([
-  '#world-lost[open]', '#settings[open]', '#pause:not([hidden])', '#duo:not([hidden]):has(button:not([hidden]))', '.panel-frame',
+  '#world-lost[open]', '#settings[open]', '#pause:not([hidden])', '#duo:not([hidden]):has(button:not([hidden]))', '.panel-frame:not(:has(.lobbing))',
   '#results:not([hidden])', '.tree-over', '#screens:not([hidden])',
 ]);
 /** Those that hear every key by themselves, wherever the focus is. */

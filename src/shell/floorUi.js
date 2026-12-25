@@ -21,6 +21,7 @@ import { el } from './dom.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
+import { createLobAim } from './lobAim.js';
 import { createNotices } from './notices.js';
 import { listenForNews } from './notify.js';
 import { bankPanel } from './panels/bank.js';
@@ -97,7 +98,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   const panels = createPanelHost({
     parent: root, sim, input, play, toast: (text) => hud.pushToast(text),
     makers: {
-      prep: (given) => prepPanel({ ...given, portrait: portraitOf, lobAt: doorOnHold }),
+      prep: (given) => prepPanel({ ...given, portrait: portraitOf, atDoor: () => Boolean(doorOnHold()), aimLob: (itemId) => createLobAim({ sim, itemId }) }),
       bank: bankPanel,
       shop: shopPanel,
       locker: lockerPanel,

@@ -1,7 +1,7 @@
 // Settings, from the first screen and from the pause card: the sound, the keys, the pad and what is easier on the eyes.
 
 import { expect, test } from 'playwright/test';
-import { assertClean, attachDiagnostics, fileUrl, openFile, openTestRoom, skillBar } from './helpers.js';
+import { assertClean, attachDiagnostics, fakePad, fileUrl, openFile, openTestRoom, skillBar } from './helpers.js';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -78,22 +78,6 @@ test('a key is changed, used, swapped and put back, and whatever shows it shows 
   assertClean(diag);
 });
 
-/** A pad that is not there: `tap(n)` presses a button of it, and `tilt` moves its sticks. */
-async function fakePad(page, id = 'Xbox Wireless Controller (STANDARD GAMEPAD)') {
-  await page.addInitScript((name) => {
-    const pad = { id: name, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
-    window.__pad = pad;
-    navigator.getGamepads = () => [pad];
-  }, id);
-  const frames = (count = 4) => page.evaluate((left) => new Promise((done) => {
-    const next = () => { if (left > 0) { left -= 1; requestAnimationFrame(next); } else done(); };
-    next();
-  }), count);
-  const hold = (button, pressed) => page.evaluate(([i, on]) => { window.__pad.buttons[i].pressed = on; }, [button, pressed]);
-  const tilt = async (...axes) => { await page.evaluate((to) => { window.__pad.axes = to; }, axes); await frames(); };
-  const tap = async (button) => { await hold(button, true); await frames(); await hold(button, false); await frames(); };
-  return { tap, tilt, hold, frames };
-}
 const [A, B, Y, LT, VIEW, MENU, DOWN, LEFT, RIGHT] = [0, 1, 3, 6, 8, 9, 13, 14, 15];
 
 test('a pad walks through the first screen, the pause card, the settings and the sheet, and none of it reaches the floor', async ({ page }) => {

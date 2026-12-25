@@ -6,7 +6,7 @@ import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
 import { actionOf, nameFor } from '../../input/keys.js';
-import { button, el } from '../dom.js';
+import { el } from '../dom.js';
 import { changeTags, cornerKey, gearBlock, itemIcon, keyFor, keysFor, nameOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
 import { beltSlotOf, gearChanges, gearLines, itemDoes } from './words.js';
@@ -27,7 +27,7 @@ const eightOf = ({ loadout, spare, bar }) => (bar === 0 ? [...loadout, ...spare]
 const firstEmpty = (slots) => slots.indexOf(null);
 
 export function prepPanel({
-  me, send, close, refresh, input, play, portrait = () => null, lobAt = () => null, tab: firstTab = 'skills', piece = null,
+  me, send, close, refresh, input, play, portrait = () => null, aimLob = () => null, atDoor = () => false, tab: firstTab = 'skills', piece = null,
 }) {
   let tab = firstTab;
   let slot = Math.max(0, firstEmpty(eightOf(me().sheet))); // of the eight
@@ -154,7 +154,7 @@ export function prepPanel({
             ...(fits(which).length === 0 ? [el('p', { className: 'empty' }, 'You carry nothing for this key.')] : [])),
         ]),
         ...(placed.length === 0 ? [] : [
-          el('h3', {}, 'To lob', el('small', {}, door ? 'Pick one, then click past the Curtain' : 'At an open door, before you walk in')),
+          el('h3', {}, 'To lob', el('small', {}, door ? 'Pick one, then a place past the Curtain' : 'At an open door, before you walk in')),
           el('div', { className: 'choices two' }, ...placed.map((entry) => itemButton(entry, [], {
             disabled: !door, data: { lob: entry.id }, onclick: () => arm(entry.id),
           }))),
@@ -165,17 +165,25 @@ export function prepPanel({
   }
 
   function arm(itemId) {
-    lob = itemId;
-    input.onFloorClick((point) => {
-      send({ type: 'lob', itemId, x: point.x, z: point.z });
-      return true;
-    });
+    const aim = aimLob(itemId);
+    if (!aim) return;
+    lob = {
+      itemId,
+      ...aim,
+      get spot() { return aim.spot; },
+      throw() {
+        const { x, z } = aim.spot;
+        send({ type: 'lob', itemId, x, z });
+      },
+      back: disarm,
+    };
+    input.aimWith(lob);
     play('press');
     refresh();
   }
   function disarm() {
     lob = null;
-    input.onFloorClick(null);
+    input.aimWith(null);
     refresh();
   }
 
@@ -185,17 +193,18 @@ export function prepPanel({
     data() {
       const { sheet, derived } = me();
       const items = Object.entries(sheet.items).filter(([id, count]) => count > 0 && hasId(ITEMS, id)).map(([id, count]) => ({ id, count }));
-      if (lob && !(sheet.items[lob] > 0)) disarm();
+      if (lob && !(sheet.items[lob.itemId] > 0 && atDoor())) disarm();
       return {
-        tab, slot, gearSlot, lob, items, sheet, known: derived.known, levels: derived.skillLevels, eight: eightOf(sheet), bar: sheet.bar,
-        belt: sheet.belt, door: Boolean(lobAt()), stats: derived.stats,
+        tab, slot, gearSlot, lob: lob?.itemId, items, sheet, known: derived.known, levels: derived.skillLevels, eight: eightOf(sheet), bar: sheet.bar,
+        belt: sheet.belt, door: atDoor(), stats: derived.stats,
       };
     },
     draw(data) {
       if (lob) {
-        return [el('div', { className: 'lobbing' }, itemIcon(lob),
-          el('span', { className: 'words' }, el('strong', {}, nameOf(lob)), el('span', { className: 'does' }, 'Click the floor past the Curtain to throw it in.')),
-          button('keep', 'Keep it', { data: { ui: 'keep', key: 'keep' }, onclick: disarm }))];
+        return [el('div', { className: 'lobbing' }, itemIcon(lob.itemId),
+          el('span', { className: 'words' }, el('strong', {}, nameOf(lob.itemId)),
+            el('span', { className: 'does' }, keysFor('moves'), ' Aim'), el('span', { className: 'does' }, keysFor('attacks'), ' Throw it in')),
+          el('button', { type: 'button', data: { ui: 'keep', key: 'keep' }, onclick: disarm }, keyFor('back'), ' Keep it'))];
       }
       return [
         sheetColumn(me(), { portrait }),
@@ -212,7 +221,12 @@ export function prepPanel({
       disarm();
       return true;
     },
+    aiming: () => Boolean(lob),
     key({ code, repeat }) {
+      if (lob && code === 'Enter') { // It is what picked the item, so it throws it as well.
+        if (!repeat) lob.throw();
+        return true;
+      }
       const action = actionOf(code);
       const at = ['skill1', 'skill2', 'skill3', 'skill4'].indexOf(action);
       if (repeat || tab !== 'skills' || (at < 0 && action !== 'swap')) return false;
@@ -225,7 +239,7 @@ export function prepPanel({
     onDone({ type }) {
       if (type === 'lob' && lob) disarm();
     },
-    close: () => input.onFloorClick(null),
+    close: () => input.aimWith(null),
   };
 }
 
