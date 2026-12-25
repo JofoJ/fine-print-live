@@ -214,7 +214,7 @@ const LOOKS = Object.freeze({
   // A town that went under with its churches on. What is gold went black, and what is lit is lit by candles.
   undertow: {
     wall: 'tideWall',
-    cap: 'weedTrim',
+    cap: 'tideTrim',
     floor: 'wetFlags',
     corridor: 'wetFlags',
     rubble: ['tideWall', 'weedTrim', 'saltTrim'],
@@ -225,13 +225,13 @@ const LOOKS = Object.freeze({
       steps: { upper: 'lancetWall', every: 4 },
       market: { floor: 'marketFlags' },
       cloister: { wall: 'saltWall', cap: 'saltTrim', floor: 'saltFlags' },
-      votive: { upper: 'nicheWall', every: 1, rug: { material: 'goldLeafFloor', by: 2 } },
+      votive: { cap: 'leafTrim', upper: 'nicheWall', every: 1, rug: { material: 'goldLeafFloor', by: 2 } },
       belfry: { upper: 'lancetWall', every: 2, floor: 'belfryBoards' },
       reliquary: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 3, floor: 'goldLeafFloor' },
       cistern: { wall: 'cisternWall', floor: 'cisternFlags' },
       chapel: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 2, floor: 'saltFlags' },
       pool: { upper: 'lancetWall', every: 1, floor: 'wetFlags', rug: { material: 'goldLeafFloor', by: 1 } },
-      seaDoor: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'lancetWall', every: 2, floor: 'wetFlags' },
+      seaDoor: { wall: 'goldLeafWall', upper: 'lancetWall', every: 2, floor: 'wetFlags' },
     },
   },
 });

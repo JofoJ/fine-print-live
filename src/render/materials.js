@@ -237,9 +237,11 @@ export const MESH_DEFINITIONS = Object.freeze({
   saltFlags: { mapKey: 'drownedFlags', color: 0xdce4dc, roughness: 0.85, metalness: 0 },
   cisternFlags: { mapKey: 'drownedFlags', color: 0x4c6864, roughness: 0.42, metalness: 0 },
   belfryBoards: { mapKey: 'deckPlanks', color: 0x86967e, roughness: 0.55, metalness: 0 },
-  goldLeafFloor: { mapKey: 'goldLeafFloor', roughness: 0.42, metalness: 0.2 },
+  goldLeafFloor: { mapKey: 'goldLeafFloor', roughness: 0.6, metalness: 0.1 },
   /** The Lido's sea with the daylight taken off it. */
   underSea: { mapKey: 'sea', color: 0x3c6e62, roughness: 0.6, metalness: 0 },
+  /** The tops of the walls: darker than any floor beside them, so that an edge is not taken for a step. */
+  tideTrim: { color: 0x1d2a26, roughness: 0.7, metalness: 0 },
   weedTrim: { color: 0x5e7c66, roughness: 0.6, metalness: 0 },
   saltTrim: { color: 0xe2e8dc, roughness: 0.9, metalness: 0 },
   leafTrim: { color: 0x8a6c38, roughness: 0.45, metalness: 0.2 },

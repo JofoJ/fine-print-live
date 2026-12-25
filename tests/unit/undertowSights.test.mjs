@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { RNG } from '../../src/core/rng.js';
 import { FloorLife } from '../../src/render/floorLife.js';
 import { styleOf, lookOf } from '../../src/render/floorLooks.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
@@ -13,6 +14,7 @@ import { MADE_OF } from '../../src/render/madeOf.js';
 import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
 import { FIGURE_NAMES, buildFigure } from '../../src/render/monsterFigures.js';
 import { tracesOf } from '../../src/render/traces.js';
+import { drawUndertowSurfaces } from '../../src/render/undertowTextures.js';
 
 const SIZES = {
   saltPillar: [1, 1], brokenColumn: [1, 1], pew: [3, 1], votiveRack: [2, 1], font: [1, 1], idol: [2, 2], boatHull: [3, 2], wetStall: [3, 1],
@@ -87,6 +89,36 @@ test('its rooms, doors and stairs are drawn', () => {
   assert.ok(box.max.x <= 0.5 && box.max.y < 1);
   const steps = boundsOf(Object.values(stairs()));
   assert.ok(steps.max.x <= 1.3 && steps.max.z <= 1.3);
+});
+
+const brightnessOf = ([r, g, b]) => { const { r: R, g: G, b: B } = new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace); return 0.21 * R + 0.72 * G + 0.07 * B; };
+
+test('an edge is not taken for a step: green stone has tops far darker than any of its floors', () => {
+  const look = lookOf({ look: 'undertow' });
+  const of = (name) => { const { r, g, b } = new THREE.Color(MESH_DEFINITIONS[name].color); return 0.21 * r + 0.72 * g + 0.07 * b; };
+  const STONE = 0.4; // of the light that falls on it is what the paint of a flag sends back, at the least
+  for (const style of ['steps', 'market', 'belfry', 'cistern', 'pool', 'seaDoor', null]) {
+    const { cap, floor } = styleOf(look, style && { style });
+    assert.ok(of(cap) * 2 < of(floor) * STONE, `${style}: ${cap} by ${floor}`);
+  }
+});
+
+test('the mosaic is dark enough to be warned on: a few tiles catch the light, and none is bright', () => {
+  const painted = new Map(); // the first thing drawn on each tile of each surface
+  const canvasOf = (size) => {
+    const tiles = [];
+    const own = { fillRect(x, y, width, height) { if (width === 16 && height === 16) tiles.push(own.fillStyle); }, createRadialGradient: () => ({ addColorStop() {} }) };
+    const canvas = { size, tiles };
+    return [canvas, new Proxy(own, { get: (target, key) => target[key] ?? (() => {}), set: (target, key, value) => { target[key] = value; return true; } })];
+  };
+  const none = () => {};
+  const { goldLeafFloor } = drawUndertowSurfaces({ canvasOf, css: (color) => color, shade: (color, by) => color.map((part) => part + by), speckle: none, lit: none, twice: none, RNG });
+  goldLeafFloor.tiles.forEach((color, i) => painted.set(i, brightnessOf(color)));
+  const all = [...painted.values()];
+  assert.equal(all.length, 256);
+  const catching = all.filter((bright) => bright > 0.11).length;
+  assert.ok(catching > 0 && catching < all.length * 0.06, `${catching} catch the light`);
+  assert.ok(all.reduce((sum, bright) => sum + bright, 0) / all.length < 0.07 && Math.max(...all) < 0.32);
 });
 
 test('each of its rooms is left in a mess, and wins its lights back', () => {

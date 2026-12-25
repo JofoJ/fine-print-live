@@ -5,6 +5,8 @@
 const STONE = [206, 210, 198];
 const WEED = [104, 128, 92];
 const LEAF = [198, 154, 70];
+const BLACKENED = [52, 58, 48];
+const TARNISH = [84, 74, 46];
 
 /** Dressed stone, two metres of it, with the line the sea comes up to and what grows below it. */
 function ashlar({ canvasOf, css, shade, speckle, RNG }, extra = null) {
@@ -98,15 +100,21 @@ function niche(on) {
   };
 }
 
-/** Gold leaf that has gone black, but for where hands or water have kept it bright. */
-function goldLeaf({ canvasOf, css, shade, speckle, RNG }, size, tile, { bright, border = null }) {
+/**
+ * Gold leaf that has gone black, but for where hands or water have kept it `bright`: a share of the
+ * tiles at each place, and `tarnished` another that shows there was a pattern. `leaf` is what is left.
+ */
+function goldLeaf({ canvasOf, css, shade, speckle, RNG }, size, tile, { bright, tarnished = () => 0, leaf = LEAF, border = null }) {
   const rng = new RNG(`texture:gold-leaf:${size}`);
   const [canvas, ctx] = canvasOf(size);
   const across = size / tile;
   for (let row = 0; row < across; row += 1) {
     for (let column = 0; column < across; column += 1) {
-      const kept = rng.next() < bright(column / across, row / across);
-      ctx.fillStyle = css(kept ? shade(LEAF, rng.float(-40, 26)) : shade([52, 58, 48], rng.float(-14, 14)));
+      const at = [column / across, row / across];
+      const luck = rng.next();
+      const isKept = luck < bright(...at);
+      const isDull = !isKept && luck < bright(...at) + tarnished(...at);
+      ctx.fillStyle = css(isKept ? shade(leaf, rng.float(-40, 26)) : shade(isDull ? TARNISH : BLACKENED, rng.float(-14, 14)));
       ctx.fillRect(column * tile, row * tile, tile, tile);
       ctx.fillStyle = css([10, 14, 12], 0.55);
       ctx.fillRect(column * tile, row * tile, tile, 1);
@@ -166,6 +174,10 @@ export function drawUndertowSurfaces(kit) {
       border: (ctx) => { ctx.fillStyle = css(LEAF); ctx.fillRect(0, 88, 128, 3); ctx.fillStyle = css([70, 92, 74], 0.7); ctx.fillRect(0, 104, 128, 24); },
     }),
     drownedFlags: flags(kit),
-    goldLeafFloor: goldLeaf(kit, 256, 16, { bright: (x, y) => 0.1 + 0.5 * (Math.abs(Math.hypot(x - 0.5, y - 0.5) - 0.34) < 0.06 ? 1 : 0) }),
+    // It is fought on, so no warning may be lost in it: a ring that can just be made out, and a tile here and there.
+    goldLeafFloor: goldLeaf(kit, 256, 16, {
+      bright: () => 0.03, leaf: [150, 118, 58],
+      tarnished: (x, y) => (Math.abs(Math.hypot(x - 0.5, y - 0.5) - 0.34) < 0.06 ? 0.7 : 0.12),
+    }),
   };
 }
