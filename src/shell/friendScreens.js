@@ -3,6 +3,7 @@
 
 import { LOOK_PARTS } from '../game/looks.js';
 import { RACES } from '../game/races.js';
+import { buildMark } from '../net/buildMark.js';
 import { CANNOT_REACH, createTable, relayUrl } from '../net/table.js';
 import { copyLink } from './copyLink.js';
 import { button, el, heading } from './dom.js';
@@ -12,13 +13,10 @@ import { newContestantScreen } from './newContestantScreen.js';
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
 const CODE_LENGTH = 5;
 
-/** Which build this page is: two different ones would not play the same game. */
+/** Which build this page is. The server may send the script as a file of its own, and says there which one it is. */
 function buildOf(document) {
-  const text = [...document.scripts].map((script) => script.textContent).join('');
-  // Not `crypto.subtle`, which a page on a plain address in a home network does not have.
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i += 1) hash = Math.imul(hash ^ text.charCodeAt(i), 0x01000193);
-  return `${text.length}-${(hash >>> 0).toString(16)}`;
+  return document.querySelector('script[data-build]')?.dataset.build
+    ?? buildMark([...document.scripts].map((script) => script.textContent).join(''));
 }
 
 const friendSection = (screen, ...parts) => el('section', { className: 'friend', data: { screen } }, ...parts);
