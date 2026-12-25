@@ -13,9 +13,10 @@
  * Its key lets a page save there, so it goes in no address, log or storage.
  * `api` is the page's client for the server, with the sign-in that world was entered with, or null.
  * `two` is a game with a friend: { contestants, seat, table }, or null.
+ * `sound` is how loud the player wants it, and `settings` the card that changes it.
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
-  seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null, toReel: null, world: null, api: null, two: null,
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null, toReel: null, world: null, api: null, two: null, sound: null, settings: null,
   friends: /^https?:/.test(globalThis.location?.protocol),
 };

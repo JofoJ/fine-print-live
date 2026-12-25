@@ -2,7 +2,7 @@
    Everything is measured in em from one size that follows the window, so the layout is the
    same at 1280x720 and at 2560x1440. Nothing is smaller than 14 pixels. */
 
-#ui {
+#ui, #settings {
   --ink: #f1ead8;
   --muted: #b5ab98;
   --gold: #ffe0a8;
@@ -18,27 +18,29 @@
   --small: max(14px, 0.875em);
   --over-bar: 90px;
 
-  position: fixed;
-  inset: 0;
-  z-index: 8;
   color: var(--ink);
   font-family: var(--mono);
   font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
   line-height: 1.4;
+}
+#ui {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
   pointer-events: none;
 }
 
 #ui [hidden] { display: none !important; }
-#ui :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
-#ui ul { list-style: none; }
+:is(#ui, #settings) :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
+:is(#ui, #settings) ul { list-style: none; }
 #ui small, #ui .small, #ui .does, #ui .tip, #ui em { font-size: var(--small); }
 #ui em { color: var(--muted); font-style: normal; font-weight: 400; }
 #ui .does, #ui small, #ui .small { color: var(--muted); line-height: 1.3; }
-#ui .clause, #ui .empty { font-family: var(--serif); font-size: 1.1em; font-style: italic; color: var(--muted); }
-#ui h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
-#ui h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
+:is(#ui, #settings) :is(.clause, .empty) { font-family: var(--serif); font-size: 1.1em; font-style: italic; color: var(--muted); }
+:is(#ui, #settings) h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
+:is(#ui, #settings) h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
 
-#ui kbd {
+:is(#ui, #settings) kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 0 0.4em;
@@ -321,16 +323,12 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #pause .keys { display: grid; gap: 0.45em; }
 #pause .keys li { display: grid; grid-template-columns: 10em 1fr; align-items: center; }
 #pause .keys span { display: flex; gap: 0.25em; }
-#pause .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1em; align-items: center; }
-#pause .sound label { display: flex; align-items: center; gap: 0.6em; }
-#pause .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
-#pause .sound button { display: flex; align-items: center; justify-content: center; gap: 0.5em; min-width: 7.2em; }
 #pause .world { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5em 1em; align-items: center; }
 #pause .world strong { margin-left: 0.4em; color: var(--gold); font-size: 1.2em; letter-spacing: 0.12em; user-select: all; -webkit-user-select: all; }
 #pause .world div { display: flex; flex-wrap: wrap; gap: 0 1.2em; align-items: baseline; }
 #pause .world button { min-width: 8.5em; }
 #pause .world input { grid-column: 1 / -1; min-width: 0; padding: 0.4em 0.6em; border: 2px solid var(--line); background: var(--well); color: var(--ink); font: inherit; }
-#pause .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
+#pause .actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.7em; }
 #pause .undone { order: 1; grid-column: 1 / -1; color: var(--bad); text-align: right; }
 /* With a world's code as well the card is taller than a low window, so there the keys go two abreast. */
 #pause:has(.world) section { max-width: 100vw; max-height: 100vh; overflow: auto; }
@@ -338,13 +336,26 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   #pause:has(.world) section { gap: 0.8em; width: 52em; padding: 1.2em 1.6em; }
   #pause:has(.world) .keys { grid-template-columns: 1fr 1fr; }
   #pause:has(.world) .keys li { grid-template-columns: 8.5em 1fr; }
-  #pause .actions:has(.undone:not([hidden])) { grid-template-columns: 1fr auto auto; }
+  #pause .actions:has(.undone:not([hidden])) { grid-template-columns: 1fr auto auto auto; }
   #pause .undone { order: 0; grid-column: auto; align-self: center; }
 }
-#pause button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
-#pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
-#pause button:hover { border-color: var(--gold); }
+:is(#pause, #settings) button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
+:is(#pause, #settings) button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
+:is(#pause, #settings) button:hover { border-color: var(--gold); }
 #pause button:disabled, #results button:disabled { opacity: 0.5; cursor: default; }
+
+/* ---- Settings: over the floor and over the screens before it */
+
+#settings { width: 60em; max-width: calc(100vw - 1.5em); max-height: calc(100vh - 1.5em); padding: 0; border: 2px solid var(--brass); background: linear-gradient(160deg, #211a22, #100e15 45%); box-shadow: 0.45em 0.45em 0 rgba(0, 0, 0, 0.5); scrollbar-color: var(--brass) transparent; }
+#settings::backdrop { background: rgba(6, 5, 10, 0.72); }
+#settings section { display: grid; gap: 0.7em; padding: 1.2em 1.6em 1.3em; }
+#settings .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1.6em; align-items: center; }
+#settings .sound label { display: flex; align-items: center; gap: 0.6em; }
+#settings .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
+#settings .sound button { min-width: 7.2em; }
+#settings .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
+#settings .actions .primary { grid-column: 2; }
+:is(#pause, #settings) :is(button, input):focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
 
 /* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
 

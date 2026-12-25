@@ -8,7 +8,6 @@ import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { musicScene, placeScene } from './audio/scene.js';
-import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
@@ -66,7 +65,6 @@ import { createFloorUi } from './shell/floorUi.js';
 import { isNew } from './shell/prompts.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
-import { pageStorage } from './shell/storage.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
@@ -345,13 +343,12 @@ const cameraShake = new CameraShake({
   isLocal: (id) => id === game.localId,
   calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
 });
-const soundSettings = createSoundSettings({ storage: pageStorage() });
-const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
+const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
 const keeper = boot.world && createWorldKeeper({
   api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
 });
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: boot.sound, settings: boot.settings, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));

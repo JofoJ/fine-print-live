@@ -3,34 +3,13 @@
 // sends commands; it never changes state. The clock runs on behind it.
 
 import { el } from '../dom.js';
+import { ARROWS, moveFocus } from '../moveFocus.js';
 
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
 const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
-const ARROWS = Object.freeze({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] });
 
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
-
-/** The focusable thing nearest in a direction: straight ahead counts for more than off to the side. */
-function nearestAlong(from, others, [dx, dy]) {
-  const middle = (node) => {
-    const { left, top, width, height } = node.getBoundingClientRect();
-    return { x: left + width / 2, y: top + height / 2 };
-  };
-  const start = middle(from);
-  let best = null;
-  let bestCost = Infinity;
-  for (const node of others) {
-    if (node === from) continue;
-    const at = middle(node);
-    const ahead = (at.x - start.x) * dx + (at.y - start.y) * dy;
-    if (ahead < 2) continue;
-    const aside = Math.abs((at.x - start.x) * dy) + Math.abs((at.y - start.y) * dx);
-    const cost = ahead + aside * 2.5;
-    if (cost < bestCost) [best, bestCost] = [node, cost];
-  }
-  return best;
-}
 
 /**
  * `makers` is by name: a function of what a panel is given, that returns
@@ -117,21 +96,13 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     return true;
   }
 
-  function moveFocus(direction) {
-    const all = [...open.body.querySelectorAll('button:enabled, input:enabled')].filter((node) => node.offsetParent !== null);
-    if (all.length === 0) return;
-    const from = document.activeElement;
-    const next = all.includes(from) ? nearestAlong(from, all, direction) : all[0];
-    next?.focus();
-    next?.scrollIntoView({ block: 'nearest' });
-  }
-
   /** Runs before the game hears a key. What a panel uses, and what would play the game behind it, stops here. */
   function onKeyDown(event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { code } = event;
     if (!open) {
-      if (code !== 'Tab' || game.mode !== 'player' || game.gameState !== 'playing') return;
+      // On the pause card Tab goes from button to button.
+      if (code !== 'Tab' || parent.querySelector('#pause:not([hidden])') || game.mode !== 'player' || game.gameState !== 'playing') return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) show('prep', gearNews ? { tab: 'gear', piece: gearNews } : {});
@@ -152,7 +123,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     if (code === 'Tab') event.preventDefault();
     if (ARROWS[code] && !typing) {
       event.preventDefault();
-      moveFocus(ARROWS[code]);
+      moveFocus(open.body, ARROWS[code]);
     }
   }
   function onKeyUp(event) {

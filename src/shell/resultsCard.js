@@ -6,6 +6,7 @@ import { FLOORS } from '../world/floors/index.js';
 import { resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
 import { finishOf } from './finish.js';
+import { arrowsMoveIn } from './moveFocus.js';
 import { classOf, key } from './panels/kit.js';
 
 const number = (value) => Math.round(value).toLocaleString('en-US');
@@ -27,6 +28,7 @@ export function verdict(name, subscribers) {
 export function createResultsCard({ parent, game, press, again, toReel = null, toWorlds = null }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
+  arrowsMoveIn(root);
   let drawnFor = null;
   let finish = null; // the finish on show, which holds a model
 

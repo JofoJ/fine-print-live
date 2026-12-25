@@ -44,12 +44,12 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
 
 /**
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
- * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
+ * null when there is none. `sound` is how loud the player wants it, from settings.js; `settings` is the card that changes it; `play`
  * makes one of the panels' sounds. `teach` is for somebody new, who is told the keys. `arrived` is whether
  * the page starts as if from the stairs.
  * `visit` is the visit to a saved world, { keeper, code }, or null.
  */
-export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
+export function createFloorUi({ sim, input, hud, sound, settings, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -81,7 +81,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     });
   }
   const pause = createPauseCard({
-    parent: root, sound, two, world: world && {
+    parent: root, onSettings: settings.open, two, world: world && {
       code: world.code, link: world.link, onLeave: () => world.leave(),
       undoes() {
         const room = sim.rooms.fightOf(game.local().body);
@@ -242,7 +242,10 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
       }
       // Nobody reads a list of keys with something coming at them.
-      if (two && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
+      if (two && pause.shown && sim.rooms.isLive(game.local().body)) {
+        settings.close();
+        pause.set(false);
+      }
       clause.sync(game.time);
       syncRoomCard();
       syncSegment();
