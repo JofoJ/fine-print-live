@@ -97,6 +97,6 @@ export const recital = {
 
   /** The next plate, by whoever is nearest it; the others keep off them. */
   aim({ showing, order, step, plates }) {
-    return showing ? null : { ...plates[order[step]], stop: 0.3 };
+    return showing ? null : { ...plates[order[step]], stop: 0.3, turn: step + 1 };
   },
 };
