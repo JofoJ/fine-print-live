@@ -26,47 +26,50 @@ import { monsterRecords } from './monsterRecords.js';
 const damage = (type, power, stat) => ({ kind: 'damage', type, power, stat });
 const slow = (seconds) => ({ kind: 'slow', seconds });
 
-/** For MONSTER_TUNING.FLOORS and KINDS, when the floor is let in: nothing reads them here. */
+/** For MONSTER_TUNING.FLOORS and KINDS, when the floor is let in: nothing reads them here. A boss's Health is all in `kinds`. */
 export const ORBIT_TUNING = Object.freeze({
-  floor: Object.freeze({ health: 13.4, damage: 2.2, helps: 13.4, boss: Object.freeze({ health: 13.4, damage: 2.55 }) }),
-  kinds: Object.freeze({ freeze_dried_dinner: 0.6, life_support: 16, mission_control: 22 }),
+  floor: Object.freeze({ health: 13.4, damage: 2.2, helps: 13.4, boss: Object.freeze({ health: 1, damage: 2.55 }) }),
+  kinds: Object.freeze({ freeze_dried_dinner: 0.65, life_support: 16, mission_control: 20 }),
 });
 
+// For a contestant who arrives at about level 48 and leaves at about 51, with one class. Such a one
+// hits some 8% harder than on coming to Floor 10, and has some 8% more Health. All the XP that the monsters of the floor
+// are worth takes 48 to 51, and so does all but that of the two optional rooms.
 export const ORBIT_RECORDS = monsterRecords({
   unoccupied_suit: {
-    name: 'The Unoccupied Suit', level: 39, hp: 330, stats: [28, 15, 19, 9, 10], xp: 122, gold: [78, 106], weak: ['sharp'], resist: ['toxic'],
+    name: 'The Unoccupied Suit', level: 39, hp: 260, stats: [28, 15, 19, 9, 10], xp: 100, gold: [76, 102], weak: ['sharp'], resist: ['toxic'],
     text: 'It went out for a walk and came back by itself. It has not been asked about this, and would rather not be.',
   },
   the_vacuum: {
-    name: 'The Vacuum', level: 39, hp: 310, stats: [27, 11, 18, 12, 6], xp: 124, gold: [80, 108], weak: ['shock'], resist: ['emotional'],
+    name: 'The Vacuum', level: 39, hp: 245, stats: [27, 11, 18, 12, 6], xp: 102, gold: [78, 104], weak: ['shock'], resist: ['emotional'],
     text: 'Issued to clean the station. There is a great deal more of it outside, and they have been in touch.',
   },
   slack_tether: {
-    name: 'The Slack Tether', level: 39, hp: 290, stats: [28, 18, 14, 11, 9], xp: 120, gold: [76, 104], weak: ['fire'], resist: ['blunt'],
+    name: 'The Slack Tether', level: 39, hp: 225, stats: [28, 18, 14, 11, 9], xp: 100, gold: [74, 100], weak: ['fire'], resist: ['blunt'],
     text: 'It was attached to somebody. It would like to be again, and is not particular.',
   },
   the_ballast: {
-    name: 'The Ballast', level: 40, hp: 400, stats: [30, 7, 27, 6, 5], xp: 134, gold: [88, 118], weak: ['emotional'], resist: ['sharp', 'blunt'],
+    name: 'The Ballast', level: 40, hp: 320, stats: [30, 7, 27, 6, 5], xp: 108, gold: [86, 114], weak: ['emotional'], resist: ['sharp', 'blunt'],
     text: 'Carried at enormous expense, so that the station would weigh something. It has let that go to its head.',
   },
   freeze_dried_dinner: {
-    name: 'Dinner, Freeze-Dried', level: 39, hp: 260, stats: [25, 19, 11, 6, 12], xp: 104, gold: [62, 86], weak: ['fire'], resist: ['toxic'],
+    name: 'Dinner, Freeze-Dried', level: 39, hp: 200, stats: [25, 19, 11, 6, 12], xp: 72, gold: [60, 82], weak: ['fire'], resist: ['toxic'],
     text: 'Serves four. Keeps for ninety years. Has kept for ninety-one, and wishes to be let out of the bag.',
   },
   lapsed_satellite: {
-    name: 'The Lapsed Satellite', level: 40, hp: 280, stats: [11, 17, 15, 29, 10], xp: 126, gold: [80, 110], weak: ['blunt'], resist: ['shock'],
+    name: 'The Lapsed Satellite', level: 40, hp: 215, stats: [11, 17, 15, 29, 10], xp: 102, gold: [78, 106], weak: ['blunt'], resist: ['shock'],
     text: 'Its subscription ran out. It still goes round, and looks in at every window as it passes.',
   },
   night_shift: {
-    name: 'The Night Shift', level: 40, hp: 300, stats: [18, 17, 17, 26, 15], xp: 130, gold: [84, 114], weak: ['emotional'], resist: ['fire'],
+    name: 'The Night Shift', level: 40, hp: 235, stats: [18, 17, 17, 26, 15], xp: 104, gold: [80, 108], weak: ['emotional'], resist: ['fire'],
     text: 'There are sixteen nights a day up here. It has worked all of them, and it likes things left where they were.',
   },
   life_support: {
-    name: 'Life Support', level: 43, hp: 1070, stats: [31, 15, 25, 27, 14], xp: 930, gold: [680, 840], weak: ['shock'], resist: ['toxic'],
+    name: 'Life Support', level: 43, hp: 1070, stats: [31, 15, 25, 27, 14], xp: 730, gold: [610, 750], weak: ['shock'], resist: ['toxic'],
     text: 'Breathing is included. It has begun to keep a list of who does the most of it.',
   },
   mission_control: {
-    name: 'Mission Control', level: 46, hp: 1380, stats: [30, 17, 25, 32, 20], xp: 2800, gold: [1640, 1960], weak: ['emotional'], resist: ['shock'],
+    name: 'Mission Control', level: 46, hp: 1340, stats: [30, 17, 25, 32, 20], xp: 2150, gold: [1500, 1840], weak: ['emotional'], resist: ['shock'],
     text: 'Forty headsets, all of them live, and nobody under any. It counts down to everything. Lately, to you.',
   },
 });
