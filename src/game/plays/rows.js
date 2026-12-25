@@ -26,6 +26,9 @@ function isStraight(from, to, isFree) {
   return true;
 }
 
+/** How far one gets, having seen it, in a warning so long. */
+const inTime = ({ total }) => Math.min(FAR, (total - SEES) * WALKS);
+
 /** The nearest spot off the strips that can be walked straight to, or null if there is none within so far. */
 function nearestSafe(lanes, body, isFree, within = FAR) {
   const at = (x, z) => ({ x, z, radius: body.radius + 0.1 });
@@ -60,7 +63,7 @@ function crosses({ x, z, width, depth }, { wide }, people) {
 }
 
 /** The strips of a beat: the first pattern the draw gives that leaves everybody somewhere to go. */
-function draw(stage, total) {
+function draw(stage, warn) {
   const { ctx, now, tuning, floor } = stage;
   const room = ctx.rooms.dungeon.rooms[now.roomId];
   const rng = stage.rng('beat', now.beat);
@@ -74,7 +77,7 @@ function draw(stage, total) {
   const both = now.beat % 4 === 3 && floor >= tuning.bothFrom;
   const tries = both ? [...plain.map((lanes) => [...lanes, ...crossed]), ...plain] : now.beat % 3 === 2 ? [crossed, ...plain] : plain;
   const isFree = (spot) => isOpen(stage, spot, 0.4);
-  const within = Math.min(FAR, (total - SEES) * WALKS);
+  const within = inTime(warn);
   return tries.find((lanes) => people.every(({ body }) => nearestSafe(lanes, body, isFree, within)))
     ?? plain[0].filter((lane) => !people.some(({ body }) => inLine(lane, body))); // Nobody is lit who has nowhere to go.
 }
@@ -97,7 +100,8 @@ export const rowsPlay = {
     if (now.pause > 0) return null;
     const [slow, quick] = tuning.warn;
     const total = slow + (quick - slow) * (now.beat / (tuning.beats - 1));
-    Object.assign(now, { lanes: draw(stage, total), warn: { left: total, total } });
+    const warn = { left: total, total };
+    Object.assign(now, { lanes: draw(stage, warn), warn });
     ctx.events.emit('rowsLit', { x: now.x, z: now.z, beat: now.beat });
     return null;
   },
@@ -106,7 +110,8 @@ export const rowsPlay = {
 
   /** Off the strips by the shortest way, and nowhere else. */
   aim({ lanes, beat, warn }, { body }, { collision }) {
-    const spot = nearestSafe(lanes, body, ({ x, z }) => collision.isFree(x, z, 0.4, { as: 'contestant' }));
+    const isFree = ({ x, z }) => collision.isFree(x, z, 0.4, { as: 'contestant' });
+    const spot = (warn && nearestSafe(lanes, body, isFree, inTime(warn))) ?? nearestSafe(lanes, body, isFree);
     return { ...(spot ?? { x: body.x, z: body.z }), stop: 0.05, turn: warn ? beat + 1 : 0 };
   },
 };

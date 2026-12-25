@@ -109,7 +109,7 @@ export const SEGMENT_TUNING = deepFreeze({
   },
   /** It runs for `run` seconds and is out of breath for `rest`; caught, it bolts and cannot be touched. `speed` is metres a second: one walks 3.8. */
   runner: {
-    need: 5, seconds: 40, radius: 0.42, reach: 0.95, run: 2.8, rest: 1.3, bolt: 0.9, speed: { run: 4.4, spent: 1.3, bolt: 7 },
+    need: 5, seconds: 40, radius: 0.42, reach: 0.95, run: 2.4, rest: 1.6, bolt: 0.9, speed: { run: 4.4, spent: 1.3, bolt: 7 },
     each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32 },
   },
   /** `rounds` is how many plates each has, `apart` how far they lie from their middle, `beat` the seconds of the showing, `stand` those on a plate that count as a step. */
