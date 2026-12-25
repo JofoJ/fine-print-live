@@ -541,3 +541,535 @@ test('somebody else signing in in another tab does not end the visit, which file
     assert.equal(again.value.members[0].sheet.gold, 3);
   }
 });
+
+// ---- Two in one visit --------------------------------------------------------------
+
+/** The answer to a claim that is granted, with the number on file. */
+const granted = (saves = 0) => ({ ok: true, value: { saves } });
+
+/**
+ * A keeper whose visit two share under the key 'shared'; it makes the keys 'mine', 'mine2' and so on. Every
+ * request is written to `sent` as [what, key, the number of its save] and waits for `answer(what, result)`.
+ */
+function sharing({ onChange = () => {} } = {}) {
+  const sent = [];
+  const claims = [];
+  const states = [];
+  const waiting = { claim: [], save: [], keep: [], end: [] };
+  const request = (what, { code, key }, ...number) => {
+    assert.equal(code, CODE);
+    sent.push([what, key, ...number]);
+    return new Promise((resolve) => { waiting[what].push(resolve); });
+  };
+  const api = {
+    claimVisit: (body) => { claims.push(body); return request('claim', body); },
+    saveVisit: (body) => request('save', body, body.save.world.saves),
+    keepVisit: (body) => request('keep', body),
+    endVisit: (body) => request('end', body, body.save?.world.saves ?? null),
+  };
+  const timers = fakeTimers();
+  const lastSave = createLastSave(browser());
+  let keys = 0;
+  const keeper = createWorldKeeper({
+    api, code: CODE, key: 'shared', shared: true, lastSave,
+    newKey: () => { keys += 1; return keys === 1 ? 'mine' : `mine${keys}`; },
+    onChange: (state) => { states.push(state); onChange(state, keeper); },
+    setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  return {
+    keeper, sent, claims, states, timers, lastSave,
+    /** Answers the oldest request of its kind. */
+    async answer(what, result = OK) {
+      assert.ok(waiting[what].length, `no ${what} is out`);
+      waiting[what].shift()(result);
+      await settle();
+    },
+    /** What was sent since the last look. */
+    news: () => sent.splice(0),
+  };
+}
+
+test('two who share a visit file under one key, and are as one alone until they part', async () => {
+  const { keeper, states, timers, answer, news } = sharing();
+  assert.equal(keeper.shared, true);
+  keeper.save(recordAt(1));
+  await answer('save', no('old')); // The other page was first with it.
+  assert.deepEqual(states, ['filing', 'filed']);
+  await timers.pass(30_000);
+  await answer('keep');
+  keeper.close(recordAt(2));
+  assert.deepEqual(news(), [['save', 'shared', 1], ['keep', 'shared'], ['end', 'shared', 2]]);
+});
+
+test('held, it sends nothing; claimed, it goes on with the new key and the newest record', async () => {
+  const { keeper, sent, states, answer } = sharing();
+  keeper.hold();
+  for (const number of [2, 3, 4]) keeper.save(recordAt(number));
+  await settle();
+  assert.deepEqual(sent, []);
+  assert.deepEqual(states, []);
+  keeper.claim();
+  assert.equal(keeper.shared, true);
+  await answer('claim', granted(1));
+  assert.equal(keeper.shared, false);
+  assert.deepEqual(sent, [['claim', 'shared'], ['save', 'mine', 4]]);
+  await answer('save');
+  assert.deepEqual(states, ['filing', 'filed']);
+});
+
+test('a claim that is refused is a lost world', async () => {
+  for (const error of ['replaced', 'no_world']) {
+    const { keeper, sent, states, timers, answer } = sharing();
+    keeper.claim();
+    keeper.save(recordAt(2));
+    await answer('claim', no(error));
+    assert.equal(keeper.state, 'lost');
+    assert.equal(keeper.behind, false);
+    assert.equal(keeper.shared, true, 'it never was its own');
+    keeper.claim();
+    keeper.hold();
+    keeper.save(recordAt(3));
+    await timers.pass(60_000);
+    assert.deepEqual(sent, [['claim', 'shared']]);
+    assert.equal(timers.due.size, 0);
+    assert.deepEqual(states, ['filing', 'lost']);
+    assert.deepEqual(await keeper.close(recordAt(4)), no(error));
+    assert.equal(sent.length, 1);
+  }
+});
+
+// The server may have granted the first, and then knows the page by the key it asked for.
+test('a claim that gets no answer is sent again after 10 seconds, with the same new key', async () => {
+  for (const error of ['offline', 'server_error', 'bad_token', 'other_account', 'rate_limited']) {
+    const { keeper, claims, states, timers, answer } = sharing();
+    keeper.claim();
+    await answer('claim', no(error));
+    assert.equal(keeper.state, 'failing');
+    assert.equal(keeper.problem, error);
+    assert.equal(keeper.behind, true);
+    await timers.pass(9_999);
+    assert.equal(claims.length, 1);
+    await timers.pass(1);
+    assert.equal(claims.length, 2);
+    assert.equal(claims[0].next, 'mine');
+    assert.deepEqual(claims[0], claims[1]);
+    await answer('claim', granted(1));
+    assert.deepEqual(states, ['filing', 'failing', 'filing', 'filed']);
+    assert.equal(keeper.behind, false);
+  }
+});
+
+test('a record that comes while a claim is failing waits for it, and is behind until it is filed', async () => {
+  const { keeper, timers, answer, news } = sharing();
+  keeper.claim();
+  await answer('claim', no('offline'));
+  keeper.save(recordAt(2));
+  keeper.save(recordAt(3));
+  assert.deepEqual(news(), [['claim', 'shared']]);
+  await timers.pass(10_000);
+  assert.deepEqual(news(), [['claim', 'shared']]);
+  await answer('claim', granted(1));
+  assert.deepEqual(news(), [['save', 'mine', 3]]);
+  assert.equal(keeper.behind, true);
+  await answer('save');
+  assert.equal(keeper.behind, false);
+  assert.equal(keeper.state, 'filed');
+});
+
+test('two claims are one, whether the first is waiting, out, failing or granted', async () => {
+  const { keeper, timers, answer, news } = sharing();
+  keeper.save(recordAt(1));
+  keeper.claim();
+  keeper.claim();
+  await answer('save');
+  keeper.claim();
+  assert.deepEqual(news(), [['save', 'shared', 1], ['claim', 'shared']]);
+  await answer('claim', no('offline'));
+  keeper.claim();
+  assert.deepEqual(news(), []);
+  await timers.pass(10_000);
+  await answer('claim', granted(1));
+  keeper.claim();
+  await settle();
+  assert.deepEqual(news(), [['claim', 'shared']]);
+});
+
+test('once a claim is asked for, there is nothing left to hold', async () => {
+  const { keeper, answer, news } = sharing();
+  keeper.claim();
+  keeper.hold();
+  keeper.save(recordAt(2));
+  await answer('claim', granted(1));
+  keeper.hold();
+  await answer('save');
+  keeper.save(recordAt(3));
+  assert.deepEqual(news(), [['claim', 'shared'], ['save', 'mine', 2], ['save', 'mine', 3]]);
+});
+
+test('alone or closed, there is nothing to claim or to hold', async () => {
+  const alone = setUp(); // Its api knows no claim.
+  assert.equal(alone.keeper.shared, false);
+  alone.keeper.hold();
+  alone.keeper.claim();
+  alone.keeper.save(1);
+  assert.deepEqual(alone.sent, [1]);
+
+  const closed = sharing();
+  closed.keeper.close();
+  closed.keeper.hold();
+  closed.keeper.claim();
+  await settle();
+  assert.deepEqual(closed.sent, [['end', 'shared', null]]);
+  assert.equal(closed.timers.due.size, 0);
+});
+
+test('a save that is out is answered before the claim goes, and then the newest record', async () => {
+  for (const first of [OK, no('old'), no('offline'), no('invalid')]) {
+    const { keeper, states, answer, news } = sharing();
+    keeper.save(recordAt(1));
+    keeper.claim();
+    keeper.save(recordAt(2));
+    keeper.save(recordAt(3));
+    assert.deepEqual(news(), [['save', 'shared', 1]]);
+    await answer('save', first);
+    assert.deepEqual(news(), [['claim', 'shared']]);
+    assert.equal(keeper.behind, !first.ok && first.error !== 'old');
+    await answer('claim', granted(1));
+    assert.deepEqual(news(), [['save', 'mine', 3]]);
+    await answer('save');
+    assert.deepEqual(states, ['filing', 'filed'], 'nothing is said to be filed or failing in between');
+    assert.equal(keeper.behind, false);
+  }
+});
+
+// The timeout may have come first, and the save landed all the same: then it is on file twice, and nothing is lost.
+test('a save with no answer is sent again once the claim is granted, above the one that may have landed', async () => {
+  for (const before of [true, false]) {
+    const { keeper, timers, answer, news } = sharing();
+    keeper.save(recordAt(4));
+    if (before) keeper.claim();
+    await answer('save', no('offline'));
+    if (!before) keeper.claim(); // It does not wait for the next try.
+    assert.deepEqual(news(), [['save', 'shared', 4], ['claim', 'shared']]);
+    await answer('claim', granted(4));
+    await timers.pass(20_000);
+    assert.deepEqual(news(), [['save', 'mine', 5]]);
+  }
+});
+
+test('a save that is told the other has the visit is the end of it, with a claim behind it or not', async () => {
+  for (const wait of [() => {}, (keeper) => keeper.hold(), (keeper) => keeper.claim()]) {
+    const { keeper, sent, timers, answer } = sharing();
+    keeper.save(recordAt(1));
+    wait(keeper);
+    keeper.save(recordAt(2));
+    await answer('save', no('replaced'));
+    assert.equal(keeper.state, 'lost');
+    assert.deepEqual(sent, [['save', 'shared', 1]]);
+    assert.equal(timers.due.size, 0);
+  }
+});
+
+test('a claim granted with nothing waiting is filed, and what comes later goes under the new key', async () => {
+  const { keeper, states, answer, news } = sharing();
+  keeper.claim();
+  await answer('claim', granted(7));
+  assert.equal(keeper.state, 'filed');
+  assert.deepEqual(states, ['filing', 'filed']);
+  assert.deepEqual(news(), [['claim', 'shared']]);
+  keeper.save(recordAt(8));
+  assert.deepEqual(news(), [['save', 'mine', 8]]);
+});
+
+// The pages may part some ticks from each other, and then one number stands for two records.
+test('every record after a claim is numbered above what was on file, by as much as the first of them needs', async () => {
+  const cases = [ // [on file, the records' numbers, as they are sent]
+    [4, [5, 6, 9], [5, 6, 9]],
+    [2, [5, 6], [5, 6]],
+    [5, [5, 6, 8], [6, 7, 9]],
+    [8, [5, 6, 20], [9, 10, 24]],
+  ];
+  for (const [saves, numbers, as] of cases) {
+    for (const early of [true, false]) {
+      const { keeper, lastSave, answer, news } = sharing();
+      const records = numbers.map((number) => Object.freeze({ world: Object.freeze({ saves: number, floor: 2 }), members: [] }));
+      keeper.claim();
+      if (early) keeper.save(records[0]);
+      await answer('claim', granted(saves));
+      if (!early) keeper.save(records[0]);
+      await answer('save');
+      keeper.save(records[1]);
+      await answer('save', no('offline'));
+      assert.deepEqual(news().slice(1), as.slice(0, 2).map((number) => ['save', 'mine', number]));
+      const closing = records.at(-1);
+      keeper.close(closing);
+      assert.deepEqual(news(), [['end', 'mine', as.at(-1)]]);
+      assert.equal(lastSave.of(CODE), as.at(-1), 'the number remembered is the one that is sent');
+      await answer('end');
+      assert.equal(lastSave.of(CODE), null);
+      assert.deepEqual(records.map(({ world }) => world.saves), numbers);
+    }
+  }
+});
+
+test('a first record after the claim that is the closing one is above what was on file too', async () => {
+  for (const waiting of [true, false]) {
+    const { keeper, lastSave, answer, news } = sharing();
+    keeper.claim();
+    await answer('claim', granted(9));
+    if (waiting) {
+      keeper.save(recordAt(6));
+      await answer('save', no('offline'));
+      assert.deepEqual(news().at(-1), ['save', 'mine', 10]);
+      keeper.close();
+    } else keeper.close(recordAt(6));
+    assert.deepEqual(news().at(-1), ['end', 'mine', 10]);
+    assert.equal(lastSave.of(CODE), 10);
+  }
+});
+
+test('the first claim was granted and its answer lost: the second says what is on file, and that counts', async () => {
+  const { keeper, timers, answer, news } = sharing();
+  keeper.claim();
+  keeper.save(recordAt(3));
+  await answer('claim', no('offline'));
+  await timers.pass(10_000);
+  await answer('claim', granted(3));
+  assert.deepEqual(news().at(-1), ['save', 'mine', 4]);
+});
+
+// With the old key a server that has granted the claim would say 'replaced'.
+test('no word is sent until the claim is granted, and then under the new key', async () => {
+  const { keeper, timers, answer, news } = sharing();
+  keeper.save(recordAt(1));
+  keeper.claim();
+  await timers.pass(30_000);
+  await answer('save');
+  await timers.pass(30_000);
+  await answer('claim', no('offline'));
+  await timers.pass(10_000);
+  await timers.pass(20_000);
+  assert.deepEqual(news(), [['save', 'shared', 1], ['claim', 'shared'], ['claim', 'shared']]);
+  await answer('claim', granted(1));
+  await timers.pass(30_000);
+  assert.deepEqual(news(), [['keep', 'mine']]);
+  await answer('keep', no('replaced'));
+  assert.equal(keeper.state, 'lost');
+});
+
+test('a word from before the claim that is answered late loses nothing', async () => {
+  for (const error of ['replaced', 'no_world']) {
+    for (const when of ['before the claim is sent', 'before its answer', 'while it is failing', 'after it']) {
+      const { keeper, timers, answer } = sharing();
+      await timers.pass(29_000);
+      keeper.save(recordAt(1));
+      await timers.pass(1_000);
+      keeper.claim();
+      const late = () => answer('keep', no(error));
+      if (when === 'before the claim is sent') await late();
+      await answer('save');
+      if (when === 'before its answer') await late();
+      if (when === 'while it is failing') {
+        await answer('claim', no('offline'));
+        await late();
+        await timers.pass(10_000);
+      }
+      await answer('claim', granted(1));
+      if (when === 'after it') await late();
+      assert.equal(keeper.state, 'filed', `${error} ${when}`);
+      assert.equal(keeper.shared, false);
+    }
+  }
+});
+
+test('held, a save that was out may be answered and nothing follows it but the word', async () => {
+  for (const [result, waits, state] of [
+    [OK, false, 'filed'], [no('old'), false, 'filed'], [OK, true, 'filing'], [no('offline'), false, 'filing'], [no('invalid'), true, 'filing'],
+  ]) {
+    const { keeper, states, timers, answer, news } = sharing();
+    keeper.save(recordAt(1));
+    if (waits) keeper.save(recordAt(2));
+    await timers.pass(4_000);
+    assert.equal(keeper.behind, true);
+    keeper.hold();
+    assert.equal(keeper.behind, false, 'the player has been told');
+    await answer('save', result);
+    assert.equal(keeper.state, state);
+    assert.ok(!states.includes('failing'), 'nothing is tried again');
+    keeper.save(recordAt(3));
+    await timers.pass(56_000);
+    assert.equal(keeper.behind, false);
+    assert.equal(keeper.problem, null);
+    assert.deepEqual(news(), [['save', 'shared', 1], ['keep', 'shared'], ['keep', 'shared']]);
+  }
+});
+
+test('held while a save is failing, it is not tried again until the claim is granted', async () => {
+  const { keeper, timers, answer, news } = sharing();
+  keeper.save(recordAt(1));
+  await answer('save', no('offline'));
+  keeper.hold();
+  assert.equal(keeper.behind, false);
+  assert.equal(keeper.problem, null);
+  assert.equal(timers.due.size, 1, 'only the speaking');
+  await timers.pass(20_000);
+  assert.deepEqual(news(), [['save', 'shared', 1]]);
+  keeper.claim();
+  await answer('claim', granted(0));
+  assert.deepEqual(news(), [['claim', 'shared'], ['save', 'mine', 1]]);
+});
+
+test('held, a word that is told the other has carried on is a lost world', async () => {
+  const { keeper, sent, timers, answer } = sharing();
+  keeper.hold();
+  await timers.pass(30_000);
+  await answer('keep', no('replaced'));
+  assert.equal(keeper.state, 'lost');
+  keeper.claim();
+  assert.deepEqual(sent, [['keep', 'shared']]);
+});
+
+test('a claim that is out for 3 seconds is behind, as a save is', async () => {
+  const { keeper, timers, answer } = sharing();
+  keeper.save(recordAt(1));
+  await timers.pass(2_000);
+  keeper.claim();
+  await answer('save');
+  await timers.pass(2_999);
+  assert.equal(keeper.behind, false, 'it has 3 seconds of its own');
+  await timers.pass(1);
+  assert.equal(keeper.behind, true);
+  await answer('claim', granted(1));
+  assert.equal(keeper.behind, false);
+  assert.equal(timers.due.size, 1, 'only the speaking');
+});
+
+test('close while held ends the visit with no save, and remembers none', async () => {
+  const { keeper, lastSave, timers, news } = sharing();
+  keeper.hold();
+  keeper.save(recordAt(2));
+  keeper.close(recordAt(3));
+  assert.deepEqual(news(), [['end', 'shared', null]]);
+  assert.equal(lastSave.of(CODE), null);
+  assert.equal(timers.due.size, 0);
+});
+
+test('close while a claim is out or failing ends the visit under the new key, and under the old if that is not known', async () => {
+  for (const failed of [false, true]) {
+    for (const save of [3, null]) {
+      for (const [first, second] of [[OK], [no('old')], [no('offline')], [no('no_world')], [no('replaced'), OK], [no('replaced'), no('replaced')], [no('replaced'), no('offline')]]) {
+        const { keeper, lastSave, timers, answer, news } = sharing();
+        keeper.claim();
+        if (failed) await answer('claim', no('offline'));
+        news();
+        const closed = keeper.close(save && recordAt(save));
+        assert.deepEqual(news(), [['end', 'mine', save]], 'sent in the same turn');
+        assert.equal(lastSave.of(CODE), save);
+        await answer('end', first);
+        assert.deepEqual(news(), second ? [['end', 'shared', save]] : []);
+        assert.equal(timers.due.size, 0);
+        if (second) {
+          assert.equal(lastSave.of(CODE), save, 'the first refusal lets go of nothing');
+          await answer('end', second);
+        }
+        const last = second ?? first;
+        assert.deepEqual(await closed, last);
+        assert.equal(lastSave.of(CODE), last.ok || last.error === 'old' ? null : save);
+        assert.deepEqual(news(), []);
+      }
+    }
+  }
+});
+
+test('close with no record sends the newest that waits for the claim', async () => {
+  const { keeper, lastSave, news } = sharing();
+  keeper.claim();
+  keeper.save(recordAt(2));
+  keeper.save(recordAt(3));
+  keeper.close();
+  assert.deepEqual(news(), [['claim', 'shared'], ['end', 'mine', 3]]);
+  assert.equal(lastSave.of(CODE), 3);
+});
+
+// A page on its way out gets one request, so it must not go under a key the server cannot know.
+test('close while the claim still waits for a save ends the visit under the old key, once', async () => {
+  const { keeper, answer, news } = sharing();
+  keeper.save(recordAt(1));
+  keeper.claim();
+  const closed = keeper.close(recordAt(2));
+  await answer('save');
+  await answer('end', no('replaced'));
+  assert.deepEqual(news(), [['save', 'shared', 1], ['end', 'shared', 2]]);
+  assert.deepEqual(await closed, no('replaced'));
+});
+
+test('a claim granted just after the end of the visit was turned away: the end goes again under the new key', async () => {
+  const { keeper, states, timers, answer, news } = sharing();
+  keeper.claim();
+  keeper.save(recordAt(2));
+  const closed = keeper.close(recordAt(3));
+  await answer('claim', granted(1));
+  await answer('end', no('replaced'));
+  assert.deepEqual(news(), [['claim', 'shared'], ['end', 'mine', 3], ['end', 'mine', 3]]);
+  await answer('end');
+  assert.deepEqual(await closed, OK);
+  assert.deepEqual(states, ['filing']);
+  assert.equal(timers.due.size, 0);
+});
+
+test('once the claim is granted the visit is ended once, whatever the answer', async () => {
+  const { keeper, lastSave, answer, news } = sharing();
+  keeper.claim();
+  await answer('claim', granted(1));
+  news();
+  const closed = keeper.close(recordAt(2));
+  await answer('end', no('replaced'));
+  assert.deepEqual(news(), [['end', 'mine', 2]]);
+  assert.deepEqual(await closed, no('replaced'));
+  assert.equal(lastSave.of(CODE), 2);
+});
+
+test('a word that is answered after close says nothing', async () => {
+  const { keeper, states, timers, answer } = sharing();
+  await timers.pass(30_000);
+  keeper.close();
+  await answer('keep', no('replaced'));
+  assert.deepEqual(states, []);
+});
+
+test('an answer to a claim that comes after close starts nothing', async () => {
+  for (const late of [granted(1), no('offline'), no('replaced')]) {
+    const { keeper, states, timers, answer, news } = sharing();
+    keeper.claim();
+    keeper.save(recordAt(2));
+    keeper.close();
+    await answer('claim', late);
+    await timers.pass(60_000);
+    assert.deepEqual(news(), [['claim', 'shared'], ['end', 'mine', 2]]);
+    assert.deepEqual(states, ['filing']);
+    assert.equal(timers.due.size, 0);
+  }
+});
+
+test('closing from inside onChange leaves no timer, whatever the claim has come to', async () => {
+  for (const [at, result] of [['filing', granted(1)], ['failing', no('offline')], ['filed', granted(1)]]) {
+    const { keeper, timers, answer } = sharing({ onChange: (state, made) => { if (state === at) made.close(); } });
+    keeper.claim();
+    await answer('claim', result);
+    assert.equal(timers.due.size, 0, at);
+  }
+});
+
+test('the key it makes is one the server takes, and never the same', () => {
+  const keys = new Set();
+  for (let i = 0; i < 50; i += 1) {
+    const keeper = createWorldKeeper({
+      api: { claimVisit: ({ next }) => { keys.add(next); return new Promise(() => {}); }, endVisit: async () => OK },
+      code: CODE, key: 'shared', shared: true, onChange: () => {}, ...fakeTimers(),
+    });
+    keeper.claim();
+    keeper.close();
+  }
+  assert.equal(keys.size, 50);
+  for (const key of keys) assert.match(key, /^[\w-]{24}$/); // As in server/worlds.js.
+});
