@@ -103,10 +103,13 @@ export function installGearDrops(ctx, { isDrawn }) {
   function layRack(gearIds) {
     const forIds = game.contestants.filter(({ sheet }) => !sheet.racked).map(({ id }) => id);
     if (forIds.length === 0) return;
-    const { startRoomId: roomId, rooms: plans } = rooms.dungeon;
+    const { startRoomId: roomId, rooms: plans, corridors } = rooms.dungeon;
     const { x, z } = game.contestants[0].body;
     const start = { x, z };
-    const out = rooms.interactables.doors.reduce((best, door) => (best && gapBetween(best, start) <= gapBetween(door, start) ? best : door), null)
+    if (rooms.roomAt(start)?.id !== roomId) return; // A ready-made one starts at a boss's door, armed.
+    // Not a hall that ends at a way back, which is shut for now.
+    const leadsOn = ({ corridorId }) => corridors.find(({ id }) => id === corridorId)?.rooms.some((id) => id !== roomId);
+    const out = rooms.interactables.doors.filter(leadsOn).reduce((best, door) => (best && gapBetween(best, start) <= gapBetween(door, start) ? best : door), null)
       ?? { x: plans[roomId].cx, z: plans[roomId].cz };
     const [dx, dz] = [out.x - x, out.z - z];
     const along = Math.abs(dx) >= Math.abs(dz) ? { x: Math.sign(dx) || 1, z: 0 } : { x: 0, z: Math.sign(dz) };

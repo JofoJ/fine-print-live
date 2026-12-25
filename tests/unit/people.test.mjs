@@ -409,6 +409,24 @@ test('nobody stands in a doorway, across a way back, at a station or on the rack
   }
 });
 
+test('one who leaves in the middle of a talk is not waited for', () => {
+  const sim = onFloor(1);
+  const other = joinAt(sim, 'c2', 5, 5);
+  talkTo(sim, 'desmond', other);
+  assert.ok(readingOf(sim, other.id));
+  sim.game.removeContestant(other.id);
+  assert.equal(sim.floor.interactables.reading[other.id], undefined);
+});
+
+test('Priya sees to one who is hurt first, and then says who she is', () => {
+  const sim = onFloor(1);
+  const { body } = local(sim);
+  body.hp = Math.ceil(body.maxHp * 0.3);
+  assert.match(talkTo(sim, 'priya').join(' '), /dripping/);
+  assert.match(talkTo(sim, 'priya').join(' '), /Night cleaner/);
+  assert.ok(sim.game.record.includes('f1:met:priya'));
+});
+
 test('the same talk from the same seed leaves the same state, and all of it is plain data', () => {
   const run = () => {
     const sim = onFloor(1);

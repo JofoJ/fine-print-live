@@ -10,6 +10,7 @@ import { freshPiece, piecesOf } from '../../src/game/gearFit.js';
 import { RACES } from '../../src/game/races.js';
 import { addGear, newSheet } from '../../src/game/sheet.js';
 import { shopStock } from '../../src/game/shop.js';
+import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { KINDS } from '../../src/game/swings.js';
 import { floorSim, joinAt, local, stepFor } from './helpers.mjs';
@@ -67,6 +68,21 @@ test('the rack stands in the entrance on the way out, before anybody has fought'
     }
     assert.equal(sim.floor.interactables.offerInReach(body), null, 'nothing is taken by whoever wakes and presses a key');
   }
+});
+
+test('the rack is a straight row toward the way on, not a way back, with nobody in reach of two things at once', () => {
+  const sim = createSim({ seed: 'rack', floor: 1 });
+  const { x, z } = sim.game.local().body;
+  const rack = rackOf(sim);
+  assert.deepEqual(rack.map((offer) => offer.z), [z, z, z]);
+  assert.ok(rack.every((offer, i) => offer.x > (rack[i - 1]?.x ?? x)));
+  for (const speaker of sim.floor.interactables.speakers) {
+    for (const offer of rack) assert.ok(Math.hypot(offer.x - speaker.x, offer.z - speaker.z) >= 1.9, `${speaker.id} at the rack`);
+  }
+});
+
+test('whoever starts at a boss\'s door finds no rack in its room', () => {
+  for (const startAt of ['keeper', 'boss']) assert.deepEqual(rackOf(createSim({ seed: 'rack', floor: 1, startAt })), []);
 });
 
 test('one press takes one from the rack, and each contestant gets its own', () => {

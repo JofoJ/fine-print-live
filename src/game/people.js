@@ -44,6 +44,8 @@ export class PeopleSystem {
     });
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     events.on('floorChanged', () => this.#settleIn());
+    // Or they would wait for good on one who is not there to hear the end of it.
+    events.on('contestantLeft', ({ id }) => { delete this.floor?.interactables.reading[id]; });
   }
 
   /** Start on a floor, before anything on it is put back as it was. */

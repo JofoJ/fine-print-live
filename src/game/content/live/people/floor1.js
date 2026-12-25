@@ -202,7 +202,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
       },
       {
         id: 'hello',
-        when: { talked: [0, 0] },
+        once: true, // Second, to one who was hurt when they met.
         lines: [
           'Night cleaner. It has been night for nine years, so I am owed some overtime.',
           'I know this floor by its bins. Interns, sandwiches. Records, nothing at all. Corner Office, other people\'s photos.',
