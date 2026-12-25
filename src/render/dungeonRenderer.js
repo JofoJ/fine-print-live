@@ -346,8 +346,11 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   const isFurniture = ({ type }) => FURNITURE.includes(type);
   const edgesOf = (rooms) => open.filter((wall) => wall.rooms.join() === rooms.join());
   const places = [
-    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], pieces: props.filter(isFurniture), edges: edgesOf([roomId]) })),
-    // The halls run all over the floor, so what is in them is drawn plot by plot, and only where one looks.
+    // The halls run all over the floor and a street along all of it, so what is in them is drawn plot by plot, and only where one looks.
+    ...[...plans.values()].flatMap(({ roomId, props }) => {
+      const lists = { pieces: props.filter(isFurniture), edges: edgesOf([roomId]) };
+      return (dungeon.rooms[roomId].kind === 'street' ? byPlot(lists) : [lists]).map((plot) => ({ rooms: [roomId], ...plot }));
+    }),
     ...byPlot({ pieces: halls.filter(isFurniture), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
   ];
   for (const { rooms, pieces, edges, panes = [] } of places) {
