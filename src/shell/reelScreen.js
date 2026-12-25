@@ -5,7 +5,7 @@ import { CLASSES, SKILLS } from '../game/content/index.js';
 import { RACES } from '../game/races.js';
 import { button, el, heading, pressOnly } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
-import { itemIcon, key, nameOf, skillIcon } from './panels/kit.js';
+import { itemIcon, keyFor, nameOf, skillIcon, wordsWithKeys } from './panels/kit.js';
 import { REEL_BUILDS, classNameOf, reelContestant, reelPlaces, wearingOf } from './reelBuilds.js';
 
 const MODEL = Object.freeze({ width: 270, height: 370 });
@@ -37,17 +37,17 @@ function portraitOf(preview, contestant) {
 /** What a build brings, in full. */
 function rundown(build) {
   const { loadout, spare, belt, gear } = build;
-  const keyed = (code, icon, name) => el('li', {}, key(code), icon, el('span', {}, name));
+  const keyed = (action, icon, name) => el('li', {}, keyFor(action), icon, el('span', {}, name));
   return [
     el('h2', {}, build.title),
     el('p', { className: 'who' }, `${build.name}, a level ${build.level} ${RACES[build.race].name}${build.cls ? '' : ', unsigned'}`),
     build.cls ? el('p', { className: 'plays' }, el('strong', {}, classNameOf(build)), ` ${CLASSES[build.cls].plays}`) : null,
-    el('p', { className: 'try' }, el('strong', {}, 'Try this'), ` ${build.show}`),
+    el('p', { className: 'try' }, el('strong', {}, 'Try this'), ' ', ...wordsWithKeys(build.show)),
     loadout ? el('ul', { className: 'keys' },
-      ...loadout.map((id, slot) => keyed(String(slot + 1), skillIcon(id), SKILLS[id].name)),
-      keyed('Q', itemIcon(belt.restorative), nameOf(belt.restorative)),
-      keyed('5', itemIcon(belt.gadget), nameOf(belt.gadget))) : null,
-    spare ? el('p', { className: 'spare' }, key('R'), ' ', spare.map((id) => SKILLS[id].name).join(' \u00b7 ')) : null,
+      ...loadout.map((id, slot) => keyed(`skill${slot + 1}`, skillIcon(id), SKILLS[id].name)),
+      keyed('restorative', itemIcon(belt.restorative), nameOf(belt.restorative)),
+      keyed('gadget', itemIcon(belt.gadget), nameOf(belt.gadget))) : null,
+    spare ? el('p', { className: 'spare' }, keyFor('swap'), ' ', spare.map((id) => SKILLS[id].name).join(' \u00b7 ')) : null,
     gear.length > 0 ? el('p', { className: 'wearing' }, el('strong', {}, 'Wearing'), ` ${gear.map(nameOf).join(' \u00b7 ')}`) : null,
   ].filter(Boolean);
 }

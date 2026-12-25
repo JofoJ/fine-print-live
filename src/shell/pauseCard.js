@@ -3,12 +3,13 @@
 
 import { copyLink } from './copyLink.js';
 import { button, el } from './dom.js';
-import { key } from './panels/kit.js';
+import { arrowsMoveIn } from './moveFocus.js';
+import { keysFor } from './panels/kit.js';
 
 const KEYS = Object.freeze([
-  [['W', 'A', 'S', 'D'], 'Move'], [['Click', 'J'], 'Attack the way you face'], [['Space'], 'Dodge: nothing touches you'],
-  [['1', '2', '3', '4'], 'Skills'], [['R'], 'Swap to your other four skills'], [['Q'], 'Drink or eat from the belt'], [['5'], 'Use the gadget'],
-  [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'The map, large'],
+  ['moves', 'Move'], ['attacks', 'Attack the way you face'], ['dodge', 'Dodge: nothing touches you'],
+  ['skills', 'Skills'], ['swap', 'Swap to your other four skills'], ['restorative', 'Drink or eat from the belt'], ['gadget', 'Use the gadget'],
+  ['interact', 'Open, talk, use'], ['prep', 'Skills, gear and belt'], ['map', 'The map, large'], ['mute', 'Sound off, and on again'],
 ]);
 
 /** What leaving a saved world in the middle of a fight costs. */
@@ -16,26 +17,6 @@ const UNDONE = Object.freeze({
   room: 'Leave now and this room is done again.',
   segment: 'Leave now and this Segment is undone.',
 });
-
-/** Two sliders and a switch. `sound` keeps the choice, and can be changed by the N key too. */
-function soundRow(sound) {
-  const slider = (name, label) => {
-    const input = el('input', { type: 'range', min: '0', max: '100', step: '5', 'aria-label': label, data: { ui: `volume-${name}` } });
-    input.addEventListener('input', () => sound.set({ [name]: Number(input.value) / 100, muted: false }));
-    return { name, input, row: el('label', {}, el('span', {}, label), input) };
-  };
-  const sliders = [slider('sound', 'Sound'), slider('music', 'Music')];
-  const word = el('span', {});
-  const mute = button('mute', '');
-  mute.append(key('N'), word);
-  mute.addEventListener('click', () => sound.set({ muted: !sound.now.muted }));
-  sound.onChange((now) => {
-    for (const { name, input } of sliders) input.value = String(Math.round(now[name] * 100));
-    word.textContent = now.muted ? 'Unmute' : 'Mute';
-    mute.setAttribute('aria-pressed', String(now.muted));
-  });
-  return el('div', { className: 'sound' }, ...sliders.map(({ row }) => row), mute);
-}
 
 /** The code of a saved world, and a button for the link to it. `reset()` takes back what the last press did. */
 function worldRow({ code, link }) {
@@ -60,12 +41,13 @@ function worldRow({ code, link }) {
 }
 
 /**
- * `two` is a game for two, which goes on behind the card. `world` is the saved world this is, or null:
+ * `onSettings` opens the settings over it. `two` is a game for two, which goes on behind the card. `world` is the saved world this is, or null:
  * { code, link, onLeave, undoes }, where `onLeave` files it and goes back to the list, and `undoes()` says what
  * leaving now would undo: one of UNDONE, or null.
  */
-export function createPauseCard({ parent, sound, two = false, world = null }) {
+export function createPauseCard({ parent, onSettings, two = false, world = null }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
+  const settings = button('settings', 'Settings', { onclick: onSettings });
   const leave = button('leave', 'Leave the run');
   const invite = world && worldRow(world);
   const undone = world && el('p', { id: 'leave-undoes', className: 'undone', hidden: true, data: { ui: 'leave-undoes' } });
@@ -75,11 +57,11 @@ export function createPauseCard({ parent, sound, two = false, world = null }) {
       el('p', { className: 'clause' }, two
         ? 'There are two of you, so there is no recess. The dungeon is still working.'
         : 'A recess has been granted. The dungeon was not consulted.'),
-      el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
-      soundRow(sound),
+      el('ul', { className: 'keys' }, ...KEYS.map(([does, what]) => el('li', {}, el('span', {}, keysFor(does)), what))),
       invite?.row,
-      el('div', { className: 'actions' }, resume, undone, leave)));
+      el('div', { className: 'actions' }, resume, settings, undone, leave)));
   parent.append(root);
+  arrowsMoveIn(root);
   let shown = false;
   /** `what` is one of UNDONE, or null. A screen reader reads out a description that is hidden, so the button has none then. */
   function showUndone(what) {

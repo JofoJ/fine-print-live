@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { moveOf } from '../game/content/live/monsters.js';
 import { sweepsOf, telegraphOf } from '../game/telegraph.js';
+import { comfort } from './comfort.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
 import { DANGER } from './sides.js';
@@ -104,7 +105,7 @@ export class TelegraphView {
     fill.scale.set(area.kind === 'strip' ? across : across * grown, 1, along * grown);
     fill.material.opacity = donut ? 0.42 * progress * progress : 0.34;
     if (flash > 0) {
-      base.material.opacity = 0.75 * flash;
+      base.material.opacity = 0.75 * flash * comfort.flash;
       fill.material.opacity = 0;
     }
   }

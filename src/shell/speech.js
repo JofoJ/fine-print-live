@@ -3,9 +3,10 @@
 
 import { GEAR, RACES } from '../game/content/index.js';
 import { suitsRace } from '../game/arms.js';
+import { nameFor } from '../input/keys.js';
 import { articleFor } from './clauseLines.js';
 import { el } from './dom.js';
-import { changeTags, swingIcon } from './panels/kit.js';
+import { changeTags, keyFor, swingIcon } from './panels/kit.js';
 import { gearLines, offerChanges } from './panels/words.js';
 
 /** What the prompt says of a piece on offer: whose it is best for, and what it does. */
@@ -16,7 +17,7 @@ export function offerWords({ gearId }, race) {
 
 /** What the key does. At the rack, that going without is a way to play too, and why. */
 export function takeWords({ rack = false }, equipped) {
-  return rack && !equipped.weapon ? 'E  take one, or walk on: Fisticuffs gets stronger the more you punch' : 'E  take, and leave the others';
+  return `${nameFor('interact')}  ${rack && !equipped.weapon ? 'take one, or walk on: Fisticuffs gets stronger the more you punch' : 'take, and leave the others'}`;
 }
 
 /**
@@ -34,11 +35,12 @@ export function createSpeech(parent, { onAnswer = () => {} } = {}) {
   const root = el('div', { id: 'speech', data: { ui: 'speech' }, hidden: true, role: 'status', 'aria-live': 'polite' }, name, text, answers, against, more);
   parent.append(root);
   let shown = '';
+  let named = ''; // the key it last gave
 
   function showAnswers(list) {
     answers.hidden = list.length === 0;
     answers.replaceChildren(...list.map(({ text: says }, place) => {
-      const press = el('button', { type: 'button', tabIndex: -1 }, el('kbd', {}, String(place + 1)), says);
+      const press = el('button', { type: 'button', tabIndex: -1 }, keyFor(`skill${place + 1}`), says);
       press.addEventListener('mousedown', (event) => event.preventDefault()); // The keys stay with the floor.
       press.addEventListener('click', () => onAnswer(place));
       return el('li', {}, press);
@@ -50,8 +52,10 @@ export function createSpeech(parent, { onAnswer = () => {} } = {}) {
       const { race = null, equipped = {} } = sheet ?? {};
       const key = reading ? JSON.stringify([reading.id, reading.line, reading.text, reading.answers])
         : inReach ? `${inReach.id}:${equipped.weapon}` : '';
-      if (key === shown) return;
+      const use = nameFor('interact');
+      if (key === shown && use === named) return;
       shown = key;
+      named = use;
       root.hidden = key === '';
       const offered = !reading && inReach?.kind === 'offer';
       root.classList.toggle('hint', !reading && !offered);
@@ -70,9 +74,9 @@ export function createSpeech(parent, { onAnswer = () => {} } = {}) {
       against.replaceChildren();
       name.textContent = (reading ?? inReach).name;
       text.textContent = reading?.text ?? '';
-      if (reading?.answers) more.textContent = 'E  leave it';
-      else if (reading) more.textContent = reading.line + 1 < reading.of ? 'E  more' : 'E  close';
-      else more.textContent = { sign: 'E  read', find: 'E  take' }[inReach.kind] ?? 'E  talk';
+      if (reading?.answers) more.textContent = `${use}  leave it`;
+      else if (reading) more.textContent = `${use}  ${reading.line + 1 < reading.of ? 'more' : 'close'}`;
+      else more.textContent = `${use}  ${{ sign: 'read', find: 'take' }[inReach.kind] ?? 'talk'}`;
     },
   };
 }

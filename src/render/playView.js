@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { SEGMENTS } from '../game/content/live/segments.js';
 import { PLAYS } from '../game/plays/index.js';
+import { comfort } from './comfort.js';
 import { ball, box, merged, rod, solidMaterial } from './paint.js';
 
 const PLATE_COLORS = Object.freeze(['#ff6f61', '#ffd23f', '#4fd27a', '#5aa9ff']);
@@ -133,7 +134,7 @@ export class PlayView {
           edge.visible = false;
           fill.visible = fill.visible && left > 0;
           fill.material.color.set('#ffffff');
-          fill.material.opacity = Math.max(0, left) * 0.85;
+          fill.material.opacity = Math.max(0, left) * 0.85 * comfort.flash;
         }
       }
     };

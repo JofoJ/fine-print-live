@@ -38,7 +38,7 @@ test('nobody on the reel has a class before Floor 3, and everybody past Floor 1 
 
 for (const build of REEL_BUILDS) {
   test(`${build.title}: the sheet holds what the build says, and the place is there`, () => {
-    assert.ok(build.title.length <= 26 && build.show.length <= 90);
+    assert.ok(build.title.length <= 26 && build.show.replace(/\{\w+\}/g, '1').length <= 90);
     const { floor, startAt } = build;
     const sim = createSim({ seed: 'reel', floor, startAt, contestant: reelContestant(build) });
     const { sheet, derived } = local(sim);

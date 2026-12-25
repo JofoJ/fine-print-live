@@ -1,7 +1,7 @@
 /* ---- The map and the objective, bottom right, and the arrow that points the way.
    One size follows the window, the same as #ui's, so it reads the same on a call. */
 
-#guide, #way { font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px); }
+#guide, #way { font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px)); }
 
 #guide {
   position: fixed;
@@ -66,6 +66,8 @@
 }
 #guide .favours .ready { border-left-color: #7dffb0; color: #c8ffdc; }
 
+/* Clear of the belt, which the larger text brings as far as this. */
+.large-text #guide, .large-text #guide.large { bottom: 5.6em; }
 #guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
 #guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }
 #guide.large .title { display: block; position: absolute; top: 0.6em; left: 0.8em; z-index: 1; color: #ffe0a8; font-size: 1.35em; }

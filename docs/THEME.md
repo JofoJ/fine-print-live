@@ -151,6 +151,7 @@ thing.
 | Sign here | The button that starts the floor with the picked contestant |
 | Worlds Under Contract | The screen that lists an account's saved worlds. The word on its buttons is "world" |
 | Filed | Shown on the floor when the game has been saved |
+| Settings | The card with the sound, the keys and what is easier on the eyes |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
@@ -433,6 +434,9 @@ where the detail lives.
 - 2026-12-25. Floor 10 is a temple to nobody in particular: no god is named, and no faith of
   this world is. What was taught there is about the tide, which was always going to win. Its
   gear is not of the sea: that stays on the floor. Claude's calls.
+- 2026-12-25. The card where a player changes the sound, the keys and what is easier on the eyes
+  is called Settings, and what is on it has plain names, as somebody looking for it is not there
+  for a joke. Clause has the one line under the title. Claude's proposal.
 
 ## Sources
 
