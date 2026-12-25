@@ -76,8 +76,8 @@ export const SEGMENT_IDS = Object.freeze(Object.keys(SEGMENTS));
  */
 export const SEGMENT_TUNING = deepFreeze({
   /** After which cleared room of a floor the sign goes up: the least and the most. */
-  after: { 1: [2, 3], 2: [2, 3], 3: [2, 3], 4: [2, 3], 5: [2, 3], 6: [2, 3] },
-  deals: [2, 3, 4, 5, 6], // the floors that may have one that is only signed
+  after: { 1: [2, 3], 2: [2, 3], 3: [2, 3], 4: [2, 3], 5: [2, 3], 6: [2, 3], 8: [2, 3] },
+  deals: [2, 3, 4, 5, 6, 8], // the floors that may have one that is only signed
   near: 4.5, // metres off its sign that its card is up, and that an agreement stands
   ready: 3, // seconds between the doors and the start
   notice: 1.2, // seconds that the spots where monsters walk in are lit before they do
@@ -90,32 +90,33 @@ export const SEGMENT_TUNING = deepFreeze({
     4: ['loose_page', 'ink_blot', 'footnote', 'shusher'],
     5: ['carry_on', 'scanner_drone', 'grey_tourist', 'jet_lag'],
     6: ['lawn_gnome', 'crypt_tenant', 'hedge_knight', 'neighborhood_watch'],
+    8: ['breakaway', 'breakaway', 'pantomime_half', 'stand_in'],
   },
-  wager: { count: { 1: 3, 2: 4, 5: 5 }, seconds: { 1: 30, 2: 35, 5: 40 }, stake: { 1: 15, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120 }, back: 3 },
+  wager: { count: { 1: 3, 2: 4, 5: 5 }, seconds: { 1: 30, 2: 35, 5: 40 }, stake: { 1: 15, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120, 8: 160 }, back: 3 },
   marks: {
-    count: 8, misses: 1, window: 2.4, radius: 0.95, apart: [3.5, 7], each: { 1: 5, 2: 9, 3: 14, 4: 18, 5: 22, 6: 26 },
-    blast: { radius: 1.7, delay: 0.85, damage: { 1: 9, 2: 14, 3: 20, 4: 24, 5: 28, 6: 32 } },
+    count: 8, misses: 1, window: 2.4, radius: 0.95, apart: [3.5, 7], each: { 1: 5, 2: 9, 3: 14, 4: 18, 5: 22, 6: 26, 8: 34 },
+    blast: { radius: 1.7, delay: 0.85, damage: { 1: 9, 2: 14, 3: 20, 4: 24, 5: 28, 6: 32, 8: 40 } },
   },
-  hold: { need: 14, seconds: 40, radius: 2.4, gold: { 1: 20, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120 }, wave: 2, every: 7, most: { 1: 4, 2: 6 } },
+  hold: { need: 14, seconds: 40, radius: 2.4, gold: { 1: 20, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120, 8: 160 }, wave: 2, every: 7, most: { 1: 4, 2: 6 } },
   /** `apart` is how far a box is carried, `reach` how near one takes it up, `again` the seconds before one that was dropped can be. */
   delivery: {
     count: 4, seconds: 50, radius: 1.15, apart: 9, reach: 0.75, again: 0.7,
-    each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32 }, wave: 2, every: 9, most: { 1: 3, 2: 4, 3: 6 },
+    each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32, 8: 42 }, wave: 2, every: 9, most: { 1: 3, 2: 4, 3: 6 },
   },
   /** `warn` is how long a strip is lit before it goes off, at first and at last. `bothFrom` is the floor two patterns come at once from. */
   rows: {
     beats: 12, misses: 3, seconds: 40, wide: 1.9, between: 1.8, warn: [1.35, 0.85], pause: 0.7, bothFrom: 3,
-    each: { 1: 3, 2: 5, 3: 8, 4: 10, 5: 12, 6: 14 }, damage: { 1: 10, 2: 15, 3: 21, 4: 25, 5: 29, 6: 33 },
+    each: { 1: 3, 2: 5, 3: 8, 4: 10, 5: 12, 6: 14, 8: 18 }, damage: { 1: 10, 2: 15, 3: 21, 4: 25, 5: 29, 6: 33, 8: 41 },
   },
   /** It runs for `run` seconds and is out of breath for `rest`; caught, it bolts and cannot be touched. `speed` is metres a second: one walks 3.8. */
   runner: {
     need: 5, seconds: 40, radius: 0.42, reach: 0.95, run: 2.8, rest: 1.3, bolt: 0.9, speed: { run: 4.4, spent: 1.3, bolt: 7 },
-    each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32 },
+    each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32, 8: 42 },
   },
   /** `rounds` is how many plates each has, `apart` how far they lie from their middle, `beat` the seconds of the showing, `stand` those on a plate that count as a step. */
   recital: {
     rounds: [3, 4, 5], seconds: 55, radius: 0.95, apart: [2.9, 2.5, 2.1], beat: { lead: 0.5, on: 0.5, off: 0.18 }, stand: 0.2,
-    each: { 1: 8, 2: 14, 3: 21, 4: 28, 5: 35, 6: 42 }, damage: { 1: 6, 2: 9, 3: 13, 4: 16, 5: 19, 6: 22 },
+    each: { 1: 8, 2: 14, 3: 21, 4: 28, 5: 35, 6: 42, 8: 56 }, damage: { 1: 6, 2: 9, 3: 13, 4: 16, 5: 19, 6: 22, 8: 28 },
   },
   property: { rarity: 'rare', riders: 3 },
   liability: { factor: 1.35 },

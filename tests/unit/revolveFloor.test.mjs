@@ -258,3 +258,33 @@ for (const startAt of ['keeper', 'boss']) {
     }
   });
 }
+
+test('a segment in the dock is played on a floor that stands still, and its marks are clear of the scenery', () => {
+  for (const at of QUARTERS) {
+    const sim = backstage();
+    const roomId = stateOf(sim, 'dock').roomId;
+    const { interactables, enemies } = sim.floor;
+    Object.assign(sim.rooms.byId(roomId), { state: 'cleared', seen: true, entryDoorId: interactables.doors.find((door) => door.roomId === roomId).id });
+    enemies.removeRoom(roomId);
+    interactables.openRoom(roomId);
+    setTo(sim, [0, at, 0]);
+    sim.segments.open(roomId, 'marks');
+    const { body, id } = local(sim);
+    body.setPosition(interactables.sign.x, interactables.sign.z);
+    sim.game.events.emit('segmentChosen', { id });
+    let [over, last] = [null, null];
+    sim.game.events.on('segmentOver', (event) => { over = event; });
+    for (let step = 0; step < 60 * 60 && !over; step += 1) {
+      const { mark } = sim.game.segment;
+      if (mark && mark !== last) {
+        assert.ok(sim.collision.isFree(mark.x, mark.z, body.radius, { as: 'contestant' }), `a mark in the scenery, at ${at}`);
+        body.setPosition(mark.x, mark.z);
+        last = mark;
+      }
+      Object.assign(body, { hurtInvuln: 1e6, hp: body.maxHp });
+      sim.game.step();
+      assert.deepEqual([stateOf(sim, 'dock').at, stateOf(sim, 'dock').phase], [at, 'rest']);
+    }
+    assert.equal(over?.won, true);
+  }
+});
