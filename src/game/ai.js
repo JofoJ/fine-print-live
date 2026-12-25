@@ -14,6 +14,7 @@ import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
 import { PLAYS } from './plays/index.js';
 import { covers, telegraphOf } from './telegraph.js';
+import { adviceOn } from './turf.js';
 
 export const AI_CONFIG = Object.freeze({
   watchdogSeconds: 6,
@@ -508,7 +509,7 @@ export class AIController {
 
     if (this.person) {
       const goal = this.person.nextGoal({
-        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1,
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1, atWar: Boolean(game.turf), block,
       });
       if (goal) return goal;
     }
@@ -768,7 +769,10 @@ export class AIController {
     return { goal: 'idle', reason: 'nothing-left', key: 'idle', target: null };
   }
 
-  /** The room of a turf war to go to next: a block that is disputed, then those of its order, or the nearest until the tower is unsealed. */
+  /**
+   * The room of a turf war to go to next: a block that is disputed, then those of its order, or the nearest until the tower is
+   * unsealed: of those it is advised to take, if it is, and with a person's habits of those rated for one.
+   */
   #blockToTake(turf, { rooms }, body) {
     if (turf.raid) return rooms[turf.raid.roomId];
     const open = turf.blocks.filter(({ holder }) => holder === 'gang').map(({ roomId }) => rooms[roomId]);
@@ -776,9 +780,12 @@ export class AIController {
       const name = this.blockOrder.find((wanted) => open.some((room) => room.name === wanted));
       if (name) return open.find((room) => room.name === name);
     }
-    if (turf.unsealed || open.length === 0) return null;
+    const advised = adviceOn(turf)?.blocks;
+    if ((turf.unsealed && !advised) || open.length === 0) return null;
+    const isFirst = ({ id, rank = 0 }) => (advised ? advised.includes(id) : !this.person || rank <= this.person.who.bravest);
+    const first = open.filter(isFirst);
     const gap = ({ cx, cz }) => distance(body.x, body.z, cx, cz);
-    return open.reduce((a, b) => (gap(a) <= gap(b) ? a : b));
+    return (first.length > 0 ? first : open).reduce((a, b) => (gap(a) <= gap(b) ? a : b));
   }
 
   /** Up to a block's door on the street, and then into the middle of it: the shortest way there may be through somebody else's. */

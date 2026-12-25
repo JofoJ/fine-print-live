@@ -4,17 +4,31 @@
 
 import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
+import { adviceOn } from './turf.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
 /** "the Lifeguard", whether or not its name has a "The" of its own. */
 const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
+/** A name as it is in the middle of a sentence: "the Wash", but "Chop Row". */
+const inLine = (name) => name.replace(/^The /, 'the ');
 
 /** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
 const POINTS = Object.freeze({ near: 9, many: 6 });
 /** Whoever is further than this from the rack has walked on. */
 const RACK_NEAR = 5;
+
+/** The way up to the last room of a floor that gangs hold, and how many of them have somebody there. */
+const towerWords = (gangs) => `The tower is unsealed. ${gangs ? `${gangs} ${gangs === 1 ? 'gang still guards' : 'gangs still guard'} it` : 'Go on up'}`;
+
+/** What `adviceOn` a turf war comes to in names: { leader, blocks: [{ roomId, name }] }, or null. */
+function adviceFor(turf, dungeon, enemies) {
+  const advice = adviceOn(turf);
+  if (!advice) return null;
+  const leader = [...enemies.enemies.values()].find(({ boss, roomId }) => boss && roomId === (advice.roomId ?? dungeon.exitRoomId));
+  return { leader: leader.bossName ?? leader.name, blocks: advice.blocks.map((roomId) => ({ roomId, name: dungeon.rooms[roomId].name })) };
+}
 
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
@@ -34,6 +48,8 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     stations: interactables.stations.filter(({ closed }) => !closed).map(({ station, roomId, x, z }) => ({ station, roomId, x, z })),
     stairs: at(interactables.stairs),
     turf: game.turf ? {
+      gangs: Object.values(game.turf.gangs).filter(({ broken }) => !broken).length,
+      advice: adviceFor(game.turf, dungeon, enemies),
       held: game.turf.blocks.filter(({ holder }) => holder === 'contestants').length,
       raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
     } : null,
@@ -92,10 +108,15 @@ export function objectiveOf(facts) {
   if (cot && gap(me, cot) < POINTS.near) return points();
   const lockedDoor = exit && doors.find(({ roomId, locked }) => roomId === exit.id && locked);
   if (hasKey && lockedDoor) return say('unlock', 'Open the locked door', lockedDoor);
+  if (turf?.advice) {
+    const { leader, blocks } = turf.advice;
+    const door = nearest(me, doors.filter(({ roomId }) => blocks.some((block) => block.roomId === roomId)));
+    return say('guards', `Take ${inLine(blocks.find(({ roomId }) => roomId === door.roomId).name)}. It costs ${inLine(leader)} a guard`, door);
+  }
   if (exit?.seen) return say('boss', boss?.name ? `Beat ${theOne(boss.name)}` : 'Clear the last room', doorTo(exit));
   // Left alone, a room is unseen again, but its door stays unlocked.
   const lastDoor = exit && !lockedDoor ? doorTo(exit) : null;
-  if (lastDoor) return say('enter', turf ? 'The tower is unsealed. Go on up' : 'Go through the door you unlocked', lastDoor);
+  if (lastDoor) return say('enter', turf ? towerWords(turf.gangs) : 'Go through the door you unlocked', lastDoor);
   const mail = me.parcels > 0 || me.offers > 0 ? stationOf('mail') : null;
   if (mail && !me.parcels) return say('sponsors', 'Choose a sponsor at the mail slot', mail);
   if (mail) return say('parcels', `Collect your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, mail);

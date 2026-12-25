@@ -368,7 +368,7 @@ where the detail lives.
 - 2026-12-25. Floor 7 is the Blocks. The theme and the turf war are Jake's, chosen for
   the turn-based game, where it is Floor 5. Claude's: that it is played with six blocks
   and doors on an open street, four blocks for the tower, two raids a gang, a stall in
-  each block, the gangs' colours (orange, yellow and pink, with green for the
+  each block, a guard fewer for a leader with each block held of his gang's or next door, the gangs' colours (orange, yellow and pink, with green for the
   contestants, as red is a monster's), and its gear.
 
 ## Sources

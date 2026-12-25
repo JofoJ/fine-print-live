@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GANGS, TURF_TUNING } from '../../src/game/content/live/gangs.js';
+import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { ridersOf } from '../../src/game/riders.js';
 import { segmentsOf } from '../../src/game/segments.js';
 import { shopStock } from '../../src/game/shop.js';
@@ -19,7 +20,7 @@ const OUTPOSTS = ['The Underpass', 'The Wash', 'The Antenna Farm'];
 function blocks(options = {}) {
   const sim = createSim({ seed: 'turf', floor: 7, contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40 }, ...options });
   const heard = [];
-  for (const name of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost', 'gearGained', 'parcelGranted', 'warOver']) {
+  for (const name of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost', 'guardLeft', 'gearGained', 'parcelGranted', 'warOver']) {
     sim.game.events.on(name, (event) => heard.push({ name, ...event }));
   }
   const idOf = (name) => sim.floor.dungeon.rooms.find((room) => room.name === name).id;
@@ -564,4 +565,114 @@ test('the war is the show: a floor with gangs has no segment and no riders, what
     assert.equal(segmentsOf(seed)[7], undefined);
     assert.equal(ridersOf(seed, 7, rooms).size, 0);
   }
+});
+
+// ---- The guards of a leader ----------------------------------------------------
+
+/** The blocks that cost each leader a guard: the other one of his gang, and the one next door by the alley. */
+const NEAR = {
+  'Chop Row': ['The Underpass', 'The Antenna Farm'],
+  'The Arcade': ['The Wash', 'The Antenna Farm'],
+  'Karaoke Alley': ['The Antenna Farm', 'The Wash'],
+};
+
+/** Walk in on a leader, and lose. */
+function loseTo(sim, roomId) {
+  const { body } = local(sim);
+  enterRoom(sim, roomId, streetDoor(sim, roomId));
+  sim.combat.hurt(body, { amount: 9e6, type: 'blunt', x: body.x, z: body.z });
+  stepFor(sim, 6);
+  assert.equal(sim.game.gameState, 'playing');
+}
+
+test('a leader has one guard fewer for each block held that is his gang\'s or next door, and is never sent home himself', () => {
+  for (const [home, near] of Object.entries(NEAR)) {
+    const { sim, idOf, take, heard } = blocks();
+    const [leader, ...guards] = sim.floor.dungeon.rooms[idOf(home)].monsters;
+    assert.equal(guards.length, near.length, `${home} is left with nobody if both are held`);
+    assert.deepEqual(kindsIn(sim, idOf(home)), [leader, ...guards].sort());
+    take(near[0]);
+    assert.deepEqual(kindsIn(sim, idOf(home)), [leader, guards[0]].sort(), `${home}, with ${near[0]} held`);
+    take(near[1]);
+    assert.deepEqual(kindsIn(sim, idOf(home)), [leader], `${home}, with both held`);
+    assert.deepEqual(heard.filter(({ name, roomId }) => name === 'guardLeft' && roomId === idOf(home)).map(({ left }) => left), [1, 0]);
+  }
+});
+
+test('the other blocks take nobody from him, and one that is lost gives the guard back', () => {
+  const { sim, idOf, take, awaitRaid, ignoreRaid, count } = blocks();
+  take('The Wash');
+  assert.deepEqual(['Chop Row', 'The Arcade', 'Karaoke Alley'].map((name) => monstersIn(sim, idOf(name)).length), [3, 2, 2]);
+  awaitRaid();
+  assert.equal(monstersIn(sim, idOf('The Arcade')).length, 2, 'it is held for as long as it is disputed');
+  ignoreRaid();
+  assert.equal(monstersIn(sim, idOf('The Arcade')).length, 3);
+  assert.equal(count('guardLeft'), 2, 'one of the Arcade\'s and one of Karaoke Alley\'s');
+});
+
+test('a leader who has won has the guards he had, and fewer once a block is taken from him', () => {
+  const { sim, idOf, take } = blocks();
+  loseTo(sim, idOf('Chop Row'));
+  assert.equal(monstersIn(sim, idOf('Chop Row')).length, 3);
+  take('The Underpass');
+  assert.equal(monstersIn(sim, idOf('Chop Row')).length, 2);
+});
+
+test('whoever has lost twice to a leader is sent to a block that costs him a guard, for as long as there is one', () => {
+  const { sim, idOf, take, blockOf } = blocks({ contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40, cls: 'bouncer' } });
+  const advice = () => {
+    local(sim).sheet = { ...local(sim).sheet, unspent: 0, parcels: [], offers: [] }; // Nothing else to see to.
+    return objectiveOf(objectiveFacts(sim));
+  };
+  for (const losses of [1, 2]) {
+    assert.notEqual(advice().id, 'guards');
+    loseTo(sim, idOf('Chop Row'));
+    assert.equal(blockOf('Chop Row').losses, losses);
+  }
+  const { id, text, target } = advice();
+  assert.equal(id, 'guards');
+  assert.match(text, /^Take the (Underpass|Antenna Farm)\. It costs Factory Reset a guard$/);
+  assert.ok(text.length <= 60);
+  const doors = sim.floor.interactables.doors.filter(({ roomId }) => NEAR['Chop Row'].map(idOf).includes(roomId));
+  assert.ok(doors.some(({ x, z }) => x === target.x && z === target.z));
+  take('The Underpass');
+  assert.match(advice().text, /the Antenna Farm/);
+  take('The Antenna Farm');
+  assert.notEqual(advice().id, 'guards', 'he has nobody left to lose');
+});
+
+test('whoever has lost twice to the Kingpin is sent to a leader whose gang still guards him', () => {
+  const { sim, idOf, take } = blocks({ contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40, cls: 'bouncer' } });
+  const { exitRoomId } = sim.floor.dungeon;
+  const goal = () => {
+    local(sim).sheet = { ...local(sim).sheet, unspent: 0, parcels: [], offers: [] };
+    return objectiveOf(objectiveFacts(sim));
+  };
+  take(...OUTPOSTS, 'Chop Row');
+  assert.deepEqual([goal().id, goal().text], ['enter', 'The tower is unsealed. 2 gangs still guard it']);
+  for (let i = 0; i < 2; i += 1) {
+    assert.notEqual(goal().id, 'guards');
+    loseTo(sim, exitRoomId);
+  }
+  assert.equal(sim.game.turf.losses, 2);
+  assert.match(goal().text, /^Take (the Arcade|Karaoke Alley)\. It costs the Kingpin a guard$/);
+  take('The Arcade');
+  assert.match(goal().text, /Karaoke Alley/);
+  take('Karaoke Alley');
+  assert.equal(monstersIn(sim, exitRoomId).length, 1);
+  assert.notEqual(goal().id, 'guards');
+  assert.ok(idOf('The Arcade'));
+});
+
+test('the bot takes the same advice, unless it was given an order', () => {
+  const { sim, idOf, blockOf } = blocks({ ai: 'firstTimer' });
+  sim.game.mode = 'attract';
+  blockOf('Chop Row').losses = 2;
+  const { body } = local(sim);
+  const { cx, cz } = sim.floor.dungeon.rooms[idOf(STRIP)];
+  body.setPosition(cx + 3, cz + 14, 0); // By Chop Row, which is the nearest.
+  const fought = [];
+  sim.game.events.on('roomLive', ({ roomId }) => fought.push(roomId));
+  for (let i = 0; i < 60 * 40 && fought.length === 0; i += 1) sim.game.step();
+  assert.ok(NEAR['Chop Row'].map(idOf).includes(fought[0]), String(fought[0]));
 });

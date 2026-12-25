@@ -121,7 +121,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Underpass', x: 8, z: 63, role: 'outpost', gang: 'warranties', style: 'underpass', rank: 1, dark: true,
-    monsters: ['extended_warranty', 'aftermarket', 'tinkerer', 'stringer'],
+    monsters: ['extended_warranty', 'tinkerer', 'stringer'],
     loot: { gold: 250, items: { healing_potion: 2, pocket_storm: 1 }, gear: ['unannounced_boots'] },
     rows: [
       '.$..................',
@@ -141,7 +141,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Antenna Farm', x: 44, z: 38, role: 'outpost', gang: 'choir', style: 'rooftop', rank: 1,
-    monsters: ['opening_act', 'feedback', 'backup_singer', 'stringer'],
+    monsters: ['opening_act', 'feedback', 'stringer'],
     loot: { gold: 250, items: { travel_meteor: 1, panacea: 1 }, gear: ['devoted_lodestone'] },
     rows: [
       '.$..................',
@@ -312,6 +312,7 @@ const OBJECTS = Object.freeze({
     lines: [
       'Three gangs, one soup. They all sit here, they all tip, and nobody starts anything. Eat first.',
       "Beat a gang's boss and they never come back for a block. Leave him be, and they will, twice.",
+      "Stuck on one? Take his gang's other block, or the one next door. Each costs him a guard.",
     ],
   },
   V: {

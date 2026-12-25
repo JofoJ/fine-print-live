@@ -4,10 +4,13 @@
 //
 // The war is `game.turf`, plain data:
 //   blocks   { roomId, gang, home, holder, holdouts }: `home` is a leader's, `holder` 'gang' or
-//            'contestants', and `holdouts` whether it was lost again, and is kept by a crew
+//            'contestants', and `holdouts` whether it was lost again, and is kept by a crew.
+//            A leader's has `near` too, the blocks that each cost him a guard while they are held,
+//            and `losses`, how often he has beaten everybody. A save lets those go.
 //   gangs    by id, { broken, raids }: whether its leader is beaten, and the raids it has left
 //   unsealed whether the last room's door may open. Once it may, it always may
 //   raid     { gang, roomId, left } while a block is disputed, or null
+//   losses   how often everybody was beaten in the last room. A save lets it go
 //   clock    seconds until the next raid may be called
 //   called   how many raids there have been
 //   over     whether the boss is beaten
@@ -19,14 +22,24 @@ import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 const IN_DOORWAY = 1.3;
 const EPSILON = 1e-6;
 
+/** The blocks a leader is guarded from: the others of his gang, and those an alley joins to his. */
+function nearTo({ corridors, rooms }, { id, gang }) {
+  const nextDoor = corridors.filter(({ rooms: joined }) => joined.includes(id)).flatMap(({ rooms: joined }) => joined);
+  return rooms.filter((room) => room.gang && room.id !== id && (room.gang === gang || nextDoor.includes(room.id))).map((room) => room.id);
+}
+
 /** The blocks of a floor as it draws them, or null for a floor with none. */
 export function newTurf(dungeon) {
   const held = (dungeon?.rooms ?? []).filter(({ gang }) => gang);
   if (held.length === 0) return null;
   return {
-    blocks: held.map(({ id, gang, role }) => ({ roomId: id, gang, home: role === 'home', holder: 'gang', holdouts: false })),
+    blocks: held.map((room) => ({
+      roomId: room.id, gang: room.gang, home: room.role === 'home', holder: 'gang', holdouts: false,
+      ...(room.role === 'home' && { near: nearTo(dungeon, room), losses: 0 }),
+    })),
     gangs: Object.fromEntries([...new Set(held.map(({ gang }) => gang))].map((id) => [id, { broken: false, raids: TURF_TUNING.raids }])),
     unsealed: false,
+    losses: 0,
     raid: null,
     clock: TURF_TUNING.first,
     called: 0,
@@ -40,6 +53,25 @@ export function blockOf(turf, roomId) {
 
 export function heldBlocks(turf) {
   return turf.blocks.filter(({ holder }) => holder === 'contestants');
+}
+
+/** The blocks near a leader's that are not held, each of which would cost him a guard. */
+const stillGuarding = (turf, { near }) => near.filter((roomId) => blockOf(turf, roomId).holder === 'gang');
+
+/**
+ * For whoever keeps losing to the boss or a leader who still has guards to lose: { roomId, blocks },
+ * those to take first, and whose guard it costs: a leader's room, or null for the boss. Null if nobody does.
+ */
+export function adviceOn(turf) {
+  if (turf.losses >= TURF_TUNING.advised) {
+    // A leader's block that was lost again is no use: his gang is broken already.
+    const blocks = turf.blocks.filter(({ home, gang, holdouts }) => home && !holdouts && !turf.gangs[gang].broken).map(({ roomId }) => roomId);
+    if (blocks.length > 0) return { roomId: null, blocks };
+  }
+  if (turf.unsealed) return null; // They need not beat any leader now.
+  const [hardest] = turf.blocks.filter((block) => block.home && block.holder === 'gang' && !block.holdouts
+    && block.losses >= TURF_TUNING.advised && stillGuarding(turf, block).length > 0).sort((a, b) => b.losses - a.losses || a.roomId - b.roomId);
+  return hardest ? { roomId: hardest.roomId, blocks: stillGuarding(turf, hardest) } : null;
 }
 
 /** Whether a block's stall and its alleys are the contestants' to use now. */
@@ -58,6 +90,8 @@ export function crewOf(turf, room) {
   if (turf.raid?.roomId === room.id) return GANGS[turf.raid.gang].raid;
   const block = blockOf(turf, room.id);
   if (block?.holdouts) return GANGS[block.gang].holdouts;
+  // He is the first on the list, and stays whatever is held. The last to be named are the first to go.
+  if (block?.home) return room.monsters.slice(0, Math.max(1, room.monsters.length - block.near.length + stillGuarding(turf, block).length));
   if (room.role !== 'exit') return room.monsters;
   return [...room.monsters, ...Object.entries(turf.gangs).filter(([, { broken }]) => !broken).map(([id]) => GANGS[id].bodyguard)];
 }
@@ -68,7 +102,7 @@ export class TurfSystem {
     const { events } = ctx;
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     // A raid that beat everybody has won, whether it was out of time or they were out of Health.
-    events.on('roomReset', ({ roomId }) => { if (this.turf?.raid?.roomId === roomId) this.#lose(); });
+    events.on('roomReset', ({ roomId }) => this.#onReset(roomId));
   }
 
   get turf() {
@@ -86,6 +120,13 @@ export class TurfSystem {
     for (const station of this.ctx.rooms.interactables.stations) {
       if (blockOf(this.turf, station.roomId)) station.closed = !isSettled(this.turf, station.roomId);
     }
+  }
+
+  #onReset(roomId) {
+    if (!this.turf) return;
+    if (this.turf.raid?.roomId === roomId) this.#lose();
+    else if (roomId === this.ctx.rooms.dungeon.exitRoomId) this.turf.losses += 1;
+    else if (blockOf(this.turf, roomId)?.home) blockOf(this.turf, roomId).losses += 1;
   }
 
   #onCleared(roomId) {
@@ -116,7 +157,21 @@ export class TurfSystem {
       if (turf.raid?.gang === gang) events.emit('raidWon', this.#callOff()); // Its raiders have nobody to raid for.
       this.#callGuards();
     }
+    this.#tendGuards(roomId);
     if (held >= TURF_TUNING.needed) this.#unseal();
+  }
+
+  /** A block has changed hands: see that each leader it is near has the guards he is due, unless he is being fought. */
+  #tendGuards(changed) {
+    const { turf, ctx: { events, rooms } } = this;
+    for (const block of turf.blocks) {
+      const { state } = rooms.byId(block.roomId);
+      if (!block.home || block.holder !== 'gang' || block.holdouts || !block.near.includes(changed) || (state !== 'unseen' && state !== 'hold')) continue;
+      rooms.refill(block.roomId);
+      if (blockOf(turf, changed).holder === 'contestants') {
+        events.emit('guardLeft', { roomId: block.roomId, gang: block.gang, left: crewOf(turf, rooms.dungeon.rooms[block.roomId]).length - 1 });
+      }
+    }
   }
 
   /** The raiders go home, and the block is as held as it was. Gives { roomId, gang } of the raid that was on. */
@@ -198,6 +253,7 @@ export class TurfSystem {
     Object.assign(blockOf(turf, roomId), { gang, holder: 'gang', holdouts: true });
     Object.assign(turf, { raid: null, clock: TURF_TUNING.every });
     rooms.refill(roomId);
+    this.#tendGuards(roomId);
     this.tendStalls();
     events.emit('blockLost', { roomId, gang });
   }
@@ -235,6 +291,7 @@ export class TurfSystem {
         rooms.refill(block.roomId);
       }
     }
+    for (const { roomId, home, holder, holdouts } of turf.blocks) if (home && holder === 'gang' && !holdouts) rooms.refill(roomId);
     if (unsealed) this.#openTower();
     const last = rooms.byId(rooms.dungeon.exitRoomId);
     turf.over = last.state === 'cleared';

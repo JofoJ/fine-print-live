@@ -123,6 +123,14 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
     game.events.on(type, ({ roomId, gang }) => say(type, { block: sim.floor.dungeon.rooms[roomId].name, gang: GANGS[gang]?.name }));
   }
+  game.events.on('guardLeft', ({ roomId, gang, left }) => {
+    const { name, bossName = name } = bossIn(roomId);
+    notices.push({
+      kind: 'guards', title: `${bossName} is a guard short`, seconds: 4, names: [bossName],
+      join: ({ names }) => ({ title: `${names.length + 1} gang leaders are a guard short`, names: [...names, bossName], text: [...names, bossName].join(', ') }),
+      text: `${sim.floor.dungeon.rooms[roomId].name}, ${GANGS[gang].name}. ${left === 0 ? 'No guards are left.' : `${left === 1 ? 'One guard is' : `${left} guards are`} left.`}`,
+    });
+  });
   game.events.on('shortcutOpened', ({ says }) => say(says));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
