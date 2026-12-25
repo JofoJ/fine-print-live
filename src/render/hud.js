@@ -113,6 +113,9 @@ export class Hud {
     this.#on('doorLocked', () => this.pushToast(this.game.turf ? 'SEALED. HOLD FOUR BLOCKS AT ONCE.' : 'LOCKED. SOMEONE HERE HAS THE KEY.'));
     this.#on('doorBarred', () => this.pushToast('BARRED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('chestSealed', () => this.pushToast('SEALED UNTIL THIS ROOM IS CLEAR.'));
+    this.#on('coachRefused', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('NO COACH WHILE THE TROLL HAS THE BRIDGE.');
+    });
     this.#on('combo', ({ name, sourceId }) => {
       if (sourceId !== this.game.localId && this.game.contestants.some(({ id }) => id === sourceId)) return; // a partner's
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };

@@ -432,6 +432,7 @@ export function worldFloor({ world, visit, record = [], seed }) {
       plot: world.plot,
       leases: [...world.leases],
       floor,
+      mood: visit.mood ?? 'midnight', // What hour it is, for whoever draws the sky.
       ground,
       ...land,
       patches: [...world.patches, ...(visit.patches ?? [])],

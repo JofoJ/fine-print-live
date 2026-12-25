@@ -13,7 +13,13 @@ const HIGH = 0.72; // how far up the map a metre of height goes
 const INK = '#0c0b11';
 const PATCHES = Object.freeze({ field: '#5b5230', green: '#3f7a52', sawdust: '#8d6c42', dirt: '#5f4f45' });
 const ROADS = Object.freeze({ dirt: '#a08664', cobble: '#a9a4b4' });
-const ROOFS = Object.freeze({ inn: '#8c4a42', shop: '#4c628e', stone: '#b8b2aa', cottage: '#76503f', pavilion: '#7a64c0', aid: '#58b08c', barn: '#a23c38' });
+const ROOFS = Object.freeze({
+  inn: '#8c4a42', shop: '#4c628e', stone: '#b8b2aa', cottage: '#76503f', pavilion: '#7a64c0', aid: '#58b08c', barn: '#a23c38',
+  estateWall: '#e6ddcc', gateTower: '#e6ddcc', wizardHouse: '#5a4a9c', clubhouse: '#4c5e54', office: '#5a6080', chapel: '#5a5468', shack: '#8a8f98',
+});
+/** The roof of an indoor room, by its style, and how far it goes up to a ridge. */
+const COVERS = Object.freeze({ funhouse: ['#7a64c0', 0], castle: ['#cfc4b0', 0], crypt: ['#7c8078', 0], hall: ['#6a3a9c', 3] });
+const FLAT = Object.freeze(['stone', 'estateWall', 'gateTower', 'office', 'shack']);
 
 /** The land under the map, as { canvas, scale, x, y }: a point `p` of `toMap` is at `p * scale + { x, y }` on it. */
 export function paintWorldMap(dungeon) {
@@ -157,9 +163,9 @@ export function paintWorldMap(dungeon) {
   const things = [
     ...grown.map((each) => ({ near: each.x + each.z, draw: () => drawGrown(each) })),
     ...world.buildings.map((each) => ({
-      near: each.x + each.width / 2 + each.z + each.depth / 2, draw: () => house(each, ROOFS[each.style], each.style === 'stone' ? 0 : 1.4),
+      near: each.x + each.width / 2 + each.z + each.depth / 2, draw: () => house(each, ROOFS[each.style], FLAT.includes(each.style) ? 0 : 1.4),
     })),
-    ...indoors.map((room) => ({ near: room.cx + room.cz, draw: () => (room.style === 'bigTop' ? canvasTent(room) : house({ ...room, height: 2.6 }, '#7a64c0', 0)) })),
+    ...indoors.map((room) => ({ near: room.cx + room.cz, draw: () => (room.style === 'bigTop' ? canvasTent(room) : house({ ...room, height: 2.6 }, ...(COVERS[room.style] ?? COVERS.funhouse))) })),
   ];
   for (const { draw } of things.sort((one, other) => one.near - other.near)) draw();
 

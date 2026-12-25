@@ -1564,8 +1564,12 @@ export class AIController {
       if (wantAttack) this.attackPresses += 1;
     } else if (inRange) {
       this.lastBranch = `nav:${target.kind}`;
-      if (target.interact && !target.unlock) wantInteract = true;
-      if (target.unlock) wantInteract = true;
+      // A press goes to whatever is nearest: with a sign beside what it came for, it has to come nearer.
+      const nearer = target.interact && !target.unlock ? floor.interactables?.thingInReach?.(body) : null;
+      if (nearer && Math.hypot(nearer.x - target.x, nearer.z - target.z) > 0.1 && dist > 0.1) {
+        moveX = dx / dist;
+        moveZ = dz / dist;
+      } else if (target.interact || target.unlock) wantInteract = true;
     } else {
       this.lastBranch = `nav:${target.kind}`;
       const follow = this.#followTarget(floor, body, target, time, dt);

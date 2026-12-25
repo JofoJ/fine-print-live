@@ -2,11 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { playTwoPages } from './twoPages.mjs';
-
-const pairAt = (level) => [0, 1].map((i) => ({
-  name: ['Ana', 'Ben'][i], race: 'human', look: { body: i, color: 2 + i }, level, gear: ['spear_shortened'],
-}));
+import { pairAt, playTwoPages } from './twoPages.mjs';
 
 test('two win the turf war of Floor 7, and both pages have one war all the way', () => {
   const { sims, cleared } = playTwoPages({ seed: 'blocks-two', floor: 7, who: pairAt(50), limit: 60 * 1500 });

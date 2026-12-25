@@ -57,6 +57,17 @@ const PIM_ASKS = [
   { text: 'Not tonight.', say: ['It is always tonight, here. The fair did that.'] },
 ];
 
+/** What Tansy is answered about the ruler's table, whether or not she knows who put the fair out. */
+const TABLE_ASKS = [
+  { text: 'Let it to me.', to: 'f6_let' },
+  { text: 'Clear the table.', to: 'f6_clear' },
+];
+/** And Wren about the letters from the hill. */
+const POST_ASKS = [
+  { text: 'Lose a few of them.', to: 'f6_lose' },
+  { text: 'It is not you they mind.', to: 'f6_mind' },
+];
+
 export const HAVEN_PEOPLE = deepFreeze([
   {
     id: 'haven_innkeeper',
@@ -96,15 +107,21 @@ export const HAVEN_PEOPLE = deepFreeze([
       ...on(6, [
         {
           id: 'f6_hello',
+          when: { ...FIRST, record: FAIR_WON },
+          lines: [
+            'It is you, who put the music out! I could hear the soup, after. Your table still wobbles, and it is still yours.',
+            'I have had a letter. An empty table is "unlet frontage". I am to let the laid one by Friday or pay for it.',
+          ],
+          answers: TABLE_ASKS,
+        },
+        {
+          id: 'f6_hello_late',
           when: FIRST,
           lines: [
             'You came back. Nobody the show brings comes back. Your table is still the one that wobbles, you never complained of it.',
             'I have had a letter. An empty table is "unlet frontage". I am to let it by Friday or pay for it.',
           ],
-          answers: [
-            { text: 'Let it to me.', to: 'f6_let' },
-            { text: 'Clear the table.', to: 'f6_clear' },
-          ],
+          answers: TABLE_ASKS,
         },
         {
           id: 'f6_let',
@@ -338,15 +355,21 @@ export const HAVEN_PEOPLE = deepFreeze([
       ...on(6, [
         {
           id: 'f6_hello',
+          when: { ...FIRST, record: LETTERS },
+          lines: [
+            'You! Three by hand, and you told me about their faces. I still think of the faces. It got me through a winter.',
+            'Now it is all from the hill, and it all starts "It has come to our attention". I am eighteen and I am bad weather.',
+          ],
+          answers: POST_ASKS,
+        },
+        {
+          id: 'f6_hello_late',
           when: FIRST,
           lines: [
             'Letters. Do not look pleased. They are all from the hill, and they all start "It has come to our attention".',
             'I used to run. People came to the gate. Now I see the curtains move. I am eighteen and I am bad weather.',
           ],
-          answers: [
-            { text: 'Lose a few of them.', to: 'f6_lose' },
-            { text: 'It is not you they mind.', to: 'f6_mind' },
-          ],
+          answers: POST_ASKS,
         },
         { id: 'f6_lose', reply: true, lines: ['Lose the POST? ...There is a very deep puddle by the bridge. I am only describing the road.'] },
         { id: 'f6_mind', reply: true, lines: ['I know. I do know. Posy gave me a bun and said "that is for you, not for the letter". I ate it in a ditch. I was fine.'] },
@@ -994,11 +1017,11 @@ export const HAVEN_FAVOURS = deepFreeze([
  */
 export const HAVEN_PLACES = deepFreeze({
   haven_innkeeper: { spot: 'inn_step', where: 'the inn, by its step' },
-  haven_shopkeep: { spot: 'store_front', where: 'the front of the shop' },
-  haven_ostler: { spot: 'well', where: 'by the well, with the horses' },
+  haven_shopkeep: { spot: 'store_front', moved: { 6: 'swap_shop' }, where: 'the front of the shop' },
+  haven_ostler: { spot: 'well', moved: { 6: 'chapel_yard' }, where: 'by the well, with the horses' },
   haven_post: { spot: 'post_counter', where: 'outside the post office' },
   haven_bridgewarden: { spot: 'bridge_foot', where: 'the town\'s side of the bridge north' },
-  haven_gateguard: { spot: 'south_lane', where: 'the gate, or wherever the survey line is' },
+  haven_gateguard: { spot: 'south_lane', moved: { 6: 'estate_gate' }, where: 'the gate, or wherever the survey line is' },
   haven_sexton: { spot: 'bell', where: 'by the bell' },
   haven_baker: { spot: 'green', where: 'the green, across from the inn' },
   haven_hedgewitch: { spot: 'back_gardens', where: 'the last garden in town, by a hedge' },

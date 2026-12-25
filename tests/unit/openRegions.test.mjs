@@ -166,8 +166,8 @@ function stepOver(sim, { door, aside }, contestants) {
   return live;
 }
 
-test('whichever end of an edge one walks over, the other is brought in to them, and nobody is shut out', () => {
-  const sim = havenSim({ contestants: [null, null] });
+for (const floor of [3, 6]) test(`floor ${floor}: whichever end of an edge one walks over, the other is brought in to them, and nobody is shut out`, () => {
+  const sim = havenSim({ floor, contestants: [null, null] });
   const [one, other] = sim.game.contestants;
   const home = { x: other.body.x, z: other.body.z };
   const seen = new Set();
@@ -191,8 +191,8 @@ test('whichever end of an edge one walks over, the other is brought in to them, 
   assert.deepEqual([...seen].sort(), fought.map(({ id }) => id).sort());
 });
 
-test('from whichever end of an edge two came in, the way out leaves both outside, and the fight is over', () => {
-  const sim = havenSim({ contestants: [null, null] });
+for (const floor of [3, 6]) test(`floor ${floor}: from whichever end of an edge two came in, the way out leaves both outside, and the fight is over`, () => {
+  const sim = havenSim({ floor, contestants: [null, null] });
   const { contestants } = sim.game;
   const home = { x: contestants[0].body.x, z: contestants[0].body.z };
   for (const end of endsOf(sim)) {
@@ -360,8 +360,8 @@ test('a rider may be on open ground, drawn from the seed, and there after the gr
   assert.deepEqual(ridersOf(sim), before);
 });
 
-test('there is nowhere on open ground that a monster can be shoved and not be got at', () => {
-  const { floor: { dungeon, navGrid, enemies }, collision, rooms } = havenSim();
+for (const floor of [3, 6]) test(`floor ${floor}: there is nowhere on open ground that a monster can be shoved and not be got at`, () => {
+  const { floor: { dungeon, navGrid, enemies }, collision, rooms } = havenSim({ floor });
   for (const { id, name, ...room } of dungeon.rooms) {
     if (!rooms.byId(id) || !dungeon.doors.some((door) => door.edge && door.roomId === id)) continue;
     const monsters = [...enemies.enemies.values()].filter(({ roomId }) => roomId === id);

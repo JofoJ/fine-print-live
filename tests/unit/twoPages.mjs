@@ -5,6 +5,11 @@ import { AIController } from '../../src/game/ai.js';
 import { createSim } from '../../src/game/sim.js';
 import { sharedState } from '../../src/net/digest.js';
 
+/** Ana and Ben, both of a level. */
+export const pairAt = (level) => [0, 1].map((i) => ({
+  name: ['Ana', 'Ben'][i], race: 'human', look: { body: i, color: 2 + i }, level, gear: ['spear_shortened'],
+}));
+
 /** The bot at one contestant's keyboard. What it keeps for itself is no part of the state. */
 function botFor(sim, seat) {
   const contestant = sim.game.contestants[seat];

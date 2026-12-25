@@ -1,6 +1,7 @@
 // What a safe room is for. `stationNear` is how a command asks whether the contestant
 // stands at what it needs. Each command gives the first reason it has to refuse.
 
+import { rideCoach } from './coach.js';
 import { applySheet } from './contestants.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { gainGear } from './gearDrops.js';
@@ -27,13 +28,14 @@ export function stationNear(ctx, contestant, kind) {
 
 /**
  * What Interact does at a station, besides saying that it was used: a cot fills the three
- * bars, and is where that contestant wakes after a death.
+ * bars, and is where that contestant wakes after a death; the coach goes to the next town.
  */
-export function useStation({ events }, contestant, { station, roomId }) {
+export function useStation(ctx, contestant, { station, roomId }) {
+  if (station === 'coach') rideCoach(ctx, contestant, roomId);
   if (station !== 'cot') return;
   contestant.cotRoomId = roomId;
   contestant.body.refreshBars({ fill: true });
-  events.emit('rested', { id: contestant.id });
+  ctx.events.emit('rested', { id: contestant.id });
 }
 
 /** Whether a contestant has the skill a video teaches, or holds the video already. */

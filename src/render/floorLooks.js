@@ -143,6 +143,9 @@ const LOOKS = Object.freeze({
       crypt: { wall: 'cryptWall', cap: 'stoneDark', floor: 'cryptFloor' },
       clubhouse: { wall: 'clubWall', upper: 'arrowWindow', every: 3, floor: 'clubRug' },
       hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall' },
+      // The country round the estate, which has no floors of its own.
+      open: { edge: 'hedgeRow' },
+      town: { edge: 'fence' },
     },
   },
   blocks: {

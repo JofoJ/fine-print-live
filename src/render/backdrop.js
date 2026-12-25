@@ -6,7 +6,23 @@ import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 
 const [WIDE, TALL] = [1024, 576];
-export const MIST = 0x141d38;
+
+/**
+ * The hour it is, by a world's `mood`: the sky from the top down, how much of the stars shows, the
+ * moon or the sun and the light round it, the hills from the furthest to the nearest, and the mist
+ * the land ends in. `strung` is whether there are lights on wires, which the association does not allow.
+ */
+export const SKIES = Object.freeze({
+  midnight: Object.freeze({
+    sky: ['#0a1024', '#1d2a55', '#3b3f6e'], stars: 1, light: '#e9ecff', halo: '210, 222, 255', size: 21, up: 0.13,
+    hills: [['#28315c', '#2b3562'], ['#18203f', '#26305a'], ['#1a2446', '#141d38']], mist: 0x141d38, fade: '20, 29, 56', keep: ['#0b0f20', '#1d2646'], strung: true,
+  }),
+  /** The same golden evening for a year. It was voted on. */
+  evening: Object.freeze({
+    sky: ['#4a3f7a', '#c46a6a', '#ffc47a'], stars: 0.12, light: '#fff0c4', halo: '255, 214, 150', size: 30, up: 0.24,
+    hills: [['#a8627a', '#b06a78'], ['#6a4470', '#8a5474'], ['#4e3a62', '#3a2f54']], mist: 0x3a2f54, fade: '58, 47, 84', keep: ['#3a2548', '#5a3a5c'], strung: false,
+  }),
+});
 
 function hills(ctx, rng, { y, rise, color, foot }) {
   const waves = Array.from({ length: 4 }, (_, i) => ({ long: rng.float(120, 420) / (i + 1), high: rise / (i + 1.4), from: rng.float(0, 7) }));
@@ -24,8 +40,8 @@ function hills(ctx, rng, { y, rise, color, foot }) {
 }
 
 /** The keep on its rock, `x` across and with its foot at `y`. */
-function drawKeep(ctx, x, y, isLit) {
-  ctx.fillStyle = '#0b0f20';
+function drawKeep(ctx, x, y, isLit, [stone, dark]) {
+  ctx.fillStyle = stone;
   ctx.beginPath();
   ctx.moveTo(x - 150, y + 60);
   ctx.quadraticCurveTo(x - 70, y - 20, x - 50, y);
@@ -47,51 +63,50 @@ function drawKeep(ctx, x, y, isLit) {
   tower(-16, 26, 96, 0);
   tower(14, 16, 128, 44);
   tower(44, 20, 70, 26);
-  ctx.fillStyle = isLit ? '#ffb85a' : '#1d2646';
+  ctx.fillStyle = isLit ? '#ffb85a' : dark;
   for (const [at, up] of [[-46, 48], [-22, 78], [-12, 78], [14, 112], [14, 94], [44, 54], [-30, 20], [0, 20], [26, 20]]) ctx.fillRect(x + at - 2, y - up, 4, 8);
 }
 
 function paintSky(world) {
+  const hour = SKIES[world.mood];
   const canvas = document.createElement('canvas');
   [canvas.width, canvas.height] = [WIDE, TALL];
   const ctx = canvas.getContext('2d');
   const rng = new RNG('far-hills');
   const sky = ctx.createLinearGradient(0, 0, 0, TALL * 0.5);
-  sky.addColorStop(0, '#0a1024');
-  sky.addColorStop(0.6, '#1d2a55');
-  sky.addColorStop(1, '#3b3f6e');
+  [0, 0.6, 1].forEach((stop, i) => sky.addColorStop(stop, hour.sky[i]));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, WIDE, TALL);
   for (let i = 0; i < 260; i += 1) {
-    ctx.fillStyle = `rgba(214, 226, 255, ${rng.float(0.25, 0.95).toFixed(2)})`;
+    ctx.fillStyle = `rgba(214, 226, 255, ${(rng.float(0.25, 0.95) * hour.stars).toFixed(2)})`;
     const size = rng.chance(0.12) ? 3 : 2;
     ctx.fillRect(Math.round(rng.float(0, WIDE)), Math.round(rng.float(0, TALL * 0.34)), size, size);
   }
-  const [moonX, moonY] = [WIDE * 0.325, TALL * 0.13];
+  const [moonX, moonY] = [WIDE * 0.325, TALL * hour.up];
   const halo = ctx.createRadialGradient(moonX, moonY, 10, moonX, moonY, 120);
-  halo.addColorStop(0, 'rgba(210, 222, 255, 0.5)');
-  halo.addColorStop(1, 'rgba(210, 222, 255, 0)');
+  halo.addColorStop(0, `rgba(${hour.halo}, 0.5)`);
+  halo.addColorStop(1, `rgba(${hour.halo}, 0)`);
   ctx.fillStyle = halo;
   ctx.fillRect(moonX - 120, moonY - 120, 240, 240);
-  ctx.fillStyle = '#e9ecff';
+  ctx.fillStyle = hour.light;
   ctx.beginPath();
-  ctx.arc(moonX, moonY, 21, 0, Math.PI * 2);
+  ctx.arc(moonX, moonY, hour.size, 0, Math.PI * 2);
   ctx.fill();
-  hills(ctx, rng, { y: TALL * 0.29, rise: 16, color: '#28315c', foot: '#2b3562' });
-  const top = hills(ctx, rng, { y: TALL * 0.345, rise: 14, color: '#18203f', foot: '#26305a' });
+  hills(ctx, rng, { y: TALL * 0.29, rise: 16, color: hour.hills[0][0], foot: hour.hills[0][1] });
+  const top = hills(ctx, rng, { y: TALL * 0.345, rise: 14, color: hour.hills[1][0], foot: hour.hills[1][1] });
   const keep = world.landmarks.find(({ id }) => id === 'keep');
   const at = WIDE * 0.15;
   if (keep) {
     ctx.save();
     ctx.translate(at, top(at) - 4);
     ctx.scale(0.78, 0.78);
-    drawKeep(ctx, 0, 0, keep.state === 'lit');
+    drawKeep(ctx, 0, 0, keep.state === 'lit', hour.keep);
     ctx.restore();
   }
-  hills(ctx, rng, { y: TALL * 0.5, rise: 16, color: '#1a2446', foot: '#141d38' });
+  hills(ctx, rng, { y: TALL * 0.5, rise: 16, color: hour.hills[2][0], foot: hour.hills[2][1] });
   const mist = ctx.createLinearGradient(0, TALL * 0.45, 0, TALL * 0.72);
-  mist.addColorStop(0, 'rgba(20, 29, 56, 0)');
-  mist.addColorStop(1, 'rgba(20, 29, 56, 1)');
+  mist.addColorStop(0, `rgba(${hour.fade}, 0)`);
+  mist.addColorStop(1, `rgba(${hour.fade}, 1)`);
   ctx.fillStyle = mist;
   ctx.fillRect(0, 0, WIDE, TALL);
   return canvas;

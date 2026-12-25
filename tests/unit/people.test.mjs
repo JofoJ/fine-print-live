@@ -568,10 +568,9 @@ test('every favour can be taken and is paid, on the floor it belongs to', () => 
 
 test('what lies in a room to be found can be walked to', () => {
   const looked = new Set();
-  for (const { id, floor, kind, room: where, from } of Object.values(FAVOURS)) {
-    if (kind !== 'bring' || !hasId(FLOORS, floor)) continue;
+  for (const { id, floor, kind, room: where } of Object.values(FAVOURS)) {
+    if (kind !== 'bring' || !FLOORS[floor]) continue; // Not those of a visit to come.
     const sim = onFloor(floor);
-    if (!sim.floor.interactables.speakers.some((speaker) => speaker.id === from)) continue; // Of a visit to come.
     looked.add(floor);
     const room = sim.floor.dungeon.rooms.find(({ name, role }) => name === where || role === where).name;
     local(sim).sheet = { ...local(sim).sheet, favours: { [id]: { state: 'taken', seen: [] } } };
@@ -582,7 +581,7 @@ test('what lies in a room to be found can be walked to', () => {
     sim.floor.interactables.openAllDoors();
     assert.ok(sim.floor.navGrid.findPath(sim.floor.layout.start, find).reached, id);
   }
-  assert.deepEqual([...looked].sort(), [1, 2, 3, 8]);
+  assert.deepEqual([...looked].sort(), [1, 2, 3, 6, 8]);
 });
 
 test('a keepsake comes from nobody else', () => {

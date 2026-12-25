@@ -71,7 +71,7 @@ function finishFloor(sim) {
 for (const floor of numbers) for (const count of [1, 2]) {
   test(`floor ${floor} with ${count}: saved, loaded and saved again is the same`, () => {
     const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, count) });
-    clearRoom(sim, sim.rooms.rooms.find(({ kind }) => kind === 'sealed').id);
+    clearRoom(sim, (ordinaryRooms(sim)[0] ?? sim.rooms.rooms.find(({ kind }) => kind === 'sealed')).id); // Floor 7 has blocks instead.
     assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
   });
 }

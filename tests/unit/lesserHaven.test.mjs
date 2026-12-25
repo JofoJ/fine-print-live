@@ -46,6 +46,16 @@ test('what was done for them on an earlier visit is remembered on a later one', 
   }
 });
 
+test('four who are met in the town on Floor 6 say something else to whoever they knew on Floor 3', () => {
+  const known = ['f3:beat:ringmaster', 'f3:told:believed', ...['haven_letters', 'haven_bell'].map((id) => entryOf(FAVOURS[id]))];
+  const inTown = HAVEN_PEOPLE.filter(({ id }) => HAVEN_PLACES[id].spot !== 'bridge_foot' && !HAVEN_PLACES[id].moved?.[6]);
+  const first = (person, record) => nextWords(person, factsOn(6, { record })).group.id;
+  const who = inTown.filter((person) => first(person, known) !== first(person, [])).map(({ id }) => id);
+  assert.deepEqual(who, ['haven_innkeeper', 'haven_post', 'haven_sexton', 'haven_child']);
+  // Whoever comes from Floor 3 has beaten the Ringmaster, so one of them always does.
+  assert.notEqual(first(PEOPLE.haven_innkeeper, ['f3:beat:ringmaster']), first(PEOPLE.haven_innkeeper, []));
+});
+
 test('who stands with the contestants on Floor 9 is whoever was done a favour', () => {
   for (const { person, record, brings } of HAVEN_STANDS) {
     const favour = Object.values(FAVOURS).find((each) => entryOf(each) === record);
@@ -57,7 +67,7 @@ test('who stands with the contestants on Floor 9 is whoever was done a favour', 
 // ---- Where they stand ----
 
 /** The floors that are a visit to the town so far. */
-const BUILT = [3].map((floor) => FLOORS[floor].build({ seed: 'residents' }));
+const BUILT = [3, 6].map((floor) => FLOORS[floor].build({ seed: 'residents' }));
 /** How far a door is from the middle of a house's front, as a share of it: countryBuildings.js draws them so. */
 const DOORS = { inn: -0.12, cottage: -0.08, shop: 0.3, stone: 0, chapel: 0.27, shack: 0.18 };
 
@@ -105,6 +115,22 @@ test('nobody is in a doorway, in a road, in reach of a station, or on ground tha
   }
 });
 
+test('a year of the association has moved three of them, and the rest still have a door of their own', () => {
+  const placeOn = (floor) => Object.fromEntries(residentsOn(floor).map(({ id, spot }) => [id, spot]));
+  const [then, now] = [placeOn(3), placeOn(6)];
+  const moved = Object.keys(then).filter((id) => then[id] !== now[id]).sort();
+  assert.deepEqual(moved.map((id) => [id, now[id]]), [
+    ['haven_gateguard', 'estate_gate'], ['haven_ostler', 'chapel_yard'], ['haven_shopkeep', 'swap_shop'],
+  ]);
+  const [, dungeon] = BUILT;
+  const roomOf = (who) => {
+    const { x, z } = dungeon.speakers.find(({ id }) => id === who);
+    return roomAtWorld(dungeon, x, z)?.name ?? null;
+  };
+  assert.deepEqual(['haven_ostler', 'haven_shopkeep', 'haven_gateguard', 'haven_bridgewarden', 'haven_innkeeper'].map(roomOf),
+    ['The Lower Town', 'The Lower Town', null, null, 'Lesser Haven']);
+});
+
 // ---- Floor 3 ----
 
 const reading = (sim) => sim.floor.interactables.readingOf('c1');
@@ -139,9 +165,11 @@ function answer(sim, words) {
   assert.equal(send(sim, { type: 'answer', speaker: id, group, choice }).event, 'commandDone');
 }
 
-test('every favour of Floor 3 can be taken there', () => {
-  const sim = createSim({ seed: 'favours', floor: 3 });
-  for (const { id, floor } of Object.values(FAVOURS)) if (floor === 3) assert.equal(stateOf(sim, id), 'open', id);
+test('every favour of theirs can be taken on its floor', () => {
+  for (const visit of [3, 6]) {
+    const sim = createSim({ seed: 'favours', floor: visit });
+    for (const { id, floor } of Object.values(FAVOURS)) if (floor === visit) assert.equal(stateOf(sim, id), 'open', id);
+  }
 });
 
 test('Pim sends whoever believes him to the Lookout, and only a look from then on counts', () => {
@@ -186,4 +214,13 @@ test('nobody passes the fair without seeing a shop: one is by where they come in
   const cot = stations.find(({ station, roomId }) => station === 'cot' && roomId === dungeon.startRoomId);
   const last = doors.find(({ roomId }) => roomId === dungeon.exitRoomId);
   for (const [what, at, within] of [['the way in', layout.start, 5], ['the cot', cot, 6], ['the Big Top', last, 9]]) assert.ok(gap(shop, at) < within, `${gap(shop, at).toFixed(1)} m from ${what}`);
+});
+
+test('nor does anybody on Floor 6: one is by where they come in, by each cot on the hill and near the door of the last fight', () => {
+  const { floor: { interactables: { stations, doors }, dungeon, layout } } = createSim({ seed: 'shop', floor: 6 });
+  const shops = stations.filter(({ station }) => station === 'shop');
+  const toShop = (at) => Math.min(...shops.map(({ x, z }) => Math.hypot(x - at.x, z - at.z)));
+  assert.ok(toShop(layout.start) < 9, `${toShop(layout.start)}`);
+  for (const cot of stations.filter(({ station, roomId }) => station === 'cot' && roomId !== dungeon.startRoomId)) assert.ok(toShop(cot) < 5);
+  assert.ok(toShop(doors.find(({ roomId }) => roomId === dungeon.exitRoomId)) < 13);
 });

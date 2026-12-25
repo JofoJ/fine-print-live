@@ -602,6 +602,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #floor-title { position: absolute; top: 33%; left: 0; right: 0; padding: 1em 0 1.2em; background: radial-gradient(ellipse 34em 100% at 50% 50%, rgba(8, 7, 13, 0.82) 35%, transparent); display: grid; justify-items: center; gap: 0.1em; text-align: center; animation: title-in 0.5s ease-out; }
 #floor-title small { color: var(--brass); font-size: 1.1em; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; text-shadow: 0 0.1em 0.3em #000; }
 #floor-title strong { color: var(--gold); font-size: 3.6em; line-height: 1.05; text-shadow: 0.07em 0.07em 0 #000, 0 0 0.5em rgba(0, 0, 0, 0.8); }
+#floor-title b { color: var(--brass); font-size: 1.5em; letter-spacing: 0.06em; text-shadow: 0 0.1em 0.3em #000; }
 #ui #floor-title em { color: var(--ink); font-family: var(--serif); font-size: 1.15em; font-style: italic; }
 @keyframes title-in { from { opacity: 0; transform: scale(1.06); } }
 
