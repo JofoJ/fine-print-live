@@ -3,7 +3,8 @@
 //
 //   beat    { monster, count }     so many of a kind, whoever puts them down, since the floor began
 //   bring   { thing, look, room }  it lies in that room once the room is cleared
-//   visit   { people, anew }       talk to each of them. `anew` is once it is asked, and not before
+//   visit   { people, anew }       talk to each of them, or read a sign, by its id. `anew` is once it
+//                                  is asked, and not before: with a sign it always is
 //   clear   { room, within, standing }   within so many seconds; without going down
 //
 // A room is named, or is 'key' or 'exit'. Each favour can be finished whatever has happened,
@@ -108,5 +109,5 @@ export function readFavours(raw) {
   const ok = entries.every(([, entry]) => entry && KEPT.includes(entry.state)
     && Array.isArray(entry.seen) && entry.seen.every((id) => typeof id === 'string'));
   return ok ? Object.fromEntries(entries.filter(([id]) => hasId(FAVOURS, id)).map(([id, { state, seen }]) => (
-    [id, { state, seen: seen.filter((personId) => hasId(PEOPLE, personId)) }]))) : null;
+    [id, { state, seen: seen.filter((personId) => FAVOURS[id].people?.includes(personId)) }]))) : null;
 }

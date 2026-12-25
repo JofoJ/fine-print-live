@@ -6,9 +6,10 @@
 // have `variants`, each `from` a floor on, or `when` the record has an entry, or both: what it
 // says goes over the piece, and a later one over an earlier.
 //
-// The visit is who is there: its rooms, their monsters and crates, and the things set out in the
-// country between them. A room is `indoors`, with walls round it and `doors`, or it is open
-// ground, with an edge that is walked over: a door for each straight run of it, marked `edge`.
+// The visit is who is there: its rooms, their monsters and crates, the things set out in the
+// country between them, and which `residents` stand at which of the `spots` the world keeps. A
+// room is `indoors`, with walls round it and `doors`, or it is open ground, with an edge that is
+// walked over: a door for each straight run of it, marked `edge`.
 //
 // Everything is measured in tiles of the whole world, so a thing is in the same place on every
 // visit. Only sums, products and square roots are used: two machines have to agree on the ground.
@@ -275,6 +276,19 @@ function surveySigns(roads, { leased, isFree, floor, lines }) {
   });
 }
 
+/** Whoever lives here, each at a spot of the world's, with a tile of floor to themselves. */
+function placeResidents(residents, spots, { floorMap, sheet }) {
+  return residents.map(({ spot: at, ...person }) => {
+    const spot = spots.find(({ id }) => id === at);
+    const [x, z] = spot ? [Math.floor(spot.x), Math.floor(spot.z)] : [];
+    const tile = floorMap.get(tileKey(x, z));
+    if (!tile || !['.', '#'].includes(sheet[z][x])) throw new Error(`${person.id} has nowhere to stand at ${at}`);
+    return {
+      ...person, lines: [], facing: spot.facing, roomId: tile.type === 'room' ? tile.id : null, x: spot.x, z: spot.z,
+    };
+  });
+}
+
 /**
  * The floor that a visit to a world is, for what the record says has happened. `seed` only
  * says which posts the monsters start at.
@@ -282,8 +296,8 @@ function surveySigns(roads, { leased, isFree, floor, lines }) {
 export function worldFloor({ world, visit, record = [], seed }) {
   const { floor } = visit;
   const baseSeed = normalizeSeed(seed);
-  const land = Object.fromEntries(['woods', 'rocks', 'roads', 'rivers', 'bridges', 'towns', 'sights', 'landmarks']
-    .map((kind) => [kind, world[kind].map((piece) => pieceAt(piece, floor, record)).filter(({ gone }) => !gone)]));
+  const land = Object.fromEntries(['woods', 'rocks', 'roads', 'rivers', 'bridges', 'towns', 'spots', 'sights', 'landmarks']
+    .map((kind) => [kind, (world[kind] ?? []).map((piece) => pieceAt(piece, floor, record)).filter(({ gone }) => !gone)]));
   // A town's buildings are measured in tiles of the town, and a visit's in the world's.
   land.buildings = [
     ...land.towns.flatMap(({ x, z, buildings }) => buildings.map((each) => ({ ...each, x: x + each.x, z: z + each.z }))),
@@ -370,6 +384,8 @@ export function worldFloor({ world, visit, record = [], seed }) {
   const signs = surveySigns(land.roads, {
     leased, floor, lines: visit.surveyLines, isFree: (x, z) => isCountry(x, z) && sheet[z][x] === '#',
   });
+  const spots = [...land.spots.map((spot) => ({ ...spot, x: spot.x + 0.5, z: spot.z + 0.5 })),
+    ...land.towns.flatMap((town) => town.spots.map((spot) => ({ ...spot, x: town.x + spot.x + 0.5, z: town.z + spot.z + 0.5 })))];
   const props = visit.country.filter(({ mark }) => visit.furniture[mark])
     .map(({ mark, x, z }) => placeFurniture(drawing, visit.furniture[mark], x, z));
   const idOf = (role) => rooms.find((room) => room.role === role).id;
@@ -390,7 +406,7 @@ export function worldFloor({ world, visit, record = [], seed }) {
     wallSet,
     plans: new Map(rooms.map((room) => [room.id, planRoom(drawing, room, doors, baseSeed)])),
     props, // What stands in the country, in no room's plan.
-    speakers: [...placeSpeakers(drawing, floorMap), ...signs],
+    speakers: [...placeSpeakers(drawing, floorMap), ...placeResidents(visit.residents ?? [], spots, { floorMap, sheet }), ...signs],
     // The land itself, for whoever draws it.
     world: {
       id: world.id,
@@ -404,7 +420,7 @@ export function worldFloor({ world, visit, record = [], seed }) {
       ...land,
       patches: [...world.patches, ...(visit.patches ?? [])],
       line: surveyLine(world, leased, (x, z) => ground[z * width + x] === GROUND.open),
-      spots: land.towns.flatMap(({ x, z, spots }) => spots.map((spot) => ({ ...spot, x: x + spot.x + 0.5, z: z + spot.z + 0.5 }))),
+      spots,
     },
     startRoomId: idOf('start'),
     safeRoomId: idOf('safe'),

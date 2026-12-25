@@ -352,6 +352,10 @@ where the detail lives.
   Serjeant Quill, the Gate; Old Vesper, at the Bell; Posy Hearth, Baker; Nettle,
   Hedge-Witch; Pim, Aged Nine. The ruler who signed the lease unread is "the
   Undersigned", and has no other name. Claude's calls.
+- 2026-12-25. What Lesser Haven has of its own is a bell in a frame, a hedge that is
+  thinking and Bram's three horses, so that what its people talk about is there to be
+  seen. Hollis lives at the bridge and not in the town. Pim's favour is A Light in the
+  Keep. Claude's calls.
 
 ## Sources
 

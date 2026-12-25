@@ -156,8 +156,11 @@ export class PeopleSystem {
   /** What a press starts: { lines, group, answers }, with whatever comes of its being said. Null for a speaker with plain lines. */
   begin(contestantId, speaker) {
     const person = this.personOf(speaker);
-    if (!person) return null;
     const contestant = this.#contestant(contestantId);
+    if (!person) {
+      this.#visited(contestant, speaker.id); // A favour may be to go and read a sign.
+      return null;
+    }
     const next = nextWords(person, this.#facts(speaker, contestant), contestant.sheet.talks[speaker.id]);
     const says = next?.group ? this.#say(contestant, speaker, next.group)
       : { lines: next ? [spoken(next.idle, contestant.name)] : [], group: null, answers: [] };
@@ -266,6 +269,7 @@ export class PeopleSystem {
     }
   }
 
+  /** Somebody was talked to, or a sign read, whether or not that was asked for. */
   #visited(contestant, personId) {
     for (const [id, entry] of Object.entries(contestant.sheet.favours)) {
       const { kind, people } = FAVOURS[id];

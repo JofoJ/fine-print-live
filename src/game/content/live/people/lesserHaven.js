@@ -1,6 +1,6 @@
 // The residents of Lesser Haven, the first town of the Demised Premises. They are there on
-// Floors 3, 6 and 9, and remember. No map places them here: a map does, with
-// `personMark(id)` from index.js, and HAVEN_PLACES says where in the town each belongs.
+// Floors 3, 6 and 9, and remember. HAVEN_PLACES says where each of them stands on which
+// visit, and a visit has them there with `residentsOn(floor)` from index.js.
 //
 // The realm is held on a lease. Its last ruler signed for that without reading it, and has not
 // been seen since: the town says "the Undersigned". The keep stands dark on the far hill.
@@ -39,11 +39,23 @@ const BELL = done(3, 'haven_bell');
 const PETITION = done(6, 'haven_petition');
 const TOLL = done(6, 'haven_toll');
 const PAGE = done(9, 'haven_page');
+const LIGHT = done(3, 'haven_light');
 
 /** Groups, or small lines, that belong to one visit. */
 const on = (floor, groups) => groups.map((group) => ({ ...group, when: { floor, ...group.when } }));
 const small = (floor, ...lines) => lines.map((line) => ({ when: { floor }, line }));
 const FIRST = Object.freeze({ talked: [0, 0] });
+/** For the three with a letter coming: it may be brought before they have been met. */
+const LETTER_FIRST = Object.freeze({ talked: [0, 1] });
+/** What Pim is answered, whether or not he has just been believed. */
+const PIM_ASKS = [
+  {
+    text: 'I will go up and look.',
+    takes: 'haven_light',
+    say: ['It is past the Midway, as far west as it goes. There is a sign. Read the sign, and then look over the top of it.'],
+  },
+  { text: 'Not tonight.', say: ['It is always tonight, here. The fair did that.'] },
+];
 
 export const HAVEN_PEOPLE = deepFreeze([
   {
@@ -86,7 +98,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           id: 'f6_hello',
           when: FIRST,
           lines: [
-            'You came back. Nobody the show brings comes back. Sit. Your table is the one that wobbles, you never complained of it.',
+            'You came back. Nobody the show brings comes back. Your table is still the one that wobbles, you never complained of it.',
             'I have had a letter. An empty table is "unlet frontage". I am to let it by Friday or pay for it.',
           ],
           answers: [
@@ -129,7 +141,7 @@ export const HAVEN_PEOPLE = deepFreeze([
       ]),
     ],
     idle: [
-      ...small(3, 'Upstairs, second left. If the stair creaks, creak back. It is only lonely.', 'We do a pie. Posy does it. I carry it across the road and look proud.'),
+      ...small(3, 'Upstairs, second left. If the stair creaks, creak back. It is only lonely.', 'We do a pie. Posy does it. I carry it across the green and look proud.'),
       ...small(6, 'They want the sign repainted. Beige. For an INN.', 'You have got thinner, or armored. It is hard to tell which.'),
       ...small(9, 'I have packed one bag. It has the good ladle in it. I have not got further than that.', 'I sat at the table last night. It is a nice table. You can see the keep.'),
     ],
@@ -161,15 +173,15 @@ export const HAVEN_PEOPLE = deepFreeze([
           id: 'f6_hello',
           when: FIRST,
           lines: [
-            'Look who it is. Mind the shelves, there is nothing on them. They opened a boutique on the hill. It sells ONE candle.',
-            'I moved my bed into the stockroom, to save. It is very roomy now there is no stock.',
+            'Look who it is! I am this side of the river now. They opened a boutique on the hill. It sells ONE candle.',
+            'I do not sell, down here. I swap. I had a chair this morning. I have been as far as a duck, and I am back to the chair.',
           ],
           answers: [
             { text: 'How much is that rope?', to: 'f6_rope' },
             { text: 'Come down in price.', to: 'f6_price' },
           ],
         },
-        { id: 'f6_rope', reply: true, lines: ['You do not need rope. You are being kind. It is four coppers. Take some string as well. Please.'], gives: { items: { warding_chalk: 1 } } },
+        { id: 'f6_rope', reply: true, lines: ['You do not need rope. You are being kind. It is four coppers, or a duck. Take some string as well. Please.'], gives: { items: { warding_chalk: 1 } } },
         { id: 'f6_price', reply: true, lines: ['I am at nothing already. I could pay people, I suppose. That is what the candle place does, I think, in a way.'] },
       ]),
       ...on(9, [
@@ -210,8 +222,14 @@ export const HAVEN_PEOPLE = deepFreeze([
           ],
         },
         {
+          id: 'f3_letter',
+          once: true,
+          when: { favour: { haven_letters: 'taken' } },
+          lines: ['Post? For ME? It is my sister. She says the horses look thin. She has never met the horses. It is how she says hello.'],
+        },
+        {
           id: 'f3_hello',
-          when: FIRST,
+          when: LETTER_FIRST,
           lines: [
             'Whoa. Sorry. Habit. I have not talked to a two-legged one since breakfast.',
             'The wooden horses got off the carousel. They come down at night and eat my oats. They have no stomachs. It is spite.',
@@ -238,7 +256,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           when: { ...FIRST, record: OATS },
           lines: [
             'Look, girl, it is the one that did for the wooden ones. She remembers. She is only looking away to be polite.',
-            'We are off the green. "No livestock on the amenity." They are in the lower town, in a chapel. They like the windows.',
+            'We are off the green. "No livestock on the amenity." So they are in the chapel, down here. They like the windows.',
           ],
         },
         {
@@ -292,7 +310,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           when: FIRST,
           lines: [
             'Letters! Not for you. Sorry. I say it to everybody. I have the whole realm, both ends, except the end that is taped off.',
-            'I take one up to the keep every week. It is only the light bill. The box is full. I push them in with a stick.',
+            'I took one up to the keep every week, till the bridge went. It is only the light bill. The box was full. I used a stick.',
           ],
           answers: [
             { text: 'Do you want a hand?', to: 'f3_ask' },
@@ -303,9 +321,16 @@ export const HAVEN_PEOPLE = deepFreeze([
         {
           id: 'f3_ask',
           when: { favour: { haven_letters: 'open' } },
-          lines: ['I have three for people in town, and I am late for the rest. Bram, Posy and old Vesper. You would only have to knock.'],
+          lines: ['I have three left, and I am late for all of them. Bram, old Vesper, and Hollis, if he is still under what he is under.'],
           answers: [
-            { text: 'Give them here.', takes: 'haven_letters', say: ['You are the best person in this whole field. Bram first, he goes to bed with the horses. Not like that. Near them.'] },
+            {
+              text: 'Give them here.',
+              takes: 'haven_letters',
+              say: [
+                'You are the best person in this whole field. Bram first, he goes to bed with the horses. Not like that. Near them.',
+                'Hollis is right up the North Road, where the bridge was. There is no door to knock on. Cough.',
+              ],
+            },
             { text: 'I am in a hurry too.', say: ['Everybody is. That is why there are letters.'] },
           ],
         },
@@ -368,7 +393,7 @@ export const HAVEN_PEOPLE = deepFreeze([
       ...on(3, [
         {
           id: 'f3_hello',
-          when: FIRST,
+          when: LETTER_FIRST,
           lines: [
             'Bridge is out. I am the troll. I would stop you, but as you can see I have been overtaken by events.',
             'My family has been under it six hundred years. You cannot think how draughty it is without a top.',
@@ -403,15 +428,15 @@ export const HAVEN_PEOPLE = deepFreeze([
           id: 'f6_hello',
           when: FIRST,
           lines: [
-            'They mended the bridge. It is a very good bridge. There is a man in a hat at the top of it, taking the toll.',
+            'They mended the bridge. It is a very good bridge. There is a troll at the far end of it, in a hat. He is from an AGENCY.',
             'The toll box is my grandmother\'s. They said the box came with the bridge. I said, so did I. They wrote me a letter.',
           ],
           answers: [
             { text: 'Where is the box now?', to: 'f6_ask' },
-            { text: 'Eat the man in the hat.', to: 'f6_eat' },
+            { text: 'Eat the one in the hat.', to: 'f6_eat' },
           ],
         },
-        { id: 'f6_eat', reply: true, lines: ['We have not done that since great-uncle Marl, and he was never well after. No. I wave at the man. It bothers him more.'] },
+        { id: 'f6_eat', reply: true, lines: ['We have not done that since great-uncle Marl, and he was never well after. No. I wave at him. It bothers him more.'] },
         {
           id: 'f6_ask',
           when: { favour: { haven_toll: ['open', 'met'] } },
@@ -445,7 +470,7 @@ export const HAVEN_PEOPLE = deepFreeze([
     ],
     idle: [
       ...small(3, 'I do a riddle, if you like. No? They are mostly about bridges.', 'You could swim it. The river would rather you did not.'),
-      ...small(6, 'He has a little stool, the man in the hat. I made the river splash it.', 'You walk heavier than you did. That is not a rude thing, from below.'),
+      ...small(6, 'He has a little stool, the one in the hat. I made the river splash it.', 'You walk heavier than you did. That is not a rude thing, from below.'),
       ...small(9, 'Six hundred years, and I am only now on top of the thing. It is a nice view. Bit exposed.', 'If you fall in, I will get you. I would like that understood.'),
     ],
   },
@@ -483,7 +508,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           id: 'f6_hello',
           when: FIRST,
           lines: [
-            'Contestant. The line has moved. I moved with it. They have given me a hut, and a list of who is not to come in.',
+            'Contestant. The line has moved. I moved with it. They have given me half a gatehouse, and a list of who to keep out.',
             'Half of them were born here. So I read the list out loud. All of it. Slowly. It holds the queue up something terrible.',
           ],
           answers: [
@@ -535,7 +560,7 @@ export const HAVEN_PEOPLE = deepFreeze([
       ]),
     ],
     idle: [
-      ...small(3, 'Halt. No, sorry. Carry on. I like to keep it warm.', 'That is the keep, on the hill. No lights. I look every night, in case.'),
+      ...small(3, 'Halt. No, sorry. Carry on. I like to keep it warm.', 'The keep is out past the west wood. No lights. I walk up to the Lookout every night, in case.'),
       ...small(6, 'You are on the list. You are on it twice. I have put a tick by both.', 'They sent me a new helmet. It has a slogan. I am wearing it backwards.'),
       ...small(9, 'Mind the tape. I cut it. It is slippery.', 'If they ask who let you by, my name is spelled with two Ls.'),
     ],
@@ -556,8 +581,14 @@ export const HAVEN_PEOPLE = deepFreeze([
           ],
         },
         {
+          id: 'f3_letter',
+          once: true,
+          when: { favour: { haven_letters: 'taken' } },
+          lines: ['That is my name on it, spelled right. Hold on. "Dear Hollis." Well, that will do me. I will have the rest on Sunday.'],
+        },
+        {
           id: 'f3_hello',
-          when: FIRST,
+          when: LETTER_FIRST,
           lines: [
             'Speak up. I rang that bell for sixty years, and it rang me back.',
             'It has no tongue now. The ride people borrowed it for their strength machine. I pull the rope and it only sighs.',
@@ -566,6 +597,12 @@ export const HAVEN_PEOPLE = deepFreeze([
             { text: 'I will get it back.', takes: 'haven_bell', say: ['Whoever keeps the key to the big tent has it. You will know it. It is the only honest thing they own.'] },
             { text: 'What was the bell for?', to: 'f3_for' },
           ],
+        },
+        {
+          id: 'f3_letter',
+          once: true,
+          when: { favour: { haven_letters: 'taken' } },
+          lines: ['Read it out, dear. No? Quite right, somebody should look first. It is the chapel roof. It is always the chapel roof.'],
         },
         { id: 'f3_for', reply: true, lines: ['Weddings, fires, and lost children. One pull, two pulls, and then you do not stop until they come home.'] },
         {
@@ -648,7 +685,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           id: 'f6_hello',
           when: FIRST,
           lines: [
-            'Shut the door, quick. They have fined me for the smell. "Persistent baking." I am to bake things that smell of nothing.',
+            'Stand upwind, quick. They have fined me for the smell. "Persistent baking." I am to bake things that smell of nothing.',
             'I tried. It was a sort of a square. Bram\'s horse would not have it. She put it down and moved it away with her foot.',
           ],
           answers: [
@@ -737,7 +774,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           when: { favour: { haven_petition: ['open', 'met'] } },
           lines: ['Not if three of the town object. Tansy, Oswin and Hollis would sign. But I will not have it signed unread. Not here.'],
           answers: [
-            { text: 'I will see that they read it.', takes: 'haven_petition', say: ['It is one page. I kept it to one page on purpose. It says "Leave the hedge alone", and then it says why.'] },
+            { text: 'I will see that they read it.', takes: 'haven_petition', say: ['It is one page. I kept it to one page on purpose. It says "Leave the hedge alone", and then it says why.', 'Oswin is over the river now, in the Lower Town. Hollis is wherever there is bridge.'] },
             { text: 'I am bad with paperwork.', say: ['So was a certain person with a crown. Think it over.'] },
           ],
         },
@@ -776,6 +813,14 @@ export const HAVEN_PEOPLE = deepFreeze([
     groups: [
       ...on(3, [
         {
+          id: 'f3_paid',
+          pays: 'haven_light',
+          lines: [
+            'You went UP there? Did it look back? It does that. It is not a bad look. It is only a long one.',
+            'So that is two of us. This fell out of the sky, by the well. It was hot for a week. You have it, for looking.',
+          ],
+        },
+        {
           id: 'f3_hello',
           when: FIRST,
           lines: [
@@ -793,10 +838,17 @@ export const HAVEN_PEOPLE = deepFreeze([
           writes: 'told:believed',
           lines: ['Really? You are the first. You can have my second-best rock. It is only second because the best one is a secret.'],
           gives: { gold: 7 },
+          answers: PIM_ASKS,
         },
         { id: 'f3_reflection', reply: true, lines: ['That is what Tansy said. But the fair is red and yellow. This was a candle. It looked like it was up past its bedtime.'] },
         { id: 'f3_moth', once: true, when: { race: ['mothfolk', 'gargoyle', 'closet_skeleton', 'bog_goblin'] }, lines: ['Are you a monster? You can say. I am not scared. I am only asking because I want to be one.'] },
-        { id: 'f3_won', once: true, when: { record: FAIR_WON }, lines: ['You beat the RINGMASTER. I saw it from the wall. I am going to be you for the whole of tomorrow.'] },
+        { id: 'f3_won', once: true, when: { record: FAIR_WON }, lines: ['You beat the RINGMASTER. I saw it from up the bell. I am going to be you for the whole of tomorrow.'] },
+        {
+          id: 'f3_ask',
+          when: { favour: { haven_light: 'open' } },
+          lines: ['I am not allowed up to the Lookout, since the fair came. Somebody ought to look at the keep. Somebody tall.'],
+          answers: PIM_ASKS,
+        },
       ]),
       ...on(6, [
         {
@@ -812,9 +864,23 @@ export const HAVEN_PEOPLE = deepFreeze([
           when: FIRST,
           lines: ['I am not supposed to play here. It is an amenity now. If anybody asks, I am a very small resident.'],
         },
+        {
+          id: 'f6_looked',
+          once: true,
+          when: { record: LIGHT },
+          lines: ['I am let up to the Lookout now, because you went and came back. Quill holds on to my coat. I can see it fine.'],
+        },
         { id: 'f6_ball', once: true, lines: ['My ball went over their fence, and they sent it back with a letter. It says my ball is a nuisance. It is a GOOD ball.'] },
       ]),
       ...on(9, [
+        {
+          id: 'f9_looked',
+          when: { ...FIRST, record: LIGHT },
+          lines: [
+            'I am ten. Every window is lit now, and everybody believes me. You went and LOOKED, when there was only the one.',
+            'I waved with a candle, and the small one went off, and on again. So they are not all bad. Will you tell them it was me?',
+          ],
+        },
         {
           id: 'f9_hello',
           when: { ...FIRST, record: 'f3:told:believed' },
@@ -841,6 +907,17 @@ export const HAVEN_PEOPLE = deepFreeze([
 
 export const HAVEN_FAVOURS = deepFreeze([
   {
+    id: 'haven_light',
+    from: 'haven_child',
+    floor: 3,
+    kind: 'visit',
+    name: 'A Light in the Keep',
+    people: ['f3_survey_lookout'], // The sign there. The world puts one wherever a road leaves the lease.
+    anew: true,
+    goal: 'Go up to the Lookout, west of the Midway, and read the sign',
+    pay: { gold: 30, items: { travel_meteor: 1 } },
+  },
+  {
     id: 'haven_oats',
     from: 'haven_ostler',
     floor: 3,
@@ -856,9 +933,9 @@ export const HAVEN_FAVOURS = deepFreeze([
     floor: 3,
     kind: 'visit',
     name: 'Three by Hand',
-    people: ['haven_ostler', 'haven_baker', 'haven_sexton'],
+    people: ['haven_ostler', 'haven_sexton', 'haven_bridgewarden'], // The last is at the broken bridge, which is on the way to nothing.
     anew: true,
-    goal: 'Take the post to Bram, Posy and Vesper',
+    goal: 'Take the post to Bram, Vesper, and Hollis at the bridge',
     pay: { gold: 45, items: { fan_mail: 1 } },
   },
   {
@@ -911,21 +988,21 @@ export const HAVEN_FAVOURS = deepFreeze([
 ]);
 
 /**
- * Where in the town each resident belongs, the same on every visit. `spot` is one of the ten
- * that the map of the Demised Premises keeps for them (`towns[].spots`), and `where` is what
- * the place should be if a map has no such spot.
+ * Where each resident stands: a spot of the Demised Premises (demisedPremises.js), the same on
+ * every visit but those that `moved` names, by floor. `where` is what the place is, or should
+ * be if a map has no such spot.
  */
 export const HAVEN_PLACES = deepFreeze({
-  haven_innkeeper: { spot: 'inn_step', where: 'the inn, on its step' },
+  haven_innkeeper: { spot: 'inn_step', where: 'the inn, by its step' },
   haven_shopkeep: { spot: 'store_front', where: 'the front of the shop' },
-  haven_ostler: { spot: 'well', where: 'by water, or by the edge of the green' },
+  haven_ostler: { spot: 'well', where: 'by the well, with the horses' },
   haven_post: { spot: 'post_counter', where: 'outside the post office' },
-  haven_bridgewarden: { spot: 'north_gate', where: 'the end of town nearest the bridge north' },
+  haven_bridgewarden: { spot: 'bridge_foot', where: 'the town\'s side of the bridge north' },
   haven_gateguard: { spot: 'south_lane', where: 'the gate, or wherever the survey line is' },
-  haven_sexton: { spot: 'statue', where: 'the middle of town, where a bell tower would stand' },
-  haven_baker: { spot: 'bank_door', where: 'a street with people in it' },
+  haven_sexton: { spot: 'bell', where: 'by the bell' },
+  haven_baker: { spot: 'green', where: 'the green, across from the inn' },
   haven_hedgewitch: { spot: 'back_gardens', where: 'the last garden in town, by a hedge' },
-  haven_child: { spot: 'high_street_west', where: 'wherever the far hill is in sight' },
+  haven_child: { spot: 'high_street_west', where: 'the end of town that looks at the hill' },
 });
 
 /** Who stands with the contestants on Floor 9, by what was done for them, and what they bring. */

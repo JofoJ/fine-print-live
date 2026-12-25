@@ -122,6 +122,18 @@ test('open ground has an edge for each run of it, and what is indoors a door in 
   assert.deepEqual(doors.filter(({ roomId }) => [0, 2].includes(roomId)), []); // Nobody is kept out of a safe place.
 });
 
+test('whoever lives there stands at a spot of the world\'s, in a town or out of it', () => {
+  const world = { ...WORLD, spots: [{ id: 'ford', x: 27, z: 24, facing: 1 }, { id: 'later', x: 28, z: 24, facing: 0, gone: true, variants: [{ from: 6, gone: false }] }] };
+  const live = (residents, floor = 3) => worldFloor({ world, visit: { ...VISIT, floor, residents }, seed: 'small' });
+  const { speakers } = live([{ kind: 'person', id: 'ann', name: 'Ann', spot: 'step' }, { kind: 'person', id: 'bob', name: 'Bob', spot: 'ford' }]);
+  assert.deepEqual(speakers.filter(({ kind }) => kind === 'person'), [
+    { kind: 'person', id: 'ann', name: 'Ann', lines: [], facing: 0, roomId: 0, x: 17.5, z: 37.5 },
+    { kind: 'person', id: 'bob', name: 'Bob', lines: [], facing: 1, roomId: null, x: 27.5, z: 24.5 },
+  ]);
+  assert.throws(() => live([{ kind: 'person', id: 'cat', spot: 'later' }]), /cat has nowhere to stand at later/);
+  assert.equal(live([{ kind: 'person', id: 'cat', spot: 'later' }], 6).speakers.find(({ id }) => id === 'cat').x, 28.5);
+});
+
 test('it says what is wrong with a visit that cannot be walked', () => {
   const broken = (change) => () => worldFloor({ world: WORLD, visit: { ...VISIT, ...change }, seed: 'x' });
   assert.throws(broken({ country: [{ mark: 'l', x: 60, z: 36 }] }), /not on ground that can be walked to/);
@@ -143,7 +155,7 @@ test('Floor 3 is the first visit to the Premises, with everything the fair had',
   ]);
   assert.deepEqual(haven.rooms.filter(({ indoors }) => indoors).map(({ name }) => name), ['The Hall of Mirrors', 'The Big Top']);
   const people = haven.speakers.filter(({ kind }) => kind === 'person').map(({ id }) => id).sort();
-  assert.deepEqual(people, ['f3_balloon_vendor', 'f3_carny', 'f3_madame_static', 'f3_pie_judge']);
+  assert.deepEqual(people.filter((id) => !id.startsWith('haven_')), ['f3_balloon_vendor', 'f3_carny', 'f3_madame_static', 'f3_pie_judge']);
   assert.deepEqual([...haven.plans.values()].flatMap(({ chestSlots }) => chestSlots).length, 7);
 });
 
@@ -174,18 +186,19 @@ test('the bridge north is out on Floor 3 and mended by Floor 6; the hill is sold
 });
 
 test('every road that leaves the lease says so, and what is in sight cannot be reached', () => {
-  assert.deepEqual(haven.speakers.filter(({ id }) => id.includes('survey')).map(({ id }) => id).sort(), ['f3_survey_east', 'f3_survey_south', 'f3_survey_west']);
+  assert.deepEqual(haven.speakers.filter(({ id }) => id.includes('survey')).map(({ id }) => id).sort(), ['f3_survey_east', 'f3_survey_lookout', 'f3_survey_south', 'f3_survey_west']);
   assert.deepEqual(haven.world.sights.map(({ id }) => id).sort(), ['cliff_door', 'far_bank_crate', 'sold_sign']);
   for (const { id, x, z } of haven.world.sights) assert.equal(floorAtWorld(haven, x, z), null, id);
 });
 
-test('the town has ten places for residents, each somewhere a person can stand', () => {
+test('there are ten places for residents, nine in the town and one at the bridge, each somewhere a person can stand', () => {
   const { spots } = haven.world;
-  assert.equal(spots.length, 10);
   assert.equal(new Set(spots.map(({ id }) => id)).size, 10);
+  assert.deepEqual(spots.filter(({ x, z }) => roomAtWorld(haven, x, z)?.id !== 0).map(({ id }) => id), ['bridge_foot']);
+  const props = [...haven.plans.get(0).props, ...haven.props];
   for (const { id, x, z } of spots) {
-    assert.equal(roomAtWorld(haven, x, z)?.id, 0, id);
-    for (const { x: px, z: pz, solid } of haven.plans.get(0).props) if (solid) assert.ok(Math.hypot(px - x, pz - z) >= 1, id);
+    assert.ok(floorAtWorld(haven, x, z), id);
+    for (const { x: px, z: pz, solid } of props) if (solid) assert.ok(Math.hypot(px - x, pz - z) >= 1, id);
   }
 });
 

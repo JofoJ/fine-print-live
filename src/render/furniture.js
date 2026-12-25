@@ -7,8 +7,9 @@ import { FAIR_SHAPES } from './fairFurniture.js';
 import { LIDO_SHAPES } from './lidoFurniture.js';
 import { OFFICE_SHAPES } from './officeFurniture.js';
 import { merged } from './paint.js';
+import { TOWN_SHAPES } from './townFurniture.js';
 
-const SHAPES = { ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES };
+const SHAPES = { ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...TOWN_SHAPES };
 
 export const FURNITURE = Object.freeze(Object.keys(SHAPES));
 /** What goes round and round, and at how many radians a second. */

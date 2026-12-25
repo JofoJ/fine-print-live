@@ -48,6 +48,7 @@ const line = (...pairs) => pairs.map(([x, z]) => ({ x, z }));
  * have their backs to one. Residents stand at the `spots` below.
  *
  *   l  lamp post   v  bench (2 by 1)   Z  the statue (2 by 2)   j  flower tub   W  the well (2 by 2)
+ *   Q  the bell, in its frame (2 by 2)   z  the hedge that is thinking
  */
 const HAVEN = Object.freeze([
   'l.....l..................l...........l',
@@ -65,13 +66,13 @@ const HAVEN = Object.freeze([
   '......................................',
   '......................................',
   '..j.....l.....j.......l.......j....l..',
-  '######..######......######..######....',
-  '######..######......######..######....',
+  '######..######......######..######.Q_.',
+  '######..######......######..######.__.',
   '######..######......######..######....',
   '######..######......######..######....',
   '......................................',
   '..W_..j........l..l......v_......j....',
-  '..__..................................',
+  '..__........................zzzzzz....',
 ]);
 
 export const PREMISES = Object.freeze({
@@ -162,20 +163,25 @@ export const PREMISES = Object.freeze({
         { id: 'cottage_3', x: 20, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
         { id: 'cottage_4', x: 28, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
       ],
-      // Where a resident stands, whoever it is and whatever they are doing on that visit. `facing` as a person's.
+      // Where a resident may stand, and by whose door. Clear of the doors, the stations and the
+      // roads, and with nothing tall to the south-east, where the camera is. `facing` as a person's.
       spots: [
-        { id: 'inn_step', x: 7, z: 6, facing: Math.PI / 2 }, // the innkeeper, who counts the guests in and out
-        { id: 'statue', x: 13, z: 9, facing: 0 }, // whoever remembers the Undersigned, or says so
-        { id: 'post_counter', x: 19, z: 9, facing: 0 }, // the postmistress: letters from the show, and about hedges
-        { id: 'bank_door', x: 25, z: 9, facing: 0 }, // a clerk on a break that has been approved
-        { id: 'store_front', x: 36, z: 9, facing: 0 }, // the grocer, who has never sold so much sugar
-        { id: 'north_gate', x: 26, z: 1, facing: 0 }, // someone who wants the bridge mended
-        { id: 'high_street_west', x: 1, z: 13, facing: Math.PI / 2 }, // the hill's last tenant, looking at it
-        { id: 'south_lane', x: 16, z: 19, facing: 0 }, // whoever watches the survey line
-        { id: 'well', x: 5, z: 20, facing: 0 }, // the gossip: what is heard of on other floors is heard of here
-        { id: 'back_gardens', x: 27, z: 19, facing: 0 }, // a gardener, who will be written to on Floor 6
+        { id: 'inn_step', x: 4, z: 7, facing: 0 },
+        { id: 'high_street_west', x: 0, z: 10, facing: 0 }, // the end that looks at the hill
+        { id: 'green', x: 13, z: 10, facing: 0 },
+        { id: 'post_counter', x: 19, z: 10, facing: 0 },
+        { id: 'store_front', x: 37, z: 10, facing: 0 },
+        { id: 'south_lane', x: 18, z: 18, facing: 0 }, // the last of the town before the survey line
+        { id: 'bell', x: 36, z: 18, facing: 0 },
+        { id: 'well', x: 5, z: 20, facing: 0 },
+        { id: 'back_gardens', x: 35, z: 21, facing: 0 }, // at the end of the hedge
       ],
     },
+  ],
+
+  // The same, for whoever lives out of town. In tiles of the world.
+  spots: [
+    { id: 'bridge_foot', x: 152, z: 67, facing: 0 }, // on this bank, whether there is a bridge or not
   ],
 
   // Painted under everything: { kind, x, z, rx, rz } or with a width and depth.
