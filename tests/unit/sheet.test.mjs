@@ -48,6 +48,7 @@ test('a new sheet', () => {
     companions: {},
     racked: false,
     talks: {},
+    talksOn: 0,
     favours: {},
   });
 });

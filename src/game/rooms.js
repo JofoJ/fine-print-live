@@ -8,7 +8,7 @@
 // contestants over and nothing else, and `barred` is that Curtain gone solid all round. Ground
 // that is `shut` has a barrier round it as well, until enough of the rest is won: shortcuts.js.
 
-import { roomAtWorld } from '../world/dungeon.js';
+import { floorAtWorld, roomAtWorld } from '../world/dungeon.js';
 import { cancelCast } from './castState.js';
 import { doorBox } from './interactables.js';
 import { createPay } from './roomPay.js';
@@ -286,16 +286,19 @@ export class RoomSystem {
 
   /**
    * The nearest place to a spot where a contestant can stand, in this room, or in none if it is
-   * null. What stands at a corner may push them over the edge beside it, so that is asked.
+   * null. What stands at a corner may push them over the edge beside it, so that is asked. A
+   * wood or a river is in no room either, so it is asked whether there is floor as well.
    */
   #clearSpot({ x, z }, room) {
+    const isClear = (spot) => this.roomAt(spot) === room && floorAtWorld(this.dungeon, spot.x, spot.z) !== null
+      && this.collision.isFree(spot.x, spot.z, ROOM_TO_STAND - EPSILON, { as: 'contestant' });
     const pushed = this.collision.resolveCircle(x, z, ROOM_TO_STAND, { as: 'contestant' });
-    if (this.roomAt(pushed) === room) return { x: pushed.x, z: pushed.z };
+    if (isClear(pushed)) return { x: pushed.x, z: pushed.z };
     for (let away = SPOT_STEP; away <= SPOT_SEARCH; away += SPOT_STEP) {
       for (let way = 0; way < SPOT_WAYS; way += 1) {
         const angle = (way / SPOT_WAYS) * Math.PI * 2;
         const spot = { x: x + Math.cos(angle) * away, z: z + Math.sin(angle) * away };
-        if (this.roomAt(spot) === room && this.collision.isFree(spot.x, spot.z, ROOM_TO_STAND, { as: 'contestant' })) return spot;
+        if (isClear(spot)) return spot;
       }
     }
     return { x: pushed.x, z: pushed.z };
