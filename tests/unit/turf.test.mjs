@@ -3,6 +3,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GANGS, TURF_TUNING } from '../../src/game/content/live/gangs.js';
+import { ridersOf } from '../../src/game/riders.js';
+import { segmentsOf } from '../../src/game/segments.js';
 import { shopStock } from '../../src/game/shop.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -554,4 +556,12 @@ test('a block two are fighting for is taken once, for both', () => {
 
 test('its floor follows the sixth', () => {
   assert.equal(FLOORS[7].name, 'The Blocks');
+});
+
+test('the war is the show: a floor with gangs has no segment and no riders, whatever the run', () => {
+  for (const seed of ['one', 'two', 'three', 'four']) {
+    const { rooms } = createSim({ seed, floor: 7 }).floor.dungeon;
+    assert.equal(segmentsOf(seed)[7], undefined);
+    assert.equal(ridersOf(seed, 7, rooms).size, 0);
+  }
 });

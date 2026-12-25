@@ -10,12 +10,12 @@ import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { createSim } from '../../src/game/sim.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { stepFor } from './helpers.mjs';
+import { showFloors, stepFor } from './helpers.mjs';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => `segment-${i}`);
 const seedWith = (id, floor) => SEEDS.find((seed) => segmentsOf(seed)[floor].id === id);
 const STEP = 1 / 60;
-const BUILT = Object.keys(FLOORS).map(Number);
+const BUILT = showFloors();
 
 const ctxOf = (sim) => ({ game: sim.game, combat: sim.combat, events: sim.game.events, rooms: sim.rooms });
 const living = (sim, roomId) => [...sim.floor.enemies.enemies.values()].filter((enemy) => enemy.alive && enemy.roomId === roomId);

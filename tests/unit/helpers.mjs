@@ -5,6 +5,7 @@ import { createContestant } from '../../src/game/contestants.js';
 import { SKILLS, hasId } from '../../src/game/content/index.js';
 import { derive } from '../../src/game/derive.js';
 import { createSim } from '../../src/game/sim.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
 export function practiceSim(options = {}) {
@@ -153,3 +154,7 @@ export function standAtStation(sim, kind, off = 1, { body } = local(sim)) {
   const length = Math.hypot(cx - x, cz - z);
   body.setPosition(x + ((cx - x) / length) * off, z + ((cz - z) / length) * off);
 }
+
+/** The floors with segments and riders: all that are built but one with gangs, whose war is its show. */
+export const showFloors = () => Object.keys(FLOORS).map(Number)
+  .filter((floor) => !FLOORS[floor].build({ seed: 'show' }).rooms.some(({ gang }) => gang));
