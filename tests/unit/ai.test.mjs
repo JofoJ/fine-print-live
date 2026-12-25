@@ -139,3 +139,79 @@ test('the bot heads for the stairs with the key and is done once it stands on th
   assert.equal(intent.moveX, 0);
   assert.equal(ai.watchdogTriggers, 0);
 });
+
+/** The key held, one room not seen, and the stairs a long way off with nothing on the way there. */
+function longWalk(way) {
+  const made = makeFixture({ blocked: false });
+  const { game, floor, body, ai, dungeon } = made;
+  floor.enemies.enemies.clear();
+  game.hasKey = true;
+  for (const { id } of dungeon.rooms) if (id !== dungeon.keyRoomId) ai.visitedRooms.add(id);
+  Object.assign(body, way[0], { action: 'walk' });
+  const stairs = { ...way.at(-1), inside: false };
+  floor.interactables.stairs = stairs;
+  floor.navGrid = {
+    lineOfSight: (from, to) => from.z === to.z && Math.abs(from.x - to.x) < 5,
+    findPath: (from, to) => ({ reached: true, points: to.x === stairs.x && to.z === stairs.z ? way.slice(1) : [to] }),
+  };
+  return { ...made, stairs };
+}
+
+test('a walk longer than the watchdog waits is not given up, though it leads further off at first', () => {
+  const way = [{ x: -100, z: -100 }, { x: -130, z: -100 }, { x: -130, z: -60 }, { x: -60, z: -60 }];
+  const { body, intent, ai, stairs } = longWalk(way);
+  const goals = new Set();
+  let time = 0;
+  for (; time < 60 && Math.hypot(body.x - stairs.x, body.z - stairs.z) > 0.3; time += 1 / 60) {
+    if (way.length > 2 && Math.hypot(body.x - way[1].x, body.z - way[1].z) < 0.3) way.splice(1, 1); // Round this corner.
+    ai.update(1 / 60, time);
+    goals.add(ai.goalKey);
+    body.x += intent.moveX * (4 / 60);
+    body.z += intent.moveZ * (4 / 60);
+  }
+  assert.deepEqual([...goals], ['stairs'], `it was at ${body.x.toFixed(1)}, ${body.z.toFixed(1)}`);
+  assert.equal(ai.watchdogTriggers, 0);
+  assert.ok(time < 38, `${time.toFixed(1)} s for 140 m`);
+});
+
+test('one who moves and gets no nearer is still caught by the watchdog', () => {
+  const { body, ai } = longWalk([{ x: -100, z: -100 }, { x: -60, z: -100 }]);
+  for (let i = 0; i < (AI_CONFIG.watchdogSeconds + 1) * 60; i += 1) {
+    body.x = -100 + Math.sin(i / 20);
+    ai.update(1 / 60, i / 60);
+  }
+  assert.equal(ai.watchdogTriggers, 1);
+});
+
+test('two goals that take turns are caught by the watchdog, however far it walks', () => {
+  const { floor, body, intent, ai } = longWalk([{ x: -100, z: -100 }, { x: -60, z: -100 }]);
+  const { stairs } = floor.interactables;
+  const other = { ...stairs, x: -140 };
+  for (let i = 0; i < (AI_CONFIG.watchdogSeconds * 2) * 60 && ai.watchdogTriggers === 0; i += 1) {
+    // Every second and a half something else is wanted, the other way.
+    const isBack = Math.floor(i / 90) % 2 === 1;
+    floor.interactables.stairs = isBack ? null : stairs;
+    floor.interactables.doors = isBack ? [{ id: 9, locked: true, ...other }] : [];
+    ai.update(1 / 60, i / 60);
+    body.x += intent.moveX * (4 / 60);
+  }
+  assert.equal(ai.watchdogTriggers, 1);
+});
+
+test('one who fell sets out again from further off, and is not held to how near it had been', () => {
+  const { body, intent, ai, game } = longWalk([{ x: -100, z: -100 }, { x: -60, z: -100 }]);
+  let time = 0;
+  const walk = (seconds) => {
+    for (const until = time + seconds; time < until; time += 1 / 60) {
+      ai.update(1 / 60, time);
+      body.x += intent.moveX * (4 / 60);
+    }
+  };
+  walk(8);
+  body.dead = true;
+  walk(1);
+  Object.assign(body, { dead: false, x: -100 });
+  walk(9);
+  assert.equal(ai.watchdogTriggers, 0);
+  assert.equal(game.goal, 'exit');
+});

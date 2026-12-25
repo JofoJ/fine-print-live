@@ -17,6 +17,7 @@ import { covers, telegraphOf } from './telegraph.js';
 
 export const AI_CONFIG = Object.freeze({
   watchdogSeconds: 6,
+  gain: 0.5, // This much less of the way left than ever before is progress.
   progressDecay: 0,
   targetLockSeconds: 0.55,
   attackInterval: 0.15,
@@ -131,6 +132,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {}; // By goal key, the least there has been of the way there since it last got anything done.
     this.repathTimer = 0;
     this.attackCooldown = 0;
     this.dodgeCooldown = 0;
@@ -245,6 +247,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {};
     this.repathTimer = 0;
     this.attackCooldown = 0;
     this.dodgeCooldown = 0;
@@ -302,6 +305,7 @@ export class AIController {
   }
 
   #onProgress(event) {
+    this.wayLeft = {};
     this.lastProgressEvent = event;
     this.progressAge = 0;
     if (this.game) this.game.progressAge = 0;
@@ -345,6 +349,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {};
     this.target = null;
     this.targetLockUntil = 0;
     this.attackCooldown = 0;
@@ -1079,6 +1084,7 @@ export class AIController {
     const direct = directKinds.has(target.kind) && nav
       && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false });
     if (direct) {
+      this.#gainOn(distanceToTarget);
       const dir = normalize(dx, dz);
       return { moveX: dir.x, moveZ: dir.z, inRange: false };
     }
@@ -1108,8 +1114,28 @@ export class AIController {
       this.pathIndex += 1;
       point = this.path[this.pathIndex];
     }
+    let left = 0;
+    let from = body;
+    for (const next of [...this.path.slice(this.pathIndex), target]) {
+      left += distance(from.x, from.z, next.x, next.z);
+      from = next;
+    }
+    this.#gainOn(left);
     const dir = normalize(point.x - body.x, point.z - body.z);
     return { moveX: dir.x, moveZ: dir.z, inRange: false };
+  }
+
+  /**
+   * To get nearer than ever is progress, however long the way: the watchdog is for one who does not. To and fro is worth
+   * nothing, nor are two goals that take turns, as each is held to the least there has been of its own way.
+   */
+  #gainOn(left) {
+    const least = this.wayLeft[this.goalKey];
+    if (least !== undefined && left > least - AI_CONFIG.gain) return;
+    this.wayLeft[this.goalKey] = left;
+    if (least === undefined) return;
+    this.progressAge = 0;
+    this.game.progressAge = 0;
   }
 
   /** With nothing on the belt to heal with, put on what the pack has. No belt changes in a fight. */
@@ -1150,6 +1176,7 @@ export class AIController {
     if (this.person && !body.dead) this.#prepare(floor, contestant);
 
     if (body.dead) {
+      this.wayLeft = {}; // It starts out again from somewhere else.
       this.#recordGoal('idle', 'dead', 'idle', time);
       game.goal = this.goal;
       return;
@@ -1326,6 +1353,7 @@ export class AIController {
         : true;
       const chase = () => {
         if (hasLos) {
+          this.#gainOn(enemyDist);
           moveX = toEnemy.x;
           moveZ = toEnemy.z;
         } else {
@@ -1625,6 +1653,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {};
     this.repathTimer = 0;
     this.attackCooldown = 0;
     this.dodgeCooldown = 0;

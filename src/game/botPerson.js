@@ -31,7 +31,7 @@ export const PERSON = Object.freeze({
   healsHeld: 3,
   refuses: 0.2, // how often it will not have what the show puts on, when that takes two
   waits: 20, // seconds by the sign for the others to agree
-  watchdogSeconds: 30, // It walks back across a floor, which is no progress until it gets there.
+  watchdogSeconds: 30, // It hangs about where it gets no nearer to anything.
 });
 
 /** Someone's first evening with it. */
