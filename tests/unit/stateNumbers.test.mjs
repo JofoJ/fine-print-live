@@ -5,7 +5,8 @@ import assert from 'node:assert/strict';
 import { changeSheet } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 import { snapshotSim } from '../../src/game/stateHash.js';
-import { enterRoom, killMonsters, local, stepFor } from './helpers.mjs';
+import { FLOORS } from '../../src/world/floors/index.js';
+import { enterRoom, killMonsters, local, ordinaryRooms, stepFor } from './helpers.mjs';
 
 /** Where in a value there is a NaN, as paths. */
 function nansIn(value, path = 'state', seen = new Set()) {
@@ -47,6 +48,20 @@ for (const level of [26, 28, 30, 33]) {
     }
   });
 }
+
+test('no way down from one floor to the next brings a NaN, there or in a fight', () => {
+  for (let floor = 2; FLOORS[floor]; floor += 1) {
+    const sim = createSim({ seed: 'numbers', floor: floor - 1, contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 4 * floor } });
+    sim.goToFloor(floor);
+    assert.deepEqual(nansOf(sim), [], `Floor ${floor} on entering`);
+    const { body } = local(sim);
+    sim.onBeforeStep(() => { body.hp = body.maxHp; });
+    const [room] = [...ordinaryRooms(sim), ...sim.floor.dungeon.rooms.filter(({ role }) => role === 'home')];
+    enterRoom(sim, room.id);
+    stepFor(sim, 3);
+    assert.deepEqual(nansOf(sim), [], `Floor ${floor}, ${room.name}`);
+  }
+});
 
 test('a NaN is found, wherever it is', () => {
   const sim = createSim({ seed: 'numbers', floor: 7 });

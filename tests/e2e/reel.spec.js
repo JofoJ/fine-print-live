@@ -1,4 +1,5 @@
 import { test, expect as baseExpect } from 'playwright/test';
+import { REEL_BUILDS } from '../../src/shell/reelBuilds.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
 
@@ -53,3 +54,22 @@ test('nobody yet, started at the Career Fair, has it open by itself', async ({ p
   await expect(page.locator('[data-panel="careers"]')).toBeVisible();
   assertClean(diag);
 });
+
+// Between them these start every build there is, too.
+for (const floor of Object.keys(FLOORS).map(Number)) {
+  test(`each place of Floor ${floor} opens, and is played for a moment, without a fault`, async ({ page }) => {
+    const diag = attachDiagnostics(page);
+    for (const [i, startAt] of ['entrance', 'keeper', 'boss'].entries()) {
+      const { id } = REEL_BUILDS[(3 * (floor - 1) + i) % REEL_BUILDS.length];
+      await page.goto(fileUrl());
+      await ui(page, 'reel').click();
+      await page.locator(`[data-build=${id}]`).click();
+      await page.locator(`[data-place="${floor}-${startAt}"]`).click();
+      await ui(page, 'roll').click();
+      await page.waitForFunction(() => window.__game?.state().tick > 60);
+      expect(await page.evaluate(() => window.__game.state().floorNumber), `${id}, ${startAt}`).toBe(floor);
+      expect(diag.pageErrors, `${id}, ${startAt}`).toEqual([]);
+    }
+    assertClean(diag);
+  });
+}
