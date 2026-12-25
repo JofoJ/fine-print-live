@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { MONSTERS } from '../../src/game/content/index.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { BOSS_CONFIGS } from '../../src/game/enemies.js';
-import { beatEntry, clearedEntry, hasRecord, installRecord, noteDown, slugOf, writeRecord } from '../../src/game/record.js';
+import { RECORD_LIMITS, beatEntry, clearedEntry, hasRecord, installRecord, noteDown, readRecord, slugOf, writeRecord } from '../../src/game/record.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { FLOORS } from '../../src/world/floors/index.js';
@@ -32,6 +32,17 @@ test('what is no entry is refused', () => {
     assert.throws(() => writeRecord(game, id), /Not a record/);
   }
   assert.deepEqual(game.record, []);
+});
+
+test('a record is never too long for a save, and is read from one', () => {
+  const { game } = office();
+  assert.throws(() => writeRecord(game, `f1:cleared:${'a'.repeat(RECORD_LIMITS.letters)}`), /Not a record/);
+  const all = Array.from({ length: RECORD_LIMITS.entries }, (_, i) => `f1:told:n${1000 + i}`);
+  assert.ok(all.every((id) => writeRecord(game, id)));
+  assert.equal(writeRecord(game, 'f2:told:more'), false);
+  assert.ok(JSON.stringify(all.map((id) => id.padEnd(RECORD_LIMITS.letters, 'x'))).length < 21_000);
+  assert.deepEqual(readRecord(['f2:beat:x', 'f1:beat:y', 'f2:beat:x']), ['f1:beat:y', 'f2:beat:x']);
+  for (const wrong of [null, {}, 'f1:beat:x', ['nothing'], [7], [...all, 'f2:told:more']]) assert.equal(readRecord(wrong), null);
 });
 
 test('every monster and every room there is can be written down, on the deepest floor too', () => {
