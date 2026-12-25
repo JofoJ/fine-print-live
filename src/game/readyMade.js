@@ -83,8 +83,9 @@ export function openWayTo(startAt, { game, rooms, floor }) {
   game.hasKey = startAt === 'boss';
   game.boss = enemies.getBossInfo();
 
-  const corridor = dungeon.corridors.find(({ rooms: ends }) => ends.includes(targetId) && ends.includes(way.at(-2)));
-  const door = interactables.doors.find(({ corridorId, roomId }) => corridorId === corridor.id && roomId === targetId);
+  // A hall is made of several corridors, not all of which have a door, so it is the door that is looked for.
+  const door = interactables.doors.find(({ corridorId, roomId }) => roomId === targetId
+    && dungeon.corridors.find(({ id }) => id === corridorId).rooms.includes(way.at(-2)));
   const { cx, cz } = dungeon.rooms[targetId];
   const inward = door.orientation === 'vertical' ? { x: Math.sign(cx - door.x), z: 0 } : { x: 0, z: Math.sign(cz - door.z) };
   return { x: door.x - inward.x * OUTSIDE, z: door.z - inward.z * OUTSIDE, facing: Math.atan2(inward.x, inward.z) };

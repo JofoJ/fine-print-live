@@ -12,14 +12,16 @@ A path through Fine Print: Live for a pitch of about ten minutes, then the keybo
 
    Open http://localhost:8787 in Chrome. Click once in the page, or there is no sound. The right build says **The Highlight Reel** on its first screen.
 2. Open https://fine-print-live-server.onrender.com and check that it loads. The server does not sleep.
-3. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
-4. Close what else is running on the machine. The game wants the graphics card to itself.
+3. Reload every page that was open before, on both computers: an old page and a new one cannot play together.
+4. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
+5. Plug the machine in and close what else is running. The game wants the graphics card to itself.
 
 ## 1. The first minute (2 minutes)
 
 On the first screen choose **Play now, sign nothing**. Pick a race and a name. Any of the twelve will do; each says what it is good at and what that costs, and a Gargoyle forgives the most.
 
-- Clear the first room. It pays, you gain a level, and three weapons appear. **E** takes one and the others vanish.
+- Three weapons stand in the lobby, on the way out. Walk up to one and a card compares it with bare fists. **E** takes it and the others vanish; walking past keeps the fists, which get stronger the more they are used.
+- Clear the first room. It pays, you gain a level, and three more weapons appear, of other kinds.
 - Point out the audience, top right. Viewers rise when you play well, and sponsors follow them.
 - Point out Clause, who reads the contract aloud and is not on your side.
 
@@ -53,10 +55,19 @@ For the rule that is Floor 6's own, start at its entrance instead: a Hedge Knigh
 
 To look round a floor without the Reel, put `?floor=4&guest=1` after the address, or 5 or 6. That contestant is level 1 with no gear, so it is for looking and not for fighting.
 
+## If somebody asks who lives here
+
+Play an ordinary run for this too. Floors 1 and 2 are each one place, with halls that have glass to look through and people in them.
+
+- **People:** nine on Floor 1 and more on the ship, each with a name over what they say. Dot is in the lobby. Priya, the night cleaner, is in the hall between the two Cubicle Farms. **E** talks, and a number key or a click gives an answer.
+- **Favours:** some of them ask for something, and pay in gold, a heal or a piece of gear. It stands under the objective until it is done. No floor needs one.
+- **Ways back:** some halls are shut until a certain room is won, and then stay open. On Floor 1 winning the Copy Room opens the Fire Stairs, between the lobby and the Break Room.
+
 ## If somebody asks what makes the next run different
 
 Play an ordinary run for these; the Reel does not show them.
 
+- **Weapons:** the three in the lobby and the three after the first room are dealt anew each run.
 - **Riders:** a monster with a name and terms over its head, such as the Underwriter, who shields the others. One room of Floor 1 has them, and two or three on the floors below.
 - **Segments:** once a floor, a sign lights up in a room you have cleared, after the second or third fight. It offers a wager, marks to hit, a shot to hold, or a deal. **E** takes it; walking on costs nothing. With two players it starts only when both have pressed.
 - **Format Changes:** perks that change how a build is played, three of them dealt to each run.
@@ -71,9 +82,19 @@ On the online address: **Play with a friend**, start a game, and send the link. 
 
 Only the presses travel between them. Each browser runs the whole game and they compare results once a second.
 
+If one side loses its connection, wait about 12 seconds before pressing **Carry on alone**: it usually comes back by itself.
+
+## Saved worlds (1 minute, if somebody asks whether progress is kept)
+
+Sign in on the first screen, or create an account there, then **New world**, pick a contestant and **Sign here**. The world is on file with its floor, its cleared rooms and all the contestant carries. Leave by **Escape** and **Leave the run**, and **Go in** on the list brings it back. A room left in the middle of its fight starts that fight again.
+
+Each world has a code. A friend with an account can sign for it with **Join**, but only one of the two can be in it at a time, for now. **Play with a friend** is the way to play together, and those runs are not kept.
+
+Make the account and one world before the pitch, and try it once on the online address: it has been tried on private servers, not there.
+
 ## 5. Where it goes next (1 minute)
 
-Say it plainly: six floors and two players today. `docs/ONLINE.md` lists what is left before strangers can play: backups of our own, matchmaking, more than two players, and a server that checks results.
+Say it plainly: six floors, saved worlds and two players today. `docs/ONLINE.md` lists what is left before strangers can play: backups of our own, matchmaking, more than two players, and a server that checks results.
 
 ## Handing over the keyboard
 
@@ -81,7 +102,7 @@ Tell them four things: move with **WASD**, attack with **J** or a click, dodge w
 
 ## If something goes wrong
 
-- **The online page does not load:** it is waking up. Go on with the local game and come back to it.
+- **The online page does not load:** it is restarting, which takes under a minute, or the connection is down. Go on with the local game and come back to it.
 - **Somebody dies again and again:** use the Reel to start them with a finished build.
 - **The game for two stops:** open the online address again and start a new game. It is a new run.
 - **No sound:** click in the page, then check **N**, which mutes.

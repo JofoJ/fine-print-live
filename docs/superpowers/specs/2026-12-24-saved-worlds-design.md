@@ -72,6 +72,7 @@ One record for the world and one for each member.
 | Gear still on offer: the room, the piece, who may take one, who has | |
 | Gold, items and the key still on the ground in cleared rooms, and where | |
 | Slain, deaths, bosses beaten, seconds played | |
+| From version 2, what has happened in the run (`game.record`) | From version 2, on its sheet: whether it has used the rack, and what it has been told and asked on this floor |
 | How many saves there have been | |
 
 **Rooms are saved by name,** because their numbers shift when a floor is redrawn. A saved name the floor no longer has is
@@ -202,7 +203,7 @@ Work stays on its own branch. Nothing is pushed to `demo` without Jake's word, b
 - Save and load, then save again: the two records are equal, on each floor, with one contestant and with two.
 - Two sims loaded from one save and given the same Intents have the same hash.
 - Every part of `snapshotSim` is listed as saved, rebuilt or let go. A new part that is on no list fails the test.
-- A record of version 1 is kept as a file, and every later version must load it.
+- A record of each version is kept as a file, and every later version must load it.
 - On the server: a wrong key, an old number, a visit that somebody else has replaced, a stranger, and a body too large
   are each refused. A lapsed visit that nobody has replaced can still save.
 - Leave with gold and the key on the ground and gear on offer, come back, and find all of it. A latecomer cannot take

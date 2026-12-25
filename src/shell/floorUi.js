@@ -11,6 +11,7 @@ import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
+import { milestoneOf, tallyOf } from '../render/boardView.js';
 import { createBossHint, hintFor } from './bossHint.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
@@ -115,8 +116,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
-    say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
+    say(boss ? 'bossCleared' : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
   });
+  game.events.on('shortcutOpened', ({ says }) => say(says));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
   game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));

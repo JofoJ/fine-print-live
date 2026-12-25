@@ -4,6 +4,7 @@
 // `from` is a sponsor's id, 'mini_boss', 'boss' or 'rated'.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { thirdOfAKind } from './arms.js';
 import { changeSheet } from './contestants.js';
 import { GEAR, ITEMS, PARCELS, hasId, liveRecord } from './content/index.js';
 import { PARCEL_GEAR } from './content/live/parcelGear.js';
@@ -46,14 +47,15 @@ const LEAN = 2 / 3;
 
 /**
  * Gear of the rolled rarity, or of the nearest there is, from this floor or one above it.
- * What the contestant has none of comes first. Floor 1 sends trinkets only.
+ * What the contestant has none of comes first, and no weapon is the third of its kind running.
+ * Floor 1 sends trinkets only.
  */
 function rollGear(rng, tier, floor, owned, cls) {
   const odds = PARCEL_GEAR[tier];
   if (!rng.chance(odds.chance)) return null;
   const rolled = RARITIES.indexOf(pickWeighted(rng, Object.entries(odds.rarity)));
   const pool = Object.values(GEAR)
-    .filter((gear) => gear.live && gear.floor <= floor && (floor > 1 || gear.kind === 'trinket'));
+    .filter((gear) => gear.live && !gear.keepsake && gear.floor <= floor && (floor > 1 || gear.kind === 'trinket') && !thirdOfAKind(owned, gear.id));
   const nearest = [...RARITIES.keys()].sort((a, b) => Math.abs(a - rolled) - Math.abs(b - rolled) || b - a);
   for (const fresh of [true, false]) {
     for (const rarity of nearest) {

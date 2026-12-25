@@ -11,6 +11,7 @@ test('a contestant sees what they may take, and goes on seeing the rest once the
   const partner = joinAt(sim, 'c2', 0, 0);
   clearRoom(sim, 1);
   const { interactables } = sim.floor;
+  interactables.offers = interactables.offers.filter(({ rack }) => !rack); // They have been to the rack.
   const view = new OfferView({ interactables, scene: new THREE.Scene(), isHidden: () => false });
   const drawnFor = (contestant) => {
     view.sync(contestant, 0);

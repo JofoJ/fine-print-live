@@ -73,6 +73,83 @@ const WEAPONS = {
     add('sword', edge, [ball(0.095, [0, 0.5, 0])], { glow: true, castShadow: true });
     return 0.6;
   },
+  // A short haft, a chain, and something heavy at the end of it.
+  flail(add, { edge, plain, id }) {
+    add('sword', HAFT, [rod(-0.18, 0.34, 0.034, 0.036)]);
+    add('sword', plain ? GRIP : GOLD, [0.4, 0.49, 0.58].map((y, i) => torus(0.045, 0.016, 8).rotateY(i % 2 ? Math.PI / 2 : 0).translate(0, y, 0)));
+    if (id === 'chained_orrery') {
+      add('sword', GOLD, [torus(0.23, 0.018).rotateX(1.2).translate(0, 0.8, 0), torus(0.18, 0.016).rotateY(1.1).translate(0, 0.8, 0)], { castShadow: true });
+      add('sword', edge, [ball(0.12, [0, 0.8, 0]), ball(0.045, [0.23, 0.8, 0]), ball(0.05, [-0.12, 0.8, 0.14])], { glow: true });
+      return 1.02;
+    }
+    const spikes = [[0, 0], [Math.PI, 0], [Math.PI / 2, 0], [-Math.PI / 2, 0], [0, Math.PI / 2], [0, -Math.PI / 2]]
+      .map(([x, z]) => spike(0.12, 0.24, 0.05).rotateX(x).rotateZ(z).translate(0, 0.77, 0));
+    add('sword', plain ? STEEL : edge, [ball(0.15, [0, 0.77, 0]), ...spikes], { glow: !plain, castShadow: true });
+    return 1;
+  },
+  // Two of them out of one grip: fangs side by side, or shears that are open.
+  twin(add, { edge, id }) {
+    if (id === 'fate_shears') {
+      add('sword', GOLD, [-1, 1].map((side) => torus(0.075, 0.022, 12).translate(side * 0.08, -0.08, 0)));
+      add('sword', edge, [-1, 1].map((side) => block([0.07, 0.46, 0.03], [0, 0.24, 0]).rotateZ(side * 0.3)), { castShadow: true });
+      add('sword', edge, [-1, 1].map((side) => spike(0.46, 0.64, 0.05).scale(1, 1, 0.4).rotateZ(side * 0.3)));
+      add('sword', GOLD, [ball(0.035, [0, 0.03, 0.02])]);
+      return 0.62;
+    }
+    add('sword', GRIP, [block([0.3, 0.07, 0.07], [0, 0, 0])]);
+    add('sword', '#f3ecd6', [-1, 1].flatMap((side) => [
+      rod(0, 0.24, 0.045, 0.055).translate(side * 0.13, 0.02, 0),
+      spike(0, 0.3, 0.046, 7).rotateZ(side * 0.28).translate(side * 0.13, 0.25, 0),
+    ]), { castShadow: true });
+    add('sword', '#7fce5a', [-1, 1].map((side) => ball(0.045, [side * 0.13, 0.05, 0], [1.3, 0.6, 1.3])));
+    return 0.56;
+  },
+  thrown(add, { edge, id }) {
+    if (id === 'lent_halo') {
+      add('sword', '#ffe9a0', [torus(0.27, 0.04, 26).translate(0, 0.3, 0)], { glow: true, castShadow: true });
+      return 0.58;
+    }
+    add('sword', STEEL, [rod(-0.025, 0.025, 0.27, 0.27, 18).rotateX(Math.PI / 2).translate(0, 0.26, 0)], { castShadow: true });
+    add('sword', edge, [torus(0.27, 0.03, 24).translate(0, 0.26, 0), rod(-0.04, 0.04, 0.08, 0.08, 10).rotateX(Math.PI / 2).translate(0, 0.26, 0)], { glow: true });
+    return 0.55;
+  },
+  // A handle, and a line of light that hangs in a curl until it is let go.
+  lash(add, { edge }) {
+    add('sword', GRIP, [rod(-0.14, 0.16, 0.036, 0.042)]);
+    add('sword', GOLD, [ball(0.05, [0, -0.15, 0]), torus(0.05, 0.018, 10).rotateX(Math.PI / 2).translate(0, 0.17, 0)]);
+    const beads = Array.from({ length: 13 }, (_, i) => {
+      const turn = i * 0.52;
+      const wide = 0.06 + 0.017 * i;
+      return ball(0.05 - i * 0.0022, [Math.sin(turn) * wide, 0.22 + i * 0.058, (1 - Math.cos(turn)) * wide * 0.6], [1, 1.35, 1]);
+    });
+    add('sword', edge, beads, { glow: true, castShadow: true });
+    return 0.95;
+  },
+  // Its head is as long as a forearm, and there is light in the crack.
+  quake(add, { edge, plain, id }) {
+    add('sword', HAFT, [rod(-0.24, 0.74, 0.036, 0.034)]);
+    if (id === 'temple_bell') {
+      add('sword', GOLD, [rod(0.62, 0.92, 0.13, 0.23, 12), ball(0.13, [0, 0.92, 0], [1, 0.7, 1]), torus(0.225, 0.028, 16).rotateX(Math.PI / 2).translate(0, 0.63, 0)], { castShadow: true });
+      add('sword', edge, [ball(0.08, [0, 0.57, 0])], { glow: true });
+      return 1.02;
+    }
+    add('sword', plain ? '#77706a' : edge, [block([0.58, 0.3, 0.3], [0, 0.8, 0]), block([0.12, 0.36, 0.36], [0.2, 0.8, 0]), block([0.12, 0.36, 0.36], [-0.2, 0.8, 0])], { castShadow: true });
+    add('sword', '#ffb347', [block([0.05, 0.31, 0.31], [0.05, 0.8, 0]), block([0.59, 0.035, 0.31], [0, 0.84, 0])], { glow: true });
+    return 1;
+  },
+  // A barrel that opens like a flower.
+  scatter(add, { edge, id }) {
+    add('sword', HAFT, [rod(-0.12, 0.2, 0.05, 0.045), block([0.09, 0.2, 0.1], [0, -0.06, -0.09])]);
+    if (id === 'loaded_geode') {
+      add('sword', '#7d7484', [ball(0.2, [0, 0.36, 0], [1, 1.15, 1])], { castShadow: true });
+      add('sword', '#b58cff', [[0, 0], [0.4, 0.3], [-0.4, 0.3], [0.3, -0.4], [-0.3, -0.4]]
+        .map(([x, z]) => spike(0.12, 0.33, 0.06, 6).rotateX(z).rotateZ(x).translate(0, 0.36, 0)), { glow: true });
+      return 0.7;
+    }
+    add('sword', GOLD, [rod(0.18, 0.42, 0.06), rod(0.42, 0.6, 0.17, 0.065, 12), torus(0.17, 0.02, 16).rotateX(Math.PI / 2).translate(0, 0.6, 0)], { castShadow: true });
+    add('sword', edge, [ball(0.09, [0, 0.57, 0]), ball(0.03, [0.1, 0.66, 0.04]), ball(0.03, [-0.08, 0.69, -0.05])], { glow: true });
+    return 0.66;
+  },
 };
 
 /** The five departments' outfits, each in the class's colour. */

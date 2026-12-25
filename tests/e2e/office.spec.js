@@ -7,8 +7,8 @@ test.use({ viewport: { width: 640, height: 360 } });
 test('the floor is the office, and Dot has something to say about it', async ({ page }) => {
   const diag = await openFile(page, { map: 'office' });
   await page.evaluate(() => {
-    // Beside Dot, as src/world/floors/orientation.js draws it.
-    window.__game.act('testPlaceHero', { x: 9.5, z: 3.5, facing: 0 });
+    // Beside Dot, and out of reach of the rack, as src/world/floors/orientation.js draws them.
+    window.__game.act('testPlaceHero', { x: 9.5, z: 6.7, facing: Math.PI });
   });
   const speech = page.locator('#speech');
   await expect(speech).toContainText('talk');
@@ -18,24 +18,34 @@ test('the floor is the office, and Dot has something to say about it', async ({ 
   assertClean(diag);
 });
 
-test('the monsters of a room are drawn once its door is open', async ({ page }) => {
+/** Stand just outside the door of a room, facing it. */
+const standAtDoor = (page, roomId) => page.evaluate((id) => {
+  const { act, telemetry } = window.__game;
+  const { interactables, world } = telemetry();
+  const door = interactables.doors.find((each) => each.roomId === id);
+  const room = world.dungeon.rooms[id];
+  const inward = door.orientation === 'vertical'
+    ? { x: Math.sign(room.cx - door.x), z: 0 } : { x: 0, z: Math.sign(room.cz - door.z) };
+  act('testPlaceHero', { x: door.x - inward.x * 0.8, z: door.z - inward.z * 0.8, facing: Math.atan2(inward.x, inward.z) });
+}, roomId);
+
+test('the monsters of a room are drawn once its door is open, or through its glass', async ({ page }) => {
   const diag = await openFile(page, { map: 'office' });
-  const roomId = 1;
-  await page.evaluate((id) => {
-    const { act, telemetry } = window.__game;
-    const { interactables, world } = telemetry();
-    const door = interactables.doors.find((each) => each.roomId === id);
-    const room = world.dungeon.rooms[id];
-    const inward = door.orientation === 'vertical'
-      ? { x: Math.sign(room.cx - door.x), z: 0 } : { x: 0, z: Math.sign(room.cz - door.z) };
-    act('testPlaceHero', { x: door.x - inward.x * 0.8, z: door.z - inward.z * 0.8, facing: Math.atan2(inward.x, inward.z) });
-  }, roomId);
-  await page.waitForTimeout(200);
   const drawn = () => page.evaluate(() => window.__game.telemetry().world.drawnEnemies);
   expect(await drawn()).toBe(0);
+  await standAtDoor(page, 8); // Records, Sub-Level: the one room before the boss's with no glass.
+  await page.waitForTimeout(200);
+  const before = await drawn();
   await page.keyboard.press('e');
-  await expect.poll(drawn).toBe(3);
+  await expect.poll(drawn).toBeGreaterThan(before);
   assertClean(diag);
+
+  const other = await openFile(page, { map: 'office' });
+  expect(await drawn()).toBe(0);
+  await standAtDoor(page, 1); // Cubicle Farm, Row A
+  await expect.poll(drawn).toBe(3);
+  expect(await page.evaluate(() => window.__game.telemetry().interactables.doors.find(({ roomId }) => roomId === 1).open)).toBeFalsy();
+  assertClean(other);
 });
 
 test('the crowd grows as a room goes live, and the screen says so', async ({ page }) => {

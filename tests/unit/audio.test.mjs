@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
-import { UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { SOUNDS, UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
 import { SKILLS } from '../../src/game/skills.js';
@@ -15,7 +15,7 @@ const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTi
 const node = (extra) => ({ connect() {}, disconnect() {}, start() {}, stop() {}, ...extra });
 
 /** An audio system that is on, and the panners it has made, with two contestants in the room. */
-function listen() {
+function listen(more = {}) {
   const panners = [];
   let context;
   class FakeContext {
@@ -40,7 +40,7 @@ function listen() {
   }
   const contestants = [{ id: 'c1', body: { x: 0, z: 0 } }, { id: 'c2', body: { x: 8, z: -8 } }];
   const game = { events: new EventBus(), localId: 'c1', contestants, local: () => contestants[0] };
-  const audio = new AudioSystem({ game, windowTarget: { AudioContext: FakeContext } });
+  const audio = new AudioSystem({ game, windowTarget: { AudioContext: FakeContext }, ...more });
   audio.enable();
   /** A cast has landed; returns the sounds that made, as { key, gain, pan }. */
   const land = (id, skillId) => {
@@ -101,6 +101,20 @@ test('the crowd is louder the more are watching, and quiet at rest', () => {
   assert.ok(audio.getInfo().loops.includes('crowd'));
 });
 
+test('the air of a place comes up when it is entered, and only where somebody says what it is', () => {
+  let level = 1;
+  const { audio, game } = listen({ place: () => ({ pitch: 200, level }) });
+  const settle = () => {
+    for (let i = 0; i < 600; i += 1) game.events.emit('tick', {});
+    return audio.getInfo().air;
+  };
+  const near = settle();
+  level = 0;
+  assert.ok(near > 0.02 && settle() < 0.005);
+  assert.deepEqual(audio.getInfo().loops, ['crowd', 'air']);
+  assert.deepEqual(listen().audio.getInfo().loops, ['crowd']);
+});
+
 test('a highlight is cheered by those it is about, if enough are there to see it', () => {
   assert.equal(cheerFor('kill', 2000), 0);
   assert.ok(cheerFor('combo', 2000) > cheerFor('overkill', 2000));
@@ -134,9 +148,10 @@ test('a Parcel, a sponsor and a live drop are heard', () => {
 test('each weapon, damage type and combo has a sound of its own', () => {
   const unlike = (sounds, what) => assert.equal(new Set(sounds.map((sound) => JSON.stringify(sound))).size, sounds.length, what);
   for (const heavy of [false, true]) {
-    unlike(['fists', 'blade', 'heavy', 'spear', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
+    unlike(['fists', 'blade', 'heavy', 'spear', 'flail', 'twin', 'lash', 'quake', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
     unlike(DAMAGE_TYPES.map((type) => hitSound({ type, heavy })), 'hits');
-    unlike(['fists', 'blade', 'heavy', 'spear', null].map((weapon) => hitSound({ type: 'blunt', heavy, weapon })), 'what they land with');
+    unlike(['ranged', 'thrown', 'scatter'].map((weapon) => SOUNDS.swingShot({ heavy, weapon })), 'shots by weapon');
+    unlike(['fists', 'blade', 'heavy', 'spear', 'flail', 'twin', 'lash', 'quake', null].map((weapon) => hitSound({ type: 'blunt', heavy, weapon })), 'what they land with');
   }
   unlike(DAMAGE_TYPES.map(flightSound), 'shots');
   unlike(DAMAGE_TYPES.map(blastSound), 'blasts');

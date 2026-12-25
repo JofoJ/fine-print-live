@@ -74,6 +74,19 @@ export const CLAUSE_LINES = Object.freeze({
     'Victory logged. Please do not ask what it was worth.',
     'All hostile parties have been dismissed. Applause is optional but noted.',
   ],
+  // A way back, by its `says`.
+  fire_stairs: ['The Fire Stairs are open. Clause had them down as decorative.'],
+  service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
+  crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
+  crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
+  floorHalfWon: [
+    'Half of this floor has been settled. Clause had it down for later in the week.',
+    'You have won half of the floor, {name}. The other half has been told.',
+  ],
+  floorAllButOne: [
+    'One room left on this floor. It has been reading your file.',
+    'Everything else here is settled, {name}. There is a single outstanding item, and it is large.',
+  ],
   bossCleared: [
     'The audience is on its feet for {name}. The Show is checking whether that was permitted.',
     'The waiver did not allow for this and will be amended. Congratulations, {name}.',

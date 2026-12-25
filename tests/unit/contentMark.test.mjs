@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { contentMark, contents, markOf } from '../../src/game/contentMark.js';
 import { GEAR, ITEMS, PARCELS, RACES, SKILLS } from '../../src/game/content/index.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
+import { FAVOURS, PEOPLE } from '../../src/game/content/live/people/index.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
 import { SPONSORS } from '../../src/game/content/live/sponsors.js';
 import { newSheet } from '../../src/game/sheet.js';
@@ -19,7 +20,7 @@ test('it is made from what a sheet and a record can hold', () => {
   const held = contents();
   const tables = {
     gear: GEAR, items: ITEMS, skills: SKILLS, races: RACES, parcels: PARCELS, sponsors: SPONSORS, formats: FORMATS,
-    segments: SEGMENTS, sheet: newSheet(), world: newWorld('7'),
+    segments: SEGMENTS, people: PEOPLE, favours: FAVOURS, sheet: newSheet(), world: newWorld('7'),
   };
   for (const [name, table] of Object.entries(tables)) assert.deepEqual(held[name], Object.keys(table), name);
   // A record that is not live is dropped from what is worn, slotted, picked or signed.

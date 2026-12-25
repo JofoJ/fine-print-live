@@ -342,6 +342,23 @@ where the detail lives.
   pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
   Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
   travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
+- 2026-12-24. A rack of three weapons stands at the entrance of Floor 1, and walking past
+  it is a choice too: Fisticuffs. Thirteen early weapons, among them Flail, Fully
+  Rotational and Leash, Astral, Extending. They travel, so they are fantasy and sci-fi
+  with a deadpan qualifier, and none is an office joke. Claude's calls.
+- 2026-12-25. The ways back: Fire Stairs and Service Corridor in the office, Crew
+  Gates and Crew Stairs on the ship. They stay on their floor, so they are named for
+  it. The office's landmark is an atrium tree that grows back as the floor is won, and
+  the ship's an anchor whose bulbs light. The office has cleaning robots, the ship
+  gulls and a crew below. The horizon does not tilt: the camera looks down, and it
+  would only make people ill. Claude's calls.
+- 2026-12-24. What people of a floor ask for is a favour. The people are of their
+  floor: Ines, Fire Warden; Priya, Night Cleaner; The Lobby Fish; The Winner, Cabin
+  14; A Lobster, Reprieved. What they give travels, so it is fantasy and contract
+  words: Seal of Prior Approval; Lantern, Last One Out; Swan, Loyal, Folded. Nobody
+  shares a joke, and everybody has something that changes as the floor is won. A few
+  of them notice the tree, the anchor, the boards and the ways back.
+  Claude's calls.
 - 2026-12-25. Whoever falls three times in one room of Fine Print: Live has the Hardship
   Clause applied: softer hits in there and two heals. Contract words, so it goes on any
   floor, and Clause says so aloud. Claude's proposal.

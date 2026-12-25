@@ -234,6 +234,8 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .panel-frame .tags { display: flex; gap: 0.9em; color: var(--muted); font-size: var(--small); }
 .panel-frame .tags .cost { color: var(--arc); }
 .panel-frame .changes { display: flex; flex-wrap: wrap; gap: 0 0.8em; color: var(--muted); font-size: var(--small); }
+.panel-frame .feel { display: flex; gap: 0.7em; align-items: center; }
+.panel-frame .feel:empty { display: none; }
 .panel-frame .up { color: var(--good); }
 .panel-frame .down { color: var(--bad); }
 
@@ -593,6 +595,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #notice.level { border-color: var(--arc); }
 #notice.level strong { color: var(--arc); font-size: 1.5em; }
 #notice.paid { border-color: var(--good); }
+#notice.favour { border-color: #7fd4ff; }
 #notice.milestone, #notice.offer { border-color: #ff8f7a; }
 #notice.leaving, #floor-title.leaving { opacity: 0; transition: opacity 0.22s; }
 

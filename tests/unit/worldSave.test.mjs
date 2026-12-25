@@ -7,8 +7,10 @@ import {
 import { deepFreeze } from '../../src/core/freeze.js';
 import { CLASSES, GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
+import { FAVOURS, PEOPLE } from '../../src/game/content/live/people/index.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
 import { RACE_IDS } from '../../src/game/races.js';
+import { RECORD_LIMITS } from '../../src/game/record.js';
 import { GEAR_SLOTS, MAX_LEVEL, kindOf, newSheet } from '../../src/game/sheet.js';
 import { MILESTONES } from '../../src/game/subscriberPerks.js';
 
@@ -46,6 +48,9 @@ const full = deepFreeze({
   achievements: ['first_kill'],
   counters: { chests: 3, items_used: 5 },
   seen: ['first_kill'],
+  racked: true,
+  talks: { f2_pianist: { times: 2, said: ['hello', 'song'], last: 'song' }, dot: { times: 1, said: [], last: null } },
+  favours: { f2_quiet: { state: 'taken', seen: [] }, ines_headcount: { state: 'ready', seen: ['bettina', 'gerald'] } },
   companions: {},
 });
 
@@ -68,6 +73,7 @@ const busy = deepFreeze({
   slain: 12,
   deaths: 1,
   beaten: [{ floor: 1, name: 'The Regional Manager' }],
+  record: ['f1:beat:regional_manager', 'f1:cleared:copy_room', 'f1:favour:desmond_transcript:done', 'f2:cleared:the_dining_room'],
   seconds: 640,
 });
 
@@ -189,14 +195,18 @@ test('ids the game no longer has are dropped from a world too', () => {
 });
 
 test('nonsense is refused whole', () => {
-  for (const raw of [null, [], 'x', {}, { ...newWorld('7'), v: 2 }, { ...newWorld('7'), v: { toString: 1 } },
+  for (const raw of [null, [], 'x', {}, { ...newWorld('7'), v: 3 }, { ...newWorld('7'), v: { toString: 1 } },
     { ...newWorld('7'), saves: -1 }, { ...newWorld('7'), floor: 'x' }, { ...newWorld('7'), floor: 0 },
+    { ...newWorld('7'), record: undefined }, { ...newWorld('7'), record: 'all' }, { ...newWorld('7'), record: [7] },
+    { ...newWorld('7'), record: ['The Copy Room'] },
     { ...newWorld('7'), rooms: 'all' }, { ...newWorld('7'), rooms: [1] }, { ...newWorld('7'), cots: [{ number: MAX_MEMBERS + 1, room: 'a' }] },
     { ...newWorld('7'), segment: { offered: 1, lien: false, signed: [], sign: null } },
     { ...newWorld('7'), gold: [{ room: 'a', x: null, z: 1, value: 5, owner: null }] }]) assert.equal(readSave(raw), null);
   for (const raw of [null, { ...full, level: 0 }, { ...full, gold: -5 }, { ...full, gold: 1.5 }, { ...full, race: 'gargoyle' },
     { ...full, stats: { ...full.stats, luck: 9, smarts: 'x' } }, { ...full, parcels: {} }, { ...full, loadout: null },
     { ...full, counters: { chests: 'three' } },
+    { ...full, racked: 1 }, { ...full, racked: null }, { ...full, talks: [] }, { ...full, talks: { dot: { times: 'x', said: [], last: null } } },
+    { ...full, favours: null }, { ...full, favours: { ines_headcount: { state: 'open', seen: [] } } },
     { ...full, stats: { ...full.stats, grit: null } }]) assert.equal(readSheet(raw, 'human'), null);
   assert.equal(readSheet({ ...full, race: 'ghost' }, 'ghost'), null);
 });
@@ -248,8 +258,73 @@ test('a member taken out of a world leaves no number behind', () => {
   assert.equal(contestantId(3), 'c3');
 });
 
-test('a record of version 1 still loads', () => {
-  const { world, sheet } = JSON.parse(readFileSync(new URL('./saves/v1.json', import.meta.url)));
-  assert.ok(readSave(world));
-  assert.ok(readSheet(sheet, sheet.race));
+const saved = (version) => JSON.parse(readFileSync(new URL(`./saves/v${version}.json`, import.meta.url)));
+
+test('a record of every version still loads', () => {
+  for (let version = 1; version <= SAVE_VERSION; version += 1) {
+    const { world, sheet } = saved(version);
+    assert.equal(world.v, version);
+    assert.equal(readSave(world)?.v, SAVE_VERSION);
+    assert.ok(readSheet(sheet, sheet.race));
+  }
+});
+
+test('a world of version 1 has nothing on its record, and is otherwise as it was', () => {
+  const { world } = saved(1);
+  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [] });
+});
+
+test('a world and a sheet of version 2 lose nothing', () => {
+  const { world, sheet } = saved(2);
+  assert.deepEqual(readSave(world), world);
+  assert.deepEqual(readSheet(sheet, sheet.race), sheet);
+});
+
+test('a sheet from before there were people has heard nothing and owes nothing', () => {
+  const sheet = readSheet(saved(1).sheet, 'human');
+  assert.deepEqual([sheet.talks, sheet.favours], [{}, {}]);
+});
+
+test('a sheet from before the rack is past it once it has a weapon or any XP', () => {
+  const { racked, ...before } = json(newSheet('human'));
+  assert.equal(racked, false);
+  const readWith = (fields) => readSheet({ ...before, ...fields }, 'human').racked;
+  assert.equal(readWith({}), false);
+  assert.equal(readWith({ gear: { whetstone_pendant: 1 } }), false);
+  assert.equal(readWith({ gear: { gone_sword: 1 } }), false);
+  assert.equal(readWith({ gear: { dull_dagger: 1 } }), true);
+  assert.equal(readWith({ xp: 1 }), true);
+  assert.equal(readWith({ level: 2 }), true);
+  assert.equal(readSheet(saved(1).sheet, 'human').racked, true);
+  // One that says so is believed: whoever walked past the rack may go back to it.
+  for (const said of [true, false]) assert.equal(readWith({ gear: { dull_dagger: 1 }, xp: 9, racked: said }), said);
+});
+
+test('somebody or a favour the game no longer has is dropped from a sheet', () => {
+  const gone = { times: 1, said: [], last: null };
+  const sheet = readSheet({
+    ...full, talks: { ...full.talks, gone_clerk: gone }, favours: { ...full.favours, gone_favour: { state: 'done', seen: [] } },
+  }, 'human');
+  assert.deepEqual(sheet, full);
+});
+
+test('with a full record, and two who have heard everything a floor has to say, a save is under the 32 KB the server takes', () => {
+  const record = Array.from({ length: RECORD_LIMITS.entries }, (_, i) => `f10:cleared:${String(i).padStart(4, '0')}`.padEnd(RECORD_LIMITS.letters, 'x'));
+  const world = readSave({ ...json(busy), record });
+  assert.equal(world.record.length, RECORD_LIMITS.entries);
+  // What a sheet holds of people is of one floor alone.
+  const on = (floor) => {
+    const favours = Object.values(FAVOURS).filter((favour) => favour.floor === floor);
+    const people = Object.values(PEOPLE).filter(({ id }) => id.startsWith('f2_') === (floor === 2));
+    return {
+      talks: Object.fromEntries(people.map(({ id, groups }) => [id, { times: 99, said: groups.map((group) => group.id), last: groups[0].id }])),
+      favours: Object.fromEntries(favours.map(({ id, people: seen = [] }) => [id, { state: 'taken', seen: [...seen] }])),
+    };
+  };
+  const sheets = [1, 2].map((floor) => readSheet({ ...full, ...on(floor) }, 'human'));
+  for (const sheet of sheets) {
+    assert.ok(sheet);
+    const save = { world, members: [1, 2].map((number) => ({ number, sheet })) };
+    assert.ok(JSON.stringify({ code: 'K7PXMR', key: 'x'.repeat(64), save }).length < 32 * 1024);
+  }
 });

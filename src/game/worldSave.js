@@ -12,19 +12,25 @@ import { FORMATS } from './content/live/formats.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
+import { readFavours } from './favours.js';
 import { addItem } from './pack.js';
+import { readRecord } from './record.js';
 import { GEAR_SLOTS, MAX_LEVEL, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
 import { MILESTONES } from './subscriberPerks.js';
+import { readTalks } from './talk.js';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const MAX_MEMBERS = 8;
 
 const SEED = /^[\w -]{1,40}$/;
 /** Keys that are the language's own, and so never the name of anything counted. */
 const RESERVED = Object.freeze(['__proto__', 'constructor', 'prototype']);
 /** By the version each reads, a function that gives the record of the next. */
-const UPGRADES = {};
+const UPGRADES = {
+  // `beaten` has a boss's name as it is shown, and only the last of a floor, so no entry is made of it.
+  1: (world) => ({ ...world, v: 2, record: [] }),
+};
 
 export const contestantId = (number) => `c${number}`;
 const numberOf = (id) => Number(id.slice(1));
@@ -53,6 +59,7 @@ export function newWorld(seed) {
     slain: 0,
     deaths: 0,
     beaten: [], // { floor, name }
+    record: [], // what has happened, from floor to floor: record.js
     seconds: 0,
   };
 }
@@ -103,6 +110,12 @@ const nullOr = (read) => (value) => (value === null ? null : read(value));
 const list = (read) => (value) => {
   need(Array.isArray(value));
   return Array.from(value, read);
+};
+/** What a reader of another file gives, whose null is a refusal. */
+const readBy = (reader) => (value) => {
+  const read = reader(value);
+  need(read !== null);
+  return read;
 };
 const members = list(member);
 const texts = list(text);
@@ -174,6 +187,13 @@ const offered = (value) => {
   return { id: text(id), liked: flag(liked) };
 };
 
+/**
+ * Whether a sheet from before there was a rack is of somebody who has begun: with a weapon, or with any XP,
+ * which every cleared room gives. The rack has a first weapon for them, not a second.
+ */
+const isPastRack = ({ level = 1, xp = 0, gear = {} }) => level > 1 || xp > 0
+  || Object.entries(gear).some(([id, n]) => n > 0 && hasId(GEAR, id) && GEAR[id].kind === 'weapon');
+
 /** A sheet of this race, or null. A field the record lacks, being older than it, is as on a new sheet. */
 export function readSheet(raw, race) {
   return orNull(() => {
@@ -215,6 +235,9 @@ export function readSheet(raw, race) {
       achievements: read('achievements', texts),
       counters: read('counters', counts(() => true)),
       seen: read('seen', texts),
+      racked: record.racked === undefined ? isPastRack(record) : flag(record.racked),
+      talks: read('talks', readBy(readTalks)),
+      favours: read('favours', readBy(readFavours)),
       companions: {},
     };
     // Last: which skills are known follows from the class, the gear and the skills above.
@@ -298,6 +321,7 @@ export function readSave(raw) {
       slain: count(record.slain),
       deaths: count(record.deaths),
       beaten: list(beaten)(record.beaten),
+      record: readBy(readRecord)(record.record),
       seconds: count(record.seconds),
     };
   });
@@ -365,7 +389,8 @@ function floorRecord(sim) {
     rooms: namesOf(({ state }) => state === 'cleared'),
     safeRooms: namesOf(({ kind, seen }) => kind === 'safe' && seen),
     crates: interactables.chests.filter(({ opened }) => opened).map(({ roomId }) => nameOf(roomId)),
-    offers: [...new Set(interactables.offers.map(({ roomId }) => roomId))].map(offerOf),
+    // But for the rack: who may still take from it is on the sheets, and where it stands follows from the floor.
+    offers: [...new Set(interactables.offers.filter(({ rack }) => !rack).map(({ roomId }) => roomId))].map(offerOf),
     gold: pickups.coins.map((each) => ({
       ...spotOf(each), value: each.value, owner: each.ownerId === null ? null : numberOf(each.ownerId),
     })),
@@ -412,6 +437,7 @@ export function saveOf(sim) {
       slain: game.slain,
       deaths: game.deaths,
       beaten: game.beaten.map((each) => ({ ...each })),
+      record: [...game.record],
       seconds: Math.floor(game.playedBefore + game.time),
     },
     members: game.contestants.map((contestant) => ({

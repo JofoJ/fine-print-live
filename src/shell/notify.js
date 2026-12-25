@@ -1,6 +1,7 @@
 // Which events are worth a notice, and what each says.
 
 import { ITEMS, SKILLS } from '../game/content/index.js';
+import { FAVOURS, PEOPLE } from '../game/content/live/people/index.js';
 import { itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
 import { gearLines } from './panels/words.js';
 import { SEGMENTS, SEGMENT_TUNING, segmentWords } from '../game/content/live/segments.js';
@@ -60,6 +61,22 @@ export function listenForNews({ game, notices, isMe }) {
   on('sponsorOffer', () => ({ kind: 'offer', title: 'Sponsors want you', text: 'Three contracts wait at a mail slot.', join: () => ({}) }));
   on('sponsorSigned', () => null);
   on('sponsorDelivery', () => null); // Its Parcel has a notice of its own.
+  const whoAsked = (favourId) => PEOPLE[FAVOURS[favourId].from];
+  /** What was handed over, in a few words. Gear has a notice of its own. */
+  const inHand = ({ gold = 0, items = {}, xp = 0 }) => [
+    gold > 0 && `${gold} gold`, xp > 0 && `${xp} XP`, ...Object.entries(items).map(([id, n]) => (n > 1 ? `${n} \u00d7 ` : '') + ITEMS[id].name),
+  ].filter(Boolean).join(' \u00b7 ');
+  on('favourTaken', ({ favourId, met }) => (met ? null : {
+    kind: 'favour', title: FAVOURS[favourId].name, text: `For ${whoAsked(favourId).name}. It is written under your objective.`, seconds: 3,
+  }));
+  on('favourReady', ({ favourId }) => ({
+    kind: 'favour', title: `Done: ${FAVOURS[favourId].name}`, text: `${whoAsked(favourId).name} is waiting to hear.`, seconds: 3,
+  }));
+  on('favourPaid', ({ favourId, sent, pay }) => ({
+    kind: 'paid', title: `${FAVOURS[favourId].name}: settled`, seconds: 3,
+    text: [inHand(pay), sent && `sent on by ${whoAsked(favourId).name}`].filter(Boolean).join(', ') || 'Paid in kind.',
+  }));
+  on('personGave', ({ personId, gives }) => (inHand(gives) ? { kind: 'paid', title: `From ${PEOPLE[personId].name}`, text: inHand(gives), seconds: 2.6 } : null));
   // What a deal leaves hanging. Only the signer of Mutual Liability is in it; a debt on Unclaimed Property is everybody's.
   // A partner's yes, wherever this contestant is. By the sign its card says so already; and a yes taken back is no news.
   game.events.on('segmentAgreed', (event) => {

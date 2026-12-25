@@ -4,6 +4,7 @@
 
 import { floorAtWorld } from '../world/dungeon.js';
 import { openCleared } from './readyMade.js';
+import { clearedEntry, readRecord } from './record.js';
 import { contestantId } from './worldSave.js';
 
 /** The floor a world is entered on: a finished one goes on to the next, if that has been built. */
@@ -30,6 +31,10 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) 
   const isHere = (id) => game.contestants.some((contestant) => contestant.id === id);
 
   for (const id of idsOf(world.rooms)) openCleared(rooms.byId(id), floor);
+  // A world from before the record has none of these. What was won on earlier floors is not known.
+  const won = rooms.rooms.filter(({ state }) => state === 'cleared')
+    .map(({ id }) => clearedEntry(game.floorNumber, dungeon.rooms[id].name));
+  game.record = readRecord([...game.record, ...won]) ?? game.record;
   for (const id of idsOf(world.safeRooms)) if (rooms.byId(id).kind === 'safe') rooms.byId(id).seen = true;
   for (const chestId of idsOf(world.crates).flatMap((id) => interactables.emptyCrate(id))) {
     for (const { ix, iz } of chestCells.get(chestId) ?? []) navGrid.setBlocked(ix, iz, false);
@@ -54,21 +59,25 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) 
     const { cx, cz } = dungeon.rooms[idOf(room) ?? dungeon.startRoomId];
     return { x: cx, z: cz };
   };
-  // Furniture is no matter: loot comes out of it to whoever is near.
-  const placeOf = (thing) => (isThere(thing) ? { x: thing.x, z: thing.z } : middleFor(thing));
-  /** The key comes to nobody, so it may not lie in a table. */
+  const whereNow = (thing) => (isThere(thing) ? { x: thing.x, z: thing.z } : middleFor(thing));
+  /** Loot comes out of a table to whoever is as near as this, but not out of the middle of a pool. What is moved is not put in either. */
+  const placeOf = (thing, comesFrom) => {
+    const at = whereNow(thing);
+    const stand = pickups.keySpot(at.x, at.z);
+    return isThere(thing) && Math.hypot(stand.x - at.x, stand.z - at.z) < comesFrom - 0.1 ? at : stand;
+  };
+  /** The key comes to nobody, so it lies where somebody can stand. A save rounds, so a spot may be a little less free than it was. */
   const keyPlace = (lying) => {
-    if (isThere(lying) && rooms.collision.isFree(lying.x, lying.z, 0)) return { x: lying.x, z: lying.z };
-    const { x, z } = middleFor(lying);
-    return pickups.keySpot(x, z);
+    const at = whereNow(lying);
+    return rooms.collision.isFree(at.x, at.z, 0.29, { as: 'contestant' }) ? at : pickups.keySpot(at.x, at.z);
   };
   const { gold, items, key } = world;
   pickups.lay({
     gold: gold.map((coin) => {
       const ownerId = coin.owner === null ? null : contestantId(coin.owner);
-      return { ...placeOf(coin), value: coin.value, ownerId: isHere(ownerId) ? ownerId : null };
+      return { ...placeOf(coin, pickups.magnetRadius), value: coin.value, ownerId: isHere(ownerId) ? ownerId : null };
     }),
-    items: items.map((item) => ({ ...placeOf(item), itemId: item.itemId })),
+    items: items.map((item) => ({ ...placeOf(item, pickups.itemMagnetRadius), itemId: item.itemId })),
     key: key === null || key === 'held' ? null : keyPlace(key),
   });
   // Its keeper is dead, so a key that is nowhere would never be found.

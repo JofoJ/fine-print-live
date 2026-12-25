@@ -70,7 +70,9 @@ const LEAP_HEIGHT = 1;
 const PARTS = ['build', 'hair', 'hat', 'top', 'legs', 'extra', 'race'];
 
 /** The kinds of weapon that go straight out; the rest swing. */
-const THRUSTS = ['fists', 'spear', 'ranged'];
+const THRUSTS = ['fists', 'spear', 'ranged', 'scatter'];
+/** These are swung with the whole body. */
+const WEIGHTY = ['heavy', 'quake'];
 
 /** `update()` turns the cloak and the mantle by this much, as it did the seven-sided ones they were made for. */
 const CLOAK_TURN = Math.PI / 7;
@@ -395,6 +397,8 @@ export class ContestantRig {
     this.torchAnchor.rotation.set(0, 0, 0);
     this.swordArm.rotation.set(0, 0, 0);
     this.sword.rotation.set(2.35, 0, 0);
+    this.sword.scale.y = 1;
+    this.sword.visible = true;
     this.head.rotation.set(0, 0, 0);
     this.cloak.rotation.set(0, Math.PI / 7, 0);
     this.mantle.rotation.set(0, Math.PI / 7, 0);
@@ -435,7 +439,8 @@ export class ContestantRig {
         lean = -0.2 * w + 0.52 * s - 0.32 * r;
       }
 
-      if (THRUSTS.includes(this.weaponKind)) {
+      // Two of a lash's go straight out; the third goes round, and brings them in.
+      if (THRUSTS.includes(this.weaponKind) || (this.weaponKind === 'lash' && index < 2)) {
         // Drawn back, then straight out in front: a jab, a stab or a shot.
         armX = 0.85 * w - 2.2 * s + 1.35 * r;
         swordX = 2.35 - 1.6 * w + 2.15 * s - 0.55 * r;
@@ -444,20 +449,38 @@ export class ContestantRig {
         lean = (index === 2 ? 0.34 : 0.2) * s * (1 - r) - 0.08 * w * (1 - s);
       }
       let sink = 0.02 * s + (index === 2 ? 0.07 : 0.03) * s * (1 - r);
-      if (this.weaponKind === 'heavy') {
+      if (WEIGHTY.includes(this.weaponKind)) {
         // The whole of them goes with it: back under its weight, and then after it.
         armX *= 1.2;
         yaw *= 1.25;
         lean += -0.16 * w + 0.36 * s - 0.2 * r;
         sink += 0.06 * s * (1 - r);
-      } else if (this.weaponKind === 'ranged') {
+      } else if (this.weaponKind === 'ranged' || this.weaponKind === 'scatter') {
         // Levelled, and then it kicks.
-        const kick = s * (1 - r);
+        const kick = s * (1 - r) * (this.weaponKind === 'scatter' ? 1.7 : 1);
         armX = -1.35 * w + 0.1 * s + 1.25 * r - 0.35 * Math.sin(Math.PI * s);
         swordX = 2.35 + 0.75 * w - 0.1 * s - 0.65 * r;
         yaw = 0.35 * w - 0.2 * s - 0.15 * r;
         lean = 0.1 * w - 0.32 * kick - 0.1 * r * (1 - r);
         sink = 0.03 * kick;
+      } else if (this.weaponKind === 'flail') {
+        // Held out level, and round they go after it, once.
+        armX = -1.2 * w - 0.15 * s + 1.35 * r;
+        swordX = 2.15 + 0.5 * w - 0.35 * s - 0.15 * r;
+        armZ = 0.5 * w - 0.5 * r;
+        yaw = 0;
+        lean = 0.1 * s * (1 - r);
+      } else if (this.weaponKind === 'thrown') {
+        // Back past the hip, and let go of with a flat hand.
+        armX = 0.35 * w - 1.6 * s + 1.25 * r;
+        armZ = 0.7 * w - 1.05 * s + 0.35 * r;
+        yaw = 0.95 * w - 1.6 * s + 0.65 * r;
+        this.sword.visible = p < 0.31 || p > 0.9; // It is out there, and then it is back.
+      } else if (this.weaponKind === 'lash') {
+        this.sword.scale.y = 1 + (index < 2 ? 2 : 1.4) * s * (1 - r); // let out, and wound in
+      } else if (this.weaponKind === 'twin') {
+        yaw *= 0.7;
+        lean += 0.16 * s * (1 - r);
       }
 
       this.swordArm.rotation.x = armX;
@@ -467,9 +490,10 @@ export class ContestantRig {
       this.body.rotation.x = lean;
       this.body.position.y = -0.62 - sink;
       this.head.rotation.y = -this.body.rotation.y * 0.6; // the eyes stay on who is hit
+      if (this.weaponKind === 'flail') this.body.rotation.y = (index === 1 ? 1 : -1) * (0.6 * w * (1 - s) - Math.PI * 2 * s * (p < 0.58 ? 1 : 0));
       this.torchArm.rotation.z = -0.12 * s + 0.06 * w;
       this.torchArm.rotation.x = -0.08 * w + 0.1 * s;
-      const stride = index === 2 || this.weaponKind === 'heavy' ? 1.5 : 1;
+      const stride = index === 2 || WEIGHTY.includes(this.weaponKind) ? 1.5 : 1;
       this.leftLeg.rotation.x = (0.3 * w - 0.75 * s + 0.45 * r) * stride;
       this.rightLeg.rotation.x = (-0.22 * w + 0.6 * s - 0.38 * r) * stride;
       this.cloak.rotation.x = -0.05 + 0.12 * w - 0.4 * s + 0.28 * r;

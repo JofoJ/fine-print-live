@@ -7,6 +7,7 @@ import { hashSeed } from '../core/rng.js';
 import { FLOORS } from '../world/floors/index.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, liveRecord } from './content/index.js';
 import { FORMATS } from './content/live/formats.js';
+import { FAVOURS, PEOPLE } from './content/live/people/index.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { GEAR_SLOTS, newSheet } from './sheet.js';
@@ -37,6 +38,8 @@ export const contents = () => ({
   sponsors: Object.keys(SPONSORS),
   formats: Object.keys(FORMATS),
   segments: Object.keys(SEGMENTS),
+  people: Object.keys(PEOPLE),
+  favours: Object.keys(FAVOURS),
   rooms: Object.values(FLOORS).flatMap(({ number, build }) => build({ seed: '' }).rooms.map(({ name }) => `${number}: ${name}`)),
 });
 
