@@ -19,7 +19,7 @@ const mend = (power) => ({ kind: 'heal', power, stat: 'smarts', seconds: 0 });
 
 export const UNDERTOW_RECORDS = monsterRecords({
   damp_acolyte: {
-    name: 'The Damp Acolyte', level: 36, hp: 240, stats: [25, 13, 15, 27, 15], xp: 94, gold: [70, 94], weak: ['shock'], resist: ['fire'],
+    name: 'The Damp Acolyte', level: 36, hp: 240, stats: [25, 13, 15, 27, 15], xp: 94, gold: [70, 94], weak: ['shock'], resist: ['blunt'],
     text: 'Has not missed a service since the water came in. Has not been dry for one either.',
   },
   rehoused_hermit: {
