@@ -1,5 +1,5 @@
 // Draws what a boss has set moving: the carts of a ride, a line of dancers, a hunting
-// spotlight, a wall of shelves. Each has a red mark on the floor under it, which is what hurts.
+// spotlight, a wall of shelves or of water. Each has a red mark on the floor under it, which is what hurts.
 
 import * as THREE from 'three';
 import { ball, box, cone, merged, paint, rod, solidMaterial } from './paint.js';
@@ -11,6 +11,7 @@ const WARM_SECONDS = 0.7;
 const CARTS = [0xe0344a, 0x2f8fd8, 0xf0b52a];
 const BOOKS = [0x9a3630, 0x35705a, 0x3c5088, 0xb08840, 0x74406a, 0x56646a, 0xc0a878];
 const SHIPS = [0x2f8c94, 0xd8503a, 0xd8a83a, 0x6a5aa8];
+const SEAS = [0x1f8c88, 0x27988f, 0x1a7f80];
 const SHIRTS = [0xff5a8a, 0x35c4b0, 0xffc23a, 0x8f6ae0, 0xff8a3c, 0x4aa8ff, 0x9ad84a];
 
 function cart(color) {
@@ -61,6 +62,18 @@ const pit = () => merged([
   ball(0x05060c, 0.62, [0, 1, 0]), ...[0.78, 0.98, 1.2].map((radius, i) => paint(new THREE.TorusGeometry(radius, 0.022, 6, 40), [0xd8a0ff, 0x8a6aff, 0x5a6ae0][i], [0, 1, 0], [Math.PI / 2 + 0.25 * (i - 1), 0.2 * i, 0])),
 ]);
 
+/** A length of a wave that crosses a room: green to the shoulder, and white where it is about to break. */
+function swell(color) {
+  return merged([
+    ball(color, 0.62, [0, 0.35, -0.12], [1.05, 1.5, 0.8]), ball(0x8ff0de, 0.42, [0, 1.12, 0.14], [1.45, 0.55, 0.75]),
+    ...[-0.36, 0, 0.36].map((x, i) => ball(0xf2fffa, 0.17, [x, 1.3 - (i % 2) * 0.08, 0.34], [1.25, 0.7, 1])),
+  ]);
+}
+
+/** The same sea, on its way out by the middle of the floor. */
+const eddy = () => merged([1.35, 1, 0.66, 0.34].map((radius, i) => (
+  paint(new THREE.TorusGeometry(radius, 0.07, 6, 36), [0x8ff0de, 0x3fc6b4, 0x1f8c88, 0x0c4a50][i], [0.06 * i, 0.3 - i * 0.07, 0], [Math.PI / 2 + 0.08 * (i - 1), 0.08 * i, 0]))));
+
 export class HazardView {
   constructor() {
     this.solid = solidMaterial();
@@ -71,10 +84,10 @@ export class HazardView {
   }
 
   #shape(looks, i) {
-    const palette = { cart: CARTS, dancer: SHIRTS, shelf: [0, 1, 2, 3], shuttle: SHIPS }[looks] ?? [0];
+    const palette = { cart: CARTS, dancer: SHIRTS, shelf: [0, 1, 2, 3], shuttle: SHIPS, swell: SEAS }[looks] ?? [0];
     const color = palette[i % palette.length];
     const key = `${looks}:${color}`;
-    if (!this.shapes.has(key)) this.shapes.set(key, { cart, dancer, shelf, shuttle, well: pit, spotlight: light }[looks](color));
+    if (!this.shapes.has(key)) this.shapes.set(key, { cart, dancer, shelf, shuttle, well: pit, swell, eddy, spotlight: light }[looks](color));
     return this.shapes.get(key);
   }
 
@@ -126,7 +139,7 @@ export class HazardView {
         mesh.position.y = Math.abs(Math.sin(time * 6 + i * 0.5)) * 0.16;
         mesh.rotation.z = 0.2 * Math.sin(time * 6 + i * 0.5);
       }
-      if (looks === 'well') mesh.rotation.y = time * 2.4;
+      if (looks === 'well' || looks === 'eddy') mesh.rotation.y = time * 2.4;
       if (looks === 'shuttle') mesh.rotation.z = -0.22;
       mesh.scale.setScalar(looks === 'spotlight' ? 1 : Math.max(0.01, here));
     });
