@@ -382,6 +382,8 @@ where the detail lives.
 - 2026-12-25. Ride Operations is shut until any two other places are clear, and the
   sign, the objective, the barrier and the map all give the count, "0 of 2". What
   holds it is a permit. Claude's words.
+- 2026-12-25. While the fair is in Lesser Haven, the shop is "The Show's Stall", a tent
+  on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
 
 ## Sources
 
