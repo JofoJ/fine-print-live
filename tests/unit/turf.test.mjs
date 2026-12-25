@@ -319,6 +319,101 @@ test('beating the Kingpin ends the war, and the stairs open', () => {
   assert.equal(awaitRaid(), null);
 });
 
+/** Have a certain gang be the one that raids next, as a seed might. */
+const onlyRaiders = (sim, gang) => {
+  for (const [id, entry] of Object.entries(sim.game.turf.gangs)) if (id !== gang) entry.raids = 0;
+};
+/** What a block nobody disputes is like. */
+const isQuiet = (sim, roomId) => {
+  const stall = sim.floor.interactables.stations.find((station) => station.roomId === roomId);
+  return sim.rooms.byId(roomId).state === 'cleared' && monstersIn(sim, roomId).length === 0 && !stall.closed
+    && sim.floor.interactables.doors.every((door) => door.roomId !== roomId || (!door.collider && !sim.rooms.curtains.has(door.id)));
+};
+
+test('there is one raid at a time, and the next is called only when it is over', () => {
+  const { sim, count, take, awaitRaid } = blocks();
+  take(...OUTPOSTS);
+  const raid = awaitRaid();
+  sim.game.turf.clock = 0;
+  stepFor(sim, 1);
+  assert.equal(count('raidCalled'), 1);
+  assert.equal(sim.game.turf.raid, raid);
+});
+
+test('breaking a gang calls off the raid it is on, and the block is held as before', () => {
+  const { sim, heard, blockOf, count, take, awaitRaid } = blocks();
+  take('The Underpass');
+  onlyRaiders(sim, 'warranties');
+  const { roomId } = awaitRaid();
+  assert.equal(isQuiet(sim, roomId), false);
+  take('Chop Row');
+  assert.equal(sim.game.turf.raid, null);
+  assert.deepEqual([count('raidWon'), count('blockTaken'), count('blockLost')], [1, 2, 0]);
+  assert.equal(heard.find(({ name }) => name === 'raidWon').roomId, roomId);
+  assert.equal(blockOf('The Underpass').holder, 'contestants');
+  assert.ok(isQuiet(sim, roomId), 'nobody is left in it');
+});
+
+test('a raid that is on goes on when another gang is broken, and its block counts as held until it is lost', () => {
+  const { sim, idOf, count, take, awaitRaid } = blocks();
+  take(...OUTPOSTS);
+  onlyRaiders(sim, 'choir');
+  const { roomId, gang } = awaitRaid();
+  assert.deepEqual([roomId, gang], [idOf('The Antenna Farm'), 'choir']);
+  take('Chop Row');
+  assert.equal(sim.game.turf.raid.roomId, roomId);
+  assert.equal(count('raidWon'), 0);
+  assert.equal(sim.game.turf.unsealed, true, 'the fourth');
+});
+
+test('beating the Kingpin while a raid is on ends it, and leaves no raiders behind', () => {
+  const { sim, blockOf, count, take, awaitRaid } = blocks();
+  take(...OUTPOSTS, 'Chop Row');
+  const { roomId } = awaitRaid();
+  clearRoom(sim, sim.floor.dungeon.exitRoomId);
+  assert.deepEqual([sim.game.turf.over, sim.game.turf.raid], [true, null]);
+  assert.ok(isQuiet(sim, roomId));
+  assert.ok(blockOf('Chop Row').holder === 'contestants' && count('blockTaken') === 4 && count('blockLost') === 0);
+});
+
+test('a block is not lost while one of two is standing in it, though nothing goes live round them', () => {
+  const { sim, blockOf, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const { roomId } = awaitRaid();
+  const { cx, cz } = sim.floor.dungeon.rooms[roomId];
+  const second = joinAt(sim, 'c2', cx, cz);
+  sim.game.turf.raid.left = 0;
+  sim.turf.update(1 / 60); // As at the end of a step in which the other's fight ended.
+  assert.equal(blockOf('The Underpass').holder, 'contestants');
+  second.body.setPosition(sim.floor.layout.start.x, sim.floor.layout.start.z, 0);
+  sim.turf.update(1 / 60);
+  assert.equal(blockOf('The Underpass').holder, 'gang');
+});
+
+test('a death somewhere else loses no block, and the raid is still to be answered', () => {
+  const { sim, idOf, blockOf, count, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const raid = awaitRaid();
+  enterRoom(sim, idOf('The Wash'), streetDoor(sim, idOf('The Wash')));
+  const { left } = raid;
+  const { body } = local(sim);
+  sim.combat.hurt(body, { amount: 1e7, type: 'blunt', x: 0, z: 0, bypassGuard: true, dot: true });
+  stepFor(sim, 6);
+  assert.equal(body.dead, false);
+  assert.deepEqual([count('blockLost'), blockOf('The Underpass').holder, blockOf('The Wash').holder], [0, 'contestants', 'gang']);
+  assert.ok(sim.game.turf.raid.left > left - 6 && sim.game.turf.raid.left > answer / 2);
+});
+
+test('the crate of a disputed block is sealed until the raid is beaten', () => {
+  const { sim, take, awaitRaid } = blocks();
+  take('The Underpass');
+  const { roomId } = awaitRaid();
+  const crate = sim.floor.interactables.chests.find((chest) => chest.roomId === roomId);
+  assert.deepEqual([crate.opened, crate.sealed], [false, true]);
+  clearRoom(sim, roomId, streetDoor(sim, roomId));
+  assert.equal(crate.sealed, false);
+});
+
 test('the war is plain data in the state, and the same from the same seed', () => {
   const play = () => {
     const war = blocks();

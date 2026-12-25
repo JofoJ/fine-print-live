@@ -170,6 +170,11 @@ export class InteractableSystem {
     }
   }
 
+  /** Seal the crates of a room that is to be fought for again, but for what has been opened. */
+  sealCrates(roomId) {
+    for (const chest of this.chests) if (chest.roomId === roomId && !chest.opened) chest.sealed = true;
+  }
+
   /** Unbar and open every door of a room, with no event for each, and unseal its crates. */
   openRoom(roomId) {
     for (const chest of this.chests) if (chest.roomId === roomId) chest.sealed = false;

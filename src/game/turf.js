@@ -93,7 +93,8 @@ export class TurfSystem {
     if (!turf) return;
     const block = blockOf(turf, roomId);
     if (roomId === rooms.dungeon.exitRoomId) {
-      Object.assign(turf, { over: true, raid: null });
+      if (turf.raid) this.#callOff();
+      turf.over = true;
       events.emit('warOver', { roomId });
     } else if (turf.raid?.roomId === roomId) {
       const { gang } = turf.raid;
@@ -112,9 +113,19 @@ export class TurfSystem {
     if (home && !holdouts) {
       turf.gangs[gang].broken = true;
       events.emit('gangBroken', { roomId, gang });
+      if (turf.raid?.gang === gang) events.emit('raidWon', this.#callOff()); // Its raiders have nobody to raid for.
       this.#callGuards();
     }
     if (held >= TURF_TUNING.needed) this.#unseal();
+  }
+
+  /** The raiders go home, and the block is as held as it was. Gives { roomId, gang } of the raid that was on. */
+  #callOff() {
+    const { turf, ctx: { rooms } } = this;
+    const { roomId, gang } = turf.raid;
+    Object.assign(turf, { raid: null, clock: TURF_TUNING.every });
+    rooms.settle(roomId);
+    return { roomId, gang };
   }
 
   /** The boss has with him who is still in business: see to it, unless he is being fought. */
@@ -147,7 +158,7 @@ export class TurfSystem {
     if (!turf || turf.over || rooms.rooms.some(({ state }) => state === 'live')) return;
     if (turf.raid) {
       turf.raid.left = Math.max(0, turf.raid.left - dt);
-      if (turf.raid.left <= EPSILON && !this.#isDoorwayBusy(turf.raid.roomId)) rooms.reset(turf.raid.roomId);
+      if (turf.raid.left <= EPSILON && !this.#isAnybodyAt(turf.raid.roomId)) rooms.reset(turf.raid.roomId);
       return;
     }
     if (heldBlocks(turf).length === 0) return;
@@ -155,17 +166,17 @@ export class TurfSystem {
     if (turf.clock <= EPSILON) this.#callRaid();
   }
 
-  #isDoorwayBusy(roomId) {
+  /** Whether a contestant, up or down, is in a room or a doorway of it. One may be while another fights elsewhere: no second room goes live. */
+  #isAnybodyAt(roomId) {
     const { rooms, game } = this.ctx;
-    return rooms.interactables.doors.some((door) => door.roomId === roomId
-      && game.contestants.some(({ body }) => Math.hypot(body.x - door.x, body.z - door.z) < IN_DOORWAY));
+    return game.contestants.some(({ body }) => rooms.roomAt(body)?.id === roomId
+      || rooms.interactables.doors.some((door) => door.roomId === roomId && Math.hypot(body.x - door.x, body.z - door.z) < IN_DOORWAY));
   }
 
   /** Send a gang that is not broken to a block that is held and that nobody is in: one it had, if there is one. */
   #callRaid() {
     const { turf, ctx: { events, game, rooms } } = this;
-    const open = heldBlocks(turf).filter(({ roomId }) => rooms.byId(roomId).state === 'cleared'
-      && !this.#isDoorwayBusy(roomId) && game.contestants.every(({ body }) => rooms.roomAt(body)?.id !== roomId));
+    const open = heldBlocks(turf).filter(({ roomId }) => rooms.byId(roomId).state === 'cleared' && !this.#isAnybodyAt(roomId));
     const gangs = Object.keys(turf.gangs).filter((id) => !turf.gangs[id].broken && turf.gangs[id].raids > 0);
     if (open.length === 0 || gangs.length === 0) return;
     const rng = new RNG(deriveSeed(game.runSeed, 'raid', game.floorNumber, turf.called));

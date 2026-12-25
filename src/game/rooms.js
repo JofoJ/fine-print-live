@@ -245,15 +245,18 @@ export class RoomSystem {
     this.enemies.populateRoom(roomId);
   }
 
-  /** Make a room cleared, as it was before the floor was loaded: its doors stand open, and nothing is paid. */
+  /** Make a room nobody is fighting in cleared, with no event: its doors stand open, whoever held it is gone, and nothing is paid. */
   settle(roomId) {
-    Object.assign(this.byId(roomId), { state: 'cleared', seen: true, clears: 1 });
+    const room = this.byId(roomId);
+    Object.assign(room, { state: 'cleared', seen: true, clears: Math.max(1, room.clears), entryDoorId: null });
+    this.#dropCurtains(roomId);
     this.enemies.removeRoom(roomId);
     this.interactables.openRoom(roomId);
   }
 
-  /** Put a cleared room on hold again, with a Curtain in each doorway that stands open. */
+  /** Put a cleared room on hold again, with a Curtain in each doorway that stands open and its crate sealed. */
   dispute(roomId) {
+    this.interactables.sealCrates(roomId);
     Object.assign(this.byId(roomId), { state: 'hold', entryDoorId: null, pay: createPay(), revived: [] });
     this.refill(roomId);
     for (const door of this.#doorsOf(roomId)) if (!door.collider && !this.curtains.has(door.id)) this.#hangCurtain(door);
