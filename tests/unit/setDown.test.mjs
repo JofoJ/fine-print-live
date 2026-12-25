@@ -159,7 +159,8 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
     for (const { origin, end } of endsOn(sim, local(sim).body.radius, 9, byDoor)) {
       ends += 1;
       const down = setDown(sim.collision, origin, end, local(sim).body.radius, 'contestant');
-      assert.equal(sideOf(down), sideOf(end), `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`);
+      const meant = floorAtWorld(sim.floor.dungeon, end.x, end.z) ? end : origin; // Over a river it is back to the near side.
+      assert.equal(sideOf(down), sideOf(meant), `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`);
     }
     assert.ok(doors.some(({ locked }) => locked) && ends > 400, `${ends} ends by the doors`);
   });
