@@ -119,6 +119,8 @@
 #ui .lower:has(#speech:not([hidden], .hint)) :is(#prompt, #clause) { display: none; }
 /* A panel says enough for itself. */
 #ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
+/* No room for it below the card. */
+@media (max-height: 520px) { #ui.downed #clause { visibility: hidden; } }
 
 /* ---- The card at a door */
 

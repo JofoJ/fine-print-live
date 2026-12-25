@@ -263,6 +263,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       prompts?.sync(lesson());
       root.classList.toggle('panel-open', Boolean(panels.name));
       root.classList.toggle('over', results.shown);
+      root.classList.toggle('downed', state.gameState === 'deathCard');
     },
     getInfo: () => ({
       strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), paused: pause.paused,
