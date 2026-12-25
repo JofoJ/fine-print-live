@@ -322,6 +322,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #pause button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
 #pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
 #pause button:hover { border-color: var(--gold); }
+#pause button:disabled, #results button:disabled { opacity: 0.5; cursor: default; }
 
 /* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
 
