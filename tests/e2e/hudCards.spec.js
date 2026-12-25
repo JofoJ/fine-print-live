@@ -1,5 +1,10 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer, visibleText } from './helpers.js';
+import { reelPlaces } from '../../src/shell/reelBuilds.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+
+const LAST = Object.keys(FLOORS).length;
+const lastBoss = reelPlaces().find(({ floor, startAt }) => floor === LAST && startAt === 'boss').name;
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 90_000 });
@@ -95,7 +100,7 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
 
 test('the finish names the boss that was beaten, and leads to the Highlight Reel', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
-  await openFile(page, { query: '?seed=card', map: '3' });
+  await openFile(page, { query: '?seed=card', map: String(LAST) });
   await page.evaluate(() => {
     const { act, telemetry } = window.__game;
     act('testOpenAllDoors');
@@ -104,7 +109,7 @@ test('the finish names the boss that was beaten, and leads to the Highlight Reel
     act('advance', { seconds: 0.3 });
   });
   await finishFloor(page);
-  await expect(ui(page, 'results')).toContainText('The Ringmaster, beaten');
+  await expect(ui(page, 'results')).toContainText(`${lastBoss}, beaten`);
   const { bottom } = await page.locator('.finish section').evaluate((node) => node.getBoundingClientRect().toJSON());
   expect(bottom).toBeLessThanOrEqual(540);
   await ui(page, 'results-reel').click();
@@ -115,7 +120,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = attachDiagnostics(page);
   diag.allowedOrigins.push(server.origin);
-  await page.goto(`${server.origin}/?floor=3`);
+  await page.goto(`${server.origin}/?floor=${LAST}`);
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
   await ui(page, 'next').click();
@@ -133,7 +138,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await finishFloor(page);
   // Going again starts at the top, so there may be a floor to go down to.
   const other = ui(page, 'results-new');
-  for (let floor = 0; floor < 3 && !(await other.isVisible()); floor += 1) {
+  for (let floor = 0; floor < LAST && !(await other.isVisible()); floor += 1) {
     await ui(page, 'results-on').click();
     await expect.poll(async () => (await floorOf(page)).gameState).toBe('playing');
     await finishFloor(page);

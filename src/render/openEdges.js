@@ -1,4 +1,4 @@
-// The edge of a room open to the night: a ship's rail or a fair's fence, in the tiles where
+// The edge of a room open to the night: a ship's rail, a fair's fence or a starport's glass, in the tiles where
 // a wall would be, with strings of bulbs along the far sides, where they hide nobody.
 
 import { tileKey } from '../world/dungeon.js';
@@ -13,6 +13,23 @@ const KINDS = {
     post: (x, z) => [rod(0xe8e2d2, 0.045, 1, [x, 0.5, z]), ball(0xc08a34, 0.075, [x, 1.03, z])],
     rails: [[0.97, 0.07, 0xa8743c], [0.68, 0.035, 0xe8e2d2], [0.4, 0.035, 0xe8e2d2], [0.12, 0.05, 0xe8e2d2]],
     bulbs: [0xff5f9e, 0xffc45a, 0x4fe0e8, 0xffc45a],
+  },
+  // Glass and light, with nothing on the other side of it.
+  glassRail: {
+    post: (x, z) => [box(0x8492a0, [0.09, 1.02, 0.09], [x, 0.51, z]), box(0xe4eaf0, [0.13, 0.05, 0.13], [x, 1.04, z])],
+    rails: [[1, 0.06, 0xe4eaf0], [0.62, 0.02, 0x58e8ff], [0.24, 0.02, 0x58e8ff], [0.05, 0.1, 0x5a6878]],
+    bulbs: null,
+  },
+  // Clipped to one height, by order, and fined at any other.
+  hedgeRow: {
+    post: (x, z) => [box(0x357034, [0.8, 1, 0.8], [x, 0.5, z]), box(0x5a9a4e, [0.74, 0.05, 0.74], [x, 1.01, z])],
+    rails: [[0.44, 0.88, 0x3f7a3a], [0.92, 0.6, 0x4a8a42]],
+    bulbs: [0xffe6a8, 0xc8a0ff, 0xffe6a8, 0xffd27a],
+  },
+  battlement: {
+    post: (x, z) => [box(0xe6ddcc, [0.62, 1.05, 0.62], [x, 0.53, z]), box(0xc8bca8, [0.7, 0.08, 0.7], [x, 1.06, z])],
+    rails: [[0.3, 0.56, 0xd8cebc], [0.62, 0.14, 0xb8ab98]],
+    bulbs: null,
   },
   fence: {
     post: (x, z) => [box(0x7a5a3c, [0.14, 1, 0.14], [x, 0.5, z]), box(0xd8ccb8, [0.18, 0.06, 0.18], [x, 1.02, z])],
@@ -54,7 +71,7 @@ export function edgePieces(edges, { floorMap, wallSet }) {
     }
     const south = floorMap.has(tileKey(x, z + 1));
     const east = floorMap.has(tileKey(x + 1, z));
-    const string = south ? bulbString(cx, cz, x, [1, 0], bulbs) : east ? bulbString(cx, cz, z, [0, 1], bulbs) : null;
+    const string = !bulbs ? null : south ? bulbString(cx, cz, x, [1, 0], bulbs) : east ? bulbString(cx, cz, z, [0, 1], bulbs) : null;
     if (string) {
       solid.push(...string.solid);
       glow.push(...string.glow);

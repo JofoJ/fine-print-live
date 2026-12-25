@@ -1,3 +1,4 @@
+import { FLOORS } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSim } from '../../src/game/sim.js';
@@ -85,7 +86,7 @@ test('there is none on a card or in the practice room', () => {
 });
 
 test('every floor, drawn and made, starts with a room to clear, and asking changes nothing', () => {
-  for (const where of [{ floor: 1 }, { floor: 2 }, { floor: 3 }, { map: 'generated' }]) {
+  for (const where of [...Object.keys(FLOORS).map((floor) => ({ floor: Number(floor) })), { map: 'generated' }]) {
     const sim = createSim({ seed: 'ask', ...where });
     const before = JSON.stringify(sim.rooms.snapshot());
     const objective = objectiveOf(objectiveFacts(sim));

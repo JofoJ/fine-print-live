@@ -41,7 +41,7 @@ export function finishOf({ me, name, facts, beaten, verdict, actions, makePrevie
       met.length > 0 ? el('ul', { className: 'met' }, ...met.map(({ floor, boss }) => el('li', {}, el('span', {}, floor), el('strong', {}, `${boss}, beaten`)))) : null,
       skills.length > 0 ? el('ul', { className: 'with' }, ...skills.map((id) => el('li', {}, skillIcon(id), SKILLS[id].name))) : null,
       el('p', { className: 'verdict' }, el('b', {}, 'Clause'), ` ${verdict}`),
-      el('p', { className: 'legal' }, 'Floor 4 is with Legal.'),
+      el('p', { className: 'legal' }, 'Floor 7 is with Legal.'),
       el('div', { className: 'actions' }, ...actions)),
     ...confetti(cls?.color ?? '#d6a060'));
   paint(node, cls ?? {});

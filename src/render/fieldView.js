@@ -32,6 +32,9 @@ const UNDER = 1.5;
 /** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
 const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
 
+/** What a monster spills that neither hurts nor wets anybody. */
+const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
+
 export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 
 /**
@@ -45,7 +48,7 @@ export function skillColor(skillId) {
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
-  const color = TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  const color = SPILL_COLORS[skillId] ?? TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
   return skill ? ours(color) : color;
 }
 

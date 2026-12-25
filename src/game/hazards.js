@@ -1,12 +1,14 @@
 // What a boss sets moving that hurts to touch: carts round a ring, a line of dancers, a
 // spotlight that hunts. A hazard is one field of several `bodies`, and its `path` says how
-// they move. It ends with its time or with whoever set it going.
+// they move. It ends with its time or with whoever set it going. `shelves` are walls that
+// cross a room, one after another, each with a gap to stand in. A `well` stays where it is
+// and draws everybody it may hurt toward it, at `pull` metres a second.
 //
 // A contestant it touches is hit, and not again for a second. One with a `dwell` hits only
 // who has been in it for that long.
 
 import { foesOf } from './attacks.js';
-import { canReach, inCircle, pointAhead, travel } from './shapes.js';
+import { canReach, carry, inCircle, pointAhead, travel } from './shapes.js';
 
 const AGAIN_SECONDS = 1;
 /** Seconds after it appears before it can hurt anybody: it is seen first. */
@@ -27,13 +29,62 @@ export function fittingOrbit(collision, centre, wish, radius) {
   return Math.max(wish * 0.55, least);
 }
 
+/** How far one wall of shelves is behind another, and how far apart the shelves of one are. */
+const WALLS_APART = 7;
+const SHELF_STEP = 1.1;
+
+/**
+ * How walls of shelves cross a room: the long way of it, from the end its foe is further from.
+ * Each gap is a short run to one side of where the foe stands, or of the gap before.
+ */
+export function crossingOf({ minX, maxX, minZ, maxZ }, foe, { gap, count, more = 0 }, rng) {
+  const alongX = maxX - minX >= maxZ - minZ;
+  const [start, end, least, most] = alongX ? [minX, maxX, minZ, maxZ] : [minZ, maxZ, minX, maxX];
+  const [at, across] = alongX ? [foe.x, foe.z] : [foe.z, foe.x];
+  const dir = at - start >= end - at ? 1 : -1;
+  const gaps = [];
+  let from = across;
+  for (let i = 0; i < count + more; i += 1) {
+    const by = rng.float(2.4, 4.2);
+    const side = from - least > most - from ? -1 : 1;
+    from = Math.min(most - gap, Math.max(least + gap, from + side * by));
+    gaps.push(from);
+  }
+  return { alongX, dir, from: dir > 0 ? start : end, span: end - start, least, most, gaps };
+}
+
+/** The shelves of one wall, as how far across the room each is: from the gap outward, both ways. */
+function shelvesOf({ least, most, gaps }, wall, gap) {
+  const spots = [];
+  for (let at = gaps[wall] - gap; at > least - SHELF_STEP / 2; at -= SHELF_STEP) spots.push(at);
+  for (let at = gaps[wall] + gap; at < most + SHELF_STEP / 2; at += SHELF_STEP) spots.push(at);
+  return spots;
+}
+
+/** Put every shelf where its wall has got to. One that is not in the room yet, or any more, is `out`. */
+function placeShelves({ bodies, crossing: { alongX, dir, from, span }, gone }) {
+  for (const body of bodies) {
+    const along = gone - body.wall * WALLS_APART;
+    const at = from + dir * along;
+    Object.assign(body, alongX ? { x: at, z: body.across } : { x: body.across, z: at }, { out: along < 0 || along > span });
+  }
+}
+
 /** What a hazard's path adds to its field, from where it starts. `count` is its shape's, or more in a boss's second half. */
-export function layOut({ path, count, orbit, spin }, { x, z, facing, fit, count: asked = count }) {
+export function layOut({ path, count, orbit, spin, gap, speed }, { x, z, facing, fit, count: asked = count }) {
   if (path === 'orbit') {
     const angles = Array.from({ length: asked }, (_, i) => facing + (i * Math.PI * 2) / asked);
     const bodies = angles.map((angle) => ({ ...pointAhead({ x, z }, angle, fit), facing: angle + Math.sign(spin) * Math.PI / 2 }));
     return { cx: x, cz: z, orbit: fit ?? orbit, angle: facing, bodies };
   }
+  if (path === 'shelves') {
+    const facing = fit.alongX ? (fit.dir * Math.PI) / 2 : fit.dir > 0 ? 0 : Math.PI;
+    const bodies = Array.from({ length: asked }, (_, wall) => shelvesOf(fit, wall, gap).map((across) => ({ x, z, facing, wall, across, out: true }))).flat();
+    const laid = { crossing: { ...fit, gaps: [...fit.gaps] }, gone: 0, bodies, life: (fit.span + (asked - 1) * WALLS_APART) / speed };
+    placeShelves(laid);
+    return laid;
+  }
+  if (path === 'well') return { bodies: [{ x, z, facing }] };
   if (path === 'train') return { crumbs: [{ x, z }], bodies: Array.from({ length: asked }, () => ({ x, z, facing })) };
   return { bodies: Array.from({ length: asked }, (_, i) => ({ ...pointAhead({ x, z }, facing + i * Math.PI, i * 3), facing })) };
 }
@@ -79,6 +130,26 @@ function moveTrain(hazard, foes, collision, dt) {
   });
 }
 
+function moveShelves(hazard, dt) {
+  hazard.gone += hazard.speed * dt;
+  placeShelves(hazard);
+}
+
+/**
+ * The gap a body has to be in as the next wall of shelves comes by, or null once they have all
+ * passed it: { x, z, near } with `near` how many metres off that wall is.
+ */
+export function gapAhead({ crossing: { alongX, dir, from, gaps }, gone, bodies }, body) {
+  const place = dir * ((alongX ? body.x : body.z) - from);
+  for (let wall = 0; wall < gaps.length; wall += 1) {
+    if (!bodies.some((shelf) => shelf.wall === wall)) continue;
+    const near = place - (gone - wall * WALLS_APART);
+    if (near < -1.4) continue;
+    return alongX ? { x: body.x, z: gaps[wall], near } : { x: gaps[wall], z: body.z, near };
+  }
+  return null;
+}
+
 /** Each goes straight for a foe of its own, or the same one if there are not enough. */
 function moveHunt(hazard, foes, dt) {
   if (foes.length === 0) return;
@@ -94,12 +165,22 @@ function moveHunt(hazard, foes, dt) {
   });
 }
 
+/** Draw everybody in sight toward the middle. It is slower than anybody walks: only who stands still arrives. */
+function pullIn({ bodies: [body], pull }, foes, collision, dt) {
+  for (const foe of foes) {
+    const gap = Math.hypot(foe.x - body.x, foe.z - body.z);
+    if (gap < 0.1 || !canReach(collision, body, foe)) continue;
+    const by = Math.min(gap, pull * dt) / gap;
+    carry(foe, (body.x - foe.x) * by, (body.z - foe.z) * by, collision);
+  }
+}
+
 /** Whoever is hit this step, as { target, body }. */
 function touched(hazard, foes, collision, dt) {
   const met = [];
   for (const foe of foes) {
-    const body = hazard.bodies.find((each) => inCircle(each, hazard.radius, foe)
-      && (hazard.path === 'hunt' || canReach(collision, each, foe)));
+    const body = hazard.bodies.find((each) => !each.out && inCircle(each, hazard.radius, foe)
+      && (['hunt', 'shelves'].includes(hazard.path) || canReach(collision, each, foe)));
     hazard.struck[foe.id] = Math.max(0, (hazard.struck[foe.id] ?? 0) - dt);
     if (hazard.dwell > 0) {
       hazard.dwelt[foe.id] = Math.max(0, (hazard.dwelt[foe.id] ?? 0) + (body ? dt : -dt * 2));
@@ -119,6 +200,10 @@ export function stepHazard(hazard, { combat, collision }, dt) {
   const foes = foesOf(combat, hazard.side);
   if (hazard.path === 'orbit') moveOrbit(hazard, dt);
   else if (hazard.path === 'train') moveTrain(hazard, foes, collision, dt);
+  else if (hazard.path === 'shelves') moveShelves(hazard, dt);
+  else if (hazard.path === 'well') {
+    if (hazard.time >= WARM_SECONDS) pullIn(hazard, foes, collision, dt);
+  }
   else moveHunt(hazard, foes, dt);
   return hazard.time < WARM_SECONDS ? [] : touched(hazard, foes, collision, dt);
 }
