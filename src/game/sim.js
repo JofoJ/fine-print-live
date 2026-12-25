@@ -54,7 +54,7 @@ import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
-import { floorToEnter, restoreFloor } from './worldRestore.js';
+import { floorToEnter, restoreFloor, restoreSegment } from './worldRestore.js';
 import { contestantId } from './worldSave.js';
 
 /** The highest level a contestant may be given. */
@@ -275,7 +275,8 @@ export function createSim({
   const ids = contestants.map((picked, index) => contestantId(save ? picked.number : index + 1));
   contestants.map(save ? memberContestant : pickedContestant).forEach(({ bare, ...picked }, index) => {
     const id = ids[index];
-    picked.sheet = { ...picked.sheet, formats: dealFormats(game.runSeed, id) };
+    // Dealt once: a sheet from a save keeps its own, though there may be more to deal by now.
+    picked.sheet = { ...picked.sheet, formats: picked.sheet.formats ?? dealFormats(game.runSeed, id) };
     if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
     if (kit === 'all') picked.sheet = withKit(picked.sheet);
     game.addContestant(createContestant({
@@ -457,6 +458,7 @@ export function createSim({
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
     });
+    if (world) restoreSegment(world, { floor, segments });
   }
 
   /**

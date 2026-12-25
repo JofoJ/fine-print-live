@@ -3,13 +3,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { SEGMENT_TUNING } from '../../src/game/content/live/segments.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
-  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, send, standAtStation, stepFor, worldSim,
+  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, pressTogether, send, settle, standAtStation, stepFor, worldAtSign,
+  worldSim,
 } from './helpers.mjs';
 
 /** The numbers of the checkpoints of a sim, from now on. */
@@ -105,6 +107,34 @@ test('standing about saves nothing, after the first look', () => {
   assert.deepEqual(numbers, [1]); // The first look always differs.
   stepFor(sim, 30);
   assert.deepEqual(numbers, [1]);
+});
+
+test('an encore saves when it is over, with the pay on the ground, and not before', () => {
+  const sim = worldAtSign('wager');
+  change(sim, { gold: 200 });
+  stepFor(sim, 5.1);
+  const numbers = heard(sim);
+  let over = null;
+  let saved = null;
+  sim.game.events.on('segmentOver', ({ won }) => { over = { won, tick: sim.game.tick }; });
+  sim.game.events.on('checkpoint', () => { saved ??= { tick: sim.game.tick, ...saveOf(sim) }; });
+  pressTogether(sim);
+  const { roomId } = sim.game.segment;
+  const { x, z } = sim.floor.dungeon.rooms[roomId];
+  local(sim).body.setPosition(x + 1, z + 1, 0); // out of reach of the coins
+  for (let i = 0; i < 1200 && !over; i += 1) {
+    assert.deepEqual(numbers, []);
+    if (sim.game.segment.phase === 'on') killMonsters(sim, roomId);
+    settle(sim);
+  }
+  assert.equal(over?.won, true);
+  assert.equal(numbers.length, 1);
+  assert.equal(saved.tick, over.tick);
+  const { stake, back } = SEGMENT_TUNING.wager;
+  assert.equal(saved.world.gold.reduce((sum, { value }) => sum + value, 0) + saved.members[0].sheet.gold, 200 + stake[2] * (back - 1));
+  assert.equal(saved.world.segment.sign, null);
+  stepFor(sim, 0.5);
+  assert.equal(numbers.length, 1);
 });
 
 test('waking, the results and the next floor each save', () => {
@@ -233,6 +263,7 @@ test('two sims of one save count alike', () => {
 /** `saved` goes in the record, `rebuilt` is made again from it or from the seed, `let go` starts afresh. */
 const SIM = {
   game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'let go', // `advised`, so advice may be given again
+  segments: 'saved', oddPerks: 'let go',
   loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
 };
 const SPONSORS = {
@@ -240,6 +271,18 @@ const SPONSORS = {
   nextDropId: 'let go', // only tells drops apart
   seen: 'let go', // the cap on favor in a room of this floor: an unfinished room is begun again
   thrown: 'let go', dropRooms: 'let go', // after coming back a sponsor may throw again on this floor: accepted
+};
+const SEGMENTS = {
+  offered: 'saved', signed: 'saved', lien: 'saved', // with the sign, which is the floor's
+  cleared: 'rebuilt', // counted from the rooms
+};
+/** All of a fight, or of the seconds around one: whoever comes back stands still with nothing near. */
+const ODD_PERKS = {
+  still: 'let go', // how long each has stood, which is a second at most
+  paid: 'let go', // seconds left of a bonus that a cast bought
+  rolled: 'let go', // who the roll under way has hit
+  waits: 'let go', // seconds until a dodge does its trick again
+  joined: 'let go', shares: 'let go', // monsters of a live room
 };
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
@@ -252,6 +295,7 @@ const GAME = {
   tick: 'let go', // this visit's clock
   rng: 'let go', // starts from the seed again
   liveBoss: 'let go', // set only in a live room, which is never saved
+  segment: 'let go', // the one being played, in a live room too
   deathCard: 'let go', // nothing is saved while it is up
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
   beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
@@ -279,6 +323,8 @@ test('every part of the state is saved, rebuilt or let go', () => {
   assert.deepEqual(Object.keys(snapshot).sort(), names(SIM));
   assert.deepEqual(Object.keys(snapshot.sponsors).sort(), names(SPONSORS));
   assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
+  assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
+  assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
   assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
   const [contestant] = snapshot.game.contestants;
   const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);

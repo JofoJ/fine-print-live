@@ -242,6 +242,7 @@ export class RoomSystem {
   encore(roomId, contestants) {
     const room = this.byId(roomId);
     Object.assign(room, { state: 'live', encore: true });
+    room.entryDoorId ??= this.#doorsOf(roomId)[0].id; // One that a save says is cleared was entered by none.
     if (this.#outsideOf(room, contestants).length === 0) this.#bar(room, contestants);
     else for (const door of this.#doorsOf(roomId)) this.#hangCurtain(door);
   }
