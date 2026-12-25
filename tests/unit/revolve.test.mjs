@@ -263,7 +263,8 @@ test('a room that is shut again has its revolve back as it was drawn, and its gr
   enterRoom(sim, roomId);
   until(sim, () => stateOf(sim, 'dock').at === 1, 30, 'it never turned');
   assert.notEqual(blocked(), before, 'the way through it is another one now');
-  sim.rooms.byId(roomId).state = 'hold';
+  sim.rooms.backOut(roomId, sim.game.contestants);
+  assert.equal(sim.rooms.byId(roomId).state, 'hold');
   sim.game.step();
   assert.deepEqual([stateOf(sim, 'dock').at, stateOf(sim, 'dock').angle], [0, 0]);
   assert.equal(blocked(), before);

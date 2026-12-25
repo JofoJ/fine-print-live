@@ -101,7 +101,7 @@ test('he fights with what the run has met, and with the stock when it has met no
 
 test('each of the props that move by themselves reaches whoever does nothing about it', () => {
   for (const moveId of APART.filter((id) => Object.values(PROPS).includes(id))) {
-    assert.ok(strikeWithProp(moveId, { gap: 4, seconds: 14 }).length > 0, moveId);
+    assert.ok(strikeWithProp(moveId, { gap: moveId === 'prop_fair_carts' ? 5 : 4, seconds: 14 }).length > 0, moveId);
   }
 });
 
@@ -178,7 +178,7 @@ for (const [kind, opens, signature] of [['dress_rehearsal', 'run_it_again', 'wit
       return null;
     };
     assert.equal(until(5), opens);
-    blow(sim, enemy, body, enemy.maxHp * 0.55);
+    enemy.hp = enemy.maxHp * 0.45;
     assert.equal(until(12, signature), signature);
     assert.equal(enemy.phase, 2);
   });

@@ -47,7 +47,7 @@ export const BACKSTAGE_RECORDS = monsterRecords({
     text: 'It is all of the show, with nobody watching. Anything that goes wrong is gone through again.',
   },
   prop_master: {
-    name: 'The Prop Master', level: 36, hp: 1080, stats: [25, 16, 21, 25, 17], xp: 1400, gold: [920, 1140], weak: ['emotional'], resist: ['blunt'],
+    name: 'The Prop Master', level: 36, hp: 1080, stats: [25, 16, 21, 25, 17], xp: 1400, gold: [920, 1140], weak: ['emotional'], resist: ['toxic'],
     text: 'He has signed out one of everything that was ever used on you, and would like it all back.',
   },
 });
