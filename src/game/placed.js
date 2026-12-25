@@ -7,9 +7,10 @@ import { restore } from './effects.js';
 import { interruptWindup } from './enemies.js';
 import { slow } from './pace.js';
 import { countOf } from './pack.js';
+import { nearestOn } from './rooms.js';
 import { travel } from './shapes.js';
 
-/** How far from the doorway's centre an item can land. */
+/** How far an item can land from the doorway's centre, or from the nearest of an edge to whoever throws it. */
 export const LOB_REACH = 4;
 const NEEDS_FREE = 0.4;
 const NEEDS_APART = 0.8;
@@ -38,7 +39,7 @@ export function lobProblem(ctx, contestant, { itemId, x, z }) {
   const near = body.alive ? ctx.rooms.onHoldNear(body) : null;
   if (!near) return 'no_door';
   if (!Number.isFinite(x) || !Number.isFinite(z)) return 'outside';
-  if (gapBetween(near.door, { x, z }) > LOB_REACH) return 'too_far';
+  if (gapBetween(nearestOn(near.door, body), { x, z }) > LOB_REACH) return 'too_far';
   if (ctx.rooms.roomAt({ x, z }) !== near.room) return 'outside';
   const free = ctx.collision.isFree(x, z, NEEDS_FREE, { as: 'monster' })
     && ctx.placed.items.every((item) => gapBetween(item, { x, z }) >= NEEDS_APART);

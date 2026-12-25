@@ -21,6 +21,10 @@ const GATHER_SECONDS = 5;
 /** How far inside the door one who is brought in stands, and how far apart two of them are. */
 const BROUGHT_IN = Object.freeze({ depth: 1.2, apart: 0.7, safe: 1 });
 const ROOM_TO_STAND = 0.4;
+/** How far round a spot by an edge a place to stand is looked for. */
+const SPOT_SEARCH = 6;
+const SPOT_STEP = 0.25;
+const SPOT_WAYS = 16;
 const BACKED_OUT = 1; // How far outside the door a way out leaves everyone.
 const EPSILON = 1e-6;
 /** The way into the room, by which end of its corridor a door is on. */
@@ -224,16 +228,22 @@ export class RoomSystem {
     return contestants.filter(({ body }) => body.alive && this.fightOf(body) !== room);
   }
 
-  /** Wait for whoever is outside a live room, and then bring them in. */
+  /**
+   * Wait for whoever is outside a live room, and then bring them in. It is never barred with a
+   * living contestant outside, and a fight that is left with nobody in it is over.
+   */
   #gather(room, contestants, dt) {
     const outside = this.#outsideOf(room, contestants);
     if (outside.length > 0) {
       room.gathering = (room.gathering ?? GATHER_SECONDS) - dt;
       if (room.gathering > EPSILON) return;
-      outside.forEach((contestant, i) => this.#bringIn(room, contestant, i));
+      outside.forEach((contestant, i) => this.#bringIn(room, contestant, i, contestants));
     }
     room.gathering = null;
-    if (!room.barred) this.#bar(room, contestants);
+    const left = this.#outsideOf(room, contestants);
+    if (left.length === 0) {
+      if (!room.barred) this.#bar(room, contestants);
+    } else if (left.length === contestants.filter(({ body }) => body.alive).length) this.reset(room.id);
   }
 
   /** Shut and bar a live room, with everyone clear of its doors. */
@@ -271,21 +281,34 @@ export class RoomSystem {
       facing: Math.atan2(inward.x, inward.z) + (depth < 0 ? Math.PI : 0),
     };
     // Nothing is set down by a doorway. By an edge there may be anything.
-    return door.edge ? { ...spot, ...this.#clearSpot(spot) } : spot;
+    return door.edge ? { ...spot, ...this.#clearSpot(spot, depth < 0 ? null : room) } : spot;
   }
 
-  /** The nearest place to a spot where a contestant can stand. */
-  #clearSpot({ x, z }) {
-    const { x: px, z: pz } = this.collision.resolveCircle(x, z, ROOM_TO_STAND, { as: 'contestant' });
-    return { x: px, z: pz };
+  /**
+   * The nearest place to a spot where a contestant can stand, in this room, or in none if it is
+   * null. What stands at a corner may push them over the edge beside it, so that is asked.
+   */
+  #clearSpot({ x, z }, room) {
+    const pushed = this.collision.resolveCircle(x, z, ROOM_TO_STAND, { as: 'contestant' });
+    if (this.roomAt(pushed) === room) return { x: pushed.x, z: pushed.z };
+    for (let away = SPOT_STEP; away <= SPOT_SEARCH; away += SPOT_STEP) {
+      for (let way = 0; way < SPOT_WAYS; way += 1) {
+        const angle = (way / SPOT_WAYS) * Math.PI * 2;
+        const spot = { x: x + Math.cos(angle) * away, z: z + Math.sin(angle) * away };
+        if (this.roomAt(spot) === room && this.collision.isFree(spot.x, spot.z, ROOM_TO_STAND, { as: 'contestant' })) return spot;
+      }
+    }
+    return { x: pushed.x, z: pushed.z };
   }
 
-  /** Stand a contestant just inside the entry, safe for a moment, whatever it was doing. */
-  #bringIn(room, contestant, i) {
+  /** Stand a contestant just inside the entry, or where one who is in already stands, safe for a moment, whatever it was doing. */
+  #bringIn(room, contestant, i, contestants) {
     const { id, body } = contestant;
     cancelCast(contestant);
     const { x, z, facing } = this.#spotByEntry(room, BROUGHT_IN.depth, i);
     body.setPosition(x, z, facing);
+    const inside = this.fightOf(body) === room ? null : contestants.find((other) => other.body.alive && this.fightOf(other.body) === room);
+    if (inside) body.setPosition(inside.body.x, inside.body.z, facing);
     body.hurtInvuln = BROUGHT_IN.safe;
     this.events.emit('broughtIn', { id, roomId: room.id });
   }
@@ -362,7 +385,9 @@ export class RoomSystem {
       z += inward.z * (CLEAR_OF_DOOR - depth);
     }
     const spot = this.collision.resolveCircle(x, z, body.radius, { as: 'contestant' });
-    body.moveTo(spot.x, spot.z);
+    const isPushedOut = this.open.has(room.id) && this.roomAt(body) === room && this.roomAt(spot) !== room;
+    const { x: clearX, z: clearZ } = isPushedOut ? this.#clearSpot({ x, z }, room) : spot;
+    body.moveTo(clearX, clearZ);
   }
 
   /**

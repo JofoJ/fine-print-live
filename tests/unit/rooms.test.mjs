@@ -10,7 +10,8 @@ import { SKILLS } from '../../src/game/skills.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { circleVsBox } from '../../src/world/collision.js';
 import {
-  clearRoom, dummyAt, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf, openRoom, practiceSim, press, settle, stepFor, withLoadout,
+  clearRoom, dummyAt, enterRoom, floorSim, inwardOf, joinAt, killMonsters, local, monstersIn, openDoorOf, openRoom, ordinaryRooms, practiceSim, press, settle,
+  stepFor, withLoadout,
 } from './helpers.mjs';
 
 const doorsOf = (sim, roomId) => sim.floor.interactables.doors.filter((door) => door.roomId === roomId);
@@ -670,6 +671,22 @@ test('two who cross in one step, by two doors, are both let in', () => {
     assert.equal(sim.rooms.roomAt(body).id, roomId);
     assert.equal(overlapsDoor(sim, body), false);
   }
+});
+
+test('a fight whose first contestant goes down before the doors shut is for the other, who is brought in to it', () => {
+  const sim = floorSim({ contestants: [null, null] });
+  const [one, other] = sim.game.contestants;
+  const { id } = ordinaryRooms(sim)[0];
+  const outside = { x: other.body.x, z: other.body.z };
+  enterRoom(sim, id);
+  other.body.setPosition(outside.x, outside.z);
+  sim.combat.hurt(one.body, { amount: 1e6, type: 'blunt', x: one.body.x, z: one.body.z, dot: true });
+  assert.ok(one.body.dead);
+  stepFor(sim, 4.8);
+  assert.deepEqual([sim.rooms.byId(id).state, sim.rooms.byId(id).barred], ['live', false]);
+  stepFor(sim, 0.4);
+  assert.deepEqual([sim.rooms.byId(id).state, sim.rooms.byId(id).barred], ['live', true]);
+  assert.equal(sim.rooms.fightOf(other.body)?.id, id);
 });
 
 test('a dead contestant does not set a room off', () => {
