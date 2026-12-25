@@ -6,8 +6,10 @@ import { el } from './dom.js';
 const SECONDS = 4;
 const LETTERS_PER_SECOND = 90;
 /** What may talk over what: a line gives way only to one that matters as much or more. */
-const WEIGHT = Object.freeze({ combo: 0, contestantDied: 3, liveDrop: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2, blockTaken: 2, gangBroken: 2, raidCalled: 2, raidWon: 2, blockLost: 2, towerUnsealed: 3, hardshipLive: 3 });
+const WEIGHT = Object.freeze({ combo: 0, contestantDied: 3, liveDrop: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2, blockTaken: 2, gangBroken: 2, raidCalled: 2, raidWon: 2, blockLost: 2, towerUnsealed: 3, hardshipLive: 3, 'neighbour.cart': 2 });
 const weightOf = (event) => WEIGHT[event] ?? 1;
+/** Whether the line of one event may be talked over by the line of another. */
+export const givesWay = (shown, event) => weightOf(event) >= weightOf(shown);
 
 export function createClauseStrip(parent) {
   const words = el('q');
@@ -29,13 +31,13 @@ export function createClauseStrip(parent) {
     /** Say the next line there is for an event. `vars` fills in who and what. */
     say(event, vars) {
       const text = clauseLine(event, counts[event] ?? 0, vars);
-      if (!text || (shown && weightOf(event) < weightOf(shown.event))) return;
+      if (!text || (shown && !givesWay(shown.event, event))) return;
       counts[event] = (counts[event] ?? 0) + 1;
       show(event, text);
     },
     /** Say a line somebody else has written, unless something that matters more is up. */
     sayLine(event, text) {
-      if (text && !(shown && weightOf(event) < weightOf(shown.event))) show(event, text);
+      if (text && (!shown || givesWay(shown.event, event))) show(event, text);
     },
     clear() {
       shown = null;
