@@ -46,7 +46,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Reheating Bay', x: 12, z: 50, style: 'galley',
-    monsters: [...Array(6).fill('freeze_dried_dinner'), 'unoccupied_suit'], // All six that the Off-Duty Astronaut asks for, on the way that nobody can leave out.
+    monsters: [...Array(6).fill('freeze_dried_dinner'), 'lapsed_satellite'], // All six that the Off-Duty Astronaut asks for, on the way that nobody can leave out.
     loot: { gold: 330, items: { frag_grenade: 1, healing_potion: 1 }, gear: ['sworn_silence'] },
     rows: [
       'lk__......k__..l',
@@ -111,7 +111,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Big Window', x: 64, z: 26, style: 'window', rank: 1,
-    monsters: ['slack_tether', 'the_ballast', 'lapsed_satellite', 'night_shift', 'lapsed_satellite'],
+    monsters: ['the_ballast', 'the_ballast', 'lapsed_satellite', 'night_shift', 'lapsed_satellite'],
     loot: { gold: 420, items: { panacea: 1, stim_injector: 1 }, gear: ['half_ounce_thunder'] },
     rows: [
       'l.i__..i__..i__..l',
@@ -134,7 +134,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'Sock Recovery', x: 10, z: 72, style: 'laundry',
-    monsters: ['the_vacuum', 'freeze_dried_dinner', 'lapsed_satellite', 'the_vacuum', 'night_shift'],
+    monsters: ['the_vacuum', 'night_shift', 'freeze_dried_dinner', 'the_vacuum', 'night_shift'],
     loot: { gold: 360, items: { decoy_hologram: 1, healing_potion: 1 }, gear: ['boxed_second_thought'] },
     rows: [
       'lw_.w_......w_.w_l',
@@ -155,7 +155,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Unlit Module', x: 64, z: 72, style: 'unlit', rank: 2, dark: true,
-    monsters: ['the_ballast', 'slack_tether', 'the_vacuum', 'lapsed_satellite', 'night_shift'],
+    monsters: ['slack_tether', 'slack_tether', 'the_vacuum', 'lapsed_satellite', 'unoccupied_suit'],
     loot: { gold: 520, items: { panacea: 1, phoenix_feather: 1 }, gear: ['forty_pound_breeze'] },
     rows: [
       'l..............l',
