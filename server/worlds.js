@@ -60,10 +60,13 @@ function parsed(json) {
 function glance(json) {
   const raw = parsed(json);
   const floor = Number.isSafeInteger(raw?.floor) ? raw.floor : null;
+  const finished = raw?.finished === true;
+  // One finished before a further floor was there goes on to it, so it is shown at that floor.
+  const goesOn = finished && floor !== null && Boolean(FLOORS[floor + 1]);
   return {
     seed: typeof raw?.seed === 'string' ? raw.seed : null,
-    floor,
-    finished: raw?.finished === true && !FLOORS[floor + 1],
+    floor: goesOn ? floor + 1 : floor,
+    finished: finished && !goesOn,
     cleared: Array.isArray(raw?.rooms) ? raw.rooms.length : 0,
   };
 }

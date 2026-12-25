@@ -355,6 +355,7 @@ A world is a seed, a floor, what has been done on that floor, and a sheet for ea
 - **Saved.** Rooms cleared, safe rooms seen, crates opened, gear still on offer, gold, items and the key on the ground, cots, the segment, the counts, and each member's sheet. Sheets hold two bars of skills, `loadout` and `spare`, and `bar`: a save keeps all three. A live drop's place on the belt is saved as it was before. What was lobbed into a room not yet entered, or dropped by a sponsor and not picked up, is saved in its owner's pack.
 - **Let go.** Where anybody stands, bars, statuses, cooldowns, monsters, rooms opened but not cleared, and viewers. You come back in the floor's starting safe room with full bars, so quitting in a fight goes back to before the room.
 - **Loading** is `createSim({ save })`: the floor is built from the seed and `worldRestore.js` does the record to it, with no events. A member more than one level under the highest goes in one level under it (`sheetToGoIn`).
+- **After the last floor** a world is `finished`, with every sheet kept. Once a further floor is built, the server lists it at that floor and lets its members in again, and they start at its entrance.
 - **Refusals.** A world on a floor the server does not know is left as it is and refused as `newer`, as is one whose record or sheets it cannot read. Codes that are no world's are limited to 20 a minute, by address and by account.
 
 When you change the rules:

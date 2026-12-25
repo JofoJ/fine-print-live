@@ -17,9 +17,11 @@ import { contentMark } from '../../src/game/contentMark.js';
 import { MAX_LEVEL, newSheet, pointsEarned } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
 const NOW = 1_800_000_000_000;
 const HOUR = 3_600_000;
+const LAST = Math.max(...Object.keys(FLOORS).map(Number));
 
 /** An account with one contestant. `username` is never a contestant's name. */
 async function person(db, username, name) {
@@ -435,9 +437,12 @@ test('leaving with a visit of one\'s own open ends it', async () => {
 
 test('a finished world opens once there is a further floor', async () => {
   const { db, jake, code } = await setUp();
-  put(db, code, { ...newWorld('7'), floor: 2, finished: true });
-  assert.equal(listWorlds(db, jake.id, NOW)[0].finished, false);
-  assert.equal(lookUpWorld(db, jake.id, { code }, NOW).value.finished, false);
+  put(db, code, { ...newWorld('7'), floor: LAST - 1, finished: true });
+  // Shown at the floor that going in leads to, where nothing has been done yet.
+  const [{ floor, finished, cleared }] = listWorlds(db, jake.id, NOW);
+  assert.deepEqual([floor, finished, cleared], [LAST, false, 0]);
+  const looked = lookUpWorld(db, jake.id, { code }, NOW).value;
+  assert.deepEqual([looked.floor, looked.finished], [LAST, false]);
   const visit = enter(db, jake, code);
   assert.equal(visit.ok, true);
   assert.equal(visit.value.world.finished, true); // As stored: the game moves it on.
@@ -445,7 +450,7 @@ test('a finished world opens once there is a further floor', async () => {
 
 test('a world finished on the last floor is shown so and stays shut', async () => {
   const { db, jake, code } = await setUp();
-  put(db, code, { ...newWorld('7'), floor: 3, finished: true });
+  put(db, code, { ...newWorld('7'), floor: LAST, finished: true });
   assert.equal(listWorlds(db, jake.id, NOW)[0].finished, true);
   assert.equal(lookUpWorld(db, jake.id, { code }, NOW).value.finished, true);
   assert.deepEqual(enter(db, jake, code), refused('finished', 'That world is finished.'));
@@ -477,13 +482,13 @@ test('a world this server cannot read is listed, not entered and not written ove
   const { db, jake, ben, code } = await setUp();
   join_(db, ben, code);
   const visit = visitOf(db, jake, code);
-  const newer = JSON.stringify({ ...newWorld('7'), v: 99, floor: 4 });
+  const newer = JSON.stringify({ ...newWorld('7'), v: 99, floor: LAST + 1 });
   put(db, code, newer);
   assert.deepEqual(send(db, jake, visit, saveFrom(visit, 1)), NEWER);
   assert.equal(rowOf(db, code).save, newer);
   assert.deepEqual(enter(db, jake, code), NEWER);
   const [listed] = listWorlds(db, jake.id, NOW);
-  assert.deepEqual([listed.code, listed.seed, listed.floor, listed.me.name], [code, '7', 4, 'Mags']);
+  assert.deepEqual([listed.code, listed.seed, listed.floor, listed.me.name], [code, '7', LAST + 1, 'Mags']);
   assert.equal(leaveWorld(db, ben.id, { code }, NOW + HOUR).ok, true);
   assert.equal(rowOf(db, code).save, newer);
   put(db, code, 'not JSON');
@@ -494,14 +499,14 @@ test('a world this server cannot read is listed, not entered and not written ove
 
 test('an unfinished world on a floor this server has not got is newer', async () => {
   const { db, jake, code } = await setUp();
-  put(db, code, { ...newWorld('7'), floor: 4 });
+  put(db, code, { ...newWorld('7'), floor: LAST + 1 });
   assert.deepEqual(enter(db, jake, code), NEWER);
 });
 
 /** A world from a server with a further floor, as stored text: its gear and items are unknown here. */
 const fromAhead = (changes = {}) => JSON.stringify({
   ...newWorld('7'),
-  floor: 4,
+  floor: LAST + 1,
   offers: [{ room: 'Vault', pieces: ['gear_from_ahead'], for: [1, 2], taken: [] }],
   items: [{ room: null, x: 1, z: 2, itemId: 'item_from_ahead' }],
   addedLater: true,
