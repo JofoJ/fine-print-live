@@ -1,0 +1,38 @@
+// What has happened in a run, kept from floor to floor: `game.record`, a sorted list of
+// unique strings, and nothing else. `f3:beat:ringmaster` is a boss or a mini-boss beaten,
+// `f3:cleared:the_midway` a room cleared, by its name, and `f1:favour:desmond_papers:done` a
+// favour finished. The number is the floor's. It is part of the state's hash.
+
+const ENTRY = /^f[1-9]\d?(:[a-z0-9_]+){2,}$/;
+
+/** A room's name as an entry writes it: 'Cubicle Farm, Row A' is 'cubicle_farm_row_a'. */
+export const slugOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+
+export const beatEntry = (floor, kind) => `f${floor}:beat:${kind}`;
+export const clearedEntry = (floor, roomName) => `f${floor}:cleared:${slugOf(roomName)}`;
+export const favourEntry = (floor, favourId) => `f${floor}:favour:${favourId}:done`;
+
+export function hasRecord(game, id) {
+  return game.record.includes(id);
+}
+
+/** Write an entry, in its place, and tell of it. One that is there already is left alone. Returns whether it is new. */
+export function writeRecord(game, id) {
+  if (typeof id !== 'string' || !ENTRY.test(id)) throw new TypeError(`Not a record: ${String(id)}`);
+  if (hasRecord(game, id)) return false;
+  const after = game.record.findIndex((other) => other > id);
+  game.record.splice(after < 0 ? game.record.length : after, 0, id);
+  game.events.emit('recordWritten', { id });
+  return true;
+}
+
+/** Write down each boss and mini-boss that falls, and each room that is cleared. */
+export function installRecord({ game, rooms, events }) {
+  events.on('kill', ({ targetId, kind }) => {
+    if (rooms.enemies?.enemies.get(targetId)?.boss) writeRecord(game, beatEntry(game.floorNumber, kind));
+  });
+  events.on('roomCleared', ({ roomId }) => {
+    const name = rooms.dungeon.rooms[roomId].name; // A generated floor's rooms have none.
+    if (name) writeRecord(game, clearedEntry(game.floorNumber, name));
+  });
+}
