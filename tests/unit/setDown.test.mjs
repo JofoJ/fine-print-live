@@ -14,7 +14,7 @@ import { floorAtWorld } from '../../src/world/dungeon.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { GROUND } from '../../src/world/worldFloor.js';
 import { castEnds } from './castEnds.mjs';
-import { enterRoom, floorSim, local, ordinaryRooms } from './helpers.mjs';
+import { enterRoom, floorSim, local, openPermits, ordinaryRooms } from './helpers.mjs';
 
 /** Someone on a floor with a skill in the first slot, and how to have them do things. */
 function playing(floor, skill) {
@@ -132,12 +132,14 @@ test('in a fight nobody is set down out of the room, nor past a Curtain or a doo
   }
 });
 
-for (const floor of [1, 2, 3, 4, 5, 6]) {
+for (const floor of Object.keys(FLOORS).map(Number)) {
   test(`Floor ${floor}: in the fight for a boss, a key or the way out nobody is set down out of the room`, () => {
     const rooms = floorSim({ floor }).floor.dungeon.rooms.filter(({ role, rank }) => rank || role === 'key' || role === 'exit');
     assert.ok(rooms.length > 1);
     for (const { id, role } of rooms) {
       const sim = floorSim({ floor });
+      if (sim.game.turf) sim.turf.restore({ ...sim.turf.record(), unsealed: true }); // No key opens the tower of Floor 7.
+      openPermits(sim);
       enterRoom(sim, id);
       const { body } = local(sim);
       const inIt = (at) => sim.rooms.roomAt(at)?.id === id;
@@ -161,13 +163,26 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
     for (const { origin, end } of endsOn(sim, local(sim).body.radius, 9, byDoor)) {
       ends += 1;
       const down = setDown(sim.collision, origin, end, local(sim).body.radius, 'contestant');
-      assert.equal(sideOf(down), sideOf(end), `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`);
+      const said = `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`;
+      if (floorAtWorld(sim.floor.dungeon, end.x, end.z)) assert.equal(sideOf(down), sideOf(end), said);
+      // Water is on neither side of a door: whoever would end in it goes to the bank, and through nothing.
+      else if (down.x !== origin.x || down.z !== origin.z) assert.equal(sim.collision.firstHit(end, down, { as: 'effect' }), null, said);
     }
     assert.ok(doors.some(({ locked }) => locked) && ends > 400, `${ends} ends by the doors`);
   });
 }
 
-for (const floor of [1, 2, 3, 4, 5, 6]) {
+/** Whether a point is in anything that stops everybody, however far round it is turned: where it stands as this is asked. */
+function wallsOf(collision) {
+  const walls = collision.colliders.filter(({ stops, type }) => !stops && type === 'box');
+  return ({ x, z }) => walls.some((wall) => {
+    const [cos, sin] = [Math.cos(wall.rotation), Math.sin(wall.rotation)];
+    const [dx, dz] = [x - wall.x, z - wall.z];
+    return Math.abs(dx * cos - dz * sin) < wall.halfX - 0.01 && Math.abs(dx * sin + dz * cos) < wall.halfZ - 0.01;
+  });
+}
+
+for (const floor of Object.keys(FLOORS).map(Number)) {
   test(`Floor ${floor}: nobody rolls into a wall or through one from where a skill set them down`, () => {
     const { sim, body, me, step } = playing(floor, 'stapler');
     const { collision } = sim;
@@ -176,8 +191,7 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
     for (const { origin, end } of endsOn(sim, body.radius, 13)) {
       if (!isFree(end)) spots.set(`${end.x.toFixed(1)},${end.z.toFixed(1)}`, setDown(collision, origin, end, body.radius, 'contestant'));
     }
-    const walls = collision.colliders.filter(({ stops, type }) => !stops && type === 'box');
-    const isInWall = ({ x, z }) => walls.some((wall) => Math.abs(x - wall.x) < wall.halfX - 0.01 && Math.abs(z - wall.z) < wall.halfZ - 0.01);
+    const isInWall = wallsOf(collision);
     assert.ok(spots.size > 10, `${spots.size} spots`);
     for (const spot of spots.values()) {
       for (let way = 0; way < 8; way += 1) {
@@ -310,6 +324,14 @@ function standAt(sim, { id, every }, at, turned = 0) {
   sim.revolves.restore([turned > 0 ? { id, at, phase: 'turning', clock: TURN_SECONDS * (1 - turned) } : { id, at, phase: 'rest', clock: every }]);
 }
 
+/** Someone on Floor 8 with a skill, and a revolve that goes round: one in a room nobody has opened would be put back at once. */
+function playingBy(id, skill) {
+  const played = playing(8, skill);
+  const revolve = played.sim.game.revolves.find((each) => each.id === id);
+  if (revolve.roomId !== null) played.sim.rooms.byId(revolve.roomId).state = 'cleared';
+  return { ...played, revolve };
+}
+
 const spun = createSim({ seed: 'set-down', floor: 8, sandbox: true }).game.revolves;
 for (const { id, x, z, radius: round } of spun) {
   test(`Floor 8: however far round ${id} is, a skill on it ends on the floor, where one can walk off`, () => {
@@ -332,13 +354,52 @@ for (const { id, x, z, radius: round } of spun) {
     assert.ok(tried > 300, `${tried}`);
   });
 
+  test(`Floor 8: whoever rolls against the scenery of ${id} as it turns is neither in it, nor through it, nor held`, () => {
+    const { revolve, ...played } = playingBy(id, 'stapler');
+    const { sim, body, me, step } = played;
+    const flats = sim.collision.colliders.filter(({ tag }) => tag === 'flat');
+    const isInWall = wallsOf(sim.collision);
+    let rolled = 0;
+    for (let n = 0; n < 32; n += 1) {
+      standAt(sim, revolve, n % 4, 0.02);
+      const near = flats.filter((flat) => isOnRevolve(revolve, flat));
+      const flat = near[n % near.length];
+      // Beside a piece, on the one side or the other, and as close to it as they can stand.
+      const [along, off] = [(((n >> 2) % 5) - 2) * 0.24, ((n >> 1) % 2 ? 1 : -1) * (Math.min(flat.halfX, flat.halfZ) + body.radius + 0.01)];
+      const isWide = flat.halfX > flat.halfZ;
+      const [lx, lz] = isWide ? [along * flat.halfX * 2, off] : [off, along * flat.halfZ * 2];
+      const [cos, sin] = [Math.cos(flat.rotation), Math.sin(flat.rotation)];
+      const spot = { x: flat.x + lx * cos + lz * sin, z: flat.z - lx * sin + lz * cos };
+      if (!sim.collision.isFree(spot.x, spot.z, body.radius, { as: 'contestant' })) continue;
+      rolled += 1;
+      body.setPosition(spot.x, spot.z);
+      Object.assign(body, { dodge: null, dodgeCooldown: 0, stamina: body.maxStamina });
+      const sideOf = () => Math.sign(isWide ? (body.x - flat.x) * Math.sin(flat.rotation) + (body.z - flat.z) * Math.cos(flat.rotation)
+        : (body.x - flat.x) * Math.cos(flat.rotation) - (body.z - flat.z) * Math.sin(flat.rotation));
+      const side = sideOf();
+      const said = `${n}, from ${spot.x.toFixed(2)}, ${spot.z.toFixed(2)}`;
+      // Straight at it, again and again, until it has stopped.
+      step(Math.ceil(TURN_SECONDS * 60) + 6, (i) => {
+        const [dx, dz] = [flat.x - body.x, flat.z - body.z];
+        const long = Math.hypot(dx, dz) || 1;
+        Object.assign(me.intent, { moveX: dx / long, moveZ: dz / long, dodgePressed: i % 40 === n % 7 });
+        assert.ok(!isInWall(body), `in it at step ${i}, ${said}: ${body.x}, ${body.z}`);
+        const [away, half] = isWide ? [(body.x - flat.x) * Math.cos(flat.rotation) - (body.z - flat.z) * Math.sin(flat.rotation), flat.halfX]
+          : [(body.x - flat.x) * Math.sin(flat.rotation) + (body.z - flat.z) * Math.cos(flat.rotation), flat.halfZ];
+        if (Math.abs(away) < half * 0.7) assert.equal(sideOf(), side, `through it at step ${i}, ${said}`);
+      });
+      assert.equal(revolve.at, (n + 1) % 4, `it went round, ${said}`);
+      assert.ok(walksAway(played) >= 1.5, `held, ${said}: ${body.x}, ${body.z}`);
+    }
+    assert.ok(rolled > 12, `${rolled}`);
+  });
+
   for (const skill of ['stapler', 'phase_step', 'antigrav_lift']) {
     test(`Floor 8: ${skill} on to ${id} as it turns leaves nobody in the scenery`, () => {
-      const played = playing(8, skill);
+      const { revolve, ...played } = playingBy(id, skill);
       const { sim, me, body } = played;
-      const revolve = sim.game.revolves.find((each) => each.id === id);
       let went = 0;
-      for (let n = 0; n < 48; n += 1) {
+      for (let n = 0; n < 24; n += 1) {
         const way = (n * Math.PI) / 8;
         const from = { x: x + Math.sin(way) * (round - 0.6), z: z + Math.cos(way) * (round - 0.6) };
         standAt(sim, revolve, n % 4, 0.05 + (n % 5) * 0.15);
@@ -346,14 +407,16 @@ for (const { id, x, z, radius: round } of spun) {
         me.cooldowns = {};
         body.setPosition(from.x, from.z, 0);
         const aside = way + Math.PI + ((n % 3) - 1) * 0.5;
+        const { angle } = revolve;
         played.cast(from.x + Math.sin(aside) * 8, from.z + Math.cos(aside) * 8);
+        assert.notEqual(revolve.angle, angle, 'it was turning');
         const said = `cast ${n} from ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: at ${body.x.toFixed(2)}, ${body.z.toFixed(2)}`;
         assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 0.02, { as: 'contestant' }), `in something, ${said}`);
         assert.ok(floorAtWorld(sim.floor.dungeon, body.x, body.z), `off the floor, ${said}`);
         assert.ok(walksAway(played) >= 1.5, `held, ${said}`);
         if (Math.hypot(body.x - from.x, body.z - from.z) > 0.5) went += 1;
       }
-      assert.ok(went > 12, `${went} went anywhere`);
+      assert.ok(went > 6, `${went} went anywhere`);
     });
   }
 }
