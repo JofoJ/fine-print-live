@@ -493,7 +493,9 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .binding > div { display: grid; gap: 0.9em; width: 34em; padding: 1.6em 1.8em; border: 3px solid var(--class); background: #15111b; box-shadow: 0.5em 0.5em 0 #000; }
 #ui .binding h3 { color: var(--gold); font-size: 1.7em; letter-spacing: 0.02em; text-transform: none; }
 #ui .binding .clause { font-size: 1.25em; }
+.binding.reading { grid-template-rows: minmax(0, 1fr); }
 .binding.reading > div { display: flex; width: min(68em, 96%); padding: 1em 1.2em; }
+.large-text .binding.reading > div { max-height: calc(100% - 6em); } /* clear of the hint about sound */
 .class-tree .tree-foot button { min-height: 2.5em; padding: 0 1.2em; }
 .binding .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
 .binding button { min-height: 3em; text-align: center; }
@@ -811,6 +813,21 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 
 /* The hint about sound stands in the bottom right corner, so what is said along the foot of the fair stays left of it. */
 .panel-frame.careers footer span { margin-left: 2.4em; }
+
+/* However long a contract is, the place to sign it stays in sight. */
+.contract-full { overflow: hidden auto; padding-bottom: 0; scroll-padding-bottom: 4em; }
+.contract-foot { position: sticky; bottom: 0; padding: 0.3em 0 0.6em; background: #e5dabf; box-shadow: 0 0.4em 0 #e5dabf; }
+/* Where the text is large for the window, the contracts have the room of the model, who comes on for the signing. */
+.large-text .fair { grid-template-columns: 1fr; }
+.large-text .fair-stage { display: none; }
+.large-text .contract.open { flex-grow: 5; }
+.large-text .contract-brief .gist, .large-text .fair footer span:not(.keys-for) { display: none; }
+.large-text .reveal canvas { width: 10.7em; height: 17em; }
+@media (max-width: 1119px) {
+  .fair { grid-template-columns: 1fr; }
+  .fair-stage { display: none; }
+  .contract.open { flex-grow: 5; }
+}
 
 /* A narrow window has its map elsewhere. */
 @media (max-width: 760px) { #ui .lower { width: calc(100vw - 2em); } }

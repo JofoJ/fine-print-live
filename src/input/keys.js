@@ -99,9 +99,10 @@ const GROUPS = Object.freeze({
   moves: ['up', 'left', 'down', 'right'], skills: ['skill1', 'skill2', 'skill3', 'skill4'],
 });
 
-/** What to press for an action or a group of them, a name for each. A click attacks as well. */
+/** What to press for an action or a group of them, a name for each: 'sides' goes along a row. A click attacks as well. */
 export function namesFor(what) {
   if (what === 'moves' && pad) return ['Left stick'];
+  if (what === 'sides') return pad ? ['Left stick'] : ['ArrowLeft', 'ArrowRight'].map(nameOfKey); // the menus' own, whatever walks
   if (what === 'attacks') return [nameFor('attack'), ...(pad ? [] : ['Click'])];
   return (GROUPS[what] ?? [what]).map(nameFor);
 }

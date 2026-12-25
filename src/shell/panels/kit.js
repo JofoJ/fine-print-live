@@ -134,7 +134,7 @@ export const keyFor = (action) => el('kbd', { data: { does: action } }, nameFor(
 /** The same for the corner of a picture, in three letters or fewer. */
 export const cornerKey = (action) => el('kbd', { data: { does: action, corner: '' } }, shortNameFor(action));
 
-/** Those for an action or a group of them: 'moves', 'attacks' or 'skills'. */
+/** Those for an action or a group of them: 'moves', 'attacks', 'skills' or 'sides'. */
 export const keysFor = (what) => el('span', { className: 'keys-for', data: { does: what } }, ...namesFor(what).map(key));
 
 /** Words with their actions in braces, as in 'Press {swap}', as nodes. */

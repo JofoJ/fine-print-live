@@ -12,7 +12,7 @@ import { classTree } from '../classTree.js';
 import { button, el } from '../dom.js';
 import { createModelPreview } from '../modelPreview.js';
 import { confetti, paint } from './flair.js';
-import { cornerKey, key, keyFor, priceTags, skillIcon } from './kit.js';
+import { cornerKey, keyFor, keysFor, priceTags, skillIcon } from './kit.js';
 import { capital, perkFact, skillDoes } from './words.js';
 
 const SLOT_WORDS = Object.freeze({ fit: 'Suits your file', sideways: 'Your stats, a different job', race: 'Reserved for your kind' });
@@ -94,7 +94,7 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
       el('p', { className: 'clause' }, clauseLine('careersOpen')),
       el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, keyFor('back'), ' Think about it')),
     stage, table,
-    el('footer', {}, key('←'), key('→'), ' Read ', keyFor('tree'), ' Whole tree', keyFor('press'), ' Sign', el('span', {}, 'One class. No exchanges. Clause has read all five so that you need not.')),
+    el('footer', {}, keysFor('sides'), ' Read ', keyFor('tree'), ' Whole tree', keyFor('press'), ' Sign', el('span', {}, 'One class. No exchanges. Clause has read all five so that you need not.')),
     question, reading);
 
   /** Everything a class will ever teach, over the table. */
@@ -234,6 +234,11 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
       if (asking) return false;
       if (code === 'KeyT') {
         if (!repeat) (reading.hidden ? () => openTree(at) : closeTree)();
+        return true;
+      }
+      const scroll = { ArrowUp: -1, ArrowDown: 1 }[code];
+      if (scroll && !reading.hidden) {
+        reading.querySelector('ol').scrollBy({ top: scroll * 90 });
         return true;
       }
       const step = { ArrowLeft: -1, ArrowRight: 1 }[code] ?? { left: -1, right: 1 }[actionOf(code)];

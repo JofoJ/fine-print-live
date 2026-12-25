@@ -193,3 +193,45 @@ test('larger text fits both sizes of window, and less motion is where somebody w
   }
   assertClean(diag);
 });
+
+test('with large text, and in a small window without it, a contract can be read to its end and signed at the Career Fair', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await fakePad(page);
+  await openFile(page, { query: '?guest=1&seed=fair', map: '3' });
+  const setText = (size) => page.evaluate((large) => document.documentElement.classList.toggle('large-text', large), size === 'large');
+  await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    const { x, z } = telemetry().interactables.stations.find(({ station }) => station === 'careers');
+    act('testPlaceHero', { x, z: z + 1.2 });
+  });
+  await pad.frames(8);
+  await pad.tap(Y);
+  const fair = page.locator('.panel-frame.careers');
+  await expect(fair).toBeVisible();
+  await expect(fair.locator('footer')).toContainText('Left stick Read X Whole treeA Sign');
+  /** Whether all of a node is on the screen and nothing lies over its middle. */
+  const seen = (selector) => page.locator(selector).evaluate((node) => {
+    const { left, top, right, bottom } = node.getBoundingClientRect();
+    return top >= 0 && bottom <= window.innerHeight && node.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
+  });
+  for (const [width, height, text] of [[1280, 720, 'large'], [1024, 640, 'large'], [1024, 640, 'normal']]) {
+    await page.setViewportSize({ width, height });
+    await setText(text);
+    for (let i = 0; i < 5; i += 1) {
+      await pad.tap(RIGHT);
+      expect(await seen('.contract.open [data-ui=sign]'), `${width} ${text}, to sign`).toBe(true);
+      await pad.tap(DOWN);
+      await pad.tap(DOWN);
+      const { scrolled, most } = await page.locator('.contract.open .contract-full').evaluate((node) => ({ scrolled: node.scrollTop, most: node.scrollHeight - node.clientHeight }));
+      expect(most - scrolled, `${width} ${text}, read to the end`).toBeLessThan(12);
+    }
+    await pad.tap(2);
+    await expect(fair.locator('.class-tree')).toBeVisible();
+    expect(await seen('[data-ui=tree-sign]'), `${width} ${text}, the tree`).toBe(true);
+    for (let i = 0; i < 6; i += 1) await pad.tap(DOWN);
+    expect(await page.locator('.class-tree ol').evaluate((node) => node.scrollHeight - node.clientHeight - node.scrollTop)).toBeLessThan(2);
+    await pad.tap(B);
+    await expect(fair.locator('.class-tree')).toBeHidden();
+  }
+  assertClean(diag);
+});
