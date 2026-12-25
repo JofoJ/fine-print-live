@@ -23,6 +23,7 @@ import {
 
 const BREAK_ROOM = 7; // Floor 1's second safe room.
 const numbers = Object.keys(FLOORS).map(Number);
+const LAST = Math.max(...numbers);
 const change = (sim, fields, who = local(sim)) => changeSheet(who.body.ctx, who, { ...who.sheet, ...fields });
 const cents = (value) => Math.round(value * 100) / 100;
 const spot = ({ x, z, value, itemId }) => ({ x: cents(x), z: cents(z), value, itemId });
@@ -51,15 +52,14 @@ function die(sim) {
   assert.equal(sim.game.gameState, 'playing');
 }
 
-/** Clear the boss's room and stand on the stairs until the results are up. */
+/** Clear the boss's room and have everybody stand on the stairs until the results are up. */
 function finishFloor(sim) {
   clearRoom(sim, sim.floor.dungeon.exitRoomId);
   const { stairs } = sim.floor.interactables;
-  const { body } = local(sim);
-  body.setPosition(stairs.x + 1.6, stairs.z, 0);
-  stepFor(sim, 0.2);
-  body.setPosition(stairs.x, stairs.z, 0);
-  stepFor(sim, 0.8);
+  for (const [off, seconds] of [[1.6, 0.2], [0, 0.8]]) {
+    for (const { body } of sim.game.contestants) body.setPosition(stairs.x + off, stairs.z, 0);
+    stepFor(sim, seconds);
+  }
   assert.equal(sim.game.gameState, 'results');
 }
 
@@ -68,6 +68,103 @@ for (const floor of numbers) for (const count of [1, 2]) {
     const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, count) });
     clearRoom(sim, 1);
     assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
+  });
+}
+
+/** What a floor holds, whoever stands on it: what a save has to give back. */
+function floorOf({ rooms, floor, pickups, game, collision, segments }) {
+  const { doors, chests, offers, stairs, sign } = floor.interactables;
+  const monsters = [...floor.enemies.enemies.values()].filter(({ alive }) => alive);
+  return {
+    rooms: rooms.rooms.map(({ id, state, seen }) => [id, state, seen]),
+    doors: doors.map(({ id, locked, barred, collider }) => [id, locked, barred, Boolean(collider)]),
+    crates: chests.map(({ id, opened, collider }) => [id, opened, Boolean(collider)]),
+    offers: offers.map(({ gearId, roomId, x, z, forIds, takenBy }) => ({ gearId, roomId, x, z, forIds, takenBy })),
+    stairs: [stairs.x, stairs.z],
+    key: [game.hasKey, pickups.key && spot(pickups.key)],
+    sign,
+    segments: segments.snapshot(),
+    beaten: game.beaten,
+    // Its hazards: what carries, what is trapped, and what stands in the way.
+    walkways: floor.walkways,
+    traps: floor.traps.traps.map(({ kind, roomId, x, z }) => [kind, roomId, x, z]),
+    blocked: floor.navGrid.blocked,
+    colliders: collision.colliders.length,
+    monsters: monsters.map(({ kind, roomId, x, z, hp, state }) => [kind, roomId, x, z, hp, state]),
+  };
+}
+
+function useCrates(sim) {
+  for (const crate of sim.floor.interactables.chests) {
+    if (!crate.opened && sim.rooms.byId(crate.roomId).state === 'cleared') pressAt(sim, { x: crate.x, z: crate.z + 1 });
+  }
+}
+
+/** Play the segment whose sign is up until it is over. */
+function playSegment(sim) {
+  const { sign } = sim.floor.interactables;
+  for (const { body } of sim.game.contestants) {
+    body.setPosition(sign.x, sign.z, 0);
+    body.hurtInvuln = 1e6;
+  }
+  pressTogether(sim);
+  for (let i = 0; i < 6000 && sim.game.segment; i += 1) {
+    if (i % 60 === 0) killMonsters(sim, sim.game.segment.roomId);
+    settle(sim);
+  }
+  assert.equal(sim.game.segment, null);
+}
+
+// Floors 4 to 6 have moving walkways, and bosses with hazards of their own. They are drawn, so a seed
+// changes what lies about and what the show puts on.
+for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7']) {
+  test(`floor ${floor}, seed ${seed}: all that was done on it is there again, and two go on alike`, () => {
+    let sim = worldSim({ world: { ...newWorld(seed), floor }, members: MEMBERS.slice(0, 2) });
+    const { rooms, keyRoomId, exitRoomId } = sim.floor.dungeon;
+    /** Gone on with from here, so that a later break is a break in a world that had one. */
+    const breakHere = () => {
+      stepFor(sim, 1);
+      const again = reloaded(sim);
+      assert.deepEqual(saveOf(again), saveOf(sim));
+      assert.deepEqual(floorOf(again), floorOf(sim));
+      sim = again;
+    };
+    const safe = rooms.find(({ id, role }) => role === 'safe' && id !== sim.floor.dungeon.startRoomId);
+    if (safe) local(sim).body.setPosition(safe.cx, safe.cz, 0);
+    for (const { id } of ordinaryRooms(sim).slice(0, 3)) {
+      clearRoom(sim, id);
+      if (signOf(sim)) break;
+    }
+    useCrates(sim);
+    breakHere();
+    assert.ok(!safe || sim.rooms.byId(safe.id).seen);
+    playSegment(sim);
+    breakHere();
+    clearRoom(sim, keyRoomId);
+    breakHere();
+    const { key } = sim.pickups;
+    local(sim).body.setPosition(key.x, key.z, 0);
+    stepFor(sim, 0.2);
+    assert.deepEqual([sim.game.hasKey, sim.pickups.key], [true, null]);
+    clearRoom(sim, exitRoomId);
+    breakHere();
+    assert.equal(sim.game.beaten.at(-1).floor, floor);
+
+    const left = rooms.find(({ id }) => sim.rooms.byId(id).state === 'unseen');
+    const [a, b] = [reloaded(sim), reloaded(sim)];
+    for (const each of [a, b]) {
+      if (left) enterRoom(each, left.id);
+      for (let tick = 0; tick < 300; tick += 1) {
+        Object.assign(local(each).intent, { moveX: Math.cos(tick * 0.013), moveZ: Math.sin(tick * 0.02) });
+        if (tick % 23 === 0) press(each, 'attackPressed');
+        each.game.step();
+      }
+    }
+    assert.equal(hashSim(a), hashSim(b));
+    finishFloor(sim);
+    const { world } = saveOf(sim);
+    assert.deepEqual([world.floor, world.finished], floor === LAST ? [LAST, true] : [floor + 1, false]);
+    if (floor < LAST) assert.equal(reloaded(sim).game.floorNumber, floor + 1);
   });
 }
 
@@ -397,7 +494,7 @@ test('a boss beaten is remembered with its floor, once', () => {
   const { bossName } = monstersIn(sim, exitRoomId).find(({ boss }) => boss);
   clearRoom(sim, exitRoomId);
   assert.deepEqual(sim.game.beaten, [{ floor: 9, name: 'Another' }, { floor: 1, name: bossName }]);
-  const plain = createSim({ seed: '7', floor: 3 });
+  const plain = createSim({ seed: '7', floor: LAST });
   finishFloor(plain);
   assert.equal(plain.game.beaten.length, 1);
   press(plain, 'interactPressed');
@@ -411,20 +508,20 @@ test('at the results the record stands at the next floor, and after the last it 
     finishFloor(sim);
     return saveOf(sim).world;
   };
-  const [one, last] = [recordAfter(1), recordAfter(3)];
+  const [one, last] = [recordAfter(1), recordAfter(LAST)];
   assert.deepEqual([one.floor, one.rooms, one.gold, one.key], [2, [], [], null]);
   assert.deepEqual([one.safeRooms, one.crates, one.offers, one.items, one.cots, one.finished], [[], [], [], [], [], false]);
-  assert.deepEqual([last.floor, last.finished], [3, true]);
+  assert.deepEqual([last.floor, last.finished], [LAST, true]);
   assert.equal(last.beaten.length, 1);
 });
 
 test('a finished world opens at a further floor once there is one', () => {
-  const sim = worldSim({ world: { ...newWorld('7'), floor: 2, finished: true, slain: 9 } });
-  assert.equal(sim.game.floorNumber, 3);
+  const sim = worldSim({ world: { ...newWorld('7'), floor: LAST - 1, finished: true, slain: 9 } });
+  assert.equal(sim.game.floorNumber, LAST);
   assert.equal(sim.game.gameState, 'playing');
   const { floor, finished, slain } = saveOf(sim).world;
-  assert.deepEqual([floor, finished, slain], [3, false, 9]);
-  assert.throws(() => worldSim({ world: { ...newWorld('7'), floor: 3, finished: true } }), TypeError);
+  assert.deepEqual([floor, finished, slain], [LAST, false, 9]);
+  assert.throws(() => worldSim({ world: { ...newWorld('7'), floor: LAST, finished: true } }), TypeError);
 });
 
 test('a world on a floor that is not there is refused', () => {
@@ -432,12 +529,12 @@ test('a world on a floor that is not there is refused', () => {
 });
 
 test('interact on the last card of a saved world does not start the run over', () => {
-  const sim = worldSim({ world: { ...newWorld('7'), floor: 3 } });
+  const sim = worldSim({ world: { ...newWorld('7'), floor: LAST } });
   finishFloor(sim);
   press(sim, 'interactPressed');
   sim.game.step();
   assert.equal(sim.game.gameState, 'results');
-  assert.equal(sim.game.floorNumber, 3);
+  assert.equal(sim.game.floorNumber, LAST);
 });
 
 test('interact on any other card goes down, to a floor nothing was done on', () => {

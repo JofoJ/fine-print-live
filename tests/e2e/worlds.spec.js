@@ -3,11 +3,13 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { normalizeSeed } from '../../src/core/rng.js';
 import { newSheet } from '../../src/game/sheet.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { assertClean, assertCleanBut, attachDiagnostics, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 120_000 });
 
+const LAST = Math.max(...Object.keys(FLOORS).map(Number));
 const PASSWORD = 'correct horse';
 const CODE = /^[ABCDEFGHJKMNPQRSTVWXYZ23456789]{6}$/;
 
@@ -287,9 +289,9 @@ test('a member who gives the code is shown the world on the list', async ({ serv
 test('a finished world offers its seed again and no way in', async ({ server, open }) => {
   const page = await open();
   const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
-  store(server, code, { floor: 3, finished: true });
+  store(server, code, { floor: LAST, finished: true });
   await page.reload();
-  await expect(ui(page, 'world')).toContainText('The Fairgrounds');
+  await expect(ui(page, 'world')).toContainText(FLOORS[LAST].name);
   await expect(ui(page, 'world')).toContainText('Finished');
   await expect(ui(page, 'go-in')).toHaveCount(0);
   await expect(ui(page, 'copy-world')).toHaveCount(0);
@@ -305,7 +307,7 @@ test('a finished world offers its seed again and no way in', async ({ server, op
 test('the code of a finished world is no use to a stranger, and shows a member the world', async ({ server, open }) => {
   const ana = await open();
   const [code] = await withWorlds(ana, 'ana_account', 'Ana', ['7']);
-  store(server, code, { floor: 3, finished: true });
+  store(server, code, { floor: LAST, finished: true });
   const ben = await open();
   await createAccount(ben, 'ben_account');
   const typed = code.toLowerCase();
@@ -351,7 +353,7 @@ test('a world left somewhere else goes from the list when it is pressed', async 
 test('a world finished somewhere else says so, and its row is put right', async ({ server, open }) => {
   const page = await open();
   const [code] = await withWorlds(page, 'mags', 'Mags', ['7', '8']);
-  store(server, code, { floor: 3, finished: true });
+  store(server, code, { floor: LAST, finished: true });
   const row = page.locator(`[data-code="${code}"]`);
   await row.locator('[data-ui=go-in]').click();
   await expect(message(page)).toHaveText('That world is finished.');
@@ -1079,7 +1081,7 @@ test('a page the browser kept is loaded afresh, as its visit has ended', async (
 test('after the last floor E goes back to the list, where the world is finished', async ({ server, open }) => {
   const page = await open();
   const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
-  store(server, code, { floor: 3 });
+  store(server, code, { floor: LAST });
   storeSheet(server, code, { cls: 'bouncer' }); // Or the Career Fair would open.
   await page.reload();
   await goIn(page, code);
@@ -1103,7 +1105,7 @@ test('the way to the Highlight Reel files the last of a world too, or says that 
   const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
   const ends = () => page.diag.requests.filter((url) => url.endsWith('/end')).length;
   for (const gone of [true, false]) {
-    store(server, code, { floor: 3, finished: false });
+    store(server, code, { floor: LAST, finished: false });
     await page.reload();
     await goIn(page, code);
     await takeTheStairs(page);

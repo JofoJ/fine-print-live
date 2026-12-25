@@ -356,22 +356,26 @@ const CONTESTANT = {
 /** Fields a contestant has only once it has cast. */
 const LATER = ['lastSkill', 'echo'];
 
-test('every part of the state is saved, rebuilt or let go', () => {
-  const snapshot = snapshotSim(worldSim());
-  const names = (table) => Object.keys(table).sort();
-  assert.deepEqual(Object.keys(snapshot).sort(), names(SIM));
-  assert.deepEqual(Object.keys(snapshot.sponsors).sort(), names(SPONSORS));
-  assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
-  assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
-  assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
-  assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
-  assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
-  for (const room of snapshot.rooms.rooms) assert.deepEqual(Object.keys(room).sort(), names(ROOM));
-  const [contestant] = snapshot.game.contestants;
-  const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
-  assert.deepEqual(Object.keys(contestant).sort(), known);
-  assert.deepEqual(Object.keys(contestant.body).sort(), names(BODY));
-});
+for (const floor of Object.keys(FLOORS).map(Number)) {
+  test(`floor ${floor}: every part of the state is saved, rebuilt or let go`, () => {
+    const sim = worldSim({ world: { ...newWorld('7'), floor } });
+    clearRoom(sim, sim.floor.dungeon.exitRoomId); // Its boss may bring something of its own.
+    const snapshot = snapshotSim(sim);
+    const names = (table) => Object.keys(table).sort();
+    assert.deepEqual(Object.keys(snapshot).sort(), names(SIM));
+    assert.deepEqual(Object.keys(snapshot.sponsors).sort(), names(SPONSORS));
+    assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
+    assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
+    assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
+    assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
+    assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+    for (const room of snapshot.rooms.rooms) assert.deepEqual(Object.keys(room).sort(), names(ROOM));
+    const [contestant] = snapshot.game.contestants;
+    const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
+    assert.deepEqual(Object.keys(contestant).sort(), known);
+    assert.deepEqual(Object.keys(contestant.body).sort(), names(BODY));
+  });
+}
 
 test('whoever comes back between fights has nothing of the last one on them', () => {
   const race = RACE_IDS.find((id) => derive(newSheet(id)).bareTaken > 1);

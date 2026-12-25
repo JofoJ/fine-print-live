@@ -5,8 +5,10 @@ import { fullLook } from '../../src/game/looks.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { newWorld } from '../../src/game/worldSave.js';
 import { createWorldFile } from '../../src/shell/worldFile.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
 const OFFLINE = { ok: false, error: 'offline', message: 'The server cannot be reached.' };
+const LAST = Math.max(...Object.keys(FLOORS).map(Number));
 const MAGS = { id: 4, name: 'Mags' };
 
 /** A server with worlds of its own. `script` says how each call goes: 'ok', 'lost' (done, not heard) or 'down'. */
@@ -72,11 +74,10 @@ test('a visit is given with its world and its sheets read', async () => {
 });
 
 test('a visit this page cannot read is ended, and the player told to reload', async () => {
-  const last = 3;
   for (const [why, visit] of Object.entries({
     'a later version': visitOf({ v: 99 }),
-    'a floor this page has not got': visitOf({ floor: last + 1 }),
-    'a finished world with no further floor here': visitOf({ floor: last, finished: true }),
+    'a floor this page has not got': visitOf({ floor: LAST + 1 }),
+    'a finished world with no further floor here': visitOf({ floor: LAST, finished: true }),
     'a race': visitOf({}, { race: 'elf' }),
     'a look': visitOf({}, { look: { body: 0, color: 0, hat: 99 } }),
     'a sheet': visitOf({}, { sheet: { ...newSheet('human'), level: 'two' } }),
@@ -90,7 +91,7 @@ test('a visit this page cannot read is ended, and the player told to reload', as
 });
 
 test('a finished world is let in where there is a further floor', async () => {
-  const visit = visitOf({ floor: 2, finished: true });
+  const visit = visitOf({ floor: LAST - 1, finished: true });
   const { file } = await open(['ok'], visit);
   assert.deepEqual((await file.enter('K7PXMR')).value, visit);
 });
