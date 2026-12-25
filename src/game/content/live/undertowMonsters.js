@@ -180,7 +180,7 @@ export const UNDERTOW_KINDS = {
   the_high_tide: {
     radius: 0.9, speed: 2.1, rest: 1.1, boss: true, scale: 1.8, color: 0x3fc6b4, enrage: 1.2,
     ebbs: {
-      low: 12, high: 22, most: 3, share: 0.25, leaves: [['limpet_choir', 'limpet_choir'], ['damp_acolyte', 'limpet_choir'], ['limpet_choir', 'limpet_choir', 'limpet_choir']],
+      low: 12, high: 22, most: 3, share: 0.25, leaves: [['limpet_choir', 'limpet_choir'], ['damp_acolyte'], ['limpet_choir', 'limpet_choir', 'limpet_choir']],
     },
     signature: 'spring_tide', opens: 'pillars_of_water', potionChance: 1,
     moves: {
