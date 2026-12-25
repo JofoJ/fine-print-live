@@ -25,7 +25,7 @@ export const ORBIT_RECORDS = monsterRecords({
     text: 'It went out for a walk and came back by itself. It has not been asked about this, and would rather not be.',
   },
   the_vacuum: {
-    name: 'The Vacuum', level: 39, hp: 245, stats: [27, 11, 18, 12, 6], xp: 102, gold: [78, 104], weak: ['shock'], resist: ['emotional'],
+    name: 'The Vacuum', level: 39, hp: 245, stats: [27, 11, 18, 12, 6], xp: 102, gold: [78, 104], weak: ['shock'], resist: ['fire'],
     text: 'Issued to clean the station. There is a great deal more of it outside, and they have been in touch.',
   },
   slack_tether: {
@@ -53,7 +53,7 @@ export const ORBIT_RECORDS = monsterRecords({
     text: 'Breathing is included. It has begun to keep a list of who does the most of it.',
   },
   mission_control: {
-    name: 'Mission Control', level: 46, hp: 1340, stats: [30, 17, 25, 32, 20], xp: 2150, gold: [1500, 1840], weak: ['emotional'], resist: ['blunt'],
+    name: 'Mission Control', level: 46, hp: 1480, stats: [30, 17, 25, 32, 20], xp: 2150, gold: [1500, 1840], weak: ['shock'], resist: ['emotional'],
     text: 'Forty headsets, all of them live, and nobody under any. It counts down to everything. Lately, to you.',
   },
 });
