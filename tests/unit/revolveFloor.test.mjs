@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { RevolveSystem, TURN_SECONDS, WARN_SECONDS, isOnRevolve } from '../../src/game/revolve.js';
+import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { floorAtWorld } from '../../src/world/dungeon.js';
 import { enterRoom, floorSim, joinAt, local, monstersIn, stepFor } from './helpers.mjs';
@@ -244,3 +245,16 @@ test('a record of what is not there, or cannot be, changes nothing', () => {
   assert.equal(hashSim(sim), before);
   assert.ok(sim.revolves instanceof RevolveSystem);
 });
+
+for (const startAt of ['keeper', 'boss']) {
+  test(`a run that starts at the ${startAt}'s door is not shut in there, whatever is turned`, () => {
+    const contestant = { name: 'Pip', look: { body: 0, color: 0 }, race: 'human', cls: 'electrician', level: 34 };
+    const sim = createSim({ seed: 'revolve-floor', floor: 8, startAt, contestant });
+    const home = local(createSim({ seed: 'revolve-floor', floor: 8, contestant })).body;
+    for (const at of QUARTERS) {
+      setTo(sim, [at, 0, 0]);
+      const found = spotsFrom(sim, local(sim).body, CONTESTANT);
+      assert.ok(isNear(found, home, 1), `the entrance, with the crossover at ${at}`);
+    }
+  });
+}

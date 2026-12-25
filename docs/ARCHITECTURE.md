@@ -150,9 +150,9 @@ A floor whose drawing gives `revolves` has rounds of floor that go round a quart
 
 - **A turn** is warned of for 2.4 s and takes 3.6 s. One in a room goes round only while the room is fought in, and one in a passage always does. A monster's move with `cues` starts the one in its room.
 - **Nobody is trapped, crushed or parted.** All that stands on one, whoever and whatever it is, goes round with it at the pace of its scenery, so nothing on it comes nearer to anybody. Scenery keeps `EDGE` inside the rim and all else keeps `EDGE` outside, which is more than anybody's radius, so there is always a way right round it. The grid that monsters walk by is the finished turn's from the moment a turn starts. Nothing can be lobbed onto one.
-- **Saving it.** Nothing. A room that nobody has cleared has its revolve back at the first quarter, and a loaded floor begins with all of them there.
+- **Saving it.** `sim.revolves.record()` gives each one's quarter, phase and clock, and `restore(records)` puts them back with no event, once the floor's rooms are open again. They are in the state's hash. A room that nobody has cleared has its revolve back at the first quarter.
 
-`revolve.test.mjs` looks at every degree of a whole round of each, and at whoever stands anywhere on or by one through every turn. It does not check how a turn feels to be on.
+`revolve.test.mjs` looks at every degree of a whole round of each, and at whoever stands anywhere on or by one through every turn. `revolveFloor.test.mjs` looks at the whole floor in all 64 positions of its three: that the key, the exit, the start of a ready-made run and every spot where loot can land can be walked to. Neither checks how a turn feels to be on.
 
 **The Prop Master** fights with props of the bosses that the run has beaten (`src/game/propKit.js`). `kitFrom(record, seed)` reads entries like `f3:beat:ringmaster` in `game.record` and gives up to five, one a floor, filled up to three from `STOCK`. A move with `prop` is only used while its boss is in `enemy.kit`. The kit follows from the record and the run's seed, so it is not saved. A new boss needs a line in `PROPS` and a move with that `prop`, which `propKit.test.mjs` asks for.
 
