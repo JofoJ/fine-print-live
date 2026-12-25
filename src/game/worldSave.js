@@ -59,6 +59,7 @@ export function newWorld(seed) {
     turf: null, // null | { blocks: [{ room, gang, holder, holdouts }], gangs: { id: { broken, raids } }, unsealed, called }: turf.js
     segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
     revolves: [], // { id, at, phase, clock }: see revolve.js
+    tide: null, // { phase, clock }, or null on a floor with none: see tide.js
     slain: 0,
     deaths: 0,
     beaten: [], // { floor, name }
@@ -316,6 +317,10 @@ const revolve = (value) => {
   const { id, at, phase, clock } = object(value);
   return { id: text(id), at: quarter(at), phase: text(phase), clock: finite(clock) };
 };
+const tide = (value) => {
+  const { phase, clock } = object(value);
+  return { phase: text(phase), clock: finite(clock) };
+};
 const beaten = (value) => {
   const { floor, name } = object(value);
   return { floor: fromOne(floor), name: text(name) };
@@ -344,6 +349,7 @@ export function readSave(raw) {
       turf: nullOr(war)(record.turf ?? null), // A save from before there was a war has none.
       segment: nullOr(segment)(record.segment),
       revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
+      tide: nullOr(tide)(record.tide ?? null), // Nor this: low water.
       slain: count(record.slain),
       deaths: count(record.deaths),
       beaten: list(beaten)(record.beaten),
@@ -428,6 +434,7 @@ function floorRecord(sim, placeOf) {
     turf: sim.turf.record(),
     segment: segmentRecord(sim),
     revolves: sim.revolves.record(),
+    tide: sim.tide.record(),
   };
 }
 

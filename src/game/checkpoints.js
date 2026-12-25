@@ -28,10 +28,10 @@ export function createCheckpoints(sim) {
 
   /**
    * The record but for what differs between any two saves of the same thing. A revolve in a passage never stops, so how far
-   * round one is is no news, and what lies on it counts as lying where it would at the first quarter.
+   * round one is is no news, and what lies on it counts as lying where it would at the first quarter. Nor does the tide.
    */
   function hashRecord() {
-    const { world: { saves, seconds, revolves, ...world }, members } = saveOf(sim, (thing) => sim.revolves.unturned(thing));
+    const { world: { saves, seconds, revolves, tide, ...world }, members } = saveOf(sim, (thing) => sim.revolves.unturned(thing));
     return fnv1a(JSON.stringify({ world, members }));
   }
 
