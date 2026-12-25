@@ -12,8 +12,9 @@ A path through Fine Print: Live for a pitch of about ten minutes, then the keybo
 
    Open http://localhost:8787 in Chrome. Click once in the page, or there is no sound. The right build says **The Highlight Reel** on its first screen.
 2. Open https://fine-print-live-server.onrender.com and check that it loads. The server does not sleep.
-3. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
-4. Close what else is running on the machine. The game wants the graphics card to itself.
+3. Reload every page that was open before, on both computers: an old page and a new one cannot play together.
+4. Do not push to the `demo` branch during the pitch. Each push restarts the server and ends any game for two.
+5. Plug the machine in and close what else is running. The game wants the graphics card to itself.
 
 ## 1. The first minute (2 minutes)
 
@@ -71,9 +72,19 @@ On the online address: **Play with a friend**, start a game, and send the link. 
 
 Only the presses travel between them. Each browser runs the whole game and they compare results once a second.
 
+If one side loses its connection, wait about 12 seconds before pressing **Carry on alone**: it usually comes back by itself.
+
+## Saved worlds (1 minute, if somebody asks whether progress is kept)
+
+Sign in on the first screen, or create an account there, then **New world**, pick a contestant and **Sign here**. The world is on file with its floor, its cleared rooms and all the contestant carries. Leave by **Escape** and **Leave the run**, and **Go in** on the list brings it back. A room left in the middle of its fight starts that fight again.
+
+Each world has a code. A friend with an account can sign for it with **Join**, but only one of the two can be in it at a time, for now. **Play with a friend** is the way to play together, and those runs are not kept.
+
+Make the account and one world before the pitch, and try it once on the online address: it has been tried on private servers, not there.
+
 ## 5. Where it goes next (1 minute)
 
-Say it plainly: six floors and two players today. `docs/ONLINE.md` lists what is left before strangers can play: backups of our own, matchmaking, more than two players, and a server that checks results.
+Say it plainly: six floors, saved worlds and two players today. `docs/ONLINE.md` lists what is left before strangers can play: backups of our own, matchmaking, more than two players, and a server that checks results.
 
 ## Handing over the keyboard
 
@@ -81,7 +92,7 @@ Tell them four things: move with **WASD**, attack with **J** or a click, dodge w
 
 ## If something goes wrong
 
-- **The online page does not load:** it is waking up. Go on with the local game and come back to it.
+- **The online page does not load:** it is restarting, which takes under a minute, or the connection is down. Go on with the local game and come back to it.
 - **Somebody dies again and again:** use the Reel to start them with a finished build.
 - **The game for two stops:** open the online address again and start a new game. It is a new run.
 - **No sound:** click in the page, then check **N**, which mutes.
