@@ -5,7 +5,7 @@ const RETRY_MS = 10_000;
 /** Well inside the 90 seconds after which the server lets a visit lapse. */
 const SPEAK_MS = 30_000;
 /** The answers that say this page's visit is over. Any other failure is tried again. */
-const LOSES = ['replaced', 'no_world'];
+export const LOSES = ['replaced', 'no_world'];
 
 export function createWorldKeeper({
   api, code, key, onChange, setTimer = setTimeout, clearTimer = clearTimeout,
@@ -23,7 +23,12 @@ export function createWorldKeeper({
   function change(next) {
     if (next === state) return;
     state = next;
-    onChange(state);
+    // A fault in what is shown must not stop the filing.
+    try {
+      onChange(state);
+    } catch (error) {
+      console.error(error);
+    }
   }
 
   function stop() {

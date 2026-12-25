@@ -39,7 +39,7 @@ function fakeTimers() {
 }
 
 /** Saves wait for the test to answer them; keeping and ending are answered at once. */
-function setUp({ keep = OK, end = OK } = {}) {
+function setUp({ keep = OK, end = OK, onChange = () => {} } = {}) {
   const sent = [];
   const ended = [];
   const states = [];
@@ -63,7 +63,7 @@ function setUp({ keep = OK, end = OK } = {}) {
   };
   const timers = fakeTimers();
   const keeper = createWorldKeeper({
-    api, code: CODE, key: KEY, onChange: (state) => states.push(state),
+    api, code: CODE, key: KEY, onChange: (state) => { states.push(state); onChange(state); },
     setTimer: timers.setTimer, clearTimer: timers.clearTimer,
   });
   const answer = async (result = OK) => {
@@ -234,4 +234,26 @@ test('closing from inside onChange leaves no timer', async () => {
   keeper.save(1);
   await settle();
   assert.equal(timers.due.size, 0);
+});
+
+test('an onChange that throws is written down, and stops nothing', async (t) => {
+  const written = t.mock.method(console, 'error', () => {});
+  const fault = new Error('no such element');
+  const { keeper, sent, states, counts, timers, answer } = setUp({ onChange: () => { throw fault; } });
+  keeper.save(1);
+  await answer(no('offline'));
+  await timers.pass(10_000);
+  await answer();
+  assert.equal(keeper.state, 'filed');
+  keeper.save(2);
+  await answer();
+  assert.deepEqual(sent, [1, 1, 2]);
+  await timers.pass(20_000);
+  assert.equal(counts.kept, 1);
+  keeper.save(3);
+  await answer(no('replaced'));
+  assert.equal(timers.due.size, 0);
+  assert.deepEqual(states, ['filing', 'failing', 'filing', 'filed', 'filing', 'filed', 'filing', 'lost']);
+  assert.equal(written.mock.callCount(), states.length);
+  assert.equal(written.mock.calls[0].arguments[0], fault);
 });
