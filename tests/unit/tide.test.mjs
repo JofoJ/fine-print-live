@@ -200,18 +200,21 @@ function watchCurrent(sim) {
   return count;
 }
 
-/** Seconds: the longest is ridden from end to end in under three. */
-const RIDDEN = 3.5;
+/** The seconds in which the longest is ridden from end to end by somebody who makes this much way against it. */
+const riddenIn = (pace) => Math.max(...causeways.map(({ depth }) => depth)) / (CURRENT - pace) + 0.25;
+const WALK = 3.8;
 
 for (const [what, act] of Object.entries(DOING)) {
   // High water is what differs for each. Coming to it from the other phases is the same for all, so two are enough.
   const phases = ['nothing', 'walking against it'].includes(what) ? PHASES : ['high'];
+  const ridden = riddenIn(what.startsWith('rolling') ? DODGE.speed : WALK);
   test(`from every tile of every causeway, at ${phases.join(', ')}, somebody ${what} is put out on dry floor, and is never shut in or in anything`, () => {
     for (const phase of phases) {
       const sim = undertow();
       if (what === 'nothing') sim.floor.interactables.openAllDoors(); // The current alone is to keep them out of the rooms.
       let all = crowded(sim);
-      assert.equal(all[0].contestant.body.radius, 0.26);
+      const [{ contestant: { body: { radius, maxSpeed } } }] = all;
+      assert.deepEqual([radius, maxSpeed], [0.26, WALK]);
       const count = watchCurrent(sim);
       setTide(sim, phase, phase === 'high' ? TIDE.high : 1);
       let high = 0; // Seconds of high water so far.
@@ -233,12 +236,12 @@ for (const [what, act] of Object.entries(DOING)) {
           continue;
         }
         high += STEP;
-        if (high < RIDDEN) continue;
+        if (high < ridden) continue;
         // From here on nobody is in further than a stride, and there is a way to everywhere from where it has left each.
         for (const { contestant: { id, body }, causeway } of all) {
           assert.ok(isDry(body) || body.z > causeway.z + causeway.depth / 2 - 1.2, `${id} is still in ${causeway.id}, at ${body.z}`);
         }
-        if (high - STEP >= RIDDEN) continue;
+        if (high - STEP >= ridden) continue;
         for (const { contestant: { id, body } } of all) {
           const from = isDry(body) ? body : { x: body.x, z: body.z + 1.3 };
           assert.ok(sim.floor.navGrid.findPath(from, sim.floor.layout.start).reached, `${id} at ${body.x}, ${body.z} is shut in`);
