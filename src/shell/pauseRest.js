@@ -1,7 +1,8 @@
-// A paused floor stands still, so it need not be drawn 60 times a second. For a second after
-// anything happens it is drawn as in play, which is when shakes and fades come to rest. After that
-// it is drawn once a second, so that whatever nobody told us of is on the screen within that time.
-// The frame loop itself never stops: each refresh asks here again. Play is always drawn.
+// A paused floor stands still, and so does the one behind the results, so neither need be drawn 60
+// times a second. For a second after anything happens it is drawn as in play, which is when shakes
+// and fades come to rest. After that it is drawn once a second, so that whatever nobody told us of
+// is on the screen within that time. The frame loop itself never stops: each refresh asks here
+// again. Play is always drawn.
 
 export const AWAKE_MS = 1000;
 export const LOOK_MS = 1000;

@@ -1134,8 +1134,10 @@ let lastTime = performance.now();
 function frame(now) {
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
-  const drawFor = pauseRest.turn(floorUi.paused, now); // `now` in play, always
+  // The results card stands until somebody reads it, over a floor where nothing happens any more.
+  const drawFor = pauseRest.turn(floorUi.paused || game.gameState === 'results', now); // `now` in play, always
   if (drawFor === null) {
+    advance(deltaSeconds); // the way on from the results is a step of the rules
     syncPage();
     requestAnimationFrame(frame);
     return;
@@ -1161,9 +1163,7 @@ function frame(now) {
     }
   }
 
-  // Two cannot stop the clock for each other.
-  if (duo) duo.advance(deltaSeconds);
-  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+  advance(deltaSeconds);
   safely('glimpses', () => glimpses.look(game.local().body));
   safely('showSeenRooms', () => showSeenRooms());
   safely('interactableView', () => interactableView.sync());
@@ -1235,6 +1235,12 @@ function frame(now) {
   syncPage();
   safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 }));
   requestAnimationFrame(frame);
+}
+
+/** Two cannot stop the clock for each other. */
+function advance(deltaSeconds) {
+  if (duo) duo.advance(deltaSeconds);
+  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
 }
 
 /** What stands beside the picture. It goes on at every refresh, also while a paused floor is not drawn. */

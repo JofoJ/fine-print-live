@@ -162,3 +162,26 @@ test('a view that fails in a pause stops nothing, and is drawn again when it can
   expect((await over(page, 30))[2]).toBeGreaterThan(0);
   expect(diag.pageErrors.every((error) => error.includes('no paint'))).toBe(true);
 });
+
+test('the floor behind the results rests too, while its rules go on, and the stairs lead down at once', async ({ page }) => {
+  const diag = await open(page);
+  await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    act('testClearEnemies');
+    act('testOpenAllDoors');
+    const { x, z } = telemetry().interactables.stairs;
+    act('testPlaceHero', { x: x + 1.3, z });
+    act('advance', { seconds: 0.1 });
+    act('testPlaceHero', { x, z });
+    act('advance', { seconds: 5 });
+  });
+  await expect(page.locator('[data-ui=results]')).toBeVisible();
+  await page.waitForTimeout(1300);
+  const [frames, , ticks, seconds] = await over(page, 60);
+  expect(frames).toBeLessThanOrEqual(seconds + 2);
+  expect(ticks).toBeGreaterThan(0);
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => page.evaluate(() => window.__game.state().gameState)).toBe('playing');
+  expect((await over(page, 30))[0]).toBeGreaterThanOrEqual(29);
+  assertClean(diag);
+});

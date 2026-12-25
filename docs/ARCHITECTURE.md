@@ -27,7 +27,7 @@ What belongs to one floor (navigation grid, monsters, traps, doors, chests, stat
 
 The shell hears about changes through `game.events`. It redraws the floor on `floorChanged`, and after each `tick` moves the model if `body.poseSeq` has changed.
 
-A paused solo game is drawn for a second after any press or movement of the mouse, and then once a second (`shell/pauseRest.js`). The page beside the picture, `syncPage()` in `main.js`, is kept in step at every refresh. What a view must do at each refresh of a pause belongs there.
+A paused solo game, and any floor behind the results card, is drawn for a second after any press or movement of the mouse, and then once a second (`shell/pauseRest.js`). The page beside the picture, `syncPage()` in `main.js`, is kept in step at every refresh. What a view must do at each refresh of a pause belongs there.
 
 ## Content
 
