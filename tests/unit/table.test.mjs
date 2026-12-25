@@ -57,6 +57,46 @@ test('where the relay is', () => {
   assert.equal(relayUrl({ protocol: 'file:', host: '' }), null);
 });
 
+test('the lobby measures the way to the relay and back: the least of its pings, and none of those in play', (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  let at = 0;
+  let socket;
+  class Socket {
+    readyState = 0;
+    pings = 0;
+    constructor() { socket = this; }
+    send(text) { if (text === '{"t":"ping"}') this.pings += 1; }
+    close() {}
+  }
+  const table = createTable({ url: 'ws://a.example', build: 'b1', me: {}, on: {}, Socket, now: () => at });
+  t.after(() => table.leave());
+  const hear = (message) => socket.onmessage({ data: JSON.stringify(message) });
+  const pong = (after) => { at += after; hear({ t: 'pong' }); };
+  table.host();
+  t.mock.timers.tick(2000); // Not open yet, so this one never goes out.
+  assert.equal(table.roundTrip(), null);
+  socket.readyState = 1;
+  socket.onopen();
+  hear({ t: 'seated', code: 'AAAAA', seat: 0, key: 'k' });
+  assert.equal(socket.pings, 1, 'one at once, for a friend who is quick to press Ready');
+  pong(1100);
+  assert.equal(table.roundTrip(), 1100);
+  t.mock.timers.tick(2000);
+  pong(130);
+  t.mock.timers.tick(2000);
+  at += 100;
+  t.mock.timers.tick(2000);
+  pong(60); // This is the answer to the first of the two.
+  assert.equal(table.roundTrip(), 130);
+  pong(90);
+  assert.equal(table.roundTrip(), 130);
+  hear({ t: 'pong' }); // One that nobody asked for.
+  hear({ t: 'start' });
+  t.mock.timers.tick(2000);
+  pong(5);
+  assert.equal(table.roundTrip(), 130);
+});
+
 test('two sit down, play, and one whose connection drops gets what it missed', async (t) => {
   const page = await relay(t);
   const [ana, ben] = [page('Ana'), page('Ben')];
