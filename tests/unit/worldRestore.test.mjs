@@ -107,6 +107,19 @@ function letArrive(sim) {
   assert.ok(!sim.floor.interactables.speakers.some(isOff));
 }
 
+/** The same, as a save gives it back: a safe room is known, but its door takes another press. The first one's never does. */
+function withSafeRoomsShut(sim) {
+  const was = floorOf(sim);
+  const isOpenSafe = ({ roomId, collider }) => !collider && roomId !== sim.floor.dungeon.startRoomId
+    && sim.rooms.byId(roomId).kind === 'safe';
+  const open = sim.floor.interactables.doors.filter(isOpenSafe).map(({ id }) => id);
+  return {
+    ...was,
+    doors: was.doors.map((door) => (open.includes(door[0]) ? [...door.slice(0, 3), true] : door)),
+    colliders: was.colliders + open.length,
+  };
+}
+
 function useCrates(sim) {
   for (const crate of sim.floor.interactables.chests) {
     if (!crate.opened && sim.rooms.byId(crate.roomId).state === 'cleared') pressAt(sim, { x: crate.x, z: crate.z + 1 });
@@ -141,11 +154,11 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
       const again = reloaded(sim);
       assert.deepEqual(saveOf(again), saveOf(sim));
       again.game.step(); // The ways back that are won open on the first.
-      assert.deepEqual(floorOf(again), floorOf(sim));
+      assert.deepEqual(floorOf(again), withSafeRoomsShut(sim));
       sim = again;
     };
     const safe = rooms.find(({ id, role }) => role === 'safe' && id !== sim.floor.dungeon.startRoomId);
-    if (safe) local(sim).body.setPosition(safe.cx, safe.cz, 0);
+    if (safe) enterRoom(sim, safe.id);
     for (const { id } of ordinaryRooms(sim).slice(0, 3)) {
       clearRoom(sim, id);
       if (signOf(sim)) break;
@@ -153,6 +166,7 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
     useCrates(sim);
     breakHere();
     assert.ok(!safe || sim.rooms.byId(safe.id).seen);
+    if (safe) enterRoom(sim, safe.id);
     playSegment(sim);
     breakHere();
     clearRoom(sim, keyRoomId);

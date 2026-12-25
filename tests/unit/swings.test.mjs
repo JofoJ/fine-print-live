@@ -184,9 +184,13 @@ test('the numbers keep the spec\'s balance', () => {
   };
   const between = (ratio, low, high, label) => assert.ok(ratio >= low && ratio <= high, `${label}: ${ratio}`);
 
-  const others = Object.values(GEAR).filter((gear) => gear.kind === 'weapon' && gear.attack.kind !== 'fists' && gear.floor <= 3);
-  assert.ok(others.length >= 26);
-  const early = (rarity) => others.filter((gear) => gear.floor <= 2 && gear.rarity === rarity).map(({ id }) => id);
+  const others = Object.values(GEAR)
+    .filter((gear) => gear.kind === 'weapon' && gear.attack.kind !== 'fists')
+    .map((gear) => gear.id);
+  assert.ok(others.length >= 32);
+  // Nobody has a sword of Floor 6 at level 10, so the later ones are held against the levels of their own floor.
+  const upTo = (floor) => others.filter((id) => GEAR[id].floor <= floor);
+  const early = (rarity) => upTo(2).filter((id) => GEAR[id].rarity === rarity);
 
   // A weapon's flat stats matter less as a contestant grows and a multiplier does not, so level 1 alone proves little.
   const builds = [1, 4, 7, 10].flatMap((level) => [0, 1 / 3, 1]
@@ -196,7 +200,7 @@ test('the numbers keep the spec\'s balance', () => {
     between(rate(build, 'brass_knuckles') / rate(build, 'dull_dagger'), 0.95, 1.1, `${label}, knuckles to the dagger`);
     between(rate(build, 'preheated_gauntlets') / rate(build, 'stun_baton'), 0.95, 1.1, `${label}, gauntlets to the baton`);
     between(rate(build, null, 10) / rate(build, 'warm_sword'), 0.8, 1.1, `${label}, trained bare hands to the sword`);
-    const best = Math.max(...others.map(({ id }) => rate(build, id)));
+    const best = Math.max(...upTo(3).map((id) => rate(build, id)));
     between(rate(build, 'preheated_gauntlets', 10) / best, 1.1, 1.34, `${label}, trained gauntlets to the best weapon of three floors`);
     // Nothing that Live adds early is better than the best of the main game's as rare, or far under the worst.
     for (const rarity of ['common', 'uncommon', 'rare']) {
@@ -204,6 +208,17 @@ test('the numbers keep the spec\'s balance', () => {
         .map((id) => rate(build, id)));
       between(Math.max(...added) / Math.max(...copied), 0.8, 1.05, `${label}, the best ${rarity} weapon added`);
       between(Math.min(...added) / Math.min(...copied), 0.85, 1.4, `${label}, the worst ${rarity} weapon added`);
+    }
+  }
+
+  // Each further floor has a weapon that is worth changing to, and none is more than a tenth better than hands trained all the way.
+  for (const [floor, level] of [[4, 14], [4, 18], [5, 18], [5, 22], [6, 22], [6, 27]]) {
+    for (const share of [0, 1 / 3, 1]) {
+      const build = { level, spent: Math.round(pointsEarned(level) * share) };
+      const label = `Floor ${floor}, level ${level}, ${build.spent} points spent`;
+      const [best, before] = [floor, floor - 1].map((each) => Math.max(...upTo(each).map((id) => rate(build, id))));
+      between(best / before, 1.04, 1.2, `${label}, its best weapon to the floor before's`);
+      between(rate(build, 'preheated_gauntlets', 10) / best, 0.9, 1.34, `${label}, trained gauntlets to its best weapon`);
     }
   }
 });

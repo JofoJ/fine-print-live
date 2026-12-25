@@ -77,7 +77,7 @@ export function shopStock(floorNumber, { runSeed = null, contestant = null } = {
 
 /** Everything a floor's shop may have. */
 function allOf(floorNumber) {
-  const { items, gear } = SHOPS[floorNumber];
+  const { items, gear } = SHOPS[floorNumber] ?? SHOPS[1];
   const sold = (table) => (id) => Number.isFinite(liveRecord(table, id)?.price);
   return {
     items: [...new Set([...items, ...ALWAYS])].filter(sold(ITEMS)),

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { EventBus } from '../../src/core/events.js';
 import { pressHint } from '../../src/render/hud/stationSigns.js';
 import { listenForNews } from '../../src/shell/notify.js';
+import { SEGMENT_TUNING } from '../../src/game/content/live/segments.js';
 import { offerCard, playCard } from '../../src/shell/segmentCard.js';
 
 const person = (id, name, x = 0, alive = true) => ({ id, name, sheet: { gold: 100 }, body: { id, x, z: 0, alive, dead: !alive } });
@@ -59,7 +60,7 @@ test('each play says how far it is, and hurries when it matters', () => {
   assert.deepEqual(said('delivery', { done: 1, box: { by: null } }).slice(1), ['21 s', '1 of 4 delivered', 0.25, true]);
   assert.equal(said('delivery', { done: 1, box: { by: 'c1' } })[4], false);
   assert.deepEqual(said('rows', { beat: 3, caught: 0 }).slice(1), ['4 of 12', 'Nobody caught', 0.25, false]);
-  assert.deepEqual(said('rows', { beat: 11, caught: 3 }).slice(1, 3), ['12 of 12', 'Caught 3, and 3 is the most']);
+  assert.deepEqual(said('rows', { beat: 11, caught: 3 }).slice(1, 3), ['12 of 12', `Caught 3, and ${SEGMENT_TUNING.rows.misses} is the most`]);
   assert.deepEqual(said('runner', { caught: 1, runner: { breath: 1, bolt: 0 } }).slice(1), ['21 s', '1 of 5 catches', 0.2, false]);
   assert.equal(said('runner', { caught: 1, runner: { breath: 0, bolt: 0 } })[4], true, 'now it can be caught');
   assert.deepEqual(said('recital', { showing: true, order: [0, 1, 2], step: 0, round: 0 }), ['Watch the order', '21 s', 'Round 1 of 3', 0, false]);

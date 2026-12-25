@@ -158,6 +158,45 @@ test('every strip is lit well before it goes off, and there is always somewhere 
   }
 });
 
+test('wherever two stand, in every room and at every beat, each can walk straight to safe floor before the strips go off', () => {
+  const [SEES, WALKS, APART] = [0.6, 3.8, 1.1];
+  for (const { floor, room, sim, stageOf } of everyRoom()) {
+    const free = (spot) => sim.rooms.roomAt(spot)?.id === room.id && sim.collision.isFree(spot.x, spot.z, 0.42, { as: 'contestant' });
+    const open = [];
+    for (let x = room.x + 0.45; x < room.x + room.width; x += APART) {
+      for (let z = room.z + 0.45; z < room.z + room.depth; z += APART) if (free({ x, z })) open.push({ x, z });
+    }
+    assert.ok(open.length > 20, room.name);
+    const people = sim.game.contestants;
+    const stage = stageOf('rows');
+    let lit = 0;
+    for (let beat = 0; beat < TUNING.rows.beats; beat += 1) {
+      open.forEach((spot, i) => {
+        const spots = [spot, open[(i + Math.floor(open.length / 2)) % open.length]];
+        people.forEach(({ body }, n) => body.setPosition(spots[n].x, spots[n].z));
+        Object.assign(stage.now, { beat, warn: null, pause: 0, lanes: [] });
+        PLAYS.rows.step(stage, STEP);
+        const { lanes, warn } = stage.now;
+        if (lanes.length > 0) lit += 1;
+        people.forEach((contestant, n) => {
+          const from = spots[n];
+          const where = `floor ${floor}, ${room.name}, beat ${beat}, at ${from.x.toFixed(1)}, ${from.z.toFixed(1)}`;
+          if (!lanes.some((lane) => inLine(lane, contestant.body))) return;
+          const to = PLAYS.rows.aim(stage.now, contestant, { collision: sim.collision });
+          const far = gap(to, from);
+          assert.ok(far > 0 && far <= (warn.total - SEES) * WALKS, `${where}: ${far.toFixed(2)} m`);
+          assert.ok(!lanes.some((lane) => inLine(lane, { ...to, radius: contestant.body.radius })), `${where}: that is lit too`);
+          for (let gone = 0.2; gone < far; gone += 0.2) {
+            const step = { x: from.x + ((to.x - from.x) * gone) / far, z: from.z + ((to.z - from.z) * gone) / far };
+            assert.ok(sim.collision.isFree(step.x, step.z, 0.3, { as: 'contestant' }), `${where}: something is in the way`);
+          }
+        });
+      });
+    }
+    assert.ok(lit > open.length * TUNING.rows.beats * 0.95, `${room.name}: ${lit}, and there is still something to keep off`);
+  }
+});
+
 test('whoever stands on a strip is hurt, and so many times is a loss', () => {
   const { sim, heard } = onStage('rows');
   let hurt = 0;

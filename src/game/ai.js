@@ -757,7 +757,10 @@ export class AIController {
   #segmentGoal(segment, body, threat) {
     const spot = segment?.mark ?? segment?.spot ?? null;
     const aim = segment?.phase === 'on' ? PLAYS[segment.id]?.aim(segment, { id: body.id, body }, { collision: this.collision }) : null;
-    if (aim) return { goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', ...aim } };
+    if (aim) {
+      const { turn = 0, ...where } = aim; // A new turn is a new way to go, not the end of the last one.
+      return { goal: 'explore', reason: segment.id, key: `segment:${segment.id}:${turn}`, target: { kind: 'mark', ...where } };
+    }
     if (!spot) return null;
     const goal = (stop) => ({
       goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', x: spot.x, z: spot.z, stop },

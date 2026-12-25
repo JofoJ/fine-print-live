@@ -300,7 +300,7 @@ export class SegmentSystem {
     this.#walkIn(dt);
     if (now.phase === 'ready') {
       // What walks in first is on its way as the clock starts.
-      if (now.left <= TUNING.notice && now.sent === 0) this.#send(now.id === 'wager' ? byFloor(TUNING.wager.count, this.#floor) : TUNING[now.id].wave);
+      if (now.left <= TUNING.notice && now.sent === 0) this.#send(now.id === 'wager' ? byFloor(TUNING.wager.count, this.#floor) : byFloor(TUNING[now.id].wave, this.#floor));
       if (now.left > EPSILON) return;
       const total = now.id === 'marks' ? TUNING.marks.count * TUNING.marks.window : typeof TUNING[now.id].seconds === 'number' ? TUNING[now.id].seconds : byFloor(TUNING[now.id].seconds, this.#floor);
       Object.assign(now, { phase: 'on', left: total, total });
@@ -367,7 +367,7 @@ export class SegmentSystem {
     now.waveIn += dt;
     if (now.waveIn < every || now.sent >= byFloor(most, this.#floor) || now.next) return;
     now.waveIn = 0;
-    this.#send(wave);
+    this.#send(byFloor(wave, this.#floor));
   }
 
   /** Light the next mark: on open floor, a short run from the one before, that can be walked to. */
