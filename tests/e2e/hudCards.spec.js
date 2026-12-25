@@ -1,6 +1,7 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer, visibleText } from './helpers.js';
 import { reelPlaces } from '../../src/shell/reelBuilds.js';
+import { CLASSES } from '../../src/game/content/index.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
 const LAST = Math.max(...Object.keys(FLOORS).map(Number));
@@ -41,6 +42,47 @@ test('the floor has a name, and the strip shows the level and the belt', async (
   expect(strip).toMatchObject({ level: 'Level 1', className: 'Unsigned' });
   expect(strip.belt[0]).toBe('Q 2');
   await expect(ui(page, 'floor-title')).toBeHidden();
+  assertClean(diag);
+});
+
+test('the strip has room for the name of every class, alone and with another, at any level and size', async ({ page }) => {
+  const diag = await openFile(page, { query: '?seed=strip', map: 'office' });
+  const classes = Object.values(CLASSES).filter(({ live }) => live).map(({ id }) => id);
+  expect(classes).toHaveLength(24);
+  for (const large of [false, true]) {
+    await page.evaluate((on) => document.documentElement.classList.toggle('large-text', on), large);
+    for (const [width, height] of [[375, 812], [768, 1024], [1024, 600], [1280, 720], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      const wrong = await page.evaluate(async (ids) => {
+        const drawn = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+        const strip = document.querySelector('#xp');
+        /** Where the words themselves are, which may be wider than the box that holds them. */
+        const words = (node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        };
+        const found = [];
+        await drawn();
+        // Every name in either place at the widest level, and then all else that the strip can say beside one of them.
+        const cases = [
+          ...ids.flatMap((cls, i) => [null, ids[(i + 1) % ids.length]].map((second) => [99, cls, second, 0])),
+          ...[9, 44, 99].flatMap((level) => [null, ids[0]].flatMap((second) => [0, 12].map((unspent) => [level, ids[1], second, unspent]))),
+        ];
+        for (const [level, cls, second, unspent] of cases) {
+          window.__game.act('testShow', { sheet: { level, cls, second, unspent, xp: level * 29 } });
+          await drawn();
+          const box = strip.getBoundingClientRect();
+          const parts = [...strip.children].filter((node) => node.offsetParent && node.textContent).map(words);
+          const isOut = parts.some(({ left, right }) => left < box.left || right > box.right) || box.left < 0 || box.right > window.innerWidth;
+          const isOver = parts.some((a, at) => parts.slice(at + 1).some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 2 && b.bottom > a.top + 2));
+          if (parts.length < 2 || isOut || isOver) found.push(`${level} ${cls} ${second} ${unspent}`);
+        }
+        return found;
+      }, classes);
+      expect(wrong, `${width} x ${height}${large ? ', large text' : ''}`).toEqual([]);
+    }
+  }
   assertClean(diag);
 });
 

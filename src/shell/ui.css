@@ -584,11 +584,13 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 
 #xp { position: absolute; bottom: 16px; left: calc(var(--bar-left) - 14.8em); display: grid; grid-template-columns: auto 1fr; gap: 0.15em 0.6em; align-items: baseline; width: 14em; padding: 0.35em 0.6em 0.45em; background: rgba(8, 10, 16, 0.62); font-size: var(--small); line-height: 1.2; }
 #xp .level { color: var(--gold); font-weight: 700; }
-#xp b { overflow: hidden; color: var(--ink); text-align: right; white-space: nowrap; }
-#xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
+/* The name has a line to itself: beside the level there is no room for the longest. */
+#xp b { grid-column: 1 / -1; grid-row: 1; overflow: hidden; color: var(--ink); white-space: nowrap; }
+#xp .track { grid-column: 1 / -1; grid-row: 3; height: 0.5em; background: #1c1a22; }
 #xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
-#xp .xp-left { color: var(--muted); white-space: nowrap; }
-#xp .owed { color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
+#xp .xp-left { grid-row: 2; grid-column: 2; color: var(--muted); text-align: right; white-space: nowrap; }
+#xp .xp-left:has(~ .owed:not(:empty)) { display: none; } /* The sheet says it. What is owed is news. */
+#xp .owed { grid-row: 2; grid-column: 2; color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
 #left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
 .large-text #left-of-bar { right: calc(100vw - var(--bar-left) + 0.8em); bottom: calc(16px + 4.6em); }
 #held, #crests { display: flex; gap: 0.45em; align-items: end; }
@@ -871,10 +873,10 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .panel-frame .identity .both { display: grid; color: var(--ink); }
 /* A line for each name, and the level and its bar on one, so that it is no taller than what stands over it allows. How much XP that is, the sheet says. */
 #xp.two { grid-template-columns: auto 1fr; gap: 0 0.6em; align-items: center; }
-#xp.two b { display: grid; justify-items: start; grid-column: 1 / -1; grid-row: 1; text-align: left; }
-#xp.two .track { grid-column: 2; }
+#xp.two b { display: grid; justify-items: start; }
+#xp.two .track { grid-row: 2; grid-column: 2; }
 #xp.two .xp-left, #xp.two .track:has(~ .owed:not(:empty)) { display: none; }
-#xp.two .owed { grid-column: 2; text-align: left; }
+#xp.two .owed { text-align: left; }
 .large-text #xp.two ~ #left-of-bar { bottom: calc(16px + 5.4em); }
 
 .panel-frame .tip-row { display: flex; gap: 0.8em; align-items: center; justify-content: space-between; }
