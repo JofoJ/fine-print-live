@@ -10,7 +10,7 @@ import { SOUND_KEY, createSoundSettings } from '../../src/audio/settings.js';
 import { PARTS, SONG_FLOORS, chordOf, midiOf, songsOf } from '../../src/audio/songs.js';
 import { DRUMS, RATE, VOICES, createLoop, frequencyOf, measure } from '../../src/audio/synth.js';
 import { createSim } from '../../src/game/sim.js';
-import { enterRoom, local, monstersIn, stepFor } from './helpers.mjs';
+import { enterRoom, local, monstersIn, openPermits, stepFor } from './helpers.mjs';
 
 const pieces = SONG_FLOORS.flatMap((floor) => Object.entries(songsOf(floor)).map(([name, piece]) => ({ label: `${floor} ${name}`, ...piece })));
 const drawn = new Map();
@@ -236,6 +236,7 @@ test('how loud it is lasts between visits, and a blocked or broken storage does 
 test('every boss of every floor has the floor\u2019s boss music, and calm comes back when it falls', () => {
   for (const floor of SONG_FLOORS) {
     const sim = createSim({ seed: 'scene', floor });
+    openPermits(sim);
     const bosses = sim.rooms.rooms.flatMap(({ id }) => monstersIn(sim, id).filter((monster) => monster.boss));
     assert.ok(bosses.length >= 2, `Floor ${floor} has ${bosses.length}`);
     for (const boss of bosses) {

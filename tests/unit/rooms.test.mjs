@@ -68,6 +68,7 @@ test('a floor loads with its safe rooms safe, the rest unseen, and only the star
       seen: id === dungeon.startRoomId,
       noEscape: id === dungeon.exitRoomId,
       entryDoorId: null,
+      entryAlong: 0,
       barred: false,
       gathering: null,
       encore: false,

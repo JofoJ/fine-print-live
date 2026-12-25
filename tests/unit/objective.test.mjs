@@ -69,6 +69,16 @@ test('a Parcel and a class come before the next door, and after a fight and the 
   assert.equal(objectiveOf(facts({ top: { ...withParcels, stations: [] } })).id, 'first', 'no mail slot that anybody has seen');
 });
 
+test('the rack comes first, until one is taken or walked past', () => {
+  const rack = [{ x: 3, z: 0 }, { x: 5, z: 0 }];
+  assert.deepEqual(objectiveOf(facts({ top: { rack } })), { id: 'rack', text: 'Choose a weapon, or walk on with your fists', target: { x: 3, z: 0 } });
+  assert.equal(objectiveOf(facts({ top: { rack: [] } })).id, 'first');
+  assert.equal(objectiveOf(facts({ top: { rack: rack.map(({ z }) => ({ x: -6, z })) } })).id, 'first', 'walked past');
+  assert.equal(objectiveOf(facts({ top: { rack }, rooms: { 1: cleared } })).id, 'key', 'no matter once a room is cleared');
+  const sim = createSim({ seed: 'rack', floor: 1 });
+  assert.equal(objectiveOf(objectiveFacts(sim)).id, 'rack');
+});
+
 test('two contestants each have their own', () => {
   const contestants = [
     { id: 'a', x: 0, z: 0, dead: true, parcels: 0, cls: null }, { id: 'b', x: 19, z: 0, dead: false, parcels: 1, cls: null },
@@ -90,7 +100,7 @@ test('every floor, drawn and made, starts with a room to clear, and asking chang
     const sim = createSim({ seed: 'ask', ...where });
     const before = JSON.stringify(sim.rooms.snapshot());
     const objective = objectiveOf(objectiveFacts(sim));
-    const wanted = where.floor > 2 ? 'careers' : 'first';
+    const wanted = where.floor > 2 ? 'careers' : where.floor === 1 ? 'rack' : 'first';
     assert.equal(objective.id, wanted, JSON.stringify(where));
     assert.ok(objective.target && objective.text.length <= 60);
     assert.equal(JSON.stringify(sim.rooms.snapshot()), before);
@@ -99,6 +109,7 @@ test('every floor, drawn and made, starts with a room to clear, and asking chang
 
 test('a real Parcel sends them to a real mail slot', () => {
   const sim = createSim({ seed: 'mail', floor: 1 });
+  sim.floor.interactables.offers = []; // They have been to the rack.
   grantParcel({ game: sim.game, events: sim.game.events, rooms: sim.rooms, combat: sim.combat }, sim.game.local(), 'standard', 'rated');
   const { id, target } = objectiveOf(objectiveFacts(sim));
   assert.equal(id, 'parcels');

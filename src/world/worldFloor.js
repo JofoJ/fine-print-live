@@ -197,6 +197,21 @@ function edgesOf(room, floorMap) {
   return edges;
 }
 
+/**
+ * What goes round open ground with a `permit`, as a shortcut all along its edges: it opens once so many of the
+ * others are cleared, whichever they are. The boss's room is no part of the count.
+ */
+function permitsOf(drawn, rooms, doors) {
+  return rooms.flatMap(({ id, name }) => {
+    const { permit = null } = drawn[id];
+    if (!permit) return [];
+    const opensWith = rooms.filter((room) => room.kind === 'sealed' && room.role !== 'exit' && room.id !== id).map((room) => room.id);
+    if (rooms[id].indoors || opensWith.length < permit.needs) throw new Error(`${name} cannot be shut by a permit`);
+    const round = doors.filter(({ roomId }) => roomId === id).map(({ x, z, orientation, width, corridorId }) => ({ x, z, orientation, width, corridorId, edge: true }));
+    return [{ ...permit, name, roomId: id, opensWith, doors: round }];
+  });
+}
+
 /** Every open tile of the lease that can be walked to from a place, over open ground of whatever kind. */
 function walkFrom(start, isOpen) {
   const reached = new Set([tileKey(start.x, start.z)]);
@@ -308,7 +323,7 @@ export function worldFloor({ world, visit, record = [], seed }) {
   const leased = (x, z) => isLeased(world, floor, x, z);
 
   const drawn = rowsOfRooms(visit, land);
-  const rooms = buildRooms(drawn.map(({ doors, ...room }) => room));
+  const rooms = buildRooms(drawn.map(({ doors, permit, ...room }) => room));
   const indoors = rooms.filter(({ indoors: walled }) => walled);
   const sheet = drawSheet(world, drawn, visit.country);
   const drawing = {
@@ -405,6 +420,7 @@ export function worldFloor({ world, visit, record = [], seed }) {
     floorMap,
     wallSet,
     plans: new Map(rooms.map((room) => [room.id, planRoom(drawing, room, doors, baseSeed)])),
+    shortcuts: permitsOf(drawn, rooms, doors),
     props, // What stands in the country, in no room's plan.
     speakers: [...placeSpeakers(drawing, floorMap), ...placeResidents(visit.residents ?? [], spots, { floorMap, sheet }), ...signs],
     // The land itself, for whoever draws it.

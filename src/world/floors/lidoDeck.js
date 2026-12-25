@@ -8,7 +8,10 @@
 //   f  the dry fountain (4 by 4)   h  the lifeguard's chair   q  bridge console
 //   m  cabin bed (2 by 1)          W  the pool (9 by 5)       H  the ship's wheel
 //   v  bench (2 by 1)              r  life ring stand         t  the Captain's table (4 by 2)
-//   l  deck lamp
+//   l  deck lamp                   A  the anchor (3 by 3)     x  luggage
+//   i  telescope                   j  room-service cart       z  the progress board (2 by 1)
+//
+// Q is the crew's gates across the Promenade, and C the one to the crew stairs.
 //
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks and nothing that flies.
@@ -19,7 +22,7 @@ import { drawnFloor } from './drawnFloor.js';
 
 const ROOMS = Object.freeze([
   {
-    name: 'Guest Services', x: 3, z: 22, role: 'start', style: 'atrium',
+    name: 'Guest Services', x: 3, z: 24, role: 'start', style: 'atrium',
     rows: [
       '1b.T.$...L.P..2',
       '...............',
@@ -36,7 +39,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Dining Room', x: 23, z: 22, style: 'dining', monsters: ['sample_pusher', 'hawker', 'sample_pusher'],
+    name: 'The Dining Room', x: 23, z: 24, style: 'dining', monsters: ['sample_pusher', 'hawker', 'sample_pusher'],
     loot: { gold: 30, items: { healing_potion: 1, fruit_basket: 1 } },
     rows: [
       'l..............l',
@@ -121,7 +124,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Laundry', x: 44, z: 21, style: 'galley', rank: 1, monsters: ['slush', 'pretzel', 'slush'],
+    name: 'The Laundry', x: 40, z: 24, style: 'galley', rank: 1, monsters: ['slush', 'pretzel', 'slush'],
     loot: { gold: 45, items: { phoenix_feather: 1 }, gear: ['loaner_boots'] },
     rows: [
       'www......www',
@@ -130,14 +133,14 @@ const ROOMS = Object.freeze([
       '...ww..ww...',
       '..*......*..',
       '............',
-      '...g....g.Q.',
+      '...g....g.Z.',
       '..*..*...*..',
       '............',
       'wwwwX...wwww',
     ],
   },
   {
-    name: 'The Pool Bar', x: 58, z: 20, style: 'deck', monsters: ['hawker', 'neon_sign', 'slush', 'slush'],
+    name: 'The Pool Bar', x: 57, z: 24, style: 'deck', monsters: ['hawker', 'neon_sign', 'slush', 'slush'],
     loot: { gold: 40, items: { lemonade: 1, explosive_rune: 1 }, gear: ['haste_boots'] },
     rows: [
       'l...........a.a',
@@ -155,7 +158,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'Adult Swim', x: 56, z: 37, role: 'key', style: 'deck', monsters: ['mall_cop'],
+    name: 'Adult Swim', x: 56, z: 42, role: 'key', style: 'deck', monsters: ['mall_cop'],
     loot: { gold: 60, items: { panacea: 1 }, gear: ['grip_boots'] },
     rows: [
       'l.a.a.a......a.a.a..l',
@@ -178,7 +181,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Bridge', x: 29, z: 38, role: 'exit', style: 'bridge', monsters: ['side_order', 'combo_meal', 'side_order'],
+    name: 'The Bridge', x: 29, z: 43, role: 'exit', style: 'bridge', monsters: ['side_order', 'combo_meal', 'side_order'],
     loot: { gold: 80, items: {} },
     rows: [
       'qqqqqqqq....qqqqqqqq',
@@ -201,15 +204,109 @@ const ROOMS = Object.freeze([
 ]);
 
 const HALLS = Object.freeze([
-  { x: 18, z: 27, rows: [',,,,,', ',,,,,', '##O##'] },
-  { x: 10, z: 17, rows: [',,#', ',,#', ',,M', ',,#', ',,#'] },
-  { x: 30, z: 16, rows: [',,#', ',,#', ',,I', ',,#', ',,#', ',,#'] },
-  { x: 37, z: 10, rows: [',,,,,,', ',,,,,,'] },
-  { x: 63, z: 10, rows: [',,,,,', ',,,,,'] },
-  { x: 49, z: 16, rows: [',,', ',,', ',,', ',,', ',,'] },
-  { x: 59, z: 16, rows: [',,#', ',,4', ',,,', ',,#'] },
-  { x: 67, z: 32, rows: [',,#', ',,5', ',,A', ',,#', ',,#'] },
-  { x: 49, z: 45, rows: [',,,,,,,', ',,,,,,,', '###K###'] },
+  {
+    name: 'The Promenade, end to end, with the crew gates across it', x: 4, z: 14,
+    rows: [
+      '#################################################################"""""#,,##',
+      '##################################################################p,,,,,,l,',
+      '#####################""""",,""""########""""",,"""""""",,""#######,,,,,,,,,',
+      '#""""",,"""""#####pz_lj,,,,,,,v_,lp,x###l,,,,,,,,,,,v_,,,,,z_4l,i,,,,,,,,,r',
+      'lv_p,,,,,,v_l,x###,,,,,,,,,,,I,,,,,,,,Q,,,,,,,,,A__,,,,,,,,,,,,,,,,,,,,,,,,',
+      ',,,,,,,,,M,,,,,,Q,,,,,,,,,,,,,,,,,,,,,Q,,,,,,,,,___,,,,,,,,,,,,,,,,,,,,,,,,',
+      ',,,,,,,,,,,,,,,,Q,,,,,,,,,,,,,,,,,,,,,Q,,,,,,,,,___,,,,,,,,,,,,,,,,,,,,,,,,',
+      ',,,,,,,,,,,,,,,,Q,,,,,,,,,,,,,,,,,,,,,Q,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,',
+      'r,,,,,,,,,x,,,p###l,v_,,,,,,,p,v_,,x,###,,,,l,,x,,,,,,,,,l,,,,j,,,p,v_,,i,l',
+      '######,,############"""""",,""""""###"""",,""""##,,,##,,"""""""""""########',
+    ],
+  },
+  {
+    name: 'The way from Guest Services to the Dining Room', x: 18, z: 26,
+    rows: [
+      '#lxj"',
+      '#,,,"',
+      '#,,,"',
+      ',,,,,',
+      ',,,,,',
+      '#,,,"',
+      '#,O,"',
+      '#p,l"',
+    ],
+  },
+  {
+    name: 'From the Galley to the cabins', x: 37, z: 8,
+    rows: [
+      '"lj,p#',
+      '",,,,#',
+      ',,,,,,',
+      ',,,,,,',
+      '",,,,"',
+      '"x,,l"',
+    ],
+  },
+  {
+    name: 'From the cabins to the Stateroom', x: 63, z: 8,
+    rows: [
+      '#lxp"',
+      '",,,"',
+      ',,,,,',
+      ',,,,,',
+      '",,,"',
+      '"v_l#',
+    ],
+  },
+  {
+    name: 'From the Pool Bar to the pool', x: 62, z: 36,
+    rows: [
+      '###",,"""##',
+      'l,5,,,,v_ir',
+      ',,,,,,,,,J,',
+      ',,,,,,,,,,,',
+      'p,,,,,,,,,l',
+      '#"""",,"""#',
+    ],
+  },
+  {
+    name: 'The crew stairs, from the Promenade to the way to the Bridge', x: 52, z: 24,
+    rows: [
+      '#,,,#',
+      '#CCC#',
+      '",,,#',
+      '"l,,"',
+      '",,,"',
+      '",,x"',
+      '",,x"',
+      '",,,"',
+      '#,,,"',
+      '#j,,"',
+      '#,,,"',
+      '#,,l#',
+      '#,,,#',
+      '#,,,#',
+      '#x,,#',
+      '#,,,#',
+    ],
+  },
+  {
+    name: 'The way to the Bridge', x: 49, z: 40,
+    rows: [
+      '#l,,,,#',
+      '#,,,,,#',
+      '#r,,,,#',
+      '#,,,,,"',
+      '#,,,,,"',
+      '#,,,,,"',
+      '#i,,,x"',
+      '#,,,,,"',
+      '#,,,,,"',
+      '#,,,,,"',
+      ',,,,,,,',
+      ',,,,,,,',
+      '#,,,,,"',
+      '#,,,,,"',
+      '#,,,,,"',
+      '#l,K,p#',
+    ],
+  },
 ]);
 
 const OBJECTS = Object.freeze({
@@ -219,6 +316,8 @@ const OBJECTS = Object.freeze({
   L: { kind: 'station', station: 'locker' },
   P: { kind: 'station', station: 'mail' },
   E: { kind: 'stairs' },
+  Q: { kind: 'gate', id: 'crew_gates', name: 'Crew Gates', opensWith: ['Deck 1, Cabins'], says: 'crew_gates' },
+  C: { kind: 'gate', id: 'crew_stairs', name: 'Crew Stairs', opensWith: ['Adult Swim'], says: 'crew_stairs' },
   1: {
     kind: 'sign', id: 'f2_sign_promenade', name: 'Deck Plan',
     lines: [
@@ -257,8 +356,8 @@ const OBJECTS = Object.freeze({
   N: personMark('f2_pianist', { facing: Math.PI / 4 }),
   Y: personMark('f2_lobster', { facing: Math.PI }),
   U: personMark('f2_winner'),
-  Q: personMark('f2_stowaway', { facing: -Math.PI / 2 }),
-  A: personMark('f2_first_mate', { facing: -Math.PI / 2 }),
+  Z: personMark('f2_stowaway', { facing: -Math.PI / 2 }),
+  J: personMark('f2_first_mate', { facing: -Math.PI / 2 }),
 });
 
 const FURNITURE = Object.freeze({
@@ -286,6 +385,11 @@ const FURNITURE = Object.freeze({
   F: { type: 'deepFryer', solid: { halfX: 0.48, halfZ: 0.46 } },
   q: { type: 'console', solid: { halfX: 0.5, halfZ: 0.42 } },
   H: { type: 'shipsWheel', solid: { radius: 0.4 } },
+  A: { type: 'anchor', width: 3, depth: 3, solid: { radius: 1.35 }, halo: { pool: 9 } },
+  x: { type: 'luggage', solid: { halfX: 0.42, halfZ: 0.4 }, low: true },
+  j: { type: 'roomService', solid: { halfX: 0.44, halfZ: 0.36 }, low: true },
+  i: { type: 'telescope', solid: { radius: 0.3 }, low: true },
+  z: { type: 'progressBoard', width: 2, depth: 1 },
   t: { type: 'captainsTable', width: 4, depth: 2, solid: { halfX: 1.9, halfZ: 0.72 } },
 });
 

@@ -183,6 +183,7 @@ export const FLOOR2_PEOPLE = deepFreeze([
     idle: [
       'Quiet in the wings, please. That includes the wings.',
       'If you die, do it downstage. I will not have it said that I let somebody be upstaged by a towel.',
+      'There is an anchor along the deck, with bulbs in it. Another one lights whenever you win a room. I approve.',
       { when: { cleared: 'The Theater' }, line: 'I have let the lighthouse people go home. One of them lived here. He is just sitting down.' },
     ],
   },
@@ -274,6 +275,12 @@ export const FLOOR2_PEOPLE = deepFreeze([
         gives: { items: { decon_mist: 1 }, gold: 15 },
       },
       {
+        id: 'gates',
+        once: true,
+        when: { cleared: 'Deck 1, Cabins' },
+        lines: ['The crew gates have opened. They were shut for safety. I asked whose, and they said they would get back to me.'],
+      },
+      {
         id: 'ines',
         once: true,
         when: { record: 'f1:favour:ines_headcount:done' },
@@ -295,6 +302,7 @@ export const FLOOR2_PEOPLE = deepFreeze([
     idle: [
       'The carving blade has been left running. So has the carver. I have noted both.',
       'Do not touch the ice sculpture. It touched me first, and I have it in writing.',
+      'The gulls are up to code. They are the only ones aboard who are. I have told them so.',
       { when: { record: 'f2:met:lobster' }, line: 'The lobster is a registered comfort animal. Whose comfort was left blank. It was mine.' },
     ],
   },
@@ -347,7 +355,7 @@ export const FLOOR2_PEOPLE = deepFreeze([
       'This claw is for crushing. This one is for paperwork.',
       { when: { moved: true }, line: 'They gave me a bed. I am under it. It is the best bed I have ever been under.' },
     ],
-    moves: [{ when: { cleared: 'The Galley' }, to: { room: 'safe', x: 8, z: 7, facing: -0.6 } }],
+    moves: [{ when: { cleared: 'The Galley' }, to: { room: 'safe', x: 2, z: 3, facing: 0.6 } }],
   },
   {
     id: 'f2_winner',
@@ -466,7 +474,7 @@ export const FLOOR2_PEOPLE = deepFreeze([
       'I know every vent on this ship. None of them goes outside. I have stopped saying so to the vents.',
       { when: { moved: true }, line: 'I slept in a bed and I kept one eye open. The bed was fine. It is the eye that needs time.' },
     ],
-    moves: [{ when: { cleared: 'The Laundry' }, to: { room: 'safe', x: 7, z: 4, facing: 0 } }],
+    moves: [{ when: { cleared: 'The Laundry' }, to: { room: 'safe', x: 8, z: 3, facing: 0 } }],
   },
   {
     id: 'f2_steward',
@@ -535,6 +543,7 @@ export const FLOOR2_PEOPLE = deepFreeze([
     ],
     idle: [
       'Sorry. No, nothing. I just say it.',
+      { when: { cleared: 'Deck 1, Cabins' }, line: 'There are crew out on the deck below again. I waved. One of them waved back. Sorry. I had to tell somebody.' },
       'If one of them is hanging from a hook, do not make eye contact. They have googly ones.',
       { when: { favour: { f2_swan: 'done' } }, line: 'I made a very small elephant today. I took an hour. He is asleep on the shelf.' },
     ],
@@ -596,6 +605,8 @@ export const FLOOR2_PEOPLE = deepFreeze([
     ],
     idle: [
       { when: { not: { cleared: BRIDGE } }, line: 'Steady. Steady. ...That was me, not you.' },
+      'I look through that telescope every morning. It is very good on the rail. The rail is in excellent condition.',
+      'Our anchor is up on the promenade, with light bulbs in it. I did ask what was holding us, in that case.',
       { when: { not: { cleared: BRIDGE } }, line: 'No running by the pool. The Lifeguard does not blow the whistle to warn you. It is to start himself off.' },
       { when: { cleared: BRIDGE }, line: 'I am going to learn to swim. It seems the least a sailor could do.' },
     ],
@@ -644,6 +655,12 @@ export const FLOOR2_PEOPLE = deepFreeze([
           'I can see the whole Bridge from in here. I am going to ask the First Mate in, to steer. He has earned a go. KRRK.',
         ],
         gives: { gold: 30 },
+      },
+      {
+        id: 'stairs',
+        once: true,
+        when: { cleared: POOL, not: { cleared: BRIDGE } },
+        lines: ['KRRK. The crew stairs are now open. They come out by the anchor. Guests may use them. I have just decided that. KRRK.'],
       },
       {
         id: 'electric',

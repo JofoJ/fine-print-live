@@ -84,13 +84,16 @@ const LET_AGAIN = Object.freeze([
   },
   {
     // The crate that was in sight of the other bank for a whole floor.
-    name: 'The Far Bank', x: 111, z: 56, style: 'open',
+    name: 'The Far Bank', x: 111, z: 53, style: 'open',
     monsters: ['hedge_knight', 'lawn_gnome'],
     loot: { gold: 170, items: { travel_meteor: 1, stim_injector: 1 } },
     rows: [
+      'x...........x',
+      '.............',
+      '...*.........',
       '.............',
       '.............',
-      '...*....*.X..',
+      '........*.X..',
       '.............',
       '.............',
     ],

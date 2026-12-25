@@ -378,6 +378,55 @@ test('everybody who can move ends up in the safe room, beside each other and in 
   }
 });
 
+test('nobody stands in a doorway, across a way back, at a station or on the rack', () => {
+  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const sidesOf = ({ x, z, width, orientation }) => [-0.5, 0, 0.5]
+    .map((share) => (orientation === 'vertical' ? { x, z: z + share * width } : { x: x + share * width, z }));
+  for (const floor of [1, 2]) {
+    const sim = onFloor(floor);
+    const { interactables, dungeon } = sim.floor;
+    const persons = interactables.speakers.filter(({ kind }) => kind === 'person');
+    assert.ok(persons.every(({ id }) => PEOPLE[id]) && persons.length >= 9);
+    const gates = dungeon.shortcuts.flatMap(({ doors }) => doors);
+    assert.ok(gates.length >= 2);
+    if (floor === 1) assert.ok(interactables.offers.some(({ rack }) => rack));
+    const clearOf = (person) => {
+      // The Automatic Door is one, and stands by it.
+      if (person.id !== 'f2_greeter') for (const door of [...interactables.doors, ...gates]) for (const spot of sidesOf(door)) assert.ok(near(spot, person) > 1.6, `${person.id} by a door at ${door.x}, ${door.z}`);
+      for (const station of interactables.stations) assert.ok(near(station, person) > 1.3, `${person.id} at ${station.station}`);
+      for (const offer of interactables.offers) assert.ok(near(offer, person) > 1.5, `${person.id} on the rack`);
+    };
+    persons.forEach(clearOf);
+    // Those who go to the safe room are sent to a spot that is free, not to one that has to be moved.
+    for (const { name } of dungeon.rooms) if (name) sim.game.record.push(clearedEntry(floor, name));
+    stepFor(sim, 8);
+    const room = dungeon.rooms[dungeon.safeRoomId];
+    for (const person of persons.filter(({ id }) => PEOPLE[id].moves)) {
+      const { to } = PEOPLE[person.id].moves.at(-1);
+      assert.ok(near(person, { x: room.x + to.x + 0.5, z: room.z + to.z + 0.5 }) < 0.8, `${person.id} was moved to ${person.x}, ${person.z}`);
+      clearOf(person);
+    }
+  }
+});
+
+test('one who leaves in the middle of a talk is not waited for', () => {
+  const sim = onFloor(1);
+  const other = joinAt(sim, 'c2', 5, 5);
+  talkTo(sim, 'desmond', other);
+  assert.ok(readingOf(sim, other.id));
+  sim.game.removeContestant(other.id);
+  assert.equal(sim.floor.interactables.reading[other.id], undefined);
+});
+
+test('Priya sees to one who is hurt first, and then says who she is', () => {
+  const sim = onFloor(1);
+  const { body } = local(sim);
+  body.hp = Math.ceil(body.maxHp * 0.3);
+  assert.match(talkTo(sim, 'priya').join(' '), /dripping/);
+  assert.match(talkTo(sim, 'priya').join(' '), /Night cleaner/);
+  assert.ok(sim.game.record.includes('f1:met:priya'));
+});
+
 test('the same talk from the same seed leaves the same state, and all of it is plain data', () => {
   const run = () => {
     const sim = onFloor(1);

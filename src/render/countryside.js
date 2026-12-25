@@ -18,8 +18,9 @@ import { FURNITURE, furnish } from './furniture.js';
 import { castleParts, cryptParts, hallParts } from './hillBuildings.js';
 import { buildLand } from './land.js';
 import { box, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
+import { byPlot } from './plots.js';
 
-const CHUNK = 24; // metres of country furniture drawn together
+const CHUNK = 20; // metres of country drawn together, so that what is far off costs nothing
 /** How much higher on the screen a metre of height is than a metre of ground going away. */
 const STEEP = 0.94;
 /** How tall what lights are strung from is. */
@@ -49,6 +50,9 @@ const GROWS = {
 };
 /** Each kind's own height as it is made, so that it can be made to a height. */
 const TALL = { pine: 2.95, round: 2.9, bush: 0.62, rock: 1.1 };
+
+/** Whether a point is on the floor of a tent. */
+const isIndoors = ({ rooms }, x, z) => rooms.some((room) => room.indoors && x >= room.x && z >= room.z && x < room.x + room.width && z < room.z + room.depth);
 
 /** Places for everything that grows or lies about, by kind: { x, z, turn, size: [wide, tall], color }. */
 function growOver({ dungeon, land }) {
@@ -97,7 +101,7 @@ function growOver({ dungeon, land }) {
   const FLOWERS = [0xf4ead2, 0xe8a0c0, 0xb8a0f0, 0xf0d070];
   for (let i = 0; i < view.width * view.depth * 0.5; i += 1) {
     const [x, z] = [view.x + rng.float(0, view.width), view.z + rng.float(0, view.depth)];
-    if (x < 0 || z < 0 || x >= width || z >= depth || !land.isGrass(x, z) || at(x, z) === GROUND.built) continue;
+    if (x < 0 || z < 0 || x >= width || z >= depth || !land.isGrass(x, z) || at(x, z) === GROUND.built || isIndoors(dungeon, x, z)) continue;
     if (rng.chance(0.14)) plant('flower', x, z, rng.float(0.7, 1.1), 1, rng.pick(FLOWERS));
     else plant('tuft', x, z, rng.float(0.6, 1.25), rng.float(0.8, 1.2));
   }
@@ -122,7 +126,13 @@ function strung([x1, y1, z1], [x2, y2, z2], { solid, glow }) {
   }
 }
 
-/** Which posts, stalls and house fronts to string lights between: near ones, and no more than two from each. */
+/** Lights from the top of a tent's mast to the nearest houses before it. They are the tent's, and go when its roof does. */
+function strungFrom(tent, { buildings }, parts) {
+  const near = buildings.filter(({ z, x }) => z > tent.z + tent.depth && Math.abs(x - tent.cx) < 14).sort((a, b) => a.z - b.z).slice(0, 3);
+  for (const { x, z, width, depth, height } of near) strung([0, 8.7, 0], [x + width / 2 - tent.cx, height + 1.2, z + depth / 2 - tent.cz], parts);
+}
+
+/** Which posts, stalls and house fronts to string lights between: near ones, no more than two from each, and none over a tent, whose roof comes off. */
 function stringsOf(dungeon) {
   const posts = [...dungeon.plans.values()].filter(({ roomId }) => !dungeon.rooms[roomId].indoors)
     .flatMap(({ props }) => props.filter(({ type }) => HANGS[type]).map(({ type, x, z }) => [x, HANGS[type], z]));
@@ -131,7 +141,9 @@ function stringsOf(dungeon) {
     posts.push([x + 0.3, height, z + depth]);
   }
   const far = ([x1, , z1], [x2, , z2]) => Math.hypot(x1 - x2, z1 - z2);
-  const pairs = posts.flatMap((a, i) => posts.slice(i + 1).map((b) => [a, b, far(a, b)])).filter(([, , long]) => long > 4.5 && long < 13);
+  const isClear = ([x1, , z1], [x2, , z2]) => ![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].some((t) => isIndoors(dungeon, x1 + (x2 - x1) * t, z1 + (z2 - z1) * t));
+  const pairs = posts.flatMap((a, i) => posts.slice(i + 1).map((b) => [a, b, far(a, b)]))
+    .filter(([a, b, long]) => long > 4.5 && long < 13 && isClear(a, b));
   const tied = new Map(posts.map((post) => [post, 0]));
   return pairs.sort((a, b) => a[2] - b[2]).filter(([a, b]) => {
     if (tied.get(a) > 1 || tied.get(b) > 1) return false;
@@ -267,12 +279,27 @@ export function buildCountryside({ dungeon, materials }) {
     }
   };
 
-  // Trees, rocks and grass, each kind drawn at once.
+  /** The same, a stretch of country at a time, by where the middle of each part is. */
+  const addAbout = (parts, name) => {
+    const at = (part) => {
+      part.computeBoundingBox();
+      const { min, max } = part.boundingBox;
+      return { x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, part };
+    };
+    const placed = Object.fromEntries(Object.entries(parts).map(([paintName, list]) => [paintName, list.map(at)]));
+    for (const plot of byPlot(placed, CHUNK)) {
+      add(Object.fromEntries(Object.entries(plot).map(([paintName, list]) => [paintName, list.map(({ part }) => part)])), name);
+    }
+  };
+
+  // Trees, rocks and grass, each kind of a stretch drawn at once.
   const dummy = new THREE.Object3D();
   const grown = growOver({ dungeon, land });
-  for (const [kind, places] of Object.entries(grown)) {
+  const shapes = Object.fromEntries(Object.keys(grown).map((kind) => [kind, GROWS[kind]()]));
+  owned.push(...Object.values(shapes));
+  for (const [kind, places] of byPlot(grown, CHUNK).flatMap((plot) => Object.entries(plot))) {
     if (places.length === 0) continue;
-    const geometry = GROWS[kind]();
+    const geometry = shapes[kind];
     const mesh = new THREE.InstancedMesh(geometry, paints.solid, places.length);
     const color = new THREE.Color();
     places.forEach(({ x, z, turn, size: [wide, tall], color: hue }, i) => {
@@ -288,17 +315,11 @@ export function buildCountryside({ dungeon, materials }) {
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     group.add(mesh);
-    owned.push(geometry, mesh);
+    owned.push(mesh);
   }
 
   // What the visit has set out between its rooms, a stretch of country at a time.
-  const chunks = new Map();
-  for (const prop of dungeon.props.filter(({ type }) => FURNITURE.includes(type))) {
-    const key = `${Math.floor(prop.x / CHUNK)},${Math.floor(prop.z / CHUNK)}`;
-    if (!chunks.has(key)) chunks.set(key, []);
-    chunks.get(key).push(prop);
-  }
-  for (const [key, props] of chunks) add(furnish(props), `Country:${key}`);
+  for (const { props } of byPlot({ props: dungeon.props.filter(({ type }) => FURNITURE.includes(type)) }, CHUNK)) add(furnish(props), 'Country');
 
   const thinning = world.buildings.map((building, n) => new Thinning({
     ...building, parts: buildingParts(building, n), name: `Building:${building.id}`,
@@ -308,6 +329,7 @@ export function buildCountryside({ dungeon, materials }) {
     const east = way.orientation === 'vertical';
     const parts = COVERS[room.style]?.({ ...room, east, door: east ? way.z - room.cz : way.x - room.cx });
     if (!parts) continue;
+    if (room.style === 'bigTop') strungFrom(room, world, parts);
     thinning.push(new Thinning({
       parts, x: room.x - 1, z: room.z - 1, width: room.width + 2, depth: room.depth + 2, height: 3, inside: room, name: `Canvas:${room.id}`,
     }));
@@ -321,9 +343,6 @@ export function buildCountryside({ dungeon, materials }) {
   const beams = [];
   if (tent) {
     const top = [tent.cx, 8.7, tent.cz];
-    const near = world.buildings.filter(({ z, x }) => z > tent.z + tent.depth && Math.abs(x - tent.cx) < 14)
-      .sort((a, b) => a.z - b.z).slice(0, 3);
-    for (const { x, z, width, depth, height } of near) strung(top, [x + width / 2, height + 1.2, z + depth / 2], wires);
     const material = new THREE.MeshBasicMaterial({
       color: 0xbcd0ff, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     });
@@ -338,11 +357,11 @@ export function buildCountryside({ dungeon, materials }) {
     }
     owned.push(geometry, material);
   }
-  add({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
+  addAbout({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
 
   const tape = { solid: [], glow: [] };
   survey(world, land, tape);
-  add(tape, 'SurveyLine');
+  addAbout(tape, 'SurveyLine');
   for (const bridge of world.bridges) add(bridgeParts(bridge), `Bridge:${bridge.id}`);
   for (const { id, kind, x, z, facing = 0 } of world.sights) {
     const parts = SIGHTS[kind]();
@@ -357,7 +376,7 @@ export function buildCountryside({ dungeon, materials }) {
       return orientation === 'vertical'
         ? box(0xe6dcc0, [0.09, 0.012, (width / n) * 0.62], [x, 0.004, z + along]) : box(0xe6dcc0, [(width / n) * 0.62, 0.012, 0.09], [x + along, 0.004, z]);
     })));
-  add({ solid: chalk }, 'Chalk');
+  addAbout({ solid: chalk }, 'Chalk');
 
   // Fireflies, always about as many round whoever is there.
   const flyShape = new THREE.OctahedronGeometry(0.035);

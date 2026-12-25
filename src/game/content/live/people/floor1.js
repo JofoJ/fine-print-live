@@ -25,7 +25,7 @@ const DOT_ON_RACE = {
   trenchcoat_bees: ['Race, nanite swarm. I have put you down as one arrival. If any of you feel strongly, form a line.'],
   stock_model: ['Race, hologram. The pen will go through you. Just look at the box as if you agree with it.'],
   closet_skeleton: ['Race, skeleton. Emergency contact, deceased. So are you, dear, and look how well you are getting on.'],
-  potted_dryad: ['Race, dryad. The plants here are plastic. I would let them down gently.'],
+  potted_dryad: ['Race, dryad. The plants here are plastic. The tree in the atrium is not. It has had a hard decade. Say hello.'],
   off_brand_mascot: ['Race, changeling. You had a different face when you reached the desk. Keep whichever one is insured.'],
   overdue_ghost: ['Race, ghost. You are not our first. You are the first to use the door, and I noticed.'],
 };
@@ -118,6 +118,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
       'Chin up. No, that is the camera. Chin the other way.',
       'If anybody asks, orientation took an hour and you enjoyed it.',
       'The fish likes to be greeted first. He will not say so. He will bring it up later.',
+      { when: { cleared: 'Copy Room' }, line: 'The fire stairs are open. They come out by the Break Room. I had forgotten there was a way that was not forward.' },
       { when: { cleared: MANAGER }, line: 'I have put the drawer away. I may not need such a big drawer.' },
     ],
   },
@@ -179,6 +180,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
     idle: [
       'Do not look at the castle. It is a rental.',
       'I am doing a lap. You may walk with me as far as the corner.',
+      'There is a board in the corridor that counts the rooms you have won. It is always right. I find that very common.',
       'They say I forget everything. I remember the orange carpet. I would like to stop.',
       { when: { cleared: MANAGER }, line: 'Nine percent. I have been practicing looking out over something.' },
     ],
@@ -200,7 +202,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
       },
       {
         id: 'hello',
-        when: { talked: [0, 0] },
+        once: true, // Second, to one who was hurt when they met.
         lines: [
           'Night cleaner. It has been night for nine years, so I am owed some overtime.',
           'I know this floor by its bins. Interns, sandwiches. Records, nothing at all. Corner Office, other people\'s photos.',
@@ -249,6 +251,8 @@ export const FLOOR1_PEOPLE = deepFreeze([
     idle: [
       'Mind the wet bit. It is all the wet bit, really.',
       'I put the chairs up at night. In the morning they are down. I do not ask the chairs about it.',
+      'They sent me robots for the floors. The one that goes in circles is Keith. He is doing his best.',
+      { when: { cleared: MANAGER }, line: 'The big tree has come back. That means leaves, on my floor. I have never been so pleased about leaves.' },
       'If you see the fish, tell him it was Tuesday\'s flakes on purpose. He gets grand on the good ones.',
     ],
   },
@@ -379,6 +383,12 @@ export const FLOOR1_PEOPLE = deepFreeze([
         lines: ['The floor has stood in worse shape than they are. And nobody has told me to stop, on paper.'],
       },
       {
+        id: 'stairs',
+        once: true,
+        when: { cleared: 'Copy Room' },
+        lines: ['The fire stairs are open. Four years I have asked for that, in writing. Lobby at one end, tea at the other. Walk.'],
+      },
+      {
         id: 'ask',
         when: { favour: { ines_headcount: ['open', 'met'] } },
         lines: ['Three names. Bettina, Gerald, Desmond. You go through doors for a living. Would you look?'],
@@ -410,8 +420,9 @@ export const FLOOR1_PEOPLE = deepFreeze([
       },
     ],
     idle: [
-      'Assembly point is the car park. There has not been a car park for some time. We assemble anyway, in spirit.',
+      'Assembly point is under the tree. It was the car park, but there has not been a car park for some time.',
       'That extinguisher is for show. Everything here is for show. I checked the bucket myself.',
+      { when: { cleared: ['Copy Room', 'Open Plan'] }, line: 'That tree was a stick when I took up this post. It has leaves on it now. I have had to start a second list.' },
       { when: { favour: { ines_headcount: 'done' } }, line: 'Seventeen. I keep saying it. Seventeen.' },
     ],
   },
@@ -495,6 +506,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
     ],
     idle: [
       { when: { not: { cleared: REVIEW } }, line: 'I will wait. I am very good at it. It is on page twelve.' },
+      { when: { not: { cleared: 'Executive Wing, South' } }, line: 'People look in at me through the glass. I wave. Then they come in with a weapon, and it is never about the wave.' },
       { when: { not: { cleared: REVIEW } }, line: 'Is my tie straight? It is for the review.' },
       { when: { cleared: REVIEW }, line: 'I took the tie off. My neck is a completely different temperature.' },
     ],
@@ -565,7 +577,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
       'I alphabetized the biscuits. It was only the one kind.',
       'It is very bright, being found. I do like it.',
     ],
-    moves: [{ when: { cleared: 'Records, Sub-Level' }, to: { room: 'safe', x: 2, z: 5, facing: 1.2 } }],
+    moves: [{ when: { cleared: 'Records, Sub-Level' }, to: { room: 'safe', x: 2, z: 7, facing: 1.2 } }],
   },
   {
     id: 'vending',
@@ -706,6 +718,7 @@ export const FLOOR1_PEOPLE = deepFreeze([
     idle: [
       { when: { favour: { temp_review: 'taken' } }, line: 'On your feet, then. I have the form out. I have two pens.' },
       'I am not sure who I am covering for. I hope they are having a nice time.',
+      { when: { cleared: REVIEW }, line: 'They have opened the service corridor. It comes out by the tree. I had been going the long way since March.' },
       'I brought a plant in, my first week. It outranks me.',
     ],
     moves: [{ when: { cleared: REVIEW }, to: { room: 'safe', x: 6, z: 2, facing: 0 } }],

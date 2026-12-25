@@ -23,7 +23,7 @@ const LEASES = Object.freeze([
   '...9999999999....666666.....',
   '...9999999999....666666.....',
   '...9999999999....666666.....',
-  '...9999999999....666666.....',
+  '...9999999999666.666666.....', // The Far Bank, in front of its woods.
   '............333333333333....',
   '............333333333333....',
   '............333333333333....',
@@ -214,6 +214,8 @@ export const PREMISES = Object.freeze({
     from(6, { x: 108.5, z: 134, rx: 3, rz: 4.5 }), from(6, { x: 109.5, z: 156, rx: 4, rz: 22 }),
     // Round the lower town, on the sides that lead nowhere.
     from(6, { x: 138.5, z: 34, rx: 4, rz: 11 }), from(6, { x: 181, z: 36, rx: 4.5, rz: 13 }), from(6, { x: 173, z: 49, rx: 7, rz: 4 }),
+    // And along the far bank either side of the ways over, where there is nothing to walk to.
+    from(6, { x: 184, z: 57.5, rx: 19, rz: 5 }), from(6, { x: 102, z: 57.5, rx: 8, rz: 5 }),
   ],
   rocks: [
     { x: 101, z: 70.5, rx: 4.6, rz: 5.5 }, { x: 99, z: 79, rx: 3.6, rz: 4 }, { x: 103.2, z: 76.5, rx: 1.1, rz: 1.8 },
@@ -231,7 +233,7 @@ export const PREMISES = Object.freeze({
       // roads, and with nothing tall to the south-east, where the camera is. `facing` as a person's.
       spots: [
         { id: 'inn_step', x: 4, z: 7, facing: 0 },
-        { id: 'high_street_west', x: 0, z: 10, facing: 0 }, // the end that looks at the hill
+        { id: 'high_street_west', x: 1, z: 9, facing: 0 }, // the end that looks at the hill
         { id: 'green', x: 13, z: 10, facing: 0 },
         { id: 'post_counter', x: 19, z: 10, facing: 0 },
         { id: 'store_front', x: 37, z: 10, facing: 0 },

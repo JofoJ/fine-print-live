@@ -8,6 +8,7 @@ import { createSim } from '../../src/game/sim.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { isKnown } from '../../src/game/rooms.js';
 import { roomToRead } from '../../src/game/screening.js';
+import { roomAtWorld } from '../../src/world/dungeon.js';
 import { joinAt, killMonsters, local, monstersIn, settle } from './helpers.mjs';
 
 const MIDWAY = 1;
@@ -256,4 +257,23 @@ test('a rider may be on open ground, drawn from the seed, and there after the gr
   walkOnto(sim, edge(sim, MIDWAY, 'west'));
   sim.rooms.reset(MIDWAY);
   assert.deepEqual(ridersOf(sim), before);
+});
+
+test('there is nowhere on open ground that a monster can be shoved and not be got at', () => {
+  const { floor: { dungeon, navGrid, enemies }, collision, rooms } = havenSim();
+  for (const { id, name, ...room } of dungeon.rooms) {
+    if (!rooms.byId(id) || !dungeon.doors.some((door) => door.edge && door.roomId === id)) continue;
+    const monsters = [...enemies.enemies.values()].filter(({ roomId }) => roomId === id);
+    if (monsters.length === 0) continue;
+    const middle = navGrid.findPath(monsters[0], monsters[0]).points[0];
+    const radius = Math.min(...monsters.map((monster) => monster.radius));
+    for (let x = room.x + 0.25; x < room.x + room.width; x += 0.25) {
+      for (let z = room.z + 0.25; z < room.z + room.depth; z += 0.25) {
+        if (roomAtWorld(dungeon, x, z)?.id !== id || !collision.isFree(x, z, radius, { as: 'monster' })) continue;
+        const { points, reached } = navGrid.findPath(middle, { x, z }, { within: id });
+        const end = points.at(-1);
+        assert.ok(reached && Math.hypot(end.x - x, end.z - z) < 1, `${name}: ${x}, ${z}`);
+      }
+    }
+  }
 });

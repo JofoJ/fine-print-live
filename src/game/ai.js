@@ -4,11 +4,11 @@
 
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
+import { suitsRace } from './arms.js';
 import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
-import { suitsRace } from './gearDrops.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
@@ -38,6 +38,8 @@ export const AI_CONFIG = Object.freeze({
   doorReach: 1.35, // It opens a shut door this near, as any on its way will be.
 });
 
+/** How far off its line a foe may stand for a shot to be worth following with another. */
+const SHOT_HALF = 0.35;
 const PROGRESS_EVENTS = [
   'hit',
   'kill',
@@ -416,9 +418,12 @@ export class AIController {
       && inter?.doors?.some((door) => door.roomId === currentRoom.id && door.barred));
     const exitLocked = Boolean(dungeon
       && inter?.doors?.some((door) => door.roomId === dungeon.exitRoomId && door.locked));
+    // Nor is there a way to what has a barrier round it.
+    const isShut = (roomId) => Boolean(game.rooms?.find(({ id }) => id === roomId)?.shut);
+    const isBeyond = (roomId) => isShut(roomId) || (exitLocked && roomId === dungeon.exitRoomId);
     const accessibleEnemies = enemies.filter((enemy) => (barredIn
       ? enemy.roomId === currentRoom.id
-      : !exitLocked || enemy.roomId !== dungeon.exitRoomId));
+      : !isBeyond(enemy.roomId)));
 
     const threats = accessibleEnemies.filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
@@ -507,10 +512,10 @@ export class AIController {
       if (goal) return goal;
     }
 
-    const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
+    const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId && !isShut(room.id)) ?? null;
 
     // A weapon to choose comes before anything else that does not bite.
-    const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
+    const open = (inter?.offers ?? []).filter((offer) => inter.mayTake(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
     if (open.length > 0) {
       const offer = open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
       return {
@@ -524,7 +529,7 @@ export class AIController {
     // Showcase: open one chest before hunting the key so the bot
     // has an item for the guardian fight and the first minute stays compact.
     if (!this.person && game.beats?.chest === undefined && inter?.chests?.length) {
-      const chests = inter.chests.filter((chest) => !chest.opened
+      const chests = inter.chests.filter((chest) => !chest.opened && !isBeyond(chest.roomId)
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
         const chest = [...chests].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
@@ -604,7 +609,8 @@ export class AIController {
       const itemPool = pickups.items.filter((entry) => !this.#isBlacklisted(`item:${entry.id}`, time));
       const item = itemPool.find((entry) => entry.id === currentItemId)
         ?? [...itemPool].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-      if (item && dist(item.x, item.z) < AI_CONFIG.lootRadius) {
+      // One it has set out for stays its goal, though the way there leads further off at first.
+      if (item && (item.id === currentItemId || dist(item.x, item.z) < AI_CONFIG.lootRadius)) {
         return {
           goal: 'loot',
           reason: 'item',
@@ -618,7 +624,7 @@ export class AIController {
       const coinPool = pickups.coins.filter((entry) => !this.#isBlacklisted(`coin:${entry.id}`, time));
       const coin = coinPool.find((entry) => entry.id === currentCoinId)
         ?? [...coinPool].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
-      if (coin && dist(coin.x, coin.z) < AI_CONFIG.lootRadius) {
+      if (coin && (coin.id === currentCoinId || dist(coin.x, coin.z) < AI_CONFIG.lootRadius)) {
         return {
           goal: 'loot',
           reason: 'coin',
@@ -631,7 +637,7 @@ export class AIController {
     // ---- Chests in cleared rooms -------------------------------------------
     if (inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => {
-        if (chest.opened) return false;
+        if (chest.opened || isBeyond(chest.roomId)) return false;
         if (game.beats?.chest !== undefined) return false;
         if (this.#isBlacklisted(`chest:${chest.id}`, time)) return false;
         if (this.#roomHasAlive(chest.roomId, accessibleEnemies)) return false;
@@ -721,7 +727,7 @@ export class AIController {
     }
 
     // ---- Explore unvisited rooms -------------------------------------------
-    const unvisited = dungeon.rooms.filter((room) => room.role !== 'exit'
+    const unvisited = dungeon.rooms.filter((room) => room.role !== 'exit' && !isShut(room.id)
       && !this.visitedRooms.has(room.id)
       && !this.#isBlacklisted(`room:${room.id}`, time));
     if (unvisited.length > 0) {
@@ -755,7 +761,10 @@ export class AIController {
   #segmentGoal(segment, body, threat) {
     const spot = segment?.mark ?? segment?.spot ?? null;
     const aim = segment?.phase === 'on' ? PLAYS[segment.id]?.aim(segment, { id: body.id, body }, { collision: this.collision }) : null;
-    if (aim) return { goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', ...aim } };
+    if (aim) {
+      const { turn = 0, ...where } = aim; // A new turn is a new way to go, not the end of the last one.
+      return { goal: 'explore', reason: segment.id, key: `segment:${segment.id}:${turn}`, target: { kind: 'mark', ...where } };
+    }
     if (!spot) return null;
     const goal = (stop) => ({
       goal: 'explore', reason: segment.id, key: `segment:${segment.id}`, target: { kind: 'mark', x: spot.x, z: spot.z, stop },
@@ -1042,6 +1051,11 @@ export class AIController {
     return { x: 0, z: 0 };
   }
 
+  /** The room it is in, if that has been barred round it. */
+  #shutIn({ interactables }) {
+    return interactables?.doors?.some(({ roomId, barred }) => barred && roomId === this.currentRoomId) ? this.currentRoomId : null;
+  }
+
   #refreshPath(floor, body, target, time) {
     const nav = floor.navGrid;
     if (!nav || !target) {
@@ -1051,7 +1065,7 @@ export class AIController {
     const result = nav.findPath(
       { x: body.x, z: body.z },
       { x: target.x, z: target.z },
-      { allowPartial: true, smooth: true },
+      { allowPartial: true, smooth: true, within: this.#shutIn(floor) },
     );
     this.repaths += 1;
     this.path = result.points ?? [];
@@ -1071,7 +1085,7 @@ export class AIController {
 
     const directKinds = new Set(['enemy', 'key', 'item', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
-      && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false });
+      && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false, within: this.#shutIn(floor) });
     if (direct) {
       const dir = normalize(dx, dz);
       return { moveX: dir.x, moveZ: dir.z, inRange: false };
@@ -1466,7 +1480,7 @@ export class AIController {
               body.attack.facing,
               Math.atan2(enemy.x - body.x, enemy.z - body.z),
             ));
-            if (enemyDist <= nextDef.shape.range + enemy.radius + 0.06 && angleErr <= nextDef.shape.arcHalf * 0.92) {
+            if (enemyDist <= nextDef.shape.range + enemy.radius + 0.06 && angleErr <= (nextDef.shape.arcHalf ?? SHOT_HALF) * 0.92) {
               wantAttack = true;
               this.comboQueues += 1;
               this.attackCooldown = 0.07;

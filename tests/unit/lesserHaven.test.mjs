@@ -195,3 +195,13 @@ test('the last of Wren\'s letters is for the broken bridge, and each of the thre
   assert.equal(stateOf(sim, 'haven_letters'), 'ready');
   assert.notDeepEqual(hear(sim, 'haven_ostler'), PEOPLE.haven_ostler.groups.find(({ id }) => id === 'f3_letter').lines);
 });
+
+test('nobody passes the fair without seeing a shop: one is by where they come in, the cot and the door of the last fight', () => {
+  const { floor } = createSim({ seed: 'shop', floor: 3 });
+  const { interactables: { stations, doors }, dungeon, layout } = floor;
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const shop = stations.find(({ station, roomId }) => station === 'shop' && roomId === dungeon.startRoomId);
+  const cot = stations.find(({ station, roomId }) => station === 'cot' && roomId === dungeon.startRoomId);
+  const last = doors.find(({ roomId }) => roomId === dungeon.exitRoomId);
+  for (const [what, at, within] of [['the way in', layout.start, 5], ['the cot', cot, 6], ['the Big Top', last, 9]]) assert.ok(gap(shop, at) < within, `${gap(shop, at).toFixed(1)} m from ${what}`);
+});

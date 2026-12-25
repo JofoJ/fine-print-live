@@ -2,10 +2,11 @@
 // that starts it. A question has its answers under it, each with the key that gives it.
 
 import { GEAR, RACES } from '../game/content/index.js';
-import { suitsRace } from '../game/gearDrops.js';
+import { suitsRace } from '../game/arms.js';
 import { articleFor } from './clauseLines.js';
 import { el } from './dom.js';
-import { gearLines } from './panels/words.js';
+import { changeTags, swingIcon } from './panels/kit.js';
+import { gearLines, offerChanges } from './panels/words.js';
 
 /** What the prompt says of a piece on offer: whose it is best for, and what it does. */
 export function offerWords({ gearId }, race) {
@@ -13,17 +14,24 @@ export function offerWords({ gearId }, race) {
   return suitsRace(gearId, race) ? `★ Best for ${articleFor(RACES[race].name)} ${RACES[race].name}. ${does}` : does;
 }
 
+/** What the key does. At the rack, that going without is a way to play too, and why. */
+export function takeWords({ rack = false }, equipped) {
+  return rack && !equipped.weapon ? 'E  take one, or walk on: Fisticuffs gets stronger the more you punch' : 'E  take, and leave the others';
+}
+
 /**
  * `sync` takes the line from InteractableSystem.readingOf, and what is in reach: a speaker,
- * a piece on offer, or a thing to pick up. Either may be null. `race` is that of whoever
- * reads this screen. `onAnswer(place)` hears a click on an answer, by its place in the list.
+ * a piece on offer, or a thing to pick up. Either may be null. `sheet` is that of whoever
+ * reads this screen: a weapon on offer is held against the one in its hand. `onAnswer(place)`
+ * hears a click on an answer, by its place in the list.
  */
 export function createSpeech(parent, { onAnswer = () => {} } = {}) {
   const name = el('strong');
   const text = el('p');
   const answers = el('ol', { hidden: true });
   const more = el('span');
-  const root = el('div', { id: 'speech', data: { ui: 'speech' }, hidden: true, role: 'status', 'aria-live': 'polite' }, name, text, answers, more);
+  const against = el('div', { className: 'against' });
+  const root = el('div', { id: 'speech', data: { ui: 'speech' }, hidden: true, role: 'status', 'aria-live': 'polite' }, name, text, answers, against, more);
   parent.append(root);
   let shown = '';
 
@@ -38,8 +46,10 @@ export function createSpeech(parent, { onAnswer = () => {} } = {}) {
   }
 
   return {
-    sync(reading, inReach, race = null) {
-      const key = reading ? JSON.stringify([reading.id, reading.line, reading.text, reading.answers]) : inReach?.id ?? '';
+    sync(reading, inReach, sheet = null) {
+      const { race = null, equipped = {} } = sheet ?? {};
+      const key = reading ? JSON.stringify([reading.id, reading.line, reading.text, reading.answers])
+        : inReach ? `${inReach.id}:${equipped.weapon}` : '';
       if (key === shown) return;
       shown = key;
       root.hidden = key === '';
@@ -51,9 +61,13 @@ export function createSpeech(parent, { onAnswer = () => {} } = {}) {
       if (offered) {
         name.textContent = GEAR[inReach.gearId].name;
         text.textContent = offerWords(inReach, race);
-        more.textContent = 'E  take, and leave the others';
+        against.replaceChildren(swingIcon(inReach.gearId, sheet), el('div', {},
+          el('small', {}, `Against ${equipped.weapon ? GEAR[equipped.weapon].name : 'your fists'}`),
+          changeTags(offerChanges(sheet, inReach.gearId))));
+        more.textContent = takeWords(inReach, equipped);
         return;
       }
+      against.replaceChildren();
       name.textContent = (reading ?? inReach).name;
       text.textContent = reading?.text ?? '';
       if (reading?.answers) more.textContent = 'E  leave it';

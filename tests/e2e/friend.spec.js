@@ -1,10 +1,10 @@
 // Two browsers, one run: they meet by a code, see each other move and stay in one state.
 
 import { test, expect as baseExpect } from 'playwright/test';
-import { attachDiagnostics, saveScreenshot, startGameServer } from './helpers.js';
+import { attachDiagnostics, saveScreenshot, soonTogether, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
-test.describe.configure({ timeout: 120_000 });
+test.describe.configure({ timeout: 240_000 });
 
 const ui = (page, name) => page.locator(`[data-ui="${name}"]`);
 
@@ -113,21 +113,13 @@ test('two prepare, take the stairs together and are in one game on Floor 2', asy
   await withTwo(browser, async ({ ana, ben }) => {
     const pages = [ana, ben];
     await bothReady(pages);
-    /** Make changes on both pages, each 40 ticks after the last, starting soon. */
-    const atOnce = async (...changes) => {
-      const from = Math.max(...(await Promise.all(pages.map(duoOf))).map((duo) => duo.tick)) + 90;
-      const timed = changes.map((change, i) => ({ tick: from + i * 40, ...change }));
-      await Promise.all(pages.map((page) => page.evaluate((all) => {
-        for (const change of all) window.__game.act('testAtTick', change);
-      }, timed)));
-    };
     const stateOf = (page) => page.evaluate(() => window.__game.state());
 
     const { stairs, exit, grit } = await ana.evaluate(() => {
       const { interactables, world } = window.__game.telemetry();
       return { stairs: interactables.stairs, exit: world.dungeon.exitRoomId, grit: window.__game.state().contestants[1].stats.grit };
     });
-    await atOnce({ sheets: { c2: { unspent: 2 } }, places: { c2: { x: 1.9, z: 2.6 } } });
+    await soonTogether(pages, { sheets: { c2: { unspent: 2 } }, places: { c2: { x: 1.9, z: 2.6 } } });
     await expect.poll(async () => (await stateOf(ben)).contestants[1].unspent).toBe(2);
     await ben.evaluate(() => window.__game.act('testCommand', { type: 'spendPoints', points: { grit: 2 } }));
     await expect.poll(async () => (await stateOf(ana)).contestants[1].stats.grit).toBe(grit + 2);
@@ -142,9 +134,13 @@ test('two prepare, take the stairs together and are in one game on Floor 2', asy
 
     // Ana gets there first, and the stairs wait for Ben.
     const { x, z } = stairs;
-    await atOnce({ cleared: [exit], places: { c1: { x: x + 3, z } } }, { places: { c1: { x, z } } });
-    await expect(ui(ana, 'duo')).toContainText('both of you');
-    await atOnce({ places: { c2: { x, z: z + 0.6 } } });
+    // She is told for 2.5 seconds, so the page itself looks out for it, from before it can happen.
+    const told = ana.waitForFunction(() => {
+      const banner = document.querySelector('[data-ui=duo]');
+      return !banner.hidden && banner.textContent.includes('both of you');
+    }, null, { timeout: 120_000 });
+    await Promise.all([told, soonTogether(pages, { cleared: [exit], places: { c1: { x: x + 3, z } } }, { places: { c1: { x, z } } })]);
+    await soonTogether(pages, { places: { c2: { x, z: z + 0.6 } } });
     for (const page of pages) await expect.poll(async () => (await stateOf(page)).gameState).toBe('results');
     await ben.keyboard.press('KeyE');
     for (const page of pages) await expect.poll(async () => (await stateOf(page)).floorNumber).toBe(2);
@@ -157,16 +153,12 @@ test('a segment starts when both have agreed, and each sees who it waits for', a
   await withTwo(browser, async ({ ana, ben }) => {
     const pages = [ana, ben];
     await bothReady(pages);
-    const onBoth = async (change) => {
-      const tick = Math.max(...(await Promise.all(pages.map(duoOf))).map((duo) => duo.tick)) + 90;
-      await Promise.all(pages.map((page) => page.evaluate((timed) => window.__game.act('testAtTick', timed), { tick, ...change })));
-    };
     const room = await ana.evaluate(() => window.__game.telemetry().world.dungeon.rooms.filter(({ role }) => role === 'combat')[1]);
     const signAt = (page) => page.evaluate(() => window.__game.telemetry().interactables.sign);
-    await onBoth({ segment: { roomId: room.id, id: 'wager' }, sheets: { c1: { gold: 50 }, c2: { gold: 50 } } });
+    await soonTogether(pages, { segment: { roomId: room.id, id: 'wager' }, sheets: { c1: { gold: 50 }, c2: { gold: 50 } } });
     await expect.poll(() => signAt(ana)).not.toBeNull();
     const { x, z } = await signAt(ana);
-    await onBoth({ places: { c1: { x: x + 1, z } } });
+    await soonTogether(pages, { places: { c1: { x: x + 1, z } } });
     await expect(ui(ana, 'segment-offer')).toContainText('It starts when you and Ben agree.');
 
     await ana.bringToFront();
@@ -178,7 +170,7 @@ test('a segment starts when both have agreed, and each sees who it waits for', a
     const golds = (page) => page.evaluate(() => window.__game.state().contestants.map(({ gold }) => gold));
     expect(await golds(ana)).toEqual([50, 50]);
 
-    await onBoth({ places: { c2: { x: x - 1, z } } });
+    await soonTogether(pages, { places: { c2: { x: x - 1, z } } });
     await expect(ui(ben, 'segment-offer')).toContainText('Ana is in. Waiting for you.');
     await saveScreenshot(ben, 'segment-asked.png');
     await ben.bringToFront();

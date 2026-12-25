@@ -5,7 +5,8 @@
 //
 // Open ground, on a floor that is a world, goes through the same states without a door to
 // open. It is seen and on hold from the start, with a Curtain along each `edge` that lets
-// contestants over and nothing else, and `barred` is that Curtain gone solid all round.
+// contestants over and nothing else, and `barred` is that Curtain gone solid all round. Ground
+// that is `shut` has a barrier round it as well, until enough of the rest is won: shortcuts.js.
 
 import { roomAtWorld } from '../world/dungeon.js';
 import { cancelCast } from './castState.js';
@@ -38,7 +39,7 @@ const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** How far along a door from its middle a point is: towards the east or the south. */
 const alongOf = (door, { x, z }) => (door.orientation === 'vertical' ? z - door.z : x - door.x);
 /** The place on a door nearest a point: its middle, or for the edge of open ground anywhere along it. */
-function nearestOn(door, point) {
+export function nearestOn(door, point) {
   if (!door.edge) return door;
   const along = Math.max(-door.width / 2, Math.min(door.width / 2, alongOf(door, point)));
   return door.orientation === 'vertical' ? { x: door.x, z: door.z + along } : { x: door.x + along, z: door.z };
@@ -74,6 +75,7 @@ export class RoomSystem {
       state: kind === 'safe' ? 'safe' : this.open.has(id) ? 'hold' : 'unseen',
       seen: id === dungeon.startRoomId || this.open.has(id),
       ...(this.open.has(id) && kind === 'sealed' ? { sighted: false } : {}),
+      ...(dungeon.shortcuts?.some(({ roomId }) => roomId === id) ? { shut: true } : {}),
       noEscape: id === dungeon.exitRoomId, // It stands in for the boss's room.
       entryDoorId: null,
       entryAlong: 0, // How far along that door from its middle: an edge is wide.
@@ -135,7 +137,7 @@ export class RoomSystem {
     return !this.dungeon || this.isLive(body);
   }
 
-  /** The nearest doorway within 3 m that has a Curtain in it, as { room, door }, or null. */
+  /** The nearest doorway within 3 m that has a Curtain in it, as { room, door }, or null. One behind a barrier has nothing to offer yet. */
   onHoldNear(body) {
     const door = this.#nearestCurtain(body);
     return door && gapTo(door, body) <= HOLD_REACH ? { room: this.byId(door.roomId), door } : null;
@@ -145,10 +147,10 @@ export class RoomSystem {
     return this.interactables.doors.filter((door) => door.roomId === roomId);
   }
 
-  /** The door nearest a point that has a Curtain, of one room or of any; or null. */
+  /** The door nearest a point that has a Curtain, of one room or of any that is not shut; or null. */
   #nearestCurtain(point, roomId = null) {
     return (this.interactables?.doors ?? [])
-      .filter((door) => this.curtains.has(door.id) && (roomId === null || door.roomId === roomId))
+      .filter((door) => this.curtains.has(door.id) && (roomId === null ? !this.byId(door.roomId).shut : door.roomId === roomId))
       .reduce((best, door) => (best && gapTo(best, point) <= gapTo(door, point) ? best : door), null);
   }
 
@@ -300,6 +302,7 @@ export class RoomSystem {
   encore(roomId, contestants) {
     const room = this.byId(roomId);
     Object.assign(room, { state: 'live', encore: true });
+    room.entryDoorId ??= this.#doorsOf(roomId)[0].id; // One that a save says is cleared was entered by none.
     if (this.#outsideOf(room, contestants).length === 0) this.#bar(room, contestants);
     else this.#hangAll(roomId);
   }

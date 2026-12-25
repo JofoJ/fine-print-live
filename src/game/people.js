@@ -13,6 +13,7 @@ import { hasId } from './content/index.js';
 import { OWED, favourLines, handOver, payFavour, setFavour, stateOfFavour } from './favours.js';
 import { spendItem } from './pack.js';
 import { clearedEntry, writeRecord } from './record.js';
+import { countFor } from './shortcuts.js';
 import { answersOf, holds, mayGive, nextWords, spoken } from './talk.js';
 import { floorAtWorld } from '../world/dungeon.js';
 
@@ -44,6 +45,8 @@ export class PeopleSystem {
     });
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     events.on('floorChanged', () => this.#settleIn());
+    // Or they would wait for good on one who is not there to hear the end of it.
+    events.on('contestantLeft', ({ id }) => { delete this.floor?.interactables.reading[id]; });
   }
 
   /** Start on a floor, before anything on it is put back as it was. */
@@ -67,11 +70,10 @@ export class PeopleSystem {
     const { contestants, floorNumber } = this.ctx.game;
     for (const contestant of contestants) {
       const { sheet } = contestant;
-      contestant.sheet = {
-        ...sheet,
-        talks: onlyThose(sheet.talks, (id) => speakers.some((speaker) => speaker.id === id)),
-        favours: onlyThose(sheet.favours, (id) => hasId(FAVOURS, id) && FAVOURS[id].floor === floorNumber),
-      };
+      const talks = onlyThose(sheet.talks, (id) => speakers.some((speaker) => speaker.id === id));
+      const favours = onlyThose(sheet.favours, (id) => hasId(FAVOURS, id) && FAVOURS[id].floor === floorNumber);
+      const isAsWas = (kept, was) => Object.keys(kept).length === Object.keys(was).length;
+      if (!isAsWas(talks, sheet.talks) || !isAsWas(favours, sheet.favours)) contestant.sheet = { ...sheet, talks, favours };
     }
     for (const room of dungeon?.rooms ?? []) {
       if (this.ctx.rooms.byId(room.id).state !== 'cleared') continue;
@@ -159,7 +161,7 @@ export class PeopleSystem {
     const contestant = this.#contestant(contestantId);
     if (!person) {
       this.#visited(contestant, speaker.id); // A favour may be to go and read a sign.
-      return null;
+      return speaker.gate ? { lines: this.#countedWords(speaker) } : null;
     }
     const next = nextWords(person, this.#facts(speaker, contestant), contestant.sheet.talks[speaker.id]);
     const says = next?.group ? this.#say(contestant, speaker, next.group)
@@ -168,6 +170,13 @@ export class PeopleSystem {
     this.#setTalk(contestant, speaker, { times: times + 1, ...(next?.idle && { last: null }) });
     this.#visited(contestant, speaker.id);
     return says;
+  }
+
+  /** What the sign by a barrier says now: how many are cleared, or that it is open. */
+  #countedWords({ gate, lines, openLines }) {
+    const { shortcuts: { shortcuts }, rooms } = this.ctx;
+    const shortcut = shortcuts.find(({ id }) => id === gate);
+    return shortcut.open ? [...openLines] : lines.map((line) => line.replace('{count}', countFor(shortcut, rooms.rooms)));
   }
 
   #talkOf({ sheet }, { id }) {
@@ -471,4 +480,3 @@ export const PEOPLE_COMMANDS = {
   /** `group` is the question, and `choice` the answer's place in its list. Both come with the question. */
   answer: ({ people }, contestant, { speaker, group, choice }) => people.answer(contestant, { speaker, group, choice }),
 };
-

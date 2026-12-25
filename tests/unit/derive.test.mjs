@@ -5,6 +5,7 @@ import { GEAR, RACES } from '../../src/game/content/index.js';
 import { ATTACK_ID, attackName, derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
 import { NO_MODS } from '../../src/game/power.js';
 import { newSheet } from '../../src/game/sheet.js';
+import { rateOf, swingsFor } from '../../src/game/swings.js';
 
 const BARE_HANDS = { weapon: null, kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 };
 const stats = (brawn, reflex, grit, smarts, charm) => ({ brawn, reflex, grit, smarts, charm });
@@ -219,24 +220,27 @@ test("the attack's name", () => {
   for (const [equipped, name] of rows) assert.equal(attackName(derive(wearing(newSheet(), equipped)).attack), name);
 });
 
-test('every weapon hits harder than untrained fists', () => {
+test('every weapon does more than untrained fists, by the combo or by the second', () => {
   const starters = Object.values(RACES).filter((race) => race.starter).map((race) => race.id);
   assert.equal(starters.length, 12);
   const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon').map((gear) => gear.id);
-  assert.equal(weapons.length, 21);
-  /** A first swing at level 1 with no perks or statuses. */
-  const swing = (sheet) => {
+  assert.equal(weapons.length, 34);
+  /** What a combo deals to one foe at level 1 with no perks or statuses, and what it deals a second. */
+  const worth = (sheet) => {
     const { stats: counted, attack, mods } = derive(sheet);
-    return Math.round(0.6 * (6 + 2 * counted[attack.stat] + sheet.level) * attack.power * mods.potency.attack);
+    const second = (6 + 2 * counted[attack.stat] + sheet.level) * rateOf(attack) * mods.potency.attack;
+    const seconds = swingsFor(attack).reduce((sum, { windup, active, recovery }) => sum + windup + active + recovery, 0);
+    return { second, combo: second * seconds };
   };
   for (const race of [null, ...starters]) {
     for (const name of Object.keys(newSheet().stats)) {
       for (const points of [0, 12]) {
         const sheet = newSheet(race);
         sheet.stats[name] += points;
-        const bare = swing(sheet);
+        const bare = worth(sheet);
         for (const id of weapons) {
-          assert.ok(swing(wearing(sheet, { weapon: id })) > bare, `${id}, ${race}, ${points} in ${name}`);
+          const armed = worth(wearing(sheet, { weapon: id }));
+          assert.ok(armed.combo > bare.combo || armed.second > bare.second, `${id}, ${race}, ${points} in ${name}`);
         }
       }
     }

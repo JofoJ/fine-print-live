@@ -24,17 +24,19 @@ const ROOMS = Object.freeze([
   {
     name: 'The Career Fair', role: 'start', style: 'town', town: 'lesser_haven', // All of the town, that is.
     // The Career Fair, on the green, set over the town's own rows.
+    // The shop is a stall by the door of the Big Top while the fair is here: at the General Store,
+    // whoever went west from the green could finish the floor without seeing one.
     over: [
       '                                      ',
       '            ####                      ',
-      '            ####                      ',
-      '        o_  ####                      ',
-      '             C1                       ',
+      '          ######                      ',
+      '        o_######                      ',
+      '           $ C1                       ',
       '                                      ',
       '        o_    o_                      ',
       '                                      ',
       '        o_    o_                      ',
-      '                                      ',
+      '                                 .    ',
       '                                      ',
       '                                      ',
       '                                      ',
@@ -54,8 +56,8 @@ const ROOMS = Object.freeze([
     monsters: ['ticket_taker', 'prize_plush', 'ticket_taker', 'fried_thing'],
     loot: { gold: 60, items: { pocket_storm: 1, mystery_nugget: 1 } },
     rows: [
-      'g__..g__.....g__.g__',
-      '___..___.....___.___',
+      'g__..g__....g__..g__',
+      '___..___....___..___',
       '....................',
       '....................',
       '.....t.......t......',
@@ -158,11 +160,13 @@ const ROOMS = Object.freeze([
       '....*.......*....',
       ' ............... ',
       '  .............  ',
-      '   .l.......X.   ',
+      '   .l......X..   ',
     ],
   },
   {
     name: 'Ride Operations', x: 130, z: 70, role: 'key', style: 'open', monsters: ['ride_operator'],
+    // It is a short walk from the town, and nobody should be at the big top ten minutes in.
+    permit: { id: 'ride_permit', says: 'ride_permit', needs: 2 },
     loot: { gold: 140, items: { phoenix_feather: 1 }, gear: ['troll_knuckle'] },
     rows: [
       'l.................l',
@@ -213,6 +217,7 @@ const ROOMS = Object.freeze([
 /** What the fair has put up on ground that is nobody's room, in tiles of the world. */
 const BUILDINGS = Object.freeze([
   { id: 'desk', name: 'Human Resources', x: 144, z: 111, width: 4, depth: 3, style: 'pavilion', height: 2.2 },
+  { id: 'show_stall', name: 'The Show\'s Stall', x: 142, z: 112, width: 2, depth: 2, style: 'pavilion', height: 1.9 },
   { id: 'first_aid', name: 'First Aid', x: 159, z: 68, width: 11, depth: 3, style: 'aid', height: 2.6 },
   { id: 'barn', name: 'The Barn', x: 172, z: 68, width: 14, depth: 4, style: 'barn', height: 3.6 },
 ]);
@@ -230,7 +235,7 @@ const COUNTRY = Object.freeze([
   ),
   ...run('i', 163, 82, { east: 7 }), ...run('i', 187, 86, { south: 4 }), ...run('i', 173, 108, { east: 8 }), ...run('i', 172, 109, { south: 9 }),
   ...run('i', 139, 132, { east: 8 }), // behind Bram's horses
-  ...all('2', [131, 120]), ...all('4', [182, 91]), ...all('5', [116, 80]),
+  ...all('6', [139, 86]), ...all('2', [131, 120]), ...all('4', [182, 91]), ...all('5', [116, 80]),
   ...all('v', [97, 105]),
   ...all('K', [128, 110]), ...all('V', [160, 102]), ...all('M', [147, 109]),
 ]);
@@ -275,6 +280,17 @@ const OBJECTS = Object.freeze({
       'Lamps are not provided. Neither is a map. The mirrors have asked us not to draw one.',
     ],
   },
+  6: {
+    kind: 'sign', post: true, id: 'f3_sign_rides', name: 'Ride Operations', gate: 'ride_permit',
+    lines: [
+      'RIDE OPERATIONS. Shut until any two other places are clear, in any order. Clear so far: {count}.',
+      'The rides are running. They have been asked to stop, and have asked to see that in writing.',
+    ],
+    openLines: [
+      'RIDE OPERATIONS. Open. The paperwork is complete, and so, if you go in, is the waiver.',
+      'The rides are running. They have been asked to stop, and have asked to see that in writing.',
+    ],
+  },
   K: {
     kind: 'person', id: 'f3_carny', name: 'The Carny', facing: -Math.PI / 2,
     lines: [
@@ -300,7 +316,7 @@ const OBJECTS = Object.freeze({
     kind: 'person', id: 'f3_madame_static', name: 'Madame Static', facing: Math.PI, fixed: true,
     lines: [
       "KSSH. You will cross a great tent and meet a man in a tall hat. KSSH. After that it's mostly weather.",
-      'KSSH. I see gold, and I see you without it. Bank first. KSSH. That one was free.',
+      'KSSH. I see gold, and a stall on the green that wants it. Shop before the tent. KSSH. That one was free.',
     ],
   },
 });

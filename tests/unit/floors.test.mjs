@@ -6,6 +6,7 @@ import { ITEMS, GEAR, MONSTERS } from '../../src/game/content/index.js';
 import { createSim } from '../../src/game/sim.js';
 import { corridorAtWorld, roomAtWorld, summarizeDungeon } from '../../src/world/dungeon.js';
 import { FLOORS } from '../../src/world/floors/index.js';
+import { openPermits } from './helpers.mjs';
 
 const floors = Object.values(FLOORS);
 const EVERYWHERE = ['cot', 'bank', 'shop', 'locker', 'mail'];
@@ -72,9 +73,11 @@ eachFloor('every door is two tiles wide, or the edge of open ground, and joins a
 });
 
 eachFloor('every room, crate, person, sign and station can be walked to, and stood beside', ({ number }) => {
-  const { floor, collision } = createSim({ seed: 'floors', floor: number });
+  const sim = createSim({ seed: 'floors', floor: number });
+  const { floor, collision } = sim;
   const { interactables, navGrid, layout, dungeon } = floor;
   interactables.openAllDoors();
+  openPermits(sim);
   const reach = (spot) => collision.isFree(spot.x, spot.z, 0.3, { as: 'contestant' }) && navGrid.findPath(layout.start, spot).reached;
   const { chests, stations, speakers, stairs } = interactables;
   for (const thing of [...chests, ...stations, ...speakers, stairs]) {
