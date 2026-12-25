@@ -340,6 +340,52 @@ test('a world left somewhere else goes from the list when it is pressed', async 
   assertCleanBut(page.diag, 404);
 });
 
+test('a world finished somewhere else says so, and its row is put right', async ({ server, open }) => {
+  const page = await open();
+  const [code] = await withWorlds(page, 'mags', 'Mags', ['7', '8']);
+  store(server, code, { floor: 3, finished: true });
+  const row = page.locator(`[data-code="${code}"]`);
+  await row.locator('[data-ui=go-in]').click();
+  await expect(message(page)).toHaveText('That world is finished.');
+  await expect(row).toContainText('Finished');
+  await expect(row).toBeFocused();
+  await expect(row.locator('[data-ui=go-in]')).toHaveCount(0);
+  assertCleanBut(page.diag, 409);
+});
+
+test('a joining the server refuses says why', async ({ server, open }) => {
+  const ana = await open();
+  const [code] = await withWorlds(ana, 'ana_account', 'Ana', ['7']);
+  const ben = await open();
+  await createAccount(ben, 'ben_account');
+  const { contestant } = await ask(ben, '/contestants', { name: 'Ben', race: 'human', look: { body: 0, color: 0 } });
+  await ui(ben, 'world-code').fill(code);
+  await ui(ben, 'join-world').click();
+  await ui(ben, 'pick').click();
+  server.db.prepare('DELETE FROM contestants WHERE id = ?').run(contestant.id);
+  await ui(ben, 'sign-here').click();
+  await expect(message(ben)).toHaveText('Pick one of your contestants.');
+  await expect(ui(ben, 'joining')).toBeVisible();
+  await expect(ui(ben, 'pick')).toHaveCount(0);
+  assertCleanBut(ben.diag, 400);
+});
+
+test('a row is outlined when the page shows it, and not when it is clicked', async ({ open }) => {
+  const page = await open();
+  const [first] = await withWorlds(page, 'mags', 'Mags', ['1', '2']);
+  const row = page.locator(`[data-code="${first}"]`);
+  const outline = () => row.evaluate((node) => getComputedStyle(node).outlineStyle);
+  await row.locator('.world-done').click();
+  await expect(row).toBeFocused();
+  expect(await outline()).toBe('none');
+  for (const join of [() => ui(page, 'join-world').click(), () => ui(page, 'world-code').press('Enter')]) {
+    await ui(page, 'world-code').fill(first);
+    await join();
+    await expect(row).toBeFocused();
+    expect(await outline()).toBe('solid');
+  }
+});
+
 test('leaving a world asks once', async ({ server, open }) => {
   const page = await open();
   await withWorlds(page, 'mags', 'Mags', ['7']);
@@ -358,6 +404,41 @@ test('leaving a world asks once', async ({ server, open }) => {
   await expect(ui(page, 'world')).toHaveCount(0);
   await expect(message(page)).toContainText('You have left');
   expect(count(server, 'worlds')).toBe(0);
+  assertClean(page.diag);
+});
+
+test('the question before leaving a world closes on Escape, and when the focus leaves it', async ({ open }) => {
+  const page = await open();
+  const [first, second] = await withWorlds(page, 'mags', 'Mags', ['1', '2']);
+  const row = (code) => page.locator(`[data-code="${code}"]`);
+  const leave = row(second).locator('[data-ui=leave-world]');
+  const sure = ui(page, 'leave-world-sure');
+  await leave.click();
+  await page.keyboard.press('Tab');
+  await expect(sure).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sure).toHaveCount(0);
+  await expect(leave).toBeFocused();
+  await expect(leave).toHaveAttribute('aria-expanded', 'false');
+
+  await page.keyboard.press('Enter');
+  await expect(sure).toBeVisible();
+  await page.keyboard.press('Shift+Tab');
+  await expect(row(second).locator('[data-ui=copy-world]')).toBeFocused();
+  await expect(sure).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(sure).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(row(first).locator('[data-ui=go-in]')).toBeFocused();
+  await expect(sure).toHaveCount(0);
+
+  // The rows below move up as it closes, and a click on one of them must land all the same.
+  await leave.click();
+  await row(first).locator('[data-ui=leave-world]').click();
+  await expect(sure).toHaveCount(1);
+  await expect(row(first).locator('[data-ui=leave-world-sure]')).toBeVisible();
   assertClean(page.diag);
 });
 
@@ -615,14 +696,44 @@ test('a second tab takes the world, and the first says so', async ({ server, ope
   assertClean(second.diag);
 });
 
-test('the lost card covers the pause card', async ({ open }) => {
-  const page = await open();
+/** In a world that the server says is somebody else's, as a save is sent once `ready` is done. The card is up. */
+async function inWorldTaken(page, ready = async () => {}) {
   await page.route('**/api/worlds/save', async (route) => {
-    await page.keyboard.press('Escape');
+    await ready();
     await route.fulfill({ status: 409, json: { error: 'replaced', message: 'This world was opened somewhere else.' } });
   });
   await inWorld(page);
   await expect(ui(page, 'world-lost')).toBeVisible();
+}
+
+test('Space presses the button of the last word once it has been let go', async ({ open }) => {
+  const page = await open();
+  await inWorldTaken(page, () => page.keyboard.down('Space'));
+  await page.keyboard.down('Space'); // Held, it repeats.
+  await page.keyboard.up('Space');
+  await page.waitForTimeout(300);
+  await expect(ui(page, 'world-lost')).toBeVisible();
+  await page.keyboard.press('Space');
+  await expect(ui(page, 'world')).toBeVisible();
+});
+
+test('a last word that the browser closes comes back, and the floor stands still', async ({ open }) => {
+  const page = await open();
+  await inWorldTaken(page);
+  const tick = await tickOf(page);
+  // As Android's Back does the second time, whatever the page says to the first.
+  await page.evaluate(() => document.getElementById('world-lost').close());
+  await expect(ui(page, 'world-lost')).toBeVisible();
+  await expect(ui(page, 'world-lost-back')).toBeFocused();
+  await page.waitForTimeout(300);
+  expect(await tickOf(page)).toBe(tick);
+  await ui(page, 'world-lost-back').click();
+  await expect(ui(page, 'world')).toBeVisible();
+});
+
+test('the lost card covers the pause card', async ({ open }) => {
+  const page = await open();
+  await inWorldTaken(page, () => page.keyboard.press('Escape'));
   await expect(ui(page, 'pause')).toBeVisible();
   await expect(ui(page, 'world-lost-back')).toBeFocused();
   await ui(page, 'world-lost-back').click();
@@ -644,6 +755,23 @@ test('with the server gone the game goes on and says so, and files when it is ba
   await expect(filing(page)).toHaveText('');
   expect(savesOnFile(server, code).saves).toBeGreaterThan(0);
   expect(page.diag.pageErrors).toEqual([]);
+});
+
+test('a sign-in lost on the floor and made again in another tab files what was done meanwhile', async ({ server, open }) => {
+  const first = await open();
+  const code = await inWorld(first);
+  await expect(filing(first)).toHaveText('Filed');
+  signOutElsewhere(server);
+  await act(first, 'testSetGold', { gold: 33 });
+  await expect(filing(first)).toHaveText('Not filed. Sign in again in another tab.');
+  const second = await first.context().newPage();
+  await second.goto(`${server.origin}/`);
+  await enter(second, 'sign-in', 'mags');
+  await expect(ui(second, 'world')).toHaveCount(1);
+  await first.bringToFront();
+  await expect(filing(first)).toHaveText('Filed');
+  await expect.poll(() => goldOnFile(server, code)).toBeGreaterThanOrEqual(33);
+  assertCleanBut(first.diag, 401);
 });
 
 test('a screen reader hears of the first filing and of a change, not of each one', async ({ open }) => {
@@ -722,6 +850,8 @@ test('leaving waits two seconds for a server that does not answer, and then says
   await page.route('**/api/worlds/end', (route) => { answer = () => route.continue(); });
   await page.keyboard.press('Escape');
   await ui(page, 'leave').click();
+  await expect(filing(page)).toHaveText('Filing');
+  for (const name of ['leave', 'resume']) await expect(ui(page, name)).toBeDisabled();
   await page.waitForTimeout(800);
   await expect(ui(page, 'world-lost')).toBeHidden();
   const tick = await tickOf(page);
@@ -747,6 +877,54 @@ test('leaving while the server is gone says what was not filed, and its button g
   await ui(page, 'world-lost-back').click();
   await expect(ui(page, 'world')).toBeVisible();
   expect(asked).toEqual([]);
+});
+
+test('leaving a world that was taken, or is gone, says so', async ({ server, open }) => {
+  const page = await open();
+  const code = await inWorld(page);
+  for (const taken of [
+    () => server.db.prepare('UPDATE worlds SET visit_key = ? WHERE code = ?').run('another', code),
+    () => ask(page, '/worlds/leave', { code }),
+  ]) {
+    await expect(filing(page)).toHaveText('Filed');
+    await page.keyboard.press('Escape');
+    await expect(ui(page, 'pause')).toBeVisible();
+    await taken();
+    await ui(page, 'leave').click();
+    await expect(ui(page, 'world-lost')).toContainText('This world was opened somewhere else. Nothing more is saved here.');
+    await ui(page, 'world-lost-back').click();
+    await expect(screen(page, 'worlds')).toBeVisible();
+    if (await ui(page, 'go-in').count() > 0) await goIn(page, code);
+  }
+  await expect(ui(page, 'world')).toHaveCount(0);
+});
+
+test('the browser asks before a page with a save not sent is left, the older ones too', async ({ open }) => {
+  const page = await open();
+  await inWorldNotFiled(page);
+  // Older browsers go by `returnValue` alone.
+  const asks = () => page.evaluate(() => {
+    const event = document.createEvent('BeforeUnloadEvent');
+    event.initEvent('beforeunload', false, true);
+    window.dispatchEvent(event);
+    return [event.defaultPrevented, event.returnValue !== ''];
+  });
+  expect(await asks()).toEqual([true, true]);
+  // The next try is out, with no answer.
+  await page.unroute('**/api/worlds/{save,end}');
+  let answer;
+  await page.route('**/api/worlds/save', (route) => { answer = () => route.continue(); }, { times: 1 });
+  await expect.poll(() => typeof answer).toBe('function');
+  expect(await asks()).toEqual([true, true]);
+  await expect(filing(page)).toHaveText('Not filed. Trying again.');
+  const asked = questions(page, 'dismiss');
+  await ui(page, 'leave').click();
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  await expect(ui(page, 'leave')).toBeEnabled();
+  expect(page.diag.requests.filter((url) => url.endsWith('/end'))).toEqual([]);
+  await answer();
+  await expect(filing(page)).toHaveText('Filed');
+  expect(await asks()).toEqual([false, false]);
 });
 
 test('leaving while a save fails is asked about, and whoever stays plays on', async ({ server, open }) => {
@@ -812,6 +990,34 @@ test('after the last floor E goes back to the list, where the world is finished'
   await expect(ui(page, 'world')).toContainText('Finished');
   await expect(ui(page, 'go-in')).toHaveCount(0);
   assertClean(page.diag);
+});
+
+test('the way to the Highlight Reel files the last of a world too, or says that it could not', async ({ server, open }) => {
+  const page = await open();
+  const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
+  const ends = () => page.diag.requests.filter((url) => url.endsWith('/end')).length;
+  for (const gone of [true, false]) {
+    store(server, code, { floor: 3, finished: false });
+    await page.reload();
+    await goIn(page, code);
+    await takeTheStairs(page);
+    const before = ends();
+    let answer;
+    await page.route('**/api/worlds/end', (route) => { answer = () => (gone ? route.abort() : route.continue()); }, { times: 1 });
+    await ui(page, 'results-reel').click();
+    await expect.poll(() => typeof answer).toBe('function');
+    for (const name of ['results-reel', 'results-on']) await expect(ui(page, name)).toBeDisabled();
+    await answer();
+    if (gone) {
+      await expect(ui(page, 'world-lost')).toContainText(NOT_FILED);
+      await ui(page, 'world-lost-back').click();
+      await expect(ui(page, 'world')).toBeVisible();
+    } else {
+      await expect(screen(page, 'reel')).toBeVisible();
+    }
+    expect(ends()).toBe(before + 1);
+  }
+  expect(page.diag.pageErrors).toEqual([]);
 });
 
 test('a floor with another below it leads there, and the world is saved at its entrance', async ({ server, open }) => {

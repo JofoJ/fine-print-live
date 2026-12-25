@@ -4,7 +4,7 @@ import { LOOK_PARTS } from '../game/looks.js';
 import { RACES } from '../game/races.js';
 import { MAX_CONTESTANTS, checkLook, checkRace } from '../game/validation.js';
 import { checkSeed } from '../game/worldSave.js';
-import { accountHeader, button, el, pressOnly, whileBusy } from './dom.js';
+import { accountHeader, button, el, pressOn, pressOnly } from './dom.js';
 import { allOf, floorName } from './worldsScreen.js';
 
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
@@ -72,11 +72,7 @@ export function rosterScreen({
   seedField.addEventListener('input', () => onSeed(seedField.value));
   newContestant.addEventListener('click', onNew);
 
-  async function press(work) {
-    note.setAttribute('role', 'alert');
-    note.textContent = '';
-    note.textContent = await whileBusy(section, work) ?? '';
-  }
+  const press = (work) => pressOn(section, note, work);
   const back = button('back', 'Back');
   back.addEventListener('click', () => press(onBack));
 

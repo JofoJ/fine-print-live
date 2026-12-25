@@ -22,7 +22,8 @@ function attempt(use) {
 
 export function createApi({ fetch, storage, base = '/api' }) {
   // Held here too, so a sign-in lasts as long as the page even with storage blocked.
-  let token = attempt(() => storage.getItem(TOKEN_KEY));
+  const stored = () => attempt(() => storage.getItem(TOKEN_KEY));
+  let token = stored();
 
   function keep(fresh) {
     token = fresh;
@@ -67,6 +68,18 @@ export function createApi({ fetch, storage, base = '/api' }) {
   async function ask(method, path, body, has = () => true, options) {
     const result = await send(method, path, body, options);
     return !result.ok || has(result.value) ? result : offline();
+  }
+
+  /**
+   * A call for a visit, which can outlast a sign-in: it goes on with the one another tab has made since. No other
+   * call does, as it would be done to the account of whoever that is; a visit has a key, and is refused.
+   */
+  async function askInVisit(path, body, options) {
+    token ??= stored();
+    const result = await send('POST', path, body, options);
+    if (result.error !== 'bad_token' || token !== null) return result;
+    token = stored();
+    return token === null ? result : send('POST', path, body, options);
   }
 
   async function signIn(path, username, password) {
@@ -115,9 +128,9 @@ export function createApi({ fetch, storage, base = '/api' }) {
     enterWorld: (code) => ask('POST', '/worlds/enter', { code, mark: contentMark() }, (visit) => visit.code
       && visit.key && visit.world && Array.isArray(visit.members) && Number.isInteger(visit.local)),
 
-    keepVisit: ({ code, key }) => ask('POST', '/worlds/keep', { code, key }),
-    saveVisit: ({ code, key, save }) => ask('POST', '/worlds/save', { code, key, save }),
+    keepVisit: ({ code, key }) => askInVisit('/worlds/keep', { code, key }),
+    saveVisit: ({ code, key, save }) => askInVisit('/worlds/save', { code, key, save }),
     // `keepalive`, so that it outlives the page.
-    endVisit: ({ code, key, save }) => ask('POST', '/worlds/end', { code, key, save }, undefined, { keepalive: true }),
+    endVisit: ({ code, key, save }) => askInVisit('/worlds/end', { code, key, save }, { keepalive: true }),
   };
 }

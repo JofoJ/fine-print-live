@@ -60,7 +60,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again, toReel, toWorlds: world?.leave,
+    parent: root, game, again,
+    toReel: world && toReel ? () => world.leave(toReel) : toReel,
+    toWorlds: world && (() => world.leave()),
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
   });
@@ -71,7 +73,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     });
   }
   const pause = createPauseCard({
-    parent: root, sound, two, world: world && { code: world.code, link: world.link, onLeave: world.leave },
+    parent: root, sound, two, world: world && { code: world.code, link: world.link, onLeave: () => world.leave() },
   });
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);

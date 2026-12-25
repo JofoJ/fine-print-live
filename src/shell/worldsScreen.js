@@ -2,7 +2,7 @@
 
 import { FLOORS } from '../world/floors/index.js';
 import { copyLink } from './copyLink.js';
-import { accountHeader, button, el, whileBusy } from './dom.js';
+import { accountHeader, button, el, pressOn } from './dom.js';
 
 const CODE_LENGTH = 6;
 
@@ -33,13 +33,12 @@ export function worldsScreen({
 }) {
   const note = el('p', { className: 'message', role: problem ? 'alert' : 'status', data: { ui: 'message' } }, problem || message);
 
-  async function press(work) {
-    note.setAttribute('role', 'alert');
-    note.textContent = '';
-    note.textContent = await whileBusy(section, work) ?? '';
-  }
+  const press = (work) => pressOn(section, note, work);
 
-  /** What the last press opened on a row, and the parts of it that may still be pressed: { parts, shut }. */
+  /**
+   * What the last press opened on a row, and the parts of it that may still be pressed: { parts, shut }.
+   * `asked` is the button that asked a question, which goes when the keyboard goes somewhere else.
+   */
   let open = null;
   function shut() {
     open?.shut();
@@ -90,7 +89,7 @@ export function worldsScreen({
       row.append(question);
       leave.setAttribute('aria-expanded', 'true');
       question.scrollIntoView({ block: 'nearest' });
-      open = { parts: [leave, question], shut() { question.remove(); leave.setAttribute('aria-expanded', 'false'); } };
+      open = { asked: leave, parts: [leave, question], shut() { question.remove(); leave.setAttribute('aria-expanded', 'false'); } };
     });
 
     const row = el('li', { tabIndex: -1, data: { ui: 'world', code } },
@@ -135,9 +134,20 @@ export function worldsScreen({
     bar,
     el('p', { className: 'fine-print' },
       'A world stays under contract until the last of its signatories has left. Whoever holds its code may sign.'));
+  const isOutside = (target) => !open.parts.some((part) => part.contains(target));
   section.addEventListener('click', ({ target }) => {
-    if (open && !open.parts.some((part) => part.contains(target))) shut();
+    if (open && isOutside(target)) shut();
   }, true);
+  // Not for the mouse, whose click shuts it above: the rows would move from under the pointer before it was let go.
+  section.addEventListener('focusin', ({ target }) => {
+    if (open?.asked && target.matches(':focus-visible') && isOutside(target)) shut();
+  });
+  section.addEventListener('keydown', ({ code }) => {
+    if (code !== 'Escape' || !open?.asked) return;
+    const { asked } = open;
+    shut();
+    asked.focus();
+  });
 
   const shown = rows.find(({ dataset }) => dataset.code === focusOn);
   return { section, focus: shown ?? (typed ? field : title) };

@@ -322,3 +322,26 @@ test('ending a visit has reached fetch before the call returns', () => {
   api.endVisit({ code: 'ABCDEF', key: 'k', save: null });
   assert.equal(reached, 1);
 });
+
+// Its key is what says whose a visit is. Anything else would be done to the account of whoever signed in there.
+test('only a visit goes on with the sign-in of another tab', async () => {
+  const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
+  const VISIT = ['/worlds/keep', '/worlds/save', '/worlds/end'];
+  for (const [call, , path, , answer] of WORLD_CALLS) {
+    const { api, calls, storage } = signedInApi(refused, [200, answer]);
+    storage.map.set(TOKEN_KEY, 'other');
+    const result = await call(api);
+    const sent = calls.map(({ init }) => init.headers.authorization);
+    assert.equal(result.ok, VISIT.includes(path), path);
+    assert.deepEqual(sent, VISIT.includes(path) ? ['Bearer abc', 'Bearer other'] : ['Bearer abc'], path);
+    assert.equal(storage.map.get(TOKEN_KEY), 'other');
+  }
+});
+
+test('a visit refused twice asks no third time', async () => {
+  const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
+  const { api, calls, storage } = signedInApi(refused, refused);
+  storage.map.set(TOKEN_KEY, 'other');
+  assert.equal((await api.keepVisit({ code: 'ABCDEF', key: 'k' })).error, 'bad_token');
+  assert.equal(calls.length, 2);
+});

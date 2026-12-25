@@ -3,7 +3,9 @@
 import { test, expect } from 'playwright/test';
 import { assertClean, openFile, startGameServer } from './helpers.js';
 
-const PARTS = ['#guide .map', '#guide .objective', '#clause', '#prompt', '#notices', '#room-card', '#left-of-bar', '#xp', '#sound-hint'];
+const PARTS = ['#guide .map', '#guide .objective', '#clause', '#prompt', '#notice', '#room-card', '#left-of-bar', '#xp', '#sound-hint'];
+
+const SIGNED_OUT = 'Not filed. Sign in again in another tab.';
 
 /** Every pair of the parts on the screen that share any of it, and which parts there are. */
 const overlaps = (page, among = PARTS) => page.evaluate((parts) => {
@@ -72,7 +74,7 @@ test('what is said of the filing covers nothing, and nothing covers it', async (
   test.setTimeout(120_000);
   const server = await startGameServer();
   // Not every one of these keeps clear of the others in a small window, but the filing does of them all.
-  const parts = ['#filing', ...PARTS, '#notice', '#belt', '#way i'];
+  const parts = ['#filing', ...PARTS, '#belt', '#way i'];
   const filing = page.locator('#filing');
   const clear = async (words, size) => {
     await expect(filing).toHaveText(words, { timeout: 20_000 });
@@ -90,6 +92,7 @@ test('what is said of the filing covers nothing, and nothing covers it', async (
   };
   try {
     await openWorld(page, server);
+    const token = await page.evaluate(() => localStorage['fine-print-live.token']);
     let gold = 0;
     for (const [width, height] of [[1280, 720], [800, 450], [375, 812]]) {
       const size = `${width}x${height}`;
@@ -102,6 +105,11 @@ test('what is said of the filing covers nothing, and nothing covers it', async (
       await page.route('**/api/worlds/save', (route) => route.abort());
       await page.evaluate((amount) => window.__game.act('testSetGold', { gold: amount }), gold += 5);
       await clear('Not filed. Trying again.', size);
+      // The longest of what it says, for the rest of it.
+      await page.unroute('**/api/worlds/save');
+      await page.route('**/api/worlds/save', (route) => route.fulfill({ status: 401, json: { error: 'bad_token', message: 'Sign in again.' } }));
+      await page.evaluate((amount) => window.__game.act('testSetGold', { gold: amount }), gold += 5);
+      await clear(SIGNED_OUT, size);
       // The card at a door, and then Clause as the room goes live.
       const inside = await page.evaluate(() => {
         const { act, telemetry, state } = window.__game;
@@ -115,11 +123,12 @@ test('what is said of the filing covers nothing, and nothing covers it', async (
       });
       await page.keyboard.press('KeyE');
       await expect(page.locator('#room-card')).toBeVisible();
-      expect(await clear('Not filed. Trying again.', size)).toContain('#room-card');
+      expect(await clear(SIGNED_OUT, size)).toContain('#room-card');
       await page.evaluate((spot) => window.__game.act('testPlaceHero', spot), inside);
       await expect(page.locator('#clause')).toBeVisible();
-      expect(await clear('Not filed. Trying again.', size)).toContain('#clause');
+      expect(await clear(SIGNED_OUT, size)).toContain('#clause');
       await page.unroute('**/api/worlds/save');
+      await page.evaluate((kept) => { localStorage['fine-print-live.token'] = kept; }, token);
       // Out of the fight, so that the next size is saved as well.
       await page.evaluate(() => window.__game.act('testAtTick', { tick: window.__game.state().tick + 5, finish: true }));
       await expect.poll(() => page.evaluate(() => window.__game.state().rooms.some(({ state }) => state === 'live'))).toBe(false);

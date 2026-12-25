@@ -38,6 +38,13 @@ export function pressOnly(buttons, pressed) {
   for (const each of buttons) each.setAttribute('aria-pressed', String(each === pressed));
 }
 
+/** Does what a button of a screen is for, and puts the message it gives in the screen's note. */
+export async function pressOn(screen, note, work) {
+  note.setAttribute('role', 'alert');
+  note.textContent = '';
+  note.textContent = await whileBusy(screen, work) ?? '';
+}
+
 /** Turns every button on the screen off while `work` is out, so nothing is sent twice. */
 export async function whileBusy(screen, work) {
   const focused = document.activeElement;
