@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { contentMark } from '../../src/game/contentMark.js';
 import { createApi, TOKEN_KEY } from '../../src/shell/api.js';
 
 const OFFLINE = { ok: false, error: 'offline', message: 'The server cannot be reached.' };
@@ -269,7 +270,8 @@ const WORLD_CALLS = [
   [(api) => api.joinWorld({ code: 'ABCDEF', contestant: 1 }), 'POST', '/worlds/join',
     { code: 'ABCDEF', contestant: 1 }, { code: 'ABCDEF' }],
   [(api) => api.leaveWorld('ABCDEF'), 'POST', '/worlds/leave', { code: 'ABCDEF' }, {}],
-  [(api) => api.enterWorld('ABCDEF'), 'POST', '/worlds/enter', { code: 'ABCDEF' }, ENTERED],
+  [(api) => api.enterWorld('ABCDEF'), 'POST', '/worlds/enter',
+    { code: 'ABCDEF', mark: contentMark() }, ENTERED],
   [(api) => api.keepVisit({ code: 'ABCDEF', key: 'k' }), 'POST', '/worlds/keep', { code: 'ABCDEF', key: 'k' }, {}],
   [(api) => api.saveVisit({ code: 'ABCDEF', key: 'k', save: KEPT }), 'POST', '/worlds/save',
     { code: 'ABCDEF', key: 'k', save: KEPT }, {}],

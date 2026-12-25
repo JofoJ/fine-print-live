@@ -9,7 +9,7 @@ import { CLASSES, GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
 import { RACE_IDS } from '../../src/game/races.js';
-import { GEAR_SLOTS, kindOf, newSheet } from '../../src/game/sheet.js';
+import { GEAR_SLOTS, MAX_LEVEL, kindOf, newSheet } from '../../src/game/sheet.js';
 import { MILESTONES } from '../../src/game/subscriberPerks.js';
 
 const json = (value) => JSON.parse(JSON.stringify(value));
@@ -199,6 +199,11 @@ test('nonsense is refused whole', () => {
     { ...full, counters: { chests: 'three' } },
     { ...full, stats: { ...full.stats, grit: null } }]) assert.equal(readSheet(raw, 'human'), null);
   assert.equal(readSheet({ ...full, race: 'ghost' }, 'ghost'), null);
+});
+
+test('a level is no higher than a contestant may be given', () => {
+  assert.equal(readSheet({ ...full, level: MAX_LEVEL }, 'human').level, MAX_LEVEL);
+  assert.equal(readSheet({ ...full, level: MAX_LEVEL + 1 }, 'human'), null);
 });
 
 test('a key the language owns is not taken for an id, and nothing given is changed', () => {

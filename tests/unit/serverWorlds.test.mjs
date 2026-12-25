@@ -9,11 +9,12 @@ import { accountForToken, register } from '../../server/accounts.js';
 import { openDb } from '../../server/db.js';
 import { addContestant } from '../../server/roster.js';
 import {
-  MAX_WORLDS, VISIT_MS, createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld,
+  MAX_SAVES_AHEAD, MAX_WORLDS, VISIT_MS, createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld,
   listWorlds, lookUpWorld, readWorldCode, saveVisit,
 } from '../../server/worlds.js';
 import { GEAR } from '../../src/game/content/index.js';
-import { newSheet, pointsEarned } from '../../src/game/sheet.js';
+import { contentMark } from '../../src/game/contentMark.js';
+import { MAX_LEVEL, newSheet, pointsEarned } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 
@@ -38,7 +39,7 @@ async function setUp() {
 }
 
 const join_ = (db, who, code, now = NOW) => joinWorld(db, who.id, { code, contestant: who.contestant }, now);
-const enter = (db, who, code, now = NOW) => enterWorld(db, who.id, { code }, now);
+const enter = (db, who, code, now = NOW, mark = contentMark()) => enterWorld(db, who.id, { code, mark }, now);
 const visitOf = (db, who, code, now = NOW) => enter(db, who, code, now).value;
 const sheetAt = (level) => ({ ...newSheet('human'), level, unspent: pointsEarned(level) });
 const saveFrom = (visit, saves, changes = {}, members = []) => (
@@ -158,6 +159,29 @@ test('no such code, or not a member, is no world', async () => {
   }
 });
 
+test('a page of another version is told to reload, and changes nothing', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  const before = rowOf(db, code);
+  for (const mark of ['old', '', null, 7, {}, [contentMark()]]) {
+    assert.deepEqual(enter(db, jake, code, NOW + HOUR, mark), NEWER);
+    assert.deepEqual(enter(db, ben, code, NOW + HOUR, mark), NO_WORLD); // A stranger learns nothing by it.
+  }
+  assert.deepEqual(enterWorld(db, jake.id, { code }, NOW + HOUR), NEWER);
+  assert.deepEqual(rowOf(db, code), before);
+  assert.equal(keep(db, jake, visit).ok, true);
+});
+
+test('a page already in goes on saving after the server is updated', async () => {
+  const { db, jake, code } = await setUp();
+  const { key, world } = visitOf(db, jake, code);
+  const old = { code, key, mark: 'old' };
+  assert.equal(keepVisit(db, jake.id, old, NOW).ok, true);
+  assert.equal(saveVisit(db, jake.id, { ...old, save: { world: { ...world, saves: 1 }, members: [] } }, NOW).ok, true);
+  assert.equal(endVisit(db, jake.id, { ...old, save: { world: { ...world, saves: 2 }, members: [] } }, NOW).ok, true);
+  assert.equal(stored(db, code).saves, 2);
+});
+
 test('another account\'s visit keeps one out until it lapses', async () => {
   const { db, jake, ben, code } = await setUp();
   join_(db, ben, code);
@@ -227,6 +251,32 @@ test('a save that cannot be read, or is another world\'s, changes nothing', asyn
   assert.deepEqual(send(db, jake, visit, saveFrom(visit, 1, { seed: '8' })),
     refused('invalid', 'That save is from another world.'));
   assert.equal(rowOf(db, code).save, before);
+});
+
+test('a save may be so far ahead of the one on file and no further', async () => {
+  const { db, jake, code } = await setUp();
+  const unreadable = refused('invalid', 'That save cannot be read.');
+  const visit = visitOf(db, jake, code);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 5)).ok, true);
+  const before = rowOf(db, code);
+  assert.deepEqual(send(db, jake, visit, saveFrom(visit, 5 + MAX_SAVES_AHEAD + 1)), unreadable);
+  assert.deepEqual(rowOf(db, code), before);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 5 + MAX_SAVES_AHEAD)).ok, true);
+  assert.deepEqual(end(db, jake, visit, saveFrom(visit, 5 + 2 * MAX_SAVES_AHEAD + 1)), unreadable);
+  assert.equal(rowOf(db, code).saves, 5 + MAX_SAVES_AHEAD);
+  const again = visitOf(db, jake, code);
+  assert.equal(end(db, jake, again, saveFrom(again, 5 + 2 * MAX_SAVES_AHEAD)).ok, true);
+});
+
+test('a save with a level nobody can be given is refused whole', async () => {
+  const { db, jake, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  const before = rowOf(db, code);
+  assert.deepEqual(send(db, jake, visit, saveFrom(visit, 1, {}, [{ number: 1, sheet: sheetAt(MAX_LEVEL + 1) }])),
+    refused('invalid', 'That save cannot be read.'));
+  assert.deepEqual(rowOf(db, code), before);
+  assert.equal(sheetOf(db, jake), null);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 1, {}, [{ number: 1, sheet: sheetAt(MAX_LEVEL) }])).ok, true);
 });
 
 test('a save renews the visit', async () => {

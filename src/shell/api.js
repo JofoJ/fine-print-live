@@ -1,6 +1,8 @@
 // The page's client for the server at /api. fetch and storage are passed in, so it runs in Node.
 // A call gives { ok: true, value } or { ok: false, error, message }, and never rejects.
 
+import { contentMark } from '../game/contentMark.js';
+
 export const TOKEN_KEY = 'fine-print-live.token';
 
 const TIMEOUT_MS = 15_000;
@@ -110,8 +112,8 @@ export function createApi({ fetch, storage, base = '/api' }) {
       && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'),
     joinWorld: ({ code, contestant }) => ask('POST', '/worlds/join', { code, contestant }, (world) => world.code),
     leaveWorld: (code) => ask('POST', '/worlds/leave', { code }),
-    enterWorld: (code) => ask('POST', '/worlds/enter', { code }, (visit) => visit.code && visit.key && visit.world
-      && Array.isArray(visit.members) && Number.isInteger(visit.local)),
+    enterWorld: (code) => ask('POST', '/worlds/enter', { code, mark: contentMark() }, (visit) => visit.code
+      && visit.key && visit.world && Array.isArray(visit.members) && Number.isInteger(visit.local)),
 
     keepVisit: ({ code, key }) => ask('POST', '/worlds/keep', { code, key }),
     saveVisit: ({ code, key, save }) => ask('POST', '/worlds/save', { code, key, save }),

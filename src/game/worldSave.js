@@ -13,7 +13,7 @@ import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
 import { addItem } from './pack.js';
-import { GEAR_SLOTS, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
+import { GEAR_SLOTS, MAX_LEVEL, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
 import { MILESTONES } from './subscriberPerks.js';
 
@@ -186,7 +186,7 @@ export function readSheet(raw, race) {
     const formats = readFormats(record.formats);
     const sheet = {
       ...start,
-      level: read('level', fromOne),
+      level: read('level', whole(1, MAX_LEVEL)),
       xp: read('xp', count),
       cls: liveRecord(CLASSES, cls) && isOpenTo(race, cls) ? cls : null,
       stats: read('stats', (value) => {
