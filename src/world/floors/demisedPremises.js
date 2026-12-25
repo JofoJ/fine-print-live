@@ -253,7 +253,8 @@ export const PREMISES = Object.freeze({
         { id: 'shack_3', x: 23, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
       ],
       spots: [
-        { id: 'chapel_step', x: 4, z: 6, facing: 0 }, // whoever sees to the horses
+        { id: 'chapel_yard', x: 8, z: 6, facing: 0 }, // before the horses, which have the side of the chapel
+        { id: 'swap_shop', x: 26, z: 3, facing: 0 },
         { id: 'lower_well', x: 17, z: 9, facing: 0 }, // someone who used to live across the river
         { id: 'coach_stop', x: 28, z: 5, facing: 0 }, // the driver, when there is one
         { id: 'lower_lane', x: 17, z: 13, facing: 0 }, // whoever watches the road from the bridge
@@ -264,6 +265,7 @@ export const PREMISES = Object.freeze({
   // The same, for whoever lives out of town. In tiles of the world.
   spots: [
     { id: 'bridge_foot', x: 152, z: 67, facing: 0 }, // on this bank, whether there is a bridge or not
+    from(6, { id: 'estate_gate', x: 109, z: 119, facing: 0 }), // the side of the gate that the Gatekeeper has not got
   ],
 
   // Painted under everything: { kind, x, z, rx, rz } or with a width and depth.

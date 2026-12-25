@@ -12,7 +12,9 @@ import { FLOORS } from '../../src/world/floors/index.js';
 import { buildLesserHavenAgain } from '../../src/world/floors/lesserHavenAgain.js';
 import { GROUND } from '../../src/world/worldFloor.js';
 
-const LEFT = ['f3:beat:ride_operator', 'f3:beat:ringmaster', 'f3:cleared:the_carousel', 'f3:cleared:the_livestock_barn'];
+const LEFT = [
+  'f3:beat:ride_operator', 'f3:beat:ringmaster', 'f3:cleared:the_carousel', 'f3:cleared:the_livestock_barn', 'f3:favour:haven_oats:done',
+];
 const haven = buildLesserHavenAgain({ seed: 'again' });
 const first = FLOORS[3].build({ seed: 'again' });
 const drawn = buildGatedCommunity({ seed: 'again' });
@@ -108,9 +110,10 @@ test('each thing the record says of Floor 3 shows, and an empty record is a floo
   const has = (dungeon, type) => typesIn(dungeon).includes(type);
   assert.deepEqual([has(left, 'circusRing'), has(haven, 'circusRing')], [true, false]);
   assert.deepEqual([has(left, 'carousel'), has(haven, 'carousel')], [true, false]);
-  assert.deepEqual([has(left, 'hayStack'), has(haven, 'hayStack')], [true, false]);
+  const horses = (dungeon) => typesIn(dungeon).filter((type) => type === 'horse').length;
+  assert.deepEqual([horses(left), horses(haven), horses(first)], [3, 2, 3], 'one was sold to pay the fine');
   assert.ok(floorAtWorld(left, 125.5, 64.5), 'planks are wider than stones');
-  for (const id of ['tent', 'carousel', 'barn', 'chapel', 'stones']) {
+  for (const id of ['tent', 'carousel', 'barn', 'stones']) {
     const [with3, without] = [left, haven].map((dungeon) => saidBy(dungeon, `f6_sign_${id}`));
     assert.notDeepEqual(with3.lines, without.lines, id);
   }

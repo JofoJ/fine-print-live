@@ -57,7 +57,7 @@ test('who stands with the contestants on Floor 9 is whoever was done a favour', 
 // ---- Where they stand ----
 
 /** The floors that are a visit to the town so far. */
-const BUILT = [3].map((floor) => FLOORS[floor].build({ seed: 'residents' }));
+const BUILT = [3, 6].map((floor) => FLOORS[floor].build({ seed: 'residents' }));
 /** How far a door is from the middle of a house's front, as a share of it: countryBuildings.js draws them so. */
 const DOORS = { inn: -0.12, cottage: -0.08, shop: 0.3, stone: 0, chapel: 0.27, shack: 0.18 };
 
@@ -105,6 +105,22 @@ test('nobody is in a doorway, in a road, in reach of a station, or on ground tha
   }
 });
 
+test('a year of the association has moved three of them, and the rest still have a door of their own', () => {
+  const placeOn = (floor) => Object.fromEntries(residentsOn(floor).map(({ id, spot }) => [id, spot]));
+  const [then, now] = [placeOn(3), placeOn(6)];
+  const moved = Object.keys(then).filter((id) => then[id] !== now[id]).sort();
+  assert.deepEqual(moved.map((id) => [id, now[id]]), [
+    ['haven_gateguard', 'estate_gate'], ['haven_ostler', 'chapel_yard'], ['haven_shopkeep', 'swap_shop'],
+  ]);
+  const [, dungeon] = BUILT;
+  const roomOf = (who) => {
+    const { x, z } = dungeon.speakers.find(({ id }) => id === who);
+    return roomAtWorld(dungeon, x, z)?.name ?? null;
+  };
+  assert.deepEqual(['haven_ostler', 'haven_shopkeep', 'haven_gateguard', 'haven_bridgewarden', 'haven_innkeeper'].map(roomOf),
+    ['The Lower Town', 'The Lower Town', null, null, 'Lesser Haven']);
+});
+
 // ---- Floor 3 ----
 
 const reading = (sim) => sim.floor.interactables.readingOf('c1');
@@ -139,9 +155,11 @@ function answer(sim, words) {
   assert.equal(send(sim, { type: 'answer', speaker: id, group, choice }).event, 'commandDone');
 }
 
-test('every favour of Floor 3 can be taken there', () => {
-  const sim = createSim({ seed: 'favours', floor: 3 });
-  for (const { id, floor } of Object.values(FAVOURS)) if (floor === 3) assert.equal(stateOf(sim, id), 'open', id);
+test('every favour of theirs can be taken on its floor', () => {
+  for (const visit of [3, 6]) {
+    const sim = createSim({ seed: 'favours', floor: visit });
+    for (const { id, floor } of Object.values(FAVOURS)) if (floor === visit) assert.equal(stateOf(sim, id), 'open', id);
+  }
 });
 
 test('Pim sends whoever believes him to the Lookout, and only a look from then on counts', () => {

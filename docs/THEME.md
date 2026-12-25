@@ -359,7 +359,8 @@ where the detail lives.
   Lower Town, for those the dues priced out, the Old Midway, the Allotments, the Far
   Bank, the Stepping Stones. The Toll Troll has the North Bridge, the association
   writes to hedges and nails it up, and a coach runs between the towns once the bridge
-  is free. Claude's proposals.
+  is free. Oswin and Bram have been priced out to it, Quill has half of the estate's
+  gate, and the other seven are where they were. Claude's proposals.
 - 2026-12-25. The ten residents of Lesser Haven are tenants of a leased fantasy
   realm, so nothing about them is an office: Tansy Marrow, Innkeeper; Oswin Pell,
   Sundries; Bram Oatley, Ostler; Wren, Who Has the Post; Hollis, of the Bridge;

@@ -5,12 +5,14 @@
 //
 //   u  a measuring stick     p  the toll booth        Y  rolled canvas (3 by 1)
 //   H  hay, stacked          O  the carousel, stopped (7 by 7)   R  the ring (10 by 10)
-//   l, v, Z, j, W  the towns' own: demisedPremises.js   the rest: hillEstate.js
+//   l, v, Z, j, W, Q, z, U  the towns' own: demisedPremises.js   the rest: hillEstate.js
 //
-// Four things are as Floor 3 left them, going by the record: the tent's ground, the carousel,
-// the livestock, and the stones across the river, which are in demisedPremises.js. A run that
-// started here has no record, and finds what is there when nobody did anything about it.
+// Five things are as Floor 3 left them, going by the record: the tent's ground, the carousel,
+// the barn, how many horses Bram still has, and the stones across the river, which are in
+// demisedPremises.js. A run that started here has no record, and finds what is there when
+// nobody did anything about it.
 
+import { residentsOn } from '../../game/content/live/people/index.js';
 import { ESTATE_THEME } from '../themes.js';
 import { worldFloor } from '../worldFloor.js';
 import { PREMISES, TOWN_FURNITURE } from './demisedPremises.js';
@@ -28,13 +30,14 @@ const TOWN = Object.freeze({
   // The Career Fair has a cabin now. Hedges have come in round the green, each with a stick to be measured by.
   over: laid(38, 22, [
     [12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6'], [29, 9, 'G'],
-    [3, 11, 'sssssu'], [10, 11, '7'], [14, 11, 'sssssu'], [8, 20, 'ssssu'], [20, 20, 'sssu'],
+    [3, 11, 'sssssu'], [10, 11, '7'], [16, 11, 'sssu'], [8, 20, 'ssssu'], [20, 20, 'sssu'], [27, 21, 'u'],
   ]),
 });
 
-const lowerTown = ({ horses }) => ({
+/** Bram's horses are down the side of the chapel. He sold one, unless its oats were seen to. */
+const lowerTown = ({ oats }) => ({
   name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town',
-  over: laid(34, 16, [[5, 5, 'N'], [21, 11, 'J'], ...(horses ? [[7, 2, 'H'], [7, 3, 'H']] : [])]),
+  over: laid(34, 16, [[5, 5, 'N'], [21, 11, 'J'], [7, 0, 'HH'], [7, 1, 'U_'], [7, 2, 'U_'], ...(oats ? [[7, 3, 'U_']] : [])]),
 });
 
 /** Ground of Floor 3's that has been let again, and the bank that could not be reached from it. */
@@ -137,13 +140,14 @@ const OBJECTS = Object.freeze({
     'MENDED BY THE ASSOCIATION, FOR YOUR CONVENIENCE. There is a toll, for ours.',
     'The amount is set by the troll, once he has had a look at your purse.',
   ]),
+  N: sign('chapel', 'The Chapel', ['SERVICES AS USUAL. Please do not sit on the horses. You may pat one. Not that one.'], {}),
   J: sign('lower_town', 'The Lower Town', [
     'ALL WELCOME. No dues, no board, no view. We can see their wall from here, and that is plenty.',
     'The coach to Lesser Haven goes when the bridge is free. Until then, the stones, and mind the wet one.',
   ]),
 });
 
-/** What the four signs say that go by the record: as it was left, or as it is when nobody was here. */
+/** What the signs say that go by the record: as it was left, or as it is when nobody was here. */
 const AS_LEFT = Object.freeze({
   ring: {
     true: sign('tent', 'The Last Performance', [
@@ -159,13 +163,9 @@ const AS_LEFT = Object.freeze({
     ]),
     false: sign('carousel', 'Site of a Carousel', ['Something went round here for a long time. It went with the fair. The ground is still a little dizzy.']),
   },
-  horses: {
+  barn: {
     true: sign('barn', 'The Barn', ['VACANT. The livestock would not go back in, after last time. Ask at the chapel, in the Lower Town.']),
     false: sign('barn', 'The Barn', ['TO LET. The last tenants were wooden, and left with the fair. Suit a hobby, or a horse of your own.']),
-  },
-  chapel: {
-    true: sign('chapel', 'The Chapel', ['SERVICES AS USUAL. Please do not sit on the horses. They have been through enough, and so has the aisle.'], {}),
-    false: sign('chapel', 'The Chapel', ['SERVICES AS USUAL. There is room for anybody, and there has been for some time.'], {}),
   },
   stones: {
     true: sign('stones', 'The Crossing', ['PLANKS, courtesy of the Ride Operator, who had no more use for his rides. You must be at least this dry.']),
@@ -189,7 +189,8 @@ export function secondVisit(record) {
   const left = {
     ring: record.includes('f3:beat:ringmaster'),
     carousel: record.includes('f3:cleared:the_carousel'),
-    horses: record.includes('f3:cleared:the_livestock_barn'),
+    barn: record.includes('f3:cleared:the_livestock_barn'),
+    oats: record.includes('f3:favour:haven_oats:done'),
     stones: record.includes('f3:beat:ride_operator'),
   };
   return {
@@ -207,11 +208,11 @@ export function secondVisit(record) {
       ...OBJECTS,
       9: AS_LEFT.ring[left.ring],
       8: AS_LEFT.carousel[left.carousel],
-      A: AS_LEFT.horses[left.horses],
-      N: AS_LEFT.chapel[left.horses],
+      A: AS_LEFT.barn[left.barn],
       F: AS_LEFT.stones[left.stones],
     },
     furniture: FURNITURE,
+    residents: residentsOn(6),
     surveyLines: ['END OF DEMISED PREMISES. The association has asked for more. The show is considering its position.'],
     // What the fair wore out, and what the association has had turfed.
     patches: [
