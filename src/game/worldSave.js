@@ -150,11 +150,14 @@ function readBar(slots, sheet) {
   });
 }
 
-/** The Format Changes a sheet was dealt, a place for each milestone, or null for createSim to deal them. */
+/**
+ * The Format Changes a sheet was dealt, a place for each milestone, or null for createSim to deal them.
+ * One the game no longer has leaves its place empty: dealt again, they would open milestones already spent.
+ */
 function readFormats(value) {
   const isDealt = Array.isArray(value) && value.length === MILESTONES.length
-    && value.every((id) => id === null || hasId(FORMATS, id));
-  return isDealt ? [...value] : null;
+    && value.every((id) => id === null || typeof id === 'string');
+  return isDealt ? value.map((id) => (hasId(FORMATS, id) ? id : null)) : null;
 }
 
 const parcel = (value) => {

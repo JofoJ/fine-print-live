@@ -287,6 +287,15 @@ const ODD_PERKS = {
   waits: 'let go', // seconds until a dodge does its trick again
   joined: 'let go', shares: 'let go', // monsters of a live room
 };
+const ROOM = {
+  id: 'saved', state: 'saved', // by its name, if it is cleared: any other is begun again
+  seen: 'saved', // of a safe room; a cleared one has been, and any other is as if never opened
+  kind: 'rebuilt', noEscape: 'rebuilt',
+  entryDoorId: 'let go', // where a fight sends people back to: an encore takes the first door if there is none
+  pay: 'let go', // paid out as the room was cleared, or not yet earned
+  revived: 'let go', // a break lets a last item work once more
+  barred: 'let go', gathering: 'let go', encore: 'let go', // of a live room, which is never saved
+};
 const PERKS = {
   stood: 'let go', // after coming back, a perk that is good once a floor is good again: accepted
   stoodHere: 'let go', // begun afresh in each room that goes live
@@ -342,6 +351,7 @@ test('every part of the state is saved, rebuilt or let go', () => {
   assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
   assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
   assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+  for (const room of snapshot.rooms.rooms) assert.deepEqual(Object.keys(room).sort(), names(ROOM));
   const [contestant] = snapshot.game.contestants;
   const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
   assert.deepEqual(Object.keys(contestant).sort(), known);

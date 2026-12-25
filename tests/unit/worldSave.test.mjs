@@ -9,9 +9,8 @@ import { CLASSES, GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
 import { RACE_IDS } from '../../src/game/races.js';
-import { GEAR_SLOTS, kindOf } from '../../src/game/sheet.js';
+import { GEAR_SLOTS, kindOf, newSheet } from '../../src/game/sheet.js';
 import { MILESTONES } from '../../src/game/subscriberPerks.js';
-import { newSheet } from '../../src/game/sheet.js';
 
 const json = (value) => JSON.parse(JSON.stringify(value));
 
@@ -144,11 +143,18 @@ test('Format Changes are kept if there is one place for each milestone, and othe
     const sheet = readSheet({ ...full, formats, subscriberPerks: [id] }, 'human');
     assert.deepEqual([sheet.formats, sheet.subscriberPerks], [formats, [id]]);
   }
-  for (const formats of [undefined, null, {}, 'none', [], none.slice(1), [...none, null], none.with(0, 'gone_format'),
-    none.with(0, [ids[0]]), none.with(0, 'tip_jar'), none.with(0, 'constructor')]) {
+  for (const formats of [undefined, null, {}, 'none', [], none.slice(1), [...none, null], none.with(0, 7),
+    none.with(0, [ids[0]])]) {
     const sheet = readSheet({ ...full, formats }, 'human');
     assert.equal('formats' in sheet, false, JSON.stringify(formats));
     assert.equal(sheet.level, full.level);
+  }
+});
+
+test('a Format Change the game no longer has leaves its place empty, and the others where they were', () => {
+  for (const gone of ['gone_format', 'tip_jar', 'constructor']) {
+    const { formats } = readSheet({ ...full, formats: full.formats.with(2, gone) }, 'human');
+    assert.deepEqual(formats, full.formats.with(2, null));
   }
 });
 
