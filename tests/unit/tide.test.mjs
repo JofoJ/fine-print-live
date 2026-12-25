@@ -421,6 +421,7 @@ test('while she is out nothing reaches her, she does nothing, and no bar of hers
 test('what she was winding up for as the water left she does when she is back, and not at once', () => {
   const { sim, boss } = lastFight('high', TIDE.high);
   boss.hp = boss.maxHp / 2 - 1;
+  boss.cameIn = boss.hp; // So the tide does not take her for it.
   const begun = heard(sim, 'bossWindup');
   while (!begun.some(({ attack }) => attack === LIVE_MONSTERS[BOSS].moves.find(({ id }) => id === LIVE_MONSTERS[BOSS].signature).name)) pass(sim, STEP);
   sim.tide.cue('low');
@@ -438,7 +439,7 @@ test('she leaves up to three of the floor behind, worth nothing, and beating the
   const { sim, boss } = lastFight('high', 1);
   const kinds = new Set(dungeon.rooms.flatMap(({ monsters }) => monsters));
   let outs = 0;
-  for (let round = 0; round < 5; round += 1) {
+  for (let round = 0; round < ebbs.most; round += 1) {
     while (!boss.ebbed) pass(sim, STEP);
     outs += 1;
     const staff = staffOf(sim);
@@ -460,22 +461,81 @@ test('she leaves up to three of the floor behind, worth nothing, and beating the
   assert.equal(boss.outs, outs);
 });
 
-test('with some of them still up when she goes again, there are never more than three', () => {
+test('whoever is still up as she comes back goes out, and pays nobody', () => {
   const { sim, boss } = lastFight('high', 1);
-  let most = 0;
-  for (let round = 0; round < 5; round += 1) {
+  const { xp } = local(sim).sheet;
+  const died = heard(sim, 'enemyDied');
+  for (let round = 0; round < ebbs.most; round += 1) {
     while (!boss.ebbed) pass(sim, STEP);
-    most = Math.max(most, staffOf(sim).length);
+    pass(sim, STEP);
+    const staff = staffOf(sim);
+    assert.equal(staff.length, ebbs.leaves[round].length);
+    sim.game.tide.clock = 0.1;
     while (boss.ebbed) { pass(sim, STEP); sim.game.tide.clock = Math.min(sim.game.tide.clock, 0.5); }
+    assert.deepEqual(staffOf(sim), [], 'she is alone');
+    for (const { id } of staff) assert.equal(sim.combat.byId(id), null);
     sim.game.tide.clock = 0.5;
   }
-  assert.ok(most <= 3, `${most}`);
+  assert.deepEqual([died.length, local(sim).sheet.xp, sim.rooms.byId(LAST).state], [0, xp, 'live']);
+});
+
+test('after so many times out the water leaves without her, and says so once', () => {
+  const { sim, boss } = lastFight('high', 1);
+  const said = heard(sim, 'bossEbbed', 'bossStayed');
+  for (let round = 0; round < ebbs.most; round += 1) {
+    while (!boss.ebbed) pass(sim, STEP);
+    beatStaff(sim);
+    while (boss.ebbed) pass(sim, STEP);
+    sim.game.tide.clock = 0.5;
+  }
+  const seen = new Set();
+  pass(sim, 2 * (ebbs.low + ebbs.high + 6), () => {
+    seen.add(sim.game.tide.phase);
+    assert.ok(!boss.ebbed && !boss.held && staffOf(sim).length === 0, sim.game.tide.phase);
+  });
+  assert.equal(seen.size, 4, 'the water comes and goes as it did');
+  assert.deepEqual(said.map(({ name }) => name), [...Array(ebbs.most).fill('bossEbbed'), 'bossStayed']);
+});
+
+test('the first thing in a fight is her, whatever the water is at, and nobody is there in her place', () => {
+  for (const [phase, clock] of [['low', ebbs.low], ['low', 0.5], ['falling', TIDE.falling], ['rising', TIDE.rising]]) {
+    const { sim, boss } = lastFight(phase, clock);
+    let waited = 0;
+    while (boss.ebbed || !boss.met) {
+      assert.deepEqual(staffOf(sim), [], phase);
+      pass(sim, STEP);
+      waited += STEP;
+      assert.ok(waited < TIDE.falling + TIDE.rising + 0.2, `${phase}: ${waited} s`);
+    }
+    assert.deepEqual([sim.game.tide.phase, boss.outs], ['high', 0]);
+    assert.ok(sim.game.tide.clock > ebbs.high - 0.1, 'and all of a high water with her');
+  }
+});
+
+test('with a share of her Health gone the tide takes her early, but not once she is there to stay', () => {
+  const { sim, boss } = lastFight('high', TIDE.high);
+  const part = boss.maxHp * ebbs.share;
+  for (let round = 0; round < ebbs.most; round += 1) {
+    boss.hp = boss.cameIn - part + 2;
+    pass(sim, 0.2);
+    assert.equal(sim.game.tide.phase, 'high');
+    boss.hp -= 3;
+    pass(sim, 0.1);
+    assert.deepEqual([sim.game.tide.phase, boss.ebbed, boss.outs], ['falling', true, round + 1]);
+    while (boss.ebbed) { beatStaff(sim); pass(sim, STEP); }
+    assert.equal(boss.cameIn, boss.hp);
+    sim.game.tide.clock = ebbs.high;
+  }
+  boss.hp = 1;
+  pass(sim, 1);
+  assert.deepEqual([sim.game.tide.phase, boss.ebbed], ['high', false]);
 });
 
 test('she comes back at a post of the room, away from everybody', () => {
   const { sim, boss, body } = lastFight('high', 1);
   const posts = sim.floor.layout.plans.get(LAST).spawnSlots;
   for (const at of posts) {
+    boss.outs = 0; // As often as there are posts.
     while (!boss.ebbed) pass(sim, STEP);
     beatStaff(sim);
     while (boss.ebbed) { body.setPosition(at.x, at.z, 0); pass(sim, STEP); sim.game.tide.clock = Math.min(sim.game.tide.clock, 0.1); }
@@ -527,6 +587,7 @@ test('at half Health the pool of her room is wider, and only then', () => {
   assert.deepEqual(now(), { x, z, width, depth });
   assert.ok(spring.width > width && spring.depth > depth);
   boss.hp = boss.maxHp / 2;
+  boss.cameIn = boss.hp;
   pass(sim, 0.1);
   assert.deepEqual(now(), spring);
   const { body } = local(sim);
@@ -661,8 +722,10 @@ test('the bot lets a causeway carry it out, and then goes round by the dry way',
 });
 
 test('in the last room the bot goes for whoever is left behind, and stands and waits when nobody is', () => {
-  const { sim, boss, body } = lastFight('low', ebbs.low, { ai: true });
+  const { sim, boss, body } = lastFight('high', 0.5, { ai: true });
+  while (!boss.ebbed) pass(sim, STEP);
   sim.game.mode = 'attract';
+  assert.ok(staffOf(sim).length > 0);
   for (let step = 0; step < 60 * 3; step += 1) {
     body.hp = body.maxHp;
     sim.game.step();

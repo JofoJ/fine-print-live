@@ -86,6 +86,7 @@ export const CLAUSE_LINES = Object.freeze({
   tideTurned: ['The water is in, {name}. The short ways are running. You did not sign for a dry floor.'],
   causewayRidden: ['{name} has been moved by the current. This is classed as transport, and is non-refundable.'],
   bossEbbed: ['{monster} has stepped out, {name}. Beat whoever has been left in charge, and the wait is over.'],
+  bossStayed: ['The tide has gone out without {monster}. She is staying, {name}. So, contractually, are you.'],
   bossReturned: ['{monster} is back. The break was unpaid.'],
   roomCleared: [
     'The room is clear. Clause is mildly disappointed on behalf of the room.',

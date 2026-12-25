@@ -77,8 +77,8 @@ export const MONSTER_TUNING = deepFreeze({
     the_undersigned: 21,
     limpet_choir: 0.7, // Four of them again.
     rehoused_hermit: 0.85, // It is armoured, and in a font.
-    diving_oracle: 15,
-    the_high_tide: 19, // She is out for a third of the fight, and what she leaves has to be beaten too.
+    diving_oracle: 17,
+    the_high_tide: 12, // She is out for a third of the fight or more, and gives up no more than a quarter of this in one tide.
   },
 });
 
