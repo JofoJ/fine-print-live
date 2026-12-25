@@ -657,7 +657,11 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   position: relative;
   display: grid;
   gap: 0.75em;
+  box-sizing: border-box;
   width: 40em;
+  max-width: calc(100vw - 1.2em);
+  max-height: calc(100vh - 1.2em);
+  overflow: hidden auto;
   padding: 2em 2.4em 1.8em;
   background: linear-gradient(175deg, #f3ebd8, #d8cbb0);
   color: #221a14;
@@ -697,7 +701,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 /* ---- The finish, after the last floor: the winner on the left, the certificate on the right */
 
 .finish {
-  position: absolute; inset: 0; display: grid; grid-template-columns: 22em 46em; gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
+  position: absolute; inset: 0; display: grid; grid-template-columns: minmax(16em, 22em) minmax(0, 46em); gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
   background: radial-gradient(circle at 30% 45%, color-mix(in srgb, var(--class) 26%, #0b0910), #07060b 75%);
 }
 .finish .rays { left: 24%; opacity: 0.8; animation: turn 60s linear infinite; }
@@ -705,7 +709,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .winner canvas { width: 20em; height: 31.6em; margin-bottom: -2.4em; }
 #ui .winner-name { color: var(--gold); font-size: 1.5em; font-weight: 700; overflow-wrap: anywhere; }
 #ui .winner-class { padding: 0.05em 0.5em; background: var(--class); color: var(--on-class); font-size: 2em; font-weight: 800; box-shadow: 0.12em 0.12em 0 #000; }
-#results .finish section { width: auto; gap: 0.6em; padding: 1.6em 2em 1.5em; }
+#results .finish section { width: auto; max-width: none; gap: 0.6em; padding: 1.6em 2em 1.5em; }
 #results .finish dl { grid-template-columns: repeat(5, auto); padding: 0.55em 0; }
 #results .met { display: grid; gap: 0.15em; }
 #results .met li { display: flex; justify-content: space-between; gap: 1em; }
@@ -716,6 +720,32 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #results .finish .actions { flex-wrap: wrap; }
 #results .finish .actions button { flex: 1 1 auto; }
 #results .finish .actions .primary { flex-grow: 3; }
+#results .actions { position: sticky; bottom: -1px; z-index: 1; background: #dcd0b6; box-shadow: 0 0 0 0.5em #dcd0b6, 0 1.6em 0 0.5em #dcd0b6; }
+#ui .winner.two .winner-class { font-size: 1.5em; }
+#ui .winner.two .winner-class + .winner-class { margin-top: 0.25em; }
+.winner.two canvas { width: 18em; height: 28.4em; }
+@media (max-width: 1119px) {
+  .finish { grid-template-columns: 17em minmax(0, 1fr); padding: 0 0.6em; }
+  .winner canvas, .winner.two canvas { width: 17em; height: 26.9em; }
+  #ui .winner .winner-class, #ui .winner.two .winner-class { font-size: 1.4em; }
+}
+@media (max-width: 760px) {
+  /* The winner is as wide as the page, with the names beside the model, and the certificate has the rest. */
+  .finish { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.4em; padding: 0.6em; }
+  .winner, .winner.two { grid-template-columns: auto 1fr; gap: 0.3em 0.8em; align-content: center; justify-items: start; text-align: left; }
+  .winner canvas, .winner.two canvas { grid-row: 1 / span 4; width: 7em; height: 11em; margin: 0; }
+  #ui .winner .winner-class, #ui .winner.two .winner-class { margin: 0; font-size: 1.15em; }
+  #ui .winner-name { align-self: end; }
+  #results section, #results .finish section { padding: 1.2em 1.1em 1em; }
+  #results .finish section { align-self: start; max-width: none; max-height: 100%; }
+  #results h2 { font-size: 2em; }
+  #results small { max-width: 62%; }
+  #results .stamp-mark { font-size: 1.1em; }
+  #results dl, #results .finish dl { grid-template-columns: 1fr 1fr; }
+  #results .with { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.35em 0.5em; }
+  #results .with .icon { width: 1.9em; height: 1.9em; }
+  #results .finish .actions { gap: 0.4em; }
+}
 @media (prefers-reduced-motion: reduce) { .finish .rays, .winner { animation: none; } .finish .bit { display: none; } }
 
 /* ---- What to press, for somebody new */

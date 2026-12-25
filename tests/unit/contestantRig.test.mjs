@@ -9,6 +9,9 @@ import { LOOK_PARTS, fullLook } from '../../src/game/looks.js';
 import { RACES } from '../../src/game/races.js';
 import { ContestantRig } from '../../src/render/contestantRig.js';
 import { createMaterialLibrary } from '../../src/render/materials.js';
+import { PartnerView } from '../../src/render/partnerView.js';
+import { createSim } from '../../src/game/sim.js';
+import { changeSheet } from '../../src/game/contestants.js';
 
 const PLAIN = { body: 0, color: 0 };
 const OTHER_RACES = Object.keys(RACES).filter((id) => id !== 'human');
@@ -414,4 +417,18 @@ test('a second class is worn as a sash with its mark, whatever the pair, and is 
     two.rig.wear({ sheet, derived: derive(sheet) });
     assert.equal(meshesIn(two.rig.group).length, one.count, 'off again');
   }
+});
+
+test('the other contestant is drawn in what they have signed for, from the moment they sign', () => {
+  const { game } = createSim({ seed: 'partner', fixture: true, contestants: ['Ana', 'Ben'].map((name) => ({ name, race: 'human', look: PLAIN })) });
+  const [, ben] = game.contestants;
+  const scene = new THREE.Scene();
+  const view = new PartnerView({ game, materials: materialLibrary(), scene, isHidden: () => false });
+  const drawn = () => { view.update(1 / 60, 0); return meshesIn(scene).length; };
+  const ctx = { game, events: game.events };
+  const plain = drawn();
+  changeSheet(ctx, ben, { ...ben.sheet, cls: 'lifeguard' });
+  const one = drawn();
+  changeSheet(ctx, ben, { ...ben.sheet, second: 'electrician' });
+  assert.ok(plain < one && one < drawn());
 });

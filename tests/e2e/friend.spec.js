@@ -1,6 +1,7 @@
 // Two browsers, one run: they meet by a code, see each other move and stay in one state.
 
 import { test, expect as baseExpect } from 'playwright/test';
+import { sheetAtLevel } from '../../src/game/sheet.js';
 import { attachDiagnostics, saveScreenshot, soonTogether, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -33,12 +34,13 @@ async function sharedHashes(pages, tick) {
 }
 
 /** Two pages at one table, and a clean end to it. `play({ ana, ben })` gets them seated. */
-async function withTwo(browser, play) {
+async function withTwo(browser, play, settings = [{}, {}]) {
   const server = await startGameServer();
   // Small, as both pages draw at once.
   const viewport = { width: 800, height: 450 };
   const contexts = await Promise.all([browser.newContext({ viewport }), browser.newContext({ viewport })]);
   const [ana, ben] = await Promise.all(contexts.map((context) => context.newPage()));
+  await Promise.all([ana, ben].map((page, i) => page.addInitScript((given) => localStorage.setItem('fine-print-live.settings', JSON.stringify(given)), settings[i])));
   const diags = [ana, ben].map((page) => attachDiagnostics(page));
   try {
     await ana.goto(server.origin);
@@ -180,4 +182,91 @@ test('a segment starts when both have agreed, and each sees who it waits for', a
     const { tick } = await duoOf(ana);
     for (const [a, b] of await sharedHashes(pages, tick)) expect(a).toBe(b);
   });
+});
+
+/** What a sheet of two classes, or one, has that a new one has not. */
+function signedFor(cls, second = null) {
+  const { level, skills, loadout, spare, bar, stats } = sheetAtLevel({ cls, second, level: 24 });
+  return { cls, second, level, skills, loadout, spare, bar, stats: { ...stats, grit: 900 } }; // Whoever falls would be back at the start.
+}
+
+test('one signs for a second contract while the other fights with two, and both see it on both screens', async ({ browser }) => {
+  await withTwo(browser, async ({ ana, ben }) => {
+    const pages = [ana, ben];
+    const stateOf = (page) => page.evaluate(() => window.__game.state());
+    await bothReady(pages);
+    await soonTogether(pages, { sheets: { c1: signedFor('lifeguard', 'electrician'), c2: signedFor('bouncer') } });
+    // Down to Floor 3, where the Career Fair is. It calls nobody who has signed.
+    for (const floor of [2, 3]) {
+      const { stairs: { x, z }, exit } = await ana.evaluate(() => {
+        const { interactables, world } = window.__game.telemetry();
+        return { stairs: interactables.stairs, exit: world.dungeon.exitRoomId };
+      });
+      await soonTogether(pages, { cleared: [exit], places: { c1: { x: x + 3, z }, c2: { x: x + 3, z: z + 0.6 } } }, { places: { c1: { x, z }, c2: { x, z: z + 0.6 } } });
+      for (const page of pages) await expect.poll(async () => (await stateOf(page)).gameState).toBe('results');
+      await ana.keyboard.press('KeyE');
+      for (const page of pages) await expect.poll(async () => (await stateOf(page)).floorNumber).toBe(floor);
+    }
+
+    const { desk, room } = await ana.evaluate(() => {
+      const { interactables, world } = window.__game.telemetry();
+      return {
+        desk: interactables.stations.find(({ station }) => station === 'careers'),
+        room: world.dungeon.rooms.find(({ role }) => role === 'combat'),
+      };
+    });
+    await soonTogether(pages, { signsAs: 12, places: { c2: { x: desk.x, z: desk.z + 1.2 } } });
+    await expect.poll(() => ben.evaluate(() => window.__game.telemetry().hud.doorHint?.text ?? '')).toContain('CAREER FAIR');
+    await ben.bringToFront();
+    await ben.keyboard.press('KeyE');
+    await expect(ben.getByRole('heading', { name: 'Further Obligations' })).toBeVisible();
+    await expect(ben.locator('.contract.open .contract-full')).toContainText('With your Bouncer');
+    await saveScreenshot(ben, 'second-duo-desk.png');
+    await ben.locator('.contract.open [data-ui=sign]').click();
+    await expect(ben.locator('[data-ui=sign-here]')).toBeFocused();
+    // A room that is live waits five seconds for whoever is not in it, and then has them brought in.
+    const live = ben.waitForFunction((id) => window.__game.state().rooms.find((each) => each.id === id).state === 'live', room.id, { timeout: 90_000 });
+    await Promise.all([live.then(() => ben.keyboard.press('Enter')), soonTogether(pages, { places: { c1: { x: room.cx, z: room.cz } } })]);
+
+    // Ana goes from one bar to the other until the other has signed.
+    let fighting = true;
+    const glows = new Set();
+    const fight = (async () => {
+      while (fighting) {
+        for (const key of ['Digit1', 'KeyJ', 'KeyR', 'Digit2', 'KeyJ', 'KeyR']) {
+          await ana.keyboard.press(key, { delay: 60 });
+          await ana.waitForTimeout(250);
+          // As Ben's screen has it.
+          const { countersign } = (await stateOf(ben)).contestants[0];
+          if (countersign) glows.add(countersign.cls);
+        }
+      }
+    })();
+    try {
+      for (const page of pages) await expect.poll(async () => (await stateOf(page)).contestants[1].second).not.toBeNull();
+      await saveScreenshot(ana, 'second-duo-fight.png');
+      // He is brought in, and the desk lets him go.
+      await expect(ben.locator('.panel-frame.careers')).toHaveCount(0);
+      await expect.poll(() => [...glows].sort()).toEqual(['electrician', 'lifeguard']);
+    } finally {
+      fighting = false;
+      await fight;
+    }
+
+    // Side by side on open ground, each in the colours of two, and then with the glow of a contract.
+    await soonTogether(pages, { finish: true }, { places: { c1: { x: room.cx - 1.1, z: room.cz + 1.1 }, c2: { x: room.cx + 1.1, z: room.cz - 1.1 } } });
+    for (const page of pages) await page.setViewportSize({ width: 1280, height: 720 });
+    for (const page of pages) await page.keyboard.press('KeyS', { delay: 120 });
+    await ana.waitForTimeout(5000);
+    for (const [i, page] of pages.entries()) {
+      await saveScreenshot(page, `second-duo-${i ? 'ben' : 'ana'}.png`);
+      expect((await stateOf(page)).contestants.map(({ cls, second }) => Boolean(cls && second))).toEqual([true, true]);
+    }
+    await Promise.all(pages.map((page) => page.keyboard.press('Digit1')));
+    for (const page of pages) await expect.poll(async () => (await stateOf(page)).contestants.map(({ countersign }) => countersign?.cls)).toEqual(['lifeguard', 'bouncer']);
+    for (const [i, page] of pages.entries()) await saveScreenshot(page, `second-duo-glow-${i ? 'ben' : 'ana'}.png`);
+    const { tick } = await duoOf(ana);
+    // The pages hold every hash of the run against the other's as well, and say so in the console if two differ.
+    for (const [mine, theirs] of await sharedHashes(pages, tick)) expect(mine).toBe(theirs);
+  }, [{}, { flashes: 'reduced', text: 'large' }]);
 });

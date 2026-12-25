@@ -5,7 +5,7 @@ import { FLOORS } from '../world/floors/index.js';
 import { el } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
 import { confetti, paint } from './panels/flair.js';
-import { classOf, classWords, raceOf, skillIcon } from './panels/kit.js';
+import { classOf, classWords, raceOf, secondOf, skillIcon } from './panels/kit.js';
 import { SKILLS } from '../game/content/index.js';
 
 /** The bosses beaten, in the order of their floors: only the ones this contestant met this run. */
@@ -19,6 +19,7 @@ export const conquests = (beaten) => [...beaten].sort(([a], [b]) => a - b)
 export function finishOf({ me, name, facts, beaten, verdict, actions, makePreview = createModelPreview }) {
   const { sheet, derived, look } = me;
   const cls = classOf(sheet);
+  const signed = [cls, secondOf(sheet)].filter(Boolean);
   let preview = null;
   try {
     preview = makePreview({ width: 380, height: 600 });
@@ -30,8 +31,13 @@ export function finishOf({ me, name, facts, beaten, verdict, actions, makePrevie
   const met = conquests(beaten);
   const node = el('div', { className: 'finish' },
     el('div', { className: 'rays' }),
-    el('div', { className: 'winner' }, ...(preview ? [preview.canvas] : []), el('p', { className: 'winner-name' }, name),
-      el('p', { className: 'winner-class' }, classWords(sheet) ?? 'Unsigned to the end')),
+    el('div', { className: signed.length > 1 ? 'winner two' : 'winner' }, ...(preview ? [preview.canvas] : []), el('p', { className: 'winner-name' }, name),
+      ...signed.map((each) => {
+        const line = el('p', { className: 'winner-class' }, each.name);
+        paint(line, each);
+        return line;
+      }),
+      signed.length === 0 ? el('p', { className: 'winner-class' }, 'Unsigned to the end') : null),
     el('section', {},
       el('p', { className: 'stamp-mark' }, 'Released'),
       el('small', {}, 'Certificate of Release'),
