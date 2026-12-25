@@ -200,7 +200,7 @@ export class PersonHabits {
 
     // One of the weapons a room offers: whichever it would hit hardest with.
     const { offers = [] } = floor.interactables ?? {};
-    const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && !floor.interactables.hasChosen(roomId, body.id))
+    const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && floor.interactables.mayTake(roomId, body.id))
       .sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
     if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
 

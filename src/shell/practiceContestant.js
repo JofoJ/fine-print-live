@@ -4,7 +4,8 @@
 import { CLASSES, GEAR, RACES, hasId, liveRecord } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { raceById } from '../game/races.js';
-import { MAX_LEVEL, MAX_MONSTERS } from '../game/sim.js';
+import { MAX_LEVEL } from '../game/sheet.js';
+import { MAX_MONSTERS } from '../game/sim.js';
 
 const WHOLE = /^[+-]?\d+$/;
 

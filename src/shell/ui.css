@@ -76,6 +76,24 @@
   transform: translateX(-50%);
 }
 
+/* How the filing of a saved world goes: out of the way on the left, over the level and the crests. */
+#filing {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 50vw + 0.8em); /* the window's edge, from inside a column in its middle */
+  max-width: calc(50vw - 50% - 1.4em); /* up to that column: its longest words take a second line */
+  padding: 0.25em 0.6em 0.3em;
+  border-left: 3px solid var(--good);
+  background: rgba(8, 10, 16, 0.8);
+  font-size: var(--small);
+  line-height: 1.3;
+}
+#filing:empty { padding: 0; border: 0; }
+#filing.failing { border-color: var(--bad); color: var(--bad); }
+/* Narrow enough to stay clear of the longest toast, and on a phone at the top of the column. */
+@media (max-width: 1000px) { #filing { max-width: 17ch; } }
+@media (max-width: 760px) { #filing:not(:empty) { position: static; order: -1; max-width: none; } }
+
 #ui #speech { position: static; width: min(100%, 38em); transform: none; font-size: 1em; }
 #ui #speech span { font-size: var(--small); }
 #ui #speech.hint { width: auto; }
@@ -305,10 +323,38 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #pause .sound label { display: flex; align-items: center; gap: 0.6em; }
 #pause .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
 #pause .sound button { display: flex; align-items: center; justify-content: center; gap: 0.5em; min-width: 7.2em; }
+#pause .world { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5em 1em; align-items: center; }
+#pause .world strong { margin-left: 0.4em; color: var(--gold); font-size: 1.2em; letter-spacing: 0.12em; user-select: all; -webkit-user-select: all; }
+#pause .world div { display: flex; flex-wrap: wrap; gap: 0 1.2em; align-items: baseline; }
+#pause .world button { min-width: 8.5em; }
+#pause .world input { grid-column: 1 / -1; min-width: 0; padding: 0.4em 0.6em; border: 2px solid var(--line); background: var(--well); color: var(--ink); font: inherit; }
 #pause .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
+#pause .undone { order: 1; grid-column: 1 / -1; color: var(--bad); text-align: right; }
+/* With a world's code as well the card is taller than a low window, so there the keys go two abreast. */
+#pause:has(.world) section { max-width: 100vw; max-height: 100vh; overflow: auto; }
+@media (min-width: 740px) and (max-height: 640px) {
+  #pause:has(.world) section { gap: 0.8em; width: 52em; padding: 1.2em 1.6em; }
+  #pause:has(.world) .keys { grid-template-columns: 1fr 1fr; }
+  #pause:has(.world) .keys li { grid-template-columns: 8.5em 1fr; }
+  #pause .actions:has(.undone:not([hidden])) { grid-template-columns: 1fr auto auto; }
+  #pause .undone { order: 0; grid-column: auto; align-self: center; }
+}
 #pause button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
 #pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
 #pause button:hover { border-color: var(--gold); }
+#pause button:disabled, #results button:disabled { opacity: 0.5; cursor: default; }
+
+/* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
+
+#world-lost { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border: 0; background: rgba(6, 5, 10, 0.86); color: inherit; pointer-events: auto; }
+#world-lost[open] { display: grid; place-items: center; }
+#world-lost::backdrop { background: none; }
+#world-lost section { display: grid; gap: 1.2em; width: min(30em, calc(100vw - 2em)); padding: 1.6em 1.9em; border: 2px solid var(--brass); background: linear-gradient(160deg, #211a22, #100e15 45%); box-shadow: 0.45em 0.45em 0 rgba(0, 0, 0, 0.5); text-align: center; }
+#world-lost p { color: var(--gold); font-family: var(--serif); font-size: 1.35em; line-height: 1.35; text-wrap: balance; }
+#world-lost span { display: block; }
+#world-lost button { min-height: 2.8em; border: 2px solid var(--gold); background: var(--brass); color: #17110a; font: inherit; font-weight: 700; cursor: pointer; }
+#world-lost button:hover { background: var(--gold); }
+#world-lost button:focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   #ui * { animation-duration: 0.01ms !important; transition: none !important; }

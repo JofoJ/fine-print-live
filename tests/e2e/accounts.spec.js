@@ -43,8 +43,15 @@ async function enter(page, button, { username = USERNAME, password = PASSWORD } 
   await ui(page, button).click();
 }
 
+/** From Worlds Under Contract, where a sign-in and a reload lead, to Contestants on File. */
+async function toContestants(page) {
+  await expect(screen(page, 'worlds')).toBeVisible();
+  await ui(page, 'new-world').click();
+}
+
 async function createAccount(page) {
   await enter(page, 'create-account');
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
 }
 
@@ -195,6 +202,7 @@ test('coming back, signing out and signing in again', async ({ page, server, dia
   await floorStarted(page);
 
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'contestant')).toContainText('Marlow · Mothfolk');
   await expect(screen(page, 'sign-in')).toHaveCount(0);
   await expect(ui(page, 'sign-here')).toBeDisabled();
@@ -207,6 +215,7 @@ test('coming back, signing out and signing in again', async ({ page, server, dia
   // Enter does what the Sign in button does.
   await page.locator('input[name=password]').fill(PASSWORD);
   await page.locator('input[name=password]').press('Enter');
+  await toContestants(page);
   await expect(ui(page, 'contestant')).toContainText('Marlow · Mothfolk');
   assertCleanBut(diag, 401);
 });
@@ -358,6 +367,7 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
   expect(marlow).not.toBe(pip);
 
   await page.reload();
+  await toContestants(page);
   await expect(portraits(page)).toHaveCount(2);
   expect(await portraits(page).first().getAttribute('src')).toBe(marlow);
   assertClean(diag);
@@ -374,6 +384,7 @@ test('one renderer draws every model, and it is gone before the floor', async ({
   await ui(page, 'back').click();
   await ui(page, 'sign-out').click();
   await enter(page, 'sign-in');
+  await toContestants(page);
   await expect(portraits(page)).toHaveCount(1);
   await ui(page, 'new-contestant').click();
   expect(contrast(await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
@@ -462,6 +473,7 @@ test('a button pressed twice acts once', async ({ page, server, diag }) => {
   await page.locator('input[name=username]').fill(USERNAME);
   await page.locator('input[name=password]').fill(PASSWORD);
   await ui(page, 'create-account').dblclick();
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
 
   await ui(page, 'new-contestant').click();
@@ -472,6 +484,7 @@ test('a button pressed twice acts once', async ({ page, server, diag }) => {
   await expect(ui(page, 'contestant')).toHaveCount(1);
   await expect(ui(page, 'used')).toHaveText('1 of 8 used');
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'used')).toHaveText('1 of 8 used');
   assertClean(diag);
 });
@@ -507,6 +520,7 @@ test('buttons are off while a request is out', async ({ page, server, diag }) =>
   await expect(ui(page, 'sign-in')).toBeDisabled();
   await expect.poll(() => typeof answer).toBe('function');
   await answer();
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
   assertClean(diag);
 });
@@ -516,6 +530,7 @@ test('eight contestants are the most', async ({ page, server, diag }) => {
   await createAccount(page);
   await putOnFile(page, EIGHT);
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'used')).toHaveText('8 of 8 used');
   await expect(ui(page, 'new-contestant')).toBeDisabled();
   assertClean(diag);
@@ -528,6 +543,7 @@ test('Sign here is in reach with eight on file, and Enter in the seed field pres
   for (const size of [{ width: 1280, height: 720 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(size);
     await page.reload();
+    await toContestants(page);
     await expect(ui(page, 'contestant')).toHaveCount(8);
     await expect(ui(page, 'sign-here')).toBeInViewport({ ratio: 1 });
     await expect(page.getByLabel('Seed')).toBeInViewport({ ratio: 1 });
@@ -570,9 +586,11 @@ for (const { what, column, value, reason } of [
       await expect(ui(page, 'sign-here')).toBeDisabled();
     }
     await page.reload();
+    await toContestants(page);
     await expectOneGoodRow();
     await ui(page, 'sign-out').click();
     await enter(page, 'sign-in');
+    await toContestants(page);
     await expectOneGoodRow();
 
     // The whole of a good row picks it; a spoiled one takes no click anywhere.
@@ -623,7 +641,7 @@ test('a portrait that fails leaves its row without a picture', async ({ page, se
 });
 
 /** One answer of the list goes wrong, and the next is the server's own. */
-const spoilOneList = (page, answer) => page.route('**/api/contestants', (route) => route.fulfill(answer), { times: 1 });
+const spoilOneList = (page, answer, list = 'contestants') => page.route(`**/api/${list}`, (route) => route.fulfill(answer), { times: 1 });
 
 test('a server that is out for a moment does not sign anyone out', async ({ page, server, diag }) => {
   await page.goto(`${server.origin}/`);
@@ -631,6 +649,7 @@ test('a server that is out for a moment does not sign anyone out', async ({ page
   await putOnFile(page, ['Marlow']);
   await spoilOneList(page, { status: 502, body: 'Bad gateway' });
   await page.reload();
+  await toContestants(page);
   await expect(screen(page, 'try-again')).toBeVisible();
   await expect(message(page)).toHaveText('The server cannot be reached.');
   await expect(ui(page, 'try-again')).toBeFocused();
@@ -639,6 +658,7 @@ test('a server that is out for a moment does not sign anyone out', async ({ page
 
   await spoilOneList(page, { status: 502, body: 'Bad gateway' });
   await page.reload();
+  await toContestants(page);
   await ui(page, 'sign-out').click();
   await expect(screen(page, 'sign-in')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('fine-print-live.token'))).toBeNull();
@@ -647,7 +667,7 @@ test('a server that is out for a moment does not sign anyone out', async ({ page
 
 test('an account that is made while the list fails is signed in, not told its name is taken', async ({ page, server, diag }) => {
   await page.goto(`${server.origin}/`);
-  await spoilOneList(page, { status: 502, body: 'Bad gateway' });
+  await spoilOneList(page, { status: 502, body: 'Bad gateway' }, 'worlds');
   await enter(page, 'create-account');
   await expect(screen(page, 'try-again')).toBeVisible();
   await ui(page, 'try-again').click();
@@ -661,6 +681,7 @@ test('a list that cannot be drawn can be tried again', async ({ page, server, di
   const broken = { json: { username: USERNAME, contestants: [null] } };
   await spoilOneList(page, broken);
   await page.reload();
+  await toContestants(page);
   await expect(message(page)).toHaveText('Something went wrong.');
   await spoilOneList(page, broken);
   await ui(page, 'try-again').click();
@@ -688,6 +709,7 @@ test('a contestant whose answer was lost is not made twice', async ({ page, serv
   await expect(message(page)).toHaveText('Marlow is on file.');
   await expect(ui(page, 'pick')).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'used')).toHaveText('1 of 8 used');
   assertCleanBut(diag, 502);
 });
@@ -747,6 +769,7 @@ test('the browser goes back from New Contestant to Contestants on File', async (
 test('signing out and reloading leave no step behind', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
   await page.reload();
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
   await ui(page, 'sign-out').click();
   await expect(screen(page, 'sign-in')).toBeVisible();
