@@ -49,12 +49,12 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'riptide', title: 'No Lifeguard on Duty', name: 'Brine', race: 'potted_dryad', look: { body: 1, color: 5 },
-    cls: 'lifeguard', level: 21, stats: ['smarts', 'smarts', 'smarts', 'grit'],
+    cls: 'lifeguard', level: 44, stats: ['smarts', 'smarts', 'smarts', 'grit'],
     gear: ['tide_staff', 'second_halo', 'storm_mantle', 'grip_boots', 'static_keychain', 'medic_badge'],
     loadout: ['water_jet', 'compact_tidal_wave', 'undertow', 'lifeline'],
     spare: ['damp_smite', 'slippery_when_cursed', 'wash_ashore', 'breath_of_life'],
     items: { healing_mist: 3, pocket_storm: 3 }, belt: { restorative: 'healing_mist', gadget: 'pocket_storm' },
-    floor: 4, startAt: 'boss', show: 'Press {skill3} to put everyone in one place. Then {gadget} for the thunder, and {skill2}.',
+    floor: 10, startAt: 'boss', show: 'She is wet already, so {gadget} is the thunder. {skill3} puts whoever she leaves in one place.',
   },
   {
     id: 'patient_zero', title: 'Please Do Not Touch', name: 'Fester', race: 'bog_goblin', look: { body: 1, color: 6 },
