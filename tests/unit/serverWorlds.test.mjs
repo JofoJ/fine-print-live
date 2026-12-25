@@ -9,8 +9,8 @@ import { accountForToken, register } from '../../server/accounts.js';
 import { openDb } from '../../server/db.js';
 import { addContestant } from '../../server/roster.js';
 import {
-  MAX_SAVES_AHEAD, MAX_WORLDS, VISIT_MS, createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld,
-  listWorlds, lookUpWorld, readWorldCode, saveVisit,
+  MAX_SAVES_AHEAD, MAX_WORLDS, VISIT_MS, claimVisit, createWorld, endVisit, enterTogether, enterWorld, joinWorld,
+  keepVisit, leaveWorld, listWorlds, lookUpWorld, memberOf, readWorldCode, saveVisit,
 } from '../../server/worlds.js';
 import { GEAR } from '../../src/game/content/index.js';
 import { contentMark } from '../../src/game/contentMark.js';
@@ -43,6 +43,9 @@ async function setUp() {
 const join_ = (db, who, code, now = NOW) => joinWorld(db, who.id, { code, contestant: who.contestant }, now);
 const enter = (db, who, code, now = NOW, mark = contentMark()) => enterWorld(db, who.id, { code, mark }, now);
 const visitOf = (db, who, code, now = NOW) => enter(db, who, code, now).value;
+const enterBoth = (db, both, code, now = NOW, mark = contentMark()) => (
+  enterTogether(db, code, both.map(({ id }) => id), { mark }, now)
+);
 const sheetAt = (level) => ({ ...newSheet('human'), level, unspent: pointsEarned(level) });
 const saveFrom = (visit, saves, changes = {}, members = []) => (
   { world: { ...visit.world, saves, ...changes }, members }
@@ -51,6 +54,9 @@ const send = (db, who, visit, save, now = NOW) => saveVisit(db, who.id, { code: 
 const keep = (db, who, visit, now = NOW) => keepVisit(db, who.id, { code: visit.code, key: visit.key }, now);
 const end = (db, who, visit, save = null, now = NOW) => (
   endVisit(db, who.id, { code: visit.code, key: visit.key, save }, now)
+);
+const claim = (db, who, visit, next, now = NOW) => (
+  claimVisit(db, who.id, { code: visit.code, key: visit.key, next }, now)
 );
 const rowOf = (db, code) => db.prepare('SELECT * FROM worlds WHERE code = ?').get(code);
 const stored = (db, code) => JSON.parse(rowOf(db, code).save);
@@ -64,6 +70,9 @@ const REPLACED = refused('replaced', 'This world was opened somewhere else.');
 const OTHER_ACCOUNT = refused('other_account', 'This world was opened by another account.');
 const OLD = refused('old', 'That save is older than the one on file.');
 const NEWER = refused('newer', 'Reload the page to go in.');
+/** Two keys a page might make: 18 bytes as base64url. */
+const A = 'A'.repeat(24);
+const B = 'b_-4'.repeat(6);
 const inUse = (name) => refused('in_use', `${name} is in there now. One visit at a time.`);
 
 test('a code is read however it is typed', () => {
@@ -207,11 +216,198 @@ test('keeping a visit renews it', async () => {
 test('a visit of two is closed to both of them and to a third', async () => {
   const { db, jake, ben, code } = await setUp();
   join_(db, ben, code);
-  const visit = visitOf(db, jake, code);
-  db.prepare('UPDATE worlds SET visit_accounts = ?').run(JSON.stringify([jake.id, ben.id]));
+  const eve = await person(db, 'eve_account', 'Wren');
+  join_(db, eve, code);
+  const visit = enterBoth(db, [jake, ben], code).value;
   assert.deepEqual(enter(db, jake, code), inUse('Dov'));
+  assert.deepEqual(enter(db, ben, code), inUse('Mags'));
+  assert.deepEqual(enter(db, eve, code), inUse('Mags'));
+  assert.deepEqual(enterBoth(db, [jake, ben], code), inUse('Mags')); // Not even the same two.
+  assert.deepEqual(enterBoth(db, [jake, eve], code), inUse('Dov'));
   assert.deepEqual(leaveWorld(db, ben.id, { code }, NOW), inUse('Mags'));
+  assert.equal(listWorlds(db, jake.id, NOW)[0].inUseBy, 'Dov');
+  assert.equal(keep(db, jake, visit).ok, true);
   assert.equal(keep(db, ben, visit).ok, true);
+  assert.equal(enterBoth(db, [jake, ben], code, NOW + VISIT_MS).ok, true);
+});
+
+/** Jake and Ben in one visit, with a first save that has a sheet for each. */
+async function playingTogether() {
+  const world = await setUp();
+  const { db, jake, ben, code } = world;
+  join_(db, ben, code);
+  const visit = enterBoth(db, [jake, ben], code).value;
+  assert.equal(send(db, jake, visit, saveFrom(visit, 1, {}, sheetsAt(2, 3))).ok, true);
+  return { ...world, visit };
+}
+const sheetsAt = (jakes, bens) => [{ number: 1, sheet: sheetAt(jakes) }, { number: 2, sheet: sheetAt(bens) }];
+const levels = (db, ...both) => both.map((who) => JSON.parse(sheetOf(db, who)).level);
+
+test('two enter together, in the order asked for, and either may save', async () => {
+  const { db, jake, ben, code } = await setUp();
+  join_(db, ben, code);
+  const { value: visit } = enterBoth(db, [ben, jake], code);
+  assert.deepEqual(Object.keys(visit).sort(), ['code', 'key', 'members', 'world']);
+  assert.equal(visit.code, code);
+  assert.deepEqual(visit.world, newWorld('7'));
+  assert.deepEqual(visit.members.map(({ number, name, race, sheet }) => [number, name, race, sheet.level]),
+    [[2, 'Dov', 'human', 1], [1, 'Mags', 'human', 1]]);
+  for (const { look } of visit.members) assert.equal(Object.keys(look).length, 10);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 1, {}, sheetsAt(2, 3))).ok, true);
+  assert.deepEqual(send(db, ben, visit, saveFrom(visit, 1, {}, sheetsAt(4, 5))), OLD); // The first of a number is kept.
+  assert.deepEqual(levels(db, jake, ben), [2, 3]);
+  assert.equal(send(db, ben, visit, saveFrom(visit, 2, {}, sheetsAt(4, 5))).ok, true);
+  assert.deepEqual(levels(db, jake, ben), [4, 5]);
+});
+
+test('of two who enter together, one far behind goes in one level under the highest', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const visit = visitOf(db, jake, code);
+  end(db, jake, visit, saveFrom(visit, 1, {}, [{ number: 1, sheet: sheetAt(9) }]));
+  join_(db, ben, code);
+  assert.deepEqual(enterBoth(db, [jake, ben], code).value.members.map(({ sheet }) => sheet.level), [9, 8]);
+});
+
+test('two do not enter with a stranger, from another version, or a world that is finished', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const before = rowOf(db, code);
+  assert.deepEqual(enterBoth(db, [jake, ben], code), NO_WORLD);
+  assert.deepEqual(enterBoth(db, [jake, ben], code, NOW, 'old'), NO_WORLD);
+  assert.deepEqual(enterBoth(db, [jake, ben], 'AAAAAA'), NO_WORLD);
+  join_(db, ben, code);
+  assert.deepEqual(enterBoth(db, [jake, ben], code, NOW, 'old'), NEWER);
+  assert.deepEqual(rowOf(db, code), before);
+  put(db, code, { ...newWorld('7'), floor: LAST, finished: true });
+  assert.deepEqual(enterBoth(db, [jake, ben], code), refused('finished', 'That world is finished.'));
+});
+
+test('two may not enter while a third is in there, and may once that visit lapses', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const eve = await person(db, 'eve_account', 'Wren');
+  join_(db, ben, code);
+  join_(db, eve, code);
+  const visit = visitOf(db, eve, code);
+  assert.deepEqual(enterBoth(db, [jake, ben], code, NOW + VISIT_MS - 1), inUse('Wren'));
+  assert.equal(keep(db, eve, visit).ok, true);
+  assert.equal(enterBoth(db, [jake, ben], code, NOW + VISIT_MS).ok, true);
+  assert.deepEqual(keep(db, eve, visit), REPLACED);
+});
+
+test('one of the two who was in there alone in another tab does not block the table', async () => {
+  const { db, jake, ben, code } = await setUp();
+  join_(db, ben, code);
+  const alone = visitOf(db, ben, code);
+  assert.equal(enterBoth(db, [jake, ben], code).ok, true);
+  assert.deepEqual(keep(db, ben, alone), REPLACED);
+});
+
+test('the first to claim has it, and the other is out', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 1 } });
+  assert.deepEqual(claim(db, ben, visit, B), REPLACED);
+  assert.deepEqual(claim(db, ben, visit, A), REPLACED);
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 1 } }); // Its answer was lost.
+  assert.equal(send(db, jake, { code, key: A }, saveFrom(visit, 2)).ok, true);
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 2 } }); // The number on file by now.
+  assert.deepEqual(send(db, ben, visit, saveFrom(visit, 3)), REPLACED);
+  assert.deepEqual(end(db, ben, visit), REPLACED);
+  assert.deepEqual(send(db, jake, visit, saveFrom(visit, 3)), REPLACED); // The shared key is nobody's now.
+  assert.equal(keep(db, jake, { code, key: A }).ok, true);
+});
+
+test('a claim renews the visit, asked once or again, even one that had lapsed', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  for (const at of [NOW + HOUR, NOW + 2 * HOUR]) {
+    assert.equal(claim(db, jake, visit, A, at).ok, true);
+    assert.deepEqual(enter(db, ben, code, at + VISIT_MS - 1), inUse('Mags'));
+  }
+  assert.equal(enter(db, ben, code, NOW + 3 * HOUR).ok, true);
+  assert.deepEqual(claim(db, jake, visit, A, NOW + 3 * HOUR), REPLACED);
+});
+
+test('one who plays on alone does not touch the sheet of the one who left', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  const bens = sheetOf(db, ben);
+  claim(db, jake, visit, A);
+  assert.equal(send(db, jake, { code, key: A }, saveFrom(visit, 2, {}, sheetsAt(8, 9))).ok, true);
+  assert.equal(sheetOf(db, ben), bens);
+  assert.deepEqual(levels(db, jake), [8]);
+});
+
+test('a stranger cannot claim, nor can one with the wrong key or a new one that is no key', async () => {
+  const { db, jake, code, visit } = await playingTogether();
+  const eve = await person(db, 'eve_account', 'Wren');
+  const before = rowOf(db, code);
+  assert.deepEqual(claim(db, eve, { code, key: 'x' }, A), NO_WORLD);
+  assert.deepEqual(claim(db, eve, visit, A), OTHER_ACCOUNT);
+  assert.deepEqual(claim(db, jake, { code, key: 'x' }, A), REPLACED);
+  // The key they share is no claim to it.
+  assert.deepEqual(claim(db, jake, { code, key: 'x' }, visit.key), REPLACED);
+  for (const next of ['short', `${A}A`, `${A}\n`, `${A.slice(1)}!`, '', undefined, null, 7, {}, [A]]) {
+    assert.deepEqual(claim(db, jake, visit, next), refused('invalid', 'That key cannot be read.'), JSON.stringify(next));
+  }
+  assert.deepEqual(rowOf(db, code), before);
+});
+
+test('one of two ends their part, and the other\'s saves go on', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(end(db, ben, visit, saveFrom(visit, 2, { rooms: ['Suggestions'] }, sheetsAt(4, 5))).ok, true);
+  assert.deepEqual(stored(db, code).rooms, ['Suggestions']);
+  assert.deepEqual(send(db, ben, visit, saveFrom(visit, 3, {}, sheetsAt(8, 9))), OTHER_ACCOUNT); // Out of it now.
+  assert.deepEqual(send(db, jake, visit, saveFrom(visit, 2, {}, sheetsAt(6, 7))), OLD);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 3, {}, sheetsAt(6, 7))).ok, true);
+  assert.deepEqual(levels(db, jake, ben), [6, 5]);
+  assert.deepEqual(enter(db, ben, code), inUse('Mags'));
+  assert.equal(claim(db, jake, visit, A).ok, true);
+  assert.equal(end(db, jake, { code, key: A }).ok, true);
+  assert.equal(enter(db, ben, code).ok, true);
+});
+
+test('one of two ends their part with no save or a refused one, and the visit is over with the second', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.deepEqual(end(db, jake, visit, saveFrom(visit, 1)), OLD);
+  assert.deepEqual(enter(db, jake, code), inUse('Dov'));
+  assert.equal(end(db, ben, visit).ok, true);
+  assert.equal(rowOf(db, code).visit_key, null);
+  assert.equal(enter(db, jake, code).ok, true);
+});
+
+test('a claim that arrives after the same account\'s own end is refused, and the other plays on', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(end(db, ben, visit).ok, true);
+  assert.deepEqual(claim(db, ben, visit, B), OTHER_ACCOUNT);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 2)).ok, true);
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 2 } });
+  assert.equal(send(db, jake, { code, key: A }, saveFrom(visit, 3)).ok, true);
+});
+
+test('a third member who leaves during a lapsed visit of two ends it for neither', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  const eve = await person(db, 'eve_account', 'Wren');
+  join_(db, eve, code);
+  assert.equal(leaveWorld(db, eve.id, { code }, NOW + HOUR).ok, true);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 2, {}, sheetsAt(4, 5)), NOW + HOUR).ok, true);
+  assert.equal(send(db, ben, visit, saveFrom(visit, 3, {}, sheetsAt(6, 7)), NOW + HOUR).ok, true);
+  assert.deepEqual(levels(db, jake, ben), [6, 7]);
+});
+
+test('leaving a world with a lapsed visit of two takes one out of it, and the other can still save', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(leaveWorld(db, ben.id, { code }, NOW + HOUR).ok, true);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 2, naming(2), sheetsAt(4, 5)), NOW + HOUR).ok, true);
+  namesNobodyElse(stored(db, code));
+  assert.deepEqual(levels(db, jake), [4]);
+  assert.equal(end(db, jake, visit).ok, true);
+  assert.equal(rowOf(db, code).visit_key, null);
+});
+
+test('a member is told of by number, name, race and look, and a stranger is nobody', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const { look, ...rest } = memberOf(db, jake.id, code.toLowerCase());
+  assert.deepEqual(rest, { number: 1, name: 'Mags', race: 'human' });
+  assert.deepEqual(look, listWorlds(db, jake.id, NOW)[0].me.look);
+  assert.equal(memberOf(db, ben.id, code), null);
+  for (const bad of ['AAAAAA', '', undefined, 7]) assert.equal(memberOf(db, jake.id, bad), null);
 });
 
 test('a wrong key is told the world was opened elsewhere', async () => {
@@ -633,6 +829,7 @@ test('a list never holds a username', async () => {
   visitOf(db, ben, code);
   const answers = [
     listWorlds(db, jake.id, NOW), lookUpWorld(db, jake.id, { code }, NOW), enter(db, jake, code),
+    memberOf(db, jake.id, code), enterBoth(db, [jake, ben], code), enterBoth(db, [jake, ben], code),
   ];
   assert.ok(!JSON.stringify(answers).includes('_account'));
 });

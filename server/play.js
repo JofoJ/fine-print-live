@@ -1,12 +1,14 @@
 // Where a browser connects to play with a friend: a WebSocket at /api/play. Checks who may
-// connect and how much they may send; `rooms.js` has the games. Logs nothing: a message may
-// hold a name.
+// connect and how much they may send; `rooms.js` has the games. Logs no message: one may hold
+// a name or a sign-in.
 
 import { createRooms, Refused } from './rooms.js';
 import { createThrottle } from './throttle.js';
 import { acceptWebSocket, refuseUpgrade } from './websocket.js';
 
 export const PLAY_PATH = '/api/play';
+/** The messages that give a code, which may be a guess. */
+const WITH_CODE = new Set(['join', 'resume', 'table']);
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export const PLAY_LIMITS = Object.freeze({
@@ -31,12 +33,24 @@ export function originAllowed({ origin, host }) {
   }
 }
 
+/** Whether a message gives a code. Input and hashes, which come many times a second, are not JSON and not parsed. */
+function givesCode(text) {
+  if (text[0] === 'I' || text[0] === 'H') return false;
+  try {
+    return WITH_CODE.has(JSON.parse(text)?.t);
+  } catch {
+    return false; // `rooms.js` refuses it.
+  }
+}
+
 function addressOf(req) {
   return req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
 }
 
-/** Answer upgrades on an HTTP server. Gives { rooms, close() }. */
-export function attachPlay(server, { now = Date.now, limits: asked = {}, rooms = createRooms({ now }) } = {}) {
+/** Answer upgrades on an HTTP server. Gives { rooms, close() }. `worlds` is as `createRooms` takes it. */
+export function attachPlay(server, {
+  now = Date.now, limits: asked = {}, worlds = null, rooms = createRooms({ now, worlds }),
+} = {}) {
   const limits = { ...PLAY_LIMITS, ...asked };
   const wrongCodes = createThrottle({ limit: limits.wrongCodes });
   const open = new Map(); // connection -> address
@@ -64,7 +78,7 @@ export function attachPlay(server, { now = Date.now, limits: asked = {}, rooms =
         return;
       }
       try {
-        if (wrongCodes.blocked(address, at) && /"t":"(join|resume)"/.test(text)) {
+        if (wrongCodes.blocked(address, at) && givesCode(text)) {
           throw new Refused('rate_limited', 'Too many wrong codes. Try again in a minute.');
         }
         rooms.receive(connection, text);

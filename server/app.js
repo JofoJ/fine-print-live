@@ -7,7 +7,7 @@ import { accountForToken, login, logout, register } from './accounts.js';
 import { addContestant, listContestants } from './roster.js';
 import { createThrottle } from './throttle.js';
 import {
-  createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
+  claimVisit, createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
 } from './worlds.js';
 
 const MAX_BODY_BYTES = 10 * 1024;
@@ -91,7 +91,8 @@ const NEW_ACCOUNTS = 30;
 /** Codes that are no world's, a minute, from one address and by one account. */
 const WRONG_CODES = 20;
 
-export function createApp({ db, pagePath = null, now = Date.now, throttle = createThrottle() }) {
+/** `hasTable(code)` is whether a friend could sit down at that world's table now: the relay knows. */
+export function createApp({ db, pagePath = null, now = Date.now, throttle = createThrottle(), hasTable = () => false }) {
   // A client can write its own address in the header. These two do not depend on it.
   const byUsername = createThrottle({ limit: USERNAME_FAILURES });
   const newAccounts = createThrottle({ limit: NEW_ACCOUNTS });
@@ -130,6 +131,11 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     }
     return answerFor(result, 200);
   };
+
+  function lookUp(...asked) {
+    const result = lookUpWorld(...asked);
+    return result.ok ? { ...result, value: { ...result.value, table: hasTable(result.value.code) } } : result;
+  }
 
   async function page() {
     if (pagePath === null) notFound();
@@ -202,11 +208,12 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
       return answerFor(createWorld(db, id, await readBody(req), now()), 201);
     },
 
-    'POST /api/worlds/look': codeRoute(lookUpWorld),
+    'POST /api/worlds/look': codeRoute(lookUp),
     'POST /api/worlds/join': codeRoute(joinWorld),
     'POST /api/worlds/leave': worldRoute(leaveWorld),
     'POST /api/worlds/enter': worldRoute(enterWorld),
     'POST /api/worlds/keep': worldRoute(keepVisit),
+    'POST /api/worlds/claim': worldRoute(claimVisit),
     'POST /api/worlds/save': worldRoute(saveVisit, MAX_SAVE_BYTES),
     'POST /api/worlds/end': worldRoute(endVisit, MAX_SAVE_BYTES),
   };

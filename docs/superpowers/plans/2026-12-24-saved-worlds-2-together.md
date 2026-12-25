@@ -84,6 +84,7 @@ createWorldKeeper({ …, lastSave = null })
 - `leaveWorld` must not close a lapsed visit that the other of the two is in: it takes this account out of it, by the same helper `endVisit` uses, and the visit is closed when nobody is left in it.
 - `endVisit` with a save, in a shared visit, writes the save as `saveVisit` does before it takes the account out. Test it: Ben ends with save n + 1, Ana's own n + 1 is then `old`, and Ana's n + 2 is taken and leaves Ben's sheet alone.
 - `enterTogether` refuses with `in_use` while a visit for two stands, even for the same two. It gives both the sheet of `sheetToGoIn`, as `enterWorld` does.
+- `claimVisit` answers `{ saves }`, the number on file.
 - `memberOf` gives `look` through `fullLook`, as the list does.
 
 **Files:**
@@ -254,6 +255,8 @@ api.claimVisit({ code, key, next })   // POST /worlds/claim, by askInVisit
 - `claim()` twice is one claim. On a keeper that is not shared, over, or lost it does nothing.
 - One request at a time: a save that is out is answered first, and then the claim goes. A record that comes meanwhile waits, the newest only.
 - Granted: the key is `next`, `shared` is false, and the newest record not yet filed is sent under it. With none waiting the state is `filed`.
+- The answer to a claim is `{ saves }`, the number on file. From then on the keeper adds to the number of every record it sends, the closing one too, as much as it takes for the first of them to be above it. The two pages may have been some ticks apart as they parted, so the same number can stand for two records, and `old` must not read as "Filed" for one that is not there. It changes a copy, never the record it was given.
+- `api.claimVisit` is there already, from Task 1. Merge `saved-worlds-together` before you begin.
 - `replaced` or `no_world` is `lost`. Any other answer is `failing` and is tried again after 10 s with the same `next`, since the server may have granted the first.
 - While a claim is not yet granted, the 30 s word is not sent: with the old key it would be told `replaced` by a server that has granted the claim. An answer to a word or a save sent under a key that is no longer ours changes nothing.
 - Held: a save that was already out may be answered, and then nothing follows it. `behind` is false for what is held, since the player has been told that nothing is saved.
@@ -271,6 +274,7 @@ api.claimVisit({ code, key, next })   // POST /worlds/claim, by askInVisit
 **Since the plan:**
 - The keeper is done (Task 4a): wire it up. `createWorldKeeper({ shared: Boolean(boot.two) })`.
 - `contestantLeft` is emitted in the step that takes the other out, before that step's checkpoint, so `claim()` has been called before a record without them is handed over. Pin that in a test.
+- `contestantLeft` becomes one of the `MOMENTS` in `src/game/checkpoints.js`, so whoever plays on files a whole record at once, or as soon as no room is live.
 - Until they part, `worldUi` ends the visit with no closing save: the number of a save made off the shared tick could stand for another record on the other page. A save already waiting in the keeper does go with it. After they part it is as alone.
 - Leaving by the pause card or the last card: end the visit, then go; the table hears of it by `pagehide`. The clock of a game for two must not stop for the other while this one's page waits for its answer.
 - Lost while two played or as they parted: the words are "Your friend carried on in this world." and "Nothing more is saved here.", with "Back to your worlds" and "Play on unsaved". Lost later, once the visit is this page's own, it is the card of part 1.

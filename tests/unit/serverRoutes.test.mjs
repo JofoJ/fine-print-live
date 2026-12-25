@@ -26,9 +26,9 @@ const BAD_TOKEN = { error: 'bad_token', message: 'Sign in again.' };
 const NOT_FOUND = { error: 'not_found', message: 'No such route.' };
 const RATE_LIMITED = { error: 'rate_limited', message: 'Too many attempts. Try again in a minute.' };
 
-async function start(t, { pagePath = null, db = openDb() } = {}) {
+async function start(t, { pagePath = null, db = openDb(), hasTable } = {}) {
   const clock = { now: 1_800_000_000_000 };
-  const server = createServer(createApp({ db, pagePath, now: () => clock.now }));
+  const server = createServer(createApp({ db, pagePath, now: () => clock.now, hasTable }));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -478,7 +478,7 @@ test('the reset script makes no database where there is none', (t) => {
   assert.equal(existsSync(path), false);
 });
 
-const WORLD_ROUTES = ['look', 'join', 'leave', 'enter', 'keep', 'save', 'end'].map((name) => `/api/worlds/${name}`);
+const WORLD_ROUTES = ['look', 'join', 'leave', 'enter', 'keep', 'claim', 'save', 'end'].map((name) => `/api/worlds/${name}`);
 const NO_WORLD = { error: 'no_world', message: 'No world has that code.' };
 const TOO_LARGE = { error: 'too_large', message: 'Request body is too large.' };
 const NOBODYS = 'ZZZZZZ';
@@ -531,7 +531,7 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assert.equal(made.status, 201);
   const { code } = made.body;
   const looked = await ben.post('/look', { code });
-  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
+  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false, table: false });
   assertAnswer(await ben.post('/join', { code, contestant: ben.contestant }), 200, { code });
 
   const entered = await jake.enter(code);
@@ -545,8 +545,11 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
     { error: 'wait', message: 'The last of that run has not reached the server yet.' });
   assertAnswer(await jake.post('/keep', { code, key }), 200, {});
   assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
-  assertAnswer(await jake.post('/end', { code, key, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
+  const next = 'n'.repeat(24);
+  assertAnswer(await jake.post('/claim', { code, key, next }), 200, { saves: 1 });
   assert.equal((await jake.post('/keep', { code, key })).body.error, 'replaced');
+  assertAnswer(await jake.post('/end', { code, key: next, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
+  assert.equal((await jake.post('/keep', { code, key: next })).body.error, 'replaced');
 
   const bens = await list(ben);
   assert.equal(bens.body.worlds[0].code, code);
@@ -555,6 +558,17 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assertAnswer(await ben.post('/leave', { code }), 200, {});
   assertAnswer(await list(ben), 200, { username: 'ben_account', worlds: [] });
   assertAnswer(await ben.enter(code), 404, NO_WORLD);
+});
+
+test('looking a code up says whether a table is open there', async (t) => {
+  const tables = new Set();
+  const server = await start(t, { hasTable: (code) => tables.has(code) });
+  const jake = await player(server);
+  const { code } = (await jake.post('', { contestant: jake.contestant, seed: '7' })).body;
+  assert.equal((await jake.post('/look', { code })).body.table, false);
+  tables.add(code);
+  assert.equal((await jake.post('/look', { code: code.toLowerCase() })).body.table, true);
+  assertAnswer(await jake.post('/look', { code: 'AAAAAA' }), 404, NO_WORLD);
 });
 
 test('every error a saved world can answer has its status', () => {
@@ -577,7 +591,7 @@ test('a save may be 32 KB and no more, and every other body 10 KB', async (t) =>
   assertAnswer(await post('/save', paddedTo(32 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
   assertAnswer(await post('/end', paddedTo(33 * 1024, saveBody(3))), 413, TOO_LARGE);
   assertAnswer(await post('/end', paddedTo(32 * 1024, saveBody(3))), 200, {});
-  for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep']) {
+  for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep', '/claim']) {
     assertAnswer(await post(route, 'x'.repeat(11_000)), 413, TOO_LARGE);
   }
 });
@@ -632,8 +646,8 @@ test('a field that is missing or of the wrong type is refused, never a failure',
   for (const value of odd) {
     await answered('', { contestant: value, seed: value });
     await answered('', { contestant, seed: value });
-    for (const route of ['/look', '/join', '/leave', '/enter', '/keep', '/save', '/end']) {
-      await answered(route, { code: value, contestant: value, key: value, save: value });
+    for (const route of ['/look', '/join', '/leave', '/enter', '/keep', '/claim', '/save', '/end']) {
+      await answered(route, { code: value, contestant: value, key: value, next: value, save: value });
     }
     await answered('/join', { code, contestant: value });
     await answered('/enter', { code, mark: value });
@@ -643,6 +657,7 @@ test('a field that is missing or of the wrong type is refused, never a failure',
     for (const save of [value, { world: value, members: value }, { world: saveBody(1).save.world, members: [value] },
       { world: saveBody(1).save.world, members: [{ number: 1, sheet: value }] }]) {
       const { key } = (await enter(code)).body;
+      await answered('/claim', { code, key, next: value });
       await answered('/save', { code, key, save });
       await answered('/end', { code, key, save });
     }
@@ -657,9 +672,14 @@ test('nothing written to the console holds a token or a key', async (t) => {
   await post('/keep', { code, key: visit.key });
   await post('/save', saveBody(1));
   await post('/save', `${JSON.stringify(saveBody(2))}{`);
+  const next = 'n'.repeat(24);
+  const claim = { code, key: visit.key, next };
+  assert.equal((await post('/claim', claim)).status, 200);
+  await post('/claim', `${JSON.stringify(claim)}{`);
   server.db.exec('DROP TABLE world_members');
-  assert.equal((await post('/end', saveBody(2))).status, 500);
+  assert.equal((await post('/end', { ...saveBody(2), key: next })).status, 500);
+  assert.equal((await post('/claim', claim)).status, 500);
   const output = written.flatMap((mock) => mock.mock.calls).map((each) => inspect(each.arguments, { depth: 9 })).join('\n');
   assert.match(output, /world_members/);
-  assert.ok(!output.includes(token) && !output.includes(visit.key), output);
+  for (const secret of [token, visit.key, next]) assert.ok(!output.includes(secret), output);
 });

@@ -275,6 +275,8 @@ const WORLD_CALLS = [
   [(api) => api.enterWorld('ABCDEF', { after: 7 }), 'POST', '/worlds/enter',
     { code: 'ABCDEF', mark: contentMark(), after: 7 }, ENTERED],
   [(api) => api.keepVisit({ code: 'ABCDEF', key: 'k' }), 'POST', '/worlds/keep', { code: 'ABCDEF', key: 'k' }, {}],
+  [(api) => api.claimVisit({ code: 'ABCDEF', key: 'k', next: 'n' }), 'POST', '/worlds/claim',
+    { code: 'ABCDEF', key: 'k', next: 'n' }, { saves: 3 }],
   [(api) => api.saveVisit({ code: 'ABCDEF', key: 'k', save: KEPT }), 'POST', '/worlds/save',
     { code: 'ABCDEF', key: 'k', save: KEPT }, {}],
   [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', save: null }), 'POST', '/worlds/end',
@@ -306,6 +308,9 @@ test('a call for worlds without the fields it should have is offline', async () 
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, world: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, members: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, local: undefined }],
+    [(api) => api.claimVisit({}), {}],
+    [(api) => api.claimVisit({}), { saves: '3' }],
+    [(api) => api.claimVisit({}), { saves: 2 ** 53 }],
   ];
   for (const [call, body] of cases) {
     const { api } = signedInApi([200, body]);
@@ -328,7 +333,7 @@ test('ending a visit has reached fetch before the call returns', () => {
 // Its key is what says whose a visit is. Anything else would be done to the account of whoever signed in there.
 test('only a visit goes on with the sign-in of another tab', async () => {
   const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
-  const VISIT = ['/worlds/keep', '/worlds/save', '/worlds/end'];
+  const VISIT = ['/worlds/keep', '/worlds/claim', '/worlds/save', '/worlds/end'];
   for (const [call, , path, , answer] of WORLD_CALLS) {
     const { api, calls, storage } = signedInApi(refused, [200, answer]);
     storage.map.set(TOKEN_KEY, 'other');
