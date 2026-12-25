@@ -781,9 +781,17 @@ export class AIController {
   /** Up to a block's door on the street, and then into the middle of it: the shortest way there may be through somebody else's. */
   #wayInto(room, { rooms }, inter, body) {
     const street = rooms.find(({ role }) => role === 'street');
-    const door = inter.doors.filter(({ roomId }) => roomId === room.id).reduce((a, b) => (Math.abs(a.x - street.cx) <= Math.abs(b.x - street.cx) ? a : b));
-    const isThere = distance(body.x, body.z, door.x, door.z) < 2.4 || this.currentRoomId === room.id;
-    return isThere ? { x: room.cx, z: room.cz } : { x: door.x + (street.cx > door.x ? 1.5 : -1.5), z: door.z };
+    const doorOf = (id) => inter.doors.filter(({ roomId }) => roomId === id).reduce((a, b) => (Math.abs(a.x - street.cx) <= Math.abs(b.x - street.cx) ? a : b));
+    const outside = ({ x, z }) => ({ x: x + (street.cx > x ? 1.5 : -1.5), z });
+    const here = rooms.find(({ id }) => id === this.currentRoomId);
+    // Out by the street too: the alley of a block it holds may lead through one it has not come for.
+    if (here?.gang && here.id !== room.id) {
+      const { x, z } = doorOf(here.id);
+      return { x: street.cx > x ? street.x + 1.5 : street.x + street.width - 1.5, z };
+    }
+    const door = doorOf(room.id);
+    const isThere = distance(body.x, body.z, door.x, door.z) < 2.4 || here?.id === room.id;
+    return isThere ? { x: room.cx, z: room.cz } : outside(door);
   }
 
   /** Where a segment wants somebody to stand: on the lit mark, or in the light while nobody is on top of it. */

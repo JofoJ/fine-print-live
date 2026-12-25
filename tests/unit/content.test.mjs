@@ -117,6 +117,8 @@ const WEAPONS = {
   polite_raygun: ['ranged', 'shock', 'smarts', 1.7],
   formal_lance: ['spear', 'blunt', 'brawn', 1.85],
   thirsty_heirloom: ['blade', 'sharp', 'reflex', 1.9],
+  chained_moon: ['heavy', 'blunt', 'brawn', 2.9],
+  quiet_thunder: ['ranged', 'shock', 'smarts', 1.95],
 };
 
 test('every weapon has a kind, a stat and a power', () => {
@@ -167,7 +169,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 144);
+  assert.equal(liveIds(PERKS).length, 153);
   const starters = Object.values(RACES).filter((race) => race.starter);
   assert.equal(starters.length, 12);
   for (const race of starters) assert.equal(race.live, true, race.id);
