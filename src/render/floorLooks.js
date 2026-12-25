@@ -148,7 +148,7 @@ const LOOKS = Object.freeze({
       town: { edge: 'fence' },
     },
   },
-  // The same country with the association gone out of it, on the last evening of the lease.
+  // The same country with the association gone out of it, in the grey before the morning the lease is up.
   eviction: {
     wall: 'castleWall',
     cap: 'castleTrim',
@@ -157,7 +157,7 @@ const LOOKS = Object.freeze({
     corridorEdge: 'hedgeRow',
     rubble: ['castleWall', 'castleTrim', 'castleWall'],
     around: { material: 'stripedLawn', y: -0.04 },
-    light: { key: 0xffb284, power: 0.7 },
+    light: { key: 0xcfdde4, power: 1.1 },
     styles: {
       castle: { wall: 'bannerWall', floor: 'marbleHall' },
       hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall', cap: 'stoneDark' },

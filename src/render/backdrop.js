@@ -22,10 +22,10 @@ export const SKIES = Object.freeze({
     sky: ['#4a3f7a', '#c46a6a', '#ffc47a'], stars: 0.12, light: '#fff0c4', halo: '255, 214, 150', size: 30, up: 0.24,
     hills: [['#a8627a', '#b06a78'], ['#6a4470', '#8a5474'], ['#4e3a62', '#3a2f54']], mist: 0x3a2f54, fade: '58, 47, 84', keep: ['#3a2548', '#5a3a5c'], strung: false,
   }),
-  /** The end of that evening. Nobody was asked to vote on it. */
-  dusk: Object.freeze({
-    sky: ['#1a1c42', '#5c3a68', '#d8705a'], stars: 0.5, light: '#ffd8b0', halo: '255, 170, 120', size: 34, up: 0.1,
-    hills: [['#6a3f62', '#74485e'], ['#43305a', '#5a3c62'], ['#332a50', '#262044']], mist: 0x262044, fade: '38, 32, 68', keep: ['#1c142e', '#3a2848'], strung: false,
+  /** The grey before it is light, when the vans come. There is a morning behind the hills, and nobody has asked for it. */
+  morning: Object.freeze({
+    sky: ['#4a5a6a', '#8496a0', '#d2cdbf'], stars: 0.1, light: '#fdf6e4', halo: '226, 226, 214', size: 24, up: 0.06,
+    hills: [['#7f929c', '#879aa2'], ['#5c707a', '#71858d'], ['#475a62', '#34444c']], mist: 0x34444c, fade: '52, 68, 76', keep: ['#2c3a44', '#4c5e68'], strung: false,
   }),
 });
 
