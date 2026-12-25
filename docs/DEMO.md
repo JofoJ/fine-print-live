@@ -20,7 +20,8 @@ A path through Fine Print: Live for a pitch of about ten minutes, then the keybo
 
 On the first screen choose **Play now, sign nothing**. Pick a race and a name. Any of the twelve will do; each says what it is good at and what that costs, and a Gargoyle forgives the most.
 
-- Clear the first room. It pays, you gain a level, and three weapons appear. **E** takes one and the others vanish.
+- Three weapons stand in the lobby, on the way out. Walk up to one and a card compares it with bare fists. **E** takes it and the others vanish; walking past keeps the fists, which get stronger the more they are used.
+- Clear the first room. It pays, you gain a level, and three more weapons appear, of other kinds.
 - Point out the audience, top right. Viewers rise when you play well, and sponsors follow them.
 - Point out Clause, who reads the contract aloud and is not on your side.
 
@@ -54,10 +55,19 @@ For the rule that is Floor 6's own, start at its entrance instead: a Hedge Knigh
 
 To look round a floor without the Reel, put `?floor=4&guest=1` after the address, or 5 or 6. That contestant is level 1 with no gear, so it is for looking and not for fighting.
 
+## If somebody asks who lives here
+
+Play an ordinary run for this too. Floors 1 and 2 are each one place, with halls that have glass to look through and people in them.
+
+- **People:** nine on Floor 1 and more on the ship, each with a name over what they say. Dot is in the lobby. Priya, the night cleaner, is in the hall between the two Cubicle Farms. **E** talks, and a number key or a click gives an answer.
+- **Favours:** some of them ask for something, and pay in gold, a heal or a piece of gear. It stands under the objective until it is done. No floor needs one.
+- **Ways back:** some halls are shut until a certain room is won, and then stay open. On Floor 1 winning the Copy Room opens the Fire Stairs, between the lobby and the Break Room.
+
 ## If somebody asks what makes the next run different
 
 Play an ordinary run for these; the Reel does not show them.
 
+- **Weapons:** the three in the lobby and the three after the first room are dealt anew each run.
 - **Riders:** a monster with a name and terms over its head, such as the Underwriter, who shields the others. One room of Floor 1 has them, and two or three on the floors below.
 - **Segments:** once a floor, a sign lights up in a room you have cleared, after the second or third fight. It offers a wager, marks to hit, a shot to hold, or a deal. **E** takes it; walking on costs nothing. With two players it starts only when both have pressed.
 - **Format Changes:** perks that change how a build is played, three of them dealt to each run.
