@@ -23,7 +23,7 @@ function joiningLine({ floor, names }) {
   const place = floorName(floor);
   const where = floor === null ? '' : ` on ${place === `Floor ${floor}` ? place : `Floor ${floor}, ${place}`}`;
   return el('p', { className: 'joining', data: { ui: 'joining' } },
-    `You are joining ${allOf(names)}${where}. Your pick is binding in that world.`);
+    `You are joining ${allOf(names)}${where}. Your pick is binding in that world. One of you at a time, for now.`);
 }
 
 /**

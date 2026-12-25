@@ -42,7 +42,8 @@ function worldRow({ code, link }) {
     row.append(address);
     address.focus();
   });
-  const row = el('div', { className: 'world' }, el('p', {}, 'World code ', el('strong', {}, code)), copy);
+  const row = el('div', { className: 'world' },
+    el('div', {}, el('p', {}, 'World code ', el('strong', {}, code)), el('small', {}, 'One of you at a time, for now.')), copy);
   return {
     row,
     reset() {
@@ -54,12 +55,16 @@ function worldRow({ code, link }) {
 
 /**
  * `two` is a game for two, which goes on behind the card. `world` is the saved world this is, or null:
- * { code, link, onLeave }, where `onLeave` files it and goes back to the list.
+ * { code, link, onLeave, inFight }, where `onLeave` files it and goes back to the list, and `inFight()` says
+ * whether the room the player is in would have to be done again.
  */
 export function createPauseCard({ parent, sound, two = false, world = null }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
   const invite = world && worldRow(world);
+  const undone = world && el('p', { id: 'leave-undoes', className: 'undone', hidden: true, data: { ui: 'leave-undoes' } },
+    'Leave now and this room is done again.');
+  if (undone) leave.setAttribute('aria-describedby', undone.id);
   const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
     el('section', {},
       el('h2', {}, two ? 'Not paused' : 'Paused'),
@@ -69,12 +74,13 @@ export function createPauseCard({ parent, sound, two = false, world = null }) {
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
       soundRow(sound),
       invite?.row,
-      el('div', { className: 'actions' }, resume, leave)));
+      el('div', { className: 'actions' }, resume, undone, leave)));
   parent.append(root);
   let shown = false;
   function set(next) {
     shown = next;
     invite?.reset();
+    if (undone) undone.hidden = !(next && world.inFight());
     root.hidden = !next;
     if (next) resume.focus();
     else document.activeElement?.blur?.();

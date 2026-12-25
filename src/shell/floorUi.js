@@ -39,7 +39,8 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
 /**
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
  * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
- * makes one of the panels' sounds. `arrived` is whether the page starts as if from the stairs.
+ * makes one of the panels' sounds. `teach` is for somebody new, who is told the keys. `arrived` is whether
+ * the page starts as if from the stairs.
  * `visit` is the visit to a saved world, { keeper, code }, or null.
  */
 export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
@@ -71,7 +72,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     });
   }
   const pause = createPauseCard({
-    parent: root, sound, two, world: world && { code: world.code, link: world.link, onLeave: world.leave },
+    parent: root, sound, two, world: world && {
+      code: world.code, link: world.link, onLeave: world.leave, inFight: () => sim.rooms.isLive(game.local().body),
+    },
   });
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
@@ -116,7 +119,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   }
   game.events.on('parcelOpened', (event) => { if (isMe(event)) lastOpened = event; });
   listenForNews({ game, notices, isMe });
-  const prompts = teach ? createPrompts({ parent: lower, game, isMe }) : null;
+  // Whoever comes back to a saved world is told of the second bar once there is something on it, and of nothing else.
+  const knowsSwap = !teach && game.local().sheet.spare.some(Boolean);
+  const prompts = teach || visit ? createPrompts({ parent: lower, game, isMe, known: knowsSwap ? ['swap'] : [] }) : null;
   /** Whether a monster is winding up a blow that would land here. */
   const aboutToHurt = (body) => [...(sim.floor.enemies?.enemies.values() ?? [])]
     .some((enemy) => enemy.alive && telegraphOf(enemy).some((area) => !area.helps && covers(area, body)));
@@ -126,7 +131,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (game.sandbox || game.mode !== 'player' || game.gameState !== 'playing' || panels.name || pause.paused) return null;
     const { restorative } = sheet.belt;
     return {
-      basics: game.floorNumber === 1 && sheet.level <= 2, hasSpare: sheet.spare.some(Boolean),
+      basics: game.floorNumber === 1 && (visit ? teach : sheet.level <= 2), // A world lifts a newcomer to its own level.
+      hasSpare: sheet.spare.some(Boolean),
       live: sim.rooms.isLive(body), inTheRed: aboutToHurt(body), atCurtain: Boolean(doorOnHold()),
       health: body.hp / body.maxHp, hasFood: Boolean(restorative) && countOf(sheet.items, restorative) > 0,
     };
