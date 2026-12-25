@@ -64,6 +64,7 @@ import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
 import { pageStorage } from './shell/storage.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
+import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -1101,6 +1102,7 @@ function syncSpeech() {
 }
 
 const accumulator = createAccumulator();
+const safely = createSafely(throwLater);
 let lastTime = performance.now();
 
 function frame(now) {
@@ -1130,36 +1132,36 @@ function frame(now) {
   // Two cannot stop the clock for each other.
   if (duo) duo.advance(deltaSeconds);
   else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
-  glimpses.look(game.local().body);
-  showSeenRooms();
-  interactableView.sync();
-  combatView.sync();
-  fieldView.sync();
-  enemyView.sync(seconds);
-  monsterView.sync(floor.enemies.enemies, seconds);
-  bossCard.sync(game.time, ['playing', 'victory'].includes(game.gameState));
-  riderView.sync(floor.enemies.enemies, seconds);
-  segmentView.sync({ sign: floor.interactables.sign, segment: game.segment, contestantId: game.localId }, seconds);
-  telegraphView.sync(floor.enemies.enemies, seconds);
-  aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds);
-  speakerView.sync(game.local().body, seconds, dt);
-  gateView.sync(seconds);
-  boardView.sync(seconds);
-  hallLights.sync(game.rooms, seconds);
-  floorLife.sync({
+  safely('glimpses', () => glimpses.look(game.local().body));
+  safely('showSeenRooms', () => showSeenRooms());
+  safely('interactableView', () => interactableView.sync());
+  safely('combatView', () => combatView.sync());
+  safely('fieldView', () => fieldView.sync());
+  safely('enemyView', () => enemyView.sync(seconds));
+  safely('monsterView', () => monsterView.sync(floor.enemies.enemies, seconds));
+  safely('bossCard', () => bossCard.sync(game.time, ['playing', 'victory'].includes(game.gameState)));
+  safely('riderView', () => riderView.sync(floor.enemies.enemies, seconds));
+  safely('segmentView', () => segmentView.sync({ sign: floor.interactables.sign, segment: game.segment, contestantId: game.localId }, seconds));
+  safely('telegraphView', () => telegraphView.sync(floor.enemies.enemies, seconds));
+  safely('aimView', () => aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds));
+  safely('speakerView', () => speakerView.sync(game.local().body, seconds, dt));
+  safely('gateView', () => gateView.sync(seconds));
+  safely('boardView', () => boardView.sync(seconds));
+  safely('hallLights', () => hallLights.sync(game.rooms, seconds));
+  safely('floorLife', () => floorLife.sync({
     rooms: game.rooms, shortcuts: sim.shortcuts.shortcuts, doors: floor.interactables.doors ?? [],
     bodies: game.contestants.map(({ body }) => body),
-  }, seconds, dt);
-  walkwayView.sync(floor.time);
-  floorView.animate?.(seconds);
-  syncSpeech();
-  trapView?.sync(seconds);
-  liveDropView.sync(sim.sponsors.drops, seconds);
-  curtainView.sync(floor.interactables.doors, game.rooms, seconds);
-  placedView.sync(game.rooms, seconds);
-  offerView.sync(game.local(), seconds);
-  findView.sync(game.localId, seconds);
-  stationView.sync(floorView.stations, game.rooms, seconds);
+  }, seconds, dt));
+  safely('walkwayView', () => walkwayView.sync(floor.time));
+  safely('floor', () => floorView.animate?.(seconds));
+  safely('syncSpeech', () => syncSpeech());
+  safely('trapView', () => trapView?.sync(seconds));
+  safely('liveDropView', () => liveDropView.sync(sim.sponsors.drops, seconds));
+  safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, seconds));
+  safely('placedView', () => placedView.sync(game.rooms, seconds));
+  safely('offerView', () => offerView.sync(game.local(), seconds));
+  safely('findView', () => findView.sync(game.localId, seconds));
+  safely('stationView', () => stationView.sync(floorView.stations, game.rooms, seconds));
 
   if (heroDemo.override) {
     let heroAnim;
@@ -1177,8 +1179,8 @@ function frame(now) {
   }
 
   const { body, intent } = game.local();
-  updateActiveLighting();
-  floorView.cutaway?.update(body.x, body.z, dt);
+  safely('updateActiveLighting', () => updateActiveLighting());
+  safely('cutaway', () => floorView.cutaway?.update(body.x, body.z, dt));
 
   const lookX = heroDemo.override ? heroDemo.moveX : intent.moveX;
   const lookZ = heroDemo.override ? heroDemo.moveZ : intent.moveZ;
@@ -1192,13 +1194,13 @@ function frame(now) {
 
   lighting.update(seconds, dt);
   if (!floorUi.covers) { // a panel over the whole screen hides the floor: there is nothing to draw
-    pipeline.render(seconds);
-    hud.render();
+    safely('picture', () => pipeline.render(seconds));
+    safely('hud', () => hud.render());
   }
-  floorUi.sync();
-  guide.sync();
-  audio.sync({ paused: floorUi.paused && !duo });
-  partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
+  safely('floorUi', () => floorUi.sync());
+  safely('guide', () => guide.sync());
+  safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 }));
   requestAnimationFrame(frame);
 }
 
