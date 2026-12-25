@@ -301,11 +301,26 @@ const PERKS = {
   stoodHere: 'let go', // begun afresh in each room that goes live
   picked: 'let go', // pockets of this floor's monsters: those of an unfinished room are new ones
 };
-/** What is of a fight on a body. Between fights it is as on a new one, but for `sprout`. */
-const BODY = {
+const each = (how, ...fields) => Object.fromEntries(fields.map((name) => [name, how]));
+/** What a body has left of a fight. Between fights it is as on a new one, but for `sprout`. */
+const OF_A_FIGHT = {
   hide: 'let go', bare: 'let go', // put off as a room is cleared, and `bare` set as the next goes live
   sprout: 'let go', // part of one point of Health, for whom full bars are waiting
   dodge: 'let go', // with who has been `passed`: a roll is over in a moment
+};
+const BODY = {
+  ...OF_A_FIGHT,
+  // What it is, and what the sheet makes of it.
+  ...each('rebuilt', 'id', 'side', 'tuning', 'radius', 'maxSpeed', 'level', 'stats', 'weak', 'resist', 'immune', 'dodgeDiscount', 'steady',
+    'rollMult', 'staminaMult', 'haunts', 'mods', 'swings', 'maxHp', 'maxMp', 'maxStamina'),
+  // Everybody comes back on their feet at the entrance, with full bars that owe nothing.
+  ...each('let go', 'x', 'z', 'facing', 'dead', 'hp', 'mp', 'stamina', 'owed', 'staminaIdle', 'regen'),
+  // A step, a swing, a cast or a blow under way: seconds at most.
+  ...each('let go', 'vx', 'vz', 'walkPhase', 'footsteps', 'lastFootstepAt', 'lastSpeed', 'lastMove', 'lastContacts', 'lastDt', 'action', 'turnTo',
+    'attack', 'comboStep', 'comboResetTimer', 'dodgeCooldown', 'hold', 'castPose', 'hurtInvuln', 'flinchTime', 'flinchDuration'),
+  // What a fight has put on it, good or bad: a break is a rest from both.
+  ...each('let go', 'statuses', 'slowed', 'momentum', 'stored', 'cheated', 'vow', 'rush'),
+  torchTier: 'let go', // always 0: only a test raises it
 };
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
@@ -355,6 +370,7 @@ test('every part of the state is saved, rebuilt or let go', () => {
   const [contestant] = snapshot.game.contestants;
   const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
   assert.deepEqual(Object.keys(contestant).sort(), known);
+  assert.deepEqual(Object.keys(contestant.body).sort(), names(BODY));
 });
 
 test('whoever comes back between fights has nothing of the last one on them', () => {
@@ -362,7 +378,7 @@ test('whoever comes back between fights has nothing of the last one on them', ()
   const sim = worldSim({ members: [{ ...MEMBERS[0], race, sheet: newSheet(race) }] });
   const bodyOf = ({ game }) => {
     const [{ body }] = game.snapshot().contestants;
-    return Object.fromEntries(Object.keys(BODY).map((name) => [name, body[name]]));
+    return Object.fromEntries(Object.keys(OF_A_FIGHT).map((name) => [name, body[name]]));
   };
   const fresh = bodyOf(sim);
   assert.deepEqual(fresh, { hide: null, bare: 1, sprout: 0, dodge: null });
