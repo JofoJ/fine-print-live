@@ -57,7 +57,7 @@ eachFloor('its safe rooms have every station, and a class is signed for from Flo
   const others = dungeon.rooms.filter(({ kind, id }) => kind === 'safe' && id !== dungeon.startRoomId).map(({ id }) => id);
   assert.equal(others[0], dungeon.safeRoomId);
   for (const id of others) assert.deepEqual(stationsOf(id), [...EVERYWHERE].sort(), dungeon.rooms[id].name);
-  assert.equal(others.length, number === 6 ? 4 : 1); // The Gatehouse, the Clubhouse, the Lower Town and the Toll House.
+  assert.equal(others.length, number === 6 || number === 9 ? 4 : 1); // In the towns and by the roads of Lesser Haven.
 });
 
 eachFloor('every door is two tiles wide, or the edge of open ground, and joins a corridor to its own room, and the last room has one', (_, dungeon) => {

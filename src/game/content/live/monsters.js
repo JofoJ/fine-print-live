@@ -36,13 +36,14 @@ import { SKILLS } from '../copied/skills.js';
 import { ARCHIVE_KINDS, ARCHIVE_RECORDS } from './archiveMonsters.js';
 import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
 import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
+import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
 import { SHIP_KINDS } from './shipMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...EVICTION_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -238,9 +239,10 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
   }];
 };
 
-export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
-)));
+export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries([
+  ...[OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  ...Object.entries(EVICTION_KINDS).map(joinKind(9)),
+])));
 
 export function moveOf(kind, moveId) {
   return LIVE_MONSTERS[kind]?.moves.find(({ id }) => id === moveId) ?? null;

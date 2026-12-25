@@ -13,7 +13,7 @@ import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
-  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, pressTogether, reloaded, send, settle, standAtStation, stepFor,
+  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, ordinaryRooms, press, pressTogether, reloaded, send, settle, standAtStation, stepFor,
   worldAtSign, worldSim,
 } from './helpers.mjs';
 
@@ -173,17 +173,18 @@ for (const floor of [1, LAST_FLOOR]) {
     clearRoom(sim, sim.floor.dungeon.exitRoomId);
     change(sim, { gold: 40 }, second);
     sim.game.localId = second.id; // The helpers move whoever is local.
-    enterRoom(sim, 2);
+    const { id: live } = ordinaryRooms(sim)[1];
+    enterRoom(sim, live);
     sim.combat.hurt(second.body, { amount: 9999, type: 'blunt', x: second.body.x, z: second.body.z });
     sim.game.step();
     sim.game.localId = first.id;
     assert.equal(second.body.dead, true);
-    assert.equal(sim.rooms.byId(2).state, 'live');
+    assert.equal(sim.rooms.byId(live).state, 'live');
     const records = [];
     sim.game.events.on('checkpoint', () => records.push(saveOf(sim)));
     takeStairs(sim);
     stepFor(sim, 10);
-    assert.equal(sim.rooms.byId(2).state, 'live');
+    assert.equal(sim.rooms.byId(live).state, 'live');
     assert.equal(records.length, 1);
     for (const record of [records[0], sim.closingSave()]) {
       const finished = floor === LAST_FLOOR;

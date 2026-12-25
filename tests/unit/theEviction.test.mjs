@@ -72,7 +72,7 @@ test('there are three towns, and three ways to the third, of which any two can b
 test('the Keep Road is shut until five of the others are free, and the keep is behind it', () => {
   const [gate, ...more] = third.shortcuts;
   assert.deepEqual([gate.name, gate.roomId, more.length], ['The Keep Road', third.keyRoomId, 0]);
-  assert.equal(third.rooms[third.exitRoomId].name, 'The Keep');
+  assert.equal(third.rooms[third.exitRoomId].name, 'The Deed Hall');
   assert.ok(gate.needs === 5 && gate.opensWith.length === 9, `${gate.needs} of ${gate.opensWith.length}`);
 });
 

@@ -58,6 +58,10 @@ export const MONSTER_TUNING = deepFreeze({
     hedge_knight: 0.8,
     toll_troll: 13.5,
     chairdragon: 15,
+    distressed_chair: 0.7, // There are always four of them.
+    flat_packed: 0.85,
+    the_surveyor: 15,
+    the_undersigned: 21,
   },
 });
 
