@@ -511,13 +511,13 @@ const FAIR = Object.values(FLOORS).find(({ fair }) => fair).number;
 
 test(`a class can still be signed for after coming back to Floor ${FAIR}`, () => {
   const sim = worldSim({ world: { ...newWorld('7'), floor: FAIR } });
-  const offers = classOffer(local(sim).sheet);
   clearRoom(sim, ordinaryRooms(sim)[0].id);
+  const offers = classOffer(local(sim).sheet);
   const again = reloaded(sim);
   assert.equal(local(again).sheet.cls, null);
-  assert.deepEqual(classOffer(local(again).sheet).length, offers.length);
+  assert.deepEqual(classOffer(local(again).sheet), offers);
   standAtStation(again, 'careers');
-  const { cls } = classOffer(local(again).sheet).find(({ slot }) => slot === 'race') ?? offers[0];
+  const { cls } = offers.find(({ slot }) => slot === 'race') ?? offers[0];
   const answer = send(again, { type: 'signClass', cls });
   assert.equal(answer.event, 'commandDone', answer.reason);
   const signed = reloaded(again);
