@@ -257,3 +257,43 @@ test('an onChange that throws is written down, and stops nothing', async (t) => 
   assert.equal(written.mock.callCount(), states.length);
   assert.equal(written.mock.calls[0].arguments[0], fault);
 });
+
+// Each checkpoint sends at once, so with a server that hangs the state is 'filing' most of the time.
+test('it is behind from the first answer that failed until a save is filed, whatever is out', async () => {
+  const timers = fakeTimers();
+  let hangs = true;
+  const keeper = createWorldKeeper({
+    api: {
+      saveVisit: () => new Promise((resolve) => { timers.setTimer(() => resolve(hangs ? no('offline') : OK), hangs ? 15_000 : 100); }),
+      keepVisit: async () => OK,
+      endVisit: async () => OK,
+    },
+    code: CODE, key: KEY, onChange: () => {}, setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  const behindAt = [];
+  let filing = 0;
+  for (let second = 0; second < 60; second += 1) {
+    if (second % 5 === 0) keeper.save(second);
+    behindAt.push(keeper.behind);
+    if (keeper.behind && keeper.state === 'filing') filing += 1;
+    await timers.pass(1_000);
+  }
+  assert.equal(behindAt.indexOf(true), 15);
+  assert.ok(behindAt.slice(15).every(Boolean));
+  assert.ok(filing > 20, `${filing} seconds of filing while behind`);
+  assert.equal(keeper.problem, 'offline');
+  hangs = false;
+  await timers.pass(30_000);
+  assert.equal(keeper.state, 'filed');
+  assert.equal(keeper.behind, false);
+});
+
+test('a world that is lost is not behind: there is nothing more to file', async () => {
+  const { keeper, answer } = setUp();
+  keeper.save(1);
+  await answer(no('offline'));
+  assert.equal(keeper.behind, true);
+  keeper.save(2);
+  await answer(no('replaced'));
+  assert.equal(keeper.behind, false);
+});

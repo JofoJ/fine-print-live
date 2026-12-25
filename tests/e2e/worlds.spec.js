@@ -888,7 +888,19 @@ test('the browser asks before a page with a save not sent is left, the older one
     return [event.defaultPrevented, event.returnValue !== ''];
   });
   expect(await asks()).toEqual([true, true]);
+  // The next try is out, with no answer.
   await page.unroute('**/api/worlds/{save,end}');
+  let answer;
+  await page.route('**/api/worlds/save', (route) => { answer = () => route.continue(); }, { times: 1 });
+  await expect.poll(() => typeof answer).toBe('function');
+  expect(await asks()).toEqual([true, true]);
+  await expect(filing(page)).toHaveText('Not filed. Trying again.');
+  const asked = questions(page, 'dismiss');
+  await ui(page, 'leave').click();
+  await expect.poll(() => asked).toEqual(['beforeunload']);
+  await expect(ui(page, 'leave')).toBeEnabled();
+  expect(page.diag.requests.filter((url) => url.endsWith('/end'))).toEqual([]);
+  await answer();
   await expect(filing(page)).toHaveText('Filed');
   expect(await asks()).toEqual([false, false]);
 });

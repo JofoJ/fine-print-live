@@ -11,6 +11,7 @@ export function createWorldKeeper({
   api, code, key, onChange, setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
   let state = 'filed';
+  let problem = null; // The last failure's error, until a save is filed.
   let newest = null; // { record } not yet filed.
   let out = false;
   let retrying = null;
@@ -38,6 +39,7 @@ export function createWorldKeeper({
 
   function lose(answer) {
     lostWith = answer;
+    problem = null;
     stop();
     change('lost');
   }
@@ -53,12 +55,14 @@ export function createWorldKeeper({
     if (over()) return;
     // 'old' says the server has this one or a later one.
     if (answer.ok || answer.error === 'old') {
+      problem = null;
       if (newest === sending) newest = null;
       if (newest) file();
       else change('filed');
     } else if (LOSES.includes(answer.error)) {
       lose(answer);
     } else {
+      problem = answer.error;
       // Set before onChange hears of it, so that a close from there clears it.
       retrying = setTimer(file, RETRY_MS);
       change('failing');
@@ -77,6 +81,14 @@ export function createWorldKeeper({
   return {
     get state() {
       return state;
+    },
+    /** Whether something is not filed that should be. `state` does not say: each save made meanwhile is 'filing' at first. */
+    get behind() {
+      return problem !== null;
+    },
+    /** Why it is behind, as the server's error, or null. */
+    get problem() {
+      return problem;
     },
 
     save(record) {

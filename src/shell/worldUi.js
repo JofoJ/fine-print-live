@@ -67,7 +67,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
   /** Files the last of it and goes to the list, or where `goOn` goes, or says that it was not filed. */
   async function leave(goOn = toWorlds) {
     // The browser asks first, and whoever stays plays on, with the keeper still trying. `pagehide` closes for the rest.
-    if (keeper.state === 'failing') {
+    if (keeper.behind) {
       goOn();
       return;
     }
@@ -101,7 +101,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
 
   sim.game.events.on('checkpoint', () => keeper.save(saveOf(sim)));
   window.addEventListener('beforeunload', (event) => {
-    if (keeper.state !== 'failing' || closing) return;
+    if (!keeper.behind || closing) return;
     event.preventDefault();
     event.returnValue = true; // What older browsers go by.
   });
