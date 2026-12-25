@@ -70,6 +70,7 @@ const busy = deepFreeze({
   segment: {
     offered: true, lien: false, signed: [3], sign: { id: 'liability', room: 'The Dining Room', x: 22, z: 21, closedTo: [3] },
   },
+  revolves: [{ id: 'dock', at: 2, phase: 'turning', clock: 1.25 }],
   slain: 12,
   deaths: 1,
   beaten: [{ floor: 1, name: 'The Regional Manager' }],
@@ -86,6 +87,11 @@ test('a new world reads back as it was written', () => {
 test('a world with something in every list reads back as it was written', () => {
   assert.deepEqual(readSave(json(busy)), busy);
   for (const key of ['held', null]) assert.equal(readSave({ ...json(busy), key }).key, key);
+});
+
+test('a world from before there were revolves reads as one with none turned', () => {
+  const { revolves, ...before } = json(busy);
+  assert.deepEqual(readSave(before), { ...busy, revolves: [] });
 });
 
 test('a seed is 1 to 40 letters, digits, spaces, hyphens or underscores', () => {
@@ -200,6 +206,7 @@ test('nonsense is refused whole', () => {
     { ...newWorld('7'), record: undefined }, { ...newWorld('7'), record: 'all' }, { ...newWorld('7'), record: [7] },
     { ...newWorld('7'), record: ['The Copy Room'] },
     { ...newWorld('7'), rooms: 'all' }, { ...newWorld('7'), rooms: [1] }, { ...newWorld('7'), cots: [{ number: MAX_MEMBERS + 1, room: 'a' }] },
+    { ...newWorld('7'), revolves: null }, { ...newWorld('7'), revolves: ['dock'] }, { ...newWorld('7'), revolves: [{ id: 'dock', at: '1', phase: 'rest', clock: 1 }] },
     { ...newWorld('7'), segment: { offered: 1, lien: false, signed: [], sign: null } },
     { ...newWorld('7'), gold: [{ room: 'a', x: null, z: 1, value: 5, owner: null }] }]) assert.equal(readSave(raw), null);
   for (const raw of [null, { ...full, level: 0 }, { ...full, gold: -5 }, { ...full, gold: 1.5 }, { ...full, race: 'gargoyle' },
@@ -269,14 +276,14 @@ test('a record of every version still loads', () => {
   }
 });
 
-test('a world of version 1 has nothing on its record, and is otherwise as it was', () => {
+test('a world of version 1 has nothing on its record and no revolves, and is otherwise as it was', () => {
   const { world } = saved(1);
-  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [] });
+  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], revolves: [] });
 });
 
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
-  assert.deepEqual(readSave(world), world);
+  assert.deepEqual(readSave(world), { ...world, revolves: [] }); // This one is from before there were any.
   assert.deepEqual(readSheet(sheet, sheet.race), sheet);
 });
 

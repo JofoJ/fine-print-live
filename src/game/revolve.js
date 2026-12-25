@@ -88,9 +88,9 @@ export class RevolveSystem {
     Object.assign(this, { navGrid, interactables });
   }
 
-  /** What a save holds of the revolves of this floor. */
+  /** What a save holds of the revolves of this floor, to a hundredth of a second. */
   record() {
-    return this.ctx.game.revolves.map(({ id, at, phase, clock }) => ({ id, at, phase, clock }));
+    return this.ctx.game.revolves.map(({ id, at, phase, clock }) => ({ id, at, phase, clock: Math.round(clock * 100) / 100 }));
   }
 
   /**

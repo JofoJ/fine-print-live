@@ -24,13 +24,14 @@ export function restoreSegment({ segment }, { floor, segments }) {
   });
 }
 
-export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) {
+export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, revolves }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
   const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
   const isHere = (id) => game.contestants.some((contestant) => contestant.id === id);
 
   for (const id of idsOf(world.rooms)) openCleared(rooms.byId(id), floor);
+  revolves.restore(world.revolves); // Before anything is laid out, which is put where their scenery is not.
   // A world from before the record has none of these. What was won on earlier floors is not known.
   const won = rooms.rooms.filter(({ state }) => state === 'cleared')
     .map(({ id }) => clearedEntry(game.floorNumber, dungeon.rooms[id].name));

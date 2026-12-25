@@ -210,6 +210,16 @@ test('the last save on the way out is the next one, and changes nothing', () => 
   assert.deepEqual(numbers, []);
 });
 
+test('a revolve that goes round in a passage is no news by itself', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 8 } });
+  stepFor(sim, 6);
+  const { saves } = sim.game;
+  stepFor(sim, 40);
+  assert.ok(sim.game.revolves[0].at > 0);
+  assert.equal(sim.game.saves, saves);
+  assert.equal(saveOf(sim).world.revolves[0].at, sim.game.revolves[0].at);
+});
+
 test('a game that is not saved never says so', () => {
   const sim = createSim({ seed: '7', floor: 1 });
   const numbers = heard(sim);
@@ -339,7 +349,7 @@ const BODY = {
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
   gameState: 'saved', // results up: the record stands at the next floor
-  record: 'saved',
+  record: 'saved', revolves: 'saved', // but for how far round one is, which follows
   slain: 'saved', deaths: 'saved', beaten: 'saved', saves: 'saved', hasKey: 'saved', // as `key`
   time: 'saved', playedBefore: 'saved', // together, as `seconds`
   contestants: 'saved',

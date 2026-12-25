@@ -4,11 +4,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { RevolveSystem, TURN_SECONDS, WARN_SECONDS, isOnRevolve } from '../../src/game/revolve.js';
+import { RevolveSystem, TURN_SECONDS, isOnRevolve } from '../../src/game/revolve.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { floorAtWorld } from '../../src/world/dungeon.js';
-import { enterRoom, floorSim, joinAt, local, monstersIn, stepFor } from './helpers.mjs';
+import { newWorld, saveOf } from '../../src/game/worldSave.js';
+import { clearRoom, enterRoom, floorSim, joinAt, killMonsters, local, monstersIn, reloaded, stepFor, worldSim } from './helpers.mjs';
 
 const CONTESTANT = 0.26;
 const MAGNET = 2.4; // How far an item comes to somebody.
@@ -218,7 +219,7 @@ test('gold that is left when a room is shut again is where the scenery is not', 
 
 test('a position, a warning and a turn all come back from a record, scenery, grid and all, and tell nobody', () => {
   for (const state of [
-    { at: 2, phase: 'rest', clock: 4 }, { at: 1, phase: 'warned', clock: WARN_SECONDS / 3 }, { at: 3, phase: 'turning', clock: TURN_SECONDS / 3 },
+    { at: 2, phase: 'rest', clock: 4 }, { at: 1, phase: 'warned', clock: 0.8 }, { at: 3, phase: 'turning', clock: 1.2 },
   ]) {
     const [one, two] = [backstage(), backstage()];
     const heard = [];
@@ -233,6 +234,68 @@ test('a position, a warning and a turn all come back from a record, scenery, gri
     assert.notEqual(hashSim(two), hashSim(backstage()), 'where they are is in the hash');
     for (const sim of [one, two]) stepFor(sim, 8);
     assert.equal(hashSim(two), hashSim(one));
+  }
+});
+
+test('a world saved with all three turned, the key lying and some rooms won opens the same, with everything to be had', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 8 } });
+  sim.floor.traps.enabled = false;
+  const { body } = local(sim);
+  const home = { x: body.x, z: body.z };
+  sim.onBeforeStep(() => { Object.assign(body, { maxHp: 1e7, hp: 1e7 }); });
+  const { rooms, keyRoomId } = sim.floor.dungeon;
+  const until = (isSo) => {
+    for (let i = 0; i < 60 * 120 && !isSo(); i += 1) sim.game.step();
+    assert.ok(isSo());
+  };
+  // The dock is won in the middle of a turn, and the last room with its revolve at rest.
+  sim.game.hasKey = true;
+  for (const [id, at, phase] of [['dock', 1, 'turning'], ['last', 3, 'rest']]) {
+    const revolve = stateOf(sim, id);
+    enterRoom(sim, revolve.roomId);
+    until(() => revolve.at === at && revolve.phase === phase);
+    until(() => {
+      killMonsters(sim, revolve.roomId);
+      return sim.rooms.byId(revolve.roomId).state === 'cleared';
+    });
+    body.setPosition(home.x, home.z, 0);
+  }
+  sim.game.hasKey = false;
+  clearRoom(sim, rooms.find(({ name }) => name === 'The Prop Store').id);
+  clearRoom(sim, keyRoomId);
+  body.setPosition(home.x, home.z, 0);
+  assert.ok(sim.pickups.key);
+  // On the way through, too, and in the middle of a turn.
+  const crossover = stateOf(sim, 'crossover');
+  sim.pickups.items.push({ ...sim.pickups.items[0], id: 'left there', itemId: 'healing_potion', x: crossover.x, z: crossover.z, magnet: false });
+  until(() => crossover.at === 1 && crossover.phase === 'turning' && crossover.clock < TURN_SECONDS / 2);
+  assert.deepEqual(sim.game.revolves.map(({ id, at, phase }) => [id, at, phase]), [['crossover', 1, 'turning'], ['dock', 2, 'rest'], ['last', 3, 'rest']]);
+
+  const again = reloaded(sim);
+  assert.deepEqual(saveOf(again), saveOf(sim));
+  assert.deepEqual(again.floor.navGrid.blocked, sim.floor.navGrid.blocked);
+  const flats = ({ collision }) => collision.colliders.filter(({ tag }) => tag === 'flat');
+  const isClose = (a, b, by) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < by, `${a.x}, ${a.z} is not ${b.x}, ${b.z}`);
+  const isSame = () => {
+    assert.deepEqual(again.game.revolves.map(({ at, phase }) => [at, phase]), sim.game.revolves.map(({ at, phase }) => [at, phase]));
+    flats(again).forEach((flat, i) => isClose(flat, flats(sim)[i], 0.05));
+    assert.equal(again.pickups.items.length, sim.pickups.items.length);
+    again.pickups.items.forEach((thing, i) => isClose(thing, sim.pickups.items[i], 0.05));
+    isClose(again.pickups.key, sim.pickups.key, 0.05);
+  };
+  isSame();
+  for (const each of [sim, again]) stepFor(each, 25);
+  isSame();
+  assert.equal(again.pickups.coins.length, sim.pickups.coins.length);
+
+  openAll(again);
+  again.floor.traps.enabled = false;
+  for (const at of QUARTERS) {
+    again.revolves.restore([{ id: 'crossover', at, phase: 'rest', clock: 5 }]);
+    const found = spotsFrom(again, local(again).body, CONTESTANT);
+    for (const [name, place, reach] of placesOf(again)) assert.ok(isNear(found, place, reach), `${name} is cut off at ${at}`);
+    for (const thing of [...again.pickups.items, ...again.pickups.coins]) assert.ok(isNear(found, thing, MAGNET), `${thing.id} is out of reach at ${at}`);
+    assert.ok(isNear(found, again.pickups.key, 0.6), 'the key is out of reach');
   }
 });
 

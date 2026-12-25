@@ -56,6 +56,7 @@ export function newWorld(seed) {
     key: null, // null | 'held' | { room, x, z }
     cots: [], // { number, room }: the last cot each contestant in the visit used on this floor
     segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
+    revolves: [], // { id, at, phase, clock }: see revolve.js
     slain: 0,
     deaths: 0,
     beaten: [], // { floor, name }
@@ -292,6 +293,11 @@ const segment = (value) => {
     sign: up && hasId(SEGMENTS, up.id) ? up : null,
   };
 };
+const quarter = whole(0, 3);
+const revolve = (value) => {
+  const { id, at, phase, clock } = object(value);
+  return { id: text(id), at: quarter(at), phase: text(phase), clock: finite(clock) };
+};
 const beaten = (value) => {
   const { floor, name } = object(value);
   return { floor: fromOne(floor), name: text(name) };
@@ -318,6 +324,7 @@ export function readSave(raw) {
       key: record.key === 'held' ? 'held' : nullOr(spot)(record.key),
       cots: list(cot)(record.cots),
       segment: nullOr(segment)(record.segment),
+      revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       slain: count(record.slain),
       deaths: count(record.deaths),
       beaten: list(beaten)(record.beaten),
@@ -399,6 +406,7 @@ function floorRecord(sim) {
     cots: game.contestants.filter(({ cotRoomId }) => cotRoomId !== null)
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
     segment: segmentRecord(sim),
+    revolves: sim.revolves.record(),
   };
 }
 
