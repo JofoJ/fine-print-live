@@ -1,6 +1,6 @@
 # Floor 11: Low Orbit
 
-The theme, the gravity switch in every room and a boss who is always counting down are Jake's choice (2026-12-25). Everything else here is Claude's proposal. Difficulty of Floors 1 to 9 does not change, and nothing here needs a level above 50 or a new class skill.
+The theme, the gravity switch in every room and a boss who is always counting down are Jake's choice (2026-12-25). Everything else here is Claude's proposal. Difficulty of Floors 1 to 9 does not change. The level cap goes to 99 before this floor is live, in work of its own, and **this floor is tuned for a contestant who arrives at about level 48 and leaves at about 51, with one class and the skills there are today**. New skills begin on Floor 12.
 
 What is written so far stands by itself and is joined to nothing: `src/game/gravity.js`, `src/world/floors/lowOrbit.js`, `src/game/content/live/orbitMonsters.js`, `tests/unit/gravity.test.mjs`. "What is still to be joined" says which line asks what.
 
@@ -85,7 +85,9 @@ A wheel. The Spindle is the hub, with the Airlock south of it, the Big Board nor
 
 ## Monsters
 
-Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOORS`: health 13.4, damage 2.2, helps 13.4, boss damage 2.55; in `KINDS`: `freeze_dried_dinner` 0.6, `life_support` 16, `mission_control` 22. They are in `ORBIT_TUNING`, one step on from Floor 10's design as that is from Floor 9. Reckon the bosses to two minutes for one contestant.
+Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOORS`: health 13.4, damage 2.2, helps 13.4, boss health 1 (as on every floor: a boss's is in `KINDS`), boss damage 2.55; in `KINDS`: `freeze_dried_dinner` 0.65, `life_support` 16, `mission_control` 20. They are in `ORBIT_TUNING`, one step on from Floor 10's design as that is from Floor 9. Reckon the bosses to two minutes for one contestant.
+
+How that was reached: a level is worth about 2% of a blow and of Health when all points are spent, so level 48 has some 8% of each over level 44, which is what comes to Floor 10. The records' own Health stays as on Floors 8 to 10 (about 245), and the floor's row goes up by its usual step, which is that 8%. The monsters are worth 5,748 XP in all, and it takes 4,410 to go from 48 to 51 and 5,940 to 52: whoever fights everything leaves at 51, and so does whoever passes by the two optional rooms (4,716). For that an ordinary monster here is worth somewhat less than one on Floor 10; if that is not liked, the way out is a higher number and leaving at 52. Favours are not counted.
 
 | Id | Name | Fight it | What it is for |
 |---|---|---|---|
@@ -103,7 +105,7 @@ Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOO
 - **Light: Liftoff.** One wave through the whole room with a push of 13. What hurts is the wall behind you: keep floor behind you, or dodge through the ring.
 - **With weight: Splashdown.** Fire on every other square of the floor and then on the others, four times over. Nothing pushes; it is all in the feet.
 
-So the count is a time to decide by, and not a time to wait out: everything else it does goes on under the count, and with two contestants it has to be the same answer for both. It stands still while Mission Control is stunned, and while the move at nothing is promised or made. At half Health, *Skipping a Few*: the switch goes over by itself, and the count is from ten, dropping to ten at once if it was above. Between counts: a ring with a safe middle, three lines, circles that land again a moment later, debris that falls, a turning sweep, and twice it sends for somebody from the desks.
+So the count is a time to decide by, and not a time to wait out: everything else it does goes on under the count, and with two contestants it has to be the same answer for both. It stands still while Mission Control is stunned, and while the move at nothing is made. If it reaches nothing in the middle of something else it waits there, and **the switch is read as the move begins to wind up**, so the last to press before that has chosen. At half Health, *Skipping a Few*: the switch goes over by itself, and the count is from ten, dropping to ten at once if it was above. Between counts: a ring with a safe middle, three lines, circles that land again a moment later, debris that falls, a turning sweep, and twice it sends for somebody from the desks.
 The rule is `stepCount` in `gravity.js`, and the number a view shows is `Math.ceil(enemy.count)`.
 
 ## What is still to be joined
@@ -120,23 +122,23 @@ Line numbers are of this branch at 1602719. `combat.gravity` and `ctx.gravity` a
 | `combat.js:335` | After `target.takeDamage(…)`: `if (!dot) this.gravity?.throwOff(target, direction, knockback)`. Not in `contestantBody.js`: the flinch is as it was |
 | `combat.js:446` | `if (target.vx !== 0 \|\| target.vz !== 0)` also asks `&& !this.gravity?.carryThrown(target, step)`. What is there now is then only run with weight, unchanged |
 | `combat.js:475` | After the loop over the targets: `this.gravity?.settle()` |
-| `effects.js:64` | For a `pull` only, the speed is divided by `gravity?.furtherBy(target) ?? 1`, or a light pull goes past whoever pulls. A shove is left alone: it is meant to go further |
+| `effects.js:64` | For a `pull` only, the speed is divided by `gravity?.furtherBy(target) ?? 1`, or a light pull goes past whoever pulls. A shove is left alone: it is meant to go further. `move` has to be given `ctx.combat` for it, by its one caller |
 | `fields.js:75` | `const delay = warning * (this.combat.gravity?.hangOf(record.shape, { x, z }) ?? 1) + wait` |
-| `interactables.js:8`, `110`, `231`, `397`, `407` | `switch: 2.0` in `REACH`; `this.switches`, of `kind: 'switch'`, from `dungeon.switches`; those of the body's room in the list of things; `switchUsed { id, roomId, switchId }`, for each press in the contestants' order; and `'switch'` in the list of what is no door or crate |
+| `interactables.js:8`, `109`, `227`, `231`, `397`, `407` | `switch: 2.0` in `REACH`; `this.switches`, of `kind: 'switch'`, from `dungeon.switches`; those of the body's room in the list of things, for which `roomId` at l. 227 is also wanted where there are switches and no stations; `switchUsed { id, roomId, switchId }`, for each press in the contestants' order; and `'switch'` in the list of what is no door or crate |
 | `monsterBrain.js:72` | In `isUsable`: not if `!ctx.gravity.allows(move, enemy.roomId)`, nor if `move.needs && !ctx.gravity.mayCue(enemy.roomId, move.throws)` |
 | `monsterBrain.js:265` | In `release`: `if (move.throws) ctx.gravity.cue(enemy.roomId, move.throws, enemy.id)`, and `if (move.recoils) ctx.gravity.recoil(enemy, move.recoils)` |
-| `monsterBrain.js:493` | After `countDown`: for a kind that `counts`, `stepCount(enemy, live.counts, ctx.gravity.isLightRoom(enemy.roomId), step)`, and what it gives is `enemy.queued = { move, wait: 0, near: false }`. The signature has to go first if both come at once |
+| `monsterBrain.js:493` | After `countDown`: for a kind that `counts` and has nothing `queued`, `stepCount(enemy, live.counts, ctx.gravity.isLightRoom(enemy.roomId), step)`, and what it gives is `enemy.queued = { move, wait: 0, near: false }`. So the signature goes first if both come at once |
 | `monsterBrain.js:541` | `enemy.guarding` also asks that it does not `floats` in a light room |
 | `worldSave.js:61`, `315`, `346`, `430`; `worldRestore.js:28`, `37` | The field `gravity`, as `revolves` is there |
 | `checkpoints.js:34` | Leave `gravity` out of the hash beside `revolves`: playing with a switch is no news. It is saved with whatever is next |
 | `ai.js` | The bot has to weigh it up: see Tests |
-| `main.js:1129`, `render/`, `audio/` | The key's prompt at a switch, the view, the sounds |
+| `main.js:1125`, `render/`, `audio/` | The key's prompt at a switch, the view, the sounds |
 
 And what every new floor needs: `floors/index.js`, `themes.js` (`LOW_ORBIT_THEME` is in `lowOrbit.js` until then), `monsters.js` (records and the list of kinds, eleventh in order, so after Floor 10's), `monsterTuning.js`, gear, shop, songs, people (`person()` in `lowOrbit.js` becomes `personMark`), figures, furniture, looks, and each table that `everyFloor.test.mjs` names. `monsters.js` keeps fields it does not know, so `when`, `throws`, `floats` and the rest need nothing there but a line in its header.
 
 ## Gear, people, look, sound
 
-**Gear** is the show's or the contestant's, and so not of the station. Floor 8's were pieces of the sky, Floor 9's borrowed sizes, Floor 10's things that were promised. Floor 11's is **things that ought to weigh nothing, sold by weight**: *Grudge, Eleven Pounds*; *Half an Ounce of Thunder*; *Silence, per Ounce*; *A Second Thought, Boxed*. Nine pieces and two weapons in `orbitGear.js`, of the powers there are, no stronger a step from Floor 10 than that is from 9: uncommon 920, rare 1850, epic 3950. One rare may touch the rule from outside it, as it makes sense on Floor 4 too: whoever you push goes a fifth further, anywhere. The boss's is epic, the mini-boss's rare.
+**Gear** is the show's or the contestant's, and so not of the station. Floor 8's were pieces of the sky, Floor 9's borrowed sizes, Floor 10's things that were promised. Floor 11's is **things that ought to weigh nothing, sold by weight**: *Grudge, Eleven Pounds*; *Half an Ounce of Thunder*; *Silence, per Ounce*; *A Second Thought, Boxed*. Nine pieces and two weapons in `orbitGear.js`, of the powers there are, no stronger a step from Floor 10 than that is from 9: uncommon 1160, rare 2320, epic 4850, where Floor 10 has 940, 1880 and 3950. One rare may touch the rule from outside it, as it makes sense on Floor 4 too: whoever you push goes a fifth further, anywhere. The boss's is epic, the mini-boss's rare.
 
 **People** (five, with three favours of the kinds there are):
 
