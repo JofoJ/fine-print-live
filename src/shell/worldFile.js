@@ -48,10 +48,13 @@ export function createWorldFile(api, {
     return result;
   }
 
-  /** Goes in once the last save this tab sent has landed. If it never does, that is said once and it is let go of. */
-  async function enterAfterLast(code) {
+  /**
+   * Asks with `ask(after)` until the last save this tab sent has landed, which is while the answer is a refusal
+   * with 'wait'. `after` is that save's number, or null. If it never lands, that is said once and it is let go of.
+   */
+  async function afterLast(code, ask) {
     const after = lastSave.of(code);
-    let result = await api.enterWorld(code, { after });
+    let result = await ask(after);
     const since = now();
     while (result.error === 'wait') {
       await wait(ASK_MS);
@@ -59,7 +62,7 @@ export function createWorldFile(api, {
         lastSave.forget(code, after);
         return NEVER_CAME;
       }
-      result = await api.enterWorld(code, { after });
+      result = await ask(after);
     }
     if (result.ok) lastSave.forget(code, after);
     return result;
@@ -91,9 +94,15 @@ export function createWorldFile(api, {
       return result;
     },
 
+    /** Looks a world up before its table: the visit begun there would shut out a last save that lands after it. */
+    lookUp: (code) => afterLast(code, async (after) => {
+      const result = await api.lookUpWorld(code);
+      return after !== null && result.value?.saves < after ? { ok: false, error: 'wait' } : result;
+    }),
+
     /** Gives the Visit to play. One this page cannot read is ended, so that nobody waits for it to lapse. */
     async enter(code) {
-      const result = await enterAfterLast(code);
+      const result = await afterLast(code, (after) => api.enterWorld(code, { after }));
       if (!result.ok) return result;
       const visit = readVisit(result.value);
       if (visit) return { ok: true, value: visit };

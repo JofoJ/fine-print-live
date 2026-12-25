@@ -60,6 +60,28 @@ test('login posts the credentials, keeps the token and sends it from then on', a
   assert.equal(calls[1].init.headers.authorization, 'Bearer abc');
 });
 
+test('the sign-in is stored only where the next page would find this very one', async () => {
+  const signIn = async (storage) => {
+    const api = createApi({ fetch: fakeFetch([200, { token: 'abc', username: 'Jo' }]).fetch, storage });
+    assert.equal(api.isStored(), false);
+    await api.login('Jo', 'hunter2hunter2');
+    assert.equal(api.hasToken(), true);
+    return api;
+  };
+  const storage = fakeStorage();
+  const api = await signIn(storage);
+  assert.equal(api.isStored(), true);
+  storage.map.set(TOKEN_KEY, 'of another tab');
+  assert.equal(api.isStored(), false);
+  storage.map.clear();
+  assert.equal(api.isStored(), false);
+
+  const refuse = () => { throw new Error('no'); };
+  assert.equal((await signIn({ ...fakeStorage(), setItem: refuse })).isStored(), false); // A full quota.
+  assert.equal((await signIn({ getItem: refuse, setItem: refuse, removeItem: refuse })).isStored(), false);
+  assert.equal((await signIn(null)).isStored(), false);
+});
+
 test('register keeps the token too', async () => {
   const { fetch, calls } = fakeFetch([201, { token: 'new', username: 'Jo' }]);
   const storage = fakeStorage();
@@ -276,6 +298,7 @@ const WORLD_CALLS = [
   [(api) => api.createWorld({ contestant: 1, seed: 's' }), 'POST', '/worlds', { contestant: 1, seed: 's' },
     { code: 'ABCDEF' }],
   [(api) => api.lookUpWorld('ABCDEF'), 'POST', '/worlds/look', { code: 'ABCDEF' }, LOOKED],
+  [(api) => api.lookUpWorld('ABCDEF'), 'POST', '/worlds/look', { code: 'ABCDEF' }, { ...LOOKED, member: true, saves: 0 }],
   [(api) => api.joinWorld({ code: 'ABCDEF', contestant: 1 }), 'POST', '/worlds/join',
     { code: 'ABCDEF', contestant: 1 }, { code: 'ABCDEF' }],
   [(api) => api.leaveWorld('ABCDEF'), 'POST', '/worlds/leave', { code: 'ABCDEF' }, {}],
@@ -314,6 +337,7 @@ test('a call for worlds without the fields it should have is offline', async () 
     [(api) => api.createWorld({}), {}],
     [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, names: undefined }],
     [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, member: undefined }],
+    [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, member: true }],
     [(api) => api.joinWorld({}), {}],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, key: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, world: undefined }],

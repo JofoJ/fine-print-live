@@ -7,9 +7,12 @@ import { RACES } from '../game/races.js';
 import { CANNOT_REACH, createTable, relayUrl } from '../net/table.js';
 import { copyLink, linkToWorld } from './copyLink.js';
 import { button, el, heading } from './dom.js';
+import { createLastSave } from './lastSave.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
-import { TOO_NEW, readVisit } from './worldFile.js';
+import { tabStorage } from './storage.js';
+import { TOO_NEW, createWorldFile, readVisit } from './worldFile.js';
+import { floorName } from './worldsScreen.js';
 
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
 const CODE_LENGTH = 5;
@@ -59,8 +62,8 @@ function doorScreen({ code, problem, onStart, onJoin, onBack }) {
   };
 }
 
-/** The table: who is here, the code to send, and Ready. */
-function tableScreen({ seat, code, link, onReady, onLeave }) {
+/** The table: who is here, the code to send, and Ready. `world` says which saved world it is for, or is null. */
+function tableScreen({ seat, code, link, world = null, onReady, onLeave }) {
   const slots = [0, 1].map((index) => el('li', { data: { ui: 'seat', seat: index } }));
   const ready = button('ready', 'Ready', { className: 'primary', 'aria-pressed': 'false' });
   const leave = button('leave-table', 'Leave');
@@ -92,7 +95,7 @@ function tableScreen({ seat, code, link, onReady, onLeave }) {
 
   const title = heading('CO-SIGNERS');
   const section = friendSection('table',
-    el('header', {}, title),
+    el('header', {}, title, world && el('p', { className: 'tagline', data: { ui: 'table-world' } }, world)),
     el('div', { className: 'panel' }, invite, el('ul', { className: 'seats' }, ...slots), status, note,
       el('div', { className: 'actions' }, ready, leave)),
     el('p', { className: 'fine-print' }, 'The floor does not stop for anybody while two are on it. Read your pockets somewhere safe.'));
@@ -268,6 +271,7 @@ export function runFriendScreens({ root, code: linked, seed, location }) {
 export function runWorldTable({ root, api, code: linked, location }) {
   return new Promise((resolve) => {
     const build = buildOf(document);
+    const worldFile = createWorldFile(api, { lastSave: createLastSave(tabStorage()) });
     const toWorlds = () => location.assign(location.pathname);
 
     function stop(message, error) {
@@ -277,7 +281,7 @@ export function runWorldTable({ root, api, code: linked, location }) {
 
     async function sitDown() {
       showFinding(root);
-      const found = api.hasToken() ? await api.lookUpWorld(linked) : { error: 'bad_token' };
+      const found = api.hasToken() ? await worldFile.lookUp(linked.toUpperCase()) : { error: 'bad_token' };
       if (found.error === 'bad_token' || found.value?.member === false) {
         location.replace(`${location.pathname}?world=${encodeURIComponent(linked)}`);
       } else if (!found.ok) {
@@ -285,11 +289,11 @@ export function runWorldTable({ root, api, code: linked, location }) {
       } else if (found.value.finished) {
         stop('That world is finished.', 'finished');
       } else {
-        meet(found.value.code);
+        meet(found.value);
       }
     }
 
-    function meet(code) {
+    function meet({ code, floor }) {
       let view = null;
       const table = createTable({
         url: relayUrl(location),
@@ -297,7 +301,8 @@ export function runWorldTable({ root, api, code: linked, location }) {
         on: {
           seated({ seat }) {
             view = tableScreen({
-              seat, code, link: linkToWorld(code), onReady: (on) => table.ready(on),
+              seat, code, link: linkToWorld(code), world: `${floorName(floor)} · code ${code}`,
+              onReady: (on) => table.ready(on),
               onLeave() { table.leave(); toWorlds(); },
             });
             show(root, view);

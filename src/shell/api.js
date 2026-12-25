@@ -105,6 +105,8 @@ export function createApi({ fetch, storage, base = '/api' }) {
     hasToken: () => Boolean(token),
     /** The sign-in itself, for the relay alone. It goes in no address and no log. */
     token: () => token,
+    /** Whether the next page would have this sign-in. Storage may be blocked, full, or hold another tab's by now. */
+    isStored: () => Boolean(token) && stored() === token,
 
     register: (username, password) => signIn('/register', username, password),
     login: (username, password) => signIn('/login', username, password),
@@ -134,7 +136,8 @@ export function createApi({ fetch, storage, base = '/api' }) {
       ({ username, worlds }) => username && Array.isArray(worlds)),
     createWorld: ({ contestant, seed }) => ask('POST', '/worlds', { contestant, seed }, ({ code }) => code),
     lookUpWorld: (code) => ask('POST', '/worlds/look', { code }, (world) => world.code && world.floor !== undefined
-      && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'),
+      && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'
+      && (!world.member || Number.isSafeInteger(world.saves))),
     joinWorld: ({ code, contestant }) => ask('POST', '/worlds/join', { code, contestant }, (world) => world.code),
     leaveWorld: (code) => ask('POST', '/worlds/leave', { code }),
     enterWorld: (code, { after = null } = {}) => ask('POST', '/worlds/enter', { code, mark: contentMark(), after }, (visit) => visit.code
