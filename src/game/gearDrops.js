@@ -8,7 +8,7 @@ import { GEAR } from './content/index.js';
 import { BOSS_GEAR } from './content/live/buildGear.js';
 import { FLOOR_GEAR } from './content/live/floorGear.js';
 import {
-  atLeastUncommon, betterThanWorn, firstBuildPiece, freshPiece, leaningPiece, needsBuild, piecesOf,
+  atLeastUncommon, betterThanWorn, firstBuildPiece, freshPiece, leaningPiece, needsBuild, piecesOf, weaponBesides,
 } from './gearFit.js';
 import { addGear, wearNew } from './sheet.js';
 
@@ -153,6 +153,8 @@ export function installGearDrops(ctx, { isDrawn }) {
       const rng = new RNG(deriveSeed(game.runSeed, 'gear', game.floorNumber, roomId, contestant.id));
       const gearId = freshPiece(rng, contestant.sheet, pool);
       if (gearId) gainGear(ctx, contestant, gearId, { from: role });
+      const weapon = gearId && GEAR[gearId].attack ? null : weaponBesides(rng, contestant.sheet, pool);
+      if (weapon) gainGear(ctx, contestant, weapon, { from: role });
     }
   });
 

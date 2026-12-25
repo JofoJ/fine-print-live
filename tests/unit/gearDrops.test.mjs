@@ -98,19 +98,19 @@ test('what is on offer is part of the state, and goes with the floor', () => {
   assert.deepEqual(offersOf(other), []);
 });
 
-test('after the first, every second ordinary room gives a piece nobody has yet, the same for the same seed', () => {
+test('after the first, every second ordinary room gives a piece nobody has yet, and at times a weapon as well, the same for the same seed', () => {
   const run = (seed) => {
     const sim = office({ seed });
     const gained = gains(sim);
     const given = roomsOf(sim, 'combat').map((roomId) => {
       const before = gained.length;
       declareCleared(sim, roomId);
-      return gained.length - before;
+      return gained.slice(before).map(({ gearId }) => (GEAR[gearId].attack ? 'weapon' : 'piece'));
     });
     return { gained, given, sheet: local(sim).sheet };
   };
   const { gained, given, sheet } = run('a');
-  assert.deepEqual(given, given.map((_, i) => (i > 0 && i % 2 === 0 ? 1 : 0)));
+  given.forEach((what, i) => assert.ok(i > 0 && i % 2 === 0 ? ['piece', 'piece,weapon', 'weapon'].includes(what.join()) : what.length === 0, `${i}: ${what}`));
   const ids = gained.map(({ gearId }) => gearId);
   assert.ok(ids.length >= 3);
   assert.equal(new Set(ids).size, ids.length);
