@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MAX_SAVE_BYTES } from '../../server/app.js';
 import {
   MAX_MEMBERS, SAVE_VERSION, checkSeed, contestantId, newWorld, readSave, readSheet, sheetToGoIn, withoutMember,
 } from '../../src/game/worldSave.js';
@@ -320,7 +321,7 @@ test('somebody or a favour the game no longer has is dropped from a sheet', () =
   assert.deepEqual(sheet, full);
 });
 
-test('with a full record, and two who have heard everything a floor has to say, a save is under the 32 KB the server takes', () => {
+test('with a full record, and two who have heard everything a floor has to say, a save has room to spare', () => {
   const record = Array.from({ length: RECORD_LIMITS.entries }, (_, i) => `f10:cleared:${String(i).padStart(4, '0')}`.padEnd(RECORD_LIMITS.letters, 'x'));
   const world = readSave({ ...json(busy), record });
   assert.equal(world.record.length, RECORD_LIMITS.entries);
@@ -336,15 +337,16 @@ test('with a full record, and two who have heard everything a floor has to say, 
   const sheets = [1, 2].map((floor) => readSheet({ ...full, ...on(floor) }, 'human'));
   for (const sheet of sheets) {
     assert.ok(sheet);
-    const save = { world, members: [1, 2].map((number) => ({ number, sheet })) };
-    assert.ok(JSON.stringify({ code: 'K7PXMR', key: 'x'.repeat(64), save }).length < 32 * 1024);
+    const size = sizeOf(world, [sheet, sheet]);
+    assert.ok(size < ROOM, `${size} bytes, over by ${size - ROOM}`);
   }
 });
 
 // ---- Eighteen floors -------------------------------------------------------------
 
 const EIGHTEEN = 18;
-const LIMIT = 32 * 1024; // MAX_SAVE_BYTES in server/app.js
+/** What a save may come to at the most: well under MAX_SAVE_BYTES, which can never be raised, so that it is heard of here first. */
+const ROOM = 56 * 1024;
 const floors = Object.values(FLOORS).map(({ number, build }) => ({ number, dungeon: build({ seed: 'full' }) }));
 
 /** Everybody of the content who stands on a floor. */
@@ -433,9 +435,15 @@ function lateWorld(count) {
   });
 }
 
-const sizeOf = (world, sheets) => JSON.stringify({
+/** The whole body that carries a save, in bytes: what the server and the browser both count. */
+const sizeOf = (world, sheets) => Buffer.byteLength(JSON.stringify({
   code: 'K7PXMR', key: 'x'.repeat(64), save: { world, members: sheets.map((sheet, i) => ({ number: i + 1, sheet })) },
-}).length;
+}));
+
+test('what a save may come to is well under what the server takes', () => {
+  assert.ok(ROOM <= MAX_SAVE_BYTES - 8 * 1024);
+  assert.ok(MAX_SAVE_BYTES <= 64 * 1024, 'a browser sends no more than this on the way out');
+});
 
 test('eighteen floors do not fill the record, each still to come being as full as the fullest there is', () => {
   const record = recordAfter(EIGHTEEN);
@@ -444,17 +452,16 @@ test('eighteen floors do not fill the record, each still to come being as full a
   assert.ok(record.length < RECORD_LIMITS.entries, `${record.length} entries`);
 });
 
-test('two late contestants, with all there is to have, are under the 32 KB the server takes', () => {
+test('two late contestants, with all there is to have, have room to spare', () => {
   const size = sizeOf(lateWorld(floors.length), [1, 2].map(lateSheet));
-  assert.ok(size < LIMIT, `${size} bytes, over by ${size - LIMIT}`);
+  assert.ok(size < ROOM, `${size} bytes, over by ${size - ROOM}`);
 });
 
-// It does not fit yet, and nothing has been decided: a larger limit, or a sheet that says less.
-test('and so are they after eighteen floors, with as much new gear on each still to come', { todo: 'too large: the limit or what a sheet holds has to change' }, () => {
+test('and so are they after eighteen floors, with as much new gear on each still to come', () => {
   const last = Object.values(GEAR).filter(({ live, floor }) => live && floor === floors.length);
   const later = Array.from({ length: EIGHTEEN - floors.length }, (_, i) => last.map(({ id }) => [`${id}_${floors.length + 1 + i}`, 1])).flat();
   // Put on after it is read, which leaves out what the game has not.
   const sheets = [1, 2].map(lateSheet).map((sheet) => ({ ...sheet, gear: { ...sheet.gear, ...Object.fromEntries(later) } }));
   const size = sizeOf(lateWorld(EIGHTEEN), sheets);
-  assert.ok(size < LIMIT, `${size} bytes, over by ${size - LIMIT}`);
+  assert.ok(size < ROOM, `${size} bytes, over by ${size - ROOM}`);
 });

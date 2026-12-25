@@ -50,7 +50,7 @@ Still Jake's to decide: the level cap, and which later skills. Floor 10 is built
 | Levels | `MAX_LEVEL` is 50. Two test players left Floor 9 at level 44 | An estimate from the XP of Floors 8 and 9: 50 comes during Floor 11, and seven floors give no level. Needs a higher cap or another reward |
 | Class skills | The last of the eight is learned at level 23, on Floor 4 | Fourteen floors teach no class skill. **This is the larger gap.** Jake's to decide: later skills, a second class, or upgrades |
 | Numbers by floor | Shop prices, monster health, gear, riders, segments and songs each have an entry for every floor | A test now asks each table for each floor and names what is missing (branch `night/eighteen`) |
-| The save | The server takes 32 KB for a world. Two contestants who own everything there is come to 30.6 KB | **Too large in that worst case:** 36.6 KB with today's gear, 41.1 KB with twelve new pieces a floor. An ordinary save is far smaller. The limit, or how gear is written down, has to change before Floor 10 |
+| The save | The server took 32 KB for a world, and takes 64 from Floor 10 on. Two contestants who own everything there is come to 30.6 KB | About 41 KB with twelve new pieces a floor, so it fits. 64 KB can never be raised: a browser sends no more on the way out of the page. A test fails at 56 |
 | The record of what happened | 159 entries of 400 at most | 366 at most. It fits, and filling it is no longer silent (branch `night/eighteen`) |
 | Segments | Nine, one a floor and none twice. Eight are used | None are left from Floor 11 on. Needs new ones, or leave to repeat |
 | The download | 850 KB gzipped, against 726 KB for the six floors that are live | About 1.1 to 1.2 MB, if the next nine cost what these did |

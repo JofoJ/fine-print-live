@@ -11,8 +11,12 @@ import {
 } from './worlds.js';
 
 const MAX_BODY_BYTES = 10 * 1024;
-/** For the two routes that carry a save. */
-const MAX_SAVE_BYTES = 32 * 1024;
+/**
+ * For the two routes that carry a save. It can never be more: the save on the way out is sent with
+ * `keepalive` (src/shell/api.js), and a browser refuses to send more than 64 KB so, in all the
+ * bodies a page has out at once. worldSave.test.mjs says long before it is reached.
+ */
+export const MAX_SAVE_BYTES = 64 * 1024;
 export const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
   no_world: 404, full: 409, in_use: 409, world_limit: 409, replaced: 409, old: 409, newer: 409, finished: 409,

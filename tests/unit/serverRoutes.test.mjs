@@ -567,14 +567,14 @@ test('every error a saved world can answer has its status', () => {
   }
 });
 
-test('a save may be 32 KB and no more, and every other body 10 KB', async (t) => {
+test('a save may be 64 KB and no more, and every other body 10 KB', async (t) => {
   const server = await start(t);
   const { post, saveBody } = await visiting(server);
-  assertAnswer(await post('/save', paddedTo(20_000, saveBody(1))), 200, {});
-  assertAnswer(await post('/save', paddedTo(32 * 1024, saveBody(2))), 200, {});
-  assertAnswer(await post('/save', paddedTo(32 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
-  assertAnswer(await post('/end', paddedTo(33 * 1024, saveBody(3))), 413, TOO_LARGE);
-  assertAnswer(await post('/end', paddedTo(32 * 1024, saveBody(3))), 200, {});
+  assertAnswer(await post('/save', paddedTo(40_000, saveBody(1))), 200, {});
+  assertAnswer(await post('/save', paddedTo(64 * 1024, saveBody(2))), 200, {});
+  assertAnswer(await post('/save', paddedTo(64 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
+  assertAnswer(await post('/end', paddedTo(65 * 1024, saveBody(3))), 413, TOO_LARGE);
+  assertAnswer(await post('/end', paddedTo(64 * 1024, saveBody(3))), 200, {});
   for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep']) {
     assertAnswer(await post(route, 'x'.repeat(11_000)), 413, TOO_LARGE);
   }

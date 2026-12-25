@@ -6,7 +6,7 @@
 
 /** Each part is an id of the game's, some of which have a hyphen, or a name as slugOf writes it. */
 const ENTRY = /^f[1-9]\d?(:[a-z0-9_-]+){2,}$/;
-/** Of a save's 32 KB this takes 20 at the very most. Eighteen floors come to 366 entries at most, as reckoned in worldSave.test.mjs. */
+/** Of a save's 64 KB this takes 20 at the very most. Eighteen floors come to 366 entries at most, as reckoned in worldSave.test.mjs. */
 export const RECORD_LIMITS = Object.freeze({ entries: 400, letters: 48 });
 
 const isEntry = (id) => typeof id === 'string' && id.length <= RECORD_LIMITS.letters && ENTRY.test(id);
