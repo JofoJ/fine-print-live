@@ -169,6 +169,7 @@ test('the Rose Window leaves its light where it breaks, with time to get out of 
     const pool = sim.fields.zones.find(({ skillId }) => skillId === 'pool_of_light');
     assert.ok(pool.delay >= 0.8 && pool.duration > 3);
     stepFor(sim, 0.6);
+    Object.assign(body, { maxHp: 50000, hp: 50000 }); // The kill is a level, and a level is Health of its own.
     assert.deepEqual(landed, []);
     if (!stays) body.setPosition(pool.x, pool.z + 5, 0);
     stepFor(sim, 3);
