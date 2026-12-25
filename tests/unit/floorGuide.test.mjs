@@ -64,6 +64,18 @@ test('everything shown is inside the box', () => {
   }
 });
 
+test('with the land under it, all there is of the floor is inside the box before any of it is known', () => {
+  const sim = createSim({ seed: 'fit', floor: 9 });
+  const [tiles, box] = [tilesOf(sim.floor.dungeon), { width: 280, height: 168, most: 6, whole: true }];
+  const fit = fitMap(mapFrom(sim), tiles, box);
+  const { x, z, width, depth } = sim.floor.dungeon.rooms[sim.floor.dungeon.exitRoomId];
+  assert.ok(!sim.rooms.byId(sim.floor.dungeon.exitRoomId).seen);
+  for (const corner of [{ x, z }, { x: x + width, z }, { x, z: z + depth }]) {
+    const at = toMap(corner);
+    assert.ok(at.x * fit.scale + fit.x > 0 && at.y * fit.scale + fit.y > 0);
+  }
+});
+
 test('the arrow comes after 20 seconds with nothing done, and goes when something is', () => {
   const nudge = new Nudge();
   assert.equal(nudge.due(0, 'a'), false);
