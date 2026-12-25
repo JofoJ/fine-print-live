@@ -1235,7 +1235,7 @@ function frame(now) {
   safely('floorUi', () => floorUi.sync());
   safely('guide', () => guide.sync());
   safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
-  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 }));
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
   requestAnimationFrame(frame);
 }
 

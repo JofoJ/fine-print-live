@@ -10,6 +10,8 @@ import { lit } from './fxFamilies.js';
 import { requireIsHidden } from './hidden.js';
 import { SHAPES } from './spriteBatch.js';
 
+/** No more than this for what lies under the marks on a floor, the zones and the telegraphs. */
+export const FLOOR_MARK_ORDER = 2;
 /** Over the rugs and the painted light, and under the telegraphs. */
 const SHEET_AT = Object.freeze({ y: 0.032, order: 2 });
 const LIGHT_AT = Object.freeze({ y: 0.018, order: 1 });
@@ -74,14 +76,14 @@ void main() {
   float crest = smoothstep(1.5, 2.6, swell);
   vec3 water = mix(vec3(0.05, 0.25, 0.28), vec3(0.12, 0.47, 0.47), 0.5 + swell / 6.0) + crest * 0.16;
 
-  // A causeway runs. Each streak has a bright head and a long tail, so one that is stopped points as well.
+  // A causeway runs. Each streak has a bright point and a long tail, so that one stopped still says which way.
   float speed = length(vGround.zw);
   if (speed > 0.0) {
     vec2 way = vGround.zw / speed;
     float across = dot(vWorld, vec2(-way.y, way.x)) / 0.46;
     float lane = floor(across);
     float beside = abs(fract(across) - 0.5) * 2.0;
-    float at = fract(dot(vWorld, way) / 3.6 - uTime * speed * 0.13 + hash(vec2(lane, 3.0)));
+    float at = fract(dot(vWorld, way) / 3.6 - uTime * speed * 0.13 + hash(vec2(lane, 3.0)) + beside * 0.14);
     float streak = pow(at, 3.0) * (1.0 - smoothstep(0.96, 1.0, at)) * (1.0 - smoothstep(0.25 + 0.4 * at, 0.4 + 0.5 * at, beside));
     water += vec3(0.52, 0.72, 0.66) * streak * (0.4 + 0.6 * uLevel);
   }
