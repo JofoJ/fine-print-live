@@ -102,6 +102,11 @@ export class ShaderShelf {
     if (programs.some((program) => !program.isReady())) return; // whoever asked for it
     const before = programs.length;
     const until = this.clock() + LOOK_MS;
-    while (this.waiting.length > 0 && programs.length === before && this.clock() < until) this.ask(this.waiting.shift());
+    try {
+      while (this.waiting.length > 0 && programs.length === before && this.clock() < until) this.ask(this.waiting.shift());
+    } catch (error) {
+      console.warn('No more shaders are asked for ahead.', error);
+      this.waiting = []; // Each is built as it is first drawn.
+    }
   }
 }
