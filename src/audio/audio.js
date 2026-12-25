@@ -166,6 +166,7 @@ export class AudioSystem {
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
       'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
       'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
     );
     this.#hearLocal(

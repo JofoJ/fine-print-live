@@ -233,6 +233,15 @@ export const SOUNDS = Object.freeze({
     noise('bandpass', 300, { pan: 0, endFreq: 2600, q: 1.1, duration: 0.45, gain: 0.16, attack: 0.3 }),
   ],
   roomCleared: () => notes([392, 523, 659, 784], { gap: 0.1, gain: 0.13, hold: 0.6 }),
+  // The turf war of a floor that gangs hold.
+  blockTaken: () => notes([330, 415, 494, 659, 831], { gap: 0.09, gain: 0.14, hold: 0.7 }),
+  gangBroken: () => [noise('lowpass', 900, { endFreq: 90, duration: 0.5, gain: 0.24 }), ...notes([659, 494, 330], { gap: 0.12, gain: 0.12, hold: 0.5 })],
+  towerUnsealed: () => [
+    { type: 'sawtooth', freq: 55, endFreq: 82, duration: 1.1, gain: 0.14, attack: 0.2 }, noise('lowpass', 240, { endFreq: 700, duration: 1, gain: 0.2, attack: 0.3 }), ...notes([440, 554, 659, 880], { gap: 0.14, gain: 0.12, hold: 0.8 }),
+  ],
+  raidCalled: () => [0, 0.34, 0.68].flatMap((delay) => [{ type: 'sawtooth', freq: 392, endFreq: 523, duration: 0.26, gain: 0.1, delay }, { type: 'square', freq: 196, endFreq: 262, duration: 0.26, gain: 0.05, delay }]),
+  raidWon: () => notes([494, 659, 988], { gap: 0.1, gain: 0.14, hold: 0.6 }),
+  blockLost: () => notes([392, 330, 262, 196], { gap: 0.14, gain: 0.13, hold: 0.5 }),
   floorCleared: () => notes([523, 659, 784, 1047, 784, 1047], { gap: 0.13, gain: 0.14, hold: 0.9 }),
   chestOpened: () => [
     noise('bandpass', 420, { endFreq: 240, q: 1.1, duration: 0.26, gain: 0.16 }),
