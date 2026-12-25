@@ -93,12 +93,12 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'verified', title: 'Paid Partnership', name: 'Lumen', race: 'stock_model', look: { body: 1, color: 1, hat: 1 },
-    cls: 'influencer', level: 27, stats: ['charm', 'charm', 'grit'],
-    gear: ['sceptre_of_applause', 'contested_crown', 'loaned_scale', 'grav_boots', 'kind_mirror', 'daisy_chain'],
+    cls: 'influencer', level: 40, stats: ['charm', 'charm', 'grit'],
+    gear: ['staff_awake', 'known_endings', 'woken_mountain', 'comet_spurs', 'spare_universe', 'resting_phoenix'],
     loadout: ['withering_glance', 'prismatic_surprise', 'mass_envy', 'fall_from_grace'],
     spare: ['scorching_remark', 'dazzle', 'bask', 'borrowed_glory'],
     items: { canned_applause: 3, shirt_cannon: 3 }, belt: { restorative: 'canned_applause', gadget: 'shirt_cannon' },
-    floor: 6, startAt: 'boss', show: 'Press 3, then 2, then 4. The Chair has never been spoken to like this.',
+    floor: 9, startAt: 'boss', show: 'Press 3, then 2, then 4. The Undersigned has never been spoken to like this.',
   },
   {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },

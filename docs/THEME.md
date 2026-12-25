@@ -67,6 +67,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
 | 6 | Lesser Haven, booked as the Gated Community | The same country town three years on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 9 | Lesser Haven, booked as the Eviction | The same town at dusk on the last evening of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -399,6 +400,16 @@ where the detail lives.
   contestants come in, and Oswin's is to let. Tansy knows who put the fair's music out, and
   Wren who took her letters. Three years have gone by, as Wren was fifteen. The Toll House is where
   whoever is short of the toll may wait. Claude's calls.
+- 2026-12-25. Floor 9 is Lesser Haven a third time, booked as the Eviction. That the keep is
+  lit, that there is a third town under it, that everybody is to leave and that the boss is the
+  Undersigned are the design's. The rest is Claude's: Keepside, the Deed Hall, the nine places
+  where a household is being put out, that any five of them open the Keep Road, that the
+  association gave up the south of the hill, and the nine monsters.
+- 2026-12-25. The Undersigned is ashamed and not wicked, and fights with the pen the lease was
+  signed with. Whoever was done a favour on Floors 3, 6 or 9 helps in that fight, each with
+  the thing they said they would bring. Claude's calls.
+- 2026-12-25. Floor 9's gear is things too large to be carried, carried: a horizon, a sea, a
+  moon on a stick. None of it is of the town. Claude's names.
 
 ## Sources
 

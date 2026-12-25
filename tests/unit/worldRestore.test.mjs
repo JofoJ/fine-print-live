@@ -120,11 +120,12 @@ function withSafeRoomsShut(sim) {
   };
 }
 
-/** Into the safe room, by its door if it has one: in the open there is none. */
-function goIntoSafe(sim, { id, x, z, width }) {
+/** Into the safe room, by its door if it has one: in the open there is none, and one stands before its cot. */
+function goIntoSafe(sim, { id }) {
   if (sim.floor.interactables.doors.some(({ roomId }) => roomId === id)) enterRoom(sim, id);
   else {
-    local(sim).body.setPosition(x + width / 2, z + 2, 0);
+    const { x, z } = sim.floor.interactables.stations.find(({ roomId, station }) => roomId === id && station === 'cot');
+    local(sim).body.setPosition(x, z + 1.5, 0);
     sim.game.step();
   }
   assert.equal(sim.rooms.roomAt(local(sim).body)?.id, id);

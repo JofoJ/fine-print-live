@@ -68,6 +68,16 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.09, 4), 0xc08aff, [x, 1.38, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
   }),
+  // The same oak, and a notice over the knocker, so that nobody knocks.
+  eviction: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x5a3a26, [w - 0.02, 2, THICK], [x, 1, 0]), ...[-0.25, 0, 0.25].flatMap((by) => faces((z) => box(0x3e2618, [0.025, 1.9, 0.01], [x + by * w, 1, z]))),
+      ...[0.3, 1.74].flatMap((y) => faces((z) => box(0x32303a, [w - 0.06, 0.1, 0.025], [x, y, z]))),
+      ...faces((z, way) => box(0xf4eedd, [0.44, 0.6, 0.012], [x, 1.16, z + way * 0.016], [0, 0, x > 0 ? 0.05 : -0.04])),
+      ...[0.1, 0, -0.08, -0.16].flatMap((y) => faces((z, way) => box(0x8a8478, [0.3, 0.022, 0.006], [x, 1.14 + y, z + way * 0.026], [0, 0, x > 0 ? 0.05 : -0.04]))),
+    ]),
+    glow: leaves(width, (x) => faces((z, way) => box(0xff5a4a, [0.3, 0.05, 0.006], [x, 1.36, z + way * 0.026], [0, 0, x > 0 ? 0.05 : -0.04]))),
+  }),
 };
 
 /** Dropped by the show, so the same on every floor. */
@@ -151,6 +161,15 @@ const STAIRS = {
       box(0xe6ddcc, [2.06, 0.36, 0.2], [0, 2.02, -0.95]), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => box(0xe6ddcc, [0.22, 0.2, 0.2], [x, 2.28, -0.95])), box(0x6a3a9c, [0.8, 0.34, 0.02], [0, 1.98, -0.84]),
     ],
     glow: [box(0xd8a63c, [0.05, 0.2, 0.02], [0, 2.02, -0.82]), ...[-0.7, 0.7].map((turn) => box(0xd8a63c, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.92, -0.82], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffa850, 0.09, [x, 1.1, 0.85], [1, 1.4, 1]))],
+  }),
+  // Behind the throne, where there was always a draught. The lease comes up out of it.
+  eviction: () => ({
+    solid: [
+      ...well(0x8a8094, 0x5e566a), ...[-0.92, 0.92].flatMap((x) => [box(0x6a6078, [0.22, 2.2, 0.22], [x, 1.1, -0.95]), box(0xc89a48, [0.28, 0.1, 0.28], [x, 2.24, -0.95]), box(0x6a6078, [0.2, 0.9, 0.2], [x, 0.45, 0.85]), box(0xc89a48, [0.26, 0.08, 0.26], [x, 0.94, 0.85])]),
+      box(0x6a2438, [1.7, 1.5, 0.06], [0, 1.4, -1.0]), box(0xc89a48, [1.9, 0.08, 0.12], [0, 2.16, -0.96]),
+      box(0xf4eedd, [0.5, 1.3, 0.014], [0.2, 1.36, -0.95]), ...[0, 1, 2, 3, 4, 5].map((i) => box(0x8a8478, [0.36, 0.022, 0.006], [0.2, 1.86 - i * 0.16, -0.938])),
+    ],
+    glow: [box(0xff5a4a, [0.34, 0.04, 0.006], [0.2, 0.82, -0.938]), ...[-0.92, 0.92].map((x) => ball(0xffc070, 0.09, [x, 1.1, 0.85], [1, 1.4, 1]))],
   }),
 };
 

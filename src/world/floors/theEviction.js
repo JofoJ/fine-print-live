@@ -390,7 +390,7 @@ export function thirdVisit(record) {
   const fewer = heldBack(left);
   return {
     floor: 9,
-    mood: 'evening',
+    mood: 'dusk',
     theme: EVICTION_THEME,
     rooms: [...townsOf(left), ...CAMPS, ...HOUSEHOLDS.map((room) => ({ ...room, monsters: fewer[room.name] ?? room.monsters })), ...THE_KEEP],
     buildings: BUILDINGS,

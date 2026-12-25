@@ -267,7 +267,7 @@ test('two sims of one save count alike', () => {
 /** `saved` goes in the record, `rebuilt` is made again from it or from the seed, `let go` starts afresh. */
 const SIM = {
   game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'let go', // `advised`, so advice may be given again
-  segments: 'saved', oddPerks: 'let go',
+  segments: 'saved', oddPerks: 'let go', neighbours: 'let go', // which is of one fight, and nothing is saved in the middle of one
   people: 'rebuilt', shortcuts: 'rebuilt', // from which rooms are cleared, and who has heard what is on the sheets
   loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
 };
@@ -389,6 +389,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.sponsors).sort(), names(SPONSORS));
     assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
     assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
+    assert.deepEqual(Object.keys(snapshot.neighbours), ['fight']);
     assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
     assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
     assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));

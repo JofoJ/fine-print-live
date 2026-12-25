@@ -76,7 +76,7 @@ export const EVICTION_THEME = Object.freeze({
   ...FLOOR_THEME,
   id: 'eviction',
   name: 'The Eviction',
-  look: 'estate',
-  ambientTint: 0x9aa4c4,
+  look: 'eviction',
+  ambientTint: 0xa890b0,
   coldTint: 0xffc890,
 });

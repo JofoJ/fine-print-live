@@ -148,6 +148,23 @@ const LOOKS = Object.freeze({
       town: { edge: 'fence' },
     },
   },
+  // The same country with the association gone out of it, on the last evening of the lease.
+  eviction: {
+    wall: 'castleWall',
+    cap: 'castleTrim',
+    floor: 'flagstones',
+    corridor: 'gravelPath',
+    corridorEdge: 'hedgeRow',
+    rubble: ['castleWall', 'castleTrim', 'castleWall'],
+    around: { material: 'stripedLawn', y: -0.04 },
+    light: { key: 0xffb284, power: 0.7 },
+    styles: {
+      castle: { wall: 'bannerWall', floor: 'marbleHall' },
+      hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall', cap: 'stoneDark' },
+      open: { edge: 'hedgeRow' },
+      town: { edge: 'fence' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;
