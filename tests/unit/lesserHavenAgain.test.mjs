@@ -44,9 +44,9 @@ test('all ten rooms of the Gated Community are there by name, with the monsters,
   for (const { id, lines } of drawn.speakers) assert.deepEqual(saidBy(haven, id)?.lines, lines, id);
   assert.deepEqual(haven.rooms.filter(({ indoors }) => indoors).map(({ name }) => name), ['The Show Castle', 'The Shared Crypt', 'The Great Hall']);
 });
-test('there is about 1.6 times the ground to walk on that Floor 3 had', () => {
+test('there is well over half as much ground again as Floor 3 had, and not twice as much', () => {
   const share = haven.floorMap.size / first.floorMap.size;
-  assert.ok(share > 1.45 && share < 1.9, String(share));
+  assert.ok(share > 1.5 && share < 2, String(share));
 });
 
 test('what was walked on Floor 3 is where it was, but for what has been built since', () => {

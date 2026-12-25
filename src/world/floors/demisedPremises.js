@@ -208,6 +208,8 @@ export const PREMISES = Object.freeze({
     { x: 176, z: 53, rx: 12, rz: 4 }, { x: 204, z: 88, rx: 9, rz: 24 }, { x: 200, z: 140, rx: 14, rz: 12 }, { x: 128, z: 148, rx: 14, rz: 7 },
     // Between the estate's east wall and the end of the lease, so that nobody walks round it.
     from(6, { x: 108.5, z: 134, rx: 3, rz: 4.5 }), from(6, { x: 109.5, z: 156, rx: 4, rz: 22 }),
+    // Round the lower town, on the sides that lead nowhere.
+    from(6, { x: 138.5, z: 34, rx: 4, rz: 11 }), from(6, { x: 181, z: 36, rx: 4.5, rz: 13 }), from(6, { x: 173, z: 49, rx: 7, rz: 4 }),
   ],
   rocks: [
     { x: 101, z: 70.5, rx: 4.6, rz: 5.5 }, { x: 99, z: 79, rx: 3.6, rz: 4 }, { x: 103.2, z: 76.5, rx: 1.1, rz: 1.8 },
