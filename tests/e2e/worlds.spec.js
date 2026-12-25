@@ -3,7 +3,7 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { normalizeSeed } from '../../src/core/rng.js';
 import { newSheet } from '../../src/game/sheet.js';
-import { assertClean, assertCleanBut, attachDiagnostics, startGameServer } from './helpers.js';
+import { assertClean, assertCleanBut, attachDiagnostics, soon, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 120_000 });
@@ -144,13 +144,6 @@ async function inWorld(page, name = 'Mags') {
   await goIn(page, code);
   return code;
 }
-
-/** Make a change some ticks from now, as `testAtTick` has it. */
-const soon = (page, change) => page.evaluate((given) => {
-  const { act: run, state } = window.__game;
-  const done = run('testAtTick', { tick: state().tick + 5, ...given });
-  if (!done.ok) throw new Error(done.error);
-}, change);
 
 /** Into the middle of a room, which starts its fight. */
 async function startFight(page, roomId) {
@@ -668,14 +661,16 @@ test('quit in a fight and that room is shut again', async ({ server, open }) => 
 test('the pause card says that leaving a fight undoes it, and only in one', async ({ open }) => {
   const page = await open();
   await inWorld(page);
-  const warning = page.getByText('Leave now and this room is done again.');
+  const warning = ui(page, 'leave-undoes');
   await page.keyboard.press('Escape');
   await expect(ui(page, 'leave')).toBeVisible();
   await expect(warning).toBeHidden();
+  await expect(ui(page, 'leave')).toHaveAccessibleDescription('');
   await page.keyboard.press('Escape');
   await startFight(page, 1);
   await page.keyboard.press('Escape');
-  await expect(warning).toBeVisible();
+  await expect(warning).toHaveText('Leave now and this room is done again.');
+  await expect(ui(page, 'leave')).toHaveAccessibleDescription('Leave now and this room is done again.');
   // The card at its tallest, with the link to copy by hand.
   await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
   await page.locator('#pause [data-ui=copy-world]').click();
@@ -690,6 +685,21 @@ test('the pause card says that leaving a fight undoes it, and only in one', asyn
   await page.keyboard.press('Escape');
   await expect(ui(page, 'leave')).toBeVisible();
   await expect(warning).toBeHidden();
+  await expect(ui(page, 'leave')).toHaveAccessibleDescription('');
+  await page.keyboard.press('Escape');
+
+  // A Segment is in a room that stays cleared.
+  await soon(page, { segment: { roomId: 2, id: 'wager' }, sheets: { c1: { gold: 50 } } });
+  const signAt = () => page.evaluate(() => window.__game.telemetry().interactables.sign);
+  await expect.poll(async () => (await signAt())?.roomId).toBe(2);
+  const { x, z } = await signAt();
+  await soon(page, { places: { c1: { x: x + 1, z } } });
+  await expect(ui(page, 'segment-offer')).toBeVisible();
+  await page.keyboard.press('KeyE');
+  await expect.poll(() => stateOfRoom(page, 2)).toBe('live');
+  await page.keyboard.press('Escape');
+  await expect(warning).toHaveText('Leave now and this Segment is undone.');
+  await expect(ui(page, 'leave')).toHaveAccessibleDescription('Leave now and this Segment is undone.');
   assertClean(page.diag);
 });
 
