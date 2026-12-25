@@ -156,10 +156,14 @@ export async function startStaticServer() {
   return { origin, url: `${origin}/${path.basename(BUILT_FILE)}`, close };
 }
 
-/** The real server on a free port, with a database that lives as long as it does. `db` is that database. */
-export async function startGameServer() {
+/**
+ * The real server on a free port, with a database that lives as long as it does. `db` is that database.
+ * `edge` sees each request first, as the host does, and gives true for one that it has dealt with itself.
+ */
+export async function startGameServer({ pagePath = BUILT_FILE, edge = () => false } = {}) {
   const db = openDb();
-  const server = createServer(createApp({ db, pagePath: BUILT_FILE }));
+  const app = createApp({ db, pagePath });
+  const server = createServer((request, response) => edge(request, response) || app(request, response));
   const play = attachPlay(server);
   const listening = await listen(server);
   return { db, ...listening, close: () => { play.close(); return listening.close(); } };

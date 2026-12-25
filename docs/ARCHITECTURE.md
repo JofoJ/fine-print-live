@@ -13,7 +13,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/render`, `src/audio` | Drawing, HUD and sound. `contestantRig.js` is the contestant's model and its poses; `contestantParts.js` has the pieces it is built from, out of a look and a race. `comfort.js` is how much shake and flash the player's settings leave, and whether the text is large: a new flash is multiplied by `comfort.flash` |
 | `src/boot.js` | The page's entry. It runs the screens, then loads `main.js`. With `?guest=1` or `?fixture=test-room` it skips the screens |
 | `src/shell` | The screens before the floor (Sign in, Worlds Under Contract, Contestants on File, New Contestant, and File Unavailable for when a list cannot be loaded). `screens.js` makes every change of screen; `accountFile.js` keeps the list of contestants; `historyStep.js` ties New Contestant to the browser's Back; `api.js` is the client for `/api`; `modelPreview.js` draws the same model with a small renderer of its own |
-| `server` | A Node program: accounts, sign-ins, contestants and saved worlds at `/api`, kept in one SQLite file, and the built page at `/` |
+| `server` | A Node program: accounts, sign-ins, contestants and saved worlds at `/api`, kept in one SQLite file, and the built page at `/`. The page is read once for everybody and goes out with `no-cache` and a tag: a browser asks each time, and is sent the page only if it has another one |
 | `src/test` | `window.__game`, the handle the browser tests use |
 | `src/main.js` | The floor's shell: creates a sim, feeds it input, draws it, and registers the test actions. It starts as it loads, so nothing loads it before a contestant is picked |
 
