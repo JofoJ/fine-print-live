@@ -95,6 +95,7 @@ test('Floor 10 has the one that is left, and no floor before it is dealt another
     const { 10: last, ...before } = segmentsOf(seed);
     assert.deepEqual(before, segmentsOf(seed, asItWas));
     assert.deepEqual([...Object.values(before).map(({ id }) => id), last.id].sort(), [...SEGMENT_IDS].sort());
+    assert.ok(SEGMENTS[last.id].deal, seed);
   }
 });
 
@@ -165,7 +166,8 @@ test('it costs nobody more than they carry', () => {
 });
 
 test('Hit Your Marks: each mark can be reached in its time, pays, and goes off behind whoever took it', () => {
-  for (const floor of BUILT) {
+  // Floor 10 has what is left after the floors before it, and that is never one that is played.
+  for (const floor of BUILT.filter((each) => each !== 10)) {
     const { sim, heard } = atSign('marks', { floor });
     const { body } = sim.game.contestants[0];
     press(sim);
