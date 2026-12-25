@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RNG } from '../../src/core/rng.js';
-import { FIRST_TIMER, PERSON, PersonHabits } from '../../src/game/botPerson.js';
+import { FIRST_TIMER, PERSON, PersonHabits, SWAP } from '../../src/game/botPerson.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { local } from './helpers.mjs';
@@ -44,6 +44,24 @@ test('it uses its skills in its own time, and never two close together', () => {
   assert.ok(at.length >= 5, `${at.length} casts`);
   const gaps = at.slice(1).map((time, i) => time - at[i]);
   assert.ok(Math.min(...gaps) >= FIRST_TIMER.skillPause[0] - 0.7, `${gaps.map((gap) => gap.toFixed(1))}`);
+});
+
+/** Somebody hurt, with something to hit in reach: which slot it presses. */
+function pressed({ loadout, spare = [null, null, null, null], health, cooldowns = {}, free = true }) {
+  const body = { hp: health * 200, maxHp: 200, mp: 100, stamina: 100 };
+  return habits().skillFor({ body, sheet: { loadout, spare }, cooldowns, cast: null }, 1, 10, free);
+}
+
+test('hurt, it heals before it hits, with whichever bar the heal is on', () => {
+  const hits = ['shoulder_tap', 'marked_for_later', 'oblivion', 'void_cloak'];
+  const heals = ['sever', 'stab_then_stab', 'summons', 'walk_it_off'];
+  assert.equal(pressed({ loadout: heals, spare: hits, health: 0.5 }), 3);
+  assert.equal(pressed({ loadout: hits, spare: heals, health: 0.5 }), SWAP);
+  assert.equal(pressed({ loadout: hits, spare: heals, health: 0.5, free: false }), SWAP, 'a swap may come in the middle of a swing');
+  // In good health, or with the heal not ready, it hits as before.
+  assert.equal(pressed({ loadout: heals, spare: hits, health: 0.9 }), 0);
+  assert.equal(pressed({ loadout: hits, spare: heals, health: 0.9 }), 0);
+  assert.equal(pressed({ loadout: hits, spare: heals, health: 0.5, cooldowns: { walk_it_off: 3 } }), 0);
 });
 
 /** What it did in its first four minutes on Floor 1, and the hash after each second. */

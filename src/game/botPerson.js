@@ -54,6 +54,12 @@ export const SWAP = -2;
 /** Who can play, by the name given as a sim's `ai`. */
 export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER, newcomer: NEWCOMER });
 
+/** Whether a skill gives Health to whoever uses it. */
+function isHeal(id) {
+  const record = skillById(id);
+  return Boolean(record) && record.hits !== 'foes' && record.effects.some(({ kind }) => kind === 'heal');
+}
+
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
 
@@ -115,7 +121,11 @@ export class PersonHabits {
     return danger.acts && (warned === null || (warned >= this.who.dodgesFrom && time - danger.since >= this.who.reaction));
   }
 
-  /** The slot of the skill to press now, SWAP if only the other bar has one, or -1. `gap` is from its middle to the foe's edge. With `free` false it only looks. */
+  /**
+   * The slot of the skill to press now, SWAP if only the other bar has one, or -1. Hurt, it wants a
+   * heal before anything else, and changes bars for it. `gap` is from its middle to the foe's edge.
+   * With `free` false it only looks.
+   */
   skillFor(contestant, gap, time, free = true) {
     const { body, sheet, cooldowns, cast } = contestant;
     if (cast || time < this.nextSkillAt) return -1;
@@ -124,11 +134,14 @@ export class PersonHabits {
       if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
       // What is paid for in Health is for when there is some to spare.
       if (record.pays === 'hp' && body.hp - record.cost < body.maxHp * SPARE_HEALTH) return false;
-      if (record.effects.some(({ kind }) => kind === 'heal') && record.hits !== 'foes') return body.hp < body.maxHp * this.who.healSkillAt;
+      if (isHeal(id)) return body.hp < body.maxHp * this.who.healSkillAt;
       if (record.hits === 'self' || record.hits === 'allies') return record.shape.kind !== 'blink' && gap < 4;
       return gap <= reachOfSkill(record.shape) * 0.9;
     };
-    const slot = sheet.loadout.findIndex(isReady);
+    const wanted = (id) => isHeal(id) && isReady(id);
+    const heal = sheet.loadout.findIndex(wanted);
+    if (heal < 0 && sheet.spare.some(wanted)) return SWAP;
+    const slot = heal >= 0 ? heal : sheet.loadout.findIndex(isReady);
     if (slot < 0 && free && sheet.spare.some(isReady)) return SWAP;
     if (slot >= 0 && free) this.nextSkillAt = time + this.rng.float(...this.who.skillPause);
     return slot;
