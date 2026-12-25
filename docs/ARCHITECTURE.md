@@ -376,7 +376,7 @@ Two browsers each run the whole simulation from the same seed and the same two c
 - **Coming apart.** Once a second the pages compare a hash of the state (`net/digest.js`). If they differ, the game stops and says so, and the console names the first tick and the part of the state that differs.
 - **Leaving.** The relay names the tick at which one who left stands down, and `game.removeContestant` takes them out. The other plays on.
 - **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses: the card on Escape says so, and it and the panels shut when their owner's room is being fought in.
-- **Testing it.** `?ai=1` with either address lets a bot play that page's contestant, through its Intent. A test may not change one page alone. `testAtTick` (`shell/duoBot.js`), called on both pages with the same coming tick, makes the same change in both.
+- **Testing it.** `?ai=1` with either address lets a bot play that page's contestant, through its Intent. A test may not change one page alone. `testAtTick` (`shell/duoBot.js`), called on both pages with the same coming tick, makes the same change in both. `node tests/engines/network.mjs`, run by hand, plays two real pages over a slow, uneven or broken line on this computer, one of them in WebKit if asked.
 
 A new Intent field must be added to `net/wire.js`. `wire.test.mjs` fails until it is.
 
