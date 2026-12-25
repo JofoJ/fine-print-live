@@ -133,7 +133,9 @@ From Floor 2 on, gear leans toward the class (`gearFit.js`). A piece suits a cla
 
 **Death** is `wake()` in `sim.js`, once the card has run and everyone is down. Live rooms are as if never opened (`rooms.reset`), cleared ones stay cleared, and one that was opened but not entered stays open. Each contestant stands up by the last cot they used on this floor (`contestant.cotRoomId`, set in `useStation`, null again on every floor load), or by the starting safe room's if they have used none, without the gold they carried and without unopened Parcels. All else on the sheet stays. A test that wants a new floor calls `sim.restartFloor()`, or `testRestartFloor` in the browser: dying no longer gives one.
 
-`containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same.
+`containment.test.mjs` plays live rooms at random and checks that no monster or contestant leaves one. A monster crosses nothing solid when it appears beside another (`#spotBeside`) or is pushed out of a body (`#push`); a new way to place or push one must do the same. It plays the generated floors; `strays.test.mjs` does the like on every floor there is, open ground included.
+
+**A monster off its own ground for 3 seconds of a live room is put back** (`strays.js`) where it last stood on it, or at a post of its room if it never did, with the event `slipped`. Its own ground is where there is floor and `roomAt` says its room, which `isItsGround` answers for whatever chooses a place for a monster. Nothing leaves its room on purpose, so this is a net for faults and no rule to build on: `strays.test.mjs` fails if ordinary play ever puts a monster off its ground for a tick. It does not see one that is on its own ground and closed in by furniture.
 
 ## The floors
 
