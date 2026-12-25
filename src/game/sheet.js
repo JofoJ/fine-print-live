@@ -10,7 +10,7 @@ import { STAT_NAMES, createStats } from './stats.js';
 export { GEAR_SLOTS };
 
 /** The highest level there is, by XP or given. */
-export const MAX_LEVEL = 50;
+export const MAX_LEVEL = 99;
 const XP_PER_LEVEL = 30;
 const POINTS_PER_LEVEL = 3;
 /** The level each of a class's eight skills is learned at, in the class's order. */

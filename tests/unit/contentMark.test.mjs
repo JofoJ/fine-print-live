@@ -7,7 +7,7 @@ import { FORMATS } from '../../src/game/content/live/formats.js';
 import { FAVOURS, PEOPLE } from '../../src/game/content/live/people/index.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
 import { SPONSORS } from '../../src/game/content/live/sponsors.js';
-import { newSheet } from '../../src/game/sheet.js';
+import { MAX_LEVEL, newSheet } from '../../src/game/sheet.js';
 import { SAVE_VERSION, newWorld } from '../../src/game/worldSave.js';
 
 test('the mark is a short string, and the same each time', () => {
@@ -28,6 +28,7 @@ test('it is made from what a sheet and a record can hold', () => {
   assert.deepEqual(held.liveGear, Object.keys(GEAR).filter((id) => GEAR[id].live));
   assert.ok(held.rooms.includes('1: Suggestions') && held.rooms.includes('3: The Big Top'));
   assert.deepEqual(held.version, [SAVE_VERSION]);
+  assert.deepEqual(held.levels, [MAX_LEVEL]);
 });
 
 test('one more of anything changes it: an id, a field of a sheet, a room', () => {
@@ -41,6 +42,10 @@ test('one fewer changes it, and so does a new name', () => {
   const [first, ...rest] = held.gear;
   assert.notEqual(markOf({ ...held, gear: rest }), contentMark());
   assert.notEqual(markOf({ ...held, gear: [`${first}_2`, ...rest] }), contentMark());
+});
+
+test('another highest level changes it', () => {
+  assert.notEqual(markOf({ ...contents(), levels: [50] }), contentMark());
 });
 
 test('the order of a table does not', () => {
