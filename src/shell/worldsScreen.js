@@ -150,5 +150,6 @@ export function worldsScreen({
   });
 
   const shown = rows.find(({ dataset }) => dataset.code === focusOn);
+  shown?.classList.add('shown');
   return { section, focus: shown ?? (typed ? field : title) };
 }

@@ -551,7 +551,8 @@ body {
   overflow-wrap: anywhere;
 }
 
-#screens .worlds li:focus-visible {
+/* The one the page shows. A browser's own :focus-visible would leave it out after a click on Join. */
+#screens .worlds li.shown:focus {
   outline: 2px solid #8fb4ff;
   outline-offset: 2px;
 }
