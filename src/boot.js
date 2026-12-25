@@ -103,4 +103,8 @@ async function start() {
   }
 }
 
-start();
+// Back is the one way here on which a browser may show the page it kept without asking whether there is a newer
+// build: as it was left, or from its cache. The page is loaded afresh then. After a reload the type is `reload`.
+window.addEventListener('pageshow', ({ persisted }) => { if (persisted) window.location.reload(); });
+if (performance.getEntriesByType('navigation')[0]?.type === 'back_forward') window.location.reload();
+else start();
