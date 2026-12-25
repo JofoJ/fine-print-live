@@ -6,9 +6,10 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { ARENAS } from '../world/floors/chambers.js';
 import { CLASSES } from './content/index.js';
 import { SKILL_SLOTS } from '../core/intent.js';
+import { worthOf } from './roomPay.js';
 import { allocateStats } from './sheet.js';
 
-/** Who is inside, apart from which room it is. A run meets the first four in some order, and then the rest. */
+/** Who is inside, apart from which room it is. The first four rooms draw from the first list, and the rest from the other. */
 const ENCOUNTERS = Object.freeze({
   early: [
     ['intern', 'intern', 'intern'],
@@ -23,7 +24,16 @@ const ENCOUNTERS = Object.freeze({
     ['shredder', 'toner_wraith'],
   ],
 });
-export const SEASON_FIGHTS = ENCOUNTERS.early.length + ENCOUNTERS.late.length;
+export const SEASON_FIGHTS = 8;
+const EARLY_FIGHTS = 4;
+
+/** What a door's contract pays once its room is clear. `FIRST_AID` is the share of maximum Health it gives back. */
+export const FIRST_AID = 0.3;
+/** Gold for each XP that those inside are worth, so that a harder fight pays better, to the nearest 5. */
+const GOLD_PER_XP = 0.75;
+const goldFor = (monsters) => ({
+  kind: 'gold', amount: 5 * Math.round((GOLD_PER_XP * monsters.reduce((sum, kind) => sum + worthOf(kind).xp, 0)) / 5),
+});
 
 /** The classes a season can be played as, and what each carries in. */
 export const SEASON_CLASSES = Object.freeze({
@@ -37,17 +47,42 @@ const PACK = Object.freeze({ items: { healing_potion: 2, throwing_knife: 3 }, be
 /** Seconds from opening the way out to standing in the next room. */
 export const LEAVE_SECONDS = 0.35;
 
-/** The `run`th run of a seed: { run, fight, chambers, leaving }. `fight` counts from 0, and `leaving` is null but in a doorway. */
+const encountersOf = (fight) => (fight < EARLY_FIGHTS ? ENCOUNTERS.early : ENCOUNTERS.late);
+
+/**
+ * The contracts on the doors out of a season's room, as { monsters, reward }: two or three, no
+ * two with the same monsters, and never those of the room just fought. None after the last.
+ */
+function drawContracts(runSeed, { run, fight, contract, aid }) {
+  const next = fight + 1;
+  if (next >= SEASON_FIGHTS) return [];
+  const rng = new RNG(deriveSeed(runSeed, 'contracts', run, fight));
+  const met = contract.monsters.join();
+  const inside = rng.shuffle(encountersOf(next).filter((monsters) => monsters.join() !== met)).slice(0, rng.int(2, 3));
+  const aided = aid.includes(next) ? rng.int(0, inside.length - 1) : -1;
+  return inside.map((monsters, i) => ({ monsters: [...monsters], reward: i === aided ? { kind: 'first_aid' } : goldFor(monsters) }));
+}
+
+/**
+ * The `run`th run of a seed: { run, fight, arenas, aid, contract, contracts, leaving }. `fight` counts
+ * from 0. `arenas` has the room of each fight, and `aid` the fights that one door offers First Aid
+ * for. `contract` is what was signed for the room being fought, `contracts` what is on its doors
+ * out, and `leaving` is null but in a doorway, when it is { seconds, contract }.
+ */
 export function drawSeason(runSeed, run) {
   const rng = new RNG(deriveSeed(runSeed, 'season', run));
-  const arenas = rng.shuffle(ARENAS.map(({ id }) => id));
-  const encounters = [...rng.shuffle([...ENCOUNTERS.early]), ...rng.shuffle([...ENCOUNTERS.late])];
-  return {
-    run,
-    fight: 0,
-    chambers: encounters.map((monsters, i) => ({ arena: arenas[i], monsters: [...monsters] })),
-    leaving: null,
-  };
+  const arenas = rng.shuffle(ARENAS.map(({ id }) => id)).slice(0, SEASON_FIGHTS);
+  const monsters = [...rng.pick(ENCOUNTERS.early)];
+  // One of every two sets of doors, and not the last: there is no fight after it to be mended for.
+  const aid = [1, 3, 5].map((first) => first + rng.int(0, 1));
+  const season = { run, fight: 0, arenas, aid, contract: { monsters, reward: goldFor(monsters) }, leaving: null };
+  return { ...season, contracts: drawContracts(runSeed, season) };
+}
+
+/** The season one room on, by the door that is being left through. */
+export function nextRoom(runSeed, season) {
+  const next = { ...season, fight: season.fight + 1, contract: season.contracts[season.leaving.contract], leaving: null };
+  return { ...next, contracts: drawContracts(runSeed, next) };
 }
 
 /** A contestant for the season, as `createSim` takes one. */

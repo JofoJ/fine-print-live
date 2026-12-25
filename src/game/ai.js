@@ -95,6 +95,25 @@ function rotateDir(dir, angle) {
   return { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c };
 }
 
+/** Below this share of its Health a bot takes First Aid over gold. */
+const MENDS_BELOW = 0.7;
+
+/** Where to stand at a door of a season's room: its hall is a dead end, and no way to it. */
+function insideOf({ x, z, side }) {
+  const [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[side];
+  return { x: x + dx * 0.8, z: z + dz * 0.8 };
+}
+
+/** The door out of a season's room that a bot signs for: First Aid if it is hurt, or else the most gold. Null while they are barred. */
+function pickDoor(doors, { contracts }, body) {
+  const open = doors.filter((door) => door.way === 'out' && door.collider && !door.barred);
+  const worth = ({ contract }) => {
+    const reward = contracts[contract]?.reward;
+    return reward?.kind === 'first_aid' ? (body.hp < body.maxHp * MENDS_BELOW ? Infinity : 0) : reward?.amount ?? 0;
+  };
+  return open.reduce((best, door) => (best && worth(best) >= worth(door) ? best : door), null);
+}
+
 export class AIController {
   constructor({
     game,
@@ -642,13 +661,13 @@ export class AIController {
     }
 
     // ---- The way out of a season's chamber ----------------------------------
-    const wayOut = inter?.doors?.find((door) => door.way === 'out' && door.collider && !door.barred);
+    const wayOut = game.season && pickDoor(inter.doors, game.season, body);
     if (wayOut) {
       return {
         goal: 'exit',
         reason: 'way-out',
         key: `door:${wayOut.id}`,
-        target: { kind: 'door', id: wayOut.id, x: wayOut.x, z: wayOut.z, stop: 1.12, interact: true },
+        target: { kind: 'door', id: wayOut.id, ...insideOf(wayOut), stop: 0.5, interact: true },
       };
     }
 
@@ -1037,11 +1056,13 @@ export class AIController {
       this.path = null;
       return;
     }
-    const result = nav.findPath(
+    let result = nav.findPath(
       { x: body.x, z: body.z },
       { x: target.x, z: target.z },
       { allowPartial: true, smooth: true },
     );
+    // A body fits where the grid says none does, and may have been knocked there.
+    if (!result.reached && target.kind !== 'enemy') result = nav.pathOutOf(body, target, body.radius) ?? result;
     this.repaths += 1;
     this.path = result.points ?? [];
     this.pathIndex = 0;

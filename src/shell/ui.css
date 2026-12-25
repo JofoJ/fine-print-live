@@ -118,6 +118,7 @@
 #room-card .hazards { padding-top: 0.55em; border-top: 1px dashed var(--line); font-size: var(--small); }
 #room-card .placed { margin-top: 0.6em; color: var(--arc); font-size: var(--small); }
 #room-card .no-escape { margin-top: 0.6em; color: var(--bad); font-size: var(--small); }
+#room-card .fine-print { margin-top: 0.6em; color: var(--muted); font-size: var(--small); font-style: italic; }
 #room-card .tip { margin-top: 0.7em; color: var(--muted); }
 
 /* It may be long, so the small map steps aside for it. What to do next stays. */
@@ -484,7 +485,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #notice .icon { width: 2.7em; height: 2.7em; }
 #notice.level { border-color: var(--arc); }
 #notice.level strong { color: var(--arc); font-size: 1.5em; }
-#notice.paid { border-color: var(--good); }
+#notice.paid, #notice.reward { border-color: var(--good); }
 #notice.milestone, #notice.offer { border-color: #ff8f7a; }
 #notice.leaving, #floor-title.leaving { opacity: 0; transition: opacity 0.22s; }
 

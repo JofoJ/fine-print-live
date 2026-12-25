@@ -3,10 +3,12 @@
 // It reads state, listens to events and queues commands. It never changes state.
 
 import { countOf } from '../game/pack.js';
-import { roomCard } from '../game/roomCard.js';
+import { rewardName } from '../game/objective.js';
+import { foesInside, roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
+import { arenaName } from '../world/floors/chambers.js';
 import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
@@ -96,6 +98,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
+  game.events.on('contractSigned', () => say('contractSigned'));
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -130,7 +133,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   /** Only the show's own floors have a name to put up. */
   const announceFloor = () => {
     if (game.season) {
-      title.showRoom(game.state().season, sim.floor.dungeon.rooms[0].name, game.time);
+      const { season } = game.state();
+      title.showRoom(season, sim.floor.dungeon.rooms[0].name, `Clear it for ${rewardName(season.reward)}`, game.time);
       return;
     }
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
@@ -145,7 +149,10 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     announceFloor();
     fairCall.arrive();
   });
-  game.events.on('chamberChanged', announceFloor);
+  game.events.on('chamberChanged', () => {
+    notices.clear(); // What was still waiting to be said was of the last room.
+    announceFloor();
+  });
   announceFloor();
   if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
@@ -178,7 +185,20 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     hud.pushToast(sound.now.muted ? 'SOUND OFF. N FOR SOUND.' : 'SOUND ON');
   }, true); // Before the panels, which keep the keys they are open for.
 
+  /** The contract on the door at hand, as the card shows it, or null. */
+  function contractAtHand() {
+    const door = game.gameState === 'playing' && !game.season.leaving && !panels.modal ? sim.floor.interactables.doorInReach(game.local().body) : null;
+    if (door?.way !== 'out' || door.contract === null) return null;
+    const { contracts, arenas, fight } = game.season;
+    const { monsters, reward } = contracts[door.contract];
+    return { foes: foesInside(monsters), contract: { reward, room: arenaName(arenas[fight + 1]), key: input.keyNames().interact } };
+  }
+
   function syncRoomCard() {
+    if (game.season) {
+      card.sync(contractAtHand());
+      return;
+    }
     const near = game.gameState === 'playing' && !panels.modal ? roomToRead(sim.rooms, game.local()) : null;
     const room = near?.room;
     card.sync(
@@ -213,7 +233,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
       notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && (Boolean(game.season) || !sim.rooms.isLive(game.local().body)));
-      cut.classList.toggle('shut', typeof game.season?.leaving === 'number');
+      cut.classList.toggle('shut', Boolean(game.season?.leaving));
       results.sync(state);
       prompts?.sync(lesson());
       root.classList.toggle('panel-open', Boolean(panels.name));

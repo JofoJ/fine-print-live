@@ -37,6 +37,9 @@ function foeOf(monster) {
   };
 }
 
+/** Who is inside, as a card lists them, from the ids of monsters that are not there yet. */
+export const foesInside = (monsters) => counted(monsters.map((kind) => foeOf({ kind })), ({ recordId }) => recordId);
+
 /**
  * `room` is RoomSystem's. `floor` is the sim's, for its monsters and traps, and `placed`
  * the placed items in the room, as { itemId }.

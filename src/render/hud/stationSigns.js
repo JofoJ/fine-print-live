@@ -1,6 +1,7 @@
 // What stands over the machines of a safe room: the name of each, and what one of them has
 // for this contestant. And what the thing at hand does when E is pressed.
 
+import { rewardName } from '../../game/objective.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
@@ -12,10 +13,28 @@ const USES = Object.freeze({
 });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
+const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a' });
 const HEIGHT = 2.1; // metres over the floor
 const ELBOW_ROOM = 3; // metres round the thing at hand in which only its hint is up
 
 const count = (many, one) => `${many} ${one}${many === 1 ? '' : 's'}`;
+
+/** The part of the screen that a label is kept in, clear of the bars above it and the skills below. */
+const KEPT = Object.freeze({ x: [0.07, 0.93], y: [0.19, 0.76] });
+const within = (value, [least, most]) => Math.min(most, Math.max(least, value));
+
+/**
+ * A label at `x` and `y`, in fractions of the screen, brought to the nearest edge of the part that is
+ * kept clear for it, with an arrow the way its thing lies. In view it stays as it is.
+ */
+export function keptInView({ x, y, lines }) {
+  const at = { x: within(x, KEPT.x), y: within(y, KEPT.y) };
+  const [right, down] = [x - at.x, y - at.y];
+  if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return { ...at, lines };
+  const arrow = Math.abs(right) >= Math.abs(down) ? (right > 0 ? '→' : '←') : down > 0 ? '↓' : '↑';
+  const [first, ...rest] = lines;
+  return { ...at, lines: [{ ...first, text: arrow === '→' ? `${first.text} ${arrow}` : `${arrow} ${first.text}` }, ...rest] };
+}
 
 /** What waits for a contestant to come and get it, by the machine it waits at, in a few words each. */
 export function waitingFor({ unspent, subscribers, subscriberPerks, parcels, offers }) {
@@ -37,10 +56,25 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
   });
 }
 
-/** What a press of `key` does to the thing at hand, or null where a press would do nothing or the thing speaks for itself. */
-export function pressHint(thing, key = 'E') {
+/**
+ * What each door out of a season's room pays, over it: nothing until they can be opened. The one at
+ * hand has its hint instead. `kept` is for a label that stays at the edge while its door is out of view.
+ */
+export function contractSigns({ doors, contracts, atHand = null }) {
+  return doors.filter((door) => door.way === 'out' && door.contract !== null && !door.barred && door.collider && door.id !== atHand?.id)
+    .map(({ x, z, contract }) => {
+      const { reward } = contracts[contract];
+      return { x, y: HEIGHT, z, kept: true, lines: [{ text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
+    });
+}
+
+/**
+ * What a press of `key` does to the thing at hand, or null where a press would do nothing or the
+ * thing speaks for itself. `contracts` is what is on the doors out of a season's room.
+ */
+export function pressHint(thing, key = 'E', contracts = []) {
   if (!thing || thing.barred || thing.sealed) return null;
-  if (thing.way === 'out') return `${key}  NEXT ROOM`;
+  if (thing.way === 'out') return thing.contract === null ? `${key}  FINISH THE RUN` : `${key}  SIGN: ${rewardName(contracts[thing.contract].reward).toUpperCase()}`;
   if (thing.kind === 'door' || thing.kind === 'chest') return `${key}  OPEN`;
   return thing.kind === 'station' && NAMES[thing.station] ? `${key}  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
 }

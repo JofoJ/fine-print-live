@@ -83,7 +83,7 @@ A controller has to be plugged in and one button pressed before a browser tells 
 
 ### The Season
 
-"The Season" on the first screen, or `?season=1`, is a run of eight rooms in a row as a Bouncer, a Pyromancer or a Stunt Double. Health carries over from room to room, and a level does not refill it. Clear a room, open its far door and you are in the next. Going down ends the run. The whole mode is played with the keyboard alone or a controller alone. It is the first of the six stages in [its design](docs/superpowers/specs/2026-12-25-the-season-design.md): there are no doors to choose between and no Addenda yet.
+"The Season" on the first screen, or `?season=1`, is a run of eight rooms in a row as a Bouncer, a Pyromancer or a Stunt Double. Health carries over from room to room, and a level does not refill it. Clear a room and two or three doors open. Each says what the next room pays, gold or First Aid, and who is inside; pressing Interact at one signs for it. First Aid gives back 30% of maximum Health. Going down ends the run. The whole mode is played with the keyboard alone or a controller alone. It is the first two of the six stages in [its design](docs/superpowers/specs/2026-12-25-the-season-design.md): there are no Addenda and no fine print yet, and nothing to spend the gold on.
 
 A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 

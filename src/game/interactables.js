@@ -57,6 +57,7 @@ export class InteractableSystem {
         openProgress: open ? 1 : 0,
         collider: null, // It has one whenever it is shut.
         ...(door.way && { way: door.way }), // Of a chamber: 'in', or 'out' to the next one.
+        ...(door.way === 'out' && { contract: door.contract }), // which of the season's contracts it is signed for by
       };
       if (!open) this.#addDoorBlocker(entity);
       this.doors.push(entity);
@@ -135,6 +136,8 @@ export class InteractableSystem {
     door.locked = false;
     door.state = 'opening';
     this.#removeBlocker(door);
+    // One contract is signed, and the rest are void.
+    if (door.way === 'out') for (const other of this.doors) if (other !== door && other.way === 'out') other.barred = true;
     this.#emit(wasLocked ? 'doorUnlocked' : 'doorOpened', {
       doorId: door.id, roomId: door.roomId, x: door.x, z: door.z,
     });
@@ -172,7 +175,7 @@ export class InteractableSystem {
 
   /**
    * Unbar and open every door of a room, with no event for each, and unseal its crates. Of a
-   * chamber's, the way in stays barred, and the way out is left shut for Interact to open.
+   * chamber's, the way in stays barred, and the ways out are left shut for Interact to open one.
    */
   openRoom(roomId) {
     for (const chest of this.chests) if (chest.roomId === roomId) chest.sealed = false;

@@ -33,7 +33,7 @@ import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
-import { MAX_CARRIED } from './pack.js';
+import { MAX_CARRIED, changeGold } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
@@ -45,7 +45,7 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
-import { LEAVE_SECONDS, drawSeason, seasonSheet, spendPoints } from './season.js';
+import { FIRST_AID, LEAVE_SECONDS, SEASON_FIGHTS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
@@ -366,7 +366,10 @@ export function createSim({
     : game.floorNumber === 1 ? [] : [game.floorNumber]));
 
   function makeFloor(from) {
-    if (game.season) return buildChamber({ ...game.season.chambers[game.season.fight], seed: from });
+    if (game.season) {
+      const { arenas, fight, contract, contracts } = game.season;
+      return buildChamber({ arena: arenas[fight], monsters: contract.monsters, contracts: contracts.length, seed: from });
+    }
     return map === 'generated' ? generateDungeon({ seed: from }) : buildShowFloor(game.floorNumber, from);
   }
 
@@ -461,8 +464,7 @@ export function createSim({
       cancelCast(contestant);
       combat.clearStatuses(contestant.body);
     }
-    game.season.leaving = null;
-    game.season.fight += 1;
+    game.season = nextRoom(game.runSeed, game.season);
     loadFloor({ next: true });
   }
 
@@ -589,7 +591,22 @@ export function createSim({
       changeSheet(ctx, contestant, spendPoints(contestant.sheet));
     });
     events.on('doorOpened', ({ doorId }) => {
-      if (floor.interactables.doors.find(({ id }) => id === doorId).way === 'out') game.season.leaving = LEAVE_SECONDS;
+      const { way, contract } = floor.interactables.doors.find(({ id }) => id === doorId);
+      if (way !== 'out') return;
+      game.season.leaving = { seconds: LEAVE_SECONDS, contract };
+      if (contract !== null) events.emit('contractSigned', { contract });
+    });
+    // What the door said the room would pay. After what the monsters in it were worth.
+    events.on('roomCleared', () => {
+      const { kind, amount } = game.season.contract.reward;
+      for (const contestant of game.contestants) {
+        const { id, body } = contestant;
+        if (!body.alive) continue;
+        const before = body.hp;
+        if (kind === 'gold') changeSheet(ctx, contestant, changeGold(contestant.sheet, amount));
+        else combat.heal(body, body.maxHp * FIRST_AID);
+        events.emit('rewardPaid', { id, kind, amount: kind === 'gold' ? amount : body.hp - before });
+      }
     });
   }
   events.on('stationUsed', ({ id, station }) => {
@@ -753,9 +770,9 @@ export function createSim({
     game.addSystem((dt) => {
       const { season } = game;
       if (game.gameState !== 'playing' || season.leaving === null) return;
-      season.leaving -= dt;
-      if (season.leaving > EPSILON) return;
-      if (season.fight + 1 < season.chambers.length) nextChamber();
+      season.leaving.seconds -= dt;
+      if (season.leaving.seconds > EPSILON) return;
+      if (season.fight + 1 < SEASON_FIGHTS) nextChamber();
       else endFloor(null);
     });
   }

@@ -11,12 +11,15 @@ const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
 /** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
 const POINTS = Object.freeze({ near: 9, many: 6 });
 
+/** What a contract pays, in a word or two. */
+export const rewardName = ({ kind, amount }) => (kind === 'gold' ? `${amount} gold` : 'First Aid');
+
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
   return {
-    season: Boolean(game.season),
+    season: game.season && { reward: { ...game.season.contract.reward }, contracts: game.season.contracts.length },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     floorNumber: game.floorNumber,
     hasKey: game.hasKey,
@@ -58,9 +61,10 @@ export function objectiveOf(facts) {
   if (live) {
     if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
     if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);
-    return say('fight', facts.season ? 'Clear this room' : 'Clear this room. The doors open when you do');
+    return say('fight', facts.season ? `Clear this room for ${rewardName(facts.season.reward)}` : 'Clear this room. The doors open when you do');
   }
-  if (facts.season) return say('way-out', 'Go through the door to the next room', doors.find(({ way }) => way === 'out'));
+  if (facts.season?.contracts > 0) return say('sign', 'Pick a door and sign for it'); // Which one is nobody's to point at.
+  if (facts.season) return say('way-out', 'Go through the last door', doors.find(({ way }) => way === 'out'));
   if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);
 
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));

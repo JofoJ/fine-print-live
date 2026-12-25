@@ -58,6 +58,11 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
   on('sponsorOffer', () => ({ kind: 'offer', title: 'Sponsors want you', text: 'Three contracts wait at a mail slot.', join: () => ({}) }));
   on('sponsorSigned', () => null);
   on('sponsorDelivery', () => null); // Its Parcel has a notice of its own.
+  // What the contract on the door said the room would pay.
+  on('rewardPaid', ({ kind, amount }) => ({
+    kind: 'reward', title: kind === 'gold' ? `${amount} gold` : amount > 0 ? `First Aid: ${amount} Health` : 'First Aid, unused',
+    text: kind === 'gold' ? 'As signed for.' : amount > 0 ? 'As signed for. Hold still.' : 'You were not hurt. The Show keeps the bandage.', seconds: 2.4,
+  }));
   game.events.on('roomPaid', ({ xp = 0, gold = 0, items = [] }) => {
     const names = items.map((id) => ITEMS[id]?.name ?? nameOf(id));
     const paid = [xp > 0 && `${xp} XP`, gold > 0 && `${gold} gold`, ...upTo(names, 2)].filter(Boolean);

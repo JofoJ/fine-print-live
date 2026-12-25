@@ -198,7 +198,9 @@ export class Game {
         },
       })),
       localId: this.localId,
-      season: this.season && { run: this.season.run, fight: this.season.fight + 1, fights: this.season.chambers.length },
+      season: this.season && {
+        run: this.season.run, fight: this.season.fight + 1, fights: this.season.arenas.length, reward: this.season.contract.reward, contracts: this.season.contracts,
+      },
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,
       gold: this.local()?.sheet.gold ?? 0, // the local contestant's own purse

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { pressHint, stationSigns, waitingFor } from '../../src/render/hud/stationSigns.js';
+import { contractSigns, keptInView, pressHint, stationSigns, waitingFor } from '../../src/render/hud/stationSigns.js';
 import { newSheet } from '../../src/game/sheet.js';
 
 const sheet = (more = {}) => ({ ...newSheet('human'), ...more });
@@ -33,4 +33,25 @@ test('the machine at hand and its neighbour leave their place to the hint, which
   assert.equal(pressHint({ kind: 'chest', sealed: true }), null);
   assert.equal(pressHint({ kind: 'person' }), null, 'people have words of their own');
   assert.equal(pressHint(null), null);
+});
+
+test('a door out of a season says what it pays, and at hand, what signing it takes', () => {
+  const contracts = [{ monsters: ['intern'], reward: { kind: 'gold', amount: 40 } }, { monsters: ['chair'], reward: { kind: 'first_aid' } }];
+  const doorOf = (id, contract, more = {}) => ({ id, kind: 'door', way: 'out', contract, x: id * 5, z: 0, barred: false, collider: {}, ...more });
+  const doors = [doorOf(0, 0), doorOf(1, 1), { id: 2, kind: 'door', way: 'in', barred: true, collider: {} }];
+  const words = (options) => contractSigns({ doors, contracts, ...options }).map(({ lines }) => lines[0].text);
+  assert.deepEqual(words(), ['40 GOLD', 'FIRST AID']);
+  assert.deepEqual(words({ atHand: doors[1] }), ['40 GOLD']);
+  assert.deepEqual(contractSigns({ doors: [doorOf(0, 0, { barred: true }), doorOf(1, null)], contracts }), []);
+  assert.equal(pressHint(doors[1], 'Y', contracts), 'Y  SIGN: FIRST AID');
+  assert.equal(pressHint(doorOf(0, null)), 'E  FINISH THE RUN');
+});
+
+test('a label that is kept in view stays where it is on the screen, and comes to the edge, with an arrow, off it', () => {
+  const lines = [{ text: '40 GOLD', color: '#fff' }];
+  assert.deepEqual(keptInView({ x: 0.5, y: 0.5, lines }), { x: 0.5, y: 0.5, lines });
+  const { x, y, lines: [{ text }] } = keptInView({ x: -3, y: 1.4, lines });
+  assert.ok(x > 0 && x < 0.1 && y > 0.7 && y < 0.8);
+  assert.equal(text, '← 40 GOLD');
+  assert.equal(keptInView({ x: 1.2, y: 0.4, lines }).lines[0].text, '40 GOLD →');
 });

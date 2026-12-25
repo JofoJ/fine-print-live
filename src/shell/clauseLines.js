@@ -32,6 +32,11 @@ export const CLAUSE_LINES = Object.freeze({
     'The audience is on its feet for {name}. The Show is checking whether that was permitted.',
     'The waiver did not allow for this and will be amended. Congratulations, {name}.',
   ],
+  contractSigned: [
+    'Signed. Clause notes that you moved your lips while reading.',
+    'A binding signature. The door was hoping you would pick the other one.',
+    'Agreed, witnessed and filed, in that order, before you touched the handle.',
+  ],
   combo: [
     'Two conditions, one contestant, zero permits. The audience approves.',
     'That was not in the brochure. It will be in the highlights.',

@@ -33,7 +33,7 @@ import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
-import { pressHint, stationSigns } from './render/hud/stationSigns.js';
+import { contractSigns, keptInView, pressHint, stationSigns } from './render/hud/stationSigns.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -244,18 +244,20 @@ if (duo) installTestAtTick(sim);
 else sim.onBeforeStep(readControls);
 /** What E would act on now for the local contestant, or null. */
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
-/** The names over the machines of the safe room the local contestant is in. */
+/** The names over the machines of the safe room the local contestant is in, or what a season's doors pay. */
 function signs() {
-  const { stations } = sim.floor.interactables;
+  const { stations, doors } = sim.floor.interactables;
+  if (game.season && game.gameState === 'playing') return contractSigns({ doors, contracts: game.season.contracts, atHand: atHand() });
   if (game.gameState !== 'playing' || !sim.floor.dungeon || stations.length === 0) return [];
   const { body, sheet } = game.local();
   return stationSigns({ stations, roomId: roomAtWorld(sim.floor.dungeon, body.x, body.z)?.id ?? null, sheet, atHand: atHand() });
 }
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
-  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
+  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
     const point = projectPoint(x, y, z);
-    return { x: point.x, y: 1 - point.y, lines };
+    const label = { x: point.x, y: 1 - point.y, lines };
+    return kept ? keptInView(label) : label;
   });
 }
 /** Where the mouse is in the window, or null: a touch, or a mouse that has left. */
@@ -273,7 +275,7 @@ function hudPointer() {
 /** What E does to the thing at hand, and where to say so in fractions of the screen, or null. */
 function doorHint() {
   const thing = atHand();
-  const text = pressHint(thing, input.keyNames().interact);
+  const text = pressHint(thing, input.keyNames().interact, game.season?.contracts);
   if (!text) return null;
   const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };

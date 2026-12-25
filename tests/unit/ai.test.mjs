@@ -51,6 +51,7 @@ function makeFixture({ blocked = true } = {}) {
       findPath: () => (blocked
         ? { points: [], reached: false }
         : { points: [{ x: keyRoom.cx, z: keyRoom.cz }], reached: true }),
+      pathOutOf: () => null,
       lineOfSight: () => !blocked,
     },
   };

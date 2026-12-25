@@ -51,9 +51,9 @@ test('a season is started, played and paused with the keyboard alone', async ({ 
   await readyToPlay(page);
 
   const first = await state(page);
-  expect(first.season).toEqual({ run: 1, fight: 1, fights: 8 });
+  expect(first.season).toMatchObject({ run: 1, fight: 1, fights: 8 });
   expect(first.contestants[0].cls).toBe('pyrotechnician');
-  await expect(ui(page, 'objective')).toHaveText('Clear this room');
+  await expect(ui(page, 'objective')).toHaveText(/^Clear this room for \d+ gold$/);
 
   await page.keyboard.press('Escape');
   await expect(ui(page, 'pause')).toBeVisible();
@@ -120,4 +120,33 @@ test('the next room is drawn as the way out is taken, and today’s floors have 
   await page.goto(`${fileUrl()}?guest=1`);
   await page.waitForFunction(() => Boolean(window.__game));
   expect((await state(page)).season).toBe(null);
+});
+
+test('a door shows its contract to whoever walks up, and one press signs it', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=doors`);
+  await ui(page, 'play-bouncer').click();
+  await readyToPlay(page);
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'objective').textContent();
+  }).toBe('Pick a door and sign for it');
+  const { season: { contracts } } = await state(page);
+  const card = ui(page, 'room-card');
+  await expect(card).toBeHidden();
+
+  const doors = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.filter(({ way }) => way === 'out'));
+  expect(doors).toHaveLength(contracts.length);
+  for (const { side, x, z, contract } of doors) {
+    const inward = side === 'south' ? { x, z: z + 1.2 } : { x: x + 1.2, z };
+    await page.evaluate((at) => window.__game.act('testPlaceHero', at), inward);
+    const { reward, monsters } = contracts[contract];
+    await expect(card.getByRole('heading')).toHaveText(reward.kind === 'gold' ? `${reward.amount} gold` : 'First Aid');
+    await expect(card.locator('.foe')).toHaveCount(new Set(monsters).size);
+  }
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).season.fight).toBe(2);
+  expect((await state(page)).season.reward).toEqual(contracts[doors.at(-1).contract].reward);
+  await expect(card).toBeHidden();
+  assertClean(diag);
 });
