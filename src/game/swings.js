@@ -60,7 +60,7 @@ export const KINDS = deepFreeze({
     projectile: { range: 4.4, speed: 10, radius: 0.34, burst: 0, returns: true },
   },
   // Longer than a spear and as thin, but for the third, which fetches.
-  lash: { time: 1.2, ranges: [2.9, 2.9, 2.7], arcs: [Math.PI * 0.1, Math.PI * 0.1, Math.PI * 0.32], force: 0.3, pulls: 2.2 },
+  lash: { time: 1.2, ranges: [2.9, 2.9, 2.7], arcs: [Math.PI * 0.16, Math.PI * 0.16, Math.PI * 0.32], force: 0.3, pulls: 2.2 },
   // A hammer whose third hit is felt by whoever it missed.
   quake: { time: 1.5, ranges: [1.55, 1.55, 1.7], arc: 1, force: 1.3, weight: 1.5, shares: [1, 1, 0.8], quakes: 0.5 },
   // All of it from close by, and little of it from further off.
@@ -134,15 +134,17 @@ export function swingsFor({ kind, type, stat, power, pace = 1, leaves = [], tap 
   return made.get(key);
 }
 
-/** Of the shots of a spread, and of what comes back, how much finds one foe on a usual swing. */
-const FINDS = Object.freeze({ spread: 0.7, back: 0.7 });
+/** Of the shots of a spread, of what comes back, and of swings as thin as a leash, how much finds one foe on a usual swing. */
+const FINDS = Object.freeze({ spread: 0.7, back: 0.7, thin: 0.85 });
+/** Half the angle of a thin swing, at most. */
+const THIN = Math.PI * 0.165;
 
 /** What a combo deals to one foe a second, in shares of the stat behind it: what two weapons are compared by. */
 export function rateOf(attack) {
   let power = 0;
   let seconds = 0;
-  for (const { effects, taps, shape: { count = 1, returns = false }, quake, windup, active, recovery } of swingsFor(attack)) {
-    const contacts = (count > 1 ? count * FINDS.spread : 1) * (returns ? 1 + FINDS.back : 1);
+  for (const { effects, taps, shape: { count = 1, returns = false, arcHalf = Math.PI }, quake, windup, active, recovery } of swingsFor(attack)) {
+    const contacts = (count > 1 ? count * FINDS.spread : 1) * (returns ? 1 + FINDS.back : 1) * (arcHalf < THIN ? FINDS.thin : 1);
     power += taps * (effects[0].power * contacts + (quake ? quake.effects[0].power : 0));
     seconds += windup + active + recovery;
   }

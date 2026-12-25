@@ -60,11 +60,11 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) 
     return { x: cx, z: cz };
   };
   const whereNow = (thing) => (isThere(thing) ? { x: thing.x, z: thing.z } : middleFor(thing));
-  /** Loot comes out of a table to whoever is as near as this, but not out of the middle of a pool. */
+  /** Loot comes out of a table to whoever is as near as this, but not out of the middle of a pool. What is moved is not put in either. */
   const placeOf = (thing, comesFrom) => {
     const at = whereNow(thing);
     const stand = pickups.keySpot(at.x, at.z);
-    return Math.hypot(stand.x - at.x, stand.z - at.z) < comesFrom - 0.1 ? at : stand;
+    return isThere(thing) && Math.hypot(stand.x - at.x, stand.z - at.z) < comesFrom - 0.1 ? at : stand;
   };
   /** The key comes to nobody, so it lies where somebody can stand. A save rounds, so a spot may be a little less free than it was. */
   const keyPlace = (lying) => {

@@ -42,19 +42,19 @@ export const EARLY_WEAPONS = {
 };
 
 export const EARLY_ATTACKS = {
-  distant_pike: { kind: 'spear', stat: 'brawn', power: 1.2 },
+  distant_pike: { kind: 'spear', stat: 'brawn', power: 1.36 },
   bell_flail: { kind: 'flail', stat: 'brawn', power: 1.6 },
-  paired_fangs: { kind: 'twin', stat: 'reflex', power: 0.86 },
-  loyal_disc: { kind: 'thrown', stat: 'reflex', power: 0.84 },
-  astral_leash: { kind: 'lash', stat: 'charm', power: 1.3 },
-  seismic_maul: { kind: 'quake', stat: 'brawn', power: 1.5 },
-  star_blunderbuss: { kind: 'scatter', stat: 'smarts', power: 1.15 },
-  fate_shears: { kind: 'twin', stat: 'reflex', power: 0.92 },
+  paired_fangs: { kind: 'twin', stat: 'reflex', power: 0.9 },
+  loyal_disc: { kind: 'thrown', stat: 'reflex', power: 0.74 },
+  astral_leash: { kind: 'lash', stat: 'charm', power: 1.55 },
+  seismic_maul: { kind: 'quake', stat: 'brawn', power: 1.6 },
+  star_blunderbuss: { kind: 'scatter', stat: 'smarts', power: 1.38 },
+  fate_shears: { kind: 'twin', stat: 'reflex', power: 0.95 },
   chained_orrery: { kind: 'flail', stat: 'smarts', power: 1.7 },
-  temple_bell: { kind: 'quake', stat: 'brawn', power: 1.6 },
-  loaded_geode: { kind: 'scatter', stat: 'smarts', power: 1.3 },
-  leashed_flare: { kind: 'lash', stat: 'charm', power: 1.55 },
-  lent_halo: { kind: 'thrown', stat: 'reflex', power: 1 },
+  temple_bell: { kind: 'quake', stat: 'brawn', power: 1.68 },
+  loaded_geode: { kind: 'scatter', stat: 'smarts', power: 1.44 },
+  leashed_flare: { kind: 'lash', stat: 'charm', power: 1.8 },
+  lent_halo: { kind: 'thrown', stat: 'reflex', power: 0.9 },
 };
 
 /** The kinds, by what they ask: a quick hand, a strong one, or a clever head. Fists ask nothing. */
