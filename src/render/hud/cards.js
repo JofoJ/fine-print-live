@@ -4,7 +4,7 @@
 import { nameFor } from '../../input/keys.js';
 import { FLOORS } from '../../world/floors/index.js';
 import { audienceResults } from '../audienceHud.js';
-import { drawPixelText, pixelTextWidth } from '../pixelFont.js';
+import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
 
 const WAKES = 'YOU WAKE ON THE COT';
 const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
@@ -44,9 +44,8 @@ export function deathLines({ deathCard: { slain, goldLost, roomId }, floorNumber
 }
 
 /** Dim the screen and draw a card's panel in the middle; returns its top edge. */
-function drawCardPanel(ctx, { width, height }, panelW, panelH, alpha = 1) {
+function drawCardPanel(ctx, { width, height }, panelW, panelH, alpha = 1, panelY = Math.round((height - panelH) / 2)) {
   const panelX = Math.round((width - panelW) / 2);
-  const panelY = Math.round((height - panelH) / 2);
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.fillStyle = 'rgba(4,5,9,0.72)';
@@ -60,26 +59,47 @@ function drawCardPanel(ctx, { width, height }, panelW, panelH, alpha = 1) {
   return panelY;
 }
 
+// Clause's strip, of three lines at most, and the skill bar, below the card. In a window too short for both, ui.css hides the strip.
+const BELOW = 200;
+const EDGE = 8;
+/** The largest whole size, up to `most`, at which every line is no wider than `room`. */
+function fitting(lines, most, room) {
+  let size = most;
+  while (size > 1 && lines.some((text) => pixelTextWidth(text, size) > room)) size -= 1;
+  return size;
+}
+
+/** Where the card stands and how large its words are: inside its edges, and clear of Clause below it. */
+export function deathCardLayout([title, ...facts], { width, height, scale, deathScale }) {
+  const panelW = Math.min(Math.max(640, 214 * scale), width - 48);
+  const room = panelW - 40;
+  const titleScale = fitting([title], deathScale, room);
+  const lessons = lesson();
+  const factScale = fitting(facts.filter((text) => !lessons.includes(text)), scale, room);
+  const lessonScale = fitting(lessons, factScale, room);
+  const titleH = titleScale * 7;
+  const step = pixelTextHeight(factScale) + 2 * factScale + 4;
+  const panelH = titleH + facts.length * step + 72;
+  const panelY = Math.max(EDGE, Math.min(Math.round((height - panelH) / 2), height - BELOW - panelH));
+  return { panelW, panelH, panelY, titleScale, titleH, step, sizes: facts.map((text) => (lessons.includes(text) ? lessonScale : factScale)) };
+}
+
 /** Draw it while it is up. */
 export function drawDeathCard(ctx, state, layout, by = null) {
-  const { width, scale } = layout;
+  const { width } = layout;
   if (state.gameState === 'deathCard' && state.deathCard) {
     const card = state.deathCard;
     const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
     const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
-    const [title, ...facts] = deathLines(state, by);
-    const panelW = Math.min(Math.max(640, 214 * scale), width - 48);
-    // As big as the title fits.
-    let titleScale = layout.deathScale;
-    while (titleScale > 1 && pixelTextWidth(title, titleScale) > panelW - 40) titleScale -= 1;
-    const titleH = titleScale * 7;
-    const step = layout.lineHeight + 4;
-    const panelY = drawCardPanel(ctx, layout, panelW, titleH + facts.length * step + 72, cardAlpha);
+    const lines = deathLines(state, by);
+    const [title, ...facts] = lines;
+    const { panelW, panelH, panelY, titleScale, titleH, step, sizes } = deathCardLayout(lines, layout);
+    drawCardPanel(ctx, layout, panelW, panelH, cardAlpha, panelY);
     const line = (text, y, size, color) => drawPixelText(ctx, text, Math.round(width / 2), y, { scale: size, align: 'center', color, alpha: cardAlpha });
     line(title, panelY + 28, titleScale, '#f0d6b4');
     facts.forEach((text, i) => {
       const color = lesson().includes(text) ? '#ffc23a' : text === WAKES ? '#8fe6b0' : text.startsWith('GOLD LOST') ? '#ff8f7a' : '#e8e2d4';
-      line(text, panelY + 28 + titleH + 24 + i * step, scale, color);
+      line(text, panelY + 28 + titleH + 24 + i * step, sizes[i], color);
     });
   }
 }
