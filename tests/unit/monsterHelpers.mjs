@@ -15,11 +15,17 @@ export function openGrid(sim) {
   sim.floor.navGrid = navGrid;
 }
 
+/** Take the weight off the practice room, as a gravity switch does a room of Low Orbit. */
+export function lighten(sim) {
+  sim.gravity.load({ switches: [{ id: 'practice', roomId: null, x: 0, z: 0, starts: true }] });
+}
+
 /** One awake monster at the origin of an open room, unfolded, and the contestant this far in front of it. */
-export function duel(kind, { gap = 2, hp = 50000, seed = 'practice', folded = false } = {}) {
+export function duel(kind, { gap = 2, hp = 50000, seed = 'practice', folded = false, light = false } = {}) {
   const sim = practiceSim({ seed });
   openRoom(sim);
   openGrid(sim);
+  if (light) lighten(sim);
   const { body } = local(sim);
   body.maxHp = hp;
   body.hp = hp;
@@ -69,8 +75,8 @@ export function finish(sim, enemy, seconds = 3) {
 }
 
 /** Use a move once on somebody who stands still, or who steps to `aside` { x, z } once it has settled. What it dealt. */
-export function strike(kind, moveId, { gap, aside = null, seconds, seed }) {
-  const { sim, body, enemy, landed } = duel(kind, { gap, seed });
+export function strike(kind, moveId, { gap, aside = null, seconds, seed, light }) {
+  const { sim, body, enemy, landed } = duel(kind, { gap, seed, light });
   windUp(sim, enemy, moveId);
   settle(sim, enemy);
   if (aside) body.setPosition(aside.x ?? body.x, aside.z ?? body.z, 0);

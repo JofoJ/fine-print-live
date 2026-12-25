@@ -1,5 +1,5 @@
-// The gravity switches of Low Orbit, by themselves: src/game/gravity.js is not joined to the sim yet, so
-// these do by hand what the design says combat.js, sim.js and interactables.js will. Above all, that nobody
+// The gravity switches of Low Orbit, by themselves: gravityRun.test.mjs has them in the sim. So
+// these do by hand what combat.js, sim.js and interactables.js do. Above all, that nobody
 // who is thrown, at any speed and from anywhere, ends up out of their room or in what is solid.
 
 import test from 'node:test';
@@ -304,14 +304,10 @@ function inPractice(light) {
   const contestant = local(sim);
   Object.assign(contestant.body, { maxHp: 1000, hp: 1000 });
   contestant.body.setPosition(0, 0, 0);
-  const rooms = { byId: () => ({ id: 0, state: 'live' }), roomAt: () => ({ id: 0 }) };
-  const gravity = new GravitySystem({ game: sim.game, combat: sim.combat, collision: sim.collision, events: sim.game.events, rooms }, { kinds: ORBIT_KINDS });
-  gravity.load({ switches: [{ id: 'practice', roomId: 0, x: 5, z: 5, starts: light }] });
-  const step = (count) => { for (let i = 0; i < count; i += 1) { sim.game.step(); gravity.update(STEP); } };
-  const blow = (force) => {
-    sim.combat.hurt(contestant.body, { amount: 10, type: 'blunt', x: 0, z: contestant.body.z - 1, knockback: force });
-    gravity.throwOff(contestant.body, { dirX: 0, dirZ: 1 }, force);
-  };
+  const { gravity } = sim;
+  gravity.load({ switches: [{ id: 'practice', roomId: null, x: 5, z: 5, starts: light }] });
+  const step = (count) => { for (let i = 0; i < count; i += 1) sim.game.step(); };
+  const blow = (force) => sim.combat.hurt(contestant.body, { amount: 10, type: 'blunt', x: 0, z: contestant.body.z - 1, knockback: force });
   return { sim, gravity, ...contestant, step, blow };
 }
 
