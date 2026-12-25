@@ -1182,7 +1182,7 @@ test('twenty worlds fit every size, whatever is in them', async ({ server, open 
   const codes = await withWorlds(page, 'mags', 'Mags', Array.from({ length: 20 }, (_, n) => String(n)));
   const [long, odd, unread] = codes.slice(-3);
   store(server, long, { seed: 'W'.repeat(40), floor: 2, rooms: ['Reception'] });
-  store(server, odd, { floor: 9, rooms: ['a', 'b'] });
+  store(server, odd, { floor: 90, rooms: ['a', 'b'] }); // One that no server has.
   store(server, unread, { seed: 5, floor: 'two' });
   // Seven others in the longest world, with names longer than a contestant's can be.
   const { db } = server;
@@ -1202,7 +1202,7 @@ test('twenty worlds fit every size, whatever is in them', async ({ server, open 
     const row = (code) => page.locator(`[data-code="${code}"]`);
     await expect(row(long)).toContainText('The Lido Deck');
     await expect(row(long)).toContainText('1 room cleared');
-    await expect(row(odd)).toContainText('Floor 9');
+    await expect(row(odd)).toContainText('Floor 90');
     await expect(row(odd)).toContainText('2 rooms cleared');
     await expect(row(unread)).not.toContainText('seed');
     await expect(row(unread)).not.toContainText('Floor');
