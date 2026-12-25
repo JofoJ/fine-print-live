@@ -84,3 +84,16 @@ test('with company it agrees at a sign once, waits a while, and gives up; or wil
   assert.equal(goalAt(unwilling, 1), null);
   assert.equal(goalAt(unwilling, 1, true).target.interact, true, 'alone it always has a go');
 });
+
+test('it steps nearer to a cot that has a sign as near, and does not read the sign for ever', () => {
+  const sim = createSim({ seed: 'cot', floor: 6, ai: 'person', contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 12 } });
+  const { body } = local(sim);
+  const { stations, speakers } = sim.floor.interactables;
+  const rules = speakers.find(({ id }) => id === 'f6_sign_clubhouse');
+  const cot = stations.find(({ station, x, z }) => station === 'cot' && Math.hypot(x - rules.x, z - rules.z) < 2);
+  sim.game.mode = 'attract';
+  body.setPosition(rules.x + 0.1, rules.z + 0.9); // where coming in from the west ends
+  body.hp = body.maxHp * 0.3;
+  for (let i = 0; i < 60 * 8 && body.hp < body.maxHp; i += 1) sim.game.step();
+  assert.equal(body.hp, body.maxHp, `at ${body.x.toFixed(1)}, ${body.z.toFixed(1)}, with the cot at ${cot.x}, ${cot.z}`);
+});
