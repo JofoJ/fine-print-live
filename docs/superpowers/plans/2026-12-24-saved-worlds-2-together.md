@@ -18,6 +18,14 @@
 - A page for two uses `installExactMath`, which has to run before any other import.
 - Any test that runs two pages uses the small viewport of `friend.spec.js`.
 
+## Changed on 2026-12-25, before building
+
+Part 1 is live and moved on while it was built. Where a task below has a list called **Since the plan**, that list wins over the rest of the task. The reload gap (last line of `2026-12-24-saved-worlds-1-alone-rulings.md`) is fixed here as Task 0. The base is `origin/demo` at `0c9efd0`, where `SAVE_VERSION` is 2.
+
+- Tasks 0 and 4a run beside Tasks 1 and 2, on a branch of their own, and are merged before Task 4.
+- Build and browser tests: only the files a task names, one Playwright run at a time, `--workers=2` at most. Other sessions use this Mac.
+- `node_modules` here is a link to the main checkout's. Do not install anything.
+
 ## Review Focus
 
 1. **One player's page crashes or reloads.** Their seat is held for 20 s and then the other plays on, saved. Pinned in Task 4.
@@ -28,7 +36,55 @@
 
 ---
 
+### Task 0: The reload gap
+
+A page that is closed sends its last save with `endVisit` and `keepalive`. If the player reloads and presses "Go in" before that save has landed, `enterWorld` opens a new visit on the older record, and the late save is refused as `replaced`. Nobody is told.
+
+**Files:**
+- Create: `src/shell/lastSave.js`, `tests/unit/lastSave.test.mjs`
+- Modify: `server/worlds.js` (`enterWorld`), `server/app.js` (`STATUS_OF`), `src/shell/api.js`, `src/shell/worldFile.js`, `src/shell/worldKeeper.js`, `src/shell/screens.js`, `src/main.js`, and their tests `serverWorlds`, `serverRoutes`, `shellApi`, `worldFile`, `worldKeeper`, `tests/e2e/worlds.spec.js`
+
+**Interfaces, produced:**
+
+```js
+// src/shell/lastSave.js: the number of the save a page sent as it closed, until it is known to have landed.
+export function createLastSave(storage)   // sessionStorage, or null where it is blocked; never throws
+  // { remember(code, saves), forget(code), of(code) -> number | null }
+export function enterWorld(db, accountId, { code, mark, after = null }, now)
+  // error 'wait' when `after` is a safe integer above the `saves` on file: 'The last of that run has not reached the server yet.'
+api.enterWorld(code, { after = null } = {})
+createWorldFile(api, { lastSave, wait = (ms) => new Promise(…) })
+createWorldKeeper({ …, lastSave = null })
+```
+
+**How it goes:**
+- `keeper.close(record)` remembers `save.world.saves` of the save it sends, before the request, and forgets it once any answer but `offline` has come. With no save to send it remembers nothing.
+- `worldFile.enter(code)` sends the remembered number as `after`. On `wait` it asks again every 500 ms, for 5 seconds. Then it forgets the number and answers `{ ok: false, error: 'wait', message: 'The last of that run never reached the server. Go in again to go on without it.' }`, so the next press goes in on what is on file, and the player has been told. Any answer that goes in forgets the number too.
+- `wait` is asked after `no_world`, `newer` (the mark) and `in_use`, and opens no visit. It does not look at whose visit stands: a save that never landed is lost either way, and the player should hear of it.
+- The visit key is not stored anywhere, as before.
+
+- [ ] **Step 1: Failing unit tests,** at least:
+  - server: `after` above the number on file gives `wait` and leaves the standing visit alone, so its late `endVisit` is taken; then the same call goes in. `after` equal, lower, absent or of a wrong type goes in at once.
+  - file: a save that lands on the third try goes in with no message; one that never lands gives the message once, after 5 s of the fake `wait`, and the next `enter` sends no `after`.
+  - keeper: `close` remembers before the request is made; `ok`, `old` and `replaced` forget; `offline` does not.
+  - storage that throws on every use changes nothing.
+- [ ] **Step 2: Implement.** The buttons of the list are off while `onEnter` is out (`pressOn`), which is all the player sees of the wait.
+- [ ] **Step 3: Browser test** in `worlds.spec.js`: hold the page's `/api/worlds/end` request back for 1.5 s with `page.route`, after picking up gold; reload; press Go in at once; the gold is there. Playwright routes may not see a `keepalive` request sent in `pagehide`; if so, hold it back in the test server instead (wrap the request handler in the test), not in the game.
+- [ ] **Step 4: Run** the unit files named above and that browser test, then `worlds.spec.js` whole.
+- [ ] **Step 5: Commit:** `fix: a quick reload waits for the last save, and says so if it never lands`.
+
+---
+
 ### Task 1: One visit for two
+
+**Since the plan:**
+- `enterWorld` takes `mark`, the page's `contentMark()`, and refuses another with `newer`. `enterTogether(db, code, accountIds, { mark }, now)` does the same. Its Visit has no `local`.
+- An account that holds the right key and is not in the visit is answered `other_account`, so that is what `eve` with the right key hears from `claimVisit`. With a wrong key a stranger hears `no_world`.
+- `claimVisit` asked again: the visit's key is `next` and its only account is this one. `next` must match `/^[\w-]{24}$/`.
+- `leaveWorld` must not close a lapsed visit that the other of the two is in: it takes this account out of it, by the same helper `endVisit` uses, and the visit is closed when nobody is left in it.
+- `endVisit` with a save, in a shared visit, writes the save as `saveVisit` does before it takes the account out. Test it: Ben ends with save n + 1, Ana's own n + 1 is then `old`, and Ana's n + 2 is taken and leaves Ben's sheet alone.
+- `enterTogether` refuses with `in_use` while a visit for two stands, even for the same two. It gives both the sheet of `sheetToGoIn`, as `enterWorld` does.
+- `memberOf` gives `look` through `fullLook`, as the list does.
 
 **Files:**
 - Modify: `server/worlds.js`, `server/app.js`, `src/shell/api.js`, `tests/unit/serverWorlds.test.mjs`, `tests/unit/serverRoutes.test.mjs`
@@ -90,6 +146,15 @@ test('a stranger cannot claim, nor can one with the wrong key', () => {
 
 ### Task 2: A world's table at the relay
 
+**Since the plan:**
+- The message is `{ t: 'table', code, token, build, mark }`. `seat(token, code, mark)` refuses a mark that is not the server's with `newer`, "Reload the page to go in.", and `enter(code, accountIds)` uses the server's own mark.
+- `seat` is asked first, so a stranger learns nothing about a table, a build or a visit. A bad sign-in, a wrong code and one who is no member are all `no_game` in the same words: "No world of yours has that code."
+- While `enter` is refused, for any reason, both are told by `problem`, neither is ready, and the lobby is sent again.
+- `join` with a code of 6 is `no_game`, even while that table is open. `hasTable` is true only for a table with an empty chair that has not started.
+- `limits.games` counts tables too. `trace`, `resume`, `leave`, `gone` and `sweep` are as they are for any game.
+- The server's logs must hold no token: nothing of a `table` message may reach an error's text. Test that a table message of a wrong shape logs nothing.
+- `start` may be up to 64 KB. `frameOf` allows 65,535 bytes.
+
 **Files:**
 - Modify: `server/rooms.js`, `server/play.js`, `server/index.js`, `server/app.js`, `tests/e2e/helpers.js` (`startGameServer`)
 - Create: `tests/unit/worldTable.test.mjs`
@@ -136,6 +201,17 @@ test('a relay without worlds refuses a table', async () => { assert.equal(refuse
 
 ### Task 3: The way to the table
 
+**Since the plan:**
+- `runWorldTable` first asks `api.lookUpWorld(code)`. Not signed in, or no member: on to `?world=CODE`. Offline or any other refusal: said on the page, with a way back to the list.
+- Never from `?table=` to `?world=` and back in a ring: whoever the relay refuses (`refused`, `lost`) stays on the table's page, is told why, and has "Back to your worlds" and, where trying again can help, "Try again".
+- As the floor starts, `boot.js` puts the address back to the bare page, so a reload in the middle of a run leads to the list and not to an empty table. The exact arithmetic is already in.
+- The page reads the visit it is given with the same `readVisit` as `worldFile.enter` (export it). Both pages have one build, so both read it or neither does; if not, "Reload the page to go in.".
+- `boot.world` is the Visit with `local` as the seat, `boot.two` the table, and `boot.api` the client. `whichGame()` already takes `boot.world` first.
+- `api.token()` is for the relay alone. It never goes into an address or a log.
+- After `joinWorld` succeeds, whoever joined goes to `?table=CODE` if a table is open there, in place of going in alone.
+- `boot.again` stays out of a saved world, as it does alone. The table's fine print must not say that nothing is saved.
+- The row's buttons: "Go in", "With a friend", "Copy link", as the design draws them. `worlds.spec.js` has a test that twenty worlds fit every size: it must still pass.
+
 **Files:**
 - Modify: `src/net/firstOfAll.js`, `src/net/table.js`, `src/shell/friendScreens.js`, `src/shell/worldsScreen.js`, `src/shell/screens.js`, `src/boot.js`, `tests/e2e/worlds.spec.js`, `tests/unit/shellApi.test.mjs`
 
@@ -160,7 +236,46 @@ test('two members sit down and start in the same world', async () => {
 
 ---
 
+### Task 4a: The keeper can hold, and claim
+
+**Files:** `src/shell/worldKeeper.js`, `src/shell/api.js` (`claimVisit`), `tests/unit/worldKeeper.test.mjs`. Nothing else: the server's half is Task 1, and a fake `api` stands in for it here.
+
+**Interfaces, produced:**
+
+```js
+createWorldKeeper({ …, shared = false, newKey = makeKey })   // makeKey: 18 bytes of crypto.getRandomValues as base64url
+keeper.hold()     // nothing more is sent but the word that keeps the visit, until claim()
+keeper.claim()    // asks for the visit under a key of its own, then files the newest record that came since
+keeper.shared     // true until a claim is granted
+api.claimVisit({ code, key, next })   // POST /worlds/claim, by askInVisit
+```
+
+**How it goes:**
+- `claim()` twice is one claim. On a keeper that is not shared, over, or lost it does nothing.
+- One request at a time: a save that is out is answered first, and then the claim goes. A record that comes meanwhile waits, the newest only.
+- Granted: the key is `next`, `shared` is false, and the newest record not yet filed is sent under it. With none waiting the state is `filed`.
+- `replaced` or `no_world` is `lost`. Any other answer is `failing` and is tried again after 10 s with the same `next`, since the server may have granted the first.
+- While a claim is not yet granted, the 30 s word is not sent: with the old key it would be told `replaced` by a server that has granted the claim. An answer to a word or a save sent under a key that is no longer ours changes nothing.
+- Held: a save that was already out may be answered, and then nothing follows it. `behind` is false for what is held, since the player has been told that nothing is saved.
+- `close(record)`: held and not claimed, it ends the visit with no save. While a claim is out, it ends under `next`, and if that is answered `replaced` once more under the old key. Otherwise as now.
+
+- [ ] **Step 1: Failing unit tests:** the first three of Task 4, and one for each line above.
+- [ ] **Step 2: Implement.**
+- [ ] **Step 3: Run** `node --test tests/unit/worldKeeper.test.mjs tests/unit/shellApi.test.mjs` — PASS.
+- [ ] **Step 4: Commit:** `feat: the keeper can hold its saves and take a shared visit on alone`.
+
+---
+
 ### Task 4: Saved for two, and parting
+
+**Since the plan:**
+- The keeper is done (Task 4a): wire it up. `createWorldKeeper({ shared: Boolean(boot.two) })`.
+- `contestantLeft` is emitted in the step that takes the other out, before that step's checkpoint, so `claim()` has been called before a record without them is handed over. Pin that in a test.
+- Until they part, `worldUi` ends the visit with no closing save: the number of a save made off the shared tick could stand for another record on the other page. A save already waiting in the keeper does go with it. After they part it is as alone.
+- Leaving by the pause card or the last card: end the visit, then go; the table hears of it by `pagehide`. The clock of a game for two must not stop for the other while this one's page waits for its answer.
+- Lost while two played or as they parted: the words are "Your friend carried on in this world." and "Nothing more is saved here.", with "Back to your worlds" and "Play on unsaved". Lost later, once the visit is this page's own, it is the card of part 1.
+- "Play on unsaved" closes the card for good. The filing note then says "Not saved" and stays. Leaving goes straight to the list, with no question and no second card. Space and Escape must not press it by accident, as the last word has it now.
+- The game for two goes on behind the pause card, as it does without an account.
 
 **Files:**
 - Modify: `src/shell/worldKeeper.js`, `src/shell/duo.js`, `src/shell/worldUi.js`, `src/main.js`, `src/boot.js`, `tests/unit/worldKeeper.test.mjs`, `tests/unit/checkpoints.test.mjs`, `tests/e2e/worlds.spec.js`
@@ -212,6 +327,8 @@ test('the relay goes away under both: one is saved and the other is told', async
 ---
 
 ### Task 5: Docs, the whole suite, and the live server
+
+**Since the plan:** also ARCHITECTURE's "Saved worlds" on the reload gap, `docs/DEMO.md` if it says a run for two is never kept, and the last line of part 1's rulings, which is now done. Measure the size of a save of a run by two through all six floors: a save may be 32 KB, and part 1 peaked at 9.5 KB.
 
 **Files:** `docs/ARCHITECTURE.md` ("Playing for two" and "Saved worlds"), `docs/ONLINE.md`, `README.md`.
 
