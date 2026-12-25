@@ -79,6 +79,16 @@ export const MADE_OF = Object.freeze({
   lawn_unicorn: ['magic', 'leaves'],
   toll_troll: ['stone', 'tickets'],
   chairdragon: ['fire', 'paper'],
+  // Floor 9, the Eviction
+  bailiff: ['metal', 'paper'],
+  process_server: ['paper', 'cloth'],
+  removal_golem: ['wood', 'metal'],
+  flat_packed: ['wood', 'paper'],
+  dust_sheet: ['cloth', 'magic'],
+  distressed_chair: ['wood', 'plush'],
+  auction_gavel: ['wood', 'metal'],
+  the_surveyor: ['metal', 'wood'],
+  the_undersigned: ['cloth', 'paper'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');
