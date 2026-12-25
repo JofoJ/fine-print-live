@@ -220,6 +220,27 @@ test('a revolve that goes round in a passage is no news by itself', () => {
   assert.equal(saveOf(sim).world.revolves[0].at, sim.game.revolves[0].at);
 });
 
+test('what lies on a revolve goes round with it and is no news, and what is picked up from it is', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 8 } });
+  const crossover = sim.game.revolves.find(({ id }) => id === 'crossover');
+  sim.pickups.lay({
+    gold: [{ x: crossover.x + 1.23, z: crossover.z + 0.57, value: 5, ownerId: null }, { x: crossover.x + crossover.radius + 1, z: crossover.z, value: 5, ownerId: null }],
+    items: [{ x: crossover.x - 2.013, z: crossover.z + 1.357, itemId: 'panacea' }], // not to a round hundredth, as it falls
+  });
+  stepFor(sim, 6);
+  const at = () => saveOf(sim).world.gold.map(({ x, z }) => `${x},${z}`)[0];
+  const { saves } = sim.game;
+  const first = at();
+  let turns = 0;
+  sim.game.events.on('revolveSet', ({ revolveId }) => { turns += revolveId === 'crossover' ? 1 : 0; });
+  while (turns < 5) stepFor(sim, 1);
+  assert.notEqual(at(), first); // The save has it where it is.
+  assert.equal(sim.game.saves, saves, `${sim.game.saves - saves} saves in ${turns} turns`);
+  sim.pickups.coins.splice(0, 1);
+  stepFor(sim, 5.1);
+  assert.equal(sim.game.saves, saves + 1);
+});
+
 test('a game that is not saved never says so', () => {
   const sim = createSim({ seed: '7', floor: 1 });
   const numbers = heard(sim);

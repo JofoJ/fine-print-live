@@ -26,9 +26,12 @@ export function createCheckpoints(sim) {
   const isHeld = () => game.gameState === 'deathCard'
     || (game.gameState !== 'results' && rooms.rooms.some(({ state }) => state === 'live'));
 
-  /** The record but for what differs between any two saves of the same thing, and for the revolves: one in a passage never stops. */
+  /**
+   * The record but for what differs between any two saves of the same thing. A revolve in a passage never stops, so how far
+   * round one is is no news, and what lies on it counts as lying where it would at the first quarter.
+   */
   function hashRecord() {
-    const { world: { saves, seconds, revolves, ...world }, members } = saveOf(sim);
+    const { world: { saves, seconds, revolves, ...world }, members } = saveOf(sim, (thing) => sim.revolves.unturned(thing));
     return fnv1a(JSON.stringify({ world, members }));
   }
 
