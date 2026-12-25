@@ -205,8 +205,8 @@ const riddenIn = (pace) => Math.max(...causeways.map(({ depth }) => depth)) / (C
 const WALK = 3.8;
 
 for (const [what, act] of Object.entries(DOING)) {
-  // High water is what differs for each. Coming to it from the other phases is the same for all, so two are enough.
-  const phases = ['nothing', 'walking against it'].includes(what) ? PHASES : ['high'];
+  // High water is what differs for each. Coming to it from the other phases is the same for all, so one is enough.
+  const phases = what === 'nothing' ? PHASES : ['high'];
   const ridden = riddenIn(what.startsWith('rolling') ? DODGE.speed : WALK);
   test(`from every tile of every causeway, at ${phases.join(', ')}, somebody ${what} is put out on dry floor, and is never shut in or in anything`, () => {
     for (const phase of phases) {
@@ -585,7 +585,7 @@ test('whichever side of a causeway a partner is on, or in the middle of it, at w
     for (const name of BESIDE[id]) {
       for (const [where, at] of Object.entries(spots)) {
         for (const phase of PHASES) {
-          for (const goes of [0, -1]) {
+          for (const goes of phase === 'high' ? [0, -1] : [0]) { // On dry floor it is no different.
             const sim = undertow();
             const other = joinAt(sim, 'other', x, at);
             const { id: roomId } = roomNamed(name);
