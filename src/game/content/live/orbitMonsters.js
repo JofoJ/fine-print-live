@@ -53,7 +53,7 @@ export const ORBIT_RECORDS = monsterRecords({
     text: 'Breathing is included. It has begun to keep a list of who does the most of it.',
   },
   mission_control: {
-    name: 'Mission Control', level: 46, hp: 1480, stats: [30, 17, 25, 32, 20], xp: 2150, gold: [1500, 1840], weak: ['shock'], resist: ['emotional'],
+    name: 'Mission Control', level: 46, hp: 1700, stats: [30, 17, 25, 32, 20], xp: 2150, gold: [1500, 1840], weak: ['shock'], resist: ['emotional'],
     text: 'Forty headsets, all of them live, and nobody under any. It counts down to everything. Lately, to you.',
   },
 });
@@ -160,46 +160,47 @@ export const ORBIT_KINDS = {
       },
     },
   },
-  // Always counting down. What comes at nothing is for the switch to say.
+  // Always counting down. What comes at nothing is for the switch to say. It hits often and less hard than
+  // others at the top of a floor, so that whoever has little Health can stay for the count.
   mission_control: {
     radius: 0.76, speed: 1.8, rest: 1.1, boss: true, scale: 1.75, color: 0xff6a4a, enrage: 1.2,
     counts: { from: 14, enraged: 10, light: 'liftoff', heavy: 'splashdown' },
     signature: 'skipping_a_few', opens: 'go_no_go', potionChance: 1,
     moves: {
-      go_no_go: { name: 'Go, No-Go', shape: ring(2.5, 6.5), windup: 1, recovery: 0.9, cooldown: 5, to: 6, force: 5, effects: [damage('emotional', 0.85, 'smarts')] },
-      abort_button: { name: 'The Abort Button', shape: arc(3.5, 1), windup: 0.7, recovery: 0.9, cooldown: 1.2, to: 3.2, force: 7, effects: [damage('blunt', 0.9, 'brawn')] },
+      go_no_go: { name: 'Go, No-Go', shape: ring(2.5, 6.5), windup: 1, recovery: 0.9, cooldown: 5, to: 6, force: 5, effects: [damage('emotional', 0.55, 'smarts')] },
+      abort_button: { name: 'The Abort Button', shape: arc(3.5, 1), windup: 0.7, recovery: 0.9, cooldown: 1.2, to: 3.2, force: 7, effects: [damage('shock', 0.6, 'brawn')] },
       say_your_status: {
         name: 'Say Your Status', shape: line(11, 1, { angles: [-0.5, 0, 0.5] }), windup: 0.9, recovery: 0.8, cooldown: 4, from: 2, to: 10.5,
-        effects: [damage('shock', 0.8, 'smarts')],
+        effects: [damage('shock', 0.52, 'smarts')],
       },
       slight_delay: {
         name: 'A Slight Delay', shape: circle(12, 1.35, { delay: 0.8, marks: 4, spread: 2.5, gap: 0.24 }), echo: 2.4, windup: 0.8, recovery: 1, cooldown: 9, from: 2, to: 12,
-        effects: [damage('emotional', 0.75, 'smarts')],
+        effects: [damage('emotional', 0.5, 'smarts')],
       },
       minor_anomaly: {
         name: 'A Minor Anomaly', shape: circle(12, 1.45, { delay: 0.85, marks: 5, spread: 2.8, gap: 0.22, falls: true }), windup: 0.8, recovery: 1, cooldown: 9, from: 2, to: 12, force: 6,
-        effects: [damage('fire', 0.8, 'smarts')],
+        effects: [damage('fire', 0.52, 'smarts')],
       },
       launch_window: {
         name: 'The Launch Window', shape: sweep(8.5, 1, 1.15, 3.2, { angles: [0, Math.PI], reverses: true }), windup: 1.1, recovery: 1, cooldown: 13, to: 8.5, force: 6,
-        effects: [damage('shock', 0.85, 'smarts')],
+        effects: [damage('shock', 0.55, 'smarts')],
       },
       polling_the_desks: {
-        name: 'Polling the Desks', shape: summon([['night_shift'], ['unoccupied_suit', 'unoccupied_suit']], 2, 2), windup: 1.2, recovery: 0.6, cooldown: 30,
+        name: 'Polling the Desks', shape: summon([['unoccupied_suit'], ['night_shift']], 2, 2), windup: 1.2, recovery: 0.6, cooldown: 30,
       },
       // What comes at nothing. Neither is ever picked: `to` is 0, and the count promises it.
       liftoff: {
         name: 'Liftoff', when: 'light', shape: wave(15, 7, 0.9), windup: 1.4, recovery: 2, to: 0, force: 13, hint: 'Keep some floor behind you',
-        effects: [damage('blunt', 0.85, 'brawn')],
+        effects: [damage('blunt', 0.55, 'brawn')],
       },
       splashdown: {
         name: 'Splashdown', when: 'heavy', shape: lattice(8, 2.3, 1.12, { delay: 0.85, gap: 0.85, beats: 4 }), windup: 1.4, recovery: 2, to: 0, hint: 'It falls on every other square',
-        effects: [damage('fire', 0.85, 'smarts')],
+        effects: [damage('fire', 0.55, 'smarts')],
       },
       // Ten, nine, four.
       skipping_a_few: {
         name: 'Skipping a Few', phase: 2, throws: 'other', shape: around(4), windup: 1.3, recovery: 1.5, cooldown: 22, to: 5, force: 8,
-        effects: [damage('blunt', 0.9, 'brawn')],
+        effects: [damage('blunt', 0.6, 'brawn')],
       },
     },
   },
