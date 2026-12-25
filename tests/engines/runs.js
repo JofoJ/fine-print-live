@@ -43,8 +43,9 @@ function personFor(sim, seat) {
 /**
  * Somebody who leans on the keyboard and makes for the nearest monster, most of the time. With a `part` it is in the
  * test room, and goes through that part of all the skills; without one it is on a floor, and uses what it has.
+ * An `aloof` one keeps some 6 m off and only strikes now and then, for the attacks that are for those far away.
  */
-function masherFor(sim, seat, part = null) {
+function masherFor(sim, seat, part = null, aloof = false) {
   const contestant = sim.game.contestants[seat];
   const { intent, body } = contestant;
   const rng = new RNG(`masher ${seat} ${part}`);
@@ -59,11 +60,13 @@ function masherFor(sim, seat, part = null) {
       const far = (foe) => (foe.x - body.x) * (foe.x - body.x) + (foe.z - body.z) * (foe.z - body.z);
       const foe = [...sim.floor.enemies.enemies.values()].filter(({ alive }) => alive).sort((a, b) => far(a) - far(b))[0];
       const [x, z] = foe && rng.chance(0.7) ? [foe.x - body.x, foe.z - body.z] : [Math.sin(angle), Math.cos(angle)];
-      Object.assign(intent, { moveX: x, moveZ: z, aimX: body.x + x, aimZ: body.z + z, hasAim: true });
+      const back = aloof && foe && far(foe) < 36 ? -1 : 1;
+      Object.assign(intent, { moveX: x * back, moveZ: z * back, aimX: body.x + x, aimZ: body.z + z, hasAim: true });
     }
     // Asked for again until it is done: nobody may change skills in the middle of a cast.
     if (part !== null && contestant.sheet.loadout.some((id, i) => id !== slots[i])) intent.command = { type: 'setLoadout', slots };
     else if (tick % SET_TICKS === 100) intent.command = { type: 'setBelt', restorative: rng.pick(restorative) ?? null, gadget: rng.pick(gadget) ?? null };
+    if (aloof && tick % 600 > 60) return;
     if (tick % 25 === 0) intent.skillPressed[(tick / 25) % intent.skillPressed.length] = true;
     else if (tick % 7 === 0) intent.attackPressed = true;
     if (tick % SET_TICKS === 220 && 'swapPressed' in intent) intent.swapPressed = true;
@@ -92,39 +95,67 @@ export function floorJobs(seconds) {
 
 export const mashJobs = () => Array.from({ length: MASHES }, (_, mash) => ({ kind: 'run', seed: `mash ${mash}`, mash }));
 
-function simOf({ seed, who, floor, startAt, mash }) {
+function simOf({ seed, who, floor, startAt, mash, foes, hurry }) {
   if (mash === undefined) {
-    const contestants = who.map(({ cls, race }, seat) => ({ name: `Person ${seat + 1}`, look: LOOK, cls, race, level: 25 }));
+    const contestants = who.map(({ cls, race }, seat) => ({ name: `Person ${seat + 1}`, look: LOOK, cls, race, level: hurry ? MAX_LEVEL : 25 }));
     return createSim({ seed, floor, startAt, contestants });
   }
   const kinds = Object.keys(LIVE_MONSTERS);
   const contestants = [0, 1].map((seat) => ({ name: `Masher ${seat + 1}`, race: null, look: LOOK, level: MAX_LEVEL, gear: gearFor(mash, seat) }));
-  return createSim({ seed, fixture: true, foes: [0, 1, 2, 3].map((i) => kinds[(mash * 4 + i) % kinds.length]), contestants });
+  return createSim({ seed, fixture: true, foes: foes ?? [0, 1, 2, 3].map((i) => kinds[(mash * 4 + i) % kinds.length]), contestants });
+}
+
+/**
+ * Bring each boss to half its Health after its third attack, so that its second half is seen in a short run. With
+ * `keep`, nobody of theirs dies in the first three quarters of it either.
+ */
+function hurryBosses(sim, { keep, seconds }) {
+  const swings = {};
+  const halved = new Set();
+  sim.game.events.on('enemySwing', ({ enemyId }) => { swings[enemyId] = (swings[enemyId] ?? 0) + 1; });
+  return () => {
+    for (const enemy of sim.floor.enemies.enemies.values()) {
+      if (!enemy.alive) continue;
+      if (LIVE_MONSTERS[enemy.kind]?.boss && swings[enemy.id] >= 3 && !halved.has(enemy.id)) {
+        halved.add(enemy.id);
+        enemy.hp = Math.min(enemy.hp, Math.floor(enemy.maxHp / 2));
+      }
+      const least = enemy.maxHp * (LIVE_MONSTERS[enemy.kind]?.boss && !halved.has(enemy.id) ? 0.6 : 0.25);
+      if (keep && sim.game.tick < seconds * 45 && enemy.hp < least) enemy.hp = Math.ceil(least);
+    }
+  };
 }
 
 /**
  * `who` has one or two of { cls, race }, on a `floor` of the show; or `mash` is a number below
- * MASHES. `bars` keeps everybody's Health up, and a masher's MP, so that a run gets somewhere.
+ * MASHES, with four kinds of monster by that number or its own `foes`. `hurry` is for hurryBosses, with
+ * everybody strong enough to last, and
+ * `textAt` a tick to give the whole state of as text. `bars` keeps everybody's Health up, and a masher's MP, so that a run gets somewhere.
  */
-export function runJob({ seconds = MASH_SECONDS, bars = true, wholeEvery = 30, ...options }) {
-  const sim = simOf(options);
+export function runJob({ seconds = MASH_SECONDS, bars = true, wholeEvery = 30, hurry = false, textAt = null, ...options }) {
+  const sim = simOf({ ...options, hurry });
   const { game } = sim;
-  const readers = game.contestants.map((_, seat) => (options.startAt === 'entrance' ? personFor(sim, seat) : masherFor(sim, seat, options.mash)));
+  const readers = game.contestants.map((_, seat) => (options.startAt === 'entrance' ? personFor(sim, seat) : masherFor(sim, seat, options.mash, options.aloof)));
   const seats = [...game.contestants];
   const frames = [];
-  const seen = { roomCleared: 0, contestantDied: 0, kill: 0, itemUsed: 0, enemySwing: 0, floorChanged: 0 };
+  const seen = { roomCleared: 0, contestantDied: 0, kill: 0, itemUsed: 0, enemySwing: 0, bossPhase: 0, bossBroken: 0, floorChanged: 0 };
   for (const name of Object.keys(seen)) game.events.on(name, () => { seen[name] += 1; });
   const cast = new Set();
   game.events.on('skillCast', ({ skillId }) => cast.add(skillId));
+  const moves = new Set();
+  game.events.on('enemySwing', ({ kind, attack }) => moves.add(`${kind}: ${attack}`));
+  const hurryUp = hurry ? hurryBosses(sim, { keep: Boolean(options.foes), seconds }) : () => {};
+  let text = null;
   const ticks = [];
   const whole = [];
   while (game.tick < seconds * 60) {
     if (bars) {
       for (const { body } of seats) {
-        if (body.alive && body.hp < body.maxHp * 0.3) body.hp = body.maxHp;
+        if (body.alive && body.hp < body.maxHp * (hurry ? 1 : 0.3)) body.hp = body.maxHp;
         if (options.mash !== undefined) body.mp = body.maxMp;
       }
     }
+    hurryUp();
     seats.forEach(({ intent }, seat) => {
       readers[seat]();
       frames[seat] = packIntent(intent);
@@ -133,6 +164,7 @@ export function runJob({ seconds = MASH_SECONDS, bars = true, wholeEvery = 30, .
     game.step();
     ticks.push(digestSim(sim));
     if (game.tick % wholeEvery === 0) whole.push(sharedState(sim).hash);
+    if (game.tick === textAt) text = sharedState(sim).text;
   }
-  return { ticks: ticks.join(' '), whole: whole.join(' '), seen: { ...seen, floor: game.floorNumber, tick: game.tick }, cast: [...cast].sort() };
+  return { ticks: ticks.join(' '), whole: whole.join(' '), seen: { ...seen, floor: game.floorNumber, tick: game.tick }, cast: [...cast].sort(), moves: [...moves].sort(), text };
 }
