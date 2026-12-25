@@ -157,7 +157,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           when: FIRST,
           lines: [
             'Pell\'s. Rope, wicks, small bells, large bells, and a thing I bought from a wizard who has never come back for it.',
-            'I have been studying the show\'s stall. They charge for the BAG. It is genius. I went home and lay down.',
+            'I have been studying the show\'s stall, on the green. They charge for the BAG. It is genius. I went home and lay down.',
           ],
           answers: [
             { text: 'What is the wizard\'s thing?', to: 'f3_thing' },

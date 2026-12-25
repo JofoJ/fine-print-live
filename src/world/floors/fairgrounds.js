@@ -24,17 +24,19 @@ const ROOMS = Object.freeze([
   {
     name: 'The Career Fair', role: 'start', style: 'town', town: 'lesser_haven', // All of the town, that is.
     // The Career Fair, on the green, set over the town's own rows.
+    // The shop is a stall by the door of the Big Top while the fair is here: at the General Store,
+    // whoever went west from the green could finish the floor without seeing one.
     over: [
       '                                      ',
       '            ####                      ',
-      '            ####                      ',
-      '        o_  ####                      ',
-      '             C1                       ',
+      '          ######                      ',
+      '        o_######                      ',
+      '           $ C1                       ',
       '                                      ',
       '        o_    o_                      ',
       '                                      ',
       '        o_    o_                      ',
-      '                                      ',
+      '                                 .    ',
       '                                      ',
       '                                      ',
       '                                      ',
@@ -215,6 +217,7 @@ const ROOMS = Object.freeze([
 /** What the fair has put up on ground that is nobody's room, in tiles of the world. */
 const BUILDINGS = Object.freeze([
   { id: 'desk', name: 'Human Resources', x: 144, z: 111, width: 4, depth: 3, style: 'pavilion', height: 2.2 },
+  { id: 'show_stall', name: 'The Show\'s Stall', x: 142, z: 112, width: 2, depth: 2, style: 'pavilion', height: 1.9 },
   { id: 'first_aid', name: 'First Aid', x: 159, z: 68, width: 11, depth: 3, style: 'aid', height: 2.6 },
   { id: 'barn', name: 'The Barn', x: 172, z: 68, width: 14, depth: 4, style: 'barn', height: 3.6 },
 ]);
@@ -313,7 +316,7 @@ const OBJECTS = Object.freeze({
     kind: 'person', id: 'f3_madame_static', name: 'Madame Static', facing: Math.PI, fixed: true,
     lines: [
       "KSSH. You will cross a great tent and meet a man in a tall hat. KSSH. After that it's mostly weather.",
-      'KSSH. I see gold, and I see you without it. Bank first. KSSH. That one was free.',
+      'KSSH. I see gold, and a stall on the green that wants it. Shop before the tent. KSSH. That one was free.',
     ],
   },
 });
