@@ -431,6 +431,7 @@ export class EnemySystem {
         downFor: 0, // Seconds it still lies where it fell. Any hit then is its last.
         slipIn: 0,
       });
+      if (live.ebbs) Object.assign(target, { ebbed: false, outs: 0 }); // Whether it is out with the tide, and how often it has left others behind.
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
     }
 
@@ -1426,7 +1427,7 @@ export class EnemySystem {
 
   getBossInfo() {
     for (const enemy of this.enemies.values()) {
-      if (enemy.boss && enemy.alive && !enemy.held) {
+      if (enemy.boss && enemy.alive && (!enemy.held || enemy.ebbed)) { // One that is out with the tide has not lost.
         return {
           id: enemy.id,
           kind: enemy.kind,

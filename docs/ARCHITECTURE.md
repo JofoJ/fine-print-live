@@ -73,7 +73,7 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 3. Casting: the commands that change a sheet (`commands.js`), cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
 5. Crossings: a room on hold that a contestant has just walked into goes live, and is barred once everyone living is in it.
-6. Fields: zones, waves, then projectiles. Then what has been lobbed into a live room.
+6. Fields: zones, waves, then projectiles. Then what has been lobbed into a live room, the revolves, and the tide: its clock, whoever a causeway carries, and whoever a pool Soaks.
 7. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
 8. Monsters.
 9. Statuses, Slows and timed heals: each counts down, and status damage that falls due is dealt.
@@ -145,7 +145,7 @@ A piece of furniture gives its own size as `solid`. One that is also `low`, a po
 
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
 
-Each floor from 4 on has one rule of its own. The Archive's is ink: a puddle that Slows and does not soak. Departures' is the walkway: furniture that `carries`, which `walkways.js` moves every body along at the end of each step and `walkwayView.js` draws. The Gated Community's is that some monsters get up again (`rises`, below). The Blocks' is the turf war, and Backstage's the revolve, both below. What a monster takes in gold is on it as `taken`, and `loot.js` pays it back when it is beaten.
+Each floor from 4 on has one rule of its own. The Archive's is ink: a puddle that Slows and does not soak. Departures' is the walkway: furniture that `carries`, which `walkways.js` moves every body along at the end of each step and `walkwayView.js` draws. The Gated Community's is that some monsters get up again (`rises`, below). The Blocks' is the turf war, Backstage's the revolve and Undertow's the tide, all three below. What a monster takes in gold is on it as `taken`, and `loot.js` pays it back when it is beaten.
 
 ### The revolve
 
@@ -207,6 +207,18 @@ Floor 7 has no key. Three gangs hold two blocks each, along a room of the kind `
 - **The bot** takes the nearest block, or those of `ai.blockOrder` in that order, answers every raid, and goes up once the tower is unsealed.
 
 The rain is one set of lines moved by the graphics card (`render/weatherView.js`), and does not fall on a room that has a roof. `turf.test.mjs` checks the rule, the guards and two orders of blocks; `turfSave.test.mjs` a world saved in the middle of it. It does not check that a raid is worth answering, nor how a gang fares against a real player.
+
+### The tide
+
+A floor whose drawing gives `tidal` has low ground that the sea comes into. `src/game/tide.js` has the rule and its numbers, and `game.tide` the state, `{ phase, clock }` with the clock in seconds left; it is null on every other floor. There is one water for the whole floor: 24 s low, 4 rising, 18 high, 2 falling. It runs whenever the floor is played, in a fight or out of one.
+
+- **A causeway** is a stretch of a hall with a `flow`. At high water it is a current, faster than anybody rolls, that takes every contestant in it to its south end, the one by the entrance. No collider moves, so it can shut nobody in: they are carried by `carry`, which stops at what is solid, and are put down on dry floor short of any door. Every causeway has a dry way round. The bot's grid has one shut from the moment the water rises, and a bot that is caught in one lets it carry it out.
+- **A pool** is a stretch of a room. At high water whoever is in it is Soaked, on either side, and again each second.
+- **What it tells.** `tideTurning { to, seconds }` as the water starts to rise or fall, `tideTurned { to }` as it gets there, and `causewayRidden { id, causewayId }` once for each ride. `waterOf(tide)` is how high it is, from 0 to 1, for pictures alone, and `lowGroundOf(area, monsters)` what a stretch covers now.
+- **A boss that `ebbs`**, `{ low, high, leaves }`, comes and goes with it. While her room is live the tide keeps her times. Unless the water is high she is `ebbed`, and `held` as in a room that nobody has opened, so nothing reaches her and she does nothing; `bossEbbed` and `bossReturned` tell of it. She leaves the next of `leaves` behind, never more than three with those still up, and beating them all starts the water rising at once. So she is out for one low water at the most, and as she is alive all along, her room cannot clear without her. From half Health on the pool of her room covers its `spring`. A room reset by a death makes a new one of her, and the floor has its own times back.
+- **Saving it.** `sim.tide.record()` and `restore(record)`, as the field `tide` of a saved world. One from before there was a tide, or with one that cannot be, opens at low water. The clock alone is no reason to save. It is in the state's hash.
+
+`tide.test.mjs` starts somebody on every tile of every causeway, at every phase, doing nothing, walking each way and rolling, and checks at each tick that the current has put them in nothing and in no room. It parts two contestants by each causeway and starts a fight at either end. It goes through the last fight from every phase. `tideSave.test.mjs` has the saves. Neither checks how a current feels to be in, nor whether the last fight is fair.
 
 ### Halls, glass and ways back
 
@@ -450,7 +462,7 @@ A world is a seed, a floor, what has been done on that floor, and a sheet for ea
 - **Where it is kept.** `server/worlds.js`, in the tables `worlds` (the record, its code and the visit) and `world_members` (the number, contestant and sheet of each). `game/worldSave.js` reads and writes both for the page and the server: `saveOf`, `readSave` and `readSheet`. An id the game no longer has is dropped; a wrong type refuses the whole record.
 - **Who may write.** Going in opens a visit with a new key. The server takes a save only with the current visit's key and a higher number than the last. A visit lapses after 90 s without a word, and `shell/worldKeeper.js` speaks every 30 s. A lapsed visit can still save until somebody else goes in.
 - **When.** `checkpoints.js`, the last system of a saved world's sim, emits `checkpoint` on the tick a room is cleared, a segment is over, a floor is left or changed, or everyone wakes. Otherwise it looks every 5 s and saves if the record changed. Nothing is saved while a room is live or a death card is up. A page that closes then sends `closingSave()`; one that cannot send tries again every 10 s.
-- **Saved.** Rooms cleared, safe rooms seen, crates opened, gear still on offer, gold, items and the key on the ground, cots, the segment, the turf war, where the revolves stand, the counts, and each member's sheet. Sheets hold two bars of skills, `loadout` and `spare`, and `bar`: a save keeps all three. A live drop's place on the belt is saved as it was before. What was lobbed into a room not yet entered, or dropped by a sponsor and not picked up, is saved in its owner's pack.
+- **Saved.** Rooms cleared, safe rooms seen, crates opened, gear still on offer, gold, items and the key on the ground, cots, the segment, the turf war, where the revolves stand, the tide, the counts, and each member's sheet. Sheets hold two bars of skills, `loadout` and `spare`, and `bar`: a save keeps all three. A live drop's place on the belt is saved as it was before. What was lobbed into a room not yet entered, or dropped by a sponsor and not picked up, is saved in its owner's pack.
 - **People and the rack** (Claude's calls). The world keeps `game.record` whole, and each sheet keeps `racked`, `talks` and `favours`. Everything else follows from those and the rooms cleared: who has gone to the safe room, what is laid out to be found, which ways back stand open. The rack is not among a save's offers. It is laid again, in its place, for each contestant whose sheet says they have not taken from one. A sheet from before the rack counts as past it if it has a weapon or any XP. A world of version 1 comes with an empty record, for `beaten` holds no more than one display name a floor. `restoreFloor` adds the rooms it has cleared on the floor it is on.
 - **A redrawn floor.** What lay in a room is put back where it lay if that is still floor of the room, and otherwise in its middle. A thing nobody could reach from there, as in the pool, goes to the nearest place to stand (`pickups.keySpot`). `oldMaps.test.mjs` opens worlds saved on the first maps of Floors 1 and 2.
 - **Let go.** Where anybody stands, bars, statuses, cooldowns, monsters, rooms opened but not cleared, the falls the Hardship Clause counts, and viewers. You come back in the floor's starting safe room with full bars, so quitting in a fight goes back to before the room.

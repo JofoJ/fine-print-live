@@ -21,6 +21,9 @@ const WAYS = {
   8: [
     { id: 'pass_door', after: ['The Rehearsal Room'], from: 'The Rehearsal Room', to: 'The Wardrobe' },
   ],
+  10: [
+    { id: 'the_sluice', after: ["The Oracle's Pool"], from: 'The Dry Chapel', to: 'The Sea Door' },
+  ],
 };
 
 const simOn = (floor) => createSim({ seed: 'ways', floor });
