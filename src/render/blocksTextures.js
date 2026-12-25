@@ -173,45 +173,45 @@ function garageFloor({ canvasOf, css, shade, speckle, RNG }, name, base, stripe)
 
 export function drawBlocksSurfaces(kit) {
   const { panel, checks, scatter, lit, twice } = kit;
-  const sign = (colors) => ({ dark: twice((ctx, x, y) => shopSign(false, colors)(ctx, x, y, kit)), lit: lit((ctx, x, y) => shopSign(true, colors)(ctx, x, y, kit)) });
+  const sign = (colors) => ({ dark: twice((ctx, x, y) => shopSign(false, colors)(ctx, x, y, kit)), lit: () => lit((ctx, x, y) => shopSign(true, colors)(ctx, x, y, kit)) });
   const [street, noodle, arcade, lounge] = [[PINK, CYAN], [AMBER, COIN], [COIN, LIME], [PINK, [190, 120, 255]]].map(sign);
   const BRICK = { brick: [70, 56, 74], foot: [44, 46, 62], rail: [92, 98, 124] };
   const WARM = { brick: [112, 58, 48], foot: [74, 42, 44], rail: [214, 150, 74] };
   const GAME = { brick: [58, 48, 98], foot: [38, 34, 66], rail: [226, 186, 70] };
   const SONG = { brick: [92, 44, 98], foot: [58, 30, 70], rail: [232, 104, 200] };
   return {
-    wetStreet: wetRoad(kit, 'wet-street', [44, 46, 60]),
-    wetStreetLit: wetRoad(kit, 'wet-street', [44, 46, 60], { on: true }),
-    underpassRoad: wetRoad(kit, 'underpass-road', [54, 52, 58], { gleam: [AMBER], smears: 4, cracks: 12 }),
-    roofTar: garageFloor(kit, 'roof-tar', [58, 60, 76]),
-    oilFloor: garageFloor(kit, 'oil-floor', [94, 90, 92], [214, 160, 60]),
-    launderTile: checks('launder-tile', [178, 200, 206], [86, 142, 158], 8, { grout: 0.25, strength: 4 }),
-    arcadeCarpet: scatter('arcade-carpet', [44, 34, 84], [[COIN, 3, 3], [CYAN, 5, 2], [PINK, 2, 5], [[66, 52, 116], 6, 6]], 210, 4),
-    loungeFloor: checks('lounge-floor', [84, 44, 92], [54, 30, 66], 4, { grout: 0.3, strength: 4 }),
-    noodleTile: checks('noodle-tile', [150, 60, 52], [196, 176, 146], 8, { grout: 0.25, strength: 4 }),
-    capsuleFloor: checks('capsule-floor', [136, 150, 168], [124, 138, 158], 4, { grout: 0.35, strength: 3 }),
-    towerFloor: checks('tower-floor', [34, 30, 40], [60, 46, 38], 2, { grout: 0.5, strength: 3 }),
+    wetStreet: () => wetRoad(kit, 'wet-street', [44, 46, 60]),
+    wetStreetLit: () => wetRoad(kit, 'wet-street', [44, 46, 60], { on: true }),
+    underpassRoad: () => wetRoad(kit, 'underpass-road', [54, 52, 58], { gleam: [AMBER], smears: 4, cracks: 12 }),
+    roofTar: () => garageFloor(kit, 'roof-tar', [58, 60, 76]),
+    oilFloor: () => garageFloor(kit, 'oil-floor', [94, 90, 92], [214, 160, 60]),
+    launderTile: () => checks('launder-tile', [178, 200, 206], [86, 142, 158], 8, { grout: 0.25, strength: 4 }),
+    arcadeCarpet: () => scatter('arcade-carpet', [44, 34, 84], [[COIN, 3, 3], [CYAN, 5, 2], [PINK, 2, 5], [[66, 52, 116], 6, 6]], 210, 4),
+    loungeFloor: () => checks('lounge-floor', [84, 44, 92], [54, 30, 66], 4, { grout: 0.3, strength: 4 }),
+    noodleTile: () => checks('noodle-tile', [150, 60, 52], [196, 176, 146], 8, { grout: 0.25, strength: 4 }),
+    capsuleFloor: () => checks('capsule-floor', [136, 150, 168], [124, 138, 158], 4, { grout: 0.35, strength: 3 }),
+    towerFloor: () => checks('tower-floor', [34, 30, 40], [60, 46, 38], 2, { grout: 0.5, strength: 3 }),
 
-    brickWall: bricks(kit, 'brick-wall', BRICK),
-    shopFront: bricks(kit, 'brick-wall', BRICK, street.dark),
-    shopFrontLit: street.lit,
-    noodleWall: bricks(kit, 'noodle-wall', WARM),
-    noodleSign: bricks(kit, 'noodle-wall', WARM, noodle.dark),
-    noodleSignLit: noodle.lit,
-    arcadeWall: bricks(kit, 'arcade-wall', GAME),
-    arcadeSign: bricks(kit, 'arcade-wall', GAME, arcade.dark),
-    arcadeSignLit: arcade.lit,
-    loungeWall: bricks(kit, 'lounge-wall', SONG),
-    loungeSign: bricks(kit, 'lounge-wall', SONG, lounge.dark),
-    loungeSignLit: lounge.lit,
-    shutterWall: shutters(kit, 'shutter-wall', [128, 92, 72], [226, 160, 54]),
-    underpassWall: shutters(kit, 'underpass-wall', [96, 98, 108], [150, 116, 60]),
-    launderWall: panel('launder-wall', { upper: [168, 196, 206], lower: [80, 130, 148], rail: [240, 214, 96] }),
-    capsuleWall: panel('capsule-wall', { upper: [186, 196, 212], lower: [92, 106, 132], rail: [90, 226, 246] }),
-    towerWall: panel('tower-wall', { upper: [50, 42, 58], lower: [30, 26, 36], rail: [220, 168, 66] }),
-    towerWindow: flats(kit, 'tower-window', [42, 36, 50], { chance: 0.55 }),
-    towerWindowLit: flats(kit, 'tower-window', [42, 36, 50], { chance: 0.55, on: true }),
-    farRoofs: flats(kit, 'far-roofs', [13, 14, 24], { chance: 0.09 }),
-    farRoofsLit: flats(kit, 'far-roofs', [13, 14, 24], { chance: 0.09, on: true }),
+    brickWall: () => bricks(kit, 'brick-wall', BRICK),
+    shopFront: () => bricks(kit, 'brick-wall', BRICK, street.dark),
+    shopFrontLit: () => street.lit(),
+    noodleWall: () => bricks(kit, 'noodle-wall', WARM),
+    noodleSign: () => bricks(kit, 'noodle-wall', WARM, noodle.dark),
+    noodleSignLit: () => noodle.lit(),
+    arcadeWall: () => bricks(kit, 'arcade-wall', GAME),
+    arcadeSign: () => bricks(kit, 'arcade-wall', GAME, arcade.dark),
+    arcadeSignLit: () => arcade.lit(),
+    loungeWall: () => bricks(kit, 'lounge-wall', SONG),
+    loungeSign: () => bricks(kit, 'lounge-wall', SONG, lounge.dark),
+    loungeSignLit: () => lounge.lit(),
+    shutterWall: () => shutters(kit, 'shutter-wall', [128, 92, 72], [226, 160, 54]),
+    underpassWall: () => shutters(kit, 'underpass-wall', [96, 98, 108], [150, 116, 60]),
+    launderWall: () => panel('launder-wall', { upper: [168, 196, 206], lower: [80, 130, 148], rail: [240, 214, 96] }),
+    capsuleWall: () => panel('capsule-wall', { upper: [186, 196, 212], lower: [92, 106, 132], rail: [90, 226, 246] }),
+    towerWall: () => panel('tower-wall', { upper: [50, 42, 58], lower: [30, 26, 36], rail: [220, 168, 66] }),
+    towerWindow: () => flats(kit, 'tower-window', [42, 36, 50], { chance: 0.55 }),
+    towerWindowLit: () => flats(kit, 'tower-window', [42, 36, 50], { chance: 0.55, on: true }),
+    farRoofs: () => flats(kit, 'far-roofs', [13, 14, 24], { chance: 0.09 }),
+    farRoofsLit: () => flats(kit, 'far-roofs', [13, 14, 24], { chance: 0.09, on: true }),
   };
 }

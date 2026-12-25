@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 import { buildNavGrid, createSim } from '../../src/game/sim.js';
 import { CollisionWorld } from '../../src/world/collision.js';
-import { floorAtWorld } from '../../src/world/dungeon.js';
+import { floorAtWorld, roomAtWorld } from '../../src/world/dungeon.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { NavGrid } from '../../src/world/navigation.js';
 
@@ -148,6 +148,28 @@ test('a way within an area never leaves it, though it is shorter round the outsi
   assert.equal(grid.lineOfSight(center(grid, 1, 3), center(grid, 3, 1)), true);
   assert.equal(grid.lineOfSight(center(grid, 1, 3), center(grid, 3, 1), { within: 7 }), false);
   assert.deepEqual(grid.findPath(start, goal, { within: 2 }).cells, grid.findPath(start, goal).cells, 'an area with no fence is all of it');
+});
+
+test('each open ground of a floor is fenced to the cell, and no cell far from it is asked about', () => {
+  let grounds = 0;
+  for (const floor of Object.keys(FLOORS).map(Number)) {
+    const { floor: { dungeon, navGrid } } = createSim({ seed: 'fences', floor });
+    grounds += navGrid.fenced.size;
+    if (!navGrid.fenced.size) continue;
+    const areas = Array.from({ length: navGrid.length }, (_, i) => {
+      const { x, z } = navGrid.cellToWorld(i % navGrid.cols, Math.floor(i / navGrid.cols));
+      const id = roomAtWorld(dungeon, x, z)?.id;
+      return navGrid.fenced.has(id) ? id : -1;
+    });
+    assert.deepEqual([...navGrid.areas], areas, `Floor ${floor}`);
+  }
+  assert.ok(grounds > 0);
+
+  const grid = makeGrid(50, 50);
+  const asked = [];
+  grid.fence(3, (x, z) => { asked.push([x, z]); return x < 12; }, { x: 10, z: 20, width: 4, depth: 3 });
+  assert.ok(asked.length <= 20, `${asked.length} places`);
+  assert.equal(grid.areas.filter((area) => area === 3).length, 2 * 4);
 });
 
 for (const floor of Object.keys(FLOORS).map(Number)) {

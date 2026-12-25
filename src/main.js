@@ -47,7 +47,7 @@ import { gateHint, pressHint, stationSigns } from './render/hud/stationSigns.js'
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { DEFAULT_VIEW_HEIGHT, OUTDOORS_VIEW_HEIGHT } from './render/camera.js';
-import { createTextureLibrary } from './render/textures.js';
+import { createTextureLibrary, drawTheRest } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { CameraShake } from './render/shake.js';
 import { OddPerkView } from './render/oddPerkView.js';
@@ -562,6 +562,10 @@ function updateActiveLighting() {
 
 // ---- Following the sim ------------------------------------------------------
 game.events.on('floorChanged', showFloor);
+// The card at the stairs is read for a while, which is time to draw what the next floor needs.
+game.events.on('floorCleared', ({ nextFloor }) => {
+  if (nextFloor !== null) drawTheRest();
+});
 /** After the local contestant is put somewhere at once, the camera is there too. */
 function followMove(id = game.localId) {
   if (id !== game.localId) return;
@@ -1235,4 +1239,14 @@ document.addEventListener('visibilitychange', () => {
   lastTime = performance.now();
 });
 
-requestAnimationFrame(frame);
+// The Curtain lies round open ground from the start, so its shader belongs to the first picture.
+safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, 0));
+
+/**
+ * Kept once the floor is on the way to the screen. No time passes on it before its shaders are ready.
+ * They are asked for a moment after the floor is made: both at once would hold the page for longer.
+ */
+export const opened = new Promise((resolve) => { setTimeout(resolve); }).then(() => pipeline.prepare()).then(() => {
+  lastTime = performance.now();
+  requestAnimationFrame(frame);
+});

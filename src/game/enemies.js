@@ -1516,7 +1516,7 @@ export class EnemySystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // Children from slime splits enter on the next fixed step, after the swing
     // that caused them has finished iterating its targets.
@@ -1627,7 +1627,6 @@ export class EnemySystem {
 
     this.#separate();
     fetchStrays(this.ctx, all, (roomId) => this.plans?.get(roomId)?.spawnSlots?.[0] ?? null, step);
-    return this.getInfo();
   }
 
   enemyInfo(enemy) {
