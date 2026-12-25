@@ -49,6 +49,15 @@ export function readySheet(sheet, fields) {
     .reduce((so, name) => FIELDS[name](so, fields[name]), sheet);
 }
 
+/**
+ * A sheet with some of its fields replaced, for a test. `stats` may give only some of the five,
+ * and none there is not: a sheet without one of them has bars that are not numbers.
+ */
+export function laidOver(sheet, { stats = {}, ...fields }) {
+  for (const [name, value] of Object.entries(stats)) if (!Object.hasOwn(sheet.stats, name) || !isCount(value)) refuse(`${value} for a stat ${name}`);
+  return { ...sheet, ...fields, stats: { ...sheet.stats, ...stats } };
+}
+
 /** The rooms to walk through from one to another, both ends included, by the fewest doors. */
 function wayBetween({ rooms }, fromId, toId) {
   const cameFrom = new Map([[fromId, null]]);

@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { derive } from '../../src/game/derive.js';
-import { readySheet } from '../../src/game/readyMade.js';
+import { laidOver, readySheet } from '../../src/game/readyMade.js';
 import { sheetAtLevel, usesForLevel } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { FLOORS } from '../../src/world/floors/index.js';
@@ -118,4 +118,22 @@ test('the floor after it begins at its entrance, and a run begun again is back a
   assert.equal(sim.game.floorNumber, 2);
   assert.deepEqual([local(sim).body.x, local(sim).body.z], [x, z]);
   assert.equal(sim.game.hasKey, true);
+});
+
+test('a sheet laid over another keeps all five stats, and refuses one there is not', () => {
+  const laid = laidOver(base(), { gold: 9, stats: { grit: 90 } });
+  assert.deepEqual([laid.gold, laid.stats.grit, laid.stats.smarts], [9, 90, base().stats.smarts]);
+  assert.throws(() => laidOver(base(), { stats: { wits: 20 } }), TypeError);
+  assert.throws(() => laidOver(base(), { stats: { smarts: undefined } }), TypeError);
+});
+
+test('whoever arrives on the last floor has bars that are numbers, signed or not', () => {
+  const last = Math.max(...Object.keys(FLOORS).map(Number));
+  for (const cls of [null, 'electrician']) {
+    const sim = createSim({ seed: 'bars', floor: last - 1, contestant: { name: 'Bot', race: 'human', look, level: 33, cls } });
+    sim.goToFloor(last);
+    const { body, derived } = local(sim);
+    for (const key of ['hp', 'maxHp', 'mp', 'maxMp', 'stamina', 'maxStamina']) assert.ok(Number.isFinite(body[key]) && body[key] > 0, `${key} is ${body[key]}`);
+    assert.ok([derived.maxHp, derived.maxMp, derived.maxStamina].every(Number.isFinite));
+  }
 });

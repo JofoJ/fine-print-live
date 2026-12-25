@@ -12,6 +12,7 @@ import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
+import { laidOver } from './game/readyMade.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
@@ -737,7 +738,7 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
 /** Put the show in a state it takes a floor to reach: `sheet` is laid over the local contestant's own. */
 game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null } = {}) => {
   const contestant = game.local();
-  changeSheet(contestant.body.ctx, contestant, { ...contestant.sheet, ...sheet });
+  changeSheet(contestant.body.ctx, contestant, laidOver(contestant.sheet, sheet));
   if (viewers !== null) contestant.audience.viewers = Number(viewers);
   if (health !== null) contestant.body.hp = contestant.body.maxHp * Number(health);
   return { sheet: structuredClone(contestant.sheet), drops: structuredClone(sim.sponsors.drops) };
