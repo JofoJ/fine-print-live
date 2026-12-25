@@ -635,12 +635,17 @@ test('at the results the record stands at the next floor, and after the last it 
   assert.equal(last.beaten.length, 1);
 });
 
-test('a finished world opens at a further floor once there is one', () => {
-  const sim = worldSim({ world: { ...newWorld('7'), floor: LAST - 1, finished: true, slain: 9 } });
-  assert.equal(sim.game.floorNumber, LAST);
-  assert.equal(sim.game.gameState, 'playing');
-  const { floor, finished, slain } = saveOf(sim).world;
-  assert.deepEqual([floor, finished, slain], [LAST, false, 9]);
+for (const last of numbers.filter((number) => number < LAST)) {
+  test(`a world that was finished when Floor ${last} was the last opens at the floor after it`, () => {
+    const sim = worldSim({ world: { ...newWorld('7'), floor: last, finished: true, slain: 9 } });
+    assert.equal(sim.game.floorNumber, last + 1);
+    assert.equal(sim.game.gameState, 'playing');
+    const { floor, finished, slain } = saveOf(sim).world;
+    assert.deepEqual([floor, finished, slain], [last + 1, false, 9]);
+  });
+}
+
+test('a world finished on the last floor there is does not open', () => {
   assert.throws(() => worldSim({ world: { ...newWorld('7'), floor: LAST, finished: true } }), TypeError);
 });
 
