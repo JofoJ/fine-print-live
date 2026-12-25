@@ -101,3 +101,102 @@ test('a wrong code is refused, and a server that is not there is said to be lost
   });
   assert.match(await lost, /cannot be reached/);
 });
+
+/** A page in play whose clock and sockets are the test's: `pass(ms)` lets time go by, and `sockets` are those it has made. */
+function pageInPlay(t) {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  let time = 0;
+  const sockets = [];
+  class Socket {
+    readyState = 0;
+    sent = [];
+    constructor() { sockets.push(this); }
+    send(text) { if (text !== '{"t":"ping"}') this.sent.push(text[0] === '{' ? JSON.parse(text) : text); }
+    open() { this.readyState = 1; this.onopen(); }
+    hear(message) { this.onmessage({ data: typeof message === 'string' ? message : JSON.stringify(message) }); }
+    end() { this.readyState = 3; this.onclose({ code: 1006 }); }
+    close(code) { this.closed = code; this.readyState = 2; }
+  }
+  const table = createTable({ url: 'x', build: 'b1', me: {}, on: {}, Socket, now: () => time, random: () => 0.5 });
+  t.after(() => table.leave());
+  table.host();
+  sockets[0].open();
+  sockets[0].hear({ t: 'seated', code: 'ABCDE', seat: 0, key: 'k' });
+  sockets[0].hear({ t: 'start' });
+  const heard = [];
+  table.play({ have: () => 7, framesAfter: (tick) => [`I${tick + 1}`], hear: (message) => heard.push(message) });
+  sockets[0].sent.length = 0;
+  return {
+    table,
+    sockets,
+    heard,
+    pass(ms, each = () => {}) {
+      for (let gone = 0; gone < ms; gone += 50) {
+        time += 50;
+        t.mock.timers.tick(50);
+        each();
+      }
+    },
+    /** The computer sleeps: the clock goes on, and nothing runs. */
+    sleep(ms) { time += ms; },
+  };
+}
+
+const RESUME = { t: 'resume', code: 'ABCDE', key: 'k', have: 7 };
+
+test('a closed line is made again at once, and one that had only just come back is not', (t) => {
+  const { table, sockets, pass } = pageInPlay(t);
+  sockets[0].end();
+  assert.equal(sockets.length, 2);
+  sockets[1].open();
+  table.send('I9');
+  assert.deepEqual(sockets[1].sent, [RESUME], 'nothing before the relay says what it has');
+  sockets[1].hear({ t: 'resumed', have: 7 });
+  table.send('I10');
+  assert.deepEqual(sockets[1].sent, [RESUME, 'I8', 'I10']);
+  pass(1500, () => sockets[1].hear('I1'));
+  assert.equal(sockets.length, 2, 'and the try that waited is called off');
+  sockets[1].end();
+  assert.equal(sockets.length, 2, 'or a server that lets nobody stay would be asked without end');
+  pass(950);
+  assert.equal(sockets.length, 2);
+  pass(50);
+  assert.equal(sockets.length, 3);
+});
+
+test('the try made at once takes nothing from the one a second later, whatever becomes of it', (t) => {
+  for (const become of ['hangs', 'fails', 'fails as the computer wakes', 'opens, and nothing comes']) {
+    const { sockets, heard, pass, sleep } = pageInPlay(t);
+    sockets[0].end();
+    if (become === 'fails') sockets[1].end();
+    if (become === 'opens, and nothing comes') sockets[1].open();
+    if (become === 'fails as the computer wakes') {
+      sleep(60_000);
+      sockets[1].end();
+    }
+    pass(950);
+    assert.equal(sockets.length, 2, become);
+    pass(50);
+    assert.equal(sockets.length, 3, become);
+    if (become !== 'fails' && !/wakes/.test(become)) assert.equal(sockets[1].closed, 4000, 'one left hanging would hold up the next');
+    sockets[2].open();
+    assert.deepEqual(sockets[2].sent, [RESUME]);
+    sockets[2].hear({ t: 'resumed', have: 7 });
+    assert.deepEqual(heard, [], become);
+    t.mock.timers.reset();
+  }
+});
+
+test('a server that turns everybody away is asked once a second, not by all at the same moments, and in the end the page plays on alone', (t) => {
+  const { sockets, heard, pass } = pageInPlay(t);
+  let at = 0;
+  const tries = [];
+  const turnAway = () => { if (sockets.at(-1).readyState === 0) { tries.push(at); sockets.at(-1).end(); } };
+  sockets[0].end();
+  turnAway();
+  pass(18_000, () => { at += 50; turnAway(); });
+  assert.deepEqual(tries.slice(0, 5), [0, 1000, 1750, 2750, 3750]);
+  assert.deepEqual(heard, []);
+  pass(1000, () => { at += 50; turnAway(); });
+  assert.deepEqual([tries.at(-1), heard], [18_750, [{ t: 'left', tick: null }]]);
+});

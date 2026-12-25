@@ -5,6 +5,7 @@
 const PING_MS = 2000;
 const QUIET_MS = 8000; // nothing heard for this long is a dropped connection
 const RETRY_MS = 1000;
+const LASTED_MS = 10_000; // a connection that closes sooner is not made again at once, or it could go round and round
 const GIVE_UP_MS = 18_000; // a little before the relay lets the seat go
 
 export const CANNOT_REACH = 'The server cannot be reached.';
@@ -20,14 +21,15 @@ export function relayUrl({ protocol, host }) {
  * `lobby(players)`, `start({ seed, seat, players })`, `refused(message)` and `lost(message)`,
  * the last two each the end of it. `build` is the page's version: both must have the same.
  */
-export function createTable({ url, build, me, on, Socket = globalThis.WebSocket, now = () => performance.now() }) {
+export function createTable({ url, build, me, on, Socket = globalThis.WebSocket, now = () => performance.now(), random = Math.random }) {
   let socket = null;
   let seat = null; // { code, seat, key }
   let playing = false;
   let over = false;
   let heardAt = 0;
   let lostAt = null; // when the connection dropped, in play
-  let retry = null;
+  let backAt = -Infinity; // when the relay last took us back
+  let retry = null; // the next try, while it waits
   let game = null; // what plays: see `play`
   const early = []; // what came before the floor was up
 
@@ -74,12 +76,25 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
       on.lost?.(CANNOT_REACH);
       return;
     }
+    if (retry !== null) return; // It was the try made at once, and the next one waits already.
+    const isFirst = lostAt === null;
     lostAt ??= now();
     if (now() - lostAt > GIVE_UP_MS) {
       goOnAlone();
       return;
     }
-    retry = setTimeout(() => open(() => ({ t: 'resume', code: seat.code, key: seat.key, have: game?.have() ?? 0 })), RETRY_MS);
+    // One wait is shorter by chance. So when a server has turned everybody away, not all ask again in the same moments.
+    const isSpread = !isFirst && now() - lostAt < RETRY_MS * 1.5;
+    retry = setTimeout(() => { retry = null; resume(); }, isSpread ? RETRY_MS * (1 - random() / 2) : RETRY_MS);
+    if (isFirst && now() - backAt > LASTED_MS) resume();
+  }
+
+  /** Ask for our seat on a new connection. The try made at once may still hang, and makes way. */
+  function resume() {
+    const old = socket;
+    socket = null;
+    old?.close(4000); // Not 1000, which would give up the seat.
+    open(() => ({ t: 'resume', code: seat.code, key: seat.key, have: game?.have() ?? 0 }));
   }
 
   /** The relay has no place for us any more, so neither page waits for the other. */
@@ -114,6 +129,9 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
         break;
       case 'resumed':
         lostAt = null;
+        backAt = now();
+        clearTimeout(retry);
+        retry = null;
         for (const frames of game?.framesAfter(message.have) ?? []) sendText(frames);
         break;
       case 'refused':
@@ -152,7 +170,8 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
     host: (seed) => open(() => ({ t: 'host', me, build, ...(seed && { seed }) })),
     join: (code) => open(() => ({ t: 'join', code, me, build })),
     ready: (isReady) => say({ t: 'ready', on: isReady }),
-    send: sendText,
+    /** An Intent or a hash. None before `resumed`: the relay takes no gap, and `framesAfter` gives them again. */
+    send: (text) => { if (lostAt === null) sendText(text); },
     trace: (data) => say({ t: 'trace', data }),
     /**
      * The floor is up. `hear(message)` gets every text of input or hash, and { t } of 'away',
