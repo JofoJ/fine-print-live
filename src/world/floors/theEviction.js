@@ -15,6 +15,7 @@
 //
 //   u  a measuring stick     l, v, Z, j, W, Q, z, U  the towns' own: demisedPremises.js
 //   H  hay, stacked          y  a hedge that has been cut   the rest: hillEstate.js
+//   m  what was in a house   M  a cart with a bed on it
 
 import { residentsOn } from '../../game/content/live/people/index.js';
 import { EVICTION_THEME } from '../themes.js';
@@ -35,13 +36,14 @@ const townsOf = ({ petition, oats }) => [
     name: 'Lesser Haven', role: 'start', style: 'town', town: 'lesser_haven',
     over: laid(38, 22, [
       [12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6$'], [29, 9, 'G....'], petition ? [26, 21, 'zz'] : [28, 21, 'yyyyyy'],
+      [12, 19, 'M_'], [24, 19, 'm'], [32, 19, 'm'], [23, 10, 'M_'],
     ]),
   },
   {
     name: 'Keepside', role: 'safe', style: 'town', town: 'keepside',
-    over: laid(34, 18, [[25, 5, 'G'], [26, 8, 'U_H'], [26, 9, 'U_'], ...(oats ? [[26, 10, 'U_']] : [])]),
+    over: laid(34, 18, [[25, 5, 'G'], [26, 8, 'U_H'], [26, 9, 'U_'], [7, 14, 'm'], [14, 16, 'M_'], [27, 14, 'm'], [7, 8, 'm'], ...(oats ? [[26, 10, 'U_']] : [])]),
   },
-  { name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town' },
+  { name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town', over: laid(34, 16, [[6, 12, 'm'], [21, 12, 'm'], [12, 6, 'M_']]) },
 ];
 
 /** A cot on the hill, and one at the bridge, as on the last visit. */
@@ -376,6 +378,8 @@ const FURNITURE = Object.freeze({
   ...TOWN_FURNITURE,
   H: { type: 'hayStack', solid: { halfX: 0.49, halfZ: 0.46 } },
   y: { type: 'cutHedge', solid: { halfX: 0.46, halfZ: 0.2 }, low: true },
+  m: { type: 'household', solid: { halfX: 0.44, halfZ: 0.34 }, low: true },
+  M: { type: 'movingCart', width: 2, depth: 1, solid: { halfX: 0.86, halfZ: 0.4 }, low: true },
 });
 
 /** Who and what is there this time, for what the record says happened the other two. */

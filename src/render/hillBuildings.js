@@ -124,7 +124,7 @@ export const HILL_STYLES = {
 };
 
 /** How far a door stands from the middle of a house's front, by style. */
-const DOORS = Object.freeze({ cottage: -0.08, inn: -0.12, shop: 0.3, stone: 0 });
+const DOORS = Object.freeze({ cottage: -0.08, inn: -0.12, shop: 0.3, stone: 0, shack: 0.18 });
 
 /** The association's letter, on the door of the house it is about, held by one large nail. */
 export function letterParts({ width, depth, style }) {

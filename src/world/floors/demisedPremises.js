@@ -148,6 +148,16 @@ const KEEPSIDE = Object.freeze([
   'l......l..........l........l.....l',
 ]);
 
+const LOWER_HOUSES = Object.freeze([
+  { id: 'chapel', name: 'The Chapel', x: 0, z: 0, width: 7, depth: 5, style: 'chapel', height: 3.2 },
+  { id: 'lodgings', name: 'Lodgings', x: 10, z: 0, width: 7, depth: 4, style: 'shack', height: 2.6 },
+  { id: 'swap', name: 'The Swap Shop', x: 20, z: 0, width: 5, depth: 4, style: 'shack', height: 2.4 },
+  { id: 'coach_house', name: 'The Coach House', x: 28, z: 0, width: 6, depth: 4, style: 'barn', height: 3 },
+  { id: 'shack_1', x: 0, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
+  { id: 'shack_2', x: 8, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
+  { id: 'shack_3', x: 23, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
+]);
+
 export const PREMISES = Object.freeze({
   id: 'premises',
   name: 'The Demised Premises',
@@ -289,15 +299,9 @@ export const PREMISES = Object.freeze({
     },
     from(6, {
       id: 'lower_town', name: 'The Lower Town', x: 143, z: 26, rows: LOWER,
-      buildings: [
-        { id: 'chapel', name: 'The Chapel', x: 0, z: 0, width: 7, depth: 5, style: 'chapel', height: 3.2 },
-        { id: 'lodgings', name: 'Lodgings', x: 10, z: 0, width: 7, depth: 4, style: 'shack', height: 2.6 },
-        { id: 'swap', name: 'The Swap Shop', x: 20, z: 0, width: 5, depth: 4, style: 'shack', height: 2.4 },
-        { id: 'coach_house', name: 'The Coach House', x: 28, z: 0, width: 6, depth: 4, style: 'barn', height: 3 },
-        { id: 'shack_1', x: 0, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
-        { id: 'shack_2', x: 8, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
-        { id: 'shack_3', x: 23, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
-      ],
+      buildings: LOWER_HOUSES,
+      // By Floor 9 everybody here has had a notice too.
+      variants: [{ from: 9, buildings: LOWER_HOUSES.map((house) => ({ ...house, letter: house.style === 'shack' })) }],
       spots: [
         { id: 'chapel_yard', x: 8, z: 6, facing: 0 }, // before the horses, which have the side of the chapel
         { id: 'swap_shop', x: 26, z: 3, facing: 0 },
@@ -310,11 +314,11 @@ export const PREMISES = Object.freeze({
       id: 'keepside', name: 'Keepside', x: 68, z: 28, rows: KEEPSIDE,
       buildings: [
         { id: 'gatekeepers', name: 'The Gatekeeper\'s Lodge', x: 0, z: 0, width: 6, depth: 5, style: 'stone', height: 3 },
-        { id: 'long_house', name: 'The Long House', x: 9, z: 0, width: 13, depth: 5, style: 'inn', height: 3.4 },
+        { id: 'long_house', name: 'The Long House', x: 9, z: 0, width: 13, depth: 5, style: 'inn', letter: true, height: 3.4 },
         { id: 'keepside_store', name: 'Provisions', x: 25, z: 0, width: 7, depth: 5, style: 'stone', height: 2.8 },
-        { id: 'keepside_cottage_1', x: 0, z: 13, width: 6, depth: 4, style: 'cottage', height: 2 },
-        { id: 'keepside_cottage_2', x: 20, z: 13, width: 6, depth: 4, style: 'cottage', height: 2 },
-        { id: 'keepside_cottage_3', x: 28, z: 13, width: 6, depth: 4, style: 'cottage', height: 2 },
+        { id: 'keepside_cottage_1', x: 0, z: 13, width: 6, depth: 4, style: 'cottage', letter: true, height: 2 },
+        { id: 'keepside_cottage_2', x: 20, z: 13, width: 6, depth: 4, style: 'cottage', letter: true, height: 2 },
+        { id: 'keepside_cottage_3', x: 28, z: 13, width: 6, depth: 4, style: 'cottage', letter: true, height: 2 },
       ],
       spots: [
         { id: 'keep_gate', x: 2, z: 7, facing: 0 }, // whoever would open the gate the other way
