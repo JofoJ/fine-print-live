@@ -140,7 +140,7 @@ function stringsOf(dungeon) {
 }
 
 /** Stakes along the edge of the lease wherever it could be walked over, with tape between them. */
-function survey({ line, landmarks, plot, leases, floor }, { solid, glow }) {
+function survey({ line, landmarks, plot, leases, floor }, land, { solid, glow }) {
   const stake = (x, z, lean = 0) => {
     solid.push(box(0xe8dcc0, [0.09, 1.1, 0.09], [x, 0.5, z], [lean, 0, lean]), box(0xff7a2a, [0.11, 0.24, 0.11], [x, 0.98, z], [lean, 0, lean]));
   };
@@ -163,9 +163,10 @@ function survey({ line, landmarks, plot, leases, floor }, { solid, glow }) {
   // The hill is marked out in squares, by whoever has bought it.
   const hill = landmarks.find(({ id, state }) => id === 'hill' && state === 'sold');
   if (!hill) return;
-  for (let z = hill.z + 4; z < hill.z + hill.depth; z += 5) {
-    for (let x = hill.x + 2; x < hill.x + hill.width; x += 5) {
-      if (!isLeased({ leases, plot }, floor, x, z)) stake(x, z, 0.06);
+  const [west, north] = [hill.x - hill.width / 2, hill.z - hill.depth / 2];
+  for (let z = north + 4; z < north + hill.depth; z += 5) {
+    for (let x = west + 2; x < west + hill.width; x += 5) {
+      if (!isLeased({ leases, plot }, floor, x, z) && land.fades(x, z) > 0.3) stake(x, z, 0.06);
     }
   }
 }
@@ -333,7 +334,7 @@ export function buildCountryside({ dungeon, materials }) {
   add({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
 
   const tape = { solid: [], glow: [] };
-  survey(world, tape);
+  survey(world, land, tape);
   add(tape, 'SurveyLine');
   for (const bridge of world.bridges) add(bridgeParts(bridge), `Bridge:${bridge.id}`);
   for (const { id, kind, x, z, facing = 0 } of world.sights) {
