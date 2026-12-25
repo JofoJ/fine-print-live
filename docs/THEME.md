@@ -67,6 +67,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
 | 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -343,6 +344,10 @@ where the detail lives.
   sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
   and the lean. The names of Floors 5 and 6, everything on all three floors but the
   Archive and its Librarian, and the gear of each are Claude's proposals.
+- 2026-12-25. Floor 8 is Backstage. Its idea is Jake's; its names, its nine monsters,
+  the revolve, the Prop Master's props and its gear are Claude's. A prop is named for the
+  thing and not for the boss it is from, so a contestant who never met that boss is not
+  told of one. "Struck" here is the theatre's word: taken down and put away.
 
 ## Sources
 

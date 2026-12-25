@@ -142,7 +142,19 @@ A piece of furniture gives its own size as `solid`. One that is also `low`, a po
 
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
 
-Each of Floors 4 to 6 has one rule of its own. The Archive's is ink: a puddle that Slows and does not soak. Departures' is the walkway: furniture that `carries`, which `walkways.js` moves every body along at the end of each step and `walkwayView.js` draws. The Gated Community's is that some monsters get up again (`rises`, below). What a monster takes in gold is on it as `taken`, and `loot.js` pays it back when it is beaten.
+Each floor from 4 on has one rule of its own. The Archive's is ink: a puddle that Slows and does not soak. Departures' is the walkway: furniture that `carries`, which `walkways.js` moves every body along at the end of each step and `walkwayView.js` draws. The Gated Community's is that some monsters get up again (`rises`, below). Backstage's is the revolve, next. What a monster takes in gold is on it as `taken`, and `loot.js` pays it back when it is beaten.
+
+### The revolve
+
+A floor whose drawing gives `revolves` has rounds of floor that go round a quarter at a time and change which way is open. `src/game/revolve.js` has the rule, `game.revolves` the state, and `render/revolveView.js` draws them from that alone.
+
+- **A turn** is warned of for 2.4 s and takes 3.6 s. One in a room goes round only while the room is fought in, and one in a passage always does. A monster's move with `cues` starts the one in its room.
+- **Nobody is trapped, crushed or parted.** All that stands on one, whoever and whatever it is, goes round with it at the pace of its scenery, so nothing on it comes nearer to anybody. Scenery keeps `EDGE` inside the rim and all else keeps `EDGE` outside, which is more than anybody's radius, so there is always a way right round it. The grid that monsters walk by is the finished turn's from the moment a turn starts. Nothing can be lobbed onto one.
+- **Saving it.** Nothing. A room that nobody has cleared has its revolve back at the first quarter, and a loaded floor begins with all of them there.
+
+`revolve.test.mjs` looks at every degree of a whole round of each, and at whoever stands anywhere on or by one through every turn. It does not check how a turn feels to be on.
+
+**The Prop Master** fights with props of the bosses that the run has beaten (`src/game/propKit.js`). `kitFrom(record, seed)` reads entries like `f3:beat:ringmaster` in `game.record` and gives up to five, one a floor, filled up to three from `STOCK`. A move with `prop` is only used while its boss is in `enemy.kit`. The kit follows from the record and the run's seed, so it is not saved. A new boss needs a line in `PROPS` and a move with that `prop`, which `propKit.test.mjs` asks for.
 
 To add a floor, give it: a drawing in `src/world/floors` and an entry in `FLOORS`; a theme; a look in `floorLooks.js` with its surfaces in `lateTextures.js` and `materials.js`; furniture, figures, people, and doors and stairs; monsters, with a row in `monsterTuning.js`; a shop; songs; and a line in `floorTitle.js`. The tests that hold for every floor go by `FLOORS`.
 
