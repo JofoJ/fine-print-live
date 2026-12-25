@@ -7,8 +7,8 @@ import { contestantOf } from './contestants.js';
 import { applyEffects, castLanded, landedOn } from './effects.js';
 import { modsOf } from './power.js';
 import {
-  CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, pointAhead,
-  travel,
+  CARRIED, canReach, clampToRange, directionTo, inArc, inCircle, inLine, lastFit, lastInSight, linesOf, marksOf, moverOf,
+  pointAhead, setDown, travel,
 } from './shapes.js';
 
 // A foe counts as ahead of a cast when it is within this angle of the facing.
@@ -166,9 +166,10 @@ function relocate(source, { x, z }) {
 
 function resolveBlink(ctx, { source, record, origin, facing, aim, effects }) {
   const length = Math.min(record.shape.distance, Math.hypot(aim.x - origin.x, aim.z - origin.z));
-  const { x, z } = travel(origin, directionTo(origin, aim, facing), length, {
+  const end = travel(origin, directionTo(origin, aim, facing), length, {
     radius: source.radius, collision: ctx.collision, as: CARRIED,
   });
+  const { x, z } = setDown(ctx.collision, origin, end, source.radius, moverOf(source));
   relocate(source, { x, z });
   source.slipAway?.(SLIP_SECONDS);
   ctx.events?.emit('blink', { id: source.id, fromX: origin.x, fromZ: origin.z, x, z });
@@ -205,6 +206,7 @@ function resolveShadow(ctx, { source, record, origin, facing, aim, effects, stat
   } else {
     to = travel(origin, directionTo(origin, aim, facing), miss, { radius: source.radius, collision: ctx.collision, as: CARRIED });
   }
+  to = setDown(ctx.collision, origin, to, source.radius, moverOf(source));
   relocate(source, to);
   source.slipAway?.(SLIP_SECONDS);
   source.facing = turned;
@@ -224,7 +226,8 @@ function resolveShadow(ctx, { source, record, origin, facing, aim, effects, stat
 function startLeap(ctx, { source, origin, aim }) {
   const cast = contestantOf(ctx.game, source)?.cast;
   if (!cast) throw new TypeError('Only a cast can leap');
-  const end = lastFit(ctx.collision, origin, lastInSight(ctx.collision, origin, aim, { leaving: true }), source.radius);
+  const fit = lastFit(ctx.collision, origin, lastInSight(ctx.collision, origin, aim, { leaving: true }), source.radius);
+  const end = setDown(ctx.collision, origin, fit, source.radius, moverOf(source));
   cast.leap = { fromX: origin.x, fromZ: origin.z, x: end.x, z: end.z, share: 0 };
   return [];
 }
@@ -291,6 +294,10 @@ export function advanceDash(ctx, { source, record, dash, dt }) {
   if (record.trail) leaveTrail(ctx, { source, record, dash, distance: path.distance });
   const results = met.map(({ target, from }) => applyEffects(ctx, { source, target, record, from }));
   const over = path.touched !== null || path.blocked || dash.left <= 1e-6;
+  const cast = contestantOf(ctx.game, source)?.cast; // A hit that ended the cast has set its source down.
+  if (over && cast) {
+    relocate(source, setDown(ctx.collision, { x: cast.fromX, z: cast.fromZ }, source, source.radius, moverOf(source)));
+  }
   if (over || met.length > 0) {
     castLanded(ctx, dash, { source, record, struck: landedOn(met.map(({ target }) => target), results) });
   }

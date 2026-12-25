@@ -410,6 +410,7 @@ export function createSim({
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
+    collision.setGround(dungeon?.floorMap ?? null); // A revolve moves its scenery and no floor.
     revolves.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
     shortcuts.load({ dungeon, navGrid });
