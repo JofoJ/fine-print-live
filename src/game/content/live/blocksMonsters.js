@@ -72,7 +72,7 @@ export const BLOCKS_RECORDS = monsterRecords({
     text: 'Sells the footage to all three gangs, and to a woman who collects them.',
   },
   kingpin: {
-    name: 'The Kingpin', level: 33, hp: 1000, stats: [23, 16, 19, 23, 24], xp: 1100, gold: [720, 900], weak: ['shock'], resist: ['emotional'],
+    name: 'The Kingpin', level: 32, hp: 840, stats: [23, 16, 19, 23, 24], xp: 1100, gold: [720, 900], weak: ['shock'], resist: ['emotional'],
     text: 'His face is on every screen in the city. He has not been seen to blink on any of them.',
   },
 });
@@ -102,7 +102,7 @@ export const BLOCKS_KINDS = {
   extended_warranty: {
     radius: 0.52, speed: 2.3, rest: 1.1, scale: 1.25, poise: true, rises: { seconds: 2.8, share: 0.55 }, potionChance: 1,
     moves: {
-      covered_parts: { name: 'All Covered Parts', shape: arc(3, 1), windup: 0.7, recovery: 0.75, to: 2.7, force: 6, effects: [damage('blunt', 0.95, 'brawn')] },
+      covered_parts: { name: 'All Covered Parts', shape: arc(3, 1), windup: 0.75, recovery: 0.9, to: 2.7, force: 6, effects: [damage('blunt', 0.85, 'brawn')] },
       existing_damage: {
         name: 'Pre-Existing Damage', shape: charge(7.5, 1.3, 10.5, { wallStun: 1.8 }), windup: 0.9, recovery: 0.9, cooldown: 5, from: 2.6, to: 7.5, force: 8,
         effects: [damage('blunt', 1.05, 'brawn')],
@@ -130,14 +130,14 @@ export const BLOCKS_KINDS = {
   },
   // It never moves. What it does lands everywhere but beside it.
   expired_meter: {
-    radius: 0.34, speed: 0, rest: 1.7, poise: true, potionChance: 0.25,
+    radius: 0.34, speed: 0, rest: 2.1, poise: true, potionChance: 0.25,
     moves: {
       time_is_up: {
         name: 'Time Is Up', shape: ring(2.1, 6.8), windup: 1.15, recovery: 0.9, cooldown: 4, to: 7, effects: [damage('shock', 1, 'smarts')],
       },
       wheel_clamp: {
         name: 'Wheel Clamp', shape: circle(13, 1.25, { delay: 0.8 }), windup: 0.5, recovery: 0.6, from: 2.4, to: 13,
-        effects: [damage('blunt', 0.55, 'smarts'), slow(1.8)],
+        effects: [damage('blunt', 0.4, 'smarts'), slow(1.4)],
       },
     },
   },
@@ -218,8 +218,8 @@ export const BLOCKS_KINDS = {
         name: 'Recall Notice', shape: bolt(8, 12, 0.28, 0.6, { angles: [-0.5, -0.25, 0, 0.25, 0.5] }), windup: 0.85, recovery: 0.8, cooldown: 4, from: 2, to: 11,
         effects: [damage('blunt', 0.75, 'brawn')],
       },
-      both_left_arms: { name: 'Both Left Arms', shape: arc(3.5, 1.05), windup: 0.75, recovery: 0.2, cooldown: 1.5, to: 3.2, force: 6, effects: [damage('blunt', 0.7, 'brawn')], then: { move: 'and_the_right' } },
-      and_the_right: { name: 'And the Right', shape: around(3.1), windup: 0.75, recovery: 1.3, to: 0, force: 9, effects: [damage('blunt', 0.8, 'brawn')] },
+      both_left_arms: { name: 'Both Left Arms', shape: arc(3.5, 1.05), windup: 0.75, recovery: 0.2, cooldown: 3, to: 3.2, force: 6, effects: [damage('blunt', 0.6, 'brawn')], then: { move: 'and_the_right' } },
+      and_the_right: { name: 'And the Right', shape: around(3.1), windup: 0.75, recovery: 1.3, to: 0, force: 9, effects: [damage('blunt', 0.7, 'brawn')] },
       assembly_line: {
         name: 'Assembly Line', shape: line(11, 1.3, { angles: [-0.55, 0, 0.55], through: true }), windup: 1, recovery: 1.6, cooldown: 7, from: 2.5, to: 10,
         effects: [damage('shock', 1, 'smarts')],
@@ -288,24 +288,24 @@ export const BLOCKS_KINDS = {
 
   // ---- The boss --------------------------------------------------------------
   kingpin: {
-    radius: 0.72, speed: 2.3, rest: 1.15, boss: true, scale: 1.7, color: 0xffc23a, enrage: 1.2,
+    radius: 0.72, speed: 2.3, rest: 1.3, boss: true, scale: 1.7, color: 0xffc23a, enrage: 1.2,
     signature: 'protection_money', opens: 'opening_offer', potionChance: 1,
     moves: {
       opening_offer: {
         name: 'An Opening Offer', shape: circle(12, 1.3, { delay: 0.8, marks: 5, spread: 2.6, gap: 0.24, lobbed: true }), windup: 0.75, recovery: 0.9, cooldown: 6, from: 2, to: 12,
         effects: [damage('blunt', 0.8, 'brawn')],
       },
-      the_cane: { name: 'The Cane', shape: arc(3.6, 0.95), windup: 0.7, recovery: 0.8, cooldown: 1.2, to: 3.3, force: 7, effects: [damage('blunt', 1.05, 'brawn')] },
+      the_cane: { name: 'The Cane', shape: arc(3.6, 0.95), windup: 0.7, recovery: 0.8, cooldown: 2, to: 3.3, force: 7, effects: [damage('blunt', 0.95, 'brawn')] },
       shake_on_it: {
         name: 'Shake on It', shape: line(10, 1.4), windup: 0.85, recovery: 0.2, cooldown: 9, from: 4, to: 9.5, force: -16,
         effects: [damage('emotional', 0.4, 'smarts')], then: { move: 'firm_grip' },
       },
-      firm_grip: { name: 'A Firm Grip', shape: around(3), windup: 0.85, recovery: 1.1, cooldown: 4, to: 2.6, force: 9, effects: [damage('blunt', 1.1, 'brawn')] },
+      firm_grip: { name: 'A Firm Grip', shape: around(3), windup: 1, recovery: 1.1, cooldown: 4, to: 2.6, force: 9, effects: [damage('blunt', 0.9, 'brawn')] },
       going_down: {
         name: 'Going Down', shape: circle(10, 2.4), leaps: true, windup: 1.05, recovery: 1, cooldown: 9, from: 3.5, to: 10, force: 7,
         effects: [damage('blunt', 1.05, 'brawn')], then: { move: 'floor_below', phase: 2 },
       },
-      floor_below: { name: 'The Floor Below', shape: wave(10, 6.3, 0.75), windup: 0.65, recovery: 0.9, cooldown: 8, to: 6, effects: [damage('blunt', 0.8, 'brawn')] },
+      floor_below: { name: 'The Floor Below', shape: wave(10, 6.3, 0.75), windup: 0.65, recovery: 0.9, cooldown: 8, to: 6, effects: [damage('blunt', 0.7, 'brawn')] },
       // Every light on the roof, looking for one person.
       searchlights: {
         name: 'Searchlights', shape: sweep(12, 1.1, 0.7, 3.6, { angles: [0, (Math.PI * 2) / 3, (-Math.PI * 2) / 3] }), windup: 1.1, recovery: 1, cooldown: 14, to: 11,
