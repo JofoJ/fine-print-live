@@ -418,9 +418,12 @@ export class AIController {
       && inter?.doors?.some((door) => door.roomId === currentRoom.id && door.barred));
     const exitLocked = Boolean(dungeon
       && inter?.doors?.some((door) => door.roomId === dungeon.exitRoomId && door.locked));
+    // Nor is there a way to what has a barrier round it.
+    const isShut = (roomId) => Boolean(game.rooms?.find(({ id }) => id === roomId)?.shut);
+    const isBeyond = (roomId) => isShut(roomId) || (exitLocked && roomId === dungeon.exitRoomId);
     const accessibleEnemies = enemies.filter((enemy) => (barredIn
       ? enemy.roomId === currentRoom.id
-      : !exitLocked || enemy.roomId !== dungeon.exitRoomId));
+      : !isBeyond(enemy.roomId)));
 
     const threats = accessibleEnemies.filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
@@ -509,7 +512,7 @@ export class AIController {
       if (goal) return goal;
     }
 
-    const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId) ?? null;
+    const keyRoom = dungeon.rooms.find((room) => room.id === dungeon.keyRoomId && !isShut(room.id)) ?? null;
 
     // A weapon to choose comes before anything else that does not bite.
     const open = (inter?.offers ?? []).filter((offer) => inter.mayTake(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
@@ -526,7 +529,7 @@ export class AIController {
     // Showcase: open one chest before hunting the key so the bot
     // has an item for the guardian fight and the first minute stays compact.
     if (!this.person && game.beats?.chest === undefined && inter?.chests?.length) {
-      const chests = inter.chests.filter((chest) => !chest.opened
+      const chests = inter.chests.filter((chest) => !chest.opened && !isBeyond(chest.roomId)
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
         const chest = [...chests].sort((a, b) => dist(a.x, a.z) - dist(b.x, b.z))[0];
@@ -633,7 +636,7 @@ export class AIController {
     // ---- Chests in cleared rooms -------------------------------------------
     if (inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => {
-        if (chest.opened) return false;
+        if (chest.opened || isBeyond(chest.roomId)) return false;
         if (game.beats?.chest !== undefined) return false;
         if (this.#isBlacklisted(`chest:${chest.id}`, time)) return false;
         if (this.#roomHasAlive(chest.roomId, accessibleEnemies)) return false;
@@ -723,7 +726,7 @@ export class AIController {
     }
 
     // ---- Explore unvisited rooms -------------------------------------------
-    const unvisited = dungeon.rooms.filter((room) => room.role !== 'exit'
+    const unvisited = dungeon.rooms.filter((room) => room.role !== 'exit' && !isShut(room.id)
       && !this.visitedRooms.has(room.id)
       && !this.#isBlacklisted(`room:${room.id}`, time));
     if (unvisited.length > 0) {

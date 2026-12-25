@@ -13,6 +13,7 @@ import { hasId } from './content/index.js';
 import { OWED, favourLines, handOver, payFavour, setFavour, stateOfFavour } from './favours.js';
 import { spendItem } from './pack.js';
 import { clearedEntry, writeRecord } from './record.js';
+import { countFor } from './shortcuts.js';
 import { answersOf, holds, mayGive, nextWords, spoken } from './talk.js';
 import { floorAtWorld } from '../world/dungeon.js';
 
@@ -160,7 +161,7 @@ export class PeopleSystem {
     const contestant = this.#contestant(contestantId);
     if (!person) {
       this.#visited(contestant, speaker.id); // A favour may be to go and read a sign.
-      return null;
+      return speaker.gate ? { lines: this.#countedWords(speaker) } : null;
     }
     const next = nextWords(person, this.#facts(speaker, contestant), contestant.sheet.talks[speaker.id]);
     const says = next?.group ? this.#say(contestant, speaker, next.group)
@@ -169,6 +170,13 @@ export class PeopleSystem {
     this.#setTalk(contestant, speaker, { times: times + 1, ...(next?.idle && { last: null }) });
     this.#visited(contestant, speaker.id);
     return says;
+  }
+
+  /** What the sign by a barrier says now: how many are cleared, or that it is open. */
+  #countedWords({ gate, lines, openLines }) {
+    const { shortcuts: { shortcuts }, rooms } = this.ctx;
+    const shortcut = shortcuts.find(({ id }) => id === gate);
+    return shortcut.open ? [...openLines] : lines.map((line) => line.replace('{count}', countFor(shortcut, rooms.rooms)));
   }
 
   #talkOf({ sheet }, { id }) {

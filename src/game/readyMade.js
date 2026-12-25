@@ -73,13 +73,15 @@ export function openCleared(room, { interactables, enemies }) {
 /**
  * Open the way from the entrance to a boss's door, and return the { x, z, facing } just
  * outside it. The floor has to be filled first. Rooms on the way are as good as cleared,
- * with nothing paid; the boss's own door is shut, and opens to whoever has the key.
+ * with nothing paid; the boss's own door is shut, and opens to whoever has the key. Nothing
+ * is left round the ground of the one who has it.
  */
-export function openWayTo(startAt, { game, rooms, floor }) {
+export function openWayTo(startAt, { game, rooms, floor, shortcuts }) {
   const { dungeon, interactables, enemies } = floor;
   const targetId = startAt === 'boss' ? dungeon.exitRoomId : dungeon.keyRoomId;
   const way = wayBetween(dungeon, dungeon.startRoomId, targetId);
   for (const id of way.slice(0, -1)) openCleared(rooms.byId(id), floor);
+  shortcuts.openRound(dungeon.keyRoomId);
   game.hasKey = startAt === 'boss';
   game.boss = enemies.getBossInfo();
 

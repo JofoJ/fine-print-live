@@ -119,7 +119,7 @@ test('what was won before a floor was loaded has its gates open from the first s
 });
 
 test('a floor drawn without gates has none, and loses nothing for it', () => {
-  const sim = simOn(3);
+  const sim = simOn(4);
   assert.deepEqual(sim.shortcuts.shortcuts, []);
   sim.shortcuts.update(STEP);
 });

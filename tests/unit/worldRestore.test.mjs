@@ -120,6 +120,16 @@ function withSafeRoomsShut(sim) {
   };
 }
 
+/** Into the safe room, by its door if it has one: in the open there is none. */
+function goIntoSafe(sim, { id, x, z, width }) {
+  if (sim.floor.interactables.doors.some(({ roomId }) => roomId === id)) enterRoom(sim, id);
+  else {
+    local(sim).body.setPosition(x + width / 2, z + 2, 0);
+    sim.game.step();
+  }
+  assert.equal(sim.rooms.roomAt(local(sim).body)?.id, id);
+}
+
 function useCrates(sim) {
   for (const crate of sim.floor.interactables.chests) {
     if (!crate.opened && sim.rooms.byId(crate.roomId).state === 'cleared') pressAt(sim, { x: crate.x, z: crate.z + 1 });
@@ -158,7 +168,7 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
       sim = again;
     };
     const safe = rooms.find(({ id, role }) => role === 'safe' && id !== sim.floor.dungeon.startRoomId);
-    if (safe) enterRoom(sim, safe.id);
+    if (safe) goIntoSafe(sim, safe);
     for (const { id } of ordinaryRooms(sim).slice(0, 3)) {
       clearRoom(sim, id);
       if (signOf(sim)) break;
@@ -166,9 +176,11 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
     useCrates(sim);
     breakHere();
     assert.ok(!safe || sim.rooms.byId(safe.id).seen);
-    if (safe) enterRoom(sim, safe.id);
+    if (safe) goIntoSafe(sim, safe);
     playSegment(sim);
     breakHere();
+    // Floor 3's is shut until two are cleared.
+    for (const { id } of ordinaryRooms(sim)) if (sim.rooms.byId(keyRoomId).shut && sim.rooms.byId(id).state !== 'cleared') clearRoom(sim, id);
     clearRoom(sim, keyRoomId);
     breakHere();
     const { key } = sim.pickups;

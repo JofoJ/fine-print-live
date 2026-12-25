@@ -311,8 +311,11 @@ const ROOM = {
   revived: 'let go', // a break lets a last item work once more
   barred: 'let go', gathering: 'let go', encore: 'let go', // of a live room, which is never saved
 };
-/** Open ground has this as well: who has it is known again to whoever comes near. */
-const OPEN_GROUND = { sighted: 'let go' };
+/** Open ground may have these as well. */
+const OPEN_GROUND = {
+  sighted: 'let go', // who has it is known again to whoever comes near
+  shut: 'rebuilt', // from which rooms are cleared
+};
 const PERKS = {
   stood: 'let go', // after coming back, a perk that is good once a floor is good again: accepted
   stoodHere: 'let go', // begun afresh in each room that goes live
@@ -390,7 +393,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
     assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
     for (const room of snapshot.rooms.rooms) {
-      assert.deepEqual(Object.keys(room).sort(), names('sighted' in room ? { ...ROOM, ...OPEN_GROUND } : ROOM));
+      assert.deepEqual(Object.keys(room).filter((name) => !(name in OPEN_GROUND)).sort(), names(ROOM));
     }
     const [contestant] = snapshot.game.contestants;
     const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);

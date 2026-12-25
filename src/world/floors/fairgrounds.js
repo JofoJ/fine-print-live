@@ -163,6 +163,8 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'Ride Operations', x: 130, z: 70, role: 'key', style: 'open', monsters: ['ride_operator'],
+    // It is a short walk from the town, and nobody should be at the big top ten minutes in.
+    permit: { id: 'ride_permit', says: 'ride_permit', needs: 2 },
     loot: { gold: 140, items: { phoenix_feather: 1 }, gear: ['troll_knuckle'] },
     rows: [
       'l.................l',
@@ -230,7 +232,7 @@ const COUNTRY = Object.freeze([
   ),
   ...run('i', 163, 82, { east: 7 }), ...run('i', 187, 86, { south: 4 }), ...run('i', 173, 108, { east: 8 }), ...run('i', 172, 109, { south: 9 }),
   ...run('i', 139, 132, { east: 8 }), // behind Bram's horses
-  ...all('2', [131, 120]), ...all('4', [182, 91]), ...all('5', [116, 80]),
+  ...all('6', [139, 86]), ...all('2', [131, 120]), ...all('4', [182, 91]), ...all('5', [116, 80]),
   ...all('v', [97, 105]),
   ...all('K', [128, 110]), ...all('V', [160, 102]), ...all('M', [147, 109]),
 ]);
@@ -273,6 +275,17 @@ const OBJECTS = Object.freeze({
     lines: [
       'FUNHOUSE. The way out is the way in. If you meet yourself, one of you should give way.',
       'Lamps are not provided. Neither is a map. The mirrors have asked us not to draw one.',
+    ],
+  },
+  6: {
+    kind: 'sign', post: true, id: 'f3_sign_rides', name: 'Ride Operations', gate: 'ride_permit',
+    lines: [
+      'RIDE OPERATIONS. Shut until any two other places are clear, in any order. Clear so far: {count}.',
+      'The rides are running. They have been asked to stop, and have asked to see that in writing.',
+    ],
+    openLines: [
+      'RIDE OPERATIONS. Open. The paperwork is complete, and so, if you go in, is the waiver.',
+      'The rides are running. They have been asked to stop, and have asked to see that in writing.',
     ],
   },
   K: {

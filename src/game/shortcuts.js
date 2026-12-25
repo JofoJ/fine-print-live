@@ -2,6 +2,9 @@
 // until every room it waits for has been cleared, and then stands open for good. A shut one
 // is as solid as a wall, and nobody plans a way through it.
 //
+// A shortcut with a `roomId` is what goes round open ground that is shut until others are won,
+// and `needs` is how many of those in `opensWith` it takes. It is no way back, but works the same.
+//
 // Which are open follows from which rooms are cleared, so there is nothing here to save. On
 // the first step of a floor those already won stand open, and nothing is said of it.
 
@@ -9,6 +12,18 @@ import { doorBox } from './interactables.js';
 
 /** How long a gate takes to swing, for the drawing of it. It blocks nothing from the first moment. */
 export const GATE_SECONDS = 0.8;
+
+/** How far along what a shortcut waits for is: { done, needs }. A cleared room that a segment is played in still counts. */
+export function leftFor({ opensWith, needs = opensWith.length }, rooms) {
+  const won = rooms.filter(({ id, state, encore }) => opensWith.includes(id) && (state === 'cleared' || encore));
+  return { done: Math.min(won.length, needs), needs };
+}
+
+/** The same in words: "1 of 2". */
+export function countFor(shortcut, rooms) {
+  const { done, needs } = leftFor(shortcut, rooms);
+  return `${done} of ${needs}`;
+}
 
 export class ShortcutSystem {
   constructor({ collision, events, rooms }) {
@@ -59,13 +74,25 @@ export class ShortcutSystem {
   update(dt = 0) {
     for (const shortcut of this.shortcuts) {
       if (shortcut.open) shortcut.swing = Math.min(1, shortcut.swing + dt / GATE_SECONDS);
-      else if (shortcut.opensWith.every((id) => this.rooms.byId(id).state === 'cleared')) this.#open(shortcut);
+      else if (this.#isDue(shortcut)) this.#open(shortcut);
     }
     this.settled = true;
   }
 
+  /** Whether enough is cleared. What goes round a room that has been fought in, however that came about, is in nobody's way. */
+  #isDue(shortcut) {
+    const { done, needs } = leftFor(shortcut, this.rooms.rooms);
+    return done >= needs || (shortcut.roomId !== undefined && this.rooms.byId(shortcut.roomId).state !== 'hold');
+  }
+
+  /** Open what goes round a room, before the first step: a run may begin beside it. */
+  openRound(roomId) {
+    for (const shortcut of this.shortcuts) if (shortcut.roomId === roomId && !shortcut.open) this.#open(shortcut);
+  }
+
   #open(shortcut) {
     shortcut.open = true;
+    if (shortcut.roomId !== undefined) this.rooms.byId(shortcut.roomId).shut = false;
     for (const collider of this.colliders.get(shortcut.id)) this.collision.remove(collider);
     this.colliders.delete(shortcut.id);
     for (const { ix, iz } of shortcut.cells) this.navGrid.setBlocked(ix, iz, false);

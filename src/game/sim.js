@@ -278,7 +278,7 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events });
   const shortcuts = new ShortcutSystem({ collision, events, rooms });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
-  const ctx = { game, combat, events, collision, fields, rooms };
+  const ctx = { game, combat, events, collision, fields, rooms, shortcuts };
   const ids = contestants.map((picked, index) => contestantId(save ? picked.number : index + 1));
   contestants.map(save ? memberContestant : pickedContestant).forEach(({ bare, ...picked }, index) => {
     const id = ids[index];
@@ -464,7 +464,7 @@ export function createSim({
     rooms.load({ dungeon, interactables, enemies });
     people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor });
+      : openWayTo(startAt, { game, rooms, floor, shortcuts });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
     if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops });
     placeContestants(() => start, start.facing ?? 0);

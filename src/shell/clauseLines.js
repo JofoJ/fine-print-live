@@ -74,6 +74,7 @@ export const CLAUSE_LINES = Object.freeze({
   fire_stairs: ['The Fire Stairs are open. Clause had them down as decorative.'],
   service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
   crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
+  ride_permit: ['Ride Operations is open. Two places cleared, as required. Clause had hoped you would lose count.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
   floorHalfWon: [
     'Half of this floor has been settled. Clause had it down for later in the week.',

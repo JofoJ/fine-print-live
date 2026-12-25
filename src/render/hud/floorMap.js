@@ -3,6 +3,7 @@
 // and as steeply, so up on the map is up on the screen.
 
 import { isKnown } from '../../game/rooms.js';
+import { countFor } from '../../game/shortcuts.js';
 import { ISO_DIRECTION } from '../camera.js';
 import { outlineOf } from './worldMap.js';
 
@@ -10,7 +11,7 @@ const DIAGONAL = Math.SQRT1_2;
 const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO_DIRECTION.z);
 const MARGIN = 2.5; // metres round what is shown
 const COLORS = Object.freeze({
-  line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f',
+  line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f', fenced: '#7d7488',
   shut: '#ffe0a8', locked: '#d48cff', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
 });
 
@@ -37,6 +38,9 @@ export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [] })
   return {
     rooms: [...seen.values()].map((room) => {
       const { name = null, role = null, cx, cz } = dungeon.rooms[room.id];
+      // Ground nobody may go on yet says how many of the others are cleared.
+      const round = shortcuts.find(({ roomId, open }) => roomId === room.id && !open);
+      if (round) return { id: room.id, look: 'fenced', mark: 'lock', name: `${name}, ${countFor(round, rooms)}`, x: cx, z: cz };
       const look = lookOf(room);
       const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && isKnown(room) && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
       return { id: room.id, look, mark, name, x: cx, z: cz };
@@ -114,6 +118,15 @@ const MARKS = {
     ctx.lineTo(0.34, 0.28);
     ctx.moveTo(0.58, 0);
     ctx.lineTo(0.58, 0.28);
+    ctx.stroke();
+  },
+  lock(ctx) {
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillRect(-0.36, -0.08, 0.72, 0.54);
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 0.16;
+    ctx.beginPath();
+    ctx.arc(0, -0.1, 0.23, Math.PI, 0);
     ctx.stroke();
   },
   stairs(ctx) {

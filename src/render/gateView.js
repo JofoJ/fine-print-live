@@ -1,5 +1,7 @@
 // The gates of the ways back: a shutter in a frame across a hall, with a lamp over it. Red
 // while it is down. Once its rooms have been won it rolls up, and the lamp is green for good.
+// Round open ground it is a line of show barriers, striped, with an amber lamp on every other
+// foot. They go down into the grass, and are gone.
 
 import * as THREE from 'three';
 import { box, glowMaterial, merged, solidMaterial } from './paint.js';
@@ -28,6 +30,23 @@ function shutterOf(width, [color, stripe]) {
   ]);
 }
 
+const BARRIER = Object.freeze({ apart: 2, stripe: 0.5, red: 0xb8433a, cream: 0xf1ead8, foot: 0x3c3a44, lamp: new THREE.Color(0xffb040) });
+
+/** The barriers along an edge of open ground: two striped boards on feet, and the lamps apart from them. */
+function barriersOf(width) {
+  const { apart, stripe, red, cream, foot } = BARRIER;
+  const feet = Math.max(1, Math.round(width / apart));
+  const stripes = Math.round(width / stripe);
+  const at = (i, count) => -width / 2 + (i * width) / count;
+  const boards = [0.86, 0.48].flatMap((y, up) => Array.from({ length: stripes }, (_, i) => (
+    box((i + up) % 2 ? red : cream, [width / stripes, 0.2, 0.05], [at(i + 0.5, stripes), y, 0]))));
+  const posts = Array.from({ length: feet + 1 }, (_, i) => at(i, feet));
+  return {
+    solid: merged([...boards, ...posts.flatMap((x) => [box(foot, [0.08, 1.02, 0.08], [x, 0.51, 0]), box(foot, [0.1, 0.07, 0.6], [x, 0.035, 0])])]),
+    lamps: merged(posts.filter((_, i) => i % 2 === 0).map((x) => box(BARRIER.lamp, [0.15, 0.17, 0.12], [x, 1.09, 0]))),
+  };
+}
+
 export class GateView {
   constructor({ scene, shortcuts, look }) {
     this.group = new THREE.Group();
@@ -38,7 +57,7 @@ export class GateView {
     this.views = shortcuts.flatMap((shortcut) => shortcut.doors.map((door) => this.#build(shortcut, door, PAINTS[look] ?? PAINTS.office)));
   }
 
-  #build(shortcut, { x, z, width, orientation }, paints) {
+  #build(shortcut, { x, z, width, orientation, edge }, paints) {
     const root = new THREE.Group();
     root.name = `Gate:${shortcut.id}`;
     root.position.set(x, 0, z);
@@ -50,18 +69,29 @@ export class GateView {
       root.add(mesh);
       return mesh;
     };
+    this.group.add(root);
+    if (edge) {
+      const { solid, lamps } = barriersOf(width);
+      add(solid, this.solid);
+      add(lamps, this.lamps.shut);
+      return { shortcut, barriers: root };
+    }
     add(frameOf(width), this.solid);
     const shutter = add(shutterOf(width, paints), this.solid);
     shutter.position.y = HEIGHT + 0.06;
     const lamp = add(box(LAMPS.shut, [0.5, 0.12, 0.4], [0, HEIGHT + 0.2, 0]), this.lamps.shut);
     const lit = add(box(LAMPS.open, [0.5, 0.12, 0.4], [0, HEIGHT + 0.2, 0]), this.lamps.open);
-    this.group.add(root);
     return { shortcut, shutter, lamp, lit };
   }
 
   sync(time) {
     this.lamps.shut.color.setScalar(0.75 + 0.25 * Math.sin(time * 2.2));
-    for (const { shortcut: { open, swing }, shutter, lamp, lit } of this.views) {
+    for (const { shortcut: { open, swing }, barriers, shutter, lamp, lit } of this.views) {
+      if (barriers) {
+        barriers.visible = swing < 1;
+        barriers.scale.y = Math.max(0.01, 1 - swing);
+        continue;
+      }
       shutter.scale.y = 1 - (1 - ROLLED) * swing * swing * (3 - 2 * swing);
       lamp.visible = !open;
       lit.visible = open;

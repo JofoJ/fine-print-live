@@ -379,6 +379,9 @@ where the detail lives.
   thinking and Bram's three horses, so that what its people talk about is there to be
   seen. Hollis lives at the bridge and not in the town. Pim's favour is A Light in the
   Keep. Claude's calls.
+- 2026-12-25. Ride Operations is shut until any two other places are clear, and the
+  sign, the objective, the barrier and the map all give the count, "0 of 2". What
+  holds it is a permit. Claude's words.
 
 ## Sources
 
