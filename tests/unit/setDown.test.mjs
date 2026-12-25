@@ -137,7 +137,7 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
     const rooms = floorSim({ floor }).floor.dungeon.rooms.filter(({ role, rank }) => rank || role === 'key' || role === 'exit');
     assert.ok(rooms.length > 1);
     for (const { id, role } of rooms) {
-      const sim = floorSim({ floor });
+      const sim = floorSim({ floor, ...(role === 'key' && { startAt: 'keeper' }) }); // By then it is open, where it is shut until others are won.
       enterRoom(sim, id);
       const { body } = local(sim);
       const inIt = (at) => sim.rooms.roomAt(at)?.id === id;
