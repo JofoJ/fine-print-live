@@ -397,7 +397,8 @@ where the detail lives.
   on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
 - 2026-12-25. On Floor 6 the show's shop is at the end of the Career Fair's cabin, by where
   contestants come in, and Oswin's is to let. Tansy knows who put the fair's music out, and
-  Wren who took her letters. Three years have gone by, as Wren was fifteen. Claude's calls.
+  Wren who took her letters. Three years have gone by, as Wren was fifteen. The Toll House is where
+  whoever is short of the toll may wait. Claude's calls.
 
 ## Sources
 

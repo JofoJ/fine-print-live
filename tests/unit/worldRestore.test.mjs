@@ -70,7 +70,7 @@ function finishFloor(sim) {
 for (const floor of numbers) for (const count of [1, 2]) {
   test(`floor ${floor} with ${count}: saved, loaded and saved again is the same`, () => {
     const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, count) });
-    clearRoom(sim, 1);
+    clearRoom(sim, ordinaryRooms(sim)[0].id);
     assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
   });
 }

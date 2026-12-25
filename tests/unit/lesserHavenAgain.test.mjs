@@ -96,6 +96,16 @@ test('the river is crossed twice: by the bridge into the troll, and by the stone
   assert.ok(reached.has(`${Math.floor(cx)},${Math.floor(cz) - 3}`));
 });
 
+test('there is a cot and a shop on the town\'s side of the bridge, for whoever the troll sends back', () => {
+  const { id, x, z, width, kind } = roomOf('The Toll House');
+  assert.equal(kind, 'safe');
+  assert.equal(haven.rooms[haven.safeRoomId].name, 'The Gatehouse', 'where people of the floor go is not moved by it');
+  const kinds = haven.plans.get(id).stations.map((station) => station.kind);
+  assert.ok(kinds.includes('cot') && kinds.includes('shop'), kinds.join());
+  const { decks: [deck] } = haven.world.bridges.find((bridge) => bridge.id === 'north_bridge');
+  assert.ok(Math.hypot(x + width / 2 - deck.x, z - (deck.z + deck.depth)) < 12);
+});
+
 test('the town has had a year of the association', () => {
   assert.ok(!typesIn(haven).some((type) => ['careerBooth', 'gameStall', 'foodCart', 'ticketBooth'].includes(type)), 'the fair is gone');
   assert.ok(typesIn(haven).filter((type) => type === 'measuringStick').length >= 4);

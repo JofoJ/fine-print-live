@@ -35,6 +35,21 @@ const TOWN = Object.freeze({
   ]),
 });
 
+/** Where the association has whoever is short of the toll wait, and where the troll's guests get up. */
+const TOLL_HOUSE = Object.freeze({
+  name: 'The Toll House', x: 159, z: 70, role: 'safe', style: 'town',
+  rows: [
+    '..#####...',
+    '..#####...',
+    '..#####...',
+    '...b.$....',
+    '..........',
+    '..........',
+    '.v_......l',
+    '..........',
+  ],
+});
+
 /** Bram's horses are down the side of the chapel. He sold one, unless its oats were seen to. */
 const lowerTown = ({ oats }) => ({
   name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town',
@@ -103,6 +118,7 @@ const LET_AGAIN = Object.freeze([
 
 const BUILDINGS = Object.freeze([
   { id: 'desk', name: 'Human Resources', x: 144, z: 111, width: 4, depth: 3, style: 'office', height: 2.2 },
+  { id: 'toll_house', name: 'The Toll House', x: 161, z: 70, width: 5, depth: 3, style: 'office', height: 2.2 },
   { id: 'barn', name: 'The Barn', x: 172, z: 68, width: 14, depth: 4, style: 'barn', height: 3.6 },
   ...HILL_BUILDINGS,
 ]);
@@ -112,7 +128,7 @@ const all = (mark, ...spots) => spots.map(([x, z]) => ({ mark, x, z }));
 /** Along the roads, where the fair's lamps have been let stand; and the signs, of which there are more. */
 const COUNTRY = Object.freeze([
   ...all(
-    'l', [153, 98], [158, 92], [153, 84], [158, 75], [153, 68], [128, 121], [120, 121], [129, 100], [126, 89], [124, 78], [112, 82],
+    'l', [153, 98], [158, 92], [153, 84], [153, 68], [128, 121], [120, 121], [129, 100], [126, 89], [124, 78], [112, 82],
     [175, 120], [186, 118], [186, 98], [182, 88], [168, 83], [145, 109], [138, 109], [104, 101], [150, 134], [110, 121],
     [129, 70], [134, 58], [141, 56], [146, 43], [167, 44],
   ),
@@ -201,7 +217,7 @@ export function secondVisit(record) {
     floor: 6,
     mood: 'evening',
     theme: ESTATE_THEME,
-    rooms: [TOWN, ...HILL_ROOMS, rehoused('The Drawbridge', { x: 146, z: 45 }), ...LET_AGAIN, lowerTown(left)],
+    rooms: [TOWN, ...HILL_ROOMS, rehoused('The Drawbridge', { x: 146, z: 45 }), ...LET_AGAIN, lowerTown(left), TOLL_HOUSE],
     buildings: BUILDINGS,
     country: [
       ...COUNTRY,

@@ -113,7 +113,7 @@ const OLD = [
       'The Topiary Garden', 'The Cul-de-Sac', "Wizards' Row", 'The Moat Walk', 'The Show Castle', 'The Shared Crypt', 'The Drawbridge',
     ],
     safe: ['The Gatehouse', 'The Clubhouse'],
-    towns: ['Lesser Haven', 'The Lower Town'], // which are safe as well, and were not on the old map
+    towns: ['Lesser Haven', 'The Lower Town', 'The Toll House'], // which are safe as well, and were not on the old map
     keyRoom: 'The Drawbridge',
     thin: 2,
     hasWaysBack: false,
