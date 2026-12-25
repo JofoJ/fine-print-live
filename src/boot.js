@@ -1,15 +1,22 @@
 // The page's entry: the screens first, then the floor. A guest goes straight to the floor.
 
 import { forTwo } from './net/firstOfAll.js';
+import { createSoundSettings } from './audio/settings.js';
+import { useKeys } from './input/keys.js';
 import { needExactMath } from './net/exactMath.js';
 import { fullLook } from './game/looks.js';
+import { useComfort } from './render/comfort.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
 import { runFriendScreens, runWorldTable } from './shell/friendScreens.js';
+import { createPadMenu } from './shell/padMenu.js';
+import { relabelKeys } from './shell/panels/kit.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
+import { createSettings } from './shell/settings.js';
+import { createSettingsCard } from './shell/settingsCard.js';
 import { pageStorage } from './shell/storage.js';
 
 const params = new URLSearchParams(window.location.search);
@@ -17,6 +24,19 @@ const practice = params.get('fixture') === 'test-room';
 const guest = params.get('guest') === '1' || practice;
 const reel = params.get('reel') === '1';
 const root = document.getElementById('screens');
+boot.sound = createSoundSettings({ storage: pageStorage() });
+boot.settings = createSettings({
+  storage: pageStorage(), calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+});
+boot.settings.onChange((now) => {
+  useKeys(now.keys);
+  relabelKeys();
+  useComfort(now);
+  document.documentElement.classList.toggle('large-text', now.text === 'large');
+  document.documentElement.classList.toggle('few-flashes', now.flashes === 'reduced');
+});
+boot.padMenu = createPadMenu();
+boot.settingsCard = createSettingsCard({ sound: boot.sound, settings: boot.settings });
 /** This page again, with another address: `''` is the first screen. */
 const goTo = (query) => window.location.assign(`${window.location.pathname}${query}`);
 
@@ -75,6 +95,7 @@ async function choose() {
     startNew: params.get('sign') === 'new',
     worldCode: takeWorldCode(),
     onReel: () => goTo('?reel=1'),
+    onSettings: boot.settingsCard.open,
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
     onTable: goToTable,
   });

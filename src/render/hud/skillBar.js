@@ -1,15 +1,15 @@
 // The skill bar along the bottom of the HUD: the icons, their keys and cooldowns, the
 // flash when Hastened takes time off them, and the name of the skill under the mouse. To
-// its right, small and under the letter R, are the four of the other bar.
+// its right, small and under the key that swaps them, are the four of the other bar.
 
 import { canPay, costOf } from '../../game/costs.js';
+import { shortNameFor } from '../../input/keys.js';
 import { skillById } from '../../game/skills.js';
+import { comfort } from '../comfort.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
 import { ICON_SIZE, drawSkillIcon } from '../skillIcons.js';
 import { localEntry } from './local.js';
 
-/** The key that puts the other bar at hand. */
-const SWAP_KEY = 'R';
 export const FLASH_SECONDS = 0.4; // when Hastened takes time off its cooldowns
 const REFUSAL_SECONDS = 0.7;
 const SHAKE_SECONDS = 0.28;
@@ -47,7 +47,7 @@ function skillEntries(state, flash, me) {
   if (!entry) return [];
   return entry.loadout.map((id, slot) => {
     const skill = id === null ? null : skillById(id);
-    const key = String(slot + 1);
+    const key = shortNameFor(`skill${slot + 1}`);
     if (!skill) {
       return { slot, id: null, key, name: null, level: null, cooldown: null, cooling: 0, dim: true, flash: 0, cost: null };
     }
@@ -97,7 +97,7 @@ function spareSlots({ cell, slots }, { scale }) {
   const small = cell / 2;
   const frame = scale / 2;
   const size = ICON_SIZE * small + frame * 2;
-  const keyWidth = pixelTextWidth(SWAP_KEY, scale) + scale * 2;
+  const keyWidth = pixelTextWidth(shortNameFor('swap'), scale) + scale * 2;
   const x = last.x + last.size + 3 * scale;
   const left = x + keyWidth;
   return {
@@ -204,7 +204,7 @@ export class SkillBar {
     const { scale } = layout;
     ctx.fillStyle = 'rgba(8,10,16,0.8)';
     ctx.fillRect(key.x, key.y, key.width, key.height);
-    drawPixelText(ctx, SWAP_KEY, key.x + scale, Math.round(key.y + (key.height - pixelTextHeight(scale)) / 2), {
+    drawPixelText(ctx, shortNameFor('swap'), key.x + scale, Math.round(key.y + (key.height - pixelTextHeight(scale)) / 2), {
       scale, color: '#ffe0a8', shadow: null,
     });
     for (const { x, y, size, id, cooling, dim, hovered } of slots) {
@@ -257,7 +257,7 @@ export class SkillBar {
       }
       // Over the icon and under the seconds left, which still have to be read.
       if (flash > 0) {
-        ctx.fillStyle = `rgba(255,244,214,${(0.75 * flash / FLASH_SECONDS).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,244,214,${(0.75 * comfort.flash * flash / FLASH_SECONDS).toFixed(3)})`;
         ctx.fillRect(x, y, size, size);
       }
       if (cooldown) {

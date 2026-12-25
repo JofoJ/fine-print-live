@@ -2,18 +2,18 @@
 // and gone for good once it has been done.
 
 import { el } from './dom.js';
-import { key } from './panels/kit.js';
+import { keysFor } from './panels/kit.js';
 
-/** What each says, and its keys. */
+/** What each says, and the action or the group of them it is about. */
 const PROMPTS = Object.freeze({
-  move: { keys: ['W', 'A', 'S', 'D'], text: 'Walk' },
-  hit: { keys: ['J', 'Click'], text: 'Swing the way you face. The mouse never aims' },
-  dodge: { keys: ['Space'], text: 'Dodge. Nothing touches you while you do' },
-  curtain: { keys: [], text: 'That is the Curtain. Read who is in there, then walk through it' },
-  skill: { keys: ['1'], text: 'Use a skill. The number on it is what it costs' },
-  swap: { keys: ['R'], text: 'Swap to your other four skills. Both bars recharge at once' },
-  belt: { keys: ['Q'], text: 'Step away and eat something. A hit stops you' },
-  red: { keys: ['Space'], text: 'Red on the floor is about to hurt. Dodge out of it' },
+  move: { keys: 'moves', text: 'Walk' },
+  hit: { keys: 'attacks', text: 'Swing the way you face. The mouse never aims' },
+  dodge: { keys: 'dodge', text: 'Dodge. Nothing touches you while you do' },
+  curtain: { text: 'That is the Curtain. Read who is in there, then walk through it' },
+  skill: { keys: 'skill1', text: 'Use a skill. The number on it is what it costs' },
+  swap: { keys: 'swap', text: 'Swap to your other four skills. Both bars recharge at once' },
+  belt: { keys: 'restorative', text: 'Step away and eat something. A hit stops you' },
+  red: { keys: 'dodge', text: 'Red on the floor is about to hurt. Dodge out of it' },
 });
 /** Whether somebody has yet to fight at all, whatever level a saved world lifted them to. */
 export const isNew = ({ xp, skills }) => xp === 0 && Object.values(skills).every((uses) => uses === 0);
@@ -57,7 +57,9 @@ export function createPrompts({ parent, game, isMe, known = [] }) {
     if (id === shown) return;
     shown = id;
     root.hidden = !id;
-    if (id) root.replaceChildren(...PROMPTS[id].keys.map(key), el('span', {}, PROMPTS[id].text));
+    if (!id) return;
+    const { keys, text } = PROMPTS[id];
+    root.replaceChildren(...(keys ? [keysFor(keys)] : []), el('span', {}, text));
   }
 
   return {

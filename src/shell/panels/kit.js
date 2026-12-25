@@ -5,6 +5,7 @@ import { ICON_SIZE, drawSkillIcon } from '../../render/skillIcons.js';
 import { drawItemIcon } from '../../render/itemIcons.js';
 import { PICTURE_SIZE, drawSwings } from '../../render/swingPicture.js';
 import { drawCrest, drawParcel } from '../../render/crests.js';
+import { nameFor, namesFor, shortNameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
 import { derive } from '../../game/derive.js';
 import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
@@ -118,7 +119,7 @@ export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
 /** The top of a panel: its name, Clause's word on it, what is told on the right, and the way out. */
 export function panelHead({ title, line, close, out, aside = [] }) {
   return el('header', {}, el('h2', {}, title), el('p', { className: 'clause' }, line), ...aside,
-    el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Esc'), ` ${out}`));
+    el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, keyFor('back'), ` ${out}`));
 }
 
 /** Gold, as a number with the word. */
@@ -126,3 +127,24 @@ export const gold = (amount, props = {}) => el('b', { className: 'gold', ...prop
 
 /** A key as it is drawn on a keyboard. */
 export const key = (text) => el('kbd', {}, text);
+
+/** The player's own key for an action. `relabelKeys` keeps it right. */
+export const keyFor = (action) => el('kbd', { data: { does: action } }, nameFor(action));
+
+/** The same for the corner of a picture, in three letters or fewer. */
+export const cornerKey = (action) => el('kbd', { data: { does: action, corner: '' } }, shortNameFor(action));
+
+/** Those for an action or a group of them: 'moves', 'attacks', 'skills' or 'sides'. */
+export const keysFor = (what) => el('span', { className: 'keys-for', data: { does: what } }, ...namesFor(what).map(key));
+
+/** Words with their actions in braces, as in 'Press {swap}', as nodes. */
+export const wordsWithKeys = (text) => text.split(/\{(\w+)\}/)
+  .map((part, i) => (i % 2 === 0 ? part : el('b', { data: { does: part } }, nameFor(part))));
+
+/** Every key on the page, written again after a change. */
+export function relabelKeys() {
+  for (const node of document.querySelectorAll('[data-does]')) {
+    if (node.className === 'keys-for') node.replaceChildren(...namesFor(node.dataset.does).map(key));
+    else node.textContent = ('corner' in node.dataset ? shortNameFor : nameFor)(node.dataset.does);
+  }
+}

@@ -8,6 +8,7 @@ import { isFirstEased } from '../game/hardship.js';
 import { countOf } from '../game/pack.js';
 import { RIDERS } from '../game/content/live/riders.js';
 import { PLAYS } from '../game/plays/index.js';
+import { actionOf, codeFor, nameFor } from '../input/keys.js';
 import { roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
@@ -20,6 +21,7 @@ import { el } from './dom.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
+import { createLobAim } from './lobAim.js';
 import { createNotices } from './notices.js';
 import { listenForNews } from './notify.js';
 import { bankPanel } from './panels/bank.js';
@@ -44,12 +46,12 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
 
 /**
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
- * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
+ * null when there is none. `sound` is how loud the player wants it, from settings.js; `settingsCard` is where it is changed; `play`
  * makes one of the panels' sounds. `teach` is for somebody new, who is told the keys. `arrived` is whether
  * the page starts as if from the stairs.
  * `visit` is the visit to a saved world, { keeper, code }, or null.
  */
-export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
+export function createFloorUi({ sim, input, hud, sound, settingsCard, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
   const { game } = sim;
   const root = el('div', { id: 'ui' });
   const lower = el('div', { className: 'lower' });
@@ -72,7 +74,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     toReel: world && toReel ? () => world.leave(toReel) : toReel,
     toWorlds: world && (() => world.leave()),
     // The stairs are the interact key, so the button is one more way to press it.
-    press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE' })),
+    press: () => window.dispatchEvent(new KeyboardEvent('keydown', { code: codeFor('interact') })),
   });
   // The rules let the key pass on the last card of a saved world, so what it does there is done here.
   if (world) {
@@ -83,7 +85,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   /** Whether the friend is in there still. Whoever is left has the clock to themselves. */
   const together = () => game.contestants.length > 1;
   const pause = createPauseCard({
-    parent: root, sound, two, together, world: world && {
+    parent: root, onSettings: settingsCard.open, two, together, world: world && {
       code: world.code, link: world.link, onLeave: () => world.leave(),
       undoes() {
         if (world.unsaved) return null; // The room is the friend's now, and nothing in it is undone.
@@ -100,7 +102,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const panels = createPanelHost({
     parent: root, sim, input, play, toast: (text) => hud.pushToast(text),
     makers: {
-      prep: (given) => prepPanel({ ...given, portrait: portraitOf, lobAt: doorOnHold }),
+      prep: (given) => prepPanel({ ...given, portrait: portraitOf, atDoor: () => Boolean(doorOnHold()), aimLob: (itemId) => createLobAim({ sim, itemId }) }),
       bank: bankPanel,
       shop: shopPanel,
       locker: lockerPanel,
@@ -205,9 +207,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     pause.toggle();
   });
   window.addEventListener('keydown', (event) => {
-    if (event.code !== 'KeyN' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
+    if (actionOf(event.code) !== 'mute' || event.repeat || event.metaKey || event.ctrlKey || event.target.matches?.('input:not([type=range]), textarea')) return;
     sound.set({ muted: !sound.now.muted });
-    hud.pushToast(sound.now.muted ? 'SOUND OFF. N FOR SOUND.' : 'SOUND ON');
+    hud.pushToast(sound.now.muted ? `SOUND OFF. ${nameFor('mute')} FOR SOUND.` : 'SOUND ON');
   }, true); // Before the panels, which keep the keys they are open for.
 
   function syncSegment() {
@@ -246,7 +248,10 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
         root.style.setProperty('--over-bar', `${Math.round(window.innerHeight - top)}px`);
       }
       // Nobody reads a list of keys with something coming at them.
-      if (together() && pause.shown && sim.rooms.isLive(game.local().body)) pause.set(false);
+      if (together() && pause.shown && sim.rooms.isLive(game.local().body)) {
+        settingsCard.close();
+        pause.set(false);
+      }
       pause.sync();
       clause.sync(game.time);
       syncRoomCard();
@@ -263,6 +268,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       prompts?.sync(lesson());
       root.classList.toggle('panel-open', Boolean(panels.name));
       root.classList.toggle('over', results.shown);
+      root.classList.toggle('downed', state.gameState === 'deathCard');
     },
     getInfo: () => ({
       strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), paused: pause.paused,

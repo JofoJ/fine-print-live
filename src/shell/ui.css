@@ -2,7 +2,10 @@
    Everything is measured in em from one size that follows the window, so the layout is the
    same at 1280x720 and at 2560x1440. Nothing is smaller than 14 pixels. */
 
-#ui {
+:root { --text: 1; }
+.large-text { --text: 1.2; }
+
+#ui, #settings {
   --ink: #f1ead8;
   --muted: #b5ab98;
   --gold: #ffe0a8;
@@ -18,27 +21,31 @@
   --small: max(14px, 0.875em);
   --over-bar: 90px;
 
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px));
+  line-height: 1.4;
+}
+#ui {
   position: fixed;
   inset: 0;
   z-index: 8;
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
-  line-height: 1.4;
   pointer-events: none;
 }
 
 #ui [hidden] { display: none !important; }
-#ui :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
-#ui ul { list-style: none; }
+:is(#ui, #settings) :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
+:is(#ui, #settings) ul { list-style: none; }
 #ui small, #ui .small, #ui .does, #ui .tip, #ui em { font-size: var(--small); }
 #ui em { color: var(--muted); font-style: normal; font-weight: 400; }
 #ui .does, #ui small, #ui .small { color: var(--muted); line-height: 1.3; }
-#ui .clause, #ui .empty { font-family: var(--serif); font-size: 1.1em; font-style: italic; color: var(--muted); }
-#ui h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
-#ui h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
+:is(#ui, #settings) :is(.clause, .empty) { font-family: var(--serif); font-size: 1.1em; font-style: italic; color: var(--muted); }
+:is(#ui, #settings) h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
+:is(#ui, #settings) h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
 
-#ui kbd {
+.keys-for { display: contents; }
+:is(.tip, .lobbing) .keys-for kbd + kbd { margin-left: 0.25em; }
+:is(#ui, #settings) kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 0 0.4em;
@@ -112,6 +119,8 @@
 #ui .lower:has(#speech:not([hidden], .hint)) :is(#prompt, #clause) { display: none; }
 /* A panel says enough for itself. */
 #ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
+/* No room for it below the card. */
+@media (max-height: 520px) { #ui.downed #clause { visibility: hidden; } }
 
 /* ---- The card at a door */
 
@@ -201,6 +210,10 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   animation: open-up 0.14s ease-out;
 }
 @keyframes open-up { from { opacity: 0; transform: translateY(0.6em); } }
+
+/* What the larger text takes comes out of what is under the panel. */
+.panel-frame:not(.modal) { max-width: calc(100vw - 2em); }
+.large-text .panel-frame:not(.modal, :has(.lobbing)) { height: calc(100vh - 2em); }
 
 .panel-frame .panel-body { display: flex; gap: 1.2em; height: 100%; padding: 1.2em 1.3em; }
 .panel-frame .message { position: absolute; right: 1.2em; bottom: 0.8em; left: 1.2em; padding: 0.5em 0.9em; background: #4a1f16; color: #ffd9c8; font-weight: 700; }
@@ -302,6 +315,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 /* A lob in hand: the panel gets out of the way of the doorway. */
 .panel-frame:has(.lobbing) { width: auto; height: auto; }
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
+.panel-frame .lobbing .does { line-height: 1.8; }
 
 /* The cot */
 .panel-frame.cot { width: 60em; }
@@ -321,16 +335,12 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #pause .keys { display: grid; gap: 0.45em; }
 #pause .keys li { display: grid; grid-template-columns: 10em 1fr; align-items: center; }
 #pause .keys span { display: flex; gap: 0.25em; }
-#pause .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1em; align-items: center; }
-#pause .sound label { display: flex; align-items: center; gap: 0.6em; }
-#pause .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
-#pause .sound button { display: flex; align-items: center; justify-content: center; gap: 0.5em; min-width: 7.2em; }
 #pause .world { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5em 1em; align-items: center; }
 #pause .world strong { margin-left: 0.4em; color: var(--gold); font-size: 1.2em; letter-spacing: 0.12em; user-select: all; -webkit-user-select: all; }
 #pause .world div { display: flex; flex-wrap: wrap; gap: 0 1.2em; align-items: baseline; }
 #pause .world button { min-width: 8.5em; }
 #pause .world input { grid-column: 1 / -1; min-width: 0; padding: 0.4em 0.6em; border: 2px solid var(--line); background: var(--well); color: var(--ink); font: inherit; }
-#pause .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
+#pause .actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.7em; }
 #pause .undone { order: 1; grid-column: 1 / -1; color: var(--bad); text-align: right; }
 /* With a world's code as well the card is taller than a low window, so there the keys go two abreast. */
 #pause:has(.world) section { max-width: 100vw; max-height: 100vh; overflow: auto; }
@@ -338,13 +348,42 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   #pause:has(.world) section { gap: 0.8em; width: 52em; padding: 1.2em 1.6em; }
   #pause:has(.world) .keys { grid-template-columns: 1fr 1fr; }
   #pause:has(.world) .keys li { grid-template-columns: 8.5em 1fr; }
-  #pause .actions:has(.undone:not([hidden])) { grid-template-columns: 1fr auto auto; }
+  #pause .actions:has(.undone:not([hidden])) { grid-template-columns: 1fr auto auto auto; }
   #pause .undone { order: 0; grid-column: auto; align-self: center; }
 }
-#pause button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
-#pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
-#pause button:hover { border-color: var(--gold); }
+:is(#pause, #settings) button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
+:is(#pause, #settings) button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
+:is(#pause, #settings) button:hover { border-color: var(--gold); }
 #pause button:disabled, #results button:disabled { opacity: 0.5; cursor: default; }
+
+/* ---- Settings: over the floor and over the screens before it */
+
+#settings { width: 60em; max-width: calc(100vw - 1.5em); max-height: calc(100vh - 1.5em); padding: 0; border: 2px solid var(--brass); background: linear-gradient(160deg, #211a22, #100e15 45%); box-shadow: 0.45em 0.45em 0 rgba(0, 0, 0, 0.5); scrollbar-color: var(--brass) transparent; }
+#settings::backdrop { background: rgba(6, 5, 10, 0.72); }
+#settings header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 1em; }
+#settings section { display: grid; gap: 0.7em; padding: 1.2em 1.6em 1.3em; }
+#settings .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1.6em; align-items: center; }
+#settings .sound label { display: flex; align-items: center; gap: 0.6em; }
+#settings .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
+#settings .sound button { min-width: 7.2em; }
+#settings .comfort { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6em 1.6em; }
+#settings .comfort div { display: flex; align-items: center; gap: 0.4em; }
+#settings .comfort span { margin-right: 0.3em; }
+#settings .comfort button { min-height: 2.2em; }
+#settings [aria-pressed="true"] { border-color: var(--gold); background: #4a3418; color: var(--gold); }
+#settings .says { color: var(--muted); font-size: var(--small); }
+#settings .binds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35em 2em; }
+#settings .binds li { display: flex; align-items: center; gap: 0.4em; }
+#settings .binds span { flex: 1; }
+#settings .binds button { min-width: 2.6em; min-height: 2em; padding: 0.1em 0.5em; border-bottom-width: 4px; color: var(--gold); font-weight: 700; }
+#settings .binds .waiting { border-color: #8fb4ff; color: transparent; animation: waits 0.9s steps(2) infinite; }
+@keyframes waits { 50% { background: rgba(143, 180, 255, 0.35); } }
+#settings .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
+#settings .actions .primary { grid-column: 2; }
+:is(#pause, #settings) :is(button, input):focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
+
+/* A browser shows the focus to whoever used a key, and has not heard of a pad. */
+.by-pad :is(button, input):focus { outline: 3px solid #8fb4ff !important; outline-offset: 2px; }
 
 /* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
 
@@ -458,7 +497,9 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .binding > div { display: grid; gap: 0.9em; width: 34em; padding: 1.6em 1.8em; border: 3px solid var(--class); background: #15111b; box-shadow: 0.5em 0.5em 0 #000; }
 #ui .binding h3 { color: var(--gold); font-size: 1.7em; letter-spacing: 0.02em; text-transform: none; }
 #ui .binding .clause { font-size: 1.25em; }
+.binding.reading { grid-template-rows: minmax(0, 1fr); }
 .binding.reading > div { display: flex; width: min(68em, 96%); padding: 1em 1.2em; }
+.large-text .binding.reading > div { max-height: calc(100% - 6em); } /* clear of the hint about sound */
 .class-tree .tree-foot button { min-height: 2.5em; padding: 0 1.2em; }
 .binding .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
 .binding button { min-height: 3em; text-align: center; }
@@ -502,6 +543,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 }
 .stamped::before { content: ''; position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; animation: flash 0.3s 0.16s; pointer-events: none; }
 @keyframes flash { 10% { opacity: 0.4; } }
+.few-flashes .stamped::before { animation: none; }
 .titled .deed { animation: deed-out 0.35s ease-in forwards; }
 @keyframes deed-out { to { transform: translate(-50%, -330%) rotate(-14deg); } }
 
@@ -549,6 +591,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #xp .xp-left { color: var(--muted); white-space: nowrap; }
 #xp .owed { color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
 #left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
+.large-text #left-of-bar { right: calc(100vw - var(--bar-left) + 0.8em); bottom: calc(16px + 4.6em); }
 #held, #crests { display: flex; gap: 0.45em; align-items: end; }
 #held[hidden], #crests[hidden] { display: none; }
 #crests .crest { display: block; width: 2.5em; }
@@ -775,6 +818,21 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 /* The hint about sound stands in the bottom right corner, so what is said along the foot of the fair stays left of it. */
 .panel-frame.careers footer span { margin-left: 2.4em; }
 
+/* However long a contract is, the place to sign it stays in sight. */
+.contract-full { overflow: hidden auto; padding-bottom: 0; scroll-padding-bottom: 4em; }
+.contract-foot { position: sticky; bottom: 0; padding: 0.3em 0 0.6em; background: #e5dabf; box-shadow: 0 0.4em 0 #e5dabf; }
+/* Where the text is large for the window, the contracts have the room of the model, who comes on for the signing. */
+.large-text .fair { grid-template-columns: 1fr; }
+.large-text .fair-stage { display: none; }
+.large-text .contract.open { flex-grow: 5; }
+.large-text .contract-brief .gist, .large-text .fair footer span:not(.keys-for) { display: none; }
+.large-text .reveal canvas { width: 10.7em; height: 17em; }
+@media (max-width: 1119px) {
+  .fair { grid-template-columns: 1fr; }
+  .fair-stage { display: none; }
+  .contract.open { flex-grow: 5; }
+}
+
 /* A narrow window has its map elsewhere. */
 @media (max-width: 760px) { #ui .lower { width: calc(100vw - 2em); } }
 
@@ -793,7 +851,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   background: #15111b;
   box-shadow: 0.5em 0.5em 0 #000;
   color: #f1ead8;
-  font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
+  font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px));
   line-height: 1.3;
   text-align: left;
 }

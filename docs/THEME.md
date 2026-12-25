@@ -154,6 +154,7 @@ thing.
 | Filed | Shown on the floor when the game has been saved |
 | Not saved | Shown on the floor for as long as a player goes on in a world that their friend has |
 | Play on unsaved | The button that lets them |
+| Settings | The card with the sound, the keys and what is easier on the eyes |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
@@ -430,6 +431,9 @@ where the detail lives.
   the thing they said they would bring. Claude's calls.
 - 2026-12-25. Floor 9's gear is things too large to be carried, carried: a horizon, a sea, a
   moon on a stick. None of it is of the town. Claude's names.
+- 2026-12-25. The card where a player changes the sound, the keys and what is easier on the eyes
+  is called Settings, and what is on it has plain names, as somebody looking for it is not there
+  for a joke. Clause has the one line under the title. Claude's proposal.
 - 2026-12-25. When two in a saved world part, whoever no longer has it may "Play on
   unsaved", and the floor then says "Not saved". Claude's proposals. Saved worlds design.
 - 2026-12-25. Fine Print: Live for two: a game by a code starts at JOINT LIABILITY, and

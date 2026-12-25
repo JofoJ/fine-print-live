@@ -1,5 +1,6 @@
 // The Highlight Reel: contestants who are part of the way through a run, each with a place
-// to show them off. `show` is what to press, for somebody who has never held the build.
+// to show them off. `show` is what to press, for somebody who has never held the build:
+// an action in braces is the player's key for it.
 
 import { CLASSES } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
@@ -17,7 +18,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['bolt_from_the_blue', 'static_cling', 'forked_lightning', 'plasma_lance'],
     spare: ['localized_weather', 'handheld_emp', 'jump_start', 'walk_it_off'],
     items: { healing_potion: 3, rain_cloud: 3 }, belt: { restorative: 'healing_potion', gadget: 'rain_cloud' },
-    floor: 3, startAt: 'boss', show: 'Rain on them with 5, then press 3. The wet ones pass it along.',
+    floor: 3, startAt: 'boss', show: 'Rain on them with {gadget}, then press {skill3}. The wet ones pass it along.',
   },
   {
     id: 'blink', title: 'Already Behind You', name: 'Pip', race: 'closet_skeleton', look: { body: 0, color: 4 },
@@ -26,7 +27,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['blink_strike', 'terminal_velocity', 'wrong_dimension', 'fast_forward'],
     spare: ['phase_blades', 'everywhere_at_once', 'target_lock', 'walk_it_off'],
     items: { vigor_tonic: 3, throwing_knife: 3 }, belt: { restorative: 'vigor_tonic', gadget: 'throwing_knife' },
-    floor: 4, startAt: 'keeper', show: 'Press 3, 1, 2, 1. You land behind them, and a kill makes 1 ready again.',
+    floor: 4, startAt: 'keeper', show: 'Press {skill3}, {skill1}, {skill2}, {skill1}. You land behind them, and a kill makes {skill1} ready again.',
   },
   {
     id: 'one_take', title: 'One Take, No Notes', name: 'Bruise', race: 'gargoyle', look: { body: 2, color: 0 },
@@ -35,7 +36,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['blood_price', 'open_vein', 'blood_oath', 'bonebreaker'],
     spare: ['burn_with_me', 'hurt_us_both', 'scar_tissue', 'transfusion'],
     items: { recovery_gel: 2, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
-    floor: 8, startAt: 'boss', show: 'Press 3, 4, 2, 1. Each costs you Health, and the less you have, the harder you hit.',
+    floor: 8, startAt: 'boss', show: 'Press {skill3}, {skill4}, {skill2}, {skill1}. Each costs you Health, and the less you have, the harder you hit.',
   },
   {
     id: 'supernova', title: 'Indoor Fireworks', name: 'Cinder', race: 'mothfolk', look: { body: 0, color: 1, hat: 2 },
@@ -44,7 +45,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['cinder_bolt', 'firestorm', 'short_fuse', 'small_supernova'],
     spare: ['steam_vent', 'thunderclap', 'smokescreen', 'walk_it_off'],
     items: { focus_tonic: 3, dragon_sneeze: 3 }, belt: { restorative: 'focus_tonic', gadget: 'dragon_sneeze' },
-    floor: 6, startAt: 'entrance', show: 'Walk right up, press 4 and roll away. There is one second of warning, for them.',
+    floor: 6, startAt: 'entrance', show: 'Walk right up, press {skill4} and roll away. There is one second of warning, for them.',
   },
   {
     id: 'riptide', title: 'No Lifeguard on Duty', name: 'Brine', race: 'potted_dryad', look: { body: 1, color: 5 },
@@ -53,7 +54,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['water_jet', 'compact_tidal_wave', 'undertow', 'lifeline'],
     spare: ['damp_smite', 'slippery_when_cursed', 'wash_ashore', 'breath_of_life'],
     items: { healing_mist: 3, pocket_storm: 3 }, belt: { restorative: 'healing_mist', gadget: 'pocket_storm' },
-    floor: 4, startAt: 'boss', show: 'Press 3 to put everyone in one place. Then 5 for the thunder, and 2.',
+    floor: 4, startAt: 'boss', show: 'Press {skill3} to put everyone in one place. Then {gadget} for the thunder, and {skill2}.',
   },
   {
     id: 'patient_zero', title: 'Please Do Not Touch', name: 'Fester', race: 'bog_goblin', look: { body: 1, color: 6 },
@@ -62,7 +63,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['miasma', 'quagmire', 'plague_cloud', 'pestilence'],
     spare: ['undiluted_venom', 'bone_snare', 'wasting_curse', 'chitin_shell'],
     items: { healing_potion: 3, canned_quagmire: 2 }, belt: { restorative: 'healing_potion', gadget: 'canned_quagmire' },
-    floor: 5, startAt: 'keeper', show: 'Press 4 once and walk away. Press 3 if anybody follows, then R for the venom.',
+    floor: 5, startAt: 'keeper', show: 'Press {skill4} once and walk away. Press {skill3} if anybody follows, then {swap} for the venom.',
   },
   {
     id: 'the_door', title: 'Not on the List', name: 'Doorstop', race: 'human', look: { body: 2, color: 7 },
@@ -71,7 +72,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['halt_mortal', 'ward_of_warding', 'stonewall', 'indoor_earthquake'],
     spare: ['shield_bash', 'brief_petrify', 'stand_there', 'walk_it_off'],
     items: { recovery_gel: 2, flashbang: 3 }, belt: { restorative: 'recovery_gel', gadget: 'flashbang' },
-    floor: 4, startAt: 'entrance', show: 'In the next room press 2, let them hit you, then 1. They get it all back at once.',
+    floor: 4, startAt: 'entrance', show: 'In the next room press {skill2}, let them hit you, then {skill1}. They get it all back at once.',
   },
   {
     id: 'encore', title: 'Louder Than the Exit', name: 'Riff', race: 'animatronic', look: { body: 1, color: 3, hat: 3 },
@@ -80,7 +81,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['sonic_spike', 'dissonance', 'crescendo', 'wall_of_sound'],
     spare: ['resonance', 'drop_the_bass', 'fanfare', 'healing_frequency'],
     items: { canned_applause: 3, shirt_cannon: 3 }, belt: { restorative: 'canned_applause', gadget: 'shirt_cannon' },
-    floor: 5, startAt: 'boss', show: 'Press 3 and wade in on the beat. One song in five is free.',
+    floor: 5, startAt: 'boss', show: 'Press {skill3} and wade in on the beat. One song in five is free.',
   },
   {
     id: 'served', title: 'You Have Been Served', name: 'Hush', race: 'overdue_ghost', look: { body: 0, color: 2 },
@@ -89,7 +90,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['marked_for_later', 'shoulder_tap', 'void_cloak', 'oblivion'],
     spare: ['sever', 'stab_then_stab', 'summons', 'walk_it_off'],
     items: { vigor_tonic: 3, throwing_knife: 3 }, belt: { restorative: 'vigor_tonic', gadget: 'throwing_knife' },
-    floor: 6, startAt: 'keeper', show: 'Press 1 to put a date on them, 3 to vanish, and 4 to be there on the day.',
+    floor: 6, startAt: 'keeper', show: 'Press {skill1} to put a date on them, {skill3} to vanish, and {skill4} to be there on the day.',
   },
   {
     id: 'verified', title: 'Paid Partnership', name: 'Lumen', race: 'stock_model', look: { body: 1, color: 1, hat: 1 },
@@ -98,7 +99,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['withering_glance', 'prismatic_surprise', 'mass_envy', 'fall_from_grace'],
     spare: ['scorching_remark', 'dazzle', 'bask', 'borrowed_glory'],
     items: { canned_applause: 3, shirt_cannon: 3 }, belt: { restorative: 'canned_applause', gadget: 'shirt_cannon' },
-    floor: 9, startAt: 'boss', show: 'Press 3, then 2, then 4. The Undersigned has never been spoken to like this.',
+    floor: 9, startAt: 'boss', show: 'Press {skill3}, then {skill2}, then {skill4}. The Undersigned has never been spoken to like this.',
   },
   {
     id: 'moon_rig', title: 'Rated for One Moon', name: 'Ballast', race: 'mallrat', look: { body: 2, color: 4 },
@@ -107,7 +108,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['servo_punch', 'gravity_shove', 'overclock', 'all_the_gravity'],
     spare: ['gravity_assist', 'tractor_beam', 'containment_foam', 'walk_it_off'],
     items: { recovery_gel: 3, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
-    floor: 7, startAt: 'entrance', show: 'Pick a block. Press 3, then 4, and 1 for whoever is left. R brings the comet round.',
+    floor: 7, startAt: 'entrance', show: 'Pick a block. Press {skill3}, then {skill4}, and {skill1} for whoever is left. {swap} brings the comet round.',
   },
   {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
@@ -116,7 +117,7 @@ export const REEL_BUILDS = Object.freeze([
     loadout: ['cheap_shot', 'cleave_allegedly', 'gravity_assist', 'walk_it_off'],
     spare: ['two_for_one', 'sudden_floor', 'shield_bash', 'second_wind'],
     items: { healing_potion: 3, throwing_knife: 3 }, belt: { restorative: 'healing_potion', gadget: 'throwing_knife' },
-    floor: 2, startAt: 'entrance', show: 'Two bars of skills and nobody signed. Press R to change bars mid-fight.',
+    floor: 2, startAt: 'entrance', show: 'Two bars of skills and nobody signed. Press {swap} to change bars mid-fight.',
   },
   {
     id: 'nobody', title: 'Nobody, Yet', name: 'New Hire', race: 'human', look: { body: 0, color: 0 },

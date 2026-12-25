@@ -33,7 +33,7 @@ const MODEL = Object.freeze({ width: 300, height: 410 });
  * `onTable(code)` goes to a saved world's table, which is another page.
  */
 export function runScreens({
-  root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onTable,
+  root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onTable, onSettings,
 }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
@@ -239,6 +239,7 @@ export function runScreens({
         onPlay: walkOnAnew,
         onReel,
         onFriend,
+        onSettings,
         /** `how` is 'login' or 'register'. Gives the message to show, or null once the next screen is up. */
         async onSubmit(how, name, password) {
           const result = await api[how](name, password);
@@ -279,6 +280,7 @@ export function runScreens({
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,
+          onSettings,
           onEnter: async (code) => heard(code, await goIn(code)),
           async onLeave(code) {
             const result = await worldFile.leave(code);
@@ -328,6 +330,7 @@ export function runScreens({
           onSeed(text) { seed = text; },
           onNew: showNewContestant,
           onSignOut: signOut,
+          onSettings,
           onStart: asked(sign),
           onBack: asked(async () => {
             letGo();

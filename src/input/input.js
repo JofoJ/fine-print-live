@@ -4,56 +4,22 @@
 // few idle seconds. With the bot off there is no hand-over in either direction.
 
 import { clearIntent, normalizeMove } from '../core/intent.js';
+import { actionOf } from './keys.js';
+import { PAD_ARROWS, PAD_BUTTONS, buttonsDown, readPad, stick } from './pad.js';
 
 export const INPUT_CONFIG = Object.freeze({
   idleReturnSeconds: 4,
   deadzone: 0.28,
 });
 
-const KEY_MOVES = Object.freeze({
-  KeyW: [-1, -1],
-  ArrowUp: [-1, -1],
-  KeyS: [1, 1],
-  ArrowDown: [1, 1],
-  KeyA: [-1, 1],
-  ArrowLeft: [-1, 1],
-  KeyD: [1, -1],
-  ArrowRight: [1, -1],
-});
+/** Which way each action walks: up the screen is into both axes. */
+const MOVES = Object.freeze({ up: [-1, -1], down: [1, 1], left: [-1, 1], right: [1, -1] });
 
-const ACTION_KEYS = Object.freeze({
-  KeyJ: 'attack', // beside WASD's free hand
-  KeyF: 'attack', // beside the arrow keys' free hand
-  Space: 'dodge',
-  KeyQ: 'restorative',
-  KeyE: 'interact',
-  Digit1: 'skill1',
-  Digit2: 'skill2',
-  Digit3: 'skill3',
-  Digit4: 'skill4',
-  Digit5: 'gadget',
-  KeyR: 'swap',
-});
+/** What a press writes on the Intent. The other actions that have a key are the shell's. */
+const PRESSES = Object.freeze(['attack', 'dodge', 'restorative', 'interact', 'skill1', 'skill2', 'skill3', 'skill4', 'gadget', 'swap']);
 
 /** While somebody waits for an answer, these are the answers, and press no skill. */
-const ANSWER_KEYS = Object.freeze(['Digit1', 'Digit2', 'Digit3']);
-
-const GAMEPAD_BUTTONS = Object.freeze({
-  attack: 0,
-  dodge: 1,
-  restorative: 2,
-  interact: 3,
-  dpadUp: 12,
-  dpadDown: 13,
-  dpadLeft: 14,
-  dpadRight: 15,
-});
-
-function buttonPressed(button) {
-  if (button === null || button === undefined) return false;
-  if (typeof button === 'number') return button > 0.5;
-  return Boolean(button.pressed ?? (Number(button.value) > 0.5));
-}
+const ANSWERS = Object.freeze(['skill1', 'skill2', 'skill3']);
 
 export class InputController {
   constructor({
@@ -78,11 +44,11 @@ export class InputController {
     this.pending = new Set(); // actions pressed since the last step
     this.commands = []; // queued by the panels, one to a step
     this.leaving = false; // the player has said that they leave, since the last step
-    this.floorClick = null; // what has asked for the next press on the floor
+    this.aiming = null; // what has the controls in place of the contestant, while a lob is aimed
     this.pointer = null; // last seen screen position, { x, y }
     this.aimStale = false; // the pad was used since the pointer last moved
-    this.prevGamepadButtons = [false, false, false, false];
-    this.gamepadSuppressed = false;
+    this.padWas = []; // the actions whose buttons were down on the pad at the last step
+    this.gamepadSuppressed = false; // the pad does nothing until everything on it is let go
     this.handoverCount = 0;
     this.resumeCount = 0;
     this.gestureCount = 0;
@@ -146,9 +112,16 @@ export class InputController {
     return true;
   }
 
-  /** `fn({ x, z })` hears a press on the floor before it is an attack, and returns true to keep it. Null for nobody. */
-  onFloorClick(fn) {
-    this.floorClick = fn;
+  /**
+   * Give the controls to `aim` until this is called with null: move(way, seconds) for the walking keys and the
+   * stick, at({ x, z }) for the mouse, throw() for attack, interact and a click on the floor, back() for dodge.
+   * What is held at the end of it does nothing until it is pressed again.
+   */
+  aimWith(aim) {
+    if (!aim && !this.aiming) return;
+    this.aiming = aim;
+    this.#clearTransient();
+    this.yieldPad();
   }
 
   /** The keyboard, mouse and pad only ever drive the local contestant. */
@@ -196,8 +169,9 @@ export class InputController {
     // Browser and system shortcuts are not game keys.
     if (event?.metaKey || event?.ctrlKey || event?.altKey) return;
     const code = event?.code;
-    const move = KEY_MOVES[code];
-    const action = ACTION_KEYS[code];
+    const bound = actionOf(code);
+    const move = MOVES[bound];
+    const action = PRESSES.includes(bound) ? bound : null;
     if (move || action) event.preventDefault?.();
     if (this.game.gameState === 'results') {
       if (action === 'interact' && !event.repeat) this.pending.add(action);
@@ -218,13 +192,14 @@ export class InputController {
     if (move) this.keys.add(code);
     if (move && !event.repeat && !this.isPaused()) this.tapped.add(code);
     if (action === 'attack') this.attacking.add(code);
-    if (ANSWER_KEYS.includes(code) && !event.repeat && !this.isPaused() && this.answer(ANSWER_KEYS.indexOf(code))) return;
+    if (ANSWERS.includes(action) && !event.repeat && !this.isPaused() && this.answer(ANSWERS.indexOf(action))) return;
     if (action && !event.repeat && !this.isPaused()) this.pending.add(action);
   }
 
   #handleKeyUp(event) {
     const code = event?.code;
-    if (KEY_MOVES[code] || ACTION_KEYS[code]) event.preventDefault?.();
+    const bound = actionOf(code);
+    if (MOVES[bound] || PRESSES.includes(bound)) event.preventDefault?.();
     this.keys.delete(code);
     this.attacking.delete(code);
     // A Mac says nothing of the keys let go while Cmd is down, so none is taken to be down after it.
@@ -250,9 +225,13 @@ export class InputController {
     this.game.controlIdleSeconds = 0;
     const target = event?.target;
     if (target && typeof target.closest === 'function' && target.closest('[data-ui]')) return;
-    if (this.floorClick) {
+    if (this.aiming) {
       const point = this.aimAt(event.clientX, event.clientY);
-      if (point && this.floorClick(point)) return;
+      if (point) {
+        this.aiming.at(point);
+        this.aiming.throw();
+        return;
+      }
     }
     if (event?.button === 0 && source === 'pointer' && !this.isPaused()) {
       this.pending.add('attack');
@@ -264,6 +243,8 @@ export class InputController {
     this.#trackPointer(event);
     this.aimStale = false;
     if (event?.buttons === 0) this.attacking.delete('pointer'); // It was let go outside the window.
+    const point = this.aiming && this.pointer && this.aimAt(this.pointer.x, this.pointer.y);
+    if (point) this.aiming.at(point);
     if (this.game.mode === 'player') this.game.controlIdleSeconds = 0;
   }
 
@@ -276,71 +257,32 @@ export class InputController {
     }
   }
 
-  #readGamepad() {
-    const nav = this.navigatorTarget;
-    if (!nav || typeof nav.getGamepads !== 'function') return null;
-    let pads;
-    try {
-      pads = nav.getGamepads();
-    } catch {
-      return null;
-    }
-    if (!pads) return null;
-    for (const pad of pads) {
-      if (pad && pad.connected !== false) return pad;
-    }
-    return null;
+  /** The pad is at a menu: whatever is down on it now is no use here until it is let go. */
+  yieldPad() {
+    this.gamepadSuppressed = true;
   }
 
+  /** What the pad says: { active, moveX, moveZ, down }, where `down` has the actions whose buttons are held. */
   #gamepadState(pad) {
-    if (!pad) {
-      return { active: false, moveX: 0, moveZ: 0, buttons: [false, false, false, false] };
-    }
-    const axis = (index) => {
-      const value = pad.axes?.[index];
-      return Number.isFinite(value) ? value : 0;
-    };
-    let lx = axis(0);
-    let ly = axis(1);
-    const rawMagnitude = Math.hypot(lx, ly);
-    if (rawMagnitude < INPUT_CONFIG.deadzone) {
-      lx = 0;
-      ly = 0;
-    }
-    const magnitude = Math.min(1, rawMagnitude);
-    if (magnitude > 0) {
-      const scaled = magnitude / rawMagnitude;
-      lx *= scaled;
-      ly *= scaled;
-    }
-    let screenX = lx;
-    let screenY = ly;
-    const dpadUp = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadUp]);
-    const dpadDown = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadDown]);
-    const dpadLeft = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadLeft]);
-    const dpadRight = buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dpadRight]);
-    if (dpadUp) screenY -= 1;
-    if (dpadDown) screenY += 1;
-    if (dpadLeft) screenX -= 1;
-    if (dpadRight) screenX += 1;
-    const move = normalizeMove((screenX + screenY) / Math.SQRT2, (-screenX + screenY) / Math.SQRT2);
-    const buttons = [
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.attack]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.dodge]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.restorative]),
-      buttonPressed(pad.buttons?.[GAMEPAD_BUTTONS.interact]),
-    ];
-    const anyButton = Array.from(pad.buttons ?? []).some(buttonPressed);
-    const active = anyButton || dpadUp || dpadDown || dpadLeft || dpadRight
-      || Math.hypot(lx, ly) >= INPUT_CONFIG.deadzone;
-    return { active, moveX: move.x, moveZ: move.z, buttons };
+    if (!pad) return { active: false, moveX: 0, moveZ: 0, down: [] };
+    let { x, y } = stick(pad, 0);
+    const far = Math.hypot(x, y);
+    if (far < INPUT_CONFIG.deadzone) [x, y] = [0, 0];
+    else if (far > 1) [x, y] = [x / far, y / far];
+    const pressed = buttonsDown(pad);
+    const active = pressed.size > 0 || far >= INPUT_CONFIG.deadzone;
+    const arrow = (way) => Number(pressed.has(PAD_ARROWS[way]));
+    x += arrow('right') - arrow('left');
+    y += arrow('down') - arrow('up');
+    const move = normalizeMove((x + y) / Math.SQRT2, (-x + y) / Math.SQRT2);
+    return { active, moveX: move.x, moveZ: move.z, down: PRESSES.filter((action) => pressed.has(PAD_BUTTONS[action])) };
   }
 
   /** On the results card only a fresh interact press gets through. */
   #updateResults() {
-    const { buttons } = this.#gamepadState(this.#readGamepad());
-    const padInteract = buttons[GAMEPAD_BUTTONS.interact] && !this.prevGamepadButtons[GAMEPAD_BUTTONS.interact];
-    this.prevGamepadButtons = buttons;
+    const { down } = this.#gamepadState(readPad(this.navigatorTarget));
+    const padInteract = down.includes('interact') && !this.padWas.includes('interact');
+    this.padWas = down;
     const intent = this.game.local()?.intent;
     if (intent && (this.pending.has('interact') || padInteract)) intent.interactPressed = true;
     this.#clearTransient();
@@ -361,7 +303,7 @@ export class InputController {
       if (game.gameState !== 'deathCard') this.keys.clear();
       return;
     }
-    const pad = this.#readGamepad();
+    const pad = readPad(this.navigatorTarget);
     const padState = this.#gamepadState(pad);
     if (padState.active) this.aimStale = true;
     if (game.mode === 'attract') {
@@ -370,34 +312,29 @@ export class InputController {
         this.#gesture('gamepad');
         this.takeOver('gamepad');
         this.gamepadSuppressed = true;
-        this.prevGamepadButtons = padState.buttons.slice();
+        this.padWas = padState.down;
       }
       return;
     }
     if (game.mode !== 'player') return;
 
-    if (this.gamepadSuppressed) {
-      if (!padState.active) {
-        this.gamepadSuppressed = false;
-        this.prevGamepadButtons = [false, false, false, false];
-      }
+    if (this.gamepadSuppressed && !padState.active) {
+      this.gamepadSuppressed = false;
+      this.padWas = [];
     }
     const usePad = pad && !this.gamepadSuppressed;
-    const padEdges = { attack: false, dodge: false, restorative: false, interact: false };
     if (usePad) {
-      const names = ['attack', 'dodge', 'restorative', 'interact'];
-      for (let i = 0; i < names.length; i += 1) {
-        padEdges[names[i]] = padState.buttons[i] && !this.prevGamepadButtons[i];
+      for (const action of padState.down) {
+        if (this.padWas.includes(action)) continue;
+        if (!ANSWERS.includes(action) || !this.answer(ANSWERS.indexOf(action))) this.pending.add(action);
       }
-      this.prevGamepadButtons = padState.buttons.slice();
-    } else if (!this.gamepadSuppressed) {
-      this.prevGamepadButtons = [false, false, false, false];
-    }
+      this.padWas = padState.down;
+    } else if (!pad) this.padWas = [];
 
     let moveX = 0;
     let moveZ = 0;
     for (const code of new Set([...this.keys, ...this.tapped])) {
-      const vector = KEY_MOVES[code];
+      const vector = MOVES[actionOf(code)];
       if (vector) {
         moveX += vector[0];
         moveZ += vector[1];
@@ -424,21 +361,37 @@ export class InputController {
     if (!intent) return;
     const command = this.commands.shift();
     if (command) intent.command = command;
+    if (this.aiming) {
+      [intent.moveX, intent.moveZ] = [0, 0];
+      this.#aim(move, dt);
+      return;
+    }
     intent.moveX = move.x;
     intent.moveZ = move.z;
     this.#writeAim(intent);
-    if (this.pending.has('attack') || this.attacking.size > 0 || (usePad && padState.buttons[GAMEPAD_BUTTONS.attack])) {
+    if (this.pending.has('attack') || this.attacking.size > 0 || (usePad && padState.down.includes('attack'))) {
       intent.attackPressed = true;
     }
-    if (this.pending.has('dodge') || padEdges.dodge) intent.dodgePressed = true;
-    if (this.pending.has('restorative') || padEdges.restorative) intent.restorativePressed = true;
-    if (this.pending.has('interact') || padEdges.interact) intent.interactPressed = true;
+    if (this.pending.has('dodge')) intent.dodgePressed = true;
+    if (this.pending.has('restorative')) intent.restorativePressed = true;
+    if (this.pending.has('interact')) intent.interactPressed = true;
     for (let slot = 0; slot < intent.skillPressed.length; slot += 1) {
       if (this.pending.has(`skill${slot + 1}`)) intent.skillPressed[slot] = true;
     }
     if (this.pending.has('gadget')) intent.gadgetPressed = true;
     if (this.pending.has('swap')) intent.swapPressed = true;
     this.pending.clear();
+  }
+
+  /** The contestant stands still, and what is pressed goes to what is aimed. */
+  #aim(way, dt) {
+    const { aiming, pending } = this;
+    const [back, thrown] = [pending.has('dodge'), pending.has('attack') || pending.has('interact')];
+    pending.clear();
+    this.attacking.clear();
+    aiming.move(way, dt);
+    if (back) aiming.back();
+    else if (thrown) aiming.throw();
   }
 
   /** Asked again every step: the camera moves under a pointer that is still. */

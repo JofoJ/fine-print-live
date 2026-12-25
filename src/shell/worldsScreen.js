@@ -26,11 +26,11 @@ function progress({ floor, finished, cleared }) {
  * is what the code field starts with. `message` is good news and `problem` is bad; there is one at most.
  * `linkTo(code)` is the address that asks somebody into a world. `onSameSeed(seed)` and `onNew()` start a new one.
  * `onFriend(code)` goes to a world's table, or is null where there can be none.
- * All the rest but `onSignOut` give a promise of the message to show, or null once another screen is up.
+ * All the rest but `onSignOut` and `onSettings` give a promise of the message to show, or null once another screen is up.
  */
 export function worldsScreen({
   username, worlds, focusOn = null, typed = '', message = '', problem = '',
-  linkTo, onFriend = null, onEnter, onLeave, onSameSeed, onNew, onJoin, onSignOut,
+  linkTo, onFriend = null, onEnter, onLeave, onSameSeed, onNew, onJoin, onSignOut, onSettings,
 }) {
   const note = el('p', { className: 'message', role: problem ? 'alert' : 'status', data: { ui: 'message' } }, problem || message);
 
@@ -128,7 +128,7 @@ export function worldsScreen({
       ? onJoin(field.value) : `A code is ${CODE_LENGTH} letters and numbers.`));
   });
 
-  const { header, title } = accountHeader('WORLDS UNDER CONTRACT', username, onSignOut);
+  const { header, title } = accountHeader('WORLDS UNDER CONTRACT', username, { onSignOut, onSettings });
   const section = el('section', { className: 'worlds', data: { screen: 'worlds' } },
     header,
     el('div', { className: 'panel' }, rows.length > 0
