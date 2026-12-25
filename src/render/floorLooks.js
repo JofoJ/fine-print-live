@@ -211,6 +211,29 @@ const LOOKS = Object.freeze({
       town: { edge: 'fence' },
     },
   },
+  // A town that went under with its churches on. What is gold went black, and what is lit is lit by candles.
+  undertow: {
+    wall: 'tideWall',
+    cap: 'tideTrim',
+    floor: 'wetFlags',
+    corridor: 'wetFlags',
+    rubble: ['tideWall', 'weedTrim', 'saltTrim'],
+    /** The rest of the town, which nobody has got the water out of. */
+    around: { material: 'underSea', y: -0.04, drifts: true },
+    light: { key: 0xbfe8d4, power: 0.78 },
+    styles: {
+      steps: { upper: 'lancetWall', every: 4 },
+      market: { floor: 'marketFlags' },
+      cloister: { wall: 'saltWall', cap: 'saltTrim', floor: 'saltFlags' },
+      votive: { cap: 'leafTrim', upper: 'nicheWall', every: 1, rug: { material: 'goldLeafFloor', by: 2 } },
+      belfry: { upper: 'lancetWall', every: 2, floor: 'belfryBoards' },
+      reliquary: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 3, floor: 'goldLeafFloor' },
+      cistern: { wall: 'cisternWall', floor: 'cisternFlags' },
+      chapel: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 2, floor: 'saltFlags' },
+      pool: { upper: 'lancetWall', every: 1, floor: 'wetFlags', rug: { material: 'goldLeafFloor', by: 1 } },
+      seaDoor: { wall: 'goldLeafWall', upper: 'lancetWall', every: 2, floor: 'wetFlags' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;

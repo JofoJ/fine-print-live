@@ -20,6 +20,7 @@ export const MONSTER_TUNING = deepFreeze({
     7: { health: 8.4, damage: 2.2, helps: 8.4, boss: { health: 1, damage: 2.3 } },
     8: { health: 10.4, damage: 1.9, helps: 10.4, boss: { health: 1, damage: 2.25 } },
     9: { health: 11.4, damage: 2, helps: 11.4, boss: { health: 1, damage: 2.35 } },
+    10: { health: 12.4, damage: 2.1, helps: 12.4, boss: { health: 1, damage: 2.45 } },
   },
   KINDS: {
     intern: 3,
@@ -74,6 +75,10 @@ export const MONSTER_TUNING = deepFreeze({
     flat_packed: 0.85,
     the_surveyor: 15,
     the_undersigned: 21,
+    limpet_choir: 0.7, // Four of them again.
+    rehoused_hermit: 0.85, // It is armoured, and in a font.
+    diving_oracle: 17,
+    the_high_tide: 12, // She is out for a third of the fight or more, and gives up no more than a quarter of this in one tide.
   },
 });
 

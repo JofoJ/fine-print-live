@@ -53,6 +53,7 @@ export class Game {
     this.segment = null; // the one being played: segments.js
     this.turf = null; // who holds what, on a floor that gangs hold: turf.js
     this.revolves = []; // the rounds of floor that turn: revolve.js
+    this.tide = null; // { phase, clock } on a floor that the sea comes into: tide.js
     this.hardship = createHardship(); // who keeps falling where: hardship.js
     this.controlIdleSeconds = 0;
     this.progressAge = 0;

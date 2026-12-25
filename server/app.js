@@ -1,9 +1,8 @@
 // The routes: the accounts, contestants and saved worlds at /api, and the built page at /.
 // Request bodies and Authorization headers hold secrets, so nothing here logs them.
 
-import { readFile } from 'node:fs/promises';
-
 import { accountForToken, login, logout, register } from './accounts.js';
+import { createPage } from './page.js';
 import { addContestant, listContestants } from './roster.js';
 import { createThrottle } from './throttle.js';
 import {
@@ -11,8 +10,12 @@ import {
 } from './worlds.js';
 
 const MAX_BODY_BYTES = 10 * 1024;
-/** For the two routes that carry a save. */
-const MAX_SAVE_BYTES = 32 * 1024;
+/**
+ * For the two routes that carry a save. It can never be more: the save on the way out is sent with
+ * `keepalive` (src/shell/api.js), and a browser refuses to send more than 64 KB so, in all the
+ * bodies a page has out at once. worldSave.test.mjs says long before it is reached.
+ */
+export const MAX_SAVE_BYTES = 64 * 1024;
 export const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
   no_world: 404, full: 409, in_use: 409, world_limit: 409, replaced: 409, old: 409, newer: 409, finished: 409,
@@ -20,12 +23,6 @@ export const STATUS_OF = {
 };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
-/** Vercel serves the page itself, so `vercel.json` sends the framing rule and `nosniff` too. */
-const PAGE_HEADERS = {
-  'content-type': 'text/html; charset=utf-8',
-  'cache-control': 'no-store',
-  'content-security-policy': "frame-ancestors 'none'",
-};
 
 /** A request that is turned away, with what the player is told. */
 class Refusal extends Error {
@@ -131,16 +128,14 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     return answerFor(result, 200);
   };
 
-  async function page() {
-    if (pagePath === null) notFound();
-    let html;
+  const built = pagePath === null ? notFound : createPage(pagePath);
+  async function page(req) {
     try {
-      html = await readFile(pagePath);
+      return await built(req);
     } catch (error) {
       if (error.code === 'ENOENT') notFound();
       throw error;
     }
-    return [200, html, PAGE_HEADERS];
   }
 
   const routes = {

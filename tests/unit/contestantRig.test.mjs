@@ -9,6 +9,9 @@ import { LOOK_PARTS, fullLook } from '../../src/game/looks.js';
 import { RACES } from '../../src/game/races.js';
 import { ContestantRig } from '../../src/render/contestantRig.js';
 import { createMaterialLibrary } from '../../src/render/materials.js';
+import { PartnerView } from '../../src/render/partnerView.js';
+import { createSim } from '../../src/game/sim.js';
+import { changeSheet } from '../../src/game/contestants.js';
 
 const PLAIN = { body: 0, color: 0 };
 const OTHER_RACES = Object.keys(RACES).filter((id) => id !== 'human');
@@ -397,4 +400,15 @@ test('a leash is let out as it is swung, and wound in after', () => {
   const long = (attackProgress) => { rig.update(1 / 60, 1, { action: 'attack', facing: 0, attackIndex: 0, attackProgress }); return rig.sword.scale.y; };
   assert.ok(long(0.58) > 2.5 * long(0.1));
   assert.equal(long(1), 1);
+});
+
+test('the other contestant is drawn in what they have signed for, from the moment they sign', () => {
+  const { game } = createSim({ seed: 'partner', fixture: true, contestants: ['Ana', 'Ben'].map((name) => ({ name, race: 'human', look: PLAIN })) });
+  const [, ben] = game.contestants;
+  const scene = new THREE.Scene();
+  const view = new PartnerView({ game, materials: materialLibrary(), scene, isHidden: () => false });
+  const drawn = () => { view.update(1 / 60, 0); return meshesIn(scene).length; };
+  const plain = drawn();
+  changeSheet({ game, events: game.events }, ben, { ...ben.sheet, cls: 'lifeguard' });
+  assert.ok(plain < drawn());
 });
