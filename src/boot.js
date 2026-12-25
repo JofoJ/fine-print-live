@@ -4,6 +4,7 @@ import { forTwo } from './net/firstOfAll.js';
 import { createSoundSettings } from './audio/settings.js';
 import { useKeys } from './input/keys.js';
 import { needExactMath } from './net/exactMath.js';
+import { wakeAudio } from './audio/wake.js';
 import { fullLook } from './game/looks.js';
 import { useComfort } from './render/comfort.js';
 import { createApi } from './shell/api.js';
@@ -104,3 +105,4 @@ async function start() {
 }
 
 start();
+wakeAudio();
