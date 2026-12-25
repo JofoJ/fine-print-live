@@ -76,6 +76,7 @@ const busy = deepFreeze({
     offered: true, lien: false, signed: [3], sign: { id: 'liability', room: 'The Dining Room', x: 22, z: 21, closedTo: [3] },
   },
   revolves: [{ id: 'dock', at: 2, phase: 'turning', clock: 1.25 }],
+  tide: { phase: 'rising', clock: 2.5 },
   slain: 12,
   deaths: 1,
   beaten: [{ floor: 1, name: 'The Regional Manager' }],
@@ -97,6 +98,11 @@ test('a world with something in every list reads back as it was written', () => 
 test('a world from before there were revolves reads as one with none turned', () => {
   const { revolves, ...before } = json(busy);
   assert.deepEqual(readSave(before), { ...busy, revolves: [] });
+});
+
+test('a world from before there was a tide reads as one with none', () => {
+  const { tide, ...before } = json(busy);
+  assert.deepEqual(readSave(before), { ...busy, tide: null });
 });
 
 test('a seed is 1 to 40 letters, digits, spaces, hyphens or underscores', () => {

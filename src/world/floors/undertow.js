@@ -316,7 +316,7 @@ const HALLS = Object.freeze([
   { name: 'to the Dry Chapel, south', x: 55, z: 65, rows: plain(2, 2) },
   { name: 'to the Dry Chapel, north', x: 55, z: 50, rows: plain(2, 2) },
   { name: "to the Oracle's Pool, north", x: 35, z: 25, rows: plain(2, 3) },
-  { name: "to the Oracle's Pool, south", x: 44, z: 45, rows: plain(2, 2) },
+  { name: "to the Oracle's Pool, south", x: 45, z: 45, rows: plain(2, 2) },
   { name: 'to the Sea Door', x: 45, z: 20, rows: plain(2, 2) },
 ]);
 
