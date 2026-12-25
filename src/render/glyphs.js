@@ -1,4 +1,4 @@
-// Small pictures for the batch that draws a fight: a gavel, a seal, a coin, a note. Each is
+// Small pictures for the batch that draws a fight: a gavel, a seal, a ticket, a note. Each is
 // drawn here in dots, and all of them go in one texture. `#` is the colour it is thrown in,
 // `+` that colour lit, `o` the same in shade, and a dot is nothing.
 
@@ -33,10 +33,6 @@ const ART = {
   paddle: [
     '..oooooooo..', '.o++++++++o.', '.o+#o##o#+o.', '.o+oo#o#o+o.', '.o+#o#o#o+o.', '.o+#o#o#o+o.',
     '.o+ooo#o#+o.', '.o++++++++o.', '..oooooooo..', '.....##.....', '.....##.....', '.....##.....',
-  ],
-  coin: [
-    '...oooooo...', '..o++++##o..', '.o++####o#o.', 'o++##oo##o#o', 'o+##o####o#o', 'o+###oo##o#o',
-    'o+#####o#o#o', 'o+##ooo##o#o', 'o##########o', '.o#oooooo#o.', '..o######o..', '...oooooo...',
   ],
   page: [
     '.ooooooooo..', '.o++++++ooo.', '.o+oooo+o+oo', '.o++++++oooo', '.o+ooooo+++o', '.o+++++++++o',
@@ -121,6 +117,14 @@ const ART = {
   camera: [
     '............', '...oooo.....', '.ooo++oooooo', '.o+++++++++o', '.o++ooo++o+o', '.o+o++#o+++o',
     '.o+o+##o+##o', '.o+o###o###o', '.o##ooo####o', '.oooooooooo.', '............', '............',
+  ],
+  chart: [
+    '........oooo', '........o++o', '........o++o', '....oooo#++o', '....o++o#++o', '....o++o#++o',
+    'oooo#++o#++o', 'o++o#++o#++o', 'o++o#++o#++o', 'o##o###o###o', 'oooooooooooo', '............',
+  ],
+  lock: [
+    '...oooooo...', '..o++++#oo..', '..o+oooo#o..', '..o+o..o#o..', '..o+o..o#o..', '.oooooooooo.',
+    '.o++++++##o.', '.o+++oo+##o.', '.o+++oo+##o.', '.o++++++##o.', '.o########o.', '.oooooooooo.',
   ],
   ticket: [
     '............', '............', 'ooooooooooo.', 'o+++o+++++o.', 'o+++++++++o.', '.o++o+###+o.',

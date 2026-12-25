@@ -201,6 +201,7 @@ export const ARCHIVE_KINDS = {
       // The bell is slow. Hurt her enough and it does not ring; roll as it does, and it is only a bell.
       closing_time: {
         name: 'Closing Time', shape: around(18), phase: 2, windup: 4.5, recovery: 1, cooldown: 36, to: 24, force: 9, breakable: { share: 0.035, stun: 3 },
+        hint: 'Hit her to stop the bell, or roll as it rings',
         effects: [damage('emotional', 1.7, 'smarts')],
       },
     },
