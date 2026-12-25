@@ -5,9 +5,12 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import { deepFreeze } from '../../src/core/freeze.js';
+import { classOffer } from '../../src/game/careers.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
 import { SEGMENTS, SEGMENT_IDS, SEGMENT_TUNING } from '../../src/game/content/live/segments.js';
+import { RACES } from '../../src/game/races.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { MILESTONES, dealFormats } from '../../src/game/subscriberPerks.js';
@@ -15,7 +18,7 @@ import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
   MEMBERS, clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, openDoorOf, ordinaryRooms, press, pressTogether, reloaded, send,
-  settle, stepFor, worldAtSign, worldSim,
+  settle, standAtStation, stepFor, worldAtSign, worldSim,
 } from './helpers.mjs';
 
 const BREAK_ROOM = 7; // Floor 1's second safe room.
@@ -446,6 +449,80 @@ test('interact on any other card goes down, to a floor nothing was done on', () 
   again.game.step();
   assert.equal(again.game.floorNumber, 2);
   assert.deepEqual(saveOf(again).world.rooms, []);
+});
+
+// ---- Bars, races and classes ----------------------------------------------------
+
+const barsOf = (sim) => {
+  const { loadout, spare, bar } = local(sim).sheet;
+  return { loadout, spare, bar };
+};
+function swap(sim) {
+  press(sim, 'swapPressed');
+  sim.game.step();
+}
+
+test('both bars come back, and which of them is at hand', () => {
+  const first = ['stapler', null, 'walk_it_off', null];
+  const second = [null, 'hot_coffee', 'stapler', null];
+  const sim = worldSim();
+  change(sim, { skills: { stapler: 3, walk_it_off: 0, hot_coffee: 1 }, loadout: first, spare: second });
+  swap(sim);
+  assert.deepEqual(barsOf(sim), { loadout: second, spare: first, bar: 1 });
+  const again = reloaded(sim);
+  assert.deepEqual(local(again).sheet, local(sim).sheet);
+  assert.deepEqual(local(again).derived, local(sim).derived);
+  swap(again);
+  assert.deepEqual(barsOf(again), { loadout: first, spare: second, bar: 0 });
+  assert.deepEqual(barsOf(reloaded(again)), barsOf(again));
+});
+
+test('a sheet from before the second bar has an empty one', () => {
+  const raw = JSON.parse(readFileSync(new URL('./saves/v1.json', import.meta.url)));
+  assert.equal('spare' in raw.sheet || 'bar' in raw.sheet, false);
+  const sheet = readSheet(raw.sheet, raw.sheet.race);
+  const sim = worldSim({ world: readSave(raw.world), members: [{ ...MEMBERS[2], sheet }] });
+  const bars = { loadout: raw.sheet.loadout, spare: [null, null, null, null], bar: 0 };
+  assert.deepEqual(barsOf(sim), bars);
+  swap(sim);
+  assert.deepEqual(barsOf(sim), bars);
+});
+
+test('a contestant of every race comes back as it was', () => {
+  for (const { id: race, perk } of Object.values(RACES)) {
+    const sim = worldSim({ members: [{ ...MEMBERS[0], race, sheet: newSheet(race) }] });
+    stepFor(sim, 0.5);
+    const again = reloaded(sim);
+    const [me, before] = [local(again), local(sim)];
+    assert.equal(me.sheet.race, race);
+    assert.deepEqual(me.sheet, before.sheet, race);
+    assert.deepEqual(me.derived, before.derived, race);
+    for (const field of ['weak', 'resist', 'immune']) {
+      assert.ok(perk[field].every((type) => me.body[field].includes(type)), `${race} ${field}`);
+    }
+    for (const field of ['maxHp', 'mods', 'rollMult', 'staminaMult', 'steady', 'haunts']) {
+      assert.deepEqual(me.body[field], before.body[field], `${race} ${field}`);
+    }
+    assert.equal(me.body.hp, me.body.maxHp);
+  }
+});
+
+const FAIR = Object.values(FLOORS).find(({ fair }) => fair).number;
+
+test(`a class can still be signed for after coming back to Floor ${FAIR}`, () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: FAIR } });
+  const offers = classOffer(local(sim).sheet);
+  clearRoom(sim, ordinaryRooms(sim)[0].id);
+  const again = reloaded(sim);
+  assert.equal(local(again).sheet.cls, null);
+  assert.deepEqual(classOffer(local(again).sheet).length, offers.length);
+  standAtStation(again, 'careers');
+  const { cls } = classOffer(local(again).sheet).find(({ slot }) => slot === 'race') ?? offers[0];
+  const answer = send(again, { type: 'signClass', cls });
+  assert.equal(answer.event, 'commandDone', answer.reason);
+  const signed = reloaded(again);
+  assert.equal(local(signed).sheet.cls, cls);
+  assert.deepEqual(barsOf(signed), barsOf(again));
 });
 
 // ---- Segments ------------------------------------------------------------------

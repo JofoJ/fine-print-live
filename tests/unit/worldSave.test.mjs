@@ -5,12 +5,12 @@ import {
   MAX_MEMBERS, SAVE_VERSION, checkSeed, contestantId, newWorld, readSave, readSheet, sheetToGoIn, withoutMember,
 } from '../../src/game/worldSave.js';
 import { deepFreeze } from '../../src/core/freeze.js';
-import { GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
+import { CLASSES, GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
-import { GEAR_SLOTS, kindOf } from '../../src/game/sheet.js';
+import { RACE_IDS } from '../../src/game/races.js';
+import { GEAR_SLOTS, kindOf, newSheet } from '../../src/game/sheet.js';
 import { MILESTONES } from '../../src/game/subscriberPerks.js';
-import { newSheet } from '../../src/game/sheet.js';
 
 const json = (value) => JSON.parse(JSON.stringify(value));
 
@@ -24,6 +24,8 @@ const full = deepFreeze({
   unspent: 3,
   skills: { attack: 12, stapler: 4, bolt_from_the_blue: 20, static_cling: 0, forked_lightning: 2, jump_start: 0 },
   loadout: ['forked_lightning', 'stapler', null, 'bolt_from_the_blue'],
+  spare: ['static_cling', null, 'stapler', 'jump_start'], // A skill may be on both.
+  bar: 1,
   items: { healing_potion: 2, stasis_plate: 1 },
   locker: { stale_bagel: 5 },
   belt: { restorative: 'healing_potion', gadget: 'smoke_pellet' },
@@ -106,6 +108,33 @@ test('what the game no longer has is dropped, and the rest kept', () => {
   assert.equal(sheet.level, full.level);
 });
 
+test('a skill that is not known is taken off either bar', () => {
+  const asked = ['gone_skill', 'stapler', 'meteor', 'stapler']; // none such, known, never learned, and there already
+  const kept = [null, 'stapler', null, null];
+  for (const bar of ['loadout', 'spare']) {
+    const sheet = readSheet({ ...full, [bar]: asked }, 'human');
+    assert.deepEqual(sheet, { ...full, [bar]: kept });
+    assert.equal(readSheet({ ...full, [bar]: null }, 'human'), null);
+    assert.equal(readSheet({ ...full, [bar]: [7, null, null, null] }, 'human'), null);
+    assert.deepEqual(readSheet({ ...full, [bar]: ['stapler'] }, 'human')[bar], ['stapler', null, null, null]);
+  }
+});
+
+test('the bar at hand is the first or the second, and reading swaps nothing', () => {
+  for (const [bar, read] of [[0, 0], [1, 1], [2, 0], [-1, 0], ['1', 0], [null, 0], [undefined, 0]]) {
+    assert.deepEqual(readSheet({ ...full, bar }, 'human'), { ...full, bar: read });
+  }
+});
+
+test('a class that only some races may sign for is kept for those alone', () => {
+  for (const { id: cls, races } of Object.values(CLASSES).filter(({ live }) => live)) {
+    for (const race of RACE_IDS) {
+      const sheet = readSheet({ ...full, race, cls }, race);
+      assert.equal(sheet.cls, !races || races.includes(race) ? cls : null, `${race} ${cls}`);
+    }
+  }
+});
+
 test('Format Changes are kept if there is one place for each milestone, and otherwise left out', () => {
   const ids = Object.keys(FORMATS);
   const none = MILESTONES.map(() => null);
@@ -114,11 +143,18 @@ test('Format Changes are kept if there is one place for each milestone, and othe
     const sheet = readSheet({ ...full, formats, subscriberPerks: [id] }, 'human');
     assert.deepEqual([sheet.formats, sheet.subscriberPerks], [formats, [id]]);
   }
-  for (const formats of [undefined, null, {}, 'none', [], none.slice(1), [...none, null], none.with(0, 'gone_format'),
-    none.with(0, [ids[0]]), none.with(0, 'tip_jar'), none.with(0, 'constructor')]) {
+  for (const formats of [undefined, null, {}, 'none', [], none.slice(1), [...none, null], none.with(0, 7),
+    none.with(0, [ids[0]])]) {
     const sheet = readSheet({ ...full, formats }, 'human');
     assert.equal('formats' in sheet, false, JSON.stringify(formats));
     assert.equal(sheet.level, full.level);
+  }
+});
+
+test('a Format Change the game no longer has leaves its place empty, and the others where they were', () => {
+  for (const gone of ['gone_format', 'tip_jar', 'constructor']) {
+    const { formats } = readSheet({ ...full, formats: full.formats.with(2, gone) }, 'human');
+    assert.deepEqual(formats, full.formats.with(2, null));
   }
 });
 
@@ -182,6 +218,8 @@ test('somebody new comes in one level under the highest, with the points to spen
   assert.equal(sheet.level, 8);
   assert.equal(sheet.unspent, 21);
   assert.deepEqual(sheet.gear, {});
+  assert.deepEqual([sheet.spare.length, sheet.bar], [4, 0]);
+  assert.deepEqual(readSheet(json(sheet), 'human'), sheet);
   assert.equal(sheetToGoIn(null, 'human', 1).level, 1);
 });
 
@@ -190,7 +228,7 @@ test('one who fell behind gains levels and loses nothing', () => {
   const sheet = sheetToGoIn(behind, 'human', 9);
   assert.equal(sheet.level, 8);
   assert.equal(sheet.unspent, 2 + 9);
-  for (const field of ['stats', 'gear', 'equipped', 'items', 'gold', 'cls', 'xp']) assert.deepEqual(sheet[field], behind[field]);
+  for (const field of ['stats', 'gear', 'equipped', 'items', 'gold', 'cls', 'xp', 'bar']) assert.deepEqual(sheet[field], behind[field]);
   assert.deepEqual(sheetToGoIn(full, 'human', full.level + 1), full); // One under is near enough.
 });
 

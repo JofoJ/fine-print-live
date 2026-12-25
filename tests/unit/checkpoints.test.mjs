@@ -5,13 +5,16 @@ import assert from 'node:assert/strict';
 
 import { SEGMENT_TUNING } from '../../src/game/content/live/segments.js';
 import { changeSheet } from '../../src/game/contestants.js';
+import { derive } from '../../src/game/derive.js';
+import { RACE_IDS } from '../../src/game/races.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
-  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, pressTogether, send, settle, standAtStation, stepFor, worldAtSign,
-  worldSim,
+  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, pressTogether, reloaded, send, settle, standAtStation, stepFor,
+  worldAtSign, worldSim,
 } from './helpers.mjs';
 
 /** The numbers of the checkpoints of a sim, from now on. */
@@ -284,6 +287,26 @@ const ODD_PERKS = {
   waits: 'let go', // seconds until a dodge does its trick again
   joined: 'let go', shares: 'let go', // monsters of a live room
 };
+const ROOM = {
+  id: 'saved', state: 'saved', // by its name, if it is cleared: any other is begun again
+  seen: 'saved', // of a safe room; a cleared one has been, and any other is as if never opened
+  kind: 'rebuilt', noEscape: 'rebuilt',
+  entryDoorId: 'let go', // where a fight sends people back to: an encore takes the first door if there is none
+  pay: 'let go', // paid out as the room was cleared, or not yet earned
+  revived: 'let go', // a break lets a last item work once more
+  barred: 'let go', gathering: 'let go', encore: 'let go', // of a live room, which is never saved
+};
+const PERKS = {
+  stood: 'let go', // after coming back, a perk that is good once a floor is good again: accepted
+  stoodHere: 'let go', // begun afresh in each room that goes live
+  picked: 'let go', // pockets of this floor's monsters: those of an unfinished room are new ones
+};
+/** What is of a fight on a body. Between fights it is as on a new one, but for `sprout`. */
+const BODY = {
+  hide: 'let go', bare: 'let go', // put off as a room is cleared, and `bare` set as the next goes live
+  sprout: 'let go', // part of one point of Health, for whom full bars are waiting
+  dodge: 'let go', // with who has been `passed`: a roll is over in a moment
+};
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
   gameState: 'saved', // results up: the record stands at the next floor
@@ -313,6 +336,7 @@ const CONTESTANT = {
   // afresh too, so a first kill or first death may pay subscribers again: accepted.
   audience: 'let go',
   lastSkill: 'let go', echo: 'let go', // of the last cast
+  swapWaiting: 'let go', // with the press it waits for: the bar at hand is the one it was
 };
 /** Fields a contestant has only once it has cast. */
 const LATER = ['lastSkill', 'echo'];
@@ -325,8 +349,34 @@ test('every part of the state is saved, rebuilt or let go', () => {
   assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
   assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
   assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
+  assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
   assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+  for (const room of snapshot.rooms.rooms) assert.deepEqual(Object.keys(room).sort(), names(ROOM));
   const [contestant] = snapshot.game.contestants;
   const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
   assert.deepEqual(Object.keys(contestant).sort(), known);
+});
+
+test('whoever comes back between fights has nothing of the last one on them', () => {
+  const race = RACE_IDS.find((id) => derive(newSheet(id)).bareTaken > 1);
+  const sim = worldSim({ members: [{ ...MEMBERS[0], race, sheet: newSheet(race) }] });
+  const bodyOf = ({ game }) => {
+    const [{ body }] = game.snapshot().contestants;
+    return Object.fromEntries(Object.keys(BODY).map((name) => [name, body[name]]));
+  };
+  const fresh = bodyOf(sim);
+  assert.deepEqual(fresh, { hide: null, bare: 1, sprout: 0, dodge: null });
+  enterRoom(sim, 1);
+  assert.ok(local(sim).body.bare > 1);
+  for (let i = 0; i < 5 && sim.rooms.byId(1).state !== 'cleared'; i += 1) {
+    killMonsters(sim, 1);
+    sim.game.step();
+  }
+  assert.equal(sim.rooms.byId(1).state, 'cleared');
+  assert.deepEqual(bodyOf(sim), fresh);
+  const again = reloaded(sim);
+  assert.deepEqual(bodyOf(again), fresh);
+  assert.equal(local(again).swapWaiting, false);
+  enterRoom(again, 2);
+  assert.equal(local(again).body.bare, local(again).derived.bareTaken);
 });
