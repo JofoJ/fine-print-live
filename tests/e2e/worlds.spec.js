@@ -2,6 +2,7 @@
 
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { normalizeSeed } from '../../src/core/rng.js';
+import { newSheet } from '../../src/game/sheet.js';
 import { assertClean, assertCleanBut, attachDiagnostics, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -81,6 +82,12 @@ async function withWorlds(page, username, name, seeds) {
 function store({ db }, code, changes) {
   const { save } = db.prepare('SELECT save FROM worlds WHERE code = ?').get(code);
   db.prepare('UPDATE worlds SET save = ? WHERE code = ?').run(JSON.stringify({ ...JSON.parse(save), ...changes }), code);
+}
+
+/** Puts a sheet on file for the first member of a world: a new one, but for `changes`. */
+function storeSheet({ db }, code, changes) {
+  db.prepare('UPDATE world_members SET sheet = ? WHERE number = 1 AND world_id = (SELECT id FROM worlds WHERE code = ?)')
+    .run(JSON.stringify({ ...newSheet('human'), ...changes }), code);
 }
 
 // ---- On the floor ---------------------------------------------------------------
@@ -226,6 +233,7 @@ test('a friend joins by the link, after signing in, and both see the other', asy
   await expect(screen(ben, 'roster')).toBeVisible();
   await expect(ui(ben, 'joining')).toContainText('Ana');
   await expect(ui(ben, 'joining')).toContainText('Floor 1, Orientation');
+  await expect(ui(ben, 'joining')).toContainText('One of you at a time, for now.');
   await expect(ben.getByLabel('Seed')).toHaveCount(0);
   await createContestant(ben, 'Ben');
   await expect(ui(ben, 'joining')).toBeVisible();
@@ -639,7 +647,7 @@ test('clear a room, close the page, come back: it is cleared, with the gold, the
   expect(await sheetOf(again)).toEqual(before);
   // The world has a floor and a seed of its own, and whoever has been here knows the keys.
   expect(await stateOf(again)).toMatchObject({ floorNumber: 1, runSeed: normalizeSeed('7') });
-  await expect(ui(again, 'prompt')).toHaveCount(0);
+  await expect(ui(again, 'prompt')).toBeHidden();
   assertClean(page.diag);
   assertClean(again.diag);
 });
@@ -654,6 +662,100 @@ test('quit in a fight and that room is shut again', async ({ server, open }) => 
   await goIn(page, code);
   expect(await stateOfRoom(page, 2)).toBe('unseen');
   expect(await clearedRooms(page)).toContain(1);
+  assertClean(page.diag);
+});
+
+test('the pause card says that leaving a fight undoes it, and only in one', async ({ open }) => {
+  const page = await open();
+  await inWorld(page);
+  const warning = page.getByText('Leave now and this room is done again.');
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'leave')).toBeVisible();
+  await expect(warning).toBeHidden();
+  await page.keyboard.press('Escape');
+  await startFight(page, 1);
+  await page.keyboard.press('Escape');
+  await expect(warning).toBeVisible();
+  // The card at its tallest, with the link to copy by hand.
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await page.locator('#pause [data-ui=copy-world]').click();
+  await expect(page.locator('#pause input[name=link]')).toBeVisible();
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    for (const each of [ui(page, 'resume'), ui(page, 'leave'), warning]) await expect(each).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Escape');
+  await soon(page, { finish: true });
+  await expect.poll(() => stateOfRoom(page, 1)).toBe('cleared');
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'leave')).toBeVisible();
+  await expect(warning).toBeHidden();
+  assertClean(page.diag);
+});
+
+test('the Career Fair opens for whoever comes back to it unsigned, and not for the signed', async ({ server, open }) => {
+  const page = await open();
+  const [signed, unsigned] = await withWorlds(page, 'mags', 'Mags', ['7', '8']);
+  for (const code of [signed, unsigned]) store(server, code, { floor: 3, saves: 1 });
+  storeSheet(server, signed, { level: 9, xp: 5, cls: 'bouncer' });
+  storeSheet(server, unsigned, { level: 9, xp: 5 });
+  await page.reload();
+  await goIn(page, unsigned);
+  await expect(page.locator('.panel-frame.careers')).toBeVisible();
+  await page.goto(`${server.origin}/`);
+  await goIn(page, signed);
+  await expect.poll(() => page.evaluate(() => window.__game.state().time)).toBeGreaterThan(4);
+  expect(await page.evaluate(() => window.__game.telemetry().ui.panel)).toBe(null);
+  assertClean(page.diag);
+});
+
+test('a friend new to the game is taught the keys in a world that has been played, and its owner is not', async ({ server, open }) => {
+  const ana = await open();
+  const [code] = await withWorlds(ana, 'ana_account', 'Ana', ['7']);
+  store(server, code, { saves: 3 });
+  storeSheet(server, code, { level: 6, xp: 20 });
+  const ben = await open();
+  await createAccount(ben, 'ben_account');
+  const { contestant } = await ask(ben, '/contestants', { name: 'Ben', race: 'human', look: { body: 0, color: 0 } });
+  await ask(ben, '/worlds/join', { code, contestant: contestant.id });
+  await ben.reload();
+  // Whoever left before doing anything is as new as before.
+  for (let visit = 1; visit <= 2; visit += 1) {
+    await goIn(ben, code);
+    expect((await sheetOf(ben)).level).toBe(5);
+    await expect(ui(ben, 'prompt')).toContainText('Walk');
+    await expect(filing(ben)).toHaveText('Filed');
+    await ben.keyboard.press('Escape');
+    await ui(ben, 'leave').click();
+    await expect(ui(ben, 'world')).toBeVisible();
+  }
+  await goIn(ana, code);
+  await expect.poll(() => tickOf(ana)).toBeGreaterThan(30);
+  await expect(ui(ana, 'prompt')).toBeHidden();
+  for (const page of [ana, ben]) assertClean(page.diag);
+});
+
+test('whoever comes back is told of the second bar when something is first on it, and not on the next visit', async ({ server, open }) => {
+  const page = await open();
+  const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
+  store(server, code, { saves: 3 });
+  storeSheet(server, code, { level: 6, xp: 20 });
+  await page.reload();
+  await goIn(page, code);
+  await expect.poll(() => tickOf(page)).toBeGreaterThan(30);
+  await expect(ui(page, 'prompt')).toBeHidden();
+  const [first, ...rest] = (await stateOf(page)).contestants[0].loadout;
+  expect(first).toBeTruthy();
+  await act(page, 'testShow', { sheet: { loadout: [null, ...rest], spare: [first, null, null, null] } });
+  await expect(ui(page, 'prompt')).toContainText('Swap to your other four skills');
+  await expect(filing(page)).toHaveText('Filed');
+  await expect(filing(page)).toHaveText('');
+  await page.keyboard.press('Escape');
+  await ui(page, 'leave').click();
+  await expect(ui(page, 'world')).toBeVisible();
+  await goIn(page, code);
+  await expect.poll(() => tickOf(page)).toBeGreaterThan(30);
+  await expect(ui(page, 'prompt')).toBeHidden();
   assertClean(page.diag);
 });
 
@@ -793,6 +895,7 @@ test('the pause card has the code and copies the link, with a clipboard or witho
   const { key } = await (await answered).json();
   await page.keyboard.press('Escape');
   await expect(ui(page, 'pause')).toContainText(code);
+  await expect(ui(page, 'pause')).toContainText('One of you at a time, for now.');
   const link = `${server.origin}/?world=${code}`;
   const copy = page.locator('#pause [data-ui=copy-world]');
   await copy.click();
@@ -977,10 +1080,13 @@ test('after the last floor E goes back to the list, where the world is finished'
   const page = await open();
   const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
   store(server, code, { floor: 3 });
+  storeSheet(server, code, { cls: 'bouncer' }); // Or the Career Fair would open.
   await page.reload();
   await goIn(page, code);
   await takeTheStairs(page);
   await expect(ui(page, 'results')).toContainText('You got out');
+  await expect(ui(page, 'results')).toContainText('Subscribers');
+  await expect(ui(page, 'results')).not.toContainText('Most watched'); // It would be of this visit alone.
   await expect(ui(page, 'results-on')).toHaveText('Back to your worlds E');
   await expect(ui(page, 'results-on')).toBeFocused();
   await expect(ui(page, 'results-new')).toHaveCount(0);

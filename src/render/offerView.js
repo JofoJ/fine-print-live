@@ -1,5 +1,6 @@
 // Draws the weapons a cleared room offers: each floats over a ring and turns slowly. The
 // ring of the one that suits this screen's contestant is gold, and a beam stands on it.
+// What is only for others is not drawn: in a saved world it waits for them.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -70,8 +71,9 @@ export class OfferView {
     this.drawn.delete(id);
   }
 
-  sync(race, time) {
-    const { offers } = this.interactables;
+  /** `contestant` is this screen's. What they left lying as they chose is drawn until the others have chosen too. */
+  sync({ id: contestantId, sheet: { race } }, time) {
+    const offers = this.interactables.offers.filter(({ forIds }) => forIds.includes(contestantId));
     for (const id of [...this.drawn.keys()]) if (!offers.some((offer) => offer.id === id)) this.#drop(id);
     for (const offer of offers) {
       if (!this.drawn.has(offer.id)) this.drawn.set(offer.id, this.#draw(offer, race));

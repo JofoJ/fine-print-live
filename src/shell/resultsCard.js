@@ -39,7 +39,9 @@ export function createResultsCard({ parent, game, press, again, toReel = null, t
     const audience = state.contestants.find(({ id }) => id === state.localId)?.audience ?? { subscribers: 0, peak: 0 };
     const facts = [
       ['Slain', number(state.slain)], ['Gold carried', number(state.gold)],
-      ['Subscribers', number(audience.subscribers)], ['Most watched', number(audience.peak)],
+      ['Subscribers', number(audience.subscribers)],
+      // A saved world does not keep it, so there it would be the most of this visit alone.
+      ...(toWorlds ? [] : [['Most watched', number(audience.peak)]]),
     ];
     const goOn = next ? 'Take the stairs down' : toWorlds ? 'Back to your worlds' : won ? `Go again as ${name}` : 'Run it again';
     const on = button('results-on', goOn, { className: 'primary' });
