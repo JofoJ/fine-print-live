@@ -68,6 +68,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
 | 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
 | 7 | The Blocks | A neon city block at night, in sponsored rain, and a tower at the end of the street | Three gangs that void warranties, collect exact change and sing in static. Leaders: Factory Reset, Out of Order, the Headliner. Boss: the Kingpin. |
+| 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -394,6 +395,14 @@ where the detail lives.
   and doors on an open street, four blocks for the tower, two raids a gang, a stall in
   each block, a guard fewer for a leader with each block held of his gang's or next door, the gangs' colours (orange, yellow and pink, with green for the
   contestants, as red is a monster's), and its gear.
+- 2026-12-25. Floor 8 is Backstage. Its idea is Jake's; its names, its nine monsters,
+  the revolve, the Prop Master's props and its gear are Claude's. A prop is named for the
+  thing and not for the boss it is from, so a contestant who never met that boss is not
+  told of one. "Struck" here is the theatre's word: taken down and put away.
+- 2026-12-25. The people of Floor 8 are its crew: the Doorkeeper, the Fly Hand, the
+  Prompter, the Set Painter and the Dresser. Its way back is the Pass Door, the theatre's
+  name for the door between the stage and everybody else. What the Painter gives is the
+  Key to a Painted Door. Claude's calls.
 
 ## Sources
 

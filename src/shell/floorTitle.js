@@ -12,6 +12,7 @@ const FEET = Object.freeze({
   5: 'Your departure has been noted, and delayed.',
   6: 'Residents only. You will be made a resident.',
   7: 'Six blocks, three owners, and a dispute.',
+  8: 'You were never here. Mind the ropes.',
 });
 
 export function createFloorTitle(parent) {

@@ -1,4 +1,4 @@
-// The shops of Floors 4 to 6, in the shape of the copied ones. All three sell the same
+// The shops from Floor 4 on, in the shape of the copied ones. All of them sell the same
 // goods, since those are the show's; gear is a floor's own, and shop.js adds the pieces
 // that make a way of playing.
 
@@ -13,4 +13,5 @@ export const LIVE_SHOPS = {
   5: shop(5, ['comet_mallet', 'polite_raygun', 'gladiator_harness', 'salamander_faceplate', 'troll_knuckle']),
   6: shop(6, ['formal_lance', 'thirsty_heirloom', 'swung_shield', 'runner_up_laurel', 'prophecy_chip']),
   7: shop(7, ['chained_moon', 'quiet_thunder', 'gladiator_harness', 'holo_crown', 'starweave_robe']),
+  8: shop(8, ['last_word', 'folding_sunrise', 'holo_crown', 'gladiator_harness', 'swung_shield']),
 };

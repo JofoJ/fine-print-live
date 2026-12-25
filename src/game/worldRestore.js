@@ -25,7 +25,7 @@ export function restoreSegment({ segment }, { floor, segments }) {
   });
 }
 
-export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf }) {
+export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
   const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
@@ -34,6 +34,7 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, tu
   // Whether a block is open says who holds it, so the war opens those. One cleared with no word of a war is the gang's.
   for (const id of idsOf(world.rooms)) if (!blockOf(game.turf, id)) openCleared(rooms.byId(id), floor);
   if (world.turf && game.turf) turf.restore(world.turf);
+  revolves.restore(world.revolves); // Before anything is laid out, which is put where their scenery is not.
   // A world from before the record has none of these. What was won on earlier floors is not known.
   const won = rooms.rooms.filter(({ state }) => state === 'cleared')
     .map(({ id }) => clearedEntry(game.floorNumber, dungeon.rooms[id].name));

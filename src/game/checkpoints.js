@@ -26,9 +26,9 @@ export function createCheckpoints(sim) {
   const isHeld = () => game.gameState === 'deathCard'
     || (game.gameState !== 'results' && rooms.rooms.some(({ state }) => state === 'live'));
 
-  /** The record but for what differs between any two saves of the same thing. */
+  /** The record but for what differs between any two saves of the same thing, and for the revolves: one in a passage never stops. */
   function hashRecord() {
-    const { world: { saves, seconds, ...world }, members } = saveOf(sim);
+    const { world: { saves, seconds, revolves, ...world }, members } = saveOf(sim);
     return fnv1a(JSON.stringify({ world, members }));
   }
 

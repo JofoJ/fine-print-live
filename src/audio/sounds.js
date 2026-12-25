@@ -269,6 +269,15 @@ export const SOUNDS = Object.freeze({
   raidCalled: () => [0, 0.34, 0.68].flatMap((delay) => [{ type: 'sawtooth', freq: 392, endFreq: 523, duration: 0.26, gain: 0.1, delay }, { type: 'square', freq: 196, endFreq: 262, duration: 0.26, gain: 0.05, delay }]),
   raidWon: () => notes([494, 659, 988], { gap: 0.1, gain: 0.14, hold: 0.6 }),
   blockLost: () => notes([392, 330, 262, 196], { gap: 0.14, gain: 0.13, hold: 0.5 }),
+  // A revolve: a bell and a ratchet, then all that timber going round, then the stop.
+  revolveWarned: () => [
+    ...[0, 0.5, 0.95, 1.35, 1.7, 1.98, 2.2].map((delay) => noise('bandpass', 1500, { delay, q: 3, duration: 0.05, gain: 0.13 })), ...notes([880, 880], { gap: 0.22, gain: 0.08, hold: 0.4 }),
+  ],
+  revolveTurning: ({ seconds = 3.6 } = {}) => [
+    noise('lowpass', 130, { endFreq: 260, duration: seconds, gain: 0.3, attack: 0.6 }), { type: 'sawtooth', freq: 41, endFreq: 55, duration: seconds, gain: 0.07, attack: 0.8 },
+    ...[0.5, 1.2, 1.7, 2.3, 3].map((delay, i) => ({ type: 'triangle', freq: 190 + i * 23, endFreq: 150 + i * 18, duration: 0.22, gain: 0.035, delay })),
+  ],
+  revolveSet: () => [noise('lowpass', 420, { endFreq: 70, duration: 0.32, gain: 0.3 }), { type: 'sine', freq: 82, endFreq: 41, duration: 0.3, gain: 0.2 }],
   floorCleared: () => notes([523, 659, 784, 1047, 784, 1047], { gap: 0.13, gain: 0.14, hold: 0.9 }),
   chestOpened: () => [
     noise('bandpass', 420, { endFreq: 240, q: 1.1, duration: 0.26, gain: 0.16 }),

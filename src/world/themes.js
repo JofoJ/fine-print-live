@@ -81,3 +81,13 @@ export const ESTATE_THEME = Object.freeze({
   ambientTint: 0xc0a888,
   coldTint: 0xc8a0ff,
 });
+
+/** What is behind the other seven: work lamps, dust, and whatever comes through the painted cloth. */
+export const BACKSTAGE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'backstage',
+  name: 'Backstage',
+  look: 'backstage',
+  ambientTint: 0x8c7c74,
+  coldTint: 0xffc98a,
+});

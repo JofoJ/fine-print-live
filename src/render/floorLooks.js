@@ -169,6 +169,28 @@ const LOOKS = Object.freeze({
       penthouse: { wall: 'towerWall', cap: 'goldTrim', upper: 'towerWindow', every: 1, floor: 'towerFloor' },
     },
   },
+  backstage: {
+    wall: 'flatsWall',
+    cap: 'timberTrim',
+    floor: 'stageBoards',
+    corridor: 'stageBoards',
+    rubble: ['flatsWall', 'timberTrim', 'flatsWall'],
+    /** The machinery under it all, with the lights off. */
+    around: { material: 'underStage', y: -0.04 },
+    light: { key: 0xffd2a0, power: 0.7 },
+    styles: {
+      door: { wall: 'blackBrick', upper: 'ropeWall', every: 3, cap: 'blackTrim', floor: 'stageBoards' },
+      store: { upper: 'flatsNumbered', every: 2, floor: 'paintFloor' },
+      dock: { upper: 'clothWall', every: 2, floor: 'stageBoards' },
+      wardrobe: { wall: 'wardrobeWall', floor: 'wardrobeRug' },
+      tower: { wall: 'blackBrick', cap: 'blackTrim', upper: 'ropeWall', every: 1, floor: 'stageBoards' },
+      trap: { wall: 'dimFlats', upper: 'dimCloth', every: 4, floor: 'trapBoards' },
+      works: { wall: 'ironWall', cap: 'blackTrim', floor: 'treadPlate' },
+      green: { wall: 'greenWall', floor: 'greenCarpet' },
+      rehearsal: { wall: 'houseDrape', cap: 'blackTrim', floor: 'rehearsalBoards' },
+      wrongSide: { upper: 'clothWall', every: 1, floor: 'stageBoards' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;

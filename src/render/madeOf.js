@@ -94,6 +94,16 @@ export const MADE_OF = Object.freeze({
   headliner: ['music', 'magic'],
   stringer: ['glass', 'metal'],
   kingpin: ['cloth', 'glass'],
+  // Floor 8, Backstage
+  counterweight: ['metal', 'stone'],
+  limelight: ['glass', 'metal'],
+  stand_in: ['cloth', 'glass'],
+  trapdoor: ['wood', 'metal'],
+  pantomime_half: ['plush', 'cloth'],
+  breakaway: ['glass', 'wood'],
+  safety_curtain: ['metal', 'cloth'],
+  dress_rehearsal: ['cloth', 'party'],
+  prop_master: ['wood', 'cloth'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');

@@ -30,7 +30,7 @@ export function sellPrice(base) {
  * How much more than its price a shop asks for gear of a floor, where rooms pay more than
  * one good piece costs: enough for one a floor, and to want the second. It buys at the plain price.
  */
-const ASKS = Object.freeze({ 2: 2.2, 3: 2.2, 4: 2, 5: 2, 6: 2, 7: 2 });
+const ASKS = Object.freeze({ 2: 2.2, 3: 2.2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2 });
 
 /** What this contestant pays for a record, at a shop that takes `off` this share of its price. */
 export function priceFor({ derived }, { id, price }, off = 0) {

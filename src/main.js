@@ -55,6 +55,7 @@ import { OddPerkView } from './render/oddPerkView.js';
 import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
+import { RevolveView } from './render/revolveView.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
 import { WeatherView } from './render/weatherView.js';
@@ -224,6 +225,7 @@ let boardView = null;
 let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
+let revolveView = null;
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -398,6 +400,7 @@ function clearFloorView() {
   boardView.dispose();
   hallLights.dispose();
   floorLife.dispose();
+  revolveView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -492,6 +495,7 @@ function showFloor() {
   boardView = new BoardView({ scene: pipeline.scene, dungeon, rooms: sim.rooms });
   hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
   floorLife = new FloorLife({ scene: pipeline.scene, dungeon, onDeck: floorView.onDeck });
+  revolveView = new RevolveView({ scene: pipeline.scene, revolves: floor.dungeon?.revolves ?? [], isHidden });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -823,6 +827,11 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   clearIntentMovement();
   placeLocalContestant(nextX, nextZ, body.facing);
   return lighting.getTorchPosition();
+});
+/** Stand a revolve at one of its quarters, in one of its phases. */
+game.registerAction('testSetRevolve', ({ id, at = 0, phase = 'rest', clock = 1 } = {}) => {
+  sim.revolves.restore([{ id, at, phase, clock }]);
+  return structuredClone(game.revolves);
 });
 game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true, allowHazards = false } = {}) => {
   if (!from || !to || !Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) {
@@ -1166,6 +1175,7 @@ function frame(now) {
     rooms: game.rooms, shortcuts: sim.shortcuts.shortcuts, doors: floor.interactables.doors ?? [],
     bodies: game.contestants.map(({ body }) => body),
   }, seconds, dt);
+  revolveView.sync(game.revolves, seconds);
   walkwayView.sync(floor.time);
   weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight);
   floorView.animate?.(seconds);

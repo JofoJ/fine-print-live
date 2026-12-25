@@ -3,7 +3,7 @@ import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer
 import { reelPlaces } from '../../src/shell/reelBuilds.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
-const LAST = Object.keys(FLOORS).length;
+const LAST = Math.max(...Object.keys(FLOORS).map(Number));
 const lastBoss = reelPlaces().find(({ floor, startAt }) => floor === LAST && startAt === 'boss').name;
 
 const expect = baseExpect.configure({ timeout: 20_000 });

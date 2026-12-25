@@ -292,6 +292,25 @@ test('whoever is still owed on the stairs is paid there', () => {
   assert.ok(sim.game.record.includes('f1:favour:desmond_transcript:done'));
 });
 
+test('the four of the crew sign out one by one, and only once they have been asked', () => {
+  const sim = onFloor(8);
+  const me = local(sim);
+  const crew = FAVOURS.f8_sign_out.people;
+  assert.equal(crew.length, 4);
+  talkTo(sim, crew[0]);
+  talkTo(sim, 'f8_doorkeeper');
+  answer(sim, 'Has nobody');
+  interact(sim);
+  answer(sim, 'I will ask them');
+  assert.deepEqual(me.sheet.favours.f8_sign_out, { state: 'taken', seen: [] });
+  assert.match(talkTo(sim, crew[0])[0], /spell Hand/);
+  for (const id of crew.slice(1)) talkTo(sim, id);
+  assert.equal(me.sheet.favours.f8_sign_out.state, 'ready');
+  const { gold } = me.sheet;
+  assert.match(talkTo(sim, 'f8_doorkeeper')[0], /Four names/);
+  assert.equal(me.sheet.gold, gold + FAVOURS.f8_sign_out.pay.gold);
+});
+
 test('two contestants have their own talk and their own favours', () => {
   const sim = onFloor(1);
   const friend = joinAt(sim, 'c2', 5, 5);
@@ -382,13 +401,13 @@ test('nobody stands in a doorway, across a way back, at a station or on the rack
   const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const sidesOf = ({ x, z, width, orientation }) => [-0.5, 0, 0.5]
     .map((share) => (orientation === 'vertical' ? { x, z: z + share * width } : { x: x + share * width, z }));
-  for (const floor of [1, 2]) {
+  for (const floor of [1, 2, 8]) {
     const sim = onFloor(floor);
     const { interactables, dungeon } = sim.floor;
     const persons = interactables.speakers.filter(({ kind }) => kind === 'person');
-    assert.ok(persons.every(({ id }) => PEOPLE[id]) && persons.length >= 9);
+    assert.ok(persons.every(({ id }) => PEOPLE[id]) && persons.length >= (floor === 8 ? 5 : 9));
     const gates = dungeon.shortcuts.flatMap(({ doors }) => doors);
-    assert.ok(gates.length >= 2);
+    assert.ok(gates.length >= (floor === 8 ? 1 : 2));
     if (floor === 1) assert.ok(interactables.offers.some(({ rack }) => rack));
     const clearOf = (person) => {
       // The Automatic Door is one, and stands by it.
@@ -539,7 +558,7 @@ test('every favour can be taken and is paid, on the floor it belongs to', () => 
     assert.ok(isGift(pay) && (kind !== 'clear' || isGift(short)), id);
     assert.ok(kind === 'beat' ? hasId(MONSTERS, monster) : goal.length <= 60, id);
   }
-  for (const [floor, seed] of [[1, 'a'], [1, 'b'], [2, 'a'], [2, 'b']]) {
+  for (const [floor, seed] of [[1, 'a'], [1, 'b'], [2, 'a'], [2, 'b'], [8, 'a'], [8, 'b']]) {
     const sim = createSim({ seed, floor });
     const here = Object.values(FAVOURS).filter((favour) => favour.floor === floor);
     assert.ok(here.length >= 2);
@@ -548,9 +567,13 @@ test('every favour can be taken and is paid, on the floor it belongs to', () => 
 });
 
 test('what lies in a room to be found can be walked to', () => {
-  for (const { id, floor, kind, room } of Object.values(FAVOURS)) {
-    if (kind !== 'bring' || floor > 2) continue;
+  const looked = new Set();
+  for (const { id, floor, kind, room: where, from } of Object.values(FAVOURS)) {
+    if (kind !== 'bring' || !hasId(FLOORS, floor)) continue;
     const sim = onFloor(floor);
+    if (!sim.floor.interactables.speakers.some((speaker) => speaker.id === from)) continue; // Of a visit to come.
+    looked.add(floor);
+    const room = sim.floor.dungeon.rooms.find(({ name, role }) => name === where || role === where).name;
     local(sim).sheet = { ...local(sim).sheet, favours: { [id]: { state: 'taken', seen: [] } } };
     sim.rooms.byId(roomNamed(sim, room).id).state = 'cleared';
     sim.game.step();
@@ -559,6 +582,7 @@ test('what lies in a room to be found can be walked to', () => {
     sim.floor.interactables.openAllDoors();
     assert.ok(sim.floor.navGrid.findPath(sim.floor.layout.start, find).reached, id);
   }
+  assert.deepEqual([...looked].sort(), [1, 2, 3, 8]);
 });
 
 test('a keepsake comes from nobody else', () => {
