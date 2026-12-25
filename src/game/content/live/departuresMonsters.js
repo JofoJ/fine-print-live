@@ -78,11 +78,11 @@ export const DEPARTURES_KINDS = {
   unattended_bag: {
     radius: 0.44, speed: 1.75, rest: 0.4, potionChance: 0.1,
     // It goes off wherever it is stopped, and is no friend of whoever is standing there.
-    bursts: { move: 'please_report', delay: 0.75 },
+    bursts: { move: 'please_report', delay: 1.1 }, // Time to step away from it, for one who beat it at arm's length.
     moves: {
       please_report: {
         name: 'Please Report It', shape: around(2.9), hits: 'all', spent: true, windup: 1.5, recovery: 0.1, to: 1.9, force: 9,
-        effects: [damage('fire', 1.7, 'brawn'), status('stunned', 0.9)],
+        effects: [damage('fire', 1.4, 'brawn'), status('stunned', 0.9)],
       },
     },
   },
