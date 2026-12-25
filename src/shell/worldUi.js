@@ -97,7 +97,9 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     if (event.code === 'Escape' || (event.code === 'Space' && !spaceUp) || event.repeat) event.preventDefault();
   }, true);
   window.addEventListener('keyup', (event) => {
-    if (!stopped || event.code !== 'Space' || spaceUp) return;
+    if (!stopped) return;
+    event.stopImmediatePropagation(); // The game takes Space for itself as it is let go, too.
+    if (event.code !== 'Space' || spaceUp) return;
     spaceUp = true;
     event.preventDefault(); // A button is pressed as Space is let go.
   }, true);
