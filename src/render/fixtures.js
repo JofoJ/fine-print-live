@@ -77,6 +77,15 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.075, 12), 0x7ad8c0, [x, 1.46, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
   }),
+  // A hatch, with a wheel that is there to be looked at, and a label that says which door it is not.
+  orbit: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0xc8bfa4, [w - 0.02, 2, THICK], [x, 1, 0]), box(0x7c7a74, [w - 0.02, 0.24, THICK + 0.01], [x, 0.12, 0]), ...faces((z) => box(0xa89f86, [w - 0.2, 1.36, 0.02], [x, 1.06, z])),
+      ...faces((z) => paint(new THREE.TorusGeometry(0.17, 0.028, 6, 16), 0xe0702a, [x, 1.06, z * 1.12])), ...[0, 1.571].flatMap((turn) => faces((z) => box(0xe0702a, [0.32, 0.035, 0.03], [x, 1.06, z * 1.12], [0, 0, turn + 0.4]))),
+      ...faces((z) => box(0xf0ead8, [0.36, 0.14, 0.012], [x, 1.58, z * 1.1])), ...faces((z) => box(0x33343a, [0.26, 0.02, 0.006], [x, 1.6, z * 1.2])), ...[-0.44, 0.44].flatMap((by) => faces((z) => box(0x33343a, [0.05, 0.05, 0.03], [x + by * (w - 0.1), 0.34, z]))),
+    ]),
+    glow: leaves(width, (x) => faces((z) => box(0x9fffd0, [0.2, 0.045, 0.02], [x, 1.86, z * 1.1]))),
+  }),
   // Scenery, like the rest: a door that was painted on, and then cut out.
   backstage: (width) => ({
     solid: leaves(width, (x, w) => [
@@ -213,6 +222,17 @@ const STAIRS = {
       box(0x5c6e62, [2.1, 0.16, 0.24], [0, 2.18, -0.95]), paint(new THREE.TorusGeometry(0.26, 0.05, 6, 18), 0x9a7a3c, [0, 1.62, -0.93]), rod(0x9a7a3c, 0.022, 0.4, [0, 2.0, -0.93]), ...[-0.5, 0.56].map((x) => box(0x4a6a44, [0.09, 0.5, 0.03], [x, 1.9, -0.82])),
     ],
     glow: [...[-0.92, 0.92].map((x) => paint(new THREE.ConeGeometry(0.05, 0.16, 8), 0xffd88a, [x, 1.08, 0.85])), box(0x7ad8c0, [0.05, 0.2, 0.02], [0, 1.66, -0.9]), ...[-0.7, 0.7].map((turn) => box(0x7ad8c0, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.57, -0.9], [0, 0, turn]))],
+  }),
+  // The other door, which nobody was to open. There are steps behind it, and nobody can say why there should be.
+  orbit: () => ({
+    solid: [
+      ...well(0xb8b09a, 0x7c7a74), ...[-0.92, 0.92].flatMap((x) => [box(0xc8bfa4, [0.24, 2.1, 0.3], [x, 1.05, -0.95]), rod(0xe0702a, 0.035, 0.8, [x, 0.98, 0.85]), rod(0xe0702a, 0.035, 1.8, [x, 1.36, -0.05], [Math.PI / 2, 0, 0])]),
+      box(0xc8bfa4, [2.08, 0.3, 0.3], [0, 2.2, -0.95]), ...[-0.6, -0.2, 0.2, 0.6].map((x) => box(0x33343a, [0.16, 0.3, 0.02], [x, 2.2, -0.79], [0, 0, 0.5])), box(0xf0ead8, [0.7, 0.2, 0.02], [0, 1.9, -0.84]), box(0x33343a, [0.54, 0.03, 0.01], [0, 1.93, -0.825]), box(0x33343a, [0.36, 0.03, 0.01], [-0.08, 1.86, -0.825]),
+    ],
+    glow: [
+      box(0x7ac4ff, [1.5, 0.03, 0.02], [0, 0.62, -0.9]), ...[-0.85, 0.85].map((x) => box(0xffb070, [0.03, 0.03, 1.7], [x, 0.62, 0])), box(0x9fffd0, [0.05, 0.2, 0.02], [0, 1.62, -0.88]),
+      ...[-0.7, 0.7].map((turn) => box(0x9fffd0, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.53, -0.88], [0, 0, turn])),
+    ],
   }),
   // Behind the throne, where there was always a draught. The lease comes up out of it.
   eviction: () => ({

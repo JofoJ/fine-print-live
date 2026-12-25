@@ -400,7 +400,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   const overhead = poolMaterial(materials, 0.24);
   const changes = new Map(); // room id -> { before, after, pools }
   for (const room of dungeon.drawn ? dungeon.rooms : []) {
-    const traces = tracesOf(room, plans.get(room.id), dungeon.seed);
+    const traces = tracesOf(room, plans.get(room.id), dungeon.seed, dungeon.theme?.look);
     if (!traces) continue;
     const [before, after] = ['before', 'after'].map((when) => {
       const { solid, glow } = traces[when];
