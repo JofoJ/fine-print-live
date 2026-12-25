@@ -245,6 +245,12 @@ function startRunning(enemy, { shape }, aim) {
   return true;
 }
 
+/** Who comes this time, of those a monster sends for in their order. In a last fight somebody may be in their way. */
+function sentFor({ neighbours }, enemy, acts) {
+  const kinds = acts[enemy.sentIn % acts.length];
+  return neighbours?.letPast(enemy, kinds) ?? kinds;
+}
+
 function release(den, enemy, move) {
   setState(enemy, 'swing');
   enemy.telegraph = 0;
@@ -261,7 +267,7 @@ function release(den, enemy, move) {
       giveAid(den, enemy, move);
       return;
     case 'summon':
-      move.shape.acts[enemy.sentIn % move.shape.acts.length].forEach((kind, i) => den.sendIn(enemy, kind, i % 2 === 0 ? -1 : 1));
+      sentFor(ctx, enemy, move.shape.acts).forEach((kind, i) => den.sendIn(enemy, kind, i % 2 === 0 ? -1 : 1));
       enemy.sentIn += 1;
       return;
     case 'hazard':

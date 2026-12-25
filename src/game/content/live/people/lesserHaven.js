@@ -27,7 +27,7 @@
 //
 // A favour done here writes `f3:favour:<id>:done` or `f6:favour:<id>:done`. HAVEN_STANDS
 // lists what each of those is worth on Floor 9: who stands with the contestants, and what
-// they bring. Nothing reads it yet but the residents' own words.
+// they bring. neighbours.js has what comes of it in the last fight.
 
 import { deepFreeze } from '../../../../core/freeze.js';
 
@@ -1028,12 +1028,12 @@ export const HAVEN_PLACES = deepFreeze({
   haven_child: { spot: 'high_street_west', where: 'the end of town that looks at the hill' },
 });
 
-/** Who stands with the contestants on Floor 9, by what was done for them, and what they bring. */
+/** Who stands with the contestants on Floor 9, by what was done for them, and what they bring: `does` is neighbours.js's. */
 export const HAVEN_STANDS = deepFreeze([
-  { person: 'haven_ostler', record: OATS, brings: 'horses, and a cart for whoever goes down' },
-  { person: 'haven_post', record: LETTERS, brings: 'the town, out at its gates' },
-  { person: 'haven_sexton', record: BELL, brings: 'the bell, which the Undersigned stops to hear' },
-  { person: 'haven_hedgewitch', record: PETITION, brings: 'the hedge, which shuts the road behind them' },
-  { person: 'haven_bridgewarden', record: TOLL, brings: 'the bridge, held against anybody who comes after' },
-  { person: 'haven_gateguard', record: PAGE, brings: 'the lease, read out loud to the end' },
+  { person: 'haven_ostler', record: OATS, does: 'cart', brings: 'horses, and a cart for whoever goes down' },
+  { person: 'haven_post', record: LETTERS, does: 'town', brings: 'the town, out at its gates' },
+  { person: 'haven_sexton', record: BELL, does: 'bell', brings: 'the bell, which the Undersigned stops to hear' },
+  { person: 'haven_hedgewitch', record: PETITION, does: 'hedge', brings: 'the hedge, which shuts the road behind them' },
+  { person: 'haven_bridgewarden', record: TOLL, does: 'bridge', brings: 'the bridge, held against anybody who comes after' },
+  { person: 'haven_gateguard', record: PAGE, does: 'lease', brings: 'the lease, read out loud to the end' },
 ]);

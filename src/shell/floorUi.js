@@ -119,6 +119,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     say(boss ? 'bossCleared' : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
   });
   game.events.on('shortcutOpened', ({ says }) => say(says));
+  game.events.on('neighbourCame', ({ does }) => say(`neighbour.${does}`, { monster: bossRoom?.monster }));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
   game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));

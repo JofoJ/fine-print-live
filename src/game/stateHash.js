@@ -3,7 +3,7 @@
 
 /** Each system describes itself; what no system owns is added here. */
 export function snapshotSim(sim) {
-  const { game, collision, combat, fields, rooms, shortcuts, perks, sponsors, people, pickups, placed, loot, gearPowers, oddPerks, gearDrops, segments, ai, floor } = sim;
+  const { game, collision, combat, fields, rooms, shortcuts, perks, sponsors, people, pickups, placed, loot, gearPowers, oddPerks, gearDrops, segments, neighbours, ai, floor } = sim;
   const { navGrid } = floor;
   return {
     game: game.snapshot(),
@@ -21,6 +21,7 @@ export function snapshotSim(sim) {
     oddPerks: oddPerks.snapshot(),
     gearDrops: gearDrops.snapshot(),
     segments: segments.snapshot(),
+    neighbours: neighbours.snapshot(),
     ai: ai.snapshot(),
     checkpoints: sim.checkpoints?.snapshot() ?? null,
     floor: {

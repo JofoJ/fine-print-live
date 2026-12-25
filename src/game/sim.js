@@ -35,6 +35,7 @@ import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
+import { NeighbourSystem } from './neighbours.js';
 import { OddPerks } from './oddPerks.js';
 import { PeopleSystem } from './people.js';
 import { PerkRules } from './perkRules.js';
@@ -319,6 +320,8 @@ export function createSim({
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
   installHardship(ctx);
+  const neighbours = new NeighbourSystem(ctx);
+  ctx.neighbours = neighbours;
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
@@ -716,6 +719,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState === 'playing') {
       segments.update(dt);
+      neighbours.update(dt);
       rooms.updateClears(game.contestants);
       shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
@@ -840,6 +844,7 @@ export function createSim({
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
     gearPowers,
+    neighbours,
     oddPerks,
     gearDrops,
     segments,

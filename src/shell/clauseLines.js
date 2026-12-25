@@ -68,6 +68,20 @@ export const CLAUSE_LINES = Object.freeze({
     '{monster} has amended the agreement. The amendments are mostly physical.',
     'Please note: {monster} is now operating under section two.',
   ],
+  // Whoever has come to the last fight, by what they do there: neighbours.js.
+  'neighbour.cart': ['{name} has been put on a cart and brought back. The cart is not ours. Nor is the horse.'],
+  'neighbour.town': [
+    'There is cheering outside. It is not the audience. Clause has checked twice.',
+    'The town is at its gates, {name}. Nobody told them to be. That is the irregular part.',
+    'That noise is three towns with nothing left to sign.',
+  ],
+  'neighbour.bell': [
+    'A bell. {monster} has stopped to listen. Clause finds that it has, too.',
+    'The bell again. One does not stop, it seems, until they come home.',
+  ],
+  'neighbour.hedge': ['Reinforcements are in the hedge, {name}. The hedge has read their papers and has questions.'],
+  'neighbour.bridge': ['Some of the staff are held up at a bridge. The toll, they say, is a conversation.'],
+  'neighbour.lease': ['Somebody is reading the lease out loud, to the end. {monster} had not heard it before. Nor had we.'],
   roomCleared: [
     'The room is clear. Clause is mildly disappointed on behalf of the room.',
     'Encounter closed in your favor. This is not a promise of future outcomes.',
