@@ -2,7 +2,7 @@
 // shapes like those of officeFigures.js. Each stands at the origin and faces +z.
 
 import { arm, buildFigure, eyes, worker } from './officeFigures.js';
-import { ball, box, merged, rod } from './paint.js';
+import { ball, box, cone, merged, rod } from './paint.js';
 
 const NAVY = 0x24324a;
 const BRASS = 0xc99a3e;

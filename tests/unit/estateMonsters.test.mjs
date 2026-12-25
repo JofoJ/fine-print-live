@@ -112,7 +112,7 @@ test("the Toll Troll's hits take gold, which is paid back when it is beaten", ()
   assert.equal(enemy.taken, 24);
   blow(sim, enemy, body, 1e7);
   stepFor(sim, 0.2);
-  const lying = [...sim.floor.pickups.pickups.values()].reduce((sum, { amount = 0 }) => sum + amount, 0);
+  const lying = sim.pickups.coins.reduce((sum, { value }) => sum + value, 0);
   assert.ok(lying + me.sheet.gold - 176 >= 24, `${lying} on the floor`);
 });
 
@@ -136,15 +136,20 @@ test('two hoses pass whoever stands between them, and all three hit whoever stay
 });
 
 test("the Chairdragon opens with her remarks, and at half Health there is Any Other Business", () => {
-  const { sim, body, enemy } = duel('chairdragon', { gap: 6, hp: 1e6 });
-  only(enemy);
-  const made = heard(sim, 'bossWindup');
-  stepFor(sim, 3);
-  assert.equal(made[0]?.moveId ?? made[0]?.attack ?? enemy.lastMove, 'opening_remarks');
-  blow(sim, enemy, body, enemy.maxHp * 0.55 / 1);
-  let seen = false;
-  for (let i = 0; i < 60 * 12 && !seen; i += 1) { sim.game.step(); seen = enemy.move === 'any_other_business'; }
-  assert.ok(seen);
+  // `duel` takes away what its monster has promised to open with, so she comes after it.
+  const { sim, body, enemy: first, spawn } = duel('lawn_gnome', { gap: 6, hp: 1e6 });
+  blow(sim, first, body, 1e6);
+  const enemy = spawn('chairdragon', { x: 0, z: 0 });
+  const until = (seconds, moveId = null) => {
+    for (let i = 0; i < 60 * seconds; i += 1) {
+      sim.game.step();
+      if (enemy.state === 'windup' && (!moveId || enemy.move === moveId)) return enemy.move;
+    }
+    return null;
+  };
+  assert.equal(until(5), 'opening_remarks');
+  blow(sim, enemy, body, enemy.maxHp * 0.55);
+  assert.equal(until(12, 'any_other_business'), 'any_other_business');
   assert.equal(enemy.phase, 2);
 });
 
