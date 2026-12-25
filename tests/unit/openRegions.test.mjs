@@ -8,12 +8,13 @@ import { createSim } from '../../src/game/sim.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { isKnown } from '../../src/game/rooms.js';
 import { roomToRead } from '../../src/game/screening.js';
-import { roomAtWorld } from '../../src/world/dungeon.js';
+import { floorAtWorld, roomAtWorld } from '../../src/world/dungeon.js';
 import { joinAt, killMonsters, local, monstersIn, settle } from './helpers.mjs';
 
 const MIDWAY = 1;
 const FOOD = 3;
 const HALL = 5;
+const FLOORS_OF_OPEN_GROUND = [3];
 const havenSim = (options = {}) => createSim({ seed: 'open', floor: 3, ...options });
 const edgesOf = (sim, roomId) => sim.floor.interactables.doors.filter((door) => door.roomId === roomId);
 const curtainsOf = (sim) => sim.collision.colliders.filter(({ tag }) => tag === 'curtain');
@@ -208,6 +209,32 @@ for (const floor of [3, 6]) test(`floor ${floor}: from whichever end of an edge 
     for (const { body } of contestants) body.setPosition(home.x, home.z);
     sim.game.step();
   }
+});
+
+for (const floor of FLOORS_OF_OPEN_GROUND) test(`floor ${floor}: the way out leaves four of them on ground they can walk from, by any half metre of any edge`, () => {
+  const sim = havenSim({ floor, contestants: [null, null, null, null] });
+  const { contestants } = sim.game;
+  const { dungeon } = sim.floor;
+  const wrong = [];
+  let tried = 0;
+  for (const door of sim.floor.interactables.doors.filter((each) => each.edge)) {
+    const room = sim.rooms.byId(door.roomId);
+    for (let along = 0.5 - door.width / 2; along < door.width / 2; along += 0.5) {
+      const at = over(door, 1.2, along);
+      if (!sim.collision.isFree(at.x, at.z, 0.4, { as: 'contestant' })) continue;
+      // As if they had walked in here, which is slow to do so many times.
+      for (const { body } of contestants) body.setPosition(at.x, at.z);
+      Object.assign(room, { state: 'live', entryDoorId: door.id, entryAlong: along });
+      sim.rooms.backOut(room.id, contestants);
+      tried += 1;
+      for (const { id, body: { x, z } } of contestants) {
+        const stands = floorAtWorld(dungeon, x, z) && !sim.rooms.roomAt({ x, z }) && sim.collision.isFree(x, z, 0.38, { as: 'contestant' });
+        if (!stands) wrong.push(`${dungeon.rooms[room.id].name}, ${door.side} ${along}: ${id} at ${x.toFixed(2)}, ${z.toFixed(2)}`);
+      }
+    }
+  }
+  assert.ok(tried > 300, String(tried));
+  assert.deepEqual(wrong, []);
 });
 
 test('a fight with nobody left in it ends, though one is outside whom there is no bringing in', () => {
