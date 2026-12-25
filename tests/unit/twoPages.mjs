@@ -26,10 +26,11 @@ function botFor(sim, seat) {
 
 /**
  * Play a floor with a bot at each page, `who` being the two of them, until they stand on the stairs or
- * `limit` ticks are over. The pages must have one game all the way. Gives { sims, cleared }, by name.
+ * `limit` ticks are over. `prepare(sim)` is done to both pages before the first tick. The pages must have one game all the way. Gives { sims, cleared }, by name.
  */
-export function playTwoPages({ seed, floor: number, who, limit }) {
+export function playTwoPages({ seed, floor: number, who, limit, prepare = () => {} }) {
   const sims = [0, 1].map((seat) => createSim({ seed, floor: number, contestants: who, local: seat }));
+  sims.forEach(prepare);
   const bots = sims.map((sim, seat) => botFor(sim, seat));
   const [{ game, floor }] = sims;
   const cleared = [];
