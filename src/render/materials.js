@@ -242,6 +242,30 @@ export const MESH_DEFINITIONS = Object.freeze({
   underSea: { mapKey: 'sea', color: 0x3c6e62, roughness: 0.6, metalness: 0 },
   /** The tops of the walls: darker than any floor beside them, so that an edge is not taken for a step. */
   tideTrim: { color: 0x1d2a26, roughness: 0.7, metalness: 0 },
+  // Low Orbit. One wall and one floor of its own, tinted by the room. Its floors are kept to a middling
+  // grey, however white they were once: a warning has to be the brightest thing on them.
+  cabinWall: { mapKey: 'cabinWall', roughness: 0.75, metalness: 0 },
+  cabinWindow: { mapKey: 'cabinWindow', emissiveMapKey: 'planetLit', emissive: 0xffffff, roughness: 0.6, metalness: 0 },
+  gardenCabin: { mapKey: 'cabinWall', color: 0xb4cca6, roughness: 0.75, metalness: 0 },
+  washCabin: { mapKey: 'cabinWall', color: 0xaecadc, roughness: 0.7, metalness: 0 },
+  ventCabin: { mapKey: 'cabinWall', color: 0x8cb8bc, roughness: 0.65, metalness: 0 },
+  boardCabin: { mapKey: 'cabinWall', color: 0x8c94ac, roughness: 0.75, metalness: 0 },
+  unlitCabin: { mapKey: 'cabinWall', color: 0x5c6478, roughness: 0.8, metalness: 0 },
+  cabinFloor: { mapKey: 'cabinFloor', color: 0xd8d2c6, roughness: 0.7, metalness: 0 },
+  galleyDeck: { mapKey: 'cabinFloor', color: 0xd8bc98, roughness: 0.65, metalness: 0 },
+  gardenDeck: { mapKey: 'cabinFloor', color: 0xa0b48c, roughness: 0.8, metalness: 0 },
+  windowDeck: { mapKey: 'cabinFloor', color: 0x8c9cb8, roughness: 0.5, metalness: 0 },
+  gymMat: { mapKey: 'capsuleFloor', color: 0xd0a078, roughness: 0.95, metalness: 0 },
+  washDeck: { mapKey: 'launderTile', color: 0xb8b4a4, roughness: 0.5, metalness: 0 },
+  bunkCarpet: { mapKey: 'greenCarpet', color: 0xf0b890, roughness: 1, metalness: 0 },
+  ventDeck: { mapKey: 'platedFloor', color: 0xc4dcd4, roughness: 0.6, metalness: 0.05 },
+  boardCarpet: { mapKey: 'greenCarpet', color: 0xa8a8d8, roughness: 1, metalness: 0 },
+  unlitDeck: { mapKey: 'platedFloor', color: 0xa0a4b4, roughness: 0.7, metalness: 0.05 },
+  /** The tops of its walls, for the same reason as those of Undertow. */
+  orbitTrim: { color: 0x1b1d23, roughness: 0.8, metalness: 0 },
+  orbitHull: { mapKey: 'stationHull', color: 0xc8c0b0, roughness: 0.7, metalness: 0.1 },
+  /** What the station goes round. It has its own daylight. */
+  planet: { mapKey: 'planet', emissiveMapKey: 'planet', emissive: 0xb0b0b0, roughness: 1, metalness: 0 },
   weedTrim: { color: 0x5e7c66, roughness: 0.6, metalness: 0 },
   saltTrim: { color: 0xe2e8dc, roughness: 0.9, metalness: 0 },
   leafTrim: { color: 0x8a6c38, roughness: 0.45, metalness: 0.2 },
@@ -269,6 +293,10 @@ export const BASIC_DEFINITIONS = Object.freeze({
   },
   poolGlow: {
     mapKey: 'lampGlow', color: 0x38c8ff, transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  },
+  /** A strip along the ceiling, or a planet. */
+  stripGlow: {
+    mapKey: 'lampGlow', color: 0x8cbcf0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   },
   neonGlow: {
     mapKey: 'lampGlow', color: 0xff4f9a, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
