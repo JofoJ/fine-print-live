@@ -7,8 +7,8 @@ import { saveOf } from './worldSave.js';
 
 const LOOK_EVERY = 5; // seconds
 const EPSILON = 1e-6; // Many small steps do not add up exactly.
-/** What is a save of its own accord. */
-const MOMENTS = Object.freeze(['roomCleared', 'segmentOver', 'contestantsWoke', 'floorCleared', 'floorChanged']);
+/** What is a save of its own accord. Whoever plays on when the other has left begins with a whole record. */
+const MOMENTS = Object.freeze(['roomCleared', 'segmentOver', 'contestantsWoke', 'floorCleared', 'floorChanged', 'contestantLeft']);
 
 /** Made once the first floor is built, which is not one of those moments. */
 export function createCheckpoints(sim) {

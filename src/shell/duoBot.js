@@ -26,10 +26,10 @@ export function createDuoBot(sim, contestant) {
 }
 
 /**
- * `testAtTick({ tick, sheets, places, finish, cleared, segment, crowd })`, to be called on both pages with a tick
+ * `testAtTick({ tick, sheets, places, finish, cleared, doors, segment, crowd })`, to be called on both pages with a tick
  * neither has reached. `sheets` and `places` are by contestant id: parts of a sheet, and
  * { x, z }. `finish` kills whatever lives in a room being fought in, and
- * `cleared` lists rooms to have been cleared already. `segment` is { roomId, id }: that room is
+ * `cleared` lists rooms to have been cleared already. `doors` opens every door. `segment` is { roomId, id }: that room is
  * cleared too, with the sign of that one up. `crowd` is { spots, roomId, rider }: monsters that walk
  * into it, the first with a rider.
  */
@@ -42,8 +42,9 @@ export function installTestAtTick(sim) {
   });
   const ctx = { game, combat, rooms, events: game.events };
   sim.onBeforeStep(() => {
-    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], segment = null, crowd = null } of due) {
+    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], doors = false, segment = null, crowd = null } of due) {
       if (tick !== game.tick) continue;
+      if (doors) sim.floor.interactables.openAllDoors();
       for (const roomId of [...cleared, ...(segment ? [segment.roomId] : [])]) {
         Object.assign(rooms.byId(roomId), { state: 'cleared', seen: true });
         sim.floor.enemies.removeRoom(roomId);

@@ -4,8 +4,11 @@ import assert from 'node:assert/strict';
 import { RNG } from '../../src/core/rng.js';
 import { AIController } from '../../src/game/ai.js';
 import { createSim } from '../../src/game/sim.js';
+import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { firstDifference, sharedState } from '../../src/net/digest.js';
 import { Lockstep } from '../../src/net/lockstep.js';
+import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
+import { MEMBERS, killMonsters } from './helpers.mjs';
 
 const FRAME = 1 / 60;
 const ANA = { name: 'Ana', race: 'mothfolk', look: { body: 1, color: 2 } };
@@ -263,6 +266,97 @@ test('when one leaves, the other plays on alone from an agreed tick', () => {
   assert.deepEqual(left, [`c2 Ben ${tick - 1}`]);
   assert.deepEqual(ana.sim.game.contestants.map(({ id }) => id), ['c1']);
   assert.ok(ana.sim.game.tick > tick + 9 * 60);
+});
+
+/** Two pages in one saved world, standing still. At second 2 the first is put into a room, and at second 6 its fight is won. */
+function twoInWorld() {
+  const still = () => () => {};
+  const two = twoPages({ seed: undefined, map: undefined, save: newWorld('7'), contestants: MEMBERS.slice(0, 2), readers: [still, still] });
+  for (const { sim } of two.pages) {
+    const { cx, cz } = sim.floor.dungeon.rooms[1];
+    sim.onBeforeStep(() => {
+      for (const { body } of sim.game.contestants) body.hurtInvuln = 1;
+      if (sim.game.tick === 60) sim.floor.interactables.openAllDoors();
+      if (sim.game.tick === 120) sim.game.contestants[0].body.setPosition(cx, cz, 0);
+      if (sim.game.tick >= 360) killMonsters(sim, 1);
+    });
+  }
+  return two;
+}
+
+test('in a saved world, two lockstep pages emit the same checkpoints with equal records', () => {
+  const two = twoInWorld();
+  const [recordsA, recordsB] = two.pages.map(({ sim }) => {
+    const records = [];
+    sim.game.events.on('checkpoint', ({ number }) => records.push({ number, tick: sim.game.tick, ...saveOf(sim) }));
+    return records;
+  });
+  two.run(15);
+  assertOneGame(two);
+  assert.ok(recordsA.length >= 2, `${recordsA.length}`);
+  assert.equal(recordsA.at(-1).world.rooms.length, 1);
+  assert.deepEqual(recordsA.map(({ members }) => members.length), recordsA.map(() => 2));
+  assert.deepEqual(recordsA, recordsB);
+});
+
+/** Ben's page is gone at a second, and what Ana's hears and sends from then on: her keeper is told as worldUi.js tells it. */
+function benLeavesAt(second) {
+  const two = twoInWorld();
+  two.run(second);
+  const [{ sim, lockstep }, ben] = two.pages;
+  const { events } = sim.game;
+  const told = [];
+  const sent = [];
+  const waitsForAnswer = (what) => ({ next, save }) => {
+    sent.push(save ? [what, save.members.map(({ number }) => number)] : [what, next]);
+    return new Promise(() => {});
+  };
+  const keeper = createWorldKeeper({
+    api: { claimVisit: waitsForAnswer('claim'), saveVisit: waitsForAnswer('save') },
+    code: 'ABCDEF', key: 'shared', shared: true, newKey: () => 'mine', onChange: () => {}, setTimer: () => 0, clearTimer: () => {},
+  });
+  events.on('contestantLeft', () => {
+    told.push(['left', sim.game.tick]);
+    keeper.claim();
+  });
+  events.on('checkpoint', () => {
+    told.push(['record', sim.game.tick, saveOf(sim).members.map(({ number }) => number)]);
+    keeper.save(saveOf(sim));
+  });
+  ben.open = false;
+  const tick = lockstep.theirsLast + 1;
+  lockstep.otherLeft(tick);
+  return { two, sim, tick, told, sent };
+}
+
+test('in the step that takes the other out the visit is claimed first, and then comes a record without them', () => {
+  const { two, tick, told, sent } = benLeavesAt(1);
+  two.run(0.5);
+  // The other goes just before the tick is counted, and the record comes at its end.
+  assert.deepEqual(told, [['left', tick - 1], ['record', tick, [1]]]);
+  assert.deepEqual(sent, [['claim', 'mine']], 'under the shared key nothing without the other is sent');
+});
+
+test('a friend who is gone before the first tick is taken out on it, and the visit is claimed as by any other', () => {
+  const { two, sim, tick, told, sent } = benLeavesAt(0);
+  assert.equal(tick, 1);
+  two.run(0.5);
+  assert.deepEqual(sim.game.contestants.map(({ id }) => id), ['c1']);
+  assert.deepEqual(told, [['left', 0], ['record', 1, [1]]]);
+  assert.deepEqual(sent, [['claim', 'mine']]);
+});
+
+test('where the other leaves in a fight the visit is claimed at once, and the record comes once no room is live', () => {
+  const { two, sim, tick, told, sent } = benLeavesAt(4);
+  assert.equal(sim.rooms.byId(1).state, 'live');
+  two.run(1);
+  assert.deepEqual(told, [['left', tick - 1]]);
+  assert.deepEqual(sent, [['claim', 'mine']]);
+  assert.equal(sim.rooms.byId(1).state, 'live');
+  let cleared = null;
+  sim.game.events.on('roomCleared', () => { cleared = sim.game.tick; });
+  two.run(3);
+  assert.deepEqual(told[1], ['record', cleared, [1]]);
 });
 
 test('two games that come apart are noticed within a second or so, and where they first differ', () => {

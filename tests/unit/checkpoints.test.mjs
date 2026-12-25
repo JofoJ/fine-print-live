@@ -87,6 +87,28 @@ test('a save that falls due in a live room waits until it is over', () => {
   assert.deepEqual(numbers, [1]); // one save for both
 });
 
+test('when one of two leaves, whoever plays on saves at once, or as soon as no room is live', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  const numbers = heard(sim);
+  stepFor(sim, 5.1);
+  assert.deepEqual(numbers, [1]);
+  sim.game.removeContestant('c2');
+  sim.game.step();
+  assert.deepEqual(numbers, [1, 2]);
+
+  const fighting = worldSim({ members: MEMBERS.slice(0, 2) });
+  const later = heard(fighting);
+  enterRoom(fighting, 2);
+  fighting.game.removeContestant('c2');
+  stepFor(fighting, 0.5);
+  assert.deepEqual(later, []);
+  fell(fighting);
+  stepFor(fighting, 3);
+  assert.deepEqual(later, [], 'nothing while the death card is up');
+  stepFor(fighting, 2);
+  assert.deepEqual(later, [1]);
+});
+
 test('a change outside a fight is saved within 5 seconds, and once', () => {
   const sim = worldSim();
   const numbers = heard(sim);

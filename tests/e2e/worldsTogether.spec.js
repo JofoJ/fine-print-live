@@ -3,7 +3,7 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { contentMark } from '../../src/game/contentMark.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { assertClean, attachDiagnostics, soon, startGameServer } from './helpers.js';
+import { assertClean, attachDiagnostics, soon, soonTogether, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 240_000 });
@@ -335,4 +335,280 @@ test('with storage blocked there is no table, as it would ask for a sign-in each
   await expect(ui(page, 'go-in')).toBeVisible();
   await expect(ui(page, 'with-friend')).toHaveCount(0);
   assertClean(page.diag);
+});
+
+// ---- Saved for two, and parting ---------------------------------------------------
+
+const filing = (page) => ui(page, 'filing');
+const banner = (page) => ui(page, 'duo');
+const lostCard = (page) => ui(page, 'world-lost');
+const tickOf = async (page) => (await stateOf(page)).tick;
+const FRIEND_HAS_IT = 'Your friend carried on in this world. Nothing more is saved here.';
+const APART = 'Nothing more is saved until one of you carries on.';
+
+const savesOnFile = ({ db }, code) => JSON.parse(db.prepare('SELECT save FROM worlds WHERE code = ?').get(code).save);
+const sheetOnFile = ({ db }, code, number) => JSON.parse(db.prepare(`SELECT m.sheet FROM world_members m
+  JOIN worlds w ON w.id = m.world_id WHERE w.code = ? AND m.number = ?`).get(code, number).sheet);
+const goldOnFile = (server, code) => [1, 2].map((number) => sheetOnFile(server, code, number)?.gold);
+/** The accounts whose visit it is, by name. */
+const inside = ({ db }, code) => JSON.parse(db.prepare('SELECT visit_accounts FROM worlds WHERE code = ?').get(code).visit_accounts ?? '[]')
+  .map((id) => db.prepare('SELECT username FROM accounts WHERE id = ?').get(id).username);
+
+/** Both to the table of a world, and onto its floor. */
+async function meetAt(server, code, pages) {
+  for (const page of pages) await page.goto(`${server.origin}/?table=${code}`);
+  await bothSeated(pages, [/^Ana/, /^Ben/]);
+  await bothReady(pages);
+  await bothOnTheFloor(pages);
+}
+
+/** Ana and Ben on the floor of one world, with the first room cleared and gold of their own, all of it on file. `ready(pages)` runs before they meet. */
+async function inTogether(server, open, ready = async () => {}) {
+  const { code, people } = await worldOf(server, 'Ana', 'Ben');
+  const pages = [await open('', people[0]), await open('', people[1])];
+  await ready(pages);
+  await meetAt(server, code, pages);
+  await soonTogether(pages, { cleared: [1], sheets: { c1: { gold: 11 }, c2: { gold: 22 } } });
+  await expect.poll(() => goldOnFile(server, code)).toEqual([11, 22]);
+  return { code, people, pages };
+}
+
+/** What a page asks of its visit from now on: [what, the numbers of the members in the save]. */
+function visitCalls(page) {
+  const calls = [];
+  page.on('request', (request) => {
+    const [, what] = /\/api\/worlds\/(save|claim|end)$/.exec(request.url()) ?? [];
+    if (what) calls.push([what, ...(request.postDataJSON().save?.members.map(({ number }) => number) ?? [])]);
+  });
+  return calls;
+}
+
+/** The kinds of question the browser has asked before leaving a page. Each is answered with yes. */
+function questions(page) {
+  const asked = [];
+  page.on('dialog', async (dialog) => {
+    asked.push(dialog.type());
+    await dialog.accept();
+  });
+  return asked;
+}
+
+/** The end of a visit waits at the server until the function this gives is called. */
+function holdEnds({ http }) {
+  let letGo;
+  const held = new Promise((resolve) => { letGo = resolve; });
+  const [handle] = http.listeners('request');
+  http.removeListener('request', handle);
+  http.on('request', async (req, res) => {
+    if (req.url === '/api/worlds/end') await held;
+    handle(req, res);
+  });
+  return letGo;
+}
+
+/** The page's line to the relay, from its next load on. The function this gives cuts it, for good. */
+async function relayLine(page) {
+  let isCut = false;
+  let drop = () => {};
+  await page.routeWebSocket('**/api/play', (socket) => {
+    if (isCut) {
+      socket.close({ code: 4000 });
+      return;
+    }
+    const relay = socket.connectToServer();
+    drop = () => {
+      relay.close({ code: 4000 }); // Not 1000, which gives up the seat.
+      socket.close({ code: 4000 });
+    };
+  });
+  return () => {
+    isCut = true;
+    drop();
+  };
+}
+
+async function leaveByPause(page) {
+  await page.keyboard.press('Escape');
+  await ui(page, 'leave').click();
+}
+
+test('one leaves by the pause card, what the other does next is saved, and both come back to it', async ({ server, open }) => {
+  const { code, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  const calls = pages.map(visitCalls);
+  const answerEnds = holdEnds(server);
+  const asked = questions(ben);
+  await leaveByPause(ben);
+  await expect(filing(ben)).toHaveText('Filing');
+  // His page waits for its answer, and the floor does not.
+  const ticks = await Promise.all(pages.map(tickOf));
+  for (const [i, page] of pages.entries()) await expect.poll(() => tickOf(page)).toBeGreaterThan(ticks[i] + 20);
+  expect((await stateOf(ana)).contestants).toHaveLength(2);
+  answerEnds();
+  await expect(ui(ben, 'world')).toContainText('1 room cleared');
+  expect(asked).toEqual([]);
+  expect(calls[1].filter(([what]) => what === 'end')).toEqual([['end']]); // And with no record of its own making.
+
+  await expect(banner(ana)).toContainText('Ben has left', { timeout: 40_000 });
+  await expect.poll(() => inside(server, code)).toEqual(['ana_account']);
+  const parted = calls[0].slice(calls[0].findIndex(([what]) => what === 'claim'));
+  expect(parted[0]).toEqual(['claim']);
+  await expect(filing(ana)).toHaveText('Filed');
+  await clearRoom(ana, 2);
+  await expect.poll(() => savesOnFile(server, code).rooms.length).toBe(2);
+  const after = calls[0].slice(calls[0].findIndex(([what]) => what === 'claim') + 1);
+  expect(after.length).toBeGreaterThan(1);
+  for (const call of after) expect(call).toEqual(['save', 1]);
+
+  await ana.reload();
+  await expect(ui(ana, 'world')).toContainText('2 rooms cleared');
+  await ui(ana, 'go-in').click();
+  await bothOnTheFloor([ana]);
+  expect((await clearedRooms(ana)).slice(0, 2)).toEqual([1, 2]);
+  await leaveByPause(ana);
+  await expect(ui(ana, 'world')).toBeVisible();
+
+  // Each has the sheet of the last save they were in.
+  const [hers, his] = goldOnFile(server, code);
+  expect(his).toBe(22);
+  await meetAt(server, code, pages);
+  for (const page of pages) {
+    expect((await stateOf(page)).contestants.map(({ name, gold }) => [name, gold])).toEqual([['Ana', hers], ['Ben', 22]]);
+    expect((await clearedRooms(page)).slice(0, 2)).toEqual([1, 2]);
+    expect(page.diag.pageErrors).toEqual([]);
+  }
+});
+
+test('one closes the tab in a fight: the visit is the other’s at once, and the save comes when the fight is over', async ({ server, open }) => {
+  const { code, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  const { cx: x, cz: z } = await ana.evaluate(() => window.__game.telemetry().world.dungeon.rooms[2]);
+  const tough = { stats: { ...(await stateOf(ana)).contestants[0].stats, grit: 500 } };
+  await soonTogether(pages, { doors: true, sheets: { c1: tough } }, { places: { c1: { x, z } } });
+  for (const page of pages) await expect.poll(() => roomsAre(page, 'live')).toEqual([2]);
+  const calls = visitCalls(ana);
+  const { saves } = savesOnFile(server, code);
+  await ben.close();
+  await expect.poll(() => inside(server, code), { timeout: 40_000 }).toEqual(['ana_account']);
+  await ana.waitForTimeout(1000);
+  expect(await roomsAre(ana, 'live')).toEqual([2]);
+  expect(calls).toEqual([['claim']]);
+  expect(savesOnFile(server, code).saves).toBe(saves);
+
+  await soon(ana, { finish: true });
+  await expect.poll(() => savesOnFile(server, code).rooms.length).toBe(2);
+  expect(calls[1]).toEqual(['save', 1]);
+  await expect(filing(ana)).toHaveText('Filed');
+  expect(sheetOnFile(server, code, 2).gold).toBe(22);
+  expect(ana.diag.pageErrors).toEqual([]);
+});
+
+test('two games that come apart stop saving; one carries on and saves, and the other may play on unsaved', async ({ server, open }) => {
+  const { code, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  await soon(ana, { sheets: { c1: { gold: 500 } } }); // On her page alone.
+  for (const page of pages) await expect(banner(page)).toContainText(APART);
+  const calls = pages.map(visitCalls);
+  for (const page of pages) await expect(filing(page)).toHaveText('');
+  const { saves } = savesOnFile(server, code);
+  await soon(ana, { sheets: { c1: { gold: 501 } } });
+  await soon(ben, { sheets: { c2: { gold: 77 } } });
+  await ana.waitForTimeout(11_000);
+  expect(calls).toEqual([[], []]);
+  expect(savesOnFile(server, code).saves).toBe(saves);
+  for (const page of pages) await expect(filing(page)).toHaveText('');
+
+  // Ben is in the middle of something as he is told.
+  const held = ['KeyD', 'Space', 'Enter'];
+  for (const key of held) await ben.keyboard.down(key);
+  await ui(ana, 'carry-on-alone').click();
+  await expect(filing(ana)).toHaveText('Filed');
+  await expect.poll(() => goldOnFile(server, code)[0]).toBe(501);
+  expect(inside(server, code)).toEqual(['ana_account']);
+
+  await expect(lostCard(ben)).toContainText(FRIEND_HAS_IT);
+  await expect(ui(ben, 'world-lost-back')).toBeFocused();
+  await expect(ui(ben, 'play-on-unsaved')).toBeVisible();
+  const tick = await tickOf(ben);
+  for (const key of held) await ben.keyboard.down(key); // Held, they repeat.
+  for (const key of held) await ben.keyboard.up(key);
+  for (const key of ['Escape', 'Escape']) await ben.keyboard.press(key);
+  await ben.waitForTimeout(300);
+  await expect(lostCard(ben)).toBeVisible();
+  expect(await tickOf(ben)).toBe(tick);
+
+  await ben.keyboard.press('Tab');
+  await expect(ui(ben, 'play-on-unsaved')).toBeFocused();
+  await ben.keyboard.press('Space');
+  await expect(lostCard(ben)).toBeHidden();
+  await expect.poll(() => tickOf(ben)).toBeGreaterThan(tick + 20);
+  expect(await ben.evaluate(() => window.__game.telemetry().input.keys)).toEqual([]);
+  await expect(banner(ben)).not.toContainText('saved');
+  const asked = questions(ben);
+  calls[1].length = 0;
+  await soon(ben, { sheets: { c2: { gold: 78 } } });
+  await ben.waitForTimeout(6000);
+  await expect(filing(ben)).toHaveText('Not saved');
+  await expect(lostCard(ben)).toBeHidden();
+  await leaveByPause(ben);
+  await expect(ui(ben, 'world')).toBeVisible();
+  expect(asked).toEqual([]);
+  expect(calls[1]).toEqual([]);
+  expect(goldOnFile(server, code)[1]).toBe(22);
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+});
+
+for (const [who, cutOff] of [['one', [1]], ['both', [0, 1]]]) {
+  test(`the relay goes away under ${who}: one is saved, and the other is told`, async ({ server, open }) => {
+    const cuts = [];
+    const { code, pages } = await inTogether(server, open, async (all) => {
+      for (const page of all) cuts.push(await relayLine(page));
+    });
+    for (const seat of cutOff) cuts[seat]();
+    for (const seat of cutOff) await expect(banner(pages[seat])).toContainText('Your signal has dropped');
+    // Whoever asks first has it. The relay keeps a seat for 20 seconds.
+    await expect.poll(() => inside(server, code), { timeout: 40_000 }).toHaveLength(1);
+    const winner = inside(server, code)[0] === 'ana_account' ? 0 : 1;
+    const [saved, told] = [pages[winner], pages[1 - winner]];
+    await expect(lostCard(told)).toContainText(FRIEND_HAS_IT);
+    await expect(lostCard(saved)).toBeHidden();
+    const id = `c${winner + 1}`;
+    await soon(saved, { sheets: { [id]: { gold: 90 } } });
+    await expect.poll(() => goldOnFile(server, code)[winner]).toBe(90);
+    expect(goldOnFile(server, code)[1 - winner]).toBe([11, 22][1 - winner]);
+
+    await ui(told, 'play-on-unsaved').click();
+    await expect(filing(told)).toHaveText('Not saved');
+    const tick = await tickOf(told);
+    await expect.poll(() => tickOf(told)).toBeGreaterThan(tick + 20);
+    await ui(told, 'world-lost-back').waitFor({ state: 'hidden' });
+    for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+  });
+}
+
+test('a friend who has left as the floor opens is not taken to be in there still', async ({ server, open }) => {
+  const { code, people } = await worldOf(server, 'Ana', 'Ben');
+  const pages = [await open('', people[0]), await open('', people[1])];
+  const [ana, ben] = pages;
+  // His page never hears of the start, so it has no key to end its part with.
+  await ben.routeWebSocket('**/api/play', (socket) => {
+    const relay = socket.connectToServer();
+    relay.onMessage((text) => {
+      if (JSON.parse(text).t === 'start') relay.send(JSON.stringify({ t: 'leave' }));
+      else socket.send(text);
+    });
+  });
+  for (const page of pages) await page.goto(`${server.origin}/?table=${code}`);
+  await bothSeated(pages, [/^Ana/, /^Ben/]);
+  await bothReady(pages);
+  await bothOnTheFloor([ana]);
+  expect((await stateOf(ana)).contestants.map(({ name }) => name)).toEqual(['Ana']);
+  await expect.poll(() => inside(server, code)).toEqual(['ana_account']);
+  await leaveByPause(ana);
+  await expect(ui(ana, 'world')).toBeVisible();
+
+  await ben.goto(`${server.origin}/`);
+  await ui(ben, 'go-in').click();
+  await bothOnTheFloor([ben]);
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
 });

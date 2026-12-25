@@ -281,6 +281,9 @@ const duo = boot.two && createDuo({
     readControls(dt);
     if (duoBotOn) duoBot(dt);
   },
+  onApart: () => keeper?.hold(),
+  isHeld: () => keeper?.state === 'held',
+  onAlone: () => keeper?.claim(),
 });
 if (!duo) sim.onBeforeStep(readControls);
 if (duo || boot.world) installTestAtTick(sim);
@@ -341,7 +344,7 @@ const cameraShake = new CameraShake({
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
 const keeper = boot.world && createWorldKeeper({
-  api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
+  api: boot.api, code: boot.world.code, key: boot.world.key, shared: Boolean(boot.two), onChange: (state) => floorUi.world.show(state),
   lastSave: createLastSave(tabStorage()),
 });
 const floorUi = createFloorUi({
@@ -1128,9 +1131,10 @@ function frame(now) {
     }
   }
 
-  // Two cannot stop the clock for each other.
-  if (duo) duo.advance(deltaSeconds);
-  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+  // Two cannot stop the clock for each other, but whoever is left can.
+  const standsStill = floorUi.paused && (!duo || duo.alone);
+  if (duo && !standsStill) duo.advance(deltaSeconds);
+  else if (!standsStill) accumulator.advance(deltaSeconds, () => game.step());
   safely('glimpses', () => glimpses.look(game.local().body));
   safely('showSeenRooms', () => showSeenRooms());
   safely('interactableView', () => interactableView.sync());
@@ -1198,7 +1202,7 @@ function frame(now) {
   }
   safely('floorUi', () => floorUi.sync());
   safely('guide', () => guide.sync());
-  safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
+  safely('audio', () => audio.sync({ paused: standsStill }));
   safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 }));
   requestAnimationFrame(frame);
 }

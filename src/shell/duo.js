@@ -7,9 +7,17 @@ import { button, el } from './dom.js';
 
 const SAY_WAITING_AFTER = 0.35; // seconds: shorter is a hiccup, and words would only flicker
 const NOTE_MS = 6000;
+const APART = 'The two broadcasts no longer agree on what happened. Legal cannot say which is true.';
+const NOT_SAVING = 'Nothing more is saved until one of you carries on.';
 
-/** `table` is the connection the lobby made, and `seat` this page's place in it. `readLocal(dt)` reads the keys. */
-export function createDuo({ sim, table, seat, readLocal }) {
+/**
+ * `table` is the connection the lobby made, and `seat` this page's place in it. `readLocal(dt)` reads the keys.
+ * `onApart()` hears once that the two games have come apart, `isHeld()` says whether a saved world waits for one of
+ * them to carry on, and `onAlone()` hears that this player has chosen to.
+ */
+export function createDuo({
+  sim, table, seat, readLocal, onApart = () => {}, isHeld = () => false, onAlone = () => {},
+}) {
   const { game } = sim;
   const { name } = game.contestants[1 - seat];
   let report = null;
@@ -29,12 +37,14 @@ export function createDuo({ sim, table, seat, readLocal }) {
     send: table.send,
     onDesync(found) {
       report = found;
+      onApart(); // Before anything else: neither game may be saved now.
       table.trace(found.trace);
       explain();
     },
   });
 
   alone.addEventListener('click', () => {
+    onAlone(); // Before the other page hears of it, or that one might be the first to ask for the visit.
     table.leave();
     report = null;
     lockstep.otherLeft(lockstep.theirsLast + 1);
@@ -83,9 +93,7 @@ export function createDuo({ sim, table, seat, readLocal }) {
   /** [the words, whether carrying on alone is offered], or null. */
   function message() {
     if (lockstep.alone) return performance.now() < noteUntil ? [note, false] : null;
-    if (lockstep.apart) {
-      return ['The two broadcasts no longer agree on what happened. Legal cannot say which is true.', true];
-    }
+    if (lockstep.apart) return [isHeld() ? `${APART} ${NOT_SAVING}` : APART, true];
     if (table.isLost()) return ['Your signal has dropped. Reconnecting…', true];
     if (lockstep.waited > SAY_WAITING_AFTER) return [`Waiting for ${name}…`, lockstep.waited > 5];
     return performance.now() < noteUntil ? [note, false] : null;
@@ -108,6 +116,8 @@ export function createDuo({ sim, table, seat, readLocal }) {
       showMessage();
       return ran;
     },
+    /** Whether the other has left the game. */
+    get alone() { return lockstep.alone; },
     getInfo: () => lockstep.getInfo(),
   };
 }
