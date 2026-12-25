@@ -2,9 +2,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { hasRecord, slugOf, writeRecord } from '../../src/game/record.js';
+import { MONSTERS } from '../../src/game/content/index.js';
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { BOSS_CONFIGS } from '../../src/game/enemies.js';
+import { RECORD_LIMITS, beatEntry, clearedEntry, hasRecord, installRecord, noteDown, readRecord, slugOf, writeRecord } from '../../src/game/record.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { clearRoom, floorSim, killMonsters, stepFor } from './helpers.mjs';
 
 const office = (options = {}) => createSim({ seed: 'record', map: 'office', ...options });
@@ -28,6 +32,45 @@ test('what is no entry is refused', () => {
     assert.throws(() => writeRecord(game, id), /Not a record/);
   }
   assert.deepEqual(game.record, []);
+});
+
+test('a record is never too long for a save, and is read from one', () => {
+  const { game } = office();
+  assert.throws(() => writeRecord(game, `f1:cleared:${'a'.repeat(RECORD_LIMITS.letters)}`), /Not a record/);
+  const all = Array.from({ length: RECORD_LIMITS.entries }, (_, i) => `f1:told:n${1000 + i}`);
+  assert.ok(all.every((id) => writeRecord(game, id)));
+  assert.equal(writeRecord(game, 'f2:told:more'), false);
+  assert.ok(JSON.stringify(all.map((id) => id.padEnd(RECORD_LIMITS.letters, 'x'))).length < 21_000);
+  assert.deepEqual(readRecord(['f2:beat:x', 'f1:beat:y', 'f2:beat:x']), ['f1:beat:y', 'f2:beat:x']);
+  for (const wrong of [null, {}, 'f1:beat:x', ['nothing'], [7], [...all, 'f2:told:more']]) assert.equal(readRecord(wrong), null);
+});
+
+test('every monster and every room there is can be written down, on the deepest floor too', () => {
+  const kinds = [...new Set([MONSTERS, LIVE_MONSTERS, BOSS_CONFIGS].flatMap(Object.keys))];
+  assert.ok(kinds.includes('bone-colossus') && kinds.includes('regional_manager'));
+  const { game } = office();
+  for (const kind of kinds) assert.equal(writeRecord(game, beatEntry(18, kind)), true, kind);
+  for (const { number, build } of Object.values(FLOORS)) {
+    game.record.length = 0; // Two floors may have a room of the same name.
+    for (const { name } of build({ seed: 'record' }).rooms) {
+      assert.ok(name, `a room of Floor ${number} has no name`);
+      assert.equal(writeRecord(game, clearedEntry(18, name)), true, `Floor ${number}, ${name}`);
+    }
+  }
+});
+
+test('a kill or a clear never throws because of the record', () => {
+  const { game } = office();
+  const { events } = game;
+  const enemies = new Map([['e1', { boss: true }]]);
+  installRecord({ game, events, rooms: { enemies: { enemies }, dungeon: { rooms: [{ name: '!?' }, { name: 'A Room' }] } } });
+  for (const kind of ['Bad Id', '', undefined, 'x'.repeat(99)]) events.emit('kill', { targetId: 'e1', kind });
+  events.emit('roomCleared', { roomId: 0 });
+  assert.deepEqual(game.record, []);
+  assert.equal(noteDown(game, 'nothing'), false);
+  events.emit('kill', { targetId: 'e1', kind: 'bone-colossus' });
+  events.emit('roomCleared', { roomId: 1 });
+  assert.deepEqual(game.record, ['f1:beat:bone-colossus', 'f1:cleared:a_room']);
 });
 
 test('a room is written down by its name', () => {
@@ -65,6 +108,13 @@ test('it is in the hash, goes down the stairs, outlasts a death, and ends with t
   assert.ok(hasRecord(sim.game, 'f1:cleared:copy_room'));
   sim.restartFloor();
   assert.deepEqual(sim.game.record, []);
+});
+
+test('the boss of a generated floor is written down', () => {
+  const sim = floorSim();
+  const { exitRoomId } = sim.floor.dungeon;
+  clearRoom(sim, exitRoomId);
+  assert.ok(sim.game.record.every((id) => id.startsWith('f1:beat:')) && sim.game.record.length > 0, `${sim.game.record}`);
 });
 
 test('each floor writes its own number', () => {

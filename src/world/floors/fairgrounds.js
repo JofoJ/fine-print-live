@@ -9,11 +9,13 @@
 //   H  hay, stacked              u  teacup (2 by 2)
 //   r  stall rail                k  ride controls
 //   w  the bell and hammer       e  paper moon (3 by 1)      q  the teacups' turntable (13 by 13)
-//   i  field fence               l, v, Z, j, W  the town's own: demisedPremises.js
+//   i  field fence               U  one of Bram's horses (2 by 1)
+//   l, v, Z, j, W, Q, z  the town's own: demisedPremises.js
 //
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks and nothing that flies. A space in a region's rows is country, and no part of it.
 
+import { residentsOn } from '../../game/content/live/people/index.js';
 import { FAIR_THEME } from '../themes.js';
 import { worldFloor } from '../worldFloor.js';
 import { PREMISES, TOWN_FURNITURE } from './demisedPremises.js';
@@ -44,7 +46,7 @@ const ROOMS = Object.freeze([
       '                                      ',
       '                                      ',
       '                                      ',
-      '                                      ',
+      '       U_hU_hU_                       ', // Bram's three, and what they are fed.
     ],
   },
   {
@@ -227,6 +229,7 @@ const COUNTRY = Object.freeze([
     [112, 82], [175, 120], [186, 118], [182, 108], [186, 98], [182, 88], [168, 83], [145, 109], [138, 109], [104, 101], [101, 107], [150, 134],
   ),
   ...run('i', 163, 82, { east: 7 }), ...run('i', 187, 86, { south: 4 }), ...run('i', 173, 108, { east: 8 }), ...run('i', 172, 109, { south: 9 }),
+  ...run('i', 139, 132, { east: 8 }), // behind Bram's horses
   ...all('2', [131, 120]), ...all('4', [182, 91]), ...all('5', [116, 80]),
   ...all('v', [97, 105]),
   ...all('K', [128, 110]), ...all('V', [160, 102]), ...all('M', [147, 109]),
@@ -345,6 +348,7 @@ const VISIT = Object.freeze({
   country: COUNTRY,
   objects: OBJECTS,
   furniture: FURNITURE,
+  residents: residentsOn(3),
   surveyLines: ['END OF DEMISED PREMISES. The show holds no rights past this point, and neither do you.'],
   // Ground the fair has worn: { kind, x, z, width, depth }.
   patches: [

@@ -35,6 +35,7 @@ import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { OddPerks } from './oddPerks.js';
+import { PeopleSystem } from './people.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
@@ -293,6 +294,8 @@ export function createSim({
   // After what a clear lays out, so that its sign goes up beside it.
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
+  const people = new PeopleSystem(ctx);
+  ctx.people = people;
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
@@ -382,7 +385,7 @@ export function createSim({
     collision.addMany(layout.colliders);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
 
-    const interactables = new InteractableSystem({ dungeon, collision, events, plans });
+    const interactables = new InteractableSystem({ dungeon, collision, events, plans, people });
     const chestCells = new Map();
     for (const chest of interactables.chests) {
       chestCells.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
@@ -439,6 +442,7 @@ export function createSim({
       dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
+    people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
       : openWayTo(startAt, { game, rooms, floor });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
@@ -488,7 +492,7 @@ export function createSim({
       const { body } = contestant;
       clearCasting(contestant);
       contestant.audience = createAudience();
-      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0 });
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, talks: {}, favours: {} });
       combat.clearStatuses(body);
       body.setTorchTier(0);
     }
@@ -699,6 +703,7 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
+    people.update(dt); // What it lays out can be picked up on the same step.
     floor.interactables.update(dt, game.contestants, {
       hasKey: game.hasKey,
       stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
@@ -708,6 +713,7 @@ export function createSim({
     if (floor.interactables.stairs?.inside) {
       floor.stairsHold += dt;
       if (floor.stairsHold >= STAIRS_HOLD_SECONDS) {
+        people.settle(); // Before the gold is final.
         game.gameState = 'results';
         for (const { intent } of game.contestants) clearIntent(intent);
         game.nextFloor = map === 'office' && FLOORS[game.floorNumber + 1] ? game.floorNumber + 1 : null;
@@ -788,6 +794,7 @@ export function createSim({
     rooms,
     perks,
     sponsors,
+    people,
     pickups,
     placed,
     /** What has been lobbed into a room, as [{ itemId }]. */

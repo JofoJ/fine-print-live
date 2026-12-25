@@ -6,14 +6,14 @@ import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
-function makeInput({ bot = false, aimAt, isPaused, navigatorTarget = {} } = {}) {
+function makeInput({ bot = false, aimAt, isPaused, questionFor, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
   const { intent } = game.addContestant(createContestant({ id: 'c1', body: { applyDerived() {} } }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
-    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused,
+    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused, questionFor,
   });
   const press = (code, modifiers = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
@@ -289,4 +289,20 @@ test('a move key tapped between two steps still turns them, for one step', () =>
   assert.ok(intent.moveX < 0 && intent.moveZ > 0);
   input.update(1 / 60);
   assert.deepEqual([intent.moveX, intent.moveZ], [0, 0]);
+});
+
+test('at a question the first three digits are its answers, and no skill is pressed', () => {
+  let asked = { id: 'dot', group: 'hello', answers: [{ choice: 0, text: 'Yes.' }, { choice: 2, text: 'No.' }] };
+  const { intent, input, press, release } = makeInput({ questionFor: () => asked });
+  const tap = (code) => { press(code); release(code); };
+  const step = () => { clearEdges(intent); input.update(1 / 60); return [intent.command, intent.skillPressed.some(Boolean)]; };
+  tap('Digit2');
+  assert.deepEqual(step(), [{ type: 'answer', speaker: 'dot', group: 'hello', choice: 2 }, false]);
+  tap('Digit3');
+  assert.deepEqual(step(), [null, false], 'there is no third answer, and nothing is cast by mistake');
+  tap('Digit4');
+  assert.deepEqual(step(), [null, true]);
+  asked = null;
+  tap('Digit1');
+  assert.deepEqual(step(), [null, true], 'with no question it is a skill again');
 });

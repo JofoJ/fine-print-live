@@ -10,15 +10,16 @@
 // Any other mark is a key of OBJECTS, and stands on a tile of floor.
 
 import { OFFICE_THEME } from '../themes.js';
+import { personMark } from '../../game/content/live/people/index.js';
 import { drawnFloor } from './drawnFloor.js';
 
 const ROWS = Object.freeze([
   '##################################################################',
   '#.T.$.L.P1.wl####l...p...l...w####X..........l.#######l........p##',
   '#............####..cc.cc.cc...####..cc.cc.cc...#######..c....c..##',
-  '#b...........####..dd.dd.dd...####..dd.dd.dd...#######..........##',
+  '#b.........O.####..dd.dd.dd...####..dd.dd.dd...#######..........##',
   '#.......dD...####....*....*...####....*....*...#######.....*....##',
-  '#.......d....,,2,.............,,,,.............,,,,,3,......*...##',
+  '#.......d....,,2,.............,Y,,.............,,,,,3,......*...##',
   '#............,,,,......*......,,,,......*......,,,,,,,..........##',
   '#l...........####...*.........####...*.....*...##,,###.....*....##',
   '#...dd..dd...####..dd.dd.dd...####..dd.dd.dd...##,,###..c....c..##',
@@ -41,9 +42,9 @@ const ROWS = Object.freeze([
   '######################,,##########################################',
   '######################,,##########################################',
   '##.b.T.$.L.V.#########,,###########l....ttt....p####p..........l##',
-  '##...........#########,,###########.............####..dd....dd..##',
+  '##...........#########,,###########...........G.####..dd....dd..##',
   '##P..........#########,,###########.d.......d...####............##',
-  '##..tt.......#########,,###########.d..*....d...####....*...*...##',
+  '##..tt.......#####I###,,###########.d..*....d...####....*...*...##',
   '##...........,,4,,,,,,,,,,,,,,,,,5,.............,,,,............##',
   '##...........,,,,,,,,,,,,,,,,,,,,,,......S......,,,,............##',
   '##..tt...tt..#########,,###########.......*.....####..*.....*...##',
@@ -58,7 +59,7 @@ const ROWS = Object.freeze([
   '#################.ff.*..*.ff.##..E............#####..............#',
   '#################............##...............#####..............#',
   '#################.ff......ff.##...g...*.......#####..c........c..#',
-  '#################..........X.##...g..*........,,,,,..c........c..#',
+  '#################.R........X.##...g..*........,,,,,..c........c..#',
   '###############################...g..*........,,,,,......*..*....#',
   '###############################...g...*.......#####..............#',
   '###############################...............#####.......*......#',
@@ -156,37 +157,15 @@ const OBJECTS = Object.freeze({
     kind: 'sign', id: 'sign_exec', name: 'Notice',
     lines: ['EXECUTIVE WING, EAST. Your review is scheduled. You were not consulted.'],
   },
-  D: {
-    kind: 'person', id: 'dot', name: 'Dot from Onboarding', facing: Math.PI,
-    lines: [
-      'I have been processing arrivals since before this building had floors. Do try to look surprised.',
-      'Gold you carry is forfeited when you die. Gold in the bank is not. The window is behind you.',
-      'Nothing out there moves until you walk through a door. After that, everything does.',
-    ],
-  },
-  H: {
-    kind: 'person', id: 'desmond', name: 'Desmond, in Hiding', facing: Math.PI,
-    lines: [
-      'I was promised college credit. I have since been promised a lot of things. None of them were credit.',
-      'The posters cannot stand fire. Or scissors. Do not tell them I said so.',
-      'The paper trimmer in the copy room has not stopped since the layoffs. Mind where it swings.',
-    ],
-  },
-  V: {
-    kind: 'person', id: 'vending', name: 'The Vending Machine', facing: 0, fixed: true,
-    lines: [
-      'I am out of everything, and I would like it noted that I am proud of that.',
-      "The shop counter along the wall is open. Its approvals came through. Mine are still in somebody's tray.",
-    ],
-  },
-  M: {
-    kind: 'person', id: 'temp', name: 'A Temp', facing: -Math.PI / 2,
-    lines: [
-      'The Review hates heat. Fire, I mean. I have a lighter, but I am not authorized to offer it.',
-      'The Manager does not take criticism well. Emotional damage works. Bring plenty.',
-      'Bank your gold first. I am told the Manager has a non-refundable approach to the contents of your pockets.',
-    ],
-  },
+  D: personMark('dot', { facing: Math.PI }),
+  H: personMark('desmond', { facing: Math.PI }),
+  V: personMark('vending'),
+  M: personMark('temp', { facing: -Math.PI / 2 }),
+  O: personMark('lobby_fish'),
+  Y: personMark('priya'),
+  I: personMark('ines'),
+  G: personMark('gerald', { facing: -Math.PI / 2 }),
+  R: personMark('bettina', { facing: Math.PI }),
 });
 
 const FURNITURE = Object.freeze({

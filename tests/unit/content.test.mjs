@@ -173,7 +173,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
   for (const race of starters) assert.equal(race.live, true, race.id);
   for (const race of Object.values(RACES)) assert.equal(race.live, PERKS[race.perk].live, race.id);
   assert.deepEqual(Object.keys(CLASSES).filter((id) => !CLASSES[id].live), ['dog_walker'], 'it needs companions');
-  const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket');
+  const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket' && !gear.keepsake);
   assert.equal(trinkets.length, 15);
   for (const trinket of trinkets) assert.equal(trinket.live, true, trinket.id);
   assert.equal(GEAR.map_scrap.live, false);

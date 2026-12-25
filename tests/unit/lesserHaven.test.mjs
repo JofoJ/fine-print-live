@@ -1,0 +1,179 @@
+// The residents of Lesser Haven, who are met three times: Floors 3, 6 and 9.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FAVOURS, PEOPLE, personMark, residentsOn } from '../../src/game/content/live/people/index.js';
+import { HAVEN_PEOPLE, HAVEN_PLACES, HAVEN_STANDS } from '../../src/game/content/live/people/lesserHaven.js';
+import { favourEntry } from '../../src/game/record.js';
+import { createSim } from '../../src/game/sim.js';
+import { nextWords } from '../../src/game/talk.js';
+import { roomAtWorld } from '../../src/world/dungeon.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+import { local, send } from './helpers.mjs';
+
+const VISITS = [3, 6, 9];
+const factsOn = (floor, facts = {}) => ({
+  record: [], isCleared: () => false, floor, race: 'human', cls: null, held: [], health: 1, talked: 0, moved: false, company: false, deaths: 0,
+  favourState: () => 'gone', ...facts,
+});
+const entryOf = ({ id, floor }) => favourEntry(floor, id);
+
+test('ten residents, each with something new to say on each of three visits', () => {
+  assert.equal(HAVEN_PEOPLE.length, 10);
+  for (const person of HAVEN_PEOPLE) {
+    assert.equal(PEOPLE[person.id], person);
+    assert.deepEqual(personMark(person.id, { facing: 1 }), { kind: 'person', id: person.id, name: person.name, facing: 1 });
+    for (const floor of VISITS) {
+      assert.match(nextWords(person, factsOn(floor)).group.id, new RegExp(`^f${floor}_`), `${person.id} on ${floor}`);
+      assert.ok(nextWords({ idle: person.idle }, factsOn(floor))?.idle, `${person.id} has nothing small to say on ${floor}`);
+    }
+  }
+});
+
+test('each has a place in the town, and no two the same one', () => {
+  assert.deepEqual(Object.keys(HAVEN_PLACES).sort(), HAVEN_PEOPLE.map(({ id }) => id).sort());
+  const places = Object.values(HAVEN_PLACES);
+  assert.equal(new Set(places.map(({ spot }) => spot)).size, places.length);
+  assert.ok(places.every(({ where }) => where));
+});
+
+test('what was done for them on an earlier visit is remembered on a later one', () => {
+  const favours = Object.values(FAVOURS).filter(({ from }) => from.startsWith('haven_'));
+  assert.deepEqual(VISITS.map((floor) => favours.filter((favour) => favour.floor === floor).length), [4, 2, 1]);
+  for (const favour of favours.filter(({ floor }) => floor < 9)) {
+    const words = (record) => nextWords(PEOPLE[favour.from], factsOn(9, { record })).group.id;
+    assert.notEqual(words([entryOf(favour)]), words([]), `${favour.from} has forgotten ${favour.name}`);
+  }
+});
+
+test('who stands with the contestants on Floor 9 is whoever was done a favour', () => {
+  for (const { person, record, brings } of HAVEN_STANDS) {
+    const favour = Object.values(FAVOURS).find((each) => entryOf(each) === record);
+    assert.equal(favour?.from, person);
+    assert.ok(brings);
+  }
+});
+
+// ---- Where they stand ----
+
+/** The floors that are a visit to the town so far. */
+const BUILT = [3].map((floor) => FLOORS[floor].build({ seed: 'residents' }));
+/** How far a door is from the middle of a house's front, as a share of it: countryBuildings.js draws them so. */
+const DOORS = { inn: -0.12, cottage: -0.08, shop: 0.3, stone: 0, chapel: 0.27, shack: 0.18 };
+
+/** How far a point is from the nearest point of a road's middle. */
+function offRoad({ points }, { x, z }) {
+  return Math.min(...points.slice(1).map((b, i) => {
+    const a = points[i];
+    const [dx, dz] = [b.x - a.x, b.z - a.z];
+    const along = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+    return Math.hypot(x - a.x - dx * along, z - a.z - dz * along);
+  }));
+}
+
+test('all ten stand somewhere on every visit, once each, at a spot the map keeps for them', () => {
+  for (const { depth, speakers, world } of BUILT) {
+    const residents = residentsOn(depth);
+    assert.deepEqual(residents.map(({ id }) => id).sort(), HAVEN_PEOPLE.map(({ id }) => id).sort());
+    for (const { id, spot } of residents) {
+      const [here, ...more] = speakers.filter((speaker) => speaker.id === id);
+      assert.ok(here && more.length === 0, `${id} on ${depth}`);
+      const { x, z, facing } = world.spots.find((each) => each.id === spot);
+      assert.deepEqual([here.x, here.z, here.facing], [x, z, facing], id);
+    }
+  }
+});
+
+test('nobody is in a doorway, in a road, in reach of a station, or on ground that is fought over', () => {
+  for (const { depth, speakers, world, rooms, plans } of BUILT) {
+    for (const { id, x, z } of speakers.filter((speaker) => PEOPLE[speaker.id])) {
+      const who = `${id} on ${depth}`;
+      const gapTo = (at) => Math.hypot(at.x - x, at.z - z);
+      for (const { stations } of plans.values()) for (const station of stations) assert.ok(gapTo(station) >= 2, `${who}, by the ${station.kind}`);
+      for (const { style, name, ...at } of world.buildings) {
+        if (!(style in DOORS)) continue;
+        assert.ok(gapTo({ x: at.x + at.width * (0.5 + DOORS[style]), z: at.z + at.depth }) >= 1.5, `${who}, in a door of ${name ?? at.id}`);
+      }
+      for (const road of world.roads) assert.ok(offRoad(road, { x, z }) >= road.half, `${who}, in ${road.name ?? road.id}`);
+      for (const room of rooms.filter(({ kind }) => kind === 'sealed')) {
+        const [across, along] = [Math.max(room.x - x, x - room.x - room.width, 0), Math.max(room.z - z, z - room.z - room.depth, 0)];
+        assert.ok(Math.hypot(across, along) >= 2, `${who}, by ${room.name}`);
+      }
+      // Whoever is nearest answers a press, so two do not share one place to stand.
+      for (const other of speakers) if (other.id !== id) assert.ok(gapTo(other) >= 2, `${who}, by ${other.id}`);
+    }
+  }
+});
+
+// ---- Floor 3 ----
+
+const reading = (sim) => sim.floor.interactables.readingOf('c1');
+const stateOf = (sim, id) => sim.people.favourState(id, local(sim));
+
+/** Stand by somebody, or a sign, and press on to the end of what is said, or to its question. */
+function hear(sim, id) {
+  const { x, z } = sim.floor.interactables.speakers.find((speaker) => speaker.id === id);
+  const at = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: x + Math.sin(i * Math.PI / 4) * 1.1, z: z + Math.cos(i * Math.PI / 4) * 1.1 }))
+    .find((spot) => sim.collision.isFree(spot.x, spot.z, 0.32, { as: 'contestant' }));
+  assert.ok(at, `no room beside ${id}`);
+  delete sim.floor.interactables.reading.c1;
+  local(sim).body.setPosition(at.x, at.z, 0);
+  const heard = [];
+  for (let i = 0; i < 12; i += 1) {
+    local(sim).intent.interactPressed = true;
+    sim.game.step();
+    const now = reading(sim);
+    if (!now) break;
+    assert.equal(now.id, id);
+    heard.push(now.text);
+    if (now.answers) break;
+  }
+  return heard;
+}
+
+/** Give the answer that begins like this. What comes of it may be another question. */
+function answer(sim, words) {
+  const { id, answers } = reading(sim);
+  const { group } = sim.floor.interactables.questionFor('c1');
+  const { choice } = answers.find(({ text }) => text.startsWith(words));
+  assert.equal(send(sim, { type: 'answer', speaker: id, group, choice }).event, 'commandDone');
+}
+
+test('every favour of Floor 3 can be taken there', () => {
+  const sim = createSim({ seed: 'favours', floor: 3 });
+  for (const { id, floor } of Object.values(FAVOURS)) if (floor === 3) assert.equal(stateOf(sim, id), 'open', id);
+});
+
+test('Pim sends whoever believes him to the Lookout, and only a look from then on counts', () => {
+  const sim = createSim({ seed: 'pim', floor: 3 });
+  assert.equal(hear(sim, 'f3_survey_lookout').length, 2);
+  hear(sim, 'haven_child');
+  answer(sim, 'I believe you');
+  answer(sim, 'I will go up');
+  assert.equal(stateOf(sim, 'haven_light'), 'taken');
+  hear(sim, 'f3_survey_west');
+  assert.equal(stateOf(sim, 'haven_light'), 'taken');
+  hear(sim, 'f3_survey_lookout');
+  assert.equal(stateOf(sim, 'haven_light'), 'ready');
+  hear(sim, 'haven_child');
+  assert.equal(stateOf(sim, 'haven_light'), 'done');
+  assert.ok(sim.game.record.includes('f3:favour:haven_light:done') && sim.game.record.includes('f3:told:believed'));
+});
+
+test('the last of Wren\'s letters is for the broken bridge, and each of the three has something to say to it', () => {
+  const sim = createSim({ seed: 'post', floor: 3 });
+  const { people } = FAVOURS.haven_letters;
+  const { x, z } = sim.floor.interactables.speakers.find(({ id }) => id === people.at(-1));
+  const [bridge] = sim.floor.dungeon.world.bridges;
+  assert.equal(roomAtWorld(sim.floor.dungeon, x, z), null, 'out of town');
+  assert.ok(Math.hypot(bridge.x - x, bridge.z + bridge.depth - z) < 4);
+  hear(sim, 'haven_post');
+  answer(sim, 'Do you want a hand');
+  answer(sim, 'Give them here');
+  for (const id of people) {
+    const { lines } = PEOPLE[id].groups.find((group) => group.id === 'f3_letter');
+    assert.deepEqual(hear(sim, id), lines, id);
+  }
+  assert.equal(stateOf(sim, 'haven_letters'), 'ready');
+  assert.notDeepEqual(hear(sim, 'haven_ostler'), PEOPLE.haven_ostler.groups.find(({ id }) => id === 'f3_letter').lines);
+});

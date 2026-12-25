@@ -343,6 +343,12 @@ where the detail lives.
   sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
   and the lean. The names of Floors 5 and 6, everything on all three floors but the
   Archive and its Librarian, and the gear of each are Claude's proposals.
+- 2026-12-24. What people of a floor ask for is a favour. The people are of their
+  floor: Ines, Fire Warden; Priya, Night Cleaner; The Lobby Fish; The Winner, Cabin
+  14; A Lobster, Reprieved. What they give travels, so it is fantasy and contract
+  words: Seal of Prior Approval; Lantern, Last One Out; Swan, Loyal, Folded. Nobody
+  shares a joke, and everybody has something that changes as the floor is won.
+  Claude's calls.
 - 2026-12-25. Floor 3 is a visit to Lesser Haven, a town on the Demised Premises, and
   the Fairgrounds are pitched outside it. The land is leased plot by plot, so a road
   out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold
@@ -354,6 +360,16 @@ where the detail lives.
   Bank, the Stepping Stones. The Toll Troll has the North Bridge, the association
   writes to hedges and nails it up, and a coach runs between the towns once the bridge
   is free. Claude's proposals.
+- 2026-12-25. The ten residents of Lesser Haven are tenants of a leased fantasy
+  realm, so nothing about them is an office: Tansy Marrow, Innkeeper; Oswin Pell,
+  Sundries; Bram Oatley, Ostler; Wren, Who Has the Post; Hollis, of the Bridge;
+  Serjeant Quill, the Gate; Old Vesper, at the Bell; Posy Hearth, Baker; Nettle,
+  Hedge-Witch; Pim, Aged Nine. The ruler who signed the lease unread is "the
+  Undersigned", and has no other name. Claude's calls.
+- 2026-12-25. What Lesser Haven has of its own is a bell in a frame, a hedge that is
+  thinking and Bram's three horses, so that what its people talk about is there to be
+  seen. Hollis lives at the bridge and not in the town. Pim's favour is A Light in the
+  Keep. Claude's calls.
 
 ## Sources
 

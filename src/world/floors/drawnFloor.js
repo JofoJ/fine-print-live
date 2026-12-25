@@ -221,7 +221,10 @@ export function planRoom(drawing, room, doors, seed) {
   return plan;
 }
 
-/** The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its tile, or stands on a `post`. */
+/**
+ * The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its
+ * tile, or stands on a `post`. One of content/live/people has no lines here.
+ */
 export function placeSpeakers({ rows, objects }, floorMap) {
   return rows.flatMap((row, z) => [...row].flatMap((mark, x) => {
     const object = objects[mark];
@@ -230,7 +233,7 @@ export function placeSpeakers({ rows, objects }, floorMap) {
     return [{
       facing: 0,
       ...object,
-      lines: [...object.lines],
+      lines: [...(object.lines ?? [])],
       roomId: tile.type === 'room' ? tile.id : null,
       x: x + 0.5,
       z: object.kind === 'sign' && !object.post ? z + 0.1 : z + 0.5,

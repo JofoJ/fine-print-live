@@ -14,6 +14,7 @@
 // whoever walks and nothing that flies.
 
 import { LIDO_THEME } from '../themes.js';
+import { personMark } from '../../game/content/live/people/index.js';
 import { drawnFloor } from './drawnFloor.js';
 
 const ROOMS = Object.freeze([
@@ -28,7 +29,7 @@ const ROOMS = Object.freeze([
       '.....____......',
       '.....____......',
       '.....____......',
-      '...............',
+      '...N...........',
       'p.............l',
       '...v_.....v_...',
       '...............',
@@ -85,7 +86,7 @@ const ROOMS = Object.freeze([
       '.............',
       'kk....*....kk',
       '...*.........',
-      '.............',
+      '..Y..........',
       'kk.........Xk',
     ],
   },
@@ -94,7 +95,7 @@ const ROOMS = Object.freeze([
     loot: { gold: 30, items: { healing_mist: 1, stun_dart: 1 } },
     rows: [
       '.m_.#.m_.#.m_.#Xm_.#',
-      '....#....#....#....#',
+      '....#...U#....#....#',
       '..*.#....#.*..#....#',
       '....................',
       '....................',
@@ -129,7 +130,7 @@ const ROOMS = Object.freeze([
       '...ww..ww...',
       '..*......*..',
       '............',
-      '...g....g...',
+      '...g....g.Q.',
       '..*..*...*..',
       '............',
       'wwwwX...wwww',
@@ -207,7 +208,7 @@ const HALLS = Object.freeze([
   { x: 63, z: 10, rows: [',,,,,', ',,,,,'] },
   { x: 49, z: 16, rows: [',,', ',,', ',,', ',,', ',,'] },
   { x: 59, z: 16, rows: [',,#', ',,4', ',,,', ',,#'] },
-  { x: 67, z: 32, rows: [',,#', ',,5', ',,,', ',,#', ',,#'] },
+  { x: 67, z: 32, rows: [',,#', ',,5', ',,A', ',,#', ',,#'] },
   { x: 49, z: 45, rows: [',,,,,,,', ',,,,,,,', '###K###'] },
 ]);
 
@@ -247,48 +248,17 @@ const OBJECTS = Object.freeze({
       'BRIDGE, forward, by invitation only. The Lifeguard has the invitation, and is not accepting guests.',
     ],
   },
-  G: {
-    kind: 'person', id: 'f2_greeter', name: 'The Automatic Door', facing: -Math.PI / 2, fixed: true,
-    lines: [
-      'WELCOME! I sensed you from four whole steps away! It is the best part of my day!',
-      'Something out there is frozen AND awake! Do not offer it a hug! Offer it FIRE! GOODBYE!',
-    ],
-  },
-  D: {
-    kind: 'person', id: 'f2_steward', name: 'The Cabin Steward', facing: -Math.PI / 2,
-    lines: [
-      "Hi, sorry, don't mind the towels. I folded them into animals, to be nice, and they took it badly.",
-      "The laundry is occupied, sort of. Knock first. It doesn't help, but it's polite. Sorry. Thanks.",
-    ],
-  },
-  M: {
-    kind: 'person', id: 'f2_stage_manager', name: 'The Stage Manager', facing: -Math.PI / 2,
-    lines: [
-      'The audience is out there. It is always out there. The seats are only for show.',
-      'The machines know forty songs. Hit one with something blunt and it skips to the end.',
-    ],
-  },
-  O: {
-    kind: 'person', id: 'f2_head_waiter', name: 'The Head Waiter', facing: Math.PI,
-    lines: [
-      'There is a seating at six, a seating at eight, and a seating nobody has left. Yours is the third.',
-      'The bread is decorative. The guests who tested this have been very quiet since.',
-    ],
-  },
-  I: {
-    kind: 'person', id: 'f2_inspector', name: 'The Health Inspector', facing: -Math.PI / 2,
-    lines: [
-      'Grease burns, contestant. That is a violation, and in your position I would also call it a strategy.',
-      'The carving blade has been left running. So has the carver. I have noted both.',
-    ],
-  },
-  K: {
-    kind: 'person', id: 'f2_intercom', name: "The Captain's Intercom", facing: Math.PI, fixed: true,
-    lines: [
-      'KRRK. This is not the Captain. The Captain is unavailable, and has been since we left port. KRRK.',
-      "KRRK. Anybody seated at the Captain's table should bank their gold first. KRRK.",
-    ],
-  },
+  G: personMark('f2_greeter', { facing: -Math.PI / 2 }),
+  D: personMark('f2_steward', { facing: -Math.PI / 2 }),
+  M: personMark('f2_stage_manager', { facing: -Math.PI / 2 }),
+  O: personMark('f2_head_waiter', { facing: Math.PI }),
+  I: personMark('f2_inspector', { facing: -Math.PI / 2 }),
+  K: personMark('f2_intercom', { facing: Math.PI }),
+  N: personMark('f2_pianist', { facing: Math.PI / 4 }),
+  Y: personMark('f2_lobster', { facing: Math.PI }),
+  U: personMark('f2_winner'),
+  Q: personMark('f2_stowaway', { facing: -Math.PI / 2 }),
+  A: personMark('f2_first_mate', { facing: -Math.PI / 2 }),
 });
 
 const FURNITURE = Object.freeze({

@@ -45,6 +45,8 @@ test('a new sheet', () => {
     counters: {},
     seen: [],
     companions: {},
+    talks: {},
+    favours: {},
   });
 });
 
