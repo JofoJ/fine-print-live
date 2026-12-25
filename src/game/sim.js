@@ -578,9 +578,11 @@ export function createSim({
   });
   events.on('roomCleared', ({ roomId }) => {
     if (game.liveBoss?.roomId !== roomId) return;
-    const { floorNumber, liveBoss, beaten } = game;
-    game.beaten = [...beaten.filter((each) => each.floor !== floorNumber), { floor: floorNumber, name: liveBoss.name }];
+    const { floorNumber, liveBoss: { name }, beaten } = game;
     game.liveBoss = null;
+    const { exitRoomId } = floor.dungeon;
+    if (roomId !== exitRoomId && rooms.byId(exitRoomId).state === 'cleared') return; // Whoever was there is the floor's.
+    game.beaten = [...beaten.filter((each) => each.floor !== floorNumber), { floor: floorNumber, name }];
   });
   events.on('chestOpened', ({ chestId }) => {
     for (const { ix, iz } of floor.chestCells.get(chestId) ?? []) floor.navGrid.setBlocked(ix, iz, false);

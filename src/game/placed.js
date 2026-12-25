@@ -3,10 +3,11 @@
 // Nothing runs down while the room is on hold, and a clear or a reset takes all of it away.
 
 import { ITEMS, liveRecord } from './content/index.js';
+import { applySheet } from './contestants.js';
 import { restore } from './effects.js';
 import { interruptWindup } from './enemies.js';
 import { slow } from './pace.js';
-import { countOf } from './pack.js';
+import { addItem, countOf } from './pack.js';
 import { travel } from './shapes.js';
 
 /** How far from the doorway's centre an item can land. */
@@ -258,6 +259,15 @@ export class PlacedSystem {
   /** Take away everything in a room, with no word of it. */
   clearRoom(roomId) {
     for (const item of this.inRoom(roomId)) this.#end(item, true);
+  }
+
+  /** Take away everything in a room that nobody fought in after all: whoever lobbed a thing has it back, if they are here still. */
+  giveBack(roomId) {
+    for (const { ownerId, itemId } of this.inRoom(roomId)) {
+      const owner = this.ctx.game.contestants.find(({ id }) => id === ownerId);
+      if (owner && !this.ctx.game.sandbox) applySheet(this.ctx, owner, addItem(owner.sheet, itemId).sheet);
+    }
+    this.clearRoom(roomId);
   }
 
   /** Take away everything, as a floor is unloaded. Call it while the floor's colliders are still there. */

@@ -32,10 +32,10 @@ export function sellPrice(base) {
  */
 const ASKS = Object.freeze({ 2: 2.2, 3: 2.2, 4: 2, 5: 2, 6: 2, 7: 2 });
 
-/** What this contestant pays for a record, at a shop that takes `off` this share of its price. */
+/** What this contestant pays for a record, at a shop that takes `off` this share of its price: never less than it sells for. */
 export function priceFor({ derived }, { id, price }, off = 0) {
   const asks = hasId(GEAR, id) ? ASKS[GEAR[id].floor] ?? 1 : 1;
-  return buyPrice(price * asks * (1 - off), derived.stats.charm, derived.priceMult);
+  return Math.max(sellPrice(price), buyPrice(price * asks * (1 - off), derived.stats.charm, derived.priceMult));
 }
 
 /** What the shop puts out for one who signed for a class: so many pieces that suit it, and so many that do not. */

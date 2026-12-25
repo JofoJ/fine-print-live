@@ -60,6 +60,7 @@ const stillGuarding = (turf, { near }) => near.filter((roomId) => blockOf(turf, 
  * the room they fall in and the blocks to take first. Null if nobody does.
  */
 export function adviceOn({ turf, hardship: { falls } }, exitRoomId) {
+  if (turf.over) return null;
   const isStuck = (roomId) => (falls[roomId] ?? 0) >= TURF_TUNING.advised;
   // A leader's block that was lost again is no use: his gang is broken already.
   const leaders = turf.blocks.filter(({ home, gang, holdouts }) => home && !holdouts && !turf.gangs[gang].broken);
@@ -166,9 +167,10 @@ export class TurfSystem {
 
   /** The raiders go home, and the block is as held as it was. Gives { roomId, gang } of the raid that was on. */
   #callOff() {
-    const { turf, ctx: { rooms } } = this;
+    const { turf, ctx: { placed, rooms } } = this;
     const { roomId, gang } = turf.raid;
     Object.assign(turf, { raid: null, clock: TURF_TUNING.every });
+    placed.giveBack(roomId);
     rooms.settle(roomId);
     return { roomId, gang };
   }
