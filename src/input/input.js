@@ -77,6 +77,7 @@ export class InputController {
     this.tapped = new Set(); // move keys pressed since the last step: one already up again still turns them
     this.pending = new Set(); // actions pressed since the last step
     this.commands = []; // queued by the panels, one to a step
+    this.leaving = false; // the player has said that they leave, since the last step
     this.floorClick = null; // what has asked for the next press on the floor
     this.pointer = null; // last seen screen position, { x, y }
     this.aimStale = false; // the pad was used since the pointer last moved
@@ -129,6 +130,11 @@ export class InputController {
   /** A panel's choice, for the Intent: one goes out with each step. */
   queueCommand(command) {
     this.commands.push(command);
+  }
+
+  /** The player leaves, for the Intent. It goes out with the next step, whatever is up and whether the clock seems to stand still. */
+  askToLeave() {
+    this.leaving = true;
   }
 
   /** Give one of the answers to the question that is open, by its place on the screen. Returns whether there is one open. */
@@ -343,6 +349,8 @@ export class InputController {
   update(dt) {
     const game = this.game;
     if (!game) return;
+    if (this.leaving) game.local().intent.leavePressed = true;
+    this.leaving = false;
     if (game.gameState === 'results') {
       this.#updateResults();
       return;

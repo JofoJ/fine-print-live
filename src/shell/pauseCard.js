@@ -1,4 +1,4 @@
-// Paused: the floor stands still, and the keys are written down. With a friend on the floor
+// Paused: the floor stands still, and the keys are written down. While a friend is on the floor
 // it does not stand still, and the card says so.
 
 import { copyLink } from './copyLink.js';
@@ -60,27 +60,39 @@ function worldRow({ code, link }) {
 }
 
 /**
- * `two` is a game for two, which goes on behind the card. `world` is the saved world this is, or null:
+ * `two` is a game for two, and `together()` whether both are still in it: then it goes on behind the card.
+ * `world` is the saved world this is, or null:
  * { code, link, onLeave, undoes }, where `onLeave` files it and goes back to the list, and `undoes()` says what
  * leaving now would undo: one of UNDONE, or null.
  */
-export function createPauseCard({ parent, sound, two = false, world = null }) {
+export function createPauseCard({ parent, sound, two = false, together = () => false, world = null }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
   const leave = button('leave', 'Leave the run');
   const invite = world && worldRow(world);
   const undone = world && el('p', { id: 'leave-undoes', className: 'undone', hidden: true, data: { ui: 'leave-undoes' } });
-  const root = el('div', { id: 'pause', hidden: true, role: 'dialog', 'aria-label': two ? 'Keys' : 'Paused', data: { ui: 'pause' } },
+  const heading = el('h2', {});
+  const clause = el('p', { className: 'clause' });
+  const root = el('div', { id: 'pause', hidden: true, role: 'dialog', data: { ui: 'pause' } },
     el('section', {},
-      el('h2', {}, two ? 'Not paused' : 'Paused'),
-      el('p', { className: 'clause' }, two
-        ? 'There are two of you, so there is no recess. The dungeon is still working.'
-        : 'A recess has been granted. The dungeon was not consulted.'),
+      heading,
+      clause,
       el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
       soundRow(sound),
       invite?.row,
       el('div', { className: 'actions' }, resume, undone, leave)));
   parent.append(root);
   let shown = false;
+  let forTwo = null; // whether the words on it are those for two
+  function sync() {
+    if (together() === forTwo) return;
+    forTwo = together();
+    root.setAttribute('aria-label', forTwo ? 'Keys' : 'Paused');
+    heading.textContent = forTwo ? 'Not paused' : 'Paused';
+    clause.textContent = forTwo
+      ? 'There are two of you, so there is no recess. The dungeon is still working.'
+      : 'A recess has been granted. The dungeon was not consulted.';
+  }
+  sync();
   /** `what` is one of UNDONE, or null. A screen reader reads out a description that is hidden, so the button has none then. */
   function showUndone(what) {
     undone.hidden = !what;
@@ -105,7 +117,9 @@ export function createPauseCard({ parent, sound, two = false, world = null }) {
   });
   return {
     get shown() { return shown; },
-    get paused() { return shown && !two; },
+    get paused() { return shown && !together(); },
+    /** The friend may leave while it is up. */
+    sync,
     toggle: () => set(!shown),
     set,
   };

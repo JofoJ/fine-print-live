@@ -17,6 +17,14 @@ export function createCheckpoints(sim) {
   let since = 0; // seconds since the record was last saved or looked at
   let last = null; // the hash of the record last saved: none yet, so the first look differs
   for (const moment of MOMENTS) game.events.on(moment, () => { due = true; });
+  let leaving = []; // the ids of those who say on this step that they leave, told and forgotten at its end
+
+  // Read as the step begins: a card that comes up in it clears every Intent. Whoever is alone files their own last save.
+  sim.onBeforeStep(() => {
+    if (game.contestants.length < 2) return;
+    leaving = game.contestants.filter(({ intent }) => intent.leavePressed).map(({ id }) => id);
+    if (leaving.length > 0) due = true;
+  });
 
   /**
    * Coming back undoes a fight, so nothing is saved in one, nor over the card of a lost one.
@@ -32,19 +40,25 @@ export function createCheckpoints(sim) {
     return fnv1a(JSON.stringify({ world, members }));
   }
 
+  function look(dt) {
+    since += dt;
+    if (isHeld() || (!due && since < LOOK_EVERY - EPSILON)) return;
+    const hash = hashRecord();
+    const isNews = due || hash !== last;
+    due = false;
+    since = 0;
+    if (!isNews) return;
+    last = hash;
+    game.saves += 1;
+    game.events.emit('checkpoint', { number: game.saves });
+  }
+
   return {
     /** Runs after every other system, so that the save holds all that the step did. */
     update(dt) {
-      since += dt;
-      if (isHeld() || (!due && since < LOOK_EVERY - EPSILON)) return;
-      const hash = hashRecord();
-      const isNews = due || hash !== last;
-      due = false;
-      since = 0;
-      if (!isNews) return;
-      last = hash;
-      game.saves += 1;
-      game.events.emit('checkpoint', { number: game.saves });
+      look(dt);
+      // With the save made, or none to be had: whoever leaves need not wait for more.
+      for (const id of leaving.splice(0)) game.events.emit('contestantLeaving', { id });
     },
     /** The record for a page on its way out, numbered as the next save, or null. Changes nothing. */
     closingSave() {

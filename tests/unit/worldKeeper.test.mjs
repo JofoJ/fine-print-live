@@ -655,7 +655,7 @@ test('a claim that gets no answer is sent again after 10 seconds, with the same 
     assert.equal(claims[0].next, 'mine');
     assert.deepEqual(claims[0], claims[1]);
     await answer('claim', granted(1));
-    assert.deepEqual(states, ['filing', 'failing', 'filing', 'filed']);
+    assert.deepEqual(states, ['filing', 'failing', 'filing', 'idle']);
     assert.equal(keeper.behind, false);
   }
 });
@@ -771,15 +771,17 @@ test('a save that is told the other has the visit is the end of it, with a claim
   }
 });
 
-test('a claim granted with nothing waiting is filed, and what comes later goes under the new key', async () => {
+test('a claim granted with nothing waiting says nothing, and what comes later goes under the new key', async () => {
   const { keeper, states, answer, news } = sharing();
   keeper.claim();
   await answer('claim', granted(7));
-  assert.equal(keeper.state, 'filed');
-  assert.deepEqual(states, ['filing', 'filed']);
+  assert.deepEqual(states, ['filing', 'idle'], 'nothing was sent, so nothing is filed');
+  assert.equal(keeper.behind, false);
   assert.deepEqual(news(), [['claim', 'shared']]);
   keeper.save(recordAt(8));
   assert.deepEqual(news(), [['save', 'mine', 8]]);
+  await answer('save');
+  assert.deepEqual(states, ['filing', 'idle', 'filing', 'filed']);
 });
 
 // The pages may part some ticks from each other, and then one number stands for two records.
@@ -877,7 +879,7 @@ test('a word from before the claim that is answered late loses nothing', async (
       }
       await answer('claim', granted(1));
       if (when === 'after it') await late();
-      assert.equal(keeper.state, 'filed', `${error} ${when}`);
+      assert.equal(keeper.state, 'idle', `${error} ${when}`);
       assert.equal(keeper.shared, false);
     }
   }
@@ -927,7 +929,7 @@ test('a claim that waits for a save which was out as it was held is filing again
   await answer('save');
   await answer('claim', granted(1));
   assert.deepEqual(news(), [['save', 'shared', 1], ['claim', 'shared']]);
-  assert.deepEqual(states, ['filing', 'held', 'filing', 'filed']);
+  assert.deepEqual(states, ['filing', 'held', 'filing', 'idle']);
 });
 
 test('held, a word that is told the other has carried on is a lost world', async () => {
@@ -1046,7 +1048,7 @@ test('an answer to a claim that comes after close starts nothing', async () => {
 });
 
 test('closing from inside onChange leaves no timer, whatever the claim has come to', async () => {
-  for (const [at, result] of [['filing', granted(1)], ['failing', no('offline')], ['filed', granted(1)]]) {
+  for (const [at, result] of [['filing', granted(1)], ['failing', no('offline')], ['idle', granted(1)]]) {
     const { keeper, timers, answer } = sharing({ onChange: (state, made) => { if (state === at) made.close(); } });
     keeper.claim();
     await answer('claim', result);

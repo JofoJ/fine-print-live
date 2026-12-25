@@ -1,5 +1,6 @@
 // Files a visit's saves with the server and keeps the visit from lapsing. One request is out at a time and
-// only the newest save waits behind it. `state` is 'filed', 'filing', 'failing', 'held' or 'lost'; 'lost' is for good.
+// only the newest save waits behind it. `state` is 'filed', 'filing', 'failing', 'held', 'idle' or 'lost'. 'idle' is after a
+// claim granted with nothing to file, and 'lost' is for good.
 // Two who play together share a visit and its key. When they part, whoever plays on claims it: the server
 // gives it to the first who asks, under a key that page has made.
 
@@ -142,8 +143,12 @@ export function createWorldKeeper({
       key = ownKey;
       ownKey = null;
       onFile = answer.value.saves;
-      if (!newest) problem = null;
-      goOn();
+      if (newest) {
+        goOn();
+      } else {
+        problem = null;
+        change('idle');
+      }
     } else {
       problem = answer.error;
       tryAgain();

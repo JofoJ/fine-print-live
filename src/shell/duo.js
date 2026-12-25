@@ -13,7 +13,7 @@ const NOT_SAVING = 'Nothing more is saved until one of you carries on.';
 /**
  * `table` is the connection the lobby made, and `seat` this page's place in it. `readLocal(dt)` reads the keys.
  * `onApart()` hears once that the two games have come apart, `isHeld()` says whether a saved world waits for one of
- * them to carry on, and `onAlone()` hears that this player has chosen to.
+ * them to carry on, and `onAlone()` hears that this player has chosen to, or that the other has left.
  */
 export function createDuo({
   sim, table, seat, readLocal, onApart = () => {}, isHeld = () => false, onAlone = () => {},
@@ -71,7 +71,13 @@ export function createDuo({
         if (document.hidden) lockstep.keepUp();
         return;
       }
-      if (message.t === 'left') lockstep.otherLeft(message.tick ?? lockstep.theirsLast + 1);
+      if (message.t === 'left') {
+        // At once, as a page in the background takes no step. With no tick it is our own line that is lost, and a page
+        // nobody looks at must not be ahead of one that is played. In a turn of its own, as what came before the floor
+        // was up is heard before the page is whole.
+        if (message.tick !== null) queueMicrotask(onAlone);
+        lockstep.otherLeft(message.tick ?? lockstep.theirsLast + 1);
+      }
       if (message.t === 'trace') {
         theirTrace = message.data;
         explain();

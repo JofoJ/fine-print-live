@@ -11,6 +11,8 @@ import { LOSES } from './worldKeeper.js';
 const FILED_MS = 1500;
 /** How long the last save has before the player is told it was not filed. */
 const LEAVE_MS = 2000;
+/** How long the last word takes no press: one that was on its way as it came up was not meant for it. */
+const DEAF_MS = 500;
 
 const FAILING = 'Not filed. Trying again.';
 const SIGNED_OUT = 'Not filed. Sign in again in another tab.';
@@ -26,10 +28,11 @@ const NEEDS_SIGN_IN = ['bad_token', 'other_account'];
 const isSettled = (answer) => answer.ok || answer.error === 'old';
 
 /**
- * `keeper` is the visit's, from worldKeeper.js, whose changes go to `show`. `lower` is what stands over the
- * skill bar. Made before anything else that listens for keys: the last word lets none of them through.
+ * `keeper` is the visit's, from worldKeeper.js, whose changes go to `show`. `input` takes the player's word that
+ * they leave to the Intent. `lower` is what stands over the skill bar. Made before anything else that listens
+ * for keys: the last word lets none of them through.
  */
-export function createWorldUi({ parent, lower, sim, keeper, code }) {
+export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
   const note = el('div', { id: 'filing', role: 'status', data: { ui: 'filing' } });
   lower.prepend(note);
   const back = button('world-lost-back', 'Back to your worlds', { autofocus: true });
@@ -45,6 +48,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
   let closing = null; // the answer to the end of the visit, once it is asked for
   let leaving = false;
   let stopped = false; // the last word is up
+  let hearsFrom = 0; // when it begins to take a press
   let spaceUp = false; // Space has been let go since then
   let unsaved = false; // the player plays on in a world that a friend has
 
@@ -64,7 +68,9 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     playOn.hidden = !mayPlayOn;
     lastWord.replaceChildren(el('span', {}, first), ' ', el('span', {}, second));
     stopped = true;
-    if (!lost.open) lost.showModal();
+    if (lost.open) return;
+    hearsFrom = performance.now() + DEAF_MS;
+    lost.showModal();
   }
 
   /** The world is another page's: the friend's, if it was lost while two had it or as they parted. */
@@ -85,6 +91,16 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     stopWith(words);
   }
 
+  /** Until the shared step has been played that saves and says that this player leaves, or there is nobody to share it with. */
+  function saidToBoth() {
+    const { events, localId } = sim.game;
+    return new Promise((resolve) => {
+      events.on('contestantLeaving', ({ id }) => { if (id === localId) resolve(); });
+      events.on('contestantLeft', resolve);
+      input.askToLeave();
+    });
+  }
+
   /** Files the last of it and goes to the list, or where `goOn` goes, or says that it was not filed. */
   async function leave(goOn = toWorlds) {
     // Unsaved, there is nothing to file. After a failure the browser asks first, and whoever stays plays on,
@@ -98,15 +114,25 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     // For good: from here the page is left, or the last word comes up.
     for (const each of parent.querySelectorAll('#pause button, #results button')) each.disabled = true;
     say(LEAVING, { news: true });
-    const late = setTimeout(() => stopTold(NOT_FILED), LEAVE_MS);
-    const answer = await close();
+    const late = setTimeout(() => {
+      close(); // The friend's line may have stalled, and the step not have come.
+      stopTold(NOT_FILED);
+    }, LEAVE_MS);
+    // Two games that have come apart save nothing.
+    if (sim.game.contestants.length > 1 && keeper.state !== 'held') {
+      await saidToBoth();
+      if (closing) return; // Too late: the player has been told.
+    }
+    const answer = await close(); // With that step's save, if it is not on file yet.
     clearTimeout(late);
     if (isSettled(answer)) goOn(); // Even when it comes late, with the card up.
     else stopTold(LOSES.includes(answer.error) ? lostWords() : NOT_FILED);
   }
 
-  back.addEventListener('click', toWorlds);
-  playOn.addEventListener('click', () => {
+  /** Not `disabled` meanwhile, which would take the focus from the button. */
+  const onPress = (pressed, act) => pressed.addEventListener('click', () => { if (performance.now() >= hearsFrom) act(); });
+  onPress(back, toWorlds);
+  onPress(playOn, () => {
     unsaved = true;
     stopped = false;
     lost.close();
@@ -148,6 +174,8 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     leave,
     /** Whether the game stands still: the last word is up, or the player is on the way out. */
     get stopped() { return stopped || leaving; },
+    /** Whether the player plays on in a world that a friend has. */
+    get unsaved() { return unsaved; },
     /** What the keeper's `onChange` is told. While a save is out, what was said last stands. */
     show(state) {
       if (state === 'failing') {
@@ -160,6 +188,8 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
       } else if (state === 'held') {
         say(''); // The banner over the floor says it.
         isNews = true;
+      } else if (state === 'idle') {
+        say(''); // Nothing was sent. An old "Not filed" is over all the same.
       } else if (state === 'lost') {
         stopWith(lostWords(), { mayPlayOn: keeper.shared });
       }

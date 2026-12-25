@@ -306,3 +306,16 @@ test('at a question the first three digits are its answers, and no skill is pres
   tap('Digit1');
   assert.deepEqual(step(), [null, true], 'with no question it is a skill again');
 });
+
+test('the word that the player leaves goes out once, whatever is up and with the keys at rest', () => {
+  for (const gameState of ['playing', 'results', 'deathCard']) {
+    const { game, intent, input } = makeInput({ isPaused: () => true });
+    game.gameState = gameState;
+    input.askToLeave();
+    input.update(1 / 60);
+    assert.equal(intent.leavePressed, true, gameState);
+    clearEdges(intent);
+    input.update(1 / 60);
+    assert.equal(intent.leavePressed, false, gameState);
+  }
+});

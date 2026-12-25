@@ -147,11 +147,13 @@ thing.
 | Sign here | The button that starts the floor with the picked contestant |
 | Worlds Under Contract | The screen that lists an account's saved worlds. The word on its buttons is "world" |
 | Filed | Shown on the floor when the game has been saved |
+| Not saved | Shown on the floor for as long as a player goes on in a world that their friend has |
+| Play on unsaved | The button that lets them |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
-on File, New Contestant, File Unavailable, "Sign here", Worlds Under Contract and
-"Filed" are Claude's proposals too.
+on File, New Contestant, File Unavailable, "Sign here", Worlds Under Contract,
+"Filed", "Not saved" and "Play on unsaved" are Claude's proposals too.
 
 ## Each class's school
 
@@ -368,6 +370,8 @@ where the detail lives.
   sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
   and the lean. The names of Floors 5 and 6, everything on all three floors but the
   Archive and its Librarian, and the gear of each are Claude's proposals.
+- 2026-12-25. When two in a saved world part, whoever no longer has it may "Play on
+  unsaved", and the floor then says "Not saved". Claude's proposals. Saved worlds design.
 
 ## Sources
 

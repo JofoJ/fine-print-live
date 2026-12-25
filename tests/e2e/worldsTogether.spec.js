@@ -447,7 +447,9 @@ test('one leaves by the pause card, what the other does next is saved, and both 
   answerEnds();
   await expect(ui(ben, 'world')).toContainText('1 room cleared');
   expect(asked).toEqual([]);
-  expect(calls[1].filter(([what]) => what === 'end')).toEqual([['end']]); // And with no record of its own making.
+  // The step that saves for both comes first, and nothing of his own making after it.
+  expect(calls[1].at(-2)).toEqual(['save', 1, 2]);
+  expect(calls[1].at(-1)[0]).toBe('end');
 
   await expect(banner(ana)).toContainText('Ben has left', { timeout: 40_000 });
   await expect.poll(() => inside(server, code)).toEqual(['ana_account']);
@@ -509,6 +511,16 @@ test('two games that come apart stop saving; one carries on and saves, and the o
   await soon(ana, { sheets: { c1: { gold: 500 } } }); // On her page alone.
   for (const page of pages) await expect(banner(page)).toContainText(APART);
   const calls = pages.map(visitCalls);
+  // A press that was on its way as the last word comes up chooses nothing.
+  await ben.evaluate(() => {
+    const card = document.getElementById('world-lost');
+    new MutationObserver((_, watch) => {
+      if (!card.open) return;
+      watch.disconnect();
+      window.__pressedAtOnce = true;
+      for (const each of card.querySelectorAll('button')) each.click();
+    }).observe(card, { attributes: true });
+  });
   for (const page of pages) await expect(filing(page)).toHaveText('');
   const { saves } = savesOnFile(server, code);
   await soon(ana, { sheets: { c1: { gold: 501 } } });
@@ -533,8 +545,9 @@ test('two games that come apart stop saving; one carries on and saves, and the o
   for (const key of held) await ben.keyboard.down(key); // Held, they repeat.
   for (const key of held) await ben.keyboard.up(key);
   for (const key of ['Escape', 'Escape']) await ben.keyboard.press(key);
-  await ben.waitForTimeout(300);
+  await ben.waitForTimeout(600);
   await expect(lostCard(ben)).toBeVisible();
+  expect(await ben.evaluate(() => window.__pressedAtOnce)).toBe(true);
   expect(await tickOf(ben)).toBe(tick);
 
   await ben.keyboard.press('Tab');
@@ -550,7 +563,15 @@ test('two games that come apart stop saving; one carries on and saves, and the o
   await ben.waitForTimeout(6000);
   await expect(filing(ben)).toHaveText('Not saved');
   await expect(lostCard(ben)).toBeHidden();
-  await leaveByPause(ben);
+  // Nothing says that leaving now would undo anything, as if the rest were kept.
+  const { cx: x, cz: z } = await ben.evaluate(() => window.__game.telemetry().world.dungeon.rooms[2]);
+  await soon(ben, { doors: true, sheets: { c2: { stats: { ...(await stateOf(ben)).contestants[0].stats, grit: 500 } } } });
+  await soon(ben, { places: { c2: { x, z } } });
+  await expect.poll(() => roomsAre(ben, 'live')).toEqual([2]);
+  await ben.keyboard.press('Escape');
+  await expect(ui(ben, 'leave')).toBeVisible();
+  await expect(ui(ben, 'leave-undoes')).toBeHidden();
+  await ui(ben, 'leave').click();
   await expect(ui(ben, 'world')).toBeVisible();
   expect(asked).toEqual([]);
   expect(calls[1]).toEqual([]);
@@ -577,6 +598,7 @@ for (const [who, cutOff] of [['one', [1]], ['both', [0, 1]]]) {
     await expect.poll(() => goldOnFile(server, code)[winner]).toBe(90);
     expect(goldOnFile(server, code)[1 - winner]).toBe([11, 22][1 - winner]);
 
+    await told.waitForTimeout(500); // The card takes no press before.
     await ui(told, 'play-on-unsaved').click();
     await expect(filing(told)).toHaveText('Not saved');
     const tick = await tickOf(told);
@@ -610,5 +632,149 @@ test('a friend who has left as the floor opens is not taken to be in there still
   await ben.goto(`${server.origin}/`);
   await ui(ben, 'go-in').click();
   await bothOnTheFloor([ben]);
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+});
+
+/** Where to stand at the shop of the first floor's entrance. */
+const atTheShop = (page) => page.evaluate(() => {
+  const { interactables, world: { dungeon } } = window.__game.telemetry();
+  const { x, z } = interactables.stations.find(({ station, roomId }) => station === 'shop' && roomId === dungeon.startRoomId);
+  const { cx, cz } = dungeon.rooms[dungeon.startRoomId];
+  const length = Math.hypot(cx - x, cz - z);
+  return { x: x + (cx - x) / length, z: z + (cz - z) / length };
+});
+
+test('one buys something and presses Leave at once: it is on file', async ({ server, open }) => {
+  const { code, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  await soonTogether(pages, { sheets: { c2: { gold: 300 } }, places: { c2: await atTheShop(ben) } });
+  await expect.poll(() => goldOnFile(server, code)).toEqual([11, 300]);
+  await ben.keyboard.press('Escape');
+  await expect(ui(ben, 'leave')).toBeVisible();
+  // In one turn of the page, so that no save of the five seconds comes between.
+  await ben.evaluate(() => {
+    window.__game.act('testCommand', { type: 'buy', itemId: 'stale_bagel' });
+    document.querySelector('[data-ui="leave"]').click();
+  });
+  await expect(ui(ben, 'world')).toBeVisible();
+  const { gold, items } = sheetOnFile(server, code, 2);
+  expect(gold).toBeLessThan(300);
+  expect(items.stale_bagel).toBeGreaterThan(0);
+  await expect.poll(() => inside(server, code)).toEqual(['ana_account']);
+  await expect.poll(async () => (await stateOf(ana)).contestants.length).toBe(1);
+  await expect(filing(ana)).toHaveText('Filed');
+  expect(sheetOnFile(server, code, 2)).toMatchObject({ gold, items });
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+});
+
+test('one leaves while the other fights: at once, with the sheet of the last save', async ({ server, open }) => {
+  const { code, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  const { cx: x, cz: z } = await ana.evaluate(() => window.__game.telemetry().world.dungeon.rooms[2]);
+  const tough = { stats: { ...(await stateOf(ana)).contestants[0].stats, grit: 500 } };
+  await soonTogether(pages, { doors: true, sheets: { c1: tough } }, { places: { c1: { x, z } } });
+  for (const page of pages) await expect.poll(() => roomsAre(page, 'live')).toEqual([2]);
+  await soonTogether(pages, { sheets: { c2: { gold: 77 } } });
+  const { saves } = savesOnFile(server, code);
+  const calls = visitCalls(ben);
+  await leaveByPause(ben);
+  await expect(ui(ben, 'world')).toBeVisible();
+  expect(calls).toEqual([['end']]);
+  expect(savesOnFile(server, code).saves).toBe(saves);
+  expect(goldOnFile(server, code)[1]).toBe(22);
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+});
+
+test('one leaves while the other’s page has stalled: the visit ends, and the card says what was not filed', async ({ server, open }) => {
+  const { code, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  await ana.evaluate(() => { window.requestAnimationFrame = () => 0; });
+  await expect(banner(ben)).toContainText('Waiting for Ana');
+  await leaveByPause(ben);
+  await expect(filing(ben)).toHaveText('Filing');
+  await expect(lostCard(ben)).toContainText('The last of this run could not be filed. Everything before it is safe.');
+  await expect(ui(ben, 'play-on-unsaved')).toBeHidden();
+  await expect.poll(() => inside(server, code)).toEqual(['ana_account']);
+  await ben.waitForTimeout(500);
+  await ui(ben, 'world-lost-back').click();
+  await expect(ui(ben, 'world')).toBeVisible();
+  expect(goldOnFile(server, code)).toEqual([11, 22]);
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+});
+
+test('a page nobody looks at has the visit to itself as the other leaves, and is not told of a friend later', async ({ server, open }) => {
+  const { code, people, pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  const calls = visitCalls(ana);
+  // As in a background tab: no more frames, and only its messages drive it.
+  await ana.evaluate(() => {
+    Object.defineProperty(document, 'hidden', { get: () => true });
+    window.requestAnimationFrame = () => 0;
+  });
+  await leaveByPause(ben);
+  await expect(ui(ben, 'world')).toBeVisible();
+  await expect.poll(() => calls.filter(([what]) => what === 'claim').length, { timeout: 40_000 }).toBe(1);
+  expect((await stateOf(ana)).contestants).toHaveLength(2); // It has taken no step without him.
+
+  const phone = await open('', people[0]);
+  await ui(phone, 'go-in').click();
+  await bothOnTheFloor([phone]);
+  await expect(lostCard(ana)).toContainText('This world was opened somewhere else.', { timeout: 60_000 }); // Asked every 30 seconds.
+  await expect(lostCard(ana)).not.toContainText('friend');
+  for (const page of [...pages, phone]) expect(page.diag.pageErrors).toEqual([]);
+});
+
+test('once the friend has left, the pause card stops the clock, in a fight too', async ({ server, open }) => {
+  const { pages } = await inTogether(server, open);
+  const [ana, ben] = pages;
+  const card = ana.locator('#pause');
+  await ana.keyboard.press('Escape');
+  await expect(card).toContainText('Not paused');
+  await ben.close();
+  await expect(card.locator('h2')).toHaveText('Paused', { timeout: 40_000 });
+  await expect(card).not.toContainText('two of you');
+  await expect(card).toHaveAttribute('aria-label', 'Paused');
+  const standsStill = async () => {
+    const tick = await tickOf(ana);
+    await ana.waitForTimeout(700);
+    expect(await tickOf(ana)).toBe(tick);
+  };
+  await standsStill();
+  await ana.keyboard.press('Escape');
+  const { cx: x, cz: z } = await ana.evaluate(() => window.__game.telemetry().world.dungeon.rooms[2]);
+  await soon(ana, { doors: true });
+  await soon(ana, { places: { c1: { x, z } } });
+  await expect.poll(() => roomsAre(ana, 'live')).toEqual([2]);
+  await ana.keyboard.press('Escape');
+  await expect(ui(ana, 'leave-undoes')).toHaveText('Leave now and this room is done again.');
+  await standsStill();
+  await expect(card).toBeVisible();
+  await ui(ana, 'leave').click();
+  await expect(ui(ana, 'world')).toBeVisible();
+  expect(ana.diag.pageErrors).toEqual([]);
+});
+
+test('on the last results card one goes back to the list, and then the other', async ({ server, open }) => {
+  const { code, people } = await worldOf(server, 'Ana', 'Ben');
+  const world = { ...savesOnFile(server, code), floor: LAST };
+  server.db.prepare('UPDATE worlds SET save = ? WHERE code = ?').run(JSON.stringify(world), code);
+  const pages = [await open('', people[0]), await open('', people[1])];
+  const [ana, ben] = pages;
+  await meetAt(server, code, pages);
+  const { stairs, exit } = await ana.evaluate(() => {
+    const { interactables, world: { dungeon } } = window.__game.telemetry();
+    return { stairs: interactables.stairs, exit: dungeon.exitRoomId };
+  });
+  const by = (off) => ({ c1: { x: stairs.x + off - 0.3, z: stairs.z }, c2: { x: stairs.x + off + 0.3, z: stairs.z } });
+  await soonTogether(pages, { cleared: [exit], places: by(3) }, { places: by(0) });
+  for (const page of pages) await expect(ui(page, 'results')).toContainText('You got out');
+  const calls = visitCalls(ana);
+  await ben.keyboard.press('KeyE');
+  await expect(ui(ben, 'world')).toContainText('Finished');
+  await expect.poll(() => inside(server, code), { timeout: 40_000 }).toEqual(['ana_account']);
+  await expect(ui(ana, 'results')).toBeVisible();
+  await expect.poll(() => calls.some(([what, ...numbers]) => what === 'save' && numbers.length === 1)).toBe(true);
+  await ana.keyboard.press('KeyE');
+  await expect(ui(ana, 'world')).toContainText('Finished');
   for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
 });

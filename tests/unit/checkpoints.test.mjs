@@ -109,6 +109,63 @@ test('when one of two leaves, whoever plays on saves at once, or as soon as no r
   assert.deepEqual(later, [1]);
 });
 
+/** What a sim says from now on of saving and of leaving: 'checkpoint', or the id of whoever leaves. */
+function wordsOf(sim) {
+  const words = [];
+  sim.game.events.on('checkpoint', () => words.push('checkpoint'));
+  sim.game.events.on('contestantLeaving', ({ id }) => words.push(id));
+  return words;
+}
+
+/** The second contestant says that they leave, and the step is run. */
+function saysLeaving(sim) {
+  sim.game.contestants[1].intent.leavePressed = true;
+  sim.game.step();
+}
+
+test('when one of two says that they leave, the step saves first, and with no change to save too', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  stepFor(sim, 5.1);
+  const words = wordsOf(sim);
+  saysLeaving(sim);
+  assert.deepEqual(words, ['checkpoint', 'c2']);
+  stepFor(sim, 1);
+  assert.deepEqual(words, ['checkpoint', 'c2'], 'once');
+});
+
+test('in a fight or over the death card whoever says that they leave is heard, and nothing is saved', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  enterRoom(sim, 2);
+  const words = wordsOf(sim);
+  saysLeaving(sim);
+  assert.deepEqual(words, ['c2']);
+  fell(sim);
+  saysLeaving(sim);
+  assert.deepEqual(words, ['c2', 'c2']);
+});
+
+test('whoever says that they leave on the step that brings a card up is heard too', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  const words = wordsOf(sim);
+  for (const { body } of sim.game.contestants) sim.combat.hurt(body, { amount: 9999, type: 'blunt', x: body.x, z: body.z });
+  saysLeaving(sim);
+  assert.equal(sim.game.gameState, 'deathCard');
+  assert.deepEqual(words, ['c2']);
+});
+
+test('to say that one leaves does nothing alone, or in a game that is not saved', () => {
+  const alone = worldSim();
+  const unsaved = createSim({ seed: '7', floor: 1, contestants: MEMBERS.slice(0, 2).map(({ name, race, look }) => ({ name, race, look })) });
+  for (const sim of [alone, unsaved]) {
+    stepFor(sim, 5.1);
+    const words = wordsOf(sim);
+    sim.game.contestants.at(-1).intent.leavePressed = true;
+    sim.game.step();
+    stepFor(sim, 1);
+    assert.deepEqual(words, []);
+  }
+});
+
 test('a change outside a fight is saved within 5 seconds, and once', () => {
   const sim = worldSim();
   const numbers = heard(sim);

@@ -187,6 +187,13 @@ async function takeTheStairs(page) {
   await expect.poll(async () => (await stateOf(page)).gameState).toBe('results');
 }
 
+/** Presses the button of the last word, which takes no press for its first half second. */
+async function pressLastWord(page) {
+  await expect(ui(page, 'world-lost-back')).toBeVisible();
+  await page.waitForTimeout(500);
+  await ui(page, 'world-lost-back').click();
+}
+
 const signOutElsewhere = ({ db }) => db.exec('DELETE FROM sessions');
 
 test('a new account sees its worlds, makes one, and finds it on the list again', async ({ server, open }) => {
@@ -855,7 +862,7 @@ test('a last word that the browser closes comes back, and the floor stands still
   await expect(ui(page, 'world-lost-back')).toBeFocused();
   await page.waitForTimeout(300);
   expect(await tickOf(page)).toBe(tick);
-  await ui(page, 'world-lost-back').click();
+  await pressLastWord(page);
   await expect(ui(page, 'world')).toBeVisible();
 });
 
@@ -864,7 +871,7 @@ test('the lost card covers the pause card', async ({ open }) => {
   await inWorldTaken(page, () => page.keyboard.press('Escape'));
   await expect(ui(page, 'pause')).toBeVisible();
   await expect(ui(page, 'world-lost-back')).toBeFocused();
-  await ui(page, 'world-lost-back').click();
+  await pressLastWord(page);
   await expect(ui(page, 'world')).toBeVisible();
 });
 
@@ -1016,7 +1023,7 @@ test('leaving while the server is gone says what was not filed, and its button g
   await expect(ui(page, 'world-lost')).toContainText(NOT_FILED);
   await expect(ui(page, 'world-lost')).not.toContainText('somewhere else');
   await expect(ui(page, 'world-lost-back')).toBeFocused();
-  await ui(page, 'world-lost-back').click();
+  await pressLastWord(page);
   await expect(ui(page, 'world')).toBeVisible();
   expect(asked).toEqual([]);
 });
@@ -1034,7 +1041,7 @@ test('leaving a world that was taken, or is gone, says so', async ({ server, ope
     await taken();
     await ui(page, 'leave').click();
     await expect(ui(page, 'world-lost')).toContainText('This world was opened somewhere else. Nothing more is saved here.');
-    await ui(page, 'world-lost-back').click();
+    await pressLastWord(page);
     await expect(screen(page, 'worlds')).toBeVisible();
     if (await ui(page, 'go-in').count() > 0) await goIn(page, code);
   }
@@ -1155,7 +1162,7 @@ test('the way to the Highlight Reel files the last of a world too, or says that 
     await answer();
     if (gone) {
       await expect(ui(page, 'world-lost')).toContainText(NOT_FILED);
-      await ui(page, 'world-lost-back').click();
+      await pressLastWord(page);
       await expect(ui(page, 'world')).toBeVisible();
     } else {
       await expect(screen(page, 'reel')).toBeVisible();
