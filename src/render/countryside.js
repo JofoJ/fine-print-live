@@ -48,6 +48,9 @@ const GROWS = {
 /** Each kind's own height as it is made, so that it can be made to a height. */
 const TALL = { pine: 2.95, round: 2.9, bush: 0.62, rock: 1.1 };
 
+/** Whether a point is on the floor of a tent. */
+const isIndoors = ({ rooms }, x, z) => rooms.some((room) => room.indoors && x >= room.x && z >= room.z && x < room.x + room.width && z < room.z + room.depth);
+
 /** Places for everything that grows or lies about, by kind: { x, z, turn, size: [wide, tall], color }. */
 function growOver({ dungeon, land }) {
   const { world, floorMap } = dungeon;
@@ -95,7 +98,7 @@ function growOver({ dungeon, land }) {
   const FLOWERS = [0xf4ead2, 0xe8a0c0, 0xb8a0f0, 0xf0d070];
   for (let i = 0; i < view.width * view.depth * 0.5; i += 1) {
     const [x, z] = [view.x + rng.float(0, view.width), view.z + rng.float(0, view.depth)];
-    if (x < 0 || z < 0 || x >= width || z >= depth || !land.isGrass(x, z) || at(x, z) === GROUND.built) continue;
+    if (x < 0 || z < 0 || x >= width || z >= depth || !land.isGrass(x, z) || at(x, z) === GROUND.built || isIndoors(dungeon, x, z)) continue;
     if (rng.chance(0.14)) plant('flower', x, z, rng.float(0.7, 1.1), 1, rng.pick(FLOWERS));
     else plant('tuft', x, z, rng.float(0.6, 1.25), rng.float(0.8, 1.2));
   }
@@ -120,7 +123,13 @@ function strung([x1, y1, z1], [x2, y2, z2], { solid, glow }) {
   }
 }
 
-/** Which posts, stalls and house fronts to string lights between: near ones, and no more than two from each. */
+/** Lights from the top of a tent's mast to the nearest houses before it. They are the tent's, and go when its roof does. */
+function strungFrom(tent, { buildings }, parts) {
+  const near = buildings.filter(({ z, x }) => z > tent.z + tent.depth && Math.abs(x - tent.cx) < 14).sort((a, b) => a.z - b.z).slice(0, 3);
+  for (const { x, z, width, depth, height } of near) strung([0, 8.7, 0], [x + width / 2 - tent.cx, height + 1.2, z + depth / 2 - tent.cz], parts);
+}
+
+/** Which posts, stalls and house fronts to string lights between: near ones, no more than two from each, and none over a tent, whose roof comes off. */
 function stringsOf(dungeon) {
   const posts = [...dungeon.plans.values()].filter(({ roomId }) => !dungeon.rooms[roomId].indoors)
     .flatMap(({ props }) => props.filter(({ type }) => HANGS[type]).map(({ type, x, z }) => [x, HANGS[type], z]));
@@ -129,7 +138,9 @@ function stringsOf(dungeon) {
     posts.push([x + 0.3, height, z + depth]);
   }
   const far = ([x1, , z1], [x2, , z2]) => Math.hypot(x1 - x2, z1 - z2);
-  const pairs = posts.flatMap((a, i) => posts.slice(i + 1).map((b) => [a, b, far(a, b)])).filter(([, , long]) => long > 4.5 && long < 13);
+  const isClear = ([x1, , z1], [x2, , z2]) => ![0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9].some((t) => isIndoors(dungeon, x1 + (x2 - x1) * t, z1 + (z2 - z1) * t));
+  const pairs = posts.flatMap((a, i) => posts.slice(i + 1).map((b) => [a, b, far(a, b)]))
+    .filter(([a, b, long]) => long > 4.5 && long < 13 && isClear(a, b));
   const tied = new Map(posts.map((post) => [post, 0]));
   return pairs.sort((a, b) => a[2] - b[2]).filter(([a, b]) => {
     if (tied.get(a) > 1 || tied.get(b) > 1) return false;
@@ -301,6 +312,7 @@ export function buildCountryside({ dungeon, materials }) {
     const way = dungeon.doors.find(({ roomId }) => roomId === room.id);
     const parts = { bigTop: bigTopParts, funhouse: funhouseParts }[room.style]?.({ ...room, door: way.x - room.cx });
     if (!parts) continue;
+    if (room.style === 'bigTop') strungFrom(room, world, parts);
     thinning.push(new Thinning({
       parts, x: room.x - 1, z: room.z - 1, width: room.width + 2, depth: room.depth + 2, height: 3, inside: room, name: `Canvas:${room.id}`,
     }));
@@ -314,9 +326,6 @@ export function buildCountryside({ dungeon, materials }) {
   const beams = [];
   if (tent) {
     const top = [tent.cx, 8.7, tent.cz];
-    const near = world.buildings.filter(({ z, x }) => z > tent.z + tent.depth && Math.abs(x - tent.cx) < 14)
-      .sort((a, b) => a.z - b.z).slice(0, 3);
-    for (const { x, z, width, depth, height } of near) strung(top, [x + width / 2, height + 1.2, z + depth / 2], wires);
     const material = new THREE.MeshBasicMaterial({
       color: 0xbcd0ff, transparent: true, opacity: 0.055, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
     });

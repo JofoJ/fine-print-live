@@ -22,10 +22,10 @@ export const TOWN_SHAPES = {
       ])),
       ...[-0.72, 0.72].flatMap((at) => [box(WOOD_DARK, [1.7, 0.14, 0.14], [0, 2.38, at]), box(WOOD_DARK, [0.14, 0.14, 1.7], [at, 2.38, 0])]),
       box(WOOD_DARK, [1.6, 0.16, 0.16], [0, 2.32, 0]),
-      paint(new THREE.ConeGeometry(1.5, 0.78, 4), 0x6a3a34, [0, 2.83, 0], [0, Math.PI / 4, 0]), ball(BRONZE, 0.08, [0, 3.24, 0]),
-      paint(new THREE.CylinderGeometry(0.17, 0.44, 0.62, 16), BRONZE, [0, 1.84, 0]), ball(BRONZE, 0.18, [0, 2.16, 0], [1, 0.7, 1]),
-      paint(new THREE.CylinderGeometry(0.47, 0.47, 0.07, 16), 0x8a6428, [0, 1.52, 0]),
-      rod(ROPE, 0.025, 1.7, [0.5, 1.45, 0.5]), ball(0xb8332a, 0.07, [0.5, 0.62, 0.5], [1, 1.5, 1]),
+      paint(new THREE.ConeGeometry(1.32, 0.6, 4), 0x6a3a34, [0, 2.75, 0], [0, Math.PI / 4, 0]), ball(BRONZE, 0.08, [0, 3.07, 0]),
+      paint(new THREE.CylinderGeometry(0.17, 0.44, 0.62, 16), BRONZE, [0, 1.5, 0]), ball(BRONZE, 0.18, [0, 1.82, 0], [1, 0.7, 1]),
+      paint(new THREE.CylinderGeometry(0.47, 0.47, 0.07, 16), 0x8a6428, [0, 1.18, 0]),
+      rod(ROPE, 0.03, 0.5, [0, 2.05, 0]), rod(ROPE, 0.025, 1.7, [0.5, 1.45, 0.5]), ball(0xb8332a, 0.07, [0.5, 0.62, 0.5], [1, 1.5, 1]),
     ],
     glow: [],
   }),
@@ -44,8 +44,9 @@ export const TOWN_SHAPES = {
   }),
   /** A real one. It is facing the way it wants to. */
   horse: (n) => {
-    const coat = pick([0x6a4a34, 0xb89468, 0x3a3230], n);
-    const mane = pick([0x2a1e18, 0xe8dcc0, 0x8a8078], n);
+    const which = Math.floor(n / 3); // Bram's stand three tiles apart, or one behind another.
+    const coat = pick([0x6a4a34, 0xb89468, 0x3a3230], which);
+    const mane = pick([0x2a1e18, 0xe8dcc0, 0x8a8078], which);
     return {
       solid: [
         ball(coat, 0.32, [-0.08, 0.98, 0], [1.75, 0.95, 0.85]), ball(coat, 0.27, [-0.5, 1.02, 0], [0.95, 1, 0.95]),

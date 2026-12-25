@@ -3,6 +3,7 @@
 // reads state and never changes it. The map is drawn again only when what it shows changes.
 
 import { objectiveFacts, objectiveOf } from '../game/objective.js';
+import { FLOORS } from '../world/floors/index.js';
 import { drawMap, fitMap, headingOnMap, mapOf, tilesOf, toMap } from '../render/hud/floorMap.js';
 import { paintWorldMap } from '../render/hud/worldMap.js';
 import { Nudge, alongPath, arrowTo } from '../render/hud/nudge.js';
@@ -108,7 +109,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     if (says === drawn || width === 0) return;
     drawn = says;
     draws += 1;
-    title.textContent = dungeon.theme.name;
+    const floor = FLOORS[game.floorNumber];
+    title.textContent = floor?.theme === dungeon.theme ? floor.name : dungeon.theme.name;
     const em = parseFloat(getComputedStyle(root).fontSize);
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(height * sharp);
