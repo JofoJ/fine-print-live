@@ -7,8 +7,8 @@ import * as THREE from 'three';
 import { EventBus } from '../../src/core/events.js';
 import { newGravity } from '../../src/game/gravity.js';
 import { comfort } from '../../src/render/comfort.js';
-import { GravityView, hungBoards, lightness } from '../../src/render/gravityView.js';
-import { COUNT_FROM, countNow, counterOf } from '../../src/render/stationCount.js';
+import { GravityView, hungBoards } from '../../src/render/gravityView.js';
+import { COUNT_FROM, countNow, counterOf, lightness } from '../../src/render/stationState.js';
 import { FLOOR_MARK_ORDER } from '../../src/render/tideView.js';
 import { buildLowOrbit } from '../../src/world/floors/lowOrbit.js';
 

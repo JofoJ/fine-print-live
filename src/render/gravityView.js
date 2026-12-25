@@ -16,7 +16,7 @@ import { lit } from './fxFamilies.js';
 import { requireIsHidden } from './hidden.js';
 import { ball, box, merged, paint, rod } from './paint.js';
 import { SHAPES } from './spriteBatch.js';
-import { countNow, counterOf } from './stationCount.js';
+import { countNow, counterOf, lightness } from './stationState.js';
 import { FLOOR_MARK_ORDER } from './tideView.js';
 
 const LYING = 0.024; // above the rugs, and below the telegraphs
@@ -27,12 +27,6 @@ const CABLE_JOINTS = 6;
 const KIND = Object.freeze({ line: 0, dust: 1, cable: 2 });
 /** What hurts is what does not move: the posts and racks of a room, and its walls, and its doors while they are shut. */
 const CLEAR = 0.05;
-
-/** How light a room is, from 0 to 1, on its way from one to the other. */
-export function lightness({ light, turning }) {
-  const over = turning > 0 ? 1 - Math.min(1, turning / CHANGE_SECONDS) : 0;
-  return light ? 1 - over : over;
-}
 
 const ROOM_VERTEX = /* glsl */ `
 uniform float uLevel[SLOTS]; // how light, or below 0 for what is not to be drawn
