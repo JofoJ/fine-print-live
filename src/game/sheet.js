@@ -61,6 +61,8 @@ function blankSheet(raceId) {
     counters: {},
     seen: [],
     companions: {},
+    talks: {}, // what has been said to them on this floor, by who said it: people.js
+    favours: {}, // what they have been asked to do on it, by id: favours.js
   };
 }
 

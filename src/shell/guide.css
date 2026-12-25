@@ -59,6 +59,12 @@
   text-wrap: balance;
 }
 #guide .objective:empty { visibility: hidden; }
+#guide .favours { margin: 0.25em 0 0; padding: 0; list-style: none; }
+#guide .favours li {
+  margin-top: 0.15em; padding: 0.25em 0.7em 0.3em; border-left: 4px solid #7fd4ff; background: rgba(10, 9, 15, 0.76);
+  color: #d8e8f0; font-size: max(13px, 0.86em); text-wrap: balance;
+}
+#guide .favours .ready { border-left-color: #7dffb0; color: #c8ffdc; }
 
 #guide.large { inset: 0; width: auto; z-index: 9; display: grid; place-content: center; justify-items: center; }
 #guide.large .map { width: min(66em, 94vw); height: min(36em, 70vh); border-color: #d6a060; background: rgba(10, 9, 15, 0.93); }

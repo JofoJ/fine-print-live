@@ -35,6 +35,9 @@ const ACTION_KEYS = Object.freeze({
   KeyR: 'swap',
 });
 
+/** While somebody waits for an answer, these are the answers, and press no skill. */
+const ANSWER_KEYS = Object.freeze(['Digit1', 'Digit2', 'Digit3']);
+
 const GAMEPAD_BUTTONS = Object.freeze({
   attack: 0,
   dodge: 1,
@@ -55,7 +58,7 @@ function buttonPressed(button) {
 export class InputController {
   constructor({
     game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false,
-    aimAt = () => null, isPaused = () => false,
+    aimAt = () => null, isPaused = () => false, questionFor = () => null,
   } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
@@ -66,6 +69,8 @@ export class InputController {
     this.botEnabled = botEnabled;
     this.aimAt = aimAt; // screen point to floor point, or null off the floor
     this.isPaused = isPaused; // while the clock stands still, no press waits for it to go on
+
+    this.questionFor = questionFor; // what the local contestant is being asked: InteractableSystem.questionFor
 
     this.keys = new Set();
     this.attacking = new Set(); // the attack keys and buttons that are down: each keeps swinging
@@ -124,6 +129,15 @@ export class InputController {
   /** A panel's choice, for the Intent: one goes out with each step. */
   queueCommand(command) {
     this.commands.push(command);
+  }
+
+  /** Give one of the answers to the question that is open, by its place on the screen. Returns whether there is one open. */
+  answer(place) {
+    const asked = this.questionFor();
+    if (!asked) return false;
+    const answer = asked.answers[place];
+    if (answer) this.queueCommand({ type: 'answer', speaker: asked.id, group: asked.group, choice: answer.choice });
+    return true;
   }
 
   /** `fn({ x, z })` hears a press on the floor before it is an attack, and returns true to keep it. Null for nobody. */
@@ -198,6 +212,7 @@ export class InputController {
     if (move) this.keys.add(code);
     if (move && !event.repeat && !this.isPaused()) this.tapped.add(code);
     if (action === 'attack') this.attacking.add(code);
+    if (ANSWER_KEYS.includes(code) && !event.repeat && !this.isPaused() && this.answer(ANSWER_KEYS.indexOf(code))) return;
     if (action && !event.repeat && !this.isPaused()) this.pending.add(action);
   }
 

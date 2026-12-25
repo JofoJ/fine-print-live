@@ -335,6 +335,12 @@ where the detail lives.
   pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
   Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
   travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
+- 2026-12-24. What people of a floor ask for is a favour. The people are of their
+  floor: Ines, Fire Warden; Priya, Night Cleaner; The Lobby Fish; The Winner, Cabin
+  14; A Lobster, Reprieved. What they give travels, so it is fantasy and contract
+  words: Seal of Prior Approval; Lantern, Last One Out; Swan, Loyal, Folded. Nobody
+  shares a joke, and everybody has something that changes as the floor is won.
+  Claude's calls.
 - 2026-12-25. Floor 3 is a visit to Lesser Haven, a town on the Demised Premises, and
   the Fairgrounds are pitched outside it. The land is leased plot by plot, so a road
   out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold

@@ -31,6 +31,7 @@ import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
 import { RACE_LIVE } from './live/races.js';
 import { FORMATS, ODD_KEYS } from './live/formats.js';
+import { KEEPSAKES } from './live/people/keepsakes.js';
 import { SUBSCRIBER_PERKS } from './live/subscriberPerks.js';
 import { TEXT } from './live/text.js';
 
@@ -214,7 +215,7 @@ function joinGear(record) {
 }
 
 // A trinket's skillLevels may name a skill that is not live: they only raise one.
-export const GEAR = table({ ...copiedGear, ...LIVE_GEAR, ...BUILD_GEAR }, TEXT.gear, joinGear);
+export const GEAR = table({ ...copiedGear, ...LIVE_GEAR, ...BUILD_GEAR, ...KEEPSAKES }, TEXT.gear, joinGear);
 
 export const DEPTS = table(copiedDepts, TEXT.depts);
 export const KNACKS = table(copiedKnacks, TEXT.knacks);

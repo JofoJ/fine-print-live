@@ -87,7 +87,7 @@ test('every room, crate, person, sign and station can be walked to, and stood be
     ...floor.interactables.chests, ...floor.interactables.stations, ...floor.interactables.speakers, floor.interactables.stairs,
   ];
   assert.equal(floor.interactables.chests.length, 8);
-  assert.equal(floor.interactables.speakers.filter(({ kind }) => kind === 'person').length, 4);
+  assert.equal(floor.interactables.speakers.filter(({ kind }) => kind === 'person').length, 9);
   assert.equal(floor.interactables.speakers.filter(({ kind }) => kind === 'sign').length, 5);
   for (const thing of things) {
     const reached = [0, 1, 2, 3, 4, 5, 6, 7].some((i) => {

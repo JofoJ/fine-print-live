@@ -176,7 +176,7 @@ To add the next visit, write a file like `fairgrounds.js` that calls `worldFloor
 | Two skill bars | `sheet.loadout` is the bar at hand, `sheet.spare` the other and `sheet.bar` which of the two is at hand. `answerSwap` in `src/game/skillBars.js` exchanges them on the Intent's `swapPressed`, in a fight, a swing or a cast too, and runs before `holdPresses`. A skill pressed before the swap and still waiting goes first. Cooldowns belong to skills, so both bars recharge. What reads the four skills at hand need not know of the other four |
 | Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer. What is drawn on the floor is cut off at the room's walls (`src/render/roomEdges.js`) |
 | How hard the monsters are | `content/live/monsterTuning.js`: Health by floor and by kind. A move's `share` is its damage, and a kind's `rest` its pause between moves. Measure a change with the bots of `botPerson.js`: `createSim({ ai: 'person' })` reacts late and dodges half, and `'firstTimer'` does worse |
-| People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |
+| People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it. A sign and some people have plain lines; for the rest see People and favours |
 | Look | `theme.look` picks the walls and floors in `dungeonRenderer.js`. `officeFurniture.js` holds the furniture; `officeFigures.js`, `shipFigures.js` and `fairFigures.js` the monsters, and `monsterView.js` moves every monster with one set of motions |
 
 To add a monster, give it a record in its floor's table, a figure of the same name in that floor's figures and a place in a room's `monsters` list, with a `*` on the map where it stands.
@@ -194,6 +194,19 @@ What a monster does beyond that is data too, and each word has one general rule:
 - A telegraph lasts at least 0.4 s. A move with a `delay` in its shape is drawn by the zones it leaves, and one that helps an ally by a green disc under that ally.
 - A strip is drawn only as far as a wall. The hit stops there too, because `canReach` says so.
 - A zone marked `harmless` is drawn hollow: it never fills in.
+
+## People and favours
+
+A person of a floor may be more than a list of lines. `src/game/content/live/people/` has a file a floor, and each entry of `PEOPLE` there is somebody: groups of lines with a condition each, answers, idle words, and where they go. The words are data. `talk.js` picks them and changes nothing, `favours.js` says what a favour asks and pays, and `people.js` (`sim.people`) does what a word leads to. A speaker whose id is not in `PEOPLE` says the `lines` its map gives it, as before.
+
+- **On a map.** `D: personMark('dot', { facing: Math.PI })` in a floor's `OBJECTS`, and a `D` on the floor where they stand. The figure of the same id is in `render/peopleFigures.js`, `floorPeople.js` or `officeFigures.js`.
+- **What is said.** The first group whose `when` holds, with one that pays for a favour before all. The conditions are listed at the head of `talk.js`: the record, a room cleared, race, class, Health, a thing held, how often they have talked, a favour's state, and so on. A new one is a line in `TESTS`.
+- **An answer** is the command `{ type: 'answer', speaker, group, choice }`, so it goes through the Intent and over the wire. The rules ask again whether it may be given. While a question is open, 1 to 3 are its answers and press no skill (`input.js`), and E leaves it. Nobody can be talked to from a live room, and walking off ends a talk.
+- **A favour** is of a kind: `beat`, `bring`, `visit` or `clear`. It is offered only where it can be finished, whatever has died or been cleared, and one that is done already is paid at once. Each contestant has their own, and whoever is owed on the stairs is paid there (`settle`). `#guide` shows them under the objective. None is ever needed to finish a floor.
+- **Going somewhere.** `moves` has conditions of the floor alone. Somebody whose condition comes true waits 6 s, then walks; out of sight, or at a shut door, they are there at once.
+- **What lasts** is on the sheet (`talks` and `favours`, both of the floor they are on) and in the record. The rest follows from the rooms: on `floorChanged`, `#settleIn` counts the dead of the cleared rooms and puts whoever has moved where they went. `readTalks`, `readFavours` and `readRecord` read the three from a save.
+
+**The record** (`record.js`) is `game.record`, a sorted list of short strings kept from floor to floor: `f1:beat:regional_manager`, `f1:cleared:copy_room`, `f1:favour:ines_headcount:done`. It is how a later floor knows what was done on an earlier one. `RECORD_LIMITS` bounds it.
 
 ## Combat
 
