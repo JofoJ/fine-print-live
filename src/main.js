@@ -302,7 +302,9 @@ function signs() {
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
   return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...addSignName(signs(), sim.floor.interactables.sign, game.localId)].filter((label) => !isHidden(label)).map(({ x, y, z, lines }) => {
-    const point = projectPoint(x, y, z);
+    const { body } = game.local();
+    const at = ahead && x === body.x && z === body.z ? ahead : { x, z };
+    const point = projectPoint(at.x, y, at.z);
     return { x: point.x, y: 1 - point.y, lines };
   });
 }
@@ -373,10 +375,33 @@ function poseHeroRig(dt, time) {
   shownPoseSeq = body.poseSeq;
 }
 
+let ahead = null; // in a game for two: where and how the model is drawn when that is not as played
+/** What the camera follows: the local contestant, where it is drawn. */
+const inView = () => ahead ?? game.local().body;
+/** In a game for two, draw the local contestant where its keys are already taking it: see net/ahead.js. */
+function drawAhead(dt) {
+  const was = ahead;
+  ahead = heroDemo.override ? null : duo.look(dt);
+  if (!ahead) {
+    if (was) poseHeroRig(0, game.time);
+    return;
+  }
+  heroRig.wear(game.local());
+  heroRig.group.position.set(ahead.x, 0, ahead.z);
+  heroRig.update(dt, game.time, ahead.pose);
+  skillFx.standAt(game.localId, ahead);
+}
+/** The local contestant has been put somewhere at once: nothing it was drawn doing before holds. */
+function forgetAhead() {
+  ahead = null;
+  if (duo) duo.moved();
+}
+
 /** Put the local contestant somewhere at once, with its model, camera and lights. */
 function placeLocalContestant(x, z, facing, { snapCutaway = true } = {}) {
   const { body } = game.local();
   body.setPosition(x, z, facing);
+  forgetAhead();
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   updateActiveLighting();
@@ -565,6 +590,7 @@ game.events.on('floorChanged', showFloor);
 function followMove(id = game.localId) {
   if (id !== game.localId) return;
   const { body } = game.local();
+  forgetAhead();
   poseHeroRig(0, 0);
   cameraFollow.snapTo(body.x, body.z);
   floorView?.cutaway?.update(body.x, body.z, 0, { snap: true });
@@ -585,7 +611,7 @@ game.events.on('tick', ({ time, paused }) => {
   skillFx.update(FIXED_STEP, time);
   oddPerkView.update(FIXED_STEP, time);
   partnerView.update(FIXED_STEP, time);
-  if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
+  if (ahead || heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
 });
 
@@ -598,7 +624,7 @@ function projectPoint(x, y, z) {
 }
 
 function heroScreenInfo() {
-  const { x, z } = game.local().body;
+  const { x, z } = inView();
   const base = projectPoint(x, 0, z);
   const top = projectPoint(x, heroRig.height, z);
   const center = projectPoint(x, heroRig.height * 0.5, z);
@@ -1152,8 +1178,10 @@ function frame(now) {
   }
 
   // Two cannot stop the clock for each other.
-  if (duo) duo.advance(deltaSeconds);
-  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+  if (duo) {
+    duo.advance(deltaSeconds);
+    safely('drawAhead', () => drawAhead(dt));
+  } else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
   safely('glimpses', () => glimpses.look(game.local().body));
   safely('showSeenRooms', () => showSeenRooms());
   safely('interactableView', () => interactableView.sync());
@@ -1203,7 +1231,8 @@ function frame(now) {
     heroRig.update(dt, seconds, heroAnim);
   }
 
-  const { body, intent } = game.local();
+  const { intent } = game.local();
+  const body = inView();
   safely('updateActiveLighting', () => updateActiveLighting());
   safely('cutaway', () => floorView.cutaway?.update(body.x, body.z, dt));
 

@@ -1,0 +1,253 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { RNG } from '../../src/core/rng.js';
+import { AIController } from '../../src/game/ai.js';
+import { createSim } from '../../src/game/sim.js';
+import { Ahead } from '../../src/net/ahead.js';
+import { digestSim, sharedState } from '../../src/net/digest.js';
+import { Lockstep } from '../../src/net/lockstep.js';
+
+const FRAME = 1 / 60;
+const ANA = { name: 'Ana', race: 'mothfolk', look: { body: 1, color: 2 } };
+const BEN = { name: 'Ben', race: null, look: { body: 0, color: 4 } };
+const KILLED = { amount: 10_000, type: 'blunt', knockback: 1 };
+
+/** A bot that plays through one contestant's Intent, as in lockstep.test.mjs. */
+function botFor(sim, seat) {
+  const contestant = sim.game.contestants[seat];
+  const game = Object.create(sim.game, { local: { value: () => contestant } });
+  game.mode = 'attract';
+  const ai = new AIController({
+    game, getFloor: () => sim.floor, pickups: sim.pickups, collision: sim.collision, fields: sim.fields,
+    enabled: () => true, seed: 100 + seat,
+  });
+  return (dt) => {
+    game.goal = 'idle';
+    ai.update(dt, sim.game.time);
+  };
+}
+
+/** A reader that does what `keys(frame, intent)` says. */
+const by = (keys) => (sim, seat) => {
+  let frame = 0;
+  return () => {
+    frame += 1;
+    Object.assign(sim.game.contestants[seat].intent, { moveX: 0, moveZ: 0 });
+    keys(frame, sim.game.contestants[seat].intent);
+  };
+};
+const still = by(() => {});
+
+/**
+ * Two pages over a slow line, the first of them drawn ahead or not. All that either sends, and a
+ * hash of every tick of both, are kept. `drop` is the seconds during which nothing gets through.
+ */
+function play({ drawn = true, seconds, delay = 0.12, readers = [botFor, botFor], drop = null, change = () => {}, look = () => {}, ...options }) {
+  const rng = new RNG('network');
+  let now = 0;
+  let mail = [];
+  const sent = [];
+  const ticks = [[], []];
+  const intents = [];
+  const reports = [];
+  const pages = [0, 1].map((seat) => {
+    const sim = createSim({ seed: 'two', contestants: [ANA, BEN], local: seat, ...options });
+    const lockstep = new Lockstep({
+      sim,
+      seat,
+      readLocal: readers[seat](sim, seat),
+      onDesync: (report) => reports.push(report),
+      send(text) {
+        sent.push(`${seat} ${text}`);
+        mail.push({ at: now + delay + rng.next() * 0.01, to: 1 - seat, text });
+      },
+    });
+    change(sim);
+    sim.game.events.on('tick', () => ticks[seat].push(digestSim(sim)));
+    return { sim, lockstep };
+  });
+  const [{ sim, lockstep }] = pages;
+  const { game } = sim;
+  const [me] = game.contestants;
+  const ahead = new Ahead(me);
+  if (drawn) {
+    game.events.on('tick', () => ahead.note(game.tick));
+    for (const type of ['contestantsWoke', 'broughtIn', 'escaped', 'floorChanged']) game.events.on(type, () => ahead.reset());
+  }
+  const isDown = () => drop && now >= drop[0] && now < drop[1];
+  let wasDown = false;
+  for (let frame = 0; frame < seconds * 60; frame += 1) {
+    now += FRAME;
+    if (isDown()) mail = [];
+    // As the relay does it: each hears again what it missed.
+    if (wasDown && !isDown()) {
+      pages.forEach((page, i) => {
+        for (const text of page.lockstep.framesAfter(pages[1 - i].lockstep.theirsLast)) pages[1 - i].lockstep.receive(text);
+      });
+    }
+    wasDown = isDown();
+    const due = mail.filter(({ at }) => at <= now);
+    mail = mail.filter(({ at }) => at > now);
+    for (const { to, text } of due) pages[to].lockstep.receive(text);
+    for (const page of pages) page.lockstep.advance(FRAME * rng.float(0.8, 1.2));
+    if (drawn && game.gameState === 'playing') {
+      const before = JSON.stringify(me.intent);
+      look({ frame, seen: ahead.look(lockstep.coming(), game.tick, FRAME), me, sim, lockstep, ahead });
+      if (JSON.stringify(me.intent) !== before) intents.push(frame);
+    }
+  }
+  assert.deepEqual(reports, []);
+  assert.deepEqual(intents, []);
+  return { sent, ticks, states: pages.map((page) => sharedState(page.sim).hash), pages };
+}
+
+/** Play the same twice, with the figure drawn ahead and without, and find nothing else different. */
+function assertOnlyDrawn(options) {
+  let guessed = 0;
+  const on = play({ ...options, look: ({ seen }) => { if (seen) guessed += 1; } });
+  const off = play({ ...options, drawn: false });
+  assert.ok(guessed > 60, `it was drawn ahead at all: ${guessed}`);
+  assert.deepEqual(on.states, off.states);
+  assert.deepEqual(on.ticks, off.ticks);
+  assert.deepEqual(on.sent, off.sent);
+  return on;
+}
+
+test('drawing ahead changes no state and no message: a dropped line, rolls, skills, swings, the stairs and a death', () => {
+  const seen = { cast: 0, rolled: 0, swung: 0, died: 0 };
+  const keys = by((frame, intent) => {
+    if (frame > 270 && frame < 420) { // on the stairs, and through the card at the foot of them
+      intent.interactPressed = frame % 30 === 0;
+      return;
+    }
+    intent.moveX = frame % 160 < 80 ? 1 : -1;
+    if (frame % 90 === 20) intent.dodgePressed = true;
+    if (frame % 90 === 50) intent.skillPressed[0] = true;
+    if (frame % 90 === 75) intent.attackPressed = true;
+  });
+  const { pages: [{ sim }] } = assertOnlyDrawn({
+    seconds: 11,
+    floor: 1,
+    readers: [keys, still],
+    drop: [1.5, 2.5],
+    change({ game, rooms, floor, combat, onBeforeStep }) {
+      game.events.on('skillCast', () => { seen.cast += 1; });
+      game.events.on('dodge', () => { seen.rolled += 1; });
+      game.events.on('contestantDied', () => { seen.died += 1; });
+      onBeforeStep(() => {
+        if (game.contestants[0].body.attack) seen.swung += 1;
+        if (game.tick === 290) rooms.byId(floor.dungeon.exitRoomId).state = 'cleared';
+        if (game.tick === 300) {
+          const { x, z } = floor.interactables.stairs;
+          game.contestants.forEach(({ body }, i) => body.setPosition(x + i * 0.6 - 0.3, z, 0));
+        }
+        const [{ body }] = game.contestants;
+        if (game.tick === 540) combat.hurt(body, { ...KILLED, x: body.x + 1, z: body.z });
+      });
+    },
+  });
+  assert.equal(sim.game.floorNumber, 2);
+  assert.ok(Object.values(seen).every((times) => times > 0), JSON.stringify(seen));
+});
+
+test('nor does it in a fight that bots play', () => {
+  let hurt = 0;
+  assertOnlyDrawn({
+    seconds: 12,
+    fixture: true,
+    sandbox: false,
+    monsters: 4,
+    change: ({ game }) => game.events.on('contestantHit', () => { hurt += 1; }),
+  });
+  assert.ok(hurt > 0);
+});
+
+/** Ana alone in the practice room, going by `keys`, on a line of 240 ms there and back. */
+const inPractice = (keys, look, options = {}) => play({ seconds: 6, fixture: true, readers: [by(keys), still], look, ...options });
+
+test('a key moves the figure on the next frame, and it is drawn where the body then goes', () => {
+  const start = 200;
+  let first = null;
+  let bodyFirst = null;
+  let from = null;
+  const guesses = new Map();
+  const wrong = [];
+  inPractice((frame, intent) => { if (frame > start) intent.moveX = frame % 60 < 40 ? 1 : 0; }, ({ frame, seen, me: { body }, sim, ahead, lockstep }) => {
+    if (guesses.has(sim.game.tick)) wrong.push(Math.hypot(guesses.get(sim.game.tick).x - body.x, guesses.get(sim.game.tick).z - body.z));
+    if (seen && Number.isInteger(ahead.at.tick)) guesses.set(ahead.at.tick, { x: seen.x, z: seen.z });
+    if (lockstep.mineLast <= start) from = { x: body.x, keyAt: frame + 1 };
+    else if (first === null && Math.abs((seen ?? body).x - from.x) > 1e-4) first = frame;
+    if (bodyFirst === null && Math.abs(body.x - from.x) > 1e-4) bodyFirst = frame;
+  });
+  assert.equal(first - from.keyAt, 0);
+  assert.ok(bodyFirst - from.keyAt >= 6, `the body itself was ${bodyFirst - from.keyAt} frames behind`);
+  assert.ok(wrong.length > 60, `${wrong.length}`);
+  assert.ok(Math.max(...wrong) < 1e-9, `${Math.max(...wrong)}`);
+});
+
+const TROUBLE = {
+  stunned: ({ body }) => { body.statuses.stunned = { time: 1 }; },
+  slowed: ({ body }) => { body.slowed = 1; },
+  knocked: ({ body }, sim) => { sim.combat.hurt(body, { ...KILLED, amount: 1, knockback: 3, x: body.x + 1, z: body.z }); },
+  dead: ({ body }, sim) => { sim.combat.hurt(body, { ...KILLED, x: body.x + 1, z: body.z }); },
+};
+for (const [name, bring] of Object.entries(TROUBLE)) {
+  test(`one ${name} is soon drawn as played, and never leaps there`, () => {
+    let last = null;
+    let farthest = 0;
+    let playedAt = null;
+    inPractice((frame, intent) => { intent.moveX = frame % 120 < 60 ? 1 : -1; }, ({ frame, seen, me: { body }, sim }) => {
+      const { x, z } = seen ?? body;
+      if (last) farthest = Math.max(farthest, Math.hypot(x - last.x, z - last.z));
+      last = { x, z };
+      if (sim.game.tick >= 200 && !seen) playedAt ??= frame;
+      if (sim.game.tick >= 200 && playedAt === null) assert.ok(sim.game.tick < 260, 'still not as played');
+    }, {
+      seconds: 4.5,
+      change: (sim) => sim.onBeforeStep(() => { if (sim.game.tick === 200) bring(sim.game.contestants[0], sim); }),
+    });
+    assert.ok(playedAt !== null);
+    assert.ok(farthest < 0.25, `${farthest}`);
+  });
+}
+
+test('a roll that breaks off a cast is drawn no faster than a roll', () => {
+  const sim = createSim({ seed: 'two', fixture: true, contestants: [ANA, BEN], local: 0 });
+  const [me] = sim.game.contestants;
+  const { body } = me;
+  const ahead = new Ahead(me);
+  const right = { ...me.intent, moveX: 1 };
+  const frames = Array(12).fill('127,0,0,0,0');
+  let last = body;
+  me.cast = {}; // it is let go the tick after the roll has begun
+  for (let tick = 1; tick <= 10; tick += 1) {
+    body.update(FRAME, 0, { ...right, dodgePressed: tick === 1 });
+    if (tick === 2) me.cast = null;
+    ahead.note(tick);
+    const { x, z } = ahead.look(frames, tick, FRAME) ?? body;
+    assert.ok(Math.hypot(x - last.x, z - last.z) < 0.2, `${tick}: ${Math.hypot(x - last.x, z - last.z)}`);
+    last = { x, z };
+  }
+  assert.ok(last.x > 1);
+});
+
+test('a frame that took long is no moment to guess in', () => {
+  const sim = createSim({ seed: 'two', fixture: true, contestants: [ANA, BEN], local: 0 });
+  const ahead = new Ahead(sim.game.contestants[0]);
+  const walking = Array(8).fill('127,0,0,0,0');
+  assert.equal(ahead.look(walking, 0, 0.1), null);
+  assert.equal(ahead.look(walking, 0, 0.1), null);
+  for (let i = 0; i < 40; i += 1) ahead.look(walking, 0, FRAME);
+  assert.ok(ahead.look(walking, 0, FRAME).x > sim.game.contestants[0].body.x + 0.1);
+});
+
+test('the body is only read', () => {
+  const sim = createSim({ seed: 'two', fixture: true, contestants: [ANA, BEN], local: 0 });
+  const [me] = sim.game.contestants;
+  const ahead = new Ahead(me);
+  const before = JSON.stringify([me.body.snapshot(), me.body.pose, me.body.poseSeq, me.intent, me.held, me.cooldowns, sharedState(sim).hash]);
+  const frames = ['127,0,0,0,0', '127,0,0,0,4', '0,127,0,0,0', '0,0,0,0,2', '0,0,0,0,128'];
+  for (let i = 0; i < 30; i += 1) ahead.look(frames, 0, FRAME);
+  assert.equal(JSON.stringify([me.body.snapshot(), me.body.pose, me.body.poseSeq, me.intent, me.held, me.cooldowns, sharedState(sim).hash]), before);
+});
