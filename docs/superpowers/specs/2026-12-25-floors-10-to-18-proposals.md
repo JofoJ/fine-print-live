@@ -41,14 +41,19 @@ Design: `2026-12-25-floor-10-undertow-design.md`.
 
 **Spares:** *The Weatherworks* (each room has a valve that sets the weather for both sides). *The Observatory* (light a constellation and the floor leans toward it). *The Clockworks* (every room plays its last ten seconds again, with you still in it).
 
-Later skills come from a **second signing**, which is Jake's choice (2026-12-25): a contestant signs a second class. It is designed and built apart from the floors, on `team/second-class`, with the level cap. Floor 12 needs a Career Fair that offers the second contract. Floor 10 needs neither.
+Later skills come from a **second signing**, which is Jake's choice (2026-12-25): a contestant signs a second class. It is designed and built apart from the floors, on `team/second-class`, with the level cap. Jake has approved its design. Floor 10 needs neither. What it asks of the floors:
+
+- The level cap goes to 99 before Floor 11 goes live.
+- The second class's skills come by the floor entered, 12 to 17, and not by level.
+- Floor 12 has `fair: true` and a `careers` desk, with a villager at it, in the room contestants arrive in. Its monsters are for about level 51 with two new skills, and can be beaten with one class.
+- Floors 13 to 18 have the desk too.
 
 ## What limits the game at eighteen floors
 
 | What | Now | At eighteen floors |
 |---|---|---|
-| Levels | `MAX_LEVEL` is 50. Two test players left Floor 9 at level 44 | An estimate from the XP of Floors 8 and 9: 50 comes during Floor 11, and seven floors give no level. Needs a higher cap or another reward |
-| Class skills | The last of the eight is learned at level 23, on Floor 4 | Fourteen floors teach no class skill. **This is the larger gap.** Jake's to decide: later skills, a second class, or upgrades |
+| Levels | `MAX_LEVEL` is 50. Two test players left Floor 9 at level 44 | An estimate from the XP of Floors 8 and 9: 50 comes during Floor 11, and seven floors give no level. The cap goes to 99 |
+| Class skills | The last of the eight is learned at level 23, on Floor 4 | Fourteen floors teach no class skill. Filled by the second signing: skills on Floors 12 to 17 |
 | Numbers by floor | Shop prices, monster health, gear, riders, segments and songs each have an entry for every floor | A test now asks each table for each floor and names what is missing (branch `night/eighteen`) |
 | The save | The server took 32 KB for a world, and takes 64 from Floor 10 on. Two contestants who own everything there is come to 30.6 KB | About 41 KB with twelve new pieces a floor, so it fits. 64 KB can never be raised: a browser sends no more on the way out of the page. A test fails at 56 |
 | The record of what happened | 159 entries of 400 at most | 366 at most. It fits, and filling it is no longer silent (branch `night/eighteen`) |
