@@ -337,6 +337,10 @@ where the detail lives.
   pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
   Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
   travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
+- 2026-12-24. A rack of three weapons stands at the entrance of Floor 1, and walking past
+  it is a choice too: Fisticuffs. Thirteen early weapons, among them Flail, Fully
+  Rotational and Leash, Astral, Extending. They travel, so they are fantasy and sci-fi
+  with a deadpan qualifier, and none is an office joke. Claude's calls.
 
 ## Sources
 

@@ -43,7 +43,7 @@ export const EARLY_WEAPONS = {
 
 export const EARLY_ATTACKS = {
   distant_pike: { kind: 'spear', stat: 'brawn', power: 1.2 },
-  bell_flail: { kind: 'flail', stat: 'brawn', power: 1.5 },
+  bell_flail: { kind: 'flail', stat: 'brawn', power: 1.6 },
   paired_fangs: { kind: 'twin', stat: 'reflex', power: 0.86 },
   loyal_disc: { kind: 'thrown', stat: 'reflex', power: 0.84 },
   astral_leash: { kind: 'lash', stat: 'charm', power: 1.3 },

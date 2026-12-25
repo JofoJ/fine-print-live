@@ -4,7 +4,7 @@
 import { GEAR, ITEMS, PERKS, SKILLS, hasId } from '../../game/content/index.js';
 import { TURN_SECONDS } from '../../game/content/convert.js';
 import { derive } from '../../game/derive.js';
-import { equip } from '../../game/sheet.js';
+import { addGear, equip } from '../../game/sheet.js';
 import { STAT_NAMES } from '../../game/stats.js';
 import { rateOf, swingsFor } from '../../game/swings.js';
 
@@ -178,3 +178,6 @@ export function gearChanges(sheet, slot, gearId) {
     { label: 'Stamina', by: after.maxStamina - before.maxStamina },
   ].filter(({ by }) => by !== 0);
 }
+
+/** What a weapon on offer would change if it were taken and held. */
+export const offerChanges = (sheet, gearId) => gearChanges(addGear(sheet, gearId), 'weapon', gearId);

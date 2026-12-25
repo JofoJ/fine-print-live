@@ -8,7 +8,7 @@ import { GEAR } from '../../src/game/content/index.js';
 import { EARLY_WEAPONS } from '../../src/game/content/live/earlyArms.js';
 import { addGear, equip, newSheet } from '../../src/game/sheet.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { gearChanges, gearLines } from '../../src/shell/panels/words.js';
+import { gearLines, offerChanges } from '../../src/shell/panels/words.js';
 import { local, openRoom, practiceSim, press } from './helpers.mjs';
 
 /** The open room with this in hand at the origin, facing +z, and dummies that cannot be killed at these spots. */
@@ -86,7 +86,8 @@ test('a weapon says what it is for in a line, and what it changes in reach and s
     assert.ok(GEAR[id].name.length <= 26, id);
     assert.doesNotMatch(gearLines(id)[0], /^Weapon/);
   }
-  const by = (sheet, id) => Object.fromEntries(gearChanges(addGear(sheet, id), 'weapon', id).map(({ label, by: change }) => [label, change]));
+  const by = (sheet, id) => Object.fromEntries(offerChanges(sheet, id).map(({ label, by: change }) => [label, change]));
+  assert.equal(newSheet().gear.seismic_maul, undefined, 'it is on offer, not in the pack');
   const fists = by(newSheet(), 'seismic_maul');
   assert.ok(fists.Reach > 0 && fists.Speed < 0 && fists.Attack > 0, JSON.stringify(fists));
   const holding = equip(addGear(newSheet(), 'starter_club'), 'weapon', 'starter_club');

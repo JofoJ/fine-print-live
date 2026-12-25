@@ -660,7 +660,7 @@ game.setTelemetryProvider(() => ({
   intent: copyIntent(createIntent(), game.local().intent),
   navigation: floor.navGrid.getInfo(),
   world: worldTelemetry(),
-  interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations },
+  interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations, offers: floor.interactables.offers },
   combat: combat.getInfo(),
   fields: fields.getInfo(),
   fieldView: fieldView.getInfo(),

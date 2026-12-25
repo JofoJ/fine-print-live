@@ -962,9 +962,8 @@ body {
 
 #speech .against {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px 12px;
+  gap: 12px;
   margin-bottom: 6px;
 }
 
@@ -973,6 +972,7 @@ body {
 }
 
 #speech .against .swing {
+  flex: none;
   width: 56px;
   height: 56px;
   border: 1px solid rgba(230, 205, 160, 0.35);

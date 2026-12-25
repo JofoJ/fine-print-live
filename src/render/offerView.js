@@ -1,5 +1,6 @@
-// Draws the weapons a cleared room offers: each floats over a ring and turns slowly. The
-// ring of the one that suits this screen's contestant is gold, and a beam stands on it.
+// Draws the weapons on offer, a cleared room's or the rack's at the entrance: each floats over
+// a ring and turns slowly. The ring of the one that suits this screen's contestant is gold, and
+// a beam stands on it. Those of the rack have a step under them.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -11,6 +12,7 @@ import { requireIsHidden } from './hidden.js';
 const PLAIN = 0x9fc4d8;
 const BEST = 0xffc23a;
 const HEIGHT = 0.75;
+const STEP = 0.12;
 const SIZE = 1.35;
 
 export class OfferView {
@@ -23,7 +25,7 @@ export class OfferView {
     this.drawn = new Map(); // offer id -> { root, weapon }
   }
 
-  #draw({ gearId, x, z }, race) {
+  #draw({ gearId, x, z, rack = false }, race) {
     const root = new THREE.Group();
     root.name = `Offer:${gearId}`;
     root.position.set(x, 0, z);
@@ -32,11 +34,17 @@ export class OfferView {
       parent.add(made);
       return made;
     };
+    if (rack) {
+      const step = mesh(new THREE.CylinderGeometry(0.62, 0.72, STEP, 8), new THREE.MeshStandardMaterial({ color: '#3b3350', roughness: 0.8 }), root);
+      step.position.y = STEP / 2;
+      step.receiveShadow = true;
+    }
+    const lift = rack ? STEP : 0;
     const best = suitsRace(gearId, race);
     const color = best ? BEST : PLAIN;
     mesh(new THREE.RingGeometry(0.5, 0.6, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       color, transparent: true, opacity: 0.9, depthWrite: false,
-    }), root).position.y = 0.05;
+    }), root).position.y = 0.05 + lift;
     if (best) {
       mesh(new THREE.CylinderGeometry(0.5, 0.5, 2.4, 24, 1, true), new THREE.MeshBasicMaterial({
         color, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,

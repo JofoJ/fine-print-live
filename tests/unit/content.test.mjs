@@ -112,7 +112,7 @@ const WEAPONS = {
   swung_shield: ['heavy', 'blunt', 'brawn', 2.1],
   sceptre_of_applause: ['ranged', 'emotional', 'charm', 1.6],
   distant_pike: ['spear', 'sharp', 'brawn', 1.2],
-  bell_flail: ['flail', 'blunt', 'brawn', 1.5],
+  bell_flail: ['flail', 'blunt', 'brawn', 1.6],
   paired_fangs: ['twin', 'sharp', 'reflex', 0.86],
   loyal_disc: ['thrown', 'shock', 'reflex', 0.84],
   astral_leash: ['lash', 'emotional', 'charm', 1.3],

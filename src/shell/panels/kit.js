@@ -104,9 +104,10 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
     el('span', { className: 'words' },
       el('strong', { data: { rarity } }, name, el('em', {}, ` ${rarity}`)),
       el('span', { className: 'does' }, gearLines(id).join(' · ')),
-      ...(slot ? [changeTags(gearChanges(sheet, slot, id))] : []),
+      el('span', { className: 'feel' },
+        ...(GEAR[id].attack ? [swingIcon(id, sheet)] : []),
+        ...(slot ? [changeTags(gearChanges(sheet, slot, id))] : [])),
       ...extra),
-    ...(GEAR[id].attack ? [swingIcon(id, sheet)] : []),
   ];
 }
 

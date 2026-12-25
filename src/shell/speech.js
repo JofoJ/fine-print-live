@@ -6,7 +6,7 @@ import { suitsRace } from '../game/arms.js';
 import { articleFor } from './clauseLines.js';
 import { el } from './dom.js';
 import { changeTags, swingIcon } from './panels/kit.js';
-import { gearChanges, gearLines } from './panels/words.js';
+import { gearLines, offerChanges } from './panels/words.js';
 
 /** What the prompt says of a piece on offer: whose it is best for, and what it does. */
 export function offerWords({ gearId }, race) {
@@ -46,8 +46,9 @@ export function createSpeech(parent) {
       if (offered) {
         name.textContent = GEAR[inReach.gearId].name;
         text.textContent = offerWords(inReach, race);
-        against.replaceChildren(swingIcon(inReach.gearId, sheet), el('small', {}, `Against ${equipped.weapon ? 'yours' : 'your fists'}`),
-          changeTags(gearChanges(sheet, 'weapon', inReach.gearId)));
+        against.replaceChildren(swingIcon(inReach.gearId, sheet), el('div', {},
+          el('small', {}, `Against ${equipped.weapon ? GEAR[equipped.weapon].name : 'your fists'}`),
+          changeTags(offerChanges(sheet, inReach.gearId))));
         more.textContent = takeWords(inReach, equipped);
         return;
       }

@@ -397,6 +397,8 @@ export class ContestantRig {
     this.torchAnchor.rotation.set(0, 0, 0);
     this.swordArm.rotation.set(0, 0, 0);
     this.sword.rotation.set(2.35, 0, 0);
+    this.sword.scale.y = 1;
+    this.sword.visible = true;
     this.head.rotation.set(0, 0, 0);
     this.cloak.rotation.set(0, Math.PI / 7, 0);
     this.mantle.rotation.set(0, Math.PI / 7, 0);
@@ -473,6 +475,9 @@ export class ContestantRig {
         armX = 0.35 * w - 1.6 * s + 1.25 * r;
         armZ = 0.7 * w - 1.05 * s + 0.35 * r;
         yaw = 0.95 * w - 1.6 * s + 0.65 * r;
+        this.sword.visible = p < 0.31 || p > 0.9; // It is out there, and then it is back.
+      } else if (this.weaponKind === 'lash') {
+        this.sword.scale.y = 1 + (index < 2 ? 2 : 1.4) * s * (1 - r); // let out, and wound in
       } else if (this.weaponKind === 'twin') {
         yaw *= 0.7;
         lean += 0.16 * s * (1 - r);
