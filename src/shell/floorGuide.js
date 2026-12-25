@@ -114,7 +114,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     const em = parseFloat(getComputedStyle(root).fontSize);
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(height * sharp);
-    fit = fitMap(shown, tiles, { width, height, most: em * (large ? 1.1 : 0.42) });
+    fit = fitMap(shown, tiles, { width, height, most: em * (large ? 1.1 : 0.42), whole: Boolean(land) });
     const ctx = canvas.getContext('2d');
     ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
     drawMap(ctx, shown, tiles, fit, {
