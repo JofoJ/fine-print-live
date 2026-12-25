@@ -192,7 +192,7 @@ export const PREMISES = Object.freeze({
     { id: 'sold_sign', kind: 'soldSign', x: 109.6, z: 126.4, variants: [{ from: 6, gone: true }] },
   ],
 
-  // What is too far off to stand on, and what ground is spoken for.
+  // What is too far off to stand on, and what ground is spoken for: `x` and `z` are its middle.
   landmarks: [
     // The Undersigned's. Floor 9 lights its windows.
     { id: 'keep', name: 'The Keep', x: 44, z: 20, state: 'dark', variants: [{ from: 9, state: 'lit' }] },

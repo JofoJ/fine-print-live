@@ -80,7 +80,8 @@ export function paintLand(world, view) {
   leases.forEach((row, j) => [...row].forEach((mark, i) => {
     if (isLeased(world, floor, i * plot, j * plot)) plots.push([i * plot, j * plot]);
   }));
-  const hill = landmarks.find(({ id }) => id === 'hill');
+  const sold = landmarks.find(({ id, state }) => id === 'hill' && state === 'sold');
+  const isHill = (x, z) => sold && x < sold.x + sold.width / 2 && z > sold.z - sold.depth / 2;
   for (let j = 0; j < deep; j += 1) {
     for (let i = 0; i < wide; i += 1) {
       const [px, pz] = [view.x + (i + 0.5) / TEXELS, view.z + (j + 0.5) / TEXELS];
@@ -92,7 +93,7 @@ export function paintLand(world, view) {
           far = Math.min(far, dx * dx + dz * dz);
         }
         far = Math.sqrt(far);
-        if (hill && px < hill.x + hill.width && pz > hill.z) far *= 0.28;
+        if (isHill(px, pz)) far *= 0.28;
       }
       // 1 on the lease, 0.75 at once past it, and down to 0 where the mist has it.
       const value = far === 0 ? 1 : Math.max(0, Math.min(0.75, 0.75 * (1 - (far - FRINGE) / MIST)));
