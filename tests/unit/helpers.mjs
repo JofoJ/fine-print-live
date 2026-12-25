@@ -133,6 +133,11 @@ export function openDoorOf(sim, roomId, door = sim.floor.interactables.doors.fin
   return door;
 }
 
+/** Take away what goes round ground that is shut until others are won: Ride Operations, on Floor 3. */
+export function openPermits(sim) {
+  for (const { roomId } of sim.shortcuts.shortcuts) if (roomId !== undefined) sim.shortcuts.openRound(roomId);
+}
+
 /** Open a door of the room and walk in, up to the step that brings the contestant inside. Returns the door. */
 export function enterRoom(sim, roomId, door) {
   const { body, intent } = local(sim);
