@@ -223,7 +223,7 @@ test('every weapon hits harder than untrained fists', () => {
   const starters = Object.values(RACES).filter((race) => race.starter).map((race) => race.id);
   assert.equal(starters.length, 12);
   const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon').map((gear) => gear.id);
-  assert.equal(weapons.length, 15);
+  assert.equal(weapons.length, 21);
   /** A first swing at level 1 with no perks or statuses. */
   const swing = (sheet) => {
     const { stats: counted, attack, mods } = derive(sheet);

@@ -1,5 +1,6 @@
 // What falls on a real floor stays inside the walls of the room it was dropped in.
 
+import { FLOORS } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -53,7 +54,7 @@ test('the two coins that ended in a wall on seed delta stay in their room, and c
 });
 
 test('coins and items thrown at every wall of every room and corridor stay in it', () => {
-  for (const number of [1, 2, 3]) {
+  for (const number of Object.keys(FLOORS).map(Number)) {
     const floor = floorOf('walls', number);
     const { pickups, dungeon } = floor;
     for (const place of [...dungeon.rooms, ...dungeon.corridors]) {
@@ -77,7 +78,7 @@ test('coins and items thrown at every wall of every room and corridor stay in it
 });
 
 test('the key lies where a contestant can reach it, even from a monster that died inside a wall', () => {
-  for (const number of [1, 2, 3]) {
+  for (const number of Object.keys(FLOORS).map(Number)) {
     const floor = floorOf('walls', number);
     const { sim, pickups, dungeon, body } = floor;
     for (const room of dungeon.rooms) {

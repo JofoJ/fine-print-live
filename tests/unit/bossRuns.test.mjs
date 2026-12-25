@@ -1,4 +1,4 @@
-// The bot fights each boss of Floors 2 and 3 alone, with a strong contestant and its own
+// The bot fights each boss of Floors 2 to 6 alone, with a strong contestant and its own
 // Health. In a file of its own, as it is slow.
 
 import test from 'node:test';
@@ -10,10 +10,10 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { local, openRoom } from './helpers.mjs';
 import { openGrid } from './monsterHelpers.mjs';
 
-function fight(kind, level, { grit = 0.7, most = 180 } = {}) {
+function fight(kind, level, { grit = 0.7, most = 180, cls = null, gear = ['spear_shortened'] } = {}) {
   const sim = createSim({
     seed: `boss-${kind}`, fixture: true, sandbox: false, ai: true,
-    contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level, gear: ['spear_shortened'] },
+    contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level, cls, gear },
   });
   openRoom(sim);
   openGrid(sim);
@@ -35,15 +35,20 @@ function fight(kind, level, { grit = 0.7, most = 180 } = {}) {
   return { sim, boss, body, seconds };
 }
 
-for (const kind of ['mall_cop', 'combo_meal', 'ride_operator', 'ringmaster']) {
+const EARLY = ['mall_cop', 'combo_meal', 'ride_operator', 'ringmaster'];
+const LATE = ['the_index', 'head_librarian', 'customs_officer', 'autopilot', 'toll_troll', 'chairdragon'];
+/** By Floor 4 everybody has signed for a class, and wears what the floors before it give. */
+const SIGNED = { cls: 'bouncer', gear: ['swung_shield', 'ogre_helm', 'mirror_plate', 'iron_greaves', 'ring_strength', 'borrowed_heart'] };
+
+for (const kind of [...EARLY, ...LATE]) {
   test(`the bot beats ${LIVE_MONSTERS[kind].name} with a strong contestant`, () => {
-    const { boss, body, seconds } = fight(kind, 26);
+    const { boss, body, seconds } = fight(kind, LATE.includes(kind) ? 34 : 26, LATE.includes(kind) ? { ...SIGNED, most: 300 } : {});
     assert.ok(!boss.alive && !body.dead, `after ${seconds.toFixed(0)} s it has ${body.hp} and the boss ${boss.hp} of ${boss.maxHp}`);
   });
 
   test(`a fight with ${LIVE_MONSTERS[kind].name} is the same twice`, () => {
     const [one, two] = [0, 1].map(() => {
-      const { sim } = fight(kind, 14, { most: 25 });
+      const { sim } = fight(kind, 14, { most: 25, ...(LATE.includes(kind) && SIGNED) });
       return hashSim(sim);
     });
     assert.equal(one, two);

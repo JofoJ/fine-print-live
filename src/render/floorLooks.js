@@ -6,7 +6,7 @@
 //   every    one in how many upper parts are `upper`, the others being `wall`
 //   cap      along the top of both
 //   floor    underfoot
-//   edge     'wall', or 'rail', 'fence' for a room open to the night, which has no walls to speak of
+//   edge     'wall', or 'rail', 'fence' or 'glassRail' for a room open to the night, which has no walls to speak of
 //   rug      over the floor, but for a border `by` metres wide
 
 const OFFICE = { wall: 'officeWall', cap: 'officeTrim', floor: 'carpet', corridor: 'linoleum' };
@@ -73,6 +73,75 @@ const LOOKS = Object.freeze({
       funhouse: { wall: 'goldStripes', upper: 'mirrors', every: 1, floor: 'spiral' },
       food: { wall: 'goldStripes' },
       open: { edge: 'fence' },
+    },
+  },
+  archive: {
+    wall: 'libraryWall',
+    cap: 'brassTrim',
+    floor: 'darkBoards',
+    corridor: 'greenRug',
+    rubble: ['bookWall', 'brassTrim', 'bookWall'],
+    /** Shelves, on every side, that go down further than anybody has been sent. */
+    around: { material: 'deepDark', y: -13, towers: { wall: 'shelfTower', roof: 'shelfTop' } },
+    skirt: 'shelfTower',
+    drop: 10,
+    light: { key: 0xffd9a0, power: 0.66 },
+    styles: {
+      lobby: { upper: 'libraryWindow', every: 2, floor: 'libraryTile' },
+      stacks: { wall: 'bookWall' },
+      catalog: { wall: 'drawerWall', floor: 'herringbone' },
+      scriptorium: { wall: 'vellumWall', floor: 'herringbone' },
+      nook: { wall: 'bookWall', floor: 'herringbone', rug: { material: 'greenRug', by: 1.5 } },
+      periodicals: { upper: 'libraryWindow', every: 2, floor: 'libraryTile' },
+      restricted: { wall: 'chainedWall', floor: 'darkBoards' },
+      maps: { wall: 'chartWall', floor: 'herringbone' },
+      collections: { upper: 'libraryWindow', every: 3, floor: 'herringbone', rug: { material: 'greenRug', by: 2 } },
+      rotunda: { wall: 'bookWall', floor: 'libraryTile' },
+    },
+  },
+  departures: {
+    wall: 'portWall',
+    cap: 'portTrim',
+    floor: 'portTile',
+    corridor: 'blackGlass',
+    rubble: ['portWall', 'portTrim', 'portWall'],
+    /** Nothing at all, a long way down, and the lights in it. */
+    around: { material: 'starfield', y: -18, drifts: true },
+    skirt: 'stationHull',
+    drop: 7,
+    light: { key: 0xcfe4ff, power: 0.7 },
+    styles: {
+      checkIn: { upper: 'starWindow', every: 2, floor: 'portTile' },
+      security: { wall: 'steelWall', floor: 'platedFloor' },
+      dutyFree: { wall: 'shopWall', floor: 'dutyTile' },
+      concourse: { upper: 'starWindow', every: 1, floor: 'blackGlass' },
+      openDeck: { edge: 'glassRail', floor: 'blackGlass' },
+      baggage: { wall: 'steelWall', floor: 'platedFloor' },
+      lounge: { wall: 'shopWall', upper: 'starWindow', every: 2, floor: 'gateCarpet' },
+      gate: { upper: 'boardWall', every: 2, floor: 'gateCarpet' },
+      customs: { wall: 'steelWall', upper: 'boardWall', every: 3, floor: 'portTile' },
+      pad: { edge: 'glassRail', floor: 'padPlate' },
+    },
+  },
+  estate: {
+    wall: 'castleWall',
+    cap: 'castleTrim',
+    floor: 'flagstones',
+    corridor: 'gravelPath',
+    corridorEdge: 'hedgeRow',
+    rubble: ['castleWall', 'castleTrim', 'castleWall'],
+    /** Lawn, as far as the bylaws go. */
+    around: { material: 'stripedLawn', y: -0.04 },
+    light: { key: 0xffc890, power: 0.78 },
+    styles: {
+      gatehouse: { upper: 'arrowWindow', every: 2 },
+      garden: { edge: 'hedgeRow', floor: 'stripedLawn' },
+      cottage: { wall: 'timberWall', upper: 'timberWindow', every: 2, floor: 'cobbles' },
+      terrace: { edge: 'battlement', floor: 'flagstones' },
+      castle: { wall: 'bannerWall', floor: 'marbleHall' },
+      crypt: { wall: 'cryptWall', cap: 'stoneDark', floor: 'cryptFloor' },
+      clubhouse: { wall: 'clubWall', upper: 'arrowWindow', every: 3, floor: 'clubRug' },
+      hall: { wall: 'bannerWall', upper: 'arrowWindow', every: 2, floor: 'marbleHall' },
     },
   },
 });

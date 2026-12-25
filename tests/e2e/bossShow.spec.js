@@ -38,3 +38,34 @@ test('a boss is named as its room goes live, and nothing is held up for it', asy
   expect(at).not.toBeNull();
   assertClean(diag);
 });
+
+test('its end is told by itself, and what the room pays is told after it', async ({ page }) => {
+  const diag = await openFile(page, { query: '?seed=rooms', map: 'office' });
+  await page.evaluate(() => {
+    const { act, telemetry } = window.__game;
+    act('testSetAIEnabled', { enabled: false });
+    act('testOpenAllDoors');
+    const { x, z } = telemetry().enemies.enemies.find((enemy) => enemy.boss);
+    act('testPlaceHero', { x: x + 1.2, z, facing: -Math.PI / 2 });
+  });
+  const card = page.locator('#boss-card');
+  await expect(card).toHaveClass(/enters/);
+  /** Beside it and swinging at it, until it is down. */
+  await expect(async () => {
+    await page.evaluate(() => {
+      const { act, telemetry } = window.__game;
+      const { id, x, z, alive } = telemetry().enemies.enemies.find((enemy) => enemy.boss);
+      if (!alive) return;
+      act('testSetHeroHp', { hp: 50 });
+      act('testSetEnemyHp', { id, hp: 1 });
+      act('testPlaceHero', { x: x + 1.2, z, facing: -Math.PI / 2 });
+    });
+    await page.keyboard.press('KeyJ', { delay: 60 });
+    await expect(card).toHaveClass(/defeated/, { timeout: 300 });
+  }).toPass({ timeout: 20_000 });
+  const notice = page.locator('#notice');
+  expect(await notice.isVisible()).toBe(false);
+  await expect(card).toBeHidden({ timeout: 10_000 });
+  await expect(notice).toBeVisible();
+  assertClean(diag);
+});

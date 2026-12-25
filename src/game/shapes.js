@@ -87,6 +87,13 @@ export function directionTo(from, to, facing) {
   return { x: dx / distance, z: dz / distance };
 }
 
+/** Carry a body along by so much, as a walkway or a pull does: it slides along what is solid. */
+export function carry(body, dx, dz, collision) {
+  const { x, z } = collision.moveCircle(body, { x: body.x + dx, z: body.z + dz }, body.radius, { as: moverOf(body) });
+  body.x = x;
+  body.z = z;
+}
+
 /**
  * Move a circle along a unit vector for up to `length`, in short pieces. It ends
  * early at the last free spot before a wall, or where `touches(point)` first

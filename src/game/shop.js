@@ -28,7 +28,7 @@ export function sellPrice(base) {
  * How much more than its price a shop asks for gear of a floor, where rooms pay more than
  * one good piece costs: enough for one a floor, and to want the second. It buys at the plain price.
  */
-const ASKS = Object.freeze({ 2: 2.2, 3: 2.2 });
+const ASKS = Object.freeze({ 2: 2.2, 3: 2.2, 4: 2, 5: 2, 6: 2 });
 
 /** What this contestant pays for a record. */
 export function priceFor({ derived }, { id, price }) {
@@ -62,7 +62,7 @@ export function shopStock(floorNumber, { runSeed = null, contestant = null } = {
 
 /** Everything a floor's shop may have. */
 function allOf(floorNumber) {
-  const { items, gear } = SHOPS[floorNumber] ?? SHOPS[1];
+  const { items, gear } = SHOPS[floorNumber];
   const sold = (table) => (id) => Number.isFinite(liveRecord(table, id)?.price);
   return {
     items: [...new Set([...items, ...ALWAYS])].filter(sold(ITEMS)),

@@ -10,6 +10,7 @@ import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
+import { createBossHint, hintFor } from './bossHint.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
 import { createFairCall } from './fairCall.js';
@@ -57,6 +58,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const beaten = new Map(); // floor number -> the boss that was beaten there, this run
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
+  const bossHint = createBossHint(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
     parent: root, game, again, toReel, beaten,
@@ -210,8 +212,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       const state = game.state();
       const playing = state.gameState === 'playing';
       strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
-      notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
+      notices.sync(game.time, { hold: !playing || Boolean(panels.name) || Boolean(root.querySelector('#boss-card:not([hidden])')) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && !sim.rooms.isLive(game.local().body));
+      bossHint.sync(playing && !panels.name ? hintFor(sim.floor.enemies?.enemies.values() ?? []) : null);
       results.sync(state);
       prompts?.sync(lesson());
       root.classList.toggle('panel-open', Boolean(panels.name));
