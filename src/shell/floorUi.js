@@ -2,6 +2,8 @@
 // and the pause card. The canvas HUD draws what changes every frame; this is what is read.
 // It reads state, listens to events and queues commands. It never changes state.
 
+import { GANGS } from '../game/content/live/gangs.js';
+import { blockOf } from '../game/turf.js';
 import { countOf } from '../game/pack.js';
 import { RIDERS } from '../game/content/live/riders.js';
 import { roomCard } from '../game/roomCard.js';
@@ -93,8 +95,12 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
     if (boss) beaten.set(game.floorNumber, boss.monster);
-    say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
+    if (!blockOf(game.turf, roomId)) say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
+  // On a floor that gangs hold, what changes hands.
+  for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
+    game.events.on(type, ({ roomId, gang }) => say(type, { block: sim.floor.dungeon.rooms[roomId].name, gang: GANGS[gang]?.name }));
+  }
   for (const type of ['segmentOffered', 'segmentStarted']) game.events.on(type, () => say(type));
   game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });

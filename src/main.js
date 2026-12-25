@@ -47,7 +47,9 @@ import { OddPerkView } from './render/oddPerkView.js';
 import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
+import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
+import { WeatherView } from './render/weatherView.js';
 import { boot } from './shell/bootOptions.js';
 import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
@@ -195,7 +197,9 @@ let placedView = null;
 let offerView = null;
 let stationView = null;
 let speakerView = null;
+let turfView = null;
 let walkwayView = null;
+let weatherView = null;
 let liveDropView = null;
 
 const perf = {
@@ -348,7 +352,9 @@ function clearFloorView() {
   offerView.dispose();
   stationView.dispose();
   speakerView.dispose();
+  turfView.dispose();
   walkwayView.dispose();
+  weatherView.dispose();
   liveDropView.dispose();
   interactableView.dispose();
   interactableView = null;
@@ -428,7 +434,9 @@ function showFloor() {
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
+  turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
+  weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
   showSeenRooms();
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
@@ -821,7 +829,7 @@ game.registerAction('testFloorPacing', () => {
   if (!floor.dungeon) return { fixture: true };
   const dungeon = floor.dungeon;
   const start = dungeon.rooms[dungeon.startRoomId];
-  const key = dungeon.rooms[dungeon.keyRoomId];
+  const key = dungeon.rooms[dungeon.keyRoomId ?? game.turf.blocks[0].roomId];
   const exit = dungeon.rooms[dungeon.exitRoomId];
   const toKey = floor.navGrid.findPath({ x: start.cx, z: start.cz }, { x: key.cx, z: key.cz });
   const toExit = floor.navGrid.findPath({ x: key.cx, z: key.cz }, { x: exit.cx, z: exit.cz });
@@ -976,6 +984,12 @@ game.registerAction('testSetEnemyHp', ({ id = null, index = 0, hp = 1 } = {}) =>
   game.boss = floor.enemies.getBossInfo();
   return floor.enemies.enemyInfo(target);
 });
+/** Bring the next raid of a turf war, or the end of the notice given of one, to so many seconds from now. */
+game.registerAction('testTurf', ({ clock = null, left = null } = {}) => {
+  if (clock !== null) game.turf.clock = Number(clock);
+  if (left !== null && game.turf.raid) game.turf.raid.left = Number(left);
+  return structuredClone(game.turf);
+});
 game.registerAction('testClearEnemies', () => {
   floor.enemies.clearEnemies();
   game.boss = null;
@@ -1069,7 +1083,9 @@ function frame(now) {
   telegraphView.sync(floor.enemies.enemies, seconds);
   aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds);
   speakerView.sync(game.local().body, seconds, dt);
+  turfView.sync(game.turf, game.rooms, seconds);
   walkwayView.sync(floor.time);
+  weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight);
   floorView.animate?.(seconds);
   syncSpeech();
   trapView?.sync(seconds);

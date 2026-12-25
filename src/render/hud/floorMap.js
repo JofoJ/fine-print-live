@@ -3,6 +3,7 @@
 // and as steeply, so up on the map is up on the screen.
 
 import { ISO_DIRECTION } from '../camera.js';
+import { TURF_COLORS } from '../turfColors.js';
 
 const DIAGONAL = Math.SQRT1_2;
 const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO_DIRECTION.z);
@@ -26,17 +27,21 @@ const lookOf = ({ state }) => ({ safe: 'safe', cleared: 'cleared', live: 'live' 
 
 /**
  * What the map shows now, as plain data; it is worth drawing again when this changes.
- * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables'.
+ * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables'. The blocks of a turf war are
+ * always on it, each in the colour of whoever holds it: the gangs put up signs.
  */
-export function mapOf({ dungeon, rooms, doors, stairs, hasKey }) {
-  const seen = new Map(rooms.filter((room) => room.seen).map((room) => [room.id, room]));
+export function mapOf({ dungeon, rooms, doors, stairs, hasKey, turf = null }) {
+  const sides = new Map((turf?.blocks ?? []).map(({ roomId, gang, holder }) => [roomId, holder === 'gang' ? gang : 'contestants']));
+  const seen = new Map(rooms.filter((room) => room.seen || sides.has(room.id)).map((room) => [room.id, room]));
   const corridors = dungeon.corridors.filter((corridor) => corridorRooms(corridor, dungeon).some((id) => seen.has(id))).map(({ id }) => id);
   return {
     rooms: [...seen.values()].map((room) => {
       const { name = null, role = null, cx, cz } = dungeon.rooms[room.id];
       const look = lookOf(room);
       const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
-      return { id: room.id, look, mark, name, x: cx, z: cz };
+      if (!sides.has(room.id)) return { id: room.id, look, mark, name, x: cx, z: cz };
+      const isRaided = turf.raid?.roomId === room.id;
+      return { id: room.id, look, mark: isRaided ? 'raid' : mark, name, x: cx, z: cz, side: isRaided ? turf.raid.gang : sides.get(room.id) };
     }),
     corridors,
     doors: doors.filter(({ roomId, corridorId, collider }) => collider && (seen.has(roomId) || corridors.includes(corridorId)))
@@ -111,6 +116,12 @@ const MARKS = {
     ctx.lineTo(0.58, 0.28);
     ctx.stroke();
   },
+  /** Somebody wants it back. */
+  raid(ctx) {
+    ctx.fillStyle = COLORS.live;
+    ctx.fillRect(-0.16, -0.62, 0.32, 0.76);
+    ctx.fillRect(-0.16, 0.3, 0.32, 0.32);
+  },
   stairs(ctx) {
     ctx.fillStyle = COLORS.ink;
     for (let i = 0; i < 4; i += 1) ctx.fillRect(-0.56 + i * 0.28, -0.42 + i * 0.22, 0.28, 0.84 - i * 0.22);
@@ -136,7 +147,7 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
   };
   const shapes = [
     ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), color: COLORS.corridor })),
-    ...map.rooms.map(({ id, look }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: COLORS[look] })),
+    ...map.rooms.map(({ id, look, side }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: side && look !== 'live' ? `#${TURF_COLORS[side].toString(16).padStart(6, '0')}` : COLORS[look] })),
   ];
   ctx.save();
   ctx.translate(fit.x, fit.y);

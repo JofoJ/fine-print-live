@@ -6,7 +6,7 @@ import { el } from './dom.js';
 const SECONDS = 4;
 const LETTERS_PER_SECOND = 90;
 /** What may talk over what: a line gives way only to one that matters as much or more. */
-const WEIGHT = Object.freeze({ combo: 0, contestantDied: 3, liveDrop: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2 });
+const WEIGHT = Object.freeze({ combo: 0, contestantDied: 3, liveDrop: 3, classSigned: 3, victory: 3, bossLive: 2, bossCleared: 2, roomLive: 2, blockTaken: 2, gangBroken: 2, raidCalled: 2, raidWon: 2, blockLost: 2, towerUnsealed: 3 });
 const weightOf = (event) => WEIGHT[event] ?? 1;
 
 export function createClauseStrip(parent) {

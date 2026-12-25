@@ -155,7 +155,7 @@ export function reelPlaces() {
     };
     return [
       { startAt: 'entrance', name: rooms[startRoomId].name },
-      { startAt: 'keeper', name: bossOf(keyRoomId) },
+      { startAt: 'keeper', name: bossOf(keyRoomId ?? rooms.find(({ role }) => role === 'home').id) },
       { startAt: 'boss', name: bossOf(exitRoomId) },
     ].map((place) => ({ floor: number, floorName: name, ...place }));
   });

@@ -7,7 +7,7 @@ import { NUDGE_SECONDS, Nudge, alongPath, arrowTo } from '../../src/render/hud/n
 
 const mapFrom = (sim) => mapOf({
   dungeon: sim.floor.dungeon, rooms: sim.rooms.rooms, doors: sim.floor.interactables.doors,
-  stairs: sim.floor.interactables.stairs, hasKey: sim.game.hasKey,
+  stairs: sim.floor.interactables.stairs, hasKey: sim.game.hasKey, turf: sim.game.turf,
 });
 const FLOORS = [...Object.keys(BUILT).map((floor) => ({ floor: Number(floor) })), { map: 'generated' }];
 
@@ -23,18 +23,32 @@ test('it shows the rooms that have been seen and no others, on every floor', () 
     const sim = createSim({ seed: 'map', ...where });
     const { dungeon } = sim.floor;
     const before = mapFrom(sim);
-    assert.deepEqual(before.rooms.map(({ id }) => id), [dungeon.startRoomId]);
+    // A street is in plain sight, and so are the signs of the gangs along it.
+    const { turf } = sim.game;
+    const known = dungeon.rooms.filter(({ id, role }) => role === 'street' || turf?.blocks.some(({ roomId }) => roomId === id)).map(({ id }) => id);
+    assert.deepEqual(before.rooms.map(({ id }) => id).sort(), [dungeon.startRoomId, ...known].sort());
     assert.ok(before.corridors.length > 0);
     assert.ok(!before.rooms.some(({ mark }) => mark === 'key' || mark === 'stairs'), 'neither is given away');
     const names = before.rooms.map(({ name }) => name);
     for (const room of dungeon.rooms) if (room.name && !names.includes(room.name)) assert.ok(!JSON.stringify(before).includes(room.name));
 
-    for (const id of [dungeon.keyRoomId, dungeon.exitRoomId]) sim.rooms.byId(id).seen = true;
+    for (const id of [dungeon.keyRoomId, dungeon.exitRoomId].filter((id) => id !== null)) sim.rooms.byId(id).seen = true;
     const after = mapFrom(sim);
-    assert.equal(after.rooms.find(({ id }) => id === dungeon.keyRoomId).mark, 'key');
+    if (dungeon.keyRoomId !== null) assert.equal(after.rooms.find(({ id }) => id === dungeon.keyRoomId).mark, 'key');
     assert.equal(after.rooms.find(({ id }) => id === dungeon.exitRoomId).mark, 'stairs');
     assert.equal(after.doors.filter(({ locked }) => locked).length, 1);
   }
+});
+
+test('a block is in the colour of whoever holds it, and marked while it is disputed', () => {
+  const sim = createSim({ seed: 'map', floor: 7 });
+  const [block] = sim.game.turf.blocks;
+  const shown = () => mapFrom(sim).rooms.find(({ id }) => id === block.roomId);
+  assert.equal(shown().side, block.gang);
+  block.holder = 'contestants';
+  assert.equal(shown().side, 'contestants');
+  sim.game.turf.raid = { gang: 'choir', roomId: block.roomId, left: 10 };
+  assert.deepEqual([shown().side, shown().mark], ['choir', 'raid']);
 });
 
 test('what it says changes with a room or a door, and not with a step', () => {
