@@ -4,6 +4,7 @@
 // calls. What each family looks like is fxFamilies.js; how a sprite is drawn, spriteBatch.js.
 
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { comeApart, madeOf } from './madeOf.js';
 import { figureColors } from './monsterFigures.js';
 import { Recipes, familyOf, familyOfType, lit } from './fxFamilies.js';
 import { shotColor, skillColor, typeColor } from './fieldView.js';
@@ -129,20 +130,14 @@ export class ImpactFx {
   }
 
   #dies({ kind, x, z, overkill, heavy, dirX = 0, dirZ = 0 }) {
-    const live = LIVE_MONSTERS[kind];
     const colors = figureColors(kind) ?? [lit('#e8dcc0')];
     const scale = this.#scaleOf(kind);
     const power = overkill ? 1.3 : heavy ? 1 : 0.7;
-    this.recipes.death({ x, z, y: 0.8 * Math.min(1.5, scale), colors, scale: Math.min(1.6, scale), power, dirX, dirZ });
-    if (!live?.boss) return;
-    // The end of a boss goes on: three rings, one after another, and more of it in the air.
-    const color = '#ffd68a';
-    for (const [i, wide] of [2.4, 3.8, 5.4].entries()) {
-      this.floor.add({ x, y: 0.09, z, shape: SHAPES.floorRing, ...lit(color, 1.4), size: wide * 0.25, grow: 4, life: 0.55, age: -0.16 * i, opacity: 0.9, hold: 0.2 });
-    }
-    this.recipes.streaks(x, 1.1, z, color, 26, { speed: 8, size: 0.11, up: 6, life: 0.6 });
-    this.recipes.puffs(x, 0.3, z, 12, { size: 0.55, speed: 3.6, rise: 1.2, life: 0.8 });
-    this.recipes.motes(x, 1, z, 16, { color: '#ffe9a8', spread: 1.1, rise: 2.4, life: 1.1, size: 0.1 });
+    const y = 0.8 * Math.min(1.5, scale);
+    // Of one that has a line in madeOf.js there are fewer plain bits.
+    this.recipes.death({ x, z, y, colors, scale: Math.min(1.6, scale), power, bits: madeOf(kind).length > 0 ? 0.4 : 1, dirX, dirZ });
+    // A boss does so once it is down: BossShow.
+    if (!LIVE_MONSTERS[kind]?.boss) comeApart(this.recipes, kind, { x, y, z, size: scale, power, dirX, dirZ, colors });
   }
 
   /** The line of a chain or a beam: jagged if it is shock, and otherwise a bright core in a glow. */

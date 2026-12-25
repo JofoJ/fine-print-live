@@ -6,6 +6,7 @@ import { recordById } from '../game/items.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { PARTNERS } from './hud/combatNumbers.js';
+import { ClassFx } from './classFx.js';
 import { ImpactFx } from './impactFx.js';
 import { bandGeometry, lightSweep, sweepMaterial } from './sweepMaterial.js';
 
@@ -71,6 +72,7 @@ export class VfxSystem {
 
     this.#buildArc();
     this.impacts = new ImpactFx({ scene, game, events, fields, isHidden: this.isHidden, rng: this.rng });
+    this.classFx = new ClassFx({ game, events, fields, recipes: this.impacts.recipes });
     this.#buildDebrisPools();
     this.#buildPickupViews();
     this.#bindEvents(events);
@@ -266,6 +268,7 @@ export class VfxSystem {
       pool.mesh.instanceMatrix.needsUpdate = true;
     }
     this.impacts.resetFloor();
+    this.classFx.resetFloor();
     this.torchTrailTime = 0;
     this.torchTrail.visible = false;
     for (const { mesh } of this.arcs.values()) mesh.visible = false;
@@ -539,6 +542,7 @@ export class VfxSystem {
     for (const each of this.game.contestants) this.#updateSweep(step, each);
     for (const [id, { mesh }] of this.sweeps) if (!this.game.contestants.some((each) => each.id === id)) mesh.visible = false;
     this.#updateTorchTrail(step, body);
+    this.classFx.update(step);
     this.impacts.update(step);
     this.#updateDebris(step);
     this.#updatePickupViews();

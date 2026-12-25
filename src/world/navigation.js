@@ -124,6 +124,12 @@ export class NavGrid {
     return this.hazardCost[this.index(ix, iz)] > 1.01;
   }
 
+  /** Whether a trap reaches here. */
+  isHazardAt(x, z) {
+    const { ix, iz } = this.worldToCell(x, z);
+    return this.isHazard(ix, iz);
+  }
+
   setBlocked(ix, iz, value = true) {
     if (!this.inBounds(ix, iz)) return false;
     this.blocked[this.index(ix, iz)] = value ? 1 : 0;

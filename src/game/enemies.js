@@ -423,6 +423,7 @@ export class EnemySystem {
         foldedFor: 0,
         rider, // The id of the terms the show has attached to it, or null.
         coverIn: 0,
+        renewIn: 0,
         taken: 0, // Gold it has off contestants.
         risen: !live.rises || unpaid, // It has got up already, or never does.
         downFor: 0, // Seconds it still lies where it fell. Any hit then is its last.

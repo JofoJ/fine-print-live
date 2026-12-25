@@ -1,7 +1,7 @@
 // Two cards for a segment: at its sign, what it offers and what it risks; and while it is
 // played, over the fight, what to do, the clock and how far along it is.
 
-import { SEGMENTS, SEGMENT_TUNING as TUNING, segmentWords } from '../game/content/live/segments.js';
+import { SEGMENTS, SEGMENT_TUNING as TUNING, byFloor, segmentWords } from '../game/content/live/segments.js';
 import { el } from './dom.js';
 
 const listed = (names) => (names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]);
@@ -28,7 +28,7 @@ export function offerCard({ sign, floor, contestant: { id, body, sheet }, contes
   if (!sign || body.dead || sign.closedTo.includes(id) || Math.hypot(body.x - sign.x, body.z - sign.z) > TUNING.near) return null;
   const { name, offer, risk } = segmentWords(sign.segment, floor);
   const agreement = agreementAt(sign, contestants, id);
-  const broke = sign.segment === 'wager' && sheet.gold < TUNING.wager.stake[floor];
+  const broke = sign.segment === 'wager' && sheet.gold < byFloor(TUNING.wager.stake, floor);
   return {
     segment: sign.segment, name, offer, risk: broke ? `${risk} You are short: it takes what you have.` : risk,
     care: SEGMENTS[sign.segment].deal ? null : 'You are patched up before and after.',
@@ -38,6 +38,20 @@ export function offerCard({ sign, floor, contestant: { id, body, sheet }, contes
   };
 }
 
+/** The clock, the count and the bar of a play of its own, by id. */
+const PLAY_LINES = {
+  delivery: ({ done, box }) => ({ count: `${done} of ${TUNING.delivery.count} delivered`, share: done / TUNING.delivery.count, hurry: !box.by }),
+  rows: ({ beat, caught }) => {
+    const { beats, misses } = TUNING.rows;
+    return { clock: `${Math.min(beats, beat + 1)} of ${beats}`, count: caught === 0 ? 'Nobody caught' : `Caught ${caught}, and ${misses} is the most`, share: beat / beats, hurry: caught >= misses };
+  },
+  runner: ({ caught, runner }) => ({ count: `${caught} of ${TUNING.runner.need} catches`, share: caught / TUNING.runner.need, hurry: runner.breath <= 0 && runner.bolt <= 0 }),
+  recital: ({ showing, order, step, round }) => ({
+    goal: showing ? 'Watch the order' : 'Now step on them in that order', count: `Round ${Math.min(TUNING.recital.rounds.length, round + 1)} of ${TUNING.recital.rounds.length}`,
+    share: showing ? 0 : step / order.length, hurry: false,
+  }),
+};
+
 /** What the card over the fight says, or null: { segment, name, goal, clock, count, share }. `share` is how full its bar is. */
 export function playCard({ segment, floor, alive }) {
   if (!segment) return null;
@@ -46,6 +60,7 @@ export function playCard({ segment, floor, alive }) {
   const base = { segment: id, name, goal };
   if (phase === 'ready') return { ...base, clock: `Starts in ${Math.max(1, Math.ceil(left))}`, count: '', share: 0, hurry: false };
   const clock = `${Math.max(0, Math.ceil(left))} s`;
+  if (PLAY_LINES[id]) return { ...base, clock, ...PLAY_LINES[id](segment) };
   if (id === 'wager') {
     const waiting = segment.next?.spots.length ?? 0;
     return { ...base, clock, count: `${alive + waiting} left`, share: 1 - (alive + waiting) / segment.sent, hurry: left < 8 };

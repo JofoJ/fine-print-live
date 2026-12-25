@@ -1,11 +1,12 @@
 // Riders: which monsters of a run have terms attached, and what each set of terms does.
 
+import { FLOORS } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
-import { RIDERS, RIDER_IDS, RIDER_TUNING } from '../../src/game/content/live/riders.js';
-import { mayRide, ridersOf } from '../../src/game/riders.js';
+import { RIDERS, RIDER_TUNING, ridersFrom } from '../../src/game/content/live/riders.js';
+import { drawRiders, mayRide, ridersOf } from '../../src/game/riders.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { createSim } from '../../src/game/sim.js';
@@ -14,6 +15,7 @@ import { worthOf } from '../../src/game/roomPay.js';
 import { floorSim, local, stepFor } from './helpers.mjs';
 import { STEP, duel } from './monsterHelpers.mjs';
 
+const BUILT = Object.keys(FLOORS).map(Number);
 const SEEDS = Array.from({ length: 40 }, (_, i) => `rider-${i}`);
 const roomsOf = (floor) => createSim({ seed: 'x', floor }).floor.dungeon.rooms;
 /** Kill it, without the moment the clock stops for. */
@@ -30,7 +32,7 @@ function ridden(rider, { kind = 'intern', gap = 4, ...options } = {}) {
 }
 
 test('a run has riders, one or two on Floor 1 and more below, and never in its first fight', () => {
-  for (const floor of [1, 2, 3]) {
+  for (const floor of BUILT) {
     const rooms = roomsOf(floor);
     const [least, most] = RIDER_TUNING.rooms[floor];
     for (const seed of SEEDS) {
@@ -40,6 +42,7 @@ test('a run has riders, one or two on Floor 1 and more below, and never in its f
       for (const [roomId, { post, rider }] of found) {
         const room = rooms[roomId];
         assert.ok(mayRide(room.monsters[post], rider));
+        assert.ok((RIDERS[rider].from ?? 1) <= floor, `${rider} waits for its floor`);
         assert.ok(room.role === 'combat' && !LIVE_MONSTERS[room.monsters[post]].boss);
         assert.ok(!(floor === 1 && roomId === 1));
       }
@@ -48,11 +51,14 @@ test('a run has riders, one or two on Floor 1 and more below, and never in its f
 });
 
 test('two runs differ in their riders, and one run always has the same', () => {
-  const said = (seed) => JSON.stringify([1, 2, 3].map((floor) => [...ridersOf(seed, floor, roomsOf(floor))]));
+  const said = (seed) => JSON.stringify(BUILT.map((floor) => [...ridersOf(seed, floor, roomsOf(floor))]));
   assert.equal(said('a'), said('a'));
   assert.ok(new Set(SEEDS.map(said)).size > 30);
-  const seen = new Set(SEEDS.flatMap((seed) => [...ridersOf(seed, 2, roomsOf(2)).values()].map(({ rider }) => rider)));
-  assert.equal(seen.size, RIDER_IDS.length, 'every rider turns up');
+  for (const floor of BUILT) {
+    const rooms = roomsOf(floor);
+    const seen = new Set(Array.from({ length: 120 }, (_, i) => [...ridersOf(`turn-${i}`, floor, rooms).values()].map(({ rider }) => rider)).flat());
+    assert.deepEqual([...seen].sort(), ridersFrom(floor).sort(), `every rider of floor ${floor} turns up`);
+  }
 });
 
 test('the monsters of a floor have what was drawn, also after their room is reset', () => {
@@ -156,6 +162,47 @@ test('a repossessor takes gold with each hit, and pays it back double', () => {
   kill(sim, enemy);
   const gold = sim.pickups.coins.filter(Boolean).reduce((sum, { value = 1 }) => sum + value, 0);
   assert.ok(gold >= 32);
+});
+
+test('an auto-renewal mends itself only while nobody hits it, and never past full', () => {
+  const { sim, body, enemy } = ridden('renewal', { gap: 9 });
+  enemy.attackCooldown = 99;
+  const { wait, every, share } = RIDER_TUNING.renewal;
+  sim.combat.hurt(enemy, { amount: enemy.maxHp * 0.5, type: 'blunt', source: body, x: body.x, z: body.z });
+  sim.game.hitPause = 0;
+  const low = enemy.hp;
+  stepFor(sim, wait - 0.2);
+  assert.equal(enemy.hp, low);
+  stepFor(sim, 0.4);
+  assert.equal(enemy.hp, low + Math.round(share * enemy.maxHp));
+  sim.combat.hurt(enemy, { amount: 1, type: 'blunt', source: body, x: body.x, z: body.z });
+  sim.game.hitPause = 0;
+  const again = enemy.hp;
+  stepFor(sim, every + 0.5);
+  assert.equal(enemy.hp, again, 'a hit starts the wait again');
+  body.setPosition(body.x, body.z);
+  for (let i = 0; i < 30 && enemy.hp < enemy.maxHp; i += 1) { enemy.attackCooldown = 99; stepFor(sim, 1); }
+  assert.equal(enemy.hp, enemy.maxHp);
+});
+
+test('a life insurance pays out half their Health to the others as it falls, and to nobody outside', () => {
+  const { sim, enemy, spawn } = ridden('insurance', { gap: 6 });
+  const hurt = spawn('intern', { x: 2, z: 0 });
+  const well = spawn('intern', { x: -2, z: 0 });
+  hurt.hp = 1;
+  kill(sim, enemy);
+  assert.equal(hurt.hp, 1 + Math.round(hurt.maxHp * RIDER_TUNING.insurance.share));
+  assert.equal(well.hp, well.maxHp);
+});
+
+test('one that is about the others is never on a monster by itself, and a debt draws only what its floor has', () => {
+  const rng = { shuffle: (list) => list };
+  for (const floor of [1, 2, 3, 6]) {
+    const alone = drawRiders(rng, [{ kind: 'intern' }], 9, floor);
+    assert.ok(!['underwriter', 'insurance'].includes(alone[0].rider));
+    const drawn = drawRiders(rng, Array.from({ length: 9 }, () => ({ kind: 'intern' })), 9, floor).map(({ rider }) => rider);
+    assert.deepEqual(drawn, ridersFrom(floor));
+  }
 });
 
 test('riders are in the hash, and two sims with them stay one', () => {
