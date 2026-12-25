@@ -67,7 +67,7 @@ export class RevolveSystem {
     this.ctx = ctx;
     this.pickups = pickups;
     this.sponsors = sponsors; // whose live drops come down where somebody stood
-    this.interactables = null; // whose offers and sign are laid out as a room is cleared
+    this.interactables = null; // whose offers, finds and sign are laid out as a room is cleared
     this.floor = null;
     this.drawn = new Map(); // revolve id -> what the floor's drawing says of it
     this.colliders = new Map(); // revolve id -> the colliders of its scenery, which are moved and never replaced
@@ -189,8 +189,8 @@ export class RevolveSystem {
   /** All that lies about on the floor to be taken, and the sign there is, if there is one. */
   #lying() {
     const { coins, items, key } = this.pickups;
-    const { offers = [], sign = null } = this.interactables ?? {};
-    return [...coins, ...items, key, ...(this.sponsors?.drops ?? []), ...offers, sign].filter(Boolean);
+    const { offers = [], finds = [], sign = null } = this.interactables ?? {};
+    return [...coins, ...items, key, ...(this.sponsors?.drops ?? []), ...offers, ...finds, sign].filter(Boolean);
   }
 
   /** Take what is on a revolve round with it, each once. */

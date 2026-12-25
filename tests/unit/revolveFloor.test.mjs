@@ -192,10 +192,11 @@ test('what a clear lays out in the middle of a turn goes round with it, and so d
   interactables.offer(revolve.roomId, [{ gearId: 'patient_star', ...spot }], [local(sim).id]);
   interactables.sign = { id: 's', kind: 'sign', segment: 'none', roomId: revolve.roomId, ...spot, closedTo: [], agreed: [] };
   sim.sponsors.drops.push({ id: 'd', contestantId: local(sim).id, sponsorId: 'none', entry: null, ...spot, left: 9 });
+  interactables.finds.push({ id: 'find-f', kind: 'find', favourId: 'f', roomId: revolve.roomId, ...spot, forIds: [] });
   const angle = revolve.angle;
   for (let i = 0; revolve.phase === 'turning'; i += 1) sim.revolves.update(1 / 60);
   const by = Math.PI / 2 - angle;
-  for (const thing of [interactables.offers[0], interactables.sign, sim.sponsors.drops[0]]) {
+  for (const thing of [interactables.offers[0], interactables.sign, sim.sponsors.drops[0], interactables.finds[0]]) {
     assert.ok(Math.hypot(thing.x - revolve.x - 3 * Math.cos(by), thing.z - revolve.z + 3 * Math.sin(by)) < 1e-6, JSON.stringify(thing));
   }
 });
