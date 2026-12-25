@@ -41,7 +41,7 @@ Design: `2026-12-25-floor-10-undertow-design.md`.
 
 **Spares:** *The Weatherworks* (each room has a valve that sets the weather for both sides). *The Observatory* (light a constellation and the floor leans toward it). *The Clockworks* (every room plays its last ten seconds again, with you still in it).
 
-Still Jake's to decide: the level cap, and which later skills. Floor 10 is built so that it needs neither.
+Later skills come from a **second signing**, which is Jake's choice (2026-12-25): a contestant signs a second class. It is designed and built apart from the floors, on `team/second-class`, with the level cap. Floor 12 needs a Career Fair that offers the second contract. Floor 10 needs neither.
 
 ## What limits the game at eighteen floors
 
