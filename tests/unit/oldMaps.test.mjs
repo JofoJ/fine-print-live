@@ -113,6 +113,7 @@ const OLD = [
       'The Topiary Garden', 'The Cul-de-Sac', "Wizards' Row", 'The Moat Walk', 'The Show Castle', 'The Shared Crypt', 'The Drawbridge',
     ],
     safe: ['The Gatehouse', 'The Clubhouse'],
+    towns: ['Lesser Haven', 'The Lower Town'], // which are safe as well, and were not on the old map
     keyRoom: 'The Drawbridge',
     thin: 2,
     hasWaysBack: false,
@@ -198,7 +199,7 @@ for (const old of OLD) {
       assert.equal(monstersIn(sim, id).length, 0, name);
       assert.ok(sim.floor.interactables.doors.filter(({ roomId }) => roomId === id).every(({ collider }) => !collider), name);
     }
-    assert.deepEqual(sim.game.clearedRooms.map((id) => sim.floor.dungeon.rooms[id].name).sort(), [...cleared, ...old.safe].sort());
+    assert.deepEqual(sim.game.clearedRooms.map((id) => sim.floor.dungeon.rooms[id].name).sort(), [...cleared, ...old.safe, ...(old.towns ?? [])].sort());
     assert.deepEqual([...saveOf(sim).world.rooms].sort(), [...cleared].sort());
     assert.deepEqual(sim.game.record, cleared.map((name) => clearedEntry(floor, name)).sort());
     const { shortcuts } = sim.shortcuts;
