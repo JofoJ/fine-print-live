@@ -6,6 +6,7 @@
 
 import { SKILL_SLOTS } from '../core/intent.js';
 import { floorAtWorld } from '../world/dungeon.js';
+import { isOpenTo } from './careers.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
 import { FORMATS } from './content/live/formats.js';
 import { SEGMENTS } from './content/live/segments.js';
@@ -140,8 +141,8 @@ function readEquipped(value, gear) {
   return worn;
 }
 
-/** The keys as they were, but for skills the sheet no longer knows. */
-function readLoadout(slots, sheet) {
+/** One bar as it was, but for skills the sheet no longer knows. One may be on both bars, but on each only once. */
+function readBar(slots, sheet) {
   const allowed = derive(sheet).known.filter((id) => liveRecord(SKILLS, id));
   return Array.from({ length: SKILL_SLOTS }, (_, i) => {
     const id = slots[i] ?? null;
@@ -184,7 +185,7 @@ export function readSheet(raw, race) {
       ...start,
       level: read('level', fromOne),
       xp: read('xp', count),
-      cls: liveRecord(CLASSES, cls) ? cls : null,
+      cls: liveRecord(CLASSES, cls) && isOpenTo(race, cls) ? cls : null,
       stats: read('stats', (value) => {
         const stats = object(value);
         return Object.fromEntries(STAT_NAMES.map((name) => [name, count(stats[name] === undefined ? start.stats[name] : stats[name])]));
@@ -214,7 +215,8 @@ export function readSheet(raw, race) {
       companions: {},
     };
     // Last: which skills are known follows from the class, the gear and the skills above.
-    return { ...sheet, loadout: readLoadout(read('loadout', list(nullOr(text))), sheet) };
+    const barOf = (field) => readBar(read(field, list(nullOr(text))), sheet);
+    return { ...sheet, loadout: barOf('loadout'), spare: barOf('spare'), bar: record.bar === 1 ? 1 : 0 };
   });
 }
 

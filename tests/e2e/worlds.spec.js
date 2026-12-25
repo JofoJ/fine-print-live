@@ -88,8 +88,8 @@ function store({ db }, code, changes) {
 const act = (page, name, args) => page.evaluate(([what, given]) => window.__game.act(what, given), [name, args]);
 const stateOf = (page) => page.evaluate(() => window.__game.state());
 const sheetOf = async (page) => {
-  const { level, xp, gold, items, belt, gear, equipped, stats } = (await stateOf(page)).contestants[0];
-  return { level, xp, gold, items, belt, gear, equipped, stats };
+  const { level, xp, gold, items, belt, gear, equipped, stats, loadout, spare, bar } = (await stateOf(page)).contestants[0];
+  return { level, xp, gold, items, belt, gear, equipped, stats, loadout, spare, bar };
 };
 const roomsAre = async (page, wanted) => (await stateOf(page)).rooms.filter(({ state }) => state === wanted).map(({ id }) => id);
 const clearedRooms = (page) => roomsAre(page, 'cleared');
@@ -531,18 +531,21 @@ test('with no clipboard the link is there to copy by hand', async ({ server, ope
   assertClean(page.diag);
 });
 
-test('clear a room, close the page, come back: it is cleared, with the gold and the gear', async ({ server, open }) => {
+test('clear a room, close the page, come back: it is cleared, with the gold, the gear and the bar at hand', async ({ server, open }) => {
   const page = await open();
   const code = await inWorld(page);
   await expect(filing(page)).toHaveText(''); // Nothing has been filed yet.
   await clearRoom(page, 1);
   await expect(filing(page)).toHaveText('Filed');
   await expect(filing(page)).toHaveText('');
-  await act(page, 'testShow', { sheet: { gold: 41, gear: { brass_knuckles: 1 } } });
+  await act(page, 'testShow', { sheet: { gold: 41, gear: { brass_knuckles: 1 }, spare: [null, 'walk_it_off', null, null] } });
+  await page.keyboard.press('KeyR');
+  await expect.poll(async () => (await sheetOf(page)).bar).toBe(1);
   await page.keyboard.press('Escape'); // So that nothing more is picked up.
   await expect(ui(page, 'pause')).toBeVisible();
   const before = await sheetOf(page);
   expect(before.gold).toBeGreaterThanOrEqual(41);
+  expect(before.loadout).toEqual([null, 'walk_it_off', null, null]);
 
   const again = await page.context().newPage();
   again.diag = attachDiagnostics(again);
