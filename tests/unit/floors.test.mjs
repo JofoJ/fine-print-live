@@ -22,8 +22,8 @@ test('the floors are numbered from 1, each with a name, a theme and a shop', () 
   assert.deepEqual(floors.map(({ number }) => number), floors.map((_, i) => i + 1));
   assert.deepEqual(Object.keys(FLOORS).map(Number), floors.map(({ number }) => number));
   assert.equal(new Set(floors.map(({ theme }) => theme.look)).size, floors.length);
-  for (const { name, shop, gearFloor, number } of floors) {
-    assert.ok(name.length <= 26, name);
+  for (const { name, place = name, shop, gearFloor, number } of floors) {
+    assert.ok(name.length <= 26 && place.length <= 26, name);
     assert.deepEqual([shop, gearFloor], [number, number]);
   }
 });
@@ -48,12 +48,15 @@ eachFloor('it is sound, and names only monsters, items and gear that exist', ({ 
 });
 
 eachFloor('its safe rooms have every station, and a class is signed for from Floor 3 on', ({ number, fair }, dungeon) => {
-  const stationsOf = (id) => dungeon.plans.get(id).stations.map(({ kind }) => kind).sort();
+  // The coach is between two towns and no part of what a safe room has to have.
+  const stationsOf = (id) => dungeon.plans.get(id).stations.map(({ kind }) => kind).filter((kind) => kind !== 'coach').sort();
   assert.equal(fair, number >= 3);
   const entrance = fair ? [...EVERYWHERE, 'careers'] : EVERYWHERE;
   assert.deepEqual(stationsOf(dungeon.startRoomId), [...entrance].sort());
-  assert.deepEqual(stationsOf(dungeon.safeRoomId), [...EVERYWHERE].sort());
-  assert.equal(dungeon.rooms.filter(({ kind }) => kind === 'safe').length, 2);
+  const others = dungeon.rooms.filter(({ kind, id }) => kind === 'safe' && id !== dungeon.startRoomId).map(({ id }) => id);
+  assert.equal(others[0], dungeon.safeRoomId);
+  for (const id of others) assert.deepEqual(stationsOf(id), [...EVERYWHERE].sort(), dungeon.rooms[id].name);
+  assert.equal(others.length, number === 6 ? 3 : 1); // The Gatehouse, the Clubhouse and the Lower Town.
 });
 
 eachFloor('every door is two tiles wide, or the edge of open ground, and joins a corridor to its own room, and the last room has one', (_, dungeon) => {

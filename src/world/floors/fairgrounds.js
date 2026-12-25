@@ -6,17 +6,17 @@
 //   g  game stall (3 by 2)       p  picnic table (2 by 2)    n  the cannon (2 by 1)
 //   t  ticket booth              c  the carousel (7 by 7)    y  the ring (10 by 10)
 //   h  hay bale                  m  standing mirror          a  first-aid cot (2 by 1)
-//   H  hay, stacked              u  teacup (2 by 2)          v  bench (2 by 1)
-//   r  stall rail                k  ride controls            l  lamp post
+//   H  hay, stacked              u  teacup (2 by 2)
+//   r  stall rail                k  ride controls
 //   w  the bell and hammer       e  paper moon (3 by 1)      q  the teacups' turntable (13 by 13)
-//   i  field fence               Z, j, W  the town's own: demisedPremises.js
+//   i  field fence               l, v, Z, j, W  the town's own: demisedPremises.js
 //
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks and nothing that flies. A space in a region's rows is country, and no part of it.
 
 import { FAIR_THEME } from '../themes.js';
 import { worldFloor } from '../worldFloor.js';
-import { PREMISES } from './demisedPremises.js';
+import { PREMISES, TOWN_FURNITURE } from './demisedPremises.js';
 
 const ROOMS = Object.freeze([
   {
@@ -303,6 +303,7 @@ const OBJECTS = Object.freeze({
 });
 
 const FURNITURE = Object.freeze({
+  ...TOWN_FURNITURE,
   o: { type: 'careerBooth', width: 2, depth: 1, solid: { halfX: 0.95, halfZ: 0.45 } },
   g: { type: 'gameStall', width: 3, depth: 2, solid: { halfX: 1.45, halfZ: 0.95 } },
   t: {
@@ -333,12 +334,7 @@ const FURNITURE = Object.freeze({
   n: { type: 'cannon', width: 2, depth: 1, solid: { halfX: 0.95, halfZ: 0.46 } },
   y: { type: 'circusRing', width: 10, depth: 10, light: { color: 0xffc070, intensity: 120, distance: 18, y: 5 } },
   a: { type: 'fieldCot', width: 2, depth: 1, solid: { halfX: 0.95, halfZ: 0.42 }, low: true },
-  v: { type: 'bench', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.34 }, low: true },
   i: { type: 'fieldFence', joins: true, solid: { halfX: 0.5, halfZ: 0.12 }, low: true },
-  Z: { type: 'statue', width: 2, depth: 2, solid: { radius: 0.9 } },
-  j: { type: 'flowerTub', solid: { radius: 0.42 }, low: true },
-  W: { type: 'well', width: 2, depth: 2, solid: { radius: 0.95 } },
-  l: { type: 'lampPost', solid: { radius: 0.2 }, light: { color: 0xffa850, intensity: 34, distance: 11, y: 2.2 } },
 });
 
 const VISIT = Object.freeze({

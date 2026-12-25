@@ -1,13 +1,13 @@
 // The Demised Premises: the small realm the show holds on a lease, which every third floor is a
 // visit to. Everything here is there on every visit; who has booked it is in a file of the visit's
-// own (Floor 3: fairgrounds.js). Its first town is Lesser Haven.
+// own (Floor 3: fairgrounds.js, Floor 6: lesserHavenAgain.js). Its first town is Lesser Haven.
 //
 // Measured in tiles, x to the east and z to the south, over the whole realm, leased or not. So a
 // later visit adds to this file and moves nothing in it: what was walked on Floor 3 is where it was.
 //
 //          x 0        40        80   96         136        176  192     224
 //   z 0      . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
-//   z 8      .  THE KEEP (Floor 9)  . . . . . .   the second town   .
+//   z 8      .  THE KEEP (Floor 9)  . . . . . .   THE LOWER TOWN    .
 //   z 48     .       third town . . . . . . . . .   (Floor 6)     . .
 //   z 63     ~ ~ ~ ~ ~ ~ ~ the river ~ ~ ~ ~ ~ [the north bridge] ~ ~
 //   z 80     . . . . . . . . . . |  Floor 3's lease               | .
@@ -42,6 +42,8 @@ const LEASES = Object.freeze([
 ]);
 
 const line = (...pairs) => pairs.map(([x, z]) => ({ x, z }));
+/** A piece that is not there until this floor. */
+const from = (floor, { variants = [], ...piece }) => ({ ...piece, gone: true, variants: [{ from: floor, gone: false }, ...variants] });
 
 /**
  * Lesser Haven, 38 by 22. '#' is under a building, and the stations
@@ -74,6 +76,49 @@ const HAVEN = Object.freeze([
   '..__..................................',
 ]);
 
+/** What a town has that is its own, by its mark in the rows above and below. */
+export const TOWN_FURNITURE = Object.freeze({
+  l: { type: 'lampPost', solid: { radius: 0.2 }, light: { color: 0xffa850, intensity: 34, distance: 11, y: 2.2 } },
+  v: { type: 'bench', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.34 }, low: true },
+  Z: { type: 'statue', width: 2, depth: 2, solid: { radius: 0.9 } },
+  j: { type: 'flowerTub', solid: { radius: 0.42 }, low: true },
+  W: { type: 'well', width: 2, depth: 2, solid: { radius: 0.95 } },
+});
+
+const HOUSES = Object.freeze([
+  { id: 'inn', name: 'The Inn', x: 0, z: 1, width: 6, depth: 6, style: 'inn', height: 3.4 },
+  { id: 'post', name: 'The Post Office', x: 17, z: 3, width: 4, depth: 6, style: 'shop', height: 2.8 },
+  { id: 'bank', name: 'The Bank', x: 25, z: 3, width: 5, depth: 6, style: 'stone', height: 3.2 },
+  { id: 'store', name: 'The General Store', x: 31, z: 3, width: 6, depth: 6, style: 'shop', height: 2.8 },
+  { id: 'cottage_1', x: 0, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
+  { id: 'cottage_2', x: 8, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
+  { id: 'cottage_3', x: 20, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
+  { id: 'cottage_4', x: 28, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
+]);
+
+/**
+ * The Lower Town, 34 by 16, north of the river: whoever could not pay the association's dues,
+ * and what they could carry. Marks as Lesser Haven's; G is the coach stop.
+ */
+const LOWER = Object.freeze([
+  '#######...#######...#####...######',
+  '#######...#######...#####...######',
+  '#######...#######...#####...######',
+  '#######...#######...#####...######',
+  '#######...b.T.$.....L.P.......G...',
+  '..................................',
+  'l..........l...........l.........l',
+  '..................................',
+  '....v_........W_..........v_......',
+  '..............__..................',
+  '..................................',
+  '#####...#####..........#####......',
+  '#####...#####..........#####......',
+  '#####...#####..........#####......',
+  '#####...#####..........#####......',
+  'l.....l........l.......l.........l',
+]);
+
 export const PREMISES = Object.freeze({
   id: 'premises',
   name: 'The Demised Premises',
@@ -95,6 +140,7 @@ export const PREMISES = Object.freeze({
     {
       id: 'west', name: 'Hill Road', half: 1.6, kind: 'dirt', points: line([133, 122.5], [118, 123.5], [106, 123], [92, 134], [80, 146]),
       survey: 'HILL ROAD. The hill has been sold. The buyers ask that you admire it from there.',
+      variants: [{ from: 6, points: line([133, 122.5], [118, 123.5], [106, 123]) }], // As far as the estate's gate.
     },
     {
       id: 'south', name: 'South Road', half: 1.5, kind: 'dirt', points: line([148.5, 128], [148.5, 150], [152, 172]),
@@ -122,6 +168,18 @@ export const PREMISES = Object.freeze({
     { id: 'high_street', half: 1.9, kind: 'cobble', points: line([132, 122.5], [170, 122.5]) },
     { id: 'north_street', half: 1.6, kind: 'cobble', points: line([155.5, 109], [155.5, 122]) },
     { id: 'south_street', half: 1.5, kind: 'cobble', points: line([148.5, 122], [148.5, 132]) },
+    // Over the river by the stones, and round to the lower town without a word to the troll.
+    from(6, { id: 'stones_south', half: 1.3, kind: 'dirt', points: line([126, 74], [127, 69.4]) }),
+    from(6, {
+      id: 'stones_north', half: 1.3, kind: 'dirt', points: line([127, 60], [128.5, 58.4], [139, 58], [143.5, 53], [144, 43.6], [149.5, 43], [149.5, 33]),
+    }),
+    from(6, { id: 'far_bank', half: 1.2, kind: 'dirt', points: line([128.5, 58.4], [118, 58.4]) }),
+    from(6, { id: 'lower_street', half: 1.6, kind: 'dirt', points: line([152, 44], [157.5, 41.5], [157.5, 32], [172, 31.4]) }),
+    // Inside the estate, where the gravel is raked in one direction.
+    from(6, { id: 'estate_drive', half: 1.6, kind: 'cobble', points: line([106, 123], [97, 126.5], [88, 126.5], [88, 137.5], [52, 137.5]) }),
+    from(6, { id: 'estate_walk', half: 1.4, kind: 'cobble', points: line([68.4, 137.5], [68.4, 164]) }),
+    from(6, { id: 'estate_back', half: 1.3, kind: 'cobble', points: line([68.4, 156], [86.4, 156], [86.4, 172.6], [98, 172.6]) }),
+    from(6, { id: 'wizards_way', half: 1.2, kind: 'cobble', points: line([89.4, 137.5], [89.4, 156]) }),
   ],
 
   bridges: [
@@ -131,6 +189,12 @@ export const PREMISES = Object.freeze({
       state: 'out', decks: [{ x: 154, z: 64, width: 3, depth: 3 }],
       variants: [{ from: 6, state: 'mended', decks: [{ x: 154, z: 59, width: 3, depth: 9 }] }],
     },
+    // Two stones wide. Where the Ride Operator has no more use for his rides, it is planked with them.
+    from(6, {
+      id: 'stones', name: 'The Stepping Stones', x: 126, z: 61, width: 2, depth: 8, runs: 'z', state: 'stones',
+      decks: [{ x: 126, z: 61, width: 2, depth: 8 }],
+      variants: [{ from: 6, when: 'f3:beat:ride_operator', state: 'mended', x: 125, width: 3, decks: [{ x: 125, z: 61, width: 3, depth: 8 }] }],
+    }),
   ],
 
   // Woods and rock are solid. A road through one is cut out of it.
@@ -142,6 +206,8 @@ export const PREMISES = Object.freeze({
     // Out past the line, where nobody has been yet.
     { x: 83, z: 92, rx: 7, rz: 16 }, { x: 74, z: 104, rx: 10, rz: 9 }, { x: 112, z: 50, rx: 16, rz: 7 }, { x: 134, z: 52, rx: 7, rz: 4 },
     { x: 176, z: 53, rx: 12, rz: 4 }, { x: 204, z: 88, rx: 9, rz: 24 }, { x: 200, z: 140, rx: 14, rz: 12 }, { x: 128, z: 148, rx: 14, rz: 7 },
+    // Between the estate's east wall and the end of the lease, so that nobody walks round it.
+    from(6, { x: 108.5, z: 134, rx: 3, rz: 4.5 }), from(6, { x: 109.5, z: 156, rx: 4, rz: 22 }),
   ],
   rocks: [
     { x: 101, z: 70.5, rx: 4.6, rz: 5.5 }, { x: 99, z: 79, rx: 3.6, rz: 4 }, { x: 103.2, z: 76.5, rx: 1.1, rz: 1.8 },
@@ -152,16 +218,9 @@ export const PREMISES = Object.freeze({
   towns: [
     {
       id: 'lesser_haven', name: 'Lesser Haven', x: 132, z: 110, rows: HAVEN,
-      buildings: [
-        { id: 'inn', name: 'The Inn', x: 0, z: 1, width: 6, depth: 6, style: 'inn', height: 3.4 },
-        { id: 'post', name: 'The Post Office', x: 17, z: 3, width: 4, depth: 6, style: 'shop', height: 2.8 },
-        { id: 'bank', name: 'The Bank', x: 25, z: 3, width: 5, depth: 6, style: 'stone', height: 3.2 },
-        { id: 'store', name: 'The General Store', x: 31, z: 3, width: 6, depth: 6, style: 'shop', height: 2.8 },
-        { id: 'cottage_1', x: 0, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
-        { id: 'cottage_2', x: 8, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
-        { id: 'cottage_3', x: 20, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
-        { id: 'cottage_4', x: 28, z: 15, width: 6, depth: 4, style: 'cottage', height: 2 },
-      ],
+      buildings: HOUSES,
+      // By Floor 6 the association has written to every one of them, and nailed the letter up.
+      variants: [{ from: 6, buildings: HOUSES.map((house) => ({ ...house, letter: true })) }],
       // Where a resident stands, whoever it is and whatever they are doing on that visit. `facing` as a person's.
       spots: [
         { id: 'inn_step', x: 7, z: 6, facing: Math.PI / 2 }, // the innkeeper, who counts the guests in and out
@@ -176,6 +235,24 @@ export const PREMISES = Object.freeze({
         { id: 'back_gardens', x: 27, z: 19, facing: 0 }, // a gardener, who will be written to on Floor 6
       ],
     },
+    from(6, {
+      id: 'lower_town', name: 'The Lower Town', x: 143, z: 26, rows: LOWER,
+      buildings: [
+        { id: 'chapel', name: 'The Chapel', x: 0, z: 0, width: 7, depth: 5, style: 'chapel', height: 3.2 },
+        { id: 'lodgings', name: 'Lodgings', x: 10, z: 0, width: 7, depth: 4, style: 'shack', height: 2.6 },
+        { id: 'swap', name: 'The Swap Shop', x: 20, z: 0, width: 5, depth: 4, style: 'shack', height: 2.4 },
+        { id: 'coach_house', name: 'The Coach House', x: 28, z: 0, width: 6, depth: 4, style: 'barn', height: 3 },
+        { id: 'shack_1', x: 0, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
+        { id: 'shack_2', x: 8, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
+        { id: 'shack_3', x: 23, z: 11, width: 5, depth: 4, style: 'shack', height: 1.9 },
+      ],
+      spots: [
+        { id: 'chapel_step', x: 4, z: 6, facing: 0 }, // whoever sees to the horses
+        { id: 'lower_well', x: 17, z: 9, facing: 0 }, // someone who used to live across the river
+        { id: 'coach_stop', x: 28, z: 5, facing: 0 }, // the driver, when there is one
+        { id: 'lower_lane', x: 17, z: 13, facing: 0 }, // whoever watches the road from the bridge
+      ],
+    }),
   ],
 
   // Painted under everything: { kind, x, z, rx, rz } or with a width and depth.
@@ -187,7 +264,7 @@ export const PREMISES = Object.freeze({
 
   // In sight, and out of reach until a later visit makes a place of them.
   sights: [
-    { id: 'far_bank_crate', kind: 'crate', x: 121, z: 58.4 },
+    { id: 'far_bank_crate', kind: 'crate', x: 121, z: 58.4, variants: [{ from: 6, gone: true }] }, // It is reached, and is a real one.
     { id: 'cliff_door', kind: 'cliffDoor', x: 102, z: 76.5, facing: Math.PI / 2 }, // Behind fallen rock.
     { id: 'sold_sign', kind: 'soldSign', x: 109.6, z: 126.4, variants: [{ from: 6, gone: true }] },
   ],
@@ -198,7 +275,6 @@ export const PREMISES = Object.freeze({
     { id: 'keep', name: 'The Keep', x: 44, z: 20, state: 'dark', variants: [{ from: 9, state: 'lit' }] },
     // 72 by 56, for the Gated Community: its ten rooms are 2,409 tiles, over 88 by 55 as they were first laid out.
     { id: 'hill', name: 'The Hill', x: 76, z: 148, width: 72, depth: 56, state: 'sold', variants: [{ from: 6, state: 'gated' }] },
-    { id: 'second_town', name: 'reserved', x: 160, z: 40, width: 48, depth: 32 },
     { id: 'third_town', name: 'reserved', x: 84, z: 38, width: 40, depth: 28 },
   ],
 });
