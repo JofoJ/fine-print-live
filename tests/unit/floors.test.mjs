@@ -19,9 +19,9 @@ function eachFloor(what, check) {
 }
 
 test('the floors are numbered from 1, each with a name, a theme and a shop', () => {
-  assert.deepEqual(floors.map(({ number }) => number), [1, 2, 3]);
-  assert.deepEqual(Object.keys(FLOORS).map(Number), [1, 2, 3]);
-  assert.equal(new Set(floors.map(({ theme }) => theme.look)).size, 3);
+  assert.deepEqual(floors.map(({ number }) => number), floors.map((_, i) => i + 1));
+  assert.deepEqual(Object.keys(FLOORS).map(Number), floors.map(({ number }) => number));
+  assert.equal(new Set(floors.map(({ theme }) => theme.look)).size, floors.length);
   for (const { name, shop, gearFloor, number } of floors) {
     assert.ok(name.length <= 26, name);
     assert.deepEqual([shop, gearFloor], [number, number]);

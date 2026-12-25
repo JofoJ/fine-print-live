@@ -24,6 +24,8 @@ import { BUILD_GEAR, BUILD_PERKS } from './live/buildGear.js';
 import { CLASS_LIVE } from './live/classes.js';
 import { CLASS_SKILLS, CLASS_WEIGHT } from './live/classSkills.js';
 import { LIVE_GEAR, WEAPON_ATTACKS } from './live/gear.js';
+import { LIVE_RECORDS } from './live/monsters.js';
+import { LIVE_SHOPS } from './live/shops.js';
 import { LIVE_ITEMS } from './live/items.js';
 import { LIVE_SKILLS as GENERAL_SKILLS } from './live/skills.js';
 import { LIVE_PERKS } from './live/perks.js';
@@ -236,11 +238,11 @@ function joinItem(record) {
 }
 
 export const ITEMS = table(copiedItems, TEXT.items, joinItem);
-export const MONSTERS = table(copiedMonsters, TEXT.monsters);
+export const MONSTERS = table({ ...copiedMonsters, ...LIVE_RECORDS }, TEXT.monsters);
 export const ENCOUNTERS = table(copiedEncounters, TEXT.encounters);
 export const PARCELS = table(copiedParcels, TEXT.parcels);
 export const ACHIEVEMENTS = table(copiedAchievements, TEXT.achievements);
-export const SHOPS = table(copiedShops, TEXT.shops);
+export const SHOPS = table({ ...copiedShops, ...LIVE_SHOPS }, TEXT.shops);
 export const COMPANIONS = table(copiedCompanions, TEXT.companions);
 export const VIEWS = deepFreeze(structuredClone(copiedViews));
 

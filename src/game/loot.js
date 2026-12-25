@@ -80,6 +80,7 @@ export class LootSystem {
       if (gold > 0) pay.gold.push({ x: kill.x, z: kill.z, amount: gold });
       pay.items.push({ x: kill.x, z: kill.z, itemId });
     }
+    if (enemy?.taken > 0 && !enemy.rider) pay.gold.push({ x: kill.x, z: kill.z, amount: enemy.taken }); // A toll is paid back.
     if (room) return;
     for (const { x, z, amount } of pay.gold) this.drop.gold(x, z, amount);
     for (const { x, z, itemId } of pay.items) this.drop.item(x, z, itemId);

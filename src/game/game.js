@@ -14,9 +14,11 @@ export const GAME_VERSION = '0.1.0';
  * and run state. `sim.js` registers the play actions and the systems.
  */
 export class Game {
-  constructor({ seed } = {}) {
+  /** `save` is the world a run goes on from, as worldSave.js has it, or null. */
+  constructor({ seed, save = null } = {}) {
     if (seed === undefined || seed === null || seed === '') throw new TypeError('Game requires a seed');
     this.version = GAME_VERSION;
+    this.seed = String(seed); // as it was given, for the record of a saved world
     this.runSeed = normalizeSeed(seed);
     this.rng = new RNG(this.runSeed);
     this.events = new EventBus();
@@ -33,9 +35,14 @@ export class Game {
 
     this.floorNumber = 1;
     this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
-    this.slain = 0;
-    this.deaths = 0; // times everyone was down at once
-    this.record = []; // what has happened in this run: record.js
+    this.slain = save?.slain ?? 0;
+    this.deaths = save?.deaths ?? 0; // times everyone was down at once
+    this.beaten = (save?.beaten ?? []).map((each) => ({ ...each })); // { floor, name } of each boss beaten this run
+    this.liveBoss = null; // { roomId, name } of the boss in the live room, or null
+    this.saved = save !== null; // whether the run is of a saved world
+    this.saves = save?.saves ?? 0; // how many times that world has been saved
+    this.playedBefore = save?.seconds ?? 0; // seconds played in it before this visit
+    this.record = [...(save?.record ?? [])]; // what has happened in this run: record.js
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];

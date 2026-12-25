@@ -190,6 +190,46 @@ export async function saveScreenshot(page, name) {
   return file;
 }
 
+/** Make a change on a page some ticks from now, as `testAtTick` has it. */
+export const soon = (page, change) => page.evaluate((given) => {
+  const { act, state } = window.__game;
+  const done = act('testAtTick', { tick: state().tick + 5, ...given });
+  if (!done.ok) throw new Error(done.error);
+}, change);
+
+/**
+ * Make changes on every page of one game, each 40 ticks after the last, and wait until all are made. A page
+ * that is asked too late refuses, and a change that only some pages make takes their games apart. So how far
+ * the ticks go on while the pages are asked something says how far ahead to ask, and only what all of them
+ * refused is asked again.
+ */
+export async function soonTogether(pages, ...changes) {
+  const latest = async () => Math.max(...await Promise.all(pages.map((page) => page.evaluate(() => window.__game.state().tick))));
+  let refused = [];
+  for (let tries = 0; tries < 3; tries += 1) {
+    const before = await latest();
+    const now = await latest();
+    const from = now + 90 + 3 * (now - before);
+    const timed = changes.map((change, i) => ({ tick: from + i * 40, ...change }));
+    // A page takes them all or none: where it is not too late for the first it is not for the rest.
+    const answers = await Promise.all(pages.map((page) => page.evaluate((all) => {
+      for (const change of all) {
+        const done = window.__game.act('testAtTick', change);
+        if (!done.ok) return done.error;
+      }
+      return null;
+    }, timed)));
+    refused = answers.filter((error) => error !== null);
+    if (refused.length === 0) {
+      const last = timed.at(-1).tick;
+      await Promise.all(pages.map((page) => page.waitForFunction((tick) => window.__game.state().tick > tick, last, { timeout: 90_000 })));
+      return;
+    }
+    if (refused.length < pages.length) break;
+  }
+  throw new Error(`A change was refused by ${refused.length} of ${pages.length} pages: ${refused.join('; ')}`);
+}
+
 /** What the HUD says, one string per line of text. */
 export function visibleText(page) {
   return page.evaluate(() => window.__game.telemetry().hud.visibleText);

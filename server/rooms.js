@@ -12,7 +12,7 @@ import { fullLook } from '../src/game/looks.js';
 import { packInput, readHash, readInput } from '../src/net/wire.js';
 
 /** No 0, O, 1, I or L, and no U, which keeps most words out. */
-const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
+export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 const CODE_LENGTH = 5;
 const SEATS = 2;
 /** How far one browser may get ahead of the other: it cannot step without the other's input. */

@@ -88,8 +88,8 @@ export class SegmentSystem {
   #onCleared(roomId) {
     if (!this.isDrawn()) return;
     if (this.lien === roomId) this.lien = null;
-    const { rooms, game } = this.ctx;
-    if (rooms.dungeon.rooms[roomId].role !== 'combat') return;
+    const { game } = this.ctx;
+    if (!this.#counts(roomId)) return;
     this.cleared += 1;
     const drawn = segmentsOf(game.runSeed)[this.#floor];
     if (this.offered || !drawn || this.cleared < drawn.after) return;
@@ -98,16 +98,47 @@ export class SegmentSystem {
 
   /** Put the sign of a segment up in a cleared room. */
   open(roomId, id) {
-    const { rooms, events } = this.ctx;
     this.offered = true;
-    rooms.interactables.sign = { id: 'sign', kind: 'sign-up', segment: id, roomId, ...this.#place(roomId), closedTo: [], agreed: [] };
-    events.emit('segmentOffered', { segment: id, roomId });
+    this.#putUp(id, roomId, this.#place(roomId));
+    this.ctx.events.emit('segmentOffered', { segment: id, roomId });
+  }
+
+  #putUp(id, roomId, { x, z }, closedTo = []) {
+    this.ctx.rooms.interactables.sign = { id: 'sign', kind: 'sign-up', segment: id, roomId, x, z, closedTo, agreed: [] };
+  }
+
+  /**
+   * Go on from a save, on a floor that is as it was, with no event: { offered, lien, signed, sign }, or
+   * null where none was offered. A segment that keeps anything else past its end has to save it too.
+   */
+  restore(saved) {
+    const { rooms } = this.ctx;
+    const cleared = rooms.rooms.filter(({ id, state }) => state === 'cleared' && this.#counts(id)).map(({ id }) => id);
+    this.cleared = cleared.length;
+    if (!saved) return;
+    const { offered, lien, signed, sign } = saved;
+    Object.assign(this, { offered, lien: lien ? 'next' : null, signed });
+    if (!sign || cleared.length === 0) return;
+    // The floor may have been redrawn. An encore needs a room that was fought in.
+    const roomId = cleared.includes(sign.roomId) ? sign.roomId : cleared[0];
+    this.#putUp(sign.segment, roomId, this.#isOpen(sign, roomId) ? sign : this.#place(roomId), sign.closedTo);
+  }
+
+  /** Whether a room is one of those that a sign waits for, and may go up in. */
+  #counts(roomId) {
+    return this.ctx.rooms.dungeon.rooms[roomId].role === 'combat';
+  }
+
+  /** Whether a spot is floor of a room, off its traps, with space for a sign or a light. */
+  #isOpen(spot, roomId) {
+    const { rooms, collision } = this.ctx;
+    return rooms.roomAt(spot)?.id === roomId && !rooms.enemies.navGrid.isHazardAt(spot.x, spot.z)
+      && collision.isFree(spot.x, spot.z, PLACE.free, { as: 'contestant' });
   }
 
   /** The free spot nearest the middle of a room, off its traps and clear of the crates, machines and gear that are there. */
   #place(roomId) {
-    const { rooms, collision } = this.ctx;
-    const { navGrid } = rooms.enemies;
+    const { rooms } = this.ctx;
     const { cx, cz } = rooms.dungeon.rooms[roomId];
     const { chests, offers, stations } = rooms.interactables;
     const things = [...chests, ...offers, ...stations].filter((thing) => thing.roomId === roomId);
@@ -118,9 +149,9 @@ export class SegmentSystem {
         for (let j = -steps; j <= steps; j += 1) {
           const spot = { x: cx + i * PLACE.step, z: cz + j * PLACE.step };
           const gap = Math.hypot(spot.x - cx, spot.z - cz);
-          if ((best && gap >= best.gap) || rooms.roomAt(spot)?.id !== roomId) continue;
-          if (navGrid.isHazardAt(spot.x, spot.z) || things.some((thing) => gapBetween(thing, spot) < clear)) continue;
-          if (collision.isFree(spot.x, spot.z, PLACE.free, { as: 'contestant' })) best = { ...spot, gap };
+          if (best && gap >= best.gap) continue;
+          if (things.some((thing) => gapBetween(thing, spot) < clear)) continue;
+          if (this.#isOpen(spot, roomId)) best = { ...spot, gap };
         }
       }
       if (best) return { x: best.x, z: best.z };

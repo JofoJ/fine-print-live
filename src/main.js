@@ -53,13 +53,16 @@ import { OddPerkView } from './render/oddPerkView.js';
 import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
+import { WalkwayView } from './render/walkwayView.js';
 import { boot } from './shell/bootOptions.js';
 import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
+import { isNew } from './shell/prompts.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
 import { pageStorage } from './shell/storage.js';
+import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -89,6 +92,16 @@ function whichFloor() {
   return { floor: Object.hasOwn(FLOORS, asked) ? Number(asked) : 1 };
 }
 
+/** What the sim is to build. A saved world has a seed and a floor of its own, whatever the address asks for. */
+function whichGame() {
+  if (boot.world) return { save: boot.world.world, contestants: boot.world.members, local: boot.world.local };
+  return {
+    seed: initialSeed(),
+    ...whichFloor(),
+    ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
+  };
+}
+
 /** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. Four more are the other bar. */
 function loadoutCommand() {
   const text = params.get('loadout');
@@ -107,11 +120,9 @@ function clamp(value, min, max) {
 // the other, and no part of the rules.
 let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
-  seed: initialSeed(),
-  ...whichFloor(),
+  ...whichGame(),
   fixture: fixtureMode,
   ai: aiEnabled,
-  ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
   monsters: boot.monsters,
   foes: boot.foes,
 });
@@ -208,6 +219,7 @@ let boardView = null;
 let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
+let walkwayView = null;
 let liveDropView = null;
 
 const perf = {
@@ -268,8 +280,8 @@ const duo = boot.two && createDuo({
     if (duoBotOn) duoBot(dt);
   },
 });
-if (duo) installTestAtTick(sim);
-else sim.onBeforeStep(readControls);
+if (!duo) sim.onBeforeStep(readControls);
+if (duo || boot.world) installTestAtTick(sim);
 /** What E would act on now for the local contestant, or null. */
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
 /** The names over the machines of the safe room the local contestant is in. */
@@ -326,8 +338,12 @@ const cameraShake = new CameraShake({
 });
 const soundSettings = createSoundSettings({ storage: pageStorage() });
 const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
+const keeper = boot.world && createWorldKeeper({
+  api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
+});
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, arrived: Boolean(boot.start), sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
+  teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));
 const bossShow = new BossShow({
@@ -375,6 +391,7 @@ function clearFloorView() {
   boardView.dispose();
   hallLights.dispose();
   floorLife.dispose();
+  walkwayView.dispose();
   liveDropView.dispose();
   interactableView.dispose();
   interactableView = null;
@@ -465,6 +482,7 @@ function showFloor() {
   boardView = new BoardView({ scene: pipeline.scene, dungeon, rooms: sim.rooms });
   hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
   floorLife = new FloorLife({ scene: pipeline.scene, dungeon, onDeck: floorView.onDeck });
+  walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   showSeenRooms({ snap: true });
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
@@ -1129,13 +1147,14 @@ function frame(now) {
     rooms: game.rooms, shortcuts: sim.shortcuts.shortcuts, doors: floor.interactables.doors ?? [],
     bodies: game.contestants.map(({ body }) => body),
   }, seconds, dt);
+  walkwayView.sync(floor.time);
   floorView.animate?.(seconds);
   syncSpeech();
   trapView?.sync(seconds);
   liveDropView.sync(sim.sponsors.drops, seconds);
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   placedView.sync(game.rooms, seconds);
-  offerView.sync(game.local().sheet.race, seconds);
+  offerView.sync(game.local(), seconds);
   findView.sync(game.localId, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 
