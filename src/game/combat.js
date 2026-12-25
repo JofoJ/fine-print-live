@@ -327,7 +327,8 @@ export class CombatSystem {
     }
     const worth = Math.max(1, Math.round(scaled + EPSILON));
     // Only the Health that comes off. A lethal guard takes it all.
-    result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
+    // One that lies where it fell has no defence left, whatever it had got back.
+    result.damage = guard?.lethal || target.downFor > 0 ? target.hp : Math.min(worth, target.hp);
     if (isContestant) {
       if (!dot) this.game?.triggerHitPause(hitPause);
       const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
@@ -345,7 +346,9 @@ export class CombatSystem {
       return result;
     }
 
-    const overkill = !dot && worth >= target.hp * OVERKILL_FACTOR;
+    // A monster may go down in place of dying: it is left with nothing but its last point.
+    if (result.damage >= target.hp && target.onLethal?.()) result.damage = target.hp - 1;
+    const overkill = !dot && result.damage >= target.hp && worth >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
     result.killed = target.hp <= 0;
     target.hitFlash = 1;

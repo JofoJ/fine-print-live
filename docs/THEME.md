@@ -64,7 +64,9 @@ The frame is the contract, not the office. It is the same on every floor.
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
 | 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
 | 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
-| 4 | The Archive | An infinite library whose shelves rearrange | Boss: the Head Librarian. |
+| 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
+| 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
+| 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -142,11 +144,13 @@ thing.
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
 | Sign here | The button that starts the floor with the picked contestant |
+| Worlds Under Contract | The screen that lists an account's saved worlds. The word on its buttons is "world" |
+| Filed | Shown on the floor when the game has been saved |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
-on File, New Contestant, File Unavailable and "Sign here" are Claude's proposals
-too.
+on File, New Contestant, File Unavailable, "Sign here", Worlds Under Contract and
+"Filed" are Claude's proposals too.
 
 ## Each class's school
 
@@ -354,6 +358,12 @@ where the detail lives.
   shares a joke, and everybody has something that changes as the floor is won. A few
   of them notice the tree, the anchor, the boards and the ways back.
   Claude's calls.
+- 2026-12-24. Fine Print: Live saves worlds. The list of them is Worlds Under
+  Contract, and a save shows "Filed". Claude's proposals. Saved worlds design.
+- 2026-12-24. Fine Print: Live has Floors 4 to 6, which lean further into fantasy and
+  sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
+  and the lean. The names of Floors 5 and 6, everything on all three floors but the
+  Archive and its Librarian, and the gear of each are Claude's proposals.
 
 ## Sources
 

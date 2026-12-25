@@ -1,8 +1,8 @@
 # Fine Print: Live
 
-Fine Print is a turn-based browser RPG about a dungeon-crawl game show, and Fine Print: Live is a second, separate game in the same world that is played in real time. It is about one loop, repeated room by room: look, prepare, commit, fight, collect. Before the floor, you sign in and make a contestant: a name, one of five races and a look.
+Fine Print is a turn-based browser RPG about a dungeon-crawl game show, and Fine Print: Live is a second, separate game in the same world that is played in real time. It is about one loop, repeated room by room: look, prepare, commit, fight, collect. Before the floor, you sign in and make a contestant: one of twelve races, a name and a look. There are six floors, and you sign for a class on the third.
 
-It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the office, its monsters, the bars, skills, statuses and combos are new, while the generated floors behind `?floor=generated` are still much as in the original. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
+It is a fork of [Torchlight Depths](https://github.com/orliesaurus/torchlight-depths) by orlie, and is at an early stage: the six floors, their monsters, the races, classes, bars, skills, statuses and combos are new, while the generated floors behind `?floor=generated` are still much as in the original. What it is becoming is in the [design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md).
 
 ## Build and test
 
@@ -28,11 +28,13 @@ npm start   # builds, then serves the game at http://localhost:8787
 
 `npm run server` serves what is already built. `PORT` changes the port.
 
-You create an account with a username and a password, make a contestant on New Contestant, pick it on Contestants on File and press "Sign here". An account holds up to 8 contestants. The sign-in is kept in the browser for 30 days. Nothing about a run is saved yet.
+You create an account with a username and a password. Worlds Under Contract then lists your saved worlds. For a "New world", make a contestant on New Contestant, pick it on Contestants on File and press "Sign here". An account holds up to 8 contestants and 20 worlds. The sign-in is kept in the browser for 30 days.
+
+A world is saved after each room and between fights, not during one: quit in a fight and you do that room again. "Go in" brings you back to the floor's starting safe room. Each world has a six-character code, and a friend can join with it or its link. So far one of you is in a world at a time.
 
 Adding `?guest=1` to the address skips all of that: no server is asked, and the contestant is called Contestant, has no race and is not saved.
 
-The server keeps accounts and contestants in one SQLite file, `data/fine-print-live.db`, or wherever `DB_PATH` points. `data/` is not committed.
+The server keeps accounts, contestants and worlds in one SQLite file, `data/fine-print-live.db`, or wherever `DB_PATH` points. `data/` is not committed.
 
 A player cannot reset a password. Whoever runs the server does, on the machine that holds the database and with the same `DB_PATH`:
 
@@ -76,7 +78,7 @@ You have control as soon as the floor starts. Adding `?ai=1` to the address lets
 
 A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 
-Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. Hold the mouse over a skill on the bar to read its name, and its level from 2 on. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`: a Ratfolk with Cheap Shot, a Gargoyle with Shield Bash, No Shield and a Mothfolk with Budget Fireball. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
+Skills cost MP or Stamina, rolls cost Stamina, and Stamina refills by itself. Hold the mouse over a skill on the bar to read its name, and its level from 2 on. A new contestant knows Pointy End on `1` and Walk It Off on `2`. Some races start with a third skill on `3`, which the race screen names. The `5` key (gadget) is read but does nothing yet. A touch screen can take over from the bot, but cannot move or attack. The `click for sound` button in the corner turns on audio.
 
 ## Practice room
 
@@ -110,6 +112,7 @@ An id that is not in the game, or not live yet, is ignored. Given any of race, c
 
 - [Design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md)
 - [Accounts and contestants design](docs/superpowers/specs/2026-12-23-accounts-and-contestants-design.md)
+- [Saved worlds design](docs/superpowers/specs/2026-12-24-saved-worlds-design.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Theme guide](docs/THEME.md)
 - [docs/upstream/](docs/upstream/) holds the original project's documents. They describe Torchlight Depths, not this game.

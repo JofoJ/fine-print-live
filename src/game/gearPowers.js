@@ -1,5 +1,6 @@
 // Gear that goes off at a moment: a burst where its wearer dodged from, where something
-// died or as its wearer is healed, and bolts beside a skill. A perk's `triggers`
+// died, or round its wearer as they are healed or hit, change bars or use an item, and
+// bolts beside a skill. A perk's `triggers`
 // (content/live/buildGear.js) say which, and `derive` passes them on, so nothing here
 // asks what gear anyone has. What goes off never counts as the skill's own hit: it sets
 // off no combo and no crit, and its hits are `proc`, which nobody is healed for.
@@ -11,11 +12,11 @@ import { canReach, inCircle } from './shapes.js';
 import { STAT_NAMES } from './stats.js';
 
 /** Seconds between the moment and what it sets off, so that one is seen to follow from the other. */
-const DELAY = Object.freeze({ dodge: 0.08, kill: 0.16, cast: 0.14, heal: 0 });
+const DELAY = Object.freeze({ dodge: 0.08, kill: 0.16, cast: 0.14, heal: 0, swap: 0.05, item: 0.1, hurt: 0.08 });
 /** How many bursts may follow from one kill, each from the kill of the one before. */
 const MOST_IN_A_ROW = 5;
 /** Only a burst the wearer meant to set off pushes and staggers. One a second would hold a room still. */
-const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0 });
+const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, swap: 2.5, item: 2.5, hurt: 4 });
 const PLAIN_TYPE = 'blunt';
 
 /** The first damage type a class deals. */
@@ -35,6 +36,9 @@ export class GearPowers {
     events.on('kill', ({ sourceId, x, z }) => this.#set('kill', sourceId, { x, z }));
     events.on('skillCast', ({ id, x, z }) => this.#set('cast', id, { x, z }));
     events.on('heal', ({ targetId, amount }) => this.#set('heal', targetId, { healed: amount }));
+    events.on('barSwapped', ({ id }) => this.#set('swap', id, {}));
+    events.on('itemUsed', ({ id }) => this.#set('item', id, {}));
+    events.on('contestantHit', ({ id, dot, damage }) => { if (!dot && damage > 0) this.#set('hurt', id, {}); });
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
   }
 

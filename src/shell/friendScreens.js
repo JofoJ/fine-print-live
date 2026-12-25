@@ -4,6 +4,7 @@
 import { LOOK_PARTS } from '../game/looks.js';
 import { RACES } from '../game/races.js';
 import { CANNOT_REACH, createTable, relayUrl } from '../net/table.js';
+import { copyLink } from './copyLink.js';
 import { button, el, heading } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
@@ -66,13 +67,8 @@ function tableScreen({ seat, code, link, onReady, onLeave }) {
   let isReady = false;
 
   copy.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      copy.textContent = 'Copied';
-    } catch {
-      address.select(); // No clipboard on a plain address: one key does the rest.
-      copy.textContent = 'Press copy';
-    }
+    copy.textContent = await copyLink(link);
+    if (copy.textContent !== 'Copied') address.select();
   });
   address.addEventListener('focus', () => address.select());
   ready.addEventListener('click', () => {

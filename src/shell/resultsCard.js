@@ -20,8 +20,11 @@ export function verdict(name, subscribers) {
   return VERDICTS.findLast(([from]) => subscribers >= from)[1].replaceAll('{name}', name);
 }
 
-/** `beaten` has the bosses beaten this run, by floor number. `toReel` goes to the Highlight Reel, or is null. */
-export function createResultsCard({ parent, game, press, again, toReel = null, beaten = new Map() }) {
+/**
+ * `toReel` goes to the Highlight Reel, or is null. `toWorlds` goes back to the list from a saved world,
+ * which is not run again once it is finished; null in any other game.
+ */
+export function createResultsCard({ parent, game, press, again, toReel = null, toWorlds = null }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
   let drawnFor = null;
@@ -36,17 +39,21 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     const audience = state.contestants.find(({ id }) => id === state.localId)?.audience ?? { subscribers: 0, peak: 0 };
     const facts = [
       ['Slain', number(state.slain)], ['Gold carried', number(state.gold)],
-      ['Subscribers', number(audience.subscribers)], ['Most watched', number(audience.peak)],
+      ['Subscribers', number(audience.subscribers)],
+      // A saved world does not keep it, so there it would be the most of this visit alone.
+      ...(toWorlds ? [] : [['Most watched', number(audience.peak)]]),
     ];
-    const on = button('results-on', next ? 'Take the stairs down' : won ? `Go again as ${name}` : 'Run it again', { className: 'primary' });
+    const goOn = next ? 'Take the stairs down' : toWorlds ? 'Back to your worlds' : won ? `Go again as ${name}` : 'Run it again';
+    const on = button('results-on', goOn, { className: 'primary' });
     on.append(' ', key('E'));
-    on.addEventListener('click', press);
+    on.addEventListener('click', toWorlds && !next ? toWorlds : press);
     const other = again && !next ? button('results-new', again.text) : null;
     other?.addEventListener('click', again.go);
     root.classList.toggle('won', won);
     if (won) {
       const reel = toReel ? button('results-reel', 'The Highlight Reel') : null;
       reel?.addEventListener('click', toReel);
+      const beaten = new Map(game.beaten.map((each) => [each.floor, each.name]));
       finish = finishOf({
         me, name, beaten, verdict: verdict(name, audience.subscribers), actions: [on, reel, other].filter(Boolean),
         facts: [...facts, ['Times down', number(state.deaths)]],

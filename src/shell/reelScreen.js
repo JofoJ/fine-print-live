@@ -1,4 +1,4 @@
-// The Highlight Reel: nine contestants part of the way through a run, and nine places to
+// The Highlight Reel: contestants part of the way through a run, and the places to
 // drop one. It is a page of its own at ?reel=1, so the browser's Back works by itself.
 
 import { CLASSES, SKILLS } from '../game/content/index.js';
@@ -33,7 +33,7 @@ function portraitOf(preview, contestant) {
 
 /** What a build brings, in full. */
 function rundown(build) {
-  const { loadout, belt, gear } = build;
+  const { loadout, spare, belt, gear } = build;
   const keyed = (code, icon, name) => el('li', {}, key(code), icon, el('span', {}, name));
   return [
     el('h2', {}, build.title),
@@ -44,6 +44,7 @@ function rundown(build) {
       ...loadout.map((id, slot) => keyed(String(slot + 1), skillIcon(id), SKILLS[id].name)),
       keyed('Q', itemIcon(belt.restorative), nameOf(belt.restorative)),
       keyed('5', itemIcon(belt.gadget), nameOf(belt.gadget))) : null,
+    spare ? el('p', { className: 'spare' }, key('R'), ' ', spare.map((id) => SKILLS[id].name).join(' \u00b7 ')) : null,
     gear.length > 0 ? el('p', { className: 'wearing' }, el('strong', {}, 'Wearing'), ` ${gear.map(nameOf).join(' \u00b7 ')}`) : null,
   ].filter(Boolean);
 }
@@ -104,10 +105,11 @@ export function runReel({ root, onBack }) {
         preview ? el('div', { className: 'stage' }, el('div', { className: 'beam' }), preview.canvas) : null,
         details),
       el('div', { className: 'panel places' },
+        el('div', { className: 'kinds', 'aria-hidden': 'true' }, ...Object.values(PLACE_KINDS).map((kind) => el('span', {}, kind))),
         ...floors.map((floor) => {
           const here = places.filter((each) => each.floor === floor);
           return el('div', { role: 'group', 'aria-label': `Floor ${floor}` },
-            el('h2', {}, `Floor ${floor}: ${here[0].floorName}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
+            el('h2', {}, el('span', {}, `Floor ${floor}`), ` ${here[0].floorName.replace(/^The /, '')}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
         }),
         el('div', { className: 'go' }, roll, back))));
     pick(REEL_BUILDS[0]);

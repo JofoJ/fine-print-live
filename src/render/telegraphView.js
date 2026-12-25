@@ -97,7 +97,7 @@ export class TelegraphView {
       mesh.material.color.set(color);
     }
     base.scale.set(across, 1, along);
-    base.material.opacity = area.kind === 'ring' ? 0.8 : 0.2 + 0.1 * progress;
+    base.material.opacity = area.kind === 'ring' ? 0.8 : 0.26 + 0.1 * progress; // Seen on the palest floor there is.
     // A strip fills along its length, a donut all at once, and anything else from its middle.
     const donut = area.kind === 'donut';
     const grown = donut ? 1 : progress;

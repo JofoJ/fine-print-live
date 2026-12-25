@@ -257,6 +257,16 @@ export class InteractableSystem {
     this.offers = this.offers.filter(({ roomId, forIds }) => forIds.some((id) => this.mayTake(roomId, id)));
   }
 
+  /** The crates of a room as they are once opened, with no event. Returns their ids. */
+  emptyCrate(roomId) {
+    const chests = this.chests.filter((chest) => chest.roomId === roomId);
+    for (const chest of chests) {
+      Object.assign(chest, { opened: true, state: 'open', openProgress: 1 });
+      this.#removeBlocker(chest);
+    }
+    return chests.map(({ id }) => id);
+  }
+
   /** What is on offer that a press from this body would take, or null. */
   offerInReach(body) {
     const thing = this.#pressTarget(body);

@@ -1,3 +1,4 @@
+import { FLOORS } from '../../src/world/floors/index.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
@@ -79,7 +80,7 @@ function dieAndWake(sim) {
 }
 const metresFrom = ({ body }, { wake }) => Math.hypot(body.x - wake.x, body.z - wake.z);
 
-for (const options of [{ map: 'generated' }, { floor: 1 }, { floor: 2 }, { floor: 3 }]) {
+for (const options of [{ map: 'generated' }, ...Object.keys(FLOORS).map((floor) => ({ floor: Number(floor) }))]) {
   test(`you wake by the last cot you used, on ${options.floor ? `Floor ${options.floor}` : 'a generated floor'}`, () => {
     const sim = floorSim(options);
     sim.floor.traps.enabled = false;

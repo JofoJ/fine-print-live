@@ -19,6 +19,12 @@ export function loopOf({ least, most }, from, aim) {
 
 function hazardAreas({ path, radius }, { fit }, aim) {
   if (path === 'orbit') return [{ kind: 'donut', band: true, ...aim, inner: Math.max(0, fit - radius), radius: fit + radius }];
+  if (path === 'shelves') {
+    // The end of the room they come in at, from wall to wall.
+    const { alongX, from, dir, least, most } = fit;
+    const at = from + dir * 0.8;
+    return [{ kind: 'strip', ...(alongX ? { x: at, z: least, facing: 0 } : { x: least, z: at, facing: Math.PI / 2 }), length: most - least, width: 1.6 }];
+  }
   return [{ kind: 'disc', ...aim, radius: path === 'train' ? radius * 1.6 : radius }];
 }
 

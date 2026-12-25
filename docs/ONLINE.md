@@ -12,7 +12,17 @@ Neither needs an account, and nothing is installed. Both must use the same addre
 
 They play the same floor, with the same monsters. Monsters have 60% more Health for two. The stairs wait for everyone still alive. Nobody can pause, so the pause card says "Not paused", and it closes when a fight starts, as the safe-room panels do. If one player's connection drops, the game waits 20 seconds for them. If they leave, the other plays on alone.
 
-A run for two is not saved to an account.
+A run for two by a five-character code is not saved to an account.
+
+## Saved worlds
+
+A signed-in player's run is kept as a world on the server, with a six-character code. It is saved after each room and between fights, and others can sign it with the code. For now one of them is in it at a time.
+
+For whoever runs the server:
+
+- The two new tables are made by themselves when the server starts.
+- There is no new variable to set. `DB_PATH` must be on a disk that lasts.
+- Going back to an older server hides the worlds and deletes nothing.
 
 ## What the server does
 

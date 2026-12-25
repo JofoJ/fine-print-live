@@ -28,6 +28,23 @@ export const CLAUSE_LINES = Object.freeze({
     'Participation confirmed. The clock is ours, and the consequences are yours.',
     'We are rolling. Do try to look as if you read it.',
   ],
+  // Those that are a play of their own open with a line of their own: `segmentStarted.` and which.
+  'segmentStarted.delivery': [
+    'Four boxes, {name}. What is in them is insured. You are not.',
+    'Carry the box as you would your rights: briefly, and with both hands.',
+  ],
+  'segmentStarted.rows': [
+    'We are clearing the set. It did not come up that you were standing on it.',
+    'The red parts of the floor are ours, {name}. So is whatever stands on them.',
+  ],
+  'segmentStarted.runner': [
+    'The prize has read its contract and is leaving. Please bring it back.',
+    'That strongbox is in breach, {name}. It would like a head start.',
+  ],
+  'segmentStarted.recital': [
+    'Kindly read it back to us. Clause will check it against the original.',
+    'Four plates, one order. Every step you take is binding, {name}.',
+  ],
   segmentWon: [
     'Paid in full. The audience would like its money back and will not get it.',
     'A win for {name}. Clause is reviewing the footage for irregularities.',
