@@ -45,7 +45,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Prop Store', x: 14, z: 44, style: 'store',
-    monsters: ['breakaway', 'stand_in', 'breakaway', 'trapdoor'],
+    monsters: ['breakaway', 'stand_in', 'breakaway', 'trapdoor', 'breakaway'],
     loot: { gold: 220, items: { frag_grenade: 1, healing_potion: 1 } },
     rows: [
       'w.........p__....w',
@@ -53,7 +53,7 @@ const ROOMS = Object.freeze([
       '.p__..........p__.',
       '..................',
       '....*.......*.....',
-      '.p__...f_.........',
+      '.p__...f_.....*...',
       '..................',
       '..........*.......',
       '.p__...........m..',
@@ -66,7 +66,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Fly Tower', x: 12, z: 18, style: 'tower',
-    monsters: ['counterweight', 'limelight', 'counterweight', 'safety_curtain'],
+    monsters: ['counterweight', 'limelight', 'counterweight', 'breakaway'],
     loot: { gold: 250, items: { travel_meteor: 1, pocket_storm: 1 }, gear: ['housebroken_storm'] },
     rows: [
       'w..............w',
@@ -91,7 +91,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Works', x: 12, z: 0, style: 'works',
-    monsters: ['counterweight', 'safety_curtain', 'limelight', 'trapdoor', 'counterweight'],
+    monsters: ['counterweight', 'breakaway', 'trapdoor', 'counterweight'],
     loot: { gold: 260, items: { travel_meteor: 1, stim_injector: 1 }, gear: ['patient_star'] },
     rows: [
       'w................w',
@@ -133,12 +133,12 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Wardrobe', x: 64, z: 22, style: 'wardrobe',
-    monsters: ['pantomime_half', 'pantomime_half', 'stand_in', 'stand_in', 'pantomime_half'],
+    monsters: ['pantomime_half', 'pantomime_half', 'stand_in', 'stand_in', 'pantomime_half', 'breakaway'],
     loot: { gold: 240, items: { decoy_hologram: 1, healing_potion: 1 }, gear: ['small_moon_crown'] },
     rows: [
       'wy_..............w',
       '..................',
-      '..c__........c__..',
+      '..c__...*....c__..',
       '..................',
       '......*....*......',
       '..c__........c__..',
@@ -154,7 +154,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Trap Room', x: 62, z: 66, style: 'trap', rank: 2, dark: true,
-    monsters: ['trapdoor', 'trapdoor', 'counterweight', 'pantomime_half', 'trapdoor'],
+    monsters: ['trapdoor', 'safety_curtain', 'counterweight', 'pantomime_half', 'trapdoor'],
     loot: { gold: 330, items: { panacea: 1, phoenix_feather: 1 }, gear: ['third_law_boots'] },
     rows: [
       'w..............w',

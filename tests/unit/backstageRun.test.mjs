@@ -20,7 +20,9 @@ function played(record, most) {
   sim.game.mode = 'attract';
   sim.game.record = [...record];
   const { body } = local(sim);
-  sim.onBeforeStep(() => { body.hp = body.maxHp; }); // Health to spare: this is about the way, not the fights.
+  // Health to spare, and short fights but for the last: this is about the way.
+  sim.onBeforeStep(() => { body.hp = body.maxHp; });
+  for (const enemy of sim.floor.enemies.enemies.values()) if (enemy.roomId !== sim.floor.dungeon.exitRoomId) enemy.hp *= 0.25;
   const seen = { cleared: new Set(), turned: new Set(), arrived: false };
   sim.game.events.on('roomCleared', ({ roomId }) => seen.cleared.add(roomId));
   sim.game.events.on('revolveSet', ({ revolveId }) => seen.turned.add(revolveId));

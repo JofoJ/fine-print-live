@@ -129,7 +129,7 @@ export const BACKSTAGE_KINDS = {
     moves: {
       what_goes_up: {
         name: 'What Goes Up', shape: circle(8.5, 1.9), leaps: true, windup: 1, recovery: 2, cooldown: 4, from: 2.4, to: 8.5, force: 8,
-        effects: [damage('blunt', 1.25, 'brawn')],
+        effects: [damage('blunt', 1.1, 'brawn')],
       },
       swing_out: { name: 'Swing Out', shape: arc(2.6, 0.9), windup: 0.7, recovery: 0.8, to: 2.3, effects: [damage('blunt', 0.9, 'brawn')] },
     },
