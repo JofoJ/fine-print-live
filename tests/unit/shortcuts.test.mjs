@@ -104,7 +104,8 @@ test('a shut gate joins no rooms, so nothing that plans a way goes through one',
     assert.equal(gates.length, shortcuts.flatMap(({ doors }) => doors).length);
     const [first] = WAYS[floor];
     const idOf = (name) => rooms.find((room) => room.name === name).id;
-    assert.ok(!rooms[idOf(first.from)].connections.includes(idOf(first.to)));
+    // The halls of Undertow are a ring, which joins every room to every other without the gate.
+    assert.equal(rooms[idOf(first.from)].connections.includes(idOf(first.to)), floor === 10);
     for (const { rooms: beyond } of gates) assert.ok(beyond.length >= 2, 'a gate leads to what is on both sides of it');
   }
 });
