@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { changeSheet } from '../../src/game/contestants.js';
 import { HARDSHIP, healsOf, isFirstEased, worthAfter } from '../../src/game/hardship.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
-import { saveOf } from '../../src/game/worldSave.js';
+import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import {
   MEMBERS, enterRoom, killMonsters, local, monstersIn, ordinaryRooms, pressTogether, reloaded, send, standAtStation, stepFor, worldAtSign, worldSim,
 } from './helpers.mjs';
@@ -85,6 +85,36 @@ test('it is the room\'s own, and over when the room is cleared', () => {
   enterRoom(sim, first);
   assert.equal(hit(sim, first), Math.round(full * 0.8));
   win(sim, first);
+  assert.deepEqual(sim.game.hardship.falls, {});
+});
+
+test('open ground counts its tries as a room does, for whoever fights there, and a way out of it is none', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 3 }, members: MEMBERS.slice(0, 2) });
+  bare(sim);
+  const { id } = sim.floor.dungeon.rooms.find(({ name }) => name === 'Food Row');
+  assert.ok(sim.rooms.open.has(id));
+  const [, partner] = sim.game.contestants;
+  /** Both on it: the first walks on, and the partner is brought in. */
+  const goIn = () => {
+    enterRoom(sim, id);
+    stepFor(sim, 5.2);
+    assert.equal(sim.rooms.fightOf(partner.body)?.id, id);
+  };
+  const dealt = [];
+  for (let fall = 0; fall < 6; fall += 1) {
+    goIn();
+    dealt.push(hit(sim, id, partner));
+    fallIn(sim, id);
+    assert.deepEqual(sim.game.hardship.falls, { [id]: fall + 1 });
+  }
+  const [full] = dealt;
+  assert.deepEqual(dealt, [1, 1, 1, 0.8, 0.6, 0.5].map((worth) => Math.round(full * worth)));
+  for (const { sheet } of sim.game.contestants) assert.equal(healsOf(sheet), 2);
+  goIn();
+  sim.rooms.backOut(id, sim.game.contestants);
+  assert.deepEqual(sim.game.hardship.falls, { [id]: 6 });
+  goIn();
+  win(sim, id);
   assert.deepEqual(sim.game.hardship.falls, {});
 });
 

@@ -148,8 +148,8 @@ export function lastFit(collision, origin, point, radius) {
 /** One of the ways round about, as a unit vector. */
 const turnOf = (way) => [Math.sin((way * 2 * Math.PI) / WAYS), Math.cos((way * 2 * Math.PI) / WAYS)];
 
-/** Whether a body of this size fits at a point. */
-const fits = (collision, { x, z }, radius, as) => collision.isFree(x, z, radius - SKIN, { as });
+/** Whether a body of this size fits at a point, with floor under it. */
+const fits = (collision, { x, z }, radius, as) => collision.isFree(x, z, radius - SKIN, { as }) && collision.hasFloor(x, z);
 
 /** Whether a body fits at a point and can get well away from it: closed in by furniture, it cannot. */
 function roams(collision, spot, radius, as) {
@@ -168,6 +168,7 @@ function roams(collision, spot, radius, as) {
 
 /** Whether a body can walk away from a spot. In something, it is most often pushed clear while it stands. */
 function canWalkOff(collision, spot, radius, as) {
+  if (!collision.hasFloor(spot.x, spot.z)) return false; // Out over the river nobody is let walk.
   let stood = spot;
   for (let i = 0; i < STOOD; i += 1) stood = collision.stepCircle(stood, stood, radius, { as });
   // Pushed out through a wall is not out.
@@ -191,7 +192,7 @@ function canWalkOff(collision, spot, radius, as) {
 
 /**
  * Where a body that a skill has moved to `spot` is set down: there, unless it is stuck
- * there, as it is between a sofa and the wall behind it. Then it is the nearest spot
+ * there, as it is between a sofa and the wall behind it, or there is no floor. Then it is the nearest spot
  * that it can walk off from, with nothing solid between, or else `origin`, which it came from.
  */
 export function setDown(world, origin, spot, radius, as) {

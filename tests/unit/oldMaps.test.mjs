@@ -1,5 +1,7 @@
-// Worlds saved on Floors 1 and 2 as they were drawn at first, opened on the floors as they are
-// drawn now. The rooms kept their names and moved, so what lay about lies somewhere else.
+// Worlds saved on Floors 1 to 3 as they were drawn at first, opened on the floors as they are
+// drawn now. The rooms kept their names and moved, so what lay about lies somewhere else. Floor 3
+// was a fairground with halls between its rooms, and is a town with the fair in the country round it.
+// Floor 6 was the estate by itself, and is the same town with the estate on its hill.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import { clearedEntry } from '../../src/game/record.js';
 import { readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { MEMBERS, clearRoom, local, monstersIn, press, reloaded, stepFor, worldSim } from './helpers.mjs';
 
 const V1 = JSON.parse(readFileSync(new URL('./saves/v1.json', import.meta.url)));
@@ -63,6 +66,59 @@ const OLD = [
     keyRoom: 'Adult Swim',
     gone: ['f2_lobster', 'f2_winner'],
     stayed: ['f2_stowaway'],
+  },
+  {
+    floor: 3,
+    rooms: {
+      'The Career Fair': [3, 37, 17, 12],
+      'The Midway': [2, 19, 20, 13],
+      'The Livestock Barn': [5, 1, 14, 13],
+      'Food Row': [27, 18, 19, 11],
+      'First Aid': [31, 4, 11, 9],
+      'The Hall of Mirrors': [51, 1, 16, 10],
+      'The Carousel': [51, 15, 17, 17],
+      'Ride Operations': [50, 37, 19, 16],
+      'The Big Top': [24, 35, 20, 18],
+    },
+    halls: [
+      [59, 11, 2, 4], [61, 12, 1, 2], [36, 13, 2, 5], [11, 14, 2, 5], [13, 15, 1, 2], [22, 23, 5, 2], [46, 23, 5, 2], [24, 25, 1, 1],
+      [11, 32, 2, 5], [59, 32, 2, 5], [13, 34, 1, 1], [46, 46, 1, 1], [44, 44, 6, 2],
+    ],
+    cleared: ['The Midway', 'The Livestock Barn', 'Food Row', 'The Carousel', 'The Hall of Mirrors', 'Ride Operations'],
+    safe: ['The Career Fair', 'First Aid'],
+    keyRoom: 'Ride Operations',
+    thin: 2, // It takes four times as long to make as the others, so fewer spots are tried.
+    gone: [],
+    stayed: ['f3_carny', 'haven_innkeeper'],
+  },
+  {
+    floor: 6,
+    rooms: {
+      'The Gatehouse': [30, 46, 16, 11],
+      'The Topiary Garden': [28, 28, 20, 14],
+      'The Cul-de-Sac': [6, 28, 18, 14],
+      "Wizards' Row": [52, 29, 14, 12],
+      'The Moat Walk': [26, 12, 24, 11],
+      'The Show Castle': [5, 8, 17, 14],
+      'The Shared Crypt': [54, 10, 16, 13],
+      'The Clubhouse': [74, 11, 12, 10],
+      'The Drawbridge': [71, 27, 19, 13],
+      'The Great Hall': [69, 44, 24, 19],
+    },
+    halls: [
+      [37, 42, 2, 4], [24, 34, 4, 2], [48, 34, 4, 2], [37, 23, 2, 5], [13, 22, 2, 6], [22, 16, 4, 2], [50, 16, 4, 2], [59, 23, 2, 6],
+      [70, 15, 4, 2], [79, 21, 2, 6], [80, 40, 2, 4],
+    ],
+    cleared: [
+      'The Topiary Garden', 'The Cul-de-Sac', "Wizards' Row", 'The Moat Walk', 'The Show Castle', 'The Shared Crypt', 'The Drawbridge',
+    ],
+    safe: ['The Gatehouse', 'The Clubhouse'],
+    towns: ['Lesser Haven', 'The Lower Town', 'The Toll House'], // which are safe as well, and were not on the old map
+    keyRoom: 'The Drawbridge',
+    thin: 2,
+    hasWaysBack: false,
+    gone: [],
+    stayed: ['f6_gatekeeper', 'f6_lapsed_paladin'],
   },
 ];
 
@@ -128,7 +184,7 @@ const said = ({ x, z }) => `at ${x}, ${z}`;
 const CELL = 0.36;
 
 for (const old of OLD) {
-  const { floor, rooms, halls, cleared, keyRoom } = old;
+  const { floor, rooms, halls, cleared, keyRoom, thin = 1, hasWaysBack = true } = old;
 
   test(`floor ${floor}: rooms won on the old map are won, open and on the record, and the ways back stand open`, () => {
     const sim = comeBack(old);
@@ -143,11 +199,11 @@ for (const old of OLD) {
       assert.equal(monstersIn(sim, id).length, 0, name);
       assert.ok(sim.floor.interactables.doors.filter(({ roomId }) => roomId === id).every(({ collider }) => !collider), name);
     }
-    assert.deepEqual(sim.game.clearedRooms.map((id) => sim.floor.dungeon.rooms[id].name).sort(), [...cleared, ...old.safe].sort());
+    assert.deepEqual(sim.game.clearedRooms.map((id) => sim.floor.dungeon.rooms[id].name).sort(), [...cleared, ...old.safe, ...(old.towns ?? [])].sort());
     assert.deepEqual([...saveOf(sim).world.rooms].sort(), [...cleared].sort());
     assert.deepEqual(sim.game.record, cleared.map((name) => clearedEntry(floor, name)).sort());
     const { shortcuts } = sim.shortcuts;
-    assert.ok(shortcuts.length > 0);
+    assert.equal(shortcuts.length > 0, hasWaysBack);
     assert.ok(shortcuts.every(({ open }) => open));
     assert.deepEqual(opened, []);
     const isNear = walkFrom(sim, { wonOnly: true });
@@ -205,7 +261,7 @@ for (const old of OLD) {
 
   test(`floor ${floor}: the key can be reached wherever it lay in its old room`, () => {
     let isNear = null;
-    for (const at of [...spotsOf(rooms[keyRoom], keyRoom, 2.5), { room: null, x: halls.at(-1)[0] + 0.5, z: halls.at(-1)[1] + 0.5 }]) {
+    for (const at of [...spotsOf(rooms[keyRoom], keyRoom, 2.5 * thin), { room: null, x: halls.at(-1)[0] + 0.5, z: halls.at(-1)[1] + 0.5 }]) {
       const sim = comeBack(old, { key: at });
       const { x, z } = sim.pickups.key;
       assert.equal(sim.game.hasKey, false);
@@ -220,7 +276,7 @@ for (const old of OLD) {
   test(`floor ${floor}: a sign up in an old room is up in the same one, where it can be walked to`, () => {
     let isNear = null;
     for (const name of cleared.filter((each) => each !== keyRoom)) {
-      for (const { x, z } of spotsOf(rooms[name], name, 4)) {
+      for (const { x, z } of spotsOf(rooms[name], name, 4 * thin)) {
         const sign = { id: 'liability', room: name, x, z, closedTo: [] };
         const sim = comeBack(old, { segment: { offered: true, lien: false, signed: [], sign } });
         const now = sim.floor.interactables.sign;
@@ -259,9 +315,67 @@ for (const old of OLD) {
       stepFor(sim, seconds);
     }
     assert.equal(sim.game.gameState, 'results');
-    press(sim, 'interactPressed');
-    sim.game.step();
-    assert.equal(sim.game.floorNumber, floor + 1);
+    assert.equal(saveOf(sim).world.finished, !FLOORS[floor + 1]);
+    if (FLOORS[floor + 1]) {
+      press(sim, 'interactPressed');
+      sim.game.step();
+      assert.equal(sim.game.floorNumber, floor + 1);
+    }
     assert.ok(cleared.every((name) => sim.game.record.includes(clearedEntry(floor, name))));
   });
 }
+
+// ---- Made by the code that was live before Floors 3 and 6 were a town (17a64b5) --------------
+
+const [FAIR, ESTATE] = [3, 6].map((floor) => JSON.parse(readFileSync(new URL(`./saves/floor${floor}.json`, import.meta.url))));
+/** One of those worlds, as both who were in it come back to it. */
+function backTo(save, changes = {}) {
+  const world = readSave({ ...save.world, ...changes });
+  assert.ok(world);
+  return worldSim({ world, members: save.members.map(({ sheet }, i) => ({ ...MEMBERS[i], sheet: readSheet(sheet, sheet.race) })) });
+}
+const isGateOpen = (sim) => sim.shortcuts.shortcuts.find(({ id }) => id === 'ride_permit').open;
+
+for (const [name, save] of [['fair', FAIR], ['estate', ESTATE]]) test(`a world saved at the old ${name} has all its gold, its items and its key, each to be had`, () => {
+  const sim = backTo(save);
+  const { pickups, collision } = sim;
+  const { gold, items, key } = save.world;
+  const at = (things) => things.map(({ x, z }) => ({ x, z }));
+  const [coins, things] = [at(pickups.coins), at(pickups.items)];
+  assert.deepEqual([coins.length, things.length, sim.game.hasKey], [gold.length, items.length, false]);
+  assert.equal(pickups.coins.reduce((sum, { value }) => sum + value, 0), gold.reduce((sum, { value }) => sum + value, 0));
+  assert.deepEqual(pickups.items.map(({ itemId }) => itemId).sort(), items.map(({ itemId }) => itemId).sort());
+  [...gold.map((was, i) => [was, coins[i]]), ...items.map((was, i) => [was, things[i]]), [key, pickups.key]].forEach(([was, now]) => {
+    if (was.room) assert.equal(sim.rooms.roomAt(now)?.id, roomNamed(sim, was.room).id);
+    assert.ok(collision.isFree(now.x, now.z, 0.1, { as: 'contestant' }), `${was.room}: ${said(now)}`);
+  });
+  const lying = { ...pickups.key };
+  pickups.coins.length = 0;
+  pickups.items.length = 0;
+  sim.game.step();
+  const isNear = walkFrom(sim, { wonOnly: true });
+  for (const spot of [...coins, ...things, lying]) assert.ok(isNear(spot, pickups.itemMagnetRadius + CELL), said(spot));
+  assert.ok(sim.shortcuts.shortcuts.every(({ open }) => open));
+  assert.deepEqual(sim.game.clearedRooms.filter((id) => sim.floor.dungeon.rooms[id].kind === 'sealed').length, save.world.rooms.length);
+  assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
+});
+
+test('Ride Operations could only be come to by way of three others, so whoever had it open has it open', () => {
+  const rooms = FAIR.world.rooms.filter((name) => name !== 'Ride Operations');
+  for (const [won, open] of [[rooms, true], [['The Midway', 'Food Row', 'The Carousel'], true], [['The Midway'], false]]) {
+    const sim = backTo(FAIR, { rooms: won, key: null, crates: [] });
+    sim.game.step();
+    assert.equal(isGateOpen(sim), open, won.join());
+    assert.equal(sim.game.hasKey, false);
+    assert.equal(monstersIn(sim, roomNamed(sim, 'Ride Operations').id).length, 1);
+  }
+});
+
+test('whoever had the key in hand has it, and the locked door opens to it', () => {
+  const sim = backTo(FAIR, { key: 'held' });
+  sim.game.step();
+  assert.deepEqual([sim.game.hasKey, sim.pickups.key], [true, null]);
+  const { exitRoomId } = sim.floor.dungeon;
+  clearRoom(sim, exitRoomId);
+  assert.equal(sim.rooms.byId(exitRoomId).state, 'cleared');
+});

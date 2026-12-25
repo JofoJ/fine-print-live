@@ -1,22 +1,29 @@
 // The floors of the show, by number. Each is drawn by hand in a file of its own.
 
-import { ARCHIVE_THEME, DEPARTURES_THEME, ESTATE_THEME, FAIR_THEME, LIDO_THEME, OFFICE_THEME } from '../themes.js';
+import { ARCHIVE_THEME, BACKSTAGE_THEME, BLOCKS_THEME, DEPARTURES_THEME, ESTATE_THEME, EVICTION_THEME, FAIR_THEME, LIDO_THEME, OFFICE_THEME } from '../themes.js';
 import { buildArchive } from './archive.js';
+import { buildBackstage } from './backstage.js';
 import { buildDepartures } from './departures.js';
 import { buildFairgrounds } from './fairgrounds.js';
-import { buildGatedCommunity } from './gatedCommunity.js';
+import { buildLesserHavenAgain } from './lesserHavenAgain.js';
 import { buildLidoDeck } from './lidoDeck.js';
 import { buildOrientation } from './orientation.js';
+import { buildTheBlocks } from './theBlocks.js';
+import { buildTheEviction } from './theEviction.js';
 
 /**
  * `shop` is the id of the floor's shop, and `gearFloor` the floor its gear is rolled for.
- * `fair` is true where the Career Fair has a desk at the entrance.
+ * `fair` is true where the Career Fair has a desk at the entrance. `place` is where a floor is,
+ * where that is not what it is booked as.
  */
 export const FLOORS = Object.freeze({
   1: Object.freeze({ number: 1, name: 'Orientation', build: buildOrientation, theme: OFFICE_THEME, shop: 1, gearFloor: 1, fair: false }),
   2: Object.freeze({ number: 2, name: 'The Lido Deck', build: buildLidoDeck, theme: LIDO_THEME, shop: 2, gearFloor: 2, fair: false }),
-  3: Object.freeze({ number: 3, name: 'The Fairgrounds', build: buildFairgrounds, theme: FAIR_THEME, shop: 3, gearFloor: 3, fair: true }),
+  3: Object.freeze({ number: 3, name: 'Lesser Haven', build: buildFairgrounds, theme: FAIR_THEME, shop: 3, gearFloor: 3, fair: true }),
   4: Object.freeze({ number: 4, name: 'The Archive', build: buildArchive, theme: ARCHIVE_THEME, shop: 4, gearFloor: 4, fair: true }),
   5: Object.freeze({ number: 5, name: 'Departures', build: buildDepartures, theme: DEPARTURES_THEME, shop: 5, gearFloor: 5, fair: true }),
-  6: Object.freeze({ number: 6, name: 'The Gated Community', build: buildGatedCommunity, theme: ESTATE_THEME, shop: 6, gearFloor: 6, fair: true }),
+  6: Object.freeze({ number: 6, name: 'The Gated Community', place: 'Lesser Haven', build: buildLesserHavenAgain, theme: ESTATE_THEME, shop: 6, gearFloor: 6, fair: true }),
+  7: Object.freeze({ number: 7, name: 'The Blocks', build: buildTheBlocks, theme: BLOCKS_THEME, shop: 7, gearFloor: 7, fair: true }),
+  8: Object.freeze({ number: 8, name: 'Backstage', build: buildBackstage, theme: BACKSTAGE_THEME, shop: 8, gearFloor: 8, fair: true }),
+  9: Object.freeze({ number: 9, name: 'The Eviction', place: 'Lesser Haven', build: buildTheEviction, theme: EVICTION_THEME, shop: 9, gearFloor: 9, fair: true }),
 });

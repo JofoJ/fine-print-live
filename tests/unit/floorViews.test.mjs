@@ -4,14 +4,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FAVOURS } from '../../src/game/content/live/people/index.js';
+import { HAVEN_PEOPLE } from '../../src/game/content/live/people/lesserHaven.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
 import { FIGURE_NAMES } from '../../src/render/monsterFigures.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
-import { FindView } from '../../src/render/findView.js';
+import { FindView, THINGS } from '../../src/render/findView.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
 import { FOUND_THINGS } from '../../src/render/peopleFigures.js';
+import { RevolveView, lampLevel } from '../../src/render/revolveView.js';
 import { SpeakerView } from '../../src/render/speakerView.js';
 import { WalkwayView } from '../../src/render/walkwayView.js';
 import { FLOORS } from '../../src/world/floors/index.js';
@@ -67,6 +69,43 @@ test('a walkway is drawn over all it carries, with treads that go the way it doe
   assert.equal(scene.children.length, 0);
 });
 
+test('the scenery of a revolve is drawn over what blocks, however far round it has gone', () => {
+  const backstage = built.find(({ dungeon }) => dungeon.revolves?.length);
+  const scene = new THREE.Scene();
+  const revolves = backstage.dungeon.revolves.map((revolve) => ({ ...revolve, phase: 'rest', clock: 5, angle: 0 }));
+  const view = new RevolveView({ scene, revolves, isHidden: ({ x }) => x > 1000 });
+  for (const angle of [0, 0.7, Math.PI / 2]) {
+    for (const revolve of revolves) revolve.angle = angle;
+    view.sync(revolves, 0);
+    scene.updateMatrixWorld(true);
+    revolves.forEach((revolve, i) => {
+      const [, scenery] = view.group.children[i].children[0].children;
+      const drawn = new THREE.Box3().setFromObject(scenery, true);
+      const blocks = new THREE.Box3();
+      for (const flat of revolve.flats) {
+        for (const [sx, sz] of [[-1, -1], [-1, 1], [1, -1], [1, 1]]) {
+          const [dx, dz] = [flat.x + flat.halfX * sx, flat.z + flat.halfZ * sz];
+          blocks.expandByPoint(new THREE.Vector3(revolve.x + dx * Math.cos(angle) + dz * Math.sin(angle), 0, revolve.z - dx * Math.sin(angle) + dz * Math.cos(angle)));
+        }
+      }
+      for (const side of ['x', 'z']) {
+        assert.ok(Math.abs(drawn.min[side] - blocks.min[side]) < 0.45 && Math.abs(drawn.max[side] - blocks.max[side]) < 0.45, `${revolve.id} at ${angle}, ${side}`);
+      }
+      assert.ok(drawn.max.y < 2.2, `${revolve.id} hides whoever is behind it`);
+    });
+  }
+  view.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('the lights in the rim of a revolve are low while it rests, and flash and run when it is about to go', () => {
+  const levels = (state) => Array.from({ length: 40 }, (_, i) => lampLevel(state, i / 40, 0.2, 40));
+  assert.ok(levels({ phase: 'rest', clock: 3 }).every((level) => level === 0));
+  const warned = Array.from({ length: 48 }, (_, i) => lampLevel({ phase: 'warned', clock: 2.4 - i * 0.05 }, 0, 0, 40));
+  assert.ok(warned.includes(1) && warned.some((level) => level < 0.5));
+  assert.ok(new Set(levels({ phase: 'turning', clock: 2 })).size > 1);
+});
+
 test('every person has a figure of their own', () => {
   for (const { dungeon } of built) {
     for (const { kind, id } of dungeon.speakers) {
@@ -95,7 +134,7 @@ test('whoever walks is drawn where they are, and a light hangs over whoever has 
 });
 
 test('what somebody asked for is drawn for whoever was asked, until it is taken', () => {
-  for (const { look } of Object.values(FAVOURS).filter(({ kind }) => kind === 'bring')) assert.ok(FOUND_THINGS[look], look);
+  for (const { look } of Object.values(FAVOURS).filter(({ kind }) => kind === 'bring')) assert.ok(THINGS[look], look);
   const scene = new THREE.Scene();
   const interactables = { finds: [{ id: 'find-a', look: 'papers', x: 3, z: 4, forIds: ['c1'] }] };
   const view = new FindView({ interactables, scene, isHidden: () => false });
@@ -110,6 +149,15 @@ test('what somebody asked for is drawn for whoever was asked, until it is taken'
   assert.equal(scene.children.length, 0);
 });
 
+test('every resident of Lesser Haven has a figure, whichever map they are on', () => {
+  for (const { id } of HAVEN_PEOPLE) {
+    const { solid, arm } = buildPerson(id);
+    solid.computeBoundingBox();
+    const { min, max } = solid.boundingBox;
+    assert.ok(arm && min.y > -0.05 && max.y > 0.9 && max.y < 2.2, `${id} stands on the floor, ${max.y.toFixed(2)} m tall`);
+  }
+});
+
 test('every look and every style of room is made of materials that there are', () => {
   const known = (name) => assert.ok(MESH_DEFINITIONS[name] ?? BASIC_DEFINITIONS[name], name);
   for (const { theme, dungeon } of built) {
@@ -118,7 +166,7 @@ test('every look and every style of room is made of materials that there are', (
       if (room?.style) assert.ok(look.styles[room.style], room.style);
       const { wall, upper, cap, floor, edge, every } = styleOf(look, room);
       [wall, upper, cap, floor].forEach(known);
-      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement'].includes(edge) && every >= 1);
+      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement', 'parapet'].includes(edge) && every >= 1);
     }
     known(look.corridor);
     if (look.around) known(look.around.material);

@@ -2,14 +2,17 @@
 // for this contestant. And what the thing at hand does when E is pressed.
 
 import { SEGMENTS } from '../../game/content/live/segments.js';
+import { nearestOn } from '../../game/rooms.js';
+import { countFor } from '../../game/shortcuts.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
   cot: 'COT', bank: 'BANK', shop: 'SHOP', locker: 'LOCKER', mail: 'MAIL SLOT', careers: 'CAREER FAIR',
+  coach: 'COACH',
 });
 const USES = Object.freeze({
   cot: 'REST, SPEND POINTS', bank: 'KEEP GOLD SAFE', shop: 'BUY AND SELL', locker: 'STORE ITEMS',
-  mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS',
+  mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS', coach: 'TO THE OTHER TOWN',
 });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
@@ -27,11 +30,11 @@ export function waitingFor({ unspent, subscribers, subscriberPerks, formats, par
   };
 }
 
-/** A label for each machine in the room: { x, y, z, lines }, from the bottom line up. Round the one at hand there is only its hint. */
+/** A label for each machine in the room that is open: { x, y, z, lines }, from the bottom line up. Round the one at hand there is only its hint. */
 export function stationSigns({ stations, roomId, sheet, atHand = null }) {
   const waiting = waitingFor(sheet);
   const isClear = ({ x, z }) => !atHand || Math.hypot(x - atHand.x, z - atHand.z) > ELBOW_ROOM;
-  return stations.filter((station) => station.roomId === roomId && NAMES[station.station] && isClear(station)).map(({ station, x, z }) => {
+  return stations.filter((station) => station.roomId === roomId && !station.closed && NAMES[station.station] && isClear(station)).map(({ station, x, z }) => {
     const has = waiting[station] ?? [];
     const name = { text: NAMES[station], color: has.length > 0 ? WAITING : PLAIN };
     return { x, y: HEIGHT, z, lines: [...(has.length > 0 ? [{ text: has.join(', ').toUpperCase(), color: WAITING }] : []), name] };
@@ -42,9 +45,10 @@ const BY_THE_GATE = 2.6; // metres
 
 /** What a gate that is still shut has to say to whoever stands at it: `{ text, x, z }`, or null. It names no room that has not been seen. */
 export function gateHint({ shortcuts, rooms, nameOf, body }) {
-  for (const { open, opensWith, doors } of shortcuts) {
-    const door = !open && doors.find(({ x, z }) => Math.hypot(x - body.x, z - body.z) <= BY_THE_GATE);
+  for (const { roomId, needs, open, opensWith, doors } of shortcuts) {
+    const door = !open && doors.map((each) => nearestOn(each, body)).find(({ x, z }) => Math.hypot(x - body.x, z - body.z) <= BY_THE_GATE);
     if (!door) continue;
+    if (roomId !== undefined) return { text: `SHUT. PLACES CLEARED: ${countFor({ opensWith, needs }, rooms).toUpperCase()}`, x: door.x, z: door.z };
     const next = rooms.find(({ id, state }) => opensWith.includes(id) && state !== 'cleared');
     return { text: next?.seen ? `OPENS ONCE YOU WIN ${nameOf(next.id).toUpperCase()}` : 'OPENS ONCE YOU WIN A ROOM FURTHER ON', x: door.x, z: door.z };
   }

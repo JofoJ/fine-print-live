@@ -9,6 +9,8 @@
 // Any other mark is a key of the floor's `furniture` or `objects`, and stands on a tile of floor.
 // Furniture stands in halls as it does in rooms.
 //
+// A room whose role is 'street' has no doors, and nobody lives in it.
+//
 // A floor is drawn either as one `map`, with a rectangle for each room, or in pieces: each room
 // has `rows` of its own and a place, and so does each of the `halls` between them.
 //
@@ -47,7 +49,7 @@ function composeRows(pieces) {
 }
 
 /** `rows`, `loot` and the like stay with the drawing: a room of the dungeon is plain and says where it is. */
-function buildRooms(rooms) {
+export function buildRooms(rooms) {
   return rooms.map(({
     loot, rows, role = 'combat', monsters = [], rank = null, dark = false, ...room
   }, id) => {
@@ -58,7 +60,7 @@ function buildRooms(rooms) {
       depth,
       id,
       role,
-      kind: role === 'start' || role === 'safe' ? 'safe' : 'sealed',
+      kind: { start: 'safe', safe: 'safe', street: 'street' }[role] ?? 'sealed',
       template: 'drawn',
       rank,
       dark,
@@ -108,9 +110,9 @@ function buildCorridors({ rows, objects, markAt }, floorMap) {
   return corridors;
 }
 
-/** A door wherever a corridor meets a room; `side` is the way from the corridor to the room. */
-function buildDoors(rooms, corridors, floorMap) {
-  const doors = [];
+/** Every place where a corridor meets a room; `side` is the way from the corridor to the room. */
+function findMouths(rooms, corridors, floorMap) {
+  const mouths = [];
   for (const corridor of corridors) {
     for (const [side, step] of Object.entries(SIDES)) {
       const vertical = step.x !== 0;
@@ -122,8 +124,7 @@ function buildDoors(rooms, corridors, floorMap) {
       if (open.length === 0) continue;
       const { x, z } = open[0];
       const roomId = floorMap.get(tileKey(x + step.x, z + step.z)).id;
-      doors.push({
-        id: doors.length,
+      mouths.push({
         corridorId: corridor.id,
         roomId,
         side,
@@ -135,14 +136,19 @@ function buildDoors(rooms, corridors, floorMap) {
       rooms[roomId].corridorIds.push(corridor.id);
     }
   }
-  return doors;
+  return mouths;
+}
+
+/** A door in every mouth but a street's, which stands open. */
+function buildDoors(rooms, mouths) {
+  return mouths.filter(({ roomId }) => rooms[roomId].kind !== 'street').map((mouth, id) => ({ id, ...mouth }));
 }
 
 /**
  * Tell each corridor which rooms its whole branching length leads to, and each room which others it does.
  * That length ends at a gate, which leads to all that the halls on both sides of it do.
  */
-function joinRooms(rooms, corridors, doors, floorMap) {
+function joinRooms(rooms, corridors, mouths, floorMap) {
   const touching = (corridor) => {
     const ids = new Set();
     for (let z = corridor.z - 1; z <= corridor.z + corridor.depth; z += 1) {
@@ -161,7 +167,7 @@ function joinRooms(rooms, corridors, doors, floorMap) {
     if (done.has(first) || gate) continue;
     const joined = new Set([first]);
     for (const id of joined) for (const next of touching(corridors[id])) if (!corridors[next].gate) joined.add(next);
-    const roomIds = [...new Set(doors.filter(({ corridorId }) => joined.has(corridorId)).map(({ roomId }) => roomId))]
+    const roomIds = [...new Set(mouths.filter(({ corridorId }) => joined.has(corridorId)).map(({ roomId }) => roomId))]
       .sort((a, b) => a - b);
     for (const id of joined) {
       done.add(id);
@@ -223,14 +229,14 @@ function runOf({ markAt }, x, z) {
 }
 
 /** A piece of furniture as a prop. `width` and `depth` are the tiles it covers, from its mark east and south. */
-function placeFurniture(drawing, { joins = false, width = 1, depth = 1, ...piece }, x, z) {
+export function placeFurniture(drawing, { joins = false, width = 1, depth = 1, ...piece }, x, z) {
   const prop = { ...piece, x: x + width / 2, z: z + depth / 2 };
   if (joins) prop.runs = runOf(drawing, x, z);
   if (width > 1 || depth > 1) Object.assign(prop, { width, depth });
   return prop;
 }
 
-function planRoom(drawing, room, doors, seed) {
+export function planRoom(drawing, room, doors, seed) {
   const { markAt, furniture, objects, rooms } = drawing;
   const plan = {
     roomId: room.id,
@@ -275,8 +281,11 @@ function furnishHalls(drawing, floorMap) {
   }));
 }
 
-/** The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its tile. One of content/live/people has no lines here. */
-function placeSpeakers({ rows, objects }, floorMap) {
+/**
+ * The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its
+ * tile, or stands on a `post`. One of content/live/people has no lines here.
+ */
+export function placeSpeakers({ rows, objects }, floorMap) {
   return rows.flatMap((row, z) => [...row].flatMap((mark, x) => {
     const object = objects[mark];
     if (object?.kind !== 'person' && object?.kind !== 'sign') return [];
@@ -287,7 +296,7 @@ function placeSpeakers({ rows, objects }, floorMap) {
       lines: [...(object.lines ?? [])],
       roomId: tile.type === 'room' ? tile.id : null,
       x: x + 0.5,
-      z: object.kind === 'sign' ? z + 0.1 : z + 0.5,
+      z: object.kind === 'sign' && !object.post ? z + 0.1 : z + 0.5,
     }];
   }));
 }
@@ -304,10 +313,11 @@ export function drawnFloor({ number, theme, map = null, rooms: drawn, halls = []
     const rooms = buildRooms(drawn);
     const floorMap = buildFloorMap(rows, rooms);
     const corridors = buildCorridors(drawing, floorMap);
-    const doors = buildDoors(rooms, corridors, floorMap);
-    joinRooms(rooms, corridors, doors, floorMap);
+    const mouths = findMouths(rooms, corridors, floorMap);
+    const doors = buildDoors(rooms, mouths);
+    joinRooms(rooms, corridors, mouths, floorMap);
     const { wallSet, walls } = buildWalls(floorMap);
-    const idOf = (role) => rooms.find((room) => room.role === role).id;
+    const idOf = (role) => rooms.find((room) => room.role === role)?.id ?? null;
     return {
       seed: baseSeed,
       depth: number,
@@ -328,7 +338,7 @@ export function drawnFloor({ number, theme, map = null, rooms: drawn, halls = []
       speakers: placeSpeakers(drawing, floorMap),
       startRoomId: idOf('start'),
       safeRoomId: idOf('safe'),
-      keyRoomId: idOf('key'),
+      keyRoomId: idOf('key'), // Null on a floor whose last door is opened some other way.
       exitRoomId: idOf('exit'),
     };
   };

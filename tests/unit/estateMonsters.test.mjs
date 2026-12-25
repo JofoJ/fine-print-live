@@ -116,6 +116,14 @@ test("the Toll Troll's hits take gold, which is paid back when it is beaten", ()
   assert.ok(lying + me.sheet.gold - 176 >= 24, `${lying} on the floor`);
 });
 
+test('a signature that is promised in the middle of a move is not lost to what follows the move', () => {
+  const { sim, body, enemy } = duel('toll_troll', { gap: 6 });
+  windUp(sim, enemy, 'get_back_here'); // `then` he hits whoever he has pulled in.
+  blow(sim, enemy, body, enemy.maxHp * 0.55);
+  for (let i = 0; i < 60 * 4 && !(enemy.state === 'windup' && enemy.move !== 'get_back_here'); i += 1) sim.game.step();
+  assert.equal(enemy.move, 'the_toll_went_up');
+});
+
 test('nobody with no gold is robbed of any', () => {
   const { sim, enemy } = duel('toll_troll', { gap: 2.4 });
   only(enemy);
@@ -155,7 +163,7 @@ test("the Chairdragon opens with her remarks, and at half Health there is Any Ot
 
 test('the floor is one that can be walked into', () => {
   const sim = createSim({ seed: 'estate', floor: 6 });
-  assert.equal(sim.floor.dungeon.rooms.length, 10);
+  assert.equal(sim.floor.dungeon.rooms.length, 16, 'ten of the estate, the two towns, the Toll House, and three that are let again');
   stepFor(sim, 1);
   assert.equal(local(sim).body.dead, false);
 });

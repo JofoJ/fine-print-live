@@ -2,13 +2,17 @@
 // open on and the doors that are shut. Laid out as the camera sees it, from the same corner
 // and as steeply, so up on the map is up on the screen.
 
+import { isKnown } from '../../game/rooms.js';
+import { countFor } from '../../game/shortcuts.js';
 import { ISO_DIRECTION } from '../camera.js';
+import { TURF_COLORS } from '../turfColors.js';
+import { outlineOf } from './worldMap.js';
 
 const DIAGONAL = Math.SQRT1_2;
 const STEEP = ISO_DIRECTION.y / Math.hypot(ISO_DIRECTION.x, ISO_DIRECTION.y, ISO_DIRECTION.z);
 const MARGIN = 2.5; // metres round what is shown
 const COLORS = Object.freeze({
-  line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f',
+  line: '#0c0b11', corridor: '#5f5a66', unfought: '#d9a04a', live: '#e0503c', cleared: '#8b98a8', safe: '#3f9d8f', fenced: '#7d7488',
   shut: '#ffe0a8', locked: '#d48cff', key: '#ffd24a', ink: '#fff6df', dark: '#17110a',
 });
 
@@ -27,20 +31,28 @@ const lookOf = ({ state }) => ({ safe: 'safe', cleared: 'cleared', live: 'live' 
 /**
  * What the map shows now, as plain data; it is worth drawing again when this changes.
  * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables', and `shortcuts` the ShortcutSystem's.
+ * The blocks of a turf war are always on it, each in the colour of whoever holds it: the gangs put up signs.
  */
-export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [] }) {
-  const seen = new Map(rooms.filter((room) => room.seen).map((room) => [room.id, room]));
+export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], turf = null }) {
+  const sides = new Map((turf?.blocks ?? []).map(({ roomId, gang, holder }) => [roomId, holder === 'gang' ? gang : 'contestants']));
+  const seen = new Map(rooms.filter((room) => room.seen || sides.has(room.id)).map((room) => [room.id, room]));
   const gates = shortcuts.filter(({ open }) => !open).flatMap(({ doors: shut }) => shut);
   const corridors = dungeon.corridors.filter((corridor) => corridorRooms(corridor, dungeon).some((id) => seen.has(id))).map(({ id }) => id);
   return {
     rooms: [...seen.values()].map((room) => {
       const { name = null, role = null, cx, cz } = dungeon.rooms[room.id];
+      // Ground nobody may go on yet says how many of the others are cleared.
+      const round = shortcuts.find(({ roomId, open }) => roomId === room.id && !open);
+      if (round) return { id: room.id, look: 'fenced', mark: 'lock', name: `${name}, ${countFor(round, rooms)}`, x: cx, z: cz };
       const look = lookOf(room);
-      const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
-      return { id: room.id, look, mark, name, x: cx, z: cz };
+      const mark = role === 'exit' && stairs ? 'stairs' : role === 'key' && isKnown(room) && look !== 'cleared' && !hasKey ? 'key' : look === 'safe' ? 'safe' : look === 'cleared' ? 'tick' : null;
+      if (!sides.has(room.id)) return { id: room.id, look, mark, name, x: cx, z: cz };
+      const isRaided = turf.raid?.roomId === room.id;
+      return { id: room.id, look, mark: isRaided ? 'raid' : mark, name, x: cx, z: cz, side: isRaided ? turf.raid.gang : sides.get(room.id) };
     }),
     corridors,
-    doors: [...doors.filter(({ roomId, corridorId, collider }) => collider && (seen.has(roomId) || corridors.includes(corridorId))),
+    // The edge of open ground is no door, whatever is hung on it.
+    doors: [...doors.filter(({ roomId, corridorId, collider, edge }) => collider && !edge && (seen.has(roomId) || corridors.includes(corridorId))),
       ...gates.filter(({ corridorId }) => corridors.includes(corridorId))]
       .map(({ x, z, orientation, width, locked = false }) => ({ x, z, vertical: orientation === 'vertical', width, locked })),
   };
@@ -63,9 +75,12 @@ export function tilesOf(dungeon) {
   return tiles;
 }
 
-/** How to fit what is shown into a box: { scale, x, y }, where a point is at `toMap(point) * scale + { x, y }`. */
-export function fitMap(map, tiles, { width, height, most }) {
-  const shown = [...map.rooms.flatMap(({ id }) => tiles.room.get(id) ?? []), ...map.corridors.flatMap((id) => tiles.corridor.get(id) ?? [])];
+/**
+ * How to fit what is shown into a box: { scale, x, y }, where a point is at `toMap(point) * scale + { x, y }`.
+ * `whole` is for a map with the land under it, on which a hall is to be seen before it is known.
+ */
+export function fitMap(map, tiles, { width, height, most, whole = false }) {
+  const shown = whole ? [...tiles.room.values(), ...tiles.corridor.values()].flat() : [...map.rooms.flatMap(({ id }) => tiles.room.get(id) ?? []), ...map.corridors.flatMap((id) => tiles.corridor.get(id) ?? [])];
   const at = shown.map(({ x, z }) => toMap({ x: x + 0.5, z: z + 0.5 }));
   const xs = at.map(({ x }) => x);
   const ys = at.map(({ y }) => y);
@@ -113,6 +128,21 @@ const MARKS = {
     ctx.lineTo(0.58, 0.28);
     ctx.stroke();
   },
+  lock(ctx) {
+    ctx.fillStyle = COLORS.ink;
+    ctx.fillRect(-0.36, -0.08, 0.72, 0.54);
+    ctx.strokeStyle = COLORS.ink;
+    ctx.lineWidth = 0.16;
+    ctx.beginPath();
+    ctx.arc(0, -0.1, 0.23, Math.PI, 0);
+    ctx.stroke();
+  },
+  /** Somebody wants it back. */
+  raid(ctx) {
+    ctx.fillStyle = COLORS.live;
+    ctx.fillRect(-0.16, -0.62, 0.32, 0.76);
+    ctx.fillRect(-0.16, 0.3, 0.32, 0.32);
+  },
   stairs(ctx) {
     ctx.fillStyle = COLORS.ink;
     for (let i = 0; i < 4; i += 1) ctx.fillRect(-0.56 + i * 0.28, -0.42 + i * 0.22, 0.28, 0.84 - i * 0.22);
@@ -129,16 +159,47 @@ function drawMark(ctx, mark, { x, y }, size) {
   ctx.restore();
 }
 
-/** Draw a map. `fit` is from `fitMap`; `text` is the size to write the rooms' names at, or 0 for none. */
-export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
+/** The rooms of a world, tinted by how each stands, over the painted land they are part of. */
+function drawOnLand(ctx, map, tiles, fit, land) {
+  const by = fit.scale / land.scale;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(land.canvas, fit.x - land.x * by, fit.y - land.y * by, land.canvas.width * by, land.canvas.height * by);
+  ctx.lineJoin = 'round';
+  for (const { id, look } of map.rooms) {
+    const path = new Path2D();
+    for (const loop of outlineOf(tiles.room.get(id) ?? [])) {
+      loop.forEach((corner, i) => {
+        const { x, y } = toMap(corner);
+        path[i ? 'lineTo' : 'moveTo'](x * fit.scale + fit.x, y * fit.scale + fit.y);
+      });
+      path.closePath();
+    }
+    ctx.fillStyle = COLORS[look];
+    ctx.globalAlpha = look === 'safe' ? 0.16 : look === 'cleared' ? 0.3 : 0.4;
+    ctx.fill(path);
+    ctx.globalAlpha = 1;
+    for (const [color, wide] of [[COLORS.line, 4.5], [COLORS[look], 2.2]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = wide;
+      ctx.stroke(path);
+    }
+  }
+}
+
+/**
+ * Draw a map. `fit` is from `fitMap`; `text` is the size to write the rooms' names at, or 0 for none.
+ * `land` is a world's, from `paintWorldMap`, and `places` what is written on it: { name, x, z }.
+ */
+export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = null, places = [] }) {
   ctx.clearRect(0, 0, width, height);
   const place = (point) => {
     const at = toMap(point);
     return { x: at.x * fit.scale + fit.x, y: at.y * fit.scale + fit.y };
   };
-  const shapes = [
+  if (land) drawOnLand(ctx, map, tiles, fit, land);
+  const shapes = land ? [] : [
     ...map.corridors.map((id) => ({ path: pathOf(tiles.corridor.get(id) ?? []), color: COLORS.corridor })),
-    ...map.rooms.map(({ id, look }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: COLORS[look] })),
+    ...map.rooms.map(({ id, look, side }) => ({ path: pathOf(tiles.room.get(id) ?? []), color: side && look !== 'live' ? `#${TURF_COLORS[side].toString(16).padStart(6, '0')}` : COLORS[look] })),
   ];
   ctx.save();
   ctx.translate(fit.x, fit.y);
@@ -169,8 +230,23 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
       ctx.stroke();
     }
   }
+  if (text) {
+    // A town is a room as well. Once that is known, one name will do.
+    for (const { name, x, z } of places.filter((town) => !map.rooms.some((room) => room.name === town.name))) {
+      const at = place({ x, z });
+      ctx.font = `italic 700 ${text * 1.5}px Georgia, serif`;
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 5;
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = COLORS.line;
+      ctx.fillStyle = '#ffe0a8';
+      ctx.strokeText(name, at.x, at.y);
+      ctx.fillText(name, at.x, at.y);
+    }
+  }
   const size = Math.max(11, Math.min(26, fit.scale * 4));
-  for (const { mark, name, x, z } of map.rooms) {
+  const written = []; // where there is a name already, from the top of the map down
+  for (const { mark, name, x, z } of [...map.rooms].sort((a, b) => a.x + a.z - b.x - b.z)) {
     const at = place({ x, z });
     if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
     if (!text || !name) continue;
@@ -180,7 +256,10 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0 }) {
     ctx.lineJoin = 'round';
     ctx.strokeStyle = COLORS.line;
     ctx.fillStyle = COLORS.ink;
-    ctx.strokeText(name, at.x, at.y + text * 1.1);
-    ctx.fillText(name, at.x, at.y + text * 1.1);
+    const line = { x: at.x, y: at.y + text * 1.1, half: ctx.measureText(name).width / 2 + text * 0.3 };
+    for (const other of written) if (Math.abs(other.x - line.x) < other.half + line.half && Math.abs(other.y - line.y) < text) line.y = other.y + text * 1.15;
+    written.push(line);
+    ctx.strokeText(name, line.x, line.y);
+    ctx.fillText(name, line.x, line.y);
   }
 }

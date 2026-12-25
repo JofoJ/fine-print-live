@@ -86,6 +86,8 @@ export class NavGrid {
     this.blocked = new Uint8Array(this.cols * this.rows);
     this.hazardCost = new Float32Array(this.cols * this.rows).fill(1);
     this.lastQuery = null;
+    this.areas = null; // For each cell the area it is in, once there is one.
+    this.fenced = new Set();
   }
 
   get length() {
@@ -124,6 +126,23 @@ export class NavGrid {
     return this.hazardCost[this.index(ix, iz)] > 1.01;
   }
 
+  /** Mark an area by a number: `holds(x, z)` says what is in it. A way may be asked for that stays `within` it. */
+  fence(area, holds) {
+    this.areas ??= new Int16Array(this.length).fill(-1);
+    this.fenced.add(area);
+    for (let iz = 0; iz < this.rows; iz += 1) {
+      for (let ix = 0; ix < this.cols; ix += 1) {
+        const { x, z } = this.cellToWorld(ix, iz);
+        if (holds(x, z)) this.areas[this.index(ix, iz)] = area;
+      }
+    }
+  }
+
+  /** Whether a cell is out of bounds, blocked, or not in the area. One that has no fence keeps nobody in. */
+  #isShut(ix, iz, within) {
+    return this.isBlocked(ix, iz) || (this.fenced.has(within) && this.areas[this.index(ix, iz)] !== within);
+  }
+
   /** Whether a trap reaches here. */
   isHazardAt(x, z) {
     const { ix, iz } = this.worldToCell(x, z);
@@ -160,9 +179,10 @@ export class NavGrid {
     this.clearance = clearance;
     this.blocked.fill(0);
     for (let iz = 0; iz < this.rows; iz += 1) {
+      const row = collision.alongRow(this.cellToWorld(0, iz).z, clearance);
       for (let ix = 0; ix < this.cols; ix += 1) {
         const { x, z } = this.cellToWorld(ix, iz);
-        if (!collision.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
+        if (!row.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
       }
     }
     return this.getInfo();
@@ -178,8 +198,8 @@ export class NavGrid {
     return this.getInfo();
   }
 
-  #nearestWalkable(ix, iz, maxRadius = 8) {
-    if (this.inBounds(ix, iz) && !this.isBlocked(ix, iz)) return { ix, iz };
+  #nearestWalkable(ix, iz, within, maxRadius = 8) {
+    if (!this.#isShut(ix, iz, within)) return { ix, iz };
     for (let radius = 1; radius <= maxRadius; radius += 1) {
       let best = null;
       let bestDistance = Infinity;
@@ -188,7 +208,7 @@ export class NavGrid {
           if (Math.max(Math.abs(dx), Math.abs(dz)) !== radius) continue;
           const nx = ix + dx;
           const nz = iz + dz;
-          if (!this.inBounds(nx, nz) || this.isBlocked(nx, nz)) continue;
+          if (this.#isShut(nx, nz, within)) continue;
           const distance = dx * dx + dz * dz;
           if (distance < bestDistance) {
             bestDistance = distance;
@@ -212,7 +232,7 @@ export class NavGrid {
    * Collision- and hazard-checked line of sight used for string pulling.
    * Hazard cells are treated as blocked so smoothing never cuts through traps.
    */
-  lineOfSight(a, b, { allowHazards = false, clearance = this.clearance } = {}) {
+  lineOfSight(a, b, { allowHazards = false, clearance = this.clearance, within = null } = {}) {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
     const distance = Math.hypot(dx, dz);
@@ -223,7 +243,7 @@ export class NavGrid {
     const start = this.worldToCell(a.x, a.z);
     const end = this.worldToCell(b.x, b.z);
     const cellClear = (ix, iz) => {
-      if (this.isBlocked(ix, iz)) return false;
+      if (this.#isShut(ix, iz, within)) return false;
       if (!allowHazards && this.isHazard(ix, iz)) return false;
       return true;
     };
@@ -279,7 +299,7 @@ export class NavGrid {
   }
 
   /**
-   * Find a path from start to goal.
+   * Find a path from start to goal, or one that stays `within` a fenced area.
    *
    * @returns {{
    *   points: {x:number,z:number}[], cells: {ix:number,iz:number}[],
@@ -292,12 +312,13 @@ export class NavGrid {
     smooth = true,
     allowHazards = false,
     clearance = this.clearance,
+    within = null,
   } = {}) {
     if (!start || !goal) throw new TypeError('findPath requires start and goal');
     const startCell = this.worldToCell(start.x, start.z);
     const goalCell = this.worldToCell(goal.x, goal.z);
-    const startWalkable = this.#nearestWalkable(startCell.ix, startCell.iz);
-    const goalWalkable = this.#nearestWalkable(goalCell.ix, goalCell.iz);
+    const startWalkable = this.#nearestWalkable(startCell.ix, startCell.iz, within);
+    const goalWalkable = this.#nearestWalkable(goalCell.ix, goalCell.iz, within);
     if (!startWalkable || !goalWalkable) {
       this.lastQuery = { reached: false, partial: false, expanded: 0, length: 0, points: 0, cost: Infinity };
       return {
@@ -358,10 +379,10 @@ export class NavGrid {
       for (const [dx, dz, multiplier] of CARDINALS) {
         const nx = currentX + dx;
         const nz = currentZ + dz;
-        if (this.isBlocked(nx, nz)) continue;
+        if (this.#isShut(nx, nz, within)) continue;
         // No corner cutting: a diagonal step requires both orthogonal cells open.
         if (dx !== 0 && dz !== 0) {
-          if (this.isBlocked(currentX + dx, currentZ) || this.isBlocked(currentX, currentZ + dz)) continue;
+          if (this.#isShut(currentX + dx, currentZ, within) || this.#isShut(currentX, currentZ + dz, within)) continue;
         }
         const nextIdx = this.index(nx, nz);
         if (closed[nextIdx]) continue;
@@ -411,7 +432,7 @@ export class NavGrid {
     // Use the real start/goal when they are valid and reachable from the cell.
     const startAdjusted = startWalkable.ix !== startCell.ix || startWalkable.iz !== startCell.iz;
     if (points.length > 0 && this.#pointIsFree(start, clearance)) {
-      if (points.length === 1 || this.lineOfSight(start, points[1] ?? points[0], { allowHazards, clearance })) {
+      if (points.length === 1 || this.lineOfSight(start, points[1] ?? points[0], { allowHazards, clearance, within })) {
         points[0] = { x: start.x, z: start.z };
       }
     }
@@ -420,7 +441,7 @@ export class NavGrid {
     const lastIndex = points.length - 1;
     if (points.length > 0 && this.#pointIsFree(goal, clearance)) {
       const previous = lastIndex > 0 ? points[lastIndex - 1] : points[0];
-      if (lastIndex === 0 || this.lineOfSight(previous, goal, { allowHazards, clearance })) {
+      if (lastIndex === 0 || this.lineOfSight(previous, goal, { allowHazards, clearance, within })) {
         points[lastIndex] = { x: goal.x, z: goal.z };
       }
     }
@@ -431,7 +452,7 @@ export class NavGrid {
       while (anchor < points.length - 1) {
         let farthest = anchor + 1;
         for (let candidate = points.length - 1; candidate > anchor + 1; candidate -= 1) {
-          if (this.lineOfSight(points[anchor], points[candidate], { allowHazards, clearance })) {
+          if (this.lineOfSight(points[anchor], points[candidate], { allowHazards, clearance, within })) {
             farthest = candidate;
             break;
           }

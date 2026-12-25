@@ -3,7 +3,9 @@
 // reads state and never changes it. The map is drawn again only when what it shows changes.
 
 import { objectiveFacts, objectiveOf } from '../game/objective.js';
+import { FLOORS } from '../world/floors/index.js';
 import { drawMap, fitMap, headingOnMap, mapOf, tilesOf, toMap } from '../render/hud/floorMap.js';
+import { paintWorldMap } from '../render/hud/worldMap.js';
 import { Nudge, alongPath, arrowTo } from '../render/hud/nudge.js';
 import { el } from './dom.js';
 
@@ -12,7 +14,7 @@ const PATH_SECONDS = 0.4;
 const AHEAD = 7; // how far along the way the arrow points, in metres
 const LEGEND = Object.freeze([
   ['unfought', 'Not cleared'], ['cleared', 'Cleared'], ['live', 'Fighting'], ['safe', 'Safe'],
-  ['shut', 'Shut door'], ['locked', 'Locked door'],
+  ['shut', 'Shut door'], ['locked', 'Locked door'], ['unleased', 'Not leased'],
 ]);
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -36,6 +38,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   let large = false;
   let tiles = null; // of the floor below
   let dungeon = null;
+  let land = null; // and what they lie on, if it is out of doors
   let fit = null;
   let drawn = ''; // what the map last showed
   let asked = ''; // what the favours last said
@@ -80,6 +83,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     if (sim.floor.dungeon !== dungeon) {
       dungeon = sim.floor.dungeon;
       tiles = tilesOf(dungeon);
+      land = dungeon.world ? paintWorldMap(dungeon) : null;
+      root.classList.toggle('land', Boolean(land));
       drawn = '';
     }
     const { doors, stairs, chests } = sim.floor.interactables;
@@ -97,21 +102,24 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
       sim.floor.interactables.readingOf(game.localId), lines,
     ]) : null;
 
-    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts });
+    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf });
     const { clientWidth: width, clientHeight: height } = canvas;
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const says = JSON.stringify([shown, width, height, sharp, large]);
     if (says === drawn || width === 0) return;
     drawn = says;
     draws += 1;
-    title.textContent = dungeon.theme.name;
+    const floor = FLOORS[game.floorNumber];
+    title.textContent = floor?.theme === dungeon.theme ? floor.name : dungeon.theme.name;
     const em = parseFloat(getComputedStyle(root).fontSize);
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(height * sharp);
-    fit = fitMap(shown, tiles, { width, height, most: em * (large ? 1.1 : 0.42) });
+    fit = fitMap(shown, tiles, { width, height, most: em * (large ? 1.1 : 0.42), whole: Boolean(land) });
     const ctx = canvas.getContext('2d');
     ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
-    drawMap(ctx, shown, tiles, fit, { width, height, text: large ? em * 0.9 : 0 });
+    drawMap(ctx, shown, tiles, fit, {
+      width, height, text: large ? em * 0.9 : 0, land, places: dungeon.world?.towns.map(({ name, x, z, rows }) => ({ name, x: x + rows[0].length / 2 + 5, z: z + rows.length + 5 })),
+    });
   }
 
   const pin = (node, point, turn = '') => {

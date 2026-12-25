@@ -1,5 +1,5 @@
 // What Clause says as things happen, by event. Lines take turns, so a contestant hears
-// each before any again. `{name}`, `{monster}` and `{class}` are filled in by `clauseLine`.
+// each before any again. `{name}`, `{monster}`, `{class}`, `{block}` and `{gang}` are filled in by `clauseLine`.
 
 export const CLAUSE_LINES = Object.freeze({
   runStarted: [
@@ -68,6 +68,20 @@ export const CLAUSE_LINES = Object.freeze({
     '{monster} has amended the agreement. The amendments are mostly physical.',
     'Please note: {monster} is now operating under section two.',
   ],
+  // Whoever has come to the last fight, by what they do there: neighbours.js.
+  'neighbour.cart': ['{name} has been put on a cart and brought back. The cart is not ours. Nor is the horse.'],
+  'neighbour.town': [
+    'There is cheering outside. It is not the audience. Clause has checked twice.',
+    'The town is at its gates, {name}. Nobody told them to be. That is the irregular part.',
+    'That noise is three towns with nothing left to sign.',
+  ],
+  'neighbour.bell': [
+    'A bell. {monster} has stopped to listen. Clause finds that it has, too.',
+    'The bell again. One does not stop, it seems, until they come home.',
+  ],
+  'neighbour.hedge': ['Reinforcements are in the hedge, {name}. The hedge has read their papers and has questions.'],
+  'neighbour.bridge': ['Some of the staff are held up at a bridge. The toll, they say, is a conversation.'],
+  'neighbour.lease': ['Somebody is reading the lease out loud, to the end. {monster} had not heard it before. Nor had we.'],
   roomCleared: [
     'The room is clear. Clause is mildly disappointed on behalf of the room.',
     'Encounter closed in your favor. This is not a promise of future outcomes.',
@@ -78,6 +92,8 @@ export const CLAUSE_LINES = Object.freeze({
   fire_stairs: ['The Fire Stairs are open. Clause had them down as decorative.'],
   service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
   crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
+  ride_permit: ['Ride Operations is open. Two places cleared, as required. Clause had hoped you would lose count.'],
+  pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
   floorHalfWon: [
     'Half of this floor has been settled. Clause had it down for later in the week.',
@@ -90,6 +106,29 @@ export const CLAUSE_LINES = Object.freeze({
   bossCleared: [
     'The audience is on its feet for {name}. The Show is checking whether that was permitted.',
     'The waiver did not allow for this and will be amended. Congratulations, {name}.',
+  ],
+  blockTaken: [
+    '{block} is now yours, {name}. You are liable for the plumbing.',
+    'Title to {block} has passed. The previous owner has passed too, in a sense.',
+    'Possession of {block} is nine tenths of the law. Clause is the other tenth.',
+  ],
+  gangBroken: [
+    'That concludes {gang}. No creditors came forward. They were in no state to.',
+    'The business of {gang} is wound up. Its members are between engagements.',
+  ],
+  towerUnsealed: [
+    'Four blocks, one holder. The tower is unsealed, and the Kingpin has been told to expect you.',
+  ],
+  raidCalled: [
+    'Your title to {block} is disputed by {gang}. Notice has been served. It is quite short.',
+    'A claim on {block} has been filed by {gang}. They are filing it in person.',
+  ],
+  raidWon: [
+    'The claim on {block} is dismissed. So are the claimants.',
+    'Your title to {block} is upheld. Costs were awarded, and mopped up.',
+  ],
+  blockLost: [
+    '{block} has passed to {gang}. You were given notice. Everyone always is.',
   ],
   combo: [
     'Two conditions, one contestant, zero permits. The audience approves.',
@@ -128,7 +167,7 @@ export const CLAUSE_LINES = Object.freeze({
     'Signed, sealed, and already regretted by someone. Welcome aboard, {class}.',
   ],
   victory: [
-    'Three floors, one contestant, and no refunds. Clause finds {name} in breach of every expectation it had.',
+    'Every floor we have, one contestant, and no refunds. Clause finds {name} in breach of every expectation it had.',
   ],
 });
 
@@ -136,13 +175,16 @@ export const CLAUSE_LINES = Object.freeze({
 export const articleFor = (name) => (/^[aeiou]/i.test(name) ? 'an' : 'a');
 
 /** The line for the `count`th time, from 0, that something has happened; null for what has no line. */
-export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant' } = {}) {
+export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant', block = 'the block', gang = 'the gang' } = {}) {
   const lines = Object.hasOwn(CLAUSE_LINES, event) ? CLAUSE_LINES[event] : null;
   if (!lines) return null;
   const line = lines[count % lines.length];
+  // Only a sentence may start with a name's "The".
+  const placed = (title) => (_, at, whole) => (/(^|[.!?:] )$/.test(whole.slice(0, at)) ? title : title.replace(/^The /, 'the '));
   return line
-    // Only a sentence may start with a monster's "The".
-    .replaceAll('{monster}', (_, at) => (/(^|[.!?:] )$/.test(line.slice(0, at)) ? monster : monster.replace(/^The /, 'the ')))
+    .replaceAll('{monster}', placed(monster))
+    .replaceAll('{block}', placed(block))
+    .replaceAll('{gang}', placed(gang))
     .replaceAll('{name}', name)
     .replaceAll('a {class}', `${articleFor(cls)} ${cls}`)
     .replaceAll('{class}', cls)

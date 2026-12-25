@@ -38,5 +38,5 @@ export function placeScene({ game, floor }) {
   const room = tile?.type === 'room' ? dungeon.rooms[tile.id] : null;
   if (!room) return { pitch: place.pitch, level: place.hall };
   if (OUTSIDE.includes(room.style)) return { pitch: place.pitch, level: place.outside };
-  return { pitch: place.pitch, level: place.room * (game.rooms[room.id].state === 'cleared' || room.kind === 'safe' ? 1 : 0.5) };
+  return { pitch: place.pitch, level: place.room * (game.rooms[room.id].state === 'cleared' || room.kind !== 'sealed' ? 1 : 0.5) };
 }

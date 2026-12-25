@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { requireIsHidden } from './hidden.js';
 import { buildPerson } from './floorPeople.js';
-import { glowMaterial, solidMaterial } from './paint.js';
+import { box, glowMaterial, solidMaterial } from './paint.js';
 
 const NOTICE_RANGE = 3.2;
 const NEWS_RANGE = 14; // no light is worked out for somebody further off
@@ -42,6 +42,7 @@ export class SpeakerView {
     };
     add(figure.solid, this.solidMaterial);
     if (figure.glow) add(figure.glow, this.glowMaterial);
+    if (speaker.post) add(box(0x5e432c, [0.12, 1.5, 0.12], [0, 0.75, -0.08]), this.solidMaterial);
     const arm = figure.arm ? add(figure.arm.solid, this.solidMaterial, figure.arm.at) : null;
     this.group.add(root);
     let light = null;

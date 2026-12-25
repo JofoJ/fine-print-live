@@ -18,7 +18,7 @@ import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
   MEMBERS, clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, openDoorOf, ordinaryRooms, press, pressTogether, reloaded, send,
-  settle, standAtStation, stepFor, worldAtSign, worldSim,
+  settle, showFloors, standAtStation, stepFor, worldAtSign, worldSim,
 } from './helpers.mjs';
 
 const BREAK_ROOM = 7; // Floor 1's second safe room.
@@ -58,6 +58,7 @@ function die(sim) {
 
 /** Clear the boss's room and have everybody stand on the stairs until the results are up. */
 function finishFloor(sim) {
+  if (sim.game.turf) sim.turf.winForStart(); // Nobody goes up to the last room of a floor that gangs hold before that.
   clearRoom(sim, sim.floor.dungeon.exitRoomId);
   const { stairs } = sim.floor.interactables;
   for (const [off, seconds] of [[1.6, 0.2], [0, 0.8]]) {
@@ -70,7 +71,7 @@ function finishFloor(sim) {
 for (const floor of numbers) for (const count of [1, 2]) {
   test(`floor ${floor} with ${count}: saved, loaded and saved again is the same`, () => {
     const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, count) });
-    clearRoom(sim, 1);
+    clearRoom(sim, (ordinaryRooms(sim)[0] ?? sim.rooms.rooms.find(({ kind }) => kind === 'sealed')).id); // Floor 7 has blocks instead.
     assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
   });
 }
@@ -120,6 +121,17 @@ function withSafeRoomsShut(sim) {
   };
 }
 
+/** Into the safe room, by its door if it has one: in the open there is none, and one stands before its cot. */
+function goIntoSafe(sim, { id }) {
+  if (sim.floor.interactables.doors.some(({ roomId }) => roomId === id)) enterRoom(sim, id);
+  else {
+    const { x, z } = sim.floor.interactables.stations.find(({ roomId, station }) => roomId === id && station === 'cot');
+    local(sim).body.setPosition(x, z + 1.5, 0);
+    sim.game.step();
+  }
+  assert.equal(sim.rooms.roomAt(local(sim).body)?.id, id);
+}
+
 function useCrates(sim) {
   for (const crate of sim.floor.interactables.chests) {
     if (!crate.opened && sim.rooms.byId(crate.roomId).state === 'cleared') pressAt(sim, { x: crate.x, z: crate.z + 1 });
@@ -142,8 +154,8 @@ function playSegment(sim) {
 }
 
 // Floors 4 to 6 have moving walkways, and bosses with hazards of their own. They are drawn, so a seed
-// changes what lies about and what the show puts on.
-for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7']) {
+// changes what lies about and what the show puts on. One that gangs hold has turfSave.test.mjs.
+for (const floor of showFloors()) for (const seed of floor > 3 ? ['7', '20418'] : ['7']) {
   test(`floor ${floor}, seed ${seed}: all that was done on it is there again, and two go on alike`, () => {
     let sim = worldSim({ world: { ...newWorld(seed), floor }, members: MEMBERS.slice(0, 2) });
     const { rooms, keyRoomId, exitRoomId } = sim.floor.dungeon;
@@ -158,7 +170,7 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
       sim = again;
     };
     const safe = rooms.find(({ id, role }) => role === 'safe' && id !== sim.floor.dungeon.startRoomId);
-    if (safe) enterRoom(sim, safe.id);
+    if (safe) goIntoSafe(sim, safe);
     for (const { id } of ordinaryRooms(sim).slice(0, 3)) {
       clearRoom(sim, id);
       if (signOf(sim)) break;
@@ -166,9 +178,11 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
     useCrates(sim);
     breakHere();
     assert.ok(!safe || sim.rooms.byId(safe.id).seen);
-    if (safe) enterRoom(sim, safe.id);
+    if (safe) goIntoSafe(sim, safe);
     playSegment(sim);
     breakHere();
+    // Floor 3's is shut until two are cleared.
+    for (const { id } of ordinaryRooms(sim)) if (sim.rooms.byId(keyRoomId).shut && sim.rooms.byId(id).state !== 'cleared') clearRoom(sim, id);
     clearRoom(sim, keyRoomId);
     breakHere();
     const { key } = sim.pickups;
@@ -621,12 +635,17 @@ test('at the results the record stands at the next floor, and after the last it 
   assert.equal(last.beaten.length, 1);
 });
 
-test('a finished world opens at a further floor once there is one', () => {
-  const sim = worldSim({ world: { ...newWorld('7'), floor: LAST - 1, finished: true, slain: 9 } });
-  assert.equal(sim.game.floorNumber, LAST);
-  assert.equal(sim.game.gameState, 'playing');
-  const { floor, finished, slain } = saveOf(sim).world;
-  assert.deepEqual([floor, finished, slain], [LAST, false, 9]);
+for (const last of numbers.filter((number) => number < LAST)) {
+  test(`a world that was finished when Floor ${last} was the last opens at the floor after it`, () => {
+    const sim = worldSim({ world: { ...newWorld('7'), floor: last, finished: true, slain: 9 } });
+    assert.equal(sim.game.floorNumber, last + 1);
+    assert.equal(sim.game.gameState, 'playing');
+    const { floor, finished, slain } = saveOf(sim).world;
+    assert.deepEqual([floor, finished, slain], [last + 1, false, 9]);
+  });
+}
+
+test('a world finished on the last floor there is does not open', () => {
   assert.throws(() => worldSim({ world: { ...newWorld('7'), floor: LAST, finished: true } }), TypeError);
 });
 

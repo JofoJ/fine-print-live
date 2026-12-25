@@ -74,6 +74,8 @@ test('coins and items thrown at every wall of every room and corridor stay in it
       for (const { id, x, z } of thrown) {
         const at = `floor ${number}, ${id} at ${x}, ${z}`;
         assert.ok(floorAtWorld(dungeon, x, z), at);
+        // Out of doors there is no wall to stop it, and it can be walked to wherever it rolls.
+        if (dungeon.world && !place.indoors) continue;
         assert.equal(roomAtWorld(dungeon, x, z) ?? corridorAtWorld(dungeon, x, z), place, at);
       }
       pickups.clear();

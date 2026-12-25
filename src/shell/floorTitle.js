@@ -1,4 +1,5 @@
-// The name of a floor, for a moment, as a contestant arrives on it.
+// The name of a floor, for a moment, as a contestant arrives on it. A floor that is a visit to a
+// place has the place over what it is booked as.
 
 import { FLOORS } from '../world/floors/index.js';
 import { el } from './dom.js';
@@ -11,6 +12,9 @@ const FEET = Object.freeze({
   4: 'Quiet, please. Something is reading.',
   5: 'Your departure has been noted, and delayed.',
   6: 'Residents only. You will be made a resident.',
+  7: 'Six blocks, three owners, and a dispute.',
+  8: 'You were never here. Mind the ropes.',
+  9: 'The lease is up. So is everybody in it.',
 });
 
 export function createFloorTitle(parent) {
@@ -24,7 +28,8 @@ export function createFloorTitle(parent) {
       if (!floor) return;
       from = seconds;
       until = seconds + SECONDS;
-      root.replaceChildren(el('small', {}, `Floor ${number}`), el('strong', {}, floor.name), el('em', {}, FEET[number] ?? ''));
+      root.replaceChildren(el('small', {}, `Floor ${number}`), el('strong', {}, floor.place ?? floor.name),
+        ...(floor.place ? [el('b', {}, floor.name)] : []), el('em', {}, FEET[number] ?? ''));
       root.hidden = false;
     },
     sync(seconds, playing) {

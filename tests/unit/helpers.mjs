@@ -7,6 +7,7 @@ import { derive } from '../../src/game/derive.js';
 import { segmentsOf } from '../../src/game/segments.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
@@ -133,6 +134,11 @@ export function openDoorOf(sim, roomId, door = sim.floor.interactables.doors.fin
   return door;
 }
 
+/** Take away what goes round ground that is shut until others are won: Ride Operations, on Floor 3. */
+export function openPermits(sim) {
+  for (const { roomId } of sim.shortcuts.shortcuts) if (roomId !== undefined) sim.shortcuts.openRound(roomId);
+}
+
 /** Open a door of the room and walk in, up to the step that brings the contestant inside. Returns the door. */
 export function enterRoom(sim, roomId, door) {
   const { body, intent } = local(sim);
@@ -204,3 +210,7 @@ export function standAtStation(sim, kind, off = 1, { body } = local(sim)) {
   const length = Math.hypot(cx - x, cz - z);
   body.setPosition(x + ((cx - x) / length) * off, z + ((cz - z) / length) * off);
 }
+
+/** The floors with segments and riders: all that are built but one with gangs, whose war is its show. */
+export const showFloors = () => Object.keys(FLOORS).map(Number)
+  .filter((floor) => !FLOORS[floor].build({ seed: 'show' }).rooms.some(({ gang }) => gang));

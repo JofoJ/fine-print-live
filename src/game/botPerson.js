@@ -9,6 +9,7 @@ import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { priceFor, shopStock } from './shop.js';
+import { stallOff } from './turf.js';
 import { skillById } from './skills.js';
 import { STAT_NAMES } from './stats.js';
 import { BARE_ATTACK, rateOf } from './swings.js';
@@ -20,6 +21,7 @@ export const PERSON = Object.freeze({
   dodgesFrom: 0.5, // how far a wind-up has gone before it rolls, however early it saw it
   forgets: 0.3, // seconds out of sight before the same danger is a new one
   healsAt: 0.4, // of its Health
+  learnsBlows: true, // It drinks sooner than that once one blow has taken more, but never above `healSkillAt`.
   healSkillAt: 0.6,
   restsAt: 0.6,
   skillPause: Object.freeze([0.4, 1]), // seconds between one skill and the next
@@ -31,12 +33,12 @@ export const PERSON = Object.freeze({
   healsHeld: 3,
   refuses: 0.2, // how often it will not have what the show puts on, when that takes two
   waits: 20, // seconds by the sign for the others to agree
-  watchdogSeconds: 30, // It walks back across a floor, which is no progress until it gets there.
+  watchdogSeconds: 30, // It hangs about where it gets no nearer to anything.
 });
 
 /** Someone's first evening with it. */
 export const FIRST_TIMER = Object.freeze({
-  ...PERSON, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([3, 5.5]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
+  ...PERSON, learnsBlows: false, reaction: 0.4, dodges: 0.25, skillPause: Object.freeze([3, 5.5]), swingPause: 0.3, healsAt: 0.3, restsAt: 0.4, pointsTrip: 9,
 });
 
 /** Someone who only walks up and swings: no roll, no healing, and hardly a skill. What the first room must bear. */
@@ -52,6 +54,12 @@ export const SWAP = -2;
 
 /** Who can play, by the name given as a sim's `ai`. */
 export const PLAYERS = Object.freeze({ person: PERSON, firstTimer: FIRST_TIMER, newcomer: NEWCOMER });
+
+/** Whether a skill gives Health to whoever uses it. */
+function isHeal(id) {
+  const record = skillById(id);
+  return Boolean(record) && record.hits !== 'foes' && record.effects.some(({ kind }) => kind === 'heal');
+}
 
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const sum = (values) => values.reduce((total, value) => total + value, 0);
@@ -100,6 +108,19 @@ export class PersonHabits {
     this.nextSkillAt = 0;
     this.offer = null; // { floorNumber, refuses, until }: what it makes of a sign that everybody has to agree at
     this.bound = null; // the room of the cot it is on its way to
+    this.hp = null; // as it was a step ago
+    this.hardest = 0; // the most of its Health that it has lost at once, as a share
+  }
+
+  /** Take note of its Health, once a step. */
+  feel({ hp, maxHp }) {
+    if (this.who.learnsBlows && this.hp !== null) this.hardest = Math.max(this.hardest, (this.hp - hp) / maxHp);
+    this.hp = hp;
+  }
+
+  /** The share of its Health at which it reaches for a bottle: in time for one more like the hardest it has taken. */
+  drinksAt() {
+    return Math.max(this.who.healsAt, Math.min(this.hardest, this.who.healSkillAt));
   }
 
   /**
@@ -114,7 +135,16 @@ export class PersonHabits {
     return danger.acts && (warned === null || (warned >= this.who.dodgesFrom && time - danger.since >= this.who.reaction));
   }
 
-  /** The slot of the skill to press now, SWAP if only the other bar has one, or -1. `gap` is from its middle to the foe's edge. With `free` false it only looks. */
+  /** Whether it sees a danger now that it means to do something about, though it may not be time yet. */
+  isWary(time) {
+    return [...this.dangers.values()].some(({ seen, acts }) => acts && seen === time);
+  }
+
+  /**
+   * The slot of the skill to press now, SWAP if only the other bar has one, or -1. Hurt, it wants a
+   * heal before anything else, and changes bars for it. `gap` is from its middle to the foe's edge.
+   * With `free` false it only looks.
+   */
   skillFor(contestant, gap, time, free = true) {
     const { body, sheet, cooldowns, cast } = contestant;
     if (cast || time < this.nextSkillAt) return -1;
@@ -123,11 +153,14 @@ export class PersonHabits {
       if (!record || cooldowns[id] > 0 || body[record.pays] < record.cost || record.hits === 'downed') return false;
       // What is paid for in Health is for when there is some to spare.
       if (record.pays === 'hp' && body.hp - record.cost < body.maxHp * SPARE_HEALTH) return false;
-      if (record.effects.some(({ kind }) => kind === 'heal') && record.hits !== 'foes') return body.hp < body.maxHp * this.who.healSkillAt;
+      if (isHeal(id)) return body.hp < body.maxHp * this.who.healSkillAt;
       if (record.hits === 'self' || record.hits === 'allies') return record.shape.kind !== 'blink' && gap < 4;
       return gap <= reachOfSkill(record.shape) * 0.9;
     };
-    const slot = sheet.loadout.findIndex(isReady);
+    const wanted = (id) => isHeal(id) && isReady(id);
+    const heal = sheet.loadout.findIndex(wanted);
+    if (heal < 0 && sheet.spare.some(wanted)) return SWAP;
+    const slot = heal >= 0 ? heal : sheet.loadout.findIndex(isReady);
     if (slot < 0 && free && sheet.spare.some(isReady)) return SWAP;
     if (slot >= 0 && free) this.nextSkillAt = time + this.rng.float(...this.who.skillPause);
     return slot;
@@ -154,10 +187,10 @@ export class PersonHabits {
   }
 
   /** What it would buy with the gold it carries, as a command, or null. */
-  #purchase(contestant, floorNumber, runSeed) {
+  #purchase(contestant, floorNumber, runSeed, off = 0) {
     const stock = shopStock(floorNumber, { runSeed, contestant });
     const { gold, items } = contestant.sheet;
-    const afforded = (table) => ({ id }) => priceFor(contestant, table(id)) <= gold;
+    const afforded = (table) => ({ id }) => priceFor(contestant, table(id), off) <= gold;
     const gear = stock.gear.map((id) => ({ id, slot: slotToImprove(contestant, id) }))
       .filter(({ slot }) => slot).filter(afforded((id) => GEAR[id]))
       .sort((a, b) => (b.slot === 'weapon') - (a.slot === 'weapon') || GEAR[b.id].price - GEAR[a.id].price)[0];
@@ -169,22 +202,24 @@ export class PersonHabits {
   }
 
   /** What it can do where it stands, between fights, as a command: put on better gear, spend, buy. */
-  prepare(contestant, { stations, floorNumber, runSeed }) {
+  prepare(contestant, { stations, floorNumber, runSeed, turf = null }) {
     const { sheet, body } = contestant;
     for (const id of Object.keys(sheet.gear)) {
       const slot = slotToImprove(contestant, id);
       if (slot) return { type: 'equip', slot, gearId: id };
     }
-    const at = (kind) => stations.some((each) => each.station === kind && gapBetween(each, body) < 1.6);
+    const at = (kind) => stations.find((each) => each.station === kind && !each.closed && gapBetween(each, body) < 1.6);
     if (sheet.unspent > 0 && at('cot')) return { type: 'spendPoints', points: this.#points(contestant) };
-    return at('shop') ? this.#purchase(contestant, floorNumber, runSeed) : null;
+    const shop = at('shop');
+    return shop ? this.#purchase(contestant, floorNumber, runSeed, stallOff(turf, shop)) : null;
   }
 
   /**
    * Where to go with nobody to fight, as a goal for ai.js, or null for the key and the stairs, which
-   * it finds as the bot does. Rooms are taken in the order they are drawn.
+   * it finds as the bot does. Rooms are taken in the order they are drawn. Where there is a turf war
+   * ai.js says which `block` is next, and how to get there.
    */
-  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber, runSeed, time, alone = true }) {
+  nextGoal({ contestant, floor, cleared, pickups, blocked, floorNumber, runSeed, time, alone = true, atWar = false, block = null }) {
     const { body, sheet } = contestant;
     const goTo = (goal, reason, key, target) => ({ goal, reason, key, target });
     const nearest = (list) => [...list].sort((a, b) => gapBetween(a, body) - gapBetween(b, body))[0];
@@ -213,7 +248,7 @@ export class PersonHabits {
 
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
     const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= this.who.bravest);
-    const next = ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];
+    const next = atWar ? block : ahead.find(({ id }) => id !== keyRoomId && id !== exitRoomId) ?? ahead[0];
 
     const stations = floor.interactables?.stations ?? [];
     const near = (kind) => nearest(stations.filter(({ station, roomId }) => station === kind && cleared.includes(roomId) && !blocked(`station:${kind}:${roomId}`)));
@@ -223,12 +258,12 @@ export class PersonHabits {
     const shop = near('shop');
     if (shop && gapBetween(shop, body) < this.who.cotNear && this.#purchase(contestant, floorNumber, runSeed)) return station(shop);
     const cot = stations.find(({ station: kind, roomId }) => kind === 'cot' && roomId === this.bound) ?? near('cot');
-    const big = !next || next.id === keyRoomId || next.id === exitRoomId;
+    const big = !next || next.id === keyRoomId || next.id === exitRoomId || next.rank > this.who.bravest;
     const points = sheet.unspent >= this.who.pointsTrip || (sheet.unspent > 0 && (big || (cot && gapBetween(cot, body) < this.who.cotNear)));
     this.bound = cot && (points || body.hp < body.maxHp * (this.bound === null ? this.who.restsAt : 1)) ? cot.roomId : null;
     if (this.bound !== null) return station(cot);
 
-    if (!next || next.id === keyRoomId || next.id === exitRoomId || blocked(`room:${next.id}`)) return null;
+    if (atWar || !next || next.id === keyRoomId || next.id === exitRoomId || blocked(`room:${next.id}`)) return null;
     return goTo('explore', 'next-room', `room:${next.id}`, { kind: 'room', id: next.id, x: next.cx, z: next.cz, stop: 0.3 });
   }
 }

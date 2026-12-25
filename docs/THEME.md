@@ -63,10 +63,13 @@ The frame is the contract, not the office. It is the same on every floor.
 |---|---|---|---|
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
 | 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
-| 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
+| 3 | Lesser Haven | A country town on the Demised Premises, with a county fair stuck at midnight beside it | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
-| 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 6 | Lesser Haven, booked as the Gated Community | The same country town three years on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 7 | The Blocks | A neon city block at night, in sponsored rain, and a tower at the end of the street | Three gangs that void warranties, collect exact change and sing in static. Leaders: Factory Reset, Out of Order, the Headliner. Boss: the Kingpin. |
+| 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
+| 9 | Lesser Haven, booked as the Eviction | The same town in the grey before the last morning of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -370,6 +373,60 @@ where the detail lives.
   sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
   and the lean. The names of Floors 5 and 6, everything on all three floors but the
   Archive and its Librarian, and the gear of each are Claude's proposals.
+- 2026-12-25. Floor 3 is a visit to Lesser Haven, a town on the Demised Premises, and
+  the Fairgrounds are pitched outside it. The land is leased plot by plot, so a road
+  out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold
+  sign are there to be seen and not reached. The fair's rooms keep their names.
+  Claude's proposals. `docs/ARCHITECTURE.md`, "A floor that is a visit to a world".
+- 2026-12-25. Floor 6 is Lesser Haven again, and the Gated Community is what it is
+  booked as: a walled estate on the Hill, whose rooms keep their names. New names: the
+  Lower Town, for those the dues priced out, the Old Midway, the Allotments, the Far
+  Bank, the Stepping Stones. The Toll Troll has the North Bridge, the association
+  writes to hedges and nails it up, and a coach runs between the towns once the bridge
+  is free. Oswin and Bram have been priced out to it, Quill has half of the estate's
+  gate, and the other seven are where they were. Claude's proposals.
+- 2026-12-25. The ten residents of Lesser Haven are tenants of a leased fantasy
+  realm, so nothing about them is an office: Tansy Marrow, Innkeeper; Oswin Pell,
+  Sundries; Bram Oatley, Ostler; Wren, Who Has the Post; Hollis, of the Bridge;
+  Serjeant Quill, the Gate; Old Vesper, at the Bell; Posy Hearth, Baker; Nettle,
+  Hedge-Witch; Pim, Aged Nine. The ruler who signed the lease unread is "the
+  Undersigned", and has no other name. Claude's calls.
+- 2026-12-25. What Lesser Haven has of its own is a bell in a frame, a hedge that is
+  thinking and Bram's three horses, so that what its people talk about is there to be
+  seen. Hollis lives at the bridge and not in the town. Pim's favour is A Light in the
+  Keep. Claude's calls.
+- 2026-12-25. Ride Operations is shut until any two other places are clear, and the
+  sign, the objective, the barrier and the map all give the count, "0 of 2". What
+  holds it is a permit. Claude's words.
+- 2026-12-25. While the fair is in Lesser Haven, the shop is "The Show's Stall", a tent
+  on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
+- 2026-12-25. Floor 7 is the Blocks. The theme and the turf war are Jake's, chosen for
+  the turn-based game, where it is Floor 5. Claude's: that it is played with six blocks
+  and doors on an open street, four blocks for the tower, two raids a gang, a stall in
+  each block, a guard fewer for a leader with each block held of his gang's or next door, the gangs' colours (orange, yellow and pink, with green for the
+  contestants, as red is a monster's), and its gear.
+- 2026-12-25. Floor 8 is Backstage. Its idea is Jake's; its names, its nine monsters,
+  the revolve, the Prop Master's props and its gear are Claude's. A prop is named for the
+  thing and not for the boss it is from, so a contestant who never met that boss is not
+  told of one. "Struck" here is the theatre's word: taken down and put away.
+- 2026-12-25. The people of Floor 8 are its crew: the Doorkeeper, the Fly Hand, the
+  Prompter, the Set Painter and the Dresser. Its way back is the Pass Door, the theatre's
+  name for the door between the stage and everybody else. What the Painter gives is the
+  Key to a Painted Door. Claude's calls.
+- 2026-12-25. On Floor 6 the show's shop is at the end of the Career Fair's cabin, by where
+  contestants come in, and Oswin's is to let. Tansy knows who put the fair's music out, and
+  Wren who took her letters. Three years have gone by, as Wren was fifteen. The Toll House is where
+  whoever is short of the toll may wait. Claude's calls.
+- 2026-12-25. Floor 9 is Lesser Haven a third time, booked as the Eviction. That the keep is
+  lit, that there is a third town under it, that everybody is to leave and that the boss is the
+  Undersigned are the design's. The rest is Claude's: Keepside, the Deed Hall, the nine places
+  where a household is being put out, that any five of them open the Keep Road, that the
+  association gave up the south of the hill, and the nine monsters.
+- 2026-12-25. The Undersigned is ashamed and not wicked, and fights with the pen the lease was
+  signed with. Whoever was done a favour on Floors 3, 6 or 9 helps in that fight, each with
+  the thing they said they would bring. Claude's calls.
+- 2026-12-25. Floor 9's gear is things too large to be carried, carried: a horizon, a sea, a
+  moon on a stick. None of it is of the town. Claude's names.
 - 2026-12-25. When two in a saved world part, whoever no longer has it may "Play on
   unsaved", and the floor then says "Not saved". Claude's proposals. Saved worlds design.
 

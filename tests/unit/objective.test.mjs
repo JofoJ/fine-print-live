@@ -90,6 +90,18 @@ test('two contestants each have their own', () => {
   assert.equal(objectiveOf(facts({ top: { contestants, contestantId: 'b' }, rooms: { 3: cleared } })).text, 'Take the stairs, together');
 });
 
+test('where gangs hold the floor it counts the blocks, sends them to one that is disputed, and then to the tower', () => {
+  const raid = { roomId: 2, room: 'The Antenna Farm', gang: 'The Void Warranties', left: 71.2 };
+  const war = (held, more = {}, changes = {}) => objectiveOf(facts({ rooms: { 1: cleared }, ...changes, top: { turf: { held, raid: null, ...more } } }));
+  assert.equal(war(0).id, 'first');
+  assert.match(war(2).text, /Hold 4 blocks .* You hold 2/);
+  assert.deepEqual([war(2, { raid }).id, war(2, { raid }).target.x], ['raid', 20]);
+  assert.match(war(2, { raid }).text, /75 s$/);
+  assert.ok(war(2, { raid }).text.length <= 60);
+  assert.deepEqual([war(4, {}, { doors: { 3: { locked: false } } }).id, war(4, {}, { doors: { 3: { locked: false } } }).target.x], ['enter', 30]);
+  assert.equal(war(2, { raid }, { rooms: { 1: { seen: true, state: 'live' } } }).id, 'fight', 'a fight comes first');
+});
+
 test('there is none on a card or in the practice room', () => {
   assert.equal(objectiveOf(facts({ top: { playing: false } })), null);
   assert.equal(objectiveOf(objectiveFacts(createSim({ seed: 'none', fixture: true }))), null);
@@ -155,4 +167,17 @@ test('sponsors waiting for an answer are at the mail slot too', () => {
   const told = (changes) => objectiveOf(facts({ rooms: { 1: cleared }, top: { contestants: [{ ...me, ...changes }] } }));
   assert.equal(told({}).text, 'Choose a sponsor at the mail slot');
   assert.equal(told({ parcels: 1 }).id, 'parcels');
+});
+
+test('open ground has no doors to speak of, and is gone to by the nearest of its edge', () => {
+  const edge = { edge: true, shut: false, width: 12, orientation: 'vertical', x: 10, z: 8 };
+  const first = objectiveOf(facts({ rooms: { 1: seen }, doors: { 1: edge } }));
+  assert.equal(first.id, 'first');
+  assert.doesNotMatch(first.text, /door/);
+  assert.deepEqual(first.target, { x: 10, z: 3 }, 'a step in from the end of it');
+  const beside = { contestants: [{ id: 'a', x: 0, z: 9, dead: false, parcels: 0, cls: null }] };
+  assert.deepEqual(objectiveOf(facts({ rooms: { 1: seen }, doors: { 1: edge }, top: beside })).target, { x: 10, z: 9 });
+  const fight = objectiveOf(facts({ rooms: { 1: { seen: true, state: 'live' } }, doors: { 1: edge } }));
+  assert.equal(fight.id, 'fight');
+  assert.doesNotMatch(fight.text, /door|room/);
 });

@@ -49,11 +49,12 @@ Each starts from the Reel in two clicks: the contestant, then **Roll it**. Its p
 |---|---|---|---|
 | 4, The Archive | An endless library, with books that bite and ink that Slows whoever walks in it | No Lifeguard on Duty, at the Head Librarian's door | At half Health she winds up **Closing Time** and the whole floor turns red. Hit her until the bar runs out and the bell never rings, or roll as it rings |
 | 5, Departures | A starport where every ship is late. Walkways carry whoever stands on them, monsters too | Louder Than the Exit, at the Autopilot's door | When the floor turns red, **stand close to it**: beside it is the one safe place |
-| 6, The Gated Community | Castles and clipped hedges in evening light, run by a homeowners association | Paid Partnership, at the Chairdragon's door | The red circles come in turns. Stand where they have just been |
+| 6, The Gated Community | Castles and clipped hedges in evening light, run by a homeowners association | You Have Been Served, at the Toll Troll's door | Press 1 to put a date on him, 3 to vanish, and 4 to be there on the day |
+| 9, The Eviction | The same town in the grey before the last morning of its lease, with the keep lit | Paid Partnership, at the Undersigned's door | When the floor turns red but for the middle, **go up close to read it** |
 
 For the rule that is Floor 6's own, start at its entrance instead: a Hedge Knight goes down, and gets up again unless somebody hits it while it lies there.
 
-To look round a floor without the Reel, put `?floor=4&guest=1` after the address, or 5 or 6. That contestant is level 1 with no gear, so it is for looking and not for fighting.
+To look round a floor without the Reel, put `?floor=4&guest=1` after the address, or 5 to 9. That contestant is level 1 with no gear, so it is for looking and not for fighting.
 
 ## If somebody asks who lives here
 

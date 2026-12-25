@@ -17,6 +17,9 @@ export const MONSTER_TUNING = deepFreeze({
     4: { health: 5, damage: 1.7, helps: 5, boss: { health: 1, damage: 1.8 } },
     5: { health: 6.4, damage: 1.9, helps: 6.4, boss: { health: 1, damage: 2 } },
     6: { health: 7.4, damage: 2.05, helps: 7.4, boss: { health: 1, damage: 2.15 } },
+    7: { health: 8.4, damage: 2.2, helps: 8.4, boss: { health: 1, damage: 2.3 } },
+    8: { health: 10.4, damage: 1.9, helps: 10.4, boss: { health: 1, damage: 2.25 } },
+    9: { health: 11.4, damage: 2, helps: 11.4, boss: { health: 1, damage: 2.35 } },
   },
   KINDS: {
     intern: 3,
@@ -57,6 +60,20 @@ export const MONSTER_TUNING = deepFreeze({
     hedge_knight: 0.8,
     toll_troll: 13.5,
     chairdragon: 15,
+    extended_warranty: 0.9, // It has it half as much again.
+    factory_reset: 11.5, // There are three of them.
+    out_of_order: 11.5,
+    headliner: 11.5,
+    kingpin: 16,
+    breakaway: 0.7, // It is glass, and there are always more of it.
+    pantomime_half: 0.75,
+    trapdoor: 0.85,
+    dress_rehearsal: 14.5,
+    prop_master: 20,
+    distressed_chair: 0.7, // There are always four of them.
+    flat_packed: 0.85,
+    the_surveyor: 15,
+    the_undersigned: 21,
   },
 });
 

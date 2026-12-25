@@ -2,18 +2,32 @@
 // floor. The shape of a person is at the top of talk.js, that of a favour in favours.js.
 //
 // A map places somebody with a mark of its OBJECTS, `D: personMark('dot', { facing: Math.PI })`,
-// on a tile of floor. Their figure is in src/render/peopleFigures.js, by the same id.
+// on a tile of floor. Their figure is in src/render/peopleFigures.js, by the same id, or in
+// havenFigures.js for the residents of Lesser Haven, who stand at spots of their world instead.
 
 import { FLOOR1_FAVOURS, FLOOR1_PEOPLE } from './floor1.js';
 import { FLOOR2_FAVOURS, FLOOR2_PEOPLE } from './floor2.js';
+import { FLOOR8_FAVOURS, FLOOR8_PEOPLE } from './floor8.js';
+import { HAVEN_FAVOURS, HAVEN_PEOPLE, HAVEN_PLACES, HAVEN_STANDS } from './lesserHaven.js';
 
 const byId = (list) => Object.freeze(Object.fromEntries(list.map((entry) => [entry.id, entry])));
 
-export const PEOPLE = byId([...FLOOR1_PEOPLE, ...FLOOR2_PEOPLE]);
-export const FAVOURS = byId([...FLOOR1_FAVOURS, ...FLOOR2_FAVOURS]);
+export const PEOPLE = byId([...FLOOR1_PEOPLE, ...FLOOR2_PEOPLE, ...HAVEN_PEOPLE, ...FLOOR8_PEOPLE]);
+export const FAVOURS = byId([...FLOOR1_FAVOURS, ...FLOOR2_FAVOURS, ...HAVEN_FAVOURS, ...FLOOR8_FAVOURS]);
+
+/** Who comes to a floor's last fight, by the floor, and whom it is against: neighbours.js. */
+export const LAST_STANDS = Object.freeze({ 9: Object.freeze({ boss: 'the_undersigned', stands: HAVEN_STANDS }) });
 
 /** What a map holds for one of these. `facing` is the way they look when nobody is near. */
 export function personMark(id, { facing = 0 } = {}) {
   const { name, fixed = false } = PEOPLE[id];
   return Object.freeze({ kind: 'person', id, name, facing, ...(fixed && { fixed }) });
+}
+
+/** The `residents` of a visit to Lesser Haven, on its floor: each with the spot they stand at, which says how they face. */
+export function residentsOn(floor) {
+  return Object.entries(HAVEN_PLACES).map(([id, { spot, moved = {} }]) => {
+    const { facing, ...person } = personMark(id);
+    return { ...person, spot: moved[floor] ?? spot };
+  });
 }

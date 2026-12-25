@@ -130,6 +130,12 @@ export class RenderPipeline {
     return this.getInfo();
   }
 
+  /** How many metres of height the screen shows. */
+  setViewHeight(viewHeight) {
+    this.isoCamera.viewHeight = viewHeight;
+    this.isoCamera.setViewport(this.cssWidth, this.cssHeight);
+  }
+
   /** Ask for the shaders the scene needs as it stands, without waiting for them. */
   warm() {
     this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader

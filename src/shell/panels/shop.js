@@ -4,6 +4,8 @@ import { GEAR, ITEMS, SKILLS, hasId } from '../../game/content/index.js';
 import { countOf } from '../../game/pack.js';
 import { priceFor, sellPrice, shopStock } from '../../game/shop.js';
 import { GEAR_SLOTS, addGear } from '../../game/sheet.js';
+import { TURF_TUNING } from '../../game/content/live/gangs.js';
+import { stallOff } from '../../game/turf.js';
 import { el } from '../dom.js';
 import { gearBlock, gold, itemIcon, nameOf, panelHead } from './kit.js';
 import { itemDoes } from './words.js';
@@ -15,7 +17,11 @@ const slotFor = (id, equipped) => {
 };
 const spareOf = ({ gear, equipped }, id) => countOf(gear, id) - Object.values(equipped).filter((worn) => worn === id).length;
 
-export function shopPanel({ me, game, send, close, refresh, play }) {
+export function shopPanel({ me, game, send, close, refresh, play, station = null }) {
+  // A stall in a block is glad of whoever holds the block.
+  const off = stallOff(game.turf, station);
+  const name = off ? 'The stall' : 'The shop';
+  const line = off ? `Under new ownership: yours. ${Math.round(TURF_TUNING.off * 100)}% off, while it lasts.` : 'All sales are final. So, statistically, are the customers.';
   let tab = 'buy';
   const show = (next) => () => {
     tab = next;
@@ -61,19 +67,19 @@ export function shopPanel({ me, game, send, close, refresh, play }) {
   }
 
   return {
-    title: 'The shop',
+    title: name,
     first: '[data-buy]:enabled',
     data() {
       const contestant = me();
       const { sheet, derived } = contestant;
       const stock = shopStock(game.floorNumber, { runSeed: game.runSeed, contestant });
       const prices = Object.fromEntries([...stock.items.map((id) => [id, ITEMS[id]]), ...stock.gear.map((id) => [id, GEAR[id]])]
-        .map(([id, record]) => [id, priceFor(contestant, record)]));
+        .map(([id, record]) => [id, priceFor(contestant, record, off)]));
       return { tab, sheet, stock, prices, known: [...derived.known, ...Object.keys(sheet.skills).filter((id) => hasId(SKILLS, id))] };
     },
     draw: (data) => [
       panelHead({
-        title: 'The shop', line: 'All sales are final. So, statistically, are the customers.', close, out: 'Leave',
+        title: name, line, close, out: 'Leave',
         aside: [el('p', { className: 'wallet' }, 'You carry ', gold(data.sheet.gold, { data: { ui: 'carried' } }))],
       }),
       el('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([id, text]) => el('button', {

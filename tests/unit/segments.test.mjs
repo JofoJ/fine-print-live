@@ -10,12 +10,12 @@ import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { createSim } from '../../src/game/sim.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { stepFor } from './helpers.mjs';
+import { showFloors, stepFor } from './helpers.mjs';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => `segment-${i}`);
 const seedWith = (id, floor) => SEEDS.find((seed) => segmentsOf(seed)[floor].id === id);
 const STEP = 1 / 60;
-const BUILT = Object.keys(FLOORS).map(Number);
+const BUILT = showFloors();
 
 const ctxOf = (sim) => ({ game: sim.game, combat: sim.combat, events: sim.game.events, rooms: sim.rooms });
 const living = (sim, roomId) => [...sim.floor.enemies.enemies.values()].filter((enemy) => enemy.alive && enemy.roomId === roomId);
@@ -91,7 +91,7 @@ test('a run has a different segment on each floor, and two runs differ', () => {
 
 test('its words have every number filled in, and every monster of it exists', () => {
   for (const id of SEGMENT_IDS) {
-    for (const floor of (SEGMENTS[id].deal ? TUNING.deals : [...BUILT, 4, 5, 6, 7])) {
+    for (const floor of (SEGMENTS[id].deal ? [...TUNING.deals, 7, 8, 9] : [...BUILT, 4, 5, 6, 7, 8, 9])) {
       const words = Object.values(segmentWords(id, floor));
       for (const text of words) assert.ok(!/[{}]|undefined|NaN|\[object/.test(text), text);
       assert.ok(words[0].length <= 22);

@@ -9,6 +9,7 @@ import { floorAtWorld } from '../world/dungeon.js';
 import { isOpenTo } from './careers.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, hasId, liveRecord } from './content/index.js';
 import { FORMATS } from './content/live/formats.js';
+import { GANGS } from './content/live/gangs.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
@@ -55,7 +56,9 @@ export function newWorld(seed) {
     items: [], // { room, x, z, itemId }
     key: null, // null | 'held' | { room, x, z }
     cots: [], // { number, room }: the last cot each contestant in the visit used on this floor
+    turf: null, // null | { blocks: [{ room, gang, holder, holdouts }], gangs: { id: { broken, raids } }, unsealed, called }: turf.js
     segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
+    revolves: [], // { id, at, phase, clock }: see revolve.js
     slain: 0,
     deaths: 0,
     beaten: [], // { floor, name }
@@ -237,6 +240,7 @@ export function readSheet(raw, race) {
       seen: read('seen', texts),
       racked: record.racked === undefined ? isPastRack(record) : flag(record.racked),
       talks: read('talks', readBy(readTalks)),
+      talksOn: read('talksOn', count),
       favours: read('favours', readBy(readFavours)),
       companions: {},
     };
@@ -292,6 +296,26 @@ const segment = (value) => {
     sign: up && hasId(SEGMENTS, up.id) ? up : null,
   };
 };
+const block = (value) => {
+  const { room, gang, holder, holdouts } = object(value);
+  need(holder === 'gang' || holder === 'contestants');
+  return { room: text(room), gang: text(gang), holder, holdouts: flag(holdouts) };
+};
+const war = (value) => {
+  const { blocks, gangs, unsealed, called } = object(value);
+  return {
+    blocks: known(GANGS, block, 'gang')(blocks),
+    gangs: Object.fromEntries(Object.entries(object(gangs)).filter(([id]) => hasId(GANGS, id))
+      .map(([id, gang]) => [id, { broken: flag(object(gang).broken), raids: count(gang.raids) }])),
+    unsealed: flag(unsealed),
+    called: count(called),
+  };
+};
+const quarter = whole(0, 3);
+const revolve = (value) => {
+  const { id, at, phase, clock } = object(value);
+  return { id: text(id), at: quarter(at), phase: text(phase), clock: finite(clock) };
+};
 const beaten = (value) => {
   const { floor, name } = object(value);
   return { floor: fromOne(floor), name: text(name) };
@@ -317,7 +341,9 @@ export function readSave(raw) {
       items: known(ITEMS, item, 'itemId')(record.items),
       key: record.key === 'held' ? 'held' : nullOr(spot)(record.key),
       cots: list(cot)(record.cots),
+      turf: nullOr(war)(record.turf ?? null), // A save from before there was a war has none.
       segment: nullOr(segment)(record.segment),
+      revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       slain: count(record.slain),
       deaths: count(record.deaths),
       beaten: list(beaten)(record.beaten),
@@ -364,14 +390,15 @@ function segmentRecord({ segments: { offered, lien, signed }, floor: { dungeon, 
 }
 
 /** The fields of a world that hold what has been done on the floor a game is on. */
-function floorRecord(sim) {
+function floorRecord(sim, placeOf) {
   const { game, rooms, floor, pickups } = sim;
   const { dungeon, interactables } = floor;
   const nameOf = (roomId) => dungeon.rooms[roomId].name;
   const namesOf = (test) => rooms.rooms.filter(test).map(({ id }) => nameOf(id));
   // The room is asked of the rounded spot, which is the one that is looked up again.
   const spotOf = (thing) => {
-    const [x, z] = [rounded(thing.x), rounded(thing.z)];
+    const place = placeOf(thing);
+    const [x, z] = [rounded(place.x), rounded(place.z)];
     const tile = floorAtWorld(dungeon, x, z);
     return { room: tile?.type === 'room' ? nameOf(tile.id) : null, x, z };
   };
@@ -398,7 +425,9 @@ function floorRecord(sim) {
     key: game.hasKey ? 'held' : key && spotOf(key),
     cots: game.contestants.filter(({ cotRoomId }) => cotRoomId !== null)
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
+    turf: sim.turf.record(),
     segment: segmentRecord(sim),
+    revolves: sim.revolves.record(),
   };
 }
 
@@ -422,15 +451,15 @@ function sheetRecord({ game, rooms, placed, sponsors }, { id, sheet }) {
 /**
  * The save of a running game: { world, members: [{ number, sheet }] }, a member for each
  * contestant in it now. Once a floor's results are up the world stands at the entrance of
- * the next, or is finished. Changes nothing.
+ * the next, or is finished. Changes nothing. `placeOf` is where a thing on the floor is said to lie.
  */
-export function saveOf(sim) {
+export function saveOf(sim, placeOf = (thing) => thing) {
   const { game } = sim;
   const isOver = game.gameState === 'results';
   return {
     world: {
       ...newWorld(game.seed),
-      ...(isOver ? {} : floorRecord(sim)),
+      ...(isOver ? {} : floorRecord(sim, placeOf)),
       floor: (isOver && game.nextFloor) || game.floorNumber,
       finished: isOver && game.nextFloor === null,
       saves: game.saves,

@@ -65,7 +65,8 @@ export function installHardship(ctx) {
     drunk[id] = (drunk[id] ?? 0) + 1;
   });
   // Sent once everybody is down, for the room as a whole, so that it is the same for all of them.
-  events.on('roomReset', ({ roomId }) => {
+  events.on('roomReset', ({ roomId, fell }) => {
+    if (!fell) return; // A raid that nobody came to: turf.js.
     const { falls } = game.hardship;
     falls[roomId] = (falls[roomId] ?? 0) + 1;
     if (falls[roomId] >= HARDSHIP.after) for (const contestant of game.contestants) restock(contestant, falls[roomId]);
