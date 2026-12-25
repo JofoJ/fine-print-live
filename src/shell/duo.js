@@ -7,6 +7,7 @@ import { button, el } from './dom.js';
 
 const SAY_WAITING_AFTER = 0.35; // seconds: shorter is a hiccup, and words would only flicker
 const NOTE_MS = 6000;
+const GOODBYE_MS = 500; // how long a page on its way out waits for the relay to hear it
 const APART = 'The two broadcasts no longer agree on what happened. Legal cannot say which is true.';
 const NOT_SAVING = 'Nothing more is saved until one of you carries on.';
 
@@ -24,6 +25,7 @@ export function createDuo({
   let theirTrace = null;
   let note = '';
   let noteUntil = 0;
+  let goodbye = null; // when this player's own has been heard, once it is said
 
   const text = el('p', { role: 'status', 'aria-live': 'polite' });
   const alone = button('carry-on-alone', 'Carry on alone');
@@ -43,11 +45,17 @@ export function createDuo({
     },
   });
 
+  /** Leaves the other to play on, and tells them. What is played here from now on is played alone. */
+  function part() {
+    const heard = table.leave();
+    lockstep.otherLeft(lockstep.theirsLast + 1);
+    return heard;
+  }
+
   alone.addEventListener('click', () => {
     onAlone(); // Before the other page hears of it, or that one might be the first to ask for the visit.
-    table.leave();
+    part();
     report = null;
-    lockstep.otherLeft(lockstep.theirsLast + 1);
   });
 
   /** Once both traces are in: where the two games first differ, for whoever has to find out why. */
@@ -99,6 +107,7 @@ export function createDuo({
   /** [the words, whether carrying on alone is offered], or null. */
   function message() {
     if (lockstep.alone) return performance.now() < noteUntil ? [note, false] : null;
+    if (goodbye) return null;
     if (lockstep.apart) return [isHeld() ? `${APART} ${NOT_SAVING}` : APART, true];
     if (table.isLost()) return ['Your signal has dropped. Reconnecting…', true];
     if (lockstep.waited > SAY_WAITING_AFTER) return [`Waiting for ${name}…`, lockstep.waited > 5];
@@ -122,8 +131,17 @@ export function createDuo({
       showMessage();
       return ran;
     },
-    /** Whether the other has left the game. */
-    get alone() { return lockstep.alone; },
+    /**
+     * For a page that has done with the game: the other is told now, as what `pagehide` sends may not arrive.
+     * Gives when the relay has heard it, or has had its time.
+     */
+    goodbye() {
+      goodbye ??= Promise.race([part(), new Promise((resolve) => { setTimeout(resolve, GOODBYE_MS); })]);
+      showMessage();
+      return goodbye;
+    },
+    /** Whether the other has left the game, or this player has left them. */
+    get alone() { return lockstep.alone || goodbye !== null; },
     getInfo: () => lockstep.getInfo(),
   };
 }

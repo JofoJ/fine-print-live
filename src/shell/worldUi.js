@@ -29,10 +29,11 @@ const isSettled = (answer) => answer.ok || answer.error === 'old';
 
 /**
  * `keeper` is the visit's, from worldKeeper.js, whose changes go to `show`. `input` takes the player's word that
- * they leave to the Intent. `lower` is what stands over the skill bar. Made before anything else that listens
- * for keys: the last word lets none of them through.
+ * they leave to the Intent. `lower` is what stands over the skill bar. `goodbye()` tells the friend that this page
+ * has done with the game, and gives when they can have heard it. Made before anything else that listens for keys:
+ * the last word lets none of them through.
  */
-export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
+export function createWorldUi({ parent, lower, sim, input, keeper, code, goodbye = async () => {} }) {
   const note = el('div', { id: 'filing', role: 'status', data: { ui: 'filing' } });
   lower.prepend(note);
   const back = button('world-lost-back', 'Back to your worlds', { autofocus: true });
@@ -89,6 +90,7 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
   function stopTold(words) {
     keeper.told();
     stopWith(words);
+    close().then(goodbye); // Not before the visit has ended: the friend claims it as they hear.
   }
 
   /**
@@ -130,7 +132,7 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
     const answer = await close(); // With that step's save, if it is not on file yet.
     clearTimeout(late);
     if (!isSettled(answer)) stopTold(LOSES.includes(answer.error) ? lostWords() : NOT_FILED);
-    else if (isFiled) goOn(); // Even when it comes late, with the card up.
+    else if (isFiled) goodbye().then(goOn); // Even when it comes late, with the card up.
     else stopTold(NOT_FILED);
   }
 
@@ -198,6 +200,7 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code }) {
       } else if (state === 'lost') {
         // Whoever is on the way out has done with the floor, which stands still behind the card.
         stopWith(lostWords(), { mayPlayOn: keeper.shared && !leaving });
+        goodbye(); // Whoever plays on from here does so alone.
       }
     },
   };

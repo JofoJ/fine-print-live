@@ -349,7 +349,7 @@ const keeper = boot.world && createWorldKeeper({
 });
 boot.closeVisit = keeper && keeper.close; // For `boot.js`, should anything below fail.
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: duo, again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));

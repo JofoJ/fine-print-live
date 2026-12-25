@@ -171,10 +171,15 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
       game = plays;
       for (const message of early.splice(0)) game.hear(message);
     },
-    /** Leave for good, and say so. */
+    /** Leave for good, and say so. Gives when the relay has heard it, as it answers the close; at once if there is no line to it. */
     leave() {
-      if (socket?.readyState === 1) say({ t: 'leave' });
+      const last = socket?.readyState === 1 ? socket : null;
+      if (last) say({ t: 'leave' });
       end();
+      return new Promise((resolve) => {
+        if (last) last.onclose = resolve;
+        else resolve();
+      });
     },
     /** Whether the connection is down for now. */
     isLost: () => lostAt !== null && !over,
