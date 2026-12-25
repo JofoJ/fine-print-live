@@ -7,9 +7,11 @@ import assert from 'node:assert/strict';
 import { RNG, deriveSeed } from '../../src/core/rng.js';
 import { SEGMENT_TUNING as TUNING, byFloor } from '../../src/game/content/live/segments.js';
 import { PLAYS } from '../../src/game/plays/index.js';
+import { openFloor } from '../../src/game/plays/stage.js';
 import { inLine } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { floorAtWorld } from '../../src/world/dungeon.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
 const STEP = 1 / 60;
@@ -322,5 +324,11 @@ test('two of the same play step for step alike, and what a play keeps is plain d
     }
     assert.equal(hashSim(a.sim), hashSim(b.sim), id);
     assert.deepEqual(structuredClone(a.sim.game.segment), JSON.parse(JSON.stringify(a.sim.game.segment)), id);
+  }
+});
+
+test('nothing of a play lies in the rock of a cut corner, which is within the square of its room', () => {
+  for (const { floor, room, sim, stageOf } of everyRoom()) {
+    for (const { x, z } of openFloor(stageOf('runner'))) assert.ok(floorAtWorld(sim.floor.dungeon, x, z), `floor ${floor}, ${room.name}: ${x}, ${z}`);
   }
 });

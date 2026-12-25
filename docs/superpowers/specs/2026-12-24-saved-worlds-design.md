@@ -182,7 +182,7 @@ Decided here, because other parts depend on it:
 - **Contestant ids** come from the member's number (`c3`), not the seat, because drops and offers are keyed by id.
 - **At the end of a saved world** the interact key does not start the run over.
 - **The server** gets two tables, `worlds` and `world_members`, in a new migration. Routes at `/api/worlds`: list, make,
-  look up by code, join, leave, open a visit, keep it, save, and end it. A save may be up to 32 KB; other requests keep
+  look up by code, join, leave, open a visit, keep it, save, and end it. A save may be up to 64 KB (32 until Floor 10); other requests keep
   their limit of 10 KB.
 - **The relay** checks a sign-in and a membership before it seats anybody at a world's table, and sends the save and the
   visit's key with `start`. It still knows no rules.

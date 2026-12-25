@@ -11,6 +11,7 @@ import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { PAIR_CLASSES, PAIR_PLACES, pairContestant, pairStart } from '../../src/shell/pairBuilds.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
 const LOOK = { body: 1, color: 2 };
 const LIVE = Object.values(CLASSES).filter(({ live }) => live).map(({ id }) => id);
@@ -210,6 +211,48 @@ test('a ring of 24 fights, each class once first and once second: won, with both
   });
 });
 
+/** A pair at the door of the High Tide, who comes and goes with the water. */
+function atTheTide(cls, second, options = {}) {
+  const sim = createSim({ seed: 'tide pair', floor: 10, startAt: 'boss', contestant: pairContestant({ cls, second, level: 44 }), ...options });
+  const boss = [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'the_high_tide');
+  return { sim, me: sim.game.local(), boss };
+}
+
+test('a glow runs its own time while the water turns, and is answered at high water', () => {
+  const { sim, me } = atTheTide('lifeguard', 'electrician');
+  const signs = [];
+  sim.game.events.on('countersigned', ({ cls }) => signs.push([cls, sim.game.tide.phase]));
+  sim.tide.restore({ phase: 'rising', clock: 1 });
+  me.countersign = { cls: 'lifeguard', time: GLOW_SECONDS };
+  for (let step = 0; step < 120; step += 1) sim.game.step();
+  assert.equal(sim.game.tide.phase, 'high');
+  assert.ok(Math.abs(me.countersign.time - (GLOW_SECONDS - 2)) < 0.01, `${me.countersign.time} s left`);
+  me.sheet = { ...me.sheet, loadout: ['forked_lightning', null, null, null] };
+  me.body.mp = me.body.maxMp;
+  me.intent.skillPressed[0] = true;
+  for (let step = 0; step < 90; step += 1) sim.game.step();
+  assert.deepEqual(signs, [['lifeguard', 'high']]);
+});
+
+test('three pairs with Health to spare beat the High Tide, sign for each other as the water comes and goes, and never reach her while she is out', () => {
+  for (const [cls, second] of [['lifeguard', 'electrician'], ['bouncer', 'pyrotechnician'], ['courier', 'notary']]) {
+    const name = `${cls} and ${second}`;
+    const { sim, me, boss } = atTheTide(cls, second, { ai: true });
+    sim.game.mode = 'attract';
+    const signedAt = new Set();
+    let outs = 0;
+    sim.game.events.on('bossEbbed', () => { outs += 1; });
+    sim.game.events.on('countersigned', () => signedAt.add(sim.game.tide.phase));
+    sim.game.events.on('hit', ({ targetId }) => assert.ok(targetId !== boss.id || !boss.ebbed, `${name}: hit while she was out`));
+    for (let step = 0; step < 300 * 60 && boss.alive; step += 1) {
+      me.body.hp = me.body.maxHp; // They wear nothing, and this is about the water.
+      sim.game.step();
+    }
+    assert.ok(!boss.alive, `${name}: she has ${Math.round((boss.hp / boss.maxHp) * 100)}% left`);
+    assert.ok(outs > 0 && signedAt.has('low') && signedAt.has('high'), `${name}: signed at ${[...signedAt]}`);
+  }
+});
+
 test('the same fight twice ends in the same state', () => {
   assert.equal(hashSim(fight('roadie', 'rodeo_clown', { seconds: 12 }).sim), hashSim(fight('roadie', 'rodeo_clown', { seconds: 12 }).sim));
 });
@@ -226,5 +269,5 @@ test('the page for trying a pair can start all of them, everywhere it offers', (
     }
   }
   const { start, practice } = pairStart({ cls: 'bouncer', second: 'courier', level: 72 }, PAIR_PLACES.at(-1));
-  assert.deepEqual([start, practice], [{ floor: 9, startAt: 'boss' }, undefined]);
+  assert.deepEqual([start, practice], [{ floor: Math.max(...Object.keys(FLOORS).map(Number)), startAt: 'boss' }, undefined]);
 });

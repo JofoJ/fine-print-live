@@ -100,3 +100,13 @@ export const EVICTION_THEME = Object.freeze({
   ambientTint: 0x9fb8c4,
   coldTint: 0xffc890,
 });
+
+/** A temple town under a little water: green light from above, and candles that do not mind. */
+export const UNDERTOW_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'undertow',
+  name: 'Undertow',
+  look: 'undertow',
+  ambientTint: 0x7fa89a,
+  coldTint: 0x6fe0c8,
+});

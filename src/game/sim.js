@@ -59,6 +59,7 @@ import { SegmentSystem } from './segments.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
+import { TideSystem } from './tide.js';
 import { TrapSystem } from './traps.js';
 import { TurfSystem } from './turf.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
@@ -331,6 +332,8 @@ export function createSim({
   const oddPerks = new OddPerks(ctx);
   const revolves = new RevolveSystem(ctx, { pickups, sponsors });
   ctx.revolves = revolves;
+  const tide = new TideSystem(ctx);
+  ctx.tide = tide;
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;
@@ -422,11 +425,13 @@ export function createSim({
     collision.addMany(layout.colliders);
     collision.setGround(dungeon?.floorMap ?? null); // A revolve moves its scenery and no floor.
     revolves.load(dungeon);
+    tide.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
     shortcuts.load({ dungeon, navGrid });
 
     const interactables = new InteractableSystem({ dungeon, collision, events, plans, people });
     revolves.useFloor(navGrid, interactables);
+    tide.useFloor(navGrid);
     const chestCells = new Map();
     for (const chest of interactables.chests) {
       chestCells.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
@@ -488,7 +493,7 @@ export function createSim({
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
       : openWayTo(startAt, { game, rooms, floor, shortcuts, turf });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves, tide });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
@@ -700,6 +705,7 @@ export function createSim({
       ...[...floor.enemies.enemies.values()].filter(({ alive, held, charge }) => alive && !held && !charge),
     ], collision, dt);
     revolves.update(dt);
+    tide.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -863,6 +869,7 @@ export function createSim({
     pickups,
     placed,
     revolves,
+    tide,
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,

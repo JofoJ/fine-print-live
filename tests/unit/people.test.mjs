@@ -418,13 +418,13 @@ test('nobody stands in a doorway, across a way back, at a station or on the rack
   const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const sidesOf = ({ x, z, width, orientation }) => [-0.5, 0, 0.5]
     .map((share) => (orientation === 'vertical' ? { x, z: z + share * width } : { x: x + share * width, z }));
-  for (const floor of [1, 2, 8]) {
+  for (const floor of [1, 2, 8, 10]) {
     const sim = onFloor(floor);
     const { interactables, dungeon } = sim.floor;
     const persons = interactables.speakers.filter(({ kind }) => kind === 'person');
-    assert.ok(persons.every(({ id }) => PEOPLE[id]) && persons.length >= (floor === 8 ? 5 : 9));
+    assert.ok(persons.every(({ id }) => PEOPLE[id]) && persons.length >= ([8, 10].includes(floor) ? 5 : 9));
     const gates = dungeon.shortcuts.flatMap(({ doors }) => doors);
-    assert.ok(gates.length >= (floor === 8 ? 1 : 2));
+    assert.ok(gates.length >= ([8, 10].includes(floor) ? 1 : 2));
     if (floor === 1) assert.ok(interactables.offers.some(({ rack }) => rack));
     const clearOf = (person) => {
       // The Automatic Door is one, and stands by it.
@@ -543,10 +543,10 @@ test('every record a person asks after is one that something writes', () => {
   }
   for (const { groups } of Object.values(PEOPLE)) {
     for (const { writes, answers = [], when } of groups) {
-      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9];
+      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10];
       for (const entry of [writes, ...answers.map((answer) => answer.writes)]) if (entry) for (const floor of floors) written.add(`f${floor}:${entry}`);
       // What a reply writes goes under the floor of the answer that led to it.
-      if (writes && !when?.floor) for (const floor of [3, 6, 9]) written.add(`f${floor}:${writes}`);
+      if (writes && !when?.floor) for (const floor of [3, 6, 9, 10]) written.add(`f${floor}:${writes}`);
     }
   }
   for (const { id, groups, idle, moves = [] } of Object.values(PEOPLE)) {
@@ -575,7 +575,7 @@ test('every favour can be taken and is paid, on the floor it belongs to', () => 
     assert.ok(isGift(pay) && (kind !== 'clear' || isGift(short)), id);
     assert.ok(kind === 'beat' ? hasId(MONSTERS, monster) : goal.length <= 60, id);
   }
-  for (const [floor, seed] of [[1, 'a'], [1, 'b'], [2, 'a'], [2, 'b'], [8, 'a'], [8, 'b']]) {
+  for (const [floor, seed] of [[1, 'a'], [1, 'b'], [2, 'a'], [2, 'b'], [8, 'a'], [8, 'b'], [10, 'a'], [10, 'b']]) {
     const sim = createSim({ seed, floor });
     const here = Object.values(FAVOURS).filter((favour) => favour.floor === floor);
     assert.ok(here.length >= 2);
@@ -598,7 +598,7 @@ test('what lies in a room to be found can be walked to', () => {
     sim.floor.interactables.openAllDoors();
     assert.ok(sim.floor.navGrid.findPath(sim.floor.layout.start, find).reached, id);
   }
-  assert.deepEqual([...looked].sort(), [1, 2, 3, 6, 8, 9]);
+  assert.deepEqual([...looked].sort((a, b) => a - b), [1, 2, 3, 6, 8, 9, 10]);
 });
 
 test('a keepsake comes from nobody else', () => {

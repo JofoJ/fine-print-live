@@ -14,6 +14,7 @@ import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
 import { PLAYS } from './plays/index.js';
 import { covers, telegraphOf } from './telegraph.js';
+import { shutUnder } from './tide.js';
 import { adviceOn } from './turf.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -506,6 +507,11 @@ export class AIController {
           },
         };
       }
+    }
+
+    // Whoever it is shut in with is out with the tide, and has left nobody: she will be back.
+    if (game.tide && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
+      return { goal: 'idle', reason: 'ebbed', key: 'idle', target: null };
     }
 
     // Fixture room: fight spawned enemies, otherwise stay put.
@@ -1139,6 +1145,14 @@ export class AIController {
     const stop = target.stop ?? 0.35;
     if (distanceToTarget <= stop) return { moveX: 0, moveZ: 0, inRange: true };
 
+    // In a causeway as the water comes: out by the dry end, and on from there by the long way.
+    const { flow } = shutUnder(this.game.tide, floor.dungeon?.tidal ?? [], body) ?? {};
+    if (flow) {
+      this.path = null;
+      const { x, z } = normalize(flow.x, flow.z);
+      return { moveX: x, moveZ: z, inRange: false };
+    }
+
     const directKinds = new Set(['enemy', 'key', 'item', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
       && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false, within: this.#shutIn(floor) });
@@ -1253,7 +1267,7 @@ export class AIController {
     }
 
     const enemies = floor.enemies
-      ? [...floor.enemies.enemies.values()].filter((enemy) => enemy.alive)
+      ? [...floor.enemies.enemies.values()].filter((enemy) => enemy.alive && !enemy.ebbed)
       : [];
 
     let decision = this.#decide(floor, body, enemies, time);

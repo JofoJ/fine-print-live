@@ -392,6 +392,7 @@ const GAME = {
   deathCard: 'let go', // nothing is saved while it is up
   hardship: 'let go', // how often one fell in each room: after coming back the show has forgotten, and the heals are in the sheet
   turf: 'saved', // on a floor that gangs hold
+  tide: 'saved', // on a floor that the sea comes into
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
   beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
   hitPause: 'let go', lastPause: 'let go', // a held clock

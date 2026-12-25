@@ -278,6 +278,22 @@ export const SOUNDS = Object.freeze({
     ...[0.5, 1.2, 1.7, 2.3, 3].map((delay, i) => ({ type: 'triangle', freq: 190 + i * 23, endFreq: 150 + i * 18, duration: 0.22, gain: 0.035, delay })),
   ],
   revolveSet: () => [noise('lowpass', 420, { endFreq: 70, duration: 0.32, gain: 0.3 }), { type: 'sine', freq: 82, endFreq: 41, duration: 0.3, gain: 0.2 }],
+  // The bells as the tide turns: down and slow with the sea behind them when it is coming in, up when it goes.
+  tideTurning: ({ to } = {}) => [
+    ...(to === 'high' ? [440, 330, 262, 220] : [262, 330, 440]).flatMap((freq, i) => [
+      { pan: 0, type: 'sine', freq, duration: 1.7, gain: 0.13, delay: i * 0.55 }, { pan: 0, type: 'triangle', freq: freq * 2.4, duration: 0.6, gain: 0.04, delay: i * 0.55 },
+    ]),
+    noise('bandpass', to === 'high' ? 260 : 700, { pan: 0, endFreq: to === 'high' ? 760 : 220, q: 0.6, duration: to === 'high' ? 3.6 : 1.8, gain: 0.13, attack: to === 'high' ? 1.6 : 0.2 }),
+  ],
+  // A boss that keeps the tide's hours: under she goes, and up she comes.
+  bossEbbed: () => [
+    noise('lowpass', 1500, { endFreq: 160, q: 0.7, duration: 0.9, gain: 0.32 }), { type: 'sine', freq: 190, endFreq: 48, duration: 0.8, gain: 0.2 },
+    ...[0.5, 0.68, 0.9].map((delay, i) => ({ type: 'sine', freq: 300 + i * 90, endFreq: 520 + i * 90, duration: 0.09, gain: 0.05, delay })),
+  ],
+  bossReturned: () => [
+    noise('lowpass', 200, { endFreq: 2200, q: 0.7, duration: 0.7, gain: 0.36, attack: 0.25 }), noise('bandpass', 2400, { endFreq: 700, q: 0.8, duration: 0.8, gain: 0.16, delay: 0.42 }),
+    { type: 'sawtooth', freq: 49, endFreq: 98, duration: 0.9, gain: 0.16, attack: 0.3 }, { type: 'sine', freq: 220, duration: 1.5, gain: 0.12, delay: 0.42 },
+  ],
   floorCleared: () => notes([523, 659, 784, 1047, 784, 1047], { gap: 0.13, gain: 0.14, hold: 0.9 }),
   chestOpened: () => [
     noise('bandpass', 420, { endFreq: 240, q: 1.1, duration: 0.26, gain: 0.16 }),
