@@ -177,6 +177,7 @@ test('a change of bars, an item used and a hit taken each set off the gear that 
     }],
     excess_contents: ['overpacked_vest', 'item', ({ sim, me }) => {
       changeSheet(me.body.ctx, me, { ...me.sheet, items: { stale_bagel: 2 }, belt: { ...me.sheet.belt, restorative: 'stale_bagel' } });
+      me.body.hp = 10; // Nobody eats while they are well.
       press(sim, 'restorativePressed');
     }],
     hull_breach: ['sealed_helmet', 'hurt', ({ sim, me }) => {

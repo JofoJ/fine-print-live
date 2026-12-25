@@ -156,7 +156,7 @@ export const MESH_DEFINITIONS = Object.freeze({
   shopWall: { mapKey: 'shopWall', roughness: 0.7, metalness: 0 },
   portTile: { mapKey: 'portTile', roughness: 0.4, metalness: 0 },
   dutyTile: { mapKey: 'dutyTile', roughness: 0.4, metalness: 0 },
-  blackGlass: { mapKey: 'blackGlass', roughness: 0.3, metalness: 0.1 },
+  blackGlass: { mapKey: 'blackGlass', roughness: 0.42, metalness: 0.1 },
   platedFloor: { mapKey: 'platedFloor', roughness: 0.6, metalness: 0.1 },
   padPlate: { mapKey: 'padPlate', roughness: 0.65, metalness: 0.1 },
   stationHull: { mapKey: 'stationHull', roughness: 0.7, metalness: 0.1 },

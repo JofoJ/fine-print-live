@@ -19,6 +19,12 @@ const drum = (color, top, bottom, height, at, turn) => paint(new THREE.CylinderG
 export const DEPARTURES_FIGURES = {
   // A hard case, open at the seam, with a zip for teeth.
   carry_on: () => ({
+    // Shut, it is anybody's suitcase.
+    folded: [
+      box(0x3a6ea8, [0.78, 0.36, 0.5], [0, 0.34, 0]), box(0x34639a, [0.78, 0.34, 0.5], [0, 0.7, 0]), box(BLACK, [0.8, 0.02, 0.52], [0, 0.525, 0]),
+      ...[-0.38, 0.38].flatMap((x) => [0.24, 0.8].map((y) => box(STEEL, [0.05, 0.07, 0.52], [x, y, 0]))), ...[-0.28, 0.28].flatMap((x) => [-0.18, 0.18].map((z) => ball(BLACK, 0.085, [x, 0.085, z]))),
+      ...[-0.16, 0.16].map((x) => rod(STEEL, 0.018, 0.5, [x, 1.1, -0.2])), box(BLACK, [0.4, 0.06, 0.07], [0, 1.35, -0.2]), box(0xf0e4c4, [0.12, 0.18, 0.015], [0.24, 0.66, 0.255], [0, 0, 0.2]),
+    ],
     solid: [
       box(0x3a6ea8, [0.78, 0.36, 0.5], [0, 0.34, 0]), box(0x34639a, [0.78, 0.34, 0.5], [0, 0.86, -0.12], [-0.5, 0, 0]), box(0x8c2f3a, [0.68, 0.1, 0.4], [0, 0.53, 0.0]), box(0xd86a78, [0.22, 0.04, 0.44], [0.05, 0.6, 0.2], [0.35, 0, 0]),
       ...[-0.3, -0.18, -0.06, 0.06, 0.18, 0.3].flatMap((x) => [cone(0xe8edf2, 0.045, 0.14, [x, 0.58, 0.23]), cone(0xe8edf2, 0.045, 0.14, [x + 0.05, 0.74, 0.2], [Math.PI, 0, 0])]),

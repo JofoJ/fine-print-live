@@ -109,7 +109,7 @@ export function runReel({ root, onBack }) {
         ...floors.map((floor) => {
           const here = places.filter((each) => each.floor === floor);
           return el('div', { role: 'group', 'aria-label': `Floor ${floor}` },
-            el('h2', {}, el('span', {}, `Floor ${floor}`), ` ${here[0].floorName}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
+            el('h2', {}, el('span', {}, `Floor ${floor}`), ` ${here[0].floorName.replace(/^The /, '')}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
         }),
         el('div', { className: 'go' }, roll, back))));
     pick(REEL_BUILDS[0]);
