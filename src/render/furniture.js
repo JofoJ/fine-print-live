@@ -11,16 +11,18 @@ import { HALL_SHAPES } from './hallFurniture.js';
 import { HAVEN_SHAPES } from './havenFurniture.js';
 import { LIDO_SHAPES } from './lidoFurniture.js';
 import { OFFICE_SHAPES } from './officeFurniture.js';
+import { ORBIT_SHAPES } from './orbitFurniture.js';
 import { merged } from './paint.js';
 import { TOWN_SHAPES } from './townFurniture.js';
 import { UNDERTOW_SHAPES } from './undertowFurniture.js';
 
 const SHAPES = {
   ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BLOCKS_SHAPES, ...BACKSTAGE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
-  ...TOWN_SHAPES, ...UNDERTOW_SHAPES,
+  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES,
 };
-/** The bell in the green of Lesser Haven hangs in a frame of two tiles, and the one that sank in a frame of three. */
-const shapeOf = ({ type, width }) => SHAPES[type === 'bellFrame' && width === 3 ? 'sunkenBell' : type];
+/** Two that go by the size they are drawn at: the bell that sank has a frame of three tiles, and the telescope in orbit stands on two. */
+const BIGGER = Object.freeze({ 'bellFrame:3': 'sunkenBell', 'telescope:2': 'observatory' });
+const shapeOf = ({ type, width }) => SHAPES[BIGGER[`${type}:${width}`] ?? type];
 
 export const FURNITURE = Object.freeze(Object.keys(SHAPES));
 /** What goes round and round, and at how many radians a second. */

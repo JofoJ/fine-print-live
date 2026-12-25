@@ -8,6 +8,9 @@
 //   floor    underfoot
 //   edge     'wall', or 'rail', 'fence' or 'glassRail' for a room open to the night, which has no walls to speak of
 //   rug      over the floor, but for a border `by` metres wide
+//
+// Of a look itself: `around` is what lies round the whole floor, `across` metres of it to a picture, and
+// `glow` the paint of the light under its lamps.
 
 const OFFICE = { wall: 'officeWall', cap: 'officeTrim', floor: 'carpet', corridor: 'linoleum' };
 const DUNGEON = { wall: 'stoneWall', cap: 'stoneLight', floor: 'flagstone', corridor: 'flagstone' };
@@ -232,6 +235,32 @@ const LOOKS = Object.freeze({
       chapel: { wall: 'goldLeafWall', cap: 'leafTrim', upper: 'nicheWall', every: 2, floor: 'saltFlags' },
       pool: { upper: 'lancetWall', every: 1, floor: 'wetFlags', rug: { material: 'goldLeafFloor', by: 1 } },
       seaDoor: { wall: 'goldLeafWall', upper: 'lancetWall', every: 2, floor: 'wetFlags' },
+    },
+  },
+  // Where the show is sent out from. It was all white once, and all of it has a label.
+  orbit: {
+    wall: 'cabinWall',
+    cap: 'orbitTrim',
+    floor: 'cabinFloor',
+    corridor: 'cabinFloor',
+    rubble: ['cabinWall', 'orbitTrim', 'cabinWall'],
+    /** The planet, near enough to be more than half of what there is to see. */
+    around: { material: 'planet', y: -16, drifts: true, across: 44 },
+    skirt: 'orbitHull',
+    drop: 3,
+    glow: 'stripGlow',
+    light: { key: 0xdce8ff, power: 0.74 },
+    styles: {
+      airlock: { upper: 'cabinWindow', every: 4 },
+      galley: { floor: 'galleyDeck' },
+      garden: { wall: 'gardenCabin', floor: 'gardenDeck' },
+      gym: { upper: 'cabinWindow', every: 3, floor: 'gymMat' },
+      window: { upper: 'cabinWindow', every: 1, floor: 'windowDeck' },
+      laundry: { wall: 'washCabin', floor: 'washDeck' },
+      unlit: { wall: 'unlitCabin', floor: 'unlitDeck' },
+      bunks: { upper: 'cabinWindow', every: 5, floor: 'bunkCarpet' },
+      breathing: { wall: 'ventCabin', floor: 'ventDeck' },
+      board: { wall: 'boardCabin', floor: 'boardCarpet' },
     },
   },
 });

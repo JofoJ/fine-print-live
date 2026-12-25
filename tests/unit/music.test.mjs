@@ -45,7 +45,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);
@@ -209,6 +209,16 @@ test('a boss with a piece of its own is met with it, and the next with the floor
   assert.deepEqual(musicScene(sim), { floor: 10, part: 'boss', hush: false, boss: 'diving_oracle' });
   enemies.get('b').kind = 'the_high_tide';
   assert.deepEqual(musicScene(sim), { floor: 10, part: 'boss', hush: false });
+});
+
+test('Low Orbit has a piece for what it breathes by, and one for whoever is counting', () => {
+  const songs = songsOf(11);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'life_support']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.life_support.layers[layer], layer);
+  assert.ok(songs.life_support.bpm > songs.floor.bpm * 1.2);
+  const pulse = songs.floor.layers.calm.notes.filter(({ voice }) => voice === 'glock').map(({ start }) => start);
+  const apart = pulse[1] - pulse[0];
+  assert.ok(apart > 1 && apart < 1.05, `nearly a second, and not one: ${apart}`);
 });
 
 test('the music is told by the rooms, the bosses and who is down', () => {

@@ -222,6 +222,12 @@ A floor whose drawing gives `tidal` has low ground that the sea comes into. `src
 
 `tide.test.mjs` starts somebody on every tile of every causeway, at every phase, doing nothing, walking each way and rolling, and checks at each tick that the current has put them in nothing and in no room. It parts two contestants by each causeway and starts a fight at either end. It goes through the last fight from every phase. `tideSave.test.mjs` has the saves. Neither checks how a current feels to be in, nor whether the last fight is fair.
 
+### Gravity, as it is seen and heard
+
+`gravityView.js` reads `game.gravity` and changes nothing. All the rooms that have a switch are one mesh: the blue line along the foot of the walls and round everything solid, a line for each door that is lit only while it is shut, the dust and the cables. The graphics card moves it, by one number for each room, so a change costs nothing to draw. It has `FLOOR_MARK_ORDER` and writes no depth, so nothing of it is ever in front of a warning. The levers, their lamps and the rings that run out with the lock are a second mesh; the post under each is furniture. `stationState.js` says how light a room is (`lightness`) and what the count is (`countNow`), for the picture and for `scene.js`: the air of a light room is a third higher, and the count is said low in the halls and out loud in the last room. Until Mission Control is fought the count goes by `game.time`, for show; from then on it is `enemy.count`.
+
+A look may give `across` to its `around`, the metres to a picture, and a `glow`, the paint of the light under lamps that name none. `STYLES_OF` in `traces.js` is for a look whose rooms have the names of another's.
+
 ### Halls, glass and ways back
 
 A drawn floor has more than rooms, for any floor that asks for it:
