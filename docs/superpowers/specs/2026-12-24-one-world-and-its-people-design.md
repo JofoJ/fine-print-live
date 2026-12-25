@@ -72,7 +72,39 @@ For the floors that are not the Premises, starting with 1 and 2.
 
 ## Later rounds
 
-As each round lands, in this order: the Premises on Floor 6 over the Gated Community, once the session building it has committed; games to play at the fair; Floors 7 and 8; Floor 9 as the third visit; what playtests turn up.
+### The three visits tell one story
+
+The realm's last ruler signed the sponsorship deal without reading it, and has not been seen since. In town they call the ruler **the Undersigned**. Their keep stands dark on the far hill, in sight from Floor 3 and beyond the survey line.
+
+| Visit | The booking | What has become of Lesser Haven |
+|---|---|---|
+| Floor 3 | The midnight fair | A small town trying to like its guests. The bridge north is out. |
+| Floor 6 | The Gated Community | An association has bought the hill and sends the town letters about its hedges. The bridge is mended, with a toll. A second town, for those priced out of the first. |
+| Floor 9 | **The Eviction** | The lease is up. The keep's windows are lit, and the show and the Undersigned both say that everyone is to leave. A third town, under the keep. Its boss is the Undersigned. |
+
+What was done for the residents on Floors 3 and 6 decides who stands with the contestants on Floor 9, and what they bring.
+
+### Floor 7, The Blocks
+
+Jake chose this theme and its mechanic for the turn-based game on 2026-12-23 (`2026-12-23-fine-print-floor-5-design.md` there): a neon city in the rain, three gangs with two blocks each, and no set route. Fitted to real time:
+
+- A street through the middle that belongs to nobody, with six blocks off it, a noodle bar and a capsule hotel as the safe rooms, and the tower at the end.
+- Beating who holds a block takes it: its lights change, a stall and a shortcut open.
+- A gang that is left standing raids a set number of times, never a block that could not be answered in time.
+- Who was finished off and who was not changes the last fight.
+- Nothing in it is an office, and nothing in it is a subscription.
+
+### Floor 8, Backstage
+
+The show's own understage: the prop store, the scene dock and the machinery that moves the floors, full of what was struck from the seven above.
+
+- Sets from earlier floors, stood on their ends and half painted, so a run walks back through itself.
+- Its rule is **the revolve**: parts of the floor turn on cue and change which way is open.
+- Its monsters are props, rigging and stand-ins. Its boss is **The Prop Master**, who has one of everything that was used on the contestant.
+
+### Other pieces, as there is time
+
+Games to play at the fair. What playtests turn up. The bosses' second look: whether each floor's last fight is its best one.
 
 ## How it is worked
 
