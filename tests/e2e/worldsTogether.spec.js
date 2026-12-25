@@ -37,19 +37,18 @@ const test = base.extend({
 });
 
 /**
- * `page.went` has the query of every address the page has had, and `page.savesTooLate` what the console said of each
- * save that the other page had sent first.
+ * `page.went` has the query of every address the page has had, and `page.faults` each error in its console but those
+ * of a save that the other page had sent first. The text does not say which request was refused; its place does.
  */
 async function openPage(context, server, query = '') {
   const page = await context.newPage();
   page.diag = attachDiagnostics(page);
   page.diag.allowedOrigins.push(server.origin);
   page.went = [];
-  page.savesTooLate = [];
+  page.faults = [];
   page.on('console', (said) => {
-    if (said.type() === 'error' && said.location().url === `${server.origin}/api/worlds/save` && said.text().includes('409')) {
-      page.savesTooLate.push(`error: ${said.text()}`);
-    }
+    const isLateSave = said.location().url === `${server.origin}/api/worlds/save` && said.text().includes('status of 409');
+    if (said.type() === 'error' && !isLateSave) page.faults.push(`${said.text()} (${said.location().url})`);
   });
   page.on('framenavigated', (frame) => { if (frame === page.mainFrame()) page.went.push(new URL(frame.url()).search); });
   await page.goto(`${server.origin}/${query}`);
@@ -66,9 +65,7 @@ const clearedRooms = (page) => roomsAre(page, 'cleared');
 const visitOn = ({ db }, code) => db.prepare('SELECT visit_key FROM worlds WHERE code = ?').get(code).visit_key;
 
 /** As `assertClean`, for a page that has been on a floor for two: both save, and the second of each is refused. */
-function assertCleanFloor({ diag, savesTooLate }) {
-  assertClean({ ...diag, consoleErrors: diag.consoleErrors.filter((text) => !savesTooLate.includes(text)) });
-}
+const assertCleanFloor = ({ diag, faults }) => assertClean({ ...diag, consoleErrors: faults });
 
 async function ask(server, path, body, token) {
   const response = await fetch(`${server.origin}/api${path}`, {
@@ -219,36 +216,91 @@ test('the way from a run alone to the table waits for the last save of that run'
   }
 });
 
-test('a floor that cannot open on one page lets go of the friend and of the visit', async ({ server, open }) => {
-  const { code, people } = await worldOf(server, 'Ana', 'Ben');
-  const ana = await open('', people[0]);
-  await ana.addInitScript(() => {
+/** What makes a floor fail as it opens, by when it does. */
+const FAULTS = {
+  'before its visit has a keeper': () => {
     const { getContext } = HTMLCanvasElement.prototype;
     HTMLCanvasElement.prototype.getContext = function get(kind, ...rest) {
       return kind.startsWith('webgl') ? null : getContext.call(this, kind, ...rest);
     };
-  });
-  await ana.goto(`${server.origin}/?table=${code}`);
-  const ben = await open(`?table=${code}`, people[1]);
-  await bothSeated([ana, ben], [/^Ana/, /^Ben/]);
-  await bothReady([ana, ben]);
-  await expect(ana.getByRole('alert')).toContainText('The floor failed to open.');
-  await expect(ui(ben, 'duo')).toContainText('Ana has left the show.');
-  expect(ana.diag.requests.filter((url) => url.endsWith('/end'))).toHaveLength(1);
-  expect(ana.diag.pageErrors).toEqual([]);
+  },
+  'with a keeper and nothing to show its state': () => {
+    window.ResizeObserver = class { constructor() { throw new Error('no observer'); } };
+  },
+  'with all it needs to close by itself': () => {
+    const { getElementById } = Document.prototype;
+    Document.prototype.getElementById = function get(id) {
+      if (id === 'sound-hint' && getElementById.call(this, 'world-lost')) throw new Error('late');
+      return getElementById.call(this, id);
+    };
+  },
+};
 
-  await ben.keyboard.press('Escape');
-  await ui(ben, 'leave').click();
-  await expect(ui(ben, 'world')).toHaveCount(1);
-  expect(visitOn(server, code)).toBe(null);
-  // On a page that can draw, they both go in.
-  const again = [await openPage(ana.context(), server, `?table=${code}`), ben];
-  await ui(ben, 'with-friend').click();
-  await bothSeated(again, [/^Ana/, /^Ben/]);
-  await bothReady(again);
-  await bothOnTheFloor(again);
-  for (const page of again) assertCleanFloor(page);
-});
+/** Counts what the server is asked: Playwright does not hear of a request made as its page goes. */
+function countAsked({ http }) {
+  const asked = { end: 0, keep: 0 };
+  http.on('request', ({ url }) => { asked[url.split('/').at(-1)] += 1; });
+  return asked;
+}
+
+for (const [when, spoil] of Object.entries(FAULTS)) {
+  test(`a floor that fails ${when} ends the visit once, and the friend can go in`, async ({ server, open }) => {
+    const { code, people } = await worldOf(server, 'Ana', 'Ben');
+    const ana = await open('', people[0]);
+    await ana.clock.install();
+    await ana.addInitScript(spoil);
+    await ana.reload();
+    const asked = countAsked(server);
+    await ui(ana, 'go-in').click();
+    await expect(ana.getByRole('alert')).toContainText('The floor failed to open.');
+    await expect.poll(() => visitOn(server, code)).toBe(null);
+
+    const ben = await open('', people[1]);
+    await ui(ben, 'go-in').click();
+    await bothOnTheFloor([ben]);
+    const key = visitOn(server, code);
+    // Ana's page stays open, and says no word for a visit that is over.
+    await ana.clock.runFor(95_000);
+    await ana.waitForTimeout(300);
+    expect(asked).toMatchObject({ end: 1, keep: 0 });
+    await ana.close({ runBeforeUnload: true });
+    await ben.waitForTimeout(500);
+    expect(asked).toMatchObject({ end: 1, keep: 0 });
+    expect(visitOn(server, code)).toBe(key);
+    expect(ana.diag.pageErrors).toEqual([]);
+    // Nor does the keeper look for the floor's screens, which may not be there.
+    expect(ana.faults.filter((text) => !/WebGL|no observer|late/.test(text))).toEqual([]);
+    assertClean(ben.diag);
+  });
+}
+
+for (const [when, spoil] of Object.entries(FAULTS)) {
+  test(`a floor for two that fails on one page ${when} lets go of the friend and of the visit`, async ({ server, open }) => {
+    const { code, people } = await worldOf(server, 'Ana', 'Ben');
+    const ana = await open('', people[0]);
+    await ana.addInitScript(spoil);
+    await ana.goto(`${server.origin}/?table=${code}`);
+    const ben = await open(`?table=${code}`, people[1]);
+    await bothSeated([ana, ben], [/^Ana/, /^Ben/]);
+    await bothReady([ana, ben]);
+    await expect(ana.getByRole('alert')).toContainText('The floor failed to open.');
+    await expect(ui(ben, 'duo')).toContainText('Ana has left the show.');
+    expect(ana.diag.requests.filter((url) => url.endsWith('/end'))).toHaveLength(1);
+    expect(ana.diag.pageErrors).toEqual([]);
+
+    await ben.keyboard.press('Escape');
+    await ui(ben, 'leave').click();
+    await expect(ui(ben, 'world')).toHaveCount(1);
+    expect(visitOn(server, code)).toBe(null);
+    // On a page that can draw, they both go in.
+    const again = [await openPage(ana.context(), server, `?table=${code}`), ben];
+    await ui(ben, 'with-friend').click();
+    await bothSeated(again, [/^Ana/, /^Ben/]);
+    await bothReady(again);
+    await bothOnTheFloor(again);
+    for (const page of again) assertCleanFloor(page);
+  });
+}
 
 test('a member who comes signed out is led through the sign-in to the table, and may leave it', async ({ server, open }) => {
   const { code, people } = await worldOf(server, 'Ana', 'Ben');
@@ -461,16 +513,22 @@ for (const [how, spoil] of Object.entries(NO_STORAGE)) {
   });
 }
 
-test('a sign-in that is gone from storage by the time of going keeps the player on the list, and says why', async ({ server, open }) => {
-  const { people: [first] } = await worldOf(server, 'Ana');
+test('a sign-in that is gone from storage by the time of going is asked for again, and leads on to the table', async ({ server, open }) => {
+  const { code, people: [first, second] } = await worldOf(server, 'Ana', 'Ben');
   const page = await open('', first);
   await expect(ui(page, 'with-friend')).toBeVisible();
   await page.evaluate(() => localStorage.clear());
   await ui(page, 'with-friend').click();
   await expect(message(page)).toHaveText('This browser no longer has your sign-in. Sign in again to sit down.');
   await expect(message(page)).toHaveRole('alert');
-  await expect(ui(page, 'world')).toBeFocused();
-  await expect(ui(page, 'with-friend')).toHaveCount(0);
+  await expect(screen(page, 'sign-in')).not.toContainText('You are invited');
+  await expect(page.locator('input[name=username]')).toBeFocused();
   expect(page.went).toEqual(['']);
-  assertClean(page.diag);
+
+  const ben = await open(`?table=${code}`, second);
+  await expect(ui(ben, 'seat').first()).toHaveText(/^Ben/);
+  await signIn(page, first.username);
+  await bothSeated([ben, page], [/^Ben/, /^Ana/]);
+  expect(page.went).toEqual(['', `?table=${code}`]);
+  for (const each of [page, ben]) assertClean(each.diag);
 });

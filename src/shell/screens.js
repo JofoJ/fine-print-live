@@ -127,7 +127,8 @@ export function runScreens({
     /** To a world's table. Nothing on this page may be pressed while the browser is on its way. */
     function sitDown(code) {
       if (!canSit()) {
-        openWorlds({ focusOn: code, problem: 'This browser no longer has your sign-in. Sign in again to sit down.' });
+        waiting = code; // As with a friend's link, the sign-in leads on to it.
+        showSignIn('This browser no longer has your sign-in. Sign in again to sit down.', { invited: false });
         return;
       }
       showFinding(root);
@@ -226,12 +227,12 @@ export function runScreens({
       resolve({ seed: chosen, contestant, known, world });
     }
 
-    function showSignIn(message = '') {
+    function showSignIn(message = '', { invited = waiting !== null } = {}) {
       walkingOn = false;
       const last = walkOn.last();
       show(signInScreen({
         message,
-        invited: waiting !== null,
+        invited,
         last,
         portrait,
         onAgain: () => goOn({ seed: null, contestant: last, known: true }),

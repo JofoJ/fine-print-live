@@ -88,10 +88,11 @@ async function choose() {
 function letGoOfFloor() {
   try {
     boot.two?.table.leave();
-    // `worldUi.js` puts this up as it takes over the end of the visit, which then comes with the page's.
-    if (!boot.world || document.getElementById('world-lost')) return;
+    if (!boot.world) return;
     const { code, key } = boot.world;
-    boot.api.endVisit({ code, key, save: null });
+    // A keeper that is up goes on renewing the visit until it is closed, and has nothing more to end as the page goes.
+    if (boot.closeVisit) boot.closeVisit();
+    else boot.api.endVisit({ code, key, save: null });
   } catch (error) {
     console.error(error);
   }

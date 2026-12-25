@@ -281,7 +281,7 @@ export function runWorldTable({ root, api, code: linked, location }) {
 
     async function sitDown() {
       showFinding(root);
-      const found = api.hasToken() ? await worldFile.lookUp(linked.toUpperCase()) : { error: 'bad_token' };
+      const found = api.hasToken() ? await worldFile.lookUp(linked) : { error: 'bad_token' };
       if (found.error === 'bad_token' || found.value?.member === false) {
         location.replace(`${location.pathname}?world=${encodeURIComponent(linked)}`);
       } else if (!found.ok) {

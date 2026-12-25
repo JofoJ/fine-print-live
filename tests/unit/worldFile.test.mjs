@@ -170,9 +170,20 @@ test('a table is looked up once the last save has landed, and nobody else waits'
   assert.deepEqual(waits, [500, 500]);
   assert.equal(lastSave.of('K7PXMR'), null);
   assert.equal((await file.lookUp('K7PXMR')).ok, true);
-  // No member of it any more, who is told no number.
+  // No member of it any more, who is told no number: that says nothing of the save.
   assert.deepEqual(await file.lookUp('OTHERS'), { ok: true, value: { code: 'OTHERS', member: false } });
   assert.equal(waits.length, 2);
+  assert.equal(lastSave.of('OTHERS'), 9);
+});
+
+test('a code is looked up in its plain form, however it was typed, and its last save waited for', async () => {
+  for (const typed of ['k7p-xmr', ' K7P XMR ', 'K7PXMR']) {
+    const { file, lastSave, waits } = await open(['ok', 'ok'], null, { saves: [3, 4] });
+    lastSave.remember('K7PXMR', 4);
+    assert.equal((await file.lookUp(typed)).value.code, 'K7PXMR', typed);
+    assert.deepEqual(waits, [500], typed);
+    assert.equal(lastSave.of('K7PXMR'), null, typed);
+  }
 });
 
 test('a last save that never lands keeps nobody from the table for longer than from going in', async () => {

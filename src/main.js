@@ -344,6 +344,7 @@ const keeper = boot.world && createWorldKeeper({
   api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
   lastSave: createLastSave(tabStorage()),
 });
+boot.closeVisit = keeper && keeper.close; // For `boot.js`, should anything below fail.
 const floorUi = createFloorUi({
   sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },

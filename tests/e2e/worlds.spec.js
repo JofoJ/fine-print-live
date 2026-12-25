@@ -983,51 +983,6 @@ test('a quick reload waits for the last save of the page before it', async ({ se
   assertCleanBut(page.diag, 409); // Each time it asks too soon.
 });
 
-test('a floor that cannot open ends the visit, once', async ({ server, open }) => {
-  const page = await open();
-  const [code] = await withWorlds(page, 'mags', 'Mags', ['7']);
-  // Counted by the server: Playwright does not hear of a request made as its page goes.
-  let ends = 0;
-  server.http.on('request', ({ url }) => { if (url === '/api/worlds/end') ends += 1; });
-  const visit = () => server.db.prepare('SELECT visit_key FROM worlds WHERE code = ?').get(code).visit_key;
-  const failed = page.getByRole('alert').filter({ hasText: 'The floor failed to open.' });
-  const { consoleErrors } = page.diag;
-
-  // Nothing can be drawn, so the floor has no way to close.
-  await page.evaluate(() => {
-    const { getContext } = HTMLCanvasElement.prototype;
-    HTMLCanvasElement.prototype.getContext = function get(kind, ...rest) {
-      return kind.startsWith('webgl') ? null : getContext.call(this, kind, ...rest);
-    };
-  });
-  await page.locator(`[data-code="${code}"] [data-ui=go-in]`).click();
-  await expect(failed).toBeVisible();
-  await expect.poll(visit).toBe(null);
-  expect(ends).toBe(1);
-
-  // Later than that the floor closes the visit itself, as the page goes.
-  await page.reload();
-  expect(ends).toBe(1);
-  await page.evaluate(() => {
-    const { getElementById } = Document.prototype;
-    Document.prototype.getElementById = function get(id) {
-      if (id === 'sound-hint' && getElementById.call(this, 'world-lost')) throw new Error('late');
-      return getElementById.call(this, id);
-    };
-  });
-  await page.locator(`[data-code="${code}"] [data-ui=go-in]`).click();
-  await expect(failed).toBeVisible();
-  await page.waitForTimeout(300);
-  expect(ends).toBe(1);
-  expect(visit()).not.toBe(null);
-  await page.reload();
-  await expect.poll(visit).toBe(null);
-  expect(ends).toBe(2);
-  await goIn(page, code);
-  expect(consoleErrors.some((text) => text.includes('late'))).toBe(true);
-  expect(page.diag.pageErrors).toEqual([]);
-});
-
 test('leaving waits two seconds for a server that does not answer, and then says so', async ({ open }) => {
   const page = await open();
   const asked = questions(page);
