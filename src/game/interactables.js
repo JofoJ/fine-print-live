@@ -238,11 +238,15 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
-  /** Lay out what the contestants with these ids may each take one of, as [{ gearId, x, z }], with `rack` if it stands on one. */
+  /**
+   * Lay out what the contestants with these ids may each take one of, as [{ gearId, x, z }], with `rack` if it
+   * stands on one. A rack goes first, whenever it is laid, so that a floor put back has the same list.
+   */
   offer(roomId, choices, ids) {
-    this.offers.push(...choices.map(({ gearId, x, z, rack = false }) => ({
+    const laid = choices.map(({ gearId, x, z, rack = false }) => ({
       id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, forIds: [...ids], takenBy: [], ...(rack && { rack }),
-    })));
+    }));
+    this.offers = choices[0]?.rack ? [...laid, ...this.offers] : [...this.offers, ...laid];
   }
 
   /** Whether a contestant may take one of what a room offers: it is for them, and they have not chosen yet. */

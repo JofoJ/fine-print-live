@@ -29,6 +29,10 @@ const cents = (value) => Math.round(value * 100) / 100;
 const spot = ({ x, z, value, itemId }) => ({ x: cents(x), z: cents(z), value, itemId });
 const spots = ({ coins, items, key }) => ({ coins: coins.map(spot), items: items.map(spot), key: key && spot(key) });
 
+/** What a room has laid out for a choice. The rack a run starts by is another matter. */
+const offersOf = (sim) => sim.floor.interactables.offers.filter(({ rack }) => !rack);
+const rackOf = (sim) => sim.floor.interactables.offers.filter(({ rack }) => rack);
+
 function pressAt(sim, { x, z }, who = local(sim)) {
   who.body.setPosition(x, z, 0);
   who.intent.interactPressed = true;
@@ -73,13 +77,15 @@ for (const floor of numbers) for (const count of [1, 2]) {
 
 /** What a floor holds, whoever stands on it: what a save has to give back. */
 function floorOf({ rooms, floor, pickups, game, collision, segments }) {
-  const { doors, chests, offers, stairs, sign } = floor.interactables;
+  const { doors, chests, offers, speakers, stairs, sign } = floor.interactables;
   const monsters = [...floor.enemies.enemies.values()].filter(({ alive }) => alive);
   return {
     rooms: rooms.rooms.map(({ id, state, seen }) => [id, state, seen]),
     doors: doors.map(({ id, locked, barred, collider }) => [id, locked, barred, Boolean(collider)]),
     crates: chests.map(({ id, opened, collider }) => [id, opened, Boolean(collider)]),
-    offers: offers.map(({ gearId, roomId, x, z, forIds, takenBy }) => ({ gearId, roomId, x, z, forIds, takenBy })),
+    offers, // with the rack
+    speakers: speakers.map(({ id, name, roomId, x, z }) => [id, name, roomId, x, z]),
+    record: game.record,
     stairs: [stairs.x, stairs.z],
     key: [game.hasKey, pickups.key && spot(pickups.key)],
     sign,
@@ -92,6 +98,13 @@ function floorOf({ rooms, floor, pickups, game, collision, segments }) {
     colliders: collision.colliders.length,
     monsters: monsters.map(({ kind, roomId, x, z, hp, state }) => [kind, roomId, x, z, hp, state]),
   };
+}
+
+/** Let whoever is off to somewhere else get there: on a floor put back they are there already. */
+function letArrive(sim) {
+  const isOff = ({ walk, wait }) => Boolean(walk) || wait > 0;
+  for (let i = 0; i < 90 && sim.floor.interactables.speakers.some(isOff); i += 1) stepFor(sim, 1);
+  assert.ok(!sim.floor.interactables.speakers.some(isOff));
 }
 
 function useCrates(sim) {
@@ -124,8 +137,10 @@ for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7
     /** Gone on with from here, so that a later break is a break in a world that had one. */
     const breakHere = () => {
       stepFor(sim, 1);
+      letArrive(sim);
       const again = reloaded(sim);
       assert.deepEqual(saveOf(again), saveOf(sim));
+      again.game.step(); // The ways back that are won open on the first.
       assert.deepEqual(floorOf(again), floorOf(sim));
       sim = again;
     };
@@ -381,7 +396,7 @@ test('an opened crate stays open and gives nothing twice', () => {
 test('gear on offer waits for those who were there, and is not for a latecomer', () => {
   const sim = worldSim({ members: MEMBERS.slice(0, 2) });
   clearRoom(sim, 1);
-  pressAt(sim, sim.floor.interactables.offers[0]);
+  pressAt(sim, offersOf(sim)[0]);
   assert.equal(sim.floor.interactables.mayTake(1, 'c1'), false);
   sim.game.removeContestant('c2');
   const { world } = saveOf(sim);
@@ -391,21 +406,21 @@ test('gear on offer waits for those who were there, and is not for a latecomer',
   assert.equal(interactables.mayTake(1, 'c1'), false);
   assert.equal(interactables.mayTake(1, 'c2'), true);
   assert.equal(interactables.mayTake(1, 'c3'), false);
-  assert.deepEqual(interactables.offers.map(({ gearId, x, z }) => [gearId, again.rooms.roomAt({ x, z }).id]),
+  assert.deepEqual(offersOf(again).map(({ gearId, x, z }) => [gearId, again.rooms.roomAt({ x, z }).id]),
     world.offers[0].pieces.map((id) => [id, 1]));
   const [, dov, pip] = [null, ...again.game.contestants];
-  pressAt(again, interactables.offers[1], pip);
+  pressAt(again, offersOf(again)[1], pip);
   assert.deepEqual(pip.sheet.gear, {});
-  pressAt(again, interactables.offers[1], dov);
+  pressAt(again, offersOf(again)[1], dov);
   assert.equal(Object.keys(dov.sheet.gear).length, 1);
-  assert.deepEqual(interactables.offers, []);
+  assert.deepEqual(offersOf(again), []);
 });
 
 test('an offer that nobody is left to take is not laid out', () => {
   const offer = { room: 'Cubicle Farm, Row A', pieces: ['dull_dagger'], for: [], taken: [] };
   const offers = [offer, { ...offer, for: [1], taken: [1] }, { ...offer, room: 'No Such Room', for: [1] }];
   for (const each of offers) {
-    assert.deepEqual(worldSim({ world: { ...newWorld('7'), offers: [each] } }).floor.interactables.offers, []);
+    assert.deepEqual(offersOf(worldSim({ world: { ...newWorld('7'), offers: [each] } })), []);
   }
 });
 
@@ -413,10 +428,73 @@ test('without a save, an offer goes when the one who had not chosen leaves', () 
   const sim = createSim({ seed: '7', floor: 1 });
   joinAt(sim, 'c2', 0, 0);
   clearRoom(sim, 1);
-  pressAt(sim, sim.floor.interactables.offers[0]);
-  assert.equal(sim.floor.interactables.offers.length, 3);
+  pressAt(sim, offersOf(sim)[0]);
+  assert.equal(offersOf(sim).length, 3);
   sim.game.removeContestant('c2');
-  assert.deepEqual(sim.floor.interactables.offers, []);
+  assert.deepEqual(offersOf(sim), []);
+});
+
+const standing = (offers) => offers.map(({ gearId, roomId, x, z, rack }) => ({ gearId, roomId, x, z, rack }));
+
+test('the rack is where it was for whoever has not taken from it, and gone once everybody has', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  const [ana, dov] = sim.game.contestants;
+  const laid = standing(rackOf(sim));
+  assert.ok(laid.length > 1);
+  assert.deepEqual(standing(rackOf(reloaded(sim))), laid);
+
+  pressAt(sim, laid[0], ana);
+  assert.deepEqual([ana.sheet.racked, dov.sheet.racked], [true, false]);
+  assert.deepEqual(saveOf(sim).world.offers, []);
+  const again = reloaded(sim);
+  const { startRoomId } = again.floor.dungeon;
+  assert.deepEqual(standing(rackOf(again)), laid);
+  assert.deepEqual(['c1', 'c2'].map((id) => again.floor.interactables.mayTake(startRoomId, id)), [false, true]);
+
+  const held = again.game.contestants[0].sheet.gear;
+  pressAt(again, laid[1], again.game.contestants[0]);
+  assert.deepEqual(again.game.contestants[0].sheet.gear, held);
+  pressAt(again, laid[1], again.game.contestants[1]);
+  assert.deepEqual(Object.keys(again.game.contestants[1].sheet.gear), [laid[1].gearId]);
+  assert.deepEqual(rackOf(again), []);
+  assert.deepEqual(rackOf(reloaded(again)), []);
+});
+
+test('the rack waits for one who is away, and a choice laid out in a room is still beside it', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  const laid = standing(rackOf(sim));
+  const away = JSON.parse(JSON.stringify(saveOf(sim).members[1].sheet));
+  pressAt(sim, laid[0]);
+  sim.game.removeContestant('c2');
+  clearRoom(sim, 1);
+  const { world, members } = saveOf(sim);
+  assert.deepEqual(rackOf(worldSim({ world, members: [{ ...MEMBERS[0], sheet: members[0].sheet }] })), []);
+  const again = worldSim({ world, members: [{ ...MEMBERS[1], sheet: readSheet(away, 'human') }] });
+  assert.deepEqual(standing(rackOf(again)), laid);
+  assert.deepEqual(rackOf(again).map(({ forIds }) => forIds), laid.map(() => ['c2']));
+  assert.equal(offersOf(again).length, 3);
+});
+
+test('what has happened comes back, and a world from before that was kept knows the rooms of its floor', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 2, record: ['f1:beat:regional_manager', 'f1:cleared:copy_room'] } });
+  clearRoom(sim, 1);
+  const record = ['f1:beat:regional_manager', 'f1:cleared:copy_room', 'f2:cleared:the_dining_room'];
+  assert.deepEqual(sim.game.record, record);
+  assert.deepEqual(reloaded(sim).game.record, record);
+  const written = [];
+  const old = worldSim({ world: { ...saveOf(sim).world, record: [] } });
+  old.game.events.on('recordWritten', ({ id }) => written.push(id));
+  old.game.step();
+  assert.deepEqual([old.game.record, written], [['f2:cleared:the_dining_room'], []]);
+});
+
+test('what has been said and asked on a floor comes back with whoever heard it', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 2 } });
+  const talks = { f2_pianist: { times: 2, said: ['hello'], last: 'hello' } };
+  const favours = { f2_quiet: { state: 'taken', seen: [] } };
+  change(sim, { talks, favours });
+  const { sheet } = local(reloaded(sim));
+  assert.deepEqual([sheet.talks, sheet.favours], [talks, favours]);
 });
 
 test('a belt place a live drop has borrowed is saved as it was before', () => {

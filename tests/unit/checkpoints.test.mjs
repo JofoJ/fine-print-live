@@ -267,6 +267,7 @@ test('two sims of one save count alike', () => {
 const SIM = {
   game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'let go', // `advised`, so advice may be given again
   segments: 'saved', oddPerks: 'let go',
+  people: 'rebuilt', shortcuts: 'rebuilt', // from which rooms are cleared, and who has heard what is on the sheets
   loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
 };
 const SPONSORS = {
@@ -286,6 +287,19 @@ const ODD_PERKS = {
   rolled: 'let go', // who the roll under way has hit
   waits: 'let go', // seconds until a dodge does its trick again
   joined: 'let go', shares: 'let go', // monsters of a live room
+};
+const PEOPLE = {
+  slain: 'rebuilt', // counted from the rooms
+  fights: 'let go', time: 'let go', // of a favour to be done in one go, which is begun again
+};
+const INTERACTABLES = {
+  offers: 'saved', // but for the rack, which is laid again for each whose sheet says it is due
+  sign: 'saved',
+  chests: 'saved', // the opened ones
+  doors: 'rebuilt', stairs: 'rebuilt', stations: 'rebuilt', fixture: 'rebuilt',
+  speakers: 'rebuilt', // whoever has gone somewhere is there
+  finds: 'rebuilt', // laid again for whoever still looks for them
+  reading: 'let go', eventCounts: 'let go', lastEvent: 'let go',
 };
 const ROOM = {
   id: 'saved', state: 'saved', // by its name, if it is cleared: any other is begun again
@@ -325,6 +339,7 @@ const BODY = {
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
   gameState: 'saved', // results up: the record stands at the next floor
+  record: 'saved',
   slain: 'saved', deaths: 'saved', beaten: 'saved', saves: 'saved', hasKey: 'saved', // as `key`
   time: 'saved', playedBefore: 'saved', // together, as `seconds`
   contestants: 'saved',
@@ -368,6 +383,8 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
     assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
     assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
+    assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
+    assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
     assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
     for (const room of snapshot.rooms.rooms) assert.deepEqual(Object.keys(room).sort(), names(ROOM));
     const [contestant] = snapshot.game.contestants;

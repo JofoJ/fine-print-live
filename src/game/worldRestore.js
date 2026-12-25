@@ -4,6 +4,7 @@
 
 import { floorAtWorld } from '../world/dungeon.js';
 import { openCleared } from './readyMade.js';
+import { clearedEntry, readRecord } from './record.js';
 import { contestantId } from './worldSave.js';
 
 /** The floor a world is entered on: a finished one goes on to the next, if that has been built. */
@@ -30,6 +31,10 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops }) 
   const isHere = (id) => game.contestants.some((contestant) => contestant.id === id);
 
   for (const id of idsOf(world.rooms)) openCleared(rooms.byId(id), floor);
+  // A world from before the record has none of these. What was won on earlier floors is not known.
+  const won = rooms.rooms.filter(({ state }) => state === 'cleared')
+    .map(({ id }) => clearedEntry(game.floorNumber, dungeon.rooms[id].name));
+  game.record = readRecord([...game.record, ...won]) ?? game.record;
   for (const id of idsOf(world.safeRooms)) if (rooms.byId(id).kind === 'safe') rooms.byId(id).seen = true;
   for (const chestId of idsOf(world.crates).flatMap((id) => interactables.emptyCrate(id))) {
     for (const { ix, iz } of chestCells.get(chestId) ?? []) navGrid.setBlocked(ix, iz, false);

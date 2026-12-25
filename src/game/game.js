@@ -42,7 +42,7 @@ export class Game {
     this.saved = save !== null; // whether the run is of a saved world
     this.saves = save?.saves ?? 0; // how many times that world has been saved
     this.playedBefore = save?.seconds ?? 0; // seconds played in it before this visit
-    this.record = []; // what has happened in this run: record.js
+    this.record = [...(save?.record ?? [])]; // what has happened in this run: record.js
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
