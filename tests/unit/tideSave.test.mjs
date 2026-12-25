@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { hashSim } from '../../src/game/stateHash.js';
 import { TIDE } from '../../src/game/tide.js';
 import { newWorld, readSave, saveOf } from '../../src/game/worldSave.js';
-import { clearRoom, enterRoom, local, reloaded, settle, stepFor, worldSim } from './helpers.mjs';
+import { enterRoom, killMonsters, local, reloaded, settle, stepFor, worldSim } from './helpers.mjs';
 
 const undertow = (tide = null) => worldSim({ world: { ...newWorld('tide'), floor: 10, tide } });
 const LOW = { phase: 'low', clock: TIDE.low };
@@ -82,7 +82,10 @@ test('what is saved of the last fight, won at her times, is a tide that the floo
   stepFor(sim, 0.3);
   assert.ok(sim.game.tide.clock > TIDE.high, 'her high water is longer');
   assert.ok(sim.tide.record().clock <= TIDE.high);
-  clearRoom(sim, exitRoomId);
+  for (let i = 0; i < 20 && sim.rooms.byId(exitRoomId).state !== 'cleared'; i += 1) {
+    killMonsters(sim, exitRoomId);
+    stepFor(sim, 0.1);
+  }
   settle(sim);
   assert.equal(sim.rooms.byId(exitRoomId).state, 'cleared');
   const next = reloaded(sim);
