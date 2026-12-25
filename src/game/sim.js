@@ -41,6 +41,7 @@ import { installGearDrops } from './gearDrops.js';
 import { GearPowers } from './gearPowers.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
+import { RevolveSystem } from './revolve.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
@@ -294,6 +295,8 @@ export function createSim({
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
+  const revolves = new RevolveSystem(ctx, { pickups });
+  ctx.revolves = revolves;
   const perkSeed = deriveSeed(game.runSeed, 'perks');
   combat.rng = new RNG(perkSeed);
 
@@ -378,7 +381,9 @@ export function createSim({
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
+    revolves.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
+    revolves.useGrid(navGrid);
 
     const interactables = new InteractableSystem({ dungeon, collision, events, plans });
     const chestCells = new Map();
@@ -633,6 +638,7 @@ export function createSim({
       ...game.contestants.map(({ body }) => body).filter(({ dead }) => !dead),
       ...[...floor.enemies.enemies.values()].filter(({ alive, held, charge }) => alive && !held && !charge),
     ], collision, dt);
+    revolves.update(dt);
   });
 
   game.addSystem((dt, time) => {

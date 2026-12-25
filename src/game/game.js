@@ -42,6 +42,7 @@ export class Game {
     this.enemiesAlive = 0;
     this.boss = null;
     this.segment = null; // the one being played: segments.js
+    this.revolves = []; // the rounds of floor that turn: revolve.js
     this.controlIdleSeconds = 0;
     this.progressAge = 0;
     this.beats = {};

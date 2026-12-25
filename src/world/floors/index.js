@@ -1,7 +1,8 @@
 // The floors of the show, by number. Each is drawn by hand in a file of its own.
 
-import { ARCHIVE_THEME, DEPARTURES_THEME, ESTATE_THEME, FAIR_THEME, LIDO_THEME, OFFICE_THEME } from '../themes.js';
+import { ARCHIVE_THEME, BACKSTAGE_THEME, DEPARTURES_THEME, ESTATE_THEME, FAIR_THEME, LIDO_THEME, OFFICE_THEME } from '../themes.js';
 import { buildArchive } from './archive.js';
+import { buildBackstage } from './backstage.js';
 import { buildDepartures } from './departures.js';
 import { buildFairgrounds } from './fairgrounds.js';
 import { buildGatedCommunity } from './gatedCommunity.js';
@@ -19,4 +20,5 @@ export const FLOORS = Object.freeze({
   4: Object.freeze({ number: 4, name: 'The Archive', build: buildArchive, theme: ARCHIVE_THEME, shop: 4, gearFloor: 4, fair: true }),
   5: Object.freeze({ number: 5, name: 'Departures', build: buildDepartures, theme: DEPARTURES_THEME, shop: 5, gearFloor: 5, fair: true }),
   6: Object.freeze({ number: 6, name: 'The Gated Community', build: buildGatedCommunity, theme: ESTATE_THEME, shop: 6, gearFloor: 6, fair: true }),
+  8: Object.freeze({ number: 8, name: 'Backstage', build: buildBackstage, theme: BACKSTAGE_THEME, shop: 8, gearFloor: 8, fair: true }),
 });

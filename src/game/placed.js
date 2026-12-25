@@ -7,12 +7,14 @@ import { restore } from './effects.js';
 import { interruptWindup } from './enemies.js';
 import { slow } from './pace.js';
 import { countOf } from './pack.js';
+import { isOnRevolve } from './revolve.js';
 import { travel } from './shapes.js';
 
 /** How far from the doorway's centre an item can land. */
 export const LOB_REACH = 4;
 const NEEDS_FREE = 0.4;
 const NEEDS_APART = 0.8;
+const OFF_REVOLVE = 1.6; // Further off than half a line of chalk: what turns would sweep through one.
 const STEP_ON = 0.4; // How near a body's edge comes to have stepped on something.
 const EPSILON = 1e-6;
 
@@ -41,6 +43,7 @@ export function lobProblem(ctx, contestant, { itemId, x, z }) {
   if (gapBetween(near.door, { x, z }) > LOB_REACH) return 'too_far';
   if (ctx.rooms.roomAt({ x, z }) !== near.room) return 'outside';
   const free = ctx.collision.isFree(x, z, NEEDS_FREE, { as: 'monster' })
+    && !ctx.game.revolves.some((revolve) => isOnRevolve(revolve, { x, z }, OFF_REVOLVE))
     && ctx.placed.items.every((item) => gapBetween(item, { x, z }) >= NEEDS_APART);
   return free ? null : 'blocked';
 }
