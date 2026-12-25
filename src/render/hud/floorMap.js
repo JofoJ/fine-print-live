@@ -70,9 +70,12 @@ export function tilesOf(dungeon) {
   return tiles;
 }
 
-/** How to fit what is shown into a box: { scale, x, y }, where a point is at `toMap(point) * scale + { x, y }`. */
-export function fitMap(map, tiles, { width, height, most }) {
-  const shown = [...map.rooms.flatMap(({ id }) => tiles.room.get(id) ?? []), ...map.corridors.flatMap((id) => tiles.corridor.get(id) ?? [])];
+/**
+ * How to fit what is shown into a box: { scale, x, y }, where a point is at `toMap(point) * scale + { x, y }`.
+ * `whole` is for a map with the land under it, on which a hall is to be seen before it is known.
+ */
+export function fitMap(map, tiles, { width, height, most, whole = false }) {
+  const shown = whole ? [...tiles.room.values(), ...tiles.corridor.values()].flat() : [...map.rooms.flatMap(({ id }) => tiles.room.get(id) ?? []), ...map.corridors.flatMap((id) => tiles.corridor.get(id) ?? [])];
   const at = shown.map(({ x, z }) => toMap({ x: x + 0.5, z: z + 0.5 }));
   const xs = at.map(({ x }) => x);
   const ys = at.map(({ y }) => y);
@@ -231,7 +234,8 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = 
     }
   }
   const size = Math.max(11, Math.min(26, fit.scale * 4));
-  for (const { mark, name, x, z } of map.rooms) {
+  const written = []; // where there is a name already, from the top of the map down
+  for (const { mark, name, x, z } of [...map.rooms].sort((a, b) => a.x + a.z - b.x - b.z)) {
     const at = place({ x, z });
     if (mark) drawMark(ctx, mark, { x: at.x, y: at.y - (text ? text * 0.7 : 0) }, size);
     if (!text || !name) continue;
@@ -241,7 +245,10 @@ export function drawMap(ctx, map, tiles, fit, { width, height, text = 0, land = 
     ctx.lineJoin = 'round';
     ctx.strokeStyle = COLORS.line;
     ctx.fillStyle = COLORS.ink;
-    ctx.strokeText(name, at.x, at.y + text * 1.1);
-    ctx.fillText(name, at.x, at.y + text * 1.1);
+    const line = { x: at.x, y: at.y + text * 1.1, half: ctx.measureText(name).width / 2 + text * 0.3 };
+    for (const other of written) if (Math.abs(other.x - line.x) < other.half + line.half && Math.abs(other.y - line.y) < text) line.y = other.y + text * 1.15;
+    written.push(line);
+    ctx.strokeText(name, line.x, line.y);
+    ctx.fillText(name, line.x, line.y);
   }
 }

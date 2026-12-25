@@ -266,3 +266,33 @@ test('a move with room for it ends where it always did', () => {
   const slid = world.resolveCircle(0.1, 0.2, 0.5);
   assert.deepEqual(world.moveCircle({ x: 0, z: 0 }, { x: 0.1, z: 0.2 }, 0.5), slid);
 });
+
+test("a body's own step takes it into no wall and through none, and is otherwise the step it always was", () => {
+  const world = new CollisionWorld();
+  world.add({ type: 'box', x: 0, z: 1, halfX: 3, halfZ: 0.5 }); // a wall
+  world.add({ type: 'box', x: 0, z: -0.1, halfX: 1, halfZ: 0.4, stops: ['contestant', 'monster'] }); // a sofa before it
+  const wedged = { x: 0, z: 0.3 };
+  const thrown = world.resolveCircle(wedged.x, wedged.z, 0.26, { as: 'contestant' });
+  assert.ok(thrown.z > 0.5, 'the pushes alone no longer end in the wall');
+  const { x, z } = world.stepCircle(wedged, wedged, 0.26, { as: 'contestant' });
+  assert.deepEqual({ x, z }, wedged);
+  // Along the sofa, and against the bare wall.
+  for (const [from, to] of [[{ x: 0, z: -1 }, { x: 0.1, z: -0.7 }], [{ x: 2, z: 0.24 }, { x: 2.1, z: 0.4 }]]) {
+    const step = world.resolveCircle(to.x, to.z, 0.26, { as: 'contestant' });
+    assert.ok(step.contacts.length > 0);
+    assert.deepEqual(world.stepCircle(from, to, 0.26, { as: 'contestant' }), step);
+  }
+});
+
+test('who stands in a doorway as its door shuts is still pushed out of it, and a Curtain holds up nobody who walks', () => {
+  const world = new CollisionWorld();
+  world.add(box(null));
+  let at = { x: 0, z: 1.9 };
+  for (let i = 0; i < 5; i += 1) at = world.stepCircle(at, at, 0.26, { as: 'contestant' });
+  assert.ok(at.z <= 2 - 0.25 - 0.26 + 1e-6, `held in the door at ${at.z}`);
+  const curtain = new CollisionWorld();
+  curtain.add(box(CURTAIN));
+  at = { x: 0, z: 1 };
+  for (let i = 0; i < 30; i += 1) at = curtain.stepCircle(at, { x: 0, z: at.z + 0.1 }, 0.26, { as: 'contestant' });
+  assert.ok(at.z > 3.9);
+});

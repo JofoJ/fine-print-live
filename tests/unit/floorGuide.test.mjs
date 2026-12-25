@@ -64,6 +64,21 @@ test('everything shown is inside the box', () => {
   }
 });
 
+test('with the land under it, all there is of the floor is inside the box before any of it is known', () => {
+  const box = { width: 280, height: 168, most: 6, whole: true };
+  for (const { build } of Object.values(BUILT).filter((floor) => floor.build({ seed: 'fit' }).world)) {
+    const dungeon = build({ seed: 'fit' });
+    const fit = fitMap({ rooms: [], corridors: [] }, tilesOf(dungeon), box);
+    for (const { name, x, z, width, depth } of dungeon.rooms) {
+      for (const corner of [{ x, z }, { x: x + width, z }, { x, z: z + depth }, { x: x + width, z: z + depth }]) {
+        const at = toMap(corner);
+        const [px, py] = [at.x * fit.scale + fit.x, at.y * fit.scale + fit.y];
+        assert.ok(px > 0 && px < box.width && py > 0 && py < box.height, name);
+      }
+    }
+  }
+});
+
 test('the arrow comes after 20 seconds with nothing done, and goes when something is', () => {
   const nudge = new Nudge();
   assert.equal(nudge.due(0, 'a'), false);
