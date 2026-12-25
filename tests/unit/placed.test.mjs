@@ -52,6 +52,23 @@ test('a lob lands in a room on hold, is used up, and is seen in the state', () =
   assert.notEqual(hashSim(sim), before);
 });
 
+test('from anywhere along the edge of open ground a lob goes as far as it does through a doorway', () => {
+  const sim = floorSim({ floor: 3 });
+  const me = local(sim);
+  changeSheet(me.body.ctx, me, { ...me.sheet, items: { war_banner: 1 } });
+  const [door] = sim.floor.interactables.doors.filter(({ edge }) => edge).sort((a, b) => b.width - a.width);
+  const inward = inwardOf(sim, door);
+  const at = (depth, aside) => ({ x: door.x + inward.x * depth + Math.abs(inward.z) * aside, z: door.z + inward.z * depth + Math.abs(inward.x) * aside });
+  assert.ok(door.width > 12);
+  for (const aside of [-1, 0, 1].map((way) => way * (door.width / 2 - 2))) {
+    const from = at(-0.6, aside);
+    me.body.setPosition(from.x, from.z);
+    const problem = (depth) => lobProblem(me.body.ctx, me, { itemId: 'war_banner', ...at(depth, aside) });
+    assert.ok([1, 1.5, 2, 2.5, 3].some((depth) => problem(depth) === null), `${aside}: ${problem(2)}`);
+    assert.equal(problem(4.1), 'too_far');
+  }
+});
+
 test('a lob that cannot be is refused for its reason, and nothing is used up', () => {
   const { sim, me, at, lob } = setup();
   const { items } = me.sheet;
