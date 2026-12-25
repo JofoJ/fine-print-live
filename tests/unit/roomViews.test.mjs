@@ -238,7 +238,7 @@ test('a Curtain hangs in each open doorway of a room on hold, and in no other', 
 });
 
 test('each station is drawn where it stands, inside the box that blocks, and hides with its room', () => {
-  const kinds = ['cot', 'bank', 'shop', 'locker', 'mail', 'careers'];
+  const kinds = ['cot', 'bank', 'shop', 'locker', 'mail', 'careers', 'coach'];
   const scene = new THREE.Scene();
   const view = new StationView(scene);
   const stations = kinds.map((kind, i) => ({ kind, roomId: i % 2, x: i * 4, z: 1, facing: Math.PI / 2 }));
@@ -262,7 +262,7 @@ test('each station is drawn where it stands, inside the box that blocks, and hid
     assert.ok(min.x >= x - STATION_SIZE.depth / 2 - slack && max.x <= x + STATION_SIZE.depth / 2 + slack, `${kind} depth`);
     assert.ok(min.z >= z - STATION_SIZE.width / 2 - slack && max.z <= z + STATION_SIZE.width / 2 + slack, `${kind} width`);
   }
-  assert.deepEqual([...drawn([{ id: 0, seen: true }, { id: 1, seen: false }]).keys()], ['cot', 'shop', 'mail']);
+  assert.deepEqual([...drawn([{ id: 0, seen: true }, { id: 1, seen: false }]).keys()], ['cot', 'shop', 'mail', 'coach']);
   view.dispose();
   assert.equal(scene.children.length, 0);
 });
