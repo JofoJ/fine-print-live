@@ -8,7 +8,9 @@ import { cancelCast } from '../../src/game/castState.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { setDown, travel } from '../../src/game/shapes.js';
 import { createSim } from '../../src/game/sim.js';
+import { CollisionWorld } from '../../src/world/collision.js';
 import { floorAtWorld } from '../../src/world/dungeon.js';
+import { GROUND } from '../../src/world/worldFloor.js';
 import { castEnds } from './castEnds.mjs';
 import { enterRoom, floorSim, local, ordinaryRooms } from './helpers.mjs';
 
@@ -98,6 +100,7 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
     for (const { origin, end } of endsOn(sim, radius, 15)) {
       const down = setDown(collision, origin, end, radius, 'contestant');
       if (down.x === end.x && down.z === end.z) {
+        assert.ok(floorAtWorld(sim.floor.dungeon, end.x, end.z), `left off the floor: from ${origin.x}, ${origin.z} at ${end.x}, ${end.z}`);
         same += 1;
         continue;
       }
@@ -165,6 +168,77 @@ test('a dash cut short over a sofa leaves nobody stuck', () => {
     if (me.cast?.dash && body.z < 2.5) cancelCast(me);
   });
   assert.ok(walksAway(played) >= 1.5, `held at ${body.x.toFixed(2)}, ${body.z.toFixed(2)}`);
+});
+
+// Out of doors there is ground that nobody may stand on, with only something low before it: the river, and
+// what is past the tape. [what, whether a tile of the world with no floor is that]
+const NO_FLOOR = [
+  ['the river', (kind) => kind === GROUND.water],
+  ['the tape', (kind) => kind === GROUND.open],
+];
+const FLOORS_OF_OPEN_GROUND = [3];
+
+/** Tiles of the open country with this in front of them, two metres on and for three metres more, and the way it lies. */
+function facing({ floor: { dungeon } }, isIt) {
+  const { floorMap, world } = dungeon;
+  const isOut = (x, z) => !floorMap.has(`${x},${z}`) && x >= 0 && x < world.width && z >= 0 && z < world.depth && isIt(world.ground[z * world.width + x]);
+  return [...floorMap].filter(([, { type }]) => type === 'corridor').flatMap(([key]) => {
+    const [x, z] = key.split(',').map(Number);
+    return [[0, 1], [0, -1], [1, 0], [-1, 0]].filter(([dx, dz]) => [2, 3, 4].every((n) => isOut(x + dx * n, z + dz * n)))
+      .map(([dx, dz]) => ({ x: x + 0.5, z: z + 0.5, dx, dz }));
+  });
+}
+
+for (const floor of FLOORS_OF_OPEN_GROUND) {
+  for (const [what, isIt] of NO_FLOOR) {
+    for (const skill of ['stapler', 'phase_step']) {
+      test(`Floor ${floor}: ${skill} over ${what} ends on the floor, where one can walk away`, () => {
+        const played = playing(floor, skill);
+        const { sim, me, body } = played;
+        const spots = facing(sim, isIt).filter((at) => sim.collision.isFree(at.x, at.z, body.radius, { as: 'contestant' }));
+        assert.ok(spots.length > 12, `${spots.length} places to try it`);
+        let went = 0;
+        for (let i = 0; i < 12; i += 1) {
+          const { x, z, dx, dz } = spots[Math.floor((i * spots.length) / 12)];
+          me.cooldowns = {};
+          body.setPosition(x, z, 0);
+          played.cast(x + dx * 8, z + dz * 8);
+          const said = `from ${x}, ${z} by ${dx}, ${dz} to ${body.x.toFixed(2)}, ${body.z.toFixed(2)}`;
+          assert.ok(floorAtWorld(sim.floor.dungeon, body.x, body.z), `off the floor ${said}`);
+          if (Math.hypot(body.x - x, body.z - z) > 0.5) went += 1;
+          assert.ok(walksAway(played) >= 1.5, `held ${said}`);
+        }
+        assert.ok(went > 0, 'none of them went anywhere');
+      });
+    }
+  }
+}
+
+// Where a review found somebody left off the floor: [floor, skill, x, z], cast each way round.
+const FOUND = [[3, 'blood_price', 108, 119], [3, 'blink_strike', 159, 66], [6, 'frontstab', 148, 60], [6, 'the_usual', 173, 62]];
+for (const [floor, skill, x, z] of FOUND.filter(([on]) => FLOORS_OF_OPEN_GROUND.includes(on))) {
+  test(`Floor ${floor}: ${skill} from ${x}, ${z} ends on the floor, whichever way`, () => {
+    const played = playing(floor, skill);
+    const { sim, me, body } = played;
+    for (let way = 0; way < 16; way += 1) {
+      me.cooldowns = {};
+      body.setPosition(x, z, 0);
+      played.step(12);
+      played.cast(x + Math.sin((way * Math.PI) / 8) * 8, z + Math.cos((way * Math.PI) / 8) * 8);
+      assert.ok(floorAtWorld(sim.floor.dungeon, body.x, body.z), `off the floor at ${body.x.toFixed(2)}, ${body.z.toFixed(2)}`);
+    }
+  });
+}
+
+test('ground that is no floor is not a place to be set down on, however free it is', () => {
+  const collision = new CollisionWorld();
+  collision.setGround(new Set(['0,0', '1,0', '0,1', '1,1', '0,2', '1,2']));
+  const onFloor = ({ x, z }) => x >= 0 && x < 2 && z >= 0 && z < 3;
+  assert.ok(onFloor(setDown(collision, { x: 1, z: 1 }, { x: 3.2, z: 1 }, 0.26, 'contestant')));
+  assert.deepEqual(setDown(collision, { x: 1, z: 1 }, { x: 9, z: 1 }, 0.26, 'contestant'), { x: 1, z: 1 }, 'none in reach');
+  assert.deepEqual(setDown(collision, { x: 1, z: 1 }, { x: 1, z: 2 }, 0.26, 'contestant'), { x: 1, z: 2 }, 'the floor itself is as it was');
+  collision.clear();
+  assert.deepEqual(setDown(collision, { x: 1, z: 1 }, { x: 9, z: 1 }, 0.26, 'contestant'), { x: 9, z: 1 }, 'with no ground given it is all floor');
 });
 
 test('casts recorded before anybody was set down end where they did, to the bit', () => {

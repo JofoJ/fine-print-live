@@ -404,6 +404,7 @@ export function createSim({
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
+    collision.setGround(dungeon?.floorMap ?? null);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
     shortcuts.load({ dungeon, navGrid });
 
