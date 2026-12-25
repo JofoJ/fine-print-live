@@ -221,3 +221,39 @@ test('who has a stretch of ground is known to nobody until somebody comes near i
   sim.game.step();
   assert.ok(isKnown(room));
 });
+
+test('a sign on open ground waits for both, and then the Curtain is round both', () => {
+  const sim = havenSim({ contestants: [null, null] });
+  const { game, rooms } = sim;
+  walkOnto(sim, edge(sim, MIDWAY, 'west'));
+  killMonsters(sim, MIDWAY);
+  settle(sim);
+  assert.equal(rooms.byId(MIDWAY).state, 'cleared');
+  sim.segments.open(MIDWAY, 'hold');
+  const { sign } = sim.floor.interactables;
+  for (const { body } of game.contestants) body.setPosition(sign.x, sign.z);
+  const yes = (seat) => {
+    game.contestants[seat].intent.interactPressed = true;
+    game.step();
+  };
+  yes(0);
+  assert.equal(game.segment, null, 'one yes of two starts nothing');
+  yes(1);
+  assert.notEqual(game.segment, null);
+  assert.equal(rooms.byId(MIDWAY).state, 'live');
+  game.step();
+  assert.ok(rooms.byId(MIDWAY).barred);
+});
+
+test('a rider may be on open ground, drawn from the seed, and there after the ground is left alone again', () => {
+  const seed = Array.from({ length: 30 }, (_, i) => `ride-${i}`)
+    .find((each) => [...havenSim({ seed: each }).floor.enemies.enemies.values()].some(({ rider, roomId }) => rider && roomId === MIDWAY));
+  assert.ok(seed, 'no run in thirty has one on the Midway');
+  const ridersOf = (sim) => monstersIn(sim, MIDWAY).filter(({ rider }) => rider).map(({ rider, kind }) => [rider, kind]);
+  const sim = havenSim({ seed });
+  const before = ridersOf(sim);
+  assert.deepEqual(ridersOf(havenSim({ seed })), before);
+  walkOnto(sim, edge(sim, MIDWAY, 'west'));
+  sim.rooms.reset(MIDWAY);
+  assert.deepEqual(ridersOf(sim), before);
+});

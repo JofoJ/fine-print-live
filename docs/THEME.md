@@ -63,7 +63,7 @@ The frame is the contract, not the office. It is the same on every floor.
 |---|---|---|---|
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
 | 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
-| 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
+| 3 | Lesser Haven | A country town on the Demised Premises, with a county fair stuck at midnight beside it | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
 | 4 | The Archive | An infinite library whose shelves rearrange | Boss: the Head Librarian. |
 
 A floor's theme is used on that floor only. It does not leak into what the
@@ -335,6 +335,11 @@ where the detail lives.
   pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
   Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
   travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
+- 2026-12-25. Floor 3 is a visit to Lesser Haven, a town on the Demised Premises, and
+  the Fairgrounds are pitched outside it. The land is leased plot by plot, so a road
+  out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold
+  sign are there to be seen and not reached. The fair's rooms keep their names.
+  Claude's proposals. `docs/ARCHITECTURE.md`, "A floor that is a visit to a world".
 
 ## Sources
 

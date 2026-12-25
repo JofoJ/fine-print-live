@@ -142,6 +142,26 @@ A piece of furniture gives its own size as `solid`. One that is also `low`, a po
 
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
 
+### A floor that is a visit to a world
+
+Floor 3 is the first visit to Lesser Haven on the Demised Premises, and Floors 6 and 9 are meant as larger visits to the same map. Three things make one:
+
+| What | Where |
+|---|---|
+| The engine | `worldFloor({ world, visit, record, seed })` in `src/world/worldFloor.js`. Pure, and it gives the dungeon a drawn floor gives, with the country beside it in `dungeon.world` and the furniture between rooms in `dungeon.props` |
+| The world | `PREMISES` in `src/world/floors/demisedPremises.js`: rivers, roads, bridges, woods, the town and its ten places for residents, and `leases`, a chart with the floor each plot opens on. Everything is in tiles of the whole world and nothing in it ever moves |
+| The visit | `src/world/floors/fairgrounds.js`: who is there this time. Rooms, their monsters and crates, and what is set out in the country |
+
+- **A piece of the world changes by `variants`**, each `from` a floor on, or `when` the record has an entry, or both. The bridge north, the hill and the keep have theirs for Floors 6 and 9 written already.
+- **What is not leased is solid.** A road that leads there ends in tape and a sign. Tape and water stop whoever walks and nothing that flies.
+- **Open ground is a room with an `edge` for each straight run of its outside**: a door that is always open, never offered to Interact, and as wide as the run. The room starts on `hold` with a Curtain along every edge, goes live on the first step over one, is barred all round once everyone is in, and lets go when it is cleared. `entryAlong` is how far along the edge the first came in, for whoever is brought in after. Everything else in Rooms, above, holds as it is written. A room marked `indoors` has walls and doors, as anywhere.
+- **Open ground is `seen` from the start and known only from near.** `isKnown(room)` is false until a living contestant has been within 9 m of an edge (`sighted`), and the objective and the map name nothing in a room that is not known.
+- **Nothing of it needs saving but which rooms are cleared.** The world comes from the seed, the floor and the record; the Curtains of a cleared region come down on the first step, with no event.
+
+It is drawn by `render/countryside.js`, with the ground in `land.js`, the sky in `backdrop.js` and the houses, tents and bridge in `countryBuildings.js`. The ground is one sheet with a painted picture of what each tile is, and trees, rocks, grass and flowers are instanced. A house or tent that is in front of the local contestant is drawn thin, and trees are kept lower than what they could hide. Out of doors the camera shows 12.8 m and not 11.2. The map (M) is painted once by `render/hud/worldMap.js`, and `floorMap.js` lays the rooms on it.
+
+To add the next visit, write a file like `fairgrounds.js` that calls `worldFloor({ world: PREMISES, visit })` with the new floor's number, and list it in `floors/index.js`. The plots marked with that floor open by themselves. New ground needs roads and woods in `demisedPremises.js`, and a new kind of house a style in `countryBuildings.js`.
+
 ### Finding the way
 
 `objectiveOf(facts)` in `src/game/objective.js` says what one contestant should do next, as `{ id, text, target }`; `objectiveFacts(sim, contestantId)` gathers what it goes by. The Career Fair is the objective only until a room is cleared, and with the key in hand the locked door comes before a Parcel, as does the room behind it. It keeps nothing, so it is right after a descent and for each of two players, and it names nobody and nowhere that has not been seen. `src/shell/floorGuide.js` shows it under a small map, bottom right, and M or a click makes the map large. `src/render/hud/floorMap.js` lays the map out as the camera sees the floor and `mapOf` is all it shows: it is drawn again only when that changes, and the contestants are pins moved over it. After 20 seconds with nothing done (`Nudge` in `src/render/hud/nudge.js`) an arrow points along the way. All of it reads the state, and none of it is in the hash.
