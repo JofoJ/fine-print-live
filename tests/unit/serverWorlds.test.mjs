@@ -158,10 +158,18 @@ test('a code shows a world to anybody who has it, and joining it does the rest',
     { code, floor: 1, finished: false, names: ['Mags'], member: false });
   assert.deepEqual(join_(db, ben, code.toLowerCase()), { ok: true, value: { code } });
   assert.deepEqual(lookUpWorld(db, ben.id, { code }, NOW).value,
-    { code, floor: 1, finished: false, names: ['Mags', 'Dov'], member: true });
+    { code, floor: 1, finished: false, names: ['Mags', 'Dov'], member: true, saves: 0 });
   assert.deepEqual(listWorlds(db, jake.id, NOW)[0].others, ['Dov']);
   assert.equal(numberOf(db, ben), 2);
   assert.deepEqual(join_(db, ben, code), refused('invalid', 'You are in that world already.'));
+});
+
+test('only a member is told the number of the save on file', async () => {
+  const { db, jake, ben, code } = await setUp();
+  const { key, world } = visitOf(db, jake, code);
+  assert.equal(endVisit(db, jake.id, { code, key, save: { world: { ...world, saves: 6 }, members: [] } }, NOW).ok, true);
+  assert.equal(lookUpWorld(db, jake.id, { code }, NOW).value.saves, 6);
+  assert.equal(Object.hasOwn(lookUpWorld(db, ben.id, { code }, NOW).value, 'saves'), false);
 });
 
 test('no such code, or not a member, is no world', async () => {

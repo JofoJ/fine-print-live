@@ -15,8 +15,11 @@ const MAGS = { id: 4, name: 'Mags' };
 const WAIT = { ok: false, error: 'wait', message: 'The last of that run has not reached the server yet.' };
 const NEVER_CAME = { ok: false, error: 'wait', message: 'The last of that run never reached the server. Go in again to go on without it.' };
 
-/** A server with worlds of its own. `script` says how each call goes: 'ok', 'lost' (done, not heard), 'down' or 'wait'. */
-function fakeApi(script, visit, time) {
+/**
+ * A server with worlds of its own. `script` says how each call goes: 'ok', 'lost' (done, not heard), 'down' or 'wait'.
+ * `saves` has the number on file at each look, for a member.
+ */
+function fakeApi(script, visit, time, saves) {
   const calls = [];
   const ended = [];
   const server = [];
@@ -46,14 +49,18 @@ function fakeApi(script, visit, time) {
       time.now += time.asking;
       return answer('enter', () => structuredClone(visit));
     },
+    lookUpWorld: async (code) => {
+      time.now += time.asking;
+      return answer('look', () => ({ code, member: saves.length > 0, ...(saves.length > 0 && { saves: saves.shift() }) }));
+    },
     endVisit: async (sent) => { ended.push(sent); return { ok: true, value: {} }; },
   };
 }
 
-/** `asking` is how many milliseconds the server takes to answer each going in. */
-async function open(script, visit = null, { asking = 0 } = {}) {
+/** `asking` is how many milliseconds the server takes to answer each going in or look. */
+async function open(script, visit = null, { asking = 0, saves = [] } = {}) {
   const time = { now: 1_000, asking };
-  const api = fakeApi(['ok', ...script], visit, time);
+  const api = fakeApi(['ok', ...script], visit, time, saves);
   const kept = new Map();
   const lastSave = createLastSave({ getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) });
   const waits = [];
@@ -153,6 +160,48 @@ test('the 5 seconds run from the first answer, and the time the server takes cou
   lastSave.remember('K7PXMR', 4);
   assert.deepEqual(await file.enter('K7PXMR'), NEVER_CAME);
   assert.equal(api.afters.length, 3); // The third is answered 5 s after the first.
+});
+
+test('a table is looked up once the last save has landed, and nobody else waits', async () => {
+  const { file, lastSave, waits } = await open(Array(5).fill('ok'), null, { saves: [2, 3, 4, 4] });
+  lastSave.remember('K7PXMR', 4);
+  lastSave.remember('OTHERS', 9);
+  assert.deepEqual(await file.lookUp('K7PXMR'), { ok: true, value: { code: 'K7PXMR', member: true, saves: 4 } });
+  assert.deepEqual(waits, [500, 500]);
+  assert.equal(lastSave.of('K7PXMR'), null);
+  assert.equal((await file.lookUp('K7PXMR')).ok, true);
+  // No member of it any more, who is told no number: that says nothing of the save.
+  assert.deepEqual(await file.lookUp('OTHERS'), { ok: true, value: { code: 'OTHERS', member: false } });
+  assert.equal(waits.length, 2);
+  assert.equal(lastSave.of('OTHERS'), 9);
+});
+
+test('a code is looked up in its plain form, however it was typed, and its last save waited for', async () => {
+  for (const typed of ['k7p-xmr', ' K7P XMR ', 'K7PXMR']) {
+    const { file, lastSave, waits } = await open(['ok', 'ok'], null, { saves: [3, 4] });
+    lastSave.remember('K7PXMR', 4);
+    assert.equal((await file.lookUp(typed)).value.code, 'K7PXMR', typed);
+    assert.deepEqual(waits, [500], typed);
+    assert.equal(lastSave.of('K7PXMR'), null, typed);
+  }
+});
+
+test('a last save that never lands keeps nobody from the table for longer than from going in', async () => {
+  const { api, file, lastSave, waits } = await open(Array(12).fill('ok'), null, { saves: Array(12).fill(3) });
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.lookUp('K7PXMR'), NEVER_CAME);
+  assert.deepEqual(waits, Array(10).fill(500));
+  assert.equal((await file.lookUp('K7PXMR')).ok, true);
+  assert.equal(api.calls.filter((call) => call === 'look').length, 11);
+});
+
+test('a look that is refused is passed on, and the save is still waited for on the next', async () => {
+  const { file, lastSave, waits } = await open(['ok', 'down', 'ok'], null, { saves: [3, 4] });
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.lookUp('K7PXMR'), OFFLINE);
+  assert.equal(lastSave.of('K7PXMR'), 4);
+  assert.equal((await file.lookUp('K7PXMR')).ok, true);
+  assert.deepEqual(waits, [500]);
 });
 
 test('a world that is left is not waited for if it is joined again, and one that is not left still is', async () => {

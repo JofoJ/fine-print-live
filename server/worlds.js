@@ -214,12 +214,15 @@ export function lookUpWorld(db, accountId, { code }) {
   if (!row) return noWorld();
   const members = membersOf(db, row.id);
   const { floor, finished } = glance(row.save);
+  const member = members.some((each) => each.account_id === accountId);
   return done({
     code: row.code,
     floor,
     finished,
     names: members.map(({ name }) => name),
-    member: members.some((each) => each.account_id === accountId),
+    member,
+    // How far the world has got is for those who play in it. By this a page tells that its last save has landed.
+    ...(member && { saves: row.saves }),
   });
 }
 

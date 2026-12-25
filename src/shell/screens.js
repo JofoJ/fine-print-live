@@ -30,10 +30,10 @@ const MODEL = Object.freeze({ width: 300, height: 410 });
  * `world` is the Visit, or null for a walk-on, whose null `seed` asks for a new one.
  * `startNew` opens on New Contestant for somebody with no account, who has just finished with the last one.
  * `worldCode` is a friend's, from a link, or null.
- * `onTable(code)` goes to a saved world's table, which is another page, or is null where there can be none.
+ * `onTable(code)` goes to a saved world's table, which is another page.
  */
 export function runScreens({
-  root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onTable = null,
+  root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onTable,
 }) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
@@ -121,8 +121,16 @@ export function runScreens({
       else showTryAgain(result.message, () => openWorlds({ focusOn: shown.focusOn, typed: shown.typed }));
     }
 
+    /** The table is another page, and one without the sign-in would ask for it and lead back here, round and round. */
+    const canSit = () => api.isStored();
+
     /** To a world's table. Nothing on this page may be pressed while the browser is on its way. */
     function sitDown(code) {
+      if (!canSit()) {
+        waiting = code; // As with a friend's link, the sign-in leads on to it.
+        showSignIn('This browser no longer has your sign-in. Sign in again to sit down.', { invited: false });
+        return;
+      }
       showFinding(root);
       onTable(code);
     }
@@ -144,7 +152,7 @@ export function runScreens({
       if (finished && !member) return { ok: false, error: 'finished', message: 'That world is finished.' };
       if (member) {
         letGo();
-        if (table && !finished && onTable) sitDown(code);
+        if (table && !finished && canSit()) sitDown(code);
         else await openWorlds({ focusOn: code });
       } else {
         joining = { code, floor, names };
@@ -188,7 +196,7 @@ export function runScreens({
         const isFriends = joining !== null;
         letGo();
         // Whoever sent the link may be waiting.
-        if (isFriends && onTable && (await api.lookUpWorld(code)).value?.table) {
+        if (isFriends && canSit() && (await api.lookUpWorld(code)).value?.table) {
           sitDown(code);
           return null;
         }
@@ -219,12 +227,12 @@ export function runScreens({
       resolve({ seed: chosen, contestant, known, world });
     }
 
-    function showSignIn(message = '') {
+    function showSignIn(message = '', { invited = waiting !== null } = {}) {
       walkingOn = false;
       const last = walkOn.last();
       show(signInScreen({
         message,
-        invited: waiting !== null,
+        invited,
         last,
         portrait,
         onAgain: () => goOn({ seed: null, contestant: last, known: true }),
@@ -267,7 +275,7 @@ export function runScreens({
           username: worldFile.username,
           worlds: worldFile.worlds,
           linkTo: linkToWorld,
-          onFriend: onTable && sitDown,
+          onFriend: canSit() ? sitDown : null,
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,

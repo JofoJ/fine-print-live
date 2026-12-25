@@ -30,7 +30,7 @@ npm start   # builds, then serves the game at http://localhost:8787
 
 You create an account with a username and a password. Worlds Under Contract then lists your saved worlds. For a "New world", make a contestant on New Contestant, pick it on Contestants on File and press "Sign here". An account holds up to 8 contestants and 20 worlds. The sign-in is kept in the browser for 30 days.
 
-A world is saved after each room and between fights, not during one: quit in a fight and you do that room again. "Go in" brings you back to the floor's starting safe room. Each world has a six-character code, and a friend can join with it or its link. So far one of you is in a world at a time.
+A world is saved after each room and between fights, not during one: quit in a fight and you do that room again. "Go in" brings you back to the floor's starting safe room. Each world has a six-character code, and a friend can join with it or its link. One of you plays it, or two together: see [Playing with a friend](#playing-with-a-friend).
 
 Adding `?guest=1` to the address skips all of that: no server is asked, and the contestant is called Contestant, has no race and is not saved.
 
@@ -50,7 +50,7 @@ The game is live at https://fine-print-live-server.onrender.com. One service on 
 
 - **Accounts are kept on the disk.** `DB_PATH` must point inside `/var/data`: anything written elsewhere is gone at the next restart or deploy. Render takes a snapshot of the disk once a day and keeps it for 7 days.
 - **A deploy takes the server down for a few seconds.** A service with a disk stops before the new one starts, and cannot run as more than one instance.
-- **A restart ends games for two.** They are held in memory only. Both players may carry on alone from where they were.
+- **A restart ends games for two.** They are held in memory only. Both players may carry on alone from where they were. A saved world goes on being saved for the first of the two to reach the server again.
 
 Render sends WebSockets to the service with nothing more to set up. [`vercel.json`](vercel.json) can serve the page from Vercel instead and forwards `/api` to `https://fine-print-live-server.onrender.com`, but Vercel does not forward WebSockets, so playing with a friend works only from the server's own address.
 
@@ -58,7 +58,9 @@ The address a sign-in comes from is read from a header that a client can write i
 
 ## Playing with a friend
 
-Run the server, open its address and choose "Play with a friend". One player starts a game and sends the link or the 5-character code; the other opens it. Neither needs an account, and nothing from a game for two is saved to one.
+Run the server, open its address and choose "Play with a friend". One player starts a game and sends the link or the 5-character code; the other opens it. Neither needs an account, and the game is not saved.
+
+To play a saved world together, press "With a friend" on it and send that link. Both need an account. When both are ready they go in from the last save, and the world is saved for both. If one leaves, it is still saved for the other.
 
 Both players must use the server's own address. A page opened from disk has no relay, and neither does a host that serves only the page.
 

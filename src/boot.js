@@ -76,10 +76,26 @@ async function choose() {
     worldCode: takeWorldCode(),
     onReel: () => goTo('?reel=1'),
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
-    // With storage blocked a sign-in ends with its page, and the table is another one.
-    onTable: storage ? goToTable : null,
+    onTable: goToTable,
   });
   return { ...chosen, api };
+}
+
+/**
+ * The relay opens a visit before either page has built its floor. Whoever has none to stand on leaves the friend
+ * and the world, or both would be kept out until the visit lapsed.
+ */
+function letGoOfFloor() {
+  try {
+    boot.two?.table.leave();
+    if (!boot.world) return;
+    const { code, key } = boot.world;
+    // A keeper that is up goes on renewing the visit until it is closed, and has nothing more to end as the page goes.
+    if (boot.closeVisit) boot.closeVisit();
+    else boot.api.endVisit({ code, key, save: null });
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 async function start() {
@@ -98,6 +114,7 @@ async function start() {
     root.replaceChildren(el('p', { className: 'screen-note', role: 'alert' },
       'The floor failed to open. Reload the page to try again. The Show accepts no liability for the floor.'));
     root.hidden = false;
+    letGoOfFloor();
   }
 }
 
