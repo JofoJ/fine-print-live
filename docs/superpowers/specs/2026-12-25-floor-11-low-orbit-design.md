@@ -85,7 +85,7 @@ A wheel. The Spindle is the hub, with the Airlock south of it, the Big Board nor
 
 ## Monsters
 
-Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOORS`: health 13.4, damage 2.2, helps 13.4, boss health 1 (as on every floor: a boss's is in `KINDS`), boss damage 2.55; in `KINDS`: `freeze_dried_dinner` 0.65, `life_support` 16, `mission_control` 20. They are in `ORBIT_TUNING`, one step on from Floor 10's design as that is from Floor 9. Reckon the bosses to two minutes for one contestant.
+Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOORS`: health 13.4, damage 2.2, helps 13.4, boss health 1 (as on every floor: a boss's is in `KINDS`), boss damage 2.55; in `KINDS`: `freeze_dried_dinner` 0.65, `life_support` 16, `mission_control` 20. They are in `ORBIT_TUNING`, one step on from Floor 10's design as that is from Floor 9. Meant: a minute and a half to two minutes for a boss and one contestant.
 
 How that was reached: a level is worth about 2% of a blow and of Health when all points are spent, so level 48 has some 8% of each over level 44, which is what comes to Floor 10. The records' own Health stays as on Floors 8 to 10 (about 245), and the floor's row goes up by its usual step, which is that 8%. The monsters are worth 5,748 XP in all, and it takes 4,410 to go from 48 to 51 and 5,940 to 52: whoever fights everything leaves at 51, and so does whoever passes by the two optional rooms (4,716). For that an ordinary monster here is worth somewhat less than one on Floor 10; if that is not liked, the way out is a higher number and leaving at 52. Favours are not counted.
 
@@ -165,6 +165,17 @@ What each says of earlier floors is one line, with a form for an empty record.
 Once it is joined: `gravityRun.test.mjs`: a press through the Intent in a live room, two on one step, the same stream of Intents twice, a save put back, a pull that ends beside whoever pulls, a contestant thrown by a real move. `orbitMonsters.test.mjs`: each move warns, hits who stands and misses who steps out, **light and with weight**, as `backstageMonsters.test.mjs` does; the Night Shift; Life Support and a wall; both ends of the count. `orbitRun.test.mjs`: one bot and two through the floor. And what holds for every floor.
 
 **Whether the switch is worth it is measured, not argued.** Three bots over ten seeds for each room: one that never touches it, one that always has it light, and one that weighs it up. The last goes by who is left standing: a kind that is better light counts for light by its share of the Health left, and the reverse, and it goes over when the balance does and the switch is within six metres. It should win in at least five of the six rooms, and neither of the other two in all of them.
+
+### A first measure
+
+In a copy that is thrown away, with the hooks above joined and the floor in Floor 10's place, the bot of today fought each room once from a light start and once from a heavy one (seed `a`, level 48, two builds of the reel in gear of Floor 8 and before, Health refilled each step). **It does not know the switch**, so this is only whether one way is best throughout. One seed is a hint and no more.
+
+| Seconds to clear, light / heavy | Bay | Tomato | Gym | Sock | Window | Unlit | Key | Exit |
+|---|---|---|---|---|---|---|---|---|
+| `one_take` (melee) | 21 / 20 | 23 / 22 | 36 / 34 | 41 / 32 | 37 / 46 | 37 / 37 | 38 / 39 | 55 / 57 |
+| `forecast` (from afar) | not run | 22 / 27 | 14 / 22 | 28 / 27 | 45 / 48 | 34 / 27 | 37 / 36 | 148 / 144 |
+
+Neither way wins overall: close up, weight is a little quicker; from afar, light is. Nobody left a room or stood in anything solid. Life Support, at 35 to 39 s, is short of what was meant. With the same bot at level 42 The Undersigned took 43 s and 76 s, so Mission Control is longer by a third for the one and by nearly double for the other.
 
 ## Approaches weighed
 
