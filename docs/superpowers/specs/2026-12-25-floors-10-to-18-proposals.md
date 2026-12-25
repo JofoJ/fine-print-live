@@ -54,12 +54,25 @@ Written on 2026-12-25 for Jake to choose from. Nothing here is built.
 
 | What | Now | At eighteen floors |
 |---|---|---|
-| Levels | `MAX_LEVEL` is 50. A test player leaves Floor 9 at about 42 to 44 | An estimate from the XP of Floors 8 and 9: 50 comes during Floor 11, and seven floors give no level. Needs a higher cap or another reward |
+| Levels | `MAX_LEVEL` is 50. Two test players left Floor 9 at level 44 | An estimate from the XP of Floors 8 and 9: 50 comes during Floor 11, and seven floors give no level. Needs a higher cap or another reward |
 | Class skills | The last of the eight is learned at level 23, on Floor 4 | Fourteen floors teach no class skill. **This is the larger gap.** Jake's to decide: later skills, a second class, or upgrades |
-| Numbers by floor | Shop prices, monster health, gear, riders, segments and songs each have a table with an entry for each floor | Nine entries in each. The shop's was forgotten once, on Floor 9. One test that asks every table for every floor should come first |
-| The save | The server takes 32 KB; a test holds a full one under it. The record of what happened stops at 400 entries, without a word | Nine floors have 104 rooms and 18 favours, so eighteen should stay well under 400. A test should say so |
+| Numbers by floor | Shop prices, monster health, gear, riders, segments and songs each have an entry for every floor | A test now asks each table for each floor and names what is missing (branch `night/eighteen`) |
+| The save | The server takes 32 KB for a world. Two contestants who own everything there is come to 30.6 KB | **Too large in that worst case:** 36.6 KB with today's gear, 41.1 KB with twelve new pieces a floor. An ordinary save is far smaller. The limit, or how gear is written down, has to change before Floor 10 |
+| The record of what happened | 159 entries of 400 at most | 366 at most. It fits, and filling it is no longer silent (branch `night/eighteen`) |
+| Segments | Nine, one a floor and none twice. Eight are used | None are left from Floor 11 on. Needs new ones, or leave to repeat |
 | The download | 850 KB gzipped, against 726 KB for the six floors that are live | About 1.1 to 1.2 MB, if the next nine cost what these did |
-| Opening Lesser Haven | Floor 9 opens in about 1.2 s | Floor 18 is planned at twice Floor 9's ground. Not measured; it needs work before it is drawn, not after |
+| Opening Lesser Haven | The rules' part of opening Floor 9 took 157 ms on a busy Mac | Ground of twice the size took 549 to 636 ms, about four times as long. The fences round open ground are the part that grows worse than the area, and can be made quicker |
 | Length | A good test player takes about an hour for nine floors | About two hours. A person takes longer |
+
+## Later class skills: three ways, for Jake to choose from
+
+Nothing of this is built. Each makes contestants stronger from about Floor 6 on, so the floors after it would be tuned for it.
+
+1. **A second signing.** The Career Fair is back in Lesser Haven on Floor 12, and you sign for a second class. Its eight skills come at levels 45 to 60, into the same two bars.
+   *Cost:* smallest, as the skills are there. The work is in how pairs of classes play together, and in the level cap.
+2. **Amendments (my pick).** At set levels you change one of your own skills, one of two ways each time: wider, twice, leaves a field, costs Health in place of MP.
+   *Cost:* medium. About ten amendments that fit any skill of the right shape, and a panel to choose in. It makes the skills you know new again, on every floor from 5 on, which the second signing does not.
+3. **New skills for every class.** Two more each, at levels 30 and 40.
+   *Cost:* largest. About fifty new skills with icons, effects and tests, and two bars that are full already.
 
 No difficulty is changed by any of this: Jake's word of 2026-12-25 is that what is live stays as it is.
