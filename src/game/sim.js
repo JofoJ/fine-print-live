@@ -295,7 +295,7 @@ export function createSim({
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
-  const revolves = new RevolveSystem(ctx, { pickups });
+  const revolves = new RevolveSystem(ctx, { pickups, sponsors });
   ctx.revolves = revolves;
   const perkSeed = deriveSeed(game.runSeed, 'perks');
   combat.rng = new RNG(perkSeed);
@@ -383,9 +383,9 @@ export function createSim({
     collision.addMany(layout.colliders);
     revolves.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
-    revolves.useGrid(navGrid);
 
     const interactables = new InteractableSystem({ dungeon, collision, events, plans });
+    revolves.useFloor(navGrid, interactables);
     const chestCells = new Map();
     for (const chest of interactables.chests) {
       chestCells.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));

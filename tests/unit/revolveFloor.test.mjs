@@ -1,0 +1,246 @@
+// The revolves of Backstage on the floor as it is played: whatever position they are in, everybody
+// can get to the key, the exit and all else, nothing is shut in a wall, and a save puts them back.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { RevolveSystem, TURN_SECONDS, WARN_SECONDS, isOnRevolve } from '../../src/game/revolve.js';
+import { hashSim } from '../../src/game/stateHash.js';
+import { floorAtWorld } from '../../src/world/dungeon.js';
+import { enterRoom, floorSim, joinAt, local, monstersIn, stepFor } from './helpers.mjs';
+
+const CONTESTANT = 0.26;
+const MAGNET = 2.4; // How far an item comes to somebody.
+const CELL = 0.25;
+const QUARTERS = [0, 1, 2, 3];
+
+const backstage = (options = {}) => {
+  const sim = floorSim({ floor: 8, seed: 'revolve-floor', ...options });
+  sim.floor.traps.enabled = false;
+  return sim;
+};
+const stateOf = (sim, id) => sim.game.revolves.find((revolve) => revolve.id === id);
+const setTo = (sim, positions) => sim.revolves.restore(sim.game.revolves.map(({ id }, i) => ({ id, at: positions[i], phase: 'rest', clock: 5 })));
+
+/** Open every door there is, for good. */
+function openAll(sim) {
+  for (const { id } of sim.floor.dungeon.rooms) sim.floor.interactables.openRoom(id);
+}
+
+/** Every spot on a grid somebody this wide can get to from a point, as a set of 'ix,iz'. */
+function spotsFrom(sim, { x, z }, radius) {
+  const key = (ix, iz) => `${ix},${iz}`;
+  const isOpen = (ix, iz) => sim.collision.isFree(ix * CELL, iz * CELL, radius, { as: 'contestant' }) && floorAtWorld(sim.floor.dungeon, ix * CELL, iz * CELL);
+  const at = [Math.round(x / CELL), Math.round(z / CELL)];
+  // The spot of the grid that is nearest may be in the wall that somebody stands against.
+  const first = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].map(([i, j]) => [at[0] + i, at[1] + j]).find((spot) => isOpen(...spot));
+  const found = new Set([key(...first)]);
+  const next = [first];
+  while (next.length > 0) {
+    const [ix, iz] = next.pop();
+    for (const [nx, nz] of [[ix + 1, iz], [ix - 1, iz], [ix, iz + 1], [ix, iz - 1]]) {
+      if (found.has(key(nx, nz)) || !isOpen(nx, nz)) continue;
+      found.add(key(nx, nz));
+      next.push([nx, nz]);
+    }
+  }
+  return found;
+}
+
+const isNear = (found, { x, z }, reach) => {
+  const span = Math.ceil(reach / CELL);
+  const [ix, iz] = [Math.round(x / CELL), Math.round(z / CELL)];
+  for (let i = -span; i <= span; i += 1) {
+    for (let j = -span; j <= span; j += 1) {
+      if (found.has(`${ix + i},${iz + j}`) && Math.hypot((ix + i) * CELL - x, (iz + j) * CELL - z) <= reach) return true;
+    }
+  }
+  return false;
+};
+
+/** What a contestant has to be able to get to, each with how near is near enough. */
+function placesOf(sim) {
+  const { dungeon, interactables, enemies } = sim.floor;
+  return [
+    ...interactables.doors.map((door) => [`the door ${door.id}`, door, 0.8]),
+    ...interactables.chests.map((chest) => [`the crate ${chest.id}`, chest, 1.3]),
+    ...interactables.stations.map((station) => [`the ${station.station}`, station, 1.6]),
+    ...interactables.speakers.map((speaker) => [speaker.id, speaker, 1.9]),
+    ...[...enemies.enemies.values()].map((enemy) => [`${enemy.kind} in ${dungeon.rooms[enemy.roomId].name}`, enemy, 0.6]),
+    ['the stairs', interactables.stairs, 1],
+  ];
+}
+
+test('no two rooms have the same name, as a save goes by it', () => {
+  const names = backstage().floor.dungeon.rooms.map(({ name }) => name);
+  assert.equal(new Set(names).size, names.length);
+});
+
+test('in every position of all three, everything on the floor can be walked to, and so can whatever falls on it', () => {
+  const sim = backstage();
+  openAll(sim);
+  const { dungeon, navGrid } = sim.floor;
+  const [body] = [local(sim).body];
+  const places = placesOf(sim);
+  const { bounds } = dungeon;
+  for (const a of QUARTERS) {
+    for (const b of QUARTERS) {
+      for (const c of QUARTERS) {
+        // Each is a floor of its own as far as the others go: all three of the same quarter, and each alone.
+        if (new Set([a, b, c]).size > 1 && [a, b, c].filter((at) => at !== 0).length > 1) continue;
+        const where = `at ${a}, ${b}, ${c}`;
+        setTo(sim, [a, b, c]);
+        const found = spotsFrom(sim, body, CONTESTANT);
+        for (const [name, place, reach] of places) assert.ok(isNear(found, place, reach), `${name} is cut off ${where}`);
+        for (const place of [sim.floor.interactables.stairs, ...sim.floor.interactables.doors.filter(({ roomId }) => [dungeon.keyRoomId, dungeon.exitRoomId].includes(roomId))]) {
+          const path = navGrid.findPath(body, place);
+          assert.ok(path?.length > 0, `the grid has no way there ${where}`);
+        }
+        // A strip of floor behind the furniture is as good as a wall to whatever falls on it.
+        for (let x = bounds.minX; x <= bounds.maxX; x += 0.5) {
+          for (let z = bounds.minZ; z <= bounds.maxZ; z += 0.5) {
+            if (floorAtWorld(dungeon, x, z) && sim.collision.isFree(x, z, 0)) assert.ok(isNear(found, { x, z }, MAGNET), `${x}, ${z} is out of reach ${where}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+for (const [id, seconds] of [['dock', 77], ['last', 93]]) {
+  test(`${id}: two contestants, its monsters, gold, items and the key all come through a whole round of it in a fight`, () => {
+    const sim = backstage();
+    const revolve = stateOf(sim, id);
+    const { roomId, x, z, radius } = revolve;
+    const one = local(sim);
+    const two = joinAt(sim, 'two', one.body.x, one.body.z);
+    for (const { body } of [one, two]) sim.onBeforeStep(() => { Object.assign(body, { maxHp: 1e7, hp: 1e7 }); }); // One blow of these is more than all of a new contestant.
+    if (id === 'last') sim.game.hasKey = true;
+    enterRoom(sim, roomId);
+    for (const [i, { body }] of [one, two].entries()) body.setPosition(x + (i ? 1.6 : -1.6), z + (i ? 1 : -1), 0);
+    stepFor(sim, 0.1);
+    assert.equal(sim.rooms.byId(roomId).state, 'live');
+    const { pickups, collision } = sim;
+    const mobs = monstersIn(sim, roomId);
+    assert.ok(mobs.length >= 1);
+    const seen = new Set();
+    // All over it: a live drop on every spot, still falling and so nobody's yet, and an item and the key among them.
+    const spots = [];
+    for (let dx = -radius; dx <= radius; dx += 0.7) {
+      for (let dz = -radius; dz <= radius; dz += 0.7) {
+        const spot = { x: x + dx, z: z + dz };
+        if (isOnRevolve(revolve, spot) && collision.isFree(spot.x, spot.z, 0.3)) spots.push(spot);
+      }
+    }
+    sim.sponsors.drops.push(...spots.map((spot, i) => ({ id: `drop at ${i}`, contestantId: 'two', sponsorId: 'none', entry: null, ...spot, left: 1e6 })));
+    pickups.items.push({ ...spots[9], id: 'an item', itemId: 'healing_potion', type: 'item', y: 0.14, vx: 0, vz: 0, vy: 0, age: 0, magnet: false, grounded: true, bob: 0 });
+    pickups.key = { ...spots.at(-9), id: 'the key', type: 'key', y: 0.28, age: 0, spin: 0, bob: 0 };
+    const lying = () => [...sim.sponsors.drops, ...pickups.items.filter(({ magnet }) => !magnet), pickups.key].filter(Boolean);
+    const [a, b] = [one.intent, two.intent];
+    for (let i = 0; i < 60 * seconds; i += 1) {
+      const angle = i * 0.013;
+      Object.assign(a, { moveX: Math.cos(angle), moveZ: Math.sin(angle * 1.3) });
+      Object.assign(b, { moveX: -Math.sin(angle * 0.6), moveZ: Math.cos(angle) });
+      for (const mob of mobs) mob.hp = mob.maxHp;
+      sim.game.step();
+      assert.equal(sim.rooms.byId(roomId).state, 'live');
+      seen.add(`${revolve.at} ${revolve.phase}`);
+      const when = `after ${(i / 60).toFixed(2)} s, ${revolve.phase} from ${revolve.at}`;
+      for (const { body } of [one, two]) assert.ok(collision.isFree(body.x, body.z, body.radius - 1e-3, { as: 'contestant' }), `a contestant is in a wall ${when}`);
+      for (const mob of mobs) assert.ok(collision.isFree(mob.x, mob.z, mob.radius * 0.5, { as: 'monster' }), `${mob.kind} is in a wall ${when}`);
+      for (const thing of lying()) assert.ok(collision.isFree(thing.x, thing.z, 0.29), `${thing.id} is in a wall ${when}`);
+      if (i % 97 > 0) continue; // A flood is slow. This falls on every part of a turn.
+      const found = spotsFrom(sim, one.body, CONTESTANT - 0.01);
+      for (const thing of [two.body, ...mobs, ...lying()]) assert.ok(isNear(found, thing, 0.6), `${thing.kind ?? thing.id} is cut off ${when}`);
+    }
+    for (const at of QUARTERS) for (const phase of ['rest', 'warned', 'turning']) assert.ok(seen.has(`${at} ${phase}`), `never ${phase} at ${at}`);
+  });
+}
+
+test('whoever is brought into a room with a revolve, or put out of it, stands on open floor in any position', () => {
+  for (const id of ['dock', 'last']) {
+    const drawn = backstage();
+    const { roomId } = stateOf(drawn, id);
+    const doors = drawn.floor.interactables.doors.filter((door) => door.roomId === roomId).map((door) => door.id);
+    for (const doorId of doors) {
+      for (const at of QUARTERS) {
+        const sim = backstage();
+        const people = [local(sim), joinAt(sim, 'two', local(sim).body.x, local(sim).body.z), joinAt(sim, 'three', local(sim).body.x, local(sim).body.z)];
+        sim.game.hasKey = true;
+        enterRoom(sim, roomId, sim.floor.interactables.doors.find((door) => door.id === doorId));
+        setTo(sim, sim.game.revolves.map(() => at));
+        for (const mob of monstersIn(sim, roomId)) sim.combat.applyStatus(mob, 'stunned', 600);
+        stepFor(sim, 6);
+        assert.ok(sim.rooms.byId(roomId).barred, `${doorId} never shut`);
+        for (const { body } of people) {
+          assert.equal(sim.rooms.roomAt(body)?.id, roomId);
+          assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 1e-3, { as: 'contestant' }), `${body.id} by ${doorId} at ${at}`);
+        }
+      }
+    }
+  }
+});
+
+test('what a clear lays out in the middle of a turn goes round with it, and so does a live drop', () => {
+  const sim = backstage();
+  const revolve = stateOf(sim, 'dock');
+  sim.revolves.restore([{ id: 'dock', at: 0, phase: 'turning', clock: TURN_SECONDS / 2 }]);
+  sim.rooms.byId(revolve.roomId).state = 'cleared';
+  const { interactables } = sim.floor;
+  const spot = { x: revolve.x + 3, z: revolve.z };
+  interactables.offer(revolve.roomId, [{ gearId: 'patient_star', ...spot }]);
+  interactables.sign = { id: 's', kind: 'sign', segment: 'none', roomId: revolve.roomId, ...spot, closedTo: [], agreed: [] };
+  sim.sponsors.drops.push({ id: 'd', contestantId: local(sim).id, sponsorId: 'none', entry: null, ...spot, left: 9 });
+  const angle = revolve.angle;
+  for (let i = 0; revolve.phase === 'turning'; i += 1) sim.revolves.update(1 / 60);
+  const by = Math.PI / 2 - angle;
+  for (const thing of [interactables.offers[0], interactables.sign, sim.sponsors.drops[0]]) {
+    assert.ok(Math.hypot(thing.x - revolve.x - 3 * Math.cos(by), thing.z - revolve.z + 3 * Math.sin(by)) < 1e-6, JSON.stringify(thing));
+  }
+});
+
+test('gold that is left when a room is shut again is where the scenery is not', () => {
+  const sim = backstage();
+  const revolve = stateOf(sim, 'dock');
+  sim.revolves.restore([{ id: 'dock', at: 1, phase: 'rest', clock: 3 }]);
+  const spots = [];
+  for (let dx = -4.5; dx <= 4.5; dx += 0.5) for (let dz = -4.5; dz <= 4.5; dz += 0.5) spots.push({ x: revolve.x + dx, z: revolve.z + dz });
+  const free = spots.filter((spot) => isOnRevolve(revolve, spot) && sim.collision.isFree(spot.x, spot.z, 0.2));
+  sim.pickups.coins.push(...free);
+  sim.revolves.update(1 / 60);
+  assert.equal(revolve.at, 0);
+  for (const { x, z } of free) assert.ok(sim.collision.isFree(x, z, 0.19), `${x}, ${z}`);
+});
+
+// ---- Saving ------------------------------------------------------------------------
+
+test('a position, a warning and a turn all come back from a record, scenery, grid and all, and tell nobody', () => {
+  for (const state of [
+    { at: 2, phase: 'rest', clock: 4 }, { at: 1, phase: 'warned', clock: WARN_SECONDS / 3 }, { at: 3, phase: 'turning', clock: TURN_SECONDS / 3 },
+  ]) {
+    const [one, two] = [backstage(), backstage()];
+    const heard = [];
+    for (const type of ['revolveWarned', 'revolveTurning', 'revolveSet']) two.game.events.on(type, () => heard.push(type));
+    for (const sim of [one, two]) for (const { roomId } of sim.game.revolves) if (roomId !== null) sim.rooms.byId(roomId).state = 'cleared';
+    one.revolves.restore(one.game.revolves.map(({ id }) => ({ id, ...state })));
+    const record = JSON.parse(JSON.stringify(one.revolves.record()));
+    two.revolves.restore(record);
+    assert.deepEqual(two.game.revolves, one.game.revolves);
+    assert.equal(hashSim(two), hashSim(one));
+    assert.deepEqual(heard, []);
+    assert.notEqual(hashSim(two), hashSim(backstage()), 'where they are is in the hash');
+    for (const sim of [one, two]) stepFor(sim, 8);
+    assert.equal(hashSim(two), hashSim(one));
+  }
+});
+
+test('a record of what is not there, or cannot be, changes nothing', () => {
+  const sim = backstage();
+  const before = hashSim(sim);
+  sim.revolves.restore([
+    { id: 'gone', at: 1, phase: 'rest', clock: 1 }, { id: 'dock', at: 4, phase: 'rest', clock: 1 }, { id: 'dock', at: 1, phase: 'odd', clock: 1 },
+    { id: 'dock', at: 1, phase: 'turning', clock: 99 }, { id: 'last', at: 1, phase: 'rest', clock: Number.NaN },
+  ]);
+  assert.equal(hashSim(sim), before);
+  assert.ok(sim.revolves instanceof RevolveSystem);
+});

@@ -77,6 +77,7 @@ export class OfferView {
       if (!this.drawn.has(offer.id)) this.drawn.set(offer.id, this.#draw(offer, race));
       const { root, weapon } = this.drawn.get(offer.id);
       root.visible = !this.isHidden(offer);
+      root.position.set(offer.x, 0, offer.z); // It may be on a revolve.
       weapon.position.y = HEIGHT + 0.07 * Math.sin(time * 2 + offer.x);
       weapon.rotation.set(0, time * 1.1, 0.5);
     }

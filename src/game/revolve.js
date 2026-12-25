@@ -19,7 +19,8 @@
 //
 // One in a room only turns while the room is fought in: what a clear lays out is not swept away.
 // In a passage it always does. A room that is as nobody had ever opened it has its revolve back
-// at the first quarter, so none of this is saved.
+// at the first quarter. What a save has to hold is what `record` gives: a cleared room keeps the
+// quarter it stopped at, and the gold that lies on it lies where that quarter leaves room for it.
 
 export const WARN_SECONDS = 2.4;
 export const TURN_SECONDS = 3.6;
@@ -30,6 +31,9 @@ const EPSILON = 1e-6;
 
 /** Slow, quick, slow: how much of a turn is done when this share of its time is. */
 const eased = (share) => share * share * (3 - 2 * share);
+
+/** How far round one is, by its quarter and how much of a turn is left. */
+const angleOf = ({ at, phase, clock }) => QUARTER * (at + (phase === 'turning' ? eased(1 - clock / TURN_SECONDS) : 0));
 
 /** A point that has gone this far round another. */
 export function turnedAbout({ x: cx, z: cz }, { x, z }, angle) {
@@ -59,9 +63,11 @@ export function newRevolves(dungeon) {
 }
 
 export class RevolveSystem {
-  constructor(ctx, { pickups }) {
+  constructor(ctx, { pickups, sponsors = null }) {
     this.ctx = ctx;
     this.pickups = pickups;
+    this.sponsors = sponsors; // whose live drops come down where somebody stood
+    this.interactables = null; // whose offers and sign are laid out as a room is cleared
     this.floor = null;
     this.drawn = new Map(); // revolve id -> what the floor's drawing says of it
     this.colliders = new Map(); // revolve id -> the colliders of its scenery, which are moved and never replaced
@@ -73,13 +79,37 @@ export class RevolveSystem {
     game.revolves = newRevolves(dungeon);
     this.drawn = new Map((dungeon?.revolves ?? []).map((revolve) => [revolve.id, revolve]));
     this.colliders = new Map([...this.drawn].map(([id, revolve]) => [id, flatColliders(revolve).map((flat) => collision.add(flat))]));
-    this.dungeon = dungeon;
     this.navGrid = null;
+    this.interactables = null;
   }
 
-  /** The grid that the floor's monsters and its bot walk by. */
-  useGrid(navGrid) {
-    this.navGrid = navGrid;
+  /** The grid that the floor's monsters and its bot walk by, and what its rooms lay out. */
+  useFloor(navGrid, interactables) {
+    Object.assign(this, { navGrid, interactables });
+  }
+
+  /** What a save holds of the revolves of this floor. */
+  record() {
+    return this.ctx.game.revolves.map(({ id, at, phase, clock }) => ({ id, at, phase, clock }));
+  }
+
+  /**
+   * Put them back as `record` gave them, with no event: after the floor's rooms are back, as one in a room
+   * nobody has cleared goes to its first quarter. One that this floor does not have is passed over, and so
+   * is what no revolve can be: that one stays as it was drawn.
+   */
+  restore(records) {
+    for (const { id, at, phase, clock } of records) {
+      const revolve = this.ctx.game.revolves.find((each) => each.id === id);
+      const most = { rest: revolve?.every, warned: WARN_SECONDS, turning: TURN_SECONDS }[phase];
+      if (!revolve || ![0, 1, 2, 3].includes(at) || !(clock >= 0 && clock <= most)) continue;
+      Object.assign(revolve, { at, phase, clock });
+      revolve.angle = angleOf(revolve);
+      // As in a turn, the grid is of the quarter it is going to.
+      this.#stand(revolve, (phase === 'turning' ? at + 1 : at) * QUARTER);
+      this.#grid(revolve);
+      this.#stand(revolve, revolve.angle);
+    }
   }
 
   /** Begin the warning of a room's revolve now, if it is at rest. For a boss, who does not wait for the clock. */
@@ -139,10 +169,8 @@ export class RevolveSystem {
   #turn(revolve, dt) {
     revolve.clock = Math.max(0, revolve.clock - dt);
     const isOver = revolve.clock <= EPSILON;
-    const start = revolve.at * QUARTER;
-    const angle = isOver ? start + QUARTER : start + QUARTER * eased(1 - revolve.clock / TURN_SECONDS);
-    const by = angle - revolve.angle;
-    for (const thing of this.#riders(revolve)) Object.assign(thing, turnedAbout(revolve, thing, by));
+    const angle = isOver ? (revolve.at + 1) * QUARTER : angleOf(revolve);
+    this.#carry(revolve, [...this.#standing(), ...this.#lying()], angle - revolve.angle);
     revolve.angle = angle;
     if (isOver) {
       revolve.at = (revolve.at + 1) % 4;
@@ -152,13 +180,22 @@ export class RevolveSystem {
     if (isOver) this.#emit('revolveSet', revolve, { at: revolve.at });
   }
 
-  /** Everybody and everything that lies loose on a revolve: the living, the fallen, decoys, gold and the key. */
-  #riders(revolve) {
+  /** Everybody on the floor: the living, the fallen and decoys. */
+  #standing() {
     const { game, combat } = this.ctx;
+    return [...game.contestants.map(({ body }) => body), ...combat.targets.values()];
+  }
+
+  /** All that lies about on the floor to be taken, and the sign there is, if there is one. */
+  #lying() {
     const { coins, items, key } = this.pickups;
-    return [
-      ...game.contestants.map(({ body }) => body), ...combat.targets.values(), ...coins, ...items, ...(key ? [key] : []),
-    ].filter((thing, i, all) => isOnRevolve(revolve, thing) && all.indexOf(thing) === i);
+    const { offers = [], sign = null } = this.interactables ?? {};
+    return [...coins, ...items, key, ...(this.sponsors?.drops ?? []), ...offers, sign].filter(Boolean);
+  }
+
+  /** Take what is on a revolve round with it, each once. */
+  #carry(revolve, things, by) {
+    for (const thing of new Set(things)) if (isOnRevolve(revolve, thing)) Object.assign(thing, turnedAbout(revolve, thing, by));
   }
 
   #stand(revolve, angle) {
@@ -181,12 +218,13 @@ export class RevolveSystem {
     }
   }
 
-  /** At the first quarter again, with nobody there to see it: its room is shut. */
+  /** At the first quarter again, with nobody there to see it: its room is shut. Its monsters are at their posts already. */
   #putBack(revolve) {
     if (revolve.at === 0 && revolve.phase === 'rest') {
       revolve.clock = revolve.every;
       return;
     }
+    this.#carry(revolve, this.#lying(), -revolve.angle);
     Object.assign(revolve, { at: 0, phase: 'rest', clock: revolve.every, angle: 0 });
     this.#stand(revolve, 0);
     this.#grid(revolve);
