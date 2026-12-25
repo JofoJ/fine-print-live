@@ -16,8 +16,9 @@ import {
 import { FURNITURE, furnish } from './furniture.js';
 import { buildLand } from './land.js';
 import { box, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
+import { byPlot } from './plots.js';
 
-const CHUNK = 24; // metres of country furniture drawn together
+const CHUNK = 20; // metres of country drawn together, so that what is far off costs nothing
 /** How much higher on the screen a metre of height is than a metre of ground going away. */
 const STEEP = 0.94;
 /** How tall what lights are strung from is. */
@@ -272,12 +273,27 @@ export function buildCountryside({ dungeon, materials }) {
     }
   };
 
-  // Trees, rocks and grass, each kind drawn at once.
+  /** The same, a stretch of country at a time, by where the middle of each part is. */
+  const addAbout = (parts, name) => {
+    const at = (part) => {
+      part.computeBoundingBox();
+      const { min, max } = part.boundingBox;
+      return { x: (min.x + max.x) / 2, z: (min.z + max.z) / 2, part };
+    };
+    const placed = Object.fromEntries(Object.entries(parts).map(([paintName, list]) => [paintName, list.map(at)]));
+    for (const plot of byPlot(placed, CHUNK)) {
+      add(Object.fromEntries(Object.entries(plot).map(([paintName, list]) => [paintName, list.map(({ part }) => part)])), name);
+    }
+  };
+
+  // Trees, rocks and grass, each kind of a stretch drawn at once.
   const dummy = new THREE.Object3D();
   const grown = growOver({ dungeon, land });
-  for (const [kind, places] of Object.entries(grown)) {
+  const shapes = Object.fromEntries(Object.keys(grown).map((kind) => [kind, GROWS[kind]()]));
+  owned.push(...Object.values(shapes));
+  for (const [kind, places] of byPlot(grown, CHUNK).flatMap((plot) => Object.entries(plot))) {
     if (places.length === 0) continue;
-    const geometry = GROWS[kind]();
+    const geometry = shapes[kind];
     const mesh = new THREE.InstancedMesh(geometry, paints.solid, places.length);
     const color = new THREE.Color();
     places.forEach(({ x, z, turn, size: [wide, tall], color: hue }, i) => {
@@ -293,17 +309,11 @@ export function buildCountryside({ dungeon, materials }) {
     mesh.receiveShadow = true;
     mesh.computeBoundingSphere();
     group.add(mesh);
-    owned.push(geometry, mesh);
+    owned.push(mesh);
   }
 
   // What the visit has set out between its rooms, a stretch of country at a time.
-  const chunks = new Map();
-  for (const prop of dungeon.props.filter(({ type }) => FURNITURE.includes(type))) {
-    const key = `${Math.floor(prop.x / CHUNK)},${Math.floor(prop.z / CHUNK)}`;
-    if (!chunks.has(key)) chunks.set(key, []);
-    chunks.get(key).push(prop);
-  }
-  for (const [key, props] of chunks) add(furnish(props), `Country:${key}`);
+  for (const { props } of byPlot({ props: dungeon.props.filter(({ type }) => FURNITURE.includes(type)) }, CHUNK)) add(furnish(props), 'Country');
 
   const thinning = world.buildings.map((building, n) => new Thinning({
     ...building, parts: buildingParts(building, n), name: `Building:${building.id}`,
@@ -340,11 +350,11 @@ export function buildCountryside({ dungeon, materials }) {
     }
     owned.push(geometry, material);
   }
-  add({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
+  addAbout({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
 
   const tape = { solid: [], glow: [] };
   survey(world, land, tape);
-  add(tape, 'SurveyLine');
+  addAbout(tape, 'SurveyLine');
   for (const bridge of world.bridges) add(bridgeParts(bridge), `Bridge:${bridge.id}`);
   for (const { id, kind, x, z, facing = 0 } of world.sights) {
     const parts = SIGHTS[kind]();
@@ -359,7 +369,7 @@ export function buildCountryside({ dungeon, materials }) {
       return orientation === 'vertical'
         ? box(0xe6dcc0, [0.09, 0.012, (width / n) * 0.62], [x, 0.004, z + along]) : box(0xe6dcc0, [(width / n) * 0.62, 0.012, 0.09], [x + along, 0.004, z]);
     })));
-  add({ solid: chalk }, 'Chalk');
+  addAbout({ solid: chalk }, 'Chalk');
 
   // Fireflies, always about as many round whoever is there.
   const flyShape = new THREE.OctahedronGeometry(0.035);
