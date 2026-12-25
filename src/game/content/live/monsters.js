@@ -26,7 +26,8 @@
 //   floats     it is thrown further still there, and has no guard while its room is light
 //   slamStun   how long being thrown into something solid stuns it, where a boss would not be
 //   counts     it counts down out loud, and at nothing makes its `light` move or its `heavy` one, as its room is
-//   softer     which way up its room is the better to fight it in, 'light' or 'heavy': only the bot asks (botSwitch.js)
+//   softer     which way up its room is when a blow does it more, 'light' or 'heavy' (gravity.js), if that room has a switch; the bot goes by it
+//   softerBy   how many times as much, if not as much as others; slamShare, the Health it loses to a wall, as a share
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,

@@ -56,6 +56,8 @@ const PULL_GAP = 1.05;
 export const DODGE_FURTHER = 0.25;
 /** How much longer what is lobbed or falls stays up in a light room, whoever's it is. */
 export const HANG = 1.5;
+/** What a blow does to a kind that is `softer` this way up, as a multiple, if it has no `softerBy` of its own. Only where there is a switch to choose with. */
+export const SOFTER = 1.4;
 /** Below this many metres a second, somebody has come to rest. */
 const STILL = 0.02;
 
@@ -139,7 +141,7 @@ export function stepCount(enemy, counts, light, step) {
 }
 
 export class GravitySystem {
-  /** `kinds` is the table that says who `grips`, who `floats` and who has a `slamStun` of its own. */
+  /** `kinds` is the table that says who `grips`, who `floats`, who is `softer` one way up and who has a `slamStun` of its own. */
   constructor(ctx, { kinds = LIVE_MONSTERS } = {}) {
     this.ctx = ctx;
     this.kinds = kinds;
@@ -181,6 +183,13 @@ export class GravitySystem {
   /** How many times as far as with its weight a push carries this monster here: a pull is made weaker by it, to end at whoever pulls. */
   furtherBy(target) {
     return GRIP / this.gripOf(target);
+  }
+
+  /** What a blow at this target is multiplied by, for combat.terms: more if its room is the way up that it is `softer`. */
+  softenedBy(target) {
+    const { softer = null, softerBy = SOFTER } = this.kinds[target.kind] ?? {};
+    const each = softer && this.switchOf(target.roomId);
+    return each && each.light === (softer === 'light') ? softerBy : 1;
   }
 
   /** What the delay of a shape is multiplied by where it comes down. */
@@ -284,7 +293,7 @@ export class GravitySystem {
     slammed[target.id] = SLAM.again;
     const { id, x, z } = target;
     const isContestant = target.side === 'contestant';
-    const share = SLAM.share[isContestant ? 'contestant' : target.boss ? 'boss' : 'monster'];
+    const share = this.kinds[target.kind]?.slamShare ?? SLAM.share[isContestant ? 'contestant' : target.boss ? 'boss' : 'monster'];
     // The last point of a contestant is not the wall's to take.
     const amount = isContestant ? Math.min(target.hp - 1, Math.round(target.maxHp * share)) : target.maxHp * share;
     events?.emit('slammed', { targetId: id, kind: target.kind ?? null, x, z, into, contestant: isContestant });

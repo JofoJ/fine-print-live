@@ -334,6 +334,7 @@ export function createSim({
   const gravity = new GravitySystem(ctx);
   ctx.gravity = gravity;
   combat.gravity = gravity;
+  combat.terms.push((source, target) => gravity.softenedBy(target));
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;

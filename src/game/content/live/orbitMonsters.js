@@ -93,7 +93,7 @@ export const ORBIT_KINDS = {
   },
   // With its weight it is the hardest thing in the room to shift. Without, the easiest.
   the_ballast: {
-    softer: 'light', radius: 0.6, speed: 1.6, rest: 1.35, scale: 1.15, armoured: true, poise: true, floats: true, potionChance: 0.3,
+    softer: 'light', softerBy: 1.7, slamShare: 0.12, radius: 0.6, speed: 1.6, rest: 1.35, scale: 1.15, armoured: true, poise: true, floats: true, potionChance: 0.3,
     moves: {
       dead_weight: {
         name: 'Dead Weight', when: 'heavy', shape: wave(6.5, 6, 0.75), windup: 0.95, recovery: 1.1, cooldown: 5, to: 5.4, force: 7,
@@ -104,7 +104,7 @@ export const ORBIT_KINDS = {
   },
   // Never one at a time. One wide blow in a light room, and none at a time.
   freeze_dried_dinner: {
-    softer: 'light', radius: 0.34, speed: 3.2, orbit: 2.8, rest: 1.7, potionChance: 0.1,
+    softer: 'light', softerBy: 1.7, radius: 0.34, speed: 3.2, orbit: 2.8, rest: 1.7, potionChance: 0.1,
     moves: {
       just_add_you: { name: 'Just Add You', shape: charge(4.2, 0.75, 9), windup: 0.55, recovery: 0.7, cooldown: 1, from: 1, to: 4, force: 3, effects: [damage('blunt', 0.65, 'brawn')] },
       frozen_inside: { name: 'Still Frozen Inside', shape: around(1.5), windup: 0.6, recovery: 0.7, cooldown: 4, to: 1.4, effects: [damage('sharp', 0.6, 'brawn'), slow(1)] },

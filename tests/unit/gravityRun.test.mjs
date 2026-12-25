@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { betterWay, switchWorth } from '../../src/game/botSwitch.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { applyEffects } from '../../src/game/effects.js';
-import { CHANGE_SECONDS, HANG, LOCK_SECONDS } from '../../src/game/gravity.js';
+import { CHANGE_SECONDS, HANG, LOCK_SECONDS, SOFTER } from '../../src/game/gravity.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { newWorld, readSave, saveOf } from '../../src/game/worldSave.js';
@@ -203,6 +203,23 @@ test('a monster is thrown by a real blow as far as its room says, and what is lo
     return sim.fields.spawnZone({ source: enemy, record: { id: 'x', effects: [], shape: { radius: 1, delay: 1, ...shape } }, x: 3, z: 3 }).delay;
   };
   assert.deepEqual([delay(false, { falls: true }), delay(true, { falls: true }), delay(true, { lobbed: true }), delay(true, {})], [1, HANG, HANG, 1]);
+});
+
+test('a blow does more to a kind the way up that it is softer, and only where there is a switch', () => {
+  const done = (kind, set) => {
+    const { sim, body, enemy } = duel(kind);
+    set(sim);
+    return sim.combat.hurt(enemy, { amount: 100, type: 'toxic', x: body.x, z: body.z, source: body, bypassGuard: true }).damage;
+  };
+  for (const { id, softer = null, softerBy = SOFTER, floor } of Object.values(LIVE_MONSTERS)) {
+    if (floor !== 11) {
+      assert.equal(softer, null, id);
+      continue;
+    }
+    const [none, light, heavy] = [() => {}, (sim) => lighten(sim), (sim) => lighten(sim, false)].map((set) => done(id, set));
+    assert.ok(Math.abs(light / none - (softer === 'light' ? softerBy : 1)) < 0.02, `${id}, light: ${light} and ${none}`);
+    assert.ok(Math.abs(heavy / none - (softer === 'heavy' ? softerBy : 1)) < 0.02, `${id}, with its weight: ${heavy} and ${none}`);
+  }
 });
 
 test('Life Support blows itself into a wall in a light room, and is stunned there', () => {

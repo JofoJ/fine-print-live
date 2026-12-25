@@ -1,5 +1,5 @@
 // When the bot throws a gravity switch: gravity.js. It goes by who is left to fight. A kind may be
-// `softer` 'light' or 'heavy', the way up its room should be to have the better of it, and each counts for
+// `softer` 'light' or 'heavy', the way up its room has to be for a blow to do it more, and each counts for
 // its way by the share of its Health it has left. The switch goes over when that says so plainly, and is near.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';

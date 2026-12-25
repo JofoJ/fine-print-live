@@ -82,7 +82,7 @@ export const MONSTER_TUNING = deepFreeze({
     the_high_tide: 19, // She is out for a third of the fight, and what she leaves has to be beaten too.
     freeze_dried_dinner: 0.65, // There are six of them in the first room.
     life_support: 16,
-    mission_control: 20,
+    mission_control: 18,
   },
 });
 

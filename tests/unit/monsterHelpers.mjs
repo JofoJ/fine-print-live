@@ -15,9 +15,9 @@ export function openGrid(sim) {
   sim.floor.navGrid = navGrid;
 }
 
-/** Take the weight off the practice room, as a gravity switch does a room of Low Orbit. */
-export function lighten(sim) {
-  sim.gravity.load({ switches: [{ id: 'practice', roomId: null, x: 0, z: 0, starts: true }] });
+/** Give the practice room a gravity switch, as a room of Low Orbit has, that is down or up. */
+export function lighten(sim, starts = true) {
+  sim.gravity.load({ switches: [{ id: 'practice', roomId: null, x: 0, z: 0, starts }] });
 }
 
 /** One awake monster at the origin of an open room, unfolded, and the contestant this far in front of it. */
