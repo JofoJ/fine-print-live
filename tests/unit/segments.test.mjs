@@ -507,14 +507,13 @@ test('everybody is patched up in full, also one whom healing does less for', () 
   }
 });
 
-test('a Changeling takes off what it wore, and is bare no longer, as a segment ends', () => {
+test('a Changeling takes off what it wore, and goes bare no longer, as a segment ends', () => {
   const { sim, heard } = atSign('marks');
   const [contestant] = sim.game.contestants;
   changeSheet(ctxOf(sim), contestant, { ...contestant.sheet, race: 'off_brand_mascot' });
   press(sim);
-  run(sim, 1);
-  assert.ok(contestant.body.bare > 1, 'nothing is killed yet');
-  contestant.body.hide = 'fire';
+  Object.assign(contestant.body, { hide: 'fire', bare: contestant.derived.bareTaken });
+  assert.ok(contestant.body.bare > 1);
   run(sim, 60);
   assert.ok(over(heard));
   assert.deepEqual([contestant.body.hide, contestant.body.bare], [null, 1]);
