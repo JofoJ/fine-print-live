@@ -44,9 +44,11 @@ import { createTextureLibrary } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { CameraShake } from './render/shake.js';
 import { OddPerkView } from './render/oddPerkView.js';
+import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { boot } from './shell/bootOptions.js';
+import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { createDuo } from './shell/duo.js';
@@ -316,6 +318,11 @@ const floorUi = createFloorUi({
   sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start), sound: soundSettings, play: (sound) => audio.ui(sound),
   teach: !boot.known && !(boot.world?.world.saves > 0), visit: keeper && { keeper, code: boot.world.code },
 });
+const bossCard = createBossCard(document.getElementById('ui'));
+const bossShow = new BossShow({
+  events: game.events, recipes: vfx.impacts.recipes, enemies: () => sim.floor.enemies?.enemies ?? new Map(),
+  moment: (kind, { name }) => { bossCard.show(kind, name, game.time); audio.moment(kind); },
+});
 const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
 soundHintButton?.addEventListener('click', () => {
@@ -513,6 +520,7 @@ game.events.on('contestantDied', () => {
 game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
+  bossShow.update(FIXED_STEP);
   skillFx.update(FIXED_STEP, time);
   oddPerkView.update(FIXED_STEP, time);
   partnerView.update(FIXED_STEP, time);
@@ -1064,6 +1072,7 @@ function frame(now) {
   fieldView.sync();
   enemyView.sync(seconds);
   monsterView.sync(floor.enemies.enemies, seconds);
+  bossCard.sync(game.time, ['playing', 'victory'].includes(game.gameState));
   riderView.sync(floor.enemies.enemies, seconds);
   segmentView.sync({ sign: floor.interactables.sign, segment: game.segment, contestantId: game.localId }, seconds);
   telegraphView.sync(floor.enemies.enemies, seconds);

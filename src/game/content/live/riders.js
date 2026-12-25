@@ -2,6 +2,7 @@
 // monster is fought. They are the show's and not the floor's, so any of them goes on any floor.
 // What each does is a rule in ../../riders.js; which rooms have one is drawn there too.
 //
+// `from` is the first floor that has one; without it, that is Floor 1.
 // `terms` is what hangs over the monster's head, and `does` what the card at the door says.
 
 import { deepFreeze } from '../../../core/freeze.js';
@@ -27,9 +28,20 @@ export const RIDERS = deepFreeze({
     id: 'repossessor', name: 'Repossessor', color: '#ffd24a', crest: 'coin',
     terms: 'Takes your gold', does: 'Each hit takes some of your gold. Beat it, and it all comes back double.',
   },
+  renewal: {
+    id: 'renewal', name: 'Auto-Renewal', color: '#7dffa8', crest: 'loop', from: 2,
+    terms: 'Mends if left alone', does: 'Mends itself when nobody has hit it for a while. Stay on it.',
+  },
+  insurance: {
+    id: 'insurance', name: 'Life Insurance', color: '#ff9ad5', crest: 'heart', from: 3,
+    terms: 'Its fall mends the rest', does: 'When it falls, the others get half their Health back. Settle with it last.',
+  },
 });
 
 export const RIDER_IDS = Object.freeze(Object.keys(RIDERS));
+
+/** The riders there may be on a floor. */
+export const ridersFrom = (floor) => RIDER_IDS.filter((id) => (RIDERS[id].from ?? 1) <= floor);
 
 /** What a rider does to any monster, and what the monster is then worth: how many times the usual. */
 export const RIDER_TUNING = deepFreeze({
@@ -37,11 +49,13 @@ export const RIDER_TUNING = deepFreeze({
   xp: 2,
   gold: 3,
   mends: 0.15, // of maximum Health, for each contestant in the room as it is settled with
-  /** How many of a floor's rooms have one: the least and the most. */
-  rooms: { 1: [1, 1], 2: [2, 2], 3: [2, 3] },
+  /** How many of a floor's rooms have one: the least and the most. A floor that is not here has none. */
+  rooms: { 1: [1, 1], 2: [2, 2], 3: [2, 3], 4: [2, 3], 5: [3, 3], 6: [3, 4] },
   cover: { again: 1.5, seconds: 600 },
   copies: { count: 2, share: 0.25 },
   blast: { radius: 2.3, delay: 1.1, base: 13, perLevel: 1.3, toMonsters: 8 },
   penalty: { below: 0.6, rush: 0.4 },
   taken: { share: 0.08, least: 2, back: 2 },
+  renewal: { wait: 4, every: 1, share: 0.05 }, // seconds since the last hit on it, then this share of its Health each time
+  insurance: { share: 0.5 },
 });

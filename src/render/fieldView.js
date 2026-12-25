@@ -12,6 +12,7 @@ import { STATUS_COLORS } from './combatView.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
+import { classColor } from './classColors.js';
 import { DANGER, ours } from './sides.js';
 
 const TYPE_COLORS = Object.freeze({
@@ -40,7 +41,7 @@ export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 export function skillColor(skillId) {
   const skill = recordById(skillId);
   if (OWN_COLORS[skillId]) return ours(OWN_COLORS[skillId]);
-  if (skill?.cls && CLASSES[skill.cls].color) return ours(CLASSES[skill.cls].color);
+  if (skill?.cls && CLASSES[skill.cls].color) return classColor(skill.cls);
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;

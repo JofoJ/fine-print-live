@@ -4,6 +4,7 @@
 
 import * as THREE from 'three';
 import { LIVE_MONSTERS, moveOf } from '../game/content/live/monsters.js';
+import { BURST_AT, FALL_SECONDS as BOSS_FALLS } from './bossShow.js';
 import { typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { buildFigure } from './monsterFigures.js';
@@ -177,6 +178,23 @@ export class MonsterView {
     }
   }
 
+  /** A boss gives way first: it shakes where it stands, glowing, sinks, and then goes over. False once it is gone. */
+  #give({ root, body, arm, folded, material, recoil }, since) {
+    if (since >= BOSS_FALLS) return false;
+    if (folded) folded.visible = false;
+    body.visible = true;
+    const shaking = 1 - ease(since / BURST_AT);
+    const down = ease((since - 0.55) / (BURST_AT - 0.55));
+    const over = recoil ? recoilOf({ ...recoil, power: 1.4 }, root.rotation.y, 0) : { lean: -1.4, tilt: 0.1 };
+    body.rotation.set(over.lean * down * down, 0, over.tilt * down * down + 0.05 * shaking * Math.sin(since * 38));
+    body.position.y = 0.35 * Math.sin(down * Math.PI);
+    root.scale.setScalar(1 - ease((since - BURST_AT) / (BOSS_FALLS - BURST_AT)));
+    if (arm) arm.rotation.x = -2.6 * ease(since * 3);
+    material.emissive.set(0xffe2a0);
+    material.emissiveIntensity = 0.5 * ease(since / BURST_AT);
+    return true;
+  }
+
   /** Over it goes, the way the last blow went, and away. False once it is gone. */
   #fall({ root, body, arm, folded, material, recoil, flash }, since) {
     const p = since / FALL_SECONDS;
@@ -214,7 +232,7 @@ export class MonsterView {
       else view.died ??= time;
       // The blow that killed it is still throwing it.
       if (!enemy.alive) view.root.position.set(enemy.x, 0, enemy.z);
-      view.root.visible = shown || (!hidden && this.#fall(view, time - view.died));
+      view.root.visible = shown || (!hidden && (view.boss ? this.#give(view, time - view.died) : this.#fall(view, time - view.died)));
       if (!shown) continue;
       this.#pose(view, enemy, time);
       this.drawn += 1;

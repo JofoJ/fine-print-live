@@ -1,6 +1,7 @@
 // The page's entry: the screens first, then the floor. A guest goes straight to the floor.
 
 import { forTwo } from './net/firstOfAll.js';
+import { needExactMath } from './net/exactMath.js';
 import { fullLook } from './game/looks.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
@@ -65,6 +66,7 @@ async function choose() {
 async function start() {
   try {
     Object.assign(boot, await choose());
+    if (boot.two) needExactMath();
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
     else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };

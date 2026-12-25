@@ -422,6 +422,7 @@ export class EnemySystem {
         foldedFor: 0,
         rider, // The id of the terms the show has attached to it, or null.
         coverIn: 0,
+        renewIn: 0,
         taken: 0, // Gold it has off contestants.
       });
     }
