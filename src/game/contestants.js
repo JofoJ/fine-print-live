@@ -37,6 +37,7 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     cooldowns: {},
     cast: null,
     held: null, // a press that came too early: see heldPress.js
+    swapWaiting: false, // a swap that lets such a press go first: see skillBars.js
     downTime: 0, // seconds down with nobody fighting: see downed.js
     cotRoomId: null, // the room of the last cot they used on this floor, where a death wakes them
     audience: createAudience(),

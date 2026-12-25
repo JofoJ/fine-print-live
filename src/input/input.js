@@ -32,6 +32,7 @@ const ACTION_KEYS = Object.freeze({
   Digit3: 'skill3',
   Digit4: 'skill4',
   Digit5: 'gadget',
+  KeyR: 'swap',
 });
 
 const GAMEPAD_BUTTONS = Object.freeze({
@@ -413,6 +414,7 @@ export class InputController {
       if (this.pending.has(`skill${slot + 1}`)) intent.skillPressed[slot] = true;
     }
     if (this.pending.has('gadget')) intent.gadgetPressed = true;
+    if (this.pending.has('swap')) intent.swapPressed = true;
     this.pending.clear();
   }
 

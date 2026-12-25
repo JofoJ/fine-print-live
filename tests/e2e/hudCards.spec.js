@@ -69,6 +69,11 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = await openFile(page, { query: '?seed=card', map: 'office' });
   await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('Next: Floor 2');
+  await expect(ui(page, 'results')).not.toContainText('Career Fair'); // Floor 2 has none.
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await floorOf(page)).floor).toBe(2);
+  await finishFloor(page);
   await expect(ui(page, 'results')).toContainText('The Career Fair is downstairs');
   await page.keyboard.press('KeyE');
   await expect(page.locator('.contract')).toHaveCount(5);
@@ -77,6 +82,7 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
   await page.waitForTimeout(400);
   expect((await readout(page)).panel).toBe(null); // It asks once. The desk is still there.
 
+  await openFile(page, { query: '?seed=card', map: '2' });
   await finishFloor(page);
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await floorOf(page)).floor).toBe(3);
@@ -112,6 +118,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await page.goto(`${server.origin}/?floor=3`);
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await page.waitForFunction(() => Boolean(window.__game));

@@ -29,8 +29,9 @@ export function listenForNews({ game, notices, isMe }) {
   });
   /** What to do about a skill just learned: one that took an empty slot is ready. */
   const whereIs = (skillId) => {
-    const slot = game.local().sheet.loadout.indexOf(skillId);
-    return slot >= 0 ? `It is on key ${slot + 1}.` : 'Press Tab to put it on a key.';
+    const { loadout, spare } = game.local().sheet;
+    if (loadout.includes(skillId)) return `It is on key ${loadout.indexOf(skillId) + 1}.`;
+    return spare.includes(skillId) ? `It is on your other bar: R, then ${spare.indexOf(skillId) + 1}.` : 'Press Tab to put it on a key.';
   };
   on('skillLearned', ({ skillId }) => ({
     kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: whereIs(skillId),

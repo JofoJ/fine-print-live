@@ -47,7 +47,7 @@ The rest of the game reads the joined tables through `index.js` (`convert.js` al
 |---|---|
 | Skill | It has an entry in `live/skills.js`, or for a class in `live/classSkills.js`. 219 skills are live, not counting the basic attack, which is `swings.js`'s |
 | Perk | Every field it has besides `id`, `name` and `text` is a kind in `LIVE_PERK_KINDS` |
-| Race | Its perk is live. That is not the same as playable: a contestant's race is one of the five starters (`raceById` in `races.js`) |
+| Race | Its perk is live. That is not the same as playable: a contestant's race is one of the twelve starters (`raceById` in `races.js`), which `live/races.js` names in the order the screen has them |
 | Class | Its perk, its promotion and all eight of its skills are live |
 | Gear | Its perk and its skill, if it has them, are live, and it does nothing for Wayfinding, the main game's maps, which Live has no rules for. A weapon also needs an entry in `WEAPON_ATTACKS` |
 | Monster | It is in `live/monsters.js`, with the office's or with those of Floors 2 and 3. `LIVE_MONSTERS` there is the table to ask, not `liveRecord` |
@@ -153,6 +153,7 @@ The first monster listed in the room with the role `key` has the key to the room
 | The map | `src/world/floors/orientation.js`. `ROWS` is the floor, one letter to a metre; `ROOMS`, `OBJECTS` and `FURNITURE` say what the letters are |
 | Monsters | `src/game/content/live/monsters.js` has the office's kinds, their numbers and their moves, and joins those of `shipMonsters.js` and `fairMonsters.js`. `monsterBrain.js` runs them: pick a move, wind up, swing, recover |
 | Early presses | `holdPresses` in `src/game/heldPress.js` keeps any fighting key pressed during a swing, a roll, a cast or a stagger, and presses it again on the first step it can be answered. It forgets after 0.4 s, not counting a cast. A hit makes it forget what was pressed before it. A swing that has landed gives way to a dodge, a skill or an item (`body.taken`, `body.endSwing`), but only once the skill or the item is not refused. A tap of a move key turns the body all the way (`turnTo` on the body). It runs before anything reads the Intent, and what it keeps is on the contestant |
+| Two skill bars | `sheet.loadout` is the bar at hand, `sheet.spare` the other and `sheet.bar` which of the two is at hand. `answerSwap` in `src/game/skillBars.js` exchanges them on the Intent's `swapPressed`, in a fight, a swing or a cast too, and runs before `holdPresses`. A skill pressed before the swap and still waiting goes first. Cooldowns belong to skills, so both bars recharge. What reads the four skills at hand need not know of the other four |
 | Telegraphs | `telegraphOf(monster)` in `src/game/telegraph.js` gives the areas a wind-up is about to hit. `TelegraphView` draws them and the bot dodges them, so both read one answer. What is drawn on the floor is cut off at the room's walls (`src/render/roomEdges.js`) |
 | How hard the monsters are | `content/live/monsterTuning.js`: Health by floor and by kind. A move's `share` is its damage, and a kind's `rest` its pause between moves. Measure a change with the bots of `botPerson.js`: `createSim({ ai: 'person' })` reacts late and dodges half, and `'firstTimer'` does worse |
 | People and signs | `speakers` in `interactables.js`. An interact press starts one, each further press moves a line on, and `readingOf(contestantId)` says which line it is on. `src/shell/speech.js` shows it |
@@ -294,12 +295,22 @@ All of it is made in code. `src/audio` listens to events, reads state, and has i
 
 ## Perks that act at a moment
 
-`src/game/perkRules.js` has the perks that do something at a room going live, a hit, a kill or a last breath: `startGauge`, `pickpocket`, `killCooldown`, `killHeal` and `standUp`. `steady` and `rollMult` are read by the contestant's body, and `previewRooms` by `screening.js`. None asks what race or class anyone is. A kill or a first hit on an unpaid monster, one sent in or split off, earns nothing.
+`src/game/perkRules.js` has the perks that do something at a room going live, a hit, a kill or a last breath: `startGauge`, `startStatus`, `pickpocket`, `killCooldown`, `killHeal`, `killStatus`, `wearsHide`, `bareTaken`, `dodgeHaunt`, `regen`, `roomStand` and `standUp`. `steady` and `rollMult` are read by the contestant's body, and `previewRooms` by `screening.js`. None asks what race or class anyone is. A kill or a first hit on an unpaid monster, one sent in or split off, earns nothing.
 
 - **A rush** (`body.rush`, seconds) makes a contestant walk faster and its cooldowns run faster. `pace.js` has both numbers and counts it down.
 - **`combat.lastStands`** is what may keep a contestant up. When a hit would down one, `hurt` asks each `(contestant, { dot })` in order for the share of Health to stand up at. The first to answer above 0 is used, and `stoodUp` is sent. Nothing past it is asked, so nothing else is spent.
 
 `src/render/audienceHud.js` draws it. The practice room has no rooms, so nobody watches there and nothing is drawn. `hud.test.mjs` checks that it meets nothing else the HUD draws at 1280 x 720, 640 x 360 and 375 x 812. Text over combatants and doors can still pass under it, as under gold and slain.
+
+## Races
+
+A race is stats, a perk and what the perk costs. The perk's words are `text`, and `drawback` for the cost; the race screen shows both, and `raceCard.js` has what else that screen says. The numbers behind both are ordinary perk kinds, so a rule never asks who somebody is.
+
+Eight classes have a `races` list in `live/classes.js` with one race in it. `classOffer` always offers that race its own and nobody else ever sees it; a race without one gets a fourth class that fits instead. `RACES[id].cls` is the other way round, for the screens.
+
+A race's `tones` are the two colors of its parts in `contestantParts.js`, and a `skin` where the race decides it, which takes the Skin row off the look step. `contestantRig.test.mjs` holds every race to its two tones and clear of every hat: what goes higher than a hat's brim must also be further out than one.
+
+`src/shell/classTree.js` draws a class with all eight skills, its perk and its promotion. The race screen opens it for a race's own class, and the Career Fair for any class on the table.
 
 ## The sheet, stats and bars
 
@@ -309,7 +320,7 @@ A contestant is its character sheet: `contestant.sheet` is plain data (race, cla
 
 | What changes a sheet | Where | Events |
 |---|---|---|
-| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. `setLoadout` and `equip` are refused in a live room, and `spendPoints` needs the cot. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
+| `setLoadout`, `spendPoints`, `equip` commands | `commands.js`. `setLoadout` takes the `slots` at hand and, if given, the `spare` ones. `setLoadout` and `equip` are refused in a live room, and `spendPoints` needs the cot. In a sandbox `setLoadout` also takes a live skill the sheet does not know, and teaches it | `loadoutChanged`, `skillLearned`, `commandRejected` |
 | XP | `awardXp` in `contestants.js`, raised by `xpMult`. A level fills the three bars. A cleared room awards it | `levelUp`, `skillLearned`, `loadoutChanged` |
 | A use of a skill | `sim.js`, on `effectsLanded` in a live room. The basic attack's are not counted | `skillLevelUp` |
 

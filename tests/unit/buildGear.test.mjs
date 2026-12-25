@@ -81,7 +81,9 @@ test('a shop puts out four pieces for the class and two others, one of them a bu
   assert.ok([6, 7, 8].some((seed) => from(seed).join() !== gear.join()));
   const after = from(5, addGear(contestant.sheet, gear[0]));
   assert.ok(!after.includes(gear[0]) && after.length === 6);
-  assert.deepEqual(shopStock(2, { runSeed: 5, contestant: { id: 'c1', sheet: newSheet() } }), shopStock(2));
+  const unsigned = from(5, newSheet());
+  assert.equal(unsigned.length, 6, 'six of anything, for one with no class');
+  assert.ok(unsigned.every((id) => GEAR[id].rarity !== 'common'));
 });
 
 test('from Floor 2 the first room cleared gives one with a class a piece that goes on, and the bosses one each', () => {
@@ -168,9 +170,9 @@ test('a heal hurts whoever is near and never heals again for it', () => {
 });
 
 test('what repeats a skill and what saves an item have a limit', () => {
-  const hat = derive(wearing({ ...signed('auctioneer'), level: 15 }, 'repeating_hat'));
+  const hat = derive(wearing({ ...signed('auctioneer'), level: 18 }, 'repeating_hat'));
   assert.equal(hat.mods.echo, 0.4);
-  const both = derive(wearing({ ...signed('pharmacist'), level: 15 }, 'bottomless_bandolier'));
+  const both = derive(wearing({ ...signed('pharmacist'), level: 18 }, 'bottomless_bandolier'));
   assert.ok(both.itemSave > 0.44 && both.itemSave <= 0.5);
 });
 

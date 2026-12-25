@@ -31,4 +31,6 @@ export const FLOOR_GEAR = deepFreeze({
 /** The kind of weapon that makes the most of what each race is born with. */
 export const RACE_WEAPONS = Object.freeze({
   human: 'blade', mallrat: 'blade', gargoyle: 'heavy', mothfolk: 'ranged', bog_goblin: 'ranged',
+  animatronic: 'heavy', trenchcoat_bees: 'blade', stock_model: 'ranged', closet_skeleton: 'blade',
+  potted_dryad: 'heavy', off_brand_mascot: 'heavy', overdue_ghost: 'ranged',
 });
