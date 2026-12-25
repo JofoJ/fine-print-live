@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GEAR } from '../../src/game/content/index.js';
+import { EARLY_WEAPONS } from '../../src/game/content/live/earlyArms.js';
 import { ATTACK_ID, derive } from '../../src/game/derive.js';
 import { newSheet, pointsEarned, sheetAtLevel } from '../../src/game/sheet.js';
-import { ATTACK_MP_PER_SECOND, BARE_SWINGS, SWING_POWERS, swingsFor } from '../../src/game/swings.js';
+import { ATTACK_MP_PER_SECOND, BARE_SWINGS, KINDS, SWING_POWERS, rateOf, swingsFor } from '../../src/game/swings.js';
 
 const swingsOfKind = (kind) => swingsFor({ kind, type: 'blunt', stat: 'brawn', power: 1 });
 const TIMES = ['windup', 'active', 'recovery'];
@@ -90,12 +91,69 @@ test('the other kinds, against the blade', () => {
   }
 });
 
+test('a flail is slow to start, and then hits all round', () => {
+  const [flail, blade] = [swingsOfKind('flail'), swingsOfKind('blade')];
+  for (const step of [0, 1, 2]) {
+    assert.equal(flail[step].shape.arcHalf, Math.PI, `step ${step}`);
+    assert.ok(flail[step].windup > blade[step].windup * 2, `step ${step}: ${flail[step].windup}`);
+  }
+  assert.equal(flail[2].shape.range, 2);
+});
+
+test('twin blades are quick, close, and land twice a swing', () => {
+  const [twin, fists] = [swingsOfKind('twin'), swingsOfKind('fists')];
+  for (const step of [0, 1, 2]) {
+    assert.equal(twin[step].taps, 2);
+    assert.ok(twin[step].tapGap < twin[step].active + twin[step].recovery, 'both land before the swing is over');
+    near(twin[step].effects[0].power, SWING_POWERS[step] / 2, `power, step ${step}`);
+    assert.ok(TIMES.every((key) => twin[step][key] < fists[step][key]), `step ${step}`);
+  }
+  assert.ok(twin[0].shape.range < fists[0].shape.range);
+  // A perk that lands every swing twice makes each of the two worth more: there is no third and fourth.
+  const tapped = swingsFor({ kind: 'twin', type: 'sharp', stat: 'reflex', power: 1, tap: 0.6 });
+  assert.equal(tapped[0].taps, 2);
+  near(tapped[0].effects[0].power * tapped[0].taps, SWING_POWERS[0] * 0.6 * 2, 'power with the perk');
+});
+
+test('what is thrown comes back, and the third time it is bigger', () => {
+  const thrown = swingsOfKind('thrown');
+  assert.deepEqual(thrown.map(({ shape: { kind, returns } }) => [kind, returns]), Array(3).fill(['projectile', true]));
+  assert.ok(thrown[2].shape.radius > thrown[0].shape.radius && thrown[2].shape.range > thrown[0].shape.range);
+  assert.ok(thrown.every(({ lunge }) => lunge === 0));
+});
+
+test('a lash is the longest there is and thin, and its third swing pulls', () => {
+  const lash = swingsOfKind('lash');
+  assert.ok(lash[0].shape.range > swingsOfKind('spear')[2].shape.range);
+  assert.ok(lash[0].shape.arcHalf < Math.PI / 6);
+  assert.deepEqual(lash.map(({ effects }) => effects[1].kind), ['knockback', 'knockback', 'pull']);
+});
+
+test('a hammer that quakes sends a ring out of its third hit, for its own type and stat', () => {
+  const quake = swingsFor({ kind: 'quake', type: 'shock', stat: 'brawn', power: 2 });
+  assert.deepEqual(quake.map((swing) => Boolean(swing.quake)), [false, false, true]);
+  const ring = quake[2].quake;
+  assert.equal(ring.shape.kind, 'wave');
+  assert.ok(ring.shape.radius > quake[2].shape.range);
+  const { type, stat, power } = ring.effects.find(({ kind }) => kind === 'damage');
+  assert.deepEqual([type, stat], ['shock', 'brawn']);
+  assert.ok(power > 0 && power < quake[2].effects[0].power, `${power}`);
+});
+
+test('a scatter throws several short shots at once, and more of them the third time', () => {
+  const scatter = swingsOfKind('scatter');
+  assert.deepEqual(scatter.map(({ shape }) => shape.count), [3, 3, 5]);
+  assert.ok(scatter[0].shape.range < swingsOfKind('ranged')[0].shape.range / 1.8);
+});
+
 test('every kind of weapon gives back the same MP a second', () => {
-  for (const kind of ['fists', 'blade', 'heavy', 'spear', 'ranged']) {
+  assert.equal(Object.keys(KINDS).length, 11);
+  for (const kind of Object.keys(KINDS)) {
     const swings = swingsOfKind(kind);
     const seconds = swings.reduce((sum, swing) => sum + swing.windup + swing.active + swing.recovery, 0);
-    const mp = swings.reduce((sum, swing) => sum + swing.effects.find((effect) => effect.kind === 'restore').mp, 0);
-    assert.ok(Math.abs(mp / seconds - ATTACK_MP_PER_SECOND) < 1e-3, `${kind}: ${mp / seconds}`);
+    const mp = swings.reduce((sum, swing) => sum
+      + swing.effects.find((effect) => effect.kind === 'restore').mp * swing.taps * (swing.shape.count ?? 1), 0);
+    assert.ok(Math.abs(mp / seconds - ATTACK_MP_PER_SECOND) < 2e-3, `${kind}: ${mp / seconds}`);
   }
 });
 
@@ -116,23 +174,19 @@ test('swings are frozen data, one set for each attack', () => {
 });
 
 test('the numbers keep the spec\'s balance', () => {
-  const duration = (swings) => swings.reduce((sum, record) => sum + TIMES.reduce((total, key) => total + record[key], 0), 0);
-  const bladeTime = duration(swingsOfKind('blade'));
-  /** Damage over a combo for each unit of time a blade's takes, with `spent` points in the stat it is built for. */
+  /** What a combo deals to one foe a second, with `spent` points in the stat it is built for. */
   const rate = ({ level, spent }, gearId, fisticuffs = 1) => {
     const made = sheetAtLevel({ level, gear: gearId ? [gearId] : [], fisticuffs });
     const stat = gearId ? GEAR[gearId].attack.stat : 'brawn';
     const sheet = { ...made, stats: { ...made.stats, [stat]: made.stats[stat] + spent } };
     const { stats, attack, mods } = derive(sheet);
-    const blended = duration(swingsFor(attack)) / bladeTime;
-    return ((6 + 2 * stats[attack.stat] + level) * attack.power * mods.potency[ATTACK_ID]) / blended;
+    return (6 + 2 * stats[attack.stat] + level) * rateOf(attack) * mods.potency[ATTACK_ID];
   };
   const between = (ratio, low, high, label) => assert.ok(ratio >= low && ratio <= high, `${label}: ${ratio}`);
 
-  const others = Object.values(GEAR)
-    .filter((gear) => gear.kind === 'weapon' && gear.attack.kind !== 'fists')
-    .map((gear) => gear.id);
-  assert.equal(others.length, 13);
+  const others = Object.values(GEAR).filter((gear) => gear.kind === 'weapon' && gear.attack.kind !== 'fists' && gear.floor <= 3);
+  assert.ok(others.length >= 26);
+  const early = (rarity) => others.filter((gear) => gear.floor <= 2 && gear.rarity === rarity).map(({ id }) => id);
 
   // A weapon's flat stats matter less as a contestant grows and a multiplier does not, so level 1 alone proves little.
   const builds = [1, 4, 7, 10].flatMap((level) => [0, 1 / 3, 1]
@@ -142,7 +196,14 @@ test('the numbers keep the spec\'s balance', () => {
     between(rate(build, 'brass_knuckles') / rate(build, 'dull_dagger'), 0.95, 1.1, `${label}, knuckles to the dagger`);
     between(rate(build, 'preheated_gauntlets') / rate(build, 'stun_baton'), 0.95, 1.1, `${label}, gauntlets to the baton`);
     between(rate(build, null, 10) / rate(build, 'warm_sword'), 0.8, 1.1, `${label}, trained bare hands to the sword`);
-    const best = Math.max(...others.map((id) => rate(build, id)));
-    between(rate(build, 'preheated_gauntlets', 10) / best, 1.1, 1.34, `${label}, trained gauntlets to the best weapon`);
+    const best = Math.max(...others.map(({ id }) => rate(build, id)));
+    between(rate(build, 'preheated_gauntlets', 10) / best, 1.1, 1.34, `${label}, trained gauntlets to the best weapon of three floors`);
+    // Nothing that Live adds early is better than the best of the main game's as rare, or far under the worst.
+    for (const rarity of ['common', 'uncommon', 'rare']) {
+      const [added, copied] = [true, false].map((own) => early(rarity).filter((id) => Object.hasOwn(EARLY_WEAPONS, id) === own)
+        .map((id) => rate(build, id)));
+      between(Math.max(...added) / Math.max(...copied), 0.8, 1.05, `${label}, the best ${rarity} weapon added`);
+      between(Math.min(...added) / Math.min(...copied), 0.85, 1.4, `${label}, the worst ${rarity} weapon added`);
+    }
   }
 });

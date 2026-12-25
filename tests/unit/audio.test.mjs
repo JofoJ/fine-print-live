@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
-import { UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
+import { SOUNDS, UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
 import { SKILLS } from '../../src/game/skills.js';
@@ -134,9 +134,10 @@ test('a Parcel, a sponsor and a live drop are heard', () => {
 test('each weapon, damage type and combo has a sound of its own', () => {
   const unlike = (sounds, what) => assert.equal(new Set(sounds.map((sound) => JSON.stringify(sound))).size, sounds.length, what);
   for (const heavy of [false, true]) {
-    unlike(['fists', 'blade', 'heavy', 'spear', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
+    unlike(['fists', 'blade', 'heavy', 'spear', 'flail', 'twin', 'lash', 'quake', undefined].map((kind) => swingSound(kind, heavy)), 'swings');
     unlike(DAMAGE_TYPES.map((type) => hitSound({ type, heavy })), 'hits');
-    unlike(['fists', 'blade', 'heavy', 'spear', null].map((weapon) => hitSound({ type: 'blunt', heavy, weapon })), 'what they land with');
+    unlike(['ranged', 'thrown', 'scatter'].map((weapon) => SOUNDS.swingShot({ heavy, weapon })), 'shots by weapon');
+    unlike(['fists', 'blade', 'heavy', 'spear', 'flail', 'twin', 'lash', 'quake', null].map((weapon) => hitSound({ type: 'blunt', heavy, weapon })), 'what they land with');
   }
   unlike(DAMAGE_TYPES.map(flightSound), 'shots');
   unlike(DAMAGE_TYPES.map(blastSound), 'blasts');

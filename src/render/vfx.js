@@ -338,7 +338,7 @@ export class VfxSystem {
     mesh.geometry = this.#arcGeometryFor(definition);
     mesh.position.set(body.x, 0.92, body.z);
     mesh.rotation.y = attack.facing;
-    const thrust = definition.swing === 'fists' || definition.swing === 'spear';
+    const thrust = ['fists', 'spear', 'lash'].includes(definition.swing);
     const fading = 1 - Math.max(0, local - 1) / (ARC_LINGERS - 1);
     lightSweep(mesh.material, {
       color: typeColor(definition.effects[0].type), mode: thrust && !definition.heavy ? 'thrust' : 'slash', turn: attack.step === 1 ? 1 : -1,

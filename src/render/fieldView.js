@@ -172,8 +172,10 @@ export class FieldView {
     return new THREE.Mesh(heavy ? this.rockGeometry : this.ballGeometry, material);
   }
 
-  #createWave({ skillId, x, z }) {
-    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.85, vertexColors: true, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
+  #createWave({ skillId, x, z, effects }) {
+    // The ring of a hammer is of what the hammer deals.
+    const color = skillId === 'aftershock' ? shotColor({ effects }) : skillColor(skillId);
+    const material = overlayMaterial({ color, opacity: 0.85, vertexColors: true, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
     // A monster's is a warning, and as wide as it looks: that one stays solid to its back.
     const geometry = ringGeometry(recordById(skillId) ? 0.05 : 0.6);
     const root = new THREE.Mesh(geometry, material);
@@ -188,8 +190,28 @@ export class FieldView {
     return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
   }
 
-  #createProjectile({ skillId, effects, returns, wall = 0, dirX, dirZ }) {
-    if (returns) return this.#createTube();
+  /** A weapon that is thrown: a bright rim round a dark plate, as wide as what it hits. */
+  #createDisc(color, radius) {
+    const rim = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    const plate = new THREE.MeshStandardMaterial({ color: '#c3cbd6', emissive: color, emissiveIntensity: 0.25, roughness: 0.5 });
+    const glow = this.materials.getSprite('glint').clone();
+    glow.color.set(color);
+    glow.opacity = 0.55;
+    const root = new THREE.Group();
+    const size = radius / 0.45; // the tube is that far out
+    const ring = new THREE.Mesh(this.tubeGeometry, rim);
+    ring.scale.set(size, size * 0.6, size);
+    const sprite = new THREE.Sprite(glow);
+    sprite.scale.setScalar(radius * 4.5);
+    sprite.renderOrder = 8;
+    const middle = new THREE.Mesh(this.boltGeometry, plate);
+    middle.scale.set((radius * 1.5) / CHAIN_WIDTH, 0.6, radius * 0.4);
+    root.add(ring, middle, sprite);
+    return { root, owned: [rim, plate, glow], spins: 16 };
+  }
+
+  #createProjectile({ skillId, effects, returns, radius, wall = 0, dirX, dirZ }) {
+    if (returns) return skillId === 'attack' ? this.#createDisc(shotColor({ skillId, effects }), radius) : this.#createTube();
     const root = new THREE.Group();
     const color = shotColor({ skillId, effects });
     root.rotation.y = Math.atan2(dirX, dirZ);
@@ -288,9 +310,10 @@ export class FieldView {
 
     this.#match(this.projectiles, projectiles, (projectile) => this.#createProjectile(projectile));
     for (const { id, x, z } of projectiles) {
-      const { root } = this.projectiles.get(id);
+      const { root, spins } = this.projectiles.get(id);
       root.visible = !this.isHidden({ x, z });
       root.position.set(x, FLIGHT_HEIGHT, z);
+      if (spins) root.rotation.y = this.game.time * spins;
     }
 
     this.#match(this.hazards, hazards, (hazard) => this.hazardView.create(hazard));

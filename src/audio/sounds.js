@@ -27,13 +27,36 @@ const SWINGS = {
     { type: 'sine', freq: heavy ? 95 : 115, endFreq: 48, duration: heavy ? 0.28 : 0.2, gain: 0.12, attack: 0.05 },
   ],
   spear: (heavy) => [noise('bandpass', 1300, { endFreq: heavy ? 3600 : 3000, q: 2.4, duration: heavy ? 0.15 : 0.1, gain: heavy ? 0.22 : 0.17 })],
+  flail: (heavy) => [
+    noise('bandpass', 360, { endFreq: heavy ? 1100 : 900, q: 1.3, duration: heavy ? 0.36 : 0.3, gain: heavy ? 0.27 : 0.22, attack: 0.08 }),
+    { type: 'square', freq: heavy ? 2100 : 2400, endFreq: 1700, duration: 0.05, gain: 0.014 },
+  ],
+  twin: (heavy) => [0, 0.06].map((delay) => (
+    noise('bandpass', heavy ? 2900 : 3400, { endFreq: heavy ? 1300 : 1700, q: 2.2, duration: 0.06, gain: heavy ? 0.17 : 0.13, delay }))),
+  lash: (heavy) => [
+    noise('bandpass', 700, { endFreq: 3800, q: 2, duration: heavy ? 0.2 : 0.13, gain: 0.13, attack: 0.04 }),
+    noise('highpass', 4200, { duration: 0.03, gain: heavy ? 0.24 : 0.19, delay: heavy ? 0.13 : 0.09 }),
+  ],
+  quake: (heavy) => [
+    noise('bandpass', 330, { endFreq: 95, q: 1.1, duration: heavy ? 0.4 : 0.3, gain: heavy ? 0.32 : 0.25, attack: 0.07 }),
+    { type: 'sine', freq: heavy ? 78 : 98, endFreq: 36, duration: heavy ? 0.4 : 0.24, gain: heavy ? 0.2 : 0.13, attack: 0.05 },
+  ],
   plain: (heavy) => [noise('bandpass', heavy ? 700 : 950, { endFreq: 320, q: 1.4, duration: heavy ? 0.2 : 0.14, gain: heavy ? 0.17 : 0.13 })],
 };
 
 /** A swing that landed is only its air: the hit is heard on its own. */
 export const swingSound = (kind, heavy) => (SWINGS[kind] ?? SWINGS.plain)(heavy);
 
-const swingShot = ({ heavy }) => [
+/** What a weapon that throws or shoots sounds like as it does, by its kind, where that is not a wand's. */
+const REPORTS = {
+  thrown: (heavy) => [0, 0.07, 0.14].map((delay, i) => (
+    noise('bandpass', heavy ? 900 : 1200, { endFreq: heavy ? 1500 : 1900, q: 2.6, duration: 0.06, gain: 0.14 - i * 0.035, delay }))),
+  scatter: (heavy) => [
+    noise('lowpass', heavy ? 1500 : 2100, { endFreq: 240, duration: heavy ? 0.24 : 0.17, gain: heavy ? 0.32 : 0.25 }),
+    { type: 'sine', freq: heavy ? 130 : 165, endFreq: 46, duration: heavy ? 0.2 : 0.14, gain: 0.2 },
+  ],
+};
+const swingShot = ({ heavy, weapon }) => REPORTS[weapon]?.(heavy) ?? [
   { type: 'triangle', freq: heavy ? 520 : 720, endFreq: heavy ? 180 : 300, duration: heavy ? 0.16 : 0.1, gain: heavy ? 0.17 : 0.13 },
   noise('bandpass', 1700, { endFreq: 700, q: 1.3, duration: 0.09, gain: 0.09 }),
 ];
@@ -79,6 +102,10 @@ const LANDS = {
   fists: [noise('bandpass', 430, { endFreq: 210, q: 1.4, duration: 0.06, gain: 0.11 })],
   blade: [{ type: 'triangle', freq: 3150, endFreq: 2500, duration: 0.13, gain: 0.035 }, noise('highpass', 3600, { duration: 0.04, gain: 0.07 })],
   heavy: [{ type: 'sine', freq: 92, endFreq: 38, duration: 0.24, gain: 0.22 }, noise('lowpass', 380, { endFreq: 140, duration: 0.16, gain: 0.13 })],
+  flail: [{ type: 'square', freq: 1500, endFreq: 900, duration: 0.04, gain: 0.03 }, { type: 'sine', freq: 130, endFreq: 60, duration: 0.14, gain: 0.16 }],
+  twin: [noise('highpass', 4200, { duration: 0.025, gain: 0.07 })],
+  lash: [noise('highpass', 3000, { duration: 0.035, gain: 0.13 }), { type: 'sine', freq: 880, endFreq: 440, duration: 0.09, gain: 0.04 }],
+  quake: [{ type: 'sine', freq: 74, endFreq: 30, duration: 0.32, gain: 0.26 }, noise('lowpass', 300, { endFreq: 90, duration: 0.22, gain: 0.16 })],
   spear: [{ type: 'square', freq: 640, endFreq: 470, duration: 0.035, gain: 0.05 }, noise('bandpass', 2300, { q: 2, duration: 0.05, gain: 0.08 })],
 };
 

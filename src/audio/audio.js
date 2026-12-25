@@ -217,7 +217,10 @@ export class AudioSystem {
     // A weapon's own shot is told by who holds it; any other by what it is.
     this.#on('swingShot', (event) => {
       const type = this.game.contestants?.find((entry) => entry.id === event.sourceId)?.derived?.attack.type;
-      this.#play('swingShot', [...SOUNDS.swingShot(event), ...flightSound(type)], event);
+      this.#play('swingShot', [...SOUNDS.swingShot({ ...event, weapon: this.#heldBy(event.sourceId) }), ...flightSound(type)], event);
+    });
+    this.#on('waveSpawned', (event) => {
+      if (event.skillId === 'aftershock') this.#play('blast', blastSound('blunt'), event);
     });
     this.#on('projectileSpawned', (event) => {
       if (event.skillId === ATTACK_ID) return;

@@ -6,6 +6,7 @@ import { TURN_SECONDS } from '../../game/content/convert.js';
 import { derive } from '../../game/derive.js';
 import { equip } from '../../game/sheet.js';
 import { STAT_NAMES } from '../../game/stats.js';
+import { rateOf, swingsFor } from '../../game/swings.js';
 
 export const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 export const plural = (count, one, many = `${one}s`) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
@@ -123,7 +124,10 @@ export function perkFact(id) {
 
 const WEAPON_WORDS = Object.freeze({
   fists: 'Fists: quick, up close', blade: 'Blade: quick arcs', heavy: 'Heavy: slow, wide, knocks back',
-  spear: 'Spear: long reach', ranged: 'Ranged: fires a bolt',
+  spear: 'Spear: long reach, lines enemies up', ranged: 'Ranged: fires a bolt',
+  flail: 'Flail: slow to start, hits all round you', twin: 'Twin blades: very quick, very close',
+  thrown: 'Thrown: goes through enemies, and back', lash: 'Lash: longest reach, third hit pulls',
+  quake: 'Maul: slow, third hit shakes the floor', scatter: 'Scatter: a wide spray, best up close',
 });
 
 /** What a piece of gear does, a line each, in the order that matters. */
@@ -141,21 +145,33 @@ export function gearLines(id) {
   ].filter(Boolean);
 }
 
-/** Damage a second of standing still and swinging is the rules' business; power times its stat ranks weapons well enough. */
-export const attackScore = ({ attack, stats, mods }) => (attack.power / (attack.pace ?? 1)) * (5 + stats[attack.stat]) * (mods.potency.attack ?? 1);
+/** Roughly what standing still and swinging deals to one enemy a second. */
+export const attackScore = ({ attack, stats, mods }) => rateOf(attack) * (5 + stats[attack.stat]) * (mods.potency.attack ?? 1);
+
+/** How far the first swing of an attack reaches in metres, and how many swings it makes a second. */
+function handling({ attack, mods }) {
+  const swings = swingsFor(attack);
+  const seconds = swings.reduce((sum, { windup, active, recovery }) => sum + windup + active + recovery, 0);
+  const { kind, range } = swings[0].shape;
+  return { reach: range * (kind === 'arc' ? mods.reach ?? 1 : 1), speed: swings.length / seconds };
+}
 
 /**
  * What changes when `gearId` goes in `slot`, or when null takes the slot's piece off:
  * [{ label, by }], with nothing for what stays as it is. Null if it cannot be worn there.
+ * Attack is what it deals in a second; Reach and Speed are what it feels like.
  */
 export function gearChanges(sheet, slot, gearId) {
   const next = equip(sheet, slot, gearId);
   if (!next) return null;
   const before = derive(sheet);
   const after = derive(next);
-  const swing = Math.round((attackScore(after) / attackScore(before) - 1) * 100);
+  const share = (now, then) => Math.round((now / then - 1) * 100);
+  const [feels, felt] = [handling(after), handling(before)];
   return [
-    { label: 'Attack', by: swing, unit: '%' },
+    { label: 'Attack', by: share(attackScore(after), attackScore(before)), unit: '%' },
+    { label: 'Reach', by: share(feels.reach, felt.reach), unit: '%' },
+    { label: 'Speed', by: share(feels.speed, felt.speed), unit: '%' },
     ...STAT_NAMES.map((name) => ({ label: capital(name), by: after.stats[name] - before.stats[name] })),
     { label: 'Health', by: after.maxHp - before.maxHp },
     { label: 'MP', by: after.maxMp - before.maxMp },

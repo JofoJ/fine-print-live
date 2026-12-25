@@ -1,11 +1,14 @@
 // LIVE_GEAR holds the gear that belongs to Live, as whole records in the copied records'
-// shape: two weapons, whose `attack` names only a damage type, and what Floor 1 has to wear.
+// shape: weapons, whose `attack` names only a damage type, and what Floor 1 has to wear.
 // WEAPON_ATTACKS adds to every weapon, by id, what the main game has no word
 // for: how it swings (kind), the stat it may use besides Brawn, and its damage
 // power against bare hands' 1. `pace` multiplies how long its swings take, beyond what
 // its kind does. A weapon with no entry is not live.
 
+import { EARLY_ATTACKS, EARLY_WEAPONS } from './earlyArms.js';
+
 export const LIVE_GEAR = {
+  ...EARLY_WEAPONS,
   brass_knuckles: {
     id: 'brass_knuckles',
     name: 'Knuckles, Mostly Brass',
@@ -94,8 +97,9 @@ export const LIVE_GEAR = {
   },
 };
 
-// The kinds: fists, blade, heavy, spear, ranged.
+// The kinds are those of ../../swings.js.
 export const WEAPON_ATTACKS = {
+  ...EARLY_ATTACKS,
   brass_knuckles: { kind: 'fists', stat: 'brawn', power: 1.15 },
   preheated_gauntlets: { kind: 'fists', stat: 'brawn', power: 1.25 },
   dull_dagger: { kind: 'blade', stat: 'brawn', power: 1.02, pace: 0.85 },
