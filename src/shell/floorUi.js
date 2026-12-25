@@ -9,6 +9,7 @@ import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
+import { milestoneOf, tallyOf } from '../render/boardView.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
 import { createFairCall } from './fairCall.js';
@@ -93,8 +94,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
     if (boss) beaten.set(game.floorNumber, boss.monster);
-    say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
+    say(boss ? 'bossCleared' : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
   });
+  game.events.on('shortcutOpened', ({ says }) => say(says));
   for (const type of ['segmentOffered', 'segmentStarted']) game.events.on(type, () => say(type));
   game.events.on('segmentOver', ({ won }) => say(won ? 'segmentWon' : 'segmentLost'));
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });

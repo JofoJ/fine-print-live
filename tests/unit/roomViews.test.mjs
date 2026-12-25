@@ -60,7 +60,7 @@ function drawFloor(sim) {
   const draw = () => {
     time += 1 / 60;
     for (const { id, seen } of game.rooms) {
-      world.setRoomSeen(id, seen);
+      world.setRoomLook(id, seen ? 'seen' : null);
       lighting.setRoomSeen(id, seen);
     }
     world.cutaway.update(local(sim).body.x, local(sim).body.z, 1 / 60);

@@ -7,8 +7,12 @@ import { lookOf, styleOf } from './floorLooks.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
 import { edgePieces } from './openEdges.js';
+import { LightPools, poolMaterial } from './lightPools.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
+import { panePieces } from './panes.js';
+import { RoomLight } from './roomLight.js';
 import { LOWER_DECK, shipOutside } from './shipOutside.js';
+import { tracesOf } from './traces.js';
 import {
   addBanner,
   addBarrel,
@@ -110,9 +114,10 @@ function addWallGeometry(builder, wall, palette) {
 /**
  * Build the visible floor, walls, props and brazier lights for a generated
  * dungeon from its floor layout. What belongs to rooms alone is in a group of
- * its own, not drawn until `setRoomSeen` says that one of them is seen.
+ * its own, not drawn until `setRoomLook` says that one of them is to be.
  */
 export function buildDungeonWorld({ dungeon, layout, materials }) {
+  const halls = dungeon.halls?.props ?? [];
   const parts = new Map(); // 'room ids' -> { rooms, builder }; no ids for what is always drawn
   const builderFor = (rooms) => {
     const key = rooms.join();
@@ -295,6 +300,8 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
   }
 
+  for (const prop of halls) if (prop.halo) addHalo(builderFor([]), prop);
+
   const drifting = palette.around?.drifts ? materials.get(palette.around.material).map : null;
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
@@ -302,11 +309,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   let propCount = 0;
   const seenRooms = new Set();
   const roomParts = []; // { rooms, group }
+  const roomLight = new RoomLight();
   for (const { rooms, builder } of parts.values()) {
     const built = builder.build(root, `DungeonStatic:${rooms.join()}`);
     meshes.push(...built.meshes);
     propCount += builder.addedCount;
     if (rooms.length === 0) continue;
+    if (rooms.length === 1) roomLight.take(rooms[0], built.meshes);
     built.group.visible = false;
     roomParts.push({ rooms, group: built.group });
   }
@@ -333,7 +342,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     root.add(group);
   }
   const places = [
-    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: [] },
+    ...[...plans.values()].map(({ roomId, props }) => ({ rooms: [roomId], props })), { rooms: [], props: halls },
   ];
   for (const { rooms, props } of places) {
     const pieces = props.filter(({ type }) => FURNITURE.includes(type));
@@ -352,9 +361,42 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     propCount += pieces.length;
     root.add(group);
     if (rooms.length === 0) continue;
+    if (rooms.length === 1) roomLight.take(rooms[0], group.children.filter(({ isMesh }) => isMesh));
     group.visible = false;
     roomParts.push({ rooms, group });
   }
+  const glass = panePieces(dungeon, (wall) => styleOfWall(wall).edge === 'wall');
+  if (glass) {
+    const group = new THREE.Group();
+    group.name = 'Glass';
+    addPainted(group, { solid: glass.frames });
+    const mesh = new THREE.Mesh(glass.panes, glass.material);
+    mesh.renderOrder = 2;
+    group.add(mesh);
+    meshes.push(mesh);
+    root.add(group);
+  }
+  // What a room is before it is cleared, and what it is from then on.
+  const overhead = poolMaterial(materials, 0.24);
+  const changes = new Map(); // room id -> { before, after, pools }
+  for (const room of dungeon.drawn ? dungeon.rooms : []) {
+    const traces = tracesOf(room, plans.get(room.id), dungeon.seed);
+    if (!traces) continue;
+    const [before, after] = ['before', 'after'].map((when) => {
+      const { solid, glow } = traces[when];
+      const group = new THREE.Group();
+      group.name = `Traces:${when}:${room.id}`;
+      group.visible = false;
+      addPainted(group, { solid: solid.length ? merged(solid) : null, glow: glow.length ? merged(glow) : null });
+      root.add(group);
+      return group;
+    });
+    for (const mesh of before.children) mesh.castShadow = false;
+    roomLight.take(room.id, [...before.children, ...after.children]);
+    const pools = new LightPools({ parent: after, material: overhead, spots: traces.lights, name: `Overhead:${room.id}` });
+    changes.set(room.id, { before, after, pools });
+  }
+  const looks = new Map(); // room id -> { look: 'glimpsed' | 'seen' | 'cleared', since, snap, done }
   const cutaway = new WallCutaway({
     tallWalls: tallWalls.flatMap((wall) => {
       const { edge, wall: plain, upper, every, cap } = styleOfWall(wall);
@@ -381,15 +423,40 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     staticMeshes: meshes.length,
     staticTriangles,
     propCount,
-    setRoomSeen(roomId, seen) {
-      if (seenRooms.has(roomId) === seen) return;
-      if (seen) seenRooms.add(roomId);
+    onDeck: ship?.taken,
+    /**
+     * Draw a room as it now is: null for not at all, or 'glimpsed', 'seen' or 'cleared'. The change comes
+     * over it bit by bit, or with `snap` at once, as for one that was won before the floor was loaded.
+     */
+    setRoomLook(roomId, look, { snap = false } = {}) {
+      if ((looks.get(roomId)?.look ?? null) === look) return;
+      if (look) looks.set(roomId, { look, since: null, snap, done: false });
+      else looks.delete(roomId);
+      if (look) seenRooms.add(roomId);
       else seenRooms.delete(roomId);
       for (const { rooms, group } of roomParts) group.visible = rooms.some((id) => seenRooms.has(id));
-      cutaway.setRoomSeen(roomId, seen);
+      const change = changes.get(roomId);
+      if (change) {
+        change.before.visible = look === 'glimpsed' || look === 'seen';
+        change.after.visible = look === 'cleared';
+      }
+      roomLight.aim(roomId, look, snap);
+      cutaway.setRoomSeen(roomId, look !== null);
     },
-    /** What moves by itself: the sea, and the carousel. */
+    /** What moves by itself: the sea, the carousel, and the lights of a room that has just been cleared. */
     animate(time) {
+      roomLight.animate(time);
+      for (const [roomId, now] of looks) {
+        const pools = changes.get(roomId)?.pools;
+        if (now.look !== 'cleared' || now.done || !pools) continue;
+        now.since ??= time;
+        // One after another, each with a stutter as it catches.
+        pools.levels.forEach((_, i) => {
+          const on = now.snap ? 1 : Math.min(1, Math.max(0, (time - now.since - 0.35 - i * 0.2) / 0.5));
+          pools.set(i, on > 0 && on < 1 && Math.sin(on * 40) < -0.2 ? on * 0.2 : on);
+        });
+        now.done = pools.levels.every((level) => level === 1);
+      }
       for (const { mesh, speed } of turning) mesh.rotation.y = time * speed;
       drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * 0.02);
     },
@@ -397,6 +464,10 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     dispose() {
       for (const mesh of meshes) mesh.geometry.dispose();
       cutaway.dispose();
+      roomLight.dispose();
+      for (const { pools } of changes.values()) pools.dispose();
+      overhead.dispose();
+      glass?.material.dispose();
       for (const material of Object.values(paints)) material.dispose();
     },
   };

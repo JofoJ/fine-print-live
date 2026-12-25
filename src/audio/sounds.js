@@ -278,6 +278,11 @@ export const SOUNDS = Object.freeze({
   keyCollected: () => [{ freq: 880, duration: 0.14, gain: 0.1 }, { freq: 1320, duration: 0.18, gain: 0.09, delay: 0.07 }],
   keySpawned: () => [{ freq: 880, duration: 0.14, gain: 0.1 }, { freq: 1320, duration: 0.18, gain: 0.09, delay: 0.07 }],
   doorOpened: () => [noise('bandpass', 360, { endFreq: 190, q: 1.2, duration: 0.22, gain: 0.11 })],
+  /** A shutter, going up a slat at a time. */
+  shortcutOpened: () => [
+    ...Array.from({ length: 6 }, (_, i) => noise('bandpass', 520 + i * 60, { q: 2.4, duration: 0.07, gain: 0.12, delay: i * 0.11 })),
+    { type: 'triangle', freq: 110, endFreq: 165, duration: 0.7, gain: 0.1 },
+  ],
   doorUnlocked: () => [
     { type: 'triangle', freq: 420, endFreq: 620, duration: 0.12, gain: 0.12 },
     { freq: 840, duration: 0.2, gain: 0.08, delay: 0.08 },

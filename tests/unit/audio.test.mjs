@@ -15,7 +15,7 @@ const param = () => ({ value: 0, setValueAtTime() {}, exponentialRampToValueAtTi
 const node = (extra) => ({ connect() {}, disconnect() {}, start() {}, stop() {}, ...extra });
 
 /** An audio system that is on, and the panners it has made, with two contestants in the room. */
-function listen() {
+function listen(more = {}) {
   const panners = [];
   let context;
   class FakeContext {
@@ -40,7 +40,7 @@ function listen() {
   }
   const contestants = [{ id: 'c1', body: { x: 0, z: 0 } }, { id: 'c2', body: { x: 8, z: -8 } }];
   const game = { events: new EventBus(), localId: 'c1', contestants, local: () => contestants[0] };
-  const audio = new AudioSystem({ game, windowTarget: { AudioContext: FakeContext } });
+  const audio = new AudioSystem({ game, windowTarget: { AudioContext: FakeContext }, ...more });
   audio.enable();
   /** A cast has landed; returns the sounds that made, as { key, gain, pan }. */
   const land = (id, skillId) => {
@@ -99,6 +99,20 @@ test('the crowd is louder the more are watching, and quiet at rest', () => {
   assert.ok(many > some && some > 0);
   assert.ok(settle(200) < 0.01, 'and it goes home');
   assert.ok(audio.getInfo().loops.includes('crowd'));
+});
+
+test('the air of a place comes up when it is entered, and only where somebody says what it is', () => {
+  let level = 1;
+  const { audio, game } = listen({ place: () => ({ pitch: 200, level }) });
+  const settle = () => {
+    for (let i = 0; i < 600; i += 1) game.events.emit('tick', {});
+    return audio.getInfo().air;
+  };
+  const near = settle();
+  level = 0;
+  assert.ok(near > 0.02 && settle() < 0.005);
+  assert.deepEqual(audio.getInfo().loops, ['crowd', 'air']);
+  assert.deepEqual(listen().audio.getInfo().loops, ['crowd']);
 });
 
 test('a highlight is cheered by those it is about, if enough are there to see it', () => {
