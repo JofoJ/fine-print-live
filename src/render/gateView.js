@@ -7,7 +7,7 @@ import { box, glowMaterial, merged, solidMaterial } from './paint.js';
 const HEIGHT = 1.9;
 const ROLLED = 0.07; // how much of the shutter still shows when it is up
 /** The colors of a shutter and of the stripe across it, by the floor's look. */
-const PAINTS = { office: [0xb8433a, 0xf1ead8], lido: [0x24405f, 0xf2c832] };
+const PAINTS = { office: [0xb8433a, 0xf1ead8], lido: [0x24405f, 0xf2c832], backstage: [0x2f3a34, 0xd8a24a] };
 const LAMPS = { shut: new THREE.Color(0xff4a3a), open: new THREE.Color(0x6dffa0) };
 
 function frameOf(width) {

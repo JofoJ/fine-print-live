@@ -18,6 +18,9 @@ const WAYS = {
     { id: 'crew_gates', after: ['Deck 1, Cabins'], from: 'Guest Services', to: 'Interior Stateroom' },
     { id: 'crew_stairs', won: ['Deck 1, Cabins'], after: ['Adult Swim'], from: 'The Bridge', to: 'Guest Services' },
   ],
+  8: [
+    { id: 'pass_door', after: ['The Rehearsal Room'], from: 'The Rehearsal Room', to: 'The Wardrobe' },
+  ],
 };
 
 const simOn = (floor) => createSim({ seed: 'ways', floor });
@@ -57,7 +60,7 @@ test('every floor drawn with ways back has the ones it is said to', () => {
 });
 
 test('a floor can be walked from its start to every room with every gate shut', () => {
-  for (const floor of [1, 2]) {
+  for (const floor of Object.keys(WAYS).map(Number)) {
     const sim = simOn(floor);
     sim.floor.interactables.openAllDoors();
     for (const { name } of sim.floor.dungeon.rooms) walk(sim, sim.floor.dungeon.rooms[sim.floor.dungeon.startRoomId].name, name);
@@ -92,7 +95,7 @@ for (const [floor, ways] of Object.entries(WAYS)) {
 }
 
 test('a shut gate joins no rooms, so nothing that plans a way goes through one', () => {
-  for (const floor of [1, 2]) {
+  for (const floor of Object.keys(WAYS).map(Number)) {
     const { corridors, rooms, shortcuts } = FLOORS[floor].build({ seed: 'ways' });
     const gates = corridors.filter(({ gate }) => gate);
     assert.equal(gates.length, shortcuts.flatMap(({ doors }) => doors).length);

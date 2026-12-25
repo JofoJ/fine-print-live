@@ -2,8 +2,11 @@
 // was ever struck is kept here, stood on end, with the unpainted side out.
 //
 // It goes round. The passage in the middle, the Crossover, has a way to the entrance, the prop
-// store, the scene dock and the last room, and the rest is a ring that comes back to it. Three of
-// its places have a revolve: see src/game/revolve.js, and REVOLVES below.
+// store, the scene dock and the last room, and the rest is a ring that comes back to it. The ring
+// is shut between the wardrobe and the green room until the key's keeper is dead, so the way to
+// the key is the long one, by the prop store, the fly tower and the works. The Pass Door then
+// opens on a way back by the wardrobe and the dock, which nobody need have been in. Three of its
+// places have a revolve: see src/game/revolve.js, and REVOLVES below.
 //
 //   Struck sets, seen from behind, one for each floor:
 //   o  office (3 by 1)            u  ship, a pool on end (3 by 1)   r  fair (3 by 1)
@@ -61,6 +64,50 @@ const ROOMS = Object.freeze([
     ],
   },
   {
+    name: 'The Fly Tower', x: 12, z: 18, style: 'tower',
+    monsters: ['counterweight', 'limelight', 'counterweight', 'safety_curtain'],
+    loot: { gold: 250, items: { travel_meteor: 1, pocket_storm: 1 }, gear: ['housebroken_storm'] },
+    rows: [
+      'w..............w',
+      '................',
+      'e__..........e__',
+      '................',
+      '....*.....*.....',
+      '................',
+      'g_............g_',
+      '................',
+      '.......l........',
+      '................',
+      'g_............g_',
+      '................',
+      '....*.....*.....',
+      '................',
+      'e__..........e__',
+      '................',
+      '................',
+      'wX.............w',
+    ],
+  },
+  {
+    name: 'The Works', x: 12, z: 0, style: 'works',
+    monsters: ['counterweight', 'safety_curtain', 'limelight', 'trapdoor', 'counterweight'],
+    loot: { gold: 260, items: { travel_meteor: 1, stim_injector: 1 }, gear: ['patient_star'] },
+    rows: [
+      'w................w',
+      '........*.........',
+      '..*...........*...',
+      '..................',
+      '.......v__........',
+      '.......___........',
+      '.......___........',
+      '..................',
+      '...*.......*......',
+      '..................',
+      '..................',
+      'wX..........f_...w',
+    ],
+  },
+  {
     name: 'The Scene Dock', x: 62, z: 43, style: 'dock', rank: 1,
     monsters: ['safety_curtain', 'limelight', 'stand_in', 'breakaway', 'breakaway'],
     loot: { gold: 260, items: { panacea: 1, stim_injector: 1 }, gear: ['borrowed_tomorrow'] },
@@ -105,34 +152,9 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Fly Tower', x: 12, z: 18, style: 'tower',
-    monsters: ['counterweight', 'limelight', 'counterweight', 'safety_curtain'],
-    loot: { gold: 250, items: { travel_meteor: 1, pocket_storm: 1 }, gear: ['housebroken_storm'] },
-    rows: [
-      'w..............w',
-      '................',
-      'e__..........e__',
-      '................',
-      '....*.....*.....',
-      '................',
-      'g_............g_',
-      '................',
-      '.......l........',
-      '................',
-      'g_............g_',
-      '................',
-      '....*.....*.....',
-      '................',
-      'e__..........e__',
-      '................',
-      '................',
-      'wX.............w',
-    ],
-  },
-  {
-    name: 'The Trap Room', x: 62, z: 66, style: 'trap', dark: true,
+    name: 'The Trap Room', x: 62, z: 66, style: 'trap', rank: 2, dark: true,
     monsters: ['trapdoor', 'trapdoor', 'counterweight', 'pantomime_half', 'trapdoor'],
-    loot: { gold: 260, items: { travel_meteor: 1, stim_injector: 1 }, gear: ['third_law_boots'] },
+    loot: { gold: 330, items: { panacea: 1, phoenix_feather: 1 }, gear: ['third_law_boots'] },
     rows: [
       'w..............w',
       '................',
@@ -148,25 +170,6 @@ const ROOMS = Object.freeze([
       '.....*.....*....',
       '................',
       'wX.............w',
-    ],
-  },
-  {
-    name: 'The Works', x: 12, z: 0, style: 'works', rank: 2,
-    monsters: ['counterweight', 'safety_curtain', 'limelight', 'trapdoor', 'counterweight'],
-    loot: { gold: 330, items: { panacea: 1, phoenix_feather: 1 }, gear: ['patient_star'] },
-    rows: [
-      'w................w',
-      '........*.........',
-      '..*...........*...',
-      '..................',
-      '.......v__........',
-      '.......___........',
-      '.......___........',
-      '..................',
-      '...*.......*......',
-      '..................',
-      '..................',
-      'wX..........f_...w',
     ],
   },
   {
@@ -261,7 +264,7 @@ const HALLS = Object.freeze([
   { x: 20, z: 36, rows: [',,', ',,', ',,', ',,', ',,', ',,', ',,', ',,'] },
   { x: 72, z: 36, rows: [',,', ',,', ',,', ',,', ',,', ',,', ',,'] },
   { x: 18, z: 12, rows: [',,', ',,', ',,', ',,', ',,', ',,'] },
-  { x: 74, z: 14, rows: [',,', ',,', ',,', ',,', ',,', ',,', ',,', ',,'] },
+  { x: 74, z: 14, rows: [',,', ',,', ',,', 'GG', ',,', ',,', ',,', ',,'] }, // The Pass Door.
   { x: 30, z: 6, rows: [',,,,,,,,', ',,,,,,,,'] },
   { x: 58, z: 8, rows: [',,,,,,,,,,', ',,,,,,,,,,'] },
   { x: 68, z: 59, rows: [',,', ',,', ',,', ',,', ',,', ',,', ',,'] },
@@ -276,6 +279,7 @@ const OBJECTS = Object.freeze({
   P: { kind: 'station', station: 'mail' },
   C: { kind: 'station', station: 'careers' },
   E: { kind: 'stairs' },
+  G: { kind: 'gate', id: 'pass_door', name: 'The Pass Door', opensWith: ['The Rehearsal Room'], says: 'pass_door' },
   1: {
     kind: 'sign', id: 'f8_sign_door', name: 'Stage Door Notice',
     lines: [
