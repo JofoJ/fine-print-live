@@ -146,6 +146,7 @@ for (const [id, seconds] of [['dock', 77], ['last', 93]]) {
       for (const mob of mobs) mob.hp = mob.maxHp;
       sim.game.step();
       assert.equal(sim.rooms.byId(roomId).state, 'live');
+      for (const { body } of [one, two]) assert.equal(sim.rooms.fightOf(body)?.id, roomId, 'whoever fights in a shut room stays in it');
       seen.add(`${revolve.at} ${revolve.phase}`);
       const when = `after ${(i / 60).toFixed(2)} s, ${revolve.phase} from ${revolve.at}`;
       for (const { body } of [one, two]) assert.ok(collision.isFree(body.x, body.z, body.radius - 1e-3, { as: 'contestant' }), `a contestant is in a wall ${when}`);
@@ -215,6 +216,90 @@ test('gold that is left when a room is shut again is where the scenery is not', 
   for (const { x, z } of free) assert.ok(sim.collision.isFree(x, z, 0.19), `${x}, ${z}`);
 });
 
+test('a partner who is brought in late lands inside, off the revolve and with a way to all the rest, at any moment of any turn', () => {
+  const moments = [['rest', 5], ['warned', 0.5], ...[1, 0.8, 0.5, 0.2].map((share) => ['turning', TURN_SECONDS * share])];
+  for (const id of ['dock', 'last']) {
+    const sim = backstage();
+    const { interactables } = sim.floor;
+    const revolve = stateOf(sim, id);
+    const { roomId } = revolve;
+    const room = sim.rooms.byId(roomId);
+    const one = local(sim);
+    const home = { x: one.body.x, z: one.body.z };
+    const others = ['two', 'three', 'four'].map((name) => joinAt(sim, name, home.x, home.z));
+    sim.onBeforeStep(() => { for (const { body } of sim.game.contestants) Object.assign(body, { maxHp: 1e7, hp: 1e7 }); });
+    enterRoom(sim, roomId);
+    const arrived = [];
+    sim.game.events.on('broughtIn', (event) => arrived.push(event.id));
+    for (const door of interactables.doors.filter((each) => each.roomId === roomId)) {
+      for (const at of QUARTERS) {
+        for (const [phase, clock] of moments) {
+          // Once with the first of them still in there, and once with everybody outside: they stepped out again.
+          for (const isLeft of [true, false]) {
+            const when = `${id} by ${door.id}, ${phase} from ${at} with ${clock}`;
+            arrived.length = 0;
+            Object.assign(room, { barred: false, entryDoorId: door.id, gathering: 1 / 120 });
+            for (const { body } of isLeft ? others : [one, ...others]) body.setPosition(home.x, home.z, 0);
+            sim.revolves.restore([{ id, at, phase, clock }]);
+            sim.game.step();
+            assert.equal(arrived.length, isLeft ? 3 : 4, when);
+            assert.equal(room.barred, true, when);
+            const found = spotsFrom(sim, others[0].body, CONTESTANT - 0.01);
+            for (const { body } of [...others, ...(isLeft ? [] : [one])]) {
+              assert.equal(sim.rooms.roomAt(body)?.id, roomId, when);
+              assert.ok(!isOnRevolve(revolve, body, body.radius), `${body.id} is on the revolve, ${when}`);
+              assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 1e-3, { as: 'contestant' }), `${body.id} is in a wall, ${when}`);
+            }
+            for (const there of [one.body, ...others.map(({ body }) => body), ...monstersIn(sim, roomId)]) assert.ok(isNear(found, there, 0.6), `${there.id} is cut off, ${when}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('nobody who is brought into any room of the floor lands in what stands in it, by whichever door', () => {
+  const sim = backstage();
+  const { interactables, dungeon } = sim.floor;
+  const people = [local(sim), ...['two', 'three', 'four'].map((name) => joinAt(sim, name, local(sim).body.x, local(sim).body.z))];
+  const home = { x: people[0].body.x, z: people[0].body.z };
+  sim.revolves.update = () => {};
+  for (const { id, name, monsters } of dungeon.rooms) {
+    if (monsters.length === 0) continue;
+    const room = sim.rooms.byId(id);
+    for (const door of interactables.doors.filter(({ roomId }) => roomId === id)) {
+      Object.assign(room, { state: 'live', barred: false, entryDoorId: door.id, gathering: 1 / 120 });
+      for (const { body } of people) body.setPosition(home.x, home.z, 0);
+      sim.rooms.updateCrossings(sim.game.contestants, 1 / 60);
+      for (const { body } of people) {
+        assert.equal(sim.rooms.roomAt(body)?.id, id, `${body.id} by ${door.id} of ${name}`);
+        assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 1e-3, { as: 'contestant' }), `${body.id} is in a wall by ${door.id} of ${name}`);
+      }
+    }
+    room.state = 'cleared';
+  }
+});
+
+test('a room with a revolve is not left live with everybody outside it: whoever steps out is brought back, and a fall brings the rest in', () => {
+  for (const id of ['dock', 'last']) {
+    for (const falls of [false, true]) {
+      const sim = backstage();
+      const { roomId } = stateOf(sim, id);
+      const one = local(sim);
+      const two = joinAt(sim, 'two', one.body.x, one.body.z);
+      const home = { x: two.body.x, z: two.body.z };
+      for (const { body } of falls ? [two] : [one, two]) sim.onBeforeStep(() => { Object.assign(body, { maxHp: 1e7, hp: 1e7 }); });
+      enterRoom(sim, roomId);
+      if (falls) sim.combat.hurt(one.body, { amount: 1e9, type: 'blunt', x: one.body.x, z: one.body.z, bypassGuard: true });
+      else one.body.setPosition(home.x, home.z, 0);
+      stepFor(sim, 5.2);
+      assert.equal(sim.rooms.byId(roomId).barred, true);
+      for (const { body } of sim.game.contestants) if (body.alive) assert.equal(sim.rooms.fightOf(body)?.id, roomId, `${body.id} in ${id}`);
+      assert.equal(one.body.alive, !falls);
+    }
+  }
+});
+
 // ---- Saving ------------------------------------------------------------------------
 
 test('a position, a warning and a turn all come back from a record, scenery, grid and all, and tell nobody', () => {
@@ -273,7 +358,6 @@ test('a world saved with all three turned, the key lying and some rooms won open
 
   const again = reloaded(sim);
   assert.deepEqual(saveOf(again), saveOf(sim));
-  assert.deepEqual(again.floor.navGrid.blocked, sim.floor.navGrid.blocked);
   const flats = ({ collision }) => collision.colliders.filter(({ tag }) => tag === 'flat');
   const isClose = (a, b, by) => assert.ok(Math.hypot(a.x - b.x, a.z - b.z) < by, `${a.x}, ${a.z} is not ${b.x}, ${b.z}`);
   const isSame = () => {
@@ -285,6 +369,7 @@ test('a world saved with all three turned, the key lying and some rooms won open
   };
   isSame();
   for (const each of [sim, again]) stepFor(each, 25);
+  assert.deepEqual(again.floor.navGrid.blocked, sim.floor.navGrid.blocked); // With the way back open, which is so from the first step.
   isSame();
   assert.equal(again.pickups.coins.length, sim.pickups.coins.length);
 
