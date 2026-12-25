@@ -1,6 +1,7 @@
 // Draws what a cleared room offers. A weapon floats over a ring and turns slowly; the ring of
 // the one that suits this screen's contestant is gold, and a beam stands on it. An Addendum is
-// its sponsor's crest, over a ring in the colour of its rarity, with a beam on a rare one.
+// its sponsor's crest, over a ring in the colour of its rarity, with a beam on a rare one, and a
+// skill is its picture.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -12,9 +13,11 @@ import { buildWeapon } from './contestantKit.js';
 import { drawCrest } from './crests.js';
 import { requireIsHidden } from './hidden.js';
 import { RARITY_COLORS } from './hud/stationSigns.js';
+import { drawSkillIcon } from './skillIcons.js';
 
 const PLAIN = 0x9fc4d8;
 const BEST = 0xffc23a;
+const SKILL = 0xc79bff;
 const HEIGHT = 0.75;
 const SIZE = 1.35;
 const CREST = Object.freeze({ pixels: 64, size: 0.85, height: 0.95 });
@@ -42,12 +45,12 @@ function weaponOf(gearId) {
   return weapon;
 }
 
-/** A sponsor's crest, which always faces the camera. */
-function crestOf(sponsor) {
+/** A flat picture that always faces the camera, painted by `paint(ctx, cell)` on a grid of 16. */
+function pictureOf(paint) {
   const canvas = document.createElement('canvas');
   canvas.width = CREST.pixels;
   canvas.height = CREST.pixels;
-  drawCrest(canvas.getContext('2d'), sponsor, CREST.pixels / 16);
+  paint(canvas.getContext('2d'), CREST.pixels / 16);
   const map = new THREE.CanvasTexture(canvas);
   map.magFilter = THREE.NearestFilter;
   map.colorSpace = THREE.SRGBColorSpace;
@@ -66,12 +69,12 @@ export class OfferView {
     this.drawn = new Map(); // offer id -> { root, float }
   }
 
-  #draw({ gearId, addendum, x, z }, race) {
+  #draw({ gearId, skillId, addendum, x, z }, race) {
     const root = new THREE.Group();
-    root.name = `Offer:${gearId ?? addendum.id}`;
+    root.name = `Offer:${gearId ?? skillId ?? addendum.id}`;
     root.position.set(x, 0, z);
-    const best = addendum ? addendum.rarity === RARITIES.length - 1 : suitsRace(gearId, race);
-    const color = addendum ? RARITY_COLORS[RARITIES[addendum.rarity]] : best ? BEST : PLAIN;
+    const best = addendum ? addendum.rarity === RARITIES.length - 1 : Boolean(gearId) && suitsRace(gearId, race);
+    const color = addendum ? RARITY_COLORS[RARITIES[addendum.rarity]] : skillId ? SKILL : best ? BEST : PLAIN;
     addMesh(root, new THREE.RingGeometry(0.5, 0.6, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       color, transparent: true, opacity: 0.9, depthWrite: false,
     })).position.y = 0.05;
@@ -80,10 +83,11 @@ export class OfferView {
         color, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       })).position.y = 1.2;
     }
-    const float = addendum ? crestOf(SPONSORS[ADDENDA[addendum.id].sponsor]) : weaponOf(gearId);
+    const float = addendum ? pictureOf((ctx, cell) => drawCrest(ctx, SPONSORS[ADDENDA[addendum.id].sponsor], cell))
+      : skillId ? pictureOf((ctx, cell) => drawSkillIcon(ctx, skillId, 0, 0, cell)) : weaponOf(gearId);
     root.add(float);
     this.group.add(root);
-    return { root, float, turns: !addendum };
+    return { root, float, turns: Boolean(gearId) };
   }
 
   #drop(id) {

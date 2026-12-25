@@ -342,7 +342,7 @@ test('an opening comes again in the next room', () => {
   const first = went.length;
   sim.game.season.leaving = { seconds: 0.01, contract: 0 };
   stepFor(sim, 0.1);
-  assert.equal(sim.game.state().season.fight, 2);
+  assert.equal(sim.game.state().season.stop, 2);
   me.body.maxHp = 9999;
   me.body.hp = 9999;
   stepFor(sim, 1.4);

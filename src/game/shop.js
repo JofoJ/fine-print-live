@@ -36,6 +36,12 @@ export function priceFor({ derived }, { id, price }) {
   return buyPrice(price * asks, derived.stats.charm, derived.priceMult);
 }
 
+/** What the one shop of a season has: enough to mend with, and anything of the first floor's but the best. */
+const SEASON_STOCK = Object.freeze({
+  items: Object.freeze(['stale_bagel', 'healing_potion', 'focus_tonic', 'warding_chalk', 'decoy_hologram']),
+  gear: Object.freeze(Object.values(GEAR).filter(({ live, floor, rarity, price }) => live && floor === 1 && rarity !== 'epic' && Number.isFinite(price)).map(({ id }) => id)),
+});
+
 /** What the shop puts out for one who signed for a class: so many pieces that suit it, and so many that do not. */
 const PUT_OUT = Object.freeze({ suited: 4, other: 2 });
 
@@ -43,12 +49,13 @@ const PUT_OUT = Object.freeze({ suited: 4, other: 2 });
  * What is for sale on a floor, as { items: [id], gear: [id] }: what is live and has a price.
  * For a contestant with a class, given with the run's seed, the gear is a few pieces it
  * does not own, none of them common, most of them made for it. What it buys makes room for the next.
+ * `season` is the run of The Season that the shop is in, if it is in one.
  */
-export function shopStock(floorNumber, { runSeed = null, contestant = null } = {}) {
-  const stock = allOf(floorNumber);
+export function shopStock(floorNumber, { runSeed = null, contestant = null, season = null } = {}) {
+  const stock = season ? SEASON_STOCK : allOf(floorNumber);
   const { sheet, id: buyer } = contestant ?? {};
-  if (!sheet?.cls || floorNumber < 2) return stock;
-  const order = new Map(stock.gear.map((id) => [id, new RNG(deriveSeed(runSeed, 'shop', floorNumber, buyer, id)).next()]));
+  if (!sheet?.cls || (floorNumber < 2 && !season)) return stock;
+  const order = new Map(stock.gear.map((id) => [id, new RNG(deriveSeed(runSeed, 'shop', season ? `season ${season.run}` : floorNumber, buyer, id)).next()]));
   const fresh = stock.gear.filter((id) => !(sheet.gear[id] > 0) && GEAR[id].rarity !== 'common').sort((a, b) => order.get(a) - order.get(b));
   const suited = fresh.filter((id) => suitsClass(id, sheet.cls));
   // A piece that makes a way of playing is always out, while there is one it does not have.

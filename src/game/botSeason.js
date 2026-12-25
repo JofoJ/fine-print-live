@@ -30,6 +30,8 @@ export function insideOf({ x, z, side }) {
 
 /** The share of its Health a bot wants before it signs for a clause, by what the clause costs one. Any other takes `least`. */
 const NERVE = Object.freeze({ special_guest: 0.85, guests: 0.7, staggered: 0.6, hazards: 0.6, no_refunds: 0.6, wet_floor: 0.6, least: 0.4 });
+/** What it wants of a door, against each other and against so much gold. */
+const WORTH = Object.freeze({ addendum: 2000, coaching: 1800, upgrade: 1000, parcel: 60 });
 /** What the better reward of a clause is worth to one, beside what the reward is worth. */
 const FINE_PRINT = 500;
 
@@ -41,8 +43,8 @@ function wouldSign(clause, { body, sheet }) {
 }
 
 /**
- * The door out of a season's room that a bot signs for: First Aid if it is hurt, or else an Addendum, an Upgrade
- * or the most gold, and with fine print if it feels up to that. Null while they are barred.
+ * The door out of a season's room that a bot signs for: First Aid if it is hurt, or else an Addendum, a
+ * skill, an Upgrade or the most gold, and with fine print if it feels up to that. Null while they are barred.
  */
 export function pickDoor(doors, { contracts }, contestant) {
   const { body } = contestant;
@@ -52,7 +54,7 @@ export function pickDoor(doors, { contracts }, contestant) {
     if (!wouldSign(clause, contestant)) return -1;
     const more = clause === null ? 0 : FINE_PRINT;
     if (kind === 'first_aid') return body.hp < body.maxHp * MENDS_BELOW ? 9000 + more : 0;
-    return ({ addendum: 2000, upgrade: 1000 }[kind] ?? amount) + more;
+    return (WORTH[kind] ?? amount) + more;
   };
   return open.reduce((best, door) => (best && worth(best) >= worth(door) ? best : door), null);
 }

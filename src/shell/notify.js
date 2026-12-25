@@ -54,7 +54,7 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
     kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: 'Pick a perk at a cot.',
   }));
   on('parcelGranted', ({ tier }) => ({
-    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: 'Open it at a mail slot.',
+    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: game.season ? 'Open it in the Break Room.' : 'Open it at a mail slot.',
     join: ({ title }) => ({ title: title === 'A Parcel for you' ? 'Two Parcels for you' : 'A pile of Parcels' }),
   }));
   on('sponsorOffer', () => ({ kind: 'offer', title: 'Sponsors want you', text: 'Three contracts wait at a mail slot.', join: () => ({}) }));
@@ -65,6 +65,10 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
     kind: 'reward', title: kind === 'gold' ? `${amount} gold` : amount > 0 ? `First Aid: ${amount} Health` : 'First Aid, unused',
     text: kind === 'gold' ? 'As signed for.' : amount > 0 ? 'As signed for. Hold still.' : 'You were not hurt. The Show keeps the bandage.', seconds: 2.4,
   }));
+  on('rested', ({ amount }) => (amount === undefined ? null : {
+    kind: 'reward', title: amount > 0 ? `Rested: ${amount} Health` : 'Rested', text: 'MP and Stamina are full. One each, says the sign.', seconds: 2.4,
+  }));
+  on('restRefused', () => ({ kind: 'reward', title: 'One rest each', text: 'You have had yours. It has been recorded.', join: () => ({}), seconds: 2.4 }));
   on('addendumSigned', ({ addendum, replaced }) => {
     const { name, sponsor, slot, rarity } = readAddendum(addendum);
     const raised = replaced?.id === addendum.id;

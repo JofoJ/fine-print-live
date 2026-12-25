@@ -12,6 +12,7 @@ import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
+import { nextRoom } from './game/season.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
@@ -70,7 +71,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
-  if (boot.season) return { map: 'season' };
+  if (boot.season) return { map: 'season', sponsor: boot.sponsor };
   if (boot.two) return { floor: 1 }; // Both must start on the same one.
   if (boot.start) return boot.start;
   const asked = params.get('floor');
@@ -251,7 +252,10 @@ function signs() {
   const { stations, doors, offers } = sim.floor.interactables;
   if (game.season && game.gameState === 'playing') {
     const near = { atHand: atHand() };
-    return [...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near })];
+    return [
+      ...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near }),
+      ...stationSigns({ stations, roomId: 0, sheet: game.local().sheet, ...near }),
+    ];
   }
   if (game.gameState !== 'playing' || !sim.floor.dungeon || stations.length === 0) return [];
   const { body, sheet } = game.local();
@@ -726,6 +730,13 @@ game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null, en
 /** A season's room again, under other terms: `clause`, `monsters` and `later` as a contract has them. */
 game.registerAction('testContract', (terms = {}) => {
   Object.assign(game.season.contract, terms);
+  return sim.restartFloor();
+});
+/** A season's `stop`th room, counting from 1, by the first door of each before it. */
+game.registerAction('testStop', ({ stop = 1 } = {}) => {
+  while (game.season.stop + 1 < Math.min(stop, game.season.stops.length)) {
+    game.season = nextRoom(game.runSeed, { ...game.season, leaving: { seconds: 0, contract: 0 } });
+  }
   return sim.restartFloor();
 });
 /** Other terms on one of the doors out of a season's room. */

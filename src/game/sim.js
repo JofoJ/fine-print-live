@@ -48,7 +48,7 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
-import { LEAVE_SECONDS, SEASON_FIGHTS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
+import { LEAVE_SECONDS, SEASON_STOPS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
@@ -62,6 +62,8 @@ const idAt = (index) => `c${index + 1}`;
 export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
+/** In a season it is only a beat before the results card, which waits. */
+const RUN_LOST_SECONDS = 1.8;
 const START_APART = 1.2;
 const SANDBOX_MP_PER_SECOND = 6;
 const SANDBOX_LOADOUT = Object.freeze(['hot_coffee', 'localized_weather', 'extension_cord', 'stapler']);
@@ -367,13 +369,13 @@ export function createSim({
   }
 
   /** The seed of one of this floor's generators. The first floor's are named without their number. */
-  const seedOf = (name) => deriveSeed(game.runSeed, name, ...(game.season ? ['season', game.season.run, game.season.fight]
+  const seedOf = (name) => deriveSeed(game.runSeed, name, ...(game.season ? ['season', game.season.run, game.season.stop]
     : game.floorNumber === 1 ? [] : [game.floorNumber]));
 
   function makeFloor(from) {
     if (game.season) {
-      const { arenas, fight, contract, contracts } = game.season;
-      return buildChamber({ arena: arenas[fight], monsters: contract.monsters, later: contract.later, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
+      const { stops, stop, contract, contracts } = game.season;
+      return buildChamber({ arena: stops[stop], monsters: contract.monsters, later: contract.later, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
     }
     return map === 'generated' ? generateDungeon({ seed: from }) : buildShowFloor(game.floorNumber, from);
   }
@@ -450,7 +452,7 @@ export function createSim({
       : openWayTo(startAt, { game, rooms, floor });
     placeContestants(start, start.facing ?? 0, { fill: !next });
     if (next) {
-      events.emit('chamberChanged', { fight: game.season.fight + 1, floorSeed });
+      events.emit('chamberChanged', { stop: game.season.stop + 1, floorSeed });
       rooms.updateCrossings(game.contestants); // It is live before it is seen: they are inside.
       return;
     }
@@ -475,7 +477,7 @@ export function createSim({
 
   /** The next run of the season, in other rooms, with the sheets the first began with. */
   function nextRun() {
-    game.season = drawSeason(game.runSeed, game.season.run + 1, { sponsor });
+    game.season = { ...drawSeason(game.runSeed, game.season.run + 1, { sponsor }), began: game.time };
     startOver();
   }
 
@@ -549,7 +551,7 @@ export function createSim({
       return;
     }
     if (game.season) {
-      nextRun();
+      endRun(false);
       return;
     }
     for (const { id, state } of rooms.rooms) if (state === 'live') rooms.reset(id);
@@ -613,6 +615,7 @@ export function createSim({
   /** Bring up the death card, if everyone is down. `x` and `z` are where the last one fell. */
   function endIfAllDown({ x, z }) {
     if (game.gameState !== 'playing' || game.contestants.some(({ body }) => !body.dead)) return;
+    const seconds = game.season ? RUN_LOST_SECONDS : DEATH_CARD_SECONDS;
     game.gameState = 'deathCard';
     game.mode = startingMode();
     game.controlIdleSeconds = 0;
@@ -621,8 +624,8 @@ export function createSim({
       slain: game.slain,
       roomId: rooms.roomAt({ x, z })?.id ?? null,
       lost: Object.fromEntries(game.contestants.map((contestant) => [contestant.id, contestant.sheet.gold])),
-      timeLeft: DEATH_CARD_SECONDS,
-      total: DEATH_CARD_SECONDS,
+      timeLeft: seconds,
+      total: seconds,
     };
     for (const { intent } of game.contestants) clearIntent(intent);
   }
@@ -753,6 +756,19 @@ export function createSim({
     }
   });
 
+  /** A run of the season is over, one way or the other. The results card says which, and waits. */
+  function endRun(won) {
+    game.season = { ...game.season, leaving: null, over: { won, seconds: game.time - game.season.began } };
+    game.deathCard = null;
+    if (won) {
+      endFloor(null);
+      return;
+    }
+    game.gameState = 'results';
+    game.nextFloor = null;
+    for (const { intent } of game.contestants) clearIntent(intent);
+  }
+
   /** The floor is over: say what comes next, or that nothing does. */
   function endFloor(nextFloor) {
     game.gameState = 'results';
@@ -768,8 +784,8 @@ export function createSim({
       if (game.gameState !== 'playing' || season.leaving === null) return;
       season.leaving.seconds -= dt;
       if (season.leaving.seconds > EPSILON) return;
-      if (season.fight + 1 < SEASON_FIGHTS) nextChamber();
-      else endFloor(null);
+      if (season.stop + 1 < SEASON_STOPS) nextChamber();
+      else endRun(true);
     });
   }
 

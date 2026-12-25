@@ -46,7 +46,18 @@ Backstage, fights 1 to 4, the mini-boss (The Performance Review), the safe room,
 Regional Manager). About 11 minutes: 8 rooms at 45 seconds, 1 minute, 2 minutes, and short stops. That is an
 estimate from today's room targets, not a measurement.
 
-Death ends the run at once and leads Backstage.
+Death ends the run at once. A card says how far it went and waits: go again with the same class and sponsor, or go
+Backstage. (The first draft went straight Backstage. One press less stands between dying and the next run, which is
+what the first pass mark measures.)
+
+As built:
+
+- **Backstage** picks the class and the first room's sponsor, and remembers both.
+- **The doors to the mini-boss** all lead to it. They differ in what beating it pays, always a rarity up: Addenda of
+  two sponsors, and an Upgrade if there is a third. The way to the safe room and the way to the boss are one door each.
+- **The mini-boss and the boss** are entered through the Curtain, so they can be looked at and lobbed at first.
+- **The safe room** has a cot (30% Health, once), a shop and a mail slot. It has no bank and no locker.
+- **Gold and Parcels** are offered only before it, as nothing takes them after. **Coaching** is offered twice at most.
 
 ### Rooms
 
@@ -157,7 +168,11 @@ Offered once you hold an Addendum from both sponsors. Outside the five slots, on
 | --- | --- | --- | --- |
 | Bouncer | Halt, Mortal, Ward of Warding | Stonewall; Stand There Menacingly; Petrify, Briefly; Earthquake, Indoors; Bulwark; Banish, Forcefully | Soaks hits, stores them, gives them back |
 | Pyromancer | Cinder Bolt, Scatterflame | Thunderclap; Smokescreen; Firestorm; Short Fuse; Steam Vent; Small Supernova | Burns the floor, then one big blast |
-| Stunt Double | Blood Price, Bonebreaker | Scar Tissue; Burn With Me; Transfusion; Open Vein; Blood Oath; This Will Hurt Us Both | Spends Health to hit harder |
+| Stunt Double | Blood Price, Scar Tissue | Bonebreaker; Burn With Me; Transfusion; Open Vein; Blood Oath; This Will Hurt Us Both | Spends Health to hit harder |
+
+The Stunt Double was to start with Bonebreaker. Both skills then cost Health, nothing gave any back between rooms, and
+a bot finished 15 runs of 100. With Scar Tissue, which shields and gives back 15%, it finishes 82; the Bouncer finishes
+88 and the Pyromancer 87. A bot is not a person, so these compare the classes and say nothing of how hard the mode is.
 
 ## Encore
 

@@ -550,6 +550,10 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #results .actions { display: flex; gap: 0.7em; }
 #results button { flex: 1; min-height: 3em; padding: 0 1em; border: 2px solid #221a14; background: transparent; color: #221a14; font: 700 1em var(--mono); cursor: pointer; }
 #results button.primary { flex: 2; background: #221a14; color: var(--gold); }
+#results .signed { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6em 1em; }
+#results .signed li { display: grid; grid-template-columns: 2.2em 1fr; gap: 0 0.7em; align-items: center; text-align: left; }
+#results .signed img { grid-row: span 2; width: 2.2em; height: 2.2em; image-rendering: pixelated; }
+#results .signed span { color: #6b4a2c; font-size: var(--small); }
 #results button:is(:hover, :focus-visible) { outline: 3px solid #b83a2c; outline-offset: 2px; }
 #results .stamp-mark {
   position: absolute;

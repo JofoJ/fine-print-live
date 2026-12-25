@@ -7,11 +7,11 @@ import { changeSheet } from '../../src/game/contestants.js';
 import { pickDoor } from '../../src/game/botSeason.js';
 import { houseOf } from '../../src/game/house.js';
 import { fullLook } from '../../src/game/looks.js';
-import { SEASON_FIGHTS, drawSeason, nextRoom, seasonContestant } from '../../src/game/season.js';
+import { SEASON_STOPS, STOPS, drawSeason, nextRoom, seasonContestant } from '../../src/game/season.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
-import { ARENAS, buildChamber } from '../../src/world/floors/chambers.js';
+import { arenasFor, buildChamber } from '../../src/world/floors/chambers.js';
 import { clearIntent } from '../../src/core/intent.js';
 import { killMonsters, local, monstersIn, press, stepFor } from './helpers.mjs';
 
@@ -20,7 +20,7 @@ function under(clause, { seed = 'clause', cls = 'bouncer', later = [], monsters 
   const contestant = seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls });
   const sim = createSim({ seed, map: 'season', contestant, ...options });
   const { contract } = sim.game.season;
-  Object.assign(contract, { clause, later, ...(monsters && { monsters }), ...(reward && { reward }) });
+  Object.assign(contract, { clause, premium: clause !== null, later, ...(monsters && { monsters }), ...(reward && { reward }) });
   sim.restartFloor(); // The room is built from its contract.
   const me = local(sim);
   me.body.hurtInvuln = 0;
@@ -51,13 +51,19 @@ test('one door of every set is clean, the rest carry fine print, and none comes 
     const seed = `print ${i}`;
     let run = drawSeason(seed, 1);
     assert.equal(run.contract.clause, null, 'the first room is clean');
-    for (let fight = 0; fight < SEASON_FIGHTS - 1; fight += 1) {
-      const { contracts, arenas } = run;
+    for (let stop = 0; stop < SEASON_STOPS - 1; stop += 1) {
+      const { contracts, stops } = run;
       const clauses = contracts.map(({ clause }) => clause);
+      if (STOPS[stop + 1] !== 'fight') {
+        assert.ok(clauses.every((clause) => clause === null), 'only a fight has fine print');
+        run = nextRoom(seed, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });
+        continue;
+      }
       assert.equal(clauses.filter((clause) => clause === null).length, 1);
       assert.equal(new Set(clauses).size, clauses.length);
       assert.ok(run.contract.clause === null || !clauses.includes(run.contract.clause));
-      for (const { clause, monsters, later, reward, inside } of contracts) {
+      for (const { clause, monsters, later, reward, inside, premium } of contracts) {
+        assert.equal(premium, clause !== null);
         const drawn = inside.split(',').length;
         if (clause === null) {
           assert.deepEqual([monsters.join(), later], [inside, []]);
@@ -68,7 +74,7 @@ test('one door of every set is clean, the rest carry fine print, and none comes 
         assert.ok(!clashes.includes(reward.kind), `${clause} with ${reward.kind}`);
         assert.equal(monsters.length, drawn + (room.guests ?? 0) + (room.rated ? 1 : 0));
         assert.equal(later.length, room.later ?? 0);
-        assert.ok(!(room.dark && arenas[fight + 1] === 'records'), 'that one is dark already');
+        assert.ok(!(room.dark && stops[stop + 1] === 'records'), 'that one is dark already');
         if (reward.kind === 'gold') assert.equal(reward.amount % 5, 0);
       }
       run = nextRoom(seed, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });
@@ -79,7 +85,7 @@ test('one door of every set is clean, the rest carry fine print, and none comes 
 
 test('what a clause puts in a room fits in every room, clear of the walls and the doors', () => {
   const crowd = ['executive_assistant', 'executive_assistant', 'poster', 'intern', 'intern', 'reply_all'];
-  for (const { id } of ARENAS) {
+  for (const id of arenasFor('fight')) {
     for (const seed of ['a', 'b', 'c', 'd']) {
       const { plans, doors, rooms, entry } = buildChamber({ arena: id, monsters: crowd, contracts: 3, terms: { spikes: 4, trapPace: 2, dark: true }, seed });
       const { spawnSlots, trapSlots } = plans.get(0);

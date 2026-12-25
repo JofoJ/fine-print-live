@@ -5,6 +5,7 @@ import { applySheet } from './contestants.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { gainGear } from './gearDrops.js';
 import { addItem, changeGold, countOf, spendItem, stowItem, takeItem } from './pack.js';
+import { REST } from './season.js';
 import { addGear, allocateStats, teachSkill } from './sheet.js';
 import { priceFor, sellPrice, shopStock } from './shop.js';
 
@@ -19,9 +20,24 @@ export function stationNear({ rooms }, { body }, kind) {
     station === kind && roomId === room.id && Math.hypot(body.x - x, body.z - z) < STATION_REACH));
 }
 
-/** What Interact does at a station, besides saying that it was used: a cot fills the three bars. */
-export function useStation({ events }, { id, body }, station) {
+/**
+ * What Interact does at a station, besides saying that it was used: a cot fills the three bars. In a season it
+ * gives back a share of Health and fills the other two, once each.
+ */
+export function useStation({ events, game, combat }, { id, body }, station) {
   if (station !== 'cot') return;
+  if (game.season) {
+    if (game.season.rested.includes(id)) {
+      events.emit('restRefused', { id });
+      return;
+    }
+    game.season.rested.push(id);
+    const before = body.hp;
+    combat.heal(body, body.maxHp * REST);
+    Object.assign(body, { mp: body.maxMp, stamina: body.maxStamina });
+    events.emit('rested', { id, amount: body.hp - before });
+    return;
+  }
   body.refreshBars({ fill: true });
   events.emit('rested', { id });
 }
@@ -64,7 +80,7 @@ export const SAFE_ROOM_COMMANDS = {
   /** At the shop, `itemId` or `gearId`, with the gold it carries. */
   buy: (ctx, contestant, { itemId = null, gearId = null }) => {
     if (!stationNear(ctx, contestant, 'shop')) return 'away';
-    const stock = shopStock(ctx.game.floorNumber, { runSeed: ctx.game.runSeed, contestant });
+    const stock = shopStock(ctx.game.floorNumber, { runSeed: ctx.game.runSeed, contestant, season: ctx.game.season });
     const record = itemId !== null
       ? stock.items.includes(itemId) && ITEMS[itemId]
       : stock.gear.includes(gearId) && GEAR[gearId];

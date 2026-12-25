@@ -31,7 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
-    this.offers = []; // one to be taken by each contestant: { id, gearId or addendum, roomId, x, z, takenBy }
+    this.offers = []; // one to be taken by each contestant: { id, gearId, addendum or skillId, roomId, x, z, takenBy }
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -238,10 +238,10 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
-  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }], or with an `addendum` { id, rarity } for the gear. */
+  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }], or with an `addendum` { id, rarity } or a `skillId` for the gear. */
   offer(roomId, choices) {
     this.offers.push(...choices.map((choice) => ({
-      id: `offer-${roomId}-${choice.gearId ?? choice.addendum.id}`, kind: 'offer', roomId, ...choice, takenBy: [],
+      id: `offer-${roomId}-${choice.gearId ?? choice.skillId ?? choice.addendum.id}`, kind: 'offer', roomId, ...choice, takenBy: [],
     })));
   }
 
@@ -344,7 +344,7 @@ export class InteractableSystem {
       if (thing?.kind !== 'offer') continue;
       thing.takenBy.push(id);
       this.#emit('offerTaken', {
-        id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : { gearId: thing.gearId }),
+        id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : thing.skillId ? { skillId: thing.skillId } : { gearId: thing.gearId }),
       });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
@@ -415,7 +415,7 @@ export class InteractableSystem {
         openProgress: Number(door.openProgress.toFixed(4)),
         blocking: Boolean(door.collider),
       })),
-      offers: this.offers.map(({ id, roomId, x, z, gearId = null, addendum = null }) => ({ id, roomId, x, z, gearId, addendum: addendum && { ...addendum } })),
+      offers: this.offers.map(({ id, roomId, x, z, gearId = null, skillId = null, addendum = null }) => ({ id, roomId, x, z, gearId, skillId, addendum: addendum && { ...addendum } })),
       chests: this.chests.map((chest) => ({
         id: chest.id,
         roomId: chest.roomId,

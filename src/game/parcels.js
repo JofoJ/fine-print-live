@@ -1,7 +1,7 @@
 // Parcels: sealed until a contestant opens them at a mail slot. The sheet holds only
 // { id, tier, from }. What is inside is rolled as it opens, from the run's seed and the
 // Parcel's own number, so neither the order they open in nor anything else changes it.
-// `from` is a sponsor's id, 'mini_boss', 'boss' or 'rated'.
+// `from` is a sponsor's id, 'mini_boss', 'boss', 'rated' or 'contract', for a door of a season.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { changeSheet } from './contestants.js';
@@ -20,7 +20,7 @@ const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic']);
 export function grantParcel(ctx, contestant, tier, from) {
   if (!hasId(PARCELS, tier)) throw new TypeError(`No such Parcel: ${tier}`);
   const { id, sheet } = contestant;
-  if (ctx.game?.season) return null; // Nobody could open it: a season has no mail slot.
+  if (ctx.game?.season && from !== 'contract') return null; // A season's come from its doors alone.
   if (sheet.parcels.length >= MAX_PARCELS) {
     ctx.events.emit('parcelRefused', { id, tier, from });
     return null;
@@ -71,8 +71,8 @@ function rollGear(rng, tier, floor, owned, cls) {
  * What a Parcel holds, in the order to show it, best last: gold, then the items from the
  * commonest to the rarest, then what its sponsor put in, then gear. Pure.
  */
-export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, extraItems = 0, owned = {}, cls = null }) {
-  const rng = new RNG(deriveSeed(runSeed, 'parcel', contestantId, id));
+export function rollParcel({ id, tier, from }, { runSeed, contestantId, floor, extraItems = 0, owned = {}, cls = null, run = 1 }) {
+  const rng = new RNG(deriveSeed(runSeed, 'parcel', contestantId, id, ...(run > 1 ? [run] : [])));
   const { gold, rolls, table } = PARCELS[tier];
   const contents = [{ kind: 'gold', amount: rng.int(gold[0], gold[1]) }];
   let left = table.filter(({ item }) => liveRecord(ITEMS, item)).map(({ item, weight }) => [item, weight]);
@@ -126,6 +126,7 @@ export function openParcel(ctx, contestant, parcelId) {
     extraItems: derived.parcelItems,
     owned: sheet.gear,
     cls: sheet.cls,
+    run: ctx.game.season?.run,
   });
   const rest = { ...sheet, parcels: sheet.parcels.filter(({ id }) => id !== parcelId) };
   return { ...unpackAll(rest, rolled), parcel };

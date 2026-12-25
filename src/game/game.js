@@ -2,6 +2,7 @@ import { EventBus } from '../core/events.js';
 import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
+import { arenaById } from '../world/floors/chambers.js';
 import { restingViewers } from './audience.js';
 
 /** Seconds after one hit pause in which only a longer one counts. */
@@ -200,7 +201,7 @@ export class Game {
       })),
       localId: this.localId,
       season: this.season && {
-        run: this.season.run, fight: this.season.fight + 1, fights: this.season.arenas.length, reward: this.season.contract.reward, clause: this.season.contract.clause, contracts: this.season.contracts,
+        run: this.season.run, over: this.season.over, stop: this.season.stop + 1, stops: this.season.stops.length, kind: arenaById(this.season.stops[this.season.stop]).kind, reward: this.season.contract.reward, clause: this.season.contract.clause, contracts: this.season.contracts,
       },
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,

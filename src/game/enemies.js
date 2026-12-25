@@ -441,7 +441,7 @@ export class EnemySystem {
     const slots = this.plans?.get(roomId)?.spawnSlots;
     if (room?.kind !== 'sealed' || !slots?.length) return [];
     const { season } = this.game;
-    const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', ...(season ? ['season', season.run, season.fight] : [roomId])));
+    const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', ...(season ? ['season', season.run, season.stop] : [roomId])));
     if (room.monsters) {
       return room.monsters.map((kind, i) => {
         const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });

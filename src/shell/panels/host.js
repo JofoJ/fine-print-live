@@ -112,6 +112,13 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       event.preventDefault();
       return;
     }
+    // In a season E chooses, as it does on every other screen of one. On the show's floors it shuts what it opened.
+    const chosen = document.activeElement;
+    if (code === 'KeyE' && game.season && !typing && chosen?.tagName === 'BUTTON' && open.body.contains(chosen)) {
+      event.preventDefault();
+      if (!event.repeat) chosen.click();
+      return;
+    }
     if (code === 'Escape' || (!typing && !event.repeat && (code === 'Tab' || code === 'KeyE'))) {
       event.preventDefault();
       if (!open.panel.escape?.()) close();

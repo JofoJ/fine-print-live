@@ -1,13 +1,17 @@
 // What a season's room pays once it is clear, by the contract that was signed for it: gold,
-// First Aid, one of three Addenda, or an Upgrade of one that is held. The last two are laid
-// out on the floor, and the doors stay barred until everyone has taken one.
+// First Aid, a Parcel, one of three Addenda, an Upgrade of one that is held, or one of three
+// skills. The last three are laid out on the floor, and the doors stay barred until everyone
+// has taken one.
 
 import { RNG, deriveSeed } from '../core/rng.js';
-import { changeSheet } from './contestants.js';
+import { applySheet, changeSheet } from './contestants.js';
+import { CLASSES } from './content/index.js';
 import { ADDENDA, RARITIES } from './content/live/addenda.js';
 import { layOut } from './offers.js';
 import { changeGold } from './pack.js';
-import { firstAidOf, liftOf } from './season.js';
+import { grantParcel } from './parcels.js';
+import { firstAidOf, liftOf, parcelOf } from './season.js';
+import { teachSkill, usesForLevel } from './sheet.js';
 
 const CHOICES = 3;
 const RAREST = RARITIES.length - 1;
@@ -47,6 +51,12 @@ export function drawUpgrades(rng, sheets, lift = 0) {
     .map(([id, rarity]) => ({ id, rarity: Math.min(RAREST, rarity + 1 + lift) }));
 }
 
+/** Up to three skills of these sheets' classes that nobody has. */
+export function drawLessons(rng, sheets) {
+  const taught = new Set(sheets.flatMap(({ cls }) => CLASSES[cls].skills));
+  return rng.shuffle([...taught].filter((id) => sheets.every(({ skills }) => !Object.hasOwn(skills, id)))).slice(0, CHOICES);
+}
+
 export function installSeasonRewards(ctx) {
   const { game, rooms, combat, events } = ctx;
   const living = () => game.contestants.filter(({ body }) => body.alive);
@@ -71,27 +81,29 @@ export function installSeasonRewards(ctx) {
     return { x: body.x + (x - body.x) * share, z: body.z + (z - body.z) * share };
   }
 
-  function offer(roomId, addenda) {
-    if (addenda.length === 0) {
+  function offer(roomId, things) {
+    if (things.length === 0) {
       for (const contestant of living()) payGold(contestant, IN_LIEU);
       return;
     }
-    rooms.interactables.offer(roomId, layOut(ctx, roomId, spotFor(roomId), addenda.map((addendum) => ({ addendum }))));
+    rooms.interactables.offer(roomId, layOut(ctx, roomId, spotFor(roomId), things));
     rooms.interactables.barWaysOut(true);
-    events.emit('addendaOffered', { roomId, addenda: structuredClone(addenda) });
+    events.emit('rewardOffered', { roomId, things: structuredClone(things) });
   }
 
   events.on('roomCleared', ({ roomId }) => {
-    const { run, fight, contract } = game.season;
+    const { run, stop, contract } = game.season;
     const { kind, amount, sponsor } = contract.reward;
     const lift = liftOf(contract);
-    const rng = new RNG(deriveSeed(game.runSeed, 'addenda', run, fight));
+    const rng = new RNG(deriveSeed(game.runSeed, 'addenda', run, stop));
     const sheets = game.contestants.map(({ sheet }) => sheet);
     if (kind === 'gold') for (const contestant of living()) payGold(contestant, amount);
     if (kind === 'first_aid') living().forEach(mend);
-    if (kind === 'upgrade') offer(roomId, drawUpgrades(rng, sheets, lift));
+    if (kind === 'parcel') for (const contestant of living()) grantParcel(ctx, contestant, parcelOf(contract), 'contract');
+    if (kind === 'upgrade') offer(roomId, drawUpgrades(rng, sheets, lift).map((addendum) => ({ addendum })));
+    if (kind === 'coaching') offer(roomId, drawLessons(rng, sheets).map((skillId) => ({ skillId })));
     if (kind !== 'addendum') return;
-    offer(roomId, drawAddenda(rng, sponsor, sheets, lift));
+    offer(roomId, drawAddenda(rng, sponsor, sheets, lift).map((addendum) => ({ addendum })));
     for (const contestant of game.contestants) {
       const { sheet } = contestant;
       changeSheet(ctx, contestant, { ...sheet, interest: { ...sheet.interest, [sponsor]: 0 } });
@@ -105,8 +117,16 @@ export function installSeasonRewards(ctx) {
     interactables.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
     if (interactables.offers.length === 0) interactables.barWaysOut(false);
   }
-  events.on('offerTaken', ({ id, addendum }) => {
+  events.on('offerTaken', ({ id, addendum, skillId }) => {
     const contestant = game.contestants.find((each) => each.id === id);
+    if (skillId) {
+      // Better paid, it comes a level up, as if it had been used as often as that takes.
+      const { sheet, learned } = teachSkill(contestant.sheet, skillId);
+      const uses = usesForLevel(1 + liftOf(game.season.contract));
+      applySheet(ctx, contestant, { ...sheet, skills: { ...sheet.skills, [skillId]: uses } }, { learned });
+      tidy();
+      return;
+    }
     const { addenda = {} } = contestant.sheet;
     const { slot } = ADDENDA[addendum.id];
     changeSheet(ctx, contestant, { ...contestant.sheet, addenda: { ...addenda, [slot]: { ...addendum } } });

@@ -5,6 +5,7 @@
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { PLAYERS, PersonHabits } from './botPerson.js';
+import { errandCommand, errandGoal } from './botErrands.js';
 import { insideOf, pickAddendum, pickDoor, wantsEncore } from './botSeason.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
@@ -494,7 +495,7 @@ export class AIController {
 
     if (!dungeon) return { goal: 'idle', reason: 'no-dungeon', key: 'idle', target: null };
 
-    if (this.person) {
+    if (this.person && !(game.season && inter.stations.length > 0)) { // What a season's safe room is for is below.
       const goal = this.person.nextGoal({
         contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed,
       });
@@ -506,7 +507,7 @@ export class AIController {
     // A weapon to choose comes before anything else that does not bite.
     const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
     if (open.length > 0) {
-      const offer = pickAddendum(open, game.local().sheet) ?? open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
+      const offer = pickAddendum(open, game.local().sheet) ?? open.find(({ gearId }) => gearId && suitsRace(gearId, game.local().sheet.race)) ?? open[0];
       return {
         goal: 'loot',
         reason: 'offer',
@@ -643,6 +644,8 @@ export class AIController {
     }
 
     // ---- The way out of a season's chamber ----------------------------------
+    const errand = game.season && errandGoal(game, inter.stations, game.local(), (key) => this.#isBlacklisted(key, time));
+    if (errand) return errand;
     const wayOut = game.season && pickDoor(inter.doors, game.season, game.local());
     if (wayOut) {
       return {
@@ -1106,10 +1109,14 @@ export class AIController {
     if (itemId) intent.command = { type: 'setBelt', restorative: itemId, gadget: sheet.belt.gadget };
   }
 
-  /** Between fights, a person sees to its gear, its points and its shopping. */
+  /** Between fights, a person sees to its gear, its points and its shopping, and in a season so does a bot. */
   #prepare(floor, contestant) {
     if (contestant.intent.command || contestant.cast || floor.interactables?.doors?.some(({ barred }) => barred)) return;
-    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber, runSeed: this.game.runSeed });
+    const { game } = this;
+    const stations = floor.interactables?.stations ?? [];
+    const errand = game.season ? errandCommand(game, stations, contestant) : null;
+    // In a season the shop and the mail slot are the errand's.
+    contestant.intent.command = errand ?? this.person?.prepare(contestant, { stations: game.season ? [] : stations, floorNumber: game.floorNumber, runSeed: game.runSeed }) ?? null;
   }
 
   update(dt, time) {
@@ -1133,7 +1140,7 @@ export class AIController {
     if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
 
     this.#fillBelt(floor, contestant);
-    if (this.person && !body.dead) this.#prepare(floor, contestant);
+    if ((this.person || this.game.season) && !body.dead) this.#prepare(floor, contestant);
 
     if (body.dead) {
       this.#recordGoal('idle', 'dead', 'idle', time);
@@ -1599,9 +1606,9 @@ export class AIController {
     };
   }
 
-  /** Whether a door that would open is in the way, or beside it. */
+  /** Whether a door that would open is in the way, or beside it. A contract is only signed on purpose. */
   #atShutDoor(floor, body) {
-    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred
+    return Boolean(floor.interactables?.doors?.some((door) => door.collider && !door.barred && door.way !== 'out'
       && (!door.locked || this.game.hasKey)
       && distance(body.x, body.z, door.x, door.z) < AI_CONFIG.doorReach));
   }

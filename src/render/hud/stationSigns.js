@@ -2,6 +2,7 @@
 // for this contestant. And what the thing at hand does when E is pressed.
 
 import { readAddendum } from '../../game/content/live/addenda.js';
+import { SKILLS } from '../../game/content/index.js';
 import { rewardName } from '../../game/objective.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
@@ -12,9 +13,11 @@ const USES = Object.freeze({
   cot: 'REST, SPEND POINTS', bank: 'KEEP GOLD SAFE', shop: 'BUY AND SELL', locker: 'STORE ITEMS',
   mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS',
 });
+const SEASON_USES = Object.freeze({ cot: 'REST, ONCE', mail: 'OPEN PARCELS' });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
-const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff' });
+const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff', coaching: '#c79bff', parcel: '#e0a864', rest: '#8fe08a', release: '#ff8a6a' });
+const SKILL = REWARDS.coaching;
 export const RARITY_COLORS = Object.freeze({ common: '#d8d1c2', uncommon: '#8fe06a', rare: '#74b6ff' });
 const FINE_PRINT = '#ff8a6a';
 const HEIGHT = 2.1; // metres over the floor
@@ -71,9 +74,10 @@ export function contractSigns({ doors, contracts, atHand = null }) {
     });
 }
 
-/** Which slot each Addendum laid out is for, over it, in the colour of its rarity. The one at hand is on the prompt instead. */
+/** Which slot each Addendum laid out is for, over it, in the colour of its rarity, or the name of a skill. The one at hand is on the prompt instead. */
 export function offerSigns({ offers, atHand = null }) {
-  return offers.filter(({ id, addendum }) => addendum && id !== atHand?.id).map(({ x, z, addendum }) => {
+  return offers.filter(({ id, addendum, skillId }) => (addendum || skillId) && id !== atHand?.id).map(({ x, z, addendum, skillId }) => {
+    if (skillId) return { x, y: HEIGHT - 0.3, z, lines: [{ text: SKILLS[skillId].name.toUpperCase(), color: SKILL }] };
     const { slot, rarity } = readAddendum(addendum);
     return { x, y: HEIGHT - 0.3, z, lines: [{ text: slot.toUpperCase(), color: RARITY_COLORS[rarity] }] };
   });
@@ -85,7 +89,13 @@ export function offerSigns({ offers, atHand = null }) {
  */
 export function pressHint(thing, key = 'E', contracts = []) {
   if (!thing || thing.barred || thing.sealed) return null;
-  if (thing.way === 'out') return thing.contract === null ? `${key}  FINISH THE RUN` : `${key}  SIGN: ${rewardName(contracts[thing.contract].reward).toUpperCase()}`;
+  if (thing.way === 'out') {
+    if (thing.contract === null) return `${key}  FINISH THE RUN`;
+    const { reward } = contracts[thing.contract];
+    return `${key}  ${['rest', 'release'].includes(reward.kind) ? 'GO ON' : 'SIGN'}: ${rewardName(reward).toUpperCase()}`;
+  }
   if (thing.kind === 'door' || thing.kind === 'chest') return `${key}  OPEN`;
-  return thing.kind === 'station' && NAMES[thing.station] ? `${key}  ${NAMES[thing.station]}: ${USES[thing.station]}` : null;
+  // Only a season has contracts on its doors, and its machines do less.
+  const use = (contracts?.length > 0 && SEASON_USES[thing.station]) || USES[thing.station];
+  return thing.kind === 'station' && NAMES[thing.station] ? `${key}  ${NAMES[thing.station]}: ${use}` : null;
 }

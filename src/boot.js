@@ -38,7 +38,7 @@ async function choose() {
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
-  if (season) return runBackstage({ root, last: createWalkOn(pageStorage()).last(), seed: params.get('seed'), onBack: () => goTo('') });
+  if (season) return runBackstage({ root, storage: pageStorage(), last: createWalkOn(pageStorage()).last(), seed: params.get('seed'), onBack: () => goTo('') });
   if (forTwo) {
     const { seed, ...two } = await runFriendScreens({
       root, code: params.get('join'), seed: params.get('seed'), location: window.location,
@@ -73,7 +73,7 @@ async function start() {
     Object.assign(boot, await choose());
     stopMenus();
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
-    else if (season) boot.again = { text: 'Back to Backstage', go: () => goTo('?season=1') };
+    else if (season) boot.again = { text: 'Backstage', go: () => goTo('?season=1') };
     else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     if (!reel && !season && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');

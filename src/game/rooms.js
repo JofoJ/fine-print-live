@@ -61,7 +61,11 @@ export class RoomSystem {
       revived: [], // The contestants who have been stood up in it once.
     }));
     this.game.rooms = this.rooms;
-    if (chamber) for (const door of interactables.doors) if (door.way === 'in') this.#hangCurtain(door);
+    if (!chamber) return;
+    if (this.rooms[0].kind === 'safe') { // Nothing to clear: the way in shuts, and the ways out can be had at once.
+      interactables.barRoom(0);
+      interactables.barWaysOut(false);
+    } else for (const door of interactables.doors) if (door.way === 'in') this.#hangCurtain(door);
   }
 
   byId(roomId) {

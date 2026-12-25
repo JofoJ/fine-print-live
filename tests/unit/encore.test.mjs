@@ -101,7 +101,7 @@ test('its own kills do not fill it', () => {
 test('it goes on to the next room with whoever filled it, and a new run starts without', () => {
   const { sim, me } = season();
   me.encore.charge = 0.5;
-  sim.game.events.emit('chamberChanged', { fight: 1, floorSeed: 'x' });
+  sim.game.events.emit('chamberChanged', { stop: 1, floorSeed: 'x' });
   assert.equal(me.encore.charge, 0.5);
   sim.game.events.emit('runStarted', { seed: 'x' });
   assert.equal(me.encore.charge, 0);

@@ -23,13 +23,14 @@ export function createFloorTitle(parent) {
     root.hidden = false;
   }
   return {
+    get up() { return !root.hidden; },
     show(number, seconds) {
       const floor = FLOORS[number];
       if (floor) put(seconds, `Floor ${number}`, floor.name, FEET[number] ?? '', SECONDS);
     },
-    /** A room of a season: `fight` of `fights`, and what it pays. Shorter, as the room is live already. */
-    showRoom({ fight, fights }, name, pays, seconds) {
-      put(seconds, `Room ${fight} of ${fights}`, name, pays, ROOM_SECONDS);
+    /** A room of a season: `stop` of `stops`, and what it pays. Shorter, as the room is live already. */
+    showRoom({ stop, stops }, name, pays, seconds) {
+      put(seconds, `Room ${stop} of ${stops}`, name, pays, ROOM_SECONDS);
     },
     sync(seconds, playing) {
       if (root.hidden) return;

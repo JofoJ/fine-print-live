@@ -1,11 +1,11 @@
 // What somebody is saying, or a sign says, along the bottom of the screen, and the key
 // that starts it.
 
-import { GEAR, RACES } from '../game/content/index.js';
+import { GEAR, RACES, SKILLS } from '../game/content/index.js';
 import { ADDENDA, readAddendum } from '../game/content/live/addenda.js';
 import { suitsRace } from '../game/gearDrops.js';
 import { el } from './dom.js';
-import { gearLines } from './panels/words.js';
+import { gearLines, skillDoes, skillPrice } from './panels/words.js';
 
 /** What the prompt says of a piece on offer: whose it is best for, and what it does. */
 export function offerWords({ gearId }, race) {
@@ -19,6 +19,12 @@ export function addendumWords({ addendum }, held = {}) {
   const old = held[ADDENDA[addendum.id].slot];
   const over = !old ? '' : old.id === addendum.id ? ` Yours is ${readAddendum(old).rarity}.` : ` Replaces ${readAddendum(old).name}.`;
   return { name, rarity, text: `${slot}, ${rarity}. ${does}${over}` };
+}
+
+/** And of a skill: what it costs, and what it does. */
+export function skillWords({ skillId }) {
+  const { cost, cooldown } = skillPrice(skillId);
+  return { name: SKILLS[skillId].name, text: `${skillDoes(skillId)} ${cost}, every ${cooldown}.` };
 }
 
 /**
@@ -41,11 +47,11 @@ export function createSpeech(parent) {
       root.hidden = key === '';
       const offered = !reading && inReach?.kind === 'offer';
       root.classList.toggle('hint', !reading && !offered);
-      root.classList.toggle('best', offered && !inReach.addendum && suitsRace(inReach.gearId, race));
+      root.classList.toggle('best', offered && Boolean(inReach.gearId) && suitsRace(inReach.gearId, race));
       delete name.dataset.rarity;
       if (root.hidden) return;
       if (offered) {
-        const words = inReach.addendum ? addendumWords(inReach, addenda) : { name: GEAR[inReach.gearId].name, text: offerWords(inReach, race) };
+        const words = inReach.addendum ? addendumWords(inReach, addenda) : inReach.skillId ? skillWords(inReach) : { name: GEAR[inReach.gearId].name, text: offerWords(inReach, race) };
         name.textContent = words.name;
         text.textContent = words.text;
         if (words.rarity) name.dataset.rarity = words.rarity;

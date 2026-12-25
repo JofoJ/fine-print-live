@@ -5,7 +5,8 @@ import { SPONSORS } from '../game/content/live/sponsors.js';
 import { rewardName } from '../game/objective.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
 import { foesInside } from '../game/roomCard.js';
-import { firstAidOf } from '../game/season.js';
+import { PARCELS } from '../game/content/index.js';
+import { firstAidOf, parcelOf } from '../game/season.js';
 import { el } from './dom.js';
 
 const chips = (label, types, className) => (types.length === 0 ? [] : [
@@ -24,13 +25,19 @@ function foeRow({ name, count, boss, weak, resist }) {
 }
 
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
-function terms({ reward, clause, room }) {
+function terms({ reward, premium, room }) {
   const pays = {
-    gold: clause ? 'Half as much gold again' : 'Paid in gold',
-    first_aid: `${Math.round(firstAidOf({ clause }) * 100)}% of your Health back`,
-    addendum: clause ? 'Your pick of three Addenda, each a rarity up' : 'Your pick of three Addenda',
-    upgrade: clause ? 'One of your Addenda made two rarities rarer' : 'One of your Addenda made rarer',
+    gold: premium ? 'Half as much gold again' : 'Paid in gold',
+    first_aid: `${Math.round(firstAidOf({ premium }) * 100)}% of your Health back`,
+    addendum: premium ? 'Your pick of three Addenda, each a rarity up' : 'Your pick of three Addenda',
+    upgrade: premium ? 'One of your Addenda made two rarities rarer' : 'One of your Addenda made rarer',
+    coaching: `Your pick of three skills${premium ? ', a level up' : ''}`,
+    parcel: `${/^[AEIOU]/.test(PARCELS[parcelOf({ premium })].name) ? 'An' : 'A'} ${PARCELS[parcelOf({ premium })].name}, for the mail slot in the Break Room`,
   }[reward.kind];
+  if (reward.kind === 'rest') {
+    return [el('h2', {}, room), el('p', { className: 'small' }, 'Nobody inside. A cot for 30% of your Health, once, a shop that takes gold, and a mail slot for Parcels.')];
+  }
+  if (reward.kind === 'release') return [el('h2', {}, room), el('p', { className: 'small' }, 'The last room. Clear it and the run is yours.')];
   return [
     el('h2', {}, SPONSORS[reward.sponsor]?.name ?? rewardName(reward)),
     el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`),
@@ -39,8 +46,17 @@ function terms({ reward, clause, room }) {
   ];
 }
 
+/** What is said where no clause is on offer: on the ways to the safe room, the boss and the mini-boss. */
+const PLAIN = Object.freeze({
+  rest: 'breaks are recorded.',
+  release: 'none. Clause has nothing to add to what is in there.',
+  review: 'none. Attendance is mandatory, which was in the large print.',
+});
+
 /** The small letters: Clause's sentence, what it does, and who comes late. */
-function finePrint({ clause, later }) {
+function finePrint({ reward, premium, clause, later }) {
+  const plain = PLAIN[reward.kind] ?? (premium && !clause ? PLAIN.review : null);
+  if (plain) return [el('p', { className: 'fine-print' }, `Fine print: ${plain}`)];
   if (!clause) return [el('p', { className: 'fine-print' }, 'Fine print: none. Clause has asked twice.')];
   const { fine, text } = CLAUSES[clause];
   return [el('div', { className: 'fine-print signed' },
@@ -56,7 +72,7 @@ export function createRoomCardView(parent) {
   return {
     /**
      * `card` is roomCard's, or null. `title` is the room's name, if it has one. A season's card is
-     * { foes, contract: { reward, clause, later, room, key } }, with the key that signs it.
+     * { foes, contract: { reward, premium, clause, later, room, key } }, with the key that signs it.
      */
     sync(card, title = null) {
       const key = JSON.stringify([card, title]);
@@ -70,7 +86,7 @@ export function createRoomCardView(parent) {
           ...terms(card.contract),
           ...finePrint(card.contract),
           el('ul', {}, ...card.foes.map(foeRow)),
-          el('p', { className: 'tip' }, el('kbd', {}, card.contract.key), ' Sign'),
+          el('p', { className: 'tip' }, el('kbd', {}, card.contract.key), card.contract.reward.kind === 'rest' || card.contract.reward.kind === 'release' ? ' Go on' : ' Sign'),
         );
         return;
       }

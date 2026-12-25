@@ -5,10 +5,13 @@ import { changeSheet } from '../../src/game/contestants.js';
 import { CLASSES } from '../../src/game/content/index.js';
 import { fullLook } from '../../src/game/looks.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
-import { FIRST_AID, LEAVE_SECONDS, SEASON_CLASSES, SEASON_FIGHTS, drawSeason, nextRoom, seasonContestant } from '../../src/game/season.js';
+import {
+  FIRST_AID, LEAVE_SECONDS, REST, SAFE_STOP, SEASON_CLASSES, SEASON_STOPS, STOPS, drawSeason, nextRoom, seasonContestant,
+} from '../../src/game/season.js';
+import { shopStock } from '../../src/game/shop.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { ARENAS, buildChamber } from '../../src/world/floors/chambers.js';
+import { ARENAS, arenasFor, buildChamber } from '../../src/world/floors/chambers.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
 import { killMonsters, monstersIn, press, settle } from './helpers.mjs';
 
@@ -17,8 +20,8 @@ const season = (cls, { seed = 'season', ...more } = {}) => createSim({ seed, map
 /** A sim whose first room is this arena: the seeds are tried until one draws it. */
 function simIn(arena, cls = 'bouncer', options = {}) {
   for (let i = 0; i < 400; i += 1) {
-    const { arenas, contracts } = drawSeason(`arena ${i}`, 1);
-    if (arenas[0] === arena && contracts.length === 3) return season(cls, { seed: `arena ${i}`, ...options });
+    const { stops, contracts } = drawSeason(`arena ${i}`, 1);
+    if (stops[0] === arena && contracts.length === 3) return season(cls, { seed: `arena ${i}`, ...options });
   }
   throw new Error(`no seed starts in ${arena}`);
 }
@@ -34,13 +37,29 @@ function takeOffer(sim) {
   sim.game.step();
 }
 
+/** Past the Curtain of the mini-boss's room or the boss's, which they start outside. */
+function stepIn(sim) {
+  if (sim.rooms.byId(0).state !== 'hold') return;
+  const { x, z, side } = sim.floor.interactables.doors.find(({ way }) => way === 'in');
+  const [dx, dz] = { north: [0, -1], west: [-1, 0] }[side];
+  sim.game.local().body.setPosition(x + dx * 1.5, z + dz * 1.5);
+  settle(sim);
+}
+
 function clearChamber(sim, { take = true } = {}) {
-  for (let i = 0; i < 20 && sim.rooms.byId(0).state !== 'cleared'; i += 1) {
+  stepIn(sim);
+  for (let i = 0; i < 20 && !['cleared', 'safe'].includes(sim.rooms.byId(0).state); i += 1) {
     killMonsters(sim, 0);
     sim.game.step();
   }
-  assert.equal(sim.rooms.byId(0).state, 'cleared');
+  assert.match(sim.rooms.byId(0).state, /^(cleared|safe)$/);
   if (take) takeOffer(sim);
+}
+
+/** On, by the first door of each room, until this stop, counting from 0. */
+function goTo(sim, stop) {
+  sim.game.step();
+  while (sim.game.season.stop < stop) goOn(sim);
 }
 
 /** Set the body down at a way out, the first unless told, and open it. */
@@ -60,8 +79,8 @@ function goOn(sim) {
 }
 
 test('every arena has one, two or three ways out, each in view and with its contract', () => {
-  for (const { id } of ARENAS) {
-    for (const contracts of [0, 2, 3]) {
+  for (const { id, leave } of ARENAS) {
+    for (const contracts of [0, 1, 2, 3].slice(0, leave.length + 1)) {
       const { doors } = buildChamber({ arena: id, monsters: ['intern'], contracts, seed: id });
       const ways = doors.filter(({ way }) => way === 'out');
       assert.equal(doors.length, ways.length + 1, id);
@@ -74,7 +93,7 @@ test('every arena has one, two or three ways out, each in view and with its cont
 });
 
 test('every arena can be walked from its way in to each way out, and to every post', () => {
-  for (const { id } of ARENAS) {
+  for (const id of arenasFor('fight')) {
     const dungeon = buildChamber({ arena: id, monsters: ['intern', 'intern', 'intern'], contracts: 3, seed: id });
     assert.equal(dungeon.rooms.length, 1, id);
     const layout = layoutFloor(dungeon);
@@ -90,47 +109,144 @@ test('every arena can be walked from its way in to each way out, and to every po
   }
 });
 
-test('a run is eight fights in eight different rooms, the same from the same seed', () => {
+test('a run is eight fights in eight different rooms, with the mini-boss, a safe room and the boss, the same from the same seed', () => {
   const run = drawSeason('a', 1);
-  assert.equal(SEASON_FIGHTS, 8);
-  assert.equal(new Set(run.arenas).size, 8);
+  assert.equal(SEASON_STOPS, 11);
+  assert.equal(new Set(run.stops).size, 11);
+  assert.deepEqual([run.stops[4], run.stops[5], run.stops[10]], ['performance_review', 'break_room', 'corner_office']);
   assert.deepEqual(run, drawSeason('a', 1));
-  assert.notDeepEqual(run.arenas, drawSeason('a', 2).arenas);
+  assert.notDeepEqual(run.stops, drawSeason('a', 2).stops);
 });
 
-test('two or three doors after each fight, no two alike, one a sponsor\'s, and First Aid on one of every two sets', () => {
-  const counts = new Set();
-  const kinds = new Set();
-  for (let i = 0; i < 60; i += 1) {
+test('two or three doors to each fight, no two alike, one a sponsor\'s, and First Aid on one of every two sets', () => {
+  const kinds = { early: new Set(), late: new Set() };
+  for (let i = 0; i < 80; i += 1) {
     let run = drawSeason(`doors ${i}`, 1);
     const aided = [];
-    while (run.fight + 1 < SEASON_FIGHTS) {
-      const { contracts, contract } = run;
-      counts.add(contracts.length);
-      const inside = contracts.map(({ monsters }) => monsters.join());
-      assert.equal(new Set(inside).size, contracts.length, 'no two have the same monsters');
-      assert.ok(!inside.includes(contract.monsters.join()), 'nor those just fought');
+    let lessons = 0;
+    while (run.stop + 1 < SEASON_STOPS) {
+      const { contracts, contract, stop } = run;
+      const next = stop + 1;
       const rewards = contracts.map(({ reward }) => reward);
-      const last = run.fight + 2 === SEASON_FIGHTS;
-      for (const { kind, amount } of rewards) {
-        kinds.add(kind);
-        if (kind === 'gold') assert.ok(amount > 0 && amount % 5 === 0);
-        if (last) assert.equal(kind, 'gold', 'nothing else is of use after the last room');
-      }
-      if (!last) {
+      if (STOPS[next] === 'fight') {
+        assert.ok([2, 3].includes(contracts.length));
+        const inside = contracts.map(({ monsters }) => monsters.join());
+        assert.equal(new Set(inside).size, contracts.length, 'no two have the same monsters');
+        assert.ok(!inside.includes(contract.monsters.join()), 'nor those just fought');
         const paid = rewards.map(({ kind, sponsor = '' }) => kind + sponsor);
         assert.equal(new Set(paid).size, rewards.length, `no two pay the same: ${paid}`);
         assert.ok(rewards.some(({ kind }) => kind === 'addendum'));
-        assert.ok(run.fight > 0 || !rewards.some(({ kind }) => kind === 'upgrade'));
+        assert.ok(next > 1 || !rewards.some(({ kind }) => kind === 'upgrade'));
+        for (const { kind, amount } of rewards) {
+          kinds[next < SAFE_STOP ? 'early' : 'late'].add(kind);
+          if (kind === 'gold') assert.ok(amount > 0 && amount % 5 === 0);
+        }
+        if (rewards.some(({ kind }) => kind === 'first_aid')) aided.push(next);
       }
-      if (rewards.some(({ kind }) => kind === 'first_aid')) aided.push(run.fight + 1);
-      run = nextRoom(`doors ${i}`, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });
+      if (contract.reward.kind === 'coaching') lessons += 1;
+      run = nextRoom(`doors ${i}`, { ...run, leaving: { seconds: 0, contract: (i + stop) % contracts.length } });
     }
-    assert.deepEqual(aided.map((fight) => Math.ceil(fight / 2)), [1, 2, 3], 'and none on the last');
+    assert.ok(lessons <= 2, 'there are two slots to teach for');
+    assert.equal(aided.length, 3);
+    [[2, 3], [6, 7], [8, 9]].forEach((pair, at) => assert.ok(pair.includes(aided[at])));
     assert.deepEqual(run.contracts, []);
   }
-  assert.deepEqual([...counts].sort(), [2, 3]);
-  assert.deepEqual([...kinds].sort(), ['addendum', 'first_aid', 'gold', 'upgrade']);
+  assert.deepEqual([...kinds.early].sort(), ['addendum', 'coaching', 'first_aid', 'gold', 'parcel', 'upgrade']);
+  assert.deepEqual([...kinds.late].sort(), ['addendum', 'coaching', 'first_aid', 'upgrade'], 'no gold with nowhere left to spend it');
+});
+
+test('every door before the mini-boss leads to it and pays a rarity more; one leads to the safe room, and one to the boss', () => {
+  let run = drawSeason('stops', 1);
+  const seen = {};
+  while (run.stop + 1 < SEASON_STOPS) {
+    seen[STOPS[run.stop + 1]] = run.contracts;
+    run = nextRoom('stops', { ...run, leaving: { seconds: 0, contract: 0 } });
+  }
+  assert.ok(seen.keeper.length >= 2);
+  assert.ok(seen.keeper.every(({ premium, monsters }) => premium && monsters.join() === seen.keeper[0].monsters.join()));
+  assert.notEqual(seen.keeper[0].reward.sponsor, seen.keeper[1].reward.sponsor);
+  assert.deepEqual(seen.safe.map(({ reward, monsters }) => [reward.kind, monsters]), [['rest', []]]);
+  assert.deepEqual(seen.boss.map(({ reward }) => reward.kind), ['release']);
+  assert.ok(seen.boss[0].monsters.includes('regional_manager'));
+});
+
+test('the mini-boss and the boss are looked at from outside, and the door shuts once somebody goes in', () => {
+  for (const kind of ['keeper', 'boss']) {
+    const sim = season('bouncer');
+    goTo(sim, STOPS.indexOf(kind));
+    for (let i = 0; i < 60; i += 1) settle(sim);
+    assert.equal(sim.rooms.byId(0).state, 'hold', kind);
+    assert.equal(objectiveOf(objectiveFacts(sim)).id, 'enter');
+    stepIn(sim);
+    assert.equal(sim.rooms.byId(0).state, 'live', kind);
+    assert.match(objectiveOf(objectiveFacts(sim)).text, /^Beat the /);
+    assert.ok(sim.floor.interactables.doors.every(({ barred }) => barred));
+  }
+});
+
+test('the safe room is open from the start; its cot gives 30% of Health once, and its shop and mail slot work', () => {
+  const sim = season('bouncer');
+  goTo(sim, SAFE_STOP);
+  const me = sim.game.local();
+  assert.equal(monstersIn(sim, 0).length, 0);
+  assert.ok(waysOut(sim).every(({ barred }) => !barred));
+  assert.equal(waysOut(sim).length, 2);
+  assert.deepEqual(sim.floor.interactables.stations.map(({ station }) => station).sort(), ['cot', 'mail', 'shop']);
+  const heard = [];
+  for (const type of ['rested', 'restRefused']) sim.game.events.on(type, () => heard.push(type));
+  const useCot = () => {
+    const cot = sim.floor.interactables.stations.find(({ station }) => station === 'cot');
+    me.body.setPosition(cot.x, cot.z + 1.2);
+    press(sim, 'interactPressed');
+    sim.game.step();
+  };
+  me.body.hp = 10;
+  useCot();
+  assert.equal(me.body.hp, 10 + Math.round(me.body.maxHp * REST));
+  useCot();
+  assert.deepEqual(heard, ['rested', 'restRefused']);
+  assert.equal(me.body.hp, 10 + Math.round(me.body.maxHp * REST));
+
+  changeSheet(me.body.ctx, me, { ...me.sheet, gold: 500, parcels: [{ id: 'p', tier: 'priority', from: 'contract' }] });
+  const { gear } = shopStock(1, { runSeed: sim.game.runSeed, contestant: me, season: sim.game.season });
+  assert.ok(gear.length > 0);
+  const send = (station, command) => {
+    const at = sim.floor.interactables.stations.find((each) => each.station === station);
+    me.body.setPosition(at.x + (station === 'mail' ? 1.2 : 0), at.z + (station === 'mail' ? 0 : 1.2));
+    me.intent.command = command;
+    sim.game.step();
+  };
+  send('shop', { type: 'buy', gearId: gear[0] });
+  assert.ok(me.sheet.gold < 500);
+  assert.ok(me.sheet.gear[gear[0]] > 0);
+  send('mail', { type: 'openParcel', parcelId: 'p' });
+  assert.equal(me.sheet.parcels.length, 0);
+});
+
+test('Coaching lays out three of the class\'s skills, and one is learned into the next slot', () => {
+  for (const cls of Object.keys(SEASON_CLASSES)) {
+    const sim = season(cls);
+    const me = sim.game.local();
+    Object.assign(sim.game.season.contract, { reward: { kind: 'coaching' }, premium: true });
+    sim.game.step();
+    clearChamber(sim, { take: false });
+    const { offers } = sim.floor.interactables;
+    assert.equal(offers.length, 3, cls);
+    for (const { skillId } of offers) assert.ok(CLASSES[cls].skills.includes(skillId) && !me.sheet.loadout.includes(skillId));
+    const { skillId } = offers[0];
+    takeOffer(sim);
+    assert.equal(me.sheet.loadout[2], skillId);
+    assert.equal(me.derived.skillLevels[skillId], 2, 'a better contract teaches it a level up');
+    assert.equal(sim.floor.interactables.offers.length, 0);
+  }
+});
+
+test('a Parcel is signed for and opened later', () => {
+  const sim = season('bouncer');
+  sim.game.season.contract.reward = { kind: 'parcel' };
+  sim.game.step();
+  clearChamber(sim);
+  assert.deepEqual(sim.game.local().sheet.parcels.map(({ tier, from }) => [tier, from]), [['priority', 'contract']]);
 });
 
 test('signing at one door voids the others, and its monsters and reward are those of the next room', () => {
@@ -216,7 +332,7 @@ test('a contestant starts inside, the room is live at once and both doors are ba
   for (const cls of Object.keys(SEASON_CLASSES)) {
     const sim = season(cls);
     const { sheet, body } = sim.game.local();
-    assert.deepEqual(sheet.loadout, [...CLASSES[cls].skills.slice(0, 2), null, null]);
+    assert.deepEqual(sheet.loadout, [...SEASON_CLASSES[cls].skills, null, null]);
     assert.equal(body.hp, body.maxHp);
     sim.game.step();
     assert.equal(sim.rooms.byId(0).state, 'live');
@@ -246,7 +362,7 @@ test('clearing the room opens the way out alone, and going through it carries He
   for (let i = 0; i <= LEAVE_SECONDS * 60 + 2; i += 1) settle(sim);
   assert.notEqual(sim.floor.dungeon, before);
   assert.deepEqual(heard, ['chamberChanged']);
-  assert.equal(sim.game.state().season.fight, 2);
+  assert.equal(sim.game.state().season.stop, 2);
   assert.equal(sim.rooms.byId(0).state, 'live');
   assert.equal(body.hp, 31);
   assert.ok(body.mp >= 7 && body.mp < 9, 'nothing but time gave any back');
@@ -260,8 +376,10 @@ test('a level gives the class its points and fills nothing, and teaches no skill
   const missing = me.body.maxHp - 20;
   const { smarts } = me.sheet.stats;
   sim.game.step();
-  goOn(sim);
-  goOn(sim);
+  for (let i = 0; i < 2; i += 1) {
+    sim.game.season.contract.reward = { kind: 'gold', amount: 5 }; // First Aid would heal, and Coaching teach.
+    goOn(sim);
+  }
   assert.ok(me.sheet.level > 1);
   assert.equal(me.sheet.unspent, 0);
   assert.equal(me.sheet.stats.smarts, smarts + (me.sheet.level - 1) * 3);
@@ -281,38 +399,48 @@ test('what lies about when a contestant leaves goes along', () => {
   assert.ok(sim.game.local().sheet.gold >= gold + lying);
 });
 
-test('the eighth way out ends the run, and the next is another with the sheet it began with', () => {
+test('the last way out ends the run, and the next is another with the sheet it began with', () => {
   const sim = season('stunt_double');
-  const { arenas } = sim.game.season;
+  const { stops } = sim.game.season;
   sim.game.step();
-  for (let fight = 1; fight <= SEASON_FIGHTS; fight += 1) {
-    assert.equal(sim.game.state().season.fight, fight);
-    if (fight === SEASON_FIGHTS) {
+  for (let stop = 1; stop <= SEASON_STOPS; stop += 1) {
+    assert.equal(sim.game.state().season.stop, stop);
+    if (stop === SEASON_STOPS) {
       clearChamber(sim);
       assert.deepEqual(waysOut(sim).map(({ contract }) => contract), [null]);
       assert.equal(objectiveOf(objectiveFacts(sim)).id, 'way-out');
     }
     goOn(sim);
   }
+  assert.equal(sim.game.season.over.won, true);
   assert.equal(sim.game.gameState, 'results');
   press(sim, 'interactPressed');
   sim.game.step();
   sim.game.step();
   assert.equal(sim.game.gameState, 'playing');
-  assert.deepEqual({ run: sim.game.season.run, fight: sim.game.season.fight }, { run: 2, fight: 0 });
-  assert.notDeepEqual(sim.game.season.arenas, arenas);
+  assert.deepEqual({ run: sim.game.season.run, stop: sim.game.season.stop }, { run: 2, stop: 0 });
+  assert.notDeepEqual(sim.game.season.stops, stops);
   assert.equal(sim.game.local().sheet.level, 1);
   assert.equal(sim.game.local().sheet.gold, 0);
 });
 
-test('going down ends the run and starts the next', () => {
-  const sim = season('pyrotechnician');
+test('going down ends the run, and the card waits until somebody goes again', () => {
+  const sim = season('pyrotechnician', { sponsor: 'vex' });
   sim.game.step();
   goOn(sim);
   const { body } = sim.game.local();
   sim.combat.hurt(body, { amount: 9999, type: 'blunt', x: body.x, z: body.z });
-  for (let i = 0; i < 60 * 8 && sim.game.season.run === 1; i += 1) sim.game.step();
-  assert.deepEqual({ run: sim.game.season.run, fight: sim.game.season.fight }, { run: 2, fight: 0 });
+  assert.equal(sim.game.gameState, 'deathCard');
+  for (let i = 0; i < 60 * 8; i += 1) sim.game.step();
+  assert.equal(sim.game.gameState, 'results');
+  const { over, stop } = sim.game.state().season;
+  assert.deepEqual([over.won, stop], [false, 2]);
+  assert.ok(over.seconds > 0 && over.seconds < sim.game.time);
+  press(sim, 'interactPressed');
+  sim.game.step();
+  sim.game.step();
+  assert.deepEqual({ run: sim.game.season.run, stop: sim.game.season.stop, over: sim.game.season.over }, { run: 2, stop: 0, over: null });
+  assert.equal(sim.game.season.contract.reward.sponsor, 'vex', 'the sponsor picked Backstage pays for this one too');
   assert.equal(body.hp, body.maxHp);
   assert.ok(monstersIn(sim, 0).length > 0);
 });
@@ -345,19 +473,19 @@ test('a season replays to the same state from the same seed', () => {
       sim.game.step();
       if (tick % 600 === 0) hashes.push(hashSim(sim));
     }
-    return { hashes, fight: sim.game.season.fight, run: sim.game.season.run };
+    return { hashes, stop: sim.game.season.stop, run: sim.game.season.run };
   };
   const first = play();
   assert.deepEqual(first, play());
-  assert.ok(first.fight > 0 || first.run > 1, 'it went through a door');
+  assert.ok(first.stop > 0 || first.run > 1, 'it went through a door');
 });
 
 test('a bot finishes a run as each class', () => {
   for (const cls of Object.keys(SEASON_CLASSES)) {
     const won = ['one', 'two', 'three'].some((seed) => {
       const sim = season(cls, { ai: true, seed });
-      while (sim.game.gameState === 'playing' && sim.game.time < 420) sim.game.step();
-      return sim.game.gameState === 'results';
+      while (sim.game.gameState === 'playing' && sim.game.time < 700) sim.game.step();
+      return sim.game.season.over?.won === true;
     });
     assert.ok(won, cls);
   }

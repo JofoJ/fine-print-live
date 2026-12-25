@@ -61,7 +61,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again, toReel, beaten,
+    parent: root, game, again, toReel, beaten, downedBy: () => hud.downedBy,
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(Object.assign(new KeyboardEvent('keydown', { code: 'KeyE' }), { fromPad: input.device === 'pad' })),
   });
@@ -138,7 +138,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const announceFloor = () => {
     if (game.season) {
       const { season } = game.state();
-      title.showRoom(season, sim.floor.dungeon.rooms[0].name, `Clear it for ${rewardFor(season.reward)}`, game.time);
+      const foot = { safe: 'Nothing in here is trying to kill you', keeper: 'Look in first. The door shuts behind you', boss: 'Look in first. The door shuts behind you' };
+      title.showRoom(season, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
       return;
     }
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
@@ -161,6 +162,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS.includes(station)) return;
+    if (game.season && station === 'cot') return; // It is only for lying on there.
     if (station === 'careers' && game.local().sheet.cls) {
       hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
       return;
@@ -193,17 +195,19 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   function contractAtHand() {
     const door = game.gameState === 'playing' && !game.season.leaving && !panels.modal ? sim.floor.interactables.doorInReach(game.local().body) : null;
     if (door?.way !== 'out' || door.contract === null) return null;
-    const { contracts, arenas, fight } = game.season;
-    const { monsters, reward, clause: signed, later } = contracts[door.contract];
-    return { foes: foesInside(monsters), contract: { reward, clause: signed, later, room: arenaName(arenas[fight + 1]), key: input.keyNames().interact } };
+    const { contracts, stops, stop } = game.season;
+    const { monsters, reward, premium, clause: signed, later } = contracts[door.contract];
+    return { foes: foesInside(monsters), contract: { reward, premium, clause: signed, later, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
   }
 
   function syncRoomCard() {
-    if (game.season) {
-      card.sync(contractAtHand());
+    const signing = game.season && contractAtHand();
+    if (signing) {
+      card.sync(signing);
       return;
     }
-    const near = game.gameState === 'playing' && !panels.modal ? roomToRead(sim.rooms, game.local()) : null;
+    // In a season they start at the door, so its card waits for the title to go.
+    const near = game.gameState === 'playing' && !panels.modal && !(game.season && title.up) ? roomToRead(sim.rooms, game.local()) : null;
     const room = near?.room;
     card.sync(
       room ? roomCard({ floor: sim.floor, placed: sim.placedIn?.(room.id) ?? [] }, room) : null,

@@ -10,6 +10,12 @@ const focused = (page) => page.evaluate(() => document.activeElement.dataset.ui 
 const state = (page) => page.evaluate(() => window.__game.state());
 const readyToPlay = (page) => page.waitForFunction(() => window.__game?.state().season && document.getElementById('ui'));
 
+/** From Backstage to the first room, as the class and with the sponsor that come first there. */
+async function goOn(page) {
+  await ui(page, 'play-bouncer').click();
+  await page.locator('.backer').first().click();
+}
+
 /** A controller the test holds: `buttons` are the ones that are down. */
 async function plugIn(page) {
   await page.addInitScript(() => {
@@ -49,10 +55,13 @@ test('a season is started, played and paused with the keyboard alone', async ({ 
   await page.keyboard.press('ArrowRight');
   await expect(ui(page, 'play-pyrotechnician')).toBeFocused();
   await page.keyboard.press('KeyE');
+  expect(await focused(page)).toMatch(/^sign-/);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('KeyE');
   await readyToPlay(page);
 
   const first = await state(page);
-  expect(first.season).toMatchObject({ run: 1, fight: 1, fights: 8 });
+  expect(first.season).toMatchObject({ run: 1, stop: 1, stops: 11 });
   expect(first.contestants[0].cls).toBe('pyrotechnician');
   await expect(ui(page, 'objective')).toHaveText('Clear this room for an Addendum');
 
@@ -84,6 +93,11 @@ test('a season is started, played and paused with a controller alone', async ({ 
   await pad.stick(0, 0);
   await page.locator('[data-ui=play-pyrotechnician]').focus();
   await pad.tap(0);
+  expect(await focused(page)).toMatch(/^sign-/);
+  await pad.tap(1); // B goes back one row, and not off the page.
+  await expect(ui(page, 'play-pyrotechnician')).toBeFocused();
+  await pad.tap(0);
+  await pad.tap(0);
   await readyToPlay(page);
 
   await pad.tap(9);
@@ -104,7 +118,7 @@ test('a season is started, played and paused with a controller alone', async ({ 
 test('the next room is drawn as the way out is taken, and today’s floors have no season', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&ai=1&seed=doors`);
-  await ui(page, 'play-bouncer').click();
+  await goOn(page);
   await readyToPlay(page);
   const before = await page.evaluate(() => window.__game.telemetry().world.floorSeed);
   // The bot plays; its foes are nearly down already.
@@ -112,7 +126,7 @@ test('the next room is drawn as the way out is taken, and today’s floors have 
     const { enemies } = window.__game.telemetry().enemies;
     enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 1 }));
   });
-  await expect.poll(async () => (await state(page)).season.fight, { timeout: 60_000 }).toBe(2);
+  await expect.poll(async () => (await state(page)).season.stop, { timeout: 60_000 }).toBe(2);
   const world = await page.evaluate(() => window.__game.telemetry().world);
   expect(world.floorSeed).not.toBe(before);
   expect(world.currentRoom).toBe(0);
@@ -128,7 +142,7 @@ const place = (page, { x, z }) => page.evaluate((at) => window.__game.act('testP
 test('a cleared room lays out three Addenda; one is taken, and a door shows its contract and is signed', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&seed=doors`);
-  await ui(page, 'play-bouncer').click();
+  await goOn(page);
   await readyToPlay(page);
   await expect.poll(async () => {
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
@@ -169,7 +183,7 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
     await expect(card.locator('.foe')).toHaveCount(new Set(monsters).size);
   }
   await page.keyboard.press('KeyE');
-  await expect.poll(async () => (await state(page)).season.fight).toBe(2);
+  await expect.poll(async () => (await state(page)).season.stop).toBe(2);
   expect((await state(page)).season.reward).toEqual(contracts[doors.at(-1).contract].reward);
   await expect(card).toBeHidden();
   assertClean(diag);
@@ -179,7 +193,7 @@ test('an Encore fills, says when it is full, and goes off from the keyboard and 
   const diag = attachDiagnostics(page);
   const pad = await plugIn(page);
   await page.goto(`${fileUrl()}?season=1&seed=encore`);
-  await ui(page, 'play-bouncer').click();
+  await goOn(page);
   await readyToPlay(page);
   const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
   const encore = async () => (await state(page)).contestants[0].encore;
@@ -210,7 +224,7 @@ test('an Encore fills, says when it is full, and goes off from the keyboard and 
 test('fine print is on the card and over the door, and by the objective for as long as it is in force', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&seed=doors`);
-  await ui(page, 'play-bouncer').click();
+  await goOn(page);
   await readyToPlay(page);
   const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
   const clear = () => expect.poll(async () => {
@@ -231,7 +245,7 @@ test('fine print is on the card and over the door, and by the objective for as l
   await expect(card).toContainText('Fine print: “Admission is staggered.”');
   await expect(card).toContainText('Arriving late: 1× Feral Swivel Chair, 1× Unpaid Intern');
   await page.keyboard.press('KeyE');
-  await expect.poll(async () => (await state(page)).season.fight).toBe(2);
+  await expect.poll(async () => (await state(page)).season.stop).toBe(2);
   expect((await state(page)).season.clause).toBe('staggered');
   await expect(ui(page, 'fine-print')).toHaveText('Two more monsters arrive once the first are down');
   await expect(ui(page, 'clause')).toContainText('Admission is staggered.');
@@ -239,5 +253,120 @@ test('fine print is on the card and over the door, and by the objective for as l
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'fine-print').isHidden();
   }).toBe(true);
+  assertClean(diag);
+});
+
+test('going down ends the run on a card that waits: go again, or back to Backstage with the last picks', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await plugIn(page);
+  await page.goto(`${fileUrl()}?season=1&seed=over`);
+  await ui(page, 'play-stunt_double').click();
+  await ui(page, 'sign-vex').click();
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  const fall = async () => {
+    await act('testStop', { stop: 3 });
+    // Its perk stands it up once a fight, so it has to be brought down twice.
+    await expect.poll(async () => {
+      await act('testShow', { health: 0.01 });
+      return (await state(page)).gameState;
+    }, { intervals: [100] }).toBe('results');
+  };
+  await fall();
+  const card = ui(page, 'results');
+  await expect(card.getByRole('heading')).toHaveText('The run is over');
+  await expect(card).toContainText('3 of 11');
+  await expect(ui(page, 'results-on')).toBeFocused();
+  await pad.tap(0);
+  await expect.poll(async () => (await state(page)).season.run).toBe(2);
+  expect((await state(page)).season).toMatchObject({ stop: 1, over: null, reward: { kind: 'addendum', sponsor: 'vex' } });
+  await expect(card).toBeHidden();
+
+  await fall();
+  await page.keyboard.press('ArrowRight');
+  await expect(ui(page, 'results-new')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('heading', { name: 'BACKSTAGE' })).toBeVisible();
+  await expect(ui(page, 'play-stunt_double')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'sign-vex')).toBeFocused();
+  assertClean(diag);
+});
+
+test('the safe room is rested, shopped and signed out of with the keyboard', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=rest`);
+  await goOn(page);
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  await act('testStop', { stop: 6 });
+  await act('testShow', { health: 0.4, sheet: { gold: 300, parcels: [{ id: 'p1', tier: 'priority', from: 'contract' }] } });
+  await expect(ui(page, 'objective')).toHaveText('Open your Parcel at the mail slot');
+  const { stations } = await page.evaluate(() => window.__game.telemetry().interactables);
+  const at = (station) => stations.find((each) => each.station === station);
+  const me = async () => (await state(page)).contestants[0];
+
+  await place(page, { x: at('mail').x + 1.2, z: at('mail').z });
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('tab')).toHaveCount(1);
+  await expect(ui(page, 'open-parcel')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.prize').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(ui(page, 'objective')).toHaveText('Rest and shop, then pick a door');
+
+  const { hp } = await me();
+  await place(page, { x: at('cot').x, z: at('cot').z + 1.2 });
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await me()).hp).toBeGreaterThan(hp);
+  await expect(page.getByText('One rest each')).toBeHidden();
+  await page.keyboard.press('KeyE');
+  await expect(page.getByText('One rest each')).toBeVisible();
+
+  await place(page, { x: at('shop').x, z: at('shop').z + 1.2 });
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('[data-buy]').first()).toBeFocused();
+  const { gold } = await state(page);
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).gold).toBeLessThan(gold);
+  await page.keyboard.press('Escape');
+  assertClean(diag);
+});
+
+test('Coaching lays out three skills, and the one taken goes on the next key', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=coach`);
+  await goOn(page);
+  await readyToPlay(page);
+  await page.evaluate(() => window.__game.act('testContract', { reward: { kind: 'coaching' } }));
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'objective').textContent();
+  }).toBe('Pick one skill');
+  const { offers } = await page.evaluate(() => window.__game.telemetry().interactables);
+  expect(offers).toHaveLength(3);
+  await place(page, offers[1]);
+  await expect(page.locator('#speech')).toContainText('E  take, and leave the others');
+  await expect(page.locator('#speech')).toContainText(/, every [\d.]+ s\./);
+  await page.keyboard.press('KeyE');
+  await expect(page.getByText('It is on key U.')).toBeVisible();
+  await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
+  assertClean(diag);
+});
+
+test('the mini-boss is looked at from outside: its card is up, and going in shuts the door', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=review`);
+  await goOn(page);
+  await readyToPlay(page);
+  await page.evaluate(() => window.__game.act('testStop', { stop: 5 }));
+  await expect(ui(page, 'objective')).toHaveText('Go in when you are ready');
+  await expect(ui(page, 'room-card').getByRole('heading')).toHaveText('The Performance Review');
+  await page.keyboard.down('KeyW');
+  await page.keyboard.down('KeyD');
+  await expect(ui(page, 'objective')).toHaveText('Beat the Performance Review');
+  await page.keyboard.up('KeyW');
+  await page.keyboard.up('KeyD');
+  await expect(ui(page, 'room-card')).toBeHidden();
   assertClean(diag);
 });
