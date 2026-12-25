@@ -94,6 +94,9 @@ function withAiQuery(url, ai) {
   return ai ? withParam(url, 'ai=1') : url;
 }
 
+/** The floor is not open as the page loads: its shaders come first, behind a line of words. */
+const floorOpened = (page) => page.waitForFunction(() => Boolean(window.__game) && document.getElementById('screens').hidden);
+
 /**
  * Straight onto the floor as a guest: a file has no server to sign in to. `map` is
  * 'generated', which has the plain rooms and monsters most tests are about, or 'office'.
@@ -101,6 +104,7 @@ function withAiQuery(url, ai) {
 export async function openFile(page, { query = '', ai = false, map = 'generated' } = {}) {
   const diag = attachDiagnostics(page);
   await page.goto(withAiQuery(withParam(withParam(`${fileUrl()}${query}`, 'guest=1'), `floor=${map}`), ai), { waitUntil: 'load' });
+  await floorOpened(page);
   return diag;
 }
 
@@ -112,6 +116,7 @@ export async function openTestRoom(page, { seed = 'fixture', ai = false, loadout
   const diag = attachDiagnostics(page);
   const url = loadout === null ? fixtureUrl(seed) : `${fixtureUrl(seed)}&loadout=${loadout}`;
   await page.goto(withAiQuery(`${url}${query}`, ai), { waitUntil: 'load' });
+  await floorOpened(page);
   return diag;
 }
 
@@ -120,6 +125,7 @@ export async function openHttp(page) {
   const diag = attachDiagnostics(page);
   diag.allowedOrigins.push(server.origin);
   await page.goto(withParam(server.url, 'guest=1'), { waitUntil: 'load' });
+  await floorOpened(page);
   return { diag, server };
 }
 
