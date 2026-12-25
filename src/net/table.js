@@ -30,8 +30,13 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
   let retry = null;
   let game = null; // what plays: see `play`
   const early = []; // what came before the floor was up
+  const asked = []; // when each ping of the lobby went out that has no answer yet
+  let roundTrip = null; // milliseconds, the least of them: a busy page or server only ever adds
 
-  const say = (message) => sendText(JSON.stringify(message));
+  const say = (message) => {
+    if (message.t === 'ping' && !playing && socket?.readyState === 1) asked.push(now());
+    sendText(JSON.stringify(message));
+  };
 
   function sendText(text) {
     if (socket?.readyState === 1) socket.send(text);
@@ -103,6 +108,7 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
     switch (message.t) {
       case 'seated':
         seat = { code: message.code, seat: message.seat, key: message.key };
+        say({ t: 'ping' }); // A friend may be ready before the next one is due.
         on.seated?.(seat);
         break;
       case 'lobby':
@@ -133,7 +139,10 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
       case 'trace':
         deliver(message);
         break;
-      default: // 'pong' has said all it has to by coming.
+      case 'pong':
+        if (asked.length) roundTrip = Math.min(roundTrip ?? Infinity, now() - asked.shift());
+        break;
+      default:
     }
   }
 
@@ -163,6 +172,8 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
       game = plays;
       for (const message of early.splice(0)) game.hear(message);
     },
+    /** Milliseconds to the relay and back, as the lobby found it, or null. */
+    roundTrip: () => roundTrip,
     /** Leave for good, and say so. */
     leave() {
       if (socket?.readyState === 1) say({ t: 'leave' });
