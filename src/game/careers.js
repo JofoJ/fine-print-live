@@ -29,6 +29,8 @@ const SHORTLIST = (() => {
     .filter((cls) => cls?.live).map(({ id }) => id);
 })();
 const isLocked = (id) => Boolean(CLASSES[id].races);
+/** Whether a class is one that a race may have: some are for certain races alone. */
+export const isOpenTo = (race, id) => !isLocked(id) || CLASSES[id].races.includes(race);
 
 /** The points placed on each stat and each one's share, each department's share of the skills used, and the habits. */
 export function buildProfile(sheet) {
@@ -88,7 +90,7 @@ export function classOffer(sheet) {
   const others = open.slice(BEST_CLASSES);
   const elsewhere = others.filter((id) => CLASSES[id].dept !== CLASSES[best[0]].dept);
   const [sideways] = ranked(elsewhere, (id) => classFit(profile, id).stats);
-  const locked = byFit.find((id) => isLocked(id) && CLASSES[id].races.includes(sheet.race));
+  const locked = byFit.find((id) => isLocked(id) && isOpenTo(sheet.race, id));
   const slots = [
     ...best.map((id) => [id, 'fit']),
     [sideways, 'sideways'],

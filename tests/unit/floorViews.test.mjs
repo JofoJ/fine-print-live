@@ -3,13 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import { FAVOURS } from '../../src/game/content/live/people/index.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
 import { FIGURE_NAMES } from '../../src/render/monsterFigures.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
+import { FindView } from '../../src/render/findView.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
+import { FOUND_THINGS } from '../../src/render/peopleFigures.js';
 import { RevolveView, lampLevel } from '../../src/render/revolveView.js';
+import { SpeakerView } from '../../src/render/speakerView.js';
 import { WalkwayView } from '../../src/render/walkwayView.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
@@ -110,6 +114,38 @@ test('every person has a figure of their own', () => {
       if (dungeon.depth > 1) assert.ok(!FIGURE_NAMES.includes(id), id);
     }
   }
+});
+
+test('whoever walks is drawn where they are, and a light hangs over whoever has something', () => {
+  const scene = new THREE.Scene();
+  const speaker = { kind: 'person', id: 'gerald', x: 4, z: 9, facing: 0, walk: null };
+  let news = 'favour';
+  const view = new SpeakerView({ scene, speakers: [speaker], isHidden: () => false, newsOf: () => news });
+  const [{ root, light }] = view.views;
+  view.sync({ x: 5, z: 9 }, 1, 0.1);
+  assert.equal(light.visible, true);
+  news = null;
+  Object.assign(speaker, { x: 7, z: 8, walk: {} });
+  view.sync({ x: 5, z: 9 }, 2, 0.1);
+  assert.deepEqual([root.position.x, root.position.z, light.visible], [7, 8, false]);
+  view.dispose();
+  assert.equal(scene.children.length, 0);
+});
+
+test('what somebody asked for is drawn for whoever was asked, until it is taken', () => {
+  for (const { look } of Object.values(FAVOURS).filter(({ kind }) => kind === 'bring')) assert.ok(FOUND_THINGS[look], look);
+  const scene = new THREE.Scene();
+  const interactables = { finds: [{ id: 'find-a', look: 'papers', x: 3, z: 4, forIds: ['c1'] }] };
+  const view = new FindView({ interactables, scene, isHidden: () => false });
+  view.sync('c2', 0);
+  assert.equal(view.group.children.length, 0);
+  view.sync('c1', 0);
+  assert.deepEqual(view.group.children.map(({ position }) => [position.x, position.z]), [[3, 4]]);
+  interactables.finds = [];
+  view.sync('c1', 1);
+  assert.equal(view.group.children.length, 0);
+  view.dispose();
+  assert.equal(scene.children.length, 0);
 });
 
 test('every look and every style of room is made of materials that there are', () => {

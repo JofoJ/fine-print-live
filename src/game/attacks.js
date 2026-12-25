@@ -328,13 +328,22 @@ function layLattice(ctx, { source, record, origin, point, castId }) {
   }
 }
 
+/** How far ahead of whoever swings it the head of a hammer comes down. */
+const HEAD_AT = 1;
+
+/** Send out the ring of a swing that quakes, hit or miss, from where it came down. */
+function quake(ctx, { source, record, origin, facing }) {
+  const { x, z } = lastInSight(ctx.collision, origin, pointAhead(origin, facing, HEAD_AT));
+  ctx.fields.spawnWave({ source, record: record.quake, x, z });
+}
+
 /**
  * Resolve a record once, from `origin` along `facing`; a shape with a range lands
  * at `aim`, which is final, or that far ahead without one. A circle with a range
  * of 0 is centred on `origin`, whatever the aim; any other is pulled back to the
  * last point in sight of `origin`. Returns the result for each combatant it landed
  * on: none yet for a zone, a wave, a projectile, a dash or a leap, which land later.
- * An arc is a swing, and says whether it hit anything. A circle with `marks` lands in
+ * An arc is a swing, and says whether it hit anything; one with a `quake` sends that ring out as well. A circle with `marks` lands in
  * that many places, and the one numbered `harmless` does nothing. `castId` numbers a
  * skill's cast; `state` is what stays with a cast that lands more than once, and
  * `strike` which of its strikes this is. A lone projectile bends toward `targetId`, the
@@ -422,6 +431,7 @@ export function resolveAttack(ctx, {
     } else {
       ctx.events?.emit('swingMiss', swing);
     }
+    if (record.quake) quake(ctx, { source, record, origin, facing });
   }
   castLanded(ctx, state, { source, record, struck });
   return results;

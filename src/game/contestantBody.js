@@ -474,7 +474,7 @@ export class ContestantBody {
       attack.lungeRemaining = Math.max(0, attack.lungeRemaining - distance);
     }
 
-    if (attack.landed < definition.taps && attack.time >= activeStart + attack.landed * TAP_SECONDS) {
+    if (attack.landed < definition.taps && attack.time >= activeStart + attack.landed * (definition.tapGap ?? TAP_SECONDS)) {
       attack.hitDone = true;
       attack.landed += 1;
       if (this.ctx) {

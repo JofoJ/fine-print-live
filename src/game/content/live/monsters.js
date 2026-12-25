@@ -27,7 +27,8 @@
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
 // `prop` is the boss it was taken from, and it is only made if that is out (propKit.js), `cues`
-// starts the revolve of its room, and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
+// starts the revolve of its room, `hint` says in a few words what to do about a boss's move, while
+// it winds up, and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
 import { convertEffects } from '../convert.js';

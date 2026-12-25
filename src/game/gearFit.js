@@ -1,12 +1,13 @@
 // Which gear suits a contestant, how much a piece is worth to it, and so what to give it.
 // Pure functions of sheets and records; whoever rolls brings the RNG.
 
+import { thirdOfAKind } from './arms.js';
 import { CLASSES, GEAR, SKILLS } from './content/index.js';
 import { BUILD_GEAR, CLASS_WAYS } from './content/live/buildGear.js';
 import { ownStats } from './derive.js';
 import { GEAR_SLOTS, freeSlotFor, kindOf } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
-import { swingsFor } from './swings.js';
+import { rateOf } from './swings.js';
 
 /** How many pieces in three suit the class of whoever gets them. The rest are a surprise. */
 const LEAN = 2 / 3;
@@ -14,7 +15,9 @@ const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic']);
 /** How much more a piece must be worth than the one worn to be called better. */
 const BETTER_BY = 1;
 /** What things are worth beside a point in a stat the class uses. */
-const WORTH = Object.freeze({ otherStat: 0.4, hp: 0.1, mp: 0.12, sp: 0.12, suitedPerk: 6, perk: 2, levels: 1.2, weapon: 14 });
+const WORTH = Object.freeze({ otherStat: 0.4, hp: 0.1, mp: 0.12, sp: 0.12, suitedPerk: 6, perk: 2, levels: 1.2, weapon: 5.8 });
+/** What share of pieces is a weapon, where there are weapons and others to give. */
+const WEAPONS_IN = 0.2;
 
 const owns = ({ gear }, id) => (gear[id] ?? 0) > 0;
 const profiles = new Map();
@@ -59,9 +62,8 @@ function worthOf(sheet, gearId) {
   let worth = hp * WORTH.hp + mp * WORTH.mp + sp * WORTH.sp;
   for (const name of STAT_NAMES) worth += (stats[name] ?? 0) * (used.includes(name) ? 1 : WORTH.otherStat);
   if (attack) {
-    const seconds = swingsFor(attack).reduce((sum, { windup, active, recovery }) => sum + windup + active + recovery, 0);
     const best = Math.max(...STAT_NAMES.map((name) => own[name]));
-    worth += (WORTH.weapon * attack.power * (6 + 2 * Math.max(own.brawn, own[attack.stat]))) / (seconds * (6 + 2 * best));
+    worth += (WORTH.weapon * rateOf(attack) * (6 + 2 * Math.max(own.brawn, own[attack.stat]))) / (6 + 2 * best);
   }
   const suited = suitsClass(gearId, sheet.cls);
   if (perk) worth += suited && isBuildPiece(gearId) ? WORTH.suitedPerk : WORTH.perk;
@@ -84,17 +86,29 @@ export function betterThanWorn(sheet, gearId) {
   return { slot: worn.slot, over: worn.over };
 }
 
-/** Of these, the ones a contestant has none of, and first of all those it has an empty slot for. */
-function freshOf(sheet, ids) {
-  const fresh = ids.filter((id) => GEAR[id]?.live && !owns(sheet, id));
-  const wearable = fresh.filter((id) => freeSlotFor(sheet, id));
-  return wearable.length ? wearable : fresh;
+/** The weapons among these that a contestant has none of, and that would not be the third of a kind running. */
+const freshWeapons = (sheet, ids) => ids
+  .filter((id) => GEAR[id]?.live && GEAR[id].attack && !owns(sheet, id) && !thirdOfAKind(sheet.gear, id));
+
+/**
+ * One of these a contestant has none of, or null. What goes in an empty slot comes first, so
+ * that no weapon to choose from costs anybody a piece they would wear. After that, and for
+ * whoever holds no weapon, one in five is a weapon, however many of these are.
+ */
+export function freshPiece(rng, sheet, ids) {
+  const weapons = freshWeapons(sheet, ids);
+  const others = ids.filter((id) => GEAR[id]?.live && !GEAR[id].attack && !owns(sheet, id));
+  const wearable = others.filter((id) => freeSlotFor(sheet, id));
+  const mayArm = weapons.length > 0 && (wearable.length === 0 || !sheet.equipped.weapon);
+  const armed = mayArm && (others.length === 0 || rng.chance(WEAPONS_IN));
+  const from = armed ? weapons : wearable.length ? wearable : others;
+  return from.length ? rng.pick(from) : null;
 }
 
-/** One of these a contestant has none of, or null. */
-export function freshPiece(rng, sheet, ids) {
-  const from = freshOf(sheet, ids);
-  return from.length ? rng.pick(from) : null;
+/** One time in five a weapon of these, to go in the pack on top of what a room gives. Or null. */
+export function weaponBesides(rng, sheet, ids) {
+  const weapons = freshWeapons(sheet, ids);
+  return weapons.length > 0 && rng.chance(WEAPONS_IN) ? rng.pick(weapons) : null;
 }
 
 /** Whether a class was signed for and no piece in the pack makes a way of playing yet. */

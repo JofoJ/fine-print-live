@@ -28,6 +28,15 @@ function asGuest() {
   return { seed: null, contestant: { ...contestant, ...asked }, monsters, foes };
 }
 
+/** The code of a friend's world in the address, or null. It is read once: from here on the page keeps it. */
+function takeWorldCode() {
+  if (!params.has('world')) return null;
+  const address = new URL(window.location.href);
+  address.searchParams.delete('world');
+  window.history.replaceState(window.history.state, '', address);
+  return params.get('world').trim() || null;
+}
+
 async function choose() {
   if (guest) return asGuest();
   // Asked for once: a reload starts at the first screen again.
@@ -40,15 +49,18 @@ async function choose() {
     });
     return { seed, two };
   }
-  return runScreens({
+  const api = createApi({ fetch: window.fetch.bind(window), storage: pageStorage() });
+  const chosen = await runScreens({
     root,
-    api: createApi({ fetch: window.fetch.bind(window), storage: pageStorage() }),
+    api,
     initialSeed: params.get('seed') ?? '',
     storage: pageStorage(),
     startNew: params.get('sign') === 'new',
+    worldCode: takeWorldCode(),
     onReel: () => goTo('?reel=1'),
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
   });
+  return { ...chosen, api };
 }
 
 async function start() {
@@ -57,7 +69,7 @@ async function start() {
     if (boot.two) needExactMath();
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
     else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
-    else if (!guest) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
+    else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     if (!reel && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
     root.hidden = true;
     // `main.js` starts the floor as it loads, so it is not loaded before now.

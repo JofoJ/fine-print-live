@@ -28,6 +28,23 @@ export const CLAUSE_LINES = Object.freeze({
     'Participation confirmed. The clock is ours, and the consequences are yours.',
     'We are rolling. Do try to look as if you read it.',
   ],
+  // Those that are a play of their own open with a line of their own: `segmentStarted.` and which.
+  'segmentStarted.delivery': [
+    'Four boxes, {name}. What is in them is insured. You are not.',
+    'Carry the box as you would your rights: briefly, and with both hands.',
+  ],
+  'segmentStarted.rows': [
+    'We are clearing the set. It did not come up that you were standing on it.',
+    'The red parts of the floor are ours, {name}. So is whatever stands on them.',
+  ],
+  'segmentStarted.runner': [
+    'The prize has read its contract and is leaving. Please bring it back.',
+    'That strongbox is in breach, {name}. It would like a head start.',
+  ],
+  'segmentStarted.recital': [
+    'Kindly read it back to us. Clause will check it against the original.',
+    'Four plates, one order. Every step you take is binding, {name}.',
+  ],
   segmentWon: [
     'Paid in full. The audience would like its money back and will not get it.',
     'A win for {name}. Clause is reviewing the footage for irregularities.',
@@ -52,6 +69,19 @@ export const CLAUSE_LINES = Object.freeze({
     'Encounter closed in your favor. This is not a promise of future outcomes.',
     'Victory logged. Please do not ask what it was worth.',
     'All hostile parties have been dismissed. Applause is optional but noted.',
+  ],
+  // A way back, by its `says`.
+  fire_stairs: ['The Fire Stairs are open. Clause had them down as decorative.'],
+  service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
+  crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
+  crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
+  floorHalfWon: [
+    'Half of this floor has been settled. Clause had it down for later in the week.',
+    'You have won half of the floor, {name}. The other half has been told.',
+  ],
+  floorAllButOne: [
+    'One room left on this floor. It has been reading your file.',
+    'Everything else here is settled, {name}. There is a single outstanding item, and it is large.',
   ],
   bossCleared: [
     'The audience is on its feet for {name}. The Show is checking whether that was permitted.',

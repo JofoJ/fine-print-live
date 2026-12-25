@@ -97,20 +97,20 @@ export const SEGMENT_TUNING = deepFreeze({
     count: 8, misses: 1, window: 2.4, radius: 0.95, apart: [3.5, 7], each: { 1: 5, 2: 9, 3: 14, 4: 18, 5: 22, 6: 26, 8: 34 },
     blast: { radius: 1.7, delay: 0.85, damage: { 1: 9, 2: 14, 3: 20, 4: 24, 5: 28, 6: 32, 8: 40 } },
   },
-  hold: { need: 14, seconds: 40, radius: 2.4, gold: { 1: 20, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120, 8: 160 }, wave: 2, every: 7, most: { 1: 4, 2: 6 } },
+  hold: { need: 14, seconds: 40, radius: 2.4, gold: { 1: 20, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120, 8: 160 }, wave: { 1: 2 }, every: 7, most: { 1: 4, 2: 6 } },
   /** `apart` is how far a box is carried, `reach` how near one takes it up, `again` the seconds before one that was dropped can be. */
   delivery: {
     count: 4, seconds: 50, radius: 1.15, apart: 9, reach: 0.75, again: 0.7,
-    each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32, 8: 42 }, wave: 2, every: 9, most: { 1: 3, 2: 4, 3: 6 },
+    each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32, 8: 42 }, wave: { 1: 1, 4: 2 }, every: 7, most: { 1: 3, 4: 4, 5: 6 },
   },
   /** `warn` is how long a strip is lit before it goes off, at first and at last. `bothFrom` is the floor two patterns come at once from. */
   rows: {
-    beats: 12, misses: 3, seconds: 40, wide: 1.9, between: 1.8, warn: [1.35, 0.85], pause: 0.7, bothFrom: 3,
-    each: { 1: 3, 2: 5, 3: 8, 4: 10, 5: 12, 6: 14, 8: 18 }, damage: { 1: 10, 2: 15, 3: 21, 4: 25, 5: 29, 6: 33, 8: 41 },
+    beats: 12, misses: 4, seconds: 45, wide: 1.8, between: 2, warn: [1.6, 1.05], pause: 0.7, bothFrom: 3,
+    each: { 1: 3, 2: 5, 3: 8, 4: 10, 5: 12, 6: 14, 8: 18 }, damage: { 1: 8, 2: 12, 3: 17, 4: 21, 5: 25, 6: 28, 8: 34 },
   },
   /** It runs for `run` seconds and is out of breath for `rest`; caught, it bolts and cannot be touched. `speed` is metres a second: one walks 3.8. */
   runner: {
-    need: 5, seconds: 40, radius: 0.42, reach: 0.95, run: 2.8, rest: 1.3, bolt: 0.9, speed: { run: 4.4, spent: 1.3, bolt: 7 },
+    need: 5, seconds: 40, radius: 0.42, reach: 0.95, run: 2.4, rest: 1.6, bolt: 0.9, speed: { run: 4.4, spent: 1.3, bolt: 7 },
     each: { 1: 6, 2: 11, 3: 16, 4: 22, 5: 27, 6: 32, 8: 42 },
   },
   /** `rounds` is how many plates each has, `apart` how far they lie from their middle, `beat` the seconds of the showing, `stand` those on a plate that count as a step. */

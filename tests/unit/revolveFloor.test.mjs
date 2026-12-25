@@ -189,7 +189,7 @@ test('what a clear lays out in the middle of a turn goes round with it, and so d
   sim.rooms.byId(revolve.roomId).state = 'cleared';
   const { interactables } = sim.floor;
   const spot = { x: revolve.x + 3, z: revolve.z };
-  interactables.offer(revolve.roomId, [{ gearId: 'patient_star', ...spot }]);
+  interactables.offer(revolve.roomId, [{ gearId: 'patient_star', ...spot }], [local(sim).id]);
   interactables.sign = { id: 's', kind: 'sign', segment: 'none', roomId: revolve.roomId, ...spot, closedTo: [], agreed: [] };
   sim.sponsors.drops.push({ id: 'd', contestantId: local(sim).id, sponsorId: 'none', entry: null, ...spot, left: 9 });
   const angle = revolve.angle;

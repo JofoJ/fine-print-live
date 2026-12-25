@@ -15,6 +15,7 @@ import { installBeatTracker } from './beats.js';
 import { PLAYERS } from './botPerson.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { cancelCast, clearCasting } from './castState.js';
+import { createCheckpoints } from './checkpoints.js';
 import { ClassPerks } from './classPerks.js';
 import { inLiveRoom, updateCasting } from './casting.js';
 import { runCommand } from './commands.js';
@@ -35,17 +36,20 @@ import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { OddPerks } from './oddPerks.js';
+import { PeopleSystem } from './people.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
 import { GearPowers } from './gearPowers.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
+import { installRecord } from './record.js';
 import { RevolveSystem } from './revolve.js';
 import { RoomSystem } from './rooms.js';
+import { ShortcutSystem } from './shortcuts.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
-import { addUse, newSheet, sheetAtLevel } from './sheet.js';
+import { MAX_LEVEL, addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { answerSwap } from './skillBars.js';
 import { SKILLS } from './skills.js';
 import { SegmentSystem } from './segments.js';
@@ -55,11 +59,9 @@ import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 import { stepWalkways, walkwaysOf } from './walkways.js';
+import { floorToEnter, restoreFloor, restoreSegment } from './worldRestore.js';
+import { contestantId } from './worldSave.js';
 
-/** The id of the contestant at each place in the list, from 0. */
-const idAt = (index) => `c${index + 1}`;
-/** The highest level a contestant may be given. */
-export const MAX_LEVEL = 50;
 const STAIRS_HOLD_SECONDS = 0.5;
 const DEATH_CARD_SECONDS = 4;
 const START_APART = 1.2;
@@ -183,18 +185,26 @@ function placeDummies({ start, collision, navGrid }) {
   return placed;
 }
 
+/** A contestant's name and look, checked with its race: they may come from outside. A null race is a guest's. */
+function checkedWho({ name, race, look }) {
+  const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
+  if (problem) throw new TypeError(problem);
+  return { name: name.trim(), look: fullLook(look) };
+}
+
+/** A member of a saved world, with the sheet it has there. */
+const memberContestant = ({ sheet, ...who }) => ({ ...checkedWho(who), sheet, bare: false });
+
 /**
  * The picked contestant's name, look and sheet. They may come from outside, so
- * they are checked first; a null race is a guest's. `bare` says that no level,
- * race, class or gear was given.
+ * they are checked first. `bare` says that no level, race, class or gear was given.
  */
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
     name, race, look, cls = null, level = 1, gear = [], sheet = {},
   } = picked;
-  const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
-  if (problem) throw new TypeError(problem);
+  const who = checkedWho({ name, race, look });
   if (cls !== null && !liveRecord(CLASSES, cls)) throw new TypeError(`No such class: ${String(cls)}`);
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
     throw new TypeError(`Level must be a whole number from 1 to ${MAX_LEVEL}`);
@@ -202,8 +212,7 @@ function pickedContestant(picked) {
   if (!Array.isArray(gear)) throw new TypeError('Gear must be a list');
   const owned = gear.filter((id) => hasId(GEAR, id));
   return {
-    name: name.trim(),
-    look: fullLook(look),
+    ...who,
     sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
@@ -240,9 +249,11 @@ function sandboxSheet(sheet) {
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
  * For more than one, give `contestants`, a list of the same, and `local`, the place in it
  * of the one this screen plays. The place changes no rule.
+ * `save` is the world to go on in, as `readSave` gives it: the seed and the floor are the
+ * world's, and each of the `contestants` is a member, { number, name, race, look, sheet }.
  */
 export function createSim({
-  seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
+  save = null, seed = save?.seed, floor: firstFloor = save && floorToEnter(save), map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
   foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
@@ -255,18 +266,21 @@ export function createSim({
 
   if (foes.length > MAX_MONSTERS || !foes.every((kind) => hasId(LIVE_MONSTERS, kind))) throw new TypeError(`No such foes: ${foes}`);
 
-  const game = new Game({ seed: String(seed) });
+  const game = new Game({ seed: String(seed), save });
   game.sandbox = Boolean(sandbox);
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
   const rooms = new RoomSystem({ game, combat, collision, events });
+  const shortcuts = new ShortcutSystem({ collision, events, rooms });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
-    const id = idAt(index);
-    picked.sheet = { ...picked.sheet, formats: dealFormats(game.runSeed, id) };
+  const ids = contestants.map((picked, index) => contestantId(save ? picked.number : index + 1));
+  contestants.map(save ? memberContestant : pickedContestant).forEach(({ bare, ...picked }, index) => {
+    const id = ids[index];
+    // Dealt once: a sheet from a save keeps its own, though there may be more to deal by now.
+    picked.sheet = { ...picked.sheet, formats: picked.sheet.formats ?? dealFormats(game.runSeed, id) };
     if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
     if (kit === 'all') picked.sheet = withKit(picked.sheet);
     game.addContestant(createContestant({
@@ -275,13 +289,16 @@ export function createSim({
       ...picked,
     }));
   });
-  game.localId = idAt(local);
+  game.localId = ids[local];
   game.floorNumber = firstFloor ?? 1;
 
-  const pickupSeed = deriveSeed(game.runSeed, 'pickups');
-  const lootSeed = deriveSeed(game.runSeed, 'loot');
+  /** The seed of a generator that rolls on through the run. Each save starts it afresh, so that coming back does not repeat its rolls. */
+  const rollSeed = (name) => deriveSeed(game.runSeed, name, ...(game.saves > 0 ? [game.saves] : []));
+  const pickupSeed = rollSeed('pickups');
+  const lootSeed = rollSeed('loot');
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   installBeatTracker(game);
+  installRecord(ctx); // First to hear of a clear, so that whoever else does can go by it.
   const audience = new AudienceSystem({ ctx, game, rooms, events });
   // After the audience, which judges a clear by the Health it was won with: the pay may bring a level, and full bars.
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
@@ -292,12 +309,14 @@ export function createSim({
   // After what a clear lays out, so that its sign goes up beside it.
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
+  const people = new PeopleSystem(ctx);
+  ctx.people = people;
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
   const revolves = new RevolveSystem(ctx, { pickups, sponsors });
   ctx.revolves = revolves;
-  const perkSeed = deriveSeed(game.runSeed, 'perks');
+  const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
   let floor = null;
@@ -371,7 +390,8 @@ export function createSim({
   /** The seed of one of this floor's generators. The first floor's are named without their number. */
   const seedOf = (name) => deriveSeed(game.runSeed, name, ...(game.floorNumber === 1 ? [] : [game.floorNumber]));
 
-  function loadFloor() {
+  /** Fill the floor, with what has been done on it if it is that of a saved `world`. */
+  function loadFloor(world = null) {
     disposeFloor();
     const floorSeed = fixture ? null : seedOf('floor');
     const makeFloor = map === 'generated' ? generateDungeon : ({ seed: from }) => buildShowFloor(game.floorNumber, from);
@@ -383,8 +403,9 @@ export function createSim({
     collision.addMany(layout.colliders);
     revolves.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
+    shortcuts.load({ dungeon, navGrid });
 
-    const interactables = new InteractableSystem({ dungeon, collision, events, plans });
+    const interactables = new InteractableSystem({ dungeon, collision, events, plans, people });
     revolves.useFloor(navGrid, interactables);
     const chestCells = new Map();
     for (const chest of interactables.chests) {
@@ -442,13 +463,16 @@ export function createSim({
       dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
+    people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
       : openWayTo(startAt, { game, rooms, floor });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
     });
+    if (world) restoreSegment(world, { floor, segments });
   }
 
   /**
@@ -482,6 +506,8 @@ export function createSim({
     disposeFloor();
     game.slain = 0;
     game.deaths = 0;
+    game.record = [];
+    game.beaten = [];
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();
@@ -490,7 +516,7 @@ export function createSim({
       const { body } = contestant;
       clearCasting(contestant);
       contestant.audience = createAudience();
-      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0 });
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0, talks: {}, favours: {} });
       combat.clearStatuses(body);
       body.setTorchTier(0);
     }
@@ -543,6 +569,17 @@ export function createSim({
   // ---- Events that change state ----------------------------------------------
   events.on('kill', (kill) => {
     if (kill.kind !== 'dummy') game.slain += 1;
+  });
+  // A boss may be long gone by the time its room is cleared, so its name is kept.
+  events.on('roomLive', ({ roomId }) => {
+    const boss = [...floor.enemies.enemies.values()].find((monster) => monster.boss && monster.roomId === roomId);
+    game.liveBoss = boss ? { roomId, name: boss.bossName ?? boss.name } : null;
+  });
+  events.on('roomCleared', ({ roomId }) => {
+    if (game.liveBoss?.roomId !== roomId) return;
+    const { floorNumber, liveBoss, beaten } = game;
+    game.beaten = [...beaten.filter((each) => each.floor !== floorNumber), { floor: floorNumber, name: liveBoss.name }];
+    game.liveBoss = null;
   });
   events.on('chestOpened', ({ chestId }) => {
     for (const { ix, iz } of floor.chestCells.get(chestId) ?? []) floor.navGrid.setBlocked(ix, iz, false);
@@ -680,6 +717,7 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       rooms.updateClears(game.contestants);
+      shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
     // The rooms with nothing in them to fight, safe ones included.
@@ -702,6 +740,7 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
+    people.update(dt); // What it lays out can be picked up on the same step.
     floor.interactables.update(dt, game.contestants, {
       hasKey: game.hasKey,
       stairsOpen: rooms.byId(floor.dungeon?.exitRoomId)?.state === 'cleared',
@@ -711,6 +750,7 @@ export function createSim({
     if (floor.interactables.stairs?.inside) {
       floor.stairsHold += dt;
       if (floor.stairsHold >= STAIRS_HOLD_SECONDS) {
+        people.settle(); // Before the gold is final.
         game.gameState = 'results';
         for (const { intent } of game.contestants) clearIntent(intent);
         game.nextFloor = map === 'office' && FLOORS[game.floorNumber + 1] ? game.floorNumber + 1 : null;
@@ -729,6 +769,7 @@ export function createSim({
     if (game.gameState !== 'results') return;
     if (!game.contestants.some(({ intent }) => intent.interactPressed)) return;
     if (game.nextFloor !== null) goToFloor(game.nextFloor);
+    else if (game.saved) return; // The world is finished, and what was won in it is kept.
     else if (map === 'generated') restartFloor();
     else startOver();
   });
@@ -781,16 +822,18 @@ export function createSim({
   registerPress('interact', 'interactPressed');
   registerPress('swap', 'swapPressed');
 
-  loadFloor();
+  loadFloor(save?.finished ? null : save); // Nothing has been done yet on the floor after a finished one.
 
-  return {
+  const sim = {
     game,
     collision,
     combat,
     fields,
     rooms,
+    shortcuts,
     perks,
     sponsors,
+    people,
     pickups,
     placed,
     revolves,
@@ -814,5 +857,13 @@ export function createSim({
       if (typeof fn !== 'function') throw new TypeError('onBeforeStep requires a function');
       beforeStep.push(fn);
     },
+    checkpoints: null, // only a saved world has them
+    /** What a page that is closing sends, or null. */
+    closingSave: () => sim.checkpoints?.closingSave() ?? null,
   };
+  if (save) {
+    sim.checkpoints = createCheckpoints(sim);
+    game.addSystem((dt) => sim.checkpoints.update(dt)); // the last system
+  }
+  return sim;
 }

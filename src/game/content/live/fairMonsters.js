@@ -123,6 +123,7 @@ export const FAIR_KINDS = {
       // He sits down. Hurt him enough and he falls off the chair.
       intermission: {
         shape: around(1.4), hits: 'self', phase: 2, windup: 5, recovery: 0.6, cooldown: 40, breakable: { share: 0.022, stun: 3 },
+        hint: 'Hit him until he falls off the chair',
         effects: [{ kind: 'heal', power: 0.9, stat: 'smarts', seconds: 0 }],
       },
     },
