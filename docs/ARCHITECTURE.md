@@ -158,7 +158,7 @@ A drawn floor has more than rooms, for any floor that asks for it:
 
 All of it is read off the state of the rooms, each frame, so it is right however the rooms came to be cleared. None of it is in the hash.
 
-- `render/roomLight.js` gives each room materials of its own, brought to one of three looks: glimpsed, seen or cleared. `render/traces.js` says what lies about before (flat, and out of the middle) and what comes back after. What comes back stands on furniture that was there, so nothing solid is ever added. A new style needs a line in `STYLES`, a new piece of furniture one in `RETURNS`.
+- `render/roomLight.js` gives each room materials of its own, brought to the look `lookOfRoom` names: glimpsed, seen, cleared, or played, which is a cleared room with its lights down for a segment. `render/traces.js` says what lies about before (flat, and out of the middle) and what comes back after. What comes back stands on furniture that was there, so nothing solid is ever added. A new style needs a line in `STYLES`, a new piece of furniture one in `RETURNS`.
 - `render/hallLights.js` hangs a light every few metres of hall. Each waits for the nearest room off that hall. The lights are painted pools (`lightPools.js`), not real ones.
 - `render/boardView.js` keeps the boards, the lamps over the lifts, and the floor's landmark: `atriumTree` in the office, `anchor` on the ship.
 - `render/floorLife.js` is what moves: robots and paper, gulls and crew, by the theme's `look` (`LIFE`). It draws from its own seeded generator, reads who is about, and keeps out of any room that is not won.

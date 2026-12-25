@@ -23,7 +23,7 @@ import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
 import { FloorLife } from './render/floorLife.js';
 import { GateView } from './render/gateView.js';
-import { Glimpses } from './render/glimpse.js';
+import { Glimpses, lookOfRoom } from './render/glimpse.js';
 import { HallLights } from './render/hallLights.js';
 import { MonsterView } from './render/monsterView.js';
 import { RiderView, addRiderNames } from './render/riderView.js';
@@ -298,8 +298,8 @@ function hudPointer() {
 /** Why a gate is shut, over the gate. */
 function hintAtGate() {
   if (game.gameState !== 'playing' || !sim.floor.dungeon) return null;
-  const rooms = game.rooms.map((room) => ({ ...room, name: sim.floor.dungeon.rooms[room.id].name }));
-  const hint = gateHint({ shortcuts: sim.shortcuts.shortcuts, rooms, body: game.local().body });
+  const { rooms } = sim.floor.dungeon;
+  const hint = gateHint({ shortcuts: sim.shortcuts.shortcuts, rooms: game.rooms, nameOf: (id) => rooms[id].name, body: game.local().body });
   if (!hint) return null;
   const point = projectPoint(hint.x, 2.5, hint.z);
   return { text: hint.text, x: point.x, y: 1 - point.y };
@@ -477,9 +477,9 @@ function showFloor() {
 
 /** Draw each room that has been seen, as it now stands, those made out through glass, and none of the rest. */
 function showSeenRooms({ snap = false } = {}) {
-  for (const { id, seen, state, encore } of game.rooms) {
-    const look = seen ? (isWon({ state, encore }) ? 'cleared' : 'seen') : glimpses.has(id) ? 'glimpsed' : null;
-    floorView.setRoomLook(id, look, { snap });
+  for (const room of game.rooms) {
+    const { id, seen } = room;
+    floorView.setRoomLook(id, lookOfRoom(room, glimpses.has(id)), { snap });
     lighting.setRoomSeen(id, seen);
   }
 }

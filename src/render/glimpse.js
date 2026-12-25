@@ -8,6 +8,16 @@ import { tileKey } from '../world/dungeon.js';
 /** How near a pane one has to be, in metres: about as far as the screen shows. */
 export const GLIMPSE_RANGE = 9;
 
+/**
+ * How a room is to be drawn, from its state in the rules and whether it has been glimpsed: null for
+ * not at all, 'glimpsed', 'seen', 'cleared', or 'played' for one with a segment on in it.
+ */
+export function lookOfRoom({ seen, state, encore }, isGlimpsed = false) {
+  if (!seen) return isGlimpsed ? 'glimpsed' : null;
+  if (encore) return 'played';
+  return state === 'cleared' ? 'cleared' : 'seen';
+}
+
 export class Glimpses {
   constructor(dungeon) {
     this.dungeon = dungeon;

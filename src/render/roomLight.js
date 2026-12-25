@@ -1,6 +1,7 @@
 // How light each room is, whatever lamps there are in it: dim while it has only been glimpsed
 // through glass, as it is made while anybody might be fighting in it, and warmer and brighter for
-// good once it has been cleared. A room's own copies of its materials carry it, so it costs no
+// good once it has been cleared. While a segment is played in it the lights go down again, so that
+// a warning on the floor is read as it is in any fight. A room's own copies of its materials carry it, so it costs no
 // draw and no light, and two rooms of one style can differ.
 
 import * as THREE from 'three';
@@ -9,6 +10,7 @@ import * as THREE from 'three';
 const LOOKS = Object.freeze({
   glimpsed: { color: new THREE.Color(0.34, 0.38, 0.48), glow: 0.4 },
   seen: { color: new THREE.Color(1, 1, 1), glow: 1 },
+  played: { color: new THREE.Color(1, 1, 1), glow: 1.15 },
   cleared: { color: new THREE.Color(1.34, 1.24, 1.1), glow: 1.15 },
 });
 const DARK = Object.freeze({ color: new THREE.Color(0, 0, 0), glow: 0 });

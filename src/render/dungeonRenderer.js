@@ -391,12 +391,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       root.add(group);
       return group;
     });
-    for (const mesh of before.children) mesh.castShadow = false;
+    // Small things all of them, and a shadow is one more draw.
+    for (const mesh of [...before.children, ...after.children]) mesh.castShadow = false;
     roomLight.take(room.id, [...before.children, ...after.children]);
     const pools = new LightPools({ parent: after, material: overhead, spots: traces.lights, name: `Overhead:${room.id}` });
     changes.set(room.id, { before, after, pools });
   }
-  const looks = new Map(); // room id -> { look: 'glimpsed' | 'seen' | 'cleared', since, snap, done }
+  const looks = new Map(); // room id -> { look, since, snap, done }
   const cutaway = new WallCutaway({
     tallWalls: tallWalls.flatMap((wall) => {
       const { edge, wall: plain, upper, every, cap } = styleOfWall(wall);
@@ -425,7 +426,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     propCount,
     onDeck: ship?.taken,
     /**
-     * Draw a room as it now is: null for not at all, or 'glimpsed', 'seen' or 'cleared'. The change comes
+     * Draw a room as it now is: null for not at all, or a look of `lookOfRoom` (glimpse.js). The change comes
      * over it bit by bit, or with `snap` at once, as for one that was won before the floor was loaded.
      */
     setRoomLook(roomId, look, { snap = false } = {}) {
@@ -438,7 +439,8 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       const change = changes.get(roomId);
       if (change) {
         change.before.visible = look === 'glimpsed' || look === 'seen';
-        change.after.visible = look === 'cleared';
+        change.after.visible = look === 'cleared' || look === 'played';
+        if (look === 'played') change.pools.levels.forEach((_, i) => change.pools.set(i, 0));
       }
       roomLight.aim(roomId, look, snap);
       cutaway.setRoomSeen(roomId, look !== null);

@@ -9,7 +9,7 @@ import { snapshotSim } from '../../src/game/stateHash.js';
 import { isWon, milestoneOf, tallyOf } from '../../src/render/boardView.js';
 import { FloorLife, beatsOf, perchesOf, roundOf, takenTiles } from '../../src/render/floorLife.js';
 import { GateView } from '../../src/render/gateView.js';
-import { GLIMPSE_RANGE, Glimpses } from '../../src/render/glimpse.js';
+import { GLIMPSE_RANGE, Glimpses, lookOfRoom } from '../../src/render/glimpse.js';
 import { hallLightsOf } from '../../src/render/hallLights.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { RETURNING, returnsOf, tracesOf } from '../../src/render/traces.js';
@@ -95,6 +95,14 @@ test('a room is glimpsed from the hall outside its glass and from nowhere else, 
   assert.equal(new Glimpses(FLOORS[3].build({ seed: 'life' })).look(hall), false, 'a floor with no glass');
 });
 
+test('a room is drawn as its state says, with the lights down while a segment is played in it', () => {
+  assert.equal(lookOfRoom({ seen: false, state: 'unseen' }), null);
+  assert.equal(lookOfRoom({ seen: false, state: 'unseen' }, true), 'glimpsed');
+  for (const state of ['hold', 'live', 'safe']) assert.equal(lookOfRoom({ seen: true, state }, true), 'seen');
+  assert.equal(lookOfRoom({ seen: true, state: 'cleared', encore: false }), 'cleared');
+  assert.equal(lookOfRoom({ seen: true, state: 'live', encore: true }), 'played');
+});
+
 test('what a room wins back stands on its furniture, and its mess lies flat and out of the middle', () => {
   const top = (part) => {
     part.computeBoundingBox();
@@ -138,13 +146,14 @@ test('Clause remarks on the half and on the last room but one, and has a line fo
 test('a shut gate says what opens it, by name only once that room has been seen', () => {
   const sim = simOn(1);
   const [shortcut] = sim.shortcuts.shortcuts;
-  const rooms = sim.rooms.rooms.map((room) => ({ ...room, name: sim.floor.dungeon.rooms[room.id].name }));
+  const { rooms } = sim.rooms;
+  const nameOf = (id) => sim.floor.dungeon.rooms[id].name;
   const [{ x, z }] = shortcut.doors;
-  const at = (body) => gateHint({ shortcuts: sim.shortcuts.shortcuts, rooms, body });
+  const at = (body) => gateHint({ shortcuts: sim.shortcuts.shortcuts, rooms, nameOf, body });
   assert.equal(at({ x: x + 5, z: z + 5 }), null);
   assert.equal(at({ x, z: z + 1 }).text, 'OPENS ONCE YOU WIN A ROOM FURTHER ON');
   rooms[shortcut.opensWith[0]].seen = true;
-  assert.equal(at({ x, z: z + 1 }).text, `OPENS ONCE YOU WIN ${rooms[shortcut.opensWith[0]].name.toUpperCase()}`);
+  assert.equal(at({ x, z: z + 1 }).text, `OPENS ONCE YOU WIN ${nameOf(shortcut.opensWith[0]).toUpperCase()}`);
   shortcut.open = true;
   assert.equal(at({ x, z: z + 1 }), null);
 });
