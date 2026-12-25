@@ -5,7 +5,7 @@ import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
-const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2, find: 1.6 });
+const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, switch: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2, find: 1.6 });
 /** How much further off than that a contestant may drift before a speaker stops. */
 const EARSHOT = 0.6;
 const DOOR_SECONDS = 0.35;
@@ -35,6 +35,7 @@ export class InteractableSystem {
     this.doors = [];
     this.chests = [];
     this.stations = [];
+    this.switches = []; // what throws the gravity of its room: { kind, id, roomId, x, z } (gravity.js)
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     // contestant id -> { id, line } of the speaker they are listening to. One picked for them by
     // people.js has its own { lines, group, answers } too.
@@ -108,6 +109,8 @@ export class InteractableSystem {
 
     this.stations = planList.flatMap(({ roomId, stations = [] }) => (
       stations.map(({ kind, x, z }) => ({ kind: 'station', station: kind, roomId, x, z, closed: false }))));
+
+    this.switches = (dungeon.switches ?? []).map(({ id, roomId, x, z }) => ({ kind: 'switch', id, roomId, x, z }));
 
     const exitPlan = planList.find((plan) => plan.roomId === dungeon.exitRoomId);
     if (exitPlan?.stairsSlot) {
@@ -217,18 +220,19 @@ export class InteractableSystem {
 
   /**
    * What a press from this body acts on now: the nearest thing in reach, or null. A
-   * station has to be in the same room as the body, and gives way to a shut door.
+   * station has to be in the same room as the body, and gives way to a shut door; a switch only the first.
    */
   #pressTarget(body) {
     if (body.dead || hasStatus(body, 'stunned')) return null;
     const { x, z } = body;
     let nearest = null;
     let gap = Infinity;
-    const roomId = this.stations.length ? roomAtWorld(this.dungeon, x, z)?.id : null;
+    const roomId = this.stations.length || this.switches.length ? roomAtWorld(this.dungeon, x, z)?.id : null;
     const things = [
       ...this.doors.filter(({ collider, edge }) => collider && !edge),
       ...this.chests.filter(({ opened }) => !opened),
       ...this.stations.filter((station) => station.roomId === roomId && !station.closed),
+      ...this.switches.filter((each) => each.roomId === roomId),
       ...this.speakers.filter((speaker) => !this.people || this.people.mayTalk(body, speaker)),
       ...this.finds.filter(({ forIds }) => forIds.includes(body.id)),
       ...this.offers.filter((offer) => this.mayTake(offer.roomId, body.id)),
@@ -395,6 +399,7 @@ export class InteractableSystem {
       if (thing?.lines) this.#listen(id, thing);
       if (thing?.kind === 'find') this.people.pickUp(id, thing);
       if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
+      if (thing?.kind === 'switch') this.#emit('switchUsed', { id, roomId: thing.roomId, switchId: thing.id });
     }
     // Two at once start it once: it is over for the second, or asked again.
     for (const { id, thing } of targets) if (thing?.kind === 'sign-up') this.#emit('segmentChosen', { id, roomId: thing.roomId });
@@ -404,7 +409,7 @@ export class InteractableSystem {
       this.#emit('offerTaken', { id, roomId: thing.roomId, gearId: thing.gearId });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines && !['station', 'offer', 'sign-up', 'find'].includes(thing.kind)) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'switch', 'offer', 'sign-up', 'find'].includes(thing.kind)) this.#use(thing, { hasKey });
     }
     this.#dropLines(contestants);
 

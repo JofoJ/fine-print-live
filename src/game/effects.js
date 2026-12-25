@@ -53,14 +53,17 @@ const PULL_RATE = 6.6; // a push dies down at 7 a second, so this many times the
 const BOSS_SHOVE = 0.3; // what a boss is moved by of a pull or a shove
 const STOLEN_GOLD = 5;
 
-/** Drag a target toward a point, or push it away, over the next half second. */
-function move(target, from, { kind, reach, gap = PULL_GAP, force }) {
+/**
+ * Drag a target toward a point, or push it away, over the next half second. A pull is of so many metres, so in a light
+ * room it is as much weaker as things there go further. A shove goes as far as its room lets it.
+ */
+function move({ gravity }, target, from, { kind, reach, gap = PULL_GAP, force }) {
   const dx = from.x - target.x;
   const dz = from.z - target.z;
   const distance = Math.hypot(dx, dz);
   if (distance < 1e-6) return;
   const weight = target.boss ? BOSS_SHOVE : 1;
-  const speed = kind === 'shove' ? -force * weight : Math.max(0, Math.min(reach, distance - gap)) * PULL_RATE * weight;
+  const speed = kind === 'shove' ? -force * weight : (Math.max(0, Math.min(reach, distance - gap)) * PULL_RATE * weight) / (gravity?.furtherBy(target) ?? 1);
   if (kind === 'pull') Object.assign(target, { vx: 0, vz: 0 });
   target.vx += (dx / distance) * speed;
   target.vz += (dz / distance) * speed;
@@ -193,7 +196,7 @@ export function applyEffects(ctx, {
         break;
       case 'pull':
       case 'shove':
-        if (target.side !== source?.side && typeof target.takeDamage !== 'function') move(target, from, effect);
+        if (target.side !== source?.side && typeof target.takeDamage !== 'function') move(combat, target, from, effect);
         break;
       case 'restore': // Food and drink leave their target Stuffed. A skill does not.
         if (hasId(ITEMS, skillId)) restore(ctx, { source, target, effect });

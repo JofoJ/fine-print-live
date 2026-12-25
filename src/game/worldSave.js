@@ -60,6 +60,7 @@ export function newWorld(seed) {
     segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
     revolves: [], // { id, at, phase, clock }: see revolve.js
     tide: null, // { phase, clock }, or null on a floor with none: see tide.js
+    gravity: [], // { id, light }, which way each switch of the floor was left: see gravity.js
     slain: 0,
     deaths: 0,
     beaten: [], // { floor, name }
@@ -321,6 +322,10 @@ const tide = (value) => {
   const { phase, clock } = object(value);
   return { phase: text(phase), clock: finite(clock) };
 };
+const lever = (value) => {
+  const { id, light } = object(value);
+  return { id: text(id), light: flag(light) };
+};
 const beaten = (value) => {
   const { floor, name } = object(value);
   return { floor: fromOne(floor), name: text(name) };
@@ -350,6 +355,7 @@ export function readSave(raw) {
       segment: nullOr(segment)(record.segment),
       revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       tide: nullOr(tide)(record.tide ?? null), // Nor this: low water.
+      gravity: record.gravity === undefined ? [] : list(lever)(record.gravity), // Nor this: every switch as it was drawn.
       slain: count(record.slain),
       deaths: count(record.deaths),
       beaten: list(beaten)(record.beaten),
@@ -435,6 +441,7 @@ function floorRecord(sim, placeOf) {
     segment: segmentRecord(sim),
     revolves: sim.revolves.record(),
     tide: sim.tide.record(),
+    gravity: sim.gravity.record(),
   };
 }
 

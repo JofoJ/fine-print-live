@@ -49,6 +49,9 @@ export const AFLOAT_GRIP = 1.9;
  * each metre a second of a push; with this it comes to 0.30, which is what LIGHT_GRIP does for a monster.
  */
 export const DRIFT = 0.5;
+/** What a flinch covers by itself, in metres for each metre a second, and how near to whoever pulls a pull may bring them. */
+const FLINCH_FAR = 0.13;
+const PULL_GAP = 1.05;
 /** How much further a dodge goes in a light room, in the same time: a quarter. It is no longer safe for it. */
 export const DODGE_FURTHER = 0.25;
 /** How much longer what is lobbed or falls stays up in a light room, whoever's it is. */
@@ -250,13 +253,21 @@ export class GravitySystem {
     for (const { target, into } of this.met.splice(0)) this.#slam(target, into);
   }
 
-  /** What a blow leaves a contestant adrift with, beside the flinch. A steady one is not moved, and nor is a dead one. */
-  throwOff(body, { dirX, dirZ }, knockback) {
+  /**
+   * What a blow from a point leaves a contestant adrift with, beside the flinch. A steady one is not moved, and nor is a
+   * dead one. One that pulls, whose push is below 0, brings nobody further than to whoever pulls.
+   */
+  throwOff(body, { dirX, dirZ }, knockback, from = null) {
     const { adrift, switches } = this.ctx.game.gravity;
     if (switches.length === 0) return;
     delete adrift[body.id];
     if (!body.alive || body.steady || knockback === 0 || !this.isLight(body)) return;
-    adrift[body.id] = { vx: dirX * knockback * DRIFT, vz: dirZ * knockback * DRIFT };
+    let speed = knockback * DRIFT;
+    if (knockback < 0 && from) {
+      const left = Math.max(0, Math.hypot(body.x - from.x, body.z - from.z) - PULL_GAP + knockback * FLINCH_FAR);
+      speed = -Math.min(-speed, left * LIGHT_GRIP);
+    }
+    if (speed !== 0) adrift[body.id] = { vx: dirX * speed, vz: dirZ * speed };
   }
 
   /** A monster is thrown back by its own move. With its weight it stands. */
@@ -309,7 +320,7 @@ export class GravitySystem {
 
   /** A switch on its way over, and its lock. In a room that is as nobody had ever opened it, it is as it was drawn. */
   #turn(each, dt) {
-    const { state } = this.ctx.rooms.byId(each.roomId);
+    const state = this.ctx.rooms.byId(each.roomId)?.state; // The practice room has none.
     if (state === 'unseen' || state === 'hold') {
       Object.assign(each, { light: each.starts, turning: 0, lock: 0, by: null });
       return;
