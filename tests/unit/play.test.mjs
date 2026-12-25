@@ -170,6 +170,37 @@ test('a dropped connection keeps its seat, and comes back to what it missed', as
   assert.equal((await thief.until('refused')).error, 'no_game');
 });
 
+test('two connections for one seat: only the last one counts, and nothing is lost, doubled or ended by the other', () => {
+  const rooms = createRooms({ now: () => 0 });
+  const link = () => ({ said: [], closed: null, send(text) { this.said.push(text); }, close(code) { this.closed = code; rooms.gone(this, { clean: code === 1000 }); } });
+  const [ana, ben] = [link(), link()];
+  const say = (from, message) => rooms.receive(from, typeof message === 'string' ? message : JSON.stringify(message));
+  say(ana, { t: 'host', me: ANA, build: 'b' });
+  const { code, key } = JSON.parse(ana.said[0]);
+  say(ben, { t: 'join', code, me: BEN, build: 'b' });
+  for (const each of [ana, ben]) say(each, { t: 'ready', on: true });
+  const got = () => ben.said.filter((text) => text[0] === 'I').map(readInput).flatMap(({ first, frames }) => frames.map((_, i) => first + i));
+  say(ana, run(1, [frame(1), frame(1)]));
+
+  // Both of Ana's new connections open, and each asks for the seat. What the first line sent is still under way.
+  const [second, third] = [link(), link()];
+  for (const each of [second, third]) say(each, { t: 'resume', code, key, have: 0 });
+  assert.deepEqual([ana.closed, second.closed, third.closed], [1000, 1000, null], 'one connection holds a seat');
+  for (const old of [ana, second]) assert.throws(() => say(old, run(3, [frame(0)])), { error: 'invalid' });
+  assert.deepEqual(got(), [1, 2], 'an old line is not passed on');
+  say(third, run(1, [frame(1), frame(1), frame(1), frame(1)]));
+  assert.deepEqual(got(), [1, 2, 3, 4], 'and what it had sent already is not passed on twice');
+
+  // The relay may hear only now that the old ones have ended, and in any way.
+  const { length } = ben.said;
+  rooms.gone(ana, { clean: false });
+  rooms.gone(second, { clean: true });
+  assert.equal(ben.said.length, length, 'nobody is told of it');
+  say(ben, run(1, [frame(1)]));
+  assert.equal(readInput(third.said.at(-1)).first, 1);
+  assert.equal(rooms.size(), 1);
+});
+
 test('one who stays away is let go, and one who comes back to an empty stage is told', () => {
   let at = 0;
   const rooms = createRooms({ now: () => at });

@@ -13,6 +13,7 @@ import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
 import { installRiders, ridersOf, updateRider } from './riders.js';
+import { fetchStrays } from './strays.js';
 import { pickTarget } from './targeting.js';
 import { crewOf } from './turf.js';
 
@@ -341,6 +342,8 @@ export class EnemySystem {
       homeX: spawn.x,
       homeZ: spawn.z,
       roomId,
+      footing: null, // Where it last stood on its room's own ground, once that is live: strays.js.
+      strayed: 0, // How long it has been off it.
       speed: cfg.speed,
       moveSpeed: 0,
       walkPhase: 0,
@@ -1513,7 +1516,7 @@ export class EnemySystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // Children from slime splits enter on the next fixed step, after the swing
     // that caused them has finished iterating its targets.
@@ -1623,7 +1626,7 @@ export class EnemySystem {
     }
 
     this.#separate();
-    return this.getInfo();
+    fetchStrays(this.ctx, all, (roomId) => this.plans?.get(roomId)?.spawnSlots?.[0] ?? null, step);
   }
 
   enemyInfo(enemy) {

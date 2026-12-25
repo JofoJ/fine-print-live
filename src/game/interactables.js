@@ -382,7 +382,7 @@ export class InteractableSystem {
    * living contestant is on them, so that nobody leaves the floor by standing still.
    */
   update(dt, contestants, { hasKey = false, stairsOpen = true } = {}) {
-    if (this.fixture) return this.getInfo();
+    if (this.fixture) return;
     const step = clampStep(dt);
     const living = contestants.filter(({ body }) => !body.dead);
     const near = (point, radius) => living.some(({ body }) => (
@@ -442,8 +442,6 @@ export class InteractableSystem {
         this.stairs.inside = false;
       }
     }
-
-    return this.getInfo();
   }
 
   /** Doors, chests and stairs as plain data; a collider becomes `blocking`. */
