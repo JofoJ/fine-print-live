@@ -132,7 +132,7 @@ test('in a fight nobody is set down out of the room, nor past a Curtain or a doo
   }
 });
 
-for (const floor of [1, 2, 3, 4, 5, 6]) {
+for (const floor of Object.keys(FLOORS).map(Number)) {
   test(`Floor ${floor}: in the fight for a boss, a key or the way out nobody is set down out of the room`, () => {
     const rooms = floorSim({ floor }).floor.dungeon.rooms.filter(({ role, rank }) => rank || role === 'key' || role === 'exit');
     assert.ok(rooms.length > 1);
@@ -167,7 +167,7 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
   });
 }
 
-for (const floor of [1, 2, 3, 4, 5, 6]) {
+for (const floor of Object.keys(FLOORS).map(Number)) {
   test(`Floor ${floor}: nobody rolls into a wall or through one from where a skill set them down`, () => {
     const { sim, body, me, step } = playing(floor, 'stapler');
     const { collision } = sim;
