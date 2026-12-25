@@ -155,7 +155,7 @@ test("the Chairdragon opens with her remarks, and at half Health there is Any Ot
 
 test('the floor is one that can be walked into', () => {
   const sim = createSim({ seed: 'estate', floor: 6 });
-  assert.equal(sim.floor.dungeon.rooms.length, 10);
+  assert.equal(sim.floor.dungeon.rooms.length, 15, 'ten of the estate, the two towns, and three that are let again');
   stepFor(sim, 1);
   assert.equal(local(sim).body.dead, false);
 });

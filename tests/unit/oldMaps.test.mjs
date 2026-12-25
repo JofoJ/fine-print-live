@@ -1,6 +1,7 @@
 // Worlds saved on Floors 1 to 3 as they were drawn at first, opened on the floors as they are
 // drawn now. The rooms kept their names and moved, so what lay about lies somewhere else. Floor 3
 // was a fairground with halls between its rooms, and is a town with the fair in the country round it.
+// Floor 6 was the estate by itself, and is the same town with the estate on its hill.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,6 +9,7 @@ import { readFileSync } from 'node:fs';
 
 import { clearedEntry } from '../../src/game/record.js';
 import { readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { MEMBERS, clearRoom, local, monstersIn, press, reloaded, stepFor, worldSim } from './helpers.mjs';
 
 const V1 = JSON.parse(readFileSync(new URL('./saves/v1.json', import.meta.url)));
@@ -89,6 +91,34 @@ const OLD = [
     gone: [],
     stayed: ['f3_carny', 'haven_innkeeper'],
   },
+  {
+    floor: 6,
+    rooms: {
+      'The Gatehouse': [30, 46, 16, 11],
+      'The Topiary Garden': [28, 28, 20, 14],
+      'The Cul-de-Sac': [6, 28, 18, 14],
+      "Wizards' Row": [52, 29, 14, 12],
+      'The Moat Walk': [26, 12, 24, 11],
+      'The Show Castle': [5, 8, 17, 14],
+      'The Shared Crypt': [54, 10, 16, 13],
+      'The Clubhouse': [74, 11, 12, 10],
+      'The Drawbridge': [71, 27, 19, 13],
+      'The Great Hall': [69, 44, 24, 19],
+    },
+    halls: [
+      [37, 42, 2, 4], [24, 34, 4, 2], [48, 34, 4, 2], [37, 23, 2, 5], [13, 22, 2, 6], [22, 16, 4, 2], [50, 16, 4, 2], [59, 23, 2, 6],
+      [70, 15, 4, 2], [79, 21, 2, 6], [80, 40, 2, 4],
+    ],
+    cleared: [
+      'The Topiary Garden', 'The Cul-de-Sac', "Wizards' Row", 'The Moat Walk', 'The Show Castle', 'The Shared Crypt', 'The Drawbridge',
+    ],
+    safe: ['The Gatehouse', 'The Clubhouse'],
+    keyRoom: 'The Drawbridge',
+    thin: 2,
+    hasWaysBack: false,
+    gone: [],
+    stayed: ['f6_gatekeeper', 'f6_lapsed_paladin'],
+  },
 ];
 
 /** Every spot of a room or a hall, so far apart. */
@@ -153,7 +183,7 @@ const said = ({ x, z }) => `at ${x}, ${z}`;
 const CELL = 0.36;
 
 for (const old of OLD) {
-  const { floor, rooms, halls, cleared, keyRoom, thin = 1 } = old;
+  const { floor, rooms, halls, cleared, keyRoom, thin = 1, hasWaysBack = true } = old;
 
   test(`floor ${floor}: rooms won on the old map are won, open and on the record, and the ways back stand open`, () => {
     const sim = comeBack(old);
@@ -172,7 +202,7 @@ for (const old of OLD) {
     assert.deepEqual([...saveOf(sim).world.rooms].sort(), [...cleared].sort());
     assert.deepEqual(sim.game.record, cleared.map((name) => clearedEntry(floor, name)).sort());
     const { shortcuts } = sim.shortcuts;
-    assert.ok(shortcuts.length > 0);
+    assert.equal(shortcuts.length > 0, hasWaysBack);
     assert.ok(shortcuts.every(({ open }) => open));
     assert.deepEqual(opened, []);
     const isNear = walkFrom(sim, { wonOnly: true });
@@ -284,9 +314,12 @@ for (const old of OLD) {
       stepFor(sim, seconds);
     }
     assert.equal(sim.game.gameState, 'results');
-    press(sim, 'interactPressed');
-    sim.game.step();
-    assert.equal(sim.game.floorNumber, floor + 1);
+    assert.equal(saveOf(sim).world.finished, !FLOORS[floor + 1]);
+    if (FLOORS[floor + 1]) {
+      press(sim, 'interactPressed');
+      sim.game.step();
+      assert.equal(sim.game.floorNumber, floor + 1);
+    }
     assert.ok(cleared.every((name) => sim.game.record.includes(clearedEntry(floor, name))));
   });
 }
