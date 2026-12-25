@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { RNG } from '../core/rng.js';
 import { drawFloorSurfaces } from './floorTextures.js';
 
-// All surface art is generated at boot into canvases and uploaded as textures.
-// Nothing is fetched, and every texture is deterministic for a given build.
+// All surface art is drawn into canvases, each as it is first asked for, and uploaded as
+// textures. Nothing is fetched, and every texture is deterministic for a given build.
 
 const TAU = Math.PI * 2;
 
@@ -880,57 +880,81 @@ function toTexture(canvas, name, { srgb = true, repeat = true, anisotropy = 2 } 
   return texture;
 }
 
+/** What draws each texture, by the name its material asks for. */
+const PICTURES = {
+  stoneWall: drawStoneWall,
+  flagstone: drawFlagstone,
+  wood: drawWood,
+  iron: drawIron,
+  cloth: drawCloth,
+  cloakCloth: drawCloakCloth,
+  puddle: drawPuddle,
+  officeWall: drawOfficeWall,
+  carpet: drawCarpet,
+  linoleum: drawLinoleum,
+  ...drawFloorSurfaces(),
+  stoneWallBump: () => deriveBumpCanvas(canvasOf('stoneWall'), 'bump:stone-wall'),
+  flagstoneBump: () => deriveBumpCanvas(canvasOf('flagstone'), 'bump:flagstone', { grain: 10 }),
+  woodBump: () => deriveBumpCanvas(canvasOf('wood'), 'bump:wood', { grain: 8, contrast: 1.1 }),
+  ironBump: () => deriveBumpCanvas(canvasOf('iron'), 'bump:iron', { grain: 7, contrast: 1.1 }),
+  clothBump: () => deriveBumpCanvas(canvasOf('cloth'), 'bump:cloth', { grain: 5, contrast: 0.9 }),
+  cloakClothBump: () => deriveBumpCanvas(canvasOf('cloakCloth'), 'bump:cloak-cloth', { grain: 4, contrast: 0.9 }),
+  noise: drawNoise,
+  flame: drawFlame,
+  glint: drawGlint,
+  ember: drawEmber,
+  cobweb: drawCobweb,
+  runeSigil: drawRuneSigil,
+};
+/** Read as numbers and not as colours. */
+const isPlain = (name) => name === 'noise' || name.endsWith('Bump');
+/** One picture, and not a pattern. */
+const SINGLE = new Set(['flame', 'glint', 'ember', 'cobweb', 'runeSigil']);
+
+const BETWEEN_MS = 16;
+
+const drawn = new Map(); // name -> its canvas, kept for the page: the screens, the floor and every portrait share it
+function canvasOf(name) {
+  if (!drawn.has(name)) drawn.set(name, PICTURES[name]());
+  return drawn.get(name);
+}
+
 /**
- * Build every procedural texture. Must run in a browser (uses canvas 2D).
+ * Draw what nobody has asked for yet, one picture at a time and the page free in between: the
+ * next floor asks for many at once.
+ */
+export function drawTheRest() {
+  const name = Object.keys(PICTURES).find((each) => !drawn.has(each));
+  if (name === undefined) return;
+  canvasOf(name);
+  setTimeout(drawTheRest, BETWEEN_MS);
+}
+
+/**
+ * Every procedural texture by name. Each is made when it is first asked for, as most of them
+ * belong to other floors. Must run in a browser (uses canvas 2D).
  */
 export function createTextureLibrary({ anisotropy = 2 } = {}) {
-  const surfaces = drawFloorSurfaces();
-  const canvases = {
-    stoneWall: drawStoneWall(),
-    flagstone: drawFlagstone(),
-    wood: drawWood(),
-    iron: drawIron(),
-    cloth: drawCloth(),
-    cloakCloth: drawCloakCloth(),
-    puddle: drawPuddle(),
-    officeWall: drawOfficeWall(),
-    carpet: drawCarpet(),
-    linoleum: drawLinoleum(),
-    ...surfaces,
-    noise: drawNoise(),
-    flame: drawFlame(),
-    glint: drawGlint(),
-    ember: drawEmber(),
-    cobweb: drawCobweb(),
-    runeSigil: drawRuneSigil(),
-  };
-
-  const bumps = {
-    stoneWallBump: deriveBumpCanvas(canvases.stoneWall, 'bump:stone-wall'),
-    flagstoneBump: deriveBumpCanvas(canvases.flagstone, 'bump:flagstone', { grain: 10 }),
-    woodBump: deriveBumpCanvas(canvases.wood, 'bump:wood', { grain: 8, contrast: 1.1 }),
-    ironBump: deriveBumpCanvas(canvases.iron, 'bump:iron', { grain: 7, contrast: 1.1 }),
-    clothBump: deriveBumpCanvas(canvases.cloth, 'bump:cloth', { grain: 5, contrast: 0.9 }),
-    cloakClothBump: deriveBumpCanvas(canvases.cloakCloth, 'bump:cloak-cloth', { grain: 4, contrast: 0.9 }),
-  };
-
+  const made = new Map();
   const textures = {};
-  for (const key of ['stoneWall', 'flagstone', 'wood', 'iron', 'cloth', 'cloakCloth', 'puddle', 'officeWall', 'carpet', 'linoleum', ...Object.keys(surfaces)]) {
-    textures[key] = toTexture(canvases[key], key, { srgb: true, repeat: true, anisotropy });
+  for (const name of Object.keys(PICTURES)) {
+    const single = SINGLE.has(name);
+    Object.defineProperty(textures, name, {
+      enumerable: true,
+      get() {
+        if (!made.has(name)) {
+          made.set(name, toTexture(canvasOf(name), name, {
+            srgb: !isPlain(name), repeat: !single, anisotropy: single ? 1 : anisotropy,
+          }));
+        }
+        return made.get(name);
+      },
+    });
   }
-  for (const [key, canvas] of Object.entries(bumps)) {
-    textures[key] = toTexture(canvas, key, { srgb: false, repeat: true, anisotropy });
-  }
-  textures.noise = toTexture(canvases.noise, 'noise', { srgb: false, repeat: true, anisotropy });
-  for (const key of ['flame', 'glint', 'ember', 'cobweb', 'runeSigil']) {
-    textures[key] = toTexture(canvases[key], key, { srgb: true, repeat: false, anisotropy: 1 });
-  }
-
   return {
     textures,
-    canvases,
     dispose() {
-      for (const texture of Object.values(textures)) texture.dispose();
+      for (const texture of made.values()) texture.dispose();
     },
   };
 }
