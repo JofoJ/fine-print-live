@@ -6,17 +6,7 @@
 //   better heavy   the Suit, the Vacuum, the Slack Tether
 //   the switch     the Night Shift, who puts it back how it was
 //
-// What a kind may have here that no other floor's has, all of it answered for by src/game/gravity.js:
-//   grips      it is thrown no further in a light room than in one with its weight
-//   floats     it is thrown further still, and has no guard while its room is light
-//   slamStun   how long it is stunned by being thrown into something solid, where a boss is not
-//   counts     it counts down out loud, and at nothing makes the `light` or the `heavy` of two moves
-// And a move:
-//   when       'light' or 'heavy': it is only made while its room is so
-//   throws     the switch of its room goes over as it lands: to 'light', 'heavy', 'other', or 'start', how
-//              it was before anybody had touched it. With `needs`, it is not made unless it would
-//   recoils    how hard it throws whoever makes it back, in a light room
-// And a circle that `falls` stays up longer in a light room, as one that is lobbed does.
+// What the switch does to them, and they to it, is in src/game/gravity.js; the words for it are in monsters.js.
 
 import {
   arc, around, bolt, charge, circle, cone, lattice, line, ring, summon, sweep, wave,
@@ -25,12 +15,6 @@ import { monsterRecords } from './monsterRecords.js';
 
 const damage = (type, power, stat) => ({ kind: 'damage', type, power, stat });
 const slow = (seconds) => ({ kind: 'slow', seconds });
-
-/** For MONSTER_TUNING.FLOORS and KINDS, when the floor is let in: nothing reads them here. A boss's Health is all in `kinds`. */
-export const ORBIT_TUNING = Object.freeze({
-  floor: Object.freeze({ health: 13.4, damage: 2.2, helps: 13.4, boss: Object.freeze({ health: 1, damage: 2.55 }) }),
-  kinds: Object.freeze({ freeze_dried_dinner: 0.65, life_support: 16, mission_control: 20 }),
-});
 
 // For a contestant who arrives at about level 48 and leaves at about 51, with one class. Such a one
 // hits some 8% harder than on coming to Floor 10, and has some 8% more Health. All the XP that the monsters of the floor
@@ -77,7 +61,7 @@ export const ORBIT_RECORDS = monsterRecords({
 export const ORBIT_KINDS = {
   // With its weight it is slow and close. Light, it takes one small step, and is on you.
   unoccupied_suit: {
-    radius: 0.44, speed: 2.6, rest: 1.3, scale: 1.05, potionChance: 0.2,
+    softer: 'heavy', radius: 0.44, speed: 2.6, rest: 1.3, scale: 1.05, potionChance: 0.2,
     moves: {
       left_glove: { name: 'The Left Glove', shape: arc(2.4, 0.85), windup: 0.6, recovery: 0.7, to: 2.1, force: 4, effects: [damage('blunt', 0.9, 'brawn')] },
       small_step: {
@@ -88,7 +72,7 @@ export const ORBIT_KINDS = {
   },
   // A pull, and then what the pull was for. Light, the pull brings you all the way.
   the_vacuum: {
-    radius: 0.46, speed: 2.4, rest: 1.3, potionChance: 0.2,
+    softer: 'heavy', radius: 0.46, speed: 2.4, rest: 1.3, potionChance: 0.2,
     moves: {
       nature_abhors: {
         name: 'Nature Abhors You', shape: cone(6.5, 0.5), windup: 0.85, recovery: 0.2, cooldown: 5, from: 2.8, to: 6, force: -8,
@@ -98,7 +82,7 @@ export const ORBIT_KINDS = {
     },
   },
   slack_tether: {
-    radius: 0.38, speed: 2.1, keep: 6.5, rest: 1.5, potionChance: 0.2,
+    softer: 'heavy', radius: 0.38, speed: 2.1, keep: 6.5, rest: 1.5, potionChance: 0.2,
     moves: {
       reeled_in: {
         name: 'Reeled In', shape: line(10, 0.9), windup: 0.9, recovery: 0.3, cooldown: 4, from: 3.4, to: 9.4, force: -11,
@@ -109,7 +93,7 @@ export const ORBIT_KINDS = {
   },
   // With its weight it is the hardest thing in the room to shift. Without, the easiest.
   the_ballast: {
-    radius: 0.6, speed: 1.6, rest: 1.35, scale: 1.15, armoured: true, poise: true, floats: true, potionChance: 0.3,
+    softer: 'light', radius: 0.6, speed: 1.6, rest: 1.35, scale: 1.15, armoured: true, poise: true, floats: true, potionChance: 0.3,
     moves: {
       dead_weight: {
         name: 'Dead Weight', when: 'heavy', shape: wave(6.5, 6, 0.75), windup: 0.95, recovery: 1.1, cooldown: 5, to: 5.4, force: 7,
@@ -120,7 +104,7 @@ export const ORBIT_KINDS = {
   },
   // Never one at a time. One wide blow in a light room, and none at a time.
   freeze_dried_dinner: {
-    radius: 0.34, speed: 3.2, orbit: 2.8, rest: 1.7, potionChance: 0.1,
+    softer: 'light', radius: 0.34, speed: 3.2, orbit: 2.8, rest: 1.7, potionChance: 0.1,
     moves: {
       just_add_you: { name: 'Just Add You', shape: charge(4.2, 0.75, 9), windup: 0.55, recovery: 0.7, cooldown: 1, from: 1, to: 4, force: 3, effects: [damage('blunt', 0.65, 'brawn')] },
       frozen_inside: { name: 'Still Frozen Inside', shape: around(1.5), windup: 0.6, recovery: 0.7, cooldown: 4, to: 1.4, effects: [damage('sharp', 0.6, 'brawn'), slow(1)] },
@@ -128,7 +112,7 @@ export const ORBIT_KINDS = {
   },
   // Everything it sends down stays up longer in a light room, and it cannot get far from a wall.
   lapsed_satellite: {
-    radius: 0.42, speed: 2.2, keep: 7, rest: 1.5, slips: { near: 2.2, again: 7, far: 6 }, potionChance: 0.22,
+    softer: 'light', radius: 0.42, speed: 2.2, keep: 7, rest: 1.5, slips: { near: 2.2, again: 7, far: 6 }, potionChance: 0.22,
     moves: {
       low_battery: { name: 'Low Battery', shape: bolt(8, 12, 0.22, 0.5), windup: 0.65, recovery: 0.6, to: 11, effects: [damage('shock', 0.85, 'smarts')] },
       deorbit: {
@@ -152,7 +136,7 @@ export const ORBIT_KINDS = {
   // ---- Bosses ---------------------------------------------------------------
   // Out, and in. In a light room each breath out throws it back as well, and a wall behind it stuns it.
   life_support: {
-    radius: 0.7, speed: 2, rest: 1.2, boss: true, scale: 1.6, color: 0x8ae8ff, enrage: 1.2, slamStun: 1.8,
+    softer: 'light', radius: 0.7, speed: 2, rest: 1.2, boss: true, scale: 1.6, color: 0x8ae8ff, enrage: 1.2, slamStun: 1.8,
     signature: 'holding_its_breath', opens: 'breathe_out', potionChance: 1,
     moves: {
       breathe_out: {

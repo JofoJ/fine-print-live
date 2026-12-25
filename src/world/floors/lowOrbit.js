@@ -23,18 +23,8 @@
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks, or is thrown, and nothing that flies.
 
-import { FLOOR_THEME } from '../themes.js';
+import { LOW_ORBIT_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
-
-/** For themes.js, with the others. The planet's light from under the windows, and strips along the floor. */
-export const LOW_ORBIT_THEME = Object.freeze({
-  ...FLOOR_THEME,
-  id: 'low_orbit',
-  name: 'Low Orbit',
-  look: 'orbit',
-  ambientTint: 0x9fb4d8,
-  coldTint: 0xffb070,
-});
 
 const ROOMS = Object.freeze([
   {
