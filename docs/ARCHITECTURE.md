@@ -100,11 +100,11 @@ Steps 2 to 9 and 11 to 15, but for 7, run only while the floor is being played.
 
 | State | Its doors | Its monsters | Next |
 |---|---|---|---|
-| `safe` | Open to Interact | None | Never changes |
+| `safe` | Open to Interact; a street has none | None | Never changes |
 | `unseen` | Shut | Held | A door of it opens: `hold` |
 | `hold` | Those opened have a Curtain in them | Held | A living contestant's centre is inside: `live` |
 | `live` | Shut and barred, once everyone living is in | Awake, all of them | None living and none about to appear: `cleared` |
-| `cleared` | Open for good | None | Never changes |
+| `cleared` | Open for good | None | Never changes, except where a raid disputes a block: `hold` |
 
 - **A door opens only to Interact**, and a press does one thing: the nearest shut door, unopened chest or station in reach. A shut door in reach wins over a station, and a station must be in the contestant's own room. `doorInReach(body)` makes the same choice for the hint on screen. The start room's doors are open from the start.
 - **The Curtain** is a collider that fills the doorway and stops effects and monsters. The box is the shut door's own, so the one takes over from the other with no gap. A contestant walks or rolls through it. What a skill moves goes no further than the skill does (`CARRIED` in `shapes.js`): a dash, a leap or a blink stops at a Curtain, and only leaves one it starts in. A push meets it as it meets a wall, and slides along it: a contestant flinching from a hit is `CARRIED` as well (`also` in `resolveCircle`). One who already stands in a Curtain is held to that depth, not thrown out, and a push away from the room gets them out.
@@ -142,9 +142,22 @@ A piece of furniture gives its own size as `solid`. One that is also `low`, a po
 
 The first monster listed in the room with the role `key` has the key to the room with the role `exit`. A room names its monsters by the main game's ids; `src/game/standIns.js` says which office monster plays one that Live has no record for yet.
 
-Each of Floors 4 to 6 has one rule of its own. The Archive's is ink: a puddle that Slows and does not soak. Departures' is the walkway: furniture that `carries`, which `walkways.js` moves every body along at the end of each step and `walkwayView.js` draws. The Gated Community's is that some monsters get up again (`rises`, below). What a monster takes in gold is on it as `taken`, and `loot.js` pays it back when it is beaten.
+Each of Floors 4 to 7 has one rule of its own. The Archive's is ink: a puddle that Slows and does not soak. Departures' is the walkway: furniture that `carries`, which `walkways.js` moves every body along at the end of each step and `walkwayView.js` draws. The Gated Community's is that some monsters get up again (`rises`, below). The Blocks' is the turf war, next. What a monster takes in gold is on it as `taken`, and `loot.js` pays it back when it is beaten.
 
 To add a floor, give it: a drawing in `src/world/floors` and an entry in `FLOORS`; a theme; a look in `floorLooks.js` with its surfaces in `lateTextures.js` and `materials.js`; furniture, figures, people, and doors and stairs; monsters, with a row in `monsterTuning.js`; a shop; songs; and a line in `floorTitle.js`. The tests that hold for every floor go by `FLOORS`.
+
+### The turf war
+
+Floor 7 has no key. Three gangs hold two blocks each, along a room of the kind `street`, which has no doors, is seen from the start and is always safe. A room's `gang` makes it a block, and its role `home` a leader's. `src/game/turf.js` has the rule and `content/live/gangs.js` the numbers; the war is `game.turf`, which is null on every other floor.
+
+- **Taking one.** Clearing a block takes it: its stall opens, at a fifth off, and so does its back alley to the block next door. A gang whose leader is beaten is broken and never raids. Four blocks held at once unseal the tower, and it stays so whatever is lost after.
+- **Raids.** A gang that is not broken raids twice and no more, on a block that is held and that nobody is in. `rooms.dispute` puts the room on hold with the raiders in it. They wait 75 s, and no time passes for them, or for the next raid, while anybody is in a fight. Beating them keeps the block. A death to them, or the end of the time, loses it to a crew of `holdouts`; the leader or lieutenant who was beaten there stays beaten. `room.clears` counts how often a room was cleared, and gear, Parcels and crates are given the first time only.
+- **The boss.** `crewOf` says who is in a room. Each gang that is not broken has a bodyguard with the Kingpin.
+- **What is drawn follows `game.turf` alone**, read every frame: the light round a block, the sign over its doors and the shutter on its stall (`render/turfView.js`), its colour on the map, and the four lamps over the tower's door.
+- **Saving it.** `sim.turf.record()` gives who holds each block, by the room's name, which gangs are broken, how many raids are left to them and were called, and whether the tower is unsealed. `sim.turf.restore(record)` puts that back with no event, once the rooms have been. All else follows from those: stalls, doors, who is in each room, the bodyguards and whether the war is over. Let go are the raid clock and a raid that is on: its block is saved as held, and that raid as spent.
+- **The bot** takes the nearest block, or those of `ai.blockOrder` in that order, answers every raid, and goes up once the tower is unsealed.
+
+The rain is one set of lines moved by the graphics card (`render/weatherView.js`), and does not fall on a room that has a roof. `turf.test.mjs` checks the rule, two orders of blocks, and a war saved and put back. It does not check that a raid is worth answering, nor how a gang fares against a real player.
 
 ### Finding the way
 
