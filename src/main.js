@@ -752,6 +752,11 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   placeLocalContestant(nextX, nextZ, body.facing);
   return lighting.getTorchPosition();
 });
+/** Stand a revolve at one of its quarters, in one of its phases. */
+game.registerAction('testSetRevolve', ({ id, at = 0, phase = 'rest', clock = 1 } = {}) => {
+  sim.revolves.restore([{ id, at, phase, clock }]);
+  return structuredClone(game.revolves);
+});
 game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true, allowHazards = false } = {}) => {
   if (!from || !to || !Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) {
     throw new TypeError('testFindPath requires finite from {x,z} and to {x,z}');
