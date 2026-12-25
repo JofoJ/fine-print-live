@@ -433,6 +433,11 @@ where the detail lives.
 - 2026-12-25. Floor 10 is a temple to nobody in particular: no god is named, and no faith of
   this world is. What was taught there is about the tide, which was always going to win. Its
   gear is not of the sea: that stays on the floor. Claude's calls.
+- 2026-12-25. Floor 10's gear is things that were promised, and have come: a destiny that was
+  somebody else's, half a kingdom, a happy ending, the lightning there would be if this was
+  not true. Its people are the five who stayed when the water came: the Ferryman, the
+  Candlewright, the Bell Ringer, the Cartographer and the clerk of Lost Property. What the
+  Candlewright gives is a Flame, Passed On. The names of its monsters and moves are Claude's.
 
 ## Sources
 

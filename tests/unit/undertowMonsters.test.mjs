@@ -7,7 +7,7 @@ import { LIVE_MONSTERS, monstersOfFloor } from '../../src/game/content/live/mons
 import { gapAhead } from '../../src/game/hazards.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { stepFor } from './helpers.mjs';
+import { local, stepFor } from './helpers.mjs';
 import { STEP, duel, finish, only, settle, strike, windUp } from './monsterHelpers.mjs';
 
 const MOVES = {
@@ -189,22 +189,21 @@ test('a Pew that is let past to a wall is stunned by it', () => {
 });
 
 test('the Oracle calls where a runner will be, and is wrong about one who stops', () => {
-  const called = (vx) => {
+  const called = (stops) => {
     const { sim, body, enemy } = duel('diving_oracle', { gap: 6 });
+    const { intent } = local(sim);
+    body.setPosition(-5, 6, 0);
+    intent.moveX = 1;
     windUp(sim, enemy, 'where_you_will_be');
-    const walk = () => { body.vx = vx; };
-    for (let i = 0; i < 90 && sim.fields.zones.length === 0; i += 1) {
-      walk();
-      const { aimX } = enemy;
-      stepFor(sim, STEP);
-      if (sim.fields.zones.length > 0) return { ahead: aimX - body.x, zones: sim.fields.zones.length };
-    }
-    return null;
+    for (let i = 0; i < 90 && sim.fields.zones.length === 0; i += 1) stepFor(sim, STEP);
+    only(enemy);
+    const [first] = [...sim.fields.zones].sort((one, other) => one.delay - other.delay);
+    if (stops) intent.moveX = 0;
+    stepFor(sim, first.delay);
+    return Math.hypot(body.x - first.x, body.z - first.z) - first.radius;
   };
-  assert.equal(called(0).zones, 3);
-  assert.ok(Math.abs(called(0).ahead) < 0.2);
-  const { leads } = LIVE_MONSTERS.diving_oracle.moves[0];
-  assert.ok(leads > 0.5);
+  assert.ok(called(false) < 0, 'whoever runs on runs into it');
+  assert.ok(called(true) > 0.5, 'whoever stops is short of it');
 });
 
 test('it rings twice in one place, and the second time only whoever has come back to it', () => {
@@ -272,7 +271,6 @@ test('the next wave takes whoever stands before it, and lets whoever finds the w
   const before = caught.landed.length;
   stepFor(caught.sim, caught.hazard.life);
   assert.ok(caught.landed.length > before);
-  assert.ok(hasStatus(caught.body, 'soaked') || caught.landed.length > 0);
 
   const { sim, body, hazard, landed } = sent('the_next_wave', 'shelves');
   const start = landed.length;
