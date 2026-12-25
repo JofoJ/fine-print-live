@@ -272,10 +272,16 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
       sim.game.step();
       const own = Object.hasOwn(songsOf(floor), boss.kind) ? { boss: boss.kind } : {};
       assert.deepEqual(musicScene(sim), { floor, part: 'boss', hush: false, ...own }, boss.kind);
-      for (const monster of monstersIn(sim, id)) {
-        sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+      const beat = () => {
+        for (const monster of monstersIn(sim, id)) sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+        stepFor(sim, 1);
+      };
+      // One who is out with the tide is beaten once she is back, and has her music all the while.
+      for (let i = 0; i < 30 && boss.ebbed; i += 1) {
+        assert.equal(musicScene(sim).part, 'boss', boss.kind);
+        beat();
       }
-      stepFor(sim, 1);
+      beat();
       assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
     }
   }
