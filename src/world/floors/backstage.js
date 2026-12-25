@@ -356,14 +356,14 @@ const FURNITURE = Object.freeze({
   m: { type: 'dressForm', solid: { radius: 0.3 }, low: true },
   c: { type: 'costumeRail', width: 3, depth: 1, solid: { halfX: 1.4, halfZ: 0.34 } },
   y: { type: 'bulbMirror', width: 2, depth: 1, solid: { halfX: 0.88, halfZ: 0.42 }, light: { color: 0xffe0b0, intensity: 18, distance: 7, y: 1.5 } },
-  a: { type: 'backcloth', width: 5, depth: 1, solid: { halfX: 2.45, halfZ: 0.24 }, light: { color: 0xff9a5a, intensity: 42, distance: 12, y: 1.8 } },
+  a: { type: 'backcloth', width: 5, depth: 1, solid: { halfX: 2.45, halfZ: 0.24 }, light: { color: 0xff9a5a, intensity: 42, distance: 12, y: 1.8 }, halo: { pool: 8 } },
   e: { type: 'ropeRail', width: 3, depth: 1, solid: { halfX: 1.42, halfZ: 0.3 } },
   g: { type: 'counterweights', width: 2, depth: 1, solid: { halfX: 0.86, halfZ: 0.4 }, low: true },
   q: { type: 'trapWorks', width: 2, depth: 2, solid: { halfX: 0.9, halfZ: 0.9 }, low: true, light: { color: 0xffb060, intensity: 16, distance: 7, y: 1.2 } },
   v: { type: 'floorDrum', width: 3, depth: 3, solid: { radius: 1.36 }, light: { color: TUNGSTEN, intensity: 26, distance: 9, y: 2.2 } },
   t: { type: 'paintTable', width: 2, depth: 1, solid: { halfX: 0.88, halfZ: 0.42 }, low: true },
-  w: { type: 'workLamp', solid: { radius: 0.26 }, light: { color: WORK, intensity: 46, distance: 14, y: 2.1 } },
-  l: { type: 'ghostLight', solid: { radius: 0.24 }, low: true, light: { color: TUNGSTEN, intensity: 34, distance: 12, y: 1.6 } },
+  w: { type: 'workLamp', solid: { radius: 0.26 }, light: { color: WORK, intensity: 46, distance: 14, y: 2.1 }, halo: { y: 2 } },
+  l: { type: 'ghostLight', solid: { radius: 0.24 }, low: true, light: { color: TUNGSTEN, intensity: 34, distance: 12, y: 1.6 }, halo: { y: 1.6 } },
 });
 
 /**
