@@ -13,8 +13,8 @@ import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
-  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, pressTogether, reloaded, send, settle, standAtStation, stepFor,
-  worldAtSign, worldSim,
+  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, monstersIn, openDoorOf, press, pressTogether, reloaded, send, settle,
+  standAtStation, stepFor, worldAtSign, worldSim,
 } from './helpers.mjs';
 
 /** The numbers of the checkpoints of a sim, from now on. */
@@ -51,17 +51,18 @@ test('a clear saves on its own tick, with the pay on the ground', () => {
   sim.game.events.on('roomCleared', () => ticks.push(sim.game.tick));
   sim.game.events.on('checkpoint', () => ticks.push(sim.game.tick));
   clearRoom(sim, 1);
-  assert.deepEqual(numbers, [1]);
-  assert.equal(ticks[0], ticks[1]);
-  assert.equal(sim.game.saves, 1);
-  assert.equal(saveOf(sim).world.saves, 1);
+  assert.deepEqual(numbers, [1, 2]); // The first is from before the fight.
+  assert.ok(ticks[0] < ticks[1]);
+  assert.equal(ticks[1], ticks[2]);
+  assert.equal(sim.game.saves, 2);
+  assert.equal(saveOf(sim).world.saves, 2);
   assert.ok(saveOf(sim).world.gold.length > 0);
 });
 
 test('nothing is saved while a room is live', () => {
   const sim = worldSim();
-  const numbers = heard(sim);
   enterRoom(sim, 2);
+  const numbers = heard(sim);
   for (let second = 0; second < 20; second += 1) {
     local(sim).body.hp = local(sim).body.maxHp;
     change(sim, { gold: second + 1 });
@@ -74,8 +75,8 @@ test('nothing is saved while a room is live', () => {
 
 test('a save that falls due in a live room waits until it is over', () => {
   const sim = worldSim();
-  const numbers = heard(sim);
   enterRoom(sim, 2);
+  const numbers = heard(sim);
   // Only one room is live at a time, so a moment from elsewhere is told by hand.
   sim.game.events.emit('contestantsWoke', { rooms: {} });
   stepFor(sim, 0.1);
@@ -84,7 +85,7 @@ test('a save that falls due in a live room waits until it is over', () => {
   killMonsters(sim, 2);
   stepFor(sim, 0.5);
   assert.equal(sim.rooms.byId(2).state, 'cleared');
-  assert.deepEqual(numbers, [1]); // one save for both
+  assert.deepEqual(numbers, [2]); // one save for both
 });
 
 test('when one of two leaves, whoever plays on saves at once, or as soon as no room is live', () => {
@@ -97,8 +98,8 @@ test('when one of two leaves, whoever plays on saves at once, or as soon as no r
   assert.deepEqual(numbers, [1, 2]);
 
   const fighting = worldSim({ members: MEMBERS.slice(0, 2) });
-  const later = heard(fighting);
   enterRoom(fighting, 2);
+  const later = heard(fighting);
   fighting.game.removeContestant('c2');
   stepFor(fighting, 0.5);
   assert.deepEqual(later, []);
@@ -106,8 +107,149 @@ test('when one of two leaves, whoever plays on saves at once, or as soon as no r
   stepFor(fighting, 3);
   assert.deepEqual(later, [], 'nothing while the death card is up');
   stepFor(fighting, 2);
-  assert.deepEqual(later, [1]);
+  assert.deepEqual(later, [2]);
 });
+
+/** Every save of a sim from now on, with its tick. */
+function savesOf(sim) {
+  const saves = [];
+  sim.game.events.on('checkpoint', () => saves.push({ tick: sim.game.tick, ...saveOf(sim) }));
+  return saves;
+}
+
+/** Notes the tick on which a room last went live, and the second contestant's sheet as it did. */
+function atGoingLive(sim) {
+  const at = { tick: null, sheet: null };
+  const [, dov] = sim.game.contestants;
+  sim.game.events.on('roomLive', () => Object.assign(at, { tick: sim.game.tick, sheet: dov.sheet }));
+  return at;
+}
+
+const lastSheet = (saves, number) => saves.flatMap(({ members }) => members).findLast((member) => member.number === number)?.sheet;
+
+/** The second contestant drops out of the fight that the first is in, who then wins it. */
+function winWithoutDov(sim, roomId) {
+  assert.equal(sim.rooms.byId(roomId).state, 'live');
+  sim.game.removeContestant('c2');
+  for (let i = 0; i < 5 && sim.rooms.byId(roomId).state !== 'cleared'; i += 1) {
+    killMonsters(sim, roomId);
+    settle(sim);
+  }
+  assert.equal(sim.rooms.byId(roomId).state, 'cleared');
+}
+
+test('gear chosen just before a fight is on file at once, and stays its owner’s who drops out of that fight', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  clearRoom(sim, 1);
+  stepFor(sim, 5.1);
+  const saves = savesOf(sim);
+  const live = atGoingLive(sim);
+  const [, dov] = sim.game.contestants;
+  const offer = sim.floor.interactables.offers.find(({ rack }) => !rack);
+  dov.body.setPosition(offer.x, offer.z, 0);
+  dov.intent.interactPressed = true;
+  sim.game.step();
+  assert.equal(saves.length, 1, 'the choice is a save of its own accord');
+  assert.equal(saves[0].tick, sim.game.tick);
+  assert.deepEqual(saves[0].world.offers[0].taken, [2]);
+  assert.deepEqual(lastSheet(saves, 2), dov.sheet);
+  assert.ok(Object.hasOwn(dov.sheet.gear, offer.gearId));
+
+  enterRoom(sim, 2);
+  winWithoutDov(sim, 2);
+  assert.deepEqual(saves.at(-1).members.map(({ number }) => number), [1]);
+  assert.deepEqual(saves.at(-1).world.offers[0].taken, [2]);
+  assert.deepEqual(lastSheet(saves, 2), live.sheet);
+});
+
+test('a crate opened and its gold taken up just before a fight are on file as the room goes live', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  stepFor(sim, 5.1);
+  const saves = savesOf(sim);
+  const live = atGoingLive(sim);
+  const [, dov] = sim.game.contestants;
+  const crate = sim.floor.interactables.chests.find(({ sealed }) => !sealed);
+  dov.body.setPosition(crate.x, crate.z, 0);
+  dov.intent.interactPressed = true;
+  stepFor(sim, 1.5);
+  assert.equal(crate.opened, true);
+  assert.ok(dov.sheet.gold > 0);
+  assert.deepEqual(saves, []);
+
+  enterRoom(sim, 2);
+  assert.deepEqual(saves.map(({ tick }) => tick), [live.tick]);
+  assert.equal(saves[0].world.crates.length, 1);
+  winWithoutDov(sim, 2);
+  assert.equal(saves.at(-1).world.crates.length, 1);
+  assert.deepEqual(lastSheet(saves, 2), live.sheet);
+  assert.ok(lastSheet(saves, 2).gold > 0);
+});
+
+test('a room that goes live with nothing new to file makes no save', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  stepFor(sim, 5.1);
+  const numbers = heard(sim);
+  enterRoom(sim, 2);
+  assert.equal(sim.rooms.byId(2).state, 'live');
+  assert.deepEqual(numbers, []);
+});
+
+for (const count of [1, 2]) {
+  const who = count === 1 ? 'alone' : 'for two';
+
+  test(`${who}, what was lobbed into a room is on file as it goes live, and coming back gives the fight from its start`, () => {
+    const sim = worldSim({ members: MEMBERS.slice(0, count) });
+    const thrower = sim.game.contestants.at(-1);
+    change(sim, { items: { stasis_plate: 1 } }, thrower);
+    openDoorOf(sim, 1);
+    stepFor(sim, 0.5);
+    const { x, z } = local(sim).body;
+    thrower.body.setPosition(x, z, 0);
+    const { cx, cz } = sim.floor.dungeon.rooms[1];
+    const length = Math.hypot(cx - x, cz - z);
+    const lob = { type: 'lob', itemId: 'stasis_plate', x: x + ((cx - x) / length) * 3, z: z + ((cz - z) / length) * 3 };
+    assert.equal(send(sim, lob, thrower).event, 'commandDone');
+    const saves = savesOf(sim);
+    local(sim).body.setPosition(cx, cz, 0);
+    sim.game.step();
+    assert.equal(sim.rooms.byId(1).state, 'live');
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].tick, sim.game.tick);
+    assert.equal(thrower.sheet.items.stasis_plate, undefined);
+    assert.equal(lastSheet(saves, count).items.stasis_plate, 1);
+    assert.deepEqual(saves[0].world.rooms, []);
+
+    const again = reloaded(sim, saves[0]);
+    assert.equal(again.rooms.byId(1).state, 'unseen');
+    assert.ok(monstersIn(again, 1).length > 0);
+    assert.equal(again.game.contestants.at(-1).sheet.items.stasis_plate, 1);
+    assert.deepEqual(again.placed.items, []);
+  });
+
+  test(`${who}, a segment is on file as its room goes live, and coming back gives it from its start`, () => {
+    const sim = worldAtSign('wager', { members: MEMBERS.slice(0, count) });
+    const { sign } = sim.floor.interactables;
+    const { name } = sim.floor.dungeon.rooms[sign.roomId];
+    for (const contestant of sim.game.contestants) change(sim, { gold: 200 }, contestant);
+    const saves = savesOf(sim);
+    pressTogether(sim);
+    assert.equal(sim.rooms.byId(sign.roomId).encore, true);
+    assert.equal(saves.length, 1);
+    assert.equal(saves[0].tick, sim.game.tick);
+    assert.ok(saves[0].world.rooms.includes(name));
+    assert.equal(saves[0].world.segment.sign.id, 'wager');
+    assert.deepEqual(saves[0].members.map(({ sheet }) => sheet.gold), Array(count).fill(200));
+    for (const { sheet } of sim.game.contestants) assert.ok(sheet.gold < 200);
+
+    const again = reloaded(sim, saves[0]);
+    assert.equal(again.rooms.byId(sign.roomId).state, 'cleared');
+    assert.equal(again.game.segment, null);
+    for (const { body } of again.game.contestants) body.setPosition(sign.x, sign.z, 0);
+    pressTogether(again);
+    assert.equal(again.game.segment?.id, 'wager');
+    assert.deepEqual(again.game.segment.stakes, sim.game.segment.stakes);
+  });
+}
 
 /** What a sim says from now on of saving and of leaving: 'checkpoint', or the id of whoever leaves. */
 function wordsOf(sim) {
@@ -142,6 +284,25 @@ test('in a fight or over the death card whoever says that they leave is heard, a
   fell(sim);
   saysLeaving(sim);
   assert.deepEqual(words, ['c2', 'c2']);
+});
+
+test('whoever leaves is told whether their own sheet is on file as it stands', () => {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2) });
+  const [ana, dov] = sim.game.contestants;
+  const told = [];
+  sim.game.events.on('contestantLeaving', ({ id, filed }) => told.push([id, filed]));
+  change(sim, { gold: 22 }, dov);
+  saysLeaving(sim);
+  assert.deepEqual(told, [['c2', true]], 'the step has saved it');
+  enterRoom(sim, 2);
+  change(sim, { gold: 5 }, ana);
+  saysLeaving(sim);
+  assert.deepEqual(told.at(-1), ['c2', true], 'what is not on file is not theirs');
+  change(sim, { gold: 77 }, dov);
+  saysLeaving(sim);
+  assert.deepEqual(told.at(-1), ['c2', false]);
+  assert.equal(sim.rooms.byId(2).state, 'live');
+  assert.equal(told.length, 3);
 });
 
 test('whoever says that they leave on the step that brings a card up is heard too', () => {
@@ -284,7 +445,7 @@ test('the last save on the way out is the next one, and changes nothing', () => 
   const closing = sim.closingSave();
   const now = saveOf(sim);
   assert.deepEqual(closing, { ...now, world: { ...now.world, saves: now.world.saves + 1 } });
-  assert.equal(sim.game.saves, 1);
+  assert.equal(sim.game.saves, 2);
   assert.equal(hashSim(sim), hash);
   assert.deepEqual(numbers, []);
 });

@@ -225,7 +225,7 @@ test('keeping a visit renews it', async () => {
   assert.deepEqual(enter(db, ben, code, NOW + 60_000 + VISIT_MS - 1), inUse('Mags'));
 });
 
-test('a visit of two is closed to both of them and to a third', async () => {
+test('a visit of two is closed to each of them alone and to a third', async () => {
   const { db, jake, ben, code } = await setUp();
   join_(db, ben, code);
   const eve = await person(db, 'eve_account', 'Wren');
@@ -234,13 +234,12 @@ test('a visit of two is closed to both of them and to a third', async () => {
   assert.deepEqual(enter(db, jake, code), inUse('Dov'));
   assert.deepEqual(enter(db, ben, code), inUse('Mags'));
   assert.deepEqual(enter(db, eve, code), inUse('Mags'));
-  assert.deepEqual(enterBoth(db, [jake, ben], code), inUse('Mags')); // Not even the same two.
   assert.deepEqual(enterBoth(db, [jake, eve], code), inUse('Dov'));
   assert.deepEqual(leaveWorld(db, ben.id, { code }, NOW), inUse('Mags'));
   assert.equal(listWorlds(db, jake.id, NOW)[0].inUseBy, 'Dov');
   assert.equal(keep(db, jake, visit).ok, true);
   assert.equal(keep(db, ben, visit).ok, true);
-  assert.equal(enterBoth(db, [jake, ben], code, NOW + VISIT_MS).ok, true);
+  assert.equal(rowOf(db, code).visit_key, visit.key);
 });
 
 /** Jake and Ben in one visit, with a first save that has a sheet for each. */
@@ -254,6 +253,34 @@ async function playingTogether() {
 }
 const sheetsAt = (jakes, bens) => [{ number: 1, sheet: sheetAt(jakes) }, { number: 2, sheet: sheetAt(bens) }];
 const levels = (db, ...both) => both.map((who) => JSON.parse(sheetOf(db, who)).level);
+
+test('the same two go in again at once, and what their old pages still send is refused', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  const again = enterBoth(db, [ben, jake], code, NOW + 1000);
+  assert.equal(again.ok, true, again.message);
+  assert.notEqual(again.value.key, visit.key);
+  assert.deepEqual(again.value.members.map(({ name, sheet }) => [name, sheet.level]), [['Dov', 3], ['Mags', 2]]);
+  const before = rowOf(db, code);
+  // As one hears it whose world was opened in another tab.
+  for (const who of [jake, ben]) {
+    assert.deepEqual(send(db, who, visit, saveFrom(visit, 2, {}, sheetsAt(8, 9))), REPLACED);
+    assert.deepEqual(keep(db, who, visit), REPLACED);
+    assert.deepEqual(claim(db, who, visit, A), REPLACED);
+    assert.deepEqual(end(db, who, visit, saveFrom(visit, 3, {}, sheetsAt(8, 9))), REPLACED);
+  }
+  assert.deepEqual(rowOf(db, code), before);
+  assert.deepEqual(levels(db, jake, ben), [2, 3]);
+  assert.equal(send(db, jake, again.value, saveFrom(again.value, 2, {}, sheetsAt(4, 5))).ok, true);
+});
+
+test('one of the two with a third is kept out by the other, and by nobody once he has left', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  const eve = await person(db, 'eve_account', 'Wren');
+  join_(db, eve, code);
+  assert.deepEqual(enterBoth(db, [jake, eve], code), inUse('Dov'));
+  assert.equal(end(db, ben, visit).ok, true);
+  assert.equal(enterBoth(db, [jake, eve], code).ok, true);
+});
 
 test('two enter together, in the order asked for, and either may save', async () => {
   const { db, jake, ben, code } = await setUp();

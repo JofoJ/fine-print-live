@@ -132,9 +132,11 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     return answerFor(result, 200);
   };
 
+  /** Whether somebody waits at the table is for members alone, as is the number of saves. */
   function lookUp(...asked) {
     const result = lookUpWorld(...asked);
-    return result.ok ? { ...result, value: { ...result.value, table: hasTable(result.value.code) } } : result;
+    if (!result.ok || !result.value.member) return result;
+    return { ...result, value: { ...result.value, table: hasTable(result.value.code) } };
   }
 
   async function page() {
