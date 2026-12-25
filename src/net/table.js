@@ -30,11 +30,11 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
   let retry = null;
   let game = null; // what plays: see `play`
   const early = []; // what came before the floor was up
-  const asked = []; // when each ping of the lobby went out that has no answer yet
+  const pingedAt = []; // when each ping of the lobby went out that has no answer yet
   let roundTrip = null; // milliseconds, the least of them: a busy page or server only ever adds
 
   const say = (message) => {
-    if (message.t === 'ping' && !playing && socket?.readyState === 1) asked.push(now());
+    if (message.t === 'ping' && !playing && socket?.readyState === 1) pingedAt.push(now());
     sendText(JSON.stringify(message));
   };
 
@@ -140,7 +140,7 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
         deliver(message);
         break;
       case 'pong':
-        if (asked.length) roundTrip = Math.min(roundTrip ?? Infinity, now() - asked.shift());
+        if (pingedAt.length) roundTrip = Math.min(roundTrip ?? Infinity, now() - pingedAt.shift());
         break;
       default:
     }
