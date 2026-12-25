@@ -504,7 +504,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.charge = null;
       enemy.sweep = null;
       enemy.moveSpeed = 0;
-      if (move.then && enemy.phase >= (move.then.phase ?? 1)) enemy.queued = { move: move.then.move, wait: 0, near: false };
+      if (move.then && !enemy.queued && enemy.phase >= (move.then.phase ?? 1)) enemy.queued = { move: move.then.move, wait: 0, near: false };
       break;
     }
     case 'recover':
