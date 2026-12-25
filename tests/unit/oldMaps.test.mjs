@@ -325,21 +325,21 @@ for (const old of OLD) {
   });
 }
 
-// ---- Made by the code that was live before Floor 3 was a town --------------------------------
+// ---- Made by the code that was live before Floors 3 and 6 were a town (17a64b5) --------------
 
-const FAIR = JSON.parse(readFileSync(new URL('./saves/floor3.json', import.meta.url)));
-/** That world, as both who were in it come back to it. */
-function backToTheFair(changes = {}) {
-  const world = readSave({ ...FAIR.world, ...changes });
+const [FAIR, ESTATE] = [3, 6].map((floor) => JSON.parse(readFileSync(new URL(`./saves/floor${floor}.json`, import.meta.url))));
+/** One of those worlds, as both who were in it come back to it. */
+function backTo(save, changes = {}) {
+  const world = readSave({ ...save.world, ...changes });
   assert.ok(world);
-  return worldSim({ world, members: FAIR.members.map(({ sheet }, i) => ({ ...MEMBERS[i], sheet: readSheet(sheet, sheet.race) })) });
+  return worldSim({ world, members: save.members.map(({ sheet }, i) => ({ ...MEMBERS[i], sheet: readSheet(sheet, sheet.race) })) });
 }
 const isGateOpen = (sim) => sim.shortcuts.shortcuts.find(({ id }) => id === 'ride_permit').open;
 
-test('a world saved at the old fair has all its gold, its items and its key, each to be had', () => {
-  const sim = backToTheFair();
+for (const [name, save] of [['fair', FAIR], ['estate', ESTATE]]) test(`a world saved at the old ${name} has all its gold, its items and its key, each to be had`, () => {
+  const sim = backTo(save);
   const { pickups, collision } = sim;
-  const { gold, items, key } = FAIR.world;
+  const { gold, items, key } = save.world;
   const at = (things) => things.map(({ x, z }) => ({ x, z }));
   const [coins, things] = [at(pickups.coins), at(pickups.items)];
   assert.deepEqual([coins.length, things.length, sim.game.hasKey], [gold.length, items.length, false]);
@@ -355,14 +355,15 @@ test('a world saved at the old fair has all its gold, its items and its key, eac
   sim.game.step();
   const isNear = walkFrom(sim, { wonOnly: true });
   for (const spot of [...coins, ...things, lying]) assert.ok(isNear(spot, pickups.itemMagnetRadius + CELL), said(spot));
-  assert.ok(isGateOpen(sim));
+  assert.ok(sim.shortcuts.shortcuts.every(({ open }) => open));
+  assert.deepEqual(sim.game.clearedRooms.filter((id) => sim.floor.dungeon.rooms[id].kind === 'sealed').length, save.world.rooms.length);
   assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
 });
 
 test('Ride Operations could only be come to by way of three others, so whoever had it open has it open', () => {
   const rooms = FAIR.world.rooms.filter((name) => name !== 'Ride Operations');
   for (const [won, open] of [[rooms, true], [['The Midway', 'Food Row', 'The Carousel'], true], [['The Midway'], false]]) {
-    const sim = backToTheFair({ rooms: won, key: null, crates: [] });
+    const sim = backTo(FAIR, { rooms: won, key: null, crates: [] });
     sim.game.step();
     assert.equal(isGateOpen(sim), open, won.join());
     assert.equal(sim.game.hasKey, false);
@@ -371,7 +372,7 @@ test('Ride Operations could only be come to by way of three others, so whoever h
 });
 
 test('whoever had the key in hand has it, and the locked door opens to it', () => {
-  const sim = backToTheFair({ key: 'held' });
+  const sim = backTo(FAIR, { key: 'held' });
   sim.game.step();
   assert.deepEqual([sim.game.hasKey, sim.pickups.key], [true, null]);
   const { exitRoomId } = sim.floor.dungeon;
