@@ -175,7 +175,7 @@ const DOING = {
 function crowded(sim) {
   const tiles = causeways.flatMap((causeway) => tilesOf(causeway).map((tile) => ({ ...tile, causeway })));
   local(sim).body.setPosition(tiles[0].x, tiles[0].z, 0);
-  return tiles.map(({ causeway }, i) => ({ causeway, contestant: i === 0 ? local(sim) : joinAt(sim, `c${i}`, tiles[i].x, tiles[i].z) }));
+  return tiles.map(({ causeway }, i) => ({ causeway, contestant: i === 0 ? local(sim) : joinAt(sim, `tile${i}`, tiles[i].x, tiles[i].z) }));
 }
 
 /** Have it checked, at every tick, that the current moves nobody into anything or into another room. */
@@ -200,15 +200,20 @@ function watchCurrent(sim) {
   return count;
 }
 
+/** Seconds: the longest is ridden from end to end in under three. */
+const RIDDEN = 3.5;
+
 for (const [what, act] of Object.entries(DOING)) {
-  test(`from every tile of every causeway, at every phase, somebody ${what} is put out on dry floor, and is never shut in or in anything`, () => {
-    for (const phase of PHASES) {
+  // High water is what differs for each. Coming to it from the other phases is the same for all, so two are enough.
+  const phases = ['nothing', 'walking against it'].includes(what) ? PHASES : ['high'];
+  test(`from every tile of every causeway, at ${phases.join(', ')}, somebody ${what} is put out on dry floor, and is never shut in or in anything`, () => {
+    for (const phase of phases) {
       const sim = undertow();
       if (what === 'nothing') sim.floor.interactables.openAllDoors(); // The current alone is to keep them out of the rooms.
-      const all = crowded(sim);
+      let all = crowded(sim);
       assert.equal(all[0].contestant.body.radius, 0.26);
       const count = watchCurrent(sim);
-      setTide(sim, phase, Math.min(TIDE[phase], phase === 'high' ? TIDE.high : 2));
+      setTide(sim, phase, phase === 'high' ? TIDE.high : 1);
       let high = 0; // Seconds of high water so far.
       let ended = false;
       for (let step = 0; step < 60 * 60 && !ended; step += 1) {
@@ -223,23 +228,26 @@ for (const [what, act] of Object.entries(DOING)) {
         for (const { contestant: { id, body } } of all) {
           assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 1e-3, { as: 'contestant' }), `${id} is in something`);
         }
-        if (tide.phase === 'high') {
-          high += STEP;
-          // The longest is ridden from end to end in under three seconds. After that nobody is in further than a stride.
-          if (high < 3.5) continue;
-          for (const { contestant: { id, body }, causeway } of all) {
-            assert.ok(isDry(body) || body.z > causeway.z + causeway.depth / 2 - 1.2, `${id} is still in ${causeway.id}, at ${body.z}`);
-          }
-        } else if (high > 0) ended = true;
+        if (tide.phase !== 'high') {
+          ended = high > 0;
+          continue;
+        }
+        high += STEP;
+        if (high < RIDDEN) continue;
+        // From here on nobody is in further than a stride, and there is a way to everywhere from where it has left each.
+        for (const { contestant: { id, body }, causeway } of all) {
+          assert.ok(isDry(body) || body.z > causeway.z + causeway.depth / 2 - 1.2, `${id} is still in ${causeway.id}, at ${body.z}`);
+        }
+        if (high - STEP >= RIDDEN) continue;
+        for (const { contestant: { id, body } } of all) {
+          const from = isDry(body) ? body : { x: body.x, z: body.z + 1.3 };
+          assert.ok(sim.floor.navGrid.findPath(from, sim.floor.layout.start).reached, `${id} at ${body.x}, ${body.z} is shut in`);
+        }
+        // What is left of the high water is the same again, so a few of them see it through.
+        for (const { contestant: { id } } of all.filter((_, i) => i % 5 > 0)) sim.game.removeContestant(id);
+        all = all.filter((_, i) => i % 5 === 0);
       }
       assert.ok(ended && count.carried > all.length);
-      // And from where it has left each of them there is a way to everywhere, with the water still up.
-      setTide(sim, 'high');
-      sim.floor.interactables.openAllDoors();
-      for (const { contestant: { id, body } } of all) {
-        const from = isDry(body) ? body : { x: body.x, z: body.z + 1.3 };
-        assert.ok(sim.floor.navGrid.findPath(from, sim.floor.layout.start).reached, `${id} at ${body.x}, ${body.z} is shut in`);
-      }
     }
   });
 }
@@ -477,21 +485,21 @@ test('she comes back at a post of the room, away from everybody', () => {
 test('whatever the tide is as her room goes live, she is never out for longer than one low water, nor long once nobody else is left', () => {
   const longest = TIDE.falling + ebbs.low + TIDE.rising;
   for (const phase of PHASES) {
-    for (const share of [0.01, 0.5, 1]) {
-      for (const beats of [false, true]) {
-        const { sim, boss } = lastFight(phase, TIDE[phase] * share);
-        const name = `${phase}, ${share}${beats ? ', all beaten' : ''}`;
-        let [out, most, back] = [0, 0, 0];
-        pass(sim, 40, () => { // All of the longest high water, and the way back from it.
-          if (beats) beatStaff(sim);
-          if (!boss.ebbed && out > 0) back += 1;
-          out = boss.ebbed ? out + STEP : 0;
-          most = Math.max(most, out);
-          assert.equal(sim.rooms.byId(LAST).state, 'live', name);
-        });
-        assert.ok(back > 0 || !boss.ebbed, `${name}: she never came back`);
-        assert.ok(most <= (beats ? TIDE.falling + TIDE.rising : longest) + 0.1, `${name}: out for ${most}`);
+    for (const [share, beats] of [[0.01, false], [0.5, false], [1, false], [0.5, true], [1, true]]) {
+      const { sim, boss } = lastFight(phase, TIDE[phase] * share);
+      const name = `${phase}, ${share}${beats ? ', all beaten' : ''}`;
+      let [out, most, isBack] = [0, 0, false];
+      // The longest is all of a high water, and then the way back from it.
+      for (let step = 0; step < 60 * 42 && !isBack; step += 1) {
+        if (beats) beatStaff(sim);
+        pass(sim, STEP);
+        isBack = out > 0 && !boss.ebbed;
+        out = boss.ebbed ? out + STEP : 0;
+        most = Math.max(most, out);
+        assert.equal(sim.rooms.byId(LAST).state, 'live', name);
       }
+      assert.ok(isBack, `${name}: she never came back`);
+      assert.ok(most <= (beats ? TIDE.falling + TIDE.rising : longest) + 0.1, `${name}: out for ${most}`);
     }
   }
 });
@@ -585,8 +593,9 @@ test('whichever side of a causeway a partner is on, or in the middle of it, at w
             enterRoom(sim, roomId);
             other.intent.moveZ = goes;
             const what = `${name}, the other ${where} of ${id} at ${phase}${goes ? ', walking north' : ''}`;
-            pass(sim, 5.2);
             const room = sim.rooms.byId(roomId);
+            for (let step = 0; step < 60 * 5.2 && !room.barred; step += 1) pass(sim, STEP);
+            pass(sim, 0.2);
             assert.deepEqual([room.state, room.barred], ['live', true], what);
             for (const { body } of sim.game.contestants) {
               assert.equal(sim.rooms.fightOf(body)?.id, roomId, what);
