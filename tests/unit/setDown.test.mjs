@@ -138,6 +138,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.ok(rooms.length > 1);
     for (const { id, role } of rooms) {
       const sim = floorSim({ floor, ...(role === 'key' && { startAt: 'keeper' }) }); // By then it is open, where it is shut until others are won.
+      if (sim.game.turf && role === 'exit') sim.turf.winForStart(); // Else the tower is sealed.
       enterRoom(sim, id);
       const { body } = local(sim);
       const inIt = (at) => sim.rooms.roomAt(at)?.id === id;
