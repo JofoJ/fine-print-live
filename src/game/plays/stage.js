@@ -2,6 +2,8 @@
 // way to hurt whoever stands in the wrong place. A play is one kind of segment; its files
 // beside this one each hold the rules of one, and segments.js runs them.
 
+import { floorAtWorld } from '../../world/dungeon.js';
+
 /** How much free floor a spot of a play needs round it, and how fine the search for one is. */
 const ROOM = 0.7;
 const GRID = 0.75;
@@ -11,9 +13,9 @@ export const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /** The contestants that are up. */
 export const upOf = ({ ctx }) => ctx.game.contestants.filter(({ body }) => body.alive);
 
-/** Whether somebody could stand here, in the room of the play and off its traps. */
+/** Whether somebody could stand here, in the room of the play and off its traps. The rock in a cut corner is within its square, and is no floor. */
 export function isOpen({ ctx, now }, spot, clear = ROOM) {
-  return ctx.rooms.roomAt(spot)?.id === now.roomId && !ctx.rooms.enemies.navGrid.isHazardAt(spot.x, spot.z) && ctx.collision.isFree(spot.x, spot.z, clear, { as: 'contestant' });
+  return ctx.rooms.roomAt(spot)?.id === now.roomId && floorAtWorld(ctx.rooms.dungeon, spot.x, spot.z) !== null && !ctx.rooms.enemies.navGrid.isHazardAt(spot.x, spot.z) && ctx.collision.isFree(spot.x, spot.z, clear, { as: 'contestant' });
 }
 
 /** Every open spot of the room on a grid, row by row. */

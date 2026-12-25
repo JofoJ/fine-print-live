@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync,
+  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -312,7 +313,7 @@ test('the page is served as it is on disk, with or without a query', async (t) =
     const page = await call('GET', path);
     assertAnswer(page, 200, '<p>hi</p>');
     assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
-    assert.equal(page.headers.get('cache-control'), 'no-store');
+    assert.equal(page.headers.get('cache-control'), 'no-cache');
   }
   const head = await call('HEAD', '/');
   assert.equal(head.status, 200);
@@ -323,7 +324,69 @@ test('the page is served as it is on disk, with or without a query', async (t) =
   assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
 });
 
-test('an answer is not kept, not guessed at, and the page is not framed', async (t) => {
+test('a browser that has the page is told so, however its tag comes back, and any other gets it whole', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, '<p>one é</p>');
+  const { call } = await start(t, { pagePath });
+  const first = await call('GET', '/');
+  const etag = first.headers.get('etag');
+  assert.match(etag, /^W\/"[0-9a-f]{32}"$/);
+  const strong = etag.slice(2);
+  const ask = (tag, method = 'GET') => call(method, '/?sign=new', { headers: { 'if-none-match': tag } });
+
+  // An edge may weaken a tag or make it strong, and a browser may send several.
+  for (const tag of [etag, strong, `"other", ${etag}`, `W/"other",${strong} , "more"`, '*']) {
+    for (const method of ['GET', 'HEAD']) {
+      const kept = await ask(tag, method);
+      assert.deepEqual([kept.status, kept.body], [304, ''], tag);
+      assert.equal(kept.headers.get('etag'), etag);
+      assert.equal(kept.headers.get('cache-control'), 'no-cache');
+      assert.equal(kept.headers.get('content-security-policy'), "frame-ancestors 'none'");
+      assert.equal(kept.headers.get('x-content-type-options'), 'nosniff');
+    }
+  }
+  // An edge may strip it, too. Whatever is not this page's tag gets the page.
+  for (const tag of ['', '"other"', 'W/""', strong.slice(1, -1), strong.slice(0, -2), 'garbage, "', etag.toUpperCase()]) {
+    assertAnswer(await ask(tag), 200, first.body);
+  }
+
+  // A new build shows at once, to whoever has the old one, and without a restart.
+  writeFileSync(pagePath, '<p>two</p>');
+  const second = await ask(etag);
+  assertAnswer(second, 200, '<p>two</p>');
+  assert.notEqual(second.headers.get('etag'), etag);
+  writeFileSync(pagePath, '<p>one é</p>');
+  assert.equal((await ask(etag)).status, 304);
+});
+
+test('the page is read once for everybody, until there is a new one', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  const when = new Date(1_700_000_000_000);
+  writeFileSync(pagePath, '<p>one</p>');
+  utimesSync(pagePath, when, when);
+  const { call } = await start(t, { pagePath });
+  assertAnswer(await call('GET', '/'), 200, '<p>one</p>');
+  // As long, and as old, as the page that was read: only a second reading could tell them apart.
+  writeFileSync(pagePath, '<p>two</p>');
+  utimesSync(pagePath, when, when);
+  assertAnswer(await call('GET', '/'), 200, '<p>one</p>');
+  utimesSync(pagePath, when, new Date());
+  assertAnswer(await call('GET', '/'), 200, '<p>two</p>');
+});
+
+test('a page that could not be read is read again the next time', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const pagePath = join(tempFolder(t), 'page.html');
+  mkdirSync(pagePath);
+  const { call } = await start(t, { pagePath });
+  for (let i = 0; i < 2; i += 1) assert.equal((await call('GET', '/')).status, 500);
+  rmSync(pagePath, { recursive: true });
+  assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
+  writeFileSync(pagePath, '<p>back</p>');
+  assertAnswer(await call('GET', '/'), 200, '<p>back</p>');
+});
+
+test('no answer but the page is kept, none is guessed at, and the page is not framed', async (t) => {
   const pagePath = join(tempFolder(t), 'page.html');
   writeFileSync(pagePath, '<p>hi</p>');
   const { call, signUp, db } = await start(t, { pagePath });
@@ -343,10 +406,10 @@ test('an answer is not kept, not guessed at, and the page is not framed', async 
   db.exec('DROP TABLE contestants');
   answers.push(await call('GET', '/api/contestants', { token }));
   assert.deepEqual(answers.map(({ status }) => status), [200, 200, 200, 401, 404, 404, 500]);
-  for (const { headers } of answers) {
-    assert.equal(headers.get('x-content-type-options'), 'nosniff');
-    assert.equal(headers.get('cache-control'), 'no-store');
-  }
+  for (const { headers } of answers) assert.equal(headers.get('x-content-type-options'), 'nosniff');
+  // The page is the same for everybody, and is asked for again each time. Nothing else is kept at all.
+  assert.deepEqual(answers.map(({ headers }) => headers.get('cache-control')),
+    ['no-cache', ...Array(answers.length - 1).fill('no-store')]);
 });
 
 test('Vercel serves the page itself, so it sends the page\'s headers too', () => {
@@ -567,14 +630,14 @@ test('every error a saved world can answer has its status', () => {
   }
 });
 
-test('a save may be 32 KB and no more, and every other body 10 KB', async (t) => {
+test('a save may be 64 KB and no more, and every other body 10 KB', async (t) => {
   const server = await start(t);
   const { post, saveBody } = await visiting(server);
-  assertAnswer(await post('/save', paddedTo(20_000, saveBody(1))), 200, {});
-  assertAnswer(await post('/save', paddedTo(32 * 1024, saveBody(2))), 200, {});
-  assertAnswer(await post('/save', paddedTo(32 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
-  assertAnswer(await post('/end', paddedTo(33 * 1024, saveBody(3))), 413, TOO_LARGE);
-  assertAnswer(await post('/end', paddedTo(32 * 1024, saveBody(3))), 200, {});
+  assertAnswer(await post('/save', paddedTo(40_000, saveBody(1))), 200, {});
+  assertAnswer(await post('/save', paddedTo(64 * 1024, saveBody(2))), 200, {});
+  assertAnswer(await post('/save', paddedTo(64 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
+  assertAnswer(await post('/end', paddedTo(65 * 1024, saveBody(3))), 413, TOO_LARGE);
+  assertAnswer(await post('/end', paddedTo(64 * 1024, saveBody(3))), 200, {});
   for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep']) {
     assertAnswer(await post(route, 'x'.repeat(11_000)), 413, TOO_LARGE);
   }

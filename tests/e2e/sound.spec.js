@@ -3,7 +3,7 @@
 
 import { build } from 'esbuild';
 import { expect, test } from 'playwright/test';
-import { ROOT, assertClean, openFile } from './helpers.js';
+import { ROOT, assertClean, attachDiagnostics, fileUrl, openFile } from './helpers.js';
 
 test.use({ viewport: { width: 640, height: 480 } });
 
@@ -115,5 +115,45 @@ test('the music follows the floor, N is for quiet, and the choice is kept', asyn
   await page.keyboard.press('Escape');
   await page.keyboard.press('n');
   expect((await audio()).volumes.muted).toBe(false);
+  assertClean(diag);
+});
+
+test('the audio service is woken on the first screen, and sound is on from the first key, as ever', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__heard = [];
+    const listen = (owner, name) => {
+      const real = owner[name];
+      owner[name] = function heard(...asked) { window.__heard.push(name); return real.apply(this, asked); };
+    };
+    listen(HTMLMediaElement.prototype, 'setSinkId');
+    listen(MediaDevices.prototype, 'enumerateDevices');
+    listen(MediaDevices.prototype, 'getUserMedia');
+    window.AudioContext = class extends window.AudioContext {
+      constructor(...asked) { super(...asked); window.__heard.push('AudioContext'); }
+    };
+  });
+  const heard = () => page.evaluate(() => window.__heard);
+  const permissions = () => page.evaluate(() => Promise.all(['microphone', 'camera'].map(async (name) => (await navigator.permissions.query({ name })).state)));
+  const hint = page.locator('#sound-hint');
+  const diag = attachDiagnostics(page);
+
+  await page.goto(fileUrl());
+  const before = await permissions();
+  await expect.poll(heard).toEqual(['setSinkId']);
+  await page.locator('[data-ui=play]').click();
+  await page.locator('button[data-race=human]').click();
+  await page.locator('[data-ui=next]').click();
+  await page.locator('[data-ui=create]').click();
+  await page.waitForFunction(() => window.__game?.state().tick > 5, null, { timeout: 20_000 });
+  expect(await heard(), 'no context before a key').toEqual(['setSinkId']);
+  await expect(hint).toBeVisible();
+
+  await page.keyboard.press('d');
+  await expect.poll(() => page.evaluate(() => window.__game.telemetry().audio.contextState)).toBe('running');
+  expect(await heard(), 'and no device is listed or opened').toEqual(['setSinkId', 'AudioContext']);
+  expect(await page.evaluate(() => window.__game.state().audioEnabled)).toBe(true);
+  await expect(hint).toBeHidden();
+  expect(await permissions()).toEqual(before);
+  expect(diag.consoleWarnings.filter((text) => text.includes('AudioContext'))).toEqual([]);
   assertClean(diag);
 });

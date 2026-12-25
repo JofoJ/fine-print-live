@@ -35,7 +35,7 @@ export function labelHeight({ kind, side, boss, bossScale }) {
  * the bottom up.
  */
 export function combatLabels(combat) {
-  return combat.combatants().map((target) => {
+  return combat.combatants().filter(({ ebbed }) => !ebbed).map((target) => {
     const lines = Object.keys(target.statuses).map((id) => ({ text: id.toUpperCase(), color: STATUS_COLORS[id] }));
     if (target.kind === 'dummy' && target.name) lines.unshift({ text: target.name, color: NAME_COLOR });
     if (target.slowed > 0) lines.push({ text: 'SLOWED', color: SLOWED_COLOR });

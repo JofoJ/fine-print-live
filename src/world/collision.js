@@ -396,7 +396,13 @@ export class CollisionWorld {
     const dx = to.x - from.x;
     const dz = to.z - from.z;
     let first = this.bounds ? leaveBounds(from, dx, dz, this.bounds) : null;
+    // Most of a floor cannot reach the upright box round the line, and is passed over. It has a hair to spare for rounding.
+    const [midX, midZ] = [from.x + dx / 2, from.z + dz / 2];
+    const hair = 0.01 + (Math.abs(dx) + Math.abs(dz)) * 1e-6;
+    const [halfX, halfZ] = [Math.abs(dx / 2) + hair, Math.abs(dz / 2) + hair];
     for (const collider of this.colliders) {
+      const reach = collider.reach ?? collider.radius;
+      if (Math.abs(midX - collider.x) > halfX + reach || Math.abs(midZ - collider.z) > halfZ + reach) continue;
       if (!isSolidTo(collider, as)) continue;
       const hit = collider.type === 'circle'
         ? segmentVsCircle(from, dx, dz, collider)

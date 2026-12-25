@@ -27,6 +27,7 @@ export function createDuo({ sim, table, seat, readLocal }) {
     seat,
     readLocal,
     send: table.send,
+    roundTrip: table.roundTrip(),
     onDesync(found) {
       report = found;
       table.trace(found.trace);
