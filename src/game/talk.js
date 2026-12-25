@@ -23,6 +23,7 @@
 // A condition holds when every key of it does:
 //
 //   record, cleared    an entry of the record; a room of this floor, by name. A list is all of them
+//   light              a room of this floor, by name, whose gravity switch is down
 //   floor              the floor's number
 //   race, cls, holds   an id, or a list of which one will do; `cls: null` is nobody's class yet.
 //                      `holds` is an item in the pack or a piece of gear
@@ -43,6 +44,7 @@ const list = (value) => (Array.isArray(value) ? value : [value]);
 const TESTS = Object.freeze({
   record: (ids, { record }) => list(ids).every((id) => record.includes(id)),
   cleared: (names, { isCleared }) => list(names).every((name) => isCleared(name)),
+  light: (name, { isLight }) => isLight(name),
   floor: (floors, { floor }) => list(floors).includes(floor),
   race: (ids, { race }) => list(ids).includes(race),
   cls: (ids, { cls }) => list(ids).includes(cls),
