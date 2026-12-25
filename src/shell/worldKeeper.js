@@ -23,6 +23,7 @@ export function createWorldKeeper({
   let speaking = null;
   let lostWith = null;
   let closing = null;
+  let lastSent = null; // the number of the save sent with the end of the visit
 
   const over = () => closing !== null || state === 'lost';
 
@@ -92,11 +93,19 @@ export function createWorldKeeper({
 
   /** The page may be gone before the answer comes, so the save is remembered first. */
   async function end(save) {
-    if (save) lastSave?.remember(code, save.world.saves);
+    if (save && lastSave) {
+      lastSent = save.world.saves;
+      lastSave.remember(code, lastSent);
+    }
     const answer = await api.endVisit({ code, key, save });
-    // Any other answer is the server's own: the save is on file, or never will be.
-    if (answer.error !== 'offline') lastSave?.forget(code);
+    // After a refusal it stays: a page on its way out tells nobody, so the next one does.
+    if (answer.ok || answer.error === 'old') letGo();
     return answer;
+  }
+
+  /** The next page has no need to ask for the last save. */
+  function letGo() {
+    if (lastSent !== null) lastSave.forget(code, lastSent);
   }
 
   speaking = setTimer(speak, SPEAK_MS);
@@ -129,5 +138,8 @@ export function createWorldKeeper({
         : end(record ?? newest?.record ?? null);
       return closing;
     },
+
+    /** The player has been told that the last save was not filed, so the next page does not say it again. */
+    told: letGo,
   };
 }

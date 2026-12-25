@@ -13,13 +13,18 @@ export function createLastSave(storage) {
     }
   }
 
+  /** The number, or null. */
+  function of(code) {
+    const saves = attempt(() => JSON.parse(storage.getItem(KEY + code)));
+    return Number.isSafeInteger(saves) ? saves : null;
+  }
+
   return {
+    of,
     remember(code, saves) { attempt(() => storage.setItem(KEY + code, String(saves))); },
-    forget(code) { attempt(() => storage.removeItem(KEY + code)); },
-    /** The number, or null. */
-    of(code) {
-      const saves = attempt(() => JSON.parse(storage.getItem(KEY + code)));
-      return Number.isSafeInteger(saves) ? saves : null;
+    /** Only that very number: a newer page of the tab may have remembered its own by now. */
+    forget(code, saves) {
+      if (of(code) === saves) attempt(() => storage.removeItem(KEY + code));
     },
   };
 }

@@ -22,9 +22,18 @@ test('the number outlasts the page, each world has its own, and forgetting one l
   assert.equal(reloaded.of('ABCDEF'), 7);
   assert.equal(reloaded.of('GHJKMN'), 0);
   assert.equal(reloaded.of('PQRSTV'), null);
-  reloaded.forget('ABCDEF');
+  reloaded.forget('ABCDEF', 7);
   assert.equal(reloaded.of('ABCDEF'), null);
   assert.equal(reloaded.of('GHJKMN'), 0);
+});
+
+test('only the very number is forgotten', () => {
+  const lastSave = createLastSave(fakeStorage());
+  lastSave.remember('ABCDEF', 7);
+  for (const other of [6, 8, '7', null, undefined]) {
+    lastSave.forget('ABCDEF', other);
+    assert.equal(lastSave.of('ABCDEF'), 7, String(other));
+  }
 });
 
 test('what is no number of a save is none', () => {
@@ -44,6 +53,6 @@ test('with storage blocked nothing is remembered, and nothing throws', () => {
     const lastSave = createLastSave(storage);
     lastSave.remember('ABCDEF', 7);
     assert.equal(lastSave.of('ABCDEF'), null);
-    lastSave.forget('ABCDEF');
+    lastSave.forget('ABCDEF', 7);
   }
 });

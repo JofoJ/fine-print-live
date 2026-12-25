@@ -4,7 +4,7 @@ import { checkLook } from '../game/validation.js';
 import { readSave, readSheet } from '../game/worldSave.js';
 import { FLOORS } from '../world/floors/index.js';
 
-/** How often to ask whether the last save has landed, and for how long. */
+/** How often to ask whether the last save has landed, and how long after the first answer to go on. */
 const ASK_MS = 500;
 const WAIT_MS = 5_000;
 
@@ -28,10 +28,11 @@ function readVisit(visit) {
 
 /**
  * Every call answers as `api` does: { ok: true, value } or { ok: false, error, message }.
- * `lastSave` is from lastSave.js, and `wait` gives a promise that settles so many milliseconds later.
+ * `lastSave` is from lastSave.js, `wait` gives a promise that settles so many milliseconds later, and `now` is
+ * the clock.
  */
 export function createWorldFile(api, {
-  lastSave, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+  lastSave, wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }), now = () => performance.now(),
 }) {
   let username = '';
   let worlds = [];
@@ -50,14 +51,18 @@ export function createWorldFile(api, {
   /** Goes in once the last save this tab sent has landed. If it never does, that is said once and it is let go of. */
   async function enterAfterLast(code) {
     const after = lastSave.of(code);
-    for (let waited = 0; ; waited += ASK_MS) {
-      const result = await api.enterWorld(code, { after });
-      const isGivenUp = result.error === 'wait' && waited >= WAIT_MS;
-      if (result.ok || isGivenUp) lastSave.forget(code);
-      if (isGivenUp) return NEVER_CAME;
-      if (result.error !== 'wait') return result;
+    let result = await api.enterWorld(code, { after });
+    const since = now();
+    while (result.error === 'wait') {
       await wait(ASK_MS);
+      if (now() - since >= WAIT_MS) {
+        lastSave.forget(code, after);
+        return NEVER_CAME;
+      }
+      result = await api.enterWorld(code, { after });
     }
+    if (result.ok) lastSave.forget(code, after);
+    return result;
   }
 
   return {
@@ -76,6 +81,13 @@ export function createWorldFile(api, {
       }
       const result = await api.createWorld({ contestant: id, seed });
       if (result.error === 'offline') inDoubt = true;
+      return result;
+    },
+
+    /** Whoever joins it again has nothing to wait for. */
+    async leave(code) {
+      const result = await api.leaveWorld(code);
+      if (result.ok) lastSave.forget(code, lastSave.of(code));
       return result;
     },
 

@@ -254,7 +254,7 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
           onSignOut: signOut,
           onEnter: async (code) => heard(code, await goIn(code)),
           async onLeave(code) {
-            const result = await api.leaveWorld(code);
+            const result = await worldFile.leave(code);
             if (result.ok) await openWorlds({ message: `You have left ${code}. The Show has stopped forwarding your mail.` });
             else if (result.error === 'bad_token') showSignIn(result.message);
             else return heard(code, result);

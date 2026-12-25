@@ -16,7 +16,7 @@ const WAIT = { ok: false, error: 'wait', message: 'The last of that run has not 
 const NEVER_CAME = { ok: false, error: 'wait', message: 'The last of that run never reached the server. Go in again to go on without it.' };
 
 /** A server with worlds of its own. `script` says how each call goes: 'ok', 'lost' (done, not heard), 'down' or 'wait'. */
-function fakeApi(script, visit = null) {
+function fakeApi(script, visit, time) {
   const calls = [];
   const ended = [];
   const server = [];
@@ -40,20 +40,24 @@ function fakeApi(script, visit = null) {
       server.unshift({ code, seed: seed || '20418', me: { name: 'Mags' } });
       return { code };
     }),
+    leaveWorld: async () => answer('leave', () => ({})),
     enterWorld: async (code, { after } = {}) => {
       afters.push(after);
+      time.now += time.asking;
       return answer('enter', () => structuredClone(visit));
     },
     endVisit: async (sent) => { ended.push(sent); return { ok: true, value: {} }; },
   };
 }
 
-async function open(script, visit) {
-  const api = fakeApi(['ok', ...script], visit);
+/** `asking` is how many milliseconds the server takes to answer each going in. */
+async function open(script, visit = null, { asking = 0 } = {}) {
+  const time = { now: 1_000, asking };
+  const api = fakeApi(['ok', ...script], visit, time);
   const kept = new Map();
   const lastSave = createLastSave({ getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) });
   const waits = [];
-  const file = createWorldFile(api, { lastSave, wait: async (ms) => { waits.push(ms); } });
+  const file = createWorldFile(api, { lastSave, wait: async (ms) => { waits.push(ms); time.now += ms; }, now: () => time.now });
   assert.equal((await file.load()).ok, true);
   return { api, file, lastSave, waits };
 }
@@ -126,11 +130,11 @@ test('a last save that lands while the page asks again is waited for, and nothin
 });
 
 test('a last save that never lands is told of once, after 5 seconds, and the next press goes in without it', async () => {
-  const { api, file, lastSave, waits } = await open([...Array(11).fill('wait'), 'ok'], visitOf());
+  const { api, file, lastSave, waits } = await open([...Array(10).fill('wait'), 'ok'], visitOf());
   lastSave.remember('K7PXMR', 4);
   assert.deepEqual(await file.enter('K7PXMR'), NEVER_CAME);
   assert.deepEqual(waits, Array(10).fill(500));
-  assert.deepEqual(api.afters, Array(11).fill(4));
+  assert.deepEqual(api.afters, Array(10).fill(4));
   assert.equal((await file.enter('K7PXMR')).ok, true);
   assert.equal(api.afters.at(-1), null);
   assert.equal(waits.length, 10);
@@ -142,4 +146,20 @@ test('any other refusal ends the waiting, and the save is still asked for on the
   assert.deepEqual(await file.enter('K7PXMR'), OFFLINE);
   assert.equal((await file.enter('K7PXMR')).ok, true);
   assert.deepEqual(api.afters, [4, 4, 4]);
+});
+
+test('the 5 seconds run from the first answer, and the time the server takes counts', async () => {
+  const { api, file, lastSave } = await open(Array(3).fill('wait'), visitOf(), { asking: 2_000 });
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.enter('K7PXMR'), NEVER_CAME);
+  assert.equal(api.afters.length, 3); // The third is answered 5 s after the first.
+});
+
+test('a world that is left is not waited for if it is joined again, and one that is not left still is', async () => {
+  const { file, lastSave } = await open(['down', 'ok']);
+  lastSave.remember('K7PXMR', 4);
+  assert.deepEqual(await file.leave('K7PXMR'), OFFLINE);
+  assert.equal(lastSave.of('K7PXMR'), 4);
+  assert.equal((await file.leave('K7PXMR')).ok, true);
+  assert.equal(lastSave.of('K7PXMR'), null);
 });

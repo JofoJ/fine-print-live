@@ -8,6 +8,7 @@ import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { createApi, TOKEN_KEY } from '../../src/shell/api.js';
+import { createLastSave } from '../../src/shell/lastSave.js';
 import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
 
 const CODE = 'ABCDEF';
@@ -196,22 +197,60 @@ test('close sends the last record with the end of the visit, once', async () => 
 /** A record as `saveOf` gives it, as far as the keeper looks. */
 const recordAt = (saves) => ({ world: { saves }, members: [] });
 
-test('close remembers which save it sends before it sends it, until the server has answered', async () => {
-  for (const [end, forgets] of [[OK, true], [no('old'), true], [no('replaced'), true], [no('offline'), false]]) {
-    const done = [];
-    const lastSave = {
-      remember: (code, saves) => done.push(['remember', code, saves]),
-      forget: (code) => done.push(['forget', code]),
-    };
-    const api = { endVisit: async () => { done.push(['end']); return end; } };
-    const timers = fakeTimers();
-    const keeper = createWorldKeeper({
-      api, code: CODE, key: KEY, onChange: () => {}, lastSave, setTimer: timers.setTimer, clearTimer: timers.clearTimer,
-    });
+/** A keeper with nothing but an end to its visit, and `answer` for the test to give it one. */
+function closer(lastSave, onEnd = () => {}) {
+  let answer;
+  const timers = fakeTimers();
+  const keeper = createWorldKeeper({
+    api: { endVisit: () => { onEnd(); return new Promise((resolve) => { answer = resolve; }); } },
+    code: CODE, key: KEY, onChange: () => {}, lastSave, setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  return { keeper, answer: (result) => answer(result) };
+}
+
+// A page on its way out tells nobody of a refusal, so the next one has to.
+test('close remembers which save it sends before it sends it, until the server has that one or a later', async () => {
+  for (const [end, kept] of [[OK, null], [no('old'), null], [no('offline'), 5], [no('replaced'), 5], [no('invalid'), 5], [no('server_error'), 5]]) {
+    const lastSave = createLastSave(browser());
+    let whenSent = null;
+    const { keeper, answer } = closer(lastSave, () => { whenSent = lastSave.of(CODE); });
     const closed = keeper.close(recordAt(5));
-    assert.deepEqual(done, [['remember', CODE, 5], ['end']], 'in the same turn');
+    assert.equal(whenSent, 5);
+    answer(end);
     assert.deepEqual(await closed, end);
-    assert.deepEqual(done.slice(2), forgets ? [['forget', CODE]] : [], end.error);
+    assert.equal(lastSave.of(CODE), kept, end.error);
+  }
+});
+
+// The browser may keep a page for its Back button, and wake it with an answer from before.
+test('an older page that hears its answer late leaves what a newer one has remembered', async () => {
+  const lastSave = createLastSave(browser());
+  const older = closer(lastSave);
+  const newer = closer(lastSave);
+  const first = older.keeper.close(recordAt(5));
+  const second = newer.keeper.close(recordAt(7));
+  older.answer(OK);
+  await first;
+  older.keeper.told();
+  assert.equal(lastSave.of(CODE), 7);
+  newer.answer(OK);
+  await second;
+  assert.equal(lastSave.of(CODE), null);
+});
+
+test('a player who has been told is not told again, whether the answer has come or not', async () => {
+  for (const early of [true, false]) {
+    for (const end of [OK, no('offline'), no('replaced')]) {
+      const lastSave = createLastSave(browser());
+      const { keeper, answer } = closer(lastSave);
+      keeper.told(); // Before anything was sent there is nothing to let go of.
+      const closed = keeper.close(recordAt(5));
+      if (early) keeper.told();
+      answer(end);
+      await closed;
+      if (!early) keeper.told();
+      assert.equal(lastSave.of(CODE), null);
+    }
   }
 });
 
