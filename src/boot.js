@@ -9,6 +9,7 @@ import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
 import { runFriendScreens } from './shell/friendScreens.js';
+import { createPadMenu } from './shell/padMenu.js';
 import { relabelKeys } from './shell/panels/kit.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runReel } from './shell/reelScreen.js';
@@ -28,6 +29,7 @@ boot.settings.onChange(({ keys }) => {
   useKeys(keys);
   relabelKeys();
 });
+boot.padMenu = createPadMenu();
 boot.settingsCard = createSettingsCard({ sound: boot.sound, settings: boot.settings });
 /** This page again, with another address: `''` is the first screen. */
 const goTo = (query) => window.location.assign(`${window.location.pathname}${query}`);

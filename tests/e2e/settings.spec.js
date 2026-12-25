@@ -1,7 +1,7 @@
 // Settings, from the first screen and from the pause card: the sound, the keys, the pad and what is easier on the eyes.
 
 import { expect, test } from 'playwright/test';
-import { assertClean, attachDiagnostics, fileUrl, openTestRoom, skillBar } from './helpers.js';
+import { assertClean, attachDiagnostics, fileUrl, openFile, openTestRoom, skillBar } from './helpers.js';
 
 test.use({ viewport: { width: 1280, height: 720 } });
 
@@ -75,5 +75,102 @@ test('a key is changed, used, swapped and put back, and whatever shows it shows 
   await card(page).locator('[data-ui=keys-back]').click();
   await card(page).locator('[data-ui=settings-done]').click();
   expect([(await keyOf(/Skills$/)).join(' '), (await keyOf('Dodge'))[0]]).toEqual(['1 2 3 4', 'Space']);
+  assertClean(diag);
+});
+
+/** A pad that is not there: `tap(n)` presses a button of it, and `tilt` moves its sticks. */
+async function fakePad(page, id = 'Xbox Wireless Controller (STANDARD GAMEPAD)') {
+  await page.addInitScript((name) => {
+    const pad = { id: name, mapping: 'standard', connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+    window.__pad = pad;
+    navigator.getGamepads = () => [pad];
+  }, id);
+  const frames = (count = 4) => page.evaluate((left) => new Promise((done) => {
+    const next = () => { if (left > 0) { left -= 1; requestAnimationFrame(next); } else done(); };
+    next();
+  }), count);
+  const hold = (button, pressed) => page.evaluate(([i, on]) => { window.__pad.buttons[i].pressed = on; }, [button, pressed]);
+  const tilt = async (...axes) => { await page.evaluate((to) => { window.__pad.axes = to; }, axes); await frames(); };
+  const tap = async (button) => { await hold(button, true); await frames(); await hold(button, false); await frames(); };
+  return { tap, tilt, hold, frames };
+}
+const [A, B, Y, LT, VIEW, MENU, DOWN, LEFT, RIGHT] = [0, 1, 3, 6, 8, 9, 13, 14, 15];
+
+test('a pad walks through the first screen, the pause card, the settings and the sheet, and none of it reaches the floor', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await fakePad(page);
+  await page.goto(fileUrl());
+  await expect(page.locator('#screens [data-ui=settings]')).toBeVisible();
+  await pad.frames();
+  await pad.tap(DOWN);
+  await pad.tap(DOWN);
+  await pad.tap(RIGHT);
+  for (let i = 0; i < 4 && (await focused(page)) !== 'settings'; i += 1) await pad.tap(LEFT);
+  expect(await focused(page)).toBe('settings');
+  await pad.tap(A);
+  await expect(card(page)).toBeVisible();
+  await card(page).locator('[data-ui=volume-music]').focus();
+  await pad.tap(LEFT);
+  await expect(card(page).locator('[data-ui=volume-music]')).toHaveValue('55');
+  await pad.tap(B);
+  await expect(card(page)).toBeHidden();
+
+  await openTestRoom(page, { loadout: 'walk_it_off,,,' });
+  await pad.frames();
+  const did = () => page.evaluate(() => { const { swings = null, attack, stamina } = window.__game.state().contestants[0]; return { swings, attack, stamina }; });
+  const before = await did();
+  await pad.tap(MENU);
+  await expect(page.locator('#pause')).toBeVisible();
+  await expect(page.locator('#pause .keys li').first()).toHaveText('Left stickMove');
+  await pad.tap(RIGHT);
+  expect(await focused(page)).toBe('settings');
+  await pad.tap(A);
+  await expect(card(page)).toBeVisible();
+  await pad.tap(B);
+  await pad.tap(LEFT);
+  await pad.tap(A); // Back to the show, and no swing with it.
+  await expect(page.locator('#pause')).toBeHidden();
+  await pad.frames(10);
+  expect(await did()).toEqual(before);
+
+  // The sheet: a skill goes to another place, and the button that stands for it is on the bar.
+  await pad.tap(VIEW);
+  await expect(page.locator('.panel-frame')).toBeVisible();
+  await page.locator('[data-skill="walk_it_off"]').focus();
+  await pad.tap(LT);
+  await expect.poll(async () => (await skillBar(page))[2].id).toBe('walk_it_off');
+  expect((await skillBar(page)).map(({ key }) => key)).toEqual(['LB', 'RB', 'LT', 'RT']);
+  await pad.tap(B);
+  await expect(page.locator('.panel-frame')).toBeHidden();
+  await pad.tap(LT);
+  await expect.poll(async () => (await skillBar(page))[2].cooldown).not.toBeNull();
+
+  // A key is what was used last, so keys are what is shown.
+  await page.keyboard.press('n');
+  await expect.poll(async () => (await skillBar(page))[2].key).toBe('3');
+  assertClean(diag);
+});
+
+test('on a floor the pad opens the large map with a flick of its right stick, and the prompts are its own', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await fakePad(page, 'DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c)');
+  await openFile(page, { query: '?guest=1&floor=1&seed=pad' });
+  await pad.frames();
+  await pad.tilt(0, 0, 0, -1);
+  await expect(page.locator('#guide')).not.toHaveClass(/large/);
+  await pad.tilt(0, 0, 0, 0);
+  await expect(page.locator('#guide')).toHaveClass(/large/);
+  // A press of the stick tilts it as well, and only changes bars.
+  await pad.tilt(0, 0, 0, -1);
+  await pad.tap(11);
+  await pad.tilt(0, 0, 0, 0);
+  await expect(page.locator('#guide')).toHaveClass(/large/);
+  await pad.tilt(0, 0, 1, 0);
+  await pad.tilt(0, 0, 0, 0);
+  await expect(page.locator('#guide')).not.toHaveClass(/large/);
+  await expect.poll(async () => (await page.evaluate(() => window.__game.telemetry().hud.visibleText)).join('|')).toContain('TRIANGLE  COT');
+  await expect(page.locator('#prompt')).toHaveText('Left stickWalk');
+  await pad.tap(Y);
+  await expect(page.locator('.panel-frame.cot')).toBeVisible();
   assertClean(diag);
 });

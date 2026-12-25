@@ -4,8 +4,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { SETTINGS_KEY, createSettings } from '../../src/shell/settings.js';
 import {
-  DEFAULT_KEYS, actionOf, canBind, nameFor, nameOfKey, namesFor, readKeys, rebind, shortNameFor, useKeys,
+  DEFAULT_KEYS, actionOf, canBind, nameFor, nameOfKey, namesFor, readKeys, rebind, shortNameFor, useKeys, usePad,
 } from '../../src/input/keys.js';
+import { padNames } from '../../src/input/pad.js';
 import { PIXEL_FONT } from '../../src/render/pixelFont.js';
 
 const storageOf = (text = null) => {
@@ -67,4 +68,17 @@ test('the HUD can draw the name of every key', () => {
   for (const code of ['Backquote', 'IntlBackslash', 'NumpadMultiply', ...codesOf(DEFAULT_KEYS), 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Equal']) {
     for (const letter of nameOfKey(code).toUpperCase()) assert.ok(PIXEL_FONT[letter], `${code}: ${letter}`);
   }
+});
+
+test('while a pad is in use its buttons are what is shown, as its maker writes them', (t) => {
+  t.after(() => usePad(null));
+  usePad(padNames({ id: 'Xbox 360 Controller (STANDARD GAMEPAD Vendor: 045e)' }));
+  assert.deepEqual([nameFor('interact'), nameFor('back'), nameFor('map'), nameFor('mute')], ['Y', 'B', 'Right stick', 'N']);
+  assert.deepEqual([namesFor('moves'), namesFor('attacks'), namesFor('skills')], [['Left stick'], ['A'], ['LB', 'RB', 'LT', 'RT']]);
+  usePad(padNames({ id: 'DualSense Wireless Controller (Vendor: 054c)' }));
+  assert.deepEqual([nameFor('interact'), shortNameFor('restorative')], ['Triangle', 'Squ']);
+  usePad(padNames({ id: 'Pro Controller (Vendor: 057e)' }));
+  assert.equal(nameFor('attack'), 'B');
+  usePad(null);
+  assert.deepEqual([nameFor('interact'), nameFor('back')], ['E', 'Esc']);
 });

@@ -119,7 +119,7 @@ export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
 /** The top of a panel: its name, Clause's word on it, what is told on the right, and the way out. */
 export function panelHead({ title, line, close, out, aside = [] }) {
   return el('header', {}, el('h2', {}, title), el('p', { className: 'clause' }, line), ...aside,
-    el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Esc'), ` ${out}`));
+    el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, keyFor('back'), ` ${out}`));
 }
 
 /** Gold, as a number with the word. */

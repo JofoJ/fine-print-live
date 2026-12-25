@@ -261,6 +261,7 @@ const input = new InputController({
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
 });
+boot.padMenu.onMenu(() => input.yieldPad());
 let bootCommand = loadoutCommand(); // goes out with the first step
 /** Write what the player is doing now to the local contestant's Intent. */
 function readControls(dt) {

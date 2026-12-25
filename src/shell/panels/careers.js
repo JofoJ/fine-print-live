@@ -12,7 +12,7 @@ import { classTree } from '../classTree.js';
 import { button, el } from '../dom.js';
 import { createModelPreview } from '../modelPreview.js';
 import { confetti, paint } from './flair.js';
-import { cornerKey, key, priceTags, skillIcon } from './kit.js';
+import { cornerKey, key, keyFor, priceTags, skillIcon } from './kit.js';
 import { capital, perkFact, skillDoes } from './words.js';
 
 const SLOT_WORDS = Object.freeze({ fit: 'Suits your file', sideways: 'Your stats, a different job', race: 'Reserved for your kind' });
@@ -50,7 +50,7 @@ function contract({ cls: id, slot, reasons }, i, { onPick, onSign, onTree }) {
         type: 'button', className: 'later', 'aria-label': `The whole skill tree of ${cls.name}`, data: { ui: 'tree', key: `tree-${id}` }, onclick: () => onTree(i),
       }, ...later.map(({ id: skillId, level }) => el('span', { title: `${SKILLS[skillId].name}: ${skillDoes(skillId)}` },
         skillIcon(skillId), `Lv ${level}`)), el('span', { className: 'promotion', title: `${PERKS[cls.promotion].name}: ${perkFact(cls.promotion)}` }, el('b', {}, '★'), `Lv ${PROMOTION_LEVEL}`),
-        el('strong', { className: 'read-all' }, key('T'), ' Read the whole skill tree')),
+        el('strong', { className: 'read-all' }, keyFor('tree'), ' Read the whole skill tree')),
       el('div', { className: 'contract-foot' }, button('sign', 'Sign for this', {
         className: 'primary', data: { ui: 'sign', key: `sign-${id}` }, onclick: () => onSign(i),
       }))));
@@ -92,9 +92,9 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
   const fair = el('div', { className: 'fair' },
     el('header', {}, el('h2', {}, 'The Career Fair'),
       el('p', { className: 'clause' }, clauseLine('careersOpen')),
-      el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Esc'), ' Think about it')),
+      el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, keyFor('back'), ' Think about it')),
     stage, table,
-    el('footer', {}, key('←'), key('→'), ' Read ', key('T'), ' Whole tree', key('Enter'), ' Sign', el('span', {}, 'One class. No exchanges. Clause has read all five so that you need not.')),
+    el('footer', {}, key('←'), key('→'), ' Read ', keyFor('tree'), ' Whole tree', keyFor('press'), ' Sign', el('span', {}, 'One class. No exchanges. Clause has read all five so that you need not.')),
     question, reading);
 
   /** Everything a class will ever teach, over the table. */
@@ -178,7 +178,7 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
         el('p', { className: 'reveal-role' }, cls.role)),
       el('div', { className: 'drop' }, ...[0, 1, 2, 3].map((slot) => el('span', { className: 'drop-slot', data: { slot } }, cornerKey(`skill${slot + 1}`)))),
       el('p', { className: 'reveal-clause' }, clauseLine('classSigned', at, { name: signer, cls: cls.name })),
-      el('p', { className: 'go-on' }, key('Enter'), ' Back to the show'));
+      el('p', { className: 'go-on' }, keyFor('press'), ' Back to the show'));
     ceremony.hidden = false;
     ceremony.tabIndex = -1;
     ceremony.focus();

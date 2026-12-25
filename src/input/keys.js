@@ -1,5 +1,6 @@
 // Which key does what, and what each is called. The player may change it: the settings say what
-// it is with `useKeys`, and whatever shows a key asks for its name here.
+// it is with `useKeys`, and whatever shows a key asks for its name here. While a pad is what was
+// used last, the names are those of its buttons.
 
 /** Every action a key has, and the keys it starts with. The first of two is the one that is shown. */
 export const DEFAULT_KEYS = Object.freeze({
@@ -63,6 +64,7 @@ export function readKeys(kept) {
 
 let inUse = DEFAULT_KEYS;
 let actions = new Map();
+let pad = null; // the names on the buttons of the pad in use, by action
 
 export function useKeys(keys) {
   inUse = keys;
@@ -70,21 +72,36 @@ export function useKeys(keys) {
 }
 useKeys(DEFAULT_KEYS);
 
+/** `names` are those on the buttons of the pad that is used now, from pad.js, or null for the keys. */
+export function usePad(names) {
+  pad = names;
+}
+
 /** What a key does, or undefined. */
 export const actionOf = (code) => actions.get(code);
 
 /** The key that is shown for an action. */
 export const codeFor = (action) => inUse[action][0];
 
-/** What to press for an action, as it is written on the key. */
-export const nameFor = (action) => nameOfKey(codeFor(action));
+/** What the menus have, on every keyboard, and the action whose button does it on a pad. */
+const MENUS = Object.freeze({ press: ['Enter', 'attack'], back: ['Esc', 'dodge'], tree: ['T', 'restorative'] });
+
+/** What to press for an action, or one of the menus' keys, as it is written on the key. */
+export function nameFor(action) {
+  if (MENUS[action]) return pad?.[MENUS[action][1]] ?? MENUS[action][0];
+  return pad?.[action] ?? (action === 'map' && pad ? 'Right stick' : nameOfKey(codeFor(action)));
+}
 
 /** The same, for a small corner. */
-export const shortNameFor = (action) => NAMES[codeFor(action)].at(-1);
+export const shortNameFor = (action) => pad?.[action]?.slice(0, 3) ?? NAMES[codeFor(action)].at(-1);
 
 const GROUPS = Object.freeze({
   moves: ['up', 'left', 'down', 'right'], skills: ['skill1', 'skill2', 'skill3', 'skill4'],
 });
 
 /** What to press for an action or a group of them, a name for each. A click attacks as well. */
-export const namesFor = (what) => (what === 'attacks' ? [nameFor('attack'), 'Click'] : (GROUPS[what] ?? [what]).map(nameFor));
+export function namesFor(what) {
+  if (what === 'moves' && pad) return ['Left stick'];
+  if (what === 'attacks') return [nameFor('attack'), ...(pad ? [] : ['Click'])];
+  return (GROUPS[what] ?? [what]).map(nameFor);
+}

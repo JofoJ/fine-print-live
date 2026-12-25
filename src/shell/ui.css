@@ -366,6 +366,9 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #settings .actions .primary { grid-column: 2; }
 :is(#pause, #settings) :is(button, input):focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
 
+/* A browser shows the focus to whoever used a key, and has not heard of a pad. */
+.by-pad :is(button, input):focus { outline: 3px solid #8fb4ff !important; outline-offset: 2px; }
+
 /* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
 
 #world-lost { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border: 0; background: rgba(6, 5, 10, 0.86); color: inherit; pointer-events: auto; }
