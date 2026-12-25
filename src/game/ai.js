@@ -1168,7 +1168,9 @@ export class AIController {
       this.progressAge = 0;
       game.progressAge = 0;
     } else {
-      this.progressAge += dt;
+      // From one end of Backstage to the other is a longer walk than the watchdog waits. Whoever does not move at all is still caught as stuck.
+      const isUnderWay = game.revolves.length > 0 && ['stairs', 'exit-door', 'key-room', 'unvisited-room', 'explore-room', 'chest'].includes(decision.reason) && body.action === 'walk';
+      this.progressAge += isUnderWay ? dt / 5 : dt;
       if (this.progressAge > this.maxProgressAge) this.maxProgressAge = this.progressAge;
       game.progressAge = this.progressAge;
       if (this.progressAge >= (this.person ? this.person.who.watchdogSeconds : AI_CONFIG.watchdogSeconds)) {

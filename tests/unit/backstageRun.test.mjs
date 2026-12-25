@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { createSim } from '../../src/game/sim.js';
 import { PROPS } from '../../src/game/propKit.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { REEL_BUILDS, reelContestant } from '../../src/shell/reelBuilds.js';
 import { local } from './helpers.mjs';
 
 /** Every boss there is, each on a floor of its own as far as the record goes. */
@@ -38,6 +39,19 @@ for (const [name, record] of [['nobody', []], ['everybody', FULL]]) {
     assert.ok(turned.has('crossover') && turned.has('last'), `only ${[...turned]} went round`);
   });
 }
+
+test('with the Health and gear of somebody who has come through seven floors, the bot gets out', () => {
+  const build = REEL_BUILDS.find(({ id }) => id === 'one_take');
+  const sim = createSim({ seed: 'real0', floor: 8, ai: true, contestant: reelContestant({ ...build, level: 34 }) });
+  sim.game.mode = 'attract';
+  sim.game.record = [...FULL];
+  let [arrived, deaths] = [false, 0];
+  sim.game.events.on('stairsReached', () => { arrived = true; });
+  sim.game.events.on('contestantDied', () => { deaths += 1; });
+  for (let step = 0; step < 60 * 900 && !arrived; step += 1) sim.game.step();
+  assert.ok(arrived, `it was at ${sim.ai.goalReason}, having died ${deaths} times`);
+  assert.ok(deaths <= 2, `${deaths} deaths`);
+});
 
 test('the floor is the same twice', () => {
   const [one, two] = [0, 1].map(() => hashSim(played(FULL, 60).sim));
