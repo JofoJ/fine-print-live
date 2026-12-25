@@ -18,6 +18,10 @@ export const CLAUSE_LINES = Object.freeze({
     'Please note the Rider, {monster}. It was added after you signed. It pays accordingly.',
     'A Rider applies in here: {monster}. Clause recommends reading it before it reads you.',
   ],
+  // From the fourth try at a room: hardship.js. It says what is given, so it is one line and always the same.
+  hardshipLive: [
+    'The Hardship Clause applies, {name}. Monsters in this room hit softer, and you own two heals or more.',
+  ],
   segmentOffered: [
     'A segment has opened in this room. Taking part is voluntary. The sign says what else it is.',
     'We have some airtime to fill, {name}. The sign is lit. Nobody is making you.',

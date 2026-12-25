@@ -73,7 +73,7 @@ function wayBetween({ rooms }, fromId, toId) {
 export function openCleared(room, { interactables, enemies }) {
   room.seen = true;
   if (room.kind === 'sealed') {
-    room.state = 'cleared';
+    Object.assign(room, { state: 'cleared', clears: Math.max(1, room.clears) });
     enemies.removeRoom(room.id);
   }
   interactables.openRoom(room.id);

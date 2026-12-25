@@ -422,7 +422,7 @@ export class AIController {
     const exitLocked = Boolean(dungeon
       && inter?.doors?.some((door) => door.roomId === dungeon.exitRoomId && door.locked));
     // Where gangs hold the blocks it goes to one at a time, whoever it can hear through the walls of the rest.
-    const block = game.turf && !game.turf.over ? this.#blockToTake(game.turf, dungeon, body) : null;
+    const block = game.turf && !game.turf.over ? this.#blockToTake(game, dungeon, body) : null;
     const accessibleEnemies = enemies.filter((enemy) => (barredIn
       ? enemy.roomId === currentRoom.id
       : (!exitLocked || enemy.roomId !== dungeon.exitRoomId) && (!game.turf || !enemy.held || enemy.roomId === block?.id)));
@@ -773,14 +773,15 @@ export class AIController {
    * The room of a turf war to go to next: a block that is disputed, then those of its order, or the nearest until the tower is
    * unsealed: of those it is advised to take, if it is, and with a person's habits of those rated for one.
    */
-  #blockToTake(turf, { rooms }, body) {
+  #blockToTake(game, { rooms, exitRoomId }, body) {
+    const { turf } = game;
     if (turf.raid) return rooms[turf.raid.roomId];
     const open = turf.blocks.filter(({ holder }) => holder === 'gang').map(({ roomId }) => rooms[roomId]);
     if (this.blockOrder) {
       const name = this.blockOrder.find((wanted) => open.some((room) => room.name === wanted));
       if (name) return open.find((room) => room.name === name);
     }
-    const advised = adviceOn(turf)?.blocks;
+    const advised = adviceOn(game, exitRoomId)?.blocks;
     if ((turf.unsealed && !advised) || open.length === 0) return null;
     const isFirst = ({ id, rank = 0 }) => (advised ? advised.includes(id) : !this.person || rank <= this.person.who.bravest);
     const first = open.filter(isFirst);

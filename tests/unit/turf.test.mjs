@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GANGS, TURF_TUNING } from '../../src/game/content/live/gangs.js';
+import { HARDSHIP, isFirstEased } from '../../src/game/hardship.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { ridersOf } from '../../src/game/riders.js';
 import { segmentsOf } from '../../src/game/segments.js';
@@ -619,7 +620,7 @@ test('a leader who has won has the guards he had, and fewer once a block is take
 });
 
 test('whoever has lost twice to a leader is sent to a block that costs him a guard, for as long as there is one', () => {
-  const { sim, idOf, take, blockOf } = blocks({ contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40, cls: 'bouncer' } });
+  const { sim, idOf, take } = blocks({ contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40, cls: 'bouncer' } });
   const advice = () => {
     local(sim).sheet = { ...local(sim).sheet, unspent: 0, parcels: [], offers: [] }; // Nothing else to see to.
     return objectiveOf(objectiveFacts(sim));
@@ -627,7 +628,7 @@ test('whoever has lost twice to a leader is sent to a block that costs him a gua
   for (const losses of [1, 2]) {
     assert.notEqual(advice().id, 'guards');
     loseTo(sim, idOf('Chop Row'));
-    assert.equal(blockOf('Chop Row').losses, losses);
+    assert.equal(sim.game.hardship.falls[idOf('Chop Row')], losses);
   }
   const { id, text, target } = advice();
   assert.equal(id, 'guards');
@@ -654,7 +655,6 @@ test('whoever has lost twice to the Kingpin is sent to a leader whose gang still
     assert.notEqual(goal().id, 'guards');
     loseTo(sim, exitRoomId);
   }
-  assert.equal(sim.game.turf.losses, 2);
   assert.match(goal().text, /^Take (the Arcade|Karaoke Alley)\. It costs the Kingpin a guard$/);
   take('The Arcade');
   assert.match(goal().text, /Karaoke Alley/);
@@ -665,9 +665,9 @@ test('whoever has lost twice to the Kingpin is sent to a leader whose gang still
 });
 
 test('the bot takes the same advice, unless it was given an order', () => {
-  const { sim, idOf, blockOf } = blocks({ ai: 'firstTimer' });
+  const { sim, idOf } = blocks({ ai: 'firstTimer' });
   sim.game.mode = 'attract';
-  blockOf('Chop Row').losses = 2;
+  sim.game.hardship.falls[idOf('Chop Row')] = 2;
   const { body } = local(sim);
   const { cx, cz } = sim.floor.dungeon.rooms[idOf(STRIP)];
   body.setPosition(cx + 3, cz + 14, 0); // By Chop Row, which is the nearest.
@@ -675,4 +675,36 @@ test('the bot takes the same advice, unless it was given an order', () => {
   sim.game.events.on('roomLive', ({ roomId }) => fought.push(roomId));
   for (let i = 0; i < 60 * 40 && fought.length === 0; i += 1) sim.game.step();
   assert.ok(NEAR['Chop Row'].map(idOf).includes(fought[0]), String(fought[0]));
+});
+
+// ---- The Hardship Clause, on a floor at war -------------------------------------
+
+test('a fall is counted in a block, to a raid on it too, and on from there once it is lost', () => {
+  const { sim, idOf, take, awaitRaid, blockOf } = blocks();
+  const { hardship: { falls } } = sim.game;
+  const room = idOf('The Wash');
+  loseTo(sim, room);
+  assert.equal(falls[room], 1);
+  take('The Wash');
+  assert.equal(falls[room], undefined, 'it is over when the block is taken');
+  awaitRaid();
+  loseTo(sim, room);
+  assert.deepEqual([falls[room], blockOf('The Wash').holder, blockOf('The Wash').holdouts], [1, 'gang', true]);
+  loseTo(sim, room);
+  loseTo(sim, room);
+  assert.equal(falls[room], HARDSHIP.after);
+  assert.equal(isFirstEased(sim.game, room), true, 'so the next try is eased');
+  take('The Wash');
+  assert.equal(falls[room], undefined);
+});
+
+test('a raid that nobody came to is nobody\'s fall', () => {
+  const { sim, idOf, take, awaitRaid, ignoreRaid, blockOf } = blocks();
+  take('The Wash');
+  sim.game.hardship.drunk.c1 = 1;
+  awaitRaid();
+  ignoreRaid();
+  assert.equal(blockOf('The Wash').holder, 'gang');
+  assert.equal(sim.game.hardship.falls[idOf('The Wash')], undefined);
+  assert.deepEqual(sim.game.hardship.drunk, { c1: 1 }, 'and nobody has woken');
 });

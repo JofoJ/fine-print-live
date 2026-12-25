@@ -4,6 +4,7 @@
 
 import { GANGS } from '../game/content/live/gangs.js';
 import { blockOf } from '../game/turf.js';
+import { isFirstEased } from '../game/hardship.js';
 import { countOf } from '../game/pack.js';
 import { RIDERS } from '../game/content/live/riders.js';
 import { PLAYS } from '../game/plays/index.js';
@@ -113,7 +114,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const boss = bossIn(roomId);
     bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
     const rider = [...sim.floor.enemies.enemies.values()].find((monster) => monster.rider && monster.roomId === roomId)?.rider;
-    say(boss ? 'bossLive' : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
+    say(isFirstEased(game, roomId) ? 'hardshipLive' : boss ? 'bossLive' : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;

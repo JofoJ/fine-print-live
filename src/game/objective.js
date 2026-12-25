@@ -23,10 +23,10 @@ const RACK_NEAR = 5;
 const towerWords = (gangs) => `The tower is unsealed. ${gangs ? `${gangs} ${gangs === 1 ? 'gang still guards' : 'gangs still guard'} it` : 'Go on up'}`;
 
 /** What `adviceOn` a turf war comes to in names: { leader, blocks: [{ roomId, name }] }, or null. */
-function adviceFor(turf, dungeon, enemies) {
-  const advice = adviceOn(turf);
+function adviceFor(game, dungeon, enemies) {
+  const advice = adviceOn(game, dungeon.exitRoomId);
   if (!advice) return null;
-  const leader = [...enemies.enemies.values()].find(({ boss, roomId }) => boss && roomId === (advice.roomId ?? dungeon.exitRoomId));
+  const leader = [...enemies.enemies.values()].find(({ boss, roomId }) => boss && roomId === advice.roomId);
   return { leader: leader.bossName ?? leader.name, blocks: advice.blocks.map((roomId) => ({ roomId, name: dungeon.rooms[roomId].name })) };
 }
 
@@ -49,7 +49,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     stairs: at(interactables.stairs),
     turf: game.turf ? {
       gangs: Object.values(game.turf.gangs).filter(({ broken }) => !broken).length,
-      advice: adviceFor(game.turf, dungeon, enemies),
+      advice: adviceFor(game, dungeon, enemies),
       held: game.turf.blocks.filter(({ holder }) => holder === 'contestants').length,
       raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
     } : null,

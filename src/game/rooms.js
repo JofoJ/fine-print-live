@@ -280,8 +280,11 @@ export class RoomSystem {
     this.interactables.openRoom(roomId);
   }
 
-  /** Put a live room back as nobody had ever opened it. One that was cleared before stays cleared. */
-  reset(roomId) {
+  /**
+   * Put a live room back as nobody had ever opened it. One that was cleared before stays cleared.
+   * `fell` is whether that is because everybody in it went down.
+   */
+  reset(roomId, fell = true) {
     const room = this.byId(roomId);
     if (room.encore) {
       this.endEncore(roomId);
@@ -290,7 +293,7 @@ export class RoomSystem {
     this.#undo(room);
     Object.assign(room, { state: 'unseen', seen: false, entryDoorId: null, revived: [] });
     this.interactables.unbarRoom(roomId);
-    this.events.emit('roomReset', { roomId });
+    this.events.emit('roomReset', { roomId, fell });
   }
 
   /** The way out of a live room: everyone in it stands outside the door they came in by, and it is on hold again. */

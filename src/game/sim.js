@@ -41,6 +41,7 @@ import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
 import { GearPowers } from './gearPowers.js';
+import { installHardship } from './hardship.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { installRecord } from './record.js';
@@ -315,6 +316,7 @@ export function createSim({
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
+  installHardship(ctx);
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 

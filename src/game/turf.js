@@ -5,12 +5,10 @@
 // The war is `game.turf`, plain data:
 //   blocks   { roomId, gang, home, holder, holdouts }: `home` is a leader's, `holder` 'gang' or
 //            'contestants', and `holdouts` whether it was lost again, and is kept by a crew.
-//            A leader's has `near` too, the blocks that each cost him a guard while they are held,
-//            and `losses`, how often he has beaten everybody. A save lets those go.
+//            A leader's has `near` too, the blocks that each cost him a guard while they are held.
 //   gangs    by id, { broken, raids }: whether its leader is beaten, and the raids it has left
 //   unsealed whether the last room's door may open. Once it may, it always may
 //   raid     { gang, roomId, left } while a block is disputed, or null
-//   losses   how often everybody was beaten in the last room. A save lets it go
 //   clock    seconds until the next raid may be called
 //   called   how many raids there have been
 //   over     whether the boss is beaten
@@ -35,11 +33,10 @@ export function newTurf(dungeon) {
   return {
     blocks: held.map((room) => ({
       roomId: room.id, gang: room.gang, home: room.role === 'home', holder: 'gang', holdouts: false,
-      ...(room.role === 'home' && { near: nearTo(dungeon, room), losses: 0 }),
+      ...(room.role === 'home' && { near: nearTo(dungeon, room) }),
     })),
     gangs: Object.fromEntries([...new Set(held.map(({ gang }) => gang))].map((id) => [id, { broken: false, raids: TURF_TUNING.raids }])),
     unsealed: false,
-    losses: 0,
     raid: null,
     clock: TURF_TUNING.first,
     called: 0,
@@ -59,18 +56,18 @@ export function heldBlocks(turf) {
 const stillGuarding = (turf, { near }) => near.filter((roomId) => blockOf(turf, roomId).holder === 'gang');
 
 /**
- * For whoever keeps losing to the boss or a leader who still has guards to lose: { roomId, blocks },
- * those to take first, and whose guard it costs: a leader's room, or null for the boss. Null if nobody does.
+ * For whoever keeps falling to the boss or to a leader who still has guards to lose: { roomId, blocks },
+ * the room they fall in and the blocks to take first. Null if nobody does.
  */
-export function adviceOn(turf) {
-  if (turf.losses >= TURF_TUNING.advised) {
-    // A leader's block that was lost again is no use: his gang is broken already.
-    const blocks = turf.blocks.filter(({ home, gang, holdouts }) => home && !holdouts && !turf.gangs[gang].broken).map(({ roomId }) => roomId);
-    if (blocks.length > 0) return { roomId: null, blocks };
+export function adviceOn({ turf, hardship: { falls } }, exitRoomId) {
+  const isStuck = (roomId) => (falls[roomId] ?? 0) >= TURF_TUNING.advised;
+  // A leader's block that was lost again is no use: his gang is broken already.
+  const leaders = turf.blocks.filter(({ home, gang, holdouts }) => home && !holdouts && !turf.gangs[gang].broken);
+  if (turf.unsealed) { // They need not beat any leader now, but each has somebody with the boss.
+    return isStuck(exitRoomId) && leaders.length > 0 ? { roomId: exitRoomId, blocks: leaders.map(({ roomId }) => roomId) } : null;
   }
-  if (turf.unsealed) return null; // They need not beat any leader now.
-  const [hardest] = turf.blocks.filter((block) => block.home && block.holder === 'gang' && !block.holdouts
-    && block.losses >= TURF_TUNING.advised && stillGuarding(turf, block).length > 0).sort((a, b) => b.losses - a.losses || a.roomId - b.roomId);
+  const [hardest] = leaders.filter((block) => isStuck(block.roomId) && stillGuarding(turf, block).length > 0)
+    .sort((a, b) => falls[b.roomId] - falls[a.roomId] || a.roomId - b.roomId);
   return hardest ? { roomId: hardest.roomId, blocks: stillGuarding(turf, hardest) } : null;
 }
 
@@ -102,7 +99,7 @@ export class TurfSystem {
     const { events } = ctx;
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
     // A raid that beat everybody has won, whether it was out of time or they were out of Health.
-    events.on('roomReset', ({ roomId }) => this.#onReset(roomId));
+    events.on('roomReset', ({ roomId }) => { if (this.turf?.raid?.roomId === roomId) this.#lose(); });
   }
 
   get turf() {
@@ -120,13 +117,6 @@ export class TurfSystem {
     for (const station of this.ctx.rooms.interactables.stations) {
       if (blockOf(this.turf, station.roomId)) station.closed = !isSettled(this.turf, station.roomId);
     }
-  }
-
-  #onReset(roomId) {
-    if (!this.turf) return;
-    if (this.turf.raid?.roomId === roomId) this.#lose();
-    else if (roomId === this.ctx.rooms.dungeon.exitRoomId) this.turf.losses += 1;
-    else if (blockOf(this.turf, roomId)?.home) blockOf(this.turf, roomId).losses += 1;
   }
 
   #onCleared(roomId) {
@@ -213,7 +203,7 @@ export class TurfSystem {
     if (!turf || turf.over || rooms.rooms.some(({ state }) => state === 'live')) return;
     if (turf.raid) {
       turf.raid.left = Math.max(0, turf.raid.left - dt);
-      if (turf.raid.left <= EPSILON && !this.#isAnybodyAt(turf.raid.roomId)) rooms.reset(turf.raid.roomId);
+      if (turf.raid.left <= EPSILON && !this.#isAnybodyAt(turf.raid.roomId)) rooms.reset(turf.raid.roomId, false);
       return;
     }
     if (heldBlocks(turf).length === 0) return;

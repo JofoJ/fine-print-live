@@ -140,6 +140,7 @@ thing.
 | Show issue | A small extra drop any monster can give, paid by the show for the kill |
 | Rated room, rank | An optional boss room. Ranks 1 to 5: Nuisance, Hazard, Liability, Gross Negligence, Force Majeure |
 | Major quest | A quest the show issues about a whole floor: Substantial Performance, Entire Agreement, Viewer's Choice, Without Limitation |
+| Hardship Clause | Live: what the show gives whoever keeps falling in one room, from the fourth try |
 | Career Fair | Where a contestant signs for a class on Floor 3 |
 | Contestants on File | The screen that lists an account's contestants |
 | New Contestant | The screen where a contestant is made |
@@ -359,6 +360,9 @@ where the detail lives.
   shares a joke, and everybody has something that changes as the floor is won. A few
   of them notice the tree, the anchor, the boards and the ways back.
   Claude's calls.
+- 2026-12-25. Whoever falls three times in one room of Fine Print: Live has the Hardship
+  Clause applied: softer hits in there and two heals. Contract words, so it goes on any
+  floor, and Clause says so aloud. Claude's proposal.
 - 2026-12-24. Fine Print: Live saves worlds. The list of them is Worlds Under
   Contract, and a save shows "Filed". Claude's proposals. Saved worlds design.
 - 2026-12-24. Fine Print: Live has Floors 4 to 6, which lean further into fantasy and

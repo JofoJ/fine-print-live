@@ -23,7 +23,7 @@ export const GANGS = deepFreeze({
  * `needed` blocks held at once unseal the tower. A gang raids `raids` times and no more. The first
  * raid may come `first` seconds after a block is taken and the next `every` seconds after the last is
  * over; one is answered within `answer` seconds, of which none pass while anybody is in a fight.
- * A stall takes `off` this share of what the shop asks. Whoever has lost `advised` times to a leader
+ * A stall takes `off` this share of what the shop asks. Whoever has fallen `advised` times to a leader
  * is told of a block that would cost him a guard.
  */
 export const TURF_TUNING = deepFreeze({ needed: 4, raids: 2, first: 45, every: 100, answer: 75, off: 0.2, advised: 2 });
