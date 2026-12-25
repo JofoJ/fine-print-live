@@ -54,7 +54,7 @@ Each starts from the Reel in two clicks: the contestant, then **Roll it**. Its p
 
 For the rule that is Floor 6's own, start at its entrance instead: a Hedge Knight goes down, and gets up again unless somebody hits it while it lies there.
 
-To look round a floor without the Reel, put `?floor=4&guest=1` after the address, or 5, 6 or 9. That contestant is level 1 with no gear, so it is for looking and not for fighting.
+To look round a floor without the Reel, put `?floor=4&guest=1` after the address, or 5 to 9. That contestant is level 1 with no gear, so it is for looking and not for fighting.
 
 ## If somebody asks who lives here
 
