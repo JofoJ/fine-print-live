@@ -21,8 +21,7 @@
 //   slips      it is `far` off at once when a foe comes `near`, and `again` so many seconds later
 //   tolls      each of its hits takes a share of a contestant's gold, until it is beaten
 //   topples    a hit of this type, while it recovers from the move, knocks it over
-//   ebbs       it goes out with the water for `low` seconds and is in for `high`, and leaves the next of
-//              `leaves`, a list of kinds each, to mind the room meanwhile
+//   ebbs       it is only there at high water, and leaves some of the floor's own behind at low: tide.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,

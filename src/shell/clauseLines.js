@@ -82,6 +82,11 @@ export const CLAUSE_LINES = Object.freeze({
   'neighbour.hedge': ['Reinforcements are in the hedge, {name}. The hedge has read their papers and has questions.'],
   'neighbour.bridge': ['Some of the staff are held up at a bridge. The toll, they say, is a conversation.'],
   'neighbour.lease': ['Somebody is reading the lease out loud, to the end. {monster} had not heard it before. Nor had we.'],
+  // Where the floor has a tide, the first time of each: tide.js.
+  tideTurned: ['The water is in, {name}. The short ways are running. You did not sign for a dry floor.'],
+  causewayRidden: ['{name} has been moved by the current. This is classed as transport, and is non-refundable.'],
+  bossEbbed: ['{monster} has stepped out, {name}. Beat whoever has been left in charge, and the wait is over.'],
+  bossReturned: ['{monster} is back. The break was unpaid.'],
   roomCleared: [
     'The room is clear. Clause is mildly disappointed on behalf of the room.',
     'Encounter closed in your favor. This is not a promise of future outcomes.',
@@ -94,6 +99,7 @@ export const CLAUSE_LINES = Object.freeze({
   crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
   ride_permit: ['Ride Operations is open. Two places cleared, as required. Clause had hoped you would lose count.'],
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
+  sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
   floorHalfWon: [
     'Half of this floor has been settled. Clause had it down for later in the week.',

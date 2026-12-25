@@ -6,6 +6,7 @@ import { GANGS } from '../game/content/live/gangs.js';
 import { blockOf } from '../game/turf.js';
 import { isFirstEased } from '../game/hardship.js';
 import { countOf } from '../game/pack.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { RIDERS } from '../game/content/live/riders.js';
 import { PLAYS } from '../game/plays/index.js';
 import { roomCard } from '../game/roomCard.js';
@@ -133,6 +134,14 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     });
   });
   game.events.on('shortcutOpened', ({ says }) => say(says));
+  // What the water does is news once. A time that something else was being said does not count.
+  const heard = new Set();
+  const sayOnce = (event, vars) => { if (!heard.has(event) && say(event, vars)) heard.add(event); };
+  game.events.on('tideTurned', ({ to }) => { if (to === 'high') sayOnce('tideTurned'); });
+  game.events.on('causewayRidden', (event) => { if (isMe(event)) sayOnce('causewayRidden'); });
+  for (const type of ['bossEbbed', 'bossReturned']) {
+    game.events.on(type, ({ kind }) => sayOnce(type, { monster: LIVE_MONSTERS[kind].name }));
+  }
   game.events.on('neighbourCame', (event) => say(`neighbour.${event.does}`, { ...cameFor(event, game.contestants), monster: bossRoom?.monster }));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
