@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { buildNavGrid, createSim } from '../../src/game/sim.js';
 import { CollisionWorld } from '../../src/world/collision.js';
+import { floorAtWorld } from '../../src/world/dungeon.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { NavGrid } from '../../src/world/navigation.js';
 
 function makeGrid(cols, rows, { cellSize = 1, blocked = null } = {}) {
@@ -146,3 +149,23 @@ test('a way within an area never leaves it, though it is shorter round the outsi
   assert.equal(grid.lineOfSight(center(grid, 1, 3), center(grid, 3, 1), { within: 7 }), false);
   assert.deepEqual(grid.findPath(start, goal, { within: 2 }).cells, grid.findPath(start, goal).cells, 'an area with no fence is all of it');
 });
+
+for (const floor of Object.keys(FLOORS).map(Number)) {
+  test(`Floor ${floor}: the grid is what asking every collider about every cell says`, () => {
+    for (const seed of ['row by row', 'cell by cell']) {
+      const { collision, floor: { dungeon } } = createSim({ seed, floor });
+      const grid = buildNavGrid(collision, collision.bounds, dungeon);
+      const shut = { yes: 0, no: 0 };
+      // Each row, but only every eleventh cell of it, and others in the next: asked of all of them it takes half a minute.
+      for (let iz = 0; iz < grid.rows; iz += 1) {
+        for (let ix = iz % 11; ix < grid.cols; ix += 11) {
+          const { x, z } = grid.cellToWorld(ix, iz);
+          const isOpen = floorAtWorld(dungeon, x, z) && collision.isFree(x, z, grid.clearance, { as: 'monster' });
+          assert.equal(grid.isBlocked(ix, iz), !isOpen, `${x}, ${z} with the seed ${seed}`);
+          shut[isOpen ? 'no' : 'yes'] += 1;
+        }
+      }
+      assert.ok(shut.yes > 100 && shut.no > 100, JSON.stringify(shut));
+    }
+  });
+}

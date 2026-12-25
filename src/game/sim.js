@@ -108,15 +108,18 @@ export const MAX_MONSTERS = ROOM_MONSTERS.length;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
-function buildNavGrid(collision, bounds, dungeon) {
+/** Where a monster can stand on a floor. A row of cells asks only the colliders it can touch: of a large floor that is few. */
+export function buildNavGrid(collision, bounds, dungeon) {
   const navGrid = new NavGrid({ bounds, cellSize: 0.5, collision, clearance: 0.32 });
   navGrid.buildFromCollision();
   if (!dungeon) return navGrid;
   for (let iz = 0; iz < navGrid.rows; iz += 1) {
+    const row = collision.alongRow(navGrid.cellToWorld(0, iz).z, navGrid.clearance);
     for (let ix = 0; ix < navGrid.cols; ix += 1) {
+      if (navGrid.isBlocked(ix, iz)) continue;
       const center = navGrid.cellToWorld(ix, iz);
       const open = floorAtWorld(dungeon, center.x, center.z)
-        && collision.isFree(center.x, center.z, navGrid.clearance, { as: 'monster' }); // Nobody walks over low furniture.
+        && row.isFree(center.x, center.z, navGrid.clearance, { as: 'monster' }); // Nobody walks over low furniture.
       if (!open) navGrid.setBlocked(ix, iz, true);
     }
   }

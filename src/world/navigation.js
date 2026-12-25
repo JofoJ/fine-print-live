@@ -179,9 +179,10 @@ export class NavGrid {
     this.clearance = clearance;
     this.blocked.fill(0);
     for (let iz = 0; iz < this.rows; iz += 1) {
+      const row = collision.alongRow(this.cellToWorld(0, iz).z, clearance);
       for (let ix = 0; ix < this.cols; ix += 1) {
         const { x, z } = this.cellToWorld(ix, iz);
-        if (!collision.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
+        if (!row.isFree(x, z, clearance)) this.blocked[this.index(ix, iz)] = 1;
       }
     }
     return this.getInfo();
