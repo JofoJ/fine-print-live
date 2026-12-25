@@ -564,6 +564,8 @@ function updateActiveLighting() {
 
 // ---- Following the sim ------------------------------------------------------
 game.events.on('floorChanged', showFloor);
+// For a developer: the show as it is comes nowhere near it.
+game.events.on('recordFull', ({ entries }) => console.warn(`The record is full at ${entries} entries. What happens from now on is not written down.`));
 /** After the local contestant is put somewhere at once, the camera is there too. */
 function followMove(id = game.localId) {
   if (id !== game.localId) return;

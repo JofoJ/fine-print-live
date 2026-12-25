@@ -22,13 +22,18 @@ export function hasRecord(game, id) {
   return game.record.includes(id);
 }
 
-/** Write an entry, in its place, and tell of it. One that is there already, or for which there is no more room, is left alone. Returns whether it is new. */
+/**
+ * Write an entry, in its place, and tell of it. One that is there already, or for which there is no
+ * more room, is left alone. Returns whether it is new. The entry that takes the last of the room is
+ * told of as `recordFull` too, once a run, since a record only grows: whatever comes after it is lost.
+ */
 export function writeRecord(game, id) {
   if (!isEntry(id)) throw new TypeError(`Not a record: ${String(id)}`);
   if (hasRecord(game, id) || game.record.length >= RECORD_LIMITS.entries) return false;
   const after = game.record.findIndex((other) => other > id);
   game.record.splice(after < 0 ? game.record.length : after, 0, id);
   game.events.emit('recordWritten', { id });
+  if (game.record.length === RECORD_LIMITS.entries) game.events.emit('recordFull', { id, entries: RECORD_LIMITS.entries });
   return true;
 }
 

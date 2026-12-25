@@ -273,7 +273,7 @@ A person of a floor may be more than a list of lines. `src/game/content/live/peo
 - **Going somewhere.** `moves` has conditions of the floor alone. Somebody whose condition comes true waits 6 s, then walks; out of sight, or at a shut door, they are there at once.
 - **What lasts** is on the sheet (`talks` and `favours`, both of the floor they are on; `talksOn` is its number, as the people of Lesser Haven are on more than one) and in the record. The rest follows from the rooms: on `floorChanged`, `#settleIn` counts the dead of the cleared rooms and puts whoever has moved where they went. `readTalks`, `readFavours` and `readRecord` read the three from a save.
 
-**The record** (`record.js`) is `game.record`, a sorted list of short strings kept from floor to floor: `f1:beat:regional_manager`, `f1:cleared:copy_room`, `f1:favour:ines_headcount:done`. It is how a later floor knows what was done on an earlier one. `RECORD_LIMITS` bounds it.
+**The record** (`record.js`) is `game.record`, a sorted list of short strings kept from floor to floor: `f1:beat:regional_manager`, `f1:cleared:copy_room`, `f1:favour:ines_headcount:done`. It is how a later floor knows what was done on an earlier one. `RECORD_LIMITS` bounds it: the entry that fills it is told of as `recordFull`, which `main.js` puts in the console, and every later one is left out.
 
 ## Combat
 
