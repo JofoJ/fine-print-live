@@ -8,6 +8,7 @@ import { RNG } from '../../src/core/rng.js';
 import { FloorLife } from '../../src/render/floorLife.js';
 import { styleOf, lookOf } from '../../src/render/floorLooks.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
+import { THINGS } from '../../src/render/findView.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
 import { MADE_OF } from '../../src/render/madeOf.js';
@@ -70,6 +71,8 @@ test('its people have figures of their own', () => {
     return solid.getAttribute('position').count;
   });
   assert.equal(new Set(sizes).size, PEOPLE.length);
+  const tomato = boundsOf([THINGS.first_tomato().solid]);
+  assert.ok(tomato.min.y > -0.05 && tomato.max.y < 0.6, 'what the Gardener asks for');
 });
 
 test('its rooms, doors and stairs are drawn', () => {

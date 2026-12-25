@@ -78,3 +78,14 @@ export const ORBIT_PEOPLE = {
     arm: arm([0.3, 1.0, 0.04], PAPER, 0xd8a888, [rod(WHITE, 0.055, 0.11, [0, -0.46, 0.12]), ring(WHITE, 0.035, 0.012, [0.07, -0.46, 0.12], [0, 0, 0])], 0.36),
   }),
 };
+
+/** What one of them asks for, for findView.js: it is the first there has been, and it has a label. */
+export const ORBIT_THINGS = {
+  first_tomato: () => ({
+    solid: [
+      ball(TOMATO, 0.2, [0, 0.18, 0], [1.08, 0.88, 1.08]), ...[0, 1, 2, 3, 4].map((i) => box(LEAF, [0.05, 0.015, 0.17], [Math.sin(i * 1.257) * 0.07, 0.36, Math.cos(i * 1.257) * 0.07], [0.25, i * 1.257, 0])), rod(LEAF, 0.014, 0.1, [0, 0.4, 0]),
+      box(PAPER, [0.17, 0.09, 0.012], [0.17, 0.42, 0], [0, 0.3, 0.2]), rod(CREAM, 0.006, 0.18, [0.08, 0.42, 0], [0, 0, 1.4]),
+    ],
+    glow: [],
+  }),
+};
