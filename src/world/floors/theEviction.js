@@ -8,8 +8,13 @@
 // the far bank. On each, and beside them, the bailiffs are putting a household out. The Keep Road
 // is shut until five of the nine have been got free, whichever they are.
 //
+// What Floors 3 and 6 left, going by the record: who holds the bridge, whether the hedge was cut
+// down, how many horses there are, and what became of the fair and of the association. Whoever
+// comes to the last fight is neighbours.js's. A run that started here has no record, and finds
+// what is there when nobody has been.
+//
 //   u  a measuring stick     l, v, Z, j, W, Q, z, U  the towns' own: demisedPremises.js
-//   H  hay, stacked          the rest: hillEstate.js
+//   H  hay, stacked          y  a hedge that has been cut   the rest: hillEstate.js
 
 import { residentsOn } from '../../game/content/live/people/index.js';
 import { EVICTION_THEME } from '../themes.js';
@@ -24,14 +29,20 @@ function laid(width, depth, marks) {
   return rows.map((row) => row.join(''));
 }
 
-const TOWNS = Object.freeze([
+/** The hedge stands if a petition was got up for it, and has been cut down if not. Bram's horses are where he is, in Keepside. */
+const townsOf = ({ petition, oats }) => [
   {
     name: 'Lesser Haven', role: 'start', style: 'town', town: 'lesser_haven',
-    over: laid(38, 22, [[12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6$'], [29, 9, 'G....']]),
+    over: laid(38, 22, [
+      [12, 1, '####'], [12, 2, '####'], [12, 3, '####'], [13, 4, 'C6$'], [29, 9, 'G....'], petition ? [26, 21, 'zz'] : [28, 21, 'yyyyyy'],
+    ]),
   },
-  { name: 'Keepside', role: 'safe', style: 'town', town: 'keepside', over: laid(34, 18, [[25, 5, 'G']]) },
+  {
+    name: 'Keepside', role: 'safe', style: 'town', town: 'keepside',
+    over: laid(34, 18, [[25, 5, 'G'], [26, 8, 'U_H'], [26, 9, 'U_'], ...(oats ? [[26, 10, 'U_']] : [])]),
+  },
   { name: 'The Lower Town', role: 'safe', style: 'town', town: 'lower_town' },
-]);
+];
 
 /** A cot on the hill, and one at the bridge, as on the last visit. */
 const CAMPS = Object.freeze([
@@ -44,6 +55,12 @@ const CAMPS = Object.freeze([
     rows: ['.########.', '.########.', '.########.', '.b.T.$.LP.', '..........', '..........', '.v_......l', '..........'],
   },
 ]);
+
+/** Where there is one fewer to fight, as somebody is holding the way they would have come by. */
+const heldBack = ({ toll, petition }) => ({
+  ...(toll && { 'The Far Tollgate': ['bailiff', 'process_server'] }),
+  ...(petition && { 'The Allotments': ['removal_golem', 'distressed_chair'] }),
+});
 
 /** Whoever is being put out, by what the place was. Any five of the nine open the Keep Road. */
 const HOUSEHOLDS = Object.freeze([
@@ -289,10 +306,42 @@ const COUNTRY = Object.freeze([
     [175, 120], [186, 118], [186, 98], [182, 88], [168, 83], [150, 134], [110, 121], [129, 70], [134, 58], [141, 56], [146, 43], [167, 44],
     [105, 101], [77, 74], [72, 61], [63, 39], [66, 113],
   ),
-  ...all('7', [64, 43]),
+  ...all('7', [64, 43]), ...all('0', [131, 103]), ...all('1', [158, 69]), ...all('2', [110, 126]), ...all('3', [169, 105]), ...all('4', [63, 125]), ...all('5', [115, 97]),
 ]);
 
 const sign = (id, name, lines, more = { post: true }) => ({ kind: 'sign', ...more, id: `f9_sign_${id}`, name, lines });
+
+/** What the signs say that go by the record: as it was left, or as it is when nobody was here. */
+const AS_LEFT = Object.freeze({
+  toll: {
+    true: sign('bridge', 'The North Bridge', [
+      'FREE, to whoever is leaving. Whoever has come to make them leave is to ask for Hollis.',
+      'He is under it. He would like to hear your side of it. He has all day.',
+    ]),
+    false: sign('bridge', 'The North Bridge', ['RESERVED FOR BAILIFFS. Residents may use it once, in the one direction, with what they can carry.']),
+  },
+  association: {
+    true: sign('association', 'The Association', [
+      'DISSOLVED, owing to its Chairdragon. Its last letter was to itself, about the state of the gate.',
+      'The hill is nobody\'s again. The hedges have been told, and are taking it very well.',
+    ]),
+    false: sign('association', 'The Association', ['MOVED ON. The hill did not hold its value. Please keep the lawns to four inches until somebody asks.']),
+  },
+  petition: {
+    true: sign('hedge', 'The Allotments', [
+      'STILL LET, to the hedge, by petition. Forty names, and one that is only a leaf.',
+      'Bailiffs are asked to go round. Those who did not go round are asked to stop shouting. It is holding you gently.',
+    ]),
+    false: sign('hedge', 'The Allotments', ['TO BE CLEARED. The hedge has been seen to. The marrows have been given until noon.']),
+  },
+  ring: {
+    true: sign('midway', 'What Was Here', [
+      'FIRST IT WAS A FAIR. It shut, owing to its Ringmaster. Then it was a view. Then it was frontage.',
+      'It has been a field the whole time. Nobody asked it.',
+    ]),
+    false: sign('midway', 'What Was Here', ['A FAIR, and then a nuisance, and then frontage. Next it is to be nothing. It has been a field the whole time.']),
+  },
+});
 
 const OBJECTS = Object.freeze({
   b: { kind: 'station', station: 'cot' },
@@ -312,27 +361,53 @@ const OBJECTS = Object.freeze({
     gate: 'keep_road',
     openLines: ['THE KEEP ROAD. Open. There were not enough bailiffs left to hold it shut.'],
   },
+  0: sign('auction', 'The Auction Ground', [
+    'TODAY: ONE TOWN, in forty lots. Chairs, various. Beds, slept in. Doors, with or without the knock.',
+    'Please do not wave to anybody you know.',
+  ]),
+  4: sign('castle', 'The Show Castle', [
+    'VACANT POSSESSION. It was only ever for show, so the furniture is real and the castle is not.',
+    'Everything inside is to go. Some of it has been told, and has taken up a position by the door.',
+  ]),
 });
 
 const FURNITURE = Object.freeze({
   ...ESTATE_FURNITURE,
   ...TOWN_FURNITURE,
   H: { type: 'hayStack', solid: { halfX: 0.49, halfZ: 0.46 } },
+  y: { type: 'cutHedge', solid: { halfX: 0.46, halfZ: 0.2 }, low: true },
 });
 
-const VISIT = Object.freeze({
-  floor: 9,
-  mood: 'evening',
-  theme: EVICTION_THEME,
-  rooms: [...TOWNS, ...CAMPS, ...HOUSEHOLDS, ...THE_KEEP],
-  buildings: BUILDINGS,
-  country: COUNTRY,
-  objects: OBJECTS,
-  furniture: FURNITURE,
-  residents: residentsOn(9),
-  surveyLines: ['END OF DEMISED PREMISES. The lease is up. What is on this side of the tape is up as well.'],
-  patches: [],
-});
+/** Who and what is there this time, for what the record says happened the other two. */
+export function thirdVisit(record) {
+  const left = {
+    oats: record.includes('f3:favour:haven_oats:done'),
+    petition: record.includes('f6:favour:haven_petition:done'),
+    toll: record.includes('f6:favour:haven_toll:done'),
+    association: record.includes('f6:beat:chairdragon'),
+    ring: record.includes('f3:beat:ringmaster'),
+  };
+  const fewer = heldBack(left);
+  return {
+    floor: 9,
+    mood: 'evening',
+    theme: EVICTION_THEME,
+    rooms: [...townsOf(left), ...CAMPS, ...HOUSEHOLDS.map((room) => ({ ...room, monsters: fewer[room.name] ?? room.monsters })), ...THE_KEEP],
+    buildings: BUILDINGS,
+    country: COUNTRY,
+    objects: {
+      ...OBJECTS,
+      1: AS_LEFT.toll[left.toll],
+      2: AS_LEFT.association[left.association],
+      3: AS_LEFT.petition[left.petition],
+      5: AS_LEFT.ring[left.ring],
+    },
+    furniture: FURNITURE,
+    residents: residentsOn(9),
+    surveyLines: ['END OF DEMISED PREMISES. The lease is up. What is on this side of the tape is up as well.'],
+    patches: [],
+  };
+}
 
 /** The whole floor. The seed only says which posts the monsters start at, and the record what the other visits left. */
-export const buildTheEviction = ({ seed, record = [] }) => worldFloor({ world: PREMISES, visit: VISIT, record, seed });
+export const buildTheEviction = ({ seed, record = [] }) => worldFloor({ world: PREMISES, visit: thirdVisit(record), record, seed });

@@ -91,3 +91,23 @@ test('every tile there is to stand on is inside the edges of the world, on every
     }
   }
 });
+
+const LEFT = ['f3:beat:ringmaster', 'f3:favour:haven_oats:done', 'f6:beat:chairdragon', 'f6:favour:haven_petition:done', 'f6:favour:haven_toll:done'];
+const typesIn = ({ plans, props }) => [...plans.values()].flatMap((plan) => plan.props).concat(props).map(({ type }) => type);
+
+test('each thing the record says of the other two visits shows, and an empty record is a floor of its own', () => {
+  const left = FLOORS[9].build({ seed: 'thrice', record: LEFT });
+  const count = (dungeon, type) => typesIn(dungeon).filter((each) => each === type).length;
+  assert.deepEqual([count(left, 'horse'), count(third, 'horse')], [3, 2], 'one was sold to pay the fine');
+  assert.ok(count(left, 'oldHedge') > 6 && count(left, 'cutHedge') === 0);
+  assert.deepEqual([count(third, 'oldHedge'), count(third, 'cutHedge')], [0, 6]);
+  for (const id of ['bridge', 'association', 'hedge', 'midway']) {
+    const [then, now] = [left, third].map(({ speakers }) => speakers.find((speaker) => speaker.id === `f9_sign_${id}`));
+    assert.notDeepEqual(then.lines, now.lines, id);
+  }
+  for (const name of ['The Far Tollgate', 'The Allotments']) {
+    assert.equal(roomOf(name, left).monsters.length, roomOf(name).monsters.length - 1, `nobody holds the way to ${name}`);
+  }
+  assert.deepEqual(left.rooms.map(({ name }) => name), third.rooms.map(({ name }) => name), 'saves go by the names of rooms');
+  for (const id of LEFT) assert.equal(FLOORS[9].build({ seed: 'thrice', record: [id] }).rooms.length, third.rooms.length);
+});

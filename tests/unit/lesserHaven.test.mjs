@@ -67,7 +67,7 @@ test('who stands with the contestants on Floor 9 is whoever was done a favour', 
 // ---- Where they stand ----
 
 /** The floors that are a visit to the town so far. */
-const BUILT = [3, 6].map((floor) => FLOORS[floor].build({ seed: 'residents' }));
+const BUILT = VISITS.map((floor) => FLOORS[floor].build({ seed: 'residents' }));
 /** How far a door is from the middle of a house's front, as a share of it: countryBuildings.js draws them so. */
 const DOORS = { inn: -0.12, cottage: -0.08, shop: 0.3, stone: 0, chapel: 0.27, shack: 0.18 };
 
@@ -115,6 +115,20 @@ test('nobody is in a doorway, in a road, in reach of a station, or on ground tha
   }
 });
 
+/** The name of the room somebody stands in on a visit, or null for one who is out in the country. */
+function roomOf(dungeon, who) {
+  const { x, z } = dungeon.speakers.find(({ id }) => id === who);
+  return roomAtWorld(dungeon, x, z)?.name ?? null;
+}
+
+test('on Floor 9 three have gone up to the keep\'s own town, and the shop has its old front back', () => {
+  const names = (who) => [roomOf(BUILT[1], who), roomOf(BUILT[2], who)];
+  assert.deepEqual(['haven_gateguard', 'haven_ostler', 'haven_post'].map((who) => names(who)[1]), ['Keepside', 'Keepside', 'Keepside']);
+  assert.deepEqual(names('haven_shopkeep'), ['The Lower Town', 'Lesser Haven']);
+  const there = HAVEN_PEOPLE.filter(({ id }) => roomOf(BUILT[2], id) === 'Lesser Haven');
+  assert.equal(there.length, 6, 'one is at the bridge');
+});
+
 test('a year of the association has moved three of them, and the rest still have a door of their own', () => {
   const placeOn = (floor) => Object.fromEntries(residentsOn(floor).map(({ id, spot }) => [id, spot]));
   const [then, now] = [placeOn(3), placeOn(6)];
@@ -122,12 +136,7 @@ test('a year of the association has moved three of them, and the rest still have
   assert.deepEqual(moved.map((id) => [id, now[id]]), [
     ['haven_gateguard', 'estate_gate'], ['haven_ostler', 'chapel_yard'], ['haven_shopkeep', 'swap_shop'],
   ]);
-  const [, dungeon] = BUILT;
-  const roomOf = (who) => {
-    const { x, z } = dungeon.speakers.find(({ id }) => id === who);
-    return roomAtWorld(dungeon, x, z)?.name ?? null;
-  };
-  assert.deepEqual(['haven_ostler', 'haven_shopkeep', 'haven_gateguard', 'haven_bridgewarden', 'haven_innkeeper'].map(roomOf),
+  assert.deepEqual(['haven_ostler', 'haven_shopkeep', 'haven_gateguard', 'haven_bridgewarden', 'haven_innkeeper'].map((who) => roomOf(BUILT[1], who)),
     ['The Lower Town', 'The Lower Town', null, null, 'Lesser Haven']);
 });
 

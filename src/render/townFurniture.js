@@ -42,6 +42,15 @@ export const TOWN_SHAPES = {
     ],
     glow: [],
   }),
+  /** The same one, after somebody came with a saw. It has not given up on the thought. */
+  cutHedge: (n) => ({
+    solid: [
+      box(0x3a3426, [0.92, 0.16, 0.36], [0, 0.08, 0]),
+      ...[-0.3, 0, 0.3].flatMap((x, i) => [rod(0x4a3c28, 0.07, 0.3 + ((n + i) % 3) * 0.05, [x, 0.24, 0]), rod(0xc8a878, 0.066, 0.02, [x, 0.4 + ((n + i) % 3) * 0.025, 0])]),
+      ...(n % 3 === 0 ? [cone(LEAF[2], 0.05, 0.2, [0.12, 0.42, 0.08], [0.2, 0, 0.3])] : []),
+    ],
+    glow: [],
+  }),
   /** A real one. It is facing the way it wants to. */
   horse: (n) => {
     const which = Math.floor(n / 3); // Bram's stand three tiles apart, or one behind another.

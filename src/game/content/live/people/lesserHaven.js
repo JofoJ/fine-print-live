@@ -1018,10 +1018,10 @@ export const HAVEN_FAVOURS = deepFreeze([
 export const HAVEN_PLACES = deepFreeze({
   haven_innkeeper: { spot: 'inn_step', where: 'the inn, by its step' },
   haven_shopkeep: { spot: 'store_front', moved: { 6: 'swap_shop' }, where: 'the front of the shop' },
-  haven_ostler: { spot: 'well', moved: { 6: 'chapel_yard' }, where: 'by the well, with the horses' },
-  haven_post: { spot: 'post_counter', where: 'outside the post office' },
+  haven_ostler: { spot: 'well', moved: { 6: 'chapel_yard', 9: 'keepside_cart' }, where: 'by the well, or wherever the horses are' },
+  haven_post: { spot: 'post_counter', moved: { 9: 'keepside_well' }, where: 'outside the post office, or on the last of the round' },
   haven_bridgewarden: { spot: 'bridge_foot', where: 'the town\'s side of the bridge north' },
-  haven_gateguard: { spot: 'south_lane', moved: { 6: 'estate_gate' }, where: 'the gate, or wherever the survey line is' },
+  haven_gateguard: { spot: 'south_lane', moved: { 6: 'estate_gate', 9: 'keep_gate' }, where: 'the gate, or wherever the survey line is' },
   haven_sexton: { spot: 'bell', where: 'by the bell' },
   haven_baker: { spot: 'green', where: 'the green, across from the inn' },
   haven_hedgewitch: { spot: 'back_gardens', where: 'the last garden in town, by a hedge' },
