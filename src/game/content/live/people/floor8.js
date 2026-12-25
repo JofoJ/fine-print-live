@@ -120,6 +120,12 @@ export const FLOOR8_PEOPLE = deepFreeze([
         lines: ["You did? Nobody's ever said. Right. I'll do a bigger one for the next floor, then. Hold on to something."],
       },
       {
+        id: 'signs',
+        once: true,
+        when: { talked: [1], favour: { f8_sign_out: ['taken', 'ready'] } },
+        lines: ["Going out? I've only ever done coming down. Go on, give it here. Is that how you spell Hand?"],
+      },
+      {
         id: 'weights',
         when: { favour: { f8_weights: ['open', 'met'] } },
         lines: [
@@ -183,6 +189,12 @@ export const FLOOR8_PEOPLE = deepFreeze([
         lines: ["It was. You were very good about it. One man on the ship said \"behind YOU\" back to me, and he was right."],
       },
       {
+        id: 'signs',
+        once: true,
+        when: { talked: [1], favour: { f8_sign_out: ['taken', 'ready'] } },
+        lines: ["Sign out. That's not in the book. I'd have remembered. Well, I'll pencil it in, very small."],
+      },
+      {
         id: 'book',
         when: { favour: { f8_prompt_book: ['open', 'met'] } },
         lines: [
@@ -237,6 +249,12 @@ export const FLOOR8_PEOPLE = deepFreeze([
         id: 'back',
         reply: true,
         lines: ["Did you? Then you saw the fish. There's one on each. I put it where only somebody who was lost would ever find it."],
+      },
+      {
+        id: 'signs',
+        once: true,
+        when: { talked: [1], favour: { f8_sign_out: ['taken', 'ready'] } },
+        lines: ["To go home? I'd have to paint one first. No, I'll sign. I sign everything. Usually nobody finds it."],
       },
       {
         id: 'best',
@@ -305,6 +323,12 @@ export const FLOOR8_PEOPLE = deepFreeze([
         ],
       },
       { id: 'medium', reply: true, lines: ['You are in the middle of something. That is all it means. It is a compliment to be measured at all.'] },
+      {
+        id: 'signs',
+        once: true,
+        when: { talked: [1], favour: { f8_sign_out: ['taken', 'ready'] } },
+        lines: ['A page for going out. And what does one wear? Never mind. I will sign it, and then I will think of something.'],
+      },
       {
         id: 'wardrobe',
         when: { favour: { f8_silks: 'open' } },

@@ -303,7 +303,8 @@ test('the four of the crew sign out one by one, and only once they have been ask
   interact(sim);
   answer(sim, 'I will ask them');
   assert.deepEqual(me.sheet.favours.f8_sign_out, { state: 'taken', seen: [] });
-  for (const id of crew) talkTo(sim, id);
+  assert.match(talkTo(sim, crew[0])[0], /spell Hand/);
+  for (const id of crew.slice(1)) talkTo(sim, id);
   assert.equal(me.sheet.favours.f8_sign_out.state, 'ready');
   const { gold } = me.sheet;
   assert.match(talkTo(sim, 'f8_doorkeeper')[0], /Four names/);
