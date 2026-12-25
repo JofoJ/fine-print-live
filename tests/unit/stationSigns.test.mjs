@@ -34,3 +34,9 @@ test('the machine at hand and its neighbour leave their place to the hint, which
   assert.equal(pressHint({ kind: 'person' }), null, 'people have words of their own');
   assert.equal(pressHint(null), null);
 });
+
+test('a stall that is shut has no name over it', () => {
+  const stall = { station: 'shop', roomId: 0, x: 0, z: 0, closed: true };
+  assert.deepEqual(stationSigns({ stations: [stall], roomId: 0, sheet: sheet() }), []);
+  assert.deepEqual(words(stationSigns({ stations: [{ ...stall, closed: false }], roomId: 0, sheet: sheet() })), [['SHOP']]);
+});
