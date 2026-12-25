@@ -1,5 +1,8 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer, visibleText } from './helpers.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+
+const LAST = Object.keys(FLOORS).length;
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 90_000 });
@@ -115,7 +118,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = attachDiagnostics(page);
   diag.allowedOrigins.push(server.origin);
-  await page.goto(`${server.origin}/?floor=3`);
+  await page.goto(`${server.origin}/?floor=${LAST}`);
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
   await ui(page, 'next').click();
@@ -133,7 +136,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await finishFloor(page);
   // Going again starts at the top, so there may be a floor to go down to.
   const other = ui(page, 'results-new');
-  for (let floor = 0; floor < 3 && !(await other.isVisible()); floor += 1) {
+  for (let floor = 0; floor < LAST && !(await other.isVisible()); floor += 1) {
     await ui(page, 'results-on').click();
     await expect.poll(async () => (await floorOf(page)).gameState).toBe('playing');
     await finishFloor(page);
