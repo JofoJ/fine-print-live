@@ -42,6 +42,14 @@ export const CLAUSE_LINES = Object.freeze({
     'Late arrivals are admitted at the discretion of the management, who are not in the room.',
     'More guests. Their invitations were in a very small font.',
   ],
+  termWarning: [
+    'Your Term is nearly up. An extension was granted, to somebody else.',
+    'Please conclude your business, {name}. The building has another booking.',
+  ],
+  termLapsed: [
+    'The Term has lapsed. The floor is being repossessed, and you are standing on it.',
+    'Time, {name}. Health will now be collected by the second. Receipts on request.',
+  ],
   encoreBegan: [
     'An encore was not scheduled. It has been billed to the room.',
     'The audience demanded more. Clause demanded a form. The audience won.',

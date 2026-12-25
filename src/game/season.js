@@ -10,6 +10,7 @@ import { ADDENDUM_SPONSORS } from './content/live/addenda.js';
 import { CLAUSES, CLAUSE_IDS } from './content/live/clauses.js';
 import { worthOf } from './roomPay.js';
 import { allocateStats } from './sheet.js';
+import { newTerm } from './term.js';
 
 /** Who is inside, apart from which room it is. The rooms before the safe one draw from the first list, and the rest from the other. */
 const ENCOUNTERS = Object.freeze({
@@ -155,9 +156,9 @@ function drawContracts(runSeed, season) {
  * `sponsor` is who was picked to pay for the first room, or null for one drawn. `stop` counts from 0, and `stops` has the
  * room of each. `aid` has the stops that one door offers First Aid for, and `lessons` is how many have been signed for.
  * `contract` is what was signed for the room they are in, and `contracts` what is on its doors out. `rested` has who has
- * used the cot. `leaving` is null but in a doorway, when it is { seconds, contract }.
+ * used the cot. `term` is the clock on it, from term.js, or null without one. `leaving` is null but in a doorway, when it is { seconds, contract }.
  */
-export function drawSeason(runSeed, run, { sponsor = null } = {}) {
+export function drawSeason(runSeed, run, { sponsor = null, term = false } = {}) {
   if (sponsor !== null && !ADDENDUM_SPONSORS.includes(sponsor)) throw new TypeError(`No such sponsor for a season: ${sponsor}`);
   const rng = new RNG(deriveSeed(runSeed, 'season', run));
   const rooms = rng.shuffle(arenasFor('fight'));
@@ -165,7 +166,7 @@ export function drawSeason(runSeed, run, { sponsor = null } = {}) {
   const monsters = rng.pick(ENCOUNTERS.early);
   const aid = AIDED.map((pair) => rng.pick(pair));
   const contract = contractFor(monsters, { kind: 'addendum', sponsor: sponsor ?? rng.pick(ADDENDUM_SPONSORS) });
-  const season = { run, sponsor, stop: 0, stops, aid, lessons: 0, contract, rested: [], leaving: null, began: 0, over: null };
+  const season = { run, sponsor, stop: 0, stops, aid, lessons: 0, contract, rested: [], leaving: null, term: term ? newTerm() : null, began: 0, over: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
 }
 

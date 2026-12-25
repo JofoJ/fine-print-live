@@ -70,9 +70,9 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
   }));
   on('restRefused', () => ({ kind: 'reward', title: 'One rest each', text: 'You have had yours. It has been recorded.', join: () => ({}), seconds: 2.4 }));
   on('addendumSigned', ({ addendum, replaced }) => {
-    const { name, sponsor, slot, rarity } = readAddendum(addendum);
+    const { name, sponsor, kind, rarity } = readAddendum(addendum);
     const raised = replaced?.id === addendum.id;
-    const over = raised ? `Now ${rarity}.` : `${slot}, ${rarity}.${replaced ? ` ${readAddendum(replaced).name} is void.` : ''}`;
+    const over = raised ? `Now ${rarity}.` : `${kind}.${replaced ? ` ${readAddendum(replaced).name} is void.` : ''}`;
     return { kind: 'reward', title: name, text: `${over} The doors are open.`, icon: () => crestIcon(SPONSORS[sponsor]), seconds: 2.4 };
   });
   // Said once a run: after that the light on the bar will do.

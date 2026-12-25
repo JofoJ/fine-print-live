@@ -2,7 +2,7 @@
 // on the right, a tab each. Clear at a glance, and every change is one or two presses.
 
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
-import { ADDENDUM_SLOTS } from '../../game/content/live/addenda.js';
+import { HELD_SLOTS } from '../../game/content/live/addenda.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
 import { button, el } from '../dom.js';
@@ -149,9 +149,9 @@ export function prepPanel({
 
   // ---- Addenda -----------------------------------------------------------------
   const addendaTab = ({ sheet: { addenda } }) => [el('div', { className: 'list', data: { scroll: 'addenda' } },
-    ...Object.entries(ADDENDUM_SLOTS).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
+    ...Object.entries(HELD_SLOTS).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
       ...(addenda[id] ? addendumBlock(addenda[id]) : [el('span', { className: 'icon empty' }), el('span', { className: 'words' },
-        el('strong', {}, title), el('span', { className: 'does' }, 'Unsigned. A sponsor\u2019s door has something for it.'))]))))];
+        el('strong', {}, title), el('span', { className: 'does' }, id === 'venture' ? 'Hold Addenda of two sponsors who get on, and one of them brings it.' : 'Unsigned. A sponsor\u2019s door has something for it.'))]))))];
 
   function arm(itemId) {
     lob = itemId;

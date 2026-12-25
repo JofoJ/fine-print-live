@@ -163,7 +163,7 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   await expect(page.locator('[data-ui=crests] .addendum, [data-ui=encore] .picture .icon')).toHaveCount(1);
   await page.keyboard.press('Tab');
   await page.getByRole('tab', { name: 'Addenda' }).click();
-  await expect(page.locator('.row.held')).toHaveCount(5);
+  await expect(page.locator('.row.held')).toHaveCount(6);
   await expect(page.locator('.row.held').filter({ hasText: called })).toHaveCount(1);
   await page.keyboard.press('Escape');
 
@@ -368,5 +368,63 @@ test('the mini-boss is looked at from outside: its card is up, and going in shut
   await page.keyboard.up('KeyW');
   await page.keyboard.up('KeyD');
   await expect(ui(page, 'room-card')).toBeHidden();
+  assertClean(diag);
+});
+
+test('the Term is asked for with the keyboard, runs along the top, and is remembered', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=term`);
+  await expect(ui(page, 'play-bouncer')).toBeFocused();
+  await expect(ui(page, 'term-switch')).toContainText('The Term: off');
+  await page.keyboard.press('KeyE');
+  await page.keyboard.press('ArrowDown');
+  await expect(ui(page, 'term-switch')).toBeFocused();
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'term-switch')).toContainText('The Term: on');
+  await page.keyboard.press('ArrowUp');
+  expect(await focused(page)).toMatch(/^sign-/);
+  await page.keyboard.press('KeyE');
+  await readyToPlay(page);
+  await expect(ui(page, 'term')).toHaveText(/The Term1[12]:\d\d/);
+  await page.evaluate(() => window.__game.act('testTerm', { left: 0.2 }));
+  await expect(ui(page, 'term')).toContainText('LAPSED');
+  await page.evaluate(() => window.__game.act('testShow', { health: 0.01 }));
+  await expect(ui(page, 'results')).toContainText('Lapsed');
+  await page.reload();
+  await expect(ui(page, 'term-switch')).toContainText('The Term: on');
+  assertClean(diag);
+});
+
+test('a door says when a Joint Venture is on it, and the one signed for stands with the Addenda', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=joint`);
+  await goOn(page);
+  await readyToPlay(page);
+  await expect(ui(page, 'term')).toBeHidden();
+  await page.evaluate(() => {
+    window.__game.act('testShow', { sheet: { addenda: { attack: { id: 'damp_handshake', rarity: 1 }, dodge: { id: 'missed_appointment', rarity: 0 } } } });
+    window.__game.act('testContract', { reward: { kind: 'addendum', sponsor: 'vex' } });
+  });
+  const clear = () => expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'objective').textContent();
+  });
+  await clear().toBe('Pick one Addendum');
+  const { offers } = await page.evaluate(() => window.__game.telemetry().interactables);
+  expect(offers.map(({ addendum }) => addendum.id)).toContain('slippery_when_grounded');
+  await place(page, offers.find(({ addendum }) => addendum.id === 'slippery_when_grounded'));
+  await expect(page.locator('#speech')).toContainText('Joint Venture. Dodging through');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#crests [data-addendum="slippery_when_grounded"]')).toBeVisible();
+  await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
+
+  // Without the Venture it could be had again, and the doors say so.
+  await page.evaluate(() => {
+    window.__game.act('testShow', { sheet: { addenda: { attack: { id: 'damp_handshake', rarity: 1 }, dodge: { id: 'missed_appointment', rarity: 0 } } } });
+    window.__game.act('testDoor', { at: 0, contract: { reward: { kind: 'addendum', sponsor: 'duchess' } } });
+  });
+  const door = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.find(({ contract }) => contract === 0));
+  await place(page, { north: { x: door.x, z: door.z + 1.2 }, south: { x: door.x, z: door.z - 1.2 }, west: { x: door.x + 1.2, z: door.z }, east: { x: door.x - 1.2, z: door.z } }[door.side]);
+  await expect(ui(page, 'room-card')).toContainText('One will be a Joint Venture');
   assertClean(diag);
 });

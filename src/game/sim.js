@@ -53,6 +53,7 @@ import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
+import { updateTerm } from './term.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 
@@ -230,7 +231,7 @@ function sandboxSheet(sheet) {
  * `floor` is the number of the floor to start on, and going down from it leads to the next.
  * `map` is 'office' for the show's own floors, or 'generated', a floor made from the seed with
  * nothing below it. 'season' is The Season, a run of single rooms for a contestant with a class: see
- * season.js. Its first room pays an Addendum of `sponsor`, or of one drawn. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
+ * season.js. Its first room pays an Addendum of `sponsor`, or of one drawn, and `term` puts a clock on it. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
@@ -246,7 +247,7 @@ function sandboxSheet(sheet) {
  */
 export function createSim({
   seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, sponsor = null,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, sponsor = null, term = false,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -260,7 +261,7 @@ export function createSim({
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
-  if (map === 'season') game.season = drawSeason(game.runSeed, 1, { sponsor });
+  if (map === 'season') game.season = drawSeason(game.runSeed, 1, { sponsor, term });
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
@@ -477,7 +478,7 @@ export function createSim({
 
   /** The next run of the season, in other rooms, with the sheets the first began with. */
   function nextRun() {
-    game.season = { ...drawSeason(game.runSeed, game.season.run + 1, { sponsor }), began: game.time };
+    game.season = { ...drawSeason(game.runSeed, game.season.run + 1, { sponsor, term }), began: game.time };
     startOver();
   }
 
@@ -531,6 +532,7 @@ export function createSim({
     loot.rng = new RNG(runSeedOf(lootSeed));
     combat.rng = new RNG(runSeedOf(perkSeed));
     combat.openings = {};
+    combat.pulled = {};
     combat.hitCount = 0;
     combat.killCount = 0;
     combat.blockedCount = 0;
@@ -717,6 +719,7 @@ export function createSim({
   // After everything that can kill a monster, so a room clears on that step.
   game.addSystem((dt) => {
     if (game.gameState === 'playing') {
+      updateTerm(ctx, dt);
       rooms.updateClears(game.contestants);
       updateDowned(ctx, game.contestants, dt);
     }

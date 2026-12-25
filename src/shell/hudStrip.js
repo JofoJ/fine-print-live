@@ -2,7 +2,7 @@
 // right, and to its left what is waiting to be opened and who is paying. It reads the sheet and draws only
 // what has changed.
 
-import { ADDENDUM_SLOTS, readAddendum } from '../game/content/live/addenda.js';
+import { HELD_SLOTS, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
@@ -131,9 +131,9 @@ export function createHudStrip({ parent, game, keyNames }) {
       // A season has no sponsors at the mail slot, and what has been signed for stands there.
       if (sheet.addenda) {
         when('sponsors', sheet.addenda, (held) => {
-          sponsors.replaceChildren(...Object.keys(ADDENDUM_SLOTS).filter((slot) => held[slot] && slot !== 'encore').map((slot) => {
-            const { name: called, sponsor, slot: where, rarity, does } = readAddendum(held[slot]);
-            return el('span', { className: 'addendum', title: `${called} (${where}, ${rarity}). ${does}`, data: { addendum: held[slot].id, rarity } }, crestIcon(SPONSORS[sponsor]), el('small', {}, where));
+          sponsors.replaceChildren(...Object.keys(HELD_SLOTS).filter((slot) => held[slot] && slot !== 'encore').map((slot) => {
+            const { name: called, sponsor, slot: where, rarity, kind, does } = readAddendum(held[slot]);
+            return el('span', { className: 'addendum', title: `${called} (${kind}). ${does}`, data: { addendum: held[slot].id, rarity } }, crestIcon(SPONSORS[sponsor]), el('small', {}, slot === 'venture' ? 'Joint' : where));
           }));
         });
       }

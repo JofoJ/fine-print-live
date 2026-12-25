@@ -2,7 +2,7 @@
 // that starts it.
 
 import { GEAR, RACES, SKILLS } from '../game/content/index.js';
-import { ADDENDA, readAddendum } from '../game/content/live/addenda.js';
+import { addendumById, readAddendum } from '../game/content/live/addenda.js';
 import { suitsRace } from '../game/gearDrops.js';
 import { el } from './dom.js';
 import { gearLines, skillDoes, skillPrice } from './panels/words.js';
@@ -15,10 +15,10 @@ export function offerWords({ gearId }, race) {
 
 /** What the prompt says of an Addendum on offer, over what is held: { name, rarity, text }. */
 export function addendumWords({ addendum }, held = {}) {
-  const { name, slot, rarity, does } = readAddendum(addendum);
-  const old = held[ADDENDA[addendum.id].slot];
+  const { name, rarity, kind, does } = readAddendum(addendum);
+  const old = held[addendumById(addendum.id).slot];
   const over = !old ? '' : old.id === addendum.id ? ` Yours is ${readAddendum(old).rarity}.` : ` Replaces ${readAddendum(old).name}.`;
-  return { name, rarity, text: `${slot}, ${rarity}. ${does}${over}` };
+  return { name, rarity, text: `${kind}. ${does}${over}` };
 }
 
 /** And of a skill: what it costs, and what it does. */

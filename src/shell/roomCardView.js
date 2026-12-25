@@ -25,7 +25,7 @@ function foeRow({ name, count, boss, weak, resist }) {
 }
 
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
-function terms({ reward, premium, room }) {
+function terms({ reward, premium, venture, room }) {
   const pays = {
     gold: premium ? 'Half as much gold again' : 'Paid in gold',
     first_aid: `${Math.round(firstAidOf({ premium }) * 100)}% of your Health back`,
@@ -41,6 +41,7 @@ function terms({ reward, premium, room }) {
   return [
     el('h2', {}, SPONSORS[reward.sponsor]?.name ?? rewardName(reward)),
     el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`),
+    ...(venture ? [el('p', { className: 'venture' }, 'One will be a Joint Venture')] : []),
     // Fighting the way it likes makes its next Addenda rarer.
     ...(reward.kind === 'addendum' ? [el('p', { className: 'small likes' }, `Likes: ${SPONSORS[reward.sponsor].likes}`)] : []),
   ];
@@ -72,7 +73,7 @@ export function createRoomCardView(parent) {
   return {
     /**
      * `card` is roomCard's, or null. `title` is the room's name, if it has one. A season's card is
-     * { foes, contract: { reward, premium, clause, later, room, key } }, with the key that signs it.
+     * { foes, contract: { reward, premium, venture, clause, later, room, key } }, with the key that signs it.
      */
     sync(card, title = null) {
       const key = JSON.stringify([card, title]);

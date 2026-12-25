@@ -104,7 +104,7 @@ export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
 export function addendumBlock(addendum) {
   const { name, sponsor, slot, rarity, does, aside } = readAddendum(addendum);
   return [crestIcon(SPONSORS[sponsor]), el('span', { className: 'words' },
-    el('strong', { data: { rarity } }, name, el('em', {}, ` ${rarity}`)),
+    el('strong', { data: { rarity } }, name, rarity === 'joint' ? null : el('em', {}, ` ${rarity}`)),
     el('span', { className: 'does' }, `${slot}. ${does}`), el('em', {}, aside))];
 }
 

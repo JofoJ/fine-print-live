@@ -3,7 +3,8 @@
 // skill, and what meets a room as it goes live. A perk's `triggers` (content/live/buildGear.js
 // and addenda.js) say which, and `derive` passes them on, so nothing here asks what anyone
 // has. What goes off never counts as the skill's own hit: it sets off no combo and no crit,
-// and its hits are `proc`, which nobody is healed for.
+// and its hits are `proc`, which nobody is healed for. `derived.burstType` makes all of it
+// one type, which does set off combos.
 
 import { foesOf } from './attacks.js';
 import { applyEffects } from './effects.js';
@@ -12,7 +13,7 @@ import { gritFactor, worthOf } from './power.js';
 import { canReach, inCircle } from './shapes.js';
 
 /** Seconds between the moment and what it sets off, so that one is seen to follow from the other. */
-const DELAY = Object.freeze({ dodge: 0.08, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7 });
+const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7 });
 /** Shells come down one after another. */
 const SHELL_GAP = 0.12;
 /** How many bursts may follow from one kill, each from the kill of the one before. */
@@ -37,6 +38,7 @@ export class GearPowers {
     this.row = 0; // while a burst lands, which in a row it is
     const { events } = ctx;
     events.on('dodge', ({ id, x, z }) => this.#set('dodge', id, { x, z }));
+    events.on('evaded', ({ id, x, z }) => this.#set('evaded', id, { x, z }));
     events.on('kill', ({ sourceId, x, z }) => this.#set('kill', sourceId, { x, z }));
     events.on('skillCast', ({ id, x, z }) => this.#set('cast', id, { x, z }));
     events.on('heal', ({ targetId, amount }) => this.#set('heal', targetId, { healed: amount }));
@@ -68,11 +70,18 @@ export class GearPowers {
     });
   }
 
-  /** What a trigger does to everyone awake as a fight begins: a status on them all, or a shell on each of the nearest. */
+  /**
+   * What a trigger does to everyone awake: a status on them all, or on those within its `radius` if it has
+   * one, or a shell on each of the nearest. `charge` makes the wearer's next hit one of its type.
+   */
   #greet({ id, trigger, row }, { body }) {
-    const { combat } = this.ctx;
-    const { status, shield, shells } = trigger;
-    const awake = foesOf(combat, body.side).filter(({ held }) => !held);
+    const { combat, events } = this.ctx;
+    const { on, type, status, shield, shells, radius = null, charge } = trigger;
+    const awake = foesOf(combat, body.side).filter((foe) => !foe.held && (shells || radius === null || inCircle(body, radius, foe)));
+    if (charge) {
+      body.charged = type;
+      events.emit('gearWentOff', { id, on, type, x: body.x, z: body.z, radius, points: null });
+    }
     if (status) for (const foe of awake) combat.applyStatus(foe, status.id, status.seconds, { source: body });
     if (shield) combat.applyStatus(body, 'shielded', shield, { source: body });
     if (!shells) return;
@@ -110,7 +119,8 @@ export class GearPowers {
     // A burst stays where its moment was. Bolts and what follows a heal go out from the wearer.
     const from = x === null || trigger.bolts ? { x: body.x, z: body.z } : { x, z };
     const { radius, bolts = null } = trigger;
-    const type = trigger.type ?? typeOfClass(sheet.cls);
+    const { burstType } = contestant.derived;
+    const type = burstType ?? trigger.type ?? typeOfClass(sheet.cls);
     const amount = trigger.share ? healed * trigger.share : worthOf(contestant, { power: trigger.power, type });
     const gap = (foe) => Math.hypot(foe.x - from.x, foe.z - from.z);
     let struck = foesOf(combat, body.side)
@@ -124,7 +134,7 @@ export class GearPowers {
     for (const foe of struck) {
       combat.hurt(foe, {
         amount: amount * gritFactor(foe), type, source: body, ...from, knockback: PUSH[trigger.on],
-        bypassGuard: true, spread: !trigger.combos, proc: true, soft: PUSH[trigger.on] === 0,
+        bypassGuard: true, spread: !trigger.combos && !burstType, proc: true, soft: PUSH[trigger.on] === 0,
       });
     }
     this.row = 0;

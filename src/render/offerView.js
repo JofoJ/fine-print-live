@@ -1,12 +1,12 @@
 // Draws what a cleared room offers. A weapon floats over a ring and turns slowly; the ring of
 // the one that suits this screen's contestant is gold, and a beam stands on it. An Addendum is
-// its sponsor's crest, over a ring in the colour of its rarity, with a beam on a rare one, and a
+// its sponsor's crest, a Joint Venture both of theirs, over a ring in the colour of its rarity, with a beam on a rare one, and a
 // skill is its picture.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GEAR } from '../game/content/index.js';
-import { ADDENDA, RARITIES } from '../game/content/live/addenda.js';
+import { RARITIES, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { suitsRace } from '../game/gearDrops.js';
 import { buildWeapon } from './contestantKit.js';
@@ -59,6 +59,20 @@ function pictureOf(paint) {
   return sprite;
 }
 
+/** The crest of whoever gives it, or of two sponsors, one over the corner of the other. */
+function drawCrests(ctx, sponsors, cell) {
+  if (sponsors.length === 1) {
+    drawCrest(ctx, SPONSORS[sponsors[0]], cell);
+    return;
+  }
+  sponsors.forEach((sponsor, i) => {
+    ctx.save();
+    ctx.translate(i * 6 * cell, i * 6 * cell);
+    drawCrest(ctx, SPONSORS[sponsor], cell * 0.625);
+    ctx.restore();
+  });
+}
+
 export class OfferView {
   constructor({ interactables, scene, isHidden }) {
     this.interactables = interactables;
@@ -73,8 +87,9 @@ export class OfferView {
     const root = new THREE.Group();
     root.name = `Offer:${gearId ?? skillId ?? addendum.id}`;
     root.position.set(x, 0, z);
-    const best = addendum ? addendum.rarity === RARITIES.length - 1 : Boolean(gearId) && suitsRace(gearId, race);
-    const color = addendum ? RARITY_COLORS[RARITIES[addendum.rarity]] : skillId ? SKILL : best ? BEST : PLAIN;
+    const words = addendum && readAddendum(addendum);
+    const best = addendum ? addendum.rarity >= RARITIES.length - 1 : Boolean(gearId) && suitsRace(gearId, race);
+    const color = addendum ? RARITY_COLORS[words.rarity] : skillId ? SKILL : best ? BEST : PLAIN;
     addMesh(root, new THREE.RingGeometry(0.5, 0.6, 36).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       color, transparent: true, opacity: 0.9, depthWrite: false,
     })).position.y = 0.05;
@@ -83,7 +98,7 @@ export class OfferView {
         color, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       })).position.y = 1.2;
     }
-    const float = addendum ? pictureOf((ctx, cell) => drawCrest(ctx, SPONSORS[ADDENDA[addendum.id].sponsor], cell))
+    const float = addendum ? pictureOf((ctx, cell) => drawCrests(ctx, words.sponsors, cell))
       : skillId ? pictureOf((ctx, cell) => drawSkillIcon(ctx, skillId, 0, 0, cell)) : weaponOf(gearId);
     root.add(float);
     this.group.add(root);

@@ -100,6 +100,8 @@ export class ContestantBody {
     this.stored = 0; // what its Shield has soaked up, for a skill that releases it
     this.grudge = false; // it holds a hit against somebody, for the next skill that strikes to carry
     this.grudgeSkill = null; // the skill that carries one now
+    this.charged = null; // the damage type of its next hit, whatever that is made with
+    this.freeRoll = 0; // its next roll costs nothing, and goes this many times as far
     this.cheated = false; // the once-a-fight perk that keeps it up is spent
     this.vow = null; // { share, time }: what someone has promised to stand it up at
     this.rush = 0;
@@ -271,6 +273,7 @@ export class ContestantBody {
 
   /** The Stamina a roll takes. */
   dodgePrice() {
+    if (this.freeRoll > 0) return 0;
     return dodgeCost(this.stats, this.dodgeDiscount) * houseMult(this, 'dodgeCost');
   }
 
@@ -519,7 +522,8 @@ export class ContestantBody {
     dx /= length;
     dz /= length;
     this.facing = Math.atan2(dx, dz);
-    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz };
+    this.dodge = { time: 0, duration: DODGE.duration, dirX: dx, dirZ: dz, far: this.freeRoll || 1 };
+    this.freeRoll = 0;
     this.dodgeCooldown = dodgeCooldown(this.stats);
     this.attack = null;
     this.comboResetTimer = 0;
@@ -540,7 +544,7 @@ export class ContestantBody {
     const dodge = this.dodge;
     dodge.time += step;
     const progress = Math.min(1, dodge.time / dodge.duration);
-    const speed = DODGE.speed * this.rollMult * (1 - 0.35 * progress);
+    const speed = DODGE.speed * this.rollMult * dodge.far * (1 - 0.35 * progress);
     this.vx = dodge.dirX * speed;
     this.vz = dodge.dirZ * speed;
 

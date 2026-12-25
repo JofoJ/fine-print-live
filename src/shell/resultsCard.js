@@ -6,7 +6,8 @@ import { FLOORS } from '../world/floors/index.js';
 import { oneOf, resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
 import { finishOf } from './finish.js';
-import { ADDENDUM_SLOTS, readAddendum } from '../game/content/live/addenda.js';
+import { clockOf } from './termClock.js';
+import { HELD_SLOTS, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { classOf, crestIcon, key } from './panels/kit.js';
 
@@ -18,7 +19,7 @@ const LOST = Object.freeze({
   keeper: 'The Performance Review is complete. {name} may appeal, by doing it again.',
   boss: 'So close to the door that Clause had started on the paperwork. It keeps.',
 });
-const signedFor = ({ name, sponsor, slot, rarity }) => el('li', {}, crestIcon(SPONSORS[sponsor]), el('strong', {}, name), el('span', {}, `${slot}, ${rarity}`));
+const signedFor = ({ name, sponsor, kind }) => el('li', {}, crestIcon(SPONSORS[sponsor]), el('strong', {}, name), el('span', {}, kind));
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
 const number = (value) => Math.round(value).toLocaleString('en-US');
@@ -45,7 +46,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     const { sheet, name: who } = game.local();
     const name = who ?? 'the contestant';
     const { won, seconds } = season.over;
-    const by = won ? null : downedBy();
+    const by = won ? null : downedBy() ?? (season.term?.left === 0 ? 'The Term' : null);
     const on = button('results-on', 'Go again', { className: 'primary' });
     on.append(' ', key('E'));
     on.addEventListener('click', press);
@@ -54,8 +55,9 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     const facts = [
       ['Room reached', `${season.stop} of ${season.stops}`], ['Slain', number(slain)],
       ['Gold carried', number(gold)], ['Time', clock(seconds)],
+      ...(season.term ? [['The Term', season.term.left > 0 ? `${clockOf(season.term.left)} left` : 'Lapsed']] : []),
     ];
-    const signed = Object.keys(ADDENDUM_SLOTS).map((slot) => sheet.addenda[slot]).filter(Boolean);
+    const signed = Object.keys(HELD_SLOTS).map((slot) => sheet.addenda[slot]).filter(Boolean);
     root.classList.toggle('won', won);
     root.replaceChildren(el('section', {},
       el('p', { className: 'stamp-mark' }, won ? 'Finished' : 'Downed'),

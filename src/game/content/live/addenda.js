@@ -7,6 +7,10 @@ import { HASTE_SECONDS } from '../convert.js';
 
 export const RARITIES = Object.freeze(['common', 'uncommon', 'rare']);
 export const ADDENDUM_SLOTS = deepFreeze({ attack: 'Attack', dodge: 'Dodge', skill: 'Skill', opening: 'Opening', encore: 'Encore' });
+/** All that a sheet has room for in a season: one a slot, and one Joint Venture beside them. */
+export const HELD_SLOTS = deepFreeze({ ...ADDENDUM_SLOTS, venture: 'Joint Venture' });
+/** The rarity a Joint Venture is held at. It comes in one, which nothing raises. */
+export const JOINT = RARITIES.length;
 
 /** The Encore of whoever has signed for none: a shock wave that stops what it hits. */
 export const PLAIN_ENCORE = deepFreeze({ act: 'wave', type: 'blunt', power: 2 });
@@ -88,10 +92,46 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
     (n) => `Twelve shells come down across the room, at ${percent(n)} power each.`, 'One for each cannon. None were spared.'),
 ]));
 
-/** A held or offered { id, rarity } as a player reads it: { name, sponsor, slot, rarity, does, aside }, all words but the sponsor's id. */
+/** What two sponsors add between them, for whoever holds an Addendum of each: one a run, beside the slots. */
+const venture = (id, name, sponsors, perk, does, aside) => [id, { id, name, sponsors, sponsor: sponsors[0], slot: 'venture', perk, does, aside }];
+
+export const JOINT_VENTURES = deepFreeze(Object.fromEntries([
+  venture('slippery_when_grounded', 'Slippery When Grounded', ['duchess', 'vex'],
+    { triggers: [{ on: 'evaded', type: 'shock', status: { id: 'soaked', seconds: 5 }, radius: 4, every: 0, charge: true }] },
+    'Dodging through an attack Soaks every enemy within 4 metres, and your next hit is shock.', 'Vex moves. The Duchess mops.'),
+  venture('resonant_frequency', 'Resonant Frequency', ['duchess', 'brazen_choir'],
+    { burstType: 'shock' },
+    'Your Encore, and all that your Addenda set off, is shock, and conducts through the Soaked.', 'They found the note. It was the building\u2019s.'),
+  venture('after_you', 'After You', ['kindly_void', 'vex'],
+    { freeRoll: 1.5 },
+    'A hit that lands on you readies your dodge. That one is free, and goes half as far again.', 'No, please. They insist.'),
+  venture('come_closer', 'Come Closer', ['kindly_void', 'brazen_choir'],
+    { pullMult: 2 },
+    'Enemies you pull take double from your next blast or skill within 4 seconds.', 'Closer. A little more. There.'),
+]));
+
+/** The Joint Ventures a sponsor could bring to these sheets: both its partner's Addenda and its own are held, and no Venture is. */
+export function venturesFor(sponsor, sheets) {
+  const givers = ({ addenda = {} }) => new Set(Object.keys(ADDENDUM_SLOTS).map((slot) => ADDENDA[addenda[slot]?.id]?.sponsor));
+  return Object.values(JOINT_VENTURES).filter(({ sponsors }) => sponsors.includes(sponsor)
+    && sheets.every((sheet) => !sheet.addenda?.venture && sponsors.every((each) => givers(sheet).has(each))));
+}
+
+/** The record of an Addendum or a Joint Venture. */
+export const addendumById = (id) => ADDENDA[id] ?? JOINT_VENTURES[id];
+
+/**
+ * A held or offered { id, rarity } as a player reads it: { name, sponsor, sponsors, slot, rarity, kind, does,
+ * aside }, all words but the ids of who gives it. `kind` is its slot and rarity in one.
+ */
 export function readAddendum({ id, rarity }) {
+  const joint = JOINT_VENTURES[id];
+  if (joint) return { ...joint, slot: HELD_SLOTS.venture, rarity: 'joint', kind: HELD_SLOTS.venture };
   const { name, sponsor, slot, texts, aside } = ADDENDA[id];
-  return { name, sponsor, slot: ADDENDUM_SLOTS[slot], rarity: RARITIES[rarity], does: texts[rarity], aside };
+  return {
+    name, sponsor, sponsors: [sponsor], slot: ADDENDUM_SLOTS[slot], rarity: RARITIES[rarity],
+    kind: `${ADDENDUM_SLOTS[slot]}, ${RARITIES[rarity]}`, does: texts[rarity], aside,
+  };
 }
 
 /** Who gives Addenda in a season. */
@@ -99,6 +139,6 @@ export const ADDENDUM_SPONSORS = Object.freeze([...new Set(Object.values(ADDENDA
 
 /** The perk records of the Addenda a sheet holds, in the slots' order. The show's sheets hold none. */
 export function addendumPerks({ addenda = {} }) {
-  return Object.keys(ADDENDUM_SLOTS).filter((slot) => addenda[slot])
-    .map((slot) => ADDENDA[addenda[slot].id].perks[addenda[slot].rarity]);
+  return Object.keys(HELD_SLOTS).filter((slot) => addenda[slot])
+    .map((slot) => JOINT_VENTURES[addenda[slot].id]?.perk ?? ADDENDA[addenda[slot].id].perks[addenda[slot].rarity]);
 }

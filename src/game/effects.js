@@ -9,7 +9,7 @@ import { spawnDecoys } from './decoys.js';
 import { interruptWindup } from './enemies.js';
 import { houseOf } from './house.js';
 import { hasten, slow } from './pace.js';
-import { AILMENTS, conditionOf } from './perkFactors.js';
+import { AILMENTS, conditionOf, markPulled } from './perkFactors.js';
 import { damageOf, gritFactor, healOf, modsOf } from './power.js';
 import { DAMAGE_TYPES, hasStatus } from './statuses.js';
 
@@ -193,7 +193,9 @@ export function applyEffects(ctx, {
         break;
       case 'pull':
       case 'shove':
-        if (target.side !== source?.side && typeof target.takeDamage !== 'function') move(target, from, effect);
+        if (target.side === source?.side || typeof target.takeDamage === 'function') break;
+        move(target, from, effect);
+        if (effect.kind === 'pull') markPulled(combat, source, target);
         break;
       case 'restore': // Food and drink leave their target Stuffed. A skill does not.
         if (hasId(ITEMS, skillId)) restore(ctx, { source, target, effect });

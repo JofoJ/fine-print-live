@@ -8,6 +8,7 @@ import { derive } from '../game/derive.js';
 import { fullLook } from '../game/looks.js';
 import { SEASON_CLASSES, seasonContestant } from '../game/season.js';
 import { sheetAtLevel } from '../game/sheet.js';
+import { TERM_SECONDS } from '../game/term.js';
 import { keyNames } from '../input/keyNames.js';
 import { button, el, heading, pressOnly } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
@@ -19,13 +20,13 @@ const STAND_IN = Object.freeze({ name: 'The Understudy', race: 'human', look: { 
 
 const KEY = 'fine-print-live.season';
 
-/** The class and the sponsor of the last run begun in this browser. What it holds may be old, damaged or out of reach. */
+/** The class, the sponsor and the Term of the last run begun in this browser. What it holds may be old, damaged or out of reach. */
 function lastPicks(storage) {
   try {
-    const { cls, sponsor } = JSON.parse(storage.getItem(KEY));
-    return { cls: Object.hasOwn(SEASON_CLASSES, cls) ? cls : null, sponsor: ADDENDUM_SPONSORS.includes(sponsor) ? sponsor : null };
+    const { cls, sponsor, term } = JSON.parse(storage.getItem(KEY));
+    return { cls: Object.hasOwn(SEASON_CLASSES, cls) ? cls : null, sponsor: ADDENDUM_SPONSORS.includes(sponsor) ? sponsor : null, term: term === true };
   } catch {
-    return { cls: null, sponsor: null };
+    return { cls: null, sponsor: null, term: false };
   }
 }
 function keepPicks(storage, picks) {
@@ -54,7 +55,7 @@ function portraits(contestants) {
 }
 
 /**
- * Settles once, on a sponsor: { seed, contestant, sponsor, season }. `last` is the last walk-on, or null.
+ * Settles once, on a sponsor: { seed, contestant, sponsor, term, season }. `last` is the last walk-on, or null.
  * The class is the one that had the focus last, so choosing one only moves on to the sponsors.
  */
 export function runBackstage({ root, storage = null, last = null, seed = null, onBack }) {
@@ -91,15 +92,27 @@ export function runBackstage({ root, storage = null, last = null, seed = null, o
         crestIcon(SPONSORS[id]), el('strong', {}, short), el('small', {}, deals));
       backer.style.setProperty('--on-air', `#${colors.main.toString(16).padStart(6, '0')}`);
       backer.addEventListener('click', () => {
-        keepPicks(storage, { cls: chosen.cls, sponsor: id });
-        resolve({ seed, contestant: chosen, sponsor: id, season: true });
+        keepPicks(storage, { cls: chosen.cls, sponsor: id, term });
+        resolve({ seed, contestant: chosen, sponsor: id, term, season: true });
       });
       return backer;
     });
 
+    // Pressing it keeps the focus on it: the run starts at a sponsor, up from here.
+    let { term } = picks;
+    const termSays = el('b');
+    const clock = el('button', { type: 'button', className: 'term', data: { ui: 'term-switch' } }, el('strong', {}, 'The Term: '), termSays,
+      el('small', {}, `${TERM_SECONDS / 60} minutes for the whole run. After that the floor collects Health by the second. Breaks are off the clock.`));
+    const showTerm = () => {
+      termSays.textContent = term ? 'on' : 'off';
+      clock.setAttribute('aria-pressed', String(term));
+    };
+    clock.addEventListener('click', () => { term = !term; showTerm(); });
+    showTerm();
+
     const toClasses = () => cards[cast.indexOf(chosen)].focus();
-    // A controller's B presses this with the focus still on a sponsor: that goes back one row, not off the page.
-    const back = button('back', 'Back', { onclick: () => (backers.includes(document.activeElement) ? toClasses() : onBack()) });
+    // A controller's B presses this with the focus still on a sponsor or the clock: that goes back to the classes, not off the page.
+    const back = button('back', 'Back', { onclick: () => (backers.includes(document.activeElement) || document.activeElement === clock ? toClasses() : onBack()) });
     root.replaceChildren(el('section', { className: 'backstage', data: { screen: 'backstage' } },
       heading('BACKSTAGE'),
       el('p', { className: 'tagline' }, `Eleven rooms, one take. Who is ${name} tonight?`),
@@ -107,7 +120,7 @@ export function runBackstage({ root, storage = null, last = null, seed = null, o
       el('p', { className: 'tagline' }, 'And who pays for the first room?'),
       el('div', { className: 'backers', role: 'group', 'aria-label': 'Sponsor' }, ...backers),
       el('p', { className: 'fine-print how' }, 'Arrows and ', key('E'), ', or a controller’s stick and ', key('A'), '. No mouse is needed from here on.'),
-      back));
+      el('div', { className: 'foot' }, clock, back)));
     toClasses();
   });
 }

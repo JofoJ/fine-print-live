@@ -4,6 +4,7 @@
 
 import { countOf } from '../game/pack.js';
 import { rewardFor } from '../game/objective.js';
+import { venturesFor } from '../game/content/live/addenda.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
 import { foesInside, roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
@@ -34,6 +35,7 @@ import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
 import { SHOW_EVENTS, showLine } from './showLines.js';
+import { createTermClock } from './termClock.js';
 
 /** The kinds of station that open a panel, which has the same name. */
 const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', 'careers']);
@@ -70,6 +72,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   document.body.append(cut);
 
   const doorOnHold = () => sim.rooms.onHoldNear(game.local().body);
+  const term = createTermClock(root);
   const say = (event, vars = {}) => clause.say(event, { name: game.local().name ?? 'the contestant', ...vars });
   let lastOpened = null; // the last Parcel of the local contestant's, and what was in it
   const panels = createPanelHost({
@@ -101,7 +104,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  for (const type of ['contractSigned', 'waveArrived']) game.events.on(type, () => say(type));
+  for (const type of ['contractSigned', 'waveArrived', 'termWarning', 'termLapsed']) game.events.on(type, () => say(type));
   for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
@@ -197,7 +200,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (door?.way !== 'out' || door.contract === null) return null;
     const { contracts, stops, stop } = game.season;
     const { monsters, reward, premium, clause: signed, later } = contracts[door.contract];
-    return { foes: foesInside(monsters), contract: { reward, premium, clause: signed, later, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
+    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
   }
 
   function syncRoomCard() {
@@ -241,6 +244,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       strip.sync({ sides: hud.skillBarSides ?? [0, 0], visible: playing && !game.sandbox });
       notices.sync(game.time, { hold: !playing || Boolean(panels.name) || sim.rooms.isLive(game.local().body) });
       title.sync(game.time, playing && !panels.name && (Boolean(game.season) || !sim.rooms.isLive(game.local().body)));
+      term.sync(playing ? game.season?.term ?? null : null, state.season?.kind === 'safe');
       cut.classList.toggle('shut', Boolean(game.season?.leaving));
       results.sync(state);
       prompts?.sync(lesson());

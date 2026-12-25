@@ -157,10 +157,20 @@ Offered once you hold an Addendum from both sponsors. Outside the five slots, on
 
 | Name | Sponsors | Does |
 | --- | --- | --- |
-| Slippery When Grounded | The Duchess of Static + Vex Halloran, Retired | Dodging through an attack Soaks everything near you, and your next hit is shock. |
-| Resonant Frequency | The Duchess of Static + Brazen Choir Armaments | Blasts and bolts from any Addenda can set off combos. Today only the Duchess's do. |
-| After You | The Kindly Void + Vex Halloran, Retired | Taking a hit makes your next dodge free, and longer. |
-| Come Closer | The Kindly Void + Brazen Choir Armaments | Enemies you pull take 50% more from the next blast. |
+| Slippery When Grounded | The Duchess of Static + Vex Halloran, Retired | Dodging through an attack Soaks every enemy within 4 metres, and your next hit is shock. |
+| Resonant Frequency | The Duchess of Static + Brazen Choir Armaments | Your Encore, and all that your Addenda set off, is shock, and conducts through the Soaked. |
+| After You | The Kindly Void + Vex Halloran, Retired | A hit that lands on you readies your dodge. That one is free, and goes half as far again. |
+| Come Closer | The Kindly Void + Brazen Choir Armaments | Enemies you pull take double from your next blast or skill within 4 seconds. |
+
+Two are stronger than first written. The Choir's blasts are blunt, which combines with Stunned alone, so letting them
+combine would have done little; they turn to shock instead. And 50% was less than a rare First Impression gives.
+
+### The Term
+
+12 minutes for the run, on a switch Backstage that is remembered. It runs at the doors too, stands still in the safe
+room, and stops with the pause. It is said at 2 minutes and at 30 seconds. Once it is up, each second takes 3% of maximum
+Health, which nothing dodges, so a last fight can still be won. A bot that wins needs 5 minutes at the median and 10 at
+most, and reads nothing. How long a person needs is a guess until some have played.
 
 ## Classes
 

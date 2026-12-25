@@ -5,7 +5,7 @@ import { comboFor } from './combos.js';
 import { impactOf, lastPush } from './impact.js';
 import { houseOf } from './house.js';
 import { tickPace } from './pace.js';
-import { strikeOf } from './perkFactors.js';
+import { pullOf, strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
@@ -46,6 +46,7 @@ export class CombatSystem {
     this.blockedCount = 0;
     this.comboCounts = [0, 0, 0];
     this.rng = null; // the dice of the perks, given by the sim
+    this.pulled = {}; // "who pulled target" -> when, for a perk that pays for a pull
     this.openings = {}; // "striker target" -> when it last hit it, for a perk that counts first hits
   }
 
@@ -275,6 +276,11 @@ export class CombatSystem {
       return null;
     }
 
+    // A charge goes into the first hit of its holder's own.
+    if (source?.charged && !dot && !proc && !spread) {
+      type = source.charged;
+      source.charged = null;
+    }
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
       targetId: target.id,
@@ -315,11 +321,12 @@ export class CombatSystem {
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
     let scaled = amount;
+    if (proc && spread) scaled *= pullOf(this, source, target);
     if (!spread) scaled *= typeFactor(target, type) * houseOf(this.game).dealt; // What spreads has had both.
     if (!spread && !dot) {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
-      const strike = strikeOf(this, source, target, { crit });
+      const strike = strikeOf(this, source, target, { crit, swung: comboStep !== null });
       scaled *= strike.factor;
       result.crit = strike.crit;
     }

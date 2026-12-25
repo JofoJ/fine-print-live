@@ -102,7 +102,7 @@ export class EncoreSystem {
     combat.removeStatus(body, 'stunned');
     Object.assign(body, { attack: null, flinchTime: 0, vx: 0, vz: 0 });
     encore.charge = 0;
-    encore.act = { ...derived.encore, time: 0, done: 0, ...this.#plan(contestant, derived.encore) };
+    encore.act = { ...derived.encore, type: derived.burstType ?? derived.encore.type, time: 0, done: 0, ...this.#plan(contestant, derived.encore) };
     body.hold = 'rooted';
     body.castPose = { castKind: 'spell', castProgress: 0 };
     body.slipAway(encore.act.bound + SAFE_AFTER);

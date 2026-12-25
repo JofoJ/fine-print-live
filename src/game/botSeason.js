@@ -1,11 +1,11 @@
 // What a bot chooses in a season: a door, one of the Addenda laid out, and when to have its Encore.
 
 import { typeOfClass } from './gearPowers.js';
-import { ADDENDA } from './content/live/addenda.js';
+import { addendumById } from './content/live/addenda.js';
 
 /** The Addendum a bot takes of those laid out: for an empty slot if it can, and then the rarest. Null where they are not Addenda. */
 export function pickAddendum(offers, { addenda = {} }) {
-  const worth = ({ addendum: { id, rarity } }) => rarity + (addenda[ADDENDA[id].slot] ? 0 : 5);
+  const worth = ({ addendum: { id, rarity } }) => rarity + (addenda[addendumById(id).slot] ? 0 : 5);
   return offers.filter(({ addendum }) => addendum).reduce((best, offer) => (best && worth(best) >= worth(offer) ? best : offer), null);
 }
 

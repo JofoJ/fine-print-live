@@ -145,6 +145,7 @@ export function derive(sheet) {
     itemMult: product('itemMult'),
     itemSave: Math.min(MOST.itemSave, added('itemSave')),
     triggers: listed('triggers'), // what gearPowers.js sets off
+    burstType: records.find((perk) => perk.burstType)?.burstType ?? null, // the type of all that goes off, whatever its own
     encore: records.findLast((perk) => perk.encore)?.encore ?? PLAIN_ENCORE, // what encore.js does
     // What perkRules.js, the body and the show act on.
     startGauge: added('startGauge'),
@@ -191,6 +192,8 @@ export function derive(sheet) {
       mpRegen: added('mpRegen'),
       cheatDeath: has('cheatDeath'),
       variety: has('loadout'),
+      freeRoll: added('freeRoll'),
+      pullMult: product('pullMult'),
     },
     attack,
     perks,

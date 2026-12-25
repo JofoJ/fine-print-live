@@ -71,7 +71,7 @@ function initialSeed() {
 
 /** `?floor=2` starts there. `?floor=generated` is a floor made from the seed, with nothing below it. */
 function whichFloor() {
-  if (boot.season) return { map: 'season', sponsor: boot.sponsor };
+  if (boot.season) return { map: 'season', sponsor: boot.sponsor, term: boot.term };
   if (boot.two) return { floor: 1 }; // Both must start on the same one.
   if (boot.start) return boot.start;
   const asked = params.get('floor');
@@ -738,6 +738,11 @@ game.registerAction('testStop', ({ stop = 1 } = {}) => {
     game.season = nextRoom(game.runSeed, { ...game.season, leaving: { seconds: 0, contract: 0 } });
   }
   return sim.restartFloor();
+});
+/** The clock on a season's run, begun if there is none, with so many seconds `left`. */
+game.registerAction('testTerm', ({ left = 1 } = {}) => {
+  game.season.term = { left: Number(left), late: 0 };
+  return game.season.term;
 });
 /** Other terms on one of the doors out of a season's room. */
 game.registerAction('testDoor', ({ at = 0, contract = {} } = {}) => Object.assign(game.season.contracts[at], contract));

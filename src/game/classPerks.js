@@ -85,8 +85,9 @@ export class ClassPerks {
     const contestant = this.#contestant(id);
     const { body } = contestant;
     if (dot || !body.alive) return;
-    const { thorns, guardGauge, grudge } = modsOf(body);
+    const { thorns, guardGauge, grudge, freeRoll } = modsOf(body);
     if (grudge > 0) body.grudge = true;
+    if (freeRoll > 0) Object.assign(body, { freeRoll, dodgeCooldown: 0 });
     if (hasStatus(body, 'shielded')) {
       body.stored = Math.min(body.maxHp, body.stored + damage * CHARGE_PER_POINT);
       if (guardGauge > 0) hasten(contestant, guardGauge * GUARD_GAUGE_SECONDS);

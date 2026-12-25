@@ -6,7 +6,7 @@
 import { RNG, deriveSeed } from '../core/rng.js';
 import { applySheet, changeSheet } from './contestants.js';
 import { CLASSES } from './content/index.js';
-import { ADDENDA, RARITIES } from './content/live/addenda.js';
+import { ADDENDA, JOINT, RARITIES, addendumById, venturesFor } from './content/live/addenda.js';
 import { layOut } from './offers.js';
 import { changeGold } from './pack.js';
 import { grantParcel } from './parcels.js';
@@ -42,6 +42,13 @@ export function drawAddenda(rng, sponsor, sheets, lift = 0) {
   return rng.shuffle(Object.values(ADDENDA).filter((each) => each.sponsor === sponsor && heldAt(each) < RAREST))
     .slice(0, CHOICES)
     .map((each) => ({ id: each.id, rarity: Math.min(RAREST, Math.max(rollRarity(rng, liked), heldAt(each) + 1) + lift) }));
+}
+
+/** The same, with one of the Joint Ventures the sponsor could bring in the place of the last. */
+export function drawWithVenture(rng, sponsor, sheets, lift = 0) {
+  const drawn = drawAddenda(rng, sponsor, sheets, lift);
+  const ventures = venturesFor(sponsor, sheets);
+  return ventures.length === 0 ? drawn : [...drawn.slice(0, CHOICES - 1), { id: rng.pick(ventures).id, rarity: JOINT }];
 }
 
 /** Up to three of the Addenda held, each a rarity up, and `lift` more. */
@@ -103,7 +110,7 @@ export function installSeasonRewards(ctx) {
     if (kind === 'upgrade') offer(roomId, drawUpgrades(rng, sheets, lift).map((addendum) => ({ addendum })));
     if (kind === 'coaching') offer(roomId, drawLessons(rng, sheets).map((skillId) => ({ skillId })));
     if (kind !== 'addendum') return;
-    offer(roomId, drawAddenda(rng, sponsor, sheets, lift).map((addendum) => ({ addendum })));
+    offer(roomId, drawWithVenture(rng, sponsor, sheets, lift).map((addendum) => ({ addendum })));
     for (const contestant of game.contestants) {
       const { sheet } = contestant;
       changeSheet(ctx, contestant, { ...sheet, interest: { ...sheet.interest, [sponsor]: 0 } });
@@ -128,7 +135,7 @@ export function installSeasonRewards(ctx) {
       return;
     }
     const { addenda = {} } = contestant.sheet;
-    const { slot } = ADDENDA[addendum.id];
+    const { slot } = addendumById(addendum.id);
     changeSheet(ctx, contestant, { ...contestant.sheet, addenda: { ...addenda, [slot]: { ...addendum } } });
     events.emit('addendumSigned', { id, addendum: { ...addendum }, replaced: addenda[slot] ?? null });
     tidy();

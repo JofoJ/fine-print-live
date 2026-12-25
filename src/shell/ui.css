@@ -60,6 +60,7 @@
 #ui [data-rarity='common'] { color: #d8d1c2; }
 #ui [data-rarity='uncommon'] { color: #8fe06a; }
 #ui [data-rarity='rare'] { color: #74b6ff; }
+#ui [data-rarity='joint'] { color: #ffcf5c; }
 #ui [data-rarity='epic'] { color: #d49aff; }
 
 /* ---- Clause, and what people say, over the skill bar */
@@ -125,6 +126,7 @@
 #room-card.terms ul { gap: 0.35em; }
 @media (max-height: 640px) { #room-card.terms .facts { display: none; } }
 #room-card .likes { color: var(--arc); }
+#room-card .venture { margin-top: 0.3em; color: #ffcf5c; }
 #room-card .fine-print { margin-top: 0.6em; color: var(--muted); font-size: var(--small); font-style: italic; }
 #room-card .fine-print.signed { padding: 0.5em 0.6em; border-left: 3px solid var(--bad); background: rgb(0 0 0 / 0.28); }
 #room-card .fine-print .does { margin: 0.25em 0; color: var(--ink); font-size: 1rem; font-style: normal; }
@@ -454,9 +456,16 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
 #crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
 #crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
-#crests .addendum { display: grid; justify-items: center; width: 3.4em; }
+#crests .addendum { display: grid; justify-items: center; width: 3.2em; }
+#term { position: absolute; top: 0.7em; left: 50%; display: flex; gap: 0.6em; align-items: baseline; padding: 0.2em 0.8em; border: 1px solid #000; background: rgba(8, 10, 16, 0.85); color: var(--ink); transform: translateX(-50%); }
+#term[hidden] { display: none; }
+#term small { color: var(--muted); }
+#term b { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+#term.stopped b { color: var(--muted); }
+#term.short:not(.stopped) b { color: var(--bad); animation: pleased 1s ease-out infinite; }
+#crests:has(.addendum) { gap: 0; }
 #crests .addendum .icon { border: 2px solid currentColor; }
-#crests .addendum small { margin-top: 2px; padding: 0 0.3em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
+#crests .addendum small { margin-top: 2px; padding: 0 0.2em; font-size: 0.72rem; letter-spacing: -0.03em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
 #crests .pleased { animation: pleased 0.6s ease-out; }
 @keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
 #held .sealed-held { position: relative; display: block; }
