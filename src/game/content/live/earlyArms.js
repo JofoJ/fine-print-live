@@ -49,7 +49,7 @@ export const EARLY_ATTACKS = {
   astral_leash: { kind: 'lash', stat: 'charm', power: 1.55 },
   seismic_maul: { kind: 'quake', stat: 'brawn', power: 1.6 },
   star_blunderbuss: { kind: 'scatter', stat: 'smarts', power: 1.38 },
-  fate_shears: { kind: 'twin', stat: 'reflex', power: 0.95 },
+  fate_shears: { kind: 'twin', stat: 'reflex', power: 0.94 },
   chained_orrery: { kind: 'flail', stat: 'smarts', power: 1.7 },
   temple_bell: { kind: 'quake', stat: 'brawn', power: 1.68 },
   loaded_geode: { kind: 'scatter', stat: 'smarts', power: 1.44 },
