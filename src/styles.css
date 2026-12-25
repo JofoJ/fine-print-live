@@ -992,6 +992,36 @@ body {
   color: #f08a78;
 }
 
+#speech ol {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+#speech ol[hidden] {
+  display: none;
+}
+
+#speech button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  margin: 0;
+  padding: 1px 6px;
+  border: 0;
+  background: none;
+  color: #ffe0a8;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#speech button:hover {
+  background: rgba(255, 194, 58, 0.16);
+}
+
 #speech.best {
   border-color: #ffc23a;
   box-shadow: 0 0 18px rgba(255, 194, 58, 0.35);

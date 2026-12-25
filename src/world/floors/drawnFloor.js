@@ -275,7 +275,7 @@ function furnishHalls(drawing, floorMap) {
   }));
 }
 
-/** The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its tile. */
+/** The people and the signs, in rooms and corridors alike. A sign hangs on the wall north of its tile. One of content/live/people has no lines here. */
 function placeSpeakers({ rows, objects }, floorMap) {
   return rows.flatMap((row, z) => [...row].flatMap((mark, x) => {
     const object = objects[mark];
@@ -284,7 +284,7 @@ function placeSpeakers({ rows, objects }, floorMap) {
     return [{
       facing: 0,
       ...object,
-      lines: [...object.lines],
+      lines: [...(object.lines ?? [])],
       roomId: tile.type === 'room' ? tile.id : null,
       x: x + 0.5,
       z: object.kind === 'sign' ? z + 0.1 : z + 0.5,

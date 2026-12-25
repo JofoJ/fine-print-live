@@ -1,0 +1,106 @@
+// Who says what, and when. A person's lines are groups in content/live/people, each with a
+// plain-data condition, `when`, and the first group that holds is said. Everything here is
+// read from facts and changes nothing: people.js does what a word leads to.
+//
+// A person is { id, name, from, groups, idle, moves }. A group is
+//
+//   { id, when, once, reply, lines, answers, pays, gives, writes }
+//
+// `once` is said once a floor to each contestant, and a `reply` only when an answer leads to
+// it. Nothing is said twice running while there is anything else to say. `pays` hands over
+// what a favour earned, and such a group goes before every other. `gives` is a present,
+// { gold, items, gear, xp }, and `writes` an entry of the record without its floor:
+// 'told:marrow'. An answer is
+//
+//   { text, when, takes, spends, to, say, gives, writes }
+//
+// where `takes` is a favour, `spends` an item handed over from the pack, `to` the group that
+// comes next and `say` lines said in reply. It is not among the answers while the favour
+// cannot be taken, or the pack holds none of the item.
+// When no group holds, one of `idle` is said, a different one each time: lines, or
+// { when, line } for one with a condition.
+//
+// A condition holds when every key of it does:
+//
+//   record, cleared    an entry of the record; a room of this floor, by name. A list is all of them
+//   floor              the floor's number
+//   race, cls, holds   an id, or a list of which one will do; `cls: null` is nobody's class yet.
+//                      `holds` is an item in the pack or a piece of gear
+//   healthBelow        a share of all Health
+//   talked             [least, most] times this contestant has talked to them on this floor
+//   favour             { id: state } or { id: [states] }: see favours.js
+//   moved              whether the person has gone somewhere else since
+//   company            whether there is more than one contestant
+//   deaths             the least number of times everyone has gone down in this run
+//   not, any           a condition that must not hold; a list of which one must
+
+import { hasId } from './content/index.js';
+import { PEOPLE } from './content/live/people/index.js';
+import { OWED } from './favours.js';
+
+const list = (value) => (Array.isArray(value) ? value : [value]);
+
+const TESTS = Object.freeze({
+  record: (ids, { record }) => list(ids).every((id) => record.includes(id)),
+  cleared: (names, { isCleared }) => list(names).every((name) => isCleared(name)),
+  floor: (floors, { floor }) => list(floors).includes(floor),
+  race: (ids, { race }) => list(ids).includes(race),
+  cls: (ids, { cls }) => list(ids).includes(cls),
+  holds: (ids, { held }) => list(ids).some((id) => held.includes(id)),
+  healthBelow: (share, { health }) => health < share,
+  talked: ([least, most = Infinity], { talked }) => talked >= least && talked <= most,
+  favour: (wanted, { favourState }) => Object.entries(wanted).every(([id, states]) => list(states).includes(favourState(id))),
+  moved: (is, { moved }) => moved === is,
+  company: (is, { company }) => company === is,
+  deaths: (least, { deaths }) => deaths >= least,
+  not: (when, facts) => !holds(when, facts),
+  any: (whens, facts) => whens.some((when) => holds(when, facts)),
+});
+export const CONDITIONS = Object.freeze(Object.keys(TESTS));
+/** What a condition may ask when nobody in particular is asking: whether a person moves. */
+export const CONDITIONS_OF_THE_FLOOR = Object.freeze(['record', 'cleared', 'floor', 'deaths', 'not', 'any']);
+
+/** Whether a condition holds. None at all always does. */
+export function holds(when, facts) {
+  return Object.entries(when ?? {}).every(([key, value]) => {
+    if (!Object.hasOwn(TESTS, key)) throw new TypeError(`No such condition: ${key}`);
+    return TESTS[key](value, facts);
+  });
+}
+
+/**
+ * What a person says next, as { group } or, when nothing is left to say, { idle } with one
+ * line; or null for somebody with nothing at all. `said` has the ids of what was said once,
+ * `last` that of the group said last, and `times` how often they have talked.
+ */
+export function nextWords({ groups = [], idle = [] }, facts, { said = [], last = null, times = 0 } = {}) {
+  const small = idle.filter((entry) => typeof entry === 'string' || holds(entry.when, facts))
+    .map((entry) => entry.line ?? entry);
+  const open = groups.filter((group) => !group.reply && !(group.once && said.includes(group.id)) && holds(group.when, facts));
+  const group = open.find(({ pays }) => pays && OWED.includes(facts.favourState(pays)))
+    ?? open.find(({ id, pays }) => !pays && (id !== last || small.length === 0));
+  if (group) return { group };
+  return small.length > 0 ? { idle: small[times % small.length] } : null;
+}
+
+/** Whether an answer may be given now. */
+export const mayGive = ({ when, takes, spends }, facts) => holds(when, facts)
+  && (!takes || ['open', 'met'].includes(facts.favourState(takes))) && (!spends || facts.held.includes(spends));
+
+/** The answers of a group that may be given now, as [{ choice, text }]: `choice` is its place in the group's list. */
+export function answersOf(group, facts) {
+  return (group?.answers ?? []).flatMap((answer, choice) => (mayGive(answer, facts) ? [{ choice, text: answer.text }] : []));
+}
+
+/** A line with the listener's name in it, where it asks for one. */
+export const spoken = (line, name) => line.replaceAll('{name}', name ?? 'contestant');
+
+/** A sheet's `talks` as they come from a save: { id: { times, said, last } }, or null for a wrong type. */
+export function readTalks(raw) {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const isText = (value) => typeof value === 'string';
+  const talks = Object.entries(raw).map(([id, talk]) => [id, talk && { times: talk.times, said: talk.said, last: talk.last }]);
+  const ok = talks.every(([, talk]) => talk && Number.isSafeInteger(talk.times) && talk.times >= 0
+    && Array.isArray(talk.said) && talk.said.every(isText) && (talk.last === null || isText(talk.last)));
+  return ok ? Object.fromEntries(talks.filter(([id]) => hasId(PEOPLE, id)).map(([id, talk]) => [id, { ...talk, said: [...talk.said] }])) : null;
+}

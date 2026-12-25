@@ -347,6 +347,13 @@ where the detail lives.
   the ship's an anchor whose bulbs light. The office has cleaning robots, the ship
   gulls and a crew below. The horizon does not tilt: the camera looks down, and it
   would only make people ill. Claude's calls.
+- 2026-12-24. What people of a floor ask for is a favour. The people are of their
+  floor: Ines, Fire Warden; Priya, Night Cleaner; The Lobby Fish; The Winner, Cabin
+  14; A Lobster, Reprieved. What they give travels, so it is fantasy and contract
+  words: Seal of Prior Approval; Lantern, Last One Out; Swan, Loyal, Folded. Nobody
+  shares a joke, and everybody has something that changes as the floor is won. A few
+  of them notice the tree, the anchor, the boards and the ways back.
+  Claude's calls.
 
 ## Sources
 

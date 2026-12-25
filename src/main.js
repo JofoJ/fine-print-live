@@ -40,6 +40,7 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { FindView } from './render/findView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
 import { gateHint, pressHint, stationSigns } from './render/hud/stationSigns.js';
@@ -184,7 +185,7 @@ const telegraphView = new TelegraphView({
   roomAt,
 });
 const aimView = new AimView({ scene: pipeline.scene, isHidden });
-const speech = createSpeech(document.body);
+const speech = createSpeech(document.body, { onAnswer: (place) => input.answer(place) });
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -199,6 +200,7 @@ let trapView = null;
 let curtainView = null;
 let placedView = null;
 let offerView = null;
+let findView = null;
 let stationView = null;
 let speakerView = null;
 let gateView = null;
@@ -235,6 +237,7 @@ const input = new InputController({
   ai,
   botEnabled: ai.enabled,
   isPaused: () => floorUi.paused,
+  questionFor: () => (game.gameState === 'playing' ? sim.floor.interactables.questionFor(game.localId) : null),
   aimAt: (clientX, clientY) => screenToGround(
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
@@ -365,6 +368,7 @@ function clearFloorView() {
   curtainView.dispose();
   placedView.dispose();
   offerView.dispose();
+  findView.dispose();
   stationView.dispose();
   speakerView.dispose();
   gateView.dispose();
@@ -450,9 +454,13 @@ function showFloor() {
   curtainView = new CurtainView(pipeline.scene);
   placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
   offerView = new OfferView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
+  findView = new FindView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
-  speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
+  speakerView = new SpeakerView({
+    scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden,
+    newsOf: (speaker) => sim.people.has(game.local(), speaker),
+  });
   gateView = new GateView({ scene: pipeline.scene, shortcuts: sim.shortcuts.shortcuts, look: dungeon?.theme.look });
   boardView = new BoardView({ scene: pipeline.scene, dungeon, rooms: sim.rooms });
   hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
@@ -1054,13 +1062,19 @@ window.addEventListener('resize', handleResize);
 // ---- Draw the floor the sim booted with and start the render loop ----------
 showFloor();
 
+/** What somebody asked for, when it is what E would take up. */
+function findInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  return thing?.kind === 'find' ? thing : null;
+}
+
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
   const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) : null,
     sheet,
   );
 }
@@ -1122,6 +1136,7 @@ function frame(now) {
   curtainView.sync(floor.interactables.doors, game.rooms, seconds);
   placedView.sync(game.rooms, seconds);
   offerView.sync(game.local().sheet.race, seconds);
+  findView.sync(game.localId, seconds);
   stationView.sync(floorView.stations, game.rooms, seconds);
 
   if (heroDemo.override) {

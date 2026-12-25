@@ -55,7 +55,7 @@ function rollGear(rng, tier, floor, owned, cls) {
   if (!rng.chance(odds.chance)) return null;
   const rolled = RARITIES.indexOf(pickWeighted(rng, Object.entries(odds.rarity)));
   const pool = Object.values(GEAR)
-    .filter((gear) => gear.live && gear.floor <= floor && (floor > 1 || gear.kind === 'trinket') && !thirdOfAKind(owned, gear.id));
+    .filter((gear) => gear.live && !gear.keepsake && gear.floor <= floor && (floor > 1 || gear.kind === 'trinket') && !thirdOfAKind(owned, gear.id));
   const nearest = [...RARITIES.keys()].sort((a, b) => Math.abs(a - rolled) - Math.abs(b - rolled) || b - a);
   for (const fresh of [true, false]) {
     for (const rarity of nearest) {
