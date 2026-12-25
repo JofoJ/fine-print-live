@@ -12,8 +12,8 @@ test('the reel puts a finished build at the boss door it was asked for', async (
   await page.goto(fileUrl());
   await ui(page, 'reel').click();
   await expect(page.getByRole('heading', { name: 'THE HIGHLIGHT REEL' })).toBeVisible();
-  await expect(page.locator('[data-build]')).toHaveCount(10);
-  await expect(page.locator('[data-place]')).toHaveCount(15);
+  await expect(page.locator('[data-build]')).toHaveCount(12);
+  await expect(page.locator('[data-place]')).toHaveCount(18);
   // It all fits with nothing to scroll to.
   expect(await page.evaluate(() => { const { clientHeight, scrollHeight } = document.getElementById('screens'); return scrollHeight - clientHeight; })).toBe(0);
 

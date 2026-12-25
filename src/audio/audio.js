@@ -188,6 +188,9 @@ export class AudioSystem {
     });
     this.#on('combo', (event) => this.#play('combo', comboSound(event.id), event));
     this.#on('bossPhase', () => this.music?.duck(0.2, 0.5));
+    this.#on('wentDown', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
+    this.#on('gotUp', (event) => this.#play('trapTriggered', SOUNDS.trapTriggered(), event));
+    this.#on('slipped', (event) => this.#play('dodge', SOUNDS.dodge(), event));
     this.#on('decoyBurst', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
 
     // ---- Skills ----------------------------------------------------------------

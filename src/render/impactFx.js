@@ -92,6 +92,21 @@ export class ImpactFx {
       this.recipes.streaks(x, 0.9, z, '#cfe2ff', 14, { speed: 6, size: 0.08, up: 3 });
     });
     events.on('kill', (kill) => this.#dies(kill));
+    // One that has only gone down, one that is up again, and one that was never where you hit.
+    events.on('wentDown', ({ x, z }) => {
+      this.recipes.puffs(x, 0.15, z, 7, { size: 0.34, speed: 2.2 });
+      this.recipes.ring(x, z, 1.2, '#7affc0', { life: 0.5, opacity: 0.8 });
+    });
+    events.on('gotUp', ({ x, z }) => {
+      this.recipes.ring(x, z, 1.8, '#7affc0', { life: 0.45 });
+      this.recipes.motes(x, 0.4, z, 10, { color: '#7affc0', spread: 0.5, rise: 2, life: 0.8, size: 0.09 });
+    });
+    events.on('slipped', ({ fromX, fromZ, x, z }) => {
+      for (const at of [[fromX, fromZ], [x, z]]) {
+        this.recipes.puffs(at[0], 0.7, at[1], 8, { size: 0.4, speed: 1.6, color: '#b49aff' });
+        this.recipes.ring(at[0], at[1], 1.1, '#c8a0ff', { life: 0.35 });
+      }
+    });
     events.on('projectileSpawned', ({ id }) => {
       const shot = this.fields?.projectiles.find((entry) => entry.id === id);
       if (!shot) return;

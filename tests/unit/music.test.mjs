@@ -45,7 +45,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);

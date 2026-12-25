@@ -20,6 +20,17 @@ const KINDS = {
     rails: [[1, 0.06, 0xe4eaf0], [0.62, 0.02, 0x58e8ff], [0.24, 0.02, 0x58e8ff], [0.05, 0.1, 0x5a6878]],
     bulbs: null,
   },
+  // Clipped to one height, by order, and fined at any other.
+  hedgeRow: {
+    post: (x, z) => [box(0x357034, [0.8, 1, 0.8], [x, 0.5, z]), box(0x5a9a4e, [0.74, 0.05, 0.74], [x, 1.01, z])],
+    rails: [[0.44, 0.88, 0x3f7a3a], [0.92, 0.6, 0x4a8a42]],
+    bulbs: [0xffe6a8, 0xc8a0ff, 0xffe6a8, 0xffd27a],
+  },
+  battlement: {
+    post: (x, z) => [box(0xe6ddcc, [0.62, 1.05, 0.62], [x, 0.53, z]), box(0xc8bca8, [0.7, 0.08, 0.7], [x, 1.06, z])],
+    rails: [[0.3, 0.56, 0xd8cebc], [0.62, 0.14, 0xb8ab98]],
+    bulbs: null,
+  },
   fence: {
     post: (x, z) => [box(0x7a5a3c, [0.14, 1, 0.14], [x, 0.5, z]), box(0xd8ccb8, [0.18, 0.06, 0.18], [x, 1.02, z])],
     rails: [[0.82, 0.12, 0x8f6b46], [0.42, 0.12, 0x7f5d3c]],
