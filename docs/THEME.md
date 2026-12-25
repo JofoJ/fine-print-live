@@ -346,6 +346,12 @@ where the detail lives.
   out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold
   sign are there to be seen and not reached. The fair's rooms keep their names.
   Claude's proposals. `docs/ARCHITECTURE.md`, "A floor that is a visit to a world".
+- 2026-12-25. The ten residents of Lesser Haven are tenants of a leased fantasy
+  realm, so nothing about them is an office: Tansy Marrow, Innkeeper; Oswin Pell,
+  Sundries; Bram Oatley, Ostler; Wren, Who Has the Post; Hollis, of the Bridge;
+  Serjeant Quill, the Gate; Old Vesper, at the Bell; Posy Hearth, Baker; Nettle,
+  Hedge-Witch; Pim, Aged Nine. The ruler who signed the lease unread is "the
+  Undersigned", and has no other name. Claude's calls.
 
 ## Sources
 

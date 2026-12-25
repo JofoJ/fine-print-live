@@ -2,11 +2,13 @@
 // a ring on the floor. A partner who was not asked sees nothing there, and could not take it.
 
 import * as THREE from 'three';
+import { HAVEN_THINGS } from './havenFigures.js';
 import { requireIsHidden } from './hidden.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
 import { FOUND_THINGS } from './peopleFigures.js';
 
 const RING = 0x7fd4ff;
+export const THINGS = Object.freeze({ ...FOUND_THINGS, ...HAVEN_THINGS });
 
 export class FindView {
   constructor({ interactables, scene, isHidden }) {
@@ -22,7 +24,7 @@ export class FindView {
   }
 
   #draw({ look, x, z }) {
-    const { solid, glow } = FOUND_THINGS[look]();
+    const { solid, glow } = THINGS[look]();
     const root = new THREE.Group();
     root.name = `Find:${look}`;
     root.position.set(x, 0, z);

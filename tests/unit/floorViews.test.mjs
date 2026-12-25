@@ -4,14 +4,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { FAVOURS } from '../../src/game/content/live/people/index.js';
+import { HAVEN_PEOPLE } from '../../src/game/content/live/people/lesserHaven.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
 import { FIGURE_NAMES } from '../../src/render/monsterFigures.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
-import { FindView } from '../../src/render/findView.js';
+import { FindView, THINGS } from '../../src/render/findView.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
-import { FOUND_THINGS } from '../../src/render/peopleFigures.js';
 import { SpeakerView } from '../../src/render/speakerView.js';
 import { WalkwayView } from '../../src/render/walkwayView.js';
 import { FLOORS } from '../../src/world/floors/index.js';
@@ -95,7 +95,7 @@ test('whoever walks is drawn where they are, and a light hangs over whoever has 
 });
 
 test('what somebody asked for is drawn for whoever was asked, until it is taken', () => {
-  for (const { look } of Object.values(FAVOURS).filter(({ kind }) => kind === 'bring')) assert.ok(FOUND_THINGS[look], look);
+  for (const { look } of Object.values(FAVOURS).filter(({ kind }) => kind === 'bring')) assert.ok(THINGS[look], look);
   const scene = new THREE.Scene();
   const interactables = { finds: [{ id: 'find-a', look: 'papers', x: 3, z: 4, forIds: ['c1'] }] };
   const view = new FindView({ interactables, scene, isHidden: () => false });
@@ -108,6 +108,15 @@ test('what somebody asked for is drawn for whoever was asked, until it is taken'
   assert.equal(view.group.children.length, 0);
   view.dispose();
   assert.equal(scene.children.length, 0);
+});
+
+test('every resident of Lesser Haven has a figure, whichever map they are on', () => {
+  for (const { id } of HAVEN_PEOPLE) {
+    const { solid, arm } = buildPerson(id);
+    solid.computeBoundingBox();
+    const { min, max } = solid.boundingBox;
+    assert.ok(arm && min.y > -0.05 && max.y > 0.9 && max.y < 2.2, `${id} stands on the floor, ${max.y.toFixed(2)} m tall`);
+  }
 });
 
 test('every look and every style of room is made of materials that there are', () => {
