@@ -65,6 +65,7 @@ import { createFloorUi } from './shell/floorUi.js';
 import { isNew } from './shell/prompts.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
+import { createFastScreen } from './shell/fastScreen.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
@@ -1124,10 +1125,16 @@ function syncSpeech() {
 }
 
 const accumulator = createAccumulator();
+const fastScreen = createFastScreen();
 const safely = createSafely(throwLater);
 let lastTime = performance.now();
 
 function frame(now) {
+  // Two keep their own time, and a pause has no steps to wait for.
+  if (fastScreen.canSkip(now) && !duo && !floorUi.paused && !accumulator.isDue((now - lastTime) / 1000)) {
+    requestAnimationFrame(frame); // `lastTime` stays: the next one makes up for this
+    return;
+  }
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
