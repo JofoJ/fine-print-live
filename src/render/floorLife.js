@@ -340,7 +340,7 @@ const FALLS_FROM = 4.2;
 
 /** The tiles of the halls that the tide does not come into. */
 function dryTiles({ floorMap, tidal = [] }) {
-  const isLow = (x, z) => tidal.some((low) => x + 0.5 > low.x && x + 0.5 < low.x + low.width && z + 0.5 > low.z && z + 0.5 < low.z + low.depth);
+  const isLow = (x, z) => tidal.some((low) => Math.abs(x + 0.5 - low.x) < low.width / 2 && Math.abs(z + 0.5 - low.z) < low.depth / 2);
   return [...floorMap].filter(([, { type }]) => type === 'corridor').map(([key]) => key.split(',').map(Number)).filter(([x, z]) => !isLow(x, z));
 }
 

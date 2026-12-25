@@ -55,6 +55,8 @@ import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
+import { TideView } from './render/tideView.js';
+import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
 import { WeatherView } from './render/weatherView.js';
@@ -225,6 +227,7 @@ let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
+let tideView = null;
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -399,6 +402,7 @@ function clearFloorView() {
   hallLights.dispose();
   floorLife.dispose();
   revolveView.dispose();
+  tideView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -494,6 +498,9 @@ function showFloor() {
   hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
   floorLife = new FloorLife({ scene: pipeline.scene, dungeon, onDeck: floorView.onDeck });
   revolveView = new RevolveView({ scene: pipeline.scene, revolves: floor.dungeon?.revolves ?? [], isHidden });
+  tideView = new TideView({
+    scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
+  });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -1178,6 +1185,7 @@ function frame(now) {
     bodies: game.contestants.map(({ body }) => body),
   }, seconds, dt));
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
+  safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));
