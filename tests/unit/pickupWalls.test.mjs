@@ -25,27 +25,31 @@ function edgesOf({ x, z, width, depth }, inset) {
   return across.flatMap((px) => down.map((pz) => ({ x: px, z: pz })));
 }
 
-/** The two that came to rest in the south wall of a room on seed delta, where the bots walked to and fro for good. */
-const LOST = [{ x: 34.6, z: 38.9 }, { x: 35.2, z: 39 }];
+/** Executive Wing, South, and a spot by where the room is, which moves as the floor is drawn again. */
+const wingOf = (dungeon) => dungeon.rooms.find(({ name }) => name === 'Executive Wing, South');
+const inWing = (dungeon, x, z) => ({ x: wingOf(dungeon).x + x, z: wingOf(dungeon).z + z });
+/** The two that came to rest in its south wall on seed delta, where the bots walked to and fro for good. */
+const lostIn = (dungeon) => [inWing(dungeon, -0.4, 11.9), inWing(dungeon, 0.2, 11.8)];
 
 test('the two coins that ended in a wall on seed delta stay in their room, and can be picked up', () => {
   const floor = floorOf('delta');
   const { sim, pickups, dungeon, body } = floor;
-  const room = dungeon.rooms[9];
-  for (const { x, z } of LOST) {
+  const room = wingOf(dungeon);
+  const from = inWing(dungeon, 1, 10);
+  for (const { x, z } of lostIn(dungeon)) {
     assert.equal(floorAtWorld(dungeon, x, z), null, 'that is inside a wall');
     // Thrown from inside the room, straight at where it was found.
-    pickups.spawnCoins(36, 37, 1, { scatter: false });
-    Object.assign(pickups.coins.at(-1), { vx: (x - 36) * 2, vz: (z - 37) * 2, vy: 4.2 });
+    pickups.spawnCoins(from.x, from.z, 1, { scatter: false });
+    Object.assign(pickups.coins.at(-1), { vx: (x - from.x) * 2, vz: (z - from.z) * 2, vy: 4.2 });
     // And let fall in the same wall, as from a monster that died against it.
-    pickups.spawnCoins(x, 38.4, 1);
+    pickups.spawnCoins(x, room.z + 11.05, 1);
   }
   rest(floor, 4);
   assert.equal(pickups.coins.length, 4);
   for (const coin of pickups.coins) {
     assert.equal(roomAtWorld(dungeon, coin.x, coin.z), room, `${coin.id} at ${coin.x}, ${coin.z}`);
   }
-  const stand = { x: 37.5, z: 37.4 };
+  const stand = inWing(dungeon, 2.5, 10.4);
   assert.ok(sim.collision.isFree(stand.x, stand.z, body.radius));
   rest(floor, 3, stand);
   assert.equal(pickups.coins.length, 0);
@@ -100,25 +104,26 @@ test('the key lies where a contestant can reach it, even from a monster that die
 test('nothing is pulled into a wall by one who stands on the other side of it', () => {
   const floor = floorOf('delta');
   const { pickups, dungeon } = floor;
-  pickups.spawnCoins(35, 37.6, 1, { scatter: false });
-  pickups.spawnItem(35, 38, 'panacea');
-  // In the next room, near enough to pull, who then walks off.
-  rest(floor, 0.4, { x: 35, z: 40.3 });
+  const { x: across, z: down } = wingOf(dungeon);
+  pickups.spawnCoins(across, down + 10.6, 1, { scatter: false });
+  pickups.spawnItem(across, down + 11, 'panacea');
+  // Past the wall, near enough to pull, who then walks off.
+  rest(floor, 0.4, { x: across, z: down + 13.3 });
   rest(floor, 2);
   for (const { id, x, z } of [...pickups.coins, ...pickups.items]) {
-    assert.equal(roomAtWorld(dungeon, x, z), dungeon.rooms[9], `${id} at ${x}, ${z}`);
+    assert.equal(roomAtWorld(dungeon, x, z), wingOf(dungeon), `${id} at ${x}, ${z}`);
   }
   assert.equal(pickups.coins.length + pickups.items.length, 2);
-  rest(floor, 2, { x: 35, z: 36.5 });
+  rest(floor, 2, { x: across, z: down + 9.5 });
   assert.equal(pickups.coins.length + pickups.items.length, 0);
 });
 
 test('what bounces off a wall does it the same twice', () => {
   const play = () => {
     const floor = floorOf('delta');
-    for (const { x } of LOST) {
-      floor.pickups.spawnCoins(x, 37.8, 8);
-      floor.pickups.spawnItem(x, 37.8, 'panacea');
+    for (const { x } of lostIn(floor.dungeon)) {
+      floor.pickups.spawnCoins(x, wingOf(floor.dungeon).z + 10.8, 8);
+      floor.pickups.spawnItem(x, wingOf(floor.dungeon).z + 10.8, 'panacea');
     }
     const hashes = [];
     for (let i = 0; i < 4; i += 1) {
