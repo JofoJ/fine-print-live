@@ -126,12 +126,17 @@ export class NavGrid {
     return this.hazardCost[this.index(ix, iz)] > 1.01;
   }
 
-  /** Mark an area by a number: `holds(x, z)` says what is in it. A way may be asked for that stays `within` it. */
-  fence(area, holds) {
+  /**
+   * Mark an area by a number: `holds(x, z)` says what is in it, and it is asked of no place outside `square`, a room's
+   * `x`, `z`, `width` and `depth`, if there is one. A way may be asked for that stays `within` the area.
+   */
+  fence(area, holds, square = { x: this.minX, z: this.minZ, width: Infinity, depth: Infinity }) {
     this.areas ??= new Int16Array(this.length).fill(-1);
     this.fenced.add(area);
-    for (let iz = 0; iz < this.rows; iz += 1) {
-      for (let ix = 0; ix < this.cols; ix += 1) {
+    const from = this.worldToCell(square.x, square.z);
+    const to = this.worldToCell(square.x + square.width, square.z + square.depth);
+    for (let iz = from.iz; iz <= to.iz; iz += 1) {
+      for (let ix = from.ix; ix <= to.ix; ix += 1) {
         const { x, z } = this.cellToWorld(ix, iz);
         if (holds(x, z)) this.areas[this.index(ix, iz)] = area;
       }

@@ -126,7 +126,7 @@ export function buildNavGrid(collision, bounds, dungeon) {
   }
   // Who fights on open ground goes no other way round: the Curtain is up.
   for (const roomId of new Set(dungeon.doors.filter(({ edge }) => edge).map((door) => door.roomId))) {
-    navGrid.fence(roomId, (x, z) => roomAtWorld(dungeon, x, z)?.id === roomId);
+    navGrid.fence(roomId, (x, z) => roomAtWorld(dungeon, x, z)?.id === roomId, dungeon.rooms[roomId]);
   }
   return navGrid;
 }
