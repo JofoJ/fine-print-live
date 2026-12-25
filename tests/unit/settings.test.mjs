@@ -7,6 +7,7 @@ import {
   DEFAULT_KEYS, actionOf, canBind, nameFor, nameOfKey, namesFor, readKeys, rebind, shortNameFor, useKeys, usePad,
 } from '../../src/input/keys.js';
 import { padNames } from '../../src/input/pad.js';
+import { comfort, useComfort } from '../../src/render/comfort.js';
 import { PIXEL_FONT } from '../../src/render/pixelFont.js';
 
 const storageOf = (text = null) => {
@@ -81,4 +82,24 @@ test('while a pad is in use its buttons are what is shown, as its maker writes t
   assert.equal(nameFor('attack'), 'B');
   usePad(null);
   assert.deepEqual([nameFor('interact'), nameFor('back')], ['E', 'Esc']);
+});
+
+test('less motion is where somebody who asked their computer for it starts, until they choose here', () => {
+  const comforts = ({ now: { shake, flashes, text } }) => [shake, flashes, text];
+  assert.deepEqual(comforts(createSettings()), ['full', 'full', 'normal']);
+  const storage = storageOf();
+  const calm = createSettings({ storage, calm: true });
+  assert.deepEqual(comforts(calm), ['off', 'reduced', 'normal']);
+  calm.set({ shake: 'half' });
+  assert.deepEqual(comforts(createSettings({ storage, calm: true })), ['half', 'reduced', 'normal']);
+  assert.deepEqual(comforts(createSettings({ storage })), ['half', 'full', 'normal'], 'only what was chosen is kept');
+  assert.deepEqual(comforts(createSettings({ storage: storageOf('{"shake":"wild","flashes":1,"text":"large"}') })), ['full', 'full', 'large']);
+});
+
+test('what is drawn goes by the settings', (t) => {
+  t.after(() => useComfort(createSettings().now));
+  useComfort({ shake: 'half', flashes: 'reduced', text: 'large' });
+  assert.ok(comfort.shake === 0.5 && comfort.flash > 0 && comfort.flash < 0.5 && comfort.large);
+  useComfort(createSettings().now);
+  assert.deepEqual(comfort, { shake: 1, flash: 1, large: false });
 });

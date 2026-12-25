@@ -342,7 +342,6 @@ const hud = new Hud({
 const cameraShake = new CameraShake({
   events: game.events,
   isLocal: (id) => id === game.localId,
-  calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
 });
 const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
 const keeper = boot.world && createWorldKeeper({

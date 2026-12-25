@@ -1040,7 +1040,7 @@ body {
   border: 1px solid rgba(230, 205, 160, 0.35);
   background: rgba(8, 10, 16, 0.88);
   color: #f1ead8;
-  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: calc(14px * var(--text))/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   pointer-events: none;
 }
 
@@ -1059,7 +1059,7 @@ body {
 
 #speech span {
   color: #a9a08c;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
 }
 
 #speech .against {
@@ -1507,7 +1507,7 @@ body {
   border: 2px solid #5b4630;
   background: rgba(18, 16, 22, 0.94);
   color: #ffe0a8;
-  font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: calc(15px * var(--text))/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   text-align: center;
 }
 

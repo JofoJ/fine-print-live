@@ -1,31 +1,47 @@
-// What the player has changed, kept between visits: the keys. The sound has a store of its own,
+// What the player has changed, kept between visits: the keys, and what is easier on the eyes. The sound has a store of its own,
 // in src/audio/settings.js. Nothing here reaches the rules, so two players may differ in all of it.
 
 import { readKeys } from '../input/keys.js';
 
 export const SETTINGS_KEY = 'fine-print-live.settings';
 
-/** Stored settings, or as much of them as makes sense. */
+/** What there is to choose from. The first is what a new player has, and `calm` what one has who asked their computer for less motion. */
+export const CHOICES = Object.freeze({
+  shake: { calm: 'off', of: ['full', 'half', 'off'] },
+  flashes: { calm: 'reduced', of: ['full', 'reduced'] },
+  text: { calm: 'normal', of: ['normal', 'large'] },
+});
+
+/** What was stored, whatever it is. */
 function read(storage) {
-  let kept = null;
   try {
-    kept = JSON.parse(storage.getItem(SETTINGS_KEY));
+    return { ...JSON.parse(storage.getItem(SETTINGS_KEY)) };
   } catch {
-    // Blocked, or not ours.
+    return {}; // Blocked, or not ours.
   }
-  return { keys: readKeys(kept?.keys) };
 }
 
-/** Storage is passed in and may be blocked: then a choice lasts as long as the page. */
-export function createSettings({ storage = null } = {}) {
-  let now = read(storage);
+/**
+ * Storage is passed in and may be blocked: then a choice lasts as long as the page. `calm` says that the player has asked
+ * their computer for less motion, which counts until they choose here.
+ */
+export function createSettings({ storage = null, calm = false } = {}) {
+  let chosen = read(storage);
+  /** As much of what was chosen as makes sense, and the rest as it starts. */
+  const settle = () => ({
+    keys: readKeys(chosen.keys),
+    ...Object.fromEntries(Object.entries(CHOICES).map(([name, choice]) => [name,
+      choice.of.includes(chosen[name]) ? chosen[name] : calm ? choice.calm : choice.of[0]])),
+  });
+  let now = settle();
   const listeners = new Set();
   return {
     get now() { return now; },
     set(change) {
-      now = { ...now, ...change };
+      chosen = { ...chosen, ...change };
+      now = settle();
       try {
-        storage.setItem(SETTINGS_KEY, JSON.stringify(now));
+        storage.setItem(SETTINGS_KEY, JSON.stringify(chosen));
       } catch {
         // Blocked: it lasts as long as the page.
       }

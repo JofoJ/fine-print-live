@@ -2,6 +2,9 @@
    Everything is measured in em from one size that follows the window, so the layout is the
    same at 1280x720 and at 2560x1440. Nothing is smaller than 14 pixels. */
 
+:root { --text: 1; }
+.large-text { --text: 1.2; }
+
 #ui, #settings {
   --ink: #f1ead8;
   --muted: #b5ab98;
@@ -20,7 +23,7 @@
 
   color: var(--ink);
   font-family: var(--mono);
-  font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
+  font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px));
   line-height: 1.4;
 }
 #ui {
@@ -206,6 +209,10 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 }
 @keyframes open-up { from { opacity: 0; transform: translateY(0.6em); } }
 
+/* What the larger text takes comes out of what is under the panel. */
+.panel-frame:not(.modal) { max-width: calc(100vw - 2em); }
+.large-text .panel-frame:not(.modal) { height: calc(100vh - 2em); }
+
 .panel-frame .panel-body { display: flex; gap: 1.2em; height: 100%; padding: 1.2em 1.3em; }
 .panel-frame .message { position: absolute; right: 1.2em; bottom: 0.8em; left: 1.2em; padding: 0.5em 0.9em; background: #4a1f16; color: #ffd9c8; font-weight: 700; }
 .panel-frame .message:empty { display: none; }
@@ -350,11 +357,17 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 
 #settings { width: 60em; max-width: calc(100vw - 1.5em); max-height: calc(100vh - 1.5em); padding: 0; border: 2px solid var(--brass); background: linear-gradient(160deg, #211a22, #100e15 45%); box-shadow: 0.45em 0.45em 0 rgba(0, 0, 0, 0.5); scrollbar-color: var(--brass) transparent; }
 #settings::backdrop { background: rgba(6, 5, 10, 0.72); }
+#settings header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 1em; }
 #settings section { display: grid; gap: 0.7em; padding: 1.2em 1.6em 1.3em; }
 #settings .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1.6em; align-items: center; }
 #settings .sound label { display: flex; align-items: center; gap: 0.6em; }
 #settings .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
 #settings .sound button { min-width: 7.2em; }
+#settings .comfort { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6em 1.6em; }
+#settings .comfort div { display: flex; align-items: center; gap: 0.4em; }
+#settings .comfort span { margin-right: 0.3em; }
+#settings .comfort button { min-height: 2.2em; }
+#settings [aria-pressed="true"] { border-color: var(--gold); background: #4a3418; color: var(--gold); }
 #settings .says { color: var(--muted); font-size: var(--small); }
 #settings .binds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35em 2em; }
 #settings .binds li { display: flex; align-items: center; gap: 0.4em; }
@@ -523,6 +536,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 }
 .stamped::before { content: ''; position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; animation: flash 0.3s 0.16s; pointer-events: none; }
 @keyframes flash { 10% { opacity: 0.4; } }
+.few-flashes .stamped::before { animation: none; }
 .titled .deed { animation: deed-out 0.35s ease-in forwards; }
 @keyframes deed-out { to { transform: translate(-50%, -330%) rotate(-14deg); } }
 
@@ -570,6 +584,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #xp .xp-left { color: var(--muted); white-space: nowrap; }
 #xp .owed { color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
 #left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
+.large-text #left-of-bar { right: calc(100vw - var(--bar-left) + 0.8em); bottom: calc(16px + 4.6em); }
 #held, #crests { display: flex; gap: 0.45em; align-items: end; }
 #held[hidden], #crests[hidden] { display: none; }
 #crests .crest { display: block; width: 2.5em; }
@@ -814,7 +829,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   background: #15111b;
   box-shadow: 0.5em 0.5em 0 #000;
   color: #f1ead8;
-  font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
+  font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px));
   line-height: 1.3;
   text-align: left;
 }

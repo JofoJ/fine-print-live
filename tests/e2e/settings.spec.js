@@ -174,3 +174,38 @@ test('on a floor the pad opens the large map with a flick of its right stick, an
   await expect(page.locator('.panel-frame.cot')).toBeVisible();
   assertClean(diag);
 });
+
+test('larger text fits both sizes of window, and less motion is where somebody who asked for it starts', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openFile(page, { query: '?guest=1&seed=large', map: '1' });
+  await page.keyboard.press('Escape');
+  await page.locator('#pause [data-ui=settings]').click();
+  const chosen = () => card(page).locator('.comfort [aria-pressed=true]').allInnerTexts();
+  expect(await chosen()).toEqual(['Off', 'Reduced', 'Normal']);
+  await card(page).locator('[data-ui=text-large]').click();
+  await card(page).locator('[data-ui=shake-half]').click();
+  expect(await chosen()).toEqual(['Half', 'Reduced', 'Large']);
+  const scale = () => page.evaluate(() => window.__game.telemetry().hud.layout.scale);
+
+  for (const size of [{ width: 1280, height: 720 }, { width: 1024, height: 640 }]) {
+    await page.setViewportSize(size);
+    expect(await card(page).evaluate((node) => node.scrollHeight <= node.clientHeight + 1), 'the whole card shows').toBe(true);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect.poll(scale).toBe(3);
+    const inside = (selector) => page.locator(selector).evaluate((node) => {
+      const { left, top, right, bottom } = node.getBoundingClientRect();
+      return left >= 0 && top >= 0 && right <= window.innerWidth && bottom <= window.innerHeight;
+    });
+    for (const selector of ['#xp', '#belt', '#guide .map', '#guide .objective']) expect(await inside(selector), selector).toBe(true);
+    await page.keyboard.press('Tab');
+    await expect(page.locator('.panel-frame.prep')).toBeVisible();
+    expect(await inside('.panel-frame.prep')).toBe(true);
+    expect(await page.locator('.panel-frame .sheet').evaluate((node) => node.scrollHeight <= node.clientHeight + 1), 'the sheet stays in its panel').toBe(true);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await page.locator('#pause [data-ui=settings]').click();
+  }
+  assertClean(diag);
+});

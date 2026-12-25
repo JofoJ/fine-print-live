@@ -5,6 +5,7 @@
 import { canPay, costOf } from '../../game/costs.js';
 import { shortNameFor } from '../../input/keys.js';
 import { skillById } from '../../game/skills.js';
+import { comfort } from '../comfort.js';
 import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js';
 import { ICON_SIZE, drawSkillIcon } from '../skillIcons.js';
 import { localEntry } from './local.js';
@@ -256,7 +257,7 @@ export class SkillBar {
       }
       // Over the icon and under the seconds left, which still have to be read.
       if (flash > 0) {
-        ctx.fillStyle = `rgba(255,244,214,${(0.75 * flash / FLASH_SECONDS).toFixed(3)})`;
+        ctx.fillStyle = `rgba(255,244,214,${(0.75 * comfort.flash * flash / FLASH_SECONDS).toFixed(3)})`;
         ctx.fillRect(x, y, size, size);
       }
       if (cooldown) {

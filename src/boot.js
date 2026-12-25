@@ -5,6 +5,7 @@ import { useKeys } from './input/keys.js';
 import { forTwo } from './net/firstOfAll.js';
 import { needExactMath } from './net/exactMath.js';
 import { fullLook } from './game/looks.js';
+import { useComfort } from './render/comfort.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
@@ -24,10 +25,15 @@ const guest = params.get('guest') === '1' || practice;
 const reel = params.get('reel') === '1';
 const root = document.getElementById('screens');
 boot.sound = createSoundSettings({ storage: pageStorage() });
-boot.settings = createSettings({ storage: pageStorage() });
-boot.settings.onChange(({ keys }) => {
-  useKeys(keys);
+boot.settings = createSettings({
+  storage: pageStorage(), calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
+});
+boot.settings.onChange((now) => {
+  useKeys(now.keys);
   relabelKeys();
+  useComfort(now);
+  document.documentElement.classList.toggle('large-text', now.text === 'large');
+  document.documentElement.classList.toggle('few-flashes', now.flashes === 'reduced');
 });
 boot.padMenu = createPadMenu();
 boot.settingsCard = createSettingsCard({ sound: boot.sound, settings: boot.settings });

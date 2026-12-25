@@ -9,6 +9,7 @@ import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
 import { classColor } from './classColors.js';
+import { comfort } from './comfort.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { rimMaterial } from './rimMaterial.js';
@@ -316,7 +317,7 @@ export class SkillFx {
       const eased = 1 - (1 - along) ** 2;
       flash.mesh.scale.set(...flash.from.map((from, i) => Math.max(0.001, from + (flash.to[i] - from) * eased)));
       flash.mesh.rotation.y += flash.spin * dt;
-      flash.material.opacity = flash.opacity * (1 - along);
+      flash.material.opacity = flash.opacity * (1 - along) * comfort.flash;
       return true;
     });
   }

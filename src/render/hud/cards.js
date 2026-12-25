@@ -68,7 +68,7 @@ export function drawDeathCard(ctx, state, layout, by = null) {
     const elapsed = Math.max(0, (card.total ?? 4) - (card.timeLeft ?? 0));
     const cardAlpha = Math.max(0, Math.min(1, elapsed / 0.16, (card.timeLeft ?? 0) / 0.35));
     const [title, ...facts] = deathLines(state, by);
-    const panelW = Math.min(640, width - 48);
+    const panelW = Math.min(Math.max(640, 214 * scale), width - 48);
     // As big as the title fits.
     let titleScale = layout.deathScale;
     while (titleScale > 1 && pixelTextWidth(title, titleScale) > panelW - 40) titleScale -= 1;

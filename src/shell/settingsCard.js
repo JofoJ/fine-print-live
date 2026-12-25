@@ -2,7 +2,7 @@
 // everything, and while it is open no key reaches what is under it.
 
 import { DEFAULT_KEYS, canBind, nameOfKey, rebind } from '../input/keys.js';
-import { button, el } from './dom.js';
+import { button, el, pressOnly } from './dom.js';
 import { ARROWS, moveFocus } from './moveFocus.js';
 
 /** Two sliders and a switch. `sound` keeps the choice, and is changed by a key on the floor too. */
@@ -21,6 +21,21 @@ function soundRows(sound) {
     mute.setAttribute('aria-pressed', String(now.muted));
   });
   return el('div', { className: 'sound' }, ...sliders.map(({ row }) => row), mute);
+}
+
+const COMFORTS = Object.freeze([
+  ['shake', 'Screen shake', { full: 'Full', half: 'Half', off: 'Off' }],
+  ['flashes', 'Flashes', { full: 'Full', reduced: 'Reduced' }],
+  ['text', 'Text', { normal: 'Normal', large: 'Large' }],
+]);
+
+/** A row of buttons for each, of which one is pressed. */
+function comfortRows(settings) {
+  return el('div', { className: 'comfort' }, ...COMFORTS.map(([name, label, choices]) => {
+    const buttons = Object.entries(choices).map(([value, text]) => button(`${name}-${value}`, text, { onclick: () => settings.set({ [name]: value }) }));
+    settings.onChange((now) => pressOnly(buttons, buttons[Object.keys(choices).indexOf(now[name])]));
+    return el('div', { role: 'group', 'aria-label': label }, el('span', {}, label), ...buttons);
+  }));
 }
 
 /** What each action is called, in the order they are read. */
@@ -86,8 +101,9 @@ function keyRows(settings) {
 
   return {
     hear,
-    rows: [says, el('ul', { className: 'binds' }, ...Object.entries(ACTIONS).map(([action, name]) => el('li', {},
-      el('span', {}, name), ...buttons.filter((each) => each.action === action).map(({ node }) => node))))],
+    says,
+    list: el('ul', { className: 'binds' }, ...Object.entries(ACTIONS).map(([action, name]) => el('li', {},
+      el('span', {}, name), ...buttons.filter((each) => each.action === action).map(({ node }) => node)))),
     reset() {
       settings.set({ keys: DEFAULT_KEYS });
       says.textContent = 'Every key is back where the Show left it.';
@@ -104,10 +120,11 @@ export function createSettingsCard({ sound, settings }) {
   const done = button('settings-done', 'Done', { className: 'primary' });
   const root = el('dialog', { id: 'settings', 'aria-labelledby': 'settings-title' },
     el('section', {},
-      el('h2', { id: 'settings-title' }, 'Settings'),
-      el('p', { className: 'clause' }, 'Adjust the show to suit you. The dungeon will not be adjusting back.'),
+      el('header', {}, el('h2', { id: 'settings-title' }, 'Settings'),
+        el('p', { className: 'clause' }, 'Adjust the show to suit you. The dungeon will not be adjusting back.')),
       el('h3', {}, 'Sound'), soundRows(sound),
-      el('h3', {}, 'Keys'), ...keys.rows,
+      el('h3', {}, 'Easier on the eyes'), comfortRows(settings),
+      el('header', {}, el('h3', {}, 'Keys'), keys.says), keys.list,
       el('div', { className: 'actions' }, button('keys-back', 'Put all the keys back', { onclick: keys.reset }), done)));
   document.body.append(root);
 
