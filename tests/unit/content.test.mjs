@@ -130,7 +130,7 @@ const WEAPONS = {
   polite_raygun: ['ranged', 'shock', 'smarts', 1.7],
   formal_lance: ['spear', 'blunt', 'brawn', 1.85],
   thirsty_heirloom: ['blade', 'sharp', 'reflex', 1.9],
-  chained_moon: ['heavy', 'blunt', 'brawn', 2.9],
+  chained_moon: ['heavy', 'blunt', 'brawn', 2.8],
   quiet_thunder: ['ranged', 'shock', 'smarts', 1.95],
 };
 

@@ -37,7 +37,7 @@ export const BLOCKS_WEAPONS = Object.fromEntries([
 ].map((gear) => [gear.id, gear]));
 
 export const BLOCKS_ATTACKS = {
-  chained_moon: { kind: 'heavy', stat: 'brawn', power: 2.9 },
+  chained_moon: { kind: 'heavy', stat: 'brawn', power: 2.8 },
   quiet_thunder: { kind: 'ranged', stat: 'smarts', power: 1.95 },
 };
 
