@@ -208,7 +208,8 @@ export function stepHazard(hazard, { combat, collision }, dt) {
   return hazard.time < WARM_SECONDS ? [] : touched(hazard, foes, collision, dt);
 }
 
-/** Whether a hazard is over: its time is up, or who set it going is dead or gone. */
+/** Whether a hazard is over: its time is up, or who set it going is dead or gone, if only with the tide. */
 export function hazardIsOver(hazard, combat) {
-  return hazard.time >= hazard.life || !combat.byId(hazard.sourceId)?.alive;
+  const source = combat.byId(hazard.sourceId);
+  return hazard.time >= hazard.life || !source?.alive || Boolean(source.ebbed);
 }
