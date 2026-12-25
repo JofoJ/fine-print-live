@@ -232,6 +232,44 @@ test('a roll that breaks off a cast is drawn no faster than a roll', () => {
   assert.ok(last.x > 1);
 });
 
+/** Ana walking to the right on the first page, ten ticks ahead; `play(tick)` is before the body's own step. */
+function walkOn(play, ticks = 60) {
+  const sim = createSim({ seed: 'two', fixture: true, contestants: [ANA, BEN], local: 0 });
+  const [me] = sim.game.contestants;
+  const ahead = new Ahead(me);
+  const seen = [];
+  for (let tick = 1; tick <= ticks; tick += 1) {
+    const frames = play(tick, me) ?? Array(10).fill('60,0,0,0,0');
+    me.body.update(FRAME, 0, { ...me.intent, moveX: 60 / 127 });
+    ahead.note(tick);
+    const { x, z } = ahead.look(frames, tick, FRAME) ?? me.body;
+    seen.push({ x, z, lead: x - me.body.x, off: Math.hypot(ahead.offX, ahead.offZ), rest: ahead.rest });
+  }
+  return seen;
+}
+
+test('one the game puts clear of a door is drawn there at once, and guessed at as before', () => {
+  const seen = walkOn((tick, { body }) => { if (tick === 40) body.moveTo(body.x + 0.7, body.z); });
+  assert.ok(seen[38].lead > 0.1);
+  assert.ok(seen[39].x - seen[38].x > 0.7);
+  assert.ok(Math.abs(seen[39].lead - seen[38].lead) < 1e-6, `${seen[38].lead} and ${seen[39].lead}`);
+  assert.ok(seen[39].off < 1e-6 && seen[39].rest === 0, JSON.stringify(seen[39]));
+});
+
+test('a key pressed again in a cast is no reason to draw the figure back', () => {
+  const seen = walkOn((tick, me) => {
+    if (tick === 40) {
+      me.cast = {};
+      me.body.hold = 'free';
+      me.body.castPose = { castKind: 'spell', castProgress: 0 };
+    }
+    return tick < 40 ? null : ['60,0,0,0,0', '60,0,0,0,2', ...Array(8).fill('60,0,0,0,0')];
+  });
+  for (let i = 39; i < seen.length; i += 1) {
+    assert.ok(seen[i].x >= seen[i - 1].x && seen[i].off < 1e-6, `${i}: ${seen[i].x - seen[i - 1].x}, ${seen[i].off}`);
+  }
+});
+
 test('a frame that took long is no moment to guess in', () => {
   const sim = createSim({ seed: 'two', fixture: true, contestants: [ANA, BEN], local: 0 });
   const ahead = new Ahead(sim.game.contestants[0]);

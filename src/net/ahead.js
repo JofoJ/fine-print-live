@@ -17,7 +17,7 @@ const HITCH = 0.1; // seconds: a frame as long as this was no moment to guess in
 const FAR = 0.5; // metres: a guess this wrong is not followed by another for a while
 const REST = 0.5; // seconds
 const SLIDE = 6; // metres a second at which a wrong guess is put right
-const MOVED = 3; // metres: this was no wrong guess, the contestant has been put somewhere else
+const PUT = 0.3; // metres in a tick: more than it goes by itself, so the game has put it there
 const CATCH_UP = 2; // how fast time may pass for the figure as it gets ahead, but in a roll, which is fast enough,
 const FALL_BACK = 0.5; // and as it is caught up with
 
@@ -53,6 +53,12 @@ export class Ahead {
   /** After each tick. */
   note(tick) {
     const { x, z } = this.contestant.body;
+    const before = this.played.at(-1);
+    // Clear of a shutting door, say. That is no wrong guess: the figure is put as far, at once.
+    if (before && Math.hypot(x - before.x, z - before.z) > PUT) {
+      const [byX, byZ] = [x - before.x, z - before.z];
+      for (const place of [...this.played, this.at]) if (place) Object.assign(place, { x: place.x + byX, z: place.z + byZ });
+    }
     this.played.push({ tick, x, z });
     if (this.played.length > 40) this.played.shift();
   }
@@ -60,10 +66,10 @@ export class Ahead {
   /** The keys not yet played, on the copy: a place for each, and the last tick that can be drawn from them. */
   #play(frames, tick) {
     const { contestant, copy, intent } = this;
-    const { body, sheet, cooldowns } = contestant;
+    const { body, sheet, cast, cooldowns } = contestant;
     copy.collision = body.collision;
     for (const key of Object.keys(body)) if (!OWN.has(key)) copy[key] = copyOf(body[key]);
-    const me = { body: copy, intent, cast: null, held: null };
+    const me = { body: copy, sheet, intent, cast, held: null };
     const places = [{ tick, x: body.x, z: body.z, pose: body.pose }];
     let casts = false;
     let isCut = false;
@@ -71,12 +77,12 @@ export class Ahead {
       unpackIntent(frame, intent);
       holdPresses(me, FIXED_STEP);
       const skill = skillById(sheet.loadout[intent.skillPressed.indexOf(true)]);
-      if (skill && !(cooldowns[skill.id] > index * FIXED_STEP) && canPay(skill, contestant)) {
+      if (skill && !(cooldowns[skill.id] > index * FIXED_STEP) && canPay(skill, me)) {
         casts = true;
         isCut = Boolean(skill.rooted);
       }
       // A swing turns to its foe, and lands on it, when it is played.
-      if (isCut || (intent.attackPressed && !copy.dodge && !casts)) {
+      if (isCut || (intent.attackPressed && !copy.dodge && !copy.hold && !casts)) {
         isCut = true;
         break;
       }
@@ -105,7 +111,7 @@ export class Ahead {
     this.offX += wrongX;
     this.offZ += wrongZ;
     const off = Math.hypot(this.offX, this.offZ);
-    const keep = off > MOVED ? 0 : Math.max(0, 1 - (SLIDE * dt) / (off || 1));
+    const keep = Math.max(0, 1 - (SLIDE * dt) / (off || 1));
     this.offX *= keep;
     this.offZ *= keep;
 
