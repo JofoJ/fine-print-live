@@ -166,19 +166,27 @@ test('nor does it in a fight that bots play', () => {
 /** Ana alone in the practice room, going by `keys`, on a line of 240 ms there and back. */
 const inPractice = (keys, look, options = {}) => play({ seconds: 6, fixture: true, readers: [by(keys), still], look, ...options });
 
-test('a key moves the figure on the next frame, and it is drawn where the body then goes', () => {
+const WALKS = {
+  'a key': (frame, intent) => { intent.moveX = frame % 60 < 40 ? 1 : 0; },
+  // Half way over, and never the same way for two frames.
+  'the stick of a gamepad': (frame, intent) => {
+    const tilt = frame % 60 < 40 ? 0.5 : 0;
+    Object.assign(intent, { moveX: tilt * Math.cos(frame / 25), moveZ: tilt * Math.sin(frame / 25) });
+  },
+};
+for (const [what, walk] of Object.entries(WALKS)) test(`${what} moves the figure on the next frame, and it is drawn where the body then goes`, () => {
   const start = 200;
   let first = null;
   let bodyFirst = null;
   let from = null;
   const guesses = new Map();
   const wrong = [];
-  inPractice((frame, intent) => { if (frame > start) intent.moveX = frame % 60 < 40 ? 1 : 0; }, ({ frame, seen, me: { body }, sim, ahead, lockstep }) => {
+  inPractice((frame, intent) => { if (frame > start) walk(frame, intent); }, ({ frame, seen, me: { body }, sim, ahead, lockstep }) => {
     if (guesses.has(sim.game.tick)) wrong.push(Math.hypot(guesses.get(sim.game.tick).x - body.x, guesses.get(sim.game.tick).z - body.z));
     if (seen && Number.isInteger(ahead.at.tick)) guesses.set(ahead.at.tick, { x: seen.x, z: seen.z });
-    if (lockstep.mineLast <= start) from = { x: body.x, keyAt: frame + 1 };
-    else if (first === null && Math.abs((seen ?? body).x - from.x) > 1e-4) first = frame;
-    if (bodyFirst === null && Math.abs(body.x - from.x) > 1e-4) bodyFirst = frame;
+    if (lockstep.mineLast <= start) from = { x: body.x, z: body.z, keyAt: frame + 1 };
+    else if (first === null && Math.hypot((seen ?? body).x - from.x, (seen ?? body).z - from.z) > 1e-4) first = frame;
+    if (bodyFirst === null && Math.hypot(body.x - from.x, body.z - from.z) > 1e-4) bodyFirst = frame;
   });
   assert.equal(first - from.keyAt, 0);
   assert.ok(bodyFirst - from.keyAt >= 6, `the body itself was ${bodyFirst - from.keyAt} frames behind`);
