@@ -6,10 +6,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { SAVE_VERSION, newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { MEMBERS, clearRoom, monstersIn, ordinaryRooms, reloaded, stepFor, worldSim } from './helpers.mjs';
+import { MEMBERS, clearRoom, enterRoom, local, monstersIn, openPermits, ordinaryRooms, reloaded, stepFor, worldSim } from './helpers.mjs';
 
 const LAST = Math.max(...Object.keys(FLOORS).map(Number));
 const OLD = JSON.parse(readFileSync(new URL('./saves/six-floors.json', import.meta.url)));
@@ -122,4 +124,28 @@ test('the last floor ends the run, as Floor 6 did when it was the last', () => {
   assert.deepEqual([OLD.finished.world.floor, OLD.finished.world.finished, OLD.finished.world.rooms], [6, true, []]);
   stepFor(sim, 5);
   assert.deepEqual([sim.game.gameState, sim.game.floorNumber], ['results', LAST]);
+});
+
+test('on every floor, a boss who falls before his guards leaves the objective something to say', () => {
+  for (let floor = 1; floor <= LAST; floor += 1) {
+    const bosses = worldSim({ world: { ...newWorld('first'), floor } }).floor.dungeon.rooms
+      .filter(({ monsters }) => monsters?.some((kind) => LIVE_MONSTERS[kind]?.boss)).map(({ id }) => id);
+    assert.ok(bosses.length > 0, `Floor ${floor}`);
+    for (const roomId of bosses) {
+      const sim = worldSim({ world: { ...newWorld('first'), floor } });
+      sim.game.hardship.falls[roomId] = 3;
+      const { body } = local(sim);
+      sim.onBeforeStep(() => Object.assign(body, { hp: body.maxHp, hurtInvuln: 5 }));
+      openPermits(sim);
+      if (sim.game.turf) sim.turf.restore({ ...sim.turf.record(), unsealed: true });
+      enterRoom(sim, roomId);
+      for (const boss of monstersIn(sim, roomId).filter((monster) => monster.boss)) {
+        sim.combat.hurt(boss, { amount: 1e6, type: 'blunt', x: boss.x, z: boss.z, bypassGuard: true });
+      }
+      for (let second = 0; second < 10; second += 1) {
+        stepFor(sim, 1);
+        assert.ok(objectiveOf(objectiveFacts(sim))?.text, `${sim.floor.dungeon.rooms[roomId].name}, ${second} s after`);
+      }
+    }
+  }
 });

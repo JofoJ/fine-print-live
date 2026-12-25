@@ -10,6 +10,7 @@ import { segmentsOf } from '../../src/game/segments.js';
 import { shopStock } from '../../src/game/shop.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
+import { adviceOn } from '../../src/game/turf.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, settle, stepFor } from './helpers.mjs';
 
@@ -707,4 +708,60 @@ test('a raid that nobody came to is nobody\'s fall', () => {
   assert.equal(blockOf('The Wash').holder, 'gang');
   assert.equal(sim.game.hardship.falls[idOf('The Wash')], undefined);
   assert.deepEqual(sim.game.hardship.drunk, { c1: 1 }, 'and nobody has woken');
+});
+
+// ---- What the review of it found --------------------------------------------------
+
+test('a boss who falls before his guards is no trouble to the objective, however long they stand', () => {
+  for (const name of [...LEADERS, 'The Penthouse']) {
+    const { sim, idOf } = blocks();
+    const id = idOf(name);
+    if (name === 'The Penthouse') sim.turf.restore({ ...sim.turf.record(), unsealed: true });
+    sim.game.hardship.falls[id] = TURF_TUNING.advised;
+    assert.ok(objectiveFacts(sim).turf.advice?.blocks.length > 0, `${name}: there is something to take first`);
+    const { body } = local(sim);
+    sim.onBeforeStep(() => Object.assign(body, { hp: body.maxHp, hurtInvuln: 5 }));
+    enterRoom(sim, id);
+    assert.equal(objectiveFacts(sim).turf.advice, null, `${name}: not in the middle of the fight`);
+    const boss = monstersIn(sim, id).find((monster) => monster.boss);
+    sim.combat.hurt(boss, { amount: 99999, type: 'blunt', x: boss.x, z: boss.z, bypassGuard: true });
+    for (let second = 0; second < 12; second += 1) {
+      stepFor(sim, 1);
+      assert.ok(objectiveOf(objectiveFacts(sim)).text, `${name}, ${second} s after`);
+    }
+    assert.equal(sim.floor.enemies.enemies.has(boss.id), false, 'he is gone');
+    assert.equal(sim.rooms.byId(id).state, 'live', 'and a guard is not');
+    killMonsters(sim, id);
+    stepFor(sim, 1);
+    assert.deepEqual([objectiveFacts(sim).turf.advice, adviceOn(sim.game, sim.floor.dungeon.exitRoomId)], [null, null], `${name}: nor once he is beaten`);
+  }
+});
+
+test('whoever was in the last room is the boss of the floor, whichever leader falls after him', () => {
+  const { sim, take } = blocks();
+  const beaten = () => sim.game.beaten.filter(({ floor }) => floor === 7).map(({ name }) => name);
+  take('Chop Row', ...OUTPOSTS);
+  assert.deepEqual(beaten(), ['Factory Reset']);
+  take('The Penthouse');
+  assert.deepEqual(beaten(), ['The Kingpin']);
+  take('Karaoke Alley');
+  assert.deepEqual(beaten(), ['The Kingpin']);
+});
+
+test('what was lobbed at raiders who are called off goes back to whoever lobbed it', () => {
+  for (const [how, last] of [['their leader is beaten', null], ['the boss is beaten', 'The Penthouse']]) {
+    const { sim, take, awaitRaid } = blocks({ contestant: { name: 'Bot', race: 'human', look: { body: 0, color: 0 }, level: 40, items: { warding_chalk: 1 } } });
+    take(...OUTPOSTS, ...(last ? ['The Arcade'] : []));
+    const { roomId, gang } = awaitRaid();
+    const { cx, cz } = sim.floor.dungeon.rooms[roomId];
+    const spot = { itemId: 'warding_chalk', roomId, x: cx, z: cz };
+    const had = local(sim).sheet.items.warding_chalk ?? 0;
+    sim.placed.place({ ...spot, ownerId: local(sim).id });
+    sim.placed.place({ ...spot, x: cx + 2, ownerId: 'somebody who has left' });
+    const leader = sim.floor.dungeon.rooms.find((room) => room.role === 'home' && room.gang === gang).name;
+    take(last ?? leader);
+    assert.equal(sim.game.turf.raid, null, how);
+    assert.equal(local(sim).sheet.items.warding_chalk ?? 0, had + 1, how);
+    assert.deepEqual(sim.placed.inRoom(roomId), [], how);
+  }
 });

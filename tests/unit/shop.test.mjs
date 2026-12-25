@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { GEAR, ITEMS } from '../../src/game/content/index.js';
+import { TURF_TUNING } from '../../src/game/content/live/gangs.js';
 import { buyPrice, priceFor, sellPrice, shopStock } from '../../src/game/shop.js';
 
 test('Charm haggles a price down to 70% or up to 110%, and it is a whole number from 1', () => {
@@ -28,6 +29,13 @@ test('each floor sells what is live and priced, and Floor 1 three pieces of gear
 test('nothing sells back for what it cost, however charming the buyer', () => {
   for (const { price } of [...Object.values(ITEMS), ...Object.values(GEAR)].filter((record) => record.price)) {
     assert.ok(sellPrice(price) < buyPrice(price, 99, 0.7), String(price));
+  }
+});
+
+test('no discount of any stall takes a price below what the same thing sells for', () => {
+  const buyer = { derived: { stats: { charm: 99 }, priceMult: 0.5 } };
+  for (const record of [...Object.values(ITEMS), ...Object.values(GEAR)].filter(({ price }) => price)) {
+    for (const off of [0, TURF_TUNING.off]) assert.ok(priceFor(buyer, record, off) >= sellPrice(record.price), `${record.id}, ${off} off`);
   }
 });
 
