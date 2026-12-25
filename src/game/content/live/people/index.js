@@ -6,11 +6,12 @@
 
 import { FLOOR1_FAVOURS, FLOOR1_PEOPLE } from './floor1.js';
 import { FLOOR2_FAVOURS, FLOOR2_PEOPLE } from './floor2.js';
+import { FLOOR8_FAVOURS, FLOOR8_PEOPLE } from './floor8.js';
 
 const byId = (list) => Object.freeze(Object.fromEntries(list.map((entry) => [entry.id, entry])));
 
-export const PEOPLE = byId([...FLOOR1_PEOPLE, ...FLOOR2_PEOPLE]);
-export const FAVOURS = byId([...FLOOR1_FAVOURS, ...FLOOR2_FAVOURS]);
+export const PEOPLE = byId([...FLOOR1_PEOPLE, ...FLOOR2_PEOPLE, ...FLOOR8_PEOPLE]);
+export const FAVOURS = byId([...FLOOR1_FAVOURS, ...FLOOR2_FAVOURS, ...FLOOR8_FAVOURS]);
 
 /** What a map holds for one of these. `facing` is the way they look when nobody is near. */
 export function personMark(id, { facing = 0 } = {}) {

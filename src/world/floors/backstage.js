@@ -22,6 +22,7 @@
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops
 // whoever walks and nothing that flies.
 
+import { personMark } from '../../game/content/live/people/index.js';
 import { BACKSTAGE_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
 
@@ -34,7 +35,7 @@ const ROOMS = Object.freeze([
       '................',
       '..f_........m...',
       '................',
-      'C...............',
+      'C............A..',
       '................',
       '................',
       '..f_......y_....',
@@ -312,34 +313,11 @@ const OBJECTS = Object.freeze({
       'He has kept one of everything that was ever used on you. Be flattered from a distance.',
     ],
   },
-  H: {
-    kind: 'person', id: 'f8_fly_hand', name: 'The Fly Hand', facing: Math.PI / 4,
-    lines: [
-      "I drop the floors in. All of them. You ever feel one wobble as you landed? That's me, waving.",
-      "Weights come down where you were. So be somewhere you weren't, then go back and hit it.",
-    ],
-  },
-  V: {
-    kind: 'person', id: 'f8_prompter', name: 'The Prompter', facing: -Math.PI / 4,
-    lines: [
-      "I've whispered to every contestant we've had. Mostly it's \"behind you\".",
-      "That curtain out there is iron, and only at the front. Go round. Better yet, let the floor go round.",
-    ],
-  },
-  K: {
-    kind: 'person', id: 'f8_set_painter', name: 'The Set Painter', facing: (-3 * Math.PI) / 4,
-    lines: [
-      "Nobody looks at the back. I've signed every one of them. The castle took me an afternoon.",
-      "If a hatch in the floor looks new, it isn't a hatch. I'd know, I'd have painted it.",
-    ],
-  },
-  D: {
-    kind: 'person', id: 'f8_dresser', name: 'The Dresser', facing: -Math.PI / 2,
-    lines: [
-      'I had you down as a medium. Hold still. No? They never hold still.',
-      "The Dress Rehearsal does all of it twice, in the same place. So don't go back to where you were standing.",
-    ],
-  },
+  A: personMark('f8_doorkeeper', { facing: -Math.PI / 2 }),
+  H: personMark('f8_fly_hand', { facing: Math.PI / 4 }),
+  V: personMark('f8_prompter', { facing: -Math.PI / 4 }),
+  K: personMark('f8_set_painter', { facing: (-3 * Math.PI) / 4 }),
+  D: personMark('f8_dresser', { facing: -Math.PI / 2 }),
 });
 
 const TUNGSTEN = 0xffc98a;

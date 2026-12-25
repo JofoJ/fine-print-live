@@ -13,4 +13,6 @@ export const KEEPSAKES = Object.fromEntries([
     1, 'uncommon', { stats: { grit: 2 }, hp: 12 }),
   keepsake('loyal_swan', 'Swan, Loyal, Folded', 'Enchanted, and only by being made with care. The show was unable to find a cheaper method.',
     2, 'rare', { perk: 'first_aid', stats: { charm: 1, grit: 1 } }),
+  keepsake('painted_key', 'Key to a Painted Door', 'It fits one door, which was painted on a wall. The door has been opened from the other side.',
+    8, 'epic', { stats: { charm: 3, reflex: 3 }, hp: 40 }),
 ].map((gear) => [gear.id, gear]));
