@@ -121,16 +121,16 @@ export function glide(collision, body, { vx, vz }, step, options) {
 /**
  * One step of the count of a boss that `counts`: `{ from, enraged, light, heavy }`, the seconds it counts from,
  * those once it is enraged, and the move that comes at nothing in a light room and in one with its weight.
- * Returns the id of that move on the step the count is out, or null. It stands still while that move is
- * promised or made, and begins again after it.
+ * Returns the id of that move once the count is out and nothing else is being done, or null: so the room is asked
+ * as the move begins, and never before. It stands still while that move is promised or made, and begins again after it.
  */
 export function stepCount(enemy, counts, light, step) {
   const from = enemy.enraged ? counts.enraged : counts.from;
   const isLaunch = (moveId) => moveId === counts.light || moveId === counts.heavy;
   if (isLaunch(enemy.queued?.move) || (enemy.state !== 'chase' && isLaunch(enemy.move))) return null;
   // Below the number it now counts from, it goes on. Above it, it skips what is between.
-  enemy.count = Math.min(from, enemy.count ?? from) - step;
-  if (enemy.count > EPSILON) return null;
+  enemy.count = Math.max(0, Math.min(from, enemy.count ?? from) - step);
+  if (enemy.count > EPSILON || enemy.state !== 'chase') return null;
   enemy.count = from;
   return light ? counts.light : counts.heavy;
 }
