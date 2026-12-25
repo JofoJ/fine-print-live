@@ -64,7 +64,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
 | 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
 | 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
-| 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Card Catalog. Boss: the Head Librarian. |
+| 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
 | 6 | The Gated Community | An estate of castles run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
 

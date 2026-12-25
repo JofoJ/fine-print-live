@@ -169,6 +169,42 @@ test('a heal hurts whoever is near and never heals again for it', () => {
   assert.equal(me.body.hp, 30);
 });
 
+test('a change of bars, an item used and a hit taken each set off the gear that waits for them', () => {
+  const moments = {
+    second_opinion: ['crown_two_minds', 'swap', ({ sim, me }) => {
+      me.sheet.spare = ['walk_it_off', null, null, null];
+      press(sim, 'swapPressed');
+    }],
+    excess_contents: ['overpacked_vest', 'item', ({ sim, me }) => {
+      changeSheet(me.body.ctx, me, { ...me.sheet, items: { stale_bagel: 2 }, belt: { ...me.sheet.belt, restorative: 'stale_bagel' } });
+      press(sim, 'restorativePressed');
+    }],
+    hull_breach: ['sealed_helmet', 'hurt', ({ sim, me }) => {
+      sim.combat.hurt(me.body, { amount: 20, type: 'blunt', x: me.body.x, z: me.body.z + 1 });
+    }],
+  };
+  for (const [perk, [gearId, on, happen]] of Object.entries(moments)) {
+    assert.equal(GEAR[gearId].perk, perk);
+    const fight = wearer('pyrotechnician', gearId);
+    const { sim, me, went, hits } = fight;
+    const foe = dummyAt(sim, me.body.x + 1.6, me.body.z, 5000);
+    stepFor(sim, 1);
+    assert.deepEqual(went, [], `${gearId} waits`);
+    happen(fight);
+    stepFor(sim, 2.5);
+    assert.deepEqual(went.map((event) => event.on), [on], gearId);
+    assert.ok(foe.hp < foe.maxHp && hits.every(({ proc }) => proc), gearId);
+  }
+});
+
+test('burning is not being hit, for gear that waits for a hit', () => {
+  const { sim, me, went } = wearer('pyrotechnician', 'sealed_helmet');
+  dummyAt(sim, me.body.x + 1.6, me.body.z, 5000);
+  sim.combat.hurt(me.body, { amount: 5, type: 'fire', dot: true, x: me.body.x, z: me.body.z });
+  stepFor(sim, 1);
+  assert.deepEqual(went, []);
+});
+
 test('what repeats a skill and what saves an item have a limit', () => {
   const hat = derive(wearing({ ...signed('auctioneer'), level: 18 }, 'repeating_hat'));
   assert.equal(hat.mods.echo, 0.4);
