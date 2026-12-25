@@ -41,6 +41,7 @@ import { installGearDrops } from './gearDrops.js';
 import { GearPowers } from './gearPowers.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
+import { installRecord } from './record.js';
 import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
@@ -281,6 +282,7 @@ export function createSim({
   const lootSeed = deriveSeed(game.runSeed, 'loot');
   const pickups = new PickupSystem({ events, ctx, seed: pickupSeed });
   installBeatTracker(game);
+  installRecord(ctx); // First to hear of a clear, so that whoever else does can go by it.
   const audience = new AudienceSystem({ ctx, game, rooms, events });
   // After the audience, which judges a clear by the Health it was won with: the pay may bring a level, and full bars.
   const loot = new LootSystem({ events, pickups, ctx, seed: lootSeed });
@@ -477,6 +479,7 @@ export function createSim({
     disposeFloor();
     game.slain = 0;
     game.deaths = 0;
+    game.record = [];
     game.deathCard = null;
     game.gameState = 'playing';
     game.mode = startingMode();

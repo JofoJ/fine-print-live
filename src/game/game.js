@@ -35,6 +35,7 @@ export class Game {
     this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
     this.slain = 0;
     this.deaths = 0; // times everyone was down at once
+    this.record = []; // what has happened in this run: record.js
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
@@ -206,6 +207,7 @@ export class Game {
       banked: this.local()?.sheet.banked ?? 0,
       slain: this.slain,
       deaths: this.deaths,
+      record: [...this.record],
       goal: this.goal,
       mode: this.mode,
       gameState: this.gameState,
