@@ -429,6 +429,10 @@ where the detail lives.
 - 2026-12-25. The card where a player changes the sound, the keys and what is easier on the eyes
   is called Settings, and what is on it has plain names, as somebody looking for it is not there
   for a joke. Clause has the one line under the title. Claude's proposal.
+- 2026-12-25. A second class is signed on Floor 12. **Countersigned** is what a skill of one
+  contract is when it follows one of the other: the glowing class signs as well. **Further
+  Obligations** is the table it is signed at. Claude proposed both and Jake approved them with the
+  design. **Two Contracts**, the page for trying a pair, is Claude's proposal.
 
 ## Sources
 

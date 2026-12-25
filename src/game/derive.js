@@ -5,6 +5,7 @@
 import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
+import { countersignId } from './content/live/countersigns.js';
 import { ODD_KEYS } from './content/live/formats.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
@@ -158,7 +159,7 @@ export function derive(sheet) {
   }));
 
   const lent = bestOfFirst(sheet, stats);
-  const reads = lent ? Object.fromEntries(known.filter(ofSecond).map((id) => [id, lent])) : {};
+  const reads = lent ? Object.fromEntries([...known.filter(ofSecond), countersignId(sheet.second)].map((id) => [id, lent])) : {};
 
   // What oddPerks.js acts on: the first perk with a key gives it.
   const odd = {};

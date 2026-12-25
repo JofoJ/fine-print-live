@@ -166,7 +166,7 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, audience }) => ({
+      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, countersign, audience }) => ({
         id,
         name,
         race: sheet.race,
@@ -203,6 +203,7 @@ export class Game {
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
+        countersign: countersign ? { ...countersign } : null,
         cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,

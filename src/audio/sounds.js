@@ -360,6 +360,16 @@ export const signedSound = (note) => [
   noise('lowpass', 900, { pan: 0, endFreq: 200, duration: 0.3, gain: 0.22 }),
 ];
 
+/** The glowing class's note, answered by the other's, over a stamp coming down. */
+export const countersignSound = (note, answer) => [
+  { type: 'triangle', freq: note * 2, duration: 0.16, gain: 0.2 },
+  { type: 'triangle', freq: note * 4, duration: 0.12, gain: 0.08 },
+  { type: 'triangle', freq: answer * 2, duration: 0.34, gain: 0.2, delay: 0.09 },
+  { type: 'sine', freq: answer * 4, duration: 0.4, gain: 0.07, delay: 0.09 },
+  { type: 'sine', freq: 150, endFreq: 46, duration: 0.2, gain: 0.4 },
+  noise('lowpass', 1100, { endFreq: 260, duration: 0.09, gain: 0.24 }),
+];
+
 /** A roar as loud as `force`, from 0 to 1, and a few people in it who whistle. */
 export const cheerSound = (force) => [
   noise('bandpass', 620, { pan: 0, endFreq: 1150, q: 0.7, duration: 0.7 + 0.7 * force, gain: 0.3 * force, attack: 0.18 }),

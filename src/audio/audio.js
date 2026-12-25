@@ -14,7 +14,7 @@ import { castSound, noteOf, refusedSound, swapSound } from './skillSounds.js';
 import { madeOf } from '../render/madeOf.js';
 import { BOSS_SOUNDS } from './bossSounds.js';
 import { MADE_OF_SOUNDS } from './madeOfSounds.js';
-import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
+import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, countersignSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
 /** No sound starts with this many voices already going, and none that hardly matters with half as many. */
@@ -210,6 +210,7 @@ export class AudioSystem {
       if (['dash', 'leap'].includes(skill?.shape.kind)) this.#play('dodge', SOUNDS.dodge(), event);
       if (skill) this.#play('skillCast', castSound(skill), event);
     });
+    this.#on('countersigned', (event) => this.#play('countersigned', countersignSound(noteOf(event.cls), noteOf(event.by)), event));
     this.#on('blink', (event) => this.#play('dodge', SOUNDS.dodge(), event));
     this.#onLocal('barSwapped', ({ bar }) => this.#play('barSwapped', swapSound(bar), this.game.local().body));
     // Busy is no refusal to be told of: the key was only pressed early.

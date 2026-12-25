@@ -80,7 +80,7 @@ import {
 import { FLOORS } from './world/floors/index.js';
 
 const params = new URLSearchParams(window.location.search);
-const fixtureMode = params.get('fixture') === 'test-room';
+const fixtureMode = params.get('fixture') === 'test-room' || boot.practice;
 
 /** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {

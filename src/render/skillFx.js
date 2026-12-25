@@ -5,6 +5,8 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { countersignById, countersignId } from '../game/content/live/countersigns.js';
+import { GLOW_SECONDS } from '../game/countersign.js';
 import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
@@ -218,6 +220,25 @@ export class SkillFx {
     this.sparks(x, 0.9, z, { count, heavy, color });
   }
 
+  /** The other contract signs: its colour goes from the hands to where it lands, and stands up there; the skill's own ring goes round it. */
+  #countersigned({ cls, by, x, z, fromX, fromZ }) {
+    const color = classColor(cls);
+    const radius = countersignById(countersignId(cls)).shape.radius ?? 1.6;
+    const length = Math.hypot(x - fromX, z - fromZ);
+    if (length > 0.5) {
+      this.#flash(this.streak, color, {
+        x: (x + fromX) / 2, y: 0.95, z: (z + fromZ) / 2, seconds: 0.3, opacity: 1,
+        turn: [0, Math.atan2(x - fromX, z - fromZ), 0], from: [0.3, 0.22, length], to: [0.03, 0.03, length],
+      });
+    }
+    this.#pillarOf({ x, z }, Math.min(1.3, radius * 0.5), color, 7);
+    this.#flash(this.bubble, color, { x, y: 0.8, z, seconds: 0.32, opacity: 1, from: [0.4, 0.4, 0.4], to: [radius * 0.8, radius * 0.6, radius * 0.8] });
+    this.#flash(this.disc, color, { x, z, seconds: 0.45, opacity: 0.4, from: [radius, 1, radius] });
+    this.#ringOut({ x, z }, radius, color, { seconds: 0.4, opacity: 1 });
+    this.#ringOut({ x, z }, radius * 1.35, classColor(by), { seconds: 0.55 });
+    this.#burst({ x, z }, color, 24, true);
+  }
+
   #listen(events) {
     const at = (id) => this.game.contestants.find((entry) => entry.id === id)?.body;
     events.on('skillCast', ({ id, skillId, x, z }) => {
@@ -299,6 +320,7 @@ export class SkillFx {
         this.#burst(to, color, 9);
       }
     });
+    events.on('countersigned', (sign) => this.#countersigned(sign));
     events.on('classSigned', ({ id }) => {
       const body = at(id);
       if (!body) return;
@@ -353,9 +375,37 @@ export class SkillFx {
         this.group.add(mesh);
         return mesh;
       };
-      this.marks.set(contestant.id, { feet: make(this.ring), shield: make(this.bubble, rimMaterial(PLAIN, 0, 0.06)), vow: make(this.ring) });
+      this.marks.set(contestant.id, { feet: make(this.ring), shield: make(this.bubble, rimMaterial(PLAIN, 0, 0.06)), vow: make(this.ring),
+        hands: [make(this.bubble), make(this.bubble)], halo: make(this.ring), pool: make(this.disc) });
     }
     return this.marks.get(contestant.id);
+  }
+
+  /** What the last contract left on the hands: a light in each, and a ring round a pool of light at the feet that closes as it runs out. */
+  #showGlow({ body, countersign }, { hands, halo, pool, seen, time }) {
+    const on = seen && Boolean(countersign);
+    for (const mesh of [...hands, halo, pool]) mesh.visible = on;
+    if (!on) return;
+    const color = classColor(countersign.cls) ?? PLAIN;
+    const left = Math.min(1, countersign.time / GLOW_SECONDS);
+    // In its last second it flickers, as a decoy does.
+    const strength = left < 0.25 ? 0.55 + 0.45 * Math.sin(time * 26) : 1;
+    hands.forEach((mesh, i) => {
+      const side = i === 0 ? 1 : -1;
+      const [sine, cosine] = [Math.sin(body.facing), Math.cos(body.facing)];
+      mesh.material.color.set(color);
+      mesh.material.opacity = 0.85 * strength;
+      mesh.position.set(body.x + cosine * 0.42 * side + sine * 0.18, 0.86 + 0.04 * Math.sin(time * 9 + i * 3), body.z - sine * 0.42 * side + cosine * 0.18);
+      mesh.scale.setScalar(0.27 + 0.035 * Math.sin(time * 14 + i * 2));
+    });
+    halo.material.color.set(color);
+    halo.material.opacity = 0.7 * strength;
+    halo.position.set(body.x, 0.08, body.z);
+    halo.scale.setScalar(0.55 + 0.6 * left);
+    pool.material.color.set(color);
+    pool.material.opacity = 0.3 * strength;
+    pool.position.set(body.x, 0.05, body.z);
+    pool.scale.set(halo.scale.x, 1, halo.scale.z);
   }
 
   /** What stands round each contestant: its class's ring, its Shield and what that has soaked up, a vow. */
@@ -365,7 +415,7 @@ export class SkillFx {
     if (ghosts) this.sinceGhost = 0;
     for (const contestant of this.game.contestants) {
       const { body, sheet } = contestant;
-      const { feet, shield, vow } = this.#marksOf(contestant);
+      const { feet, shield, vow, hands, halo, pool } = this.#marksOf(contestant);
       const color = this.#classColor(contestant.id);
       const seen = body.alive && !this.isHidden(body);
       feet.visible = seen && sheet.cls !== null;
@@ -386,6 +436,8 @@ export class SkillFx {
       vow.material.opacity = 0.7 + 0.3 * Math.sin(time * 8);
       vow.position.set(body.x, 0.07, body.z);
       vow.scale.setScalar(0.9 + 0.08 * Math.sin(time * 8));
+
+      this.#showGlow(contestant, { hands, halo, pool, seen, time });
 
       if (ghosts && seen && body.rush > 0 && body.lastSpeed > 0.5) this.#ghost(body, body.facing, color, 0.28);
     }

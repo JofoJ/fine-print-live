@@ -15,6 +15,7 @@ import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js'
 import { ECHO_SECONDS } from './classPerks.js';
 import { changeSheet } from './contestants.js';
 import { canPay, pay } from './costs.js';
+import { countersignFor, fadeGlow, signCast } from './countersign.js';
 import { hasten, rechargeOf } from './pace.js';
 import { modsOf } from './power.js';
 import { skillById } from './skills.js';
@@ -55,11 +56,15 @@ function resolveCast(ctx, contestant, record, strike = null) {
     cast.aim = castPoint(ctx, { source: body, record, origin: body, facing: cast.facing });
     if (body.hold === 'rooted') body.facing = cast.facing;
   }
+  if (!strike && record.shape.kind !== 'leap') signCast(ctx, contestant, record);
+  if (contestant.cast !== cast) return;
   resolveAttack(ctx, {
     source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
     state: cast, strike, targetId: cast.targetId ?? null,
   });
-  if (!cast.dash && !cast.leap && !strike) landBeside(ctx, body, cast, record);
+  if (cast.dash || cast.leap || strike) return;
+  landBeside(ctx, body, cast, record);
+  signCast(ctx, contestant, record, { arrived: true });
 }
 
 /** Land what a skill does beside its own effects, for the other side say: where its caster is now, or at the aim. */
@@ -88,9 +93,11 @@ function fly({ body, cast }, record) {
 }
 
 /** Put a leaping body down at the leap's end, and land it there. */
-function comeDown(ctx, { body, cast }, record) {
+function comeDown(ctx, contestant, record) {
+  const { body, cast } = contestant;
   body.moveTo(cast.leap.x, cast.leap.z);
   cast.leap = null;
+  signCast(ctx, contestant, record);
   landLeap(ctx, { source: body, record, state: cast });
   landBeside(ctx, body, cast, record);
 }
@@ -106,6 +113,7 @@ function advanceCast(ctx, contestant, dt) {
     if (over) {
       Object.assign(cast, { phase: 'recovery', time: 0, dash: null });
       landBeside(ctx, contestant.body, cast, record);
+      signCast(ctx, contestant, record, { arrived: true });
     }
     holdBody(contestant, record);
     return;
@@ -191,12 +199,14 @@ function tryCast(ctx, contestant, slot, dt) {
   const targetId = body.faceShot(intent, record);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
+  const signing = countersignFor(contestant, record);
   ctx.game.nextCastId += 1;
   contestant.cast = {
     skillId, itemId: null, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
     fromX: body.x, fromZ: body.z,
     ...(isShot(record) && { targetId }), // the foe a shot is meant for
     ...(record.strikes && { strikes: 0 }),
+    ...(signing && { signing }), // the class whose countersign it carries
   };
   const { echo } = modsOf(body);
   if (echo > 0 && mayEcho(record) && ctx.combat.rng?.chance(echo)) {
@@ -231,6 +241,7 @@ function tryItem(ctx, contestant, slot, dt) {
 export function updateCasting(ctx, contestants, dt) {
   for (const contestant of contestants) {
     const { body, intent } = contestant;
+    fadeGlow(contestant, dt);
     if (!body.alive) continue;
     countDown(contestant.cooldowns, dt * rechargeOf(body));
     const wasCasting = contestant.cast !== null;
