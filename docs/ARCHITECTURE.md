@@ -392,7 +392,7 @@ A damage status takes a share of its target's maximum Health (half of it from a 
 All of it is made in code. `src/audio` listens to events, reads state, and has its own noise: it never touches a seeded generator.
 
 - **`audio.js`** plays sounds. `sounds.js` has them as data, a list of layers for each event, and `skillSounds.js` has the skills'. To give an event a sound, add it to `SOUNDS` and to a `#hear` list. A sound is throttled and counted once, however many layers it has. No sound starts with 18 voices going, and none of the `SMALL` ones with 9.
-- **`songs.js`** has the music as notes. Each floor has two pieces: `calm`, `live` and `heat`, and `boss` and `last`. Each layer is laid over the ones before it: `live` while a room is live, `heat` while five monsters stand in it, `last` once a boss is at half Health. `scene.js` reads which is wanted off the state, once a frame.
+- **`songs.js`** has the music as notes. Each floor has two pieces: `calm`, `live` and `heat`, and `boss` and `last`. Each layer is laid over the ones before it: `live` while a room is live, `heat` while five monsters stand in it, `last` once a boss is at half Health. `scene.js` reads which is wanted off the state, once a frame. A boss may have a piece to itself: it is in the floor's songs under the boss's kind, and `musicScene` then says which as `boss`.
 - **`synth.js`** draws a layer into an array with no Web Audio, so `music.test.mjs` hears what a player does. What rings past the end is added to the beginning, which is why a loop has no seam. `music.js` draws a few notes between frames and plays the result.
 - **How loud** is in `settings.js`, kept in `localStorage` as `fine-print-live.sound`. N mutes, and the pause card has two sliders.
 
