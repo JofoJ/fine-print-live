@@ -17,6 +17,7 @@ export function createIntent() {
     restorativePressed: false,
     gadgetPressed: false,
     interactPressed: false,
+    encorePressed: false,
     // One plain object, { type, ... }, for prep and safe-room choices.
     command: null,
   };
@@ -30,6 +31,7 @@ export function clearEdges(intent) {
   intent.restorativePressed = false;
   intent.gadgetPressed = false;
   intent.interactPressed = false;
+  intent.encorePressed = false;
   intent.command = null;
   return intent;
 }
@@ -55,6 +57,7 @@ export function copyIntent(target, source) {
   target.restorativePressed = source.restorativePressed;
   target.gadgetPressed = source.gadgetPressed;
   target.interactPressed = source.interactPressed;
+  target.encorePressed = source.encorePressed;
   target.command = structuredClone(source.command);
   return target;
 }

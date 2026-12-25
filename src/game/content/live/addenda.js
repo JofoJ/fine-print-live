@@ -6,7 +6,10 @@ import { deepFreeze } from '../../../core/freeze.js';
 import { HASTE_SECONDS } from '../convert.js';
 
 export const RARITIES = Object.freeze(['common', 'uncommon', 'rare']);
-export const ADDENDUM_SLOTS = deepFreeze({ attack: 'Attack', dodge: 'Dodge', skill: 'Skill', opening: 'Opening' });
+export const ADDENDUM_SLOTS = deepFreeze({ attack: 'Attack', dodge: 'Dodge', skill: 'Skill', opening: 'Opening', encore: 'Encore' });
+
+/** The Encore of whoever has signed for none: a shock wave that stops what it hits. */
+export const PLAIN_ENCORE = deepFreeze({ act: 'wave', type: 'blunt', power: 2 });
 
 /** How much of the main game's gauge is a second of a rush: see perkRules.js. */
 const GAUGE_PER_SECOND = 50;
@@ -32,6 +35,9 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('weather_advisory', 'Weather Advisory', 'duchess', 'opening', [6, 8, 11],
     (seconds) => ({ triggers: [{ on: 'live', type: 'shock', status: { id: 'soaked', seconds }, every: 0 }] }),
     (n) => `As a fight begins, every enemy is Soaked for ${n} seconds.`, 'It was sunny until you signed.'),
+  addendum('grand_overture', 'Grand Overture', 'duchess', 'encore', [2, 2.7, 3.5],
+    (power) => ({ encore: { act: 'lightning', type: 'shock', power } }),
+    (n) => `Lightning strikes every enemy at ${percent(n)} power, and jumps from each Soaked one to the next at half that.`, 'Ear protection is an Addendum of its own.'),
 
   addendum('second_opinion', 'Second Opinion', 'vex', 'attack', [0.12, 0.17, 0.23],
     (crit) => ({ crit }),
@@ -45,6 +51,9 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('professional_entrance', 'Professional Entrance', 'vex', 'opening', [4, 5, 7],
     (seconds) => ({ startGauge: seconds * GAUGE_PER_SECOND }),
     (n) => `For the first ${n} seconds of a fight you move faster and your cooldowns run twice as fast.`, 'Walk in as if you were paid to.'),
+  addendum('curtain_call', 'Curtain Call', 'vex', 'encore', [1.6, 2.2, 2.8],
+    (power) => ({ encore: { act: 'curtain', type: 'sharp', power } }),
+    (n) => `You vanish, then strike each enemy once from behind. Each strike is critical, at ${percent(n)} power.`, 'Take the bow after. Not during.'),
 
   addendum('gentle_suggestion', 'Gentle Suggestion', 'kindly_void', 'attack', [3, 4, 5],
     (reach) => ({ triggers: [{ on: 'third', type: 'emotional', pull: reach, radius: reach, every: ONCE_A_SWING }] }),
@@ -58,6 +67,9 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('warm_welcome', 'Warm Welcome', 'kindly_void', 'opening', [5, 7, 9],
     (seconds) => ({ triggers: [{ on: 'live', type: 'emotional', status: { id: 'taunted', seconds }, shield: seconds, every: 0 }] }),
     (n) => `As a fight begins, every enemy comes for you, and you are Shielded for ${n} seconds.`, 'It told them you were lonely.'),
+  addendum('void_says_hello', 'The Void Says Hello', 'kindly_void', 'encore', [2.6, 3.5, 4.5],
+    (power) => ({ encore: { act: 'well', type: 'emotional', power } }),
+    (n) => `A well opens ahead of you, drags in the whole room and shuts on it, at ${percent(n)} power.`, 'It has been practising the greeting.'),
 
   addendum('heavy_percussion', 'Heavy Percussion', 'brazen_choir', 'attack', [0.8, 1.1, 1.5],
     (power) => ({ triggers: [{ on: 'third', type: 'blunt', power, radius: 2.2, every: ONCE_A_SWING }] }),
@@ -71,6 +83,9 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('opening_salvo', 'Opening Salvo', 'brazen_choir', 'opening', [2, 3, 4],
     (shells) => ({ triggers: [{ on: 'live', type: 'blunt', power: 1.5, radius: 1.2, shells, every: 0 }] }),
     (n) => `As a fight begins, a shell lands on each of ${n} enemies.`, 'Knocking was considered.'),
+  addendum('full_broadside', 'Full Broadside', 'brazen_choir', 'encore', [1, 1.35, 1.75],
+    (power) => ({ encore: { act: 'shells', type: 'blunt', power } }),
+    (n) => `Twelve shells come down across the room, at ${percent(n)} power each.`, 'One for each cannon. None were spared.'),
 ]));
 
 /** A held or offered { id, rarity } as a player reads it: { name, sponsor, slot, rarity, does, aside }, all words but the sponsor's id. */

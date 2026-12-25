@@ -8,9 +8,8 @@
 import { foesOf } from './attacks.js';
 import { applyEffects } from './effects.js';
 import { CLASSES, SKILLS } from './content/index.js';
-import { gritFactor } from './power.js';
+import { gritFactor, worthOf } from './power.js';
 import { canReach, inCircle } from './shapes.js';
-import { STAT_NAMES } from './stats.js';
 
 /** Seconds between the moment and what it sets off, so that one is seen to follow from the other. */
 const DELAY = Object.freeze({ dodge: 0.08, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7 });
@@ -105,14 +104,12 @@ export class GearPowers {
       return;
     }
     const { combat, collision, events } = this.ctx;
-    const { body, derived, sheet } = contestant;
+    const { body, sheet } = contestant;
     // A burst stays where its moment was. Bolts and what follows a heal go out from the wearer.
     const from = x === null || trigger.bolts ? { x: body.x, z: body.z } : { x, z };
     const { radius, bolts = null } = trigger;
     const type = trigger.type ?? typeOfClass(sheet.cls);
-    const best = Math.max(...STAT_NAMES.map((name) => derived.stats[name]));
-    const amount = trigger.share ? healed * trigger.share
-      : trigger.power * (6 + 2 * best + sheet.level) * (derived.mods.dealt[type] ?? 1);
+    const amount = trigger.share ? healed * trigger.share : worthOf(contestant, { power: trigger.power, type });
     const gap = (foe) => Math.hypot(foe.x - from.x, foe.z - from.z);
     let struck = foesOf(combat, body.side)
       .filter((foe) => !foe.held && inCircle(from, radius, foe) && canReach(collision, from, foe));

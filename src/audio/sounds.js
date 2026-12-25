@@ -243,6 +243,34 @@ export const SOUNDS = Object.freeze({
     { pan: 0, freq: 2349, duration: 0.5, gain: 0.05, delay: 0.16 },
     noise('highpass', 3500, { pan: 0, duration: 0.06, gain: 0.14 }),
   ],
+  // An Encore: it is full, it begins, and each blow of it.
+  encoreReady: () => [
+    ...notes([659, 880, 1109, 1319], { gap: 0.07, gain: 0.12, hold: 0.6 }),
+    noise('highpass', 5000, { pan: 0, endFreq: 9000, duration: 0.6, gain: 0.04, attack: 0.3 }),
+  ],
+  encoreBegan: () => [
+    ...[0, 7, 12, 16].map((steps) => ({ type: 'triangle', freq: semitones(196, steps), endFreq: semitones(392, steps), duration: 0.35, gain: 0.11, attack: 0.15 })),
+    noise('bandpass', 400, { endFreq: 4200, q: 0.9, duration: 0.32, gain: 0.2, attack: 0.25 }),
+  ],
+  encoreLanded: ({ act }) => ({
+    lightning: [
+      noise('highpass', 1800, { duration: 0.3, gain: 0.3 }),
+      { type: 'square', freq: 1700, endFreq: 120, duration: 0.18, gain: 0.1 },
+      { type: 'sine', freq: 90, endFreq: 34, duration: 0.6, gain: 0.34 },
+    ],
+    curtain: [
+      noise('highpass', 2600, { endFreq: 6400, duration: 0.09, gain: 0.2 }),
+      { type: 'triangle', freq: 1500, endFreq: 520, duration: 0.08, gain: 0.1 },
+    ],
+    shells: [
+      { type: 'triangle', freq: 120, endFreq: 36, duration: 0.3, gain: 0.3 },
+      noise('lowpass', 900, { endFreq: 240, q: 0.7, duration: 0.24, gain: 0.2 }),
+    ],
+  }[act] ?? [
+    { type: 'sine', freq: 110, endFreq: 30, duration: 0.7, gain: 0.42 },
+    noise('lowpass', 1400, { endFreq: 180, q: 0.7, duration: 0.5, gain: 0.3 }),
+  ]),
+  encoreRefused: () => [{ type: 'square', freq: 170, endFreq: 120, duration: 0.1, gain: 0.08 }],
   milestoneReached: () => notes([523, 659, 784, 1047]),
   sponsorOffer: () => notes([587, 880]),
   sponsorSigned: () => notes([440, 554, 659, 880]),

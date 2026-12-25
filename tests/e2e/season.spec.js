@@ -145,10 +145,11 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
   await expect(speech).toBeHidden();
-  await expect(ui(page, 'crests').locator('.addendum')).toHaveCount(1);
+  // On the left of the bar, or for an Encore in its own meter.
+  await expect(page.locator('[data-ui=crests] .addendum, [data-ui=encore] .picture .icon')).toHaveCount(1);
   await page.keyboard.press('Tab');
   await page.getByRole('tab', { name: 'Addenda' }).click();
-  await expect(page.locator('.row.held')).toHaveCount(4);
+  await expect(page.locator('.row.held')).toHaveCount(5);
   await expect(page.locator('.row.held').filter({ hasText: called })).toHaveCount(1);
   await page.keyboard.press('Escape');
 
@@ -171,5 +172,37 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   await expect.poll(async () => (await state(page)).season.fight).toBe(2);
   expect((await state(page)).season.reward).toEqual(contracts[doors.at(-1).contract].reward);
   await expect(card).toBeHidden();
+  assertClean(diag);
+});
+
+test('an Encore fills, says when it is full, and goes off from the keyboard and from a controller', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  const pad = await plugIn(page);
+  await page.goto(`${fileUrl()}?season=1&seed=encore`);
+  await ui(page, 'play-bouncer').click();
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  const encore = async () => (await state(page)).contestants[0].encore;
+  const meter = ui(page, 'encore');
+  await expect(meter).toBeVisible();
+  await act('testShow', { encore: 0.5, sheet: { addenda: { encore: { id: 'void_says_hello', rarity: 1 } } } });
+  await expect(meter).toHaveAttribute('title', /The Void Says Hello \(Encore, uncommon\)/);
+  await expect(meter).toContainText('R');
+  await page.keyboard.press('KeyR');
+  await expect(meter).toContainText('Not full yet');
+
+  await act('testShow', { encore: 1, health: 1 });
+  await expect(meter).toHaveClass(/ready/);
+  await page.keyboard.press('KeyR');
+  await expect.poll(async () => (await encore()).charge).toBeLessThan(1);
+  await expect(meter).not.toHaveClass(/ready/);
+
+  await expect.poll(async () => (await encore()).act).toBe(null);
+  const { enemies } = await page.evaluate(() => window.__game.telemetry().enemies);
+  for (const { id } of enemies) await act('testSetEnemyHp', { id, hp: 900 });
+  await act('testShow', { encore: 1, health: 1, sheet: { addenda: {} } });
+  await pad.tap(3);
+  await expect.poll(async () => (await encore()).charge).toBeLessThan(1);
+  await expect(meter).toContainText('Y');
   assertClean(diag);
 });

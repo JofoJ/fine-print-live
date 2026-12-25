@@ -5,7 +5,7 @@
 import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
-import { addendumPerks } from './content/live/addenda.js';
+import { PLAIN_ENCORE, addendumPerks } from './content/live/addenda.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -145,6 +145,7 @@ export function derive(sheet) {
     itemMult: product('itemMult'),
     itemSave: Math.min(MOST.itemSave, added('itemSave')),
     triggers: listed('triggers'), // what gearPowers.js sets off
+    encore: records.findLast((perk) => perk.encore)?.encore ?? PLAIN_ENCORE, // what encore.js does
     // What perkRules.js, the body and the show act on.
     startGauge: added('startGauge'),
     killCooldown: added('killCooldown'),

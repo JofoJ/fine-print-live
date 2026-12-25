@@ -152,12 +152,13 @@ export class AudioSystem {
       'footstep', 'dodge', 'swingShot', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
-      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded', 'encoreBegan', 'encoreLanded',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
-      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken',
+      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken', 'encoreReady',
     );
+    this.#onLocal('encoreRefused', () => { if (this.game.season) this.#play('encoreRefused', SOUNDS.encoreRefused(), this.game.local().body); });
 
     // ---- A fight ---------------------------------------------------------------
     for (const type of ['swingHit', 'swingMiss']) {

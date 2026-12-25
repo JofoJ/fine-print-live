@@ -14,7 +14,7 @@ const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press Tab
 const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
 
 /** Listen for the local contestant's news. `isMe(event)` tells whose it is. */
-export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2', '3', '4'] }) {
+export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2', '3', '4'], keyNames = () => ({ encore: 'R' }) }) {
   const on = (type, make) => game.events.on(type, (event) => {
     if (!isMe(event)) return;
     const notice = make(event);
@@ -70,6 +70,18 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
     const raised = replaced?.id === addendum.id;
     const over = raised ? `Now ${rarity}.` : `${slot}, ${rarity}.${replaced ? ` ${readAddendum(replaced).name} is void.` : ''}`;
     return { kind: 'reward', title: name, text: `${over} The doors are open.`, icon: () => crestIcon(SPONSORS[sponsor]), seconds: 2.4 };
+  });
+  // Said once a run: after that the light on the bar will do.
+  let toldOfEncore = false;
+  game.events.on('runStarted', () => { toldOfEncore = false; });
+  on('encoreReady', () => {
+    if (toldOfEncore) return null;
+    toldOfEncore = true;
+    const { addenda } = game.local().sheet;
+    return {
+      kind: 'reward', title: 'Encore ready', seconds: 4,
+      text: `Press ${keyNames().encore} in a fight${addenda?.encore ? ` for ${readAddendum(addenda.encore).name}` : ': it hurts, stops and throws back everyone near'}.`,
+    };
   });
   game.events.on('roomPaid', ({ xp = 0, gold = 0, items = [] }) => {
     const names = items.map((id) => ITEMS[id]?.name ?? nameOf(id));

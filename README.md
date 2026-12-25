@@ -75,6 +75,7 @@ You have control as soon as the floor starts. Adding `?ai=1` to the address lets
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact: open a door or a crate | `E` | Button 3 (Y / Triangle) |
 | Use the gadget on the belt | `5` or `O` | Button 11 (press the right stick); D-pad up in The Season |
+| Encore, in a fight of The Season | `R` | Button 3 (Y / Triangle) |
 | Skills, gear and belt | `Tab` | Button 8 (Select / Create) |
 | Pause | `Escape` | Button 9 (Start / Options) |
 | In a menu: move, choose, go back | Arrow keys, `E` or `Enter`, `Escape` | Left stick or D-pad, button 0, button 1 |
@@ -83,7 +84,7 @@ A controller has to be plugged in and one button pressed before a browser tells 
 
 ### The Season
 
-"The Season" on the first screen, or `?season=1`, is a run of eight rooms in a row as a Bouncer, a Pyromancer or a Stunt Double. Health carries over from room to room, and a level does not refill it. Clear a room and two or three doors open. Each says what the next room pays, an Addendum, an Upgrade, gold or First Aid, and who is inside; pressing Interact at one signs for it. An Addendum is what a sponsor adds to you for the rest of the run: you take one of three, each for one slot (Attack, Dodge, Skill or Opening), and it replaces what the slot held. They come common, uncommon and rare, and fighting the way a sponsor likes makes its next ones rarer. Tab lists what you hold. First Aid gives back 30% of maximum Health. Going down ends the run. The whole mode is played with the keyboard alone or a controller alone. It is part of the way through the third of the six stages in [its design](docs/superpowers/specs/2026-12-25-the-season-design.md): there is no Encore and no fine print yet, and nothing to spend the gold on.
+"The Season" on the first screen, or `?season=1`, is a run of eight rooms in a row as a Bouncer, a Pyromancer or a Stunt Double. Health carries over from room to room, and a level does not refill it. Clear a room and two or three doors open. Each says what the next room pays, an Addendum, an Upgrade, gold or First Aid, and who is inside; pressing Interact at one signs for it. An Addendum is what a sponsor adds to you for the rest of the run: you take one of three, each for one slot (Attack, Dodge, Skill, Opening or Encore), and it replaces what the slot held. They come common, uncommon and rare, and fighting the way a sponsor likes makes its next ones rarer. Tab lists what you hold. Kills, combos and close calls fill your Encore, about once in three rooms: `R`, or Y on a controller, spends it in a fight on a shock wave, or on what a sponsor has put in its place. First Aid gives back 30% of maximum Health. Going down ends the run. The whole mode is played with the keyboard alone or a controller alone. It is the first three of the six stages in [its design](docs/superpowers/specs/2026-12-25-the-season-design.md), and the Encore of the fourth: there is no fine print yet, and nothing to spend the gold on.
 
 A door opens only when you press `E` at it. The Curtain then hangs in the doorway of a room with monsters in it: you can walk in through it, but not back out. Walking in starts the fight, and the doors stay barred until the room is clear. One door is locked, and a monster on the floor has the key.
 

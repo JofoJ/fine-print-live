@@ -29,6 +29,7 @@ const ACTION_KEYS = Object.freeze({
   Space: 'dodge',
   KeyQ: 'restorative',
   KeyE: 'interact',
+  KeyR: 'encore',
   Digit1: 'skill1',
   Digit2: 'skill2',
   Digit3: 'skill3',
@@ -50,7 +51,7 @@ const PAD_ACTIONS = Object.freeze({
 export class InputController {
   constructor({
     game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false,
-    aimAt = () => null, isPaused = () => false, inMenu = () => false,
+    aimAt = () => null, isPaused = () => false, inMenu = () => false, isFighting = () => false,
   } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
@@ -61,6 +62,7 @@ export class InputController {
     this.botEnabled = botEnabled;
     this.aimAt = aimAt; // screen point to floor point, or null off the floor
     this.inMenu = inMenu; // while a menu is up the pad moves in it, and not the contestant
+    this.isFighting = isFighting; // whether the local contestant is in a live room
     this.isPaused = isPaused; // while the clock stands still, no press waits for it to go on
 
     this.keys = new Set();
@@ -334,7 +336,9 @@ export class InputController {
     const padDown = new Set(usePad ? [...padState.down].filter((action) => !this.padKept.has(action)) : []);
     if (!this.gamepadSuppressed) {
       const fresh = [...padDown].filter((action) => !this.padWasDown.has(action));
-      for (const action of fresh) this.pending.add(action);
+      // In a season's fight there is nothing to interact with, and that button is the Encore's.
+      const encore = Boolean(game.season) && this.isFighting();
+      for (const action of fresh) this.pending.add(action === 'interact' && encore ? 'encore' : action);
       if (fresh.length > 0 && !game.audioEnabled) this.#gesture('gamepad'); // The sound waits for one.
       this.padWasDown = padDown;
     }
@@ -382,6 +386,7 @@ export class InputController {
       if (this.pending.has(`skill${slot + 1}`)) intent.skillPressed[slot] = true;
     }
     if (this.pending.has('gadget')) intent.gadgetPressed = true;
+    if (this.pending.has('encore')) intent.encorePressed = true;
     this.pending.clear();
   }
 

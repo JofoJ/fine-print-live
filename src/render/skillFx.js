@@ -16,7 +16,11 @@ import { ICON_SIZE, drawSkillIcon } from './skillIcons.js';
 /** The cost from which a skill is one of the big ones, and gets a pillar of light. */
 const BIG_COST = 20;
 const FINALE_WINDUP = 0.5;
-const MAX_FLASHES = 48;
+const MAX_FLASHES = 72; // Lightning on everyone in a full room is most of them at once.
+const BOLT = 9; // how tall a bolt of lightning is
+const SHELL_HEIGHT = 9;
+const WELL_SECONDS = 1.8; // as `encore.js` keeps one open
+const WELL_RINGS = 0.22; // seconds from one ring going into it to the next
 const GHOST_EVERY = 0.07; // seconds between the after-images of someone rushed
 const SIGN_SECONDS = 0.75;
 const SIGN_HEIGHT = 2.25;
@@ -72,6 +76,8 @@ export class SkillFx {
     this.flashes = []; // { mesh, material, age, seconds, opacity, from, to, spin, rise }
     this.decoys = new Map(); // decoy id -> { mesh, material }
     this.marks = new Map(); // contestant id -> what stands round it
+    this.shells = []; // { x, z, seconds, left, mesh, material }: what an Encore drops from above
+    this.wells = []; // { x, z, color, left, since }: an Encore's, while it is open
     this.landings = new Map(); // zone id -> where a delayed one comes down
     this.icons = new Map(); // skill id -> texture
     this.signs = new Map(); // contestant id -> the picture over it
@@ -286,6 +292,7 @@ export class SkillFx {
         this.#burst(to, color, 9);
       }
     });
+    this.#listenForEncores(events, at);
     events.on('classSigned', ({ id }) => {
       const body = at(id);
       if (!body) return;
@@ -293,6 +300,88 @@ export class SkillFx {
       this.#pillarOf(body, 1.1, color, 7);
       for (const radius of [1.6, 2.8, 4]) this.#ringOut(body, radius, color, { seconds: radius * 0.25 });
       this.#burst(body, color, 30, true);
+    });
+  }
+
+  /** The Encores: how each begins, and what each blow of it looks like. `encore.js` tells of them. */
+  #listenForEncores(events, at) {
+    events.on('encoreBegan', ({ id, act, type, x, z, seconds }) => {
+      const body = at(id);
+      const color = typeColor(type);
+      if (body) {
+        this.#pillarOf(body, 0.9, color, 8);
+        this.#burst(body, GOLD, 24, true);
+      }
+      if (act === 'curtain') {
+        if (body) this.#ghost(body, body.facing, color, 0.6);
+        return;
+      }
+      if (act === 'well') this.wells.push({ x, z, color, left: WELL_SECONDS, since: WELL_RINGS });
+      else this.#gather({ x, z }, act === 'wave' ? 5 : 2.4, color, seconds * 0.55);
+    });
+    events.on('encoreLanded', ({ act, type, x, z, radius, points }) => {
+      const color = typeColor(type);
+      if (act === 'wave' || act === 'well') this.#goOff({ x, z }, radius, color);
+      else if (act === 'curtain') {
+        this.#cross({ x, z }, '#ffffff', 1.7, 1.1);
+        this.#ringOut({ x, z }, 1.3, color);
+        this.#burst({ x, z }, color, 12, true);
+      } else if (act === 'shells') {
+        this.#pillarOf({ x, z }, radius * 0.6, color, 3);
+        this.#ringOut({ x, z }, radius, GOLD, { seconds: 0.3 });
+        this.#burst({ x, z }, GOLD, 16, true);
+      } else {
+        for (const point of points ?? []) {
+          // A bolt from the ceiling: a hard white core in a wider light.
+          this.#flash(this.streak, '#ffffff', { ...point, y: BOLT / 2, seconds: 0.3, opacity: 1, turn: [0, 0.6, 0.05], from: [0.16, BOLT, 0.16], to: [0.02, BOLT, 0.02] });
+          this.#flash(this.streak, color, { ...point, y: BOLT / 2, seconds: 0.45, opacity: 0.8, turn: [0, 0.2, -0.03], from: [0.4, BOLT, 0.4], to: [0.06, BOLT, 0.06] });
+          this.#ringOut(point, 1.5, color);
+          this.#burst(point, color, 12, true);
+        }
+      }
+    });
+    events.on('encoreJump', ({ type, fromX, fromZ, x, z }) => {
+      const length = Math.hypot(x - fromX, z - fromZ);
+      this.#flash(this.streak, typeColor(type), {
+        x: (x + fromX) / 2, y: 1, z: (z + fromZ) / 2, seconds: 0.35, opacity: 1,
+        turn: [0, Math.atan2(x - fromX, z - fromZ), 0], from: [0.2, 0.2, length], to: [0.02, 0.02, length],
+      });
+      this.#burst({ x, z }, typeColor(type), 10);
+    });
+    events.on('encoreShell', ({ x, z, radius, seconds }) => {
+      if (this.isHidden({ x, z })) return;
+      const flat = [radius, 1, radius];
+      this.#flash(this.ring, GOLD, { x, z, seconds: seconds * 1.5, opacity: 1, from: flat, to: flat });
+      this.#flash(this.ring, '#ffffff', { x, z, seconds, opacity: 0.8, from: flat, to: [0.2, 1, 0.2] });
+      const material = new THREE.MeshBasicMaterial({ color: '#2b2622' });
+      const mesh = new THREE.Mesh(this.bubble, material);
+      mesh.scale.setScalar(0.32);
+      this.group.add(mesh);
+      this.shells.push({ x, z, seconds, left: seconds, mesh, material });
+    });
+  }
+
+  #updateShells(dt) {
+    this.shells = this.shells.filter((shell) => {
+      shell.left -= dt;
+      if (shell.left <= 0) { this.#drop(shell); return false; }
+      shell.mesh.position.set(shell.x, 0.3 + SHELL_HEIGHT * (shell.left / shell.seconds), shell.z);
+      return true;
+    });
+  }
+
+  /** While a well is open the light goes into it, ring after ring. */
+  #updateWells(dt) {
+    this.wells = this.wells.filter((well) => {
+      well.left -= dt;
+      well.since += dt;
+      if (well.since >= WELL_RINGS) {
+        well.since = 0;
+        this.#ringIn(well, 5.5, well.color);
+        this.#flash(this.disc, '#05030f', { x: well.x, y: 0.1, z: well.z, seconds: 0.6, opacity: 1, from: [1.4, 1, 1.4], to: [1.7, 1, 1.7] });
+        this.#flash(this.bubble, well.color, { x: well.x, y: 0.2, z: well.z, seconds: 0.4, opacity: 0.7, from: [1.6, 0.9, 1.6], to: [0.2, 0.1, 0.2] });
+      }
+      return well.left > 0;
     });
   }
 
@@ -391,6 +480,8 @@ export class SkillFx {
 
   update(dt, time) {
     this.#updateLandings(dt);
+    this.#updateShells(dt);
+    this.#updateWells(dt);
     this.#updateFlashes(dt);
     this.#updateDecoys(time);
     this.#updateSigns(dt);
@@ -399,7 +490,10 @@ export class SkillFx {
 
   resetFloor() {
     for (const flash of this.flashes) this.#drop(flash);
+    for (const shell of this.shells) this.#drop(shell);
     this.flashes = [];
+    this.shells = [];
+    this.wells = [];
     this.landings.clear();
   }
 

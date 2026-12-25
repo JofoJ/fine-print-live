@@ -6,12 +6,13 @@ import { key } from './panels/kit.js';
 
 /** The keys of whatever is being played with. `input` knows which, and what they are called in this mode. */
 function keysOf(input, season) {
-  const { skills, restorative, gadget, interact } = input.keyNames();
+  const { skills, restorative, gadget, interact, encore } = input.keyNames();
   const pad = input.device === 'pad';
   return [
     [pad ? ['Stick'] : ['W', 'A', 'S', 'D'], 'Move'], [pad ? ['A'] : season ? ['J', 'F'] : ['Click', 'J'], 'Attack the way you face'],
     [pad ? ['B'] : ['Space'], 'Dodge: nothing touches you'],
     [skills, 'Skills'], [[restorative], 'Drink or eat from the belt'], [[gadget], 'Use the gadget'],
+    ...(season ? [[[encore], pad ? 'Encore, once it is full, in a fight' : 'Encore, once it is full']] : []),
     [[interact], 'Open, talk, use'], [[pad ? 'Select' : 'Tab'], 'Skills, gear and belt'],
     ...(season || pad ? [] : [[['M'], 'The map, large']]),
   ];

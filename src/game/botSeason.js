@@ -1,4 +1,4 @@
-// What a bot chooses in a season: a door, and one of the Addenda laid out.
+// What a bot chooses in a season: a door, one of the Addenda laid out, and when to have its Encore.
 
 import { ADDENDA } from './content/live/addenda.js';
 
@@ -6,6 +6,16 @@ import { ADDENDA } from './content/live/addenda.js';
 export function pickAddendum(offers, { addenda = {} }) {
   const worth = ({ addendum: { id, rarity } }) => rarity + (addenda[ADDENDA[id].slot] ? 0 : 5);
   return offers.filter(({ addendum }) => addendum).reduce((best, offer) => (best && worth(best) >= worth(offer) ? best : offer), null);
+}
+
+/** A bot keeps its Encore for this many at once, or for a boss, or for when it is this hurt. */
+const ENCORE = Object.freeze({ crowd: 3, hurt: 0.4 });
+
+/** Whether a bot has its Encore now, with these monsters about. */
+export function wantsEncore({ body, encore }, monsters) {
+  const awake = monsters.filter(({ alive, held }) => alive && !held);
+  return encore.charge >= 1 && !encore.act && awake.length > 0
+    && (awake.length >= ENCORE.crowd || awake.some(({ boss }) => boss) || body.hp < body.maxHp * ENCORE.hurt);
 }
 
 /** Below this share of its Health a bot takes First Aid over gold. */

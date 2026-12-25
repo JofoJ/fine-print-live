@@ -35,8 +35,14 @@ export function createHudStrip({ parent, game, keyNames }) {
   const belt = el('div', { id: 'belt', data: { ui: 'belt' } });
   const held = el('div', { id: 'held', data: { ui: 'held' } });
   const sponsors = el('div', { id: 'crests', data: { ui: 'crests' } });
-  parent.append(xp, el('div', { id: 'left-of-bar' }, sponsors, held), belt);
-  const shown = { xp: '', belt: '', held: '', sponsors: '' };
+  const charge = el('i', {});
+  const encorePicture = el('span', { className: 'picture' });
+  const encoreKey = el('span', {});
+  const encoreWhy = el('em', { hidden: true });
+  const encore = el('div', { id: 'encore', data: { ui: 'encore' } }, el('span', { className: 'well' }, charge, encorePicture), encoreKey, el('small', {}, 'Encore'), encoreWhy);
+  parent.append(xp, el('div', { id: 'left-of-bar' }, sponsors, held), el('div', { id: 'right-of-bar' }, belt, encore));
+  const shown = { xp: '', belt: '', held: '', sponsors: '', encore: '', encoreKey: '' };
+  let encoreRefused = null; // { text, until }
   let refused = null; // { slot, text, until }
 
   game.events.on('itemFailed', ({ id, slot, reason }) => {
@@ -47,6 +53,10 @@ export function createHudStrip({ parent, game, keyNames }) {
   // A hit stops whoever is eating, and the food is kept.
   game.events.on('itemCancelled', ({ id, slot, phase }) => {
     if (id === game.localId && phase === 'windup') refused = { slot, text: 'Hit! Try again', until: game.time + BROKEN_SECONDS, broken: true };
+  });
+
+  game.events.on('encoreRefused', ({ id, reason }) => {
+    if (id === game.localId) encoreRefused = { text: reason === 'not_ready' ? 'Not full yet' : 'Not live', until: game.time + REFUSED_SECONDS };
   });
 
   const pleased = new Map(); // sponsor id -> when its crest stops beating
@@ -62,12 +72,31 @@ export function createHudStrip({ parent, game, keyNames }) {
     draw(says);
   }
 
+  function syncEncore({ sheet: { addenda = {} }, encore: { charge: full, act } }) {
+    charge.style.height = `${Math.round(full * 100)}%`;
+    encore.classList.toggle('ready', full >= 1);
+    encore.classList.toggle('playing', act !== null);
+    if (encoreRefused && game.time >= encoreRefused.until) encoreRefused = null;
+    encore.classList.toggle('refused', encoreRefused !== null);
+    encoreWhy.hidden = encoreRefused === null;
+    encoreWhy.textContent = encoreRefused?.text ?? '';
+    when('encoreKey', keyNames().encore, (code) => encoreKey.replaceChildren(key(code)));
+    when('encore', addenda.encore ?? null, (held) => {
+      const read = held && readAddendum(held);
+      encorePicture.replaceChildren(read ? crestIcon(SPONSORS[read.sponsor]) : el('b', {}, '\u2605'));
+      encore.title = read ? `${read.name} (Encore, ${read.rarity}). ${read.does}` : 'Encore: a shock wave, until you sign for a better one. Kills, combos and close calls fill it.';
+    });
+  }
+
   return {
     /** `sides` are the left and right edges of the skill bar, in pixels. */
     sync({ sides, visible }) {
+      if (!visible) encore.hidden = true;
       for (const part of [xp, belt, held, sponsors]) part.hidden = !visible;
       if (!visible) return;
       const { sheet } = game.local();
+      encore.hidden = !game.season;
+      if (game.season) syncEncore(game.local());
       parent.style.setProperty('--bar-left', `${sides[0]}px`);
       parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
@@ -102,7 +131,7 @@ export function createHudStrip({ parent, game, keyNames }) {
       // A season has no sponsors at the mail slot, and what has been signed for stands there.
       if (sheet.addenda) {
         when('sponsors', sheet.addenda, (held) => {
-          sponsors.replaceChildren(...Object.keys(ADDENDUM_SLOTS).filter((slot) => held[slot]).map((slot) => {
+          sponsors.replaceChildren(...Object.keys(ADDENDUM_SLOTS).filter((slot) => held[slot] && slot !== 'encore').map((slot) => {
             const { name: called, sponsor, slot: where, rarity, does } = readAddendum(held[slot]);
             return el('span', { className: 'addendum', title: `${called} (${where}, ${rarity}). ${does}`, data: { addendum: held[slot].id, rarity } }, crestIcon(SPONSORS[sponsor]), el('small', {}, where));
           }));
@@ -117,6 +146,7 @@ export function createHudStrip({ parent, game, keyNames }) {
       });
     },
     getInfo: () => ({
+      encore: encore.hidden ? null : { full: charge.style.height, ready: encore.classList.contains('ready'), says: encoreWhy.textContent },
       level: level.textContent, className: name.textContent, xp: left.textContent, owed: owed.textContent,
       belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.children].map(({ dataset }) => dataset.crest ?? dataset.addendum),
     }),

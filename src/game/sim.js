@@ -38,6 +38,7 @@ import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
 import { installGearDrops } from './gearDrops.js';
+import { EncoreSystem } from './encore.js';
 import { GearPowers } from './gearPowers.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
@@ -292,6 +293,7 @@ export function createSim({
   const sponsors = new SponsorSystem({ ctx, audience });
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
+  const encores = new EncoreSystem(ctx);
   const perkSeed = deriveSeed(game.runSeed, 'perks');
   combat.rng = new RNG(perkSeed);
 
@@ -645,6 +647,7 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
     for (const contestant of game.contestants) holdPresses(contestant, dt);
+    encores.update(dt); // First, as an act that has the body lets nothing be cast.
     updateCasting(ctx, game.contestants, dt);
     classPerks.update(dt);
     gearPowers.update(dt);
@@ -824,6 +827,7 @@ export function createSim({
   registerPress('dodge', 'dodgePressed');
   registerPress('potion', 'restorativePressed');
   registerPress('interact', 'interactPressed');
+  registerPress('encore', 'encorePressed');
 
   loadFloor();
 
@@ -841,6 +845,7 @@ export function createSim({
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
     gearPowers,
+    encores,
     gearDrops,
     ai,
     get floor() {

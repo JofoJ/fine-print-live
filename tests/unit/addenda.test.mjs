@@ -58,7 +58,7 @@ function entering(id, rarity, cls = 'bouncer') {
 }
 
 test('four sponsors have one Addendum for each slot, in three rarities that each say their number', () => {
-  assert.equal(Object.keys(ADDENDA).length, 16);
+  assert.equal(Object.keys(ADDENDA).length, 20);
   assert.equal(ADDENDUM_SPONSORS.length, 4);
   for (const sponsor of ADDENDUM_SPONSORS) {
     assert.ok(SPONSORS[sponsor].short.length <= 15, 'it fits on a door');

@@ -6,14 +6,14 @@ import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
 
-function makeInput({ bot = false, aimAt, isPaused, inMenu, navigatorTarget = {} } = {}) {
+function makeInput({ bot = false, aimAt, isPaused, inMenu, isFighting, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
   const game = new Game({ seed: 'input' });
   const { intent } = game.addContestant(createContestant({ id: 'c1', body: { applyDerived() {} } }));
   game.localId = 'c1';
   if (bot) game.mode = 'attract';
   const input = new InputController({
-    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused, inMenu,
+    game, windowTarget, navigatorTarget, botEnabled: () => bot, aimAt, isPaused, inMenu, isFighting,
   });
   const press = (code, modifiers = {}) => {
     const event = Object.assign(new Event('keydown', { cancelable: true }), { code, ...modifiers });
@@ -328,6 +328,21 @@ test('the D-pad walks on the show and is for the gadget in a season', () => {
   other.input.update(1 / 60);
   assert.equal(other.intent.moveX, 0);
   assert.equal(other.intent.gadgetPressed, true);
+});
+
+test('R asks for the Encore, and so does Y on a pad, but only in a fight of a season', () => {
+  const keys = makeInput();
+  keys.press('KeyR');
+  keys.input.update(1 / 60);
+  assert.equal(keys.intent.encorePressed, true);
+
+  for (const [season, fighting] of [[true, true], [true, false], [false, true]]) {
+    const { navigatorTarget } = padOf(3);
+    const { game, intent, input } = makeInput({ navigatorTarget, isFighting: () => fighting });
+    if (season) game.season = {};
+    input.update(1 / 60);
+    assert.deepEqual([intent.encorePressed, intent.interactPressed], season && fighting ? [true, false] : [false, true], `${season} ${fighting}`);
+  }
 });
 
 test('a pad does nothing in play while a menu is up, nor with what it pressed there until that is let go', () => {

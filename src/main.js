@@ -16,6 +16,7 @@ import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
+import { isVanished } from './game/encore.js';
 import { ContestantRig } from './render/contestantRig.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
@@ -210,6 +211,7 @@ const input = new InputController({
   botEnabled: ai.enabled,
   isPaused: () => floorUi.paused,
   inMenu: () => floorUi.menuOpen,
+  isFighting: () => sim.rooms.isLive(game.local().body),
   aimAt: (clientX, clientY) => screenToGround(
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
@@ -220,7 +222,7 @@ function readControls(dt) {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
-    || intent.gadgetPressed || intent.skillPressed.includes(true)) {
+    || intent.gadgetPressed || intent.encorePressed || intent.skillPressed.includes(true)) {
     heroDemo.override = false;
   }
   input.update(dt);
@@ -313,6 +315,7 @@ function poseHeroRig(dt, time) {
   const { body } = game.local();
   heroRig.wear(game.local());
   heroRig.group.position.set(body.x, 0, body.z);
+  heroRig.group.visible = !isVanished(game.local());
   heroRig.update(dt, time, body.pose);
   shownPoseSeq = body.poseSeq;
 }
@@ -712,11 +715,12 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
   return body.getInfo();
 });
 /** Put the show in a state it takes a floor to reach: `sheet` is laid over the local contestant's own. */
-game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null } = {}) => {
+game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null, encore = null } = {}) => {
   const contestant = game.local();
   changeSheet(contestant.body.ctx, contestant, { ...contestant.sheet, ...sheet });
   if (viewers !== null) contestant.audience.viewers = Number(viewers);
   if (health !== null) contestant.body.hp = contestant.body.maxHp * Number(health);
+  if (encore !== null) contestant.encore.charge = Number(encore);
   return { sheet: structuredClone(contestant.sheet), drops: structuredClone(sim.sponsors.drops) };
 });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {

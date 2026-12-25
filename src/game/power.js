@@ -3,6 +3,7 @@
 // fixed. Pure functions; nothing here is random.
 
 import { deepFreeze } from '../core/freeze.js';
+import { STAT_NAMES } from './stats.js';
 
 /** What the perks of a combatant that has none change: nothing. */
 export const NO_MODS = deepFreeze({
@@ -26,6 +27,12 @@ export function powerOf(effect, source, skillId) {
 /** What a heal effect gives: a fixed amount, or power that the healer's perks raise. */
 export function healOf(effect, { source, skillId }) {
   return effect.amount ?? powerOf(effect, source, skillId) * modsOf(source).healMult;
+}
+
+/** What a hit is worth that is no skill's own, a burst of gear's say: it grows with the best of a contestant's stats. */
+export function worthOf({ derived, sheet }, { power, type }) {
+  const best = Math.max(...STAT_NAMES.map((name) => derived.stats[name]));
+  return power * (6 + 2 * best + sheet.level) * (derived.mods.dealt[type] ?? 1);
 }
 
 /** The share of a power-based hit that gets past the target's Grit. */
