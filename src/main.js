@@ -8,7 +8,6 @@ import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
 import { musicScene, placeScene } from './audio/scene.js';
-import { createSoundSettings } from './audio/settings.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
@@ -56,6 +55,8 @@ import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
+import { TideView } from './render/tideView.js';
+import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
 import { WeatherView } from './render/weatherView.js';
@@ -66,7 +67,6 @@ import { createFloorUi } from './shell/floorUi.js';
 import { isNew } from './shell/prompts.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
-import { pageStorage } from './shell/storage.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
@@ -227,6 +227,7 @@ let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
+let tideView = null;
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -263,6 +264,7 @@ const input = new InputController({
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
 });
+boot.padMenu.onMenu(() => input.yieldPad());
 let bootCommand = loadoutCommand(); // goes out with the first step
 /** Write what the player is doing now to the local contestant's Intent. */
 function readControls(dt) {
@@ -343,15 +345,13 @@ const hud = new Hud({
 const cameraShake = new CameraShake({
   events: game.events,
   isLocal: (id) => id === game.localId,
-  calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
 });
-const soundSettings = createSoundSettings({ storage: pageStorage() });
-const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
+const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
 const keeper = boot.world && createWorldKeeper({
   api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
 });
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));
@@ -402,6 +402,7 @@ function clearFloorView() {
   hallLights.dispose();
   floorLife.dispose();
   revolveView.dispose();
+  tideView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -497,6 +498,9 @@ function showFloor() {
   hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
   floorLife = new FloorLife({ scene: pipeline.scene, dungeon, onDeck: floorView.onDeck });
   revolveView = new RevolveView({ scene: pipeline.scene, revolves: floor.dungeon?.revolves ?? [], isHidden });
+  tideView = new TideView({
+    scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
+  });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -753,6 +757,7 @@ game.setTelemetryProvider(() => ({
   duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   ui: floorUi.getInfo(),
+  aimedLob: input.aiming?.spot ?? null,
   guide: guide.getInfo(),
   audio: audio.getInfo(),
   perf: {
@@ -1180,6 +1185,7 @@ function frame(now) {
     bodies: game.contestants.map(({ body }) => body),
   }, seconds, dt));
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
+  safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));
@@ -1187,7 +1193,7 @@ function frame(now) {
   safely('trapView', () => trapView?.sync(seconds));
   safely('liveDropView', () => liveDropView.sync(sim.sponsors.drops, seconds));
   safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, seconds));
-  safely('placedView', () => placedView.sync(game.rooms, seconds));
+  safely('placedView', () => placedView.sync(game.rooms, seconds, input.aiming?.spot));
   safely('offerView', () => offerView.sync(game.local(), seconds));
   safely('findView', () => findView.sync(game.localId, seconds));
   safely('stationView', () => stationView.sync(floorView.stations, game.rooms, seconds));
@@ -1229,7 +1235,7 @@ function frame(now) {
   safely('floorUi', () => floorUi.sync());
   safely('guide', () => guide.sync());
   safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
-  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 }));
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
   requestAnimationFrame(frame);
 }
 

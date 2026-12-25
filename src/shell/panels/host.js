@@ -2,35 +2,16 @@
 // shut by Esc, by walking off and by whatever makes them unlawful. A panel reads state and
 // sends commands; it never changes state. The clock runs on behind it.
 
+import { actionOf, nameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
+import { ARROWS, moveFocus } from '../moveFocus.js';
 
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
-const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
-const ARROWS = Object.freeze({ ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] });
+const MOVES = Object.freeze(['up', 'left', 'down', 'right']);
+const AIMS = Object.freeze([...MOVES, 'attack', 'interact', 'dodge']);
 
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
-
-/** The focusable thing nearest in a direction: straight ahead counts for more than off to the side. */
-function nearestAlong(from, others, [dx, dy]) {
-  const middle = (node) => {
-    const { left, top, width, height } = node.getBoundingClientRect();
-    return { x: left + width / 2, y: top + height / 2 };
-  };
-  const start = middle(from);
-  let best = null;
-  let bestCost = Infinity;
-  for (const node of others) {
-    if (node === from) continue;
-    const at = middle(node);
-    const ahead = (at.x - start.x) * dx + (at.y - start.y) * dy;
-    if (ahead < 2) continue;
-    const aside = Math.abs((at.x - start.x) * dy) + Math.abs((at.y - start.y) * dx);
-    const cost = ahead + aside * 2.5;
-    if (cost < bestCost) [best, bestCost] = [node, cost];
-  }
-  return best;
-}
 
 /**
  * `makers` is by name: a function of what a panel is given, that returns
@@ -41,6 +22,7 @@ function nearestAlong(from, others, [dx, dy]) {
  *   modal           true to hold every key and cover the floor
  *   escape()        optional: true if it had something of its own to back out of
  *   key(event)      optional: true if it used the key
+ *   aiming()        optional: true while the controls aim something over the floor (see InputController.aimWith)
  *   onDone, onRefused   optional: a command of the local contestant's was carried out, or was not
  *   step(seconds)   optional, every frame
  *   close()         optional
@@ -75,14 +57,13 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     open = null;
     panel.close?.();
     frame.remove();
-    input.onFloorClick(null);
     if (!quiet) play('close');
   }
 
   function draw(force = false) {
     const { panel, body } = open;
     const data = panel.data();
-    const key = JSON.stringify([data, refused]);
+    const key = JSON.stringify([data, refused, nameFor('prep')]);
     // A press that has begun must end on the button it began on.
     if (!force && (key === open.shown || pointerDown)) return;
     open.shown = key;
@@ -117,34 +98,28 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     return true;
   }
 
-  function moveFocus(direction) {
-    const all = [...open.body.querySelectorAll('button:enabled, input:enabled')].filter((node) => node.offsetParent !== null);
-    if (all.length === 0) return;
-    const from = document.activeElement;
-    const next = all.includes(from) ? nearestAlong(from, all, direction) : all[0];
-    next?.focus();
-    next?.scrollIntoView({ block: 'nearest' });
-  }
-
   /** Runs before the game hears a key. What a panel uses, and what would play the game behind it, stops here. */
   function onKeyDown(event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { code } = event;
+    const action = actionOf(code);
     if (!open) {
-      if (code !== 'Tab' || game.mode !== 'player' || game.gameState !== 'playing') return;
+      // On the pause card that is Tab, which goes from button to button.
+      if (action !== 'prep' || parent.querySelector('#pause:not([hidden])') || game.mode !== 'player' || game.gameState !== 'playing') return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) show('prep', gearNews ? { tab: 'gear', piece: gearNews } : {});
       return;
     }
     const typing = isTyping(event.target);
-    if (!open.panel.modal && !typing && MOVE_KEYS.includes(code)) return;
+    if (open.panel.aiming?.() && AIMS.includes(action)) return;
+    if (!open.panel.modal && !typing && !ARROWS[code] && MOVES.includes(action)) return;
     event.stopPropagation();
     if (open.panel.key?.(event)) {
       event.preventDefault();
       return;
     }
-    if (code === 'Escape' || (!typing && !event.repeat && (code === 'Tab' || code === 'KeyE'))) {
+    if (code === 'Escape' || (!typing && !event.repeat && (action === 'prep' || action === 'interact'))) {
       event.preventDefault();
       if (!open.panel.escape?.()) close();
       return;
@@ -152,7 +127,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     if (code === 'Tab') event.preventDefault();
     if (ARROWS[code] && !typing) {
       event.preventDefault();
-      moveFocus(ARROWS[code]);
+      moveFocus(open.body, ARROWS[code]);
     }
   }
   function onKeyUp(event) {
@@ -165,7 +140,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   // The click comes after the pointer is up, so the hold ends a moment later.
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => { pointerDown = false; }));
 
-  // A piece waits in the pack: the next Tab opens on it, once. A better one comes before any other.
+  // A piece waits in the pack: the next look opens on it, once. A better one comes before any other.
   const waits = ({ id, gearId, worn = false, over }) => {
     if (id !== game.localId || worn || (gearBetter && !over)) return;
     [gearNews, gearBetter] = [gearId, Boolean(over)];

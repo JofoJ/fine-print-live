@@ -34,7 +34,7 @@ function joiningLine({ floor, names }) {
  * `onStart` and `onBack` give a promise of the message to show, or null once another screen is up.
  */
 export function rosterScreen({
-  username, contestants, picked, seed, joining, message, problem, portrait, onPick, onSeed, onNew, onSignOut, onStart, onBack,
+  username, contestants, picked, seed, joining, message, problem, portrait, onPick, onSeed, onNew, onSignOut, onSettings, onStart, onBack,
 }) {
   const note = el('p', { id: 'signing-note', className: 'message', role: problem ? 'alert' : 'status', data: { ui: 'message' } }, problem || message);
   const signHere = button('sign-here', 'Sign here', { type: 'submit', className: 'primary', disabled: picked === null });
@@ -91,7 +91,7 @@ export function rosterScreen({
     press(async () => wrong ?? onStart());
   });
 
-  const { header, title } = accountHeader('CONTESTANTS ON FILE', username, onSignOut);
+  const { header, title } = accountHeader('CONTESTANTS ON FILE', username, { onSignOut, onSettings });
   const section = el('section', { className: 'roster', data: { screen: 'roster' } },
     header,
     el('div', { className: 'panel' },

@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { LIVE_MONSTERS, moveOf } from '../game/content/live/monsters.js';
 import { BURST_AT, FALL_SECONDS as BOSS_FALLS } from './bossShow.js';
+import { comfort } from './comfort.js';
 import { typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { buildFigure } from './monsterFigures.js';
@@ -182,7 +183,7 @@ export class MonsterView {
     body.scale.set(scale * (1 + squash * 0.6), scale * (1 - squash), scale * (1 + squash * 0.6));
     if (arm) arm.rotation.x = swing;
     material.emissive.copy(view.flash.color);
-    material.emissiveIntensity = Math.min(1, enemy.hitFlash) * view.flash.strength;
+    material.emissiveIntensity = Math.min(1, enemy.hitFlash) * view.flash.strength * comfort.flash;
     if (enemy.enraged) {
       if (!(enemy.hitFlash > 0.01)) material.emissive.set(0xff3a1a);
       material.emissiveIntensity = Math.max(material.emissiveIntensity, 0.12 + 0.06 * Math.sin(time * 7));
@@ -218,7 +219,7 @@ export class MonsterView {
     root.scale.setScalar(1 - ease((p - 0.55) / 0.45));
     if (arm) arm.rotation.x = -2.6;
     material.emissive.copy(flash.color);
-    material.emissiveIntensity = 0.7 * (1 - ease(p * 3));
+    material.emissiveIntensity = 0.7 * (1 - ease(p * 3)) * comfort.flash;
     return true;
   }
 
@@ -235,10 +236,16 @@ export class MonsterView {
     }
     for (const enemy of live) {
       const hidden = this.isHidden(enemy);
-      const shown = enemy.alive && !hidden;
+      const isOut = enemy.alive && Boolean(enemy.ebbed); // with the tide: she is nowhere to be seen
+      const shown = enemy.alive && !hidden && !isOut;
       if (shown && !this.views.has(enemy.id)) this.views.set(enemy.id, this.#create(enemy));
       const view = this.views.get(enemy.id);
       if (!view) continue;
+      if (isOut) {
+        view.root.visible = false;
+        view.rose = time; // She gets up out of the water.
+        continue;
+      }
       if (enemy.alive) view.died = null;
       else view.died ??= time;
       // The blow that killed it is still throwing it.

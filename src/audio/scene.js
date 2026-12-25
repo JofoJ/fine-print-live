@@ -1,13 +1,15 @@
 // Which music the moment asks for, read off the rules' state.
 
 import { tileKey } from '../world/dungeon.js';
+import { hasOwnSong } from './songs.js';
 
 /** With this many monsters standing in a live room, there is one more layer to the music. */
 export const CROWDED = 5;
 
 /**
  * `part` is one of the PARTS of songs.js: a boss's room has its own music for as long as
- * the boss stands, and more of it in its second half. `hush` is for whoever is down or paused.
+ * the boss stands, and more of it in its second half. `boss` is there only for one that has a
+ * piece to itself, and is its kind. `hush` is for whoever is down or paused.
  */
 export function musicScene({ game, rooms, floor }, { paused = false } = {}) {
   const live = rooms.rooms.find(({ state }) => state === 'live');
@@ -18,11 +20,12 @@ export function musicScene({ game, rooms, floor }, { paused = false } = {}) {
   if (boss) part = boss.phase >= 2 ? 'last' : 'boss';
   else if (live) part = here.length >= CROWDED ? 'heat' : 'live';
   const hush = paused || game.gameState !== 'playing' || !game.local().body.alive;
-  return { floor: game.floorNumber, part, hush };
+  const own = boss && hasOwnSong(game.floorNumber, boss.kind) ? { boss: boss.kind } : {};
+  return { floor: game.floorNumber, part, hush, ...own };
 }
 
 /** What a floor sounds like when nothing happens: how high the noise in it is, in Hz, and how loud, from 0 to 1. */
-const PLACES = { office: { pitch: 150, hall: 0.5, room: 0.34, outside: 0.5 }, lido: { pitch: 420, hall: 0.8, room: 0.3, outside: 1 } };
+const PLACES = { office: { pitch: 150, hall: 0.5, room: 0.34, outside: 0.5 }, lido: { pitch: 420, hall: 0.8, room: 0.3, outside: 1 }, undertow: { pitch: 300, hall: 0.75, room: 0.4, outside: 1 } };
 const OUTSIDE = ['deck']; // rooms with no roof, by `style`
 
 /**

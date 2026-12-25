@@ -1,8 +1,10 @@
-// Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
+// Native-resolution HUD overlay: pixel-font stats, three bars, the tide, statuses, the skill
 // bar of icons (which flashes when Hastened), labels over combatants, boss bar,
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
+import { shortNameFor } from '../input/keys.js';
+import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
@@ -16,6 +18,7 @@ import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
 import { TextRoom } from './hud/textRoom.js';
+import { drawTideDial, tideText } from './hud/tideDial.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
@@ -80,6 +83,7 @@ export class Hud {
     this.nameOf = nameOf;
     this.downedBy = null; // the name of whoever last downed the local contestant
     this.isHidden = requireIsHidden(isHidden, 'Hud');
+    this.dialBottom = 0; // how far down the tide's dial comes, in pixels, or 0 without one: what is drawn below it asks
     this.lift = 0; // how high what stands over the skill bar in HTML is, in pixels: the toasts go over it
     this.toast = null;
     this.toastQueue = [];
@@ -200,7 +204,7 @@ export class Hud {
   }
 
   #layout(width, height) {
-    const scale = width >= 1600 ? 3 : 2;
+    const scale = (width >= 1600 ? 3 : 2) + Number(comfort.large);
     const titleScale = Math.max(3, Math.min(6, Math.floor(width / 280)));
     const deathScale = Math.max(3, Math.min(5, Math.floor(width / 320)));
     const lineHeight = pixelTextHeight(scale) + 2 * scale;
@@ -210,7 +214,8 @@ export class Hud {
       height,
       scale,
       // In a narrow window a full-size audience would reach the bars and statuses on the left.
-      audienceScale: width < 480 ? 1 : scale,
+      audienceScale: width < (comfort.large ? 630 : 480) ? 1 : scale,
+      dialScale: width < 480 ? 2 : scale, // The tide's dial, which has the same neighbour.
       titleScale,
       deathScale,
       lineHeight,
@@ -267,7 +272,7 @@ export class Hud {
 
     // ---- Low-health pulse (soft red edge vignette) -------------------------
     if (isLowHealth(state)) {
-      const pulse = 0.55 + 0.3 * Math.sin(this.game.time * 6.4);
+      const pulse = 0.55 + 0.3 * comfort.flash * Math.sin(this.game.time * 6.4);
       const gradient = ctx.createRadialGradient(
         width / 2, height / 2, Math.min(width, height) * 0.32,
         width / 2, height / 2, Math.max(width, height) * 0.72,
@@ -318,8 +323,14 @@ export class Hud {
       });
     });
 
-    // ---- Statuses on the local contestant (under the bars) -----------------
-    const statusTop = layout.margin + bars.length * barStep + panelPad + 2 * scale;
+    // ---- The tide (under the bars, on a floor that has one) ----------------
+    const { tide } = this.game;
+    this.dialBottom = tide && bars.length > 0 ? drawTideDial(ctx, tide, {
+      left: layout.margin - panelPad, top: layout.margin + bars.length * barStep + panelPad + scale, width, scale: layout.dialScale, pad: panelPad, time: this.game.time,
+    }) : 0;
+
+    // ---- Statuses on the local contestant (under those) --------------------
+    const statusTop = Math.max(layout.margin + bars.length * barStep + panelPad, this.dialBottom) + 2 * scale;
     statusLines(this.game.local()?.body).forEach(({ text, color }, i) => {
       drawPixelText(ctx, text, layout.margin, statusTop + i * layout.lineHeight, { scale, color });
     });
@@ -499,18 +510,19 @@ export class Hud {
     const skills = this.skillBar.slots(state, layout).slots;
     const spare = this.skillBar.spare(state, layout);
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
+    const tide = bars.length > 0 ? tideText(this.game.tide, width, layout.dialScale) : null;
     const doorHint = this.doorHint();
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const audience = this.audience.readout(state);
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
+    visibleText.push(...bars.map(({ text }) => text), ...(tide ? [tide] : []), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
     for (const { key, cooldown, name, level, hovered, refusal } of skills) {
       if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
-    if (spare) visibleText.push('R', ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
+    if (spare) visibleText.push(shortNameFor('swap'), ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
@@ -529,6 +541,7 @@ export class Hud {
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
+      tide,
       skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
         slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
       })),

@@ -2,6 +2,7 @@
 
 import { ITEMS, SKILLS } from '../game/content/index.js';
 import { FAVOURS, PEOPLE } from '../game/content/live/people/index.js';
+import { nameFor } from '../input/keys.js';
 import { itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
 import { gearLines } from './panels/words.js';
 import { SEGMENTS, SEGMENT_TUNING, segmentWords } from '../game/content/live/segments.js';
@@ -9,7 +10,7 @@ import { SEGMENTS, SEGMENT_TUNING, segmentWords } from '../game/content/live/seg
 /** Where a piece of gear is chosen with its facts in view, so that a notice would only repeat them. */
 const SEEN_ALREADY = Object.freeze(['choice', 'shop']);
 
-const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press Tab to change.`;
+const betterThan = (worn) => `Better for you than the ${nameOf(worn)}. Press ${nameFor('prep')} to change.`;
 
 const upTo = (list, most) => (list.length > most ? [...list.slice(0, most), `${list.length - most} more`] : list);
 
@@ -31,8 +32,8 @@ export function listenForNews({ game, notices, isMe }) {
   /** What to do about a skill just learned: one that took an empty slot is ready. */
   const whereIs = (skillId) => {
     const { loadout, spare } = game.local().sheet;
-    if (loadout.includes(skillId)) return `It is on key ${loadout.indexOf(skillId) + 1}.`;
-    return spare.includes(skillId) ? `It is on your other bar: R, then ${spare.indexOf(skillId) + 1}.` : 'Press Tab to put it on a key.';
+    if (loadout.includes(skillId)) return `It is on key ${nameFor(`skill${loadout.indexOf(skillId) + 1}`)}.`;
+    return spare.includes(skillId) ? `It is on your other bar: ${nameFor('swap')}, then ${nameFor(`skill${spare.indexOf(skillId) + 1}`)}.` : `Press ${nameFor('prep')} to put it on a key.`;
   };
   on('skillLearned', ({ skillId }) => ({
     kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: whereIs(skillId),
@@ -42,7 +43,7 @@ export function listenForNews({ game, notices, isMe }) {
   }));
   on('gearGained', ({ gearId, worn, from, over = null }) => (SEEN_ALREADY.includes(from) && !over ? null : {
     kind: 'gear', title: nameOf(gearId), icon: () => itemIcon(gearId), seconds: over ? 5 : 3.4,
-    text: `${gearLines(gearId).join(' \u00b7 ')}. ${worn ? 'You have it on.' : over ? betterThan(over) : 'Press Tab to try it on.'}`,
+    text: `${gearLines(gearId).join(' \u00b7 ')}. ${worn ? 'You have it on.' : over ? betterThan(over) : `Press ${nameFor('prep')} to try it on.`}`,
   }));
   // A piece that was in the pack all along, and is worth a look now.
   on('gearAdvice', ({ gearId, over }) => ({

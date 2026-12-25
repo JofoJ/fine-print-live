@@ -5,6 +5,7 @@
 import { drawBackstageSurfaces } from './backstageTextures.js';
 import { drawBlocksSurfaces } from './blocksTextures.js';
 import { drawLateSurfaces } from './lateTextures.js';
+import { drawUndertowSurfaces } from './undertowTextures.js';
 import { RNG } from '../core/rng.js';
 
 function canvasOf(size) {
@@ -457,5 +458,6 @@ export function drawFloorSurfaces() {
     ...drawLateSurfaces({ canvasOf, css, shade, speckle, panel, planks, checks, diamonds, scatter, stripes, curtain, lit, twice, RNG }),
     ...drawBlocksSurfaces({ canvasOf, css, shade, speckle, panel, checks, scatter, lit, twice, RNG }),
     ...drawBackstageSurfaces({ canvasOf, css, shade, speckle, panel, checks, scatter, curtain, lit, twice, RNG }),
+    ...drawUndertowSurfaces({ canvasOf, css, shade, speckle, lit, twice, RNG }),
   };
 }
