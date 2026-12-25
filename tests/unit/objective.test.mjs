@@ -181,3 +181,13 @@ test('open ground has no doors to speak of, and is gone to by the nearest of its
   assert.equal(fight.id, 'fight');
   assert.doesNotMatch(fight.text, /door|room/);
 });
+
+test('a second contract that is due is shown the way to at the start of a floor, and is no concern after that', () => {
+  const me = { id: 'a', x: 0, z: 0, dead: false, parcels: 0, cls: 'bouncer', contract: 'second' };
+  const stations = [{ station: 'careers', roomId: 0, x: 4, z: 1 }];
+  const of = (contract, rooms = {}) => objectiveOf(facts({ rooms, top: { contestants: [{ ...me, contract }], stations } }));
+  assert.deepEqual([of('second').id, of('second').target.x], ['careers', 4]);
+  assert.match(of('second').text, /second contract/);
+  assert.notEqual(of(null).id, 'careers');
+  assert.notEqual(of('second', { 1: cleared }).id, 'careers');
+});

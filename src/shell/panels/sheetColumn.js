@@ -4,7 +4,7 @@ import { attackName } from '../../game/derive.js';
 import { xpToNext } from '../../game/sheet.js';
 import { STAT_NAMES, dodgeCost } from '../../game/stats.js';
 import { el } from '../dom.js';
-import { bar, classOf, raceOf } from './kit.js';
+import { bar, classNodes, classOf, raceOf, secondOf } from './kit.js';
 import { STAT_WORDS, capital } from './words.js';
 
 /** The rows of the five stats. `extra(name)` adds nodes to a row, and `plus` what is about to be added. */
@@ -24,7 +24,8 @@ export function identity({ name, look, sheet }, { portrait }) {
     face ? el('img', { src: face, alt: '', className: 'face' }) : el('span', { className: 'face' }),
     el('div', {},
       el('h2', {}, name ?? 'Contestant'),
-      el('p', { className: 'kind' }, [race?.name, cls?.name ?? 'No class yet'].filter(Boolean).join(' · ')),
+      ...(secondOf(sheet) ? [el('p', { className: 'kind' }, race?.name ?? ''), el('p', { className: 'kind both' }, ...classNodes(sheet))]
+        : [el('p', { className: 'kind' }, [race?.name, cls?.name ?? 'No class yet'].filter(Boolean).join(' · '))]),
       bar('xp', sheet.xp, need, `Level ${sheet.level} · ${sheet.xp}/${need} XP`)));
   if (cls?.color) node.style.setProperty('--class', cls.color);
   return node;

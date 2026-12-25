@@ -4,6 +4,7 @@ import { CLASSES, GEAR, ITEMS, RACES, SKILLS, hasId } from '../../game/content/i
 import { ICON_SIZE, drawSkillIcon } from '../../render/skillIcons.js';
 import { drawItemIcon } from '../../render/itemIcons.js';
 import { PICTURE_SIZE, drawSwings } from '../../render/swingPicture.js';
+import { classColor } from '../../render/classColors.js';
 import { drawCrest, drawParcel } from '../../render/crests.js';
 import { nameFor, namesFor, shortNameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
@@ -65,6 +66,20 @@ export function swingIcon(id, sheet = null) {
 
 export const nameOf = (id) => (hasId(ITEMS, id) ? ITEMS[id] : hasId(GEAR, id) ? GEAR[id] : null)?.name ?? id;
 export const classOf = (sheet) => (sheet.cls ? CLASSES[sheet.cls] : null);
+/** The second class of a sheet that has signed for two, or null. */
+export const secondOf = (sheet) => (sheet.second ? CLASSES[sheet.second] : null);
+/** The mark of a contract, 'round' for the first and 'cornered' for the second, in its class's colour. */
+export function markFor(shape, { id }) {
+  const mark = el('i', { className: `contract-mark ${shape}`, 'aria-hidden': 'true' });
+  mark.style.setProperty('--mark', classColor(id) ?? 'currentColor');
+  return mark;
+}
+/** The names of what a sheet has signed for, as words: 'Bouncer', 'Bouncer and Electrician', or null. */
+export const classWords = (sheet) => [classOf(sheet), secondOf(sheet)].filter(Boolean).map(({ name }) => name).join(' and ') || null;
+/** The same as nodes, each name by its contract's mark once there are two. */
+export const classNodes = (sheet) => (secondOf(sheet)
+  ? [['round', classOf(sheet)], ['cornered', secondOf(sheet)]].map(([shape, cls]) => el('span', { className: 'signed-as' }, markFor(shape, cls), cls.name))
+  : [el('span', { className: 'signed-as' }, classOf(sheet)?.name ?? '')]);
 export const raceOf = (sheet) => (sheet.race ? RACES[sheet.race] : null);
 
 /** '10 MP' and '4 s' as two small tags. */

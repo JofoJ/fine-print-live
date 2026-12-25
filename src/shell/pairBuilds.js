@@ -5,6 +5,7 @@ import { isOpenTo } from '../game/careers.js';
 import { CLASSES } from '../game/content/index.js';
 import { fullLook } from '../game/looks.js';
 import { RACE_IDS } from '../game/races.js';
+import { STAT_NAMES } from '../game/stats.js';
 import { FLOORS } from '../world/floors/index.js';
 import { reelPlaces, statPoints } from './reelBuilds.js';
 
@@ -14,6 +15,9 @@ export const PAIR_CLASSES = Object.freeze(Object.values(CLASSES).filter(({ live 
 
 /** About where a contestant is on leaving Floor 9, on arriving at 12, and on leaving 14 and 18. */
 export const PAIR_LEVELS = Object.freeze([44, 51, 61, 72]);
+
+/** The floor whose desk one signs at, for each of those levels: a second contract teaches by floor. */
+const DESKS = Object.freeze({ 44: 12, 51: 12, 61: 15, 72: 18 });
 
 const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
 
@@ -27,14 +31,16 @@ export const PAIR_PLACES = Object.freeze([
 
 /** What goes with a class in the way of stats: its best one twice over, and Health. */
 function statsFor(cls) {
+  if (cls === null) return STAT_NAMES;
   const { stats } = CLASSES[cls];
   const [best] = Object.keys(stats).sort((a, b) => stats[b] - stats[a]);
   return [best, best, 'grit'];
 }
 
-/** A pair as `createSim` takes a contestant, of a race that may sign for both if there is one. */
+/** A pair as `createSim` takes a contestant, of a race that may sign for both if there is one. Without a class, or with one, it has yet to sign. */
 export function pairContestant({ cls, second, level }) {
-  const race = RACE_IDS.find((id) => isOpenTo(id, cls) && isOpenTo(id, second)) ?? RACE_IDS.find((id) => isOpenTo(id, cls));
+  const mayBe = (id, each) => each === null || isOpenTo(id, each);
+  const race = RACE_IDS.find((id) => mayBe(id, cls) && mayBe(id, second)) ?? RACE_IDS.find((id) => mayBe(id, cls));
   return {
     name: 'Contestant', race, look: fullLook({ body: 1, color: 2 }), cls, second, level, gear: [],
     sheet: {
@@ -44,8 +50,10 @@ export function pairContestant({ cls, second, level }) {
   };
 }
 
-/** What the page starts with for a pair and one of `PAIR_PLACES`. */
+/** What the page starts with for a pair and one of `PAIR_PLACES`. Whoever has a contract left to sign begins at the desk, as if on a later floor, and in the practice room with nobody to disturb the reading. */
 export function pairStart(pair, { practice = false, foes = [], floor, startAt }) {
   const contestant = pairContestant(pair);
-  return practice ? { seed: null, contestant, practice, foes } : { seed: null, contestant, start: { floor, startAt } };
+  const unsigned = pair.second === null;
+  const signing = unsigned ? { signsAs: DESKS[pair.level] } : {};
+  return practice ? { seed: null, contestant, practice, foes: unsigned ? [] : foes, ...signing } : { seed: null, contestant, start: { floor, startAt: unsigned ? 'entrance' : startAt }, ...signing };
 }

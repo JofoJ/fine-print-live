@@ -398,3 +398,20 @@ test('a leash is let out as it is swung, and wound in after', () => {
   assert.ok(long(0.58) > 2.5 * long(0.1));
   assert.equal(long(1), 1);
 });
+
+test('a second class is worn as a sash with its mark, whatever the pair, and is taken off with it', () => {
+  const worn = (cls, second) => {
+    const rig = rigFor();
+    const sheet = { ...newSheet(), cls, second };
+    rig.wear({ sheet, derived: derive(sheet) });
+    return { rig, count: meshesIn(rig.group).length };
+  };
+  for (const [cls, second] of [['lifeguard', 'electrician'], ['electrician', 'lifeguard'], ['exterminator', 'bouncer']]) {
+    const one = worn(cls, null);
+    const two = worn(cls, second);
+    assert.ok(two.count > one.count, `${cls} and ${second}`);
+    const sheet = { ...newSheet(), cls, second: null };
+    two.rig.wear({ sheet, derived: derive(sheet) });
+    assert.equal(meshesIn(two.rig.group).length, one.count, 'off again');
+  }
+});

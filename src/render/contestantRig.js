@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fullLook } from '../game/looks.js';
-import { buildGarb, buildWeapon } from './contestantKit.js';
+import { buildGarb, buildSash, buildWeapon } from './contestantKit.js';
 import { buildParts } from './contestantParts.js';
 
 const TAU = Math.PI * 2;
@@ -216,7 +216,7 @@ export class ContestantRig {
    */
   wear({ sheet, derived }) {
     const { attack } = derived;
-    const key = `${sheet.cls} ${attack.weapon} ${attack.kind} ${attack.type}`;
+    const key = `${sheet.cls} ${sheet.second} ${attack.weapon} ${attack.kind} ${attack.type}`;
     if (key === this.kit.key) return;
     this.#dropKit();
     this.kit.key = key;
@@ -238,6 +238,7 @@ export class ContestantRig {
     this.swordTip.position.set(0, buildWeapon(attack, add), 0);
     this.weaponKind = attack.kind;
     buildGarb(sheet.cls, add);
+    buildSash(sheet.second, add);
   }
 
   #dropKit() {

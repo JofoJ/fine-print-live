@@ -3,7 +3,7 @@
 
 import { CLASSES, SKILLS } from '../game/content/index.js';
 import { COUNTERSIGNS, GLOW_SECONDS } from '../game/content/live/countersigns.js';
-import { sheetAtLevel } from '../game/sheet.js';
+import { SECOND_FLOOR, sheetAtLevel } from '../game/sheet.js';
 import { classColor } from '../render/classColors.js';
 import { button, el, heading, pressOnly } from './dom.js';
 import { ARROWS, moveFocus } from './moveFocus.js';
@@ -15,7 +15,8 @@ const LAST = 'fine-print-pair'; // The pair tried last, for as long as the tab i
 function lastPair() {
   try {
     const last = JSON.parse(window.sessionStorage.getItem(LAST));
-    const known = PAIR_CLASSES.includes(last.cls) && PAIR_CLASSES.includes(last.second) && last.cls !== last.second
+    const signed = (cls) => cls === null || PAIR_CLASSES.includes(cls);
+    const known = signed(last.cls) && signed(last.second) && (last.cls !== last.second || last.cls === null) && !(last.cls === null && last.second !== null)
       && PAIR_LEVELS.includes(last.level) && PAIR_PLACES.some(({ id }) => id === last.place);
     return known ? last : null;
   } catch {
@@ -26,7 +27,7 @@ function lastPair() {
 /** A row of choices, of which one is pressed: { row, press }. `onPick` is told of a choice made by hand. */
 function choices(label, options, onPick) {
   const buttons = options.map(({ text, value, color }) => {
-    const each = el('button', { type: 'button', 'aria-pressed': 'false', data: { [label.key]: value } }, text);
+    const each = el('button', { type: 'button', 'aria-pressed': 'false', data: { [label.key]: value ?? 'none' } }, text);
     if (color) each.style.setProperty('--on-air', color);
     each.addEventListener('click', () => onPick(value));
     return each;
@@ -53,13 +54,15 @@ export function runPair({ root }) {
     const classes = PAIR_CLASSES.map((id) => ({ value: id, text: CLASSES[id].name, color: classColor(id) }));
     const words = el('div', { className: 'panel pair-words', 'aria-live': 'polite', data: { ui: 'pair-words' } });
 
-    const first = choices({ key: 'first', text: 'First contract' }, classes, (cls) => {
-      if (cls === now.second) now.second = now.cls; // The two change places.
+    const first = choices({ key: 'first', text: 'First contract' }, [...classes, { value: null, text: 'Sign for both' }], (cls) => {
+      if (cls === null) now.second = null;
+      else if (cls === now.second) now.second = now.cls; // The two change places.
       now.cls = cls;
       paint();
     });
-    const second = choices({ key: 'second', text: 'Second contract' }, classes, (cls) => {
-      if (cls === now.cls) now.cls = now.second;
+    const second = choices({ key: 'second', text: 'Second contract' }, [...classes, { value: null, text: 'Sign at the desk' }], (cls) => {
+      if (cls === now.cls) now.cls = now.second ?? PAIR_CLASSES.find((id) => id !== cls);
+      now.cls ??= PAIR_CLASSES.find((id) => id !== cls); // A second contract wants a first.
       now.second = cls;
       paint();
     });
@@ -77,6 +80,12 @@ export function runPair({ root }) {
       second.press(now.second);
       level.press(now.level);
       place.press(now.place);
+      if (now.second === null) {
+        words.replaceChildren(
+          el('p', {}, ...(now.cls ? [nameOf(now.cls), ' is signed for. '] : ['Nothing is signed. ']), `The desk opens by itself a moment after you start.${now.place === 'four' ? ' The four monsters are sent home: there is reading to do.' : ''}`),
+          el('p', { className: 'try' }, `The table is as it will be on Floor ${SECOND_FLOOR}, which is not built yet. What you sign here is not kept.`));
+        return;
+      }
       const { loadout, spare } = sheetAtLevel(now);
       const bar = (ids) => ids.filter(Boolean).map((id) => SKILLS[id].name).join(' \u00b7 ');
       words.replaceChildren(

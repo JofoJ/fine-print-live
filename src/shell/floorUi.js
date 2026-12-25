@@ -18,6 +18,7 @@ import { milestoneOf, tallyOf } from '../render/boardView.js';
 import { createBossHint, hintFor } from './bossHint.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { contractDue, deskFloor } from '../game/careers.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
@@ -103,7 +104,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       shop: shopPanel,
       locker: lockerPanel,
       mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
-      careers: (given) => careersPanel({ ...given, say }),
+      careers: (given) => careersPanel({ ...given, say, again: () => panels.show('careers', { station: given.station }) }),
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -190,8 +191,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS.includes(station)) return;
-    if (station === 'careers' && game.local().sheet.cls) {
-      hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
+    if (station === 'careers' && !contractDue(game.local().sheet, deskFloor(game))) {
+      hud.pushToast(game.local().sheet.second ? 'YOU HAVE SIGNED TWICE. THE DESK IS WORRIED FOR YOU.' : 'YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
       return;
     }
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);

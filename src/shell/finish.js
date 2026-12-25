@@ -5,7 +5,7 @@ import { FLOORS } from '../world/floors/index.js';
 import { el } from './dom.js';
 import { createModelPreview } from './modelPreview.js';
 import { confetti, paint } from './panels/flair.js';
-import { classOf, raceOf, skillIcon } from './panels/kit.js';
+import { classOf, classWords, raceOf, skillIcon } from './panels/kit.js';
 import { SKILLS } from '../game/content/index.js';
 
 /** The bosses beaten, in the order of their floors: only the ones this contestant met this run. */
@@ -31,12 +31,12 @@ export function finishOf({ me, name, facts, beaten, verdict, actions, makePrevie
   const node = el('div', { className: 'finish' },
     el('div', { className: 'rays' }),
     el('div', { className: 'winner' }, ...(preview ? [preview.canvas] : []), el('p', { className: 'winner-name' }, name),
-      el('p', { className: 'winner-class' }, cls?.name ?? 'Unsigned to the end')),
+      el('p', { className: 'winner-class' }, classWords(sheet) ?? 'Unsigned to the end')),
     el('section', {},
       el('p', { className: 'stamp-mark' }, 'Released'),
       el('small', {}, 'Certificate of Release'),
       el('h2', {}, 'You got out'),
-      el('p', { className: 'who' }, `${name}, level ${sheet.level} ${[raceOf(sheet)?.name, cls?.name ?? 'unsigned'].filter(Boolean).join(' ')}`),
+      el('p', { className: 'who' }, `${name}, level ${sheet.level} ${[raceOf(sheet)?.name, classWords(sheet) ?? 'unsigned'].filter(Boolean).join(' ')}`),
       el('dl', {}, ...facts.map(([what, value]) => el('div', {}, el('dt', {}, what), el('dd', {}, value)))),
       met.length > 0 ? el('ul', { className: 'met' }, ...met.map(({ floor, boss }) => el('li', {}, el('span', {}, floor), el('strong', {}, `${boss}, beaten`)))) : null,
       skills.length > 0 ? el('ul', { className: 'with' }, ...skills.map((id) => el('li', {}, skillIcon(id), SKILLS[id].name))) : null,

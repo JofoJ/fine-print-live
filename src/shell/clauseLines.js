@@ -166,6 +166,13 @@ export const CLAUSE_LINES = Object.freeze({
     '{name} is now a {class}. There is no cooling-off period. There is barely a floor.',
     'Signed, sealed, and already regretted by someone. Welcome aboard, {class}.',
   ],
+  careersSecond: [
+    'One contract was meant to be enough. The Show has reviewed your survival and would like a second signature.',
+  ],
+  classSignedSecond: [
+    '{name} is now a {class} as well. The first contract has not been told.',
+    'A {class}, on top of everything else. {name} may now be blamed under two headings.',
+  ],
   victory: [
     'Every floor we have, one contestant, and no refunds. Clause finds {name} in breach of every expectation it had.',
   ],

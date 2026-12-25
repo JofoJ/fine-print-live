@@ -1208,6 +1208,11 @@ body {
   font-size: 13px;
 }
 
+@media (max-width: 900px) {
+  #screens .pair-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #screens .pair-body .pair-choices > div { grid-template-columns: repeat(auto-fill, minmax(min(11.5em, 100%), 1fr)); }
+}
+
 /* The Highlight Reel */
 
 #screens:has(.reel) {

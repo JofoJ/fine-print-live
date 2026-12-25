@@ -117,6 +117,9 @@ export function secondSkills(cls, floor) {
   return CLASSES[cls].skills.slice(0, count).filter((id) => liveRecord(SKILLS, id));
 }
 
+/** The floor on which a second class teaches the skill at a place in its list. */
+export const secondSkillFloor = (index) => SECOND_FLOOR + SECOND_SKILLS.findIndex((count) => count > index);
+
 /** The sheet with all that its second class has taught by a floor, and what of it is new. */
 export function teachSecond(sheet, floor) {
   const learned = sheet.second === null ? [] : secondSkills(sheet.second, floor).filter((id) => !Object.hasOwn(sheet.skills, id));

@@ -2,6 +2,7 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { contractDue, deskFloor } from './careers.js';
 import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
 import { isKnown } from './rooms.js';
@@ -54,7 +55,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
     contestants: game.contestants.map(({ id, body, sheet }) => ({
-      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls,
+      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls, contract: contractDue(sheet, deskFloor(game)),
     })),
     contestantId,
     segment: game.segment ? { goal: segmentWords(game.segment.id, game.floorNumber).goal, spot: at(game.segment.mark ?? game.segment.spot) } : null,
@@ -121,8 +122,8 @@ export function objectiveOf(facts) {
   const begun = rooms.some(({ state }) => state === 'cleared');
   const weapon = begun ? null : nearest(me, rack);
   if (weapon && gap(me, weapon) < RACK_NEAR) return say('rack', 'Choose a weapon, or walk on with your fists', weapon);
-  const careers = !me.cls && !begun ? stationOf('careers') : null;
-  if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
+  const careers = (!me.cls || me.contract === 'second') && !begun ? stationOf('careers') : null;
+  if (careers) return say('careers', me.cls ? 'The Career Fair desk has a second contract for you' : 'Sign for a class at the Career Fair desk', careers);
   if (keyAt) return say('take', 'Pick up the key', keyAt);
   const cot = me.unspent > 0 ? stationOf('cot') : null;
   const points = () => say('points', `Spend your ${me.unspent === 1 ? 'point' : 'points'} at the cot`, cot);

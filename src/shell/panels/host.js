@@ -36,6 +36,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   let refused = null; // what the last refused command says
   let gearNews = null; // the piece that came to the pack since the last look at it, the last or one better than what is worn
   let gearBetter = false;
+  let skillNews = null; // a skill just learned that no key was free for
 
   const me = () => game.local();
   /** Whether a panel may be open here and now. */
@@ -84,7 +85,8 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     close({ quiet: true });
     refused = null;
     pointerDown = false;
-    if (name === 'prep') [gearNews, gearBetter] = [null, false];
+    if (name === 'prep' && given.skill) skillNews = null;
+    else if (name === 'prep') [gearNews, gearBetter] = [null, false];
     const panel = makers[name]({ sim, game, me, send, close, station, refresh: () => { if (open) open.shown = null; }, play, input, ...given });
     const body = el('div', { className: 'panel-body' });
     const frame = el('section', {
@@ -108,7 +110,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       if (action !== 'prep' || parent.querySelector('#pause:not([hidden])') || game.mode !== 'player' || game.gameState !== 'playing') return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) show('prep', gearNews ? { tab: 'gear', piece: gearNews } : {});
+      if (!event.repeat) show('prep', skillNews ? { tab: 'skills', skill: skillNews } : gearNews ? { tab: 'gear', piece: gearNews } : {});
       return;
     }
     const typing = isTyping(event.target);
@@ -147,6 +149,12 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   };
   game.events.on('gearGained', waits);
   game.events.on('gearAdvice', waits);
+
+  // A skill without a key is in hand at the next look, before any gear: a number puts it on one.
+  const keyed = ({ loadout, spare }, id) => loadout.includes(id) || spare.includes(id);
+  game.events.on('skillLearned', ({ id, skillId }) => {
+    if (id === game.localId && !keyed(me().sheet, skillId)) skillNews = skillId;
+  });
 
   const mine = (handler) => (event) => {
     if (open && event.id === game.localId) handler(event);

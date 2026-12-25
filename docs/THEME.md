@@ -144,6 +144,8 @@ thing.
 | Major quest | A quest the show issues about a whole floor: Substantial Performance, Entire Agreement, Viewer's Choice, Without Limitation |
 | Hardship Clause | Live: what the show gives whoever keeps falling in one room, from the fourth try |
 | Career Fair | Where a contestant signs for a class on Floor 3 |
+| Further Obligations | Live: the Career Fair's table from Floor 12, where a contestant signs for a second class |
+| Countersigned | Live: a skill of one contract used while the glow of the other is on the hands. It carries the other class's sign |
 | Contestants on File | The screen that lists an account's contestants |
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
@@ -433,6 +435,11 @@ where the detail lives.
   contract is when it follows one of the other: the glowing class signs as well. **Further
   Obligations** is the table it is signed at. Claude proposed both and Jake approved them with the
   design. **Two Contracts**, the page for trying a pair, is Claude's proposal.
+- 2026-12-25. At the second table each class has one line on what it does with the contract that is
+  signed already. It is a plain fact of the two, with a dry second half, and never a promise: every
+  one is drawn from the skills themselves. Whatever is of the first contract is marked round, and
+  whatever is of the second has four corners, so that no colour has to be told apart. Claude's lines
+  and Claude's marks, for Jake to change.
 
 ## Sources
 
