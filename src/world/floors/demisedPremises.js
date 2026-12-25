@@ -1,6 +1,6 @@
 // The Demised Premises: the small realm the show holds on a lease, which every third floor is a
 // visit to. Everything here is there on every visit; who has booked it is in a file of the visit's
-// own (Floor 3: fairgrounds.js, Floor 6: lesserHavenAgain.js). Its first town is Lesser Haven.
+// own (Floor 3: fairgrounds.js, Floor 6: lesserHavenAgain.js, Floor 9: theEviction.js). Its first town is Lesser Haven.
 //
 // Measured in tiles, x to the east and z to the south, over the whole realm, leased or not. So a
 // later visit adds to this file and moves nothing in it: what was walked on Floor 3 is where it was.
