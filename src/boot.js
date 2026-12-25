@@ -10,6 +10,7 @@ import { useComfort } from './render/comfort.js';
 import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
+import { showFloorNote } from './shell/floorNote.js';
 import { runFriendScreens } from './shell/friendScreens.js';
 import { createPadMenu } from './shell/padMenu.js';
 import { relabelKeys } from './shell/panels/kit.js';
@@ -85,6 +86,12 @@ async function choose() {
   return { ...chosen, api };
 }
 
+/** Once what is on the page can be seen, or soon after in a tab that is hidden, which paints nothing. */
+const painted = () => new Promise((resolve) => {
+  requestAnimationFrame(() => setTimeout(resolve));
+  setTimeout(resolve, 100);
+});
+
 async function start() {
   try {
     Object.assign(boot, await choose());
@@ -93,9 +100,12 @@ async function start() {
     else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     if (!reel && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
+    showFloorNote(root);
+    await painted();
+    // `main.js` makes the floor as it loads, so it is not loaded before now.
+    const { opened } = await import('./main.js');
+    await opened;
     root.hidden = true;
-    // `main.js` starts the floor as it loads, so it is not loaded before now.
-    await import('./main.js');
   } catch (error) {
     console.error(error);
     root.replaceChildren(el('p', { className: 'screen-note', role: 'alert' },
