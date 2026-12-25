@@ -130,6 +130,20 @@ test('two prepare, take the stairs together and are in one game on Floor 2', asy
     await expect(ui(ben, 'pause')).toContainText('Not paused');
     const { tick } = await stateOf(ben);
     await expect.poll(async () => (await stateOf(ben)).tick).toBeGreaterThan(tick + 20);
+    // What goes on is drawn: not one refresh of the screen is left out behind the card.
+    const drawn = await ben.evaluate(() => new Promise((resolve) => {
+      const frames = () => window.__game.telemetry().perf.frames;
+      let [turns, from] = [0, 0];
+      const look = () => {
+        if (turns === 0) from = frames();
+        if (turns === 60) resolve(frames() - from);
+        else requestAnimationFrame(look);
+        turns += 1;
+      };
+      requestAnimationFrame(look);
+    }));
+    expect(drawn).toBe(60);
+    await expect(ui(ben, 'pause')).toBeVisible();
     await ben.keyboard.press('Escape');
 
     // Ana gets there first, and the stairs wait for Ben.
