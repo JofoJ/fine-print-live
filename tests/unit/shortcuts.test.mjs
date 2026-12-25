@@ -99,12 +99,22 @@ for (const [floor, ways] of Object.entries(WAYS)) {
 
 test('a shut gate joins no rooms, so nothing that plans a way goes through one', () => {
   for (const floor of Object.keys(WAYS).map(Number)) {
-    const { corridors, rooms, shortcuts } = FLOORS[floor].build({ seed: 'ways' });
+    const { corridors, rooms, shortcuts, doors } = FLOORS[floor].build({ seed: 'ways' });
     const gates = corridors.filter(({ gate }) => gate);
     assert.equal(gates.length, shortcuts.flatMap(({ doors }) => doors).length);
-    const [first] = WAYS[floor];
-    const idOf = (name) => rooms.find((room) => room.name === name).id;
-    assert.ok(!rooms[idOf(first.from)].connections.includes(idOf(first.to)));
+    // Tile by tile, from each room's own doors: another hall may well lead to where a gate does.
+    const open = corridors.filter(({ gate }) => !gate);
+    const tiles = new Set(open.flatMap(({ x, z, width, depth }) => Array.from({ length: width * depth }, (_, i) => `${x + (i % width)},${z + Math.floor(i / width)}`)));
+    for (const room of rooms) {
+      const mine = doors.filter(({ roomId }) => roomId === room.id).map(({ corridorId }) => corridors[corridorId]).filter(({ gate }) => !gate);
+      const seen = new Set(mine.map(({ x, z }) => `${x},${z}`));
+      for (const at of seen) {
+        const [x, z] = at.split(',').map(Number);
+        for (const next of [`${x + 1},${z}`, `${x - 1},${z}`, `${x},${z + 1}`, `${x},${z - 1}`]) if (tiles.has(next)) seen.add(next);
+      }
+      const reached = doors.filter(({ corridorId }) => seen.has(`${corridors[corridorId].x},${corridors[corridorId].z}`)).map(({ roomId }) => roomId);
+      assert.deepEqual([...room.connections].sort((a, b) => a - b), [...new Set(reached)].filter((id) => id !== room.id).sort((a, b) => a - b), room.name);
+    }
     for (const { rooms: beyond } of gates) assert.ok(beyond.length >= 2, 'a gate leads to what is on both sides of it');
   }
 });

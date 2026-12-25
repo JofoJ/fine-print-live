@@ -19,31 +19,31 @@ const mend = (power) => ({ kind: 'heal', power, stat: 'smarts', seconds: 0 });
 
 export const UNDERTOW_RECORDS = monsterRecords({
   damp_acolyte: {
-    name: 'The Damp Acolyte', level: 36, hp: 240, stats: [25, 13, 15, 27, 15], xp: 118, gold: [70, 94], weak: ['shock'], resist: ['emotional'],
+    name: 'The Damp Acolyte', level: 36, hp: 240, stats: [25, 13, 15, 27, 15], xp: 94, gold: [70, 94], weak: ['shock'], resist: ['emotional'],
     text: 'Has not missed a service since the water came in. Has not been dry for one either.',
   },
   rehoused_hermit: {
-    name: 'The Hermit, Rehoused', level: 37, hp: 300, stats: [28, 9, 27, 7, 8], xp: 126, gold: [76, 102], weak: ['blunt'], resist: ['sharp', 'fire'],
+    name: 'The Hermit, Rehoused', level: 37, hp: 300, stats: [28, 9, 27, 7, 8], xp: 101, gold: [76, 102], weak: ['blunt'], resist: ['sharp', 'fire'],
     text: 'A crab in a font. It took holy orders for the accommodation.',
   },
   votive_angler: {
-    name: 'The Votive Angler', level: 37, hp: 215, stats: [25, 17, 14, 28, 13], xp: 122, gold: [72, 98], weak: ['fire'], resist: ['toxic'],
+    name: 'The Votive Angler', level: 37, hp: 215, stats: [25, 17, 14, 28, 13], xp: 98, gold: [72, 98], weak: ['fire'], resist: ['toxic'],
     text: 'It holds a candle for somebody. It is not particular about whom.',
   },
   live_bell_rope: {
-    name: 'The Bell Rope, Live', level: 38, hp: 220, stats: [18, 20, 13, 29, 9], xp: 126, gold: [74, 100], weak: ['toxic'], resist: ['shock'],
+    name: 'The Bell Rope, Live', level: 38, hp: 220, stats: [18, 20, 13, 29, 9], xp: 101, gold: [74, 100], weak: ['toxic'], resist: ['shock'],
     text: 'An eel that rings. The parish asked for a working bell rope and did not say what kind of working.',
   },
   limpet_choir: {
-    name: 'The Limpet Choir', level: 36, hp: 200, stats: [26, 8, 20, 22, 18], xp: 98, gold: [58, 80], weak: ['fire'], resist: ['blunt'],
+    name: 'The Limpet Choir', level: 36, hp: 200, stats: [26, 8, 20, 22, 18], xp: 78, gold: [58, 80], weak: ['fire'], resist: ['blunt'],
     text: 'Four parts, and nobody has ever moved them. Critics have tried.',
   },
   rose_window: {
-    name: 'The Rose Window', level: 37, hp: 210, stats: [12, 14, 9, 28, 20], xp: 120, gold: [72, 96], weak: ['blunt'], resist: ['fire', 'emotional'],
+    name: 'The Rose Window', level: 37, hp: 210, stats: [12, 14, 9, 28, 20], xp: 96, gold: [72, 96], weak: ['blunt'], resist: ['fire', 'emotional'],
     text: 'A jelly of stained glass. Donated by a family that would like it back, but not enough to come and get it.',
   },
   barnacled_pew: {
-    name: 'The Pew, Barnacled', level: 38, hp: 320, stats: [29, 7, 26, 6, 7], xp: 130, gold: [80, 106], weak: ['sharp'], resist: ['toxic'],
+    name: 'The Pew, Barnacled', level: 38, hp: 320, stats: [29, 7, 26, 6, 7], xp: 104, gold: [80, 106], weak: ['sharp'], resist: ['toxic'],
     text: 'Seats eight. It has stopped waiting for them to sit down.',
   },
   diving_oracle: {
