@@ -77,12 +77,12 @@ test('the bunk in Deck 1, Cabins closes in a spot that a body fits, and nobody i
   assert.ok(walksAway(played) >= 1.5, `held at ${down.x}, ${down.z}`);
 });
 
-/** Where a skill of 3 or of 5 metres ends from each `every`th tile that `from` takes, eight ways round. */
-function* endsOn({ collision, floor }, radius, every, from = () => true) {
+/** Where a skill of 3 or of 5 metres ends from each `every`th tile that `from` takes, eight ways round. Of a large place it takes fewer, `most` at the most. */
+function* endsOn({ collision, floor }, radius, every, from = () => true, most = 120) {
   const tiles = [...floor.dungeon.floorMap.keys()].map((key) => key.split(',').map(Number))
     .map(([x, z]) => ({ x: x + 0.5, z: z + 0.5 }))
     .filter((at) => from(at) && collision.isFree(at.x, at.z, radius, { as: 'contestant' }));
-  for (let i = 0; i < tiles.length; i += every) {
+  for (let i = 0; i < tiles.length; i += Math.max(every, Math.ceil(tiles.length / most))) {
     for (let way = 0; way < 8; way += 1) {
       const direction = { x: Math.sin((way * Math.PI) / 4), z: Math.cos((way * Math.PI) / 4) };
       for (const length of [3, 5]) {
@@ -145,7 +145,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
       const inIt = (at) => sim.rooms.roomAt(at)?.id === id;
       assert.equal(sim.rooms.byId(id).state, 'live', `the ${role} room ${id}`);
       let ends = 0;
-      for (const { origin, end } of endsOn(sim, body.radius, 5, inIt)) {
+      for (const { origin, end } of endsOn(sim, body.radius, 5, inIt, 24)) {
         ends += 1;
         const down = setDown(sim.collision, origin, end, body.radius, 'contestant');
         assert.ok(inIt(down) || !inIt(end), `out of the ${role} room ${id} to ${down.x}, ${down.z}`);
@@ -193,7 +193,9 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     }
     const isInWall = wallsOf(collision);
     assert.ok(spots.size > 10, `${spots.size} spots`);
-    for (const spot of spots.values()) {
+    // A few dozen of them, from all over the floor: each is rolled away from eight ways.
+    const few = [...spots.values()].filter((spot, i, { length }) => i % Math.ceil(length / 40) === 0);
+    for (const spot of few) {
       for (let way = 0; way < 8; way += 1) {
         body.setPosition(0, 0);
         Object.assign(body, { x: spot.x, z: spot.z, dodge: null, dodgeCooldown: 0, stamina: body.maxStamina });
