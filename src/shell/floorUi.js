@@ -49,7 +49,7 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
  * null when there is none. `sound` is how loud the player wants it, from settings.js; `settingsCard` is where it is changed; `play`
  * makes one of the panels' sounds. `teach` is for somebody new, who is told the keys. `arrived` is whether
  * the page starts as if from the stairs.
- * `visit` is the visit to a saved world, { keeper, code }, or null.
+ * `visit` is the visit to a saved world, { keeper, code }, or null. `two` is what drives a game for two, from duo.js.
  */
 export function createFloorUi({ sim, input, hud, sound, settingsCard, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, visit = null }) {
   const { game } = sim;
@@ -59,7 +59,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   document.body.append(root);
   // The HUD's own words go over Clause's.
   new ResizeObserver(() => { hud.lift = lower.offsetHeight; }).observe(lower);
-  const world = visit && createWorldUi({ parent: root, lower, sim, input, ...visit });
+  const world = visit && createWorldUi({ parent: root, lower, sim, input, goodbye: two?.goodbye, ...visit });
   const speech = document.getElementById('speech');
   const clause = createClauseStrip(lower);
   if (speech) lower.append(speech);

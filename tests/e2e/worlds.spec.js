@@ -817,7 +817,7 @@ test('a second tab takes the world, and the first says so', async ({ server, ope
   const tick = await tickOf(first);
   for (const key of ['KeyD', 'KeyE', 'Tab', 'Escape', 'Escape', 'KeyM', 'KeyN', 'Space']) await first.keyboard.press(key);
   await first.mouse.click(300, 300);
-  await first.waitForTimeout(300);
+  await first.waitForTimeout(500); // Nor does the card take a press for its first half second.
   expect(await tickOf(first)).toBe(tick);
   await expect(card).toBeVisible();
   await expect(ui(first, 'pause')).toBeHidden();

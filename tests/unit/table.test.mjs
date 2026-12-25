@@ -91,8 +91,28 @@ test('two sit down, play, and one whose connection drops gets what it missed', a
   assert.equal((await ana.until('game')).t, 'back');
   assert.equal(readInput(await ana.until('game')).frames.length, 5, 'and sends what it had sent into the dark');
 
-  ben.table.leave();
+  await ben.table.leave();
   assert.deepEqual(await ana.until('game'), { t: 'left', tick: 6 });
+});
+
+test('whoever leaves is told when the relay has heard it, and at once with no line to it', async () => {
+  let line;
+  class Socket {
+    constructor() { Object.assign(this, { readyState: 1, sent: [] }); line = this; }
+    send(text) { this.sent.push(JSON.parse(text)); }
+    close(code) { this.sent.push(code); }
+  }
+  const table = createTable({ url: 'ws://a.example', build: 'b1', me: {}, on: {}, Socket });
+  table.join('AAAAA');
+  let isHeard = false;
+  const goodbye = table.leave().then(() => { isHeard = true; });
+  assert.deepEqual(line.sent, [{ t: 'leave' }, 1000]);
+  await new Promise(setImmediate);
+  assert.equal(isHeard, false);
+  line.onclose();
+  await goodbye;
+  await table.leave();
+  assert.equal(line.sent.length, 2);
 });
 
 test('a wrong code is refused, and a server that is not there is said to be lost', async (t) => {

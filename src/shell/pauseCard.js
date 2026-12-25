@@ -46,6 +46,7 @@ function worldRow({ code, link }) {
  * `world` is the saved world this is, or null:
  * { code, link, onLeave, undoes }, where `onLeave` files it and goes back to the list, and `undoes()` says what
  * leaving now would undo: one of UNDONE, or null.
+ * `two.goodbye()` tells the friend that this page goes, and gives when they can have heard it.
  */
 export function createPauseCard({ parent, onSettings, two = false, together = () => false, world = null }) {
   const resume = button('resume', 'Back to the show', { className: 'primary' });
@@ -67,6 +68,7 @@ export function createPauseCard({ parent, onSettings, two = false, together = ()
   let shown = false;
   let undoes = null; // what the line over the Leave button says
   let forTwo = null; // whether the words on it are those for two
+  let leaving = false; // the friend is being told, and the page goes next
   function sync() {
     if (world && shown) showUndone(world.undoes()); // For two the floor goes on behind it.
     if (together() === forTwo) return;
@@ -97,14 +99,21 @@ export function createPauseCard({ parent, onSettings, two = false, together = ()
   }
   resume.addEventListener('click', () => set(false));
   leave.addEventListener('click', () => {
-    if (world) world.onLeave();
-    // A friend's link leads to a game that is over once one has left it.
-    else if (two) window.location.assign(window.location.pathname);
-    else window.location.reload();
+    if (world) {
+      world.onLeave();
+    } else if (two) {
+      leaving = true;
+      // A friend's link leads to a game that is over once one has left it.
+      two.goodbye().then(() => window.location.assign(window.location.pathname));
+    } else {
+      window.location.reload();
+    }
   });
+  // The browser kept the page for its Back button: whoever comes back plays on alone.
+  window.addEventListener('pageshow', ({ persisted }) => { if (persisted) leaving = false; });
   return {
     get shown() { return shown; },
-    get paused() { return shown && !together(); },
+    get paused() { return leaving || (shown && !together()); },
     /** The friend may leave while it is up, and a room go live or be cleared. */
     sync,
     toggle: () => set(!shown),
