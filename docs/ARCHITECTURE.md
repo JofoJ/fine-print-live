@@ -163,7 +163,7 @@ A floor whose drawing gives `revolves` has rounds of floor that go round a quart
 
 **The Prop Master** fights with props of the bosses that the run has beaten (`src/game/propKit.js`). `kitFrom(record, seed)` reads entries like `f3:beat:ringmaster` in `game.record` and gives up to five, one a floor, filled up to three from `STOCK`. A move with `prop` is only used while its boss is in `enemy.kit`. The kit follows from the record and the run's seed, so it is not saved. A new boss needs a line in `PROPS` and a move with that `prop`, which `propKit.test.mjs` asks for.
 
-To add a floor, give it: a drawing in `src/world/floors` and an entry in `FLOORS`; a theme; a look in `floorLooks.js` with its surfaces in `lateTextures.js` and `materials.js`; furniture, figures, people, and doors and stairs; monsters, with a row in `monsterTuning.js`; a shop; songs; and a line in `floorTitle.js`. The tests that hold for every floor go by `FLOORS`.
+To add a floor, give it: a drawing in `src/world/floors` and an entry in `FLOORS`; a theme; a look in `floorLooks.js` with its surfaces in `lateTextures.js` and `materials.js`; furniture, figures, people, and doors and stairs; monsters, with a row in `monsterTuning.js`; a shop; songs; and a line in `floorTitle.js`. Then `npm run floor-names` writes its rooms down in `outlines.js`, as it must again whenever a room's name, role or monsters change: the mark of a version and the Highlight Reel read them there and build no floor. A test says so when it is out of date. The tests that hold for every floor go by `FLOORS`.
 
 ### A floor that is a visit to a world
 
