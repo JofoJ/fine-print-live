@@ -47,7 +47,7 @@ export const delivery = {
     now.waveIn += dt;
     if (now.waveIn >= tuning.every && now.sent < byFloor(tuning.most, floor) && !now.next) {
       now.waveIn = 0;
-      stage.send(tuning.wave);
+      stage.send(byFloor(tuning.wave, floor));
     }
     return null;
   },
