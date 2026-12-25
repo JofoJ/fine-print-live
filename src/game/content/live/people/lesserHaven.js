@@ -392,6 +392,12 @@ export const HAVEN_PEOPLE = deepFreeze([
     groups: [
       ...on(3, [
         {
+          id: 'f3_letter',
+          once: true,
+          when: { favour: { haven_letters: 'taken' } },
+          lines: ['That is my name on it, spelled right. Hold on. "Dear Hollis." Well, that will do me. I will have the rest on Sunday.'],
+        },
+        {
           id: 'f3_hello',
           when: LETTER_FIRST,
           lines: [
@@ -584,7 +590,7 @@ export const HAVEN_PEOPLE = deepFreeze([
           id: 'f3_letter',
           once: true,
           when: { favour: { haven_letters: 'taken' } },
-          lines: ['That is my name on it, spelled right. Hold on. "Dear Hollis." Well, that will do me. I will have the rest on Sunday.'],
+          lines: ['Read it out, dear. No? Quite right, somebody should look first. It is the chapel roof. It is always the chapel roof.'],
         },
         {
           id: 'f3_hello',
@@ -597,12 +603,6 @@ export const HAVEN_PEOPLE = deepFreeze([
             { text: 'I will get it back.', takes: 'haven_bell', say: ['Whoever keeps the key to the big tent has it. You will know it. It is the only honest thing they own.'] },
             { text: 'What was the bell for?', to: 'f3_for' },
           ],
-        },
-        {
-          id: 'f3_letter',
-          once: true,
-          when: { favour: { haven_letters: 'taken' } },
-          lines: ['Read it out, dear. No? Quite right, somebody should look first. It is the chapel roof. It is always the chapel roof.'],
         },
         { id: 'f3_for', reply: true, lines: ['Weddings, fires, and lost children. One pull, two pulls, and then you do not stop until they come home.'] },
         {

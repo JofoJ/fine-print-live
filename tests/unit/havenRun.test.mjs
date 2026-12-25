@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 
 import { AIController } from '../../src/game/ai.js';
 import { createSim } from '../../src/game/sim.js';
-import { hashSim } from '../../src/game/stateHash.js';
+import { sharedState } from '../../src/net/digest.js';
 
 const LIMIT = 60 * 900;
 const WHO = [0, 1].map((i) => ({
@@ -41,10 +41,10 @@ test('two get from the town to the stairs, and both pages have one game all the 
     // Each page reads its own keys, and hears of the other's.
     sims.forEach((sim, seat) => Object.assign(sims[1 - seat].game.contestants[seat].intent, structuredClone(sim.game.contestants[seat].intent)));
     for (const sim of sims) sim.game.step();
-    if (tick % 60 === 0) assert.equal(hashSim(sims[1]), hashSim(sims[0]), `apart by tick ${tick}`);
+    if (tick % 60 === 0) assert.equal(sharedState(sims[1]).hash, sharedState(sims[0]).hash, `apart by tick ${tick}`);
   }
   const at = game.contestants.map(({ body }) => `${body.x.toFixed(1)}, ${body.z.toFixed(1)}`).join(' and ');
   assert.ok(heard.arrived, `they stopped at ${at}, after ${heard.cleared.join(', ')}`);
-  assert.equal(hashSim(sims[1]), hashSim(sims[0]));
+  assert.equal(sharedState(sims[1]).hash, sharedState(sims[0]).hash);
   for (const id of [floor.dungeon.keyRoomId, floor.dungeon.exitRoomId]) assert.equal(rooms.byId(id).state, 'cleared');
 });

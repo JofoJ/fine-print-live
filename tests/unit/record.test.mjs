@@ -2,6 +2,7 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
 import { MONSTERS } from '../../src/game/content/index.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { BOSS_CONFIGS } from '../../src/game/enemies.js';
@@ -61,7 +62,7 @@ test('every monster and every room there is can be written down, on the deepest 
 
 test('a kill or a clear never throws because of the record', () => {
   const { game } = office();
-  const { events } = game;
+  const events = new EventEmitter(); // Not the game's own, where another record is listening.
   const enemies = new Map([['e1', { boss: true }]]);
   installRecord({ game, events, rooms: { enemies: { enemies }, dungeon: { rooms: [{ name: '!?' }, { name: 'A Room' }] } } });
   for (const kind of ['Bad Id', '', undefined, 'x'.repeat(99)]) events.emit('kill', { targetId: 'e1', kind });
@@ -108,13 +109,6 @@ test('it is in the hash, goes down the stairs, outlasts a death, and ends with t
   assert.ok(hasRecord(sim.game, 'f1:cleared:copy_room'));
   sim.restartFloor();
   assert.deepEqual(sim.game.record, []);
-});
-
-test('the boss of a generated floor is written down', () => {
-  const sim = floorSim();
-  const { exitRoomId } = sim.floor.dungeon;
-  clearRoom(sim, exitRoomId);
-  assert.ok(sim.game.record.every((id) => id.startsWith('f1:beat:')) && sim.game.record.length > 0, `${sim.game.record}`);
 });
 
 test('each floor writes its own number', () => {

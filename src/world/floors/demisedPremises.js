@@ -167,7 +167,7 @@ export const PREMISES = Object.freeze({
       // roads, and with nothing tall to the south-east, where the camera is. `facing` as a person's.
       spots: [
         { id: 'inn_step', x: 4, z: 7, facing: 0 },
-        { id: 'high_street_west', x: 0, z: 10, facing: 0 }, // the end that looks at the hill
+        { id: 'high_street_west', x: 1, z: 9, facing: 0 }, // the end that looks at the hill
         { id: 'green', x: 13, z: 10, facing: 0 },
         { id: 'post_counter', x: 19, z: 10, facing: 0 },
         { id: 'store_front', x: 37, z: 10, facing: 0 },
