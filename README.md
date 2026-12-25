@@ -28,11 +28,13 @@ npm start   # builds, then serves the game at http://localhost:8787
 
 `npm run server` serves what is already built. `PORT` changes the port.
 
-You create an account with a username and a password, make a contestant on New Contestant, pick it on Contestants on File and press "Sign here". An account holds up to 8 contestants. The sign-in is kept in the browser for 30 days. Nothing about a run is saved yet.
+You create an account with a username and a password. Worlds Under Contract then lists your saved worlds. For a "New world", make a contestant on New Contestant, pick it on Contestants on File and press "Sign here". An account holds up to 8 contestants and 20 worlds. The sign-in is kept in the browser for 30 days.
+
+A world is saved after each room and between fights, not during one: quit in a fight and you do that room again. "Go in" brings you back to the floor's starting safe room. Each world has a six-character code, and a friend can join with it or its link. So far one of you is in a world at a time.
 
 Adding `?guest=1` to the address skips all of that: no server is asked, and the contestant is called Contestant, has no race and is not saved.
 
-The server keeps accounts and contestants in one SQLite file, `data/fine-print-live.db`, or wherever `DB_PATH` points. `data/` is not committed.
+The server keeps accounts, contestants and worlds in one SQLite file, `data/fine-print-live.db`, or wherever `DB_PATH` points. `data/` is not committed.
 
 A player cannot reset a password. Whoever runs the server does, on the machine that holds the database and with the same `DB_PATH`:
 
@@ -110,6 +112,7 @@ An id that is not in the game, or not live yet, is ignored. Given any of race, c
 
 - [Design](docs/superpowers/specs/2026-12-23-fine-print-live-design.md)
 - [Accounts and contestants design](docs/superpowers/specs/2026-12-23-accounts-and-contestants-design.md)
+- [Saved worlds design](docs/superpowers/specs/2026-12-24-saved-worlds-design.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [Theme guide](docs/THEME.md)
 - [docs/upstream/](docs/upstream/) holds the original project's documents. They describe Torchlight Depths, not this game.

@@ -1,5 +1,6 @@
 // The attacks that a perk or a piece of gear sets off by itself, as records like a
-// skill's. The power of their damage is the perk's, and its stat the wearer's best.
+// skill's. The power of their damage is the perk's, and its stat the wearer's best, but for
+// what a weapon sets off, which has its own.
 
 import { deepFreeze } from '../../../core/freeze.js';
 
@@ -16,4 +17,8 @@ export const ODD_RECORDS = deepFreeze({
   carrying_voice: record('carrying_voice', {
     kind: 'projectile', speed: 13, range: 8, radius: 0.7, burst: 0, pierce: true, wall: 1.7,
   }, [{ kind: 'damage', type: 'shock' }, { kind: 'knockback', force: 3 }]),
+  // What the third hit of a hammer that quakes sends along the floor: swings.js says what it deals.
+  aftershock: record('aftershock', { kind: 'wave', radius: 3.4, speed: 9, width: 0.7 }, [
+    { kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 2.4 },
+  ]),
 });

@@ -125,6 +125,12 @@ export class ImpactFx {
         this.recipes.streaks(x, FLIGHT_HEIGHT, z, color, 6, { speed: 4.5, size: 0.05 });
       }
     });
+    // A hammer that shakes the floor: dust all round where it came down.
+    events.on('waveSpawned', ({ x, z, skillId }) => {
+      if (skillId !== 'aftershock') return;
+      this.recipes.puffs(x, 0.15, z, 14, { size: 0.42, speed: 3.4, rise: 0.9, life: 0.6 });
+      this.recipes.streaks(x, 0.1, z, '#ffd9a0', 12, { speed: 5, size: 0.06, up: 4 });
+    });
     events.on('chain', ({ points, skillId }) => this.#line(points, skillId, 0.2));
     events.on('beam', ({ points, skillId }) => this.#line(points, skillId, 0.3));
   }

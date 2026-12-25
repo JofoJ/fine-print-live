@@ -224,7 +224,7 @@ export class TurfSystem {
   restore({ blocks, gangs, unsealed, called }) {
     const { turf, ctx: { rooms } } = this;
     Object.assign(turf, { called, clock: TURF_TUNING.every, raid: null });
-    for (const [id, { broken, raids }] of Object.entries(gangs)) if (Object.hasOwn(turf.gangs, id)) turf.gangs[id] = { broken, raids };
+    for (const [id, { broken, raids }] of Object.entries(gangs)) if (Object.hasOwn(turf.gangs, id)) turf.gangs[id] = { broken, raids: Math.min(raids, TURF_TUNING.raids) };
     for (const { room, gang, holder, holdouts } of blocks) {
       const block = turf.blocks.find(({ roomId }) => rooms.dungeon.rooms[roomId].name === room);
       if (!block || !Object.hasOwn(turf.gangs, gang)) continue;

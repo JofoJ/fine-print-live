@@ -109,15 +109,15 @@ test('two pages stay in one state through a minute of Floor 1, a cleared room an
     // fight is won, however the bots were doing.
     const killed = { amount: 10_000, type: 'blunt', knockback: 1 };
     const { body } = sim.game.contestants[1];
-    let died = false;
+    let diedIn = null;
     let won = false;
     sim.onBeforeStep((dt, time) => {
-      if (!died && time > 10 && body.alive && sim.rooms.isLive(body)) {
-        died = true;
+      if (!diedIn && time > 10 && body.alive && sim.rooms.isLive(body)) {
+        diedIn = sim.rooms.fightOf(body);
         sim.combat.hurt(body, { ...killed, x: body.x + 1, z: body.z });
-      } else if (died && !won && time > 20) {
+      } else if (diedIn && !won && time > 20) {
         won = true;
-        const { id } = sim.rooms.roomAt(body);
+        const { id } = diedIn; // By now he may have been put back somewhere else.
         const there = [...sim.floor.enemies.enemies.values()].filter(({ alive, roomId }) => alive && roomId === id);
         for (const enemy of there) sim.combat.hurt(enemy, { ...killed, x: enemy.x + 1, z: enemy.z });
       }

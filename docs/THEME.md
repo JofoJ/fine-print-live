@@ -145,11 +145,13 @@ thing.
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
 | Sign here | The button that starts the floor with the picked contestant |
+| Worlds Under Contract | The screen that lists an account's saved worlds. The word on its buttons is "world" |
+| Filed | Shown on the floor when the game has been saved |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
-on File, New Contestant, File Unavailable and "Sign here" are Claude's proposals
-too.
+on File, New Contestant, File Unavailable, "Sign here", Worlds Under Contract and
+"Filed" are Claude's proposals too.
 
 ## Each class's school
 
@@ -340,6 +342,25 @@ where the detail lives.
   pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
   Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
   travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
+- 2026-12-24. A rack of three weapons stands at the entrance of Floor 1, and walking past
+  it is a choice too: Fisticuffs. Thirteen early weapons, among them Flail, Fully
+  Rotational and Leash, Astral, Extending. They travel, so they are fantasy and sci-fi
+  with a deadpan qualifier, and none is an office joke. Claude's calls.
+- 2026-12-25. The ways back: Fire Stairs and Service Corridor in the office, Crew
+  Gates and Crew Stairs on the ship. They stay on their floor, so they are named for
+  it. The office's landmark is an atrium tree that grows back as the floor is won, and
+  the ship's an anchor whose bulbs light. The office has cleaning robots, the ship
+  gulls and a crew below. The horizon does not tilt: the camera looks down, and it
+  would only make people ill. Claude's calls.
+- 2026-12-24. What people of a floor ask for is a favour. The people are of their
+  floor: Ines, Fire Warden; Priya, Night Cleaner; The Lobby Fish; The Winner, Cabin
+  14; A Lobster, Reprieved. What they give travels, so it is fantasy and contract
+  words: Seal of Prior Approval; Lantern, Last One Out; Swan, Loyal, Folded. Nobody
+  shares a joke, and everybody has something that changes as the floor is won. A few
+  of them notice the tree, the anchor, the boards and the ways back.
+  Claude's calls.
+- 2026-12-24. Fine Print: Live saves worlds. The list of them is Worlds Under
+  Contract, and a save shows "Filed". Claude's proposals. Saved worlds design.
 - 2026-12-24. Fine Print: Live has Floors 4 to 6, which lean further into fantasy and
   sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
   and the lean. The names of Floors 5 and 6, everything on all three floors but the

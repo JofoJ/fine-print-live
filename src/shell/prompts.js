@@ -15,6 +15,9 @@ const PROMPTS = Object.freeze({
   belt: { keys: ['Q'], text: 'Step away and eat something. A hit stops you' },
   red: { keys: ['Space'], text: 'Red on the floor is about to hurt. Dodge out of it' },
 });
+/** Whether somebody has yet to fight at all, whatever level a saved world lifted them to. */
+export const isNew = ({ xp, skills }) => xp === 0 && Object.values(skills).every((uses) => uses === 0);
+
 const WALK = 2.5; // metres
 const HURT = 0.6;
 
@@ -30,10 +33,11 @@ export function promptFor(done, { live, atCurtain, health, hasFood, warned = fal
   return wanted.find((id) => id && !done.has(id)) ?? null;
 }
 
-export function createPrompts({ parent, game, isMe }) {
+/** `known` has the prompts there is no need of. */
+export function createPrompts({ parent, game, isMe, known = [] }) {
   const root = el('div', { id: 'prompt', hidden: true, role: 'status', data: { ui: 'prompt' } });
   parent.prepend(root);
-  const done = new Set();
+  const done = new Set(known);
   let shown = null;
   let walked = 0;
   let last = null;

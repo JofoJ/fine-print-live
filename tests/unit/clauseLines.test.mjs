@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { PLAYS } from '../../src/game/plays/index.js';
 import { CLAUSE_LINES, clauseLine } from '../../src/shell/clauseLines.js';
 
 test('lines take turns, and come round again', () => {
@@ -23,6 +24,10 @@ test('every line is short enough to read, and leaves no blank to fill in', () =>
       assert.doesNotMatch(clauseLine(event, i, longest), /[{}]/);
     });
   }
+});
+
+test('every play opens with lines of its own', () => {
+  for (const id of Object.keys(PLAYS)) assert.ok(CLAUSE_LINES[`segmentStarted.${id}`]?.length >= 2, id);
 });
 
 test('a monster\'s "The" is small in the middle of a sentence', () => {

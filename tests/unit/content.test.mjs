@@ -111,6 +111,19 @@ const WEAPONS = {
   mostly_fire_wand: ['ranged', 'fire', 'smarts', 1.35],
   swung_shield: ['heavy', 'blunt', 'brawn', 2.1],
   sceptre_of_applause: ['ranged', 'emotional', 'charm', 1.6],
+  distant_pike: ['spear', 'sharp', 'brawn', 1.2],
+  bell_flail: ['flail', 'blunt', 'brawn', 1.6],
+  paired_fangs: ['twin', 'sharp', 'reflex', 0.86],
+  loyal_disc: ['thrown', 'shock', 'reflex', 0.84],
+  astral_leash: ['lash', 'emotional', 'charm', 1.3],
+  seismic_maul: ['quake', 'blunt', 'brawn', 1.5],
+  star_blunderbuss: ['scatter', 'fire', 'smarts', 1.15],
+  fate_shears: ['twin', 'sharp', 'reflex', 0.92],
+  chained_orrery: ['flail', 'shock', 'smarts', 1.7],
+  temple_bell: ['quake', 'emotional', 'brawn', 1.6],
+  loaded_geode: ['scatter', 'sharp', 'smarts', 1.3],
+  leashed_flare: ['lash', 'fire', 'charm', 1.55],
+  lent_halo: ['thrown', 'shock', 'reflex', 1],
   well_read_blade: ['blade', 'sharp', 'reflex', 1.6],
   inkwell_wand: ['ranged', 'toxic', 'smarts', 1.5],
   comet_mallet: ['heavy', 'fire', 'brawn', 2.4],
@@ -175,7 +188,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
   for (const race of starters) assert.equal(race.live, true, race.id);
   for (const race of Object.values(RACES)) assert.equal(race.live, PERKS[race.perk].live, race.id);
   assert.deepEqual(Object.keys(CLASSES).filter((id) => !CLASSES[id].live), ['dog_walker'], 'it needs companions');
-  const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket');
+  const trinkets = Object.values(GEAR).filter((gear) => gear.floor === 1 && gear.kind === 'trinket' && !gear.keepsake);
   assert.equal(trinkets.length, 15);
   for (const trinket of trinkets) assert.equal(trinket.live, true, trinket.id);
   assert.equal(GEAR.map_scrap.live, false);

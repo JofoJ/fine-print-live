@@ -47,7 +47,8 @@ function atSign(id, { floor = 2, two = false, gold = 200 } = {}) {
     for (const contestant of sim.game.contestants) contestant.body.setPosition(cx, cz);
     const door = sim.floor.interactables.doors.find((entry) => entry.roomId === roomId);
     if (sim.rooms.byId(roomId).state === 'unseen') sim.game.events.emit('doorOpened', { doorId: door.id, roomId, x: door.x, z: door.z });
-    for (let i = 0; i < 20 && sim.rooms.byId(roomId).state !== 'cleared'; i += 1) {
+    // Some of Floor 6 get up again once.
+    for (let i = 0; i < 60 && sim.rooms.byId(roomId).state !== 'cleared'; i += 1) {
       stepFor(sim, 0.05);
       killAll(sim, roomId);
     }

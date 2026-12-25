@@ -1,9 +1,11 @@
-// Contestants on File: pick who goes, and start the floor.
+// Contestants on File: pick who goes, into a new world or a friend's.
 
 import { LOOK_PARTS } from '../game/looks.js';
 import { RACES } from '../game/races.js';
 import { MAX_CONTESTANTS, checkLook, checkRace } from '../game/validation.js';
-import { button, el, heading, pressOnly } from './dom.js';
+import { checkSeed } from '../game/worldSave.js';
+import { accountHeader, button, el, pressOn, pressOnly } from './dom.js';
+import { allOf, floorName } from './worldsScreen.js';
 
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
 
@@ -16,15 +18,25 @@ export function unfitReason({ race, look }) {
   return unknown ? `The Show’s catalog has no such ${unknown}. Try reloading the page.` : null;
 }
 
+/** What is being joined, in place of the seed, which is the friend's. */
+function joiningLine({ floor, names }) {
+  const place = floorName(floor);
+  const where = floor === null ? '' : ` on ${place === `Floor ${floor}` ? place : `Floor ${floor}, ${place}`}`;
+  return el('p', { className: 'joining', data: { ui: 'joining' } },
+    `You are joining ${allOf(names)}${where}. Your pick is binding in that world. One of you at a time, for now.`);
+}
+
 /**
  * `picked` is one of `contestants` that is fit to go, or null.
  * `message` is good news and `problem` is bad; there is one at most.
  * `portrait(contestant)` gives the address of its picture, or null where none can be drawn.
+ * `joining` is the friend's world to sign for, { code, floor, names }, or null for a new one.
+ * `onStart` and `onBack` give a promise of the message to show, or null once another screen is up.
  */
 export function rosterScreen({
-  username, contestants, picked, seed, message, problem, portrait, onPick, onSeed, onNew, onSignOut, onStart,
+  username, contestants, picked, seed, joining, message, problem, portrait, onPick, onSeed, onNew, onSignOut, onStart, onBack,
 }) {
-  const note = el('p', { className: 'message', role: problem ? 'alert' : 'status', data: { ui: 'message' } }, problem || message);
+  const note = el('p', { id: 'signing-note', className: 'message', role: problem ? 'alert' : 'status', data: { ui: 'message' } }, problem || message);
   const signHere = button('sign-here', 'Sign here', { type: 'submit', className: 'primary', disabled: picked === null });
 
   const picks = [];
@@ -41,7 +53,7 @@ export function rosterScreen({
     });
     picks.push(pick);
     const picture = unfit ? null : portrait(contestant);
-    const row = el('li', { data: { ui: 'contestant', id } },
+    const row = el('li', { className: unfit ? 'unfit' : '', data: { ui: 'contestant', id } },
       // The name is beside it, so it has no words of its own.
       ...(picture ? [el('img', { src: picture, alt: '', data: { ui: 'portrait' } })] : []),
       el('div', { className: 'contestant-name' },
@@ -52,31 +64,36 @@ export function rosterScreen({
     return row;
   });
 
-  const signOut = button('sign-out', 'Sign out', { className: 'quiet' });
   const newContestant = button('new-contestant', 'New contestant', { disabled: contestants.length >= MAX_CONTESTANTS });
   const seedField = el('input', {
     name: 'seed', value: seed, placeholder: 'blank for a new one', autocomplete: 'off', autocapitalize: 'none', spellcheck: false,
+    'aria-describedby': note.id,
   });
   seedField.addEventListener('input', () => onSeed(seedField.value));
-  signOut.addEventListener('click', onSignOut);
   newContestant.addEventListener('click', onNew);
+
+  const press = (work) => pressOn(section, note, work);
+  const back = button('back', 'Back');
+  back.addEventListener('click', () => press(onBack));
 
   // A form, so Enter in the seed field presses Sign here, and does nothing while that is off.
   const signing = el('form', { className: 'panel signing', noValidate: true },
-    el('label', {}, el('span', { className: 'field-label' }, 'Seed'), seedField),
+    joining ? joiningLine(joining) : el('label', {}, el('span', { className: 'field-label' }, 'Seed'), seedField),
     signHere,
+    back,
     note);
   signing.addEventListener('submit', (event) => {
     event.preventDefault();
-    onStart();
+    // A blank one is the server's to pick.
+    const wrong = !joining && seedField.value.trim() !== '' ? checkSeed(seedField.value.trim()) : null;
+    seedField.setAttribute('aria-invalid', String(wrong !== null));
+    if (wrong !== null) seedField.focus();
+    press(async () => wrong ?? onStart());
   });
 
-  const title = heading('CONTESTANTS ON FILE');
+  const { header, title } = accountHeader('CONTESTANTS ON FILE', username, onSignOut);
   const section = el('section', { className: 'roster', data: { screen: 'roster' } },
-    el('header', {},
-      title,
-      el('p', { className: 'account' },
-        el('span', { data: { ui: 'signed-in-as' } }, `signed in as ${username}`), signOut)),
+    header,
     el('div', { className: 'panel' },
       rows.length > 0
         ? el('ul', { className: 'contestants' }, ...rows)

@@ -5,7 +5,7 @@ import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
-const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2 });
+const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2, find: 1.6 });
 /** How much further off than that a contestant may drift before a speaker stops. */
 const EARSHOT = 0.6;
 const DOOR_SECONDS = 0.35;
@@ -21,8 +21,10 @@ export function doorBox({ x, z, orientation, width }) {
 }
 
 export class InteractableSystem {
-  constructor({ dungeon, collision, events, plans }) {
+  /** `people` is the PeopleSystem, for a person whose words depend on something. */
+  constructor({ dungeon, collision, events, plans, people = null }) {
     this.dungeon = dungeon;
+    this.people = people;
     this.collision = collision;
     this.events = events;
     this.fixture = !dungeon;
@@ -30,8 +32,11 @@ export class InteractableSystem {
     this.chests = [];
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
-    this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
-    this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, takenBy }
+    // contestant id -> { id, line } of the speaker they are listening to. One picked for them by
+    // people.js has its own { lines, group, answers } too.
+    this.reading = {};
+    this.finds = []; // what somebody asked for, where it lies: { id, kind, favourId, name, look, roomId, x, z, forIds } (people.js)
+    this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, forIds, takenBy }
     this.sign = null; // where a segment is started: { id, kind, segment, roomId, x, z, closedTo, agreed } (segments.js)
     this.stairs = null;
     this.eventCounts = {};
@@ -212,8 +217,9 @@ export class InteractableSystem {
       ...this.doors.filter(({ collider }) => collider),
       ...this.chests.filter(({ opened }) => !opened),
       ...this.stations.filter((station) => station.roomId === roomId && !station.closed),
-      ...this.speakers,
-      ...this.offers.filter((offer) => !this.hasChosen(offer.roomId, body.id)),
+      ...this.speakers.filter((speaker) => !this.people || this.people.mayTalk(body, speaker)),
+      ...this.finds.filter(({ forIds }) => forIds.includes(body.id)),
+      ...this.offers.filter((offer) => this.mayTake(offer.roomId, body.id)),
       ...(this.sign && !this.sign.closedTo.includes(body.id) ? [this.sign] : []),
     ];
     for (const thing of things) {
@@ -237,23 +243,37 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
-  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }]. */
-  offer(roomId, choices) {
-    this.offers.push(...choices.map(({ gearId, x, z }) => ({
-      id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, takenBy: [],
-    })));
+  /**
+   * Lay out what the contestants with these ids may each take one of, as [{ gearId, x, z }], with `rack` if it
+   * stands on one. A rack goes first, whenever it is laid, so that a floor put back has the same list.
+   */
+  offer(roomId, choices, ids) {
+    const laid = choices.map(({ gearId, x, z, rack = false }) => ({
+      id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, forIds: [...ids], takenBy: [], ...(rack && { rack }),
+    }));
+    this.offers = choices[0]?.rack ? [...laid, ...this.offers] : [...this.offers, ...laid];
   }
 
-  /** Whether a contestant has taken its one from what a room offers. */
-  hasChosen(roomId, contestantId) {
-    return this.offers.some((offer) => offer.roomId === roomId && offer.takenBy.includes(contestantId));
+  /** Whether a contestant may take one of what a room offers: it is for them, and they have not chosen yet. */
+  mayTake(roomId, contestantId) {
+    const offers = this.offers.filter((offer) => offer.roomId === roomId);
+    return offers.some(({ forIds }) => forIds.includes(contestantId))
+      && !offers.some(({ takenBy }) => takenBy.includes(contestantId));
   }
 
-  /** Take away what each room offers where `isDone` says so of those who have chosen, by id. */
-  dropOffers(isDone) {
-    const done = [...new Set(this.offers.map(({ roomId }) => roomId))].filter((roomId) => (
-      isDone(this.offers.filter((offer) => offer.roomId === roomId).flatMap(({ takenBy }) => takenBy))));
-    this.offers = this.offers.filter(({ roomId }) => !done.includes(roomId));
+  /** Take away what each room offers that nobody may take any more. */
+  dropOffers() {
+    this.offers = this.offers.filter(({ roomId, forIds }) => forIds.some((id) => this.mayTake(roomId, id)));
+  }
+
+  /** The crates of a room as they are once opened, with no event. Returns their ids. */
+  emptyCrate(roomId) {
+    const chests = this.chests.filter((chest) => chest.roomId === roomId);
+    for (const chest of chests) {
+      Object.assign(chest, { opened: true, state: 'open', openProgress: 1 });
+      this.#removeBlocker(chest);
+    }
+    return chests.map(({ id }) => id);
   }
 
   /** What is on offer that a press from this body would take, or null. */
@@ -289,31 +309,59 @@ export class InteractableSystem {
   /** Go on to a speaker's next line for one contestant: from the first, to none after the last. */
   #listen(contestantId, speaker) {
     const current = this.reading[contestantId];
-    const line = current?.id === speaker.id ? current.line + 1 : 0;
-    if (line >= speaker.lines.length) {
+    if (current?.id !== speaker.id) {
+      this.reply(contestantId, speaker, this.people?.begin(contestantId, speaker) ?? {});
+      return;
+    }
+    if (current.line + 1 >= this.#linesOf(current).length) {
+      if (this.questionFor(contestantId)) this.people.left(contestantId, current); // A question can be left with no answer.
       delete this.reading[contestantId];
       return;
     }
-    this.reading[contestantId] = { id: speaker.id, line };
-    this.#emit('lineSpoken', { contestantId, id: speaker.id, line });
+    current.line += 1;
+    this.#emit('lineSpoken', { contestantId, id: speaker.id, line: current.line });
   }
 
-  /** The line a contestant is hearing or reading now, as { id, name, text, line, of }, or null. */
+  #linesOf({ id, lines }) {
+    return lines ?? this.speakers.find((speaker) => speaker.id === id).lines;
+  }
+
+  /** Have a speaker start on something for one contestant: what was picked for them, or its plain lines. None is the end of it. */
+  reply(contestantId, speaker, picked) {
+    if ((picked.lines ?? speaker.lines).length === 0) {
+      delete this.reading[contestantId];
+      return;
+    }
+    this.reading[contestantId] = { id: speaker.id, line: 0, ...picked };
+    this.#emit('lineSpoken', { contestantId, id: speaker.id, line: 0 });
+  }
+
+  /** What a contestant is being asked, as { id, group, answers }, or null. It is asked with the last line. */
+  questionFor(contestantId) {
+    const current = this.reading[contestantId];
+    if (!current?.answers?.length || current.line + 1 < current.lines.length) return null;
+    const { id, group, answers } = current;
+    return { id, group, answers };
+  }
+
+  /** The line a contestant is hearing or reading now, as { id, name, text, line, of }, with the `answers` to a question, or null. */
   readingOf(contestantId) {
     const current = this.reading[contestantId];
     if (!current) return null;
-    const { id, name, lines } = this.speakers.find((speaker) => speaker.id === current.id);
-    return { id, name, text: lines[current.line], line: current.line, of: lines.length };
+    const { id, name } = this.speakers.find((speaker) => speaker.id === current.id);
+    const lines = this.#linesOf(current);
+    const asked = this.questionFor(contestantId);
+    return { id, name, text: lines[current.line], line: current.line, of: lines.length, ...(asked && { answers: asked.answers }) };
   }
 
-  /** Stop listening to whoever is out of earshot. */
+  /** Stop listening to whoever is out of earshot, or cannot be heard over a fight. */
   #dropLines(contestants) {
     for (const { id, body } of contestants) {
       const current = this.reading[id];
       if (!current) continue;
       const speaker = this.speakers.find((other) => other.id === current.id);
       const gap = Math.hypot(body.x - speaker.x, body.z - speaker.z);
-      if (body.dead || gap > REACH[speaker.kind] + EARSHOT) delete this.reading[id];
+      if (body.dead || gap > REACH[speaker.kind] + EARSHOT || this.people?.mayTalk(body, speaker) === false) delete this.reading[id];
     }
   }
 
@@ -333,6 +381,7 @@ export class InteractableSystem {
     const targets = pressed.map(({ id, body }) => ({ id, thing: this.#pressTarget(body) }));
     for (const { id, thing } of targets) {
       if (thing?.lines) this.#listen(id, thing);
+      if (thing?.kind === 'find') this.people.pickUp(id, thing);
       if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
     }
     // Two at once start it once: it is over for the second, or asked again.
@@ -343,7 +392,7 @@ export class InteractableSystem {
       this.#emit('offerTaken', { id, roomId: thing.roomId, gearId: thing.gearId });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines && !['station', 'offer', 'sign-up'].includes(thing.kind)) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'offer', 'sign-up', 'find'].includes(thing.kind)) this.#use(thing, { hasKey });
     }
     this.#dropLines(contestants);
 
@@ -387,7 +436,7 @@ export class InteractableSystem {
 
   /** Doors, chests and stairs as plain data; a collider becomes `blocking`. */
   snapshot() {
-    const { dungeon, collision, events, doors, chests, ...state } = this;
+    const { dungeon, collision, events, people, doors, chests, ...state } = this;
     const plain = ({ collider, ...entity }) => ({ ...entity, blocking: Boolean(collider) });
     return structuredClone({ ...state, doors: doors.map(plain), chests: chests.map(plain) });
   }

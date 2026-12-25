@@ -55,6 +55,21 @@ test('what no contestant could have is refused', () => {
 const reel = (floor, startAt, sheet = {}) => createSim({
   seed: 'reel', floor, startAt, contestant: { name: 'Pip', look, ...SPARK, sheet },
 });
+/** There is a way on foot from where the contestant stands to where one wakes, past every door that is shut. */
+function walksBack(sim) {
+  const STEP = 0.5;
+  const { body } = local(sim);
+  const home = local(reel(sim.game.floorNumber, 'entrance')).body;
+  const reached = new Set(['0,0']);
+  for (const key of reached) {
+    const [i, j] = key.split(',').map(Number);
+    if (Math.hypot(body.x + i * STEP - home.x, body.z + j * STEP - home.z) < 1) return;
+    for (const [ni, nj] of [[i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1]]) {
+      if (sim.collision.isFree(body.x + ni * STEP, body.z + nj * STEP, 0.3)) reached.add(`${ni},${nj}`);
+    }
+  }
+  assert.fail(`shut in: ${reached.size} spots can be reached, and the entrance is none of them`);
+}
 const isBossRoom = (dungeon, id) => id === dungeon.exitRoomId;
 
 for (const floor of Object.keys(FLOORS).map(Number)) {
@@ -73,19 +88,26 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     const cleared = sim.rooms.rooms.filter(({ state }) => state === 'cleared').map(({ id }) => id);
     for (const { roomId } of enemies.enemies.values()) assert.ok(!cleared.includes(roomId), 'nobody left on the way');
     // Every room on the way can be walked through, back to where a contestant wakes.
-    const joined = new Set([dungeon.startRoomId, ...dungeon.rooms.filter(({ role }) => role === 'street').map(({ id }) => id)]);
-    for (const id of [...cleared, ...cleared]) {
+    // A safe room on the way is open too, and so is a street, though nothing there is ever cleared.
+    const open = [...cleared, ...sim.rooms.rooms.filter(({ kind, seen }) => kind !== 'sealed' && seen).map(({ id }) => id)];
+    const joined = new Set([dungeon.startRoomId]);
+    for (const id of open.flatMap(() => open)) {
       if (dungeon.rooms[id].connections.some((other) => joined.has(other))) joined.add(id);
     }
     assert.ok(cleared.every((id) => joined.has(id)));
     assert.ok(dungeon.rooms[dungeon.exitRoomId].connections.some((id) => joined.has(id)));
-    for (const other of interactables.doors) if (cleared.includes(other.roomId)) assert.equal(other.collider, null);
+    for (const other of interactables.doors) if (open.includes(other.roomId)) assert.equal(other.collider, null);
+    walksBack(sim);
 
     press(sim, 'interactPressed');
     stepFor(sim, 0.5);
     assert.equal(sim.rooms.byId(dungeon.exitRoomId).state, 'hold');
     assert.deepEqual(paid, []);
   });
+}
+
+for (const floor of Object.keys(FLOORS).map(Number)) {
+  test(`on Floor ${floor} the way back from the keeper's door is open`, () => walksBack(reel(floor, 'keeper')));
 }
 
 test('the door of the keeper of the key has no key given for what is past it', () => {

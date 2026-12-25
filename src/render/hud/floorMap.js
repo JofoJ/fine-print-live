@@ -27,12 +27,13 @@ const lookOf = ({ state }) => ({ safe: 'safe', cleared: 'cleared', live: 'live' 
 
 /**
  * What the map shows now, as plain data; it is worth drawing again when this changes.
- * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables'. The blocks of a turf war are
- * always on it, each in the colour of whoever holds it: the gangs put up signs.
+ * `rooms` are the RoomSystem's, `doors` and `stairs` the interactables', and `shortcuts` the ShortcutSystem's.
+ * The blocks of a turf war are always on it, each in the colour of whoever holds it: the gangs put up signs.
  */
-export function mapOf({ dungeon, rooms, doors, stairs, hasKey, turf = null }) {
+export function mapOf({ dungeon, rooms, doors, stairs, hasKey, shortcuts = [], turf = null }) {
   const sides = new Map((turf?.blocks ?? []).map(({ roomId, gang, holder }) => [roomId, holder === 'gang' ? gang : 'contestants']));
   const seen = new Map(rooms.filter((room) => room.seen || sides.has(room.id)).map((room) => [room.id, room]));
+  const gates = shortcuts.filter(({ open }) => !open).flatMap(({ doors: shut }) => shut);
   const corridors = dungeon.corridors.filter((corridor) => corridorRooms(corridor, dungeon).some((id) => seen.has(id))).map(({ id }) => id);
   return {
     rooms: [...seen.values()].map((room) => {
@@ -44,8 +45,9 @@ export function mapOf({ dungeon, rooms, doors, stairs, hasKey, turf = null }) {
       return { id: room.id, look, mark: isRaided ? 'raid' : mark, name, x: cx, z: cz, side: isRaided ? turf.raid.gang : sides.get(room.id) };
     }),
     corridors,
-    doors: doors.filter(({ roomId, corridorId, collider }) => collider && (seen.has(roomId) || corridors.includes(corridorId)))
-      .map(({ x, z, orientation, width, locked }) => ({ x, z, vertical: orientation === 'vertical', width, locked })),
+    doors: [...doors.filter(({ roomId, corridorId, collider }) => collider && (seen.has(roomId) || corridors.includes(corridorId))),
+      ...gates.filter(({ corridorId }) => corridors.includes(corridorId))]
+      .map(({ x, z, orientation, width, locked = false }) => ({ x, z, vertical: orientation === 'vertical', width, locked })),
   };
 }
 

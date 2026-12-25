@@ -3,6 +3,7 @@
 
 import { arm, buildFigure, eyes, worker } from './officeFigures.js';
 import { ball, box, cone, merged, rod } from './paint.js';
+import { NEW_PEOPLE } from './peopleFigures.js';
 
 const NAVY = 0x24324a;
 const BRASS = 0xc99a3e;
@@ -245,8 +246,9 @@ const PEOPLE = {
 
 /** The figure of a person or a sign: { solid, glow, arm: { at, solid } | null }. */
 export function buildPerson(id) {
-  if (!PEOPLE[id]) return buildFigure(id);
-  const { solid, glow, arm: limb = null } = PEOPLE[id]();
+  const figure = PEOPLE[id] ?? NEW_PEOPLE[id];
+  if (!figure) return buildFigure(id);
+  const { solid, glow, arm: limb = null } = figure();
   return {
     solid: merged(solid),
     glow: glow.length ? merged(glow) : null,

@@ -42,12 +42,14 @@ function playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend }) {
 
 /**
  * `onSubmit('login' | 'register', username, password)` gives a promise of the message to show, or null.
+ * `invited` is somebody with a link to a friend's world, which is no use without an account.
  * `last` is the walk-on this browser remembers, or null. `onReel` and `onFriend` are null where there is no such thing.
  */
-export function signInScreen({ message, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null }) {
+export function signInScreen({ message, invited = false, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onReel = null, onFriend = null }) {
   const play = playPanel({ last, portrait, onAgain, onPlay, onReel, onFriend });
   const username = field({
     label: 'Username', name: 'username', autocomplete: 'username', autocapitalize: 'none',
+    'aria-describedby': invited ? 'invited username-hint' : 'username-hint',
     hint: '3–20 letters, digits or underscores',
   });
   const password = field({
@@ -60,6 +62,7 @@ export function signInScreen({ message, onSubmit, last = null, portrait = () => 
   // The server's own messages say what is missing or wrong, so the browser's bubbles stay out of it.
   const form = el('form', { className: 'panel account-form', noValidate: true },
     el('h2', {}, 'Have a file with us?'),
+    invited ? el('p', { id: 'invited' }, 'You are invited into a friend’s world. A world is kept on file, so joining one needs an account.') : null,
     username.row,
     password.row,
     el('div', { className: 'actions' },
@@ -87,6 +90,6 @@ export function signInScreen({ message, onSubmit, last = null, portrait = () => 
   });
   createAccount.addEventListener('click', () => submit('register'));
 
-  // After a refused sign-in the form is where they were.
-  return { section, focus: message ? username.control : play.first };
+  // After a refused sign-in the form is where they were, and it is what a friend's link is for.
+  return { section, focus: message || invited ? username.control : play.first };
 }

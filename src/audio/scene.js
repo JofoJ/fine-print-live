@@ -1,5 +1,7 @@
 // Which music the moment asks for, read off the rules' state.
 
+import { tileKey } from '../world/dungeon.js';
+
 /** With this many monsters standing in a live room, there is one more layer to the music. */
 export const CROWDED = 5;
 
@@ -17,4 +19,24 @@ export function musicScene({ game, rooms, floor }, { paused = false } = {}) {
   else if (live) part = here.length >= CROWDED ? 'heat' : 'live';
   const hush = paused || game.gameState !== 'playing' || !game.local().body.alive;
   return { floor: game.floorNumber, part, hush };
+}
+
+/** What a floor sounds like when nothing happens: how high the noise in it is, in Hz, and how loud, from 0 to 1. */
+const PLACES = { office: { pitch: 150, hall: 0.5, room: 0.34, outside: 0.5 }, lido: { pitch: 420, hall: 0.8, room: 0.3, outside: 1 } };
+const OUTSIDE = ['deck']; // rooms with no roof, by `style`
+
+/**
+ * The air of the place the local contestant is in: the hum of an office's lights and vents, or the
+ * sea along a ship, nearer on deck than below. The dark of a room that is yet to be won is quieter still.
+ */
+export function placeScene({ game, floor }) {
+  const { dungeon } = floor;
+  const place = PLACES[dungeon?.theme?.look];
+  if (!place) return { pitch: 200, level: 0 };
+  const { x, z } = game.local().body;
+  const tile = dungeon.floorMap.get(tileKey(Math.floor(x), Math.floor(z)));
+  const room = tile?.type === 'room' ? dungeon.rooms[tile.id] : null;
+  if (!room) return { pitch: place.pitch, level: place.hall };
+  if (OUTSIDE.includes(room.style)) return { pitch: place.pitch, level: place.outside };
+  return { pitch: place.pitch, level: place.room * (game.rooms[room.id].state === 'cleared' || room.kind !== 'sealed' ? 1 : 0.5) };
 }

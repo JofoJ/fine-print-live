@@ -1,0 +1,419 @@
+// When a saved world is filed: the rules say so, on a tick.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { SEGMENT_TUNING } from '../../src/game/content/live/segments.js';
+import { changeSheet } from '../../src/game/contestants.js';
+import { derive } from '../../src/game/derive.js';
+import { RACE_IDS } from '../../src/game/races.js';
+import { newSheet } from '../../src/game/sheet.js';
+import { createSim } from '../../src/game/sim.js';
+import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
+import { newWorld, saveOf } from '../../src/game/worldSave.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+import {
+  MEMBERS, clearRoom, enterRoom, inwardOf, killMonsters, local, press, pressTogether, reloaded, send, settle, standAtStation, stepFor,
+  worldAtSign, worldSim,
+} from './helpers.mjs';
+
+/** The numbers of the checkpoints of a sim, from now on. */
+function heard(sim) {
+  const numbers = [];
+  sim.game.events.on('checkpoint', ({ number }) => numbers.push(number));
+  return numbers;
+}
+
+const change = (sim, fields, who = local(sim)) => changeSheet(who.body.ctx, who, { ...who.sheet, ...fields });
+
+/** Everyone takes a blow that kills, and the step it lands on is run. */
+function fell(sim) {
+  for (const { body } of sim.game.contestants) sim.combat.hurt(body, { amount: 9999, type: 'blunt', x: body.x, z: body.z });
+  sim.game.step();
+  assert.equal(sim.game.gameState, 'deathCard');
+}
+
+/** Stand on the stairs of a floor whose boss is dead until the results are up. */
+function takeStairs(sim) {
+  const { stairs } = sim.floor.interactables;
+  const { body } = local(sim);
+  body.setPosition(stairs.x + 1.6, stairs.z, 0);
+  stepFor(sim, 0.2);
+  body.setPosition(stairs.x, stairs.z, 0);
+  stepFor(sim, 0.8);
+  assert.equal(sim.game.gameState, 'results');
+}
+
+test('a clear saves on its own tick, with the pay on the ground', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  const ticks = [];
+  sim.game.events.on('roomCleared', () => ticks.push(sim.game.tick));
+  sim.game.events.on('checkpoint', () => ticks.push(sim.game.tick));
+  clearRoom(sim, 1);
+  assert.deepEqual(numbers, [1]);
+  assert.equal(ticks[0], ticks[1]);
+  assert.equal(sim.game.saves, 1);
+  assert.equal(saveOf(sim).world.saves, 1);
+  assert.ok(saveOf(sim).world.gold.length > 0);
+});
+
+test('nothing is saved while a room is live', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  enterRoom(sim, 2);
+  for (let second = 0; second < 20; second += 1) {
+    local(sim).body.hp = local(sim).body.maxHp;
+    change(sim, { gold: second + 1 });
+    stepFor(sim, 1);
+  }
+  assert.equal(sim.rooms.byId(2).state, 'live');
+  assert.deepEqual(numbers, []);
+  assert.equal(sim.closingSave(), null);
+});
+
+test('a save that falls due in a live room waits until it is over', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  enterRoom(sim, 2);
+  // Only one room is live at a time, so a moment from elsewhere is told by hand.
+  sim.game.events.emit('contestantsWoke', { rooms: {} });
+  stepFor(sim, 0.1);
+  assert.equal(sim.rooms.byId(2).state, 'live');
+  assert.deepEqual(numbers, []);
+  killMonsters(sim, 2);
+  stepFor(sim, 0.5);
+  assert.equal(sim.rooms.byId(2).state, 'cleared');
+  assert.deepEqual(numbers, [1]); // one save for both
+});
+
+test('a change outside a fight is saved within 5 seconds, and once', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  change(sim, { unspent: 1 });
+  standAtStation(sim, 'cot');
+  stepFor(sim, 5.1);
+  const before = numbers.length;
+  assert.equal(send(sim, { type: 'spendPoints', points: { grit: 1 } }).event, 'commandDone');
+  stepFor(sim, 5.1);
+  assert.equal(numbers.length, before + 1);
+  stepFor(sim, 20);
+  assert.equal(numbers.length, before + 1);
+});
+
+test('standing about saves nothing, after the first look', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  stepFor(sim, 4.9);
+  assert.deepEqual(numbers, []); // Building the floor is not a checkpoint.
+  stepFor(sim, 0.2);
+  assert.deepEqual(numbers, [1]); // The first look always differs.
+  stepFor(sim, 30);
+  assert.deepEqual(numbers, [1]);
+});
+
+test('an encore saves when it is over, with the pay on the ground, and not before', () => {
+  const sim = worldAtSign('wager');
+  change(sim, { gold: 200 });
+  stepFor(sim, 5.1);
+  const numbers = heard(sim);
+  let over = null;
+  let saved = null;
+  sim.game.events.on('segmentOver', ({ won }) => { over = { won, tick: sim.game.tick }; });
+  sim.game.events.on('checkpoint', () => { saved ??= { tick: sim.game.tick, ...saveOf(sim) }; });
+  pressTogether(sim);
+  const { roomId } = sim.game.segment;
+  const { x, z } = sim.floor.dungeon.rooms[roomId];
+  local(sim).body.setPosition(x + 1, z + 1, 0); // out of reach of the coins
+  for (let i = 0; i < 1200 && !over; i += 1) {
+    assert.deepEqual(numbers, []);
+    if (sim.game.segment.phase === 'on') killMonsters(sim, roomId);
+    settle(sim);
+  }
+  assert.equal(over?.won, true);
+  assert.equal(numbers.length, 1);
+  assert.equal(saved.tick, over.tick);
+  const { stake, back } = SEGMENT_TUNING.wager;
+  assert.equal(saved.world.gold.reduce((sum, { value }) => sum + value, 0) + saved.members[0].sheet.gold, 200 + stake[2] * (back - 1));
+  assert.equal(saved.world.segment.sign, null);
+  stepFor(sim, 0.5);
+  assert.equal(numbers.length, 1);
+});
+
+test('waking, the results and the next floor each save', () => {
+  const sim = worldSim();
+  const numbers = heard(sim);
+  clearRoom(sim, sim.floor.dungeon.exitRoomId);
+  const n = numbers.length;
+  fell(sim);
+  stepFor(sim, 3);
+  assert.equal(numbers.length, n, 'nothing while the death card is up');
+  assert.equal(sim.closingSave(), null);
+  stepFor(sim, 2);
+  assert.equal(sim.game.gameState, 'playing');
+  const afterWaking = numbers.at(-1);
+  assert.equal(numbers.length, n + 1);
+  takeStairs(sim);
+  const afterResults = numbers.at(-1);
+  assert.equal(saveOf(sim).world.floor, 2);
+  press(sim, 'interactPressed');
+  sim.game.step();
+  assert.equal(sim.game.floorNumber, 2);
+  const afterFloor = numbers.at(-1);
+  assert.deepEqual([afterWaking, afterResults, afterFloor], [n + 1, n + 2, n + 3]);
+  assert.equal(numbers.length, n + 3);
+});
+
+const LAST_FLOOR = Math.max(...Object.keys(FLOORS).map(Number));
+
+for (const floor of [1, LAST_FLOOR]) {
+  test(`floor ${floor}: results save though one is down in a room still live`, () => {
+    const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, 2) });
+    const [first, second] = sim.game.contestants;
+    clearRoom(sim, sim.floor.dungeon.exitRoomId);
+    change(sim, { gold: 40 }, second);
+    sim.game.localId = second.id; // The helpers move whoever is local.
+    enterRoom(sim, 2);
+    sim.combat.hurt(second.body, { amount: 9999, type: 'blunt', x: second.body.x, z: second.body.z });
+    sim.game.step();
+    sim.game.localId = first.id;
+    assert.equal(second.body.dead, true);
+    assert.equal(sim.rooms.byId(2).state, 'live');
+    const records = [];
+    sim.game.events.on('checkpoint', () => records.push(saveOf(sim)));
+    takeStairs(sim);
+    stepFor(sim, 10);
+    assert.equal(sim.rooms.byId(2).state, 'live');
+    assert.equal(records.length, 1);
+    for (const record of [records[0], sim.closingSave()]) {
+      const finished = floor === LAST_FLOOR;
+      assert.equal(record.world.finished, finished);
+      assert.equal(record.world.floor, finished ? floor : floor + 1);
+      assert.deepEqual(record.world.rooms, []);
+      const { sheet } = record.members.find(({ number }) => number === 2);
+      assert.deepEqual(sheet, second.sheet);
+      assert.equal(sheet.gold, 40);
+    }
+  });
+}
+
+test('the last save on the way out is the next one, and changes nothing', () => {
+  const sim = worldSim();
+  clearRoom(sim, 1);
+  const numbers = heard(sim);
+  const hash = hashSim(sim);
+  const closing = sim.closingSave();
+  const now = saveOf(sim);
+  assert.deepEqual(closing, { ...now, world: { ...now.world, saves: now.world.saves + 1 } });
+  assert.equal(sim.game.saves, 1);
+  assert.equal(hashSim(sim), hash);
+  assert.deepEqual(numbers, []);
+});
+
+test('a game that is not saved never says so', () => {
+  const sim = createSim({ seed: '7', floor: 1 });
+  const numbers = heard(sim);
+  clearRoom(sim, 1);
+  stepFor(sim, 12);
+  assert.deepEqual(numbers, []);
+  assert.equal(sim.closingSave(), null);
+  assert.equal(snapshotSim(sim).checkpoints, null);
+});
+
+/** A page's play, done by the first contestant whoever the page belongs to. */
+function playBy(seat) {
+  const sim = worldSim({ members: MEMBERS.slice(0, 2), local: seat });
+  const saves = [];
+  sim.game.events.on('checkpoint', ({ number }) => saves.push({ number, tick: sim.game.tick, record: saveOf(sim) }));
+  const [first] = sim.game.contestants;
+  const door = sim.floor.interactables.doors.find(({ roomId }) => roomId === 1);
+  const inward = inwardOf(sim, door);
+  first.body.setPosition(door.x - inward.x * 0.8, door.z - inward.z * 0.8, Math.atan2(inward.x, inward.z));
+  first.intent.interactPressed = true;
+  sim.game.step();
+  for (let i = 0; i < 120 && sim.rooms.byId(1).state !== 'live'; i += 1) {
+    Object.assign(first.intent, { moveX: inward.x, moveZ: inward.z });
+    sim.game.step();
+  }
+  Object.assign(first.intent, { moveX: 0, moveZ: 0 });
+  assert.equal(sim.rooms.byId(1).state, 'live');
+  for (let i = 0; i < 5 && sim.rooms.byId(1).state !== 'cleared'; i += 1) {
+    killMonsters(sim, 1);
+    stepFor(sim, 0.5);
+  }
+  assert.equal(sim.rooms.byId(1).state, 'cleared');
+  stepFor(sim, 6);
+  change(sim, { gold: 99 }, first);
+  stepFor(sim, 6);
+  fell(sim);
+  stepFor(sim, 6);
+  return { sim, saves };
+}
+
+test('two pages of one game save the same thing on the same ticks', () => {
+  const [a, b] = [playBy(0), playBy(1)];
+  assert.ok(a.saves.length >= 3);
+  assert.deepEqual(a.saves, b.saves);
+  assert.deepEqual(snapshotSim(a.sim).checkpoints, snapshotSim(b.sim).checkpoints);
+});
+
+test('two sims of one save count alike', () => {
+  const [a, b] = [playBy(0), playBy(0)];
+  assert.deepEqual(a.saves, b.saves);
+  assert.equal(hashSim(a.sim), hashSim(b.sim));
+});
+
+/** `saved` goes in the record, `rebuilt` is made again from it or from the seed, `let go` starts afresh. */
+const SIM = {
+  game: 'saved', rooms: 'saved', pickups: 'saved', placed: 'saved', sponsors: 'saved', checkpoints: 'rebuilt', gearDrops: 'let go', // `advised`, so advice may be given again
+  segments: 'saved', oddPerks: 'let go',
+  people: 'rebuilt', shortcuts: 'rebuilt', // from which rooms are cleared, and who has heard what is on the sheets
+  loot: 'rebuilt', floor: 'rebuilt', combat: 'let go', fields: 'let go', perks: 'let go', gearPowers: 'let go', ai: 'let go',
+};
+const SPONSORS = {
+  drops: 'saved', lent: 'saved', // both in the sheet: the items, and the belt as it was
+  nextDropId: 'let go', // only tells drops apart
+  seen: 'let go', // the cap on favor in a room of this floor: an unfinished room is begun again
+  thrown: 'let go', dropRooms: 'let go', // after coming back a sponsor may throw again on this floor: accepted
+};
+const SEGMENTS = {
+  offered: 'saved', signed: 'saved', lien: 'saved', // with the sign, which is the floor's
+  cleared: 'rebuilt', // counted from the rooms
+};
+/** All of a fight, or of the seconds around one: whoever comes back stands still with nothing near. */
+const ODD_PERKS = {
+  still: 'let go', // how long each has stood, which is a second at most
+  paid: 'let go', // seconds left of a bonus that a cast bought
+  rolled: 'let go', // who the roll under way has hit
+  waits: 'let go', // seconds until a dodge does its trick again
+  joined: 'let go', shares: 'let go', // monsters of a live room
+};
+const PEOPLE = {
+  slain: 'rebuilt', // counted from the rooms
+  fights: 'let go', time: 'let go', // of a favour to be done in one go, which is begun again
+};
+const INTERACTABLES = {
+  offers: 'saved', // but for the rack, which is laid again for each whose sheet says it is due
+  sign: 'saved',
+  chests: 'saved', // the opened ones
+  doors: 'rebuilt', stairs: 'rebuilt', stations: 'rebuilt', fixture: 'rebuilt',
+  speakers: 'rebuilt', // whoever has gone somewhere is there
+  finds: 'rebuilt', // laid again for whoever still looks for them
+  reading: 'let go', eventCounts: 'let go', lastEvent: 'let go',
+};
+const ROOM = {
+  id: 'saved', state: 'saved', // by its name, if it is cleared: any other is begun again
+  seen: 'saved', // of a safe room; a cleared one has been, and any other is as if never opened
+  kind: 'rebuilt', noEscape: 'rebuilt',
+  entryDoorId: 'let go', // where a fight sends people back to: an encore takes the first door if there is none
+  pay: 'let go', // paid out as the room was cleared, or not yet earned
+  revived: 'let go', // a break lets a last item work once more
+  barred: 'let go', gathering: 'let go', encore: 'let go', // of a live room, which is never saved
+};
+const PERKS = {
+  stood: 'let go', // after coming back, a perk that is good once a floor is good again: accepted
+  stoodHere: 'let go', // begun afresh in each room that goes live
+  picked: 'let go', // pockets of this floor's monsters: those of an unfinished room are new ones
+};
+const each = (how, ...fields) => Object.fromEntries(fields.map((name) => [name, how]));
+/** What a body has left of a fight. Between fights it is as on a new one, but for `sprout`. */
+const OF_A_FIGHT = {
+  hide: 'let go', bare: 'let go', // put off as a room is cleared, and `bare` set as the next goes live
+  sprout: 'let go', // part of one point of Health, for whom full bars are waiting
+  dodge: 'let go', // with who has been `passed`: a roll is over in a moment
+};
+const BODY = {
+  ...OF_A_FIGHT,
+  // What it is, and what the sheet makes of it.
+  ...each('rebuilt', 'id', 'side', 'tuning', 'radius', 'maxSpeed', 'level', 'stats', 'weak', 'resist', 'immune', 'dodgeDiscount', 'steady',
+    'rollMult', 'staminaMult', 'haunts', 'mods', 'swings', 'maxHp', 'maxMp', 'maxStamina'),
+  // Everybody comes back on their feet at the entrance, with full bars that owe nothing.
+  ...each('let go', 'x', 'z', 'facing', 'dead', 'hp', 'mp', 'stamina', 'owed', 'staminaIdle', 'regen'),
+  // A step, a swing, a cast or a blow under way: seconds at most.
+  ...each('let go', 'vx', 'vz', 'walkPhase', 'footsteps', 'lastFootstepAt', 'lastSpeed', 'lastMove', 'lastContacts', 'lastDt', 'action', 'turnTo',
+    'attack', 'comboStep', 'comboResetTimer', 'dodgeCooldown', 'hold', 'castPose', 'hurtInvuln', 'flinchTime', 'flinchDuration'),
+  // What a fight has put on it, good or bad: a break is a rest from both.
+  ...each('let go', 'statuses', 'slowed', 'momentum', 'stored', 'cheated', 'vow', 'rush'),
+  torchTier: 'let go', // always 0: only a test raises it
+};
+const GAME = {
+  seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
+  gameState: 'saved', // results up: the record stands at the next floor
+  record: 'saved',
+  slain: 'saved', deaths: 'saved', beaten: 'saved', saves: 'saved', hasKey: 'saved', // as `key`
+  time: 'saved', playedBefore: 'saved', // together, as `seconds`
+  contestants: 'saved',
+  version: 'rebuilt', runSeed: 'rebuilt', localId: 'rebuilt', saved: 'rebuilt', floorSeed: 'rebuilt', sandbox: 'rebuilt',
+  mode: 'rebuilt', currentRoom: 'rebuilt', clearedRooms: 'rebuilt', enemiesAlive: 'rebuilt', boss: 'rebuilt',
+  tick: 'let go', // this visit's clock
+  rng: 'let go', // starts from the seed again
+  liveBoss: 'let go', // set only in a live room, which is never saved
+  segment: 'let go', // the one being played, in a live room too
+  deathCard: 'let go', // nothing is saved while it is up
+  goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
+  beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
+  hitPause: 'let go', lastPause: 'let go', // a held clock
+  nextCastId: 'let go', // only tells casts apart
+};
+const CONTESTANT = {
+  id: 'saved', // as the member's number
+  sheet: 'saved', cotRoomId: 'saved',
+  name: 'rebuilt', look: 'rebuilt', // the member's own, given to createSim
+  firstSheet: 'rebuilt', derived: 'rebuilt',
+  body: 'rebuilt', // stood at the entrance with full bars
+  intent: 'let go', cooldowns: 'let go', cast: 'let go', held: 'let go', downTime: 'let go',
+  // The crowd and an unpaid room; the subscribers it paid are on the sheet. `kinds` and `diedIn` start
+  // afresh too, so a first kill or first death may pay subscribers again: accepted.
+  audience: 'let go',
+  lastSkill: 'let go', echo: 'let go', // of the last cast
+  swapWaiting: 'let go', // with the press it waits for: the bar at hand is the one it was
+};
+/** Fields a contestant has only once it has cast. */
+const LATER = ['lastSkill', 'echo'];
+
+for (const floor of Object.keys(FLOORS).map(Number)) {
+  test(`floor ${floor}: every part of the state is saved, rebuilt or let go`, () => {
+    const sim = worldSim({ world: { ...newWorld('7'), floor } });
+    clearRoom(sim, sim.floor.dungeon.exitRoomId); // Its boss may bring something of its own.
+    const snapshot = snapshotSim(sim);
+    const names = (table) => Object.keys(table).sort();
+    assert.deepEqual(Object.keys(snapshot).sort(), names(SIM));
+    assert.deepEqual(Object.keys(snapshot.sponsors).sort(), names(SPONSORS));
+    assert.deepEqual(Object.keys(snapshot.gearDrops), ['advised']);
+    assert.deepEqual(Object.keys(snapshot.segments).sort(), names(SEGMENTS));
+    assert.deepEqual(Object.keys(snapshot.oddPerks).sort(), names(ODD_PERKS));
+    assert.deepEqual(Object.keys(snapshot.perks).sort(), names(PERKS));
+    assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
+    assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
+    assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+    for (const room of snapshot.rooms.rooms) assert.deepEqual(Object.keys(room).sort(), names(ROOM));
+    const [contestant] = snapshot.game.contestants;
+    const known = names(CONTESTANT).filter((name) => !LATER.includes(name) || name in contestant);
+    assert.deepEqual(Object.keys(contestant).sort(), known);
+    assert.deepEqual(Object.keys(contestant.body).sort(), names(BODY));
+  });
+}
+
+test('whoever comes back between fights has nothing of the last one on them', () => {
+  const race = RACE_IDS.find((id) => derive(newSheet(id)).bareTaken > 1);
+  const sim = worldSim({ members: [{ ...MEMBERS[0], race, sheet: newSheet(race) }] });
+  const bodyOf = ({ game }) => {
+    const [{ body }] = game.snapshot().contestants;
+    return Object.fromEntries(Object.keys(OF_A_FIGHT).map((name) => [name, body[name]]));
+  };
+  const fresh = bodyOf(sim);
+  assert.deepEqual(fresh, { hide: null, bare: 1, sprout: 0, dodge: null });
+  enterRoom(sim, 1);
+  assert.ok(local(sim).body.bare > 1);
+  for (let i = 0; i < 5 && sim.rooms.byId(1).state !== 'cleared'; i += 1) {
+    killMonsters(sim, 1);
+    sim.game.step();
+  }
+  assert.equal(sim.rooms.byId(1).state, 'cleared');
+  assert.deepEqual(bodyOf(sim), fresh);
+  const again = reloaded(sim);
+  assert.deepEqual(bodyOf(again), fresh);
+  assert.equal(local(again).swapWaiting, false);
+  enterRoom(again, 2);
+  assert.equal(local(again).body.bare, local(again).derived.bareTaken);
+});

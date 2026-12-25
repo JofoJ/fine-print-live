@@ -85,7 +85,7 @@ export const REEL_BUILDS = Object.freeze([
   {
     id: 'served', title: 'You Have Been Served', name: 'Hush', race: 'overdue_ghost', look: { body: 0, color: 2 },
     cls: 'process_server', level: 26, stats: ['reflex', 'reflex', 'brawn'],
-    gear: ['thirsty_heirloom', 'headsman_monocle', 'gambeson', 'seven_loafers', 'second_shadow', 'twin_moons'],
+    gear: ['thirsty_heirloom', 'headsman_monocle', 'gambeson', 'seven_loafers', 'next_week_clock', 'twin_moons'],
     loadout: ['marked_for_later', 'shoulder_tap', 'void_cloak', 'oblivion'],
     spare: ['sever', 'stab_then_stab', 'summons', 'walk_it_off'],
     items: { vigor_tonic: 3, throwing_knife: 3 }, belt: { restorative: 'vigor_tonic', gadget: 'throwing_knife' },

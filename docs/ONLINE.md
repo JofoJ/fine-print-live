@@ -12,7 +12,17 @@ Neither needs an account, and nothing is installed. Both must use the same addre
 
 They play the same floor, with the same monsters. Monsters have 60% more Health for two. The stairs wait for everyone still alive. Nobody can pause, so the pause card says "Not paused", and it closes when a fight starts, as the safe-room panels do. If one player's connection drops, the game waits 20 seconds for them. If they leave, the other plays on alone.
 
-A run for two is not saved to an account.
+A run for two by a five-character code is not saved to an account.
+
+## Saved worlds
+
+A signed-in player's run is kept as a world on the server, with a six-character code. It is saved after each room and between fights, and others can sign it with the code. For now one of them is in it at a time.
+
+For whoever runs the server:
+
+- The two new tables are made by themselves when the server starts.
+- There is no new variable to set. `DB_PATH` must be on a disk that lasts.
+- Going back to an older server hides the worlds and deletes nothing.
 
 ## What the server does
 
@@ -30,4 +40,4 @@ One server holds up to 100 games at once. That is a limit we set, not one we hav
 - **Matchmaking.** Today you must know the other player. Strangers need a queue, and a way to leave, block and report someone.
 - **More than two.** The rules already treat contestants as a list. The connection, the lobby and the screens are built for two seats. With more players, everyone waits for the slowest connection, so that needs testing before we promise a number.
 - **Checking results.** The server does not check who won. Two browsers catch a mistake, but not a cheat both agree on, or one player reading what their own browser knows. Before there are rankings or prizes, the server should replay a run from its presses. The rules already run on the server's platform, Node, with no screen, which is what makes that possible.
-- **More browsers.** It has been tested between two Chromium windows on one Mac. Safari, Firefox, and two players in different places still need a test.
+- **More browsers.** Played through between two Chromium pages, and once, for under a minute, between Chromium and WebKit, the engine of Safari, all on one Mac. The rules give the same result in Node and in Safari's engine. Firefox, Windows, a phone, and two players in different homes still need a test.

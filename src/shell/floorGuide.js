@@ -28,7 +28,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     title, canvas, pins, el('kbd', {}, 'M'),
     el('p', { className: 'legend' }, ...LEGEND.map(([kind, text]) => el('span', { className: kind }, text))));
   const words = el('p', { className: 'objective', role: 'status', data: { ui: 'objective' } });
-  const root = el('div', { id: 'guide', hidden: true }, map, words);
+  const favours = el('ul', { className: 'favours', hidden: true, data: { ui: 'favours' } });
+  const root = el('div', { id: 'guide', hidden: true }, map, words, favours);
   const arrow = el('div', { id: 'way', hidden: true, 'aria-hidden': 'true' }, el('i', {}));
   parent.append(root, arrow);
 
@@ -37,6 +38,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   let dungeon = null;
   let fit = null;
   let drawn = ''; // what the map last showed
+  let asked = ''; // what the favours last said
   let draws = 0;
   let objective = null;
   let doing = null;
@@ -65,6 +67,15 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   const covered = () => game.gameState !== 'playing' || game.sandbox || !sim.floor.dungeon
     || Boolean(document.querySelector('#ui.panel-open, #ui.over'));
 
+  /** Under the objective, and never in its place: what people have asked for, and who waits to pay. */
+  function showFavours(lines) {
+    const says = JSON.stringify(lines);
+    if (says === asked) return;
+    asked = says;
+    favours.hidden = lines.length === 0;
+    favours.replaceChildren(...lines.map(({ text, ready }) => el('li', { className: ready ? 'ready' : '' }, text)));
+  }
+
   function look() {
     if (sim.floor.dungeon !== dungeon) {
       dungeon = sim.floor.dungeon;
@@ -77,14 +88,16 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     // Whoever is under the map in a fight must be seen, and hit by a click on them.
     root.classList.toggle('fight', facts.rooms.some(({ state }) => state === 'live'));
     if (words.textContent !== (objective?.text ?? '')) words.textContent = objective?.text ?? '';
+    const lines = sim.people.linesFor(game.local());
+    showFavours(lines);
     const { sheet } = game.local();
     doing = objective?.target && game.mode === 'player' ? JSON.stringify([
       objective.id, game.floorNumber, game.slain, sheet.gold, sheet.parcels.length, sheet.items,
       facts.rooms.map(({ state }) => state), chests.filter(({ opened }) => opened).length,
-      sim.floor.interactables.readingOf(game.localId),
+      sim.floor.interactables.readingOf(game.localId), lines,
     ]) : null;
 
-    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, turf: game.turf });
+    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf });
     const { clientWidth: width, clientHeight: height } = canvas;
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const says = JSON.stringify([shown, width, height, sharp, large]);
