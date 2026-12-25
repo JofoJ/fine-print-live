@@ -202,4 +202,4 @@ export const CLASS_WAYS = {
 };
 
 /** From Floor 2 on, how rare the pieces of a floor's mini-boss and boss are. */
-export const BOSS_GEAR = { 2: { key: 'rare', exit: 'rare' }, 3: { key: 'rare', exit: 'epic' }, 4: { key: 'rare', exit: 'epic' }, 5: { key: 'rare', exit: 'epic' }, 6: { key: 'rare', exit: 'epic' } };
+export const BOSS_GEAR = { 2: { key: 'rare', exit: 'rare' }, 3: { key: 'rare', exit: 'epic' }, 4: { key: 'rare', exit: 'epic' }, 5: { key: 'rare', exit: 'epic' }, 6: { key: 'rare', exit: 'epic' }, 9: { key: 'epic', exit: 'epic' } };

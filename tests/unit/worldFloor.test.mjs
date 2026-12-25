@@ -21,7 +21,7 @@ const square = (size) => Array.from({ length: size }, (_, z) => (z === 5 ? '....
 const WORLD = {
   id: 'small', name: 'A Small World', width: 80, depth: 64, plot: 8,
   leases: [
-    '666666666.', '666666666.', '3333333396', '3333333396', '3333333396', '3333333396', '3333333396', '..........',
+    '666666666h', '666666666.', '3333333396', '3333333396', '3333333396', '3333333396', '3333333396', '..........',
   ],
   rivers: [{ id: 'river', name: 'A River', half: 1.5, points: [{ x: -2, z: 19 }, { x: 82, z: 19 }] }],
   roads: [
@@ -73,6 +73,7 @@ test('what is not leased is solid, and open from the floor its plot says', () =>
   assert.deepEqual(tile(visit(9), 66, 40), { type: 'corridor', id: 0 });
   assert.ok(isLeased(WORLD, 6, 74, 24) && !isLeased(WORLD, 3, 74, 24));
   assert.ok(!isLeased(WORLD, 99, 74, 60) && !isLeased(WORLD, 99, -1, 0));
+  assert.deepEqual([3, 6, 8, 9].map((floor) => isLeased(WORLD, floor, 74, 4)), [false, true, true, false], 'a lease that runs out');
 });
 
 test('nothing moves from one visit to the next', () => {
@@ -163,7 +164,7 @@ test('the chart of leases covers the whole realm, and grows as the design says',
   const { leases, plot, width, depth } = PREMISES;
   assert.equal(leases.length * plot, depth);
   for (const row of leases) assert.equal(row.length * plot, width);
-  const plots = (floor) => leases.join('').split('').filter((mark) => mark !== '.' && Number(mark) <= floor).length;
+  const plots = (floor) => leases.flatMap((row, j) => [...row].filter((_, i) => isLeased(PREMISES, floor, i * plot, j * plot))).length;
   const share = (floor) => plots(floor) / plots(3);
   assert.ok(share(6) > 1.5 && share(6) < 1.8, share(6));
   assert.ok(share(9) > 2.1 && share(9) < 2.4, share(9));

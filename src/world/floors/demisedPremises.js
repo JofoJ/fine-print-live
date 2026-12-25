@@ -8,14 +8,17 @@
 //          x 0        40        80   96         136        176  192     224
 //   z 0      . . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 //   z 8      .  THE KEEP (Floor 9)  . . . . . .   THE LOWER TOWN    .
-//   z 48     .       third town . . . . . . . . .   (Floor 6)     . .
+//   z 48     .       KEEPSIDE (Floor 9)  . . . . .  (Floor 6)     . .
 //   z 63     ~ ~ ~ ~ ~ ~ ~ the river ~ ~ ~ ~ ~ [the north bridge] ~ ~
 //   z 80     . . . . . . . . . . |  Floor 3's lease               | .
 //   z 110    . . . . . . . . . . |            LESSER HAVEN        | .
 //   z 120    . . .  THE HILL (Floor 6)  . . |                     | .
 //   z 176    . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
-/** Each mark is a plot of 8 by 8: the floor from which it is leased, or '.' while no lease has it. */
+/**
+ * Each mark is a plot of 8 by 8: the floor from which it is leased, or '.' while no lease has it.
+ * 'h' is the south of the hill, which goes out of it again on Floor 9 with whoever had it.
+ */
 const LEASES = Object.freeze([
   '............................',
   '...9999999999...............',
@@ -24,21 +27,21 @@ const LEASES = Object.freeze([
   '...9999999999....666666.....',
   '...9999999999....666666.....',
   '...9999999999666.666666.....', // The Far Bank, in front of its woods.
-  '............333333333333....',
-  '............333333333333....',
-  '............333333333333....',
-  '............333333333333....',
-  '............333333333333....',
-  '............333333333333....',
-  '............333333333333....',
-  '............333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
+  '........9999333333333333....',
   '.....6666666663333333333....',
   '.....6666666663333333333....',
   '.....666666666..............',
-  '.....666666666..............',
-  '.....666666666..............',
-  '.....666666666..............',
-  '.....666666666..............',
+  '.....hhhhhhhhh..............',
+  '.....hhhhhhhhh..............',
+  '.....hhhhhhhhh..............',
+  '.....hhhhhhhhh..............',
 ]);
 
 const line = (...pairs) => pairs.map(([x, z]) => ({ x, z }));
@@ -123,6 +126,28 @@ const LOWER = Object.freeze([
   'l.....l........l.......l.........l',
 ]);
 
+/** Keepside, 34 by 18, under the keep: whoever has been put out of the other two, and those who never left. Marks as above. */
+const KEEPSIDE = Object.freeze([
+  '######...#############...#######..',
+  '######...#############...#######..',
+  '######...#############...#######..',
+  '######...#############...#######..',
+  '######...#############...#######..',
+  'l..........b...T...L.......$.P...l',
+  '..................................',
+  '..................................',
+  '..................................',
+  '..........W_..........v_..........',
+  '...j......__................j.....',
+  '........l.............l...........',
+  '..................................',
+  '######..............######..######',
+  '######..............######..######',
+  '######..............######..######',
+  '######..............######..######',
+  'l......l..........l........l.....l',
+]);
+
 export const PREMISES = Object.freeze({
   id: 'premises',
   name: 'The Demised Premises',
@@ -146,6 +171,7 @@ export const PREMISES = Object.freeze({
       survey: 'HILL ROAD. The hill has been sold. The buyers ask that you admire it from there.',
       variants: [{ from: 6, points: line([133, 122.5], [118, 123.5], [106, 123]) }], // As far as the estate's gate.
     },
+    // On through the wood that was past the line, and over the river to the town under the keep.
     {
       id: 'south', name: 'South Road', half: 1.5, kind: 'dirt', points: line([148.5, 128], [148.5, 150], [152, 172]),
       survey: 'SOUTH ROAD. It goes on. The show does not, and asks that you follow its example.',
@@ -157,6 +183,10 @@ export const PREMISES = Object.freeze({
     {
       id: 'lookout', name: 'The Lookout', half: 1.4, kind: 'dirt', points: line([112, 102.4], [104, 103], [90, 103]),
       survey: 'LOOKOUT. The Keep is not in the lease. It can see you as well as you can see it.',
+      variants: [{
+        from: 9, survey: null,
+        points: line([112, 102.4], [104, 103], [92, 102], [82, 97], [76, 91], [74.5, 80], [74.5, 56], [81, 49], [84, 44]),
+      }],
     },
     { id: 'fields', half: 1.4, kind: 'dirt', points: line([184.5, 122], [184.5, 108], [185, 92], [179, 86]) },
     { id: 'fields_back', half: 1.4, kind: 'dirt', points: line([172, 79], [165, 80.5], [155.5, 81]) },
@@ -177,13 +207,19 @@ export const PREMISES = Object.freeze({
     from(6, {
       id: 'stones_north', half: 1.3, kind: 'dirt', points: line([127, 60], [128.5, 58.4], [139, 58], [143.5, 53], [144, 43.6], [149.5, 43], [149.5, 33]),
     }),
-    from(6, { id: 'far_bank', half: 1.2, kind: 'dirt', points: line([128.5, 58.4], [118, 58.4]) }),
+    from(6, {
+      id: 'far_bank', half: 1.2, kind: 'dirt', points: line([128.5, 58.4], [118, 58.4]),
+      variants: [{ from: 9, points: line([128.5, 58.4], [118, 58.4], [110, 57], [105, 50], [100, 39.5]) }], // As far as Keepside.
+    }),
     from(6, { id: 'lower_street', half: 1.6, kind: 'dirt', points: line([152, 44], [157.5, 41.5], [157.5, 32], [172, 31.4]) }),
     // Inside the estate, where the gravel is raked in one direction.
     from(6, { id: 'estate_drive', half: 1.6, kind: 'cobble', points: line([106, 123], [97, 126.5], [88, 126.5], [88, 137.5], [52, 137.5]) }),
     from(6, { id: 'estate_walk', half: 1.4, kind: 'cobble', points: line([68.4, 137.5], [68.4, 164]) }),
     from(6, { id: 'estate_back', half: 1.3, kind: 'cobble', points: line([68.4, 156], [86.4, 156], [86.4, 172.6], [98, 172.6]) }),
     from(6, { id: 'wizards_way', half: 1.2, kind: 'cobble', points: line([89.4, 137.5], [89.4, 156]) }),
+    // Out by a hole in the estate's north wall, to the road through the wood.
+    from(9, { id: 'the_breach', half: 1.3, kind: 'dirt', points: line([63.9, 137], [63.9, 119], [67, 111], [72, 101], [78, 94]) }),
+    from(9, { id: 'keep_road', name: 'The Keep Road', half: 1.6, kind: 'dirt', points: line([70, 40], [62, 42], [52, 41], [44, 34.5], [44, 27]) }),
   ],
 
   bridges: [
@@ -199,6 +235,7 @@ export const PREMISES = Object.freeze({
       decks: [{ x: 126, z: 61, width: 2, depth: 8 }],
       variants: [{ from: 6, when: 'f3:beat:ride_operator', state: 'mended', x: 125, width: 3, decks: [{ x: 125, z: 61, width: 3, depth: 8 }] }],
     }),
+    from(9, { id: 'keep_bridge', name: 'The Keep Bridge', x: 73, z: 62, width: 3, depth: 9, runs: 'z', state: 'mended', decks: [{ x: 73, z: 62, width: 3, depth: 9 }] }),
   ],
 
   // Woods and rock are solid. A road through one is cut out of it.
@@ -216,10 +253,17 @@ export const PREMISES = Object.freeze({
     from(6, { x: 138.5, z: 34, rx: 4, rz: 11 }), from(6, { x: 181, z: 36, rx: 4.5, rz: 13 }), from(6, { x: 173, z: 49, rx: 7, rz: 4 }),
     // And along the far bank either side of the ways over, where there is nothing to walk to.
     from(6, { x: 187, z: 57.5, rx: 19, rz: 5 }), from(6, { x: 102, z: 57.5, rx: 8, rz: 5 }),
+    // Round the third town and the keep, and either side of the road to them.
+    from(9, { x: 84, z: 15, rx: 21, rz: 9 }), from(9, { x: 31, z: 45, rx: 11, rz: 14 }), from(9, { x: 54, z: 55, rx: 13, rz: 5 }),
+    from(9, { x: 62, z: 27, rx: 4, rz: 8 }), from(9, { x: 91, z: 53, rx: 7, rz: 4 }), from(9, { x: 89, z: 63, rx: 9, rz: 6 }),
+    from(9, { x: 66, z: 74, rx: 4, rz: 8 }), from(9, { x: 87, z: 76, rx: 8, rz: 4.5 }), from(9, { x: 86, z: 112, rx: 11, rz: 6 }),
+    // And over the estate's lawns, as nobody cuts them now.
+    from(9, { x: 51, z: 142, rx: 11, rz: 4 }), from(9, { x: 78, z: 142.5, rx: 9, rz: 4 }), from(9, { x: 98, z: 141, rx: 9, rz: 5 }),
   ],
   rocks: [
     { x: 101, z: 70.5, rx: 4.6, rz: 5.5 }, { x: 99, z: 79, rx: 3.6, rz: 4 }, { x: 103.2, z: 76.5, rx: 1.1, rz: 1.8 },
-    { x: 44, z: 20, rx: 17, rz: 13 }, // The far hill, that the keep stands on.
+    // The far hill, that the keep stands on. There is more of it than could be seen from the other end of the lease.
+    { x: 44, z: 20, rx: 17, rz: 13, variants: [{ from: 9, x: 42, rx: 23, rz: 17 }] },
   ],
 
   // `buildings` are in tiles of the town. Their fronts face the camera: south and east.
@@ -262,6 +306,23 @@ export const PREMISES = Object.freeze({
         { id: 'lower_lane', x: 17, z: 13, facing: 0 }, // whoever watches the road from the bridge
       ],
     }),
+    from(9, {
+      id: 'keepside', name: 'Keepside', x: 68, z: 28, rows: KEEPSIDE,
+      buildings: [
+        { id: 'gatekeepers', name: 'The Gatekeeper\'s Lodge', x: 0, z: 0, width: 6, depth: 5, style: 'stone', height: 3 },
+        { id: 'long_house', name: 'The Long House', x: 9, z: 0, width: 13, depth: 5, style: 'inn', height: 3.4 },
+        { id: 'keepside_store', name: 'Provisions', x: 25, z: 0, width: 7, depth: 5, style: 'stone', height: 2.8 },
+        { id: 'keepside_cottage_1', x: 0, z: 13, width: 6, depth: 4, style: 'cottage', height: 2 },
+        { id: 'keepside_cottage_2', x: 20, z: 13, width: 6, depth: 4, style: 'cottage', height: 2 },
+        { id: 'keepside_cottage_3', x: 28, z: 13, width: 6, depth: 4, style: 'cottage', height: 2 },
+      ],
+      spots: [
+        { id: 'keep_gate', x: 2, z: 7, facing: 0 }, // whoever would open the gate the other way
+        { id: 'keepside_well', x: 13, z: 9, facing: 0 },
+        { id: 'keepside_cart', x: 24, z: 8, facing: 0 },
+        { id: 'keepside_lane', x: 18, z: 15, facing: 0 },
+      ],
+    }),
   ],
 
   // The same, for whoever lives out of town. In tiles of the world.
@@ -290,6 +351,5 @@ export const PREMISES = Object.freeze({
     { id: 'keep', name: 'The Keep', x: 44, z: 20, state: 'dark', variants: [{ from: 9, state: 'lit' }] },
     // 72 by 56, for the Gated Community: its ten rooms are 2,409 tiles, over 88 by 55 as they were first laid out.
     { id: 'hill', name: 'The Hill', x: 76, z: 148, width: 72, depth: 56, state: 'sold', variants: [{ from: 6, state: 'gated' }] },
-    { id: 'third_town', name: 'reserved', x: 84, z: 38, width: 40, depth: 28 },
   ],
 });

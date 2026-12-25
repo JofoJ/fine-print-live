@@ -2,7 +2,8 @@
 // which each visit opens more. `worldFloor` gives the same structure a drawn floor has.
 //
 // The world is what is always there: rivers, roads, woods, rock, bridges, towns, and `leases`,
-// a chart with a mark for each plot saying from which floor on it is open. Any piece of it may
+// a chart with a mark for each plot saying from which floor on it is open, or for a letter what
+// LAPSING says: from which, and from which no more. Any piece of it may
 // have `variants`, each `from` a floor on, or `when` the record has an entry, or both: what it
 // says goes over the piece, and a later one over an earlier.
 //
@@ -40,10 +41,14 @@ export function pieceAt({ variants = [], ...piece }, floor, record) {
     .reduce((now, { from, when, ...change }) => ({ ...now, ...change }), piece);
 }
 
-/** Whether the plot a tile is in has been leased by this floor. */
+/** Plots that go out of the lease again, by the letter they have on a chart. */
+const LAPSING = Object.freeze({ h: Object.freeze({ from: 6, until: 9 }) });
+
+/** Whether the plot a tile is in is leased on this floor. */
 export function isLeased({ leases, plot }, floor, x, z) {
   const mark = leases[Math.floor(z / plot)]?.[Math.floor(x / plot)] ?? '.';
-  return mark !== '.' && Number(mark) <= floor;
+  const { from, until = Infinity } = LAPSING[mark] ?? { from: Number(mark) };
+  return mark !== '.' && from <= floor && floor < until;
 }
 
 /** The square of how far a point is from the nearest point of a line of points. */
@@ -362,15 +367,7 @@ export function worldFloor({ world, visit, record = [], seed }) {
   const first = [...floorMap].find(([, tile]) => tile.id === start.id)[0].split(',').map(Number);
   const reached = walkFrom({ x: first[0], z: first[1] }, isOpen);
   for (const { name, x, z } of mouths) if (!reached.has(tileKey(x, z))) throw new Error(`${name}: its door is shut in at ${x}, ${z}`);
-  const country = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
-  for (const key of [...reached].sort()) {
-    if (!floorMap.has(key)) floorMap.set(key, { type: 'corridor', id: 0 });
-    const [x, z] = key.split(',').map(Number);
-    country.minX = Math.min(country.minX, x);
-    country.minZ = Math.min(country.minZ, z);
-    country.maxX = Math.max(country.maxX, x + 1);
-    country.maxZ = Math.max(country.maxZ, z + 1);
-  }
+  for (const key of [...reached].sort()) if (!floorMap.has(key)) floorMap.set(key, { type: 'corridor', id: 0 });
   const isCountry = (x, z) => floorMap.get(tileKey(x, z))?.type === 'corridor';
   for (const { mark, x, z } of visit.country) {
     if (!isCountry(x, z)) throw new Error(`${mark} is not on ground that can be walked to: ${x}, ${z}`);
@@ -392,10 +389,16 @@ export function worldFloor({ world, visit, record = [], seed }) {
     wall.low = x < 0 || z < 0 || x >= width || z >= depth || !leased(x, z) || ground[z * width + x] === GROUND.water;
   }
 
-  const bounds = {
-    minX: country.minX, maxX: country.maxX, minZ: country.minZ, maxZ: country.maxZ,
-    width: country.maxX - country.minX, depth: country.maxZ - country.minZ,
-  };
+  // Round every tile, as a room can lie past the last of the country, and nobody can stand outside of these.
+  const edge = { minX: Infinity, minZ: Infinity, maxX: -Infinity, maxZ: -Infinity };
+  for (const key of floorMap.keys()) {
+    const [x, z] = key.split(',').map(Number);
+    edge.minX = Math.min(edge.minX, x);
+    edge.minZ = Math.min(edge.minZ, z);
+    edge.maxX = Math.max(edge.maxX, x + 1);
+    edge.maxZ = Math.max(edge.maxZ, z + 1);
+  }
+  const bounds = { ...edge, width: edge.maxX - edge.minX, depth: edge.maxZ - edge.minZ };
   const signs = surveySigns(land.roads, {
     leased, floor, lines: visit.surveyLines, isFree: (x, z) => isCountry(x, z) && sheet[z][x] === '#',
   });

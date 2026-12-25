@@ -12,6 +12,7 @@ const FEET = Object.freeze({
   4: 'Quiet, please. Something is reading.',
   5: 'Your departure has been noted, and delayed.',
   6: 'Residents only. You will be made a resident.',
+  9: 'The lease is up. So is everybody in it.',
 });
 
 export function createFloorTitle(parent) {
