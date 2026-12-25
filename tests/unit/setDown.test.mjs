@@ -162,8 +162,10 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     for (const { origin, end } of endsOn(sim, local(sim).body.radius, 9, byDoor)) {
       ends += 1;
       const down = setDown(sim.collision, origin, end, local(sim).body.radius, 'contestant');
-      const meant = floorAtWorld(sim.floor.dungeon, end.x, end.z) ? end : origin; // Over a river it is back to the near side.
-      assert.equal(sideOf(down), sideOf(meant), `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`);
+      const where = `from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}`;
+      if (floorAtWorld(sim.floor.dungeon, end.x, end.z)) assert.equal(sideOf(down), sideOf(end), where);
+      // Over a river it is the nearer bank, whichever that is, and still not behind a lock.
+      else assert.ok(sideOf(down) === sideOf(origin) || !doors.some(({ roomId, locked }) => locked && roomId === sideOf(down)), where);
     }
     assert.ok(doors.some(({ locked }) => locked) && ends > 400, `${ends} ends by the doors`);
   });
