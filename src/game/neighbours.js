@@ -54,14 +54,14 @@ export class NeighbourSystem {
     this.fight = { roomId, bossId: boss.id, here, cart: here.includes('cart'), cheers: 0, reading: false, bellIn: NEIGHBOUR_TUNING.bell.first };
   }
 
-  #came(does, { x, z } = this.#boss) {
-    this.ctx.events.emit('neighbourCame', { does, x, z });
+  #came(does, { x, z } = this.#boss, extra = {}) {
+    this.ctx.events.emit('neighbourCame', { does, x, z, ...extra });
   }
 
-  #takeUp({ body }) {
+  #takeUp({ id, body }) {
     if (!this.fight?.cart || this.ctx.rooms.roomAt(body)?.id !== this.fight.roomId) return 0;
     this.fight.cart = false;
-    this.#came('cart', body);
+    this.#came('cart', body, { id });
     return NEIGHBOUR_TUNING.cart.share;
   }
 
@@ -107,7 +107,8 @@ export class NeighbourSystem {
     fight.bellIn = Math.max(0, fight.bellIn - dt);
     // What it does at half Health, everybody gets to see.
     const { signature } = LIVE_MONSTERS[boss.kind];
-    if (fight.bellIn > 0 || boss.attack?.id === signature || boss.queued?.move === signature) return;
+    const isAtIt = boss.move === signature && ['windup', 'swing'].includes(boss.state);
+    if (fight.bellIn > 0 || isAtIt || boss.queued?.move === signature) return;
     fight.bellIn = bell.again;
     combat.applyStatus(boss, 'stunned', bell.seconds);
     this.#came('bell');

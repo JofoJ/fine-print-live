@@ -93,8 +93,8 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'verified', title: 'Paid Partnership', name: 'Lumen', race: 'stock_model', look: { body: 1, color: 1, hat: 1 },
-    cls: 'influencer', level: 40, stats: ['charm', 'charm', 'grit'],
-    gear: ['staff_awake', 'known_endings', 'woken_mountain', 'comet_spurs', 'spare_universe', 'resting_phoenix'],
+    cls: 'influencer', level: 40, stats: ['charm', 'grit', 'grit'],
+    gear: ['staff_awake', 'repeating_hat', 'woken_mountain', 'comet_spurs', 'spare_universe', 'resting_phoenix'],
     loadout: ['withering_glance', 'prismatic_surprise', 'mass_envy', 'fall_from_grace'],
     spare: ['scorching_remark', 'dazzle', 'bask', 'borrowed_glory'],
     items: { canned_applause: 3, shirt_cannon: 3 }, belt: { restorative: 'canned_applause', gadget: 'shirt_cannon' },

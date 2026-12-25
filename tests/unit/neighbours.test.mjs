@@ -10,7 +10,8 @@ import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { hasStatus } from '../../src/game/statuses.js';
 import { CLAUSE_LINES } from '../../src/shell/clauseLines.js';
-import { enterRoom, local, monstersIn, openPermits, stepFor } from './helpers.mjs';
+import { cameFor } from '../../src/shell/showLines.js';
+import { MEMBERS, enterRoom, local, monstersIn, openPermits, stepFor } from './helpers.mjs';
 
 const entryOf = (does) => HAVEN_STANDS.find((stand) => stand.does === does).record;
 
@@ -61,6 +62,23 @@ test('the cart takes up the first to go down, once a fight', () => {
   assert.equal(body.alive, false);
 });
 
+test('the cart says who was put on the cart, and Clause names that one to everybody', () => {
+  const sim = createSim({ seed: 'neighbours', floor: 9, contestants: MEMBERS.slice(0, 2).map(({ name, race, look }) => ({ name, race, look })), local: 1 });
+  writeRecord(sim.game, entryOf('cart'));
+  const came = [];
+  sim.game.events.on('neighbourCame', (event) => came.push(event));
+  openPermits(sim);
+  sim.game.hasKey = true;
+  enterRoom(sim, sim.floor.dungeon.exitRoomId);
+  const [ana, dov] = sim.game.contestants;
+  ana.body.setPosition(dov.body.x, dov.body.z, 0);
+  fell(sim, ana.body);
+  assert.ok(ana.body.alive);
+  assert.deepEqual(came.map(({ does, id }) => [does, id]), [['cart', ana.id]]);
+  assert.deepEqual(cameFor(came[0], sim.game.contestants), { name: 'Ana' });
+  assert.deepEqual(cameFor({ does: 'town' }, sim.game.contestants), {}, 'the others come for nobody in particular');
+});
+
 test('the town is heard at each quarter of the boss\'s Health, and mends whoever stands', () => {
   const { sim, came, body, boss } = lastFight('town');
   body.hp = 1;
@@ -79,13 +97,21 @@ test('the bell stops the boss in what it was doing, and never in its signature',
   assert.ok(hasStatus(boss, 'stunned'));
   stepFor(sim, NEIGHBOUR_TUNING.bell.seconds + 0.2);
   assert.ok(!hasStatus(boss, 'stunned'));
-  boss.attack = LIVE_MONSTERS.the_undersigned.moves.find(({ id }) => id === LIVE_MONSTERS.the_undersigned.signature);
-  boss.state = 'windup';
-  boss.stateTime = 0;
-  sim.neighbours.fight.bellIn = 0.01;
-  sim.game.step();
-  sim.game.step();
-  assert.deepEqual(came, ['bell']);
+  // Half its Health gone, and it comes to its signature by itself. The bell is due all the while.
+  const { signature } = LIVE_MONSTERS.the_undersigned;
+  downTo(sim, boss, 0.5);
+  const seen = new Set();
+  const isAtIt = () => boss.move === signature && ['windup', 'swing'].includes(boss.state);
+  for (let i = 0; i < 60 * 12 && !(seen.has('swing') && !isAtIt()); i += 1) {
+    sim.neighbours.fight.bellIn = 0;
+    sim.game.step();
+    if (!isAtIt()) continue;
+    seen.add(boss.state);
+    assert.deepEqual(came, ['bell'], `rung in the ${boss.state} of its signature`);
+    assert.ok(!hasStatus(boss, 'stunned'));
+  }
+  assert.deepEqual([...seen], ['windup', 'swing'], 'the signature lands');
+  assert.deepEqual(came, ['bell', 'bell'], 'and then it rings');
 });
 
 test('the bridge holds back one of each that the boss sends for, and the hedge holds those that come', () => {
