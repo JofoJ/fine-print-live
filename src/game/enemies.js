@@ -421,6 +421,7 @@ export class EnemySystem {
         watched: false,
         folded: Boolean(live.folds) && !unpaid,
         foldedFor: 0,
+        kit: null, // The bosses whose props it has out, once it has looked: propKit.js.
         rider, // The id of the terms the show has attached to it, or null.
         coverIn: 0,
         renewIn: 0,

@@ -793,6 +793,7 @@ export function createSim({
     sponsors,
     pickups,
     placed,
+    revolves,
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
