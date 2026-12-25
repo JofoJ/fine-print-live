@@ -101,6 +101,9 @@ function mergePieces(pieces) {
   return mergeGeometries(plain, false);
 }
 
+/** All that `wear` goes by: the class for the garb, and the attack for the weapon. */
+export const kitKey = ({ sheet, derived: { attack } }) => `${sheet.cls} ${attack.weapon} ${attack.kind} ${attack.type}`;
+
 /**
  * A contestant, built from its look and race. Local +Z is forward, +X is the
  * sword side. All animation is code-driven so gameplay state can pose it
@@ -216,7 +219,7 @@ export class ContestantRig {
    */
   wear({ sheet, derived }) {
     const { attack } = derived;
-    const key = `${sheet.cls} ${attack.weapon} ${attack.kind} ${attack.type}`;
+    const key = kitKey({ sheet, derived });
     if (key === this.kit.key) return;
     this.#dropKit();
     this.kit.key = key;
