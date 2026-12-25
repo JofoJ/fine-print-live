@@ -415,6 +415,7 @@ export class EnemySystem {
         borrowed: null, // The shape of somebody else's skill, for the move it is making.
         fit: null,
         breakAt: null,
+        spent: false, // It ended itself with a move, and leaves nothing behind.
         hushed: 0, // Seconds in which it can make no move.
         hastened: 0,
         watched: false,
@@ -424,7 +425,11 @@ export class EnemySystem {
         coverIn: 0,
         renewIn: 0,
         taken: 0, // Gold it has off contestants.
+        risen: !live.rises || unpaid, // It has got up already, or never does.
+        downFor: 0, // Seconds it still lies where it fell. Any hit then is its last.
+        slipIn: 0,
       });
+      if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
     }
 
     if (enemyKind === 'skeleton' || live?.armoured) {
@@ -444,6 +449,27 @@ export class EnemySystem {
   populateFloor() {
     if (!this.dungeon || !this.plans) return [];
     return this.dungeon.rooms.flatMap(({ id }) => this.populateRoom(id));
+  }
+
+  /** Fall down in place of dying, once. False for one that has been up again already. */
+  #goDown(enemy, { seconds }) {
+    if (enemy.risen) return false;
+    Object.assign(enemy, {
+      risen: true, downFor: seconds, state: 'down', stateTime: 0, telegraph: 0, swingProgress: 0, attack: null, charge: null, sweep: null, queued: null, guarding: false, moveSpeed: 0,
+    });
+    this.combat.clearStatuses(enemy);
+    this.events?.emit('wentDown', { enemyId: enemy.id, kind: enemy.kind, seconds, x: enemy.x, z: enemy.z });
+    return true;
+  }
+
+  /** One step of lying there. At the end of it, up it gets with a share of its Health. */
+  #lie(enemy, step) {
+    enemy.downFor = Math.max(0, enemy.downFor - step);
+    Object.assign(enemy, { state: 'down', stateTime: enemy.stateTime + step, guarding: false, moveSpeed: 0, stagger: 0 });
+    if (enemy.downFor > 0) return;
+    enemy.hp = Math.max(1, Math.round(enemy.maxHp * LIVE_MONSTERS[enemy.kind].rises.share));
+    Object.assign(enemy, { state: 'chase', stateTime: 0, attackCooldown: 0.8 });
+    this.events?.emit('gotUp', { enemyId: enemy.id, kind: enemy.kind, x: enemy.x, z: enemy.z });
   }
 
   /** Fill one sealed room with held monsters. Each call gives the same ones at the same posts. */
@@ -1527,6 +1553,11 @@ export class EnemySystem {
       if (enemy.rider && enemy.aggro) updateRider(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
+      if (enemy.downFor > 0) {
+        this.#lie(enemy, step);
+        continue;
+      }
+
       const stunned = hasStatus(enemy, 'stunned');
       if (stunned) {
         // Whatever it was about to do is lost, a boss's attack included.
@@ -1653,7 +1684,7 @@ export class EnemySystem {
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, ...enemy }) => enemy),
+      enemies: [...enemies.values()].map(({ onIncomingHit, onLethal, onDeath, ...enemy }) => enemy),
     });
   }
 

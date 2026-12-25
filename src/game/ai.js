@@ -874,7 +874,7 @@ export class AIController {
     }
     const moving = movingDanger(body, enemies, this.fields);
     if (moving) consider(moving, 'moving', 8);
-    const spot = safeSpot(body, enemies);
+    const spot = safeSpot(body, enemies, this.fields);
     for (const enemy of enemies) {
       if (LIVE_MONSTERS[enemy.kind]) {
         const warned = enemy.telegraph >= (this.person ? 1e-3 : AI_CONFIG.enemyTelegraphDodge)
@@ -1287,7 +1287,7 @@ export class AIController {
       }
     }
 
-    const spot = safeSpot(body, enemies);
+    const spot = safeSpot(body, enemies, this.fields);
     if (spot && (!this.person || this.person.reacts('spot', time, 1))) {
       const dir = normalize(spot.x - body.x, spot.z - body.z);
       this.lastBranch = 'safe-spot';

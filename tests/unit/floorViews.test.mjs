@@ -2,12 +2,14 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { fixturesOf } from '../../src/render/fixtures.js';
 import { FIGURE_NAMES } from '../../src/render/monsterFigures.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
 import { buildPerson } from '../../src/render/floorPeople.js';
 import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
+import { WalkwayView } from '../../src/render/walkwayView.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
 const built = Object.values(FLOORS).map((floor) => ({ ...floor, dungeon: floor.build({ seed: 'views' }) }));
@@ -22,7 +24,7 @@ test('every piece of furniture is drawn, on the tiles it covers', () => {
     const seen = new Set();
     for (const { props } of dungeon.plans.values()) {
       for (const prop of props) {
-        if (seen.has(prop.type)) continue;
+        if (seen.has(prop.type) || prop.carries) continue;
         seen.add(prop.type);
         assert.ok(FURNITURE.includes(prop.type), prop.type);
         const { solid, glow } = furnish([{ ...prop, x: 0, z: 0, runs: 'x' }]);
@@ -33,6 +35,32 @@ test('every piece of furniture is drawn, on the tiles it covers', () => {
       }
     }
   }
+});
+
+test('a walkway is drawn over all it carries, with treads that go the way it does', () => {
+  const scene = new THREE.Scene();
+  const walkways = [
+    { x: 4, z: 9, halfX: 5, halfZ: 1, carries: { x: -1.5, z: 0 } }, { x: 20, z: 9, halfX: 1, halfZ: 2.5, carries: { x: 0, z: 1.5 } },
+  ];
+  const view = new WalkwayView({ scene, walkways, isHidden: ({ x }) => x > 100 });
+  const treadsAt = (time) => {
+    view.sync(time);
+    scene.updateMatrixWorld(true);
+    return view.group.children.map((root) => {
+      const [strip] = root.children.filter(({ isInstancedMesh }) => isInstancedMesh);
+      const at = new THREE.Matrix4();
+      strip.getMatrixAt(3, at);
+      return new THREE.Vector3().setFromMatrixPosition(at.premultiply(root.matrixWorld));
+    });
+  };
+  const [before, after] = [treadsAt(0), treadsAt(0.1)];
+  walkways.forEach(({ x, z, halfX, halfZ, carries }, i) => {
+    const bounds = new THREE.Box3().setFromObject(view.group.children[i].children[0]);
+    assert.ok(Math.abs(bounds.min.x - (x - halfX)) < 0.01 && Math.abs(bounds.max.z - (z + halfZ)) < 0.01, `walkway ${i}`);
+    assert.ok(Math.abs(after[i].x - before[i].x - carries.x * 0.1) < 1e-6 && Math.abs(after[i].z - before[i].z - carries.z * 0.1) < 1e-6, `walkway ${i} moves with what it carries`);
+  });
+  view.dispose();
+  assert.equal(scene.children.length, 0);
 });
 
 test('every person has a figure of their own', () => {
@@ -54,7 +82,7 @@ test('every look and every style of room is made of materials that there are', (
       if (room?.style) assert.ok(look.styles[room.style], room.style);
       const { wall, upper, cap, floor, edge, every } = styleOf(look, room);
       [wall, upper, cap, floor].forEach(known);
-      assert.ok(['wall', 'rail', 'fence'].includes(edge) && every >= 1);
+      assert.ok(['wall', 'rail', 'fence', 'glassRail', 'hedgeRow', 'battlement'].includes(edge) && every >= 1);
     }
     known(look.corridor);
     if (look.around) known(look.around.material);

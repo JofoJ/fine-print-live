@@ -14,6 +14,9 @@ export const MONSTER_TUNING = deepFreeze({
     1: { health: 1, damage: 1, helps: 3, boss: { health: 1, damage: 1 } },
     2: { health: 1.6, damage: 1, helps: 1.6, boss: { health: 1, damage: 1 } },
     3: { health: 2.2, damage: 1, helps: 2.2, boss: { health: 1, damage: 1 } },
+    4: { health: 5, damage: 1.7, helps: 5, boss: { health: 1, damage: 1.8 } },
+    5: { health: 6.4, damage: 1.9, helps: 6.4, boss: { health: 1, damage: 2 } },
+    6: { health: 7.4, damage: 2.05, helps: 7.4, boss: { health: 1, damage: 2.15 } },
   },
   KINDS: {
     intern: 3,
@@ -46,6 +49,14 @@ export const MONSTER_TUNING = deepFreeze({
     combo_meal: 7.5,
     ride_operator: 6.5,
     ringmaster: 8.5,
+    the_index: 11,
+    head_librarian: 14,
+    customs_officer: 13,
+    autopilot: 13,
+    crypt_tenant: 0.8, // It has it nearly twice.
+    hedge_knight: 0.8,
+    toll_troll: 13.5,
+    chairdragon: 15,
   },
 });
 

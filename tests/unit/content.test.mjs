@@ -111,6 +111,12 @@ const WEAPONS = {
   mostly_fire_wand: ['ranged', 'fire', 'smarts', 1.35],
   swung_shield: ['heavy', 'blunt', 'brawn', 2.1],
   sceptre_of_applause: ['ranged', 'emotional', 'charm', 1.6],
+  well_read_blade: ['blade', 'sharp', 'reflex', 1.6],
+  inkwell_wand: ['ranged', 'toxic', 'smarts', 1.5],
+  comet_mallet: ['heavy', 'fire', 'brawn', 2.4],
+  polite_raygun: ['ranged', 'shock', 'smarts', 1.7],
+  formal_lance: ['spear', 'blunt', 'brawn', 1.85],
+  thirsty_heirloom: ['blade', 'sharp', 'reflex', 1.9],
 };
 
 test('every weapon has a kind, a stat and a power', () => {
@@ -161,7 +167,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 117);
+  assert.equal(liveIds(PERKS).length, 144);
   const starters = Object.values(RACES).filter((race) => race.starter);
   assert.equal(starters.length, 12);
   for (const race of starters) assert.equal(race.live, true, race.id);

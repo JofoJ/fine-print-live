@@ -5,7 +5,10 @@
 // power against bare hands' 1. `pace` multiplies how long its swings take, beyond what
 // its kind does. A weapon with no entry is not live.
 
+import { LATE_ATTACKS, LATE_WEAPONS } from './lateGear.js';
+
 export const LIVE_GEAR = {
+  ...LATE_WEAPONS,
   brass_knuckles: {
     id: 'brass_knuckles',
     name: 'Knuckles, Mostly Brass',
@@ -96,6 +99,7 @@ export const LIVE_GEAR = {
 
 // The kinds: fists, blade, heavy, spear, ranged.
 export const WEAPON_ATTACKS = {
+  ...LATE_ATTACKS,
   brass_knuckles: { kind: 'fists', stat: 'brawn', power: 1.15 },
   preheated_gauntlets: { kind: 'fists', stat: 'brawn', power: 1.25 },
   dull_dagger: { kind: 'blade', stat: 'brawn', power: 1.02, pace: 0.85 },

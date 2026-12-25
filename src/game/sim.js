@@ -53,6 +53,7 @@ import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
+import { stepWalkways, walkwaysOf } from './walkways.js';
 
 /** The id of the contestant at each place in the list, from 0. */
 const idAt = (index) => `c${index + 1}`;
@@ -429,6 +430,7 @@ export function createSim({
       interactables,
       enemies,
       traps,
+      walkways: walkwaysOf(plans),
       chestCells, // chest id -> nav cells to free when it opens
       time: 0, // seconds since this floor loaded
       stairsHold: 0, // seconds spent on the stairs so far
@@ -627,6 +629,10 @@ export function createSim({
     if (game.gameState !== 'playing') return;
     fields.update(dt, ctx);
     placed.update(dt);
+    stepWalkways(floor.walkways, [
+      ...game.contestants.map(({ body }) => body).filter(({ dead }) => !dead),
+      ...[...floor.enemies.enemies.values()].filter(({ alive, held, charge }) => alive && !held && !charge),
+    ], collision, dt);
   });
 
   game.addSystem((dt, time) => {

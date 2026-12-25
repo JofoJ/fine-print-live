@@ -12,19 +12,19 @@ test('the reel puts a finished build at the boss door it was asked for', async (
   await page.goto(fileUrl());
   await ui(page, 'reel').click();
   await expect(page.getByRole('heading', { name: 'THE HIGHLIGHT REEL' })).toBeVisible();
-  await expect(page.locator('[data-build]')).toHaveCount(9);
-  await expect(page.locator('[data-place]')).toHaveCount(9);
+  await expect(page.locator('[data-build]')).toHaveCount(12);
+  await expect(page.locator('[data-place]')).toHaveCount(18);
   // It all fits with nothing to scroll to.
   expect(await page.evaluate(() => { const { clientHeight, scrollHeight } = document.getElementById('screens'); return scrollHeight - clientHeight; })).toBe(0);
 
   await page.locator('[data-build=blink]').click();
   await expect(ui(page, 'rundown')).toContainText('Phase Runner');
-  await expect(page.locator('[data-place="1-boss"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-place="4-keeper"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-place="3-boss"]').click();
   await ui(page, 'roll').click();
   await page.waitForFunction(() => Boolean(window.__game));
   const { floorNumber, contestants: [me], hasKey } = await page.evaluate(() => window.__game.state());
-  expect({ floorNumber, hasKey, cls: me.cls, level: me.level }).toEqual({ floorNumber: 3, hasKey: true, cls: 'courier', level: 17 });
+  expect({ floorNumber, hasKey, cls: me.cls, level: me.level }).toEqual({ floorNumber: 3, hasKey: true, cls: 'courier', level: 22 });
   expect(me.loadout[0]).toBe('blink_strike');
 
   // The boss's door is at hand, and opens to one press.

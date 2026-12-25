@@ -6,30 +6,44 @@
 // between attacks. A move is used from `from` to `to` metres off. `rest` is the pause
 // after any move, and `cooldown` the wait before the same one again.
 //
-// This file has the office's; shipMonsters.js and fairMonsters.js have Floors 2 and 3, and
+// This file has the office's; shipMonsters.js, fairMonsters.js and the like have a floor each, and
 // monsterTuning.js how much Health and damage each floor's have. What else a kind may have:
 //   hush       a hit of this type stops what it is doing and keeps it quiet for so long
 //   between    it stands between its foe and one of its own
+//   behind     it stands on the far side of one of its own from its foe
 //   folds      it lies folded until somebody comes near, hits it or waits long enough
 //   feeds      it gets back this much of the damage it deals, as a share
 //   chorus     when one uses a move, the others of its kind follow, so many seconds apart
 //   shy        its pace while a contestant looks at it, and while none does
 //   spills     the puddle it leaves when it dies, and `bursts` the zone of one of its moves
+//   rises      it goes down in place of dying, once, and gets up after so long with a share of
+//              its Health unless it is hit as it lies there
+//   slips      it is `far` off at once when a foe comes `near`, and `again` so many seconds later
+//   tolls      each of its hits takes a share of a contestant's gold, until it is beaten
 //   topples    a hit of this type, while it recovers from the move, knocks it over
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
+// `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
+// `hint` says in a few words what to do about a boss's move, while it winds up,
 // and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
 import { convertEffects } from '../convert.js';
-import { MONSTERS } from '../copied/monsters.js';
+import { MONSTERS as copiedMonsters } from '../copied/monsters.js';
 import { SKILLS } from '../copied/skills.js';
+import { ARCHIVE_KINDS, ARCHIVE_RECORDS } from './archiveMonsters.js';
+import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
+import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
 import { SHIP_KINDS } from './shipMonsters.js';
+
+/** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS });
+const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
   intern: {
@@ -165,12 +179,12 @@ function moveEffects(id, { hits, shape, effects = convertEffects(SKILLS[id]?.eff
 /** Whom a move may be for that is not for foes. */
 export const HELPING = Object.freeze(['allies', 'others', 'self']);
 
-/** A wet patch: it soaks and Slows whoever stands in it, on either side. */
-function puddle({ radius, duration }, delay = 0) {
+/** A wet patch: it Slows whoever stands in it, on either side, and unless it is ink it soaks them. */
+function puddle({ radius, duration, ink = false }, delay = 0) {
   return {
-    id: 'wet_floor', name: 'Wet Floor', hits: 'all', heavy: false, hitPause: 0, shake: 0,
+    ...(ink ? { id: 'spilled_ink', name: 'Spilled Ink' } : { id: 'wet_floor', name: 'Wet Floor' }), hits: 'all', heavy: false, hitPause: 0, shake: 0,
     shape: { kind: 'circle', range: 0, radius, duration, delay, tick: 0.5 },
-    effects: [{ kind: 'status', id: 'soaked', seconds: 3 }, { kind: 'slow', seconds: 0.6 }],
+    effects: [...(ink ? [] : [{ kind: 'status', id: 'soaked', seconds: 3 }]), { kind: 'slow', seconds: 0.6 }],
   };
 }
 
@@ -225,7 +239,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {
@@ -238,7 +252,7 @@ export function monstersOfFloor(floor) {
 }
 
 const MOVES = new Map([
-  ['wet_floor', deepFreeze(puddle({ radius: 1, duration: 1 }))],
+  ...[false, true].map((ink) => puddle({ radius: 1, duration: 1, ink })).map((patch) => [patch.id, deepFreeze(patch)]),
   ...Object.values(LIVE_MONSTERS).flatMap(({ moves }) => moves.map((move) => [move.id, move])),
 ]);
 

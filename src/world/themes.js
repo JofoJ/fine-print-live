@@ -43,3 +43,31 @@ export const FAIR_THEME = Object.freeze({
   ambientTint: 0x6f86d8,
   coldTint: 0xffc060,
 });
+
+/** The library after closing: candles, green glass, and shelves that go on down. */
+export const ARCHIVE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'archive',
+  name: 'The Archive',
+  look: 'archive',
+  ambientTint: 0x86a08c,
+  coldTint: 0x9affd0,
+});
+
+export const DEPARTURES_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'departures',
+  name: 'Departures',
+  look: 'departures',
+  ambientTint: 0x8fa8c8,
+  coldTint: 0x6fe8ff,
+});
+
+export const ESTATE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'estate',
+  name: 'The Gated Community',
+  look: 'estate',
+  ambientTint: 0xc0a888,
+  coldTint: 0xc8a0ff,
+});
