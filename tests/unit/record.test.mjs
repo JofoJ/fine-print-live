@@ -46,6 +46,18 @@ test('a record is never too long for a save, and is read from one', () => {
   for (const wrong of [null, {}, 'f1:beat:x', ['nothing'], [7], [...all, 'f2:told:more']]) assert.equal(readRecord(wrong), null);
 });
 
+test('the entry that fills a record is told of, once', () => {
+  const { game } = office();
+  const told = [];
+  game.events.on('recordFull', (event) => told.push(event));
+  for (let i = 1; i < RECORD_LIMITS.entries; i += 1) writeRecord(game, `f1:told:n${1000 + i}`);
+  assert.deepEqual(told, []);
+  writeRecord(game, 'f2:told:last');
+  assert.deepEqual(told, [{ id: 'f2:told:last', entries: RECORD_LIMITS.entries }]);
+  for (const id of ['f2:told:last', 'f2:told:more']) assert.equal(writeRecord(game, id), false);
+  assert.equal(told.length, 1);
+});
+
 test('every monster and every room there is can be written down, on the deepest floor too', () => {
   const kinds = [...new Set([MONSTERS, LIVE_MONSTERS, BOSS_CONFIGS].flatMap(Object.keys))];
   assert.ok(kinds.includes('bone-colossus') && kinds.includes('regional_manager'));

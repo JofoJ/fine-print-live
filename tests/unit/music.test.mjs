@@ -45,7 +45,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);
@@ -188,6 +188,29 @@ test('a boss has music of its own, and more of it in its second half', () => {
   assert.deepEqual([music.getInfo().floor, music.getInfo().layers], [3, ['calm']]);
 });
 
+test('a boss with a piece of its own is met with it, and the next with the floor\u2019s', () => {
+  const songs = songsOf(10);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'diving_oracle']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.diving_oracle.layers[layer], layer);
+  assert.ok(songs.diving_oracle.bpm > songs.floor.bpm * 1.2);
+  const { music, run, heard } = deck();
+  music.follow({ floor: 10, part: 'boss', hush: false, boss: 'diving_oracle' });
+  run();
+  assert.deepEqual([music.getInfo().piece, heard()], ['diving_oracle', 1]);
+  music.follow({ floor: 10, part: 'last', hush: false, boss: 'diving_oracle' });
+  assert.deepEqual([music.getInfo().piece, heard()], ['diving_oracle', 2]);
+  music.follow({ floor: 10, part: 'boss', hush: false });
+  assert.deepEqual([music.getInfo().piece, heard()], ['boss', 1]);
+  music.follow({ floor: 10, part: 'calm', hush: false });
+  assert.equal(music.getInfo().piece, 'floor');
+
+  const enemies = new Map([['b', { kind: 'diving_oracle', boss: true, alive: true, roomId: 1, phase: 1 }]]);
+  const sim = { game: { floorNumber: 10, gameState: 'playing', local: () => ({ body: { alive: true } }) }, rooms: { rooms: [{ id: 1, state: 'live' }] }, floor: { enemies: { enemies } } };
+  assert.deepEqual(musicScene(sim), { floor: 10, part: 'boss', hush: false, boss: 'diving_oracle' });
+  enemies.get('b').kind = 'the_high_tide';
+  assert.deepEqual(musicScene(sim), { floor: 10, part: 'boss', hush: false });
+});
+
 test('the music is told by the rooms, the bosses and who is down', () => {
   const body = { alive: true };
   const enemies = new Map([['b', { boss: true, alive: true, roomId: 2, phase: 1 }]]);
@@ -247,11 +270,18 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
       const me = local(sim).body;
       me.hurtInvuln = 1e6;
       sim.game.step();
-      assert.deepEqual(musicScene(sim), { floor, part: 'boss', hush: false }, boss.kind);
-      for (const monster of monstersIn(sim, id)) {
-        sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+      const own = Object.hasOwn(songsOf(floor), boss.kind) ? { boss: boss.kind } : {};
+      assert.deepEqual(musicScene(sim), { floor, part: 'boss', hush: false, ...own }, boss.kind);
+      const beat = () => {
+        for (const monster of monstersIn(sim, id)) sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
+        stepFor(sim, 1);
+      };
+      // One who is out with the tide is beaten once she is back, and has her music all the while.
+      for (let i = 0; i < 30 && boss.ebbed; i += 1) {
+        assert.equal(musicScene(sim).part, 'boss', boss.kind);
+        beat();
       }
-      stepFor(sim, 1);
+      beat();
       assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
     }
   }
