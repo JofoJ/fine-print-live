@@ -66,7 +66,8 @@ drawn separately from the room:
 
 - Two or three after each fight. Each shows its reward, who is inside and its fine print.
 - You walk up to one, its contract opens, and Interact signs it.
-- One door in every set is clean. A clause raises the reward by one rarity.
+- One door in every set is clean. A clause raises the reward by one rarity, or pays half as much gold again, or
+  First Aid of 50%. It is over once the room is clear.
 - At least one offers an Addendum, and no two match.
 
 Rewards: an **Addendum** (one of three from the named sponsor), **Coaching** (one of three class skills), a
@@ -81,13 +82,13 @@ A clause that no build wants is cut.
 | The floor is wet for all parties. | Everyone stays Soaked, you included. | Shock builds. Fire builds should not. | Small |
 | Lighting is not included. | A dark room. Viewers count double. | Anyone chasing Encore. | Small |
 | Additional guests have been invited. | Three more ordinary monsters. | Crowd and area builds. | Small |
-| Hazards are part of the furniture. | Blades and spikes run twice as fast, and hurt monsters too. | Pulls and knockback. | Small |
+| Hazards are part of the furniture. | Four more floor spikes, twice as fast, and they hurt monsters too. Only two of the nine rooms have any of their own. | Pulls and knockback. | Small |
 | No refunds on Health. | Nobody heals in this room, monsters included. | Anyone who does not get hit. | Small |
 | Haste is implied. | Everyone moves and strikes 25% faster. | Dodge builds. | Small |
-| A special guest may appear. | A rated monster joins the room. | Single huge hits. | Small |
+| A special guest may appear. | A rated monster joins the room at 40% Health. At full Health it cost a bot a whole bar. | Single huge hits. | Small |
 | Handle with care. | Everyone deals 50% more damage. | Low-Health and first-hit builds. | Small |
 | No running. | Dodges cost double. | The Bouncer. | Small |
-| Admission is staggered. | The monsters arrive in two waves. | Kill chains, and Opening Addenda: they fire for each wave. | New rule |
+| Admission is staggered. | Two more monsters arrive once the first are down. Splitting the same ones in two would make the room easier. | Kill chains, and Opening Addenda: they fire for each wave. | New rule |
 | Quiet, please. | Swings give back no MP. | Builds that pay in Health or Stamina. | Small |
 | Gratuity not included. | The room pays no gold or XP. | Anyone with a full purse. | Small |
 
@@ -146,7 +147,7 @@ Offered once you hold an Addendum from both sponsors. Outside the five slots, on
 | Name | Sponsors | Does |
 | --- | --- | --- |
 | Slippery When Grounded | The Duchess of Static + Vex Halloran, Retired | Dodging through an attack Soaks everything near you, and your next hit is shock. |
-| Resonant Frequency | The Duchess of Static + Brazen Choir Armaments | Blasts and bolts from Addenda can set off combos. Today such hits never do. |
+| Resonant Frequency | The Duchess of Static + Brazen Choir Armaments | Blasts and bolts from any Addenda can set off combos. Today only the Duchess's do. |
 | After You | The Kindly Void + Vex Halloran, Retired | Taking a hit makes your next dodge free, and longer. |
 | Come Closer | The Kindly Void + Brazen Choir Armaments | Enemies you pull take 50% more from the next blast. |
 

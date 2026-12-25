@@ -12,7 +12,6 @@ import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { suitsRace } from './gearDrops.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
-import { dodgeCost } from './stats.js';
 import { covers, telegraphOf } from './telegraph.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -67,6 +66,7 @@ function heals({ derived }, itemId) {
 /** Whether the belt has something on it that would. */
 function canHeal(contestant) {
   const { belt, items } = contestant.sheet;
+  if (contestant.body.house?.healing === false) return false;
   return countOf(items, belt.restorative) > 0 && heals(contestant, belt.restorative);
 }
 
@@ -643,7 +643,7 @@ export class AIController {
     }
 
     // ---- The way out of a season's chamber ----------------------------------
-    const wayOut = game.season && pickDoor(inter.doors, game.season, body);
+    const wayOut = game.season && pickDoor(inter.doors, game.season, game.local());
     if (wayOut) {
       return {
         goal: 'exit',
@@ -771,7 +771,7 @@ export class AIController {
 
   #canDodge(body) {
     if (this.dodgeCooldown > 0 || body.dodgeCooldown > 0) return false;
-    if (body.stamina < dodgeCost(body.stats, body.dodgeDiscount)) return false;
+    if (body.stamina < body.dodgePrice()) return false;
     if (body.dead || body.action === 'dodge' || body.action === 'flinch') return false;
     if (typeof body.isInvulnerable === 'function' && body.isInvulnerable()) return false;
     if (body.action === 'attack' && body.attack) {

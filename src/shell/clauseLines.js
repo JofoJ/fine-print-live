@@ -37,6 +37,11 @@ export const CLAUSE_LINES = Object.freeze({
     'A binding signature. The door was hoping you would pick the other one.',
     'Agreed, witnessed and filed, in that order, before you touched the handle.',
   ],
+  waveArrived: [
+    'The second sitting is seated. Kindly do not mention the first.',
+    'Late arrivals are admitted at the discretion of the management, who are not in the room.',
+    'More guests. Their invitations were in a very small font.',
+  ],
   encoreBegan: [
     'An encore was not scheduled. It has been billed to the room.',
     'The audience demanded more. Clause demanded a form. The audience won.',

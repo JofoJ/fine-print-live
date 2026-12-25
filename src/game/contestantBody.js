@@ -5,7 +5,7 @@ import { newSheet } from './sheet.js';
 import { CARRIED } from './shapes.js';
 import { STAMINA, dodgeCooldown, dodgeCost } from './stats.js';
 import { hasStatus } from './statuses.js';
-import { paceOf } from './pace.js';
+import { houseMult, paceOf, strikePaceOf } from './pace.js';
 import { swingsFor } from './swings.js';
 
 export const CONTESTANT_MOVE = Object.freeze({
@@ -269,9 +269,14 @@ export class ContestantBody {
     return { staminaIdle, stamina: Math.min(this.maxStamina, this.stamina + STAMINA.regenPerSecond * step) };
   }
 
+  /** The Stamina a roll takes. */
+  dodgePrice() {
+    return dodgeCost(this.stats, this.dodgeDiscount) * houseMult(this, 'dodgeCost');
+  }
+
   /** Whether the cooldown and the Stamina allow a roll in the coming `update(dt)`, which counts both on first. */
   canRollWithin(dt) {
-    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= dodgeCost(this.stats, this.dodgeDiscount);
+    return this.dodgeCooldown - dt <= 0 && this.#refilledStamina(dt).stamina >= this.dodgePrice();
   }
 
   isInvulnerable() {
@@ -412,7 +417,8 @@ export class ContestantBody {
     });
   }
 
-  #updateAttack(step, intent) {
+  #updateAttack(dt, intent) {
+    const step = dt * strikePaceOf(this);
     const attack = this.attack;
     const definition = attack.record;
     const activeStart = definition.windup;
@@ -494,7 +500,7 @@ export class ContestantBody {
 
   /** Whether a dodge can start now; if so, its Stamina is spent. */
   #payForDodge() {
-    return this.dodgeCooldown <= 0 && this.spend('stamina', dodgeCost(this.stats, this.dodgeDiscount));
+    return this.dodgeCooldown <= 0 && this.spend('stamina', this.dodgePrice());
   }
 
   #startDodge(move, moving) {

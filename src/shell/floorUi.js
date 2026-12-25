@@ -4,6 +4,7 @@
 
 import { countOf } from '../game/pack.js';
 import { rewardFor } from '../game/objective.js';
+import { CLAUSES } from '../game/content/live/clauses.js';
 import { foesInside, roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
@@ -91,14 +92,16 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   game.events.on('roomLive', ({ roomId }) => {
     const boss = bossIn(roomId);
     bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
-    say(boss ? 'bossLive' : 'roomLive', { monster: bossRoom?.monster });
+    const fine = CLAUSES[game.season?.contract.clause]?.fine;
+    if (fine) clause.sayLine('roomLive', fine);
+    else say(boss ? 'bossLive' : 'roomLive', { monster: bossRoom?.monster });
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
     if (boss) beaten.set(game.floorNumber, boss.monster);
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
-  game.events.on('contractSigned', () => say('contractSigned'));
+  for (const type of ['contractSigned', 'waveArrived']) game.events.on(type, () => say(type));
   for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
@@ -191,8 +194,8 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const door = game.gameState === 'playing' && !game.season.leaving && !panels.modal ? sim.floor.interactables.doorInReach(game.local().body) : null;
     if (door?.way !== 'out' || door.contract === null) return null;
     const { contracts, arenas, fight } = game.season;
-    const { monsters, reward } = contracts[door.contract];
-    return { foes: foesInside(monsters), contract: { reward, room: arenaName(arenas[fight + 1]), key: input.keyNames().interact } };
+    const { monsters, reward, clause: signed, later } = contracts[door.contract];
+    return { foes: foesInside(monsters), contract: { reward, clause: signed, later, room: arenaName(arenas[fight + 1]), key: input.keyNames().interact } };
   }
 
   function syncRoomCard() {

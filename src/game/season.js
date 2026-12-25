@@ -3,10 +3,11 @@
 // so a recording of it replays. See docs/superpowers/specs/2026-12-25-the-season-design.md.
 
 import { RNG, deriveSeed } from '../core/rng.js';
-import { ARENAS } from '../world/floors/chambers.js';
+import { ARENAS, isDark } from '../world/floors/chambers.js';
 import { CLASSES } from './content/index.js';
 import { SKILL_SLOTS } from '../core/intent.js';
 import { ADDENDUM_SPONSORS } from './content/live/addenda.js';
+import { CLAUSES, CLAUSE_IDS } from './content/live/clauses.js';
 import { worthOf } from './roomPay.js';
 import { allocateStats } from './sheet.js';
 
@@ -25,11 +26,18 @@ const ENCOUNTERS = Object.freeze({
     ['shredder', 'toner_wraith'],
   ],
 });
+/** Who the fine print brings: anybody ordinary, or one that a rated door has behind it. */
+const GUESTS = Object.freeze(['intern', 'intern', 'reply_all', 'chair']);
+const RATED = Object.freeze(['suggestion_box', 'fun_coordinator']);
 export const SEASON_FIGHTS = 8;
 const EARLY_FIGHTS = 4;
 
 /** What a door's contract pays once its room is clear. `FIRST_AID` is the share of maximum Health it gives back. */
 export const FIRST_AID = 0.3;
+/** What fine print adds to it: a rarity to an Addendum or an Upgrade, half the gold again, or more First Aid. */
+export const PREMIUM = Object.freeze({ rarity: 1, gold: 1.5, firstAid: 0.2 });
+export const firstAidOf = ({ clause }) => FIRST_AID + (clause ? PREMIUM.firstAid : 0);
+export const liftOf = ({ clause }) => (clause ? PREMIUM.rarity : 0);
 /** Gold for each XP that those inside are worth, so that a harder fight pays better, to the nearest 5. */
 const GOLD_PER_XP = 0.75;
 const goldFor = (monsters) => ({
@@ -67,18 +75,45 @@ function drawRewards(rng, { insides, aided, upgrades, last }) {
   });
 }
 
+/** A contract with a clause in it: who else is inside for it, who comes later, and what it adds to the reward. */
+function withClause(rng, { inside, monsters, reward }, clause) {
+  const { guests = 0, rated = false, later = 0 } = CLAUSES[clause].room;
+  const some = (count) => Array.from({ length: count }, () => rng.pick(GUESTS));
+  return {
+    inside,
+    clause,
+    monsters: [...monsters, ...some(guests), ...(rated ? [rng.pick(RATED)] : [])],
+    later: some(later),
+    reward: reward.kind === 'gold' ? { ...reward, amount: 5 * Math.round((reward.amount * PREMIUM.gold) / 5) } : reward,
+  };
+}
+
+/** Fine print for every door of a set but one, which is clean. No clause twice, nor the one just lived through. */
+function addFinePrint(runSeed, contracts, { run, fight, arenas, contract: signed }) {
+  const rng = new RNG(deriveSeed(runSeed, 'clauses', run, fight));
+  const clean = rng.int(0, contracts.length - 1);
+  const pool = rng.shuffle(CLAUSE_IDS.filter((id) => id !== signed.clause && !(CLAUSES[id].room.dark && isDark(arenas[fight + 1]))));
+  return contracts.map((contract, i) => {
+    if (i === clean) return contract;
+    const at = pool.findIndex((id) => !CLAUSES[id].clashes.includes(contract.reward.kind));
+    return withClause(rng, contract, ...pool.splice(at, 1));
+  });
+}
+
 /**
- * The contracts on the doors out of a season's room, as { monsters, reward }: two or three, no
+ * The contracts on the doors out of a season's room, as { monsters, reward, clause, later }: two or three, no
  * two with the same monsters, and never those of the room just fought. None after the last.
  */
-function drawContracts(runSeed, { run, fight, contract, aid }) {
+function drawContracts(runSeed, season) {
+  const { run, fight, contract, aid } = season;
   const next = fight + 1;
   if (next >= SEASON_FIGHTS) return [];
   const rng = new RNG(deriveSeed(runSeed, 'contracts', run, fight));
-  const met = contract.monsters.join();
+  const met = contract.inside;
   const insides = rng.shuffle(encountersOf(next).filter((monsters) => monsters.join() !== met)).slice(0, rng.int(2, 3));
   const rewards = drawRewards(rng, { insides, aided: aid.includes(next), upgrades: fight > 0, last: next === SEASON_FIGHTS - 1 });
-  return insides.map((monsters, i) => ({ monsters: [...monsters], reward: rewards[i] }));
+  const contracts = insides.map((monsters, i) => ({ inside: monsters.join(), monsters: [...monsters], reward: rewards[i], clause: null, later: [] }));
+  return addFinePrint(runSeed, contracts, season);
 }
 
 /**
@@ -95,7 +130,7 @@ export function drawSeason(runSeed, run, { sponsor = null } = {}) {
   // One of every two sets of doors, and not the last: there is no fight after it to be mended for.
   const aid = [1, 3, 5].map((first) => first + rng.int(0, 1));
   const reward = { kind: 'addendum', sponsor: sponsor ?? rng.pick(ADDENDUM_SPONSORS) };
-  const season = { run, sponsor, fight: 0, arenas, aid, contract: { monsters, reward }, leaving: null };
+  const season = { run, sponsor, fight: 0, arenas, aid, contract: { inside: monsters.join(), monsters, reward, clause: null, later: [] }, leaving: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
 }
 

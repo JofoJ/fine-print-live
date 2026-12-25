@@ -5,6 +5,7 @@
 
 import { VIEWS } from './content/index.js';
 import { changeSheet } from './contestants.js';
+import { houseOf } from './house.js';
 import { milestonesBetween } from './subscriberPerks.js';
 
 const RESTING_VIEWERS = 200;
@@ -128,7 +129,7 @@ export class AudienceSystem {
 
   /** Turn viewers into subscribers the room will pay. */
   #highlight({ id, body, audience }, kind) {
-    const gained = WEIGHTS[kind] * (audience.viewers / VIEWERS_PER_WEIGHT) * charmFactor(body.stats.charm);
+    const gained = WEIGHTS[kind] * (audience.viewers / VIEWERS_PER_WEIGHT) * charmFactor(body.stats.charm) * houseOf(this.game).watched;
     audience.pending += gained;
     this.events.emit('highlight', { id, kind, gained });
   }

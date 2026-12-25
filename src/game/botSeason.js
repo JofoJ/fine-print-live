@@ -1,5 +1,6 @@
 // What a bot chooses in a season: a door, one of the Addenda laid out, and when to have its Encore.
 
+import { typeOfClass } from './gearPowers.js';
 import { ADDENDA } from './content/live/addenda.js';
 
 /** The Addendum a bot takes of those laid out: for an empty slot if it can, and then the rarest. Null where they are not Addenda. */
@@ -27,13 +28,31 @@ export function insideOf({ x, z, side }) {
   return { x: x + dx * 0.8, z: z + dz * 0.8 };
 }
 
-/** The door out of a season's room that a bot signs for: First Aid if it is hurt, or else an Addendum, an Upgrade or the most gold. Null while they are barred. */
-export function pickDoor(doors, { contracts }, body) {
+/** The share of its Health a bot wants before it signs for a clause, by what the clause costs one. Any other takes `least`. */
+const NERVE = Object.freeze({ special_guest: 0.85, guests: 0.7, staggered: 0.6, hazards: 0.6, no_refunds: 0.6, wet_floor: 0.6, least: 0.4 });
+/** What the better reward of a clause is worth to one, beside what the reward is worth. */
+const FINE_PRINT = 500;
+
+/** Whether a bot would fight under a clause: never fire on a wet floor. */
+function wouldSign(clause, { body, sheet }) {
+  if (clause === null) return true;
+  if (clause === 'wet_floor' && typeOfClass(sheet.cls) === 'fire') return false;
+  return body.hp >= body.maxHp * (NERVE[clause] ?? NERVE.least);
+}
+
+/**
+ * The door out of a season's room that a bot signs for: First Aid if it is hurt, or else an Addendum, an Upgrade
+ * or the most gold, and with fine print if it feels up to that. Null while they are barred.
+ */
+export function pickDoor(doors, { contracts }, contestant) {
+  const { body } = contestant;
   const open = doors.filter((door) => door.way === 'out' && door.collider && !door.barred);
   const worth = ({ contract }) => {
-    const { kind, amount = 0 } = contracts[contract]?.reward ?? {};
-    if (kind === 'first_aid') return body.hp < body.maxHp * MENDS_BELOW ? Infinity : 0;
-    return { addendum: 2000, upgrade: 1000 }[kind] ?? amount;
+    const { reward: { kind, amount = 0 } = {}, clause = null } = contracts[contract] ?? {};
+    if (!wouldSign(clause, contestant)) return -1;
+    const more = clause === null ? 0 : FINE_PRINT;
+    if (kind === 'first_aid') return body.hp < body.maxHp * MENDS_BELOW ? 9000 + more : 0;
+    return ({ addendum: 2000, upgrade: 1000 }[kind] ?? amount) + more;
   };
   return open.reduce((best, door) => (best && worth(best) >= worth(door) ? best : door), null);
 }

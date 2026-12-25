@@ -12,7 +12,7 @@ import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js'
 import { CARRYING, ECHO_SECONDS } from './classPerks.js';
 import { changeSheet } from './contestants.js';
 import { canPay, pay } from './costs.js';
-import { hasten, rechargeOf } from './pace.js';
+import { hasten, rechargeOf, strikePaceOf } from './pace.js';
 import { modsOf } from './power.js';
 import { skillById } from './skills.js';
 
@@ -233,6 +233,6 @@ export function updateCasting(ctx, contestants, dt) {
     for (const [belt, pressed] of BELT_KEYS) if (intent[pressed]) tryItem(ctx, contestant, belt, dt);
     if (!wasCasting) continue;
     if (body.busy) cancelCast(contestant);
-    else advanceCast(ctx, contestant, dt);
+    else advanceCast(ctx, contestant, dt * strikePaceOf(body));
   }
 }

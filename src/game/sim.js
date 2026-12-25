@@ -7,6 +7,8 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { CollisionWorld } from '../world/collision.js';
 import { floorAtWorld, generateDungeon, roomAtWorld } from '../world/dungeon.js';
 import { layoutFixtureRoom, layoutFloor } from '../world/floorLayout.js';
+import { CLAUSES } from './content/live/clauses.js';
+import { updateHouse } from './house.js';
 import { buildChamber } from '../world/floors/chambers.js';
 import { FLOORS } from '../world/floors/index.js';
 import { NavGrid } from '../world/navigation.js';
@@ -371,7 +373,7 @@ export function createSim({
   function makeFloor(from) {
     if (game.season) {
       const { arenas, fight, contract, contracts } = game.season;
-      return buildChamber({ arena: arenas[fight], monsters: contract.monsters, contracts: contracts.length, seed: from });
+      return buildChamber({ arena: arenas[fight], monsters: contract.monsters, later: contract.later, terms: CLAUSES[contract.clause]?.room, contracts: contracts.length, seed: from });
     }
     return map === 'generated' ? generateDungeon({ seed: from }) : buildShowFloor(game.floorNumber, from);
   }
@@ -646,6 +648,7 @@ export function createSim({
 
   game.addSystem((dt) => {
     if (game.gameState !== 'playing') return;
+    updateHouse(ctx);
     for (const contestant of game.contestants) holdPresses(contestant, dt);
     encores.update(dt); // First, as an act that has the body lets nothing be cast.
     updateCasting(ctx, game.contestants, dt);

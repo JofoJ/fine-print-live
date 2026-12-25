@@ -56,6 +56,7 @@ export class RoomSystem {
       entryDoorId: null,
       barred: false, // Live, with everyone who lives inside.
       gathering: null, // Seconds left until those outside a live room are brought in.
+      later: [...(dungeon.later ?? [])], // The kinds of monster that come in once the rest are down.
       pay: createPay(), // What it holds for whoever clears it.
       revived: [], // The contestants who have been stood up in it once.
     }));
@@ -281,10 +282,17 @@ export class RoomSystem {
   /**
    * Clear every live room with nothing left to fight. Runs after everything in the
    * step that can kill, and only while someone lives: a trade of last blows clears nothing.
+   * A room with more to come lets them in instead.
    */
   updateClears(contestants) {
     for (const room of this.rooms) {
       if (room.state !== 'live' || this.#isOccupied(room.id)) continue;
+      if (room.later.length > 0) {
+        this.enemies.admit(room.id, room.later);
+        room.later = [];
+        this.events.emit('waveArrived', { roomId: room.id });
+        continue;
+      }
       Object.assign(room, { state: 'cleared', barred: false, gathering: null });
       this.#dropCurtains(room.id);
       this.interactables.openRoom(room.id);

@@ -60,6 +60,7 @@ export class TrapSystem {
     this.eventCounts = { trapTriggered: 0, contestantHit: 0, contestantBlocked: 0, enemyHit: 0, enemyKilled: 0 };
     this.nextId = 1;
     this.enabled = true;
+    this.pace = dungeon?.trapPace ?? 1;
 
     if (!dungeon || !plans) return;
 
@@ -87,6 +88,7 @@ export class TrapSystem {
           contestantHitsBlocked: 0,
           enemyHits: 0,
           lastTriggeredAt: -99,
+          ...(slot.lent && { lent: true }), // Taken back once the room is clear.
         };
         this.nextId += 1;
         this.traps.push(trap);
@@ -110,6 +112,10 @@ export class TrapSystem {
         }
       }
     }
+  }
+
+  #isClear(roomId) {
+    return this.game?.rooms?.find(({ id }) => id === roomId)?.state === 'cleared';
   }
 
   /** Bodies of the living contestants within reach of a point. */
@@ -199,9 +205,10 @@ export class TrapSystem {
     for (const trap of this.traps) {
       if (trap.kind === 'spikes') {
         const cfg = TRAP_CONFIG.spikes;
-        const cycle = ((time + trap.phase) % cfg.period + cfg.period) % cfg.period;
+        const cycle = ((time * this.pace + trap.phase) % cfg.period + cfg.period) % cfg.period;
         let state = 'safe';
-        if (cycle >= cfg.warningStart && cycle < cfg.activeStart) state = 'warning';
+        if (trap.lent && this.#isClear(trap.roomId)) state = 'safe';
+        else if (cycle >= cfg.warningStart && cycle < cfg.activeStart) state = 'warning';
         else if (cycle >= cfg.activeStart && cycle < cfg.activeEnd) state = 'active';
         else if (cycle >= cfg.activeEnd) state = 'retract';
         const target = state === 'active' ? 1 : state === 'warning' ? 0.1 : 0;
@@ -213,7 +220,7 @@ export class TrapSystem {
         trap.lastState = state;
       } else {
         const cfg = TRAP_CONFIG.blade;
-        trap.angle = Math.sin((time + trap.phase) * cfg.angularSpeed) * cfg.arcHalf + (trap.rotation ?? 0);
+        trap.angle = Math.sin((time * this.pace + trap.phase) * cfg.angularSpeed) * cfg.arcHalf + (trap.rotation ?? 0);
         trap.bladeX = trap.x + Math.sin(trap.angle) * cfg.armLength;
         trap.bladeZ = trap.z + Math.cos(trap.angle) * cfg.armLength;
         trap.extend = 1;

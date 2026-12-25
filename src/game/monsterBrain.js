@@ -11,7 +11,7 @@ import { HELPING, LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
 import { applyEffects } from './effects.js';
 import { fittingOrbit } from './hazards.js';
 import { isWatched } from './monsterTraits.js';
-import { paceOf } from './pace.js';
+import { paceOf, strikePaceOf } from './pace.js';
 import { canReach, clampToRange, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel } from './shapes.js';
 import { skillById } from './skills.js';
 import { hasStatus } from './statuses.js';
@@ -407,7 +407,7 @@ function breaksOff(den, enemy, move) {
 }
 
 function countDown(enemy, step, haste) {
-  const quick = haste * (enemy.hastened > 0 ? HASTENED_PACE : 1);
+  const quick = haste * strikePaceOf(enemy) * (enemy.hastened > 0 ? HASTENED_PACE : 1);
   for (const id of Object.keys(enemy.cooldowns)) enemy.cooldowns[id] = Math.max(0, enemy.cooldowns[id] - step * quick);
   enemy.hastened = Math.max(0, enemy.hastened - step);
   enemy.hushed = Math.max(0, enemy.hushed - step);

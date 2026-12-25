@@ -16,6 +16,7 @@ const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
 const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff' });
 export const RARITY_COLORS = Object.freeze({ common: '#d8d1c2', uncommon: '#8fe06a', rare: '#74b6ff' });
+const FINE_PRINT = '#ff8a6a';
 const HEIGHT = 2.1; // metres over the floor
 const ELBOW_ROOM = 3; // metres round the thing at hand in which only its hint is up
 
@@ -34,8 +35,8 @@ export function keptInView({ x, y, lines }) {
   const [right, down] = [x - at.x, y - at.y];
   if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return { ...at, lines };
   const arrow = Math.abs(right) >= Math.abs(down) ? (right > 0 ? '→' : '←') : down > 0 ? '↓' : '↑';
-  const [first, ...rest] = lines;
-  return { ...at, lines: [{ ...first, text: arrow === '→' ? `${first.text} ${arrow}` : `${arrow} ${first.text}` }, ...rest] };
+  const name = lines.at(-1); // The top one says what it is.
+  return { ...at, lines: [...lines.slice(0, -1), { ...name, text: arrow === '→' ? `${name.text} ${arrow}` : `${arrow} ${name.text}` }] };
 }
 
 /** What waits for a contestant to come and get it, by the machine it waits at, in a few words each. */
@@ -59,14 +60,14 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 }
 
 /**
- * What each door out of a season's room pays, over it: nothing until they can be opened. The one at
+ * What each door out of a season's room pays, over it, and whether it has fine print: nothing until they can be opened. The one at
  * hand has its hint instead. `kept` is for a label that stays at the edge while its door is out of view.
  */
 export function contractSigns({ doors, contracts, atHand = null }) {
   return doors.filter((door) => door.way === 'out' && door.contract !== null && !door.barred && door.collider && door.id !== atHand?.id)
     .map(({ x, z, contract }) => {
-      const { reward } = contracts[contract];
-      return { x, y: HEIGHT, z, kept: true, lines: [{ text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
+      const { reward, clause } = contracts[contract];
+      return { x, y: HEIGHT, z, kept: true, lines: [...(clause ? [{ text: 'FINE PRINT', color: FINE_PRINT }] : []), { text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
     });
 }
 

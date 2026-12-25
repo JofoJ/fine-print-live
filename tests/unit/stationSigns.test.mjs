@@ -60,6 +60,9 @@ test('a sponsor is named on a door, and an Addendum laid out says its slot until
   const contracts = [{ monsters: ['intern'], reward: { kind: 'addendum', sponsor: 'vex' } }, { monsters: ['chair'], reward: { kind: 'upgrade' } }];
   const doors = contracts.map((_, contract) => ({ id: contract, kind: 'door', way: 'out', contract, x: 0, z: 0, barred: false, collider: {} }));
   assert.deepEqual(contractSigns({ doors, contracts }).map(({ lines }) => lines[0].text), ['VEX HALLORAN', 'UPGRADE']);
+  const [signed] = contractSigns({ doors, contracts: contracts.map((contract) => ({ ...contract, clause: 'haste' })) });
+  assert.deepEqual(signed.lines.map(({ text }) => text), ['FINE PRINT', 'VEX HALLORAN'], 'from the bottom up');
+  assert.deepEqual(keptInView({ x: 2, y: 0.5, lines: signed.lines }).lines.map(({ text }) => text), ['FINE PRINT', 'VEX HALLORAN →']);
   const offers = [
     { id: 'a', kind: 'offer', addendum: { id: 'recoil', rarity: 2 }, x: 0, z: 0 }, { id: 'b', kind: 'offer', addendum: { id: 'opening_salvo', rarity: 0 }, x: 2, z: 0 },
     { id: 'c', kind: 'offer', gearId: 'dull_dagger', x: 4, z: 0 },

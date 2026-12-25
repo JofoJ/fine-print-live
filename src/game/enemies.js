@@ -3,11 +3,12 @@
 // slimes, and bosses on the same target/combat contract.
 
 import { RNG, deriveSeed } from '../core/rng.js';
+import { GUEST_HEALTH } from './content/live/clauses.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
-import { paceOf } from './pace.js';
+import { paceOf, strikePaceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
@@ -447,6 +448,7 @@ export class EnemySystem {
         const enemy = this.enemies.get(info.id);
         enemy.held = true;
         enemy.keyGuardian = room.role === 'key' && i === 0; // The first on its list has the key.
+        if (kind === room.guest) enemy.hp = enemy.maxHp = Math.round(enemy.maxHp * GUEST_HEALTH);
         return info;
       });
     }
@@ -1459,6 +1461,17 @@ export class EnemySystem {
     }
   }
 
+  /** Bring these kinds of monster into a live room, awake, at the posts furthest from anyone. */
+  admit(roomId, kinds) {
+    const bodies = this.contestants.filter(({ body }) => body.alive).map(({ body }) => body);
+    const room = ({ x, z }) => Math.min(...bodies.map((body) => Math.hypot(body.x - x, body.z - z)));
+    const posts = [...this.plans.get(roomId).spawnSlots].sort((a, b) => room(b) - room(a));
+    kinds.forEach((kind, i) => {
+      const { id } = this.spawnEnemy(kind, { ...posts[i], roomId, attackCooldown: this.rng.float(0.5, 1.6) });
+      this.#notice(this.enemies.get(id));
+    });
+  }
+
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
@@ -1497,7 +1510,7 @@ export class EnemySystem {
         continue;
       }
 
-      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step);
+      enemy.attackCooldown = Math.max(0, enemy.attackCooldown - step * strikePaceOf(enemy));
       enemy.guardBrokenTimer = Math.max(0, enemy.guardBrokenTimer - step);
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
       if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;

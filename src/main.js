@@ -723,6 +723,13 @@ game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null, en
   if (encore !== null) contestant.encore.charge = Number(encore);
   return { sheet: structuredClone(contestant.sheet), drops: structuredClone(sim.sponsors.drops) };
 });
+/** A season's room again, under other terms: `clause`, `monsters` and `later` as a contract has them. */
+game.registerAction('testContract', (terms = {}) => {
+  Object.assign(game.season.contract, terms);
+  return sim.restartFloor();
+});
+/** Other terms on one of the doors out of a season's room. */
+game.registerAction('testDoor', ({ at = 0, contract = {} } = {}) => Object.assign(game.season.contracts[at], contract));
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
   const tz = Number(z);

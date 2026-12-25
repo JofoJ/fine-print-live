@@ -177,7 +177,7 @@ test('a bot takes First Aid when it is hurt, and an Addendum before gold when it
     const sim = season('bouncer', { ai: true });
     sim.game.step();
     clearChamber(sim);
-    sim.game.season.contracts.forEach((contract, i) => { contract.reward = [{ kind: 'gold', amount: 40 }, { kind: 'first_aid' }, { kind: 'addendum', sponsor: 'vex' }][i]; });
+    sim.game.season.contracts.forEach((contract, i) => { Object.assign(contract, { clause: null, reward: [{ kind: 'gold', amount: 40 }, { kind: 'first_aid' }, { kind: 'addendum', sponsor: 'vex' }][i] }); });
     assert.equal(sim.game.season.contracts.length, 3);
     const { body } = sim.game.local();
     let signed = null;

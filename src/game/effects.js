@@ -7,6 +7,7 @@ import { ITEMS, hasId } from './content/index.js';
 import { contestantOf } from './contestants.js';
 import { spawnDecoys } from './decoys.js';
 import { interruptWindup } from './enemies.js';
+import { houseOf } from './house.js';
 import { hasten, slow } from './pace.js';
 import { AILMENTS, conditionOf } from './perkFactors.js';
 import { damageOf, gritFactor, healOf, modsOf } from './power.js';
@@ -75,11 +76,11 @@ function emitRestored(events, target, before) {
 }
 
 /** Fill a combatant's bars by what an effect gives; `share` is of its maximum Health. A monster has only the one. */
-function refill({ combat, events }, target, { hp = 0, mp = 0, sp = 0, share = 0, quiet = false }) {
+function refill({ game, combat, events }, target, { hp = 0, mp = 0, sp = 0, share = 0, quiet = false }) {
   const before = { hp: target.hp, mp: target.mp ?? 0, stamina: target.stamina ?? 0 };
   if (hp + share > 0) combat.heal(target, hp + share * target.maxHp);
   if (target.maxMp === undefined) return;
-  target.mp = Math.min(target.maxMp, target.mp + mp);
+  if (!quiet || houseOf(game).swingMp) target.mp = Math.min(target.maxMp, target.mp + mp); // Only a swing's is quiet.
   target.stamina = Math.min(target.maxStamina, target.stamina + sp);
   if (!quiet) emitRestored(events, target, before);
 }

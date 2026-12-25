@@ -24,7 +24,7 @@ const THIRD = 2;
 const PLAIN_TYPE = 'blunt';
 
 /** The first damage type a class deals. */
-function typeOfClass(cls) {
+export function typeOfClass(cls) {
   const effects = (cls ? CLASSES[cls].skills : []).flatMap((id) => SKILLS[id].effects ?? []);
   return effects.find(({ kind, type }) => kind === 'damage' && type !== 'random')?.type ?? PLAIN_TYPE;
 }
@@ -41,9 +41,11 @@ export class GearPowers {
     events.on('skillCast', ({ id, x, z }) => this.#set('cast', id, { x, z }));
     events.on('heal', ({ targetId, amount }) => this.#set('heal', targetId, { healed: amount }));
     events.on('hit', ({ sourceId, comboStep, x, z }) => { if (comboStep === THIRD) this.#set('third', sourceId, { x, z }); });
-    events.on('roomLive', ({ roomId }) => {
-      for (const { id, body } of ctx.game.contestants) if (ctx.rooms.roomAt(body)?.id === roomId) this.#set('live', id, {});
-    });
+    for (const type of ['roomLive', 'waveArrived']) {
+      events.on(type, ({ roomId }) => {
+        for (const { id, body } of ctx.game.contestants) if (ctx.rooms.roomAt(body)?.id === roomId) this.#set('live', id, {});
+      });
+    }
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
     events.on('chamberChanged', () => { this.pending = []; });
   }
@@ -122,7 +124,7 @@ export class GearPowers {
     for (const foe of struck) {
       combat.hurt(foe, {
         amount: amount * gritFactor(foe), type, source: body, ...from, knockback: PUSH[trigger.on],
-        bypassGuard: true, spread: true, proc: true, soft: PUSH[trigger.on] === 0,
+        bypassGuard: true, spread: !trigger.combos, proc: true, soft: PUSH[trigger.on] === 0,
       });
     }
     this.row = 0;

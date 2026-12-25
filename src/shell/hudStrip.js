@@ -16,7 +16,7 @@ const BROKEN_SECONDS = 1.4;
 const PLEASED_SECONDS = 0.6;
 /** What a place on the belt says when it cannot be used. */
 const REFUSALS = Object.freeze({
-  empty: 'Empty', needs: 'Stat too low', busy: 'Hands full', full: 'Already full', nobody: 'No target', not_live: 'Not live', no_escape: 'No way out',
+  empty: 'Empty', needs: 'Stat too low', busy: 'Hands full', full: 'Already full', no_refunds: 'No refunds', nobody: 'No target', not_live: 'Not live', no_escape: 'No way out',
 });
 
 const countOf = (sheet, id) => sheet.items?.[id] ?? 0;

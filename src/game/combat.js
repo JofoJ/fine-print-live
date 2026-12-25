@@ -3,6 +3,7 @@
 
 import { comboFor } from './combos.js';
 import { impactOf, lastPush } from './impact.js';
+import { houseOf } from './house.js';
 import { tickPace } from './pace.js';
 import { strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
@@ -191,7 +192,7 @@ export class CombatSystem {
    */
   heal(target, amount, seconds = 0) {
     const whole = Math.round(amount);
-    if (!target.alive || !(whole > 0)) return;
+    if (!target.alive || !(whole > 0) || !houseOf(this.game).healing) return;
     if (seconds > 0) {
       const { regen } = target;
       if (regen && regen.perSecond * regen.time >= whole) return;
@@ -214,7 +215,7 @@ export class CombatSystem {
     const points = Math.floor(regen.owed + EPSILON);
     regen.owed = Math.max(0, regen.owed - points);
     regen.time -= dt;
-    target.hp = Math.min(target.maxHp, target.hp + points);
+    if (houseOf(this.game).healing) target.hp = Math.min(target.maxHp, target.hp + points);
     if (target.hp >= target.maxHp) regen.owed = 0;
     if (over) target.regen = null;
   }
@@ -314,7 +315,7 @@ export class CombatSystem {
     if (combo) result.combo = combo.id;
     if (combo?.id === 'steamed') result.noBurning = true;
     let scaled = amount;
-    if (!spread) scaled *= typeFactor(target, type);
+    if (!spread) scaled *= typeFactor(target, type) * houseOf(this.game).dealt; // What spreads has had both.
     if (!spread && !dot) {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);

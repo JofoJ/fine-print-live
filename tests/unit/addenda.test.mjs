@@ -114,6 +114,29 @@ test('Billed by the Bolt: a skill also throws lightning at the 2, 3 or 4 nearest
   });
 });
 
+test('what the Duchess throws conducts through what she has Soaked, and no other burst sets off a combo', () => {
+  const went = (id, press, soak) => {
+    const { sim, hits } = holder(id, 0, { slots: ['halt_mortal', null, null, null] });
+    const combos = [];
+    sim.game.events.on('combo', ({ id: combo }) => combos.push(combo));
+    const dummy = dummyAt(sim, 0.8, 0, 5000);
+    if (soak) sim.combat.applyStatus(dummy, soak, 5);
+    press(sim);
+    stepFor(sim, 0.4);
+    return { combos, damage: hits.find(({ type }) => type === 'shock' || type === 'blunt')?.damage };
+  };
+  const roll = (sim) => press(sim, 'dodgePressed');
+  const cast = (sim) => sim.game.events.emit('skillCast', { id: 'c1', skillId: 'halt_mortal', slot: 0, x: 0, z: 0 });
+  for (const [id, move] of [['loose_connection', roll], ['billed_by_the_bolt', cast]]) {
+    const [dry, wet] = [went(id, move), went(id, move, 'soaked')];
+    assert.deepEqual([dry.combos, wet.combos], [[], ['conducted']], id);
+    near(wet.damage / dry.damage, 1.5, 0.05);
+  }
+  for (const { perks, sponsor, id } of Object.values(ADDENDA)) {
+    for (const { triggers = [] } of perks) assert.ok(sponsor === 'duchess' || triggers.every(({ combos }) => !combos), id);
+  }
+});
+
 test('Second Opinion: 12, 17 or 23 in a hundred hits are critical, for half as much again', () => {
   each('second_opinion', (rarity) => {
     const { sim, me, hits } = holder('second_opinion', rarity);

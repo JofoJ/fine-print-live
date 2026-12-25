@@ -72,6 +72,7 @@ test('a floor loads with its safe rooms safe, the rest unseen, and only the star
       gathering: null,
       pay: { xp: 0, gold: [], items: [], key: null },
       revived: [],
+      later: [],
     });
   }
   for (const door of interactables.doors) {

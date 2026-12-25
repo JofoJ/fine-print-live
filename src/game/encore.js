@@ -7,6 +7,7 @@
 // { ...encore, time, bound, done }, as plain data. For its first `bound` seconds an act has
 // the body, which nothing can hit. The rest of it goes on by itself.
 
+import { houseOf } from './house.js';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { foesOf } from './attacks.js';
 import { cancelCast } from './castState.js';
@@ -62,7 +63,7 @@ export class EncoreSystem {
     const { game, events } = this.ctx;
     const contestant = game.contestants.find((each) => each.id === id);
     if (!game.season || !contestant || contestant.encore.act || contestant.encore.charge >= 1 || !(amount > 0)) return;
-    const charge = contestant.encore.charge + amount;
+    const charge = contestant.encore.charge + amount * houseOf(game).watched;
     contestant.encore.charge = charge >= 1 - EPSILON ? 1 : charge;
     if (contestant.encore.charge === 1) events.emit('encoreReady', { id });
   }

@@ -200,7 +200,7 @@ export class Game {
       })),
       localId: this.localId,
       season: this.season && {
-        run: this.season.run, fight: this.season.fight + 1, fights: this.season.arenas.length, reward: this.season.contract.reward, contracts: this.season.contracts,
+        run: this.season.run, fight: this.season.fight + 1, fights: this.season.arenas.length, reward: this.season.contract.reward, clause: this.season.contract.clause, contracts: this.season.contracts,
       },
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,

@@ -2,6 +2,7 @@
 // arrow for whoever has been stuck. M or a click makes the map large, and small again. It
 // reads state and never changes it. The map is drawn again only when what it shows changes.
 
+import { CLAUSES } from '../game/content/live/clauses.js';
 import { objectiveFacts, objectiveOf } from '../game/objective.js';
 import { drawMap, fitMap, headingOnMap, mapOf, tilesOf, toMap } from '../render/hud/floorMap.js';
 import { Nudge, alongPath, arrowTo } from '../render/hud/nudge.js';
@@ -28,7 +29,8 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     title, canvas, pins, el('kbd', {}, 'M'),
     el('p', { className: 'legend' }, ...LEGEND.map(([kind, text]) => el('span', { className: kind }, text))));
   const words = el('p', { className: 'objective', role: 'status', data: { ui: 'objective' } });
-  const root = el('div', { id: 'guide', hidden: true }, map, words);
+  const small = el('p', { className: 'fine-print', hidden: true, data: { ui: 'fine-print' } });
+  const root = el('div', { id: 'guide', hidden: true }, map, words, small);
   const arrow = el('div', { id: 'way', hidden: true, 'aria-hidden': 'true' }, el('i', {}));
   root.classList.toggle('no-map', Boolean(game.season));
   parent.append(root, arrow);
@@ -78,6 +80,10 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     // Whoever is under the map in a fight must be seen, and hit by a click on them.
     root.classList.toggle('fight', facts.rooms.some(({ state }) => state === 'live'));
     if (words.textContent !== (objective?.text ?? '')) words.textContent = objective?.text ?? '';
+    // For as long as it is in force.
+    const clause = facts.rooms.some(({ state }) => state === 'live') ? CLAUSES[game.season?.contract.clause] : null;
+    small.hidden = !clause;
+    if (clause && small.textContent !== clause.text) small.textContent = clause.text;
     const { sheet } = game.local();
     doing = objective?.target && game.mode === 'player' ? JSON.stringify([
       objective.id, game.floorNumber, game.slain, sheet.gold, sheet.parcels.length, sheet.items,

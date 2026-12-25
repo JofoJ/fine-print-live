@@ -206,3 +206,38 @@ test('an Encore fills, says when it is full, and goes off from the keyboard and 
   await expect(meter).toContainText('Y');
   assertClean(diag);
 });
+
+test('fine print is on the card and over the door, and by the objective for as long as it is in force', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=doors`);
+  await ui(page, 'play-bouncer').click();
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
+  const clear = () => expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'objective').textContent();
+  }).toBe('Pick a door and sign for it');
+  await act('testContract', { reward: { kind: 'gold', amount: 30 } });
+  await expect(ui(page, 'fine-print')).toBeHidden();
+  await clear();
+  const { season: { contracts } } = await state(page);
+  expect(contracts.filter(({ clause }) => clause === null)).toHaveLength(1);
+  const at = contracts.findIndex(({ clause }) => clause !== null);
+  await act('testDoor', { at, contract: { clause: 'staggered', later: ['intern', 'chair'] } });
+
+  const door = await page.evaluate((contract) => window.__game.telemetry().world.dungeon.doors.find((each) => each.contract === contract), at);
+  await place(page, door.side === 'south' ? { x: door.x, z: door.z + 1.2 } : { x: door.x + 1.2, z: door.z });
+  const card = ui(page, 'room-card');
+  await expect(card).toContainText('Fine print: “Admission is staggered.”');
+  await expect(card).toContainText('Arriving late: 1× Feral Swivel Chair, 1× Unpaid Intern');
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await state(page)).season.fight).toBe(2);
+  expect((await state(page)).season.clause).toBe('staggered');
+  await expect(ui(page, 'fine-print')).toHaveText('Two more monsters arrive once the first are down');
+  await expect(ui(page, 'clause')).toContainText('Admission is staggered.');
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'fine-print').isHidden();
+  }).toBe(true);
+  assertClean(diag);
+});

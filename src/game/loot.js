@@ -1,5 +1,6 @@
 // What falls: the pay of a room, once it is cleared, and what a crate holds.
 
+import { houseOf } from './house.js';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { crateGear, gainGear } from './gearDrops.js';
@@ -67,6 +68,7 @@ export class LootSystem {
   /** A kill in a live room waits for the clear. One that is in no room, as in the practice room, pays its gold and items now. */
   #onKill(kill) {
     if (!this.pickups || kill.unpaid || kill.kind === 'dummy') return;
+    if (!houseOf(this.ctx?.game).pays) return;
     const killer = this.ctx?.game?.contestants.find(({ id }) => id === kill.sourceId);
     const goldMult = killer?.derived.goldMult ?? 1;
     const room = this.#liveRoomOf(kill.targetId);

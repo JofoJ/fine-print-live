@@ -15,7 +15,7 @@ export class PerkRules {
     events.on('floorChanged', () => { this.stood = []; this.picked = []; });
     // Monsters are numbered afresh in each chamber of a season. A stand is still one for the whole run.
     events.on('chamberChanged', () => { this.picked = []; });
-    events.on('roomLive', ({ roomId }) => this.#onLive(roomId));
+    for (const type of ['roomLive', 'waveArrived']) events.on(type, ({ roomId }) => this.#onLive(roomId));
     events.on('hit', (hit) => this.#onHit(hit));
     events.on('kill', (kill) => this.#onKill(kill));
     combat.lastStands.push((contestant) => this.#stand(contestant));
