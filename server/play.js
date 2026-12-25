@@ -7,6 +7,8 @@ import { createThrottle } from './throttle.js';
 import { acceptWebSocket, refuseUpgrade } from './websocket.js';
 
 export const PLAY_PATH = '/api/play';
+/** The messages that give a code, which may be a guess. */
+const WITH_CODE = new Set(['join', 'resume', 'table']);
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export const PLAY_LIMITS = Object.freeze({
@@ -28,6 +30,16 @@ export function originAllowed({ origin, host }) {
     return /^https?:$/.test(page.protocol) && (page.host === host || LOCAL_HOSTS.has(page.hostname));
   } catch {
     return false;
+  }
+}
+
+/** Whether a message gives a code. Input and hashes, which come many times a second, are not JSON and not parsed. */
+function givesCode(text) {
+  if (text[0] === 'I' || text[0] === 'H') return false;
+  try {
+    return WITH_CODE.has(JSON.parse(text)?.t);
+  } catch {
+    return false; // `rooms.js` refuses it.
   }
 }
 
@@ -66,7 +78,7 @@ export function attachPlay(server, {
         return;
       }
       try {
-        if (wrongCodes.blocked(address, at) && /"t":"(join|resume|table)"/.test(text)) {
+        if (wrongCodes.blocked(address, at) && givesCode(text)) {
           throw new Refused('rate_limited', 'Too many wrong codes. Try again in a minute.');
         }
         rooms.receive(connection, text);

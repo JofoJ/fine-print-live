@@ -11,7 +11,9 @@ import { accountForToken, register } from '../../server/accounts.js';
 import { openDb } from '../../server/db.js';
 import { createRooms } from '../../server/rooms.js';
 import { addContestant } from '../../server/roster.js';
-import { createWorld, endVisit, enterWorld, joinWorld, saveVisit, worldsForPlay } from '../../server/worlds.js';
+import {
+  createWorld, endVisit, enterWorld, joinWorld, leaveWorld, saveVisit, worldsForPlay,
+} from '../../server/worlds.js';
 import { contentMark } from '../../src/game/contentMark.js';
 import { BEN, start } from './playHelpers.mjs';
 
@@ -134,6 +136,7 @@ test('the same account twice is refused, and so is a third', async (t) => {
   const first = await sit(ana);
   const refused = await refusal(hello(ana, code));
   assert.equal(refused.error, 'taken');
+  assert.equal(refused.message, 'You are at that table already. Close the other page, or wait a minute.');
   first.send({ t: 'leave' });
   await both();
   assert.equal((await refusal(hello(dov, code))).error, 'taken');
@@ -176,6 +179,19 @@ test('a world in use: both are told by whom, stay seated, and may try again', as
   for (const each of [a, b]) each.send({ t: 'ready', on: true });
   const [first, second] = await Promise.all([a.until('start'), b.until('start')]);
   assert.equal(first.world.key, second.world.key);
+});
+
+test('two of whom one has left the world while seated are both told so', async (t) => {
+  const { db, ana, code, both } = await relay(t);
+  const { a, b } = await both();
+  assert.equal(leaveWorld(db, ana.id, { code }, Date.now()).ok, true);
+  a.send({ t: 'ready', on: true });
+  await Promise.all([a.until('lobby'), b.until('lobby')]);
+  b.send({ t: 'ready', on: true });
+  for (const each of [a, b]) {
+    assert.deepEqual(await each.next(), { t: 'problem', message: 'One of you has left that world.' });
+    assert.deepEqual((await each.next()).players.map(({ ready }) => ready), [false, false]);
+  }
 });
 
 test('a fault as they go in leaves nobody half in a game', async (t) => {
@@ -294,6 +310,14 @@ test('tables count as games, and wrong codes are counted', async (t) => {
     assert.equal((await each.until('refused')).error, expected);
   }
   assert.equal((await refusal(hello(ana, code))).error, 'rate_limited');
+  // Written another way, each is still what it is.
+  for (const type of ['table', 'join', 'resume']) {
+    for (const text of [`{"t" : "${type}","code":"AAAAAA"}`, `{"code":"AAAAAA","\\u0074":"${type}"}`]) {
+      assert.equal((await refusal(text)).error, 'rate_limited', text);
+    }
+  }
+  each.send({ t: 'ping', inner: { t: 'join' } }); // Nor is another held back for what it holds.
+  await each.until('pong');
 
   const db = openDb();
   const people = await members(db);
@@ -306,16 +330,47 @@ test('tables count as games, and wrong codes are counted', async (t) => {
   assert.equal((await late.until('refused')).error, 'full');
 });
 
-test('a start of nearly 64 KB arrives whole', async (t) => {
-  const pad = 'x'.repeat(64_500);
-  const { page } = await start(t, { worlds: worldsWith(() => ({ pad })) });
-  const [a, b] = [await page(), await page()];
-  for (const [i, each] of [a, b].entries()) {
-    each.send(hello({ token: i }, 'K7PXMR'));
-    await each.until('seated');
+test('two at a world whose visit is over 64 KB get the same whole start', async (t) => {
+  const { db, ana, ben, code, playing } = await relay(t);
+  const pad = 'x'.repeat(30_000);
+  // A save has 32 KB at most, but the world and each sheet may be from different ones.
+  for (const [i, { id }] of [ana, ben, ben].entries()) {
+    const { key, world, members: [me] } = enterWorld(db, id, { code, mark: contentMark() }, Date.now()).value;
+    const sheets = i < 2 ? [{ number: me.number, sheet: { ...me.sheet, seen: [pad] } }] : [];
+    const save = { world: { ...world, saves: i + 1, rooms: i < 2 ? [] : [pad] }, members: sheets };
+    assert.ok(JSON.stringify({ code, key, save }).length < 32 * 1024);
+    assert.equal(endVisit(db, id, { code, key, save }, Date.now()).ok, true);
   }
-  for (const each of [a, b]) each.send({ t: 'ready', on: true });
-  for (const each of [a, b]) assert.equal((await each.until('start')).world.world.pad, pad);
+  const { starts: [a, b] } = await playing();
+  assert.ok(JSON.stringify(a).length > 65_535);
+  assert.deepEqual({ ...a, seat: 1 }, b);
+  assert.deepEqual(a.world.world.rooms, [pad]);
+  assert.deepEqual(a.world.members.map(({ sheet }) => sheet.seen), [[pad], [pad]]);
+});
+
+test('a message is framed whole on either side of each length its head can hold', async (t) => {
+  let length = 0;
+  const { page, raw } = await start(t, { worlds: worldsWith(() => ({ pad: 'x'.repeat(length) })) });
+  const startOf = async () => {
+    const pair = [await page(), await page()];
+    for (const [i, each] of pair.entries()) {
+      each.send(hello({ token: i }, 'K7PXMR'));
+      await each.until('seated');
+    }
+    for (const each of pair) each.send({ t: 'ready', on: true });
+    const texts = (await Promise.all(pair.map((each) => each.until('start')))).map((each) => JSON.stringify(each));
+    for (const each of pair) each.socket.close(1000);
+    await Promise.all(pair.map(({ closed }) => closed));
+    return texts;
+  };
+  const empty = (await startOf())[0].length;
+  for (const size of [65_535, 65_536, 65_537]) {
+    length = size - empty;
+    assert.deepEqual((await startOf()).map((text) => text.length), [size, size]);
+  }
+  // What a page may send is as short as ever.
+  const refused = await raw(Buffer.from([0x81, 0xff, 0, 0, 0, 0, 0, 1, 0, 0]));
+  assert.equal(refused.readUInt16BE(refused.indexOf(0x88) + 2), 1009);
 });
 
 test('no table message, right, wrong or misshapen, gets a sign-in logged or answered', async (t) => {

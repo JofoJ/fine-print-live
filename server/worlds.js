@@ -429,6 +429,8 @@ export function worldsForPlay({ db, now = Date.now }) {
     /** One visit for these accounts, whose pages were let sit down with this server's own mark. */
     enter(code, accountIds) {
       const visit = enterTogether(db, code, accountIds, { mark: contentMark() }, now());
+      // Both were members as they sat down.
+      if (visit.error === 'no_world') throw new Refused('no_world', 'One of you has left that world.');
       if (!visit.ok) throw refusal(visit);
       return visit.value;
     },

@@ -137,8 +137,9 @@ export function createRooms({ now = Date.now, limits: asked = {}, worlds = null 
   }
 
   /**
-   * One visit for the two at a table, or null. Whatever keeps them out, both are told and stay seated,
-   * neither of them ready, so that they may try again.
+   * One visit for the two at a table, or null if it is refused. Then both are told why and stay seated, neither
+   * of them ready, so that they may try again. A fault is told to both too, and thrown on: `play.js` logs it
+   * and closes the connection of the one who pressed last.
    */
   function goIn(game) {
     try {
@@ -177,7 +178,10 @@ export function createRooms({ now = Date.now, limits: asked = {}, worlds = null 
       const { accountId, me } = worlds.seat(token, typed, mark);
       const code = readCode(typed.replace(/[\s-]/g, '')); // `worlds.js` takes one with spaces and hyphens too.
       const game = games.get(code);
-      if (game?.seats.some((each) => each?.accountId === accountId)) refuse('taken', 'You are at that table already.');
+      // A connection that died unseen holds its chair until `play.js` finds it quiet.
+      if (game?.seats.some((each) => each?.accountId === accountId)) {
+        refuse('taken', 'You are at that table already. Close the other page, or wait a minute.');
+      }
       if (game) {
         sit(game, chairAt(game, build), link, me, accountId);
         return;
