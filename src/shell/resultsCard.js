@@ -7,7 +7,7 @@ import { resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
 import { finishOf } from './finish.js';
 import { arrowsMoveIn } from './moveFocus.js';
-import { classOf, key } from './panels/kit.js';
+import { classOf, keyFor } from './panels/kit.js';
 
 const number = (value) => Math.round(value).toLocaleString('en-US');
 
@@ -47,7 +47,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, t
     ];
     const goOn = next ? 'Take the stairs down' : toWorlds ? 'Back to your worlds' : won ? `Go again as ${name}` : 'Run it again';
     const on = button('results-on', goOn, { className: 'primary' });
-    on.append(' ', key('E'));
+    on.append(' ', keyFor('interact'));
     on.addEventListener('click', toWorlds && !next ? toWorlds : press);
     const other = again && !next ? button('results-new', again.text) : null;
     other?.addEventListener('click', again.go);

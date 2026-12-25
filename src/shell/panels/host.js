@@ -2,12 +2,13 @@
 // shut by Esc, by walking off and by whatever makes them unlawful. A panel reads state and
 // sends commands; it never changes state. The clock runs on behind it.
 
+import { actionOf, nameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
 import { ARROWS, moveFocus } from '../moveFocus.js';
 
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
-const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+const MOVES = Object.freeze(['up', 'left', 'down', 'right']);
 
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -61,7 +62,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   function draw(force = false) {
     const { panel, body } = open;
     const data = panel.data();
-    const key = JSON.stringify([data, refused]);
+    const key = JSON.stringify([data, refused, nameFor('prep')]);
     // A press that has begun must end on the button it began on.
     if (!force && (key === open.shown || pointerDown)) return;
     open.shown = key;
@@ -100,22 +101,23 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   function onKeyDown(event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { code } = event;
+    const action = actionOf(code);
     if (!open) {
-      // On the pause card Tab goes from button to button.
-      if (code !== 'Tab' || parent.querySelector('#pause:not([hidden])') || game.mode !== 'player' || game.gameState !== 'playing') return;
+      // On the pause card that is Tab, which goes from button to button.
+      if (action !== 'prep' || parent.querySelector('#pause:not([hidden])') || game.mode !== 'player' || game.gameState !== 'playing') return;
       event.preventDefault();
       event.stopPropagation();
       if (!event.repeat) show('prep', gearNews ? { tab: 'gear', piece: gearNews } : {});
       return;
     }
     const typing = isTyping(event.target);
-    if (!open.panel.modal && !typing && MOVE_KEYS.includes(code)) return;
+    if (!open.panel.modal && !typing && !ARROWS[code] && MOVES.includes(action)) return;
     event.stopPropagation();
     if (open.panel.key?.(event)) {
       event.preventDefault();
       return;
     }
-    if (code === 'Escape' || (!typing && !event.repeat && (code === 'Tab' || code === 'KeyE'))) {
+    if (code === 'Escape' || (!typing && !event.repeat && (action === 'prep' || action === 'interact'))) {
       event.preventDefault();
       if (!open.panel.escape?.()) close();
       return;
@@ -136,7 +138,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   // The click comes after the pointer is up, so the hold ends a moment later.
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => { pointerDown = false; }));
 
-  // A piece waits in the pack: the next Tab opens on it, once. A better one comes before any other.
+  // A piece waits in the pack: the next look opens on it, once. A better one comes before any other.
   const waits = ({ id, gearId, worn = false, over }) => {
     if (id !== game.localId || worn || (gearBetter && !over)) return;
     [gearNews, gearBetter] = [gearId, Boolean(over)];

@@ -1,0 +1,70 @@
+// The settings: what is kept of them, which key does what, and what each key is called.
+
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { SETTINGS_KEY, createSettings } from '../../src/shell/settings.js';
+import {
+  DEFAULT_KEYS, actionOf, canBind, nameFor, nameOfKey, namesFor, readKeys, rebind, shortNameFor, useKeys,
+} from '../../src/input/keys.js';
+import { PIXEL_FONT } from '../../src/render/pixelFont.js';
+
+const storageOf = (text = null) => {
+  const kept = new Map(text === null ? [] : [[SETTINGS_KEY, text]]);
+  return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value) };
+};
+const blocked = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+const codesOf = (keys) => Object.values(keys).flat();
+
+test('settings are kept between visits, and last for the page where storage is blocked', () => {
+  const storage = storageOf();
+  createSettings({ storage }).set({ keys: rebind(DEFAULT_KEYS, 'dodge', 0, 'KeyK') });
+  assert.equal(createSettings({ storage }).now.keys.dodge[0], 'KeyK');
+  for (const store of [blocked, null]) {
+    const settings = createSettings({ storage: store });
+    assert.deepEqual(settings.now.keys, DEFAULT_KEYS);
+    settings.set({ keys: rebind(DEFAULT_KEYS, 'dodge', 0, 'KeyK') });
+    assert.equal(settings.now.keys.dodge[0], 'KeyK');
+  }
+});
+
+test('what is stored and makes no sense is passed over', () => {
+  for (const text of ['', 'no', 'null', '[]', '7', '{"keys":7}', '{"keys":{"dodge":"KeyK"}}', '{"keys":{"dodge":["F5"],"fly":["KeyK"]}}', '{"keys":{"dodge":[null]}}']) {
+    assert.deepEqual(createSettings({ storage: storageOf(text) }).now.keys, DEFAULT_KEYS, text);
+  }
+  const keys = readKeys({ dodge: ['KeyK'], swap: ['KeyK'], attack: ['Escape', 'KeyG'] });
+  assert.deepEqual(keys.attack, ['KeyJ', 'KeyG'], 'the good half of an action is kept');
+  assert.equal(new Set(codesOf(keys)).size, codesOf(DEFAULT_KEYS).length, 'a key stored twice does one thing');
+});
+
+test('a taken key swaps the two, and no action is ever left without one', () => {
+  const keys = rebind(DEFAULT_KEYS, 'dodge', 0, 'KeyE');
+  assert.deepEqual([keys.dodge, keys.interact], [['KeyE'], ['Space']]);
+  assert.deepEqual(rebind(DEFAULT_KEYS, 'up', 0, 'ArrowUp').up, ['ArrowUp', 'KeyW'], 'within one action too');
+  assert.deepEqual(rebind(DEFAULT_KEYS, 'dodge', 0, 'Space'), DEFAULT_KEYS);
+  assert.deepEqual(DEFAULT_KEYS.dodge, ['Space'], 'the first keys are not touched');
+  let all = DEFAULT_KEYS;
+  for (const code of ['KeyK', 'KeyW', 'Tab', 'Digit3', 'KeyW', 'ShiftLeft']) all = rebind(all, 'attack', 1, code);
+  assert.equal(new Set(codesOf(all)).size, codesOf(DEFAULT_KEYS).length);
+  assert.deepEqual(readKeys(JSON.parse(JSON.stringify(all))), all, 'and it comes back out of storage the same');
+});
+
+test('the keys the browser and the menus need are nobody\'s', () => {
+  for (const code of ['Escape', 'Enter', 'NumpadEnter', 'F5', 'F11', 'ControlLeft', 'AltRight', 'MetaLeft', 'CapsLock', 'BrowserBack', '', undefined, 'toString']) {
+    assert.equal(canBind(code), false, String(code));
+    assert.equal(rebind(DEFAULT_KEYS, 'dodge', 0, code), DEFAULT_KEYS);
+  }
+});
+
+test('what shows a key shows the one in use', (t) => {
+  t.after(() => useKeys(DEFAULT_KEYS));
+  assert.deepEqual([namesFor('moves'), namesFor('attacks'), namesFor('skills')], [['W', 'A', 'S', 'D'], ['J', 'Click'], ['1', '2', '3', '4']]);
+  useKeys(rebind(rebind(DEFAULT_KEYS, 'interact', 0, 'Space'), 'skill3', 0, 'ShiftLeft'));
+  assert.deepEqual([actionOf('Space'), actionOf('KeyE'), actionOf('Digit3')], ['interact', 'dodge', undefined]);
+  assert.deepEqual([nameFor('interact'), nameFor('skill3'), shortNameFor('skill3')], ['Space', 'Shift', 'SHF']);
+});
+
+test('the HUD can draw the name of every key', () => {
+  for (const code of ['Backquote', 'IntlBackslash', 'NumpadMultiply', ...codesOf(DEFAULT_KEYS), 'BracketLeft', 'BracketRight', 'Backslash', 'Semicolon', 'Quote', 'Equal']) {
+    for (const letter of nameOfKey(code).toUpperCase()) assert.ok(PIXEL_FONT[letter], `${code}: ${letter}`);
+  }
+});

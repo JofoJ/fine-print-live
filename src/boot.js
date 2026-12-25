@@ -1,6 +1,7 @@
 // The page's entry: the screens first, then the floor. A guest goes straight to the floor.
 
 import { createSoundSettings } from './audio/settings.js';
+import { useKeys } from './input/keys.js';
 import { forTwo } from './net/firstOfAll.js';
 import { needExactMath } from './net/exactMath.js';
 import { fullLook } from './game/looks.js';
@@ -8,9 +9,11 @@ import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
 import { runFriendScreens } from './shell/friendScreens.js';
+import { relabelKeys } from './shell/panels/kit.js';
 import { practiceContestant } from './shell/practiceContestant.js';
 import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
+import { createSettings } from './shell/settings.js';
 import { createSettingsCard } from './shell/settingsCard.js';
 import { pageStorage } from './shell/storage.js';
 
@@ -20,7 +23,12 @@ const guest = params.get('guest') === '1' || practice;
 const reel = params.get('reel') === '1';
 const root = document.getElementById('screens');
 boot.sound = createSoundSettings({ storage: pageStorage() });
-boot.settings = createSettingsCard({ sound: boot.sound });
+boot.settings = createSettings({ storage: pageStorage() });
+boot.settings.onChange(({ keys }) => {
+  useKeys(keys);
+  relabelKeys();
+});
+boot.settingsCard = createSettingsCard({ sound: boot.sound, settings: boot.settings });
 /** This page again, with another address: `''` is the first screen. */
 const goTo = (query) => window.location.assign(`${window.location.pathname}${query}`);
 
@@ -62,7 +70,7 @@ async function choose() {
     startNew: params.get('sign') === 'new',
     worldCode: takeWorldCode(),
     onReel: () => goTo('?reel=1'),
-    onSettings: boot.settings.open,
+    onSettings: boot.settingsCard.open,
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
   });
   return { ...chosen, api };

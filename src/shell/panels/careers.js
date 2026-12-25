@@ -6,12 +6,13 @@ import { classOffer, reasonLine } from '../../game/careers.js';
 import { PROMOTION_LEVEL } from '../../game/derive.js';
 import { CLASS_SKILL_LEVELS } from '../../game/sheet.js';
 import { STAT_NAMES } from '../../game/stats.js';
+import { actionOf } from '../../input/keys.js';
 import { articleFor, clauseLine } from '../clauseLines.js';
 import { classTree } from '../classTree.js';
 import { button, el } from '../dom.js';
 import { createModelPreview } from '../modelPreview.js';
 import { confetti, paint } from './flair.js';
-import { key, priceTags, skillIcon } from './kit.js';
+import { cornerKey, key, priceTags, skillIcon } from './kit.js';
 import { capital, perkFact, skillDoes } from './words.js';
 
 const SLOT_WORDS = Object.freeze({ fit: 'Suits your file', sideways: 'Your stats, a different job', race: 'Reserved for your kind' });
@@ -175,7 +176,7 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
         el('p', { className: 'reveal-name' }, signer),
         el('h2', {}, cls.name),
         el('p', { className: 'reveal-role' }, cls.role)),
-      el('div', { className: 'drop' }, ...[0, 1, 2, 3].map((slot) => el('span', { className: 'drop-slot', data: { slot } }, key(String(slot + 1))))),
+      el('div', { className: 'drop' }, ...[0, 1, 2, 3].map((slot) => el('span', { className: 'drop-slot', data: { slot } }, cornerKey(`skill${slot + 1}`)))),
       el('p', { className: 'reveal-clause' }, clauseLine('classSigned', at, { name: signer, cls: cls.name })),
       el('p', { className: 'go-on' }, key('Enter'), ' Back to the show'));
     ceremony.hidden = false;
@@ -235,7 +236,7 @@ export function careersPanel({ me, send, close, refresh, play, makePreview = cre
         if (!repeat) (reading.hidden ? () => openTree(at) : closeTree)();
         return true;
       }
-      const step = { ArrowLeft: -1, ArrowRight: 1, KeyA: -1, KeyD: 1 }[code];
+      const step = { ArrowLeft: -1, ArrowRight: 1 }[code] ?? { left: -1, right: 1 }[actionOf(code)];
       const digit = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5'].indexOf(code);
       if (!step && digit < 0) return false;
       const next = digit >= 0 ? digit : (at + step + cards.length) % cards.length;

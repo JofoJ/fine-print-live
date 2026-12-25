@@ -9,7 +9,7 @@ The rules run without a browser; the browser draws what they hold. `docs/upstrea
 | `src/core` | The Intent, the seeded generator, the event bus, the 60 Hz accumulator |
 | `src/world` | Floor generation, room layout, collision, the navigation grid |
 | `src/game` | The rules. `sim.js` assembles them, `game.js` holds the clock and run state, and each system has its own file |
-| `src/input` | Keyboard, pointer and gamepad, written to the local contestant's Intent |
+| `src/input` | Keyboard, pointer and gamepad, written to the local contestant's Intent. `keys.js` has which key does what, which the player may change, and is what anything that shows a key asks for its name |
 | `src/render`, `src/audio` | Drawing, HUD and sound. `contestantRig.js` is the contestant's model and its poses; `contestantParts.js` has the pieces it is built from, out of a look and a race |
 | `src/boot.js` | The page's entry. It runs the screens, then loads `main.js`. With `?guest=1` or `?fixture=test-room` it skips the screens |
 | `src/shell` | The screens before the floor (Sign in, Worlds Under Contract, Contestants on File, New Contestant, and File Unavailable for when a list cannot be loaded). `screens.js` makes every change of screen; `accountFile.js` keeps the list of contestants; `historyStep.js` ties New Contestant to the browser's Back; `api.js` is the client for `/api`; `modelPreview.js` draws the same model with a small renderer of its own |

@@ -1,6 +1,7 @@
 // The card at a door: what is behind the Curtain, before anybody signs for it.
 
 import { el } from './dom.js';
+import { keyFor } from './panels/kit.js';
 
 const chips = (label, types, className) => (types.length === 0 ? [] : [
   el('span', { className: `chips ${className}` }, `${label} `,
@@ -39,7 +40,7 @@ export function createRoomCardView(parent) {
         ...(card.placed.length === 0 ? [] : [el('p', { className: 'placed' },
           `Yours, inside: ${card.placed.map(({ name, count }) => (count > 1 ? `${name} ×${count}` : name)).join(', ')}`)]),
         ...(card.noEscape ? [el('p', { className: 'no-escape' }, 'No early exit from this room.')] : []),
-        el('p', { className: 'tip' }, el('kbd', {}, 'Tab'), ' Prepare'),
+        el('p', { className: 'tip' }, keyFor('prep'), ' Prepare'),
       );
     },
     /** What it says, a string for each piece of text; nothing while it is away. */

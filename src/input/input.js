@@ -4,39 +4,21 @@
 // few idle seconds. With the bot off there is no hand-over in either direction.
 
 import { clearIntent, normalizeMove } from '../core/intent.js';
+import { actionOf } from './keys.js';
 
 export const INPUT_CONFIG = Object.freeze({
   idleReturnSeconds: 4,
   deadzone: 0.28,
 });
 
-const KEY_MOVES = Object.freeze({
-  KeyW: [-1, -1],
-  ArrowUp: [-1, -1],
-  KeyS: [1, 1],
-  ArrowDown: [1, 1],
-  KeyA: [-1, 1],
-  ArrowLeft: [-1, 1],
-  KeyD: [1, -1],
-  ArrowRight: [1, -1],
-});
+/** Which way each action walks: up the screen is into both axes. */
+const MOVES = Object.freeze({ up: [-1, -1], down: [1, 1], left: [-1, 1], right: [1, -1] });
 
-const ACTION_KEYS = Object.freeze({
-  KeyJ: 'attack', // beside WASD's free hand
-  KeyF: 'attack', // beside the arrow keys' free hand
-  Space: 'dodge',
-  KeyQ: 'restorative',
-  KeyE: 'interact',
-  Digit1: 'skill1',
-  Digit2: 'skill2',
-  Digit3: 'skill3',
-  Digit4: 'skill4',
-  Digit5: 'gadget',
-  KeyR: 'swap',
-});
+/** What a press writes on the Intent. The other actions that have a key are the shell's. */
+const PRESSES = Object.freeze(['attack', 'dodge', 'restorative', 'interact', 'skill1', 'skill2', 'skill3', 'skill4', 'gadget', 'swap']);
 
 /** While somebody waits for an answer, these are the answers, and press no skill. */
-const ANSWER_KEYS = Object.freeze(['Digit1', 'Digit2', 'Digit3']);
+const ANSWERS = Object.freeze(['skill1', 'skill2', 'skill3']);
 
 const GAMEPAD_BUTTONS = Object.freeze({
   attack: 0,
@@ -190,8 +172,9 @@ export class InputController {
     // Browser and system shortcuts are not game keys.
     if (event?.metaKey || event?.ctrlKey || event?.altKey) return;
     const code = event?.code;
-    const move = KEY_MOVES[code];
-    const action = ACTION_KEYS[code];
+    const bound = actionOf(code);
+    const move = MOVES[bound];
+    const action = PRESSES.includes(bound) ? bound : null;
     if (move || action) event.preventDefault?.();
     if (this.game.gameState === 'results') {
       if (action === 'interact' && !event.repeat) this.pending.add(action);
@@ -212,13 +195,14 @@ export class InputController {
     if (move) this.keys.add(code);
     if (move && !event.repeat && !this.isPaused()) this.tapped.add(code);
     if (action === 'attack') this.attacking.add(code);
-    if (ANSWER_KEYS.includes(code) && !event.repeat && !this.isPaused() && this.answer(ANSWER_KEYS.indexOf(code))) return;
+    if (ANSWERS.includes(action) && !event.repeat && !this.isPaused() && this.answer(ANSWERS.indexOf(action))) return;
     if (action && !event.repeat && !this.isPaused()) this.pending.add(action);
   }
 
   #handleKeyUp(event) {
     const code = event?.code;
-    if (KEY_MOVES[code] || ACTION_KEYS[code]) event.preventDefault?.();
+    const bound = actionOf(code);
+    if (MOVES[bound] || PRESSES.includes(bound)) event.preventDefault?.();
     this.keys.delete(code);
     this.attacking.delete(code);
     // A Mac says nothing of the keys let go while Cmd is down, so none is taken to be down after it.
@@ -389,7 +373,7 @@ export class InputController {
     let moveX = 0;
     let moveZ = 0;
     for (const code of new Set([...this.keys, ...this.tapped])) {
-      const vector = KEY_MOVES[code];
+      const vector = MOVES[actionOf(code)];
       if (vector) {
         moveX += vector[0];
         moveZ += vector[1];

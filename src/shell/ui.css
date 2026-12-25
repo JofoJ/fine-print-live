@@ -40,6 +40,8 @@
 :is(#ui, #settings) h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
 :is(#ui, #settings) h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
 
+.keys-for { display: contents; }
+.tip .keys-for kbd + kbd { margin-left: 0.25em; }
 :is(#ui, #settings) kbd {
   display: inline-block;
   min-width: 1.6em;
@@ -353,6 +355,13 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #settings .sound label { display: flex; align-items: center; gap: 0.6em; }
 #settings .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
 #settings .sound button { min-width: 7.2em; }
+#settings .says { color: var(--muted); font-size: var(--small); }
+#settings .binds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35em 2em; }
+#settings .binds li { display: flex; align-items: center; gap: 0.4em; }
+#settings .binds span { flex: 1; }
+#settings .binds button { min-width: 2.6em; min-height: 2em; padding: 0.1em 0.5em; border-bottom-width: 4px; color: var(--gold); font-weight: 700; }
+#settings .binds .waiting { border-color: #8fb4ff; color: transparent; animation: waits 0.9s steps(2) infinite; }
+@keyframes waits { 50% { background: rgba(143, 180, 255, 0.35); } }
 #settings .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
 #settings .actions .primary { grid-column: 2; }
 :is(#pause, #settings) :is(button, input):focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }

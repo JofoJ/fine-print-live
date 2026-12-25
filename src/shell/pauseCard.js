@@ -4,12 +4,12 @@
 import { copyLink } from './copyLink.js';
 import { button, el } from './dom.js';
 import { arrowsMoveIn } from './moveFocus.js';
-import { key } from './panels/kit.js';
+import { keysFor } from './panels/kit.js';
 
 const KEYS = Object.freeze([
-  [['W', 'A', 'S', 'D'], 'Move'], [['Click', 'J'], 'Attack the way you face'], [['Space'], 'Dodge: nothing touches you'],
-  [['1', '2', '3', '4'], 'Skills'], [['R'], 'Swap to your other four skills'], [['Q'], 'Drink or eat from the belt'], [['5'], 'Use the gadget'],
-  [['E'], 'Open, talk, use'], [['Tab'], 'Skills, gear and belt'], [['M'], 'The map, large'], [['N'], 'Sound off, and on again'],
+  ['moves', 'Move'], ['attacks', 'Attack the way you face'], ['dodge', 'Dodge: nothing touches you'],
+  ['skills', 'Skills'], ['swap', 'Swap to your other four skills'], ['restorative', 'Drink or eat from the belt'], ['gadget', 'Use the gadget'],
+  ['interact', 'Open, talk, use'], ['prep', 'Skills, gear and belt'], ['map', 'The map, large'], ['mute', 'Sound off, and on again'],
 ]);
 
 /** What leaving a saved world in the middle of a fight costs. */
@@ -57,7 +57,7 @@ export function createPauseCard({ parent, onSettings, two = false, world = null 
       el('p', { className: 'clause' }, two
         ? 'There are two of you, so there is no recess. The dungeon is still working.'
         : 'A recess has been granted. The dungeon was not consulted.'),
-      el('ul', { className: 'keys' }, ...KEYS.map(([keys, what]) => el('li', {}, el('span', {}, ...keys.map(key)), what))),
+      el('ul', { className: 'keys' }, ...KEYS.map(([does, what]) => el('li', {}, el('span', {}, keysFor(does)), what))),
       invite?.row,
       el('div', { className: 'actions' }, resume, settings, undone, leave)));
   parent.append(root);

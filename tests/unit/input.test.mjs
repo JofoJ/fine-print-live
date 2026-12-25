@@ -5,6 +5,7 @@ import { clearEdges, createIntent } from '../../src/core/intent.js';
 import { createContestant } from '../../src/game/contestants.js';
 import { Game } from '../../src/game/game.js';
 import { INPUT_CONFIG, InputController } from '../../src/input/input.js';
+import { DEFAULT_KEYS, rebind, useKeys } from '../../src/input/keys.js';
 
 function makeInput({ bot = false, aimAt, isPaused, questionFor, navigatorTarget = {} } = {}) {
   const windowTarget = new EventTarget();
@@ -305,4 +306,35 @@ test('at a question the first three digits are its answers, and no skill is pres
   asked = null;
   tap('Digit1');
   assert.deepEqual(step(), [null, true], 'with no question it is a skill again');
+});
+
+test('a changed key does what it now stands for, and its old place does the other thing', (t) => {
+  t.after(() => useKeys(DEFAULT_KEYS));
+  useKeys(rebind(rebind(DEFAULT_KEYS, 'dodge', 0, 'KeyE'), 'up', 0, 'KeyI'));
+  const { intent, input, press, release } = makeInput();
+  press('KeyE');
+  press('KeyW');
+  input.update(1 / 60);
+  assert.deepEqual([intent.dodgePressed, intent.interactPressed, intent.moveX, intent.moveZ], [true, false, 0, 0]);
+  clearEdges(intent);
+  press('Space');
+  press('KeyI');
+  input.update(1 / 60);
+  assert.deepEqual([intent.dodgePressed, intent.interactPressed], [false, true]);
+  assert.ok(intent.moveX < 0 && intent.moveZ < 0);
+  release('KeyI');
+  input.update(1 / 60);
+  assert.equal(intent.moveX, 0);
+});
+
+test('the keys that are the shell\'s write nothing, wherever they are', (t) => {
+  t.after(() => useKeys(DEFAULT_KEYS));
+  useKeys(rebind(DEFAULT_KEYS, 'map', 0, 'KeyJ'));
+  const { intent, input, press } = makeInput();
+  assert.equal(press('KeyJ').defaultPrevented, false);
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, false);
+  press('KeyM');
+  input.update(1 / 60);
+  assert.equal(intent.attackPressed, true);
 });

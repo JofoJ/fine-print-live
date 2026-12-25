@@ -1,6 +1,7 @@
 // The cards over the middle of the screen: the death card, and the words of the results
 // card, which `src/shell/resultsCard.js` draws.
 
+import { nameFor } from '../../input/keys.js';
 import { FLOORS } from '../../world/floors/index.js';
 import { audienceResults } from '../audienceHud.js';
 import { drawPixelText, pixelTextWidth } from '../pixelFont.js';
@@ -17,14 +18,14 @@ export function resultsLines(state) {
     `GOLD ${state.gold}`,
     `SLAIN ${state.slain}`,
     ...audienceResults(state),
-    ...(next ? [`FLOOR ${next.number}: ${next.name.toUpperCase()}`, 'PRESS E TO TAKE THE STAIRS DOWN'] : []),
+    ...(next ? [`FLOOR ${next.number}: ${next.name.toUpperCase()}`, `PRESS ${nameFor('interact').toUpperCase()} TO TAKE THE STAIRS DOWN`] : []),
     ...(last ? ['CLAUSE FINDS YOU IN SUBSTANTIAL COMPLIANCE.', 'FLOOR 4 IS WITH LEGAL.'] : []),
-    ...(next ? [] : ['PRESS E TO RUN IT AGAIN']),
+    ...(next ? [] : [`PRESS ${nameFor('interact').toUpperCase()} TO RUN IT AGAIN`]),
   ];
 }
 
 /** Floor 1 says what to do about it, the first few times. */
-const LESSON = Object.freeze(['RED ON THE FLOOR IS ABOUT TO HURT.', 'SPACE DODGES.']);
+const lesson = () => ['RED ON THE FLOOR IS ABOUT TO HURT.', `${nameFor('dodge').toUpperCase()} DODGES.`];
 const LESSONS = 3;
 /** "the Suggestion Box" has its own article; an intern is one of many. */
 const byWhom = (name) => `BY ${/^the /i.test(name) ? '' : /^[aeiou]/i.test(name) ? 'AN ' : 'A '}${name.toUpperCase()}`;
@@ -38,7 +39,7 @@ export function deathLines({ deathCard: { slain, goldLost, roomId }, floorNumber
     `SLAIN ${slain}`,
     ...(roomId === null ? [] : ['THE ROOM HAS RESET']),
     WAKES,
-    ...(floorNumber === 1 && deaths <= LESSONS ? LESSON : []),
+    ...(floorNumber === 1 && deaths <= LESSONS ? lesson() : []),
   ];
 }
 
@@ -77,7 +78,7 @@ export function drawDeathCard(ctx, state, layout, by = null) {
     const line = (text, y, size, color) => drawPixelText(ctx, text, Math.round(width / 2), y, { scale: size, align: 'center', color, alpha: cardAlpha });
     line(title, panelY + 28, titleScale, '#f0d6b4');
     facts.forEach((text, i) => {
-      const color = LESSON.includes(text) ? '#ffc23a' : text === WAKES ? '#8fe6b0' : text.startsWith('GOLD LOST') ? '#ff8f7a' : '#e8e2d4';
+      const color = lesson().includes(text) ? '#ffc23a' : text === WAKES ? '#8fe6b0' : text.startsWith('GOLD LOST') ? '#ff8f7a' : '#e8e2d4';
       line(text, panelY + 28 + titleH + 24 + i * step, scale, color);
     });
   }

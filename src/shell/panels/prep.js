@@ -5,15 +5,16 @@ import { SKILL_SLOTS } from '../../core/intent.js';
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
+import { actionOf, nameFor } from '../../input/keys.js';
 import { button, el } from '../dom.js';
-import { changeTags, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
+import { changeTags, cornerKey, gearBlock, itemIcon, keyFor, keysFor, nameOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
 import { beltSlotOf, gearChanges, gearLines, itemDoes } from './words.js';
 
 const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', head: 'Head', body: 'Body', feet: 'Feet', trinket1: 'Trinket', trinket2: 'Trinket' });
 const kindOf = (slot) => (slot.startsWith('trinket') ? 'trinket' : slot);
 const TABS = Object.freeze([['skills', 'Skills'], ['gear', 'Gear'], ['belt', 'Belt']]);
-const BELT = Object.freeze([['restorative', 'Q', 'Restorative'], ['gadget', '5', 'Gadget']]);
+const BELT = Object.freeze([['restorative', 'Restorative'], ['gadget', 'Gadget']]);
 
 /** How many of a piece of gear are not worn in another slot. */
 function spare(sheet, slot, gearId) {
@@ -32,7 +33,7 @@ export function prepPanel({
   let slot = Math.max(0, firstEmpty(eightOf(me().sheet))); // of the eight
   let gearSlot = 'weapon';
   if (piece) gearSlot = betterThanWorn(me().sheet, piece)?.slot ?? GEAR_SLOTS.find((each) => kindOf(each) === GEAR[piece].kind);
-  let aimed = null; // the skill last pointed at or reached by keyboard, which a number key is for
+  let aimed = null; // the skill last pointed at or reached by keyboard, which a skill key is for
   let lob = null; // the item in hand, waiting for a place to be thrown
 
   const go = (change) => () => {
@@ -69,16 +70,16 @@ export function prepPanel({
         slots[i] = null;
         sendEight(slots);
       },
-    }, key(String((i % SKILL_SLOTS) + 1)), skillIcon(id), el('span', {}, id ? SKILLS[id].name : 'Empty'));
+    }, cornerKey(`skill${(i % SKILL_SLOTS) + 1}`), skillIcon(id), el('span', {}, id ? SKILLS[id].name : 'Empty'));
     const barRow = (which) => el('div', { className: 'bar-row', data: { bar: which } },
-      el('span', { className: 'bar-name' }, el('b', {}, which === 0 ? 'First bar' : 'Second bar'), el('small', {}, ...(which === bar ? ['At hand'] : [key('R'), ' to swap']))),
+      el('span', { className: 'bar-name' }, el('b', {}, which === 0 ? 'First bar' : 'Second bar'), el('small', {}, ...(which === bar ? ['At hand'] : [keyFor('swap'), ' to swap']))),
       el('div', { className: 'slots', role: 'group', 'aria-label': `Skill slots, ${which === 0 ? 'first' : 'second'} bar` },
         ...eight.slice(which * SKILL_SLOTS, (which + 1) * SKILL_SLOTS).map((id, i) => slotButton(id, which * SKILL_SLOTS + i))));
-    const whereOn = (id) => eight.flatMap((each, i) => (each === id ? [`${i < SKILL_SLOTS ? 'First' : 'Second'} ${(i % SKILL_SLOTS) + 1}`] : []));
+    const whereOn = (id) => eight.flatMap((each, i) => (each === id ? [`${i < SKILL_SLOTS ? 'First' : 'Second'} ${nameFor(`skill${(i % SKILL_SLOTS) + 1}`)}`] : []));
     return [
       barRow(0),
       barRow(1),
-      el('p', { className: 'tip' }, 'Pick a slot, then a skill. Or press ', key('1'), ' to ', key('4'), ' on a skill.'),
+      el('p', { className: 'tip' }, 'Pick a slot, then a skill. Or press ', keysFor('skills'), ' on a skill.'),
       el('div', { className: 'list two', data: { scroll: 'skills' } }, ...known.map((id) => {
         const on = whereOn(id);
         return el('button', {
@@ -140,10 +141,10 @@ export function prepPanel({
     }, itemIcon(id), el('span', { className: 'words' }, el('strong', {}, nameOf(id), el('em', {}, ` ×${count}`)), el('span', { className: 'does' }, itemDoes(id))), ...extra);
     return [
       el('div', { className: 'list', data: { scroll: 'belt' } },
-        ...BELT.flatMap(([which, keyName, title]) => [
-          el('h3', {}, key(keyName), ` ${title}`, el('small', {}, belt[which] ? nameOf(belt[which]) : 'Empty')),
+        ...BELT.flatMap(([which, title]) => [
+          el('h3', {}, keyFor(which), ` ${title}`, el('small', {}, belt[which] ? nameOf(belt[which]) : 'Empty')),
           el('div', { className: 'choices two', role: 'group', 'aria-label': title, data: { belt: which } },
-            ...fits(which).map((entry) => itemButton(entry, belt[which] === entry.id ? [el('span', { className: 'worn' }, `On ${keyName}`)] : [], {
+            ...fits(which).map((entry) => itemButton(entry, belt[which] === entry.id ? [el('span', { className: 'worn' }, `On ${nameFor(which)}`)] : [], {
               'aria-pressed': String(belt[which] === entry.id),
               onclick: () => {
                 send({ type: 'setBelt', ...belt, [which]: belt[which] === entry.id ? null : entry.id });
@@ -202,7 +203,7 @@ export function prepPanel({
           el('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([id, text]) => el('button', {
             type: 'button', role: 'tab', 'aria-selected': String(id === tab), data: { tab: id, key: `tab-${id}` },
             onclick: go(() => { tab = id; }),
-          }, text)), el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Tab'), ' Close')),
+          }, text)), el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, keyFor('prep'), ' Close')),
           ...(tab === 'skills' ? skillsTab(data) : tab === 'gear' ? gearTab(data) : beltTab(data))),
       ];
     },
@@ -212,10 +213,11 @@ export function prepPanel({
       return true;
     },
     key({ code, repeat }) {
-      const at = ['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(code);
-      if (repeat || tab !== 'skills' || (at < 0 && code !== 'KeyR')) return false;
+      const action = actionOf(code);
+      const at = ['skill1', 'skill2', 'skill3', 'skill4'].indexOf(action);
+      if (repeat || tab !== 'skills' || (at < 0 && action !== 'swap')) return false;
       const first = slot - (slot % SKILL_SLOTS);
-      if (code === 'KeyR') go(() => { slot = (slot + SKILL_SLOTS) % (2 * SKILL_SLOTS); })();
+      if (action === 'swap') go(() => { slot = (slot + SKILL_SLOTS) % (2 * SKILL_SLOTS); })();
       else if (aimed) place(aimed, first + at);
       else go(() => { slot = first + at; })();
       return true;

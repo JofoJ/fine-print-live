@@ -3,6 +3,7 @@
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
+import { shortNameFor } from '../input/keys.js';
 import { AudienceHud } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
@@ -510,7 +511,7 @@ export class Hud {
       if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
-    if (spare) visibleText.push('R', ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
+    if (spare) visibleText.push(shortNameFor('swap'), ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
