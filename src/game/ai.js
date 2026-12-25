@@ -1230,7 +1230,15 @@ export class AIController {
         return;
       }
       this.retreatTime = 0;
-      if (this.attackCooldown <= 0 && canHeal(contestant)
+      // Nobody can roll out of a drink. A person who sees a blow coming lets it come first.
+      if (this.person) {
+        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
+        if (dodgeThreat && this.#canDodge(body)) {
+          this.#startAIDodge(floor, body, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
+          return;
+        }
+      }
+      if (this.attackCooldown <= 0 && canHeal(contestant) && !this.person?.isWary(time)
         && (body.action === 'idle' || body.action === 'walk')) {
         intent.restorativePressed = true;
         this.itemPresses += 1;

@@ -101,6 +101,31 @@ test('that is the mark at which it goes for the bottle', () => {
   assert.notEqual(goalAt(0.2), 'heal');
 });
 
+test('with a blow on its way that it would roll from, it does not start to drink: nobody can roll out of that', () => {
+  const first = (acts) => {
+    const sim = createSim({ seed: 'drinks', floor: 1, fixture: true, ai: 'person', sandbox: false, contestant: reelContestant(REEL_BUILDS.find(({ id }) => id === 'unsigned')) });
+    sim.game.mode = 'attract';
+    const contestant = local(sim);
+    const { body } = contestant;
+    sim.ai.person.rng.chance = () => acts;
+    // Further off than it has to be for a drink, and a little way into its longest shot.
+    const { enemies } = sim.floor;
+    const enemy = enemies.enemies.get(enemies.spawnEnemy('limelight', { x: body.x, z: body.z + 4 }).id);
+    Object.assign(enemy, {
+      aggro: true, state: 'windup', move: 'full_beam', stateTime: 0.05, telegraph: 0.05, windupDuration: 0.95, facing: Math.PI, aimX: body.x, aimZ: body.z,
+    });
+    body.hp = body.maxHp * 0.3;
+    for (let i = 0; i < 60; i += 1) {
+      sim.game.step();
+      if (body.action === 'dodge') return 'rolls';
+      if (contestant.cast?.itemId) return 'drinks';
+    }
+    return null;
+  };
+  assert.equal(first(true), 'rolls');
+  assert.equal(first(false), 'drinks', 'one that it has not noticed does not keep it from its drink');
+});
+
 /** What it did in its first four minutes on Floor 1, and the hash after each second. */
 function play(seed) {
   const sim = createSim({ seed, floor: 1, ai: 'person' });

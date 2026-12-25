@@ -134,6 +134,11 @@ export class PersonHabits {
     return danger.acts && (warned === null || (warned >= this.who.dodgesFrom && time - danger.since >= this.who.reaction));
   }
 
+  /** Whether it sees a danger now that it means to do something about, though it may not be time yet. */
+  isWary(time) {
+    return [...this.dangers.values()].some(({ seen, acts }) => acts && seen === time);
+  }
+
   /**
    * The slot of the skill to press now, SWAP if only the other bar has one, or -1. Hurt, it wants a
    * heal before anything else, and changes bars for it. `gap` is from its middle to the foe's edge.
