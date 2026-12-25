@@ -10,7 +10,7 @@ import { FORMATS } from './content/live/formats.js';
 import { FAVOURS, PEOPLE } from './content/live/people/index.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
-import { GEAR_SLOTS, newSheet } from './sheet.js';
+import { GEAR_SLOTS, MAX_LEVEL, newSheet } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
 import { MILESTONES } from './subscriberPerks.js';
 import { SAVE_VERSION, newWorld } from './worldSave.js';
@@ -22,6 +22,7 @@ export const contents = () => ({
   version: [SAVE_VERSION],
   sheet: Object.keys(newSheet()),
   world: Object.keys(newWorld('')),
+  levels: [MAX_LEVEL], // `readSheet` refuses a sheet above it whole.
   stats: [...STAT_NAMES],
   slots: [...GEAR_SLOTS],
   milestones: MILESTONES.map(({ at }) => at),

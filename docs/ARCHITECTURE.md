@@ -498,7 +498,7 @@ When you change the rules:
 
 - A new field of the state must be listed in `checkpoints.test.mjs` as saved, rebuilt or let go. A saved one must also be written by `saveOf`, read by `readSave` or `readSheet`, and restored.
 - Raise `SAVE_VERSION`, with an upgrade in `UPGRADES`, if the shape of a record changes. `tests/unit/saves/v1.json` and `v2.json` are never edited: a new version adds its own file.
-- New gear, items, rooms and sheet fields need nothing: `game/contentMark.js` makes a mark from the names of all that a save can hold, and the server lets a page into a world only with its own mark. An older tab is told to reload, and one that is in already goes on saving. A new table that a save is checked against must be added to it.
+- New gear, items, rooms and sheet fields need nothing: `game/contentMark.js` makes a mark from the names of all that a save can hold, and the server lets a page into a world only with its own mark. An older tab is told to reload, and one that is in already goes on saving. A new table that a save is checked against must be added to it. The highest level is in it too, as a sheet above that is refused whole: a build to go back to needs a cap no lower.
 - A floor needs unique room names and at most one crate a room, because a save goes by the room's name.
 - A segment that keeps something past its end must save it too (`segments.restore`).
 
