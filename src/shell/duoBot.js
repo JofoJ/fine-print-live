@@ -42,8 +42,10 @@ export function installTestAtTick(sim) {
   });
   const ctx = { game, combat, rooms, events: game.events };
   sim.onBeforeStep(() => {
-    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], doors = false, segment = null, crowd = null } of due) {
-      if (tick !== game.tick) continue;
+    // A hit holds the clock for whoever is alone, and no rule runs on those ticks: what was due on one is made on the next that does.
+    const now = due.filter(({ tick }) => tick <= game.tick);
+    for (const change of now) due.splice(due.indexOf(change), 1);
+    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], doors = false, segment = null, crowd = null } of now) {
       if (doors) sim.floor.interactables.openAllDoors();
       for (const roomId of [...cleared, ...(segment ? [segment.roomId] : [])]) {
         Object.assign(rooms.byId(roomId), { state: 'cleared', seen: true });

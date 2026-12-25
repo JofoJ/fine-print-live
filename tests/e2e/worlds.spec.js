@@ -846,7 +846,7 @@ test('Space presses the button of the last word once it has been let go', async 
   await inWorldTaken(page, () => page.keyboard.down('Space'));
   await page.keyboard.down('Space'); // Held, it repeats.
   await page.keyboard.up('Space');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500); // The card takes no press before.
   await expect(ui(page, 'world-lost')).toBeVisible();
   await page.keyboard.press('Space');
   await expect(ui(page, 'world')).toBeVisible();
