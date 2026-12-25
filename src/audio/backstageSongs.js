@@ -16,7 +16,7 @@ export const backstageSongs = (piece) => () => ({
       by: (layer) => layer
         .tune('glock', 0.12, WINGS_TUNE)
         .comp('strings', 0.045, 57, [[0, 0.35], [2, 0.35]])
-        .bass('bass', 0.3, 38, [[0, 0.45, 0], [2, 0.45, 7]])
+        .bass('bass', 0.3, 38, [[0, 0.45, 0], [2, 0.45, 5]])
         .drum('rim', 0.09, 'x...x...x...x...')
         .drum('hat', 0.04, '..x...x...x...x.'),
     },
@@ -24,7 +24,7 @@ export const backstageSongs = (piece) => () => ({
       level: 0.085,
       by: (layer) => layer
         .comp('organ', 0.08, 57, [[0.5, 0.3], [1.5, 0.3], [2.5, 0.3], [3.5, 0.3]])
-        .bass('bass', 0.38, 38, [[0, 0.4, 0], [1, 0.4, 7], [2, 0.4, 0], [3, 0.4, 7], [3.5, 0.3, 5]])
+        .bass('bass', 0.38, 38, [[0, 0.4, 0], [1, 0.4, 5], [2, 0.4, 0], [3, 0.4, 5], [3.5, 0.3, 8]])
         .drum('kick', 0.46, 'x.......x.......', 'x.......x.....x.')
         .drum('snare', 0.24, '....x.......x...', '....x.......x.oo')
         .drum('hat', 0.12, 'x.x.x.x.x.x.x.x.'),
@@ -43,7 +43,7 @@ export const backstageSongs = (piece) => () => ({
       by: (layer) => layer
         .tune('brass', 0.2, WINGS_TUNE, { shift: -12 })
         .comp('organ', 0.09, 57, [[0.5, 0.25], [1.5, 0.25], [2.5, 0.25], [3.5, 0.25]])
-        .bass('bass', 0.42, 38, QUARTERS.flatMap((at) => [[at, 0.3, at % 2 ? 7 : 0], [at + 0.5, 0.2, 0]]))
+        .bass('bass', 0.42, 38, QUARTERS.flatMap((at) => [[at, 0.3, at % 2 ? 5 : 0], [at + 0.5, 0.2, 0]]))
         .drum('kick', 0.58, 'x...x...x...x...', 'x...x...x..xx...')
         .drum('snare', 0.28, '..x...x...x...x.', '..x...x...x.x.xx')
         .drum('hat', 0.13, 'x.x.x.x.x.x.x.x.')
