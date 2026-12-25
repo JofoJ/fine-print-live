@@ -846,6 +846,26 @@ function drawRuneSigil() {
   return canvas;
 }
 
+/**
+ * The four textures a contestant and what they carry are made of, for a renderer that draws nothing
+ * else. All the others belong to the floors, and to draw those takes long enough to be felt.
+ */
+export function createKitTextures() {
+  const [wood, iron] = [drawWood(), drawIron()];
+  const textures = {
+    wood: toTexture(wood, 'wood'),
+    woodBump: toTexture(deriveBumpCanvas(wood, 'bump:wood', { grain: 8, contrast: 1.1 }), 'woodBump', { srgb: false }),
+    iron: toTexture(iron, 'iron'),
+    ironBump: toTexture(deriveBumpCanvas(iron, 'bump:iron', { grain: 7, contrast: 1.1 }), 'ironBump', { srgb: false }),
+  };
+  return {
+    textures,
+    dispose() {
+      for (const texture of Object.values(textures)) texture.dispose();
+    },
+  };
+}
+
 function toTexture(canvas, name, { srgb = true, repeat = true, anisotropy = 2 } = {}) {
   const texture = new THREE.CanvasTexture(canvas);
   texture.name = name;
