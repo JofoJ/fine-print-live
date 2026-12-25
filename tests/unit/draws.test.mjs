@@ -33,7 +33,7 @@ test('no segment comes twice in a run of nine floors, and one more floor changes
     assert.deepEqual(segmentsOf(seed, eight), before, `${seed}, without ${last.id}`);
     const { 10: tenth, ...nine } = segmentsOf(seed, { ...NINE, 10: TENTH });
     assert.deepEqual(nine, all, `${seed}, with a tenth`);
-    assert.ok(tenth && !ids.includes(tenth.id), seed);
+    assert.equal(tenth, undefined, seed); // With one on Floor 7 too, which the show has not, nine floors have them all.
   }
 });
 
