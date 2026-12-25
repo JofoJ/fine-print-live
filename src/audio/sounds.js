@@ -173,6 +173,8 @@ const WINDUPS = {
   slime: [{ type: 'sine', freq: 190, endFreq: 290, duration: 0.18, gain: 0.1 }],
 };
 
+const PLATE_NOTES = Object.freeze([262, 330, 392, 523]);
+
 export const SOUNDS = Object.freeze({
   footstep: ({ speedFraction }) => {
     const gain = 0.075 + Math.max(0.25, Math.min(1, Number(speedFraction) || 0.6)) * 0.055;
@@ -271,6 +273,16 @@ export const SOUNDS = Object.freeze({
     { pan: 0, freq: 2349, duration: 0.5, gain: 0.05, delay: 0.16 },
     noise('highpass', 3500, { pan: 0, duration: 0.06, gain: 0.14 }),
   ],
+  // The plays the show puts on between fights. Each plate has a note of its own.
+  boxTaken: () => [{ freq: 330, endFreq: 440, duration: 0.09, gain: 0.09 }],
+  boxDropped: () => [noise('lowpass', 420, { endFreq: 160, duration: 0.14, gain: 0.2 })],
+  boxDelivered: () => notes([523, 784], { gap: 0.07 }),
+  rowsLit: () => [{ type: 'square', freq: 410, duration: 0.06, gain: 0.05 }],
+  rowsLanded: ({ caught }) => [noise('bandpass', 900, { endFreq: 240, q: 1, duration: 0.18, gain: caught > 0 ? 0.26 : 0.15 })],
+  runnerCaught: () => notes([784, 988, 1319], { gap: 0.05 }),
+  plateLit: ({ plate }) => [{ type: 'triangle', freq: PLATE_NOTES[plate], duration: 0.34, gain: 0.16 }],
+  plateRight: ({ plate }) => [{ type: 'triangle', freq: PLATE_NOTES[plate], duration: 0.2, gain: 0.16 }],
+  plateWrong: () => [{ type: 'sawtooth', freq: 150, endFreq: 96, duration: 0.35, gain: 0.12 }],
   milestoneReached: () => notes([523, 659, 784, 1047]),
   sponsorOffer: () => notes([587, 880]),
   sponsorSigned: () => notes([440, 554, 659, 880]),

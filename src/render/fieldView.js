@@ -12,6 +12,7 @@ import { STATUS_COLORS } from './combatView.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
+import { classColor } from './classColors.js';
 import { DANGER, ours } from './sides.js';
 
 const TYPE_COLORS = Object.freeze({
@@ -31,6 +32,9 @@ const UNDER = 1.5;
 /** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
 const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
 
+/** What a monster spills that neither hurts nor wets anybody. */
+const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
+
 export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 
 /**
@@ -40,11 +44,11 @@ export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 export function skillColor(skillId) {
   const skill = recordById(skillId);
   if (OWN_COLORS[skillId]) return ours(OWN_COLORS[skillId]);
-  if (skill?.cls && CLASSES[skill.cls].color) return ours(CLASSES[skill.cls].color);
+  if (skill?.cls && CLASSES[skill.cls].color) return classColor(skill.cls);
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
-  const color = TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  const color = SPILL_COLORS[skillId] ?? TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
   return skill ? ours(color) : color;
 }
 

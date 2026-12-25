@@ -60,6 +60,14 @@ const DOORS = {
     ]),
     glow: leaves(width, (x, w) => faces((z) => box(0x58e8ff, [w - 0.4, 0.035, 0.02], [x, 0.92, z * 1.05]))),
   }),
+  // Oak and iron, with a knocker, and a letter about the knocker.
+  estate: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x7a5232, [w - 0.02, 2, THICK], [x, 1, 0]), ...[-0.25, 0, 0.25].flatMap((by) => faces((z) => box(0x5a3a22, [0.025, 1.9, 0.01], [x + by * w, 1, z]))),
+      ...[0.36, 1.64].flatMap((y) => faces((z) => box(0x3a3840, [w - 0.06, 0.09, 0.025], [x, y, z]))), ...faces((z) => paint(new THREE.TorusGeometry(0.09, 0.02, 6, 14), 0xd8a63c, [x, 1.06, z])), ...faces((z) => ball(0xd8a63c, 0.04, [x, 1.16, z])),
+    ]),
+    glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.09, 4), 0xc08aff, [x, 1.38, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
+  }),
 };
 
 /** Dropped by the show, so the same on every floor. */
@@ -135,6 +143,14 @@ const STAIRS = {
       box(0xffb648, [0.9, 0.07, 0.02], [-0.3, 2.03, -0.88]), box(0x7dffb0, [0.7, 0.07, 0.02], [-0.4, 1.86, -0.88]), box(0x7dffb0, [0.06, 0.3, 0.02], [0.56, 1.97, -0.88]),
       ...[-0.7, 0.7].map((turn) => box(0x7dffb0, [0.05, 0.18, 0.02], [0.56 + Math.sign(turn) * 0.055, 1.87, -0.88], [0, 0, -turn])), ...[-0.85, 0.85].map((x) => box(0x58e8ff, [0.03, 0.03, 1.7], [x, 0.62, 0])),
     ],
+  }),
+  // Down past the wine, and then past whatever is past the wine.
+  estate: () => ({
+    solid: [
+      ...well(0xd8cebc, 0xb8ab98), ...[-0.92, 0.92].flatMap((x) => [box(0xe6ddcc, [0.2, 2.1, 0.2], [x, 1.05, -0.95]), box(0xe6ddcc, [0.2, 0.9, 0.2], [x, 0.45, 0.85]), box(0xb8ab98, [0.26, 0.08, 0.26], [x, 0.94, 0.85])]),
+      box(0xe6ddcc, [2.06, 0.36, 0.2], [0, 2.02, -0.95]), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => box(0xe6ddcc, [0.22, 0.2, 0.2], [x, 2.28, -0.95])), box(0x6a3a9c, [0.8, 0.34, 0.02], [0, 1.98, -0.84]),
+    ],
+    glow: [box(0xd8a63c, [0.05, 0.2, 0.02], [0, 2.02, -0.82]), ...[-0.7, 0.7].map((turn) => box(0xd8a63c, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.92, -0.82], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffa850, 0.09, [x, 1.1, 0.85], [1, 1.4, 1]))],
   }),
 };
 

@@ -4,10 +4,14 @@
 // what does not (smoke, dust) go in the same batch.
 
 import * as THREE from 'three';
+import { CELL, GLYPH_COLUMNS, glyphTexture } from './glyphs.js';
 
-/** What the shader can draw. `floorRing`, `floorGlow` and `scorch` lie flat on the floor. */
+/**
+ * What the shader can draw. `floorRing`, `floorGlow`, `scorch` and `floorGlyph` lie flat on the floor. A `glyph` is one
+ * of the pictures of glyphs.js, and so is a `floorGlyph`: which, is its `glyph`.
+ */
 export const SHAPES = Object.freeze({
-  dot: 0, streak: 1, star: 2, puff: 3, flame: 4, bubble: 5, cut: 6, bolt: 7, beam: 8, ring: 9, floorRing: 10, floorGlow: 11, scorch: 12, chip: 13,
+  dot: 0, streak: 1, star: 2, puff: 3, flame: 4, bubble: 5, cut: 6, bolt: 7, beam: 8, ring: 9, floorRing: 10, floorGlow: 11, scorch: 12, chip: 13, glyph: 14, floorGlyph: 15,
 });
 
 const VERTEX = /* glsl */ `
@@ -31,7 +35,7 @@ void main() {
   float c = cos(iForm.y);
   vec2 turned = vec2(vUv.x * c - vUv.y * s, vUv.x * s + vUv.y * c);
   float ratio = 1.0;
-  if (iForm.z > 9.5 && iForm.z < 12.5) {
+  if ((iForm.z > 9.5 && iForm.z < 12.5) || iForm.z > 14.5) {
     gl_Position = projectionMatrix * viewMatrix * vec4(iPos + vec3(turned.x, 0.0, turned.y) * size, 1.0);
   } else {
     vec4 at = viewMatrix * vec4(iPos, 1.0);
@@ -54,6 +58,8 @@ void main() {
 const FRAGMENT = /* glsl */ `
 precision highp float;
 
+uniform sampler2D glyphs;
+
 in vec2 vUv;
 in vec4 vColor;
 flat in vec4 vForm;
@@ -72,6 +78,17 @@ float noise(vec2 p) {
 void main() {
   float age = vForm.x;
   int shape = int(vForm.z + 0.5);
+  if (shape >= 14) {
+    // One on the floor is seen from over it, the other way up.
+    vec2 at = vec2(vUv.x, shape == 15 ? -vUv.y : vUv.y) * 0.5 + 0.5;
+    vec2 cell = vec2(mod(vKind.y, ${GLYPH_COLUMNS}.0), floor(vKind.y / ${GLYPH_COLUMNS}.0 + 0.001));
+    ivec2 texel = ivec2((floor(cell + 0.5) + clamp(at, 0.001, 0.999)) * ${CELL}.0);
+    float tone = texelFetch(glyphs, texel, 0).r;
+    if (tone < 0.01 || vColor.a < 0.02) discard;
+    vec3 lit = vColor.rgb * tone + vec3(0.28 * step(0.9, tone));
+    fragColor = vec4(lit * vColor.a, vColor.a * (1.0 - vKind.x));
+    return;
+  }
   float d = length(vUv);
   float cover = 0.0;
   float hot = 0.0; // how near to white
@@ -147,7 +164,7 @@ void main() {
 
 const DEFAULTS = Object.freeze({
   x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, gravity: 0, drag: 0, life: 0.3, size: 0.1, grow: 1, shape: 0, r: 1, g: 1, b: 1,
-  opacity: 1, glow: 1, turn: 0, spin: 0, stretch: 0, ax: 0, ay: 0, az: 0, bounce: false, hold: 0, seed: 0, age: 0,
+  opacity: 1, glow: 1, turn: 0, spin: 0, stretch: 0, ax: 0, ay: 0, az: 0, bounce: false, hold: 0, seed: 0, age: 0, glyph: 0, sway: 0, owner: null,
 });
 
 export class SpriteBatch {
@@ -170,7 +187,7 @@ export class SpriteBatch {
     }
     geometry.instanceCount = 0;
     const material = new THREE.ShaderMaterial({
-      name, glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
+      name, uniforms: { glyphs: { value: glyphTexture() } }, glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false,
       side: THREE.DoubleSide, toneMapped: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
       blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     });
@@ -214,6 +231,12 @@ export class SpriteBatch {
       sprite.y += sprite.vy * dt;
       sprite.z += sprite.vz * dt;
       sprite.turn += sprite.spin * dt;
+      if (sprite.sway > 0) { // as paper falls: from side to side
+        const over = Math.sin((sprite.age + sprite.seed * 6) * 5);
+        sprite.x += over * sprite.sway * dt;
+        sprite.z -= over * sprite.sway * dt;
+        sprite.turn = over * 0.6;
+      }
       if (sprite.bounce && sprite.y < 0.05 && sprite.vy < 0) {
         sprite.y = 0.05;
         sprite.vy *= -0.4;
@@ -240,7 +263,7 @@ export class SpriteBatch {
       // It holds its light for `hold` of its life, then fades.
       const left = along <= s.hold ? 1 : 1 - (along - s.hold) / (1 - s.hold);
       iColor.setXYZW(n, s.r, s.g, s.b, s.opacity * left);
-      iKind.setXY(n, s.glow, s.seed);
+      iKind.setXY(n, s.glow, s.shape >= SHAPES.glyph ? s.glyph : s.seed);
       n += 1;
     }
     this.mesh.geometry.instanceCount = n;
@@ -255,6 +278,7 @@ export class SpriteBatch {
   dispose() {
     this.mesh.removeFromParent();
     this.mesh.geometry.dispose();
+    this.mesh.material.uniforms.glyphs.value.dispose();
     this.mesh.material.dispose();
   }
 }

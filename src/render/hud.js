@@ -120,6 +120,15 @@ export class Hud {
     this.#on('hastened', ({ id }) => {
       if (id === this.game.localId) this.skillBar.flash();
     });
+    this.#on('repossessed', ({ id, enemyId, amount }) => {
+      if (id === this.game.localId) this.pushToast(`${this.nameOf(enemyId).toUpperCase()} TOOK ${amount} GOLD. BEAT IT TO GET IT BACK.`);
+    });
+    let told = false;
+    this.#on('wentDown', () => {
+      // Said once. After that they know.
+      if (!told) this.pushToast('NOT FINISHED. HIT IT WHILE IT IS DOWN.');
+      told = true;
+    });
     this.#on('hideWorn', ({ id, type }) => {
       if (id === this.game.localId) this.pushToast(`WEARING ITS HIDE. ${type.toUpperCase()} HURTS LESS.`);
     });

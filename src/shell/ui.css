@@ -225,7 +225,9 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .panel-frame .worn { position: absolute; top: 0; right: 0; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
 /* Rows as tall as their words: a button's min-height would let an auto row squash to it before the list scrolled. */
 .panel-frame .list { display: grid; flex: 1; grid-auto-rows: max-content; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
-.panel-frame .two { grid-template-columns: 1fr 1fr; }
+/* Where a skill already is: a line of its own over the name, as it may be on both bars. */
+.panel-frame .on-bars { order: -1; align-self: flex-start; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
+.panel-frame .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .panel-frame .choices { display: grid; gap: 0.4em; }
 .panel-frame .tip { color: var(--muted); }
 
@@ -257,7 +259,10 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .panel-frame .bar-name { display: flex; gap: 0.7em; align-items: center; font-size: var(--small); line-height: 1.5; }
 .panel-frame .bar-name small { color: var(--muted); }
 .panel-frame .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5em; }
-.panel-frame .slots button { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.5em; align-items: center; min-height: 3.8em; padding: 0.4em; font-size: var(--small); line-height: 1.2; }
+.panel-frame .slots button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2em; align-content: start; justify-items: center; min-height: 5em; padding: 0.3em 0.2em; font-size: var(--small); line-height: 1.15; text-align: center; }
+.panel-frame .slots button .icon { width: 2.4em; height: 2.4em; }
+/* Under its icon a name has the whole slot, which the longest word of one just fits. */
+.panel-frame .slots button > span:last-child { max-width: 100%; letter-spacing: -0.05em; overflow-wrap: anywhere; }
 .panel-frame .slots kbd { position: absolute; top: -2px; left: -2px; z-index: 1; }
 /* A low window keeps its room for the list: each bar on one line, the icons without their names. */
 @media (max-height: 560px) {
