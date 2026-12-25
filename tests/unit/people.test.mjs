@@ -598,7 +598,7 @@ test('what lies in a room to be found can be walked to', () => {
     sim.floor.interactables.openAllDoors();
     assert.ok(sim.floor.navGrid.findPath(sim.floor.layout.start, find).reached, id);
   }
-  assert.deepEqual([...looked].sort(), [1, 2, 3, 6, 8]);
+  assert.deepEqual([...looked].sort(), [1, 2, 3, 6, 8, 9]);
 });
 
 test('a keepsake comes from nobody else', () => {
