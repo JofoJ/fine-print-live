@@ -228,7 +228,7 @@ export class TideSystem {
       + pendingSpawns.filter(({ opts }) => opts.roomId === roomId).length;
   }
 
-  /** Out she goes, and whatever she was at is dropped. A wind-up that this cuts short she makes when she is back. */
+  /** Out she goes, and whatever she was at is dropped. It is no news of one whom nobody has seen yet. A wind-up that this cuts short she makes when she is back. */
   #goOut(boss) {
     const { combat, events, game } = this.ctx;
     if (boss.state === 'windup' && boss.move) boss.queued ??= { move: boss.move, wait: BACK_SECONDS, near: false };
@@ -237,7 +237,7 @@ export class TideSystem {
       ebbed: true, held: true, state: 'chase', stateTime: 0, attack: null, telegraph: 0, telegraphRadius: 0, swingProgress: 0,
       charge: null, sweep: null, braced: false, breakAt: null, guarding: false, moveSpeed: 0, vx: 0, vz: 0, stagger: 0,
     });
-    events?.emit('bossEbbed', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x: boss.x, z: boss.z });
+    if (boss.met) events?.emit('bossEbbed', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x: boss.x, z: boss.z });
     // With the water on its way back, as it is for one who has not met her yet, there is no time for anybody else.
     if (game.tide.phase === 'rising' || !boss.met) return;
     const { leaves } = ebbsOf(boss);
@@ -255,7 +255,7 @@ export class TideSystem {
     const { x, z } = this.#freePost(boss);
     Object.assign(boss, { x, z, ebbed: false, held: false, cameIn: boss.hp, attackCooldown: Math.max(boss.attackCooldown, BACK_SECONDS) });
     if (boss.queued) boss.queued.wait = Math.max(boss.queued.wait, BACK_SECONDS);
-    this.ctx.events?.emit('bossReturned', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x, z });
+    this.ctx.events?.emit('bossReturned', { enemyId: boss.id, kind: boss.kind, roomId: boss.roomId, x, z, first: !boss.met });
   }
 
   /** The post of her room that has the most room round it: furthest from whoever is nearest to it. */

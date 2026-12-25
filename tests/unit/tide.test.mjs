@@ -497,6 +497,21 @@ test('after so many times out the water leaves without her, and says so once', (
   assert.deepEqual(said.map(({ name }) => name), [...Array(ebbs.most).fill('bossEbbed'), 'bossStayed']);
 });
 
+test('until she has been in once it is no news that she is out, and her first coming is no return', () => {
+  for (const phase of PHASES) {
+    const sim = undertow();
+    const said = heard(sim, 'bossEbbed', 'bossReturned');
+    sim.game.events.on('roomLive', () => setTide(sim, phase, 1));
+    enterRoom(sim, LAST);
+    const boss = bossOf(sim);
+    while (!boss.met) pass(sim, STEP);
+    while (!boss.ebbed) pass(sim, STEP);
+    while (boss.ebbed) pass(sim, STEP);
+    const back = [['bossEbbed', undefined], ['bossReturned', false]];
+    assert.deepEqual(said.map(({ name, first }) => [name, first]), phase === 'high' ? back : [['bossReturned', true], ...back], phase);
+  }
+});
+
 test('the first thing in a fight is her, whatever the water is at, and nobody is there in her place', () => {
   for (const [phase, clock] of [['low', ebbs.low], ['low', 0.5], ['falling', TIDE.falling], ['rising', TIDE.rising]]) {
     const { sim, boss } = lastFight(phase, clock);
