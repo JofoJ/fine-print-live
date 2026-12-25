@@ -88,6 +88,12 @@ export class RevolveSystem {
     Object.assign(this, { navGrid, interactables });
   }
 
+  /** Where a thing would lie with every revolve at its first quarter: the same however far round the one it lies on is. */
+  unturned(thing) {
+    const revolve = this.ctx.game.revolves.find((each) => isOnRevolve(each, thing));
+    return revolve ? turnedAbout(revolve, thing, -revolve.angle) : thing;
+  }
+
   /** What a save holds of the revolves of this floor, to a hundredth of a second. */
   record() {
     return this.ctx.game.revolves.map(({ id, at, phase, clock }) => ({ id, at, phase, clock: Math.round(clock * 100) / 100 }));

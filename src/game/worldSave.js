@@ -390,14 +390,15 @@ function segmentRecord({ segments: { offered, lien, signed }, floor: { dungeon, 
 }
 
 /** The fields of a world that hold what has been done on the floor a game is on. */
-function floorRecord(sim) {
+function floorRecord(sim, placeOf) {
   const { game, rooms, floor, pickups } = sim;
   const { dungeon, interactables } = floor;
   const nameOf = (roomId) => dungeon.rooms[roomId].name;
   const namesOf = (test) => rooms.rooms.filter(test).map(({ id }) => nameOf(id));
   // The room is asked of the rounded spot, which is the one that is looked up again.
   const spotOf = (thing) => {
-    const [x, z] = [rounded(thing.x), rounded(thing.z)];
+    const place = placeOf(thing);
+    const [x, z] = [rounded(place.x), rounded(place.z)];
     const tile = floorAtWorld(dungeon, x, z);
     return { room: tile?.type === 'room' ? nameOf(tile.id) : null, x, z };
   };
@@ -450,15 +451,15 @@ function sheetRecord({ game, rooms, placed, sponsors }, { id, sheet }) {
 /**
  * The save of a running game: { world, members: [{ number, sheet }] }, a member for each
  * contestant in it now. Once a floor's results are up the world stands at the entrance of
- * the next, or is finished. Changes nothing.
+ * the next, or is finished. Changes nothing. `placeOf` is where a thing on the floor is said to lie.
  */
-export function saveOf(sim) {
+export function saveOf(sim, placeOf = (thing) => thing) {
   const { game } = sim;
   const isOver = game.gameState === 'results';
   return {
     world: {
       ...newWorld(game.seed),
-      ...(isOver ? {} : floorRecord(sim)),
+      ...(isOver ? {} : floorRecord(sim, placeOf)),
       floor: (isOver && game.nextFloor) || game.floorNumber,
       finished: isOver && game.nextFloor === null,
       saves: game.saves,

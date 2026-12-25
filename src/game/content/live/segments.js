@@ -77,7 +77,9 @@ export const SEGMENT_IDS = Object.freeze(Object.keys(SEGMENTS));
 export const SEGMENT_TUNING = deepFreeze({
   /** After which cleared room of a floor the sign goes up: the least and the most. */
   after: { 1: [2, 3], 2: [2, 3], 3: [2, 3], 4: [2, 3], 5: [2, 3], 6: [2, 3], 8: [2, 3] },
-  deals: [2, 3, 4, 5, 6, 8], // the floors that may have one that is only signed
+  /** Drawn all at once, as they were when there were no more: worlds saved then are still played, so this never grows. */
+  first: [1, 2, 3, 4, 5, 6],
+  deals: [2, 3, 4, 5, 6], // which of those may have one that is only signed
   near: 4.5, // metres off its sign that its card is up, and that an agreement stands
   ready: 3, // seconds between the doors and the start
   notice: 1.2, // seconds that the spots where monsters walk in are lit before they do

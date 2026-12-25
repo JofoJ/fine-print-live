@@ -91,7 +91,7 @@ test('a run has a different segment on each floor, and two runs differ', () => {
 
 test('its words have every number filled in, and every monster of it exists', () => {
   for (const id of SEGMENT_IDS) {
-    for (const floor of (SEGMENTS[id].deal ? TUNING.deals : [...BUILT, 4, 5, 6, 7])) {
+    for (const floor of (SEGMENTS[id].deal ? [...TUNING.deals, 7, 8, 9] : [...BUILT, 4, 5, 6, 7, 8, 9])) {
       const words = Object.values(segmentWords(id, floor));
       for (const text of words) assert.ok(!/[{}]|undefined|NaN|\[object/.test(text), text);
       assert.ok(words[0].length <= 22);
