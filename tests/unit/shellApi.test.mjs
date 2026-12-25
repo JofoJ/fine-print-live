@@ -274,7 +274,7 @@ const WORLD_CALLS = [
     { code: 'ABCDEF', mark: contentMark() }, ENTERED],
   [(api) => api.keepVisit({ code: 'ABCDEF', key: 'k' }), 'POST', '/worlds/keep', { code: 'ABCDEF', key: 'k' }, {}],
   [(api) => api.claimVisit({ code: 'ABCDEF', key: 'k', next: 'n' }), 'POST', '/worlds/claim',
-    { code: 'ABCDEF', key: 'k', next: 'n' }, {}],
+    { code: 'ABCDEF', key: 'k', next: 'n' }, { saves: 3 }],
   [(api) => api.saveVisit({ code: 'ABCDEF', key: 'k', save: KEPT }), 'POST', '/worlds/save',
     { code: 'ABCDEF', key: 'k', save: KEPT }, {}],
   [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', save: null }), 'POST', '/worlds/end',
@@ -306,6 +306,9 @@ test('a call for worlds without the fields it should have is offline', async () 
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, world: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, members: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, local: undefined }],
+    [(api) => api.claimVisit({}), {}],
+    [(api) => api.claimVisit({}), { saves: '3' }],
+    [(api) => api.claimVisit({}), { saves: 2 ** 53 }],
   ];
   for (const [call, body] of cases) {
     const { api } = signedInApi([200, body]);

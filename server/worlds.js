@@ -106,11 +106,11 @@ function placeIn(db, accountId, code) {
 const visitors = (row) => parsed(row.visit_accounts) ?? [];
 
 /** What a member is to anybody they play with. */
-const contestantOf = ({ number, name, race, look }) => ({ number, name, race, look: fullLook(JSON.parse(look)) });
+const contestantOf = ({ name, race, look }) => ({ name, race, look: fullLook(JSON.parse(look)) });
 
 export function memberOf(db, accountId, code) {
-  const place = placeIn(db, accountId, code);
-  return place && contestantOf(place.me);
+  const me = placeIn(db, accountId, code)?.me;
+  return me ? { number: me.number, ...contestantOf(me) } : null;
 }
 
 /**
@@ -182,7 +182,7 @@ export function listWorlds(db, accountId, now) {
     return {
       code: row.code,
       ...glance(row.save),
-      me: { name: me.name, race: me.race, look: fullLook(JSON.parse(me.look)), level: Number.isSafeInteger(level) ? level : 1 },
+      me: { ...contestantOf(me), level: Number.isSafeInteger(level) ? level : 1 },
       others: members.filter((each) => each !== me).map(({ name }) => name),
       inUseBy: otherInside(row, members, [accountId], now),
       playedAt: row.played_at,
@@ -277,7 +277,10 @@ function openVisit(db, { row, members }, going, now) {
     sheetToGoIn(sheets[members.findIndex((each) => each.number === number)], race, top)
   );
   return done({
-    code: row.code, key, world, members: going.map((each) => ({ ...contestantOf(each), sheet: sheetOf(each) })),
+    code: row.code,
+    key,
+    world,
+    members: going.map((each) => ({ number: each.number, ...contestantOf(each), sheet: sheetOf(each) })),
   });
 }
 
@@ -375,9 +378,11 @@ export function saveVisit(db, accountId, { code, key, save }, now) {
 
 /**
  * The visit becomes this account's alone, under the key `next`, which its page makes. The page asks
- * again with the same one if no answer came, and by then that may be the key.
+ * again with the same one if no answer came, and by then that may be the key. The answer has the
+ * number of the save on file, for the page to file its next above.
  */
 export function claimVisit(db, accountId, { code, key, next }, now) {
+  // Read outside the transaction, as it only picks the key to try: `inVisit` checks that key inside it.
   const row = worldByCode(db, code);
   const inside = row ? visitors(row) : [];
   const claimed = inside.length === 1 && inside[0] === accountId && sameKey(next, row.visit_key);
@@ -386,7 +391,7 @@ export function claimVisit(db, accountId, { code, key, next }, now) {
     db.prepare('UPDATE worlds SET visit_key = ?, visit_accounts = ? WHERE id = ?')
       .run(next, JSON.stringify([accountId]), place.row.id);
     renew(db, place.row.id, now);
-    return done();
+    return done({ saves: place.row.saves });
   });
 }
 

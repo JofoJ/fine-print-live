@@ -544,7 +544,7 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assertAnswer(await jake.post('/keep', { code, key }), 200, {});
   assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
   const next = 'n'.repeat(24);
-  assertAnswer(await jake.post('/claim', { code, key, next }), 200, {});
+  assertAnswer(await jake.post('/claim', { code, key, next }), 200, { saves: 1 });
   assert.equal((await jake.post('/keep', { code, key })).body.error, 'replaced');
   assertAnswer(await jake.post('/end', { code, key: next, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
   assert.equal((await jake.post('/keep', { code, key: next })).body.error, 'replaced');
@@ -658,9 +658,14 @@ test('nothing written to the console holds a token or a key', async (t) => {
   await post('/keep', { code, key: visit.key });
   await post('/save', saveBody(1));
   await post('/save', `${JSON.stringify(saveBody(2))}{`);
+  const next = 'n'.repeat(24);
+  const claim = { code, key: visit.key, next };
+  assert.equal((await post('/claim', claim)).status, 200);
+  await post('/claim', `${JSON.stringify(claim)}{`);
   server.db.exec('DROP TABLE world_members');
-  assert.equal((await post('/end', saveBody(2))).status, 500);
+  assert.equal((await post('/end', { ...saveBody(2), key: next })).status, 500);
+  assert.equal((await post('/claim', claim)).status, 500);
   const output = written.flatMap((mock) => mock.mock.calls).map((each) => inspect(each.arguments, { depth: 9 })).join('\n');
   assert.match(output, /world_members/);
-  assert.ok(!output.includes(token) && !output.includes(visit.key), output);
+  for (const secret of [token, visit.key, next]) assert.ok(!output.includes(secret), output);
 });

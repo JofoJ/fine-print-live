@@ -303,11 +303,12 @@ test('one of the two who was in there alone in another tab does not block the ta
 
 test('the first to claim has it, and the other is out', async () => {
   const { db, jake, ben, code, visit } = await playingTogether();
-  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: {} });
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 1 } });
   assert.deepEqual(claim(db, ben, visit, B), REPLACED);
   assert.deepEqual(claim(db, ben, visit, A), REPLACED);
-  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: {} }); // Its answer was lost.
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 1 } }); // Its answer was lost.
   assert.equal(send(db, jake, { code, key: A }, saveFrom(visit, 2)).ok, true);
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 2 } }); // The number on file by now.
   assert.deepEqual(send(db, ben, visit, saveFrom(visit, 3)), REPLACED);
   assert.deepEqual(end(db, ben, visit), REPLACED);
   assert.deepEqual(send(db, jake, visit, saveFrom(visit, 3)), REPLACED); // The shared key is nobody's now.
@@ -369,6 +370,25 @@ test('one of two ends their part with no save or a refused one, and the visit is
   assert.equal(end(db, ben, visit).ok, true);
   assert.equal(rowOf(db, code).visit_key, null);
   assert.equal(enter(db, jake, code).ok, true);
+});
+
+test('a claim that arrives after the same account\'s own end is refused, and the other plays on', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(end(db, ben, visit).ok, true);
+  assert.deepEqual(claim(db, ben, visit, B), OTHER_ACCOUNT);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 2)).ok, true);
+  assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 2 } });
+  assert.equal(send(db, jake, { code, key: A }, saveFrom(visit, 3)).ok, true);
+});
+
+test('a third member who leaves during a lapsed visit of two ends it for neither', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  const eve = await person(db, 'eve_account', 'Wren');
+  join_(db, eve, code);
+  assert.equal(leaveWorld(db, eve.id, { code }, NOW + HOUR).ok, true);
+  assert.equal(send(db, jake, visit, saveFrom(visit, 2, {}, sheetsAt(4, 5)), NOW + HOUR).ok, true);
+  assert.equal(send(db, ben, visit, saveFrom(visit, 3, {}, sheetsAt(6, 7)), NOW + HOUR).ok, true);
+  assert.deepEqual(levels(db, jake, ben), [6, 7]);
 });
 
 test('leaving a world with a lapsed visit of two takes one out of it, and the other can still save', async () => {
