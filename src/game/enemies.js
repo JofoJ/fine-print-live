@@ -669,14 +669,14 @@ export class EnemySystem {
       const path = this.navGrid.findPath(
         { x: enemy.x, z: enemy.z },
         { x: targetX, z: targetZ },
-        { allowPartial: true, smooth: true },
+        { allowPartial: true, smooth: true, within: enemy.roomId },
       );
       enemy.path = path.points.length > 0 ? path.points : null;
       enemy.pathIndex = enemy.path && enemy.path.length > 1 ? 1 : 0;
       enemy.direct = Boolean(this.navGrid.lineOfSight(
         { x: enemy.x, z: enemy.z },
         { x: targetX, z: targetZ },
-        { allowHazards: true, clearance: 0.3 },
+        { allowHazards: true, clearance: 0.3, within: enemy.roomId },
       ));
       enemy.repathTimer = 0.32 + this.rng.float(0, 0.18);
       enemy.lastTargetX = targetX;

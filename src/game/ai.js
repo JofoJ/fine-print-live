@@ -1039,6 +1039,11 @@ export class AIController {
     return { x: 0, z: 0 };
   }
 
+  /** The room it is in, if that has been barred round it. */
+  #shutIn({ interactables }) {
+    return interactables?.doors?.some(({ roomId, barred }) => barred && roomId === this.currentRoomId) ? this.currentRoomId : null;
+  }
+
   #refreshPath(floor, body, target, time) {
     const nav = floor.navGrid;
     if (!nav || !target) {
@@ -1048,7 +1053,7 @@ export class AIController {
     const result = nav.findPath(
       { x: body.x, z: body.z },
       { x: target.x, z: target.z },
-      { allowPartial: true, smooth: true },
+      { allowPartial: true, smooth: true, within: this.#shutIn(floor) },
     );
     this.repaths += 1;
     this.path = result.points ?? [];
@@ -1068,7 +1073,7 @@ export class AIController {
 
     const directKinds = new Set(['enemy', 'key', 'item', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
-      && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false });
+      && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false, within: this.#shutIn(floor) });
     if (direct) {
       const dir = normalize(dx, dz);
       return { moveX: dir.x, moveZ: dir.z, inRange: false };

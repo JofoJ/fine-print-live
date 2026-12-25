@@ -131,3 +131,18 @@ test('collision-built grid routes around a pillar and every path point is free',
   assert.ok(grid.getInfo().blockedCells > 0);
   assert.equal(grid.getInfo().walkableCells + grid.getInfo().blockedCells, grid.cols * grid.rows);
 });
+
+test('a way within an area never leaves it, though it is shorter round the outside', () => {
+  // A wall across the area from its top edge, with a way round it below, and open ground above.
+  const grid = makeGrid(9, 9, { blocked: (ix, iz) => ix === 4 && iz >= 3 && iz <= 6 });
+  grid.fence(7, (x, z) => z > 3);
+  const [start, goal] = [center(grid, 3, 3), center(grid, 5, 3)];
+  const heights = (path) => path.cells.map(({ iz }) => iz);
+  assert.ok(Math.min(...heights(grid.findPath(start, goal))) < 3);
+  const within = grid.findPath(start, goal, { within: 7 });
+  assert.equal(within.reached, true);
+  assert.ok(Math.min(...heights(within)) >= 3 && Math.max(...heights(within)) === 7);
+  assert.equal(grid.lineOfSight(center(grid, 1, 3), center(grid, 3, 1)), true);
+  assert.equal(grid.lineOfSight(center(grid, 1, 3), center(grid, 3, 1), { within: 7 }), false);
+  assert.deepEqual(grid.findPath(start, goal, { within: 2 }).cells, grid.findPath(start, goal).cells, 'an area with no fence is all of it');
+});

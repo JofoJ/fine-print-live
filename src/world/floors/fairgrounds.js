@@ -54,8 +54,8 @@ const ROOMS = Object.freeze([
     monsters: ['ticket_taker', 'prize_plush', 'ticket_taker', 'fried_thing'],
     loot: { gold: 60, items: { pocket_storm: 1, mystery_nugget: 1 } },
     rows: [
-      'g__..g__.....g__.g__',
-      '___..___.....___.___',
+      'g__..g__....g__..g__',
+      '___..___....___..___',
       '....................',
       '....................',
       '.....t.......t......',
