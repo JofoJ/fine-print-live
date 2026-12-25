@@ -1,5 +1,6 @@
 // Games for two: made with a short code, joined by it, and then a relay. No rule of the game
 // runs here. Each browser runs the whole game, and this passes each one's Intents to the other.
+// Two members of a saved world meet at its table instead, a game under the world's own code.
 // Nothing here is written to disk or logged. `now` is milliseconds, given by the caller.
 //
 // A link is one connection: { send(text), close(code, reason) }. Lobby messages are JSON with
@@ -14,6 +15,7 @@ import { packInput, readHash, readInput } from '../src/net/wire.js';
 /** No 0, O, 1, I or L, and no U, which keeps most words out. */
 export const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTVWXYZ23456789';
 const CODE_LENGTH = 5;
+const WORLD_CODE_LENGTH = 6; // As `worlds.js` makes them.
 const SEATS = 2;
 /** How far one browser may get ahead of the other: it cannot step without the other's input. */
 const MAX_AHEAD = 120;
@@ -36,6 +38,8 @@ export class Refused extends Error {
 
 const refuse = (error, message) => { throw new Refused(error, message); };
 const BROKEN = () => refuse('invalid', 'That message made no sense.');
+/** A bad sign-in, a wrong code and a world of others are all told this, so that none learns which it is. */
+export const notYours = () => refuse('no_game', 'No world of yours has that code.');
 
 /** A contestant's setup as the game takes it: nothing else from the message goes on. */
 function readSetup(me) {
@@ -52,12 +56,18 @@ function sameKey(given, kept) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
+/** The code of a game or of a saved world's table, or null. */
 export function readCode(value) {
   const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
-  return code.length === CODE_LENGTH && [...code].every((letter) => CODE_LETTERS.includes(letter)) ? code : null;
+  const fits = code.length === CODE_LENGTH || code.length === WORLD_CODE_LENGTH;
+  return fits && [...code].every((letter) => CODE_LETTERS.includes(letter)) ? code : null;
 }
 
-export function createRooms({ now = Date.now, limits: asked = {} } = {}) {
+/**
+ * `worlds` is what `worldsForPlay` gives, or null where no world is saved: `seat(token, code, mark)` gives
+ * { accountId, me }, and `enter(code, accountIds)` the visit. Both throw `Refused`.
+ */
+export function createRooms({ now = Date.now, limits: asked = {}, worlds = null } = {}) {
   const limits = { ...LIMITS, ...asked };
   const games = new Map(); // code -> game
   const places = new Map(); // link -> { game, seat }
@@ -72,9 +82,24 @@ export function createRooms({ now = Date.now, limits: asked = {} } = {}) {
     }
   }
 
-  function sit(game, seat, link, me) {
+  function needRoom() {
+    if (games.size >= limits.games) refuse('full', 'Every stage is taken. Try again in a few minutes.');
+  }
+
+  function needBuild(build) {
+    if (typeof build !== 'string' || build.length > 40) BROKEN();
+  }
+
+  function open(code, build, more) {
+    const game = { code, build, isTable: false, playing: false, seats: Array(SEATS).fill(null), since: now(), ...more };
+    games.set(code, game);
+    return game;
+  }
+
+  /** `accountId` is for a table alone, and is told to nobody. */
+  function sit(game, seat, link, me, accountId = null) {
     game.seats[seat] = {
-      me, link, ready: false, key: randomBytes(18).toString('base64url'), last: 0, frames: [], awaySince: null,
+      me, accountId, link, ready: false, key: randomBytes(18).toString('base64url'), last: 0, frames: [], awaySince: null,
     };
     places.set(link, { game, seat });
     say(game.seats[seat], { t: 'seated', code: game.code, seat, key: game.seats[seat].key });
@@ -103,26 +128,63 @@ export function createRooms({ now = Date.now, limits: asked = {} } = {}) {
     }
   }
 
+  /** The empty chair in a game that has not started, for a page of this build. */
+  function chairAt(game, build) {
+    const seat = game.seats.indexOf(null);
+    if (game.playing || seat < 0) refuse('taken', 'That game already has two contestants.');
+    if (build !== game.build) refuse('build', 'The two pages are different versions. Reload both.');
+    return seat;
+  }
+
+  /**
+   * One visit for the two at a table, or null. Whatever keeps them out, both are told and stay seated,
+   * neither of them ready, so that they may try again.
+   */
+  function goIn(game) {
+    try {
+      return worlds.enter(game.code, game.seats.map(({ accountId }) => accountId));
+    } catch (error) {
+      const isRefusal = error instanceof Refused;
+      const message = isRefusal ? error.message : 'Something went wrong.';
+      for (const seat of game.seats) seat.ready = false;
+      for (const seat of game.seats) say(seat, { t: 'problem', message });
+      tellLobby(game);
+      if (!isRefusal) throw error;
+      return null;
+    }
+  }
+
   const lobby = {
     host(link, { me, build, seed }) {
-      if (games.size >= limits.games) refuse('full', 'Every stage is taken. Try again in a few minutes.');
+      needRoom();
       const setup = readSetup(me);
-      if (typeof build !== 'string' || build.length > 40) BROKEN();
+      needBuild(build);
       if (seed !== undefined && (typeof seed !== 'string' || !/^[\w -]{1,40}$/.test(seed))) BROKEN();
-      const game = {
-        code: newCode(), build, seed: seed ?? String(randomInt(2 ** 32)), playing: false, seats: Array(SEATS).fill(null), since: now(),
-      };
-      games.set(game.code, game);
-      sit(game, 0, link, setup);
+      sit(open(newCode(), build, { seed: seed ?? String(randomInt(2 ** 32)) }), 0, link, setup);
     },
 
     join(link, { code, me, build }) {
       const game = games.get(readCode(code));
-      if (!game) refuse('no_game', 'No game has that code. It may have ended.');
-      const seat = game.seats.indexOf(null);
-      if (game.playing || seat < 0) refuse('taken', 'That game already has two contestants.');
-      if (build !== game.build) refuse('build', 'The two pages are different versions. Reload both.');
+      if (!game || game.isTable) refuse('no_game', 'No game has that code. It may have ended.');
+      const seat = chairAt(game, build);
       sit(game, seat, link, readSetup(me));
+    },
+
+    /** Sit down at a saved world's table. The first to come opens it. */
+    table(link, { code: typed, token, build, mark }) {
+      if (!worlds) notYours();
+      // Asked before all else, so that a stranger learns nothing. The token is used here and not kept.
+      const { accountId, me } = worlds.seat(token, typed, mark);
+      const code = readCode(typed.replace(/[\s-]/g, '')); // `worlds.js` takes one with spaces and hyphens too.
+      const game = games.get(code);
+      if (game?.seats.some((each) => each?.accountId === accountId)) refuse('taken', 'You are at that table already.');
+      if (game) {
+        sit(game, chairAt(game, build), link, me, accountId);
+        return;
+      }
+      needRoom();
+      needBuild(build);
+      sit(open(code, build, { isTable: true }), 0, link, me, accountId);
     },
 
     /** Take a seat back after a dropped connection. `have` is the last tick of the other's it has. */
@@ -171,10 +233,13 @@ export function createRooms({ now = Date.now, limits: asked = {} } = {}) {
         tellLobby(game);
         return;
       }
+      const world = game.isTable ? goIn(game) : null;
+      if (game.isTable && !world) return;
       game.playing = true;
       game.since = now();
       const players = game.seats.map(({ me }) => me);
-      game.seats.forEach((each, index) => say(each, { t: 'start', seed: game.seed, seat: index, players }));
+      const start = { t: 'start', seed: world?.world.seed ?? game.seed, players, ...(world && { world }) };
+      game.seats.forEach((each, seatNumber) => say(each, { ...start, seat: seatNumber }));
     },
 
     leave({ game, seat }) {
@@ -266,7 +331,13 @@ export function createRooms({ now = Date.now, limits: asked = {} } = {}) {
       }
     },
 
-    /** How many games there are. */
+    /** Whether another member could sit down at this world's table now. */
+    hasTable(code) {
+      const game = games.get(readCode(code));
+      return Boolean(game?.isTable && !game.playing && game.seats.includes(null));
+    },
+
+    /** How many games there are, tables among them. */
     size: () => games.size,
   };
 }

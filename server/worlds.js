@@ -12,7 +12,8 @@ import {
   MAX_MEMBERS, checkSeed, newWorld, readSave, readSheet, sheetToGoIn, withoutMember,
 } from '../src/game/worldSave.js';
 import { FLOORS } from '../src/world/floors/index.js';
-import { CODE_LETTERS } from './rooms.js';
+import { accountForToken } from './accounts.js';
+import { CODE_LETTERS, Refused, notYours } from './rooms.js';
 
 export const VISIT_MS = 90_000;
 export const MAX_WORLDS = 20;
@@ -405,4 +406,31 @@ export function endVisit(db, accountId, { code, key, save = null }, now) {
     stepOut(db, place.row, accountId);
     return result;
   });
+}
+
+const refusal = ({ error, message }) => new Refused(error, message);
+
+/**
+ * The two things the relay asks of the worlds. Each gives its value, or throws `Refused` with what to
+ * tell the page. The sign-in is looked up here and goes no further.
+ */
+export function worldsForPlay({ db, now = Date.now }) {
+  return {
+    /** Who sits down with this sign-in at the table of the world with this code. */
+    seat(token, code, mark) {
+      const account = accountForToken(db, token, now());
+      const member = account && memberOf(db, account.id, code);
+      if (!member) notYours();
+      if (mark !== contentMark()) throw refusal(newer());
+      const { name, race, look } = member;
+      return { accountId: account.id, me: { name, race, look } };
+    },
+
+    /** One visit for these accounts, whose pages were let sit down with this server's own mark. */
+    enter(code, accountIds) {
+      const visit = enterTogether(db, code, accountIds, { mark: contentMark() }, now());
+      if (!visit.ok) throw refusal(visit);
+      return visit.value;
+    },
+  };
 }

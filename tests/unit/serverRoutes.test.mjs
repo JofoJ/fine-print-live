@@ -26,9 +26,9 @@ const BAD_TOKEN = { error: 'bad_token', message: 'Sign in again.' };
 const NOT_FOUND = { error: 'not_found', message: 'No such route.' };
 const RATE_LIMITED = { error: 'rate_limited', message: 'Too many attempts. Try again in a minute.' };
 
-async function start(t, { pagePath = null, db = openDb() } = {}) {
+async function start(t, { pagePath = null, db = openDb(), hasTable } = {}) {
   const clock = { now: 1_800_000_000_000 };
-  const server = createServer(createApp({ db, pagePath, now: () => clock.now }));
+  const server = createServer(createApp({ db, pagePath, now: () => clock.now, hasTable }));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -531,7 +531,7 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assert.equal(made.status, 201);
   const { code } = made.body;
   const looked = await ben.post('/look', { code });
-  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
+  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false, table: false });
   assertAnswer(await ben.post('/join', { code, contestant: ben.contestant }), 200, { code });
 
   const entered = await jake.enter(code);
@@ -556,6 +556,17 @@ test('a whole visit goes through over HTTP, and shows no username but the owner\
   assertAnswer(await ben.post('/leave', { code }), 200, {});
   assertAnswer(await list(ben), 200, { username: 'ben_account', worlds: [] });
   assertAnswer(await ben.enter(code), 404, NO_WORLD);
+});
+
+test('looking a code up says whether a table is open there', async (t) => {
+  const tables = new Set();
+  const server = await start(t, { hasTable: (code) => tables.has(code) });
+  const jake = await player(server);
+  const { code } = (await jake.post('', { contestant: jake.contestant, seed: '7' })).body;
+  assert.equal((await jake.post('/look', { code })).body.table, false);
+  tables.add(code);
+  assert.equal((await jake.post('/look', { code: code.toLowerCase() })).body.table, true);
+  assertAnswer(await jake.post('/look', { code: 'AAAAAA' }), 404, NO_WORLD);
 });
 
 test('every error a saved world can answer has its status', () => {

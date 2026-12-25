@@ -1,6 +1,6 @@
 // Where a browser connects to play with a friend: a WebSocket at /api/play. Checks who may
-// connect and how much they may send; `rooms.js` has the games. Logs nothing: a message may
-// hold a name.
+// connect and how much they may send; `rooms.js` has the games. Logs no message: one may hold
+// a name or a sign-in.
 
 import { createRooms, Refused } from './rooms.js';
 import { createThrottle } from './throttle.js';
@@ -35,8 +35,10 @@ function addressOf(req) {
   return req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
 }
 
-/** Answer upgrades on an HTTP server. Gives { rooms, close() }. */
-export function attachPlay(server, { now = Date.now, limits: asked = {}, rooms = createRooms({ now }) } = {}) {
+/** Answer upgrades on an HTTP server. Gives { rooms, close() }. `worlds` is as `createRooms` takes it. */
+export function attachPlay(server, {
+  now = Date.now, limits: asked = {}, worlds = null, rooms = createRooms({ now, worlds }),
+} = {}) {
   const limits = { ...PLAY_LIMITS, ...asked };
   const wrongCodes = createThrottle({ limit: limits.wrongCodes });
   const open = new Map(); // connection -> address
@@ -64,7 +66,7 @@ export function attachPlay(server, { now = Date.now, limits: asked = {}, rooms =
         return;
       }
       try {
-        if (wrongCodes.blocked(address, at) && /"t":"(join|resume)"/.test(text)) {
+        if (wrongCodes.blocked(address, at) && /"t":"(join|resume|table)"/.test(text)) {
           throw new Refused('rate_limited', 'Too many wrong codes. Try again in a minute.');
         }
         rooms.receive(connection, text);
