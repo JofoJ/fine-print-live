@@ -23,7 +23,6 @@ import { CURRENT } from '../../game/tide.js';
 import { UNDERTOW_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
 
-// The gear of each room is to be added to its `loot` as `gear: [ids]`: undertowGear.js.
 const ROOMS = Object.freeze([
   {
     // Terraces down to the water, wider as they go.
@@ -73,7 +72,7 @@ const ROOMS = Object.freeze([
     // Four walks round a pool.
     name: 'The Salt Cloister', x: 60, z: 85, style: 'cloister',
     monsters: ['barnacled_pew', 'votive_angler', 'barnacled_pew', 'damp_acolyte', 'barnacled_pew'],
-    loot: { gold: 260, items: { stim_injector: 1, stasis_plate: 1 } },
+    loot: { gold: 260, items: { stim_injector: 1, stasis_plate: 1 }, gear: ['sworn_vengeance'] },
     rows: [
       '##..................##',
       '#....................#',
@@ -101,7 +100,7 @@ const ROOMS = Object.freeze([
     // A long nave with a round end, and a light on for everybody who is not coming back.
     name: 'The Votive Hall', x: 25, z: 56, style: 'votive',
     monsters: ['votive_angler', 'rose_window', 'votive_angler', 'damp_acolyte', 'damp_acolyte'],
-    loot: { gold: 280, items: { panacea: 1, pocket_storm: 1 } },
+    loot: { gold: 280, items: { panacea: 1, pocket_storm: 1 }, gear: ['deferred_ending'] },
     rows: [
       '#####......#####',
       '###..........###',
@@ -129,7 +128,7 @@ const ROOMS = Object.freeze([
     // One tall shaft, with the frames at either end of it.
     name: 'The Sunken Belfry', x: 3, z: 20, style: 'belfry',
     monsters: ['live_bell_rope', 'limpet_choir', 'limpet_choir', 'live_bell_rope', 'limpet_choir', 'limpet_choir', 'barnacled_pew'],
-    loot: { gold: 280, items: { travel_meteor: 1, healing_potion: 1 } },
+    loot: { gold: 280, items: { travel_meteor: 1, healing_potion: 1 }, gear: ['promised_jet_boots'] },
     rows: [
       '####.......####',
       '##...........##',
@@ -162,7 +161,7 @@ const ROOMS = Object.freeze([
     // A cross, with what is left of the saints along its arms.
     name: 'The Reliquary', x: 71, z: 36, style: 'reliquary', rank: 1,
     monsters: ['rehoused_hermit', 'rose_window', 'live_bell_rope', 'rehoused_hermit'],
-    loot: { gold: 300, items: { panacea: 1, explosive_rune: 1 } },
+    loot: { gold: 300, items: { panacea: 1, explosive_rune: 1 }, gear: ['misfiled_birthright'] },
     rows: [
       '###..R_....R_..###',
       '###............###',
@@ -186,7 +185,7 @@ const ROOMS = Object.freeze([
     // Where the town kept its water, before the town was kept in it.
     name: 'The Cistern', x: 62, z: 4, style: 'cistern', rank: 2, dark: true,
     monsters: ['live_bell_rope', 'votive_angler', 'rehoused_hermit', 'live_bell_rope', 'limpet_choir', 'limpet_choir', 'limpet_choir', 'limpet_choir'],
-    loot: { gold: 350, items: { phoenix_feather: 1, panacea: 1 } },
+    loot: { gold: 350, items: { phoenix_feather: 1, panacea: 1 }, gear: ['owed_rabbit_hat'] },
     rows: [
       '#..................#',
       '....................',
@@ -227,7 +226,7 @@ const ROOMS = Object.freeze([
   {
     // Round, and all pool but the rim.
     name: "The Oracle's Pool", x: 27, z: 28, role: 'key', style: 'pool', monsters: ['diving_oracle'],
-    loot: { gold: 420, items: { phoenix_feather: 1 } },
+    loot: { gold: 420, items: { phoenix_feather: 1 }, gear: ['second_hand_destiny'] },
     rows: [
       '####............####',
       '##................##',
