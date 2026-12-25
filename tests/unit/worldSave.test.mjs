@@ -50,6 +50,7 @@ const full = deepFreeze({
   seen: ['first_kill'],
   racked: true,
   talks: { f2_pianist: { times: 2, said: ['hello', 'song'], last: 'song' }, dot: { times: 1, said: [], last: null } },
+  talksOn: 2,
   favours: { f2_quiet: { state: 'taken', seen: [] }, ines_headcount: { state: 'ready', seen: ['bettina', 'gerald'] } },
   companions: {},
 });
@@ -205,7 +206,7 @@ test('nonsense is refused whole', () => {
   for (const raw of [null, { ...full, level: 0 }, { ...full, gold: -5 }, { ...full, gold: 1.5 }, { ...full, race: 'gargoyle' },
     { ...full, stats: { ...full.stats, luck: 9, smarts: 'x' } }, { ...full, parcels: {} }, { ...full, loadout: null },
     { ...full, counters: { chests: 'three' } },
-    { ...full, racked: 1 }, { ...full, racked: null }, { ...full, talks: [] }, { ...full, talks: { dot: { times: 'x', said: [], last: null } } },
+    { ...full, racked: 1 }, { ...full, racked: null }, { ...full, talks: [] }, { ...full, talksOn: 'x' }, { ...full, talks: { dot: { times: 'x', said: [], last: null } } },
     { ...full, favours: null }, { ...full, favours: { ines_headcount: { state: 'open', seen: [] } } },
     { ...full, stats: { ...full.stats, grit: null } }]) assert.equal(readSheet(raw, 'human'), null);
   assert.equal(readSheet({ ...full, race: 'ghost' }, 'ghost'), null);
@@ -277,7 +278,7 @@ test('a world of version 1 has nothing on its record, and is otherwise as it was
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
   assert.deepEqual(readSave(world), world);
-  assert.deepEqual(readSheet(sheet, sheet.race), sheet);
+  assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, talksOn: 0 }); // It did not say on which floor they were.
 });
 
 test('a sheet from before there were people has heard nothing and owes nothing', () => {

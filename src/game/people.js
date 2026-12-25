@@ -70,10 +70,13 @@ export class PeopleSystem {
     const { contestants, floorNumber } = this.ctx.game;
     for (const contestant of contestants) {
       const { sheet } = contestant;
-      const talks = onlyThose(sheet.talks, (id) => speakers.some((speaker) => speaker.id === id));
+      // The people of Lesser Haven are on three floors. A save from before the number was kept has 0.
+      const isOfHere = !sheet.talksOn || sheet.talksOn === floorNumber;
+      const talks = onlyThose(sheet.talks, (id) => isOfHere && speakers.some((speaker) => speaker.id === id));
       const favours = onlyThose(sheet.favours, (id) => hasId(FAVOURS, id) && FAVOURS[id].floor === floorNumber);
       const isAsWas = (kept, was) => Object.keys(kept).length === Object.keys(was).length;
-      if (!isAsWas(talks, sheet.talks) || !isAsWas(favours, sheet.favours)) contestant.sheet = { ...sheet, talks, favours };
+      if (sheet.talksOn === floorNumber && isAsWas(talks, sheet.talks) && isAsWas(favours, sheet.favours)) continue;
+      contestant.sheet = { ...sheet, talks, talksOn: floorNumber, favours };
     }
     for (const room of dungeon?.rooms ?? []) {
       if (this.ctx.rooms.byId(room.id).state !== 'cleared') continue;
