@@ -286,7 +286,7 @@ export const FLOOR8_PEOPLE = deepFreeze([
     idle: [
       'Two coats and nobody asks. One coat and nobody asks either. I do two.',
       "I'd paint you, but you keep moving. It's good. Don't stop.",
-      { when: { favour: { f8_brush: 'done' } }, line: "I've started on a window. Just a small one. I've left it open." },
+      { when: { favour: { f8_brush: 'done' } }, line: "I've started on a window, just a small one. I've left it open." },
     ],
   },
   {
