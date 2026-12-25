@@ -57,7 +57,7 @@ What makes it one place and not rooms in a row is **the wheel**. A hub, four spo
 
 Light is good and bad at once, for the same reason: everything goes further. It gives walls to throw at, room to dodge and time under what falls. It takes away whoever you were in the middle of hitting, and hands them the same walls. Then the room decides, and the answer moves as the fight does:
 
-- **Of the seven kinds, three are better fought light, three with their weight, and one touches the switch itself.** Every room but the Tomato Module has some of each, so the answer is who to go for first, and it changes when they are down.
+- **Of the seven kinds, three are better fought light, three with their weight, and one touches the switch itself.** That way up a blow does them 1.4 times as much (`softer`), a Ballast and a dinner 1.7 times. Distance and slams alone did not do it: see the measure. The Bay, the Gym and the Big Window are better light, the Tomato Module, Sock Recovery and the Unlit Module with their weight.
 - **Three rooms are light when you come in**, so leaving it alone is a choice too, and not always the same one.
 - **It is never needed.** Every monster can be beaten either way up. The aim is that the better way is worth about a tenth to a quarter of the fight's time, and the bots measure it (below). If one way is best in every room, the numbers are wrong and not the players.
 
@@ -68,34 +68,35 @@ A wheel. The Spindle is the hub, with the Airlock south of it, the Big Board nor
 | Room | Role | Switch | Who |
 |---|---|---|---|
 | The Airlock | start | none | Shop, cot and the rest, and the Career Fair |
-| The Reheating Bay | fight | up | six dinners, a suit |
+| The Reheating Bay | fight | up | six dinners, a satellite |
 | The Tomato Module | fight | **down** | a tether, two suits, a vacuum |
 | The Mandatory Gym | fight | up | two ballasts, a suit, a night shift |
-| Sock Recovery | fight | up | a dinner, two vacuums, a satellite, a night shift |
-| The Big Window | fight, rank 1 | **down** | two satellites, a tether, a ballast, a night shift |
-| The Unlit Module | fight, rank 2, dark | **down** | a ballast, a tether, a vacuum, a satellite, a night shift |
+| Sock Recovery | fight | up | two vacuums, a dinner, two night shifts |
+| The Big Window | fight, rank 1 | **down** | two ballasts, two satellites, a night shift |
+| The Unlit Module | fight, rank 2, dark | **down** | two tethers, a vacuum, a suit, a satellite |
 | The Bunk Room | safe | none | Shop, cot |
 | The Breathing Room | key | up | Life Support |
 | The Big Board | exit | up | Mission Control |
 
-- The Reheating Bay is the lesson: come in with weight, four small things run at you, and one wide blow with the switch down puts all of them into the lockers. The Tomato Module is the other half of it: come in light, with everything in there that light is good for, and put it up.
+- The Reheating Bay is the lesson: come in with weight, six small things run at you, and one wide blow with the switch down puts all of them into the lockers. The Tomato Module is the other half of it: come in light, with everything in there that light is good for, and put it up.
 - Every room that is fought in has posts, tanks, racks or tables standing in the open, as something to throw at. The two last rooms have four posts each and otherwise clear floor.
 - The Inner Hatch is a gate, open for good once Life Support is beaten. Both ways round from the Airlock are open from the start, and no way ever shuts behind anybody.
-- Loot is drawn with items and gold only. `gear` for the rooms is to be filled in with `orbitGear.js`.
+- Every room but the last has a piece of `orbitGear.js` in it.
+- **All six dinners of the Off-Duty Astronaut's favour are in the Reheating Bay**, as Sock Recovery is not on the way.
 
 ## Monsters
 
-Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOORS`: health 13.4, damage 2.2, helps 13.4, boss health 1 (as on every floor: a boss's is in `KINDS`), boss damage 2.55; in `KINDS`: `freeze_dried_dinner` 0.65, `life_support` 16, `mission_control` 20. They are in `ORBIT_TUNING`, one step on from Floor 10's design as that is from Floor 9. Meant: a minute and a half to two minutes for a boss and one contestant.
+Levels 39 and 40; the mini-boss 43, the boss 46. New row in `MONSTER_TUNING.FLOORS`: health 13.4, damage 2.2, helps 13.4, boss health 1 (as on every floor: a boss's is in `KINDS`), boss damage 2.55; in `KINDS`: `freeze_dried_dinner` 0.65, `life_support` 16, `mission_control` 18. One step on from Floor 10's design as that is from Floor 9. Meant: a minute and a half to two minutes for a boss and one contestant.
 
-How that was reached: a level is worth about 2% of a blow and of Health when all points are spent, so level 48 has some 8% of each over level 44, which is what comes to Floor 10. The records' own Health stays as on Floors 8 to 10 (about 245), and the floor's row goes up by its usual step, which is that 8%. The monsters are worth 5,748 XP in all, and it takes 4,410 to go from 48 to 51 and 5,940 to 52: whoever fights everything leaves at 51, and so does whoever passes by the two optional rooms (4,716). For that an ordinary monster here is worth somewhat less than one on Floor 10; if that is not liked, the way out is a higher number and leaving at 52. Favours are not counted.
+How that was reached: a level is worth about 2% of a blow and of Health when all points are spent, so level 48 has some 8% of each over level 44, which is what comes to Floor 10. The records' own Health stays as on Floors 8 to 10 (about 245), and the floor's row goes up by its usual step, which is that 8%. The monsters are worth 5,748 XP in all, and it takes 4,410 to go from 48 to 51 and 5,940 to 52: whoever fights everything leaves at 51, and so does whoever passes by Sock Recovery and the Unlit Module (4,760). For that an ordinary monster here is worth somewhat less than one on Floor 10; if that is not liked, the way out is a higher number and leaving at 52. Favours are not counted.
 
 | Id | Name | Fight it | What it is for |
 |---|---|---|---|
 | `unoccupied_suit` | The Unoccupied Suit | heavy | Ordinary. A slow glove; light, *One Small Step*, a leap onto you |
-| `the_vacuum` | The Vacuum | heavy | A cone that pulls, and then what the pull was for. Light, the pull brings you all the way |
+| `the_vacuum` | The Vacuum | heavy | A cone that pulls, and then what the pull was for. Light, the pull brings you more than twice as far, and never past it |
 | `slack_tether` | The Slack Tether | heavy | Stands off and reels you in down a line. Light, from right across the room |
 | `the_ballast` | The Ballast | light | Armoured and hard to shift, with a wave round it. Light, it `floats`: no wave, no guard, and it flies |
-| `freeze_dried_dinner` | Dinner, Freeze-Dried | light | Small, three or four at a time. Light, they all go at one blow |
+| `freeze_dried_dinner` | Dinner, Freeze-Dried | light | Small, six at a time. Light, they all go at one blow |
 | `lapsed_satellite` | The Lapsed Satellite | light | Stands off, slips away, and drops things. Light, they take half as long again to land |
 | `night_shift` | The Night Shift | either | Puts the switch back how it was, 1.5 s in the open. Only if you have moved it. An emotional hit stops it |
 
@@ -108,33 +109,9 @@ How that was reached: a level is worth about 2% of a blow and of Health when all
 So the count is a time to decide by, and not a time to wait out: everything else it does goes on under the count, and with two contestants it has to be the same answer for both. It stands still while Mission Control is stunned, and while the move at nothing is made. If it reaches nothing in the middle of something else it waits there, and **the switch is read as the move begins to wind up**, so the last to press before that has chosen. At half Health, *Skipping a Few*: the switch goes over by itself, and the count is from ten, dropping to ten at once if it was above. Between counts: a ring with a safe middle, three lines, circles that land again a moment later, debris that falls, a turning sweep, and twice it sends for somebody from the desks.
 The rule is `stepCount` in `gravity.js`, and the number a view shows is `Math.ceil(enemy.count)`.
 
-## What is still to be joined
+## Where it is joined
 
-Line numbers are of this branch at 1602719. `combat.gravity` and `ctx.gravity` are the one `GravitySystem`.
-
-| Where | What it asks |
-|---|---|
-| `game.js:55` | `this.gravity = newGravity(null)` |
-| `sim.js:49`, `328`, `420`, `487`, `697`, `860` | As for the revolves: import; `new GravitySystem(ctx)`, with `ctx.gravity` and `combat.gravity`; `gravity.load(dungeon)`; give it to `restoreFloor`; `gravity.update(dt)` after `revolves.update`; hand it out |
-| `sim.js:618` | `events.on('switchUsed', ({ id, switchId }) => gravity.press(id, switchId))`, beside `stationUsed` |
-| `sim.js`, in `wake()` | `gravity.still()` |
-| `combat.js`, constructor | `this.gravity = null`, and leave it out of `snapshot()` at l. 502 |
-| `combat.js:335` | After `target.takeDamage(…)`: `if (!dot) this.gravity?.throwOff(target, direction, knockback)`. Not in `contestantBody.js`: the flinch is as it was |
-| `combat.js:446` | `if (target.vx !== 0 \|\| target.vz !== 0)` also asks `&& !this.gravity?.carryThrown(target, step)`. What is there now is then only run with weight, unchanged |
-| `combat.js:475` | After the loop over the targets: `this.gravity?.settle()` |
-| `effects.js:64` | For a `pull` only, the speed is divided by `gravity?.furtherBy(target) ?? 1`, or a light pull goes past whoever pulls. A shove is left alone: it is meant to go further. `move` has to be given `ctx.combat` for it, by its one caller |
-| `fields.js:75` | `const delay = warning * (this.combat.gravity?.hangOf(record.shape, { x, z }) ?? 1) + wait` |
-| `interactables.js:8`, `109`, `227`, `231`, `397`, `407` | `switch: 2.0` in `REACH`; `this.switches`, of `kind: 'switch'`, from `dungeon.switches`; those of the body's room in the list of things, for which `roomId` at l. 227 is also wanted where there are switches and no stations; `switchUsed { id, roomId, switchId }`, for each press in the contestants' order; and `'switch'` in the list of what is no door or crate |
-| `monsterBrain.js:72` | In `isUsable`: not if `!ctx.gravity.allows(move, enemy.roomId)`, nor if `move.needs && !ctx.gravity.mayCue(enemy.roomId, move.throws)` |
-| `monsterBrain.js:265` | In `release`: `if (move.throws) ctx.gravity.cue(enemy.roomId, move.throws, enemy.id)`, and `if (move.recoils) ctx.gravity.recoil(enemy, move.recoils)` |
-| `monsterBrain.js:493` | After `countDown`: for a kind that `counts` and has nothing `queued`, `stepCount(enemy, live.counts, ctx.gravity.isLightRoom(enemy.roomId), step)`, and what it gives is `enemy.queued = { move, wait: 0, near: false }`. So the signature goes first if both come at once |
-| `monsterBrain.js:541` | `enemy.guarding` also asks that it does not `floats` in a light room |
-| `worldSave.js:61`, `315`, `346`, `430`; `worldRestore.js:28`, `37` | The field `gravity`, as `revolves` is there |
-| `checkpoints.js:34` | Leave `gravity` out of the hash beside `revolves`: playing with a switch is no news. It is saved with whatever is next |
-| `ai.js` | The bot has to weigh it up: see Tests |
-| `main.js:1125`, `render/`, `audio/` | The key's prompt at a switch, the view, the sounds |
-
-And what every new floor needs: `floors/index.js`, `themes.js` (`LOW_ORBIT_THEME` is in `lowOrbit.js` until then), `monsters.js` (records and the list of kinds, eleventh in order, so after Floor 10's), `monsterTuning.js`, gear, shop, songs, people (`person()` in `lowOrbit.js` becomes `personMark`), figures, furniture, looks, and each table that `everyFloor.test.mjs` names. `monsters.js` keeps fields it does not know, so `when`, `throws`, `floats` and the rest need nothing there but a line in its header.
+`docs/ARCHITECTURE.md`, "The gravity switch", has the hooks and what each does. Of the save only `gravity` is new; the state's hash has all of it.
 
 ## Gear, people, look, sound
 
@@ -162,20 +139,28 @@ What each says of earlier floors is one line, with a form for an empty record.
 
 `gravity.test.mjs` is written, and has what can be asked of the rule alone: the switch, the lock, two on one step, how far each is thrown, that nobody leaves a room or ends in anything, slams, drift and dodge, the save, the count, and the Math.
 
-Once it is joined: `gravityRun.test.mjs`: a press through the Intent in a live room, two on one step, the same stream of Intents twice, a save put back, a pull that ends beside whoever pulls, a contestant thrown by a real move. `orbitMonsters.test.mjs`: each move warns, hits who stands and misses who steps out, **light and with weight**, as `backstageMonsters.test.mjs` does; the Night Shift; Life Support and a wall; both ends of the count. `orbitRun.test.mjs`: one bot and two through the floor. And what holds for every floor.
+`gravityRun.test.mjs`: a press through the Intent in a live room, two on one step, the same run twice, a save put back, a pull that ends beside whoever pulls, and the bot at a switch. `orbitMonsters.test.mjs`: each move warns, hits who stands and misses who steps out, light and with weight; the Night Shift; both ends of the count. `orbitRun.test.mjs`: one bot and two through the floor. `orbitBosses.test.mjs`: both bosses fall to a bot from close by and from afar, and to the two together.
 
-**Whether the switch is worth it is measured, not argued.** Three bots over ten seeds for each room: one that never touches it, one that always has it light, and one that weighs it up. The last goes by who is left standing: a kind that is better light counts for light by its share of the Health left, and the reverse, and it goes over when the balance does and the switch is within six metres. It should win in at least five of the six rooms, and neither of the other two in all of them.
+**Whether the switch is worth it is measured, not argued.** Three bots over ten seeds for each room: one that never touches it, one that always has it light, and one that weighs it up (`botSwitch.js`). The last should be the quickest, or level with it, in at least five of the six rooms, and neither of the other two in all of them.
 
-### A first measure
+### The measure
 
-In a copy that is thrown away, with the hooks above joined and the floor in Floor 10's place, the bot of today fought each room once from a light start and once from a heavy one (seed `a`, level 48, two builds of the reel in gear of Floor 8 and before, Health refilled each step). **It does not know the switch**, so this is only whether one way is best throughout. One seed is a hint and no more.
+Seconds to clear a room at level 48, the mean of ten seeds, Health refilled each step, by two builds of the reel (`one_take` from close by, `forecast` from afar). In the three rooms that are found light, never touching the switch and always having it light are one and the same.
 
-| Seconds to clear, light / heavy | Bay | Tomato | Gym | Sock | Window | Unlit | Key | Exit |
-|---|---|---|---|---|---|---|---|---|
-| `one_take` (melee) | 21 / 20 | 23 / 22 | 36 / 34 | 41 / 32 | 37 / 46 | 37 / 37 | 38 / 39 | 55 / 57 |
-| `forecast` (from afar) | not run | 22 / 27 | 14 / 22 | 28 / 27 | 45 / 48 | 34 / 27 | 37 / 36 | 148 / 144 |
+| Room, and the switch as it is found | `one_take`: never / always light / weighs | `forecast`: never / always light / weighs |
+|---|---|---|
+| The Reheating Bay, up | 20.7 / 14.5 / 14.5 | 25.2 / 21.4 / 21.4 |
+| The Mandatory Gym, up | 36.6 / 33.7 / 33.4 | 24.8 / 20.3 / 19.8 |
+| Sock Recovery, up | 26.8 / 35.8 / 26.8 | 14.9 / 19.3 / 14.9 |
+| The Tomato Module, down | 25.3 / 25.3 / 18.9 | 22.1 / 22.1 / 18.5 |
+| The Big Window, down | 35.9 / 35.9 / 35.9 | 31.1 / 31.1 / 31.1 |
+| The Unlit Module, down | 29.6 / 29.6 / 27.3 | 27.0 / 27.0 / 32.3 |
 
-Neither way wins overall: close up, weight is a little quicker; from afar, light is. Nobody left a room or stood in anything solid. Life Support, at 35 to 39 s, is short of what was meant. With the same bot at level 42 The Undersigned took 43 s and 76 s, so Mission Control is longer by a third for the one and by nearly double for the other.
+The bot that weighs is the quickest, or level with it, in all six rooms for the one and in five for the other: in the Unlit Module `forecast` loses more by the walk to the post than it gains. Never touching it is as good or better in two rooms for the one and three for the other, and always light in two and three. Without `softer` a blow was worth the same either way up, and then a Ballast was quicker beaten with its weight by all three builds that were tried: whoever is thrown is out of reach for a while, and a slam does not make up for it.
+
+**Whoever pushes nobody and never touches a switch** (all knockback taken from the same two bots, two seeds a room, at levels 40, 44 and 48) takes a mean of 21 and 19 s for a fight on Floor 9, 32 and 28 s on Floor 10 and 28 and 25 s here, and loses 0.23 and 0.31, 0.39 and 0.44, and 0.25 and 0.26 of their Health in one. So this floor is no harder than Floor 10 for them, and somewhat easier.
+
+**The bosses**, with their own Health and three potions, at level 48. Life Support takes a Bouncer with a spear and ordinary gear 107 to 109 s, and either build of the reel 34 to 37 s; Floor 10's Oracle takes the same three 154 to 157 s and 29 to 36 s at level 44. Mission Control takes `one_take` 40 to 56 s, `forecast` 68 to 81 s and the Bouncer 229 to 252 s, over five seeds; each won every time. It resisted shock at first, which is all that `forecast` has: that took twice as long as `one_take`, and lost two of three seeds. Now it resists blunt.
 
 ## Approaches weighed
 
