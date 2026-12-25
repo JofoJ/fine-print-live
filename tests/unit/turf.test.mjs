@@ -511,10 +511,12 @@ test('a stall sells for less than the shop on the street, and to nobody while it
 test('the bot takes the blocks in the order it is given, a disputed one first, and then goes for the tower', () => {
   const { sim, idOf, take, awaitRaid } = blocks({ ai: true });
   sim.ai.blockOrder = ['The Wash', 'Karaoke Alley'];
-  /** What it makes for from the middle of the street, with nobody near. */
+  /** What it makes for from the middle of the street. It is off in between, while the test walks its contestant about. */
   const next = () => {
-    sim.ai.reset?.();
-    for (let i = 0; i < 90 && !['block', 'raid', 'stairs'].includes(sim.ai.goalReason); i += 1) sim.game.step();
+    sim.game.mode = 'attract';
+    sim.ai.resetPlan();
+    for (let i = 0; i < 3; i += 1) sim.game.step();
+    sim.game.mode = 'player';
     return [sim.ai.goalReason, sim.ai.target?.id];
   };
   assert.deepEqual(next(), ['block', idOf('The Wash')]);
@@ -522,6 +524,13 @@ test('the bot takes the blocks in the order it is given, a disputed one first, a
   assert.deepEqual(next(), ['block', idOf('Karaoke Alley')]);
   const { roomId } = awaitRaid();
   assert.deepEqual(next(), ['raid', roomId]);
+  sim.ai.blockOrder = null;
+  clearRoom(sim, roomId, streetDoor(sim, roomId));
+  take('Chop Row', 'The Arcade');
+  sim.game.turf.raid = null;
+  for (const chest of sim.floor.interactables.chests) chest.opened = true;
+  sim.pickups.clear();
+  assert.deepEqual([next()[0], sim.game.turf.unsealed], ['stairs', true]);
 });
 
 test('a start at the boss has beaten the leaders and holds enough', () => {
