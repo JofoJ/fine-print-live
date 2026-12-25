@@ -67,6 +67,13 @@ const DOORS = {
       ...[0.36, 1.64].flatMap((y) => faces((z) => box(0x3a3840, [w - 0.06, 0.09, 0.025], [x, y, z]))), ...faces((z) => paint(new THREE.TorusGeometry(0.09, 0.02, 6, 14), 0xd8a63c, [x, 1.06, z])), ...faces((z) => ball(0xd8a63c, 0.04, [x, 1.16, z])),
     ]),
     glow: leaves(width, (x) => faces((z, way) => paint(new THREE.CircleGeometry(0.09, 4), 0xc08aff, [x, 1.38, z + way * 0.014], [0, way > 0 ? 0 : Math.PI, 0]))),
+  }),  // Scenery, like the rest: a door that was painted on, and then cut out.
+  backstage: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0xcfc2a4, [w - 0.02, 2, THICK * 0.6], [x, 1, 0]), ...[-0.5, 0.5].flatMap((by) => faces((z) => box(0xa07c50, [0.09, 2, 0.02], [x + by * (w - 0.12), 1, z]))), ...[0.06, 1.0, 1.94].flatMap((y) => faces((z) => box(0xa07c50, [w - 0.04, 0.1, 0.022], [x, y, z]))),
+      ...faces((z) => box(0x8a683f, [0.06, 1.1, 0.012], [x, 0.52, z], [0, 0, 0.62])), ...faces((z) => box(0x3a3230, [0.16, 0.05, 0.014], [x, 1.5, z * 1.04])),
+    ]),
+    glow: leaves(width, (x) => faces((z) => ball(0xffb060, 0.035, [x, 1.78, z * 1.1]))),
   }),
 };
 
@@ -151,6 +158,16 @@ const STAIRS = {
       box(0xe6ddcc, [2.06, 0.36, 0.2], [0, 2.02, -0.95]), ...[-0.8, -0.4, 0, 0.4, 0.8].map((x) => box(0xe6ddcc, [0.22, 0.2, 0.2], [x, 2.28, -0.95])), box(0x6a3a9c, [0.8, 0.34, 0.02], [0, 1.98, -0.84]),
     ],
     glow: [box(0xd8a63c, [0.05, 0.2, 0.02], [0, 2.02, -0.82]), ...[-0.7, 0.7].map((turn) => box(0xd8a63c, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.92, -0.82], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffa850, 0.09, [x, 1.1, 0.85], [1, 1.4, 1]))],
+  }),
+  // A lift for scenery, down, between two ropes that are doing all of the work.
+  backstage: () => ({
+    solid: [
+      ...well(0xa07c50, 0x7a5c3a), ...[-0.92, 0.92].flatMap((x) => [box(0x8a683f, [0.14, 2.4, 0.14], [x, 1.2, -0.95]), box(0x8a683f, [0.14, 0.94, 0.14], [x, 0.47, 0.85]), rod(0xc8a878, 0.025, 2.2, [x, 1.2, -0.8])]),
+      box(0x8a683f, [2.1, 0.16, 0.2], [0, 2.36, -0.95]), rod(0x4e4a50, 0.2, 0.12, [0, 2.12, -0.9], [Math.PI / 2, 0, 0]), box(0x1c1a1e, [1.2, 0.34, 0.06], [0, 1.72, -0.93]), ...[-0.45, 0.45].map((x) => rod(0x4e4a50, 0.012, 0.5, [x, 2.08, -0.93])),
+    ],
+    glow: [
+      box(0xffb060, [0.05, 0.2, 0.02], [0, 1.75, -0.89]), ...[-0.7, 0.7].map((turn) => box(0xffb060, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.66, -0.89], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xfff0cc, 0.08, [x, 1.02, 0.85])),
+    ],
   }),
 };
 

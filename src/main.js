@@ -47,6 +47,7 @@ import { OddPerkView } from './render/oddPerkView.js';
 import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
+import { RevolveView } from './render/revolveView.js';
 import { WalkwayView } from './render/walkwayView.js';
 import { boot } from './shell/bootOptions.js';
 import { createBossCard } from './shell/bossCard.js';
@@ -195,6 +196,7 @@ let placedView = null;
 let offerView = null;
 let stationView = null;
 let speakerView = null;
+let revolveView = null;
 let walkwayView = null;
 let liveDropView = null;
 
@@ -348,6 +350,7 @@ function clearFloorView() {
   offerView.dispose();
   stationView.dispose();
   speakerView.dispose();
+  revolveView.dispose();
   walkwayView.dispose();
   liveDropView.dispose();
   interactableView.dispose();
@@ -428,6 +431,7 @@ function showFloor() {
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
   speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
+  revolveView = new RevolveView({ scene: pipeline.scene, revolves: floor.dungeon?.revolves ?? [], isHidden });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   showSeenRooms();
   enemyView.enemies = floor.enemies;
@@ -1069,6 +1073,7 @@ function frame(now) {
   telegraphView.sync(floor.enemies.enemies, seconds);
   aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds);
   speakerView.sync(game.local().body, seconds, dt);
+  revolveView.sync(game.revolves, seconds);
   walkwayView.sync(floor.time);
   floorView.animate?.(seconds);
   syncSpeech();

@@ -2,12 +2,13 @@
 
 import { buildFrom, OFFICE_FIGURES } from './officeFigures.js';
 import { ARCHIVE_FIGURES } from './archiveFigures.js';
+import { BACKSTAGE_FIGURES } from './backstageFigures.js';
 import { DEPARTURES_FIGURES } from './departuresFigures.js';
 import { ESTATE_FIGURES } from './estateFigures.js';
 import { FAIR_FIGURES } from './fairFigures.js';
 import { SHIP_FIGURES } from './shipFigures.js';
 
-const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES, ...ARCHIVE_FIGURES, ...DEPARTURES_FIGURES, ...ESTATE_FIGURES };
+const ALL = { ...OFFICE_FIGURES, ...SHIP_FIGURES, ...FAIR_FIGURES, ...ARCHIVE_FIGURES, ...DEPARTURES_FIGURES, ...ESTATE_FIGURES, ...BACKSTAGE_FIGURES };
 
 export const FIGURE_NAMES = Object.freeze(Object.keys(ALL));
 

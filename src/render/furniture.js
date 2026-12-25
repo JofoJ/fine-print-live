@@ -2,6 +2,7 @@
 // floor gives it, and keeps within what blocks. walkwayView.js draws what moves underfoot.
 
 import { ARCHIVE_SHAPES } from './archiveFurniture.js';
+import { BACKSTAGE_SHAPES } from './backstageFurniture.js';
 import { DEPARTURES_SHAPES } from './departuresFurniture.js';
 import { ESTATE_SHAPES } from './estateFurniture.js';
 import { FAIR_SHAPES } from './fairFurniture.js';
@@ -9,7 +10,7 @@ import { LIDO_SHAPES } from './lidoFurniture.js';
 import { OFFICE_SHAPES } from './officeFurniture.js';
 import { merged } from './paint.js';
 
-const SHAPES = { ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES };
+const SHAPES = { ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BACKSTAGE_SHAPES };
 
 export const FURNITURE = Object.freeze(Object.keys(SHAPES));
 /** What goes round and round, and at how many radians a second. */
