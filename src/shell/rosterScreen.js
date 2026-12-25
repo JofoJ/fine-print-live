@@ -5,6 +5,7 @@ import { RACES } from '../game/races.js';
 import { MAX_CONTESTANTS, checkLook, checkRace } from '../game/validation.js';
 import { checkSeed } from '../game/worldSave.js';
 import { accountHeader, button, el, pressOn, pressOnly } from './dom.js';
+import { faceOf } from './faces.js';
 import { allOf, floorName } from './worldsScreen.js';
 
 const TOP_COLORS = LOOK_PARTS.find(({ key }) => key === 'color').colors;
@@ -29,7 +30,7 @@ function joiningLine({ floor, names }) {
 /**
  * `picked` is one of `contestants` that is fit to go, or null.
  * `message` is good news and `problem` is bad; there is one at most.
- * `portrait(contestant)` gives the address of its picture, or null where none can be drawn.
+ * `portrait(contestant)` draws its picture, as `faceOf` asks.
  * `joining` is the friend's world to sign for, { code, floor, names }, or null for a new one.
  * `onStart` and `onBack` give a promise of the message to show, or null once another screen is up.
  */
@@ -52,10 +53,9 @@ export function rosterScreen({
       onPick(contestant);
     });
     picks.push(pick);
-    const picture = unfit ? null : portrait(contestant);
     const row = el('li', { className: unfit ? 'unfit' : '', data: { ui: 'contestant', id } },
       // The name is beside it, so it has no words of its own.
-      ...(picture ? [el('img', { src: picture, alt: '', data: { ui: 'portrait' } })] : []),
+      ...(unfit ? [] : [faceOf(contestant, portrait, { data: { ui: 'portrait' } })]),
       el('div', { className: 'contestant-name' },
         unfit ? name : `${name} · ${RACES[race].name}`,
         ...(unfit ? [el('small', {}, unfit)] : [])),
