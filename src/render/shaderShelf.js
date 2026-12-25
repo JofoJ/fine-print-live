@@ -67,32 +67,69 @@ function oneOfEach(scene) {
  * Has shaders built between frames, one after another, and none while frames come late: whatever comes on
  * meanwhile waits for what one thing needs at most. `ask(object)` asks for that, and does not wait. Only
  * where the browser can say when a shader is ready: elsewhere to ask is to wait, and nothing is built ahead.
+ *
+ * A dark room comes last. With the lantern lit there is one light more, and so another shader for everything.
+ * `shadows()` gives groups of what casts them: by the house lights, and by a lantern.
  */
 export class ShaderShelf {
-  constructor({ renderer, scene, ask, clock = () => performance.now() }) {
-    Object.assign(this, { renderer, scene, ask, clock });
+  constructor({ renderer, scene, ask, shadows, clock = () => performance.now() }) {
+    Object.assign(this, { renderer, scene, ask, shadows, clock });
     this.shelf = createShelf();
     this.waiting = []; // what is still to be asked for
+    this.dark = []; // and after that, with the lantern lit
+    this.inTheDark = null; // calls a function with it lit, where there is a dark room to get ready for
+    this.lantern = null;
+    this.greeted = new WeakSet(); // shaders that have been asked what they take
+    this.settled = true; // whether all have
     this.frames = 0; // drawn since the floor went up
     this.drawnAt = 0;
     this.timer = null;
   }
 
   /** A floor went up, or the graphics card came back with nothing. All is asked for once the floor is on the screen. */
-  floorUp() {
+  floorUp(inTheDark = this.inTheDark) {
     this.frames = 0;
+    this.settled = !this.canTell;
+    this.inTheDark = inTheDark;
     // The rooms first: whatever is fought is fought in one.
-    this.waiting = this.renderer.extensions.has('KHR_parallel_shader_compile') ? [...oneOfEach(this.scene), ...this.shelf] : [];
+    this.waiting = this.canTell ? [...oneOfEach(this.scene), ...this.shelf] : [];
+    this.dark = [];
+    if (!this.canTell || !inTheDark) return;
+    const { house, lantern } = this.shadows();
+    this.lantern = lantern;
+    this.dark = [...house.children, ...lantern.children, ...this.waiting];
+    this.waiting.push(...lantern.children); // the first frame in the dark draws its shadows before it counts the lantern
+  }
+
+  get canTell() {
+    return this.renderer.extensions.has('KHR_parallel_shader_compile');
+  }
+
+  /** How many things are still to be asked for. */
+  get left() {
+    return this.waiting.length + this.dark.length;
+  }
+
+  /** Whether there is nothing left to ask for, or the card has refused. */
+  get askedAll() {
+    return this.canTell && this.left === 0;
   }
 
   frameDrawn() {
     const late = this.clock() - this.drawnAt > LATE_MS;
     this.drawnAt = this.clock();
     this.frames += 1;
-    if (late || this.timer !== null || this.waiting.length === 0 || this.frames < FRAMES_FIRST) return;
+    if (late || this.timer !== null || this.settled || this.frames < FRAMES_FIRST) return;
     this.timer = setTimeout(() => {
       this.timer = null;
-      this.#step();
+      try {
+        this.#step();
+      } catch (error) {
+        console.warn('No more shaders are asked for ahead.', error);
+        this.waiting = []; // Each is built as it is first drawn.
+        this.dark = [];
+        this.settled = true;
+      }
     });
   }
 
@@ -100,13 +137,39 @@ export class ShaderShelf {
     if (this.renderer.getContext().isContextLost()) return;
     const { programs } = this.renderer.info;
     if (programs.some((program) => !program.isReady())) return; // whoever asked for it
+    if (!this.#greet(programs)) return;
+    if (this.left === 0) {
+      this.settled = true;
+      return;
+    }
+    if (this.waiting.length > 0) {
+      this.#askFor(this.waiting);
+      return;
+    }
+    this.inTheDark(() => this.#askFor(this.dark));
+    this.ask(this.lantern); // has the lights counted without it again: the next frame draws its shadows by that
+  }
+
+  /**
+   * On its first use three.js asks the card about a shader, some milliseconds each, though it is built. All that
+   * a dark room needs is first used in one frame, so it is asked here. Gives whether that is done.
+   */
+  #greet(programs) {
+    const until = this.clock() + LOOK_MS;
+    for (const program of programs) {
+      if (this.greeted.has(program)) continue;
+      if (this.clock() >= until) return false;
+      this.greeted.add(program);
+      program.getUniforms();
+    }
+    return true;
+  }
+
+  /** The next that has no shader yet. */
+  #askFor(things) {
+    const { programs } = this.renderer.info;
     const before = programs.length;
     const until = this.clock() + LOOK_MS;
-    try {
-      while (this.waiting.length > 0 && programs.length === before && this.clock() < until) this.ask(this.waiting.shift());
-    } catch (error) {
-      console.warn('No more shaders are asked for ahead.', error);
-      this.waiting = []; // Each is built as it is first drawn.
-    }
+    while (things.length > 0 && programs.length === before && this.clock() < until) this.ask(things.shift());
   }
 }

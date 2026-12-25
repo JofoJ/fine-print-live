@@ -12,18 +12,22 @@ import { ShaderShelf } from '../../src/render/shaderShelf.js';
 function shelfOver(t, { atOnce = false, canTell = true } = {}) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const programs = [];
-  const card = { lost: false, asked: [] };
+  const card = { lost: false, lit: false, asked: [] };
   const scene = new THREE.Scene();
   const renderer = {
     info: { programs }, extensions: { has: (name) => canTell && name === 'KHR_parallel_shader_compile' }, getContext: () => ({ isContextLost: () => card.lost }),
   };
-  const ask = (object) => {
+  const askOne = (object) => {
     card.asked.push(object);
-    if (programs.some(({ key }) => key === object.material.uuid)) return;
-    programs.push({ key: object.material.uuid, ready: atOnce, isReady() { return this.ready; } });
+    const key = `${object.material.uuid}${card.lit ? ' lit' : ''}`;
+    if (programs.some((program) => program.key === key)) return;
+    programs.push({ key, ready: atOnce, greeted: 0, isReady() { return this.ready; }, getUniforms() { assert.ok(this.ready); this.greeted += 1; } });
   };
+  const ask = (object) => (object.isGroup ? object.children : [object]).forEach(askOne);
+  const group = () => new THREE.Group().add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  const casters = { house: group(), lantern: group() };
   let now = 1000;
-  const shelf = new ShaderShelf({ renderer, scene, ask, clock: () => now });
+  const shelf = new ShaderShelf({ renderer, scene, ask, shadows: () => casters, clock: () => now });
   const finish = () => { for (const program of programs) program.ready = true; };
   /** So many frames, each so long after the one before, and the time between them. */
   const draw = (count, ms = 16) => {
@@ -33,7 +37,8 @@ function shelfOver(t, { atOnce = false, canTell = true } = {}) {
       t.mock.timers.tick(ms);
     }
   };
-  return { shelf, scene, programs, card, finish, draw };
+  const inTheDark = (fn) => { card.lit = true; try { fn(); } finally { card.lit = false; } };
+  return { shelf, scene, programs, card, casters, finish, draw, inTheDark };
 }
 
 test('nothing is asked for before a floor is on the screen, and then one after another', (t) => {
@@ -160,6 +165,75 @@ test('a new floor drops what was still to be built for the last', (t) => {
   scene.remove(last);
   shelf.floorUp();
   assert.deepEqual(shelf.waiting, shelf.shelf);
+});
+
+test('what a dark room needs comes last, one after another, and with the lantern out again after each', (t) => {
+  const { shelf, scene, programs, card, casters, draw, finish, inTheDark } = shelfOver(t);
+  scene.add(new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial()));
+  shelf.floorUp(inTheDark);
+  assert.equal(shelf.askedAll, false);
+  let built = 0;
+  for (let i = 0; i < 200 && !shelf.askedAll; i += 1) {
+    draw(1);
+    assert.ok(programs.length - built <= 1);
+    built = programs.length;
+    if (programs.at(-1)?.key.endsWith(' lit')) assert.equal(card.asked.at(-1), casters.lantern.children[0]);
+    finish();
+  }
+  assert.ok(shelf.askedAll);
+  const keys = programs.map(({ key }) => key);
+  const first = keys.findIndex((key) => key.endsWith(' lit'));
+  assert.ok(keys.slice(first).every((key) => key.endsWith(' lit')));
+  // The same things as in the light, and the shadows the house lights throw, which are asked for elsewhere.
+  assert.deepEqual(keys.slice(first).sort(), [...keys.slice(0, first), casters.house.children[0].material.uuid].map((key) => `${key} lit`).sort());
+});
+
+test('nothing is asked for in the light of the lantern on a floor with no dark room, or where the browser cannot tell', (t) => {
+  const light = shelfOver(t, { atOnce: true });
+  light.shelf.floorUp(null);
+  light.draw(100);
+  assert.ok(light.programs.length > 0 && light.programs.every(({ key }) => !key.endsWith(' lit')));
+  t.mock.timers.reset();
+  const cannot = shelfOver(t, { canTell: false });
+  cannot.shelf.floorUp(cannot.inTheDark);
+  cannot.draw(100);
+  assert.equal(cannot.programs.length, 0);
+  assert.equal(cannot.shelf.askedAll, false);
+});
+
+test('each shader is asked once what it takes, when it is ready, so that its first use does not wait', (t) => {
+  const { shelf, programs, draw, finish, inTheDark } = shelfOver(t);
+  shelf.floorUp(inTheDark);
+  for (let i = 0; i < 300; i += 1) {
+    draw(1);
+    finish();
+  }
+  assert.equal(shelf.left, 0);
+  assert.ok(programs.every(({ greeted }) => greeted === 1));
+});
+
+test('a card that refuses in the dark is asked no more for that floor', (t) => {
+  const { shelf, card, draw, inTheDark } = shelfOver(t, { atOnce: true });
+  t.mock.method(console, 'warn', () => {});
+  const { ask } = shelf;
+  let refused = 0;
+  shelf.ask = (object) => {
+    if (card.lit) { refused += 1; throw new Error('no shader today'); }
+    ask(object);
+  };
+  shelf.floorUp(inTheDark);
+  draw(200);
+  assert.deepEqual([refused, shelf.askedAll, shelf.timer], [1, true, null]);
+});
+
+test('a card that was lost has the dark room built again as well', (t) => {
+  const { shelf, programs, draw, inTheDark } = shelfOver(t, { atOnce: true });
+  shelf.floorUp(inTheDark);
+  draw(100);
+  const all = programs.splice(0).length;
+  shelf.floorUp();
+  draw(100);
+  assert.equal(programs.length, all);
 });
 
 test('every monster is painted like the one on the shelf, whatever floor it is of', () => {

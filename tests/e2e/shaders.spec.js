@@ -8,7 +8,6 @@ import { GEAR, ITEMS } from '../../src/game/content/index.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { RIDER_IDS } from '../../src/game/content/live/riders.js';
 import { SEGMENT_IDS } from '../../src/game/content/live/segments.js';
-import { createSim } from '../../src/game/sim.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 
 test.describe.configure({ timeout: 150_000 });
@@ -147,25 +146,14 @@ for (const [kind, all] of [['placed', placed], ['monster', Object.keys(LIVE_MONS
 }
 
 for (const { number: floor } of Object.values(FLOORS)) {
-  test(`no room of floor ${floor} has a shader built as it is first seen, the dark ones aside`, async ({ page }) => {
+  test(`no room of floor ${floor} has a shader built as it is first seen`, async ({ page }) => {
     const diag = await openFloor(page, floor);
-    const darkOnes = createSim({ seed: 'shaders', floor }).floor.dungeon.rooms.filter(({ dark }) => dark).map(({ id }) => id);
-    const built = await page.evaluate(async (darkIds) => {
+    const built = await page.evaluate(async () => {
       const { act, telemetry } = window.__game;
       const frames = async (count) => { for (let i = 0; i < count; i += 1) await new Promise((done) => { requestAnimationFrame(() => done()); }); };
       act('testOpenAllDoors');
       const { rooms } = telemetry().world.dungeon;
-      const dark = rooms.find(({ id }) => darkIds.includes(id));
-      if (dark) {
-        // Whoever nears a dark room has all of it asked for in the light of the lantern, and does not wait for it.
-        // It is lit as soon as somebody is inside, so this stays at the door.
-        const { x, z, orientation } = telemetry().interactables.doors.find(({ roomId }) => roomId === dark.id);
-        const out = orientation === 'vertical' ? { x: Math.sign(x - dark.cx), z: 0 } : { x: 0, z: Math.sign(z - dark.cz) };
-        act('testPlaceHero', { x: x + out.x * 0.8, z: z + out.z * 0.8, facing: 0 });
-        await frames(3);
-        window.__built.length = 0;
-      }
-      for (const { id, cx, cz } of rooms.filter((room) => !darkIds.includes(room.id))) {
+      for (const { id, cx, cz } of rooms) {
         const door = telemetry().interactables.doors.find(({ roomId }) => roomId === id);
         window.__now = `the way to room ${id}`;
         if (door) act('testPlaceHero', { x: door.x, z: door.z, facing: 0 });
@@ -183,7 +171,7 @@ for (const { number: floor } of Object.values(FLOORS)) {
         }
       }
       return window.__built;
-    }, darkOnes);
+    });
     expect(built).toEqual([]);
     assertClean(diag);
   });

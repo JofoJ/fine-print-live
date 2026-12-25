@@ -512,7 +512,7 @@ function showFloor() {
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
   fightReady = false;
-  pipeline.shelf.floorUp();
+  pipeline.shelf.floorUp(floor.dungeon?.rooms.some(({ dark }) => dark) ? (fn) => lighting.inTheDark(fn) : null);
   updateActiveLighting();
 }
 
@@ -527,8 +527,9 @@ function showSeenRooms({ snap = false } = {}) {
 
 /**
  * A dark room needs shaders of its own, which stop the game for a third of a second if they are first
- * asked for at its door. The browser builds them in the background once somebody is near one. Not
- * before, as it is slow work where there is no graphics card.
+ * asked for at its door. The shelf (shaderShelf.js) has them built well before. Where it cannot, or
+ * somebody was quicker, they are asked for all at once when a dark room is near. Not before, as it is
+ * slow work where there is no graphics card.
  */
 let darkReady = false;
 let fightReady = false;
@@ -538,7 +539,7 @@ function prepareForTheDark({ x, z }) {
   const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
   if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
   darkReady = true;
-  lighting.inTheDark(() => pipeline.warm());
+  if (!pipeline.shelf.askedAll) lighting.inTheDark(() => pipeline.warm());
 }
 
 function updateActiveLighting() {
