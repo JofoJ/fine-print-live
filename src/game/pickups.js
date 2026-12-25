@@ -94,12 +94,14 @@ export class PickupSystem {
   keySpot(x, z) {
     const drop = this.#dropSpot(x, z);
     const collision = this.ctx?.collision;
-    if (!collision || collision.isFree(drop.x, drop.z, KEY_ROOM)) return drop;
+    // For a contestant, whom a pool or a table stops too: what is low is nothing to anything else.
+    const isFree = (spot) => collision.isFree(spot.x, spot.z, KEY_ROOM, { as: 'contestant' });
+    if (!collision || isFree(drop)) return drop;
     for (let away = 0.25; away <= KEY_SEARCH; away += 0.25) {
       for (let turn = 0; turn < 16; turn += 1) {
         const angle = (turn / 16) * TAU;
         const spot = { x: drop.x + Math.cos(angle) * away, z: drop.z + Math.sin(angle) * away };
-        if (this.#isSamePlace(drop, spot.x, spot.z) && collision.isFree(spot.x, spot.z, KEY_ROOM)) return spot;
+        if (this.#isSamePlace(drop, spot.x, spot.z) && isFree(spot)) return spot;
       }
     }
     return drop;

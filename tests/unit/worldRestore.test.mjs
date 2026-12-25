@@ -332,6 +332,20 @@ test('gold and items at rest inside furniture come back where they lay', () => {
   assert.deepEqual(saveOf(again), saveOf(sim));
 });
 
+test('an item or the key that would lie out of reach, in the middle of the pool, lies beside it', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 2 } });
+  const { id, name, cx, cz } = sim.floor.dungeon.rooms[sim.floor.dungeon.keyRoomId];
+  assert.ok(!sim.collision.isFree(cx, cz, 0, { as: 'contestant' }));
+  const lying = [{ x: cx, z: cz }, { x: -9, z: -9 }]; // there, and in a wall: a thing from there goes to the middle
+  const items = lying.map((at) => ({ room: name, ...at, itemId: 'stale_bagel' }));
+  const { pickups, collision, rooms } = worldSim({ world: { ...newWorld('7'), floor: 2, items, key: { room: name, x: cx, z: cz } } });
+  assert.equal(pickups.items.length, 2);
+  for (const item of [...pickups.items, pickups.key]) {
+    assert.ok(collision.isFree(item.x, item.z, 0.29, { as: 'contestant' }));
+    assert.equal(rooms.roomAt(item).id, id);
+  }
+});
+
 test('a key whose spot has furniture on it now lies in its room where somebody can stand', () => {
   const at = inFurniture(worldSim(), 5);
   const { pickups, collision, rooms } = worldSim({ world: { ...newWorld('7'), key: { room: 'Copy Room', ...at } } });
