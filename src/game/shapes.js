@@ -169,7 +169,7 @@ function roams(collision, spot, radius, as) {
 /** Whether a body can walk away from a spot. In something, it is most often pushed clear while it stands. */
 function canWalkOff(collision, spot, radius, as) {
   let stood = spot;
-  for (let i = 0; i < STOOD; i += 1) stood = collision.resolveCircle(stood.x, stood.z, radius, { as });
+  for (let i = 0; i < STOOD; i += 1) stood = collision.stepCircle(stood, stood, radius, { as });
   // Pushed out through a wall is not out.
   const isOff = (at) => canReach(collision, spot, at) && roams(collision, at, radius, as);
   if (isOff(stood)) return true;
@@ -179,7 +179,7 @@ function canWalkOff(collision, spot, radius, as) {
       let at = stood;
       let fitted = false;
       for (let gone = 0; gone < WALKED; gone += pace) {
-        at = collision.resolveCircle(at.x + dx * pace, at.z + dz * pace, radius, { as }); // As a contestant's own step is.
+        at = collision.stepCircle(at, { x: at.x + dx * pace, z: at.z + dz * pace }, radius, { as }); // As a contestant's own step is.
         const fitting = fits(collision, at, radius, as);
         if (fitting && !fitted && isOff(at)) return true;
         fitted = fitting;

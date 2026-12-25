@@ -331,6 +331,18 @@ export class CollisionWorld {
     return { x: px, z: pz, contacts };
   }
 
+  /**
+   * As resolveCircle, for a body's own step. Wedged in among things, it can be pushed into a wall or out on
+   * its far side: then it stays where it was, and with no contacts keeps its speed, to climb out by. Its
+   * middle never meets a wall otherwise, so no other step changes.
+   */
+  stepCircle(from, to, radius, options = {}) {
+    const resolved = this.resolveCircle(to.x, to.z, radius, options);
+    // Asked as nobody, it counts only what stops everybody.
+    if (!resolved.contacts.length || this.firstHit(from, resolved, { leaving: true }) === null) return resolved;
+    return { x: from.x, z: from.z, contacts: [] };
+  }
+
   /** How deep a circle at (x, z) is in whatever it is deepest in, or 0. */
   #deepest(x, z, radius, as) {
     let deepest = 0;

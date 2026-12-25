@@ -462,9 +462,9 @@ export class ContestantBody {
       const distance = Math.min(attack.lungeRemaining, lungeSpeed * step);
       const fx = Math.sin(attack.facing);
       const fz = Math.cos(attack.facing);
-      const resolved = this.collision.resolveCircle(
-        this.x + fx * distance,
-        this.z + fz * distance,
+      const resolved = this.collision.stepCircle(
+        this,
+        { x: this.x + fx * distance, z: this.z + fz * distance },
         this.radius,
         { as: 'contestant' },
       );
@@ -565,9 +565,9 @@ export class ContestantBody {
     this.vx = dodge.dirX * speed;
     this.vz = dodge.dirZ * speed;
 
-    const resolved = this.collision.resolveCircle(
-      this.x + this.vx * step,
-      this.z + this.vz * step,
+    const resolved = this.collision.stepCircle(
+      this,
+      { x: this.x + this.vx * step, z: this.z + this.vz * step },
       this.radius,
       { as: 'contestant' },
     );
@@ -604,9 +604,9 @@ export class ContestantBody {
   #updateFlinch(step) {
     this.flinchTime = Math.max(0, this.flinchTime - step);
     // It moves by the push alone, which takes nobody into a Curtain: that stops what a skill or a hit carries.
-    const resolved = this.collision.resolveCircle(
-      this.x + this.vx * step,
-      this.z + this.vz * step,
+    const resolved = this.collision.stepCircle(
+      this,
+      { x: this.x + this.vx * step, z: this.z + this.vz * step },
       this.radius,
       { as: 'contestant', also: CARRIED, from: this },
     );
@@ -746,9 +746,9 @@ export class ContestantBody {
     const previousX = this.x;
     const previousZ = this.z;
 
-    const resolved = this.collision.resolveCircle(
-      this.x + this.vx * step,
-      this.z + this.vz * step,
+    const resolved = this.collision.stepCircle(
+      this,
+      { x: this.x + this.vx * step, z: this.z + this.vz * step },
       this.radius,
       { as: 'contestant' },
     );

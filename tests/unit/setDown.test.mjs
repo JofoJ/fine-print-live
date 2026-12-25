@@ -162,6 +162,31 @@ for (const floor of [1, 2, 3, 4, 5, 6]) {
   });
 }
 
+for (const floor of [1, 2, 3, 4, 5, 6]) {
+  test(`Floor ${floor}: nobody rolls into a wall or through one from where a skill set them down`, () => {
+    const { sim, body, me, step } = playing(floor, 'stapler');
+    const { collision } = sim;
+    const isFree = ({ x, z }) => collision.isFree(x, z, body.radius - 1e-6, { as: 'contestant' });
+    const spots = new Map();
+    for (const { origin, end } of endsOn(sim, body.radius, 13)) {
+      if (!isFree(end)) spots.set(`${end.x.toFixed(1)},${end.z.toFixed(1)}`, setDown(collision, origin, end, body.radius, 'contestant'));
+    }
+    const walls = collision.colliders.filter(({ stops, type }) => !stops && type === 'box');
+    const isInWall = ({ x, z }) => walls.some((wall) => Math.abs(x - wall.x) < wall.halfX - 0.01 && Math.abs(z - wall.z) < wall.halfZ - 0.01);
+    assert.ok(spots.size > 10, `${spots.size} spots`);
+    for (const spot of spots.values()) {
+      for (let way = 0; way < 8; way += 1) {
+        body.setPosition(0, 0);
+        Object.assign(body, { x: spot.x, z: spot.z, dodge: null, dodgeCooldown: 0, stamina: body.maxStamina });
+        step(24, (i) => {
+          Object.assign(me.intent, { moveX: Math.sin((way * Math.PI) / 4), moveZ: Math.cos((way * Math.PI) / 4), dodgePressed: i === way });
+          assert.ok(!isInWall(body), `from ${spot.x}, ${spot.z} to ${body.x}, ${body.z}`);
+        });
+      }
+    }
+  });
+}
+
 test('who is stuck with nowhere in reach goes back to where the skill began', () => {
   const sim = createSim({ seed: 'set-down', floor: 1, sandbox: true });
   const { collision } = sim;
