@@ -1,4 +1,5 @@
 import { test, expect as baseExpect } from 'playwright/test';
+import { SPONSORS } from '../../src/game/content/live/sponsors.js';
 import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
@@ -53,7 +54,7 @@ test('a season is started, played and paused with the keyboard alone', async ({ 
   const first = await state(page);
   expect(first.season).toMatchObject({ run: 1, fight: 1, fights: 8 });
   expect(first.contestants[0].cls).toBe('pyrotechnician');
-  await expect(ui(page, 'objective')).toHaveText(/^Clear this room for \d+ gold$/);
+  await expect(ui(page, 'objective')).toHaveText('Clear this room for an Addendum');
 
   await page.keyboard.press('Escape');
   await expect(ui(page, 'pause')).toBeVisible();
@@ -122,7 +123,9 @@ test('the next room is drawn as the way out is taken, and today’s floors have 
   expect((await state(page)).season).toBe(null);
 });
 
-test('a door shows its contract to whoever walks up, and one press signs it', async ({ page }) => {
+const place = (page, { x, z }) => page.evaluate((at) => window.__game.act('testPlaceHero', at), { x, z });
+
+test('a cleared room lays out three Addenda; one is taken, and a door shows its contract and is signed', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await page.goto(`${fileUrl()}?season=1&seed=doors`);
   await ui(page, 'play-bouncer').click();
@@ -130,7 +133,25 @@ test('a door shows its contract to whoever walks up, and one press signs it', as
   await expect.poll(async () => {
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'objective').textContent();
-  }).toBe('Pick a door and sign for it');
+  }).toBe('Pick one Addendum');
+  const offers = await page.evaluate(() => window.__game.telemetry().interactables.offers);
+  expect(offers).toHaveLength(3);
+  const speech = page.locator('#speech');
+  for (const offer of offers) {
+    await place(page, offer);
+    await expect(speech).toContainText('E  take, and leave the others');
+  }
+  const called = await speech.locator('strong').textContent();
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
+  await expect(speech).toBeHidden();
+  await expect(ui(page, 'crests').locator('.addendum')).toHaveCount(1);
+  await page.keyboard.press('Tab');
+  await page.getByRole('tab', { name: 'Addenda' }).click();
+  await expect(page.locator('.row.held')).toHaveCount(4);
+  await expect(page.locator('.row.held').filter({ hasText: called })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+
   const { season: { contracts } } = await state(page);
   const card = ui(page, 'room-card');
   await expect(card).toBeHidden();
@@ -139,9 +160,11 @@ test('a door shows its contract to whoever walks up, and one press signs it', as
   expect(doors).toHaveLength(contracts.length);
   for (const { side, x, z, contract } of doors) {
     const inward = side === 'south' ? { x, z: z + 1.2 } : { x: x + 1.2, z };
-    await page.evaluate((at) => window.__game.act('testPlaceHero', at), inward);
+    await place(page, inward);
     const { reward, monsters } = contracts[contract];
-    await expect(card.getByRole('heading')).toHaveText(reward.kind === 'gold' ? `${reward.amount} gold` : 'First Aid');
+    await expect(card.getByRole('heading')).toHaveText({
+      gold: `${reward.amount} gold`, first_aid: 'First Aid', upgrade: 'Upgrade', addendum: SPONSORS[reward.sponsor]?.name,
+    }[reward.kind]);
     await expect(card.locator('.foe')).toHaveCount(new Set(monsters).size);
   }
   await page.keyboard.press('KeyE');

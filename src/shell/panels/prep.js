@@ -2,16 +2,19 @@
 // on the right, a tab each. Clear at a glance, and every change is one or two presses.
 
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
+import { ADDENDUM_SLOTS } from '../../game/content/live/addenda.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
 import { button, el } from '../dom.js';
-import { changeTags, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
+import { addendumBlock, changeTags, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
 import { beltSlotOf, gearChanges, gearLines, itemDoes } from './words.js';
 
 const SLOT_NAMES = Object.freeze({ weapon: 'Weapon', head: 'Head', body: 'Body', feet: 'Feet', trinket1: 'Trinket', trinket2: 'Trinket' });
 const kindOf = (slot) => (slot.startsWith('trinket') ? 'trinket' : slot);
 const TABS = Object.freeze([['skills', 'Skills'], ['gear', 'Gear'], ['belt', 'Belt']]);
+/** Only in a season, where the sheet holds them. */
+const ADDENDA_TAB = Object.freeze(['addenda', 'Addenda']);
 const BELT = Object.freeze([['restorative', 'Q', 'Restorative'], ['gadget', '5', 'Gadget']]);
 
 /** How many of a piece of gear are not worn in another slot. */
@@ -144,6 +147,12 @@ export function prepPanel({
     ];
   }
 
+  // ---- Addenda -----------------------------------------------------------------
+  const addendaTab = ({ sheet: { addenda } }) => [el('div', { className: 'list', data: { scroll: 'addenda' } },
+    ...Object.entries(ADDENDUM_SLOTS).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
+      ...(addenda[id] ? addendumBlock(addenda[id]) : [el('span', { className: 'icon empty' }), el('span', { className: 'words' },
+        el('strong', {}, title), el('span', { className: 'does' }, 'Unsigned. A sponsor\u2019s door has something for it.'))]))))];
+
   function arm(itemId) {
     lob = itemId;
     input.onFloorClick((point) => {
@@ -180,11 +189,11 @@ export function prepPanel({
       return [
         sheetColumn(me(), { portrait }),
         el('div', { className: 'side' },
-          el('div', { className: 'tabs', role: 'tablist' }, ...TABS.map(([id, text]) => el('button', {
+          el('div', { className: 'tabs', role: 'tablist' }, ...[...TABS, ...(data.sheet.addenda ? [ADDENDA_TAB] : [])].map(([id, text]) => el('button', {
             type: 'button', role: 'tab', 'aria-selected': String(id === tab), data: { tab: id, key: `tab-${id}` },
             onclick: go(() => { tab = id; }),
           }, text)), el('button', { type: 'button', className: 'shut', data: { ui: 'close', key: 'close' }, onclick: () => close() }, key('Tab'), ' Close')),
-          ...(tab === 'skills' ? skillsTab(data) : tab === 'gear' ? gearTab(data) : beltTab(data))),
+          ...{ skills: skillsTab, gear: gearTab, belt: beltTab, addenda: addendaTab }[tab](data)),
       ];
     },
     escape() {

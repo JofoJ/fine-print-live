@@ -1,6 +1,7 @@
 // What stands over the machines of a safe room: the name of each, and what one of them has
 // for this contestant. And what the thing at hand does when E is pressed.
 
+import { readAddendum } from '../../game/content/live/addenda.js';
 import { rewardName } from '../../game/objective.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
@@ -13,14 +14,15 @@ const USES = Object.freeze({
 });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
-const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a' });
+const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff' });
+export const RARITY_COLORS = Object.freeze({ common: '#d8d1c2', uncommon: '#8fe06a', rare: '#74b6ff' });
 const HEIGHT = 2.1; // metres over the floor
 const ELBOW_ROOM = 3; // metres round the thing at hand in which only its hint is up
 
 const count = (many, one) => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 /** The part of the screen that a label is kept in, clear of the bars above it and the skills below. */
-const KEPT = Object.freeze({ x: [0.07, 0.93], y: [0.19, 0.76] });
+const KEPT = Object.freeze({ x: [0.07, 0.93], y: [0.215, 0.76] });
 const within = (value, [least, most]) => Math.min(most, Math.max(least, value));
 
 /**
@@ -66,6 +68,14 @@ export function contractSigns({ doors, contracts, atHand = null }) {
       const { reward } = contracts[contract];
       return { x, y: HEIGHT, z, kept: true, lines: [{ text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
     });
+}
+
+/** Which slot each Addendum laid out is for, over it, in the colour of its rarity. The one at hand is on the prompt instead. */
+export function offerSigns({ offers, atHand = null }) {
+  return offers.filter(({ id, addendum }) => addendum && id !== atHand?.id).map(({ x, z, addendum }) => {
+    const { slot, rarity } = readAddendum(addendum);
+    return { x, y: HEIGHT - 0.3, z, lines: [{ text: slot.toUpperCase(), color: RARITY_COLORS[rarity] }] };
+  });
 }
 
 /**

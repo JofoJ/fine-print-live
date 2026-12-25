@@ -2,6 +2,7 @@
 // right, and to its left what is waiting to be opened and who is paying. It reads the sheet and draws only
 // what has changed.
 
+import { ADDENDUM_SLOTS, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
@@ -91,13 +92,22 @@ export function createHudStrip({ parent, game, keyNames }) {
           className: `place ${id && count > 0 ? '' : 'out'} ${why ? 'refused' : ''}`, title: id ? nameOf(id) : `${slot}: nothing on the belt`, data: { belt: slot },
         }, itemIcon(id), key(code), id ? el('b', { className: 'count' }, String(count)) : null, why ? el('em', {}, why) : null)));
       });
-      when('sponsors', sheet.sponsors.map((entry) => ({ id: entry.id, favor: entry.favor, needed: favorNeeded(entry) })), (all) => {
+      if (!sheet.addenda) when('sponsors', sheet.sponsors.map((entry) => ({ id: entry.id, favor: entry.favor, needed: favorNeeded(entry) })), (all) => {
         sponsors.replaceChildren(...all.map(({ id, favor, needed }) => {
           const fill = el('i', {});
           fill.style.width = `${Math.min(100, (favor / needed) * 100)}%`;
           return el('span', { className: 'crest', title: `${SPONSORS[id].name}. Likes: ${SPONSORS[id].likes}`, data: { crest: id } }, crestIcon(SPONSORS[id]), el('span', { className: 'track' }, fill));
         }));
       });
+      // A season has no sponsors at the mail slot, and what has been signed for stands there.
+      if (sheet.addenda) {
+        when('sponsors', sheet.addenda, (held) => {
+          sponsors.replaceChildren(...Object.keys(ADDENDUM_SLOTS).filter((slot) => held[slot]).map((slot) => {
+            const { name: called, sponsor, slot: where, rarity, does } = readAddendum(held[slot]);
+            return el('span', { className: 'addendum', title: `${called} (${where}, ${rarity}). ${does}`, data: { addendum: held[slot].id, rarity } }, crestIcon(SPONSORS[sponsor]), el('small', {}, where));
+          }));
+        });
+      }
       for (const crest of sponsors.children) crest.classList.toggle('pleased', (pleased.get(crest.dataset.crest) ?? 0) > game.time);
       const { parcels } = sheet;
       when('held', [parcels.length, bestOf(parcels), sheet.offers.length], ([count, tier, offers]) => {
@@ -108,7 +118,7 @@ export function createHudStrip({ parent, game, keyNames }) {
     },
     getInfo: () => ({
       level: level.textContent, className: name.textContent, xp: left.textContent, owed: owed.textContent,
-      belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.children].map(({ dataset }) => dataset.crest),
+      belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.children].map(({ dataset }) => dataset.crest ?? dataset.addendum),
     }),
   };
 }

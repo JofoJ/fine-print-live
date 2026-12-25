@@ -18,18 +18,21 @@ const CHARGE_PER_POINT = 5;
 /** Thorns give back this many times their share: monsters have more Health than a contestant takes off. */
 const THORNS_FACTOR = 8;
 const THORNS_REACH = 3.2;
-/** Seconds of Shielded that a dodge leaves behind, for whoever has the perk. */
-const DODGE_SHIELD_SECONDS = 1.6;
 const GUARD_GAUGE_SECONDS = HASTE_SECONDS;
 const POISON_JUMP = 6;
 export const ECHO_SECONDS = 0.3;
 const ECHO_SHARE = 0.5;
+const ECHO_RADIUS = 1.6;
+/** The shapes that move their caster. */
+export const CARRYING = Object.freeze(['dash', 'leap', 'blink', 'shadow', 'self']);
 
 /** A skill's record at half strength, for its echo. */
 function halved(record) {
   const effects = record.effects.filter(({ to, when }) => to !== 'self' && !when)
     .map((effect) => (effect.kind === 'damage' ? { ...effect, power: effect.power * ECHO_SHARE } : effect));
-  return { ...record, effects, strikes: null };
+  // What carried its caster off is said again where that caster is now.
+  const shape = CARRYING.includes(record.shape.kind) ? { kind: 'circle', range: 0, radius: record.shape.radius ?? ECHO_RADIUS } : record.shape;
+  return { ...record, shape, effects, strikes: null, also: null };
 }
 
 export class ClassPerks {
@@ -82,7 +85,8 @@ export class ClassPerks {
     const contestant = this.#contestant(id);
     const { body } = contestant;
     if (dot || !body.alive) return;
-    const { thorns, guardGauge } = modsOf(body);
+    const { thorns, guardGauge, grudge } = modsOf(body);
+    if (grudge > 0) body.grudge = true;
     if (hasStatus(body, 'shielded')) {
       body.stored = Math.min(body.maxHp, body.stored + damage * CHARGE_PER_POINT);
       if (guardGauge > 0) hasten(contestant, guardGauge * GUARD_GAUGE_SECONDS);
@@ -129,7 +133,8 @@ export class ClassPerks {
 
   #onDodge(id) {
     const body = this.#body(id);
-    if (modsOf(body).dodgeShield) this.ctx.combat.applyStatus(body, 'shielded', DODGE_SHIELD_SECONDS, { source: body });
+    const { dodgeShield } = modsOf(body);
+    if (dodgeShield > 0) this.ctx.combat.applyStatus(body, 'shielded', dodgeShield, { source: body });
   }
 
   /** What keeps a contestant up: a vow made over it, or else the perk, once a fight. */

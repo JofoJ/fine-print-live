@@ -2,6 +2,8 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { SPONSORS } from './content/live/sponsors.js';
+
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
@@ -12,14 +14,20 @@ const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
 const POINTS = Object.freeze({ near: 9, many: 6 });
 
 /** What a contract pays, in a word or two. */
-export const rewardName = ({ kind, amount }) => (kind === 'gold' ? `${amount} gold` : 'First Aid');
+export function rewardName({ kind, amount, sponsor }) {
+  if (kind === 'gold') return `${amount} gold`;
+  if (kind === 'addendum') return SPONSORS[sponsor].short;
+  return kind === 'upgrade' ? 'Upgrade' : 'First Aid';
+}
+/** The same, as what a room is cleared for. */
+export const rewardFor = (reward) => ({ addendum: 'an Addendum', upgrade: 'an Upgrade' }[reward.kind] ?? rewardName(reward));
 
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
   return {
-    season: game.season && { reward: { ...game.season.contract.reward }, contracts: game.season.contracts.length },
+    season: game.season && { reward: { ...game.season.contract.reward }, contracts: game.season.contracts.length, choosing: interactables.offers.some(({ roomId }) => !interactables.hasChosen(roomId, contestantId)) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     floorNumber: game.floorNumber,
     hasKey: game.hasKey,
@@ -61,8 +69,9 @@ export function objectiveOf(facts) {
   if (live) {
     if (live === exit && boss?.name) return say('boss', `Beat ${theOne(boss.name)}`);
     if (live === keyRoom && keeper?.name && !hasKey) return say('keeper', `Beat ${theOne(keeper.name)}. It has the key`);
-    return say('fight', facts.season ? `Clear this room for ${rewardName(facts.season.reward)}` : 'Clear this room. The doors open when you do');
+    return say('fight', facts.season ? `Clear this room for ${rewardFor(facts.season.reward)}` : 'Clear this room. The doors open when you do');
   }
+  if (facts.season?.choosing) return say('choose', facts.season.reward.kind === 'upgrade' ? 'Pick one to raise' : 'Pick one Addendum');
   if (facts.season?.contracts > 0) return say('sign', 'Pick a door and sign for it'); // Which one is nobody's to point at.
   if (facts.season) return say('way-out', 'Go through the last door', doors.find(({ way }) => way === 'out'));
   if (exit?.state === 'cleared') return say('stairs', contestants.length > 1 ? 'Take the stairs, together' : 'Take the stairs', stairs);

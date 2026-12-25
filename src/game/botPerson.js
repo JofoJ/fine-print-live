@@ -3,6 +3,7 @@
 // habits it is late, misses half, presses its skills when they are ready, heals when it is nearly
 // too late, takes the rooms in order and goes back to a cot to spend its points.
 
+import { pickAddendum } from './botSeason.js';
 import { CLASSES, GEAR } from './content/index.js';
 import { GEAR_SLOTS } from './derive.js';
 import { itemById } from './items.js';
@@ -177,10 +178,10 @@ export class PersonHabits {
       .filter(({ id, opened, roomId }) => !opened && cleared.includes(roomId) && !blocked(`chest:${id}`)));
     if (chest) return goTo('loot', 'chest', `chest:${chest.id}`, { kind: 'chest', id: chest.id, x: chest.x, z: chest.z, stop: 1.42, interact: true });
 
-    // One of the weapons a room offers: whichever it would hit hardest with.
+    // One of the things a room offers: an Addendum, or whichever weapon it would hit hardest with.
     const { offers = [] } = floor.interactables ?? {};
-    const offer = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && !floor.interactables.hasChosen(roomId, body.id))
-      .sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
+    const open = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && !floor.interactables.hasChosen(roomId, body.id));
+    const offer = pickAddendum(open, sheet) ?? open.sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0];
     if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
 
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;

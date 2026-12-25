@@ -33,7 +33,7 @@ import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
-import { contractSigns, keptInView, pressHint, stationSigns } from './render/hud/stationSigns.js';
+import { contractSigns, keptInView, offerSigns, pressHint, stationSigns } from './render/hud/stationSigns.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -246,19 +246,25 @@ else sim.onBeforeStep(readControls);
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
 /** The names over the machines of the safe room the local contestant is in, or what a season's doors pay. */
 function signs() {
-  const { stations, doors } = sim.floor.interactables;
-  if (game.season && game.gameState === 'playing') return contractSigns({ doors, contracts: game.season.contracts, atHand: atHand() });
+  const { stations, doors, offers } = sim.floor.interactables;
+  if (game.season && game.gameState === 'playing') {
+    const near = { atHand: atHand() };
+    return [...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near })];
+  }
   if (game.gameState !== 'playing' || !sim.floor.dungeon || stations.length === 0) return [];
   const { body, sheet } = game.local();
   return stationSigns({ stations, roomId: roomAtWorld(sim.floor.dungeon, body.x, body.z)?.id ?? null, sheet, atHand: atHand() });
 }
+/** Where a label would run under the card of a contract, in fractions of the screen. */
+const CARD_FROM = 0.67;
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
+  const reading = atHand()?.way === 'out'; // The contract's card is up, and covers the right of the screen.
   return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
     const point = projectPoint(x, y, z);
     const label = { x: point.x, y: 1 - point.y, lines };
-    return kept ? keptInView(label) : label;
-  });
+    return kept ? { ...keptInView(label), kept } : label;
+  }).filter(({ x, kept }) => !(reading && kept && x > CARD_FROM));
 }
 /** Where the mouse is in the window, or null: a touch, or a mouse that has left. */
 let mouseAt = null;
@@ -988,12 +994,13 @@ showFloor();
 
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
-  const { id, body, sheet: { race } } = game.local();
+  const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
     playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
-    race,
+    sheet,
+    input.keyNames().interact,
   );
 }
 

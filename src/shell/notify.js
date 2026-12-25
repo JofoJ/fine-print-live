@@ -1,7 +1,9 @@
 // Which events are worth a notice, and what each says.
 
 import { ITEMS, SKILLS } from '../game/content/index.js';
-import { itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
+import { readAddendum } from '../game/content/live/addenda.js';
+import { SPONSORS } from '../game/content/live/sponsors.js';
+import { crestIcon, itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
 import { gearLines } from './panels/words.js';
 
 /** Where a piece of gear is chosen with its facts in view, so that a notice would only repeat them. */
@@ -63,6 +65,12 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
     kind: 'reward', title: kind === 'gold' ? `${amount} gold` : amount > 0 ? `First Aid: ${amount} Health` : 'First Aid, unused',
     text: kind === 'gold' ? 'As signed for.' : amount > 0 ? 'As signed for. Hold still.' : 'You were not hurt. The Show keeps the bandage.', seconds: 2.4,
   }));
+  on('addendumSigned', ({ addendum, replaced }) => {
+    const { name, sponsor, slot, rarity } = readAddendum(addendum);
+    const raised = replaced?.id === addendum.id;
+    const over = raised ? `Now ${rarity}.` : `${slot}, ${rarity}.${replaced ? ` ${readAddendum(replaced).name} is void.` : ''}`;
+    return { kind: 'reward', title: name, text: `${over} The doors are open.`, icon: () => crestIcon(SPONSORS[sponsor]), seconds: 2.4 };
+  });
   game.events.on('roomPaid', ({ xp = 0, gold = 0, items = [] }) => {
     const names = items.map((id) => ITEMS[id]?.name ?? nameOf(id));
     const paid = [xp > 0 && `${xp} XP`, gold > 0 && `${gold} gold`, ...upTo(names, 2)].filter(Boolean);

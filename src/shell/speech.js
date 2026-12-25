@@ -2,6 +2,7 @@
 // that starts it.
 
 import { GEAR, RACES } from '../game/content/index.js';
+import { ADDENDA, readAddendum } from '../game/content/live/addenda.js';
 import { suitsRace } from '../game/gearDrops.js';
 import { el } from './dom.js';
 import { gearLines } from './panels/words.js';
@@ -12,9 +13,18 @@ export function offerWords({ gearId }, race) {
   return suitsRace(gearId, race) ? `★ Best for a ${RACES[race].name}. ${does}` : does;
 }
 
+/** What the prompt says of an Addendum on offer, over what is held: { name, rarity, text }. */
+export function addendumWords({ addendum }, held = {}) {
+  const { name, slot, rarity, does } = readAddendum(addendum);
+  const old = held[ADDENDA[addendum.id].slot];
+  const over = !old ? '' : old.id === addendum.id ? ` Yours is ${readAddendum(old).rarity}.` : ` Replaces ${readAddendum(old).name}.`;
+  return { name, rarity, text: `${slot}, ${rarity}. ${does}${over}` };
+}
+
 /**
  * `sync` takes the line from InteractableSystem.readingOf, and what is in reach: a speaker,
- * or a piece on offer. Either may be null. `race` is that of whoever reads this screen.
+ * or a thing on offer. Either may be null. `sheet` is that of whoever reads this screen, and
+ * `press` the name of the key that takes, reads and talks.
  */
 export function createSpeech(parent) {
   const name = el('strong');
@@ -24,25 +34,28 @@ export function createSpeech(parent) {
   parent.append(root);
   let shown = '';
   return {
-    sync(reading, inReach, race = null) {
+    sync(reading, inReach, { race = null, addenda = {} } = {}, press = 'E') {
       const key = reading ? `${reading.id}:${reading.line}` : inReach?.id ?? '';
-      if (key === shown) return;
-      shown = key;
+      if (`${press} ${key}` === shown) return;
+      shown = `${press} ${key}`;
       root.hidden = key === '';
       const offered = !reading && inReach?.kind === 'offer';
       root.classList.toggle('hint', !reading && !offered);
-      root.classList.toggle('best', offered && suitsRace(inReach.gearId, race));
+      root.classList.toggle('best', offered && !inReach.addendum && suitsRace(inReach.gearId, race));
+      delete name.dataset.rarity;
       if (root.hidden) return;
       if (offered) {
-        name.textContent = GEAR[inReach.gearId].name;
-        text.textContent = offerWords(inReach, race);
-        more.textContent = 'E  take, and leave the others';
+        const words = inReach.addendum ? addendumWords(inReach, addenda) : { name: GEAR[inReach.gearId].name, text: offerWords(inReach, race) };
+        name.textContent = words.name;
+        text.textContent = words.text;
+        if (words.rarity) name.dataset.rarity = words.rarity;
+        more.textContent = `${press}  take, and leave the others`;
         return;
       }
       name.textContent = (reading ?? inReach).name;
       text.textContent = reading?.text ?? '';
-      if (reading) more.textContent = reading.line + 1 < reading.of ? 'E  more' : 'E  close';
-      else more.textContent = inReach.kind === 'sign' ? 'E  read' : 'E  talk';
+      if (reading) more.textContent = reading.line + 1 < reading.of ? `${press}  more` : `${press}  close`;
+      else more.textContent = inReach.kind === 'sign' ? `${press}  read` : `${press}  talk`;
     },
   };
 }

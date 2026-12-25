@@ -3,7 +3,7 @@
 // It reads state, listens to events and queues commands. It never changes state.
 
 import { countOf } from '../game/pack.js';
-import { rewardName } from '../game/objective.js';
+import { rewardFor } from '../game/objective.js';
 import { foesInside, roomCard } from '../game/roomCard.js';
 import { roomToRead } from '../game/screening.js';
 import { covers, telegraphOf } from '../game/telegraph.js';
@@ -99,6 +99,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
   game.events.on('contractSigned', () => say('contractSigned'));
+  game.events.on('addendumSigned', (event) => { if (isMe(event)) say('addendumSigned'); });
   game.events.on('combo', (event) => { if (event.sourceId === game.localId || !game.contestants.some(({ id }) => id === event.sourceId)) say('combo'); });
   for (const type of ['contestantDied', 'escaped', 'reviveUsed', 'rested']) {
     game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -134,7 +135,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const announceFloor = () => {
     if (game.season) {
       const { season } = game.state();
-      title.showRoom(season, sim.floor.dungeon.rooms[0].name, `Clear it for ${rewardName(season.reward)}`, game.time);
+      title.showRoom(season, sim.floor.dungeon.rooms[0].name, `Clear it for ${rewardFor(season.reward)}`, game.time);
       return;
     }
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);

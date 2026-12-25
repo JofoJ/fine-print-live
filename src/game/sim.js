@@ -33,7 +33,7 @@ import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
-import { MAX_CARRIED, changeGold } from './pack.js';
+import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
@@ -45,7 +45,8 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
-import { FIRST_AID, LEAVE_SECONDS, SEASON_FIGHTS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
+import { LEAVE_SECONDS, SEASON_FIGHTS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
+import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
@@ -224,7 +225,7 @@ function sandboxSheet(sheet) {
  * `floor` is the number of the floor to start on, and going down from it leads to the next.
  * `map` is 'office' for the show's own floors, or 'generated', a floor made from the seed with
  * nothing below it. 'season' is The Season, a run of single rooms for a contestant with a class: see
- * season.js. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
+ * season.js. Its first room pays an Addendum of `sponsor`, or of one drawn. With neither given, the floor is a generated one. `fixture` loads the hand-built test room, and
  * `monsters` stands that many skeletons in it, up to four; it does nothing on a floor.
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
@@ -240,7 +241,7 @@ function sandboxSheet(sheet) {
  */
 export function createSim({
   seed, floor: firstFloor = null, map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, sponsor = null,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -254,7 +255,7 @@ export function createSim({
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
-  if (map === 'season') game.season = drawSeason(game.runSeed, 1);
+  if (map === 'season') game.season = drawSeason(game.runSeed, 1, { sponsor });
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
@@ -470,7 +471,7 @@ export function createSim({
 
   /** The next run of the season, in other rooms, with the sheets the first began with. */
   function nextRun() {
-    game.season = drawSeason(game.runSeed, game.season.run + 1);
+    game.season = drawSeason(game.runSeed, game.season.run + 1, { sponsor });
     startOver();
   }
 
@@ -596,18 +597,7 @@ export function createSim({
       game.season.leaving = { seconds: LEAVE_SECONDS, contract };
       if (contract !== null) events.emit('contractSigned', { contract });
     });
-    // What the door said the room would pay. After what the monsters in it were worth.
-    events.on('roomCleared', () => {
-      const { kind, amount } = game.season.contract.reward;
-      for (const contestant of game.contestants) {
-        const { id, body } = contestant;
-        if (!body.alive) continue;
-        const before = body.hp;
-        if (kind === 'gold') changeSheet(ctx, contestant, changeGold(contestant.sheet, amount));
-        else combat.heal(body, body.maxHp * FIRST_AID);
-        events.emit('rewardPaid', { id, kind, amount: kind === 'gold' ? amount : body.hp - before });
-      }
-    });
+    installSeasonRewards(ctx); // After what the monsters in the room were worth.
   }
   events.on('stationUsed', ({ id, station }) => {
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), station);

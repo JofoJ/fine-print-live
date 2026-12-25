@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { contractSigns, keptInView, pressHint, stationSigns, waitingFor } from '../../src/render/hud/stationSigns.js';
+import { contractSigns, offerSigns, keptInView, pressHint, stationSigns, waitingFor } from '../../src/render/hud/stationSigns.js';
 import { newSheet } from '../../src/game/sheet.js';
 
 const sheet = (more = {}) => ({ ...newSheet('human'), ...more });
@@ -54,4 +54,17 @@ test('a label that is kept in view stays where it is on the screen, and comes to
   assert.ok(x > 0 && x < 0.1 && y > 0.7 && y < 0.8);
   assert.equal(text, '← 40 GOLD');
   assert.equal(keptInView({ x: 1.2, y: 0.4, lines }).lines[0].text, '40 GOLD →');
+});
+
+test('a sponsor is named on a door, and an Addendum laid out says its slot until it is at hand', () => {
+  const contracts = [{ monsters: ['intern'], reward: { kind: 'addendum', sponsor: 'vex' } }, { monsters: ['chair'], reward: { kind: 'upgrade' } }];
+  const doors = contracts.map((_, contract) => ({ id: contract, kind: 'door', way: 'out', contract, x: 0, z: 0, barred: false, collider: {} }));
+  assert.deepEqual(contractSigns({ doors, contracts }).map(({ lines }) => lines[0].text), ['VEX HALLORAN', 'UPGRADE']);
+  const offers = [
+    { id: 'a', kind: 'offer', addendum: { id: 'recoil', rarity: 2 }, x: 0, z: 0 }, { id: 'b', kind: 'offer', addendum: { id: 'opening_salvo', rarity: 0 }, x: 2, z: 0 },
+    { id: 'c', kind: 'offer', gearId: 'dull_dagger', x: 4, z: 0 },
+  ];
+  assert.deepEqual(offerSigns({ offers }).map(({ lines }) => lines[0].text), ['DODGE', 'OPENING']);
+  assert.notEqual(offerSigns({ offers })[0].lines[0].color, offerSigns({ offers })[1].lines[0].color);
+  assert.deepEqual(offerSigns({ offers, atHand: offers[0] }).map(({ lines }) => lines[0].text), ['OPENING']);
 });

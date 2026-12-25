@@ -31,7 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
-    this.offers = []; // one to be taken by each contestant: { id, gearId, roomId, x, z, takenBy }
+    this.offers = []; // one to be taken by each contestant: { id, gearId or addendum, roomId, x, z, takenBy }
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -238,11 +238,16 @@ export class InteractableSystem {
     return thing?.kind === 'door' && !thing.barred ? thing : null;
   }
 
-  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }]. */
+  /** Lay out what the contestants may each take one of, as [{ gearId, x, z }], or with an `addendum` { id, rarity } for the gear. */
   offer(roomId, choices) {
-    this.offers.push(...choices.map(({ gearId, x, z }) => ({
-      id: `offer-${roomId}-${gearId}`, kind: 'offer', gearId, roomId, x, z, takenBy: [],
+    this.offers.push(...choices.map((choice) => ({
+      id: `offer-${roomId}-${choice.gearId ?? choice.addendum.id}`, kind: 'offer', roomId, ...choice, takenBy: [],
     })));
+  }
+
+  /** Bar or unbar every way out of a chamber that is still shut. */
+  barWaysOut(barred) {
+    for (const door of this.doors) if (door.way === 'out' && door.collider) door.barred = barred;
   }
 
   /** Whether a contestant has taken its one from what a room offers. */
@@ -338,7 +343,9 @@ export class InteractableSystem {
     for (const { id, thing } of targets) {
       if (thing?.kind !== 'offer') continue;
       thing.takenBy.push(id);
-      this.#emit('offerTaken', { id, roomId: thing.roomId, gearId: thing.gearId });
+      this.#emit('offerTaken', {
+        id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : { gearId: thing.gearId }),
+      });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
       if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey });
@@ -408,6 +415,7 @@ export class InteractableSystem {
         openProgress: Number(door.openProgress.toFixed(4)),
         blocking: Boolean(door.collider),
       })),
+      offers: this.offers.map(({ id, roomId, x, z, gearId = null, addendum = null }) => ({ id, roomId, x, z, gearId, addendum: addendum && { ...addendum } })),
       chests: this.chests.map((chest) => ({
         id: chest.id,
         roomId: chest.roomId,

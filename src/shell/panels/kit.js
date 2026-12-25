@@ -3,6 +3,8 @@
 import { CLASSES, GEAR, ITEMS, RACES, SKILLS, hasId } from '../../game/content/index.js';
 import { ICON_SIZE, drawSkillIcon } from '../../render/skillIcons.js';
 import { drawItemIcon } from '../../render/itemIcons.js';
+import { readAddendum } from '../../game/content/live/addenda.js';
+import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { drawCrest, drawParcel } from '../../render/crests.js';
 import { el } from '../dom.js';
 import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
@@ -97,6 +99,14 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
 export const crestIcon = (sponsor, className = '') => image(picture(`crest:${sponsor.id}`, (ctx) => drawCrest(ctx, sponsor, 4)), className);
 export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
   image(picture(`parcel:${tier}:${open}`, (ctx) => drawParcel(ctx, tier, 4, { open })), `parcel-art ${className}`));
+
+/** An Addendum: whose it is, its name in its rarity's colour, its slot and what it does. */
+export function addendumBlock(addendum) {
+  const { name, sponsor, slot, rarity, does, aside } = readAddendum(addendum);
+  return [crestIcon(SPONSORS[sponsor]), el('span', { className: 'words' },
+    el('strong', { data: { rarity } }, name, el('em', {}, ` ${rarity}`)),
+    el('span', { className: 'does' }, `${slot}. ${does}`), el('em', {}, aside))];
+}
 
 /** The top of a panel: its name, Clause's word on it, what is told on the right, and the way out. */
 export function panelHead({ title, line, close, out, aside = [] }) {

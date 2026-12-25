@@ -5,6 +5,7 @@
 import { deriveSeed, RNG } from '../core/rng.js';
 import { roomAtWorld } from '../world/dungeon.js';
 import { PLAYERS, PersonHabits } from './botPerson.js';
+import { insideOf, pickAddendum, pickDoor } from './botSeason.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
@@ -93,25 +94,6 @@ function rotateDir(dir, angle) {
   const c = Math.cos(angle);
   const s = Math.sin(angle);
   return { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c };
-}
-
-/** Below this share of its Health a bot takes First Aid over gold. */
-const MENDS_BELOW = 0.7;
-
-/** Where to stand at a door of a season's room: its hall is a dead end, and no way to it. */
-function insideOf({ x, z, side }) {
-  const [dx, dz] = { north: [0, -1], south: [0, 1], west: [-1, 0], east: [1, 0] }[side];
-  return { x: x + dx * 0.8, z: z + dz * 0.8 };
-}
-
-/** The door out of a season's room that a bot signs for: First Aid if it is hurt, or else the most gold. Null while they are barred. */
-function pickDoor(doors, { contracts }, body) {
-  const open = doors.filter((door) => door.way === 'out' && door.collider && !door.barred);
-  const worth = ({ contract }) => {
-    const reward = contracts[contract]?.reward;
-    return reward?.kind === 'first_aid' ? (body.hp < body.maxHp * MENDS_BELOW ? Infinity : 0) : reward?.amount ?? 0;
-  };
-  return open.reduce((best, door) => (best && worth(best) >= worth(door) ? best : door), null);
 }
 
 export class AIController {
@@ -524,7 +506,7 @@ export class AIController {
     // A weapon to choose comes before anything else that does not bite.
     const open = (inter?.offers ?? []).filter((offer) => !inter.hasChosen(offer.roomId, body.id) && !this.#isBlacklisted(`offer:${offer.id}`, time));
     if (open.length > 0) {
-      const offer = open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
+      const offer = pickAddendum(open, game.local().sheet) ?? open.find(({ gearId }) => suitsRace(gearId, game.local().sheet.race)) ?? open[0];
       return {
         goal: 'loot',
         reason: 'offer',
@@ -1458,9 +1440,10 @@ export class AIController {
 
       // A shot goes the way it is begun, so it is begun at the target and not along the way to it.
       const { shape } = body.swings[0];
-      if (shape.kind === 'projectile' && allowAttack && enemyDist <= shape.range) {
+      // One it cannot see is no target at any distance: a swing holds the feet, and it would never walk round.
+      if (shape.kind === 'projectile' && allowAttack) {
         allowAttack = hasLos;
-        if (hasLos) [moveX, moveZ] = [toEnemy.x, toEnemy.z];
+        if (hasLos && enemyDist <= shape.range) [moveX, moveZ] = [toEnemy.x, toEnemy.z];
       }
 
       this.lastCombatDebug = {

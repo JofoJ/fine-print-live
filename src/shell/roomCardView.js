@@ -1,6 +1,7 @@
 // The card at a door: what is behind the Curtain, before anybody signs for it. In a season it is
 // the contract on the door.
 
+import { SPONSORS } from '../game/content/live/sponsors.js';
 import { rewardName } from '../game/objective.js';
 import { FIRST_AID } from '../game/season.js';
 import { el } from './dom.js';
@@ -22,8 +23,18 @@ function foeRow({ name, count, boss, weak, resist }) {
 
 /** What a contract pays, and for what: `room` is the name of the next one. */
 function terms({ reward, room }) {
-  const pays = reward.kind === 'gold' ? 'Paid in gold' : `${Math.round(FIRST_AID * 100)}% of your Health back`;
-  return [el('h2', {}, rewardName(reward)), el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`)];
+  const pays = {
+    gold: 'Paid in gold',
+    first_aid: `${Math.round(FIRST_AID * 100)}% of your Health back`,
+    addendum: 'Your pick of three Addenda',
+    upgrade: 'One of your Addenda made rarer',
+  }[reward.kind];
+  return [
+    el('h2', {}, SPONSORS[reward.sponsor]?.name ?? rewardName(reward)),
+    el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`),
+    // Fighting the way it likes makes its next Addenda rarer.
+    ...(reward.kind === 'addendum' ? [el('p', { className: 'small likes' }, `Likes: ${SPONSORS[reward.sponsor].likes}`)] : []),
+  ];
 }
 
 export function createRoomCardView(parent) {

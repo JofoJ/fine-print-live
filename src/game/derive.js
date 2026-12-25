@@ -5,6 +5,7 @@
 import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
+import { addendumPerks } from './content/live/addenda.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -18,6 +19,8 @@ const LONG_REACH = 1.35;
 /** What a turn of the main game's status is worth, for a perk that adds turns. */
 const STATUS_TURN_SECONDS = 3;
 const CRIT_MULT = 1.5;
+/** Seconds of Shielded that a dodge leaves for `guardMult`, the main game's guard. */
+const GUARD_SHIELD_SECONDS = 1.6;
 const MAX_SKILL_LEVEL = 10;
 /** The most that perks and gear add up to: a chance to repeat a skill, and to keep an item. */
 const MOST = Object.freeze({ echo: 0.4, itemSave: 0.5 });
@@ -74,7 +77,7 @@ export function derive(sheet) {
   const gear = wornGear(sheet);
   const stats = countedStats(sheet, gear);
   const perks = perkIds(sheet, gear);
-  const records = perks.map((id) => PERKS[id]);
+  const records = [...perks.map((id) => PERKS[id]), ...addendumPerks(sheet)];
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
@@ -176,11 +179,13 @@ export function derive(sheet) {
       killMp: records.reduce((sum, perk) => sum + (perk.onKill?.mp ?? 0), 0),
       killHaste: records.reduce((sum, perk) => sum + (perk.onKill?.gauge ?? 0), 0),
       dodgeHaste: added('onDodge'),
-      dodgeShield: has('guardMult'),
+      dodgeShield: Math.max(has('guardMult') ? GUARD_SHIELD_SECONDS : 0, ...records.map((perk) => perk.dodgeShield ?? 0)),
+      grudge: added('grudge'),
       guardGauge: added('guardGauge'),
       runSure: has('runSure'),
       partyLeech: added('partyLeech'),
       echo: Math.min(MOST.echo, added('echo')),
+      echoAll: has('echoAll'),
       freeCast: added('freeCast'),
       mpRegen: added('mpRegen'),
       cheatDeath: has('cheatDeath'),

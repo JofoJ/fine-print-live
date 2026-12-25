@@ -37,6 +37,11 @@ export const CLAUSE_LINES = Object.freeze({
     'A binding signature. The door was hoping you would pick the other one.',
     'Agreed, witnessed and filed, in that order, before you touched the handle.',
   ],
+  addendumSigned: [
+    'An addendum has been attached to the contract, and the contract to you.',
+    'Initialled. The sponsor thanks you, and would like you to stand where the cameras are.',
+    'The other two have been shredded. They knew the risks.',
+  ],
   combo: [
     'Two conditions, one contestant, zero permits. The audience approves.',
     'That was not in the brochure. It will be in the highlights.',

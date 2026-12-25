@@ -9,7 +9,7 @@
 import { advanceDash, bentFacing, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
-import { ECHO_SECONDS } from './classPerks.js';
+import { CARRYING, ECHO_SECONDS } from './classPerks.js';
 import { changeSheet } from './contestants.js';
 import { canPay, pay } from './costs.js';
 import { hasten, rechargeOf } from './pace.js';
@@ -21,7 +21,6 @@ const PHASES = Object.freeze(['windup', 'active', 'recovery']);
 const EPSILON = 1e-6;
 /** What a perk for variety takes off every cooldown for a skill that is not the last one again. */
 const VARIETY_SECONDS = 1;
-const CARRYING = Object.freeze(['dash', 'leap', 'blink', 'shadow', 'self']);
 
 function countDown(cooldowns, dt) {
   for (const id of Object.keys(cooldowns)) {
@@ -165,9 +164,9 @@ function payFor(ctx, contestant, record) {
   cooldowns[record.id] = record.cooldown;
 }
 
-/** Whether a skill may be said twice: one aimed at a single enemy, that does not carry its caster off. */
-function mayEcho(record) {
-  return !record.aoe && record.hits === 'foes' && !CARRYING.includes(record.shape.kind);
+/** Whether a skill may be said twice: one aimed at a single enemy, that does not carry its caster off. With `all`, any that strikes. */
+function mayEcho(record, all) {
+  return record.hits === 'foes' && (all || (!record.aoe && !CARRYING.includes(record.shape.kind)));
 }
 
 function tryCast(ctx, contestant, slot, dt) {
@@ -190,9 +189,12 @@ function tryCast(ctx, contestant, slot, dt) {
     fromX: body.x, fromZ: body.z,
     ...(record.strikes && { strikes: 0 }),
   };
-  const { echo } = modsOf(body);
-  if (echo > 0 && mayEcho(record) && ctx.combat.rng?.chance(echo)) {
-    contestant.echo = { skillId, facing: body.facing, aim, time: record.windup + ECHO_SECONDS };
+  // A grudge goes into the first skill that can carry it, and is that skill's until the next one.
+  if (record.hits === 'foes') Object.assign(body, { grudgeSkill: body.grudge ? skillId : null, grudge: false });
+  const { echo, echoAll } = modsOf(body);
+  if (echo > 0 && mayEcho(record, echoAll) && ctx.combat.rng?.chance(echo)) {
+    const carried = CARRYING.includes(record.shape.kind) ? record.active : 0; // It lands first.
+    contestant.echo = { skillId, facing: body.facing, aim, time: record.windup + carried + ECHO_SECONDS };
   }
   holdBody(contestant, record);
   ctx.events.emit('skillCast', { id, skillId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });

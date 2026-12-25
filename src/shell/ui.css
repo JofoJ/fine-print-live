@@ -118,6 +118,8 @@
 #room-card .hazards { padding-top: 0.55em; border-top: 1px dashed var(--line); font-size: var(--small); }
 #room-card .placed { margin-top: 0.6em; color: var(--arc); font-size: var(--small); }
 #room-card .no-escape { margin-top: 0.6em; color: var(--bad); font-size: var(--small); }
+#room-card .small { text-wrap: pretty; }
+#room-card .likes { color: var(--arc); }
 #room-card .fine-print { margin-top: 0.6em; color: var(--muted); font-size: var(--small); font-style: italic; }
 #room-card .tip { margin-top: 0.7em; color: var(--muted); }
 
@@ -179,6 +181,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .up { color: var(--good); }
 .panel-frame .down { color: var(--bad); }
 
+.panel-frame .row.held { padding: 0.6em 0.7em; border: 1px solid var(--line); background: var(--well); }
 .panel-frame .row { position: relative; display: flex; gap: 0.7em; align-items: flex-start; width: 100%; }
 /* A name wraps before the badge in its corner. */
 .panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
@@ -444,6 +447,9 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #crests .icon { display: block; width: 2.5em; height: 2.5em; border: 1px solid #000; image-rendering: pixelated; }
 #crests .track { display: block; height: 0.4em; margin-top: 2px; border: 1px solid #000; background: var(--well); }
 #crests .track i { display: block; height: 100%; background: linear-gradient(#ffd98f, #e0a548); }
+#crests .addendum { display: grid; justify-items: center; width: 3.4em; }
+#crests .addendum .icon { border: 2px solid currentColor; }
+#crests .addendum small { margin-top: 2px; padding: 0 0.3em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
 #crests .pleased { animation: pleased 0.6s ease-out; }
 @keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
 #held .sealed-held { position: relative; display: block; }

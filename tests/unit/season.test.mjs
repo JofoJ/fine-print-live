@@ -15,21 +15,32 @@ import { killMonsters, monstersIn, press, settle } from './helpers.mjs';
 const player = (cls = 'bouncer') => seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls });
 const season = (cls, { seed = 'season', ...more } = {}) => createSim({ seed, map: 'season', contestant: player(cls), ...more });
 /** A sim whose first room is this arena: the seeds are tried until one draws it. */
-function simIn(arena) {
+function simIn(arena, cls = 'bouncer', options = {}) {
   for (let i = 0; i < 400; i += 1) {
     const { arenas, contracts } = drawSeason(`arena ${i}`, 1);
-    if (arenas[0] === arena && contracts.length === 3) return season('bouncer', { seed: `arena ${i}` });
+    if (arenas[0] === arena && contracts.length === 3) return season(cls, { seed: `arena ${i}`, ...options });
   }
   throw new Error(`no seed starts in ${arena}`);
 }
 const waysOut = (sim) => sim.floor.interactables.doors.filter(({ way }) => way === 'out');
 
-function clearChamber(sim) {
+/** Take the first of what a room lays out, if anything. */
+function takeOffer(sim) {
+  const [offer] = sim.floor.interactables.offers;
+  if (!offer) return;
+  settle(sim);
+  sim.game.local().body.setPosition(offer.x, offer.z);
+  press(sim, 'interactPressed');
+  sim.game.step();
+}
+
+function clearChamber(sim, { take = true } = {}) {
   for (let i = 0; i < 20 && sim.rooms.byId(0).state !== 'cleared'; i += 1) {
     killMonsters(sim, 0);
     sim.game.step();
   }
   assert.equal(sim.rooms.byId(0).state, 'cleared');
+  if (take) takeOffer(sim);
 }
 
 /** Set the body down at a way out, the first unless told, and open it. */
@@ -87,8 +98,9 @@ test('a run is eight fights in eight different rooms, the same from the same see
   assert.notDeepEqual(run.arenas, drawSeason('a', 2).arenas);
 });
 
-test('two or three doors after each fight, no two alike, First Aid on one of every two sets', () => {
+test('two or three doors after each fight, no two alike, one a sponsor\'s, and First Aid on one of every two sets', () => {
   const counts = new Set();
+  const kinds = new Set();
   for (let i = 0; i < 60; i += 1) {
     let run = drawSeason(`doors ${i}`, 1);
     const aided = [];
@@ -98,16 +110,27 @@ test('two or three doors after each fight, no two alike, First Aid on one of eve
       const inside = contracts.map(({ monsters }) => monsters.join());
       assert.equal(new Set(inside).size, contracts.length, 'no two have the same monsters');
       assert.ok(!inside.includes(contract.monsters.join()), 'nor those just fought');
-      const gold = contracts.filter(({ reward }) => reward.kind === 'gold');
-      assert.ok(gold.length > 0 && gold.every(({ reward }) => reward.amount > 0 && reward.amount % 5 === 0));
-      assert.ok(contracts.length - gold.length <= 1);
-      if (gold.length < contracts.length) aided.push(run.fight + 1);
+      const rewards = contracts.map(({ reward }) => reward);
+      const last = run.fight + 2 === SEASON_FIGHTS;
+      for (const { kind, amount } of rewards) {
+        kinds.add(kind);
+        if (kind === 'gold') assert.ok(amount > 0 && amount % 5 === 0);
+        if (last) assert.equal(kind, 'gold', 'nothing else is of use after the last room');
+      }
+      if (!last) {
+        const paid = rewards.map(({ kind, sponsor = '' }) => kind + sponsor);
+        assert.equal(new Set(paid).size, rewards.length, `no two pay the same: ${paid}`);
+        assert.ok(rewards.some(({ kind }) => kind === 'addendum'));
+        assert.ok(run.fight > 0 || !rewards.some(({ kind }) => kind === 'upgrade'));
+      }
+      if (rewards.some(({ kind }) => kind === 'first_aid')) aided.push(run.fight + 1);
       run = nextRoom(`doors ${i}`, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });
     }
     assert.deepEqual(aided.map((fight) => Math.ceil(fight / 2)), [1, 2, 3], 'and none on the last');
     assert.deepEqual(run.contracts, []);
   }
   assert.deepEqual([...counts].sort(), [2, 3]);
+  assert.deepEqual([...kinds].sort(), ['addendum', 'first_aid', 'gold', 'upgrade']);
 });
 
 test('signing at one door voids the others, and its monsters and reward are those of the next room', () => {
@@ -149,12 +172,13 @@ test('a cleared room pays what its contract says: gold, or 30% of Health', () =>
   assert.equal(aid.event.amount, aid.back);
 });
 
-test('a bot takes First Aid when it is hurt, and the most gold when it is not', () => {
+test('a bot takes First Aid when it is hurt, and an Addendum before gold when it is not', () => {
   const picked = (share) => {
     const sim = season('bouncer', { ai: true });
     sim.game.step();
     clearChamber(sim);
-    sim.game.season.contracts.forEach((contract, i) => { contract.reward = i === 1 ? { kind: 'first_aid' } : { kind: 'gold', amount: 40 + i }; });
+    sim.game.season.contracts.forEach((contract, i) => { contract.reward = [{ kind: 'gold', amount: 40 }, { kind: 'first_aid' }, { kind: 'addendum', sponsor: 'vex' }][i]; });
+    assert.equal(sim.game.season.contracts.length, 3);
     const { body } = sim.game.local();
     let signed = null;
     sim.game.events.on('contractSigned', ({ contract }) => { signed = contract; });
@@ -165,7 +189,7 @@ test('a bot takes First Aid when it is hurt, and the most gold when it is not', 
     return signed;
   };
   assert.equal(picked(0.3), 1);
-  assert.notEqual(picked(1), 1);
+  assert.equal(picked(1), 2);
 });
 
 test('a path is found out of a gap that the grid says nobody fits in', () => {
@@ -366,4 +390,17 @@ test('a narrow attack bends at most 20 degrees to the nearest foe ahead, in a se
   assert.ok(Math.abs(shoot(practice(true), -18) + 18) < 0.5);
   assert.equal(shoot(practice(true), 24), 0);
   assert.equal(shoot(practice(false), 18), 0);
+});
+
+test('a bot with a shot walks round a wall, and does not stand and swing at what it cannot see', () => {
+  const sim = simIn('conference_b', 'pyrotechnician', { ai: 'person' });
+  settle(sim);
+  const [last, ...others] = monstersIn(sim, 0);
+  for (const monster of others) monster.alive = false;
+  const { body } = sim.game.local();
+  body.setPosition(7.73, 12.61);
+  Object.assign(last, { x: 13.42, z: 8.21, vx: 0, vz: 0, statuses: { stunned: { time: 60, tick: 0, owed: 0, sourceId: null, mult: 1 } } });
+  assert.ok(!sim.floor.navGrid.lineOfSight(body, last), 'there is a wall between them');
+  for (let i = 0; i < 60 * 4; i += 1) sim.game.step();
+  assert.ok(Math.hypot(body.x - 7.73, body.z - 12.61) > 2, `it stands at ${body.x.toFixed(2)}, ${body.z.toFixed(2)}`);
 });

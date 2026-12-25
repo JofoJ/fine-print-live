@@ -2,7 +2,8 @@
 // records. `like` is what sponsors.js counts, `likes` says it on the contract, and `worth`
 // is higher for what is done less often. `shelf` is what they send: each entry is one gift,
 // as the lines of an opened Parcel. `drops` is what they throw into a fight, best first:
-// the first whose needs the contestant meets.
+// the first whose needs the contestant meets. `short` is the name on a season's door, where
+// the whole one would not fit.
 
 const item = (itemId, count = 1) => Array.from({ length: count }, () => ({ kind: 'item', itemId }));
 
@@ -34,6 +35,7 @@ export const SPONSORS = {
   kindly_void: {
     id: 'kindly_void',
     name: 'The Kindly Void',
+    short: 'The Kindly Void',
     who: 'A hole in the universe with lovely manners. It worries about you.',
     like: 'survive',
     worth: 1.5,
@@ -46,6 +48,7 @@ export const SPONSORS = {
   vex: {
     id: 'vex',
     name: 'Vex Halloran, Retired',
+    short: 'Vex Halloran',
     who: 'Won an arena season that nobody else survived. Has notes on your footwork.',
     like: 'dodge',
     worth: 1.5,
@@ -58,6 +61,7 @@ export const SPONSORS = {
   brazen_choir: {
     id: 'brazen_choir',
     name: 'Brazen Choir Armaments',
+    short: 'Brazen Choir',
     who: 'Twelve enchanted cannons that sing in harmony and invoice separately.',
     like: 'big_hit',
     worth: 0.75,
@@ -70,6 +74,7 @@ export const SPONSORS = {
   duchess: {
     id: 'duchess',
     name: 'The Duchess of Static',
+    short: 'The Duchess',
     who: 'Storm fae, old money. Has never touched a door handle.',
     like: 'chemistry',
     worth: 1.5,
