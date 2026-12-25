@@ -281,6 +281,8 @@ const WORLD_CALLS = [
     { code: 'ABCDEF', key: 'k', save: KEPT }, {}],
   [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', save: null }), 'POST', '/worlds/end',
     { code: 'ABCDEF', key: 'k', save: null }, {}],
+  [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', next: 'n', save: KEPT }), 'POST', '/worlds/end',
+    { code: 'ABCDEF', key: 'k', next: 'n', save: KEPT }, {}],
 ];
 
 test('each call for worlds asks its route and gives the answer, and only ending a visit outlives the page', async () => {

@@ -381,16 +381,23 @@ export function saveVisit(db, accountId, { code, key, save }, now) {
 }
 
 /**
+ * The key to try for a page that asked for `next` and may not have heard that it was given: `next` if the visit is
+ * this account's alone under it, or else `key`. It is read outside the transaction, as it only picks which to try:
+ * `inVisit` checks that key inside it.
+ */
+function keyToTry(db, accountId, { code, key, next }) {
+  const row = worldByCode(db, code);
+  const inside = row ? visitors(row) : [];
+  return inside.length === 1 && inside[0] === accountId && sameKey(next, row.visit_key) ? next : key;
+}
+
+/**
  * The visit becomes this account's alone, under the key `next`, which its page makes. The page asks
  * again with the same one if no answer came, and by then that may be the key. The answer has the
  * number of the save on file, for the page to file its next above.
  */
 export function claimVisit(db, accountId, { code, key, next }, now) {
-  // Read outside the transaction, as it only picks the key to try: `inVisit` checks that key inside it.
-  const row = worldByCode(db, code);
-  const inside = row ? visitors(row) : [];
-  const claimed = inside.length === 1 && inside[0] === accountId && sameKey(next, row.visit_key);
-  return inVisit(db, accountId, { code, key: claimed ? next : key }, (place) => {
+  return inVisit(db, accountId, { code, key: keyToTry(db, accountId, { code, key, next }) }, (place) => {
     if (typeof next !== 'string' || !VISIT_KEY.test(next)) return invalid('That key cannot be read.');
     db.prepare('UPDATE worlds SET visit_key = ?, visit_accounts = ? WHERE id = ?')
       .run(next, JSON.stringify([accountId]), place.row.id);
@@ -401,10 +408,11 @@ export function claimVisit(db, accountId, { code, key, next }, now) {
 
 /**
  * The visit ends for this account whether or not its last save is taken, and the answer says if it
- * was not. Another who shares it plays on.
+ * was not. Another who shares it plays on. A page that has claimed the visit and heard no answer sends the
+ * key it asked for as `next`: it has one request on its way out, and either key may be the visit's.
  */
-export function endVisit(db, accountId, { code, key, save = null }, now) {
-  return inVisit(db, accountId, { code, key }, (place) => {
+export function endVisit(db, accountId, { code, key, next = null, save = null }, now) {
+  return inVisit(db, accountId, { code, key: keyToTry(db, accountId, { code, key, next }) }, (place) => {
     const result = save === null ? done() : write(db, place, save, now);
     stepOut(db, place.row, accountId);
     return result;

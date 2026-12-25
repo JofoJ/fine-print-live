@@ -58,6 +58,10 @@ const end = (db, who, visit, save = null, now = NOW) => (
 const claim = (db, who, visit, next, now = NOW) => (
   claimVisit(db, who.id, { code: visit.code, key: visit.key, next }, now)
 );
+/** As a page ends its visit that has claimed it under `next` and heard no answer. */
+const endInDoubt = (db, who, visit, next, save = null) => (
+  endVisit(db, who.id, { code: visit.code, key: visit.key, next, save }, NOW)
+);
 const rowOf = (db, code) => db.prepare('SELECT * FROM worlds WHERE code = ?').get(code);
 const stored = (db, code) => JSON.parse(rowOf(db, code).save);
 const sheetOf = (db, who) => db.prepare('SELECT sheet FROM world_members WHERE account_id = ?').get(who.id).sheet;
@@ -379,6 +383,58 @@ test('a claim that arrives after the same account\'s own end is refused, and the
   assert.equal(send(db, jake, visit, saveFrom(visit, 2)).ok, true);
   assert.deepEqual(claim(db, jake, visit, A), { ok: true, value: { saves: 2 } });
   assert.equal(send(db, jake, { code, key: A }, saveFrom(visit, 3)).ok, true);
+});
+
+test('a visit ends under the key that was claimed, for a page that never heard it was granted', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(claim(db, jake, visit, A).ok, true);
+  assert.equal(endInDoubt(db, jake, visit, A, saveFrom(visit, 12, {}, sheetsAt(8, 9))).ok, true);
+  assert.equal(stored(db, code).saves, 12);
+  assert.deepEqual(levels(db, jake), [8]);
+  assert.equal(rowOf(db, code).visit_key, null);
+  assert.equal(enter(db, ben, code).ok, true);
+});
+
+test('a claim that lands after the end that was sent behind it gets nothing, and the other plays on', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(endInDoubt(db, jake, visit, A, saveFrom(visit, 12, {}, sheetsAt(8, 9))).ok, true);
+  assert.equal(stored(db, code).saves, 12);
+  const before = rowOf(db, code);
+  assert.deepEqual(claim(db, jake, visit, A), OTHER_ACCOUNT);
+  assert.deepEqual(endInDoubt(db, jake, visit, A), OTHER_ACCOUNT);
+  assert.deepEqual(rowOf(db, code), before);
+  assert.deepEqual(claim(db, ben, visit, B), { ok: true, value: { saves: 12 } });
+  assert.deepEqual(claim(db, jake, visit, A), REPLACED);
+  assert.equal(send(db, ben, { code, key: B }, saveFrom(visit, 13)).ok, true);
+});
+
+test('a claim that lands once the visit is over for both, or is somebody\'s again, gets nothing', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(end(db, ben, visit).ok, true);
+  assert.equal(endInDoubt(db, jake, visit, A).ok, true);
+  assert.equal(rowOf(db, code).visit_key, null);
+  assert.deepEqual(claim(db, jake, visit, A), REPLACED);
+  for (const who of [jake, ben]) {
+    const again = visitOf(db, who, code);
+    assert.deepEqual(claim(db, jake, visit, A), REPLACED);
+    assert.deepEqual(endInDoubt(db, jake, visit, A), REPLACED);
+    assert.equal(end(db, who, again).ok, true);
+  }
+});
+
+test('a visit does not end when neither key is right, whoever asks', async () => {
+  const { db, jake, ben, code, visit } = await playingTogether();
+  assert.equal(claim(db, jake, visit, A).ok, true);
+  const before = rowOf(db, code);
+  const save = saveFrom(visit, 12, {}, sheetsAt(8, 9));
+  for (const next of [B, `${A}A`, '', undefined, null, 7, {}, [A]]) {
+    assert.deepEqual(endInDoubt(db, jake, visit, next, save), REPLACED, JSON.stringify(next));
+  }
+  assert.deepEqual(endInDoubt(db, ben, visit, B, save), REPLACED);
+  assert.deepEqual(endInDoubt(db, ben, visit, A, save), REPLACED); // It was granted to Jake.
+  const eve = await person(db, 'eve_account', 'Wren');
+  assert.deepEqual(endInDoubt(db, eve, visit, A, save), NO_WORLD);
+  assert.deepEqual(rowOf(db, code), before);
 });
 
 test('a third member who leaves during a lapsed visit of two ends it for neither', async () => {

@@ -1,5 +1,5 @@
 // Files a visit's saves with the server and keeps the visit from lapsing. One request is out at a time and
-// only the newest save waits behind it. `state` is 'filed', 'filing', 'failing' or 'lost'; 'lost' is for good.
+// only the newest save waits behind it. `state` is 'filed', 'filing', 'failing', 'held' or 'lost'; 'lost' is for good.
 // Two who play together share a visit and its key. When they part, whoever plays on claims it: the server
 // gives it to the first who asks, under a key that page has made.
 
@@ -8,12 +8,20 @@ const RETRY_MS = 10_000;
 const SPEAK_MS = 30_000;
 /** How long a save or a claim may be out before it counts as not filed. */
 const SLOW_MS = 3_000;
+/**
+ * How far above its own number a save is sent when the page closes with a claim not answered. The other page may
+ * have filed a record or two of its own as they parted, and the server says 'old' to a number it has, which reads
+ * as filed. This is above any it can have filed while it played, and far under the most the server lets one jump.
+ */
+const CLEAR_OF_OTHER = 10;
 /** The answers that say this page's visit is over. Any other failure is tried again. */
 export const LOSES = ['replaced', 'no_world'];
 
 /** 18 bytes in base64url, as the server makes them. */
 const makeKey = () => btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))))
   .replaceAll('+', '-').replaceAll('/', '_');
+
+const raised = (record, by) => ({ ...record, world: { ...record.world, saves: record.world.saves + by } });
 
 /**
  * `key` is the visit's, and `shared` whether another page has it too. `lastSave` is from lastSave.js, for the
@@ -23,8 +31,15 @@ export function createWorldKeeper({
   api, code, key, onChange, shared = false, newKey = makeKey, lastSave = null,
   setTimer = setTimeout, clearTimer = clearTimeout,
 }) {
-  let visit = shared ? 'shared' : 'alone'; // Or between the two: 'held', 'claiming'.
-  let ownKey = null; // The one claimed, from when the claim is first sent.
+  // `visit`     what may be sent             under which key                    until
+  // 'shared'    saves and the word           the one both have                 hold() or claim()
+  // 'held'      the word                     the one both have                 claim()
+  // 'claiming'  the claim, no save or word   the one both have, for `ownKey`   the claim is granted
+  // 'alone'     saves and the word           this page's own                   the end
+  // close() ends the visit from any of them, under the same key and with the last save; held, with none. With a
+  // claim in doubt it sends `ownKey` along. After it, or once the world is lost, nothing more is sent.
+  let visit = shared ? 'shared' : 'alone';
+  let ownKey = null; // Set while a claim is in doubt: sent, and not heard to be granted. Either key may be the visit's.
   let onFile = null; // The number of the save on file as the claim was granted.
   let ahead = null; // What is added to each number since, once there is a first.
   let state = 'filed';
@@ -89,9 +104,10 @@ export function createWorldKeeper({
 
   /** Sends what is to go next, once nothing is out. A claim goes before any save. */
   function goOn() {
+    if (visit === 'held') return;
     if (visit === 'claiming') claimIt();
-    else if (!newest) change('filed');
-    else if (visit !== 'held') file();
+    else if (newest) file();
+    else change('filed');
   }
 
   function tryAgain() {
@@ -119,14 +135,12 @@ export function createWorldKeeper({
   /** Always with the same new key: the server may have granted a claim whose answer never came. */
   async function claimIt() {
     ownKey ??= newKey();
-    const answer = await answerTo(async () => {
-      const claimed = await api.claimVisit({ code, key, next: ownKey });
-      if (claimed.ok) key = ownKey; // Even after a close, whose end may have to go again.
-      return claimed;
-    });
+    const answer = await answerTo(() => api.claimVisit({ code, key, next: ownKey }));
     if (!answer) return;
     if (answer.ok) {
       visit = 'alone';
+      key = ownKey;
+      ownKey = null;
       onFile = answer.value.saves;
       if (!newest) problem = null;
       goOn();
@@ -138,13 +152,20 @@ export function createWorldKeeper({
 
   /**
    * The record as it is sent. The two pages may have parted some ticks from each other, so a number on file may
-   * be another record's. The first save since the claim goes above it, and those after it by as much.
+   * be another record's. The first save since the claim goes above it, and those after it by as much. Until the
+   * claim is answered that number is not known, and only a page that closes sends a save.
    */
   function numbered(record) {
-    if (record === null || onFile === null) return record;
-    const { world } = record;
-    ahead ??= Math.max(0, onFile + 1 - world.saves);
-    return { ...record, world: { ...world, saves: world.saves + ahead } };
+    if (visit === 'claiming') return raised(record, CLEAR_OF_OTHER);
+    if (onFile === null) return record;
+    ahead ??= Math.max(0, onFile + 1 - record.world.saves);
+    return raised(record, ahead);
+  }
+
+  /** What goes with the end of the visit, or null. Held, the player has been told that nothing is saved. */
+  function lastOf(record) {
+    const last = record ?? newest?.record ?? null;
+    return last === null || visit === 'held' ? null : numbered(last);
   }
 
   // On its own clock, whatever is being sent: a save that is turned away renews no visit.
@@ -164,10 +185,8 @@ export function createWorldKeeper({
       lastSent = save.world.saves;
       lastSave.remember(code, lastSent);
     }
-    // The server may or may not have granted a claim that is out. A page on its way out may get no second request.
-    const inDoubt = visit === 'claiming' && ownKey !== null;
-    let answer = await api.endVisit({ code, key: inDoubt ? ownKey : key, save });
-    if (inDoubt && answer.error === 'replaced') answer = await api.endVisit({ code, key, save });
+    // With a claim in doubt both keys go, as a page on its way out may get no second request.
+    const answer = await api.endVisit({ code, key, ...(ownKey !== null && { next: ownKey }), save });
     // After a refusal it stays: a page on its way out tells nobody, so the next one does.
     if (answer.ok || answer.error === 'old') letGo();
     return answer;
@@ -181,6 +200,7 @@ export function createWorldKeeper({
   speaking = setTimer(speak, SPEAK_MS);
 
   return {
+    /** While held it says nothing of the saves, not even of one that was out and has landed. */
     get state() {
       return state;
     },
@@ -209,13 +229,15 @@ export function createWorldKeeper({
       visit = 'held';
       problem = null;
       clearTimer(retrying);
+      change('held');
     },
 
     /** Asks for the visit under a key of this page's own, then files the newest record. */
     claim() {
       if (over() || (visit !== 'shared' && visit !== 'held')) return;
       visit = 'claiming';
-      if (!out) claimIt();
+      if (out) change('filing'); // It goes once that is answered.
+      else claimIt();
     },
 
     /** Runs in `pagehide`, so the request is made before this returns. */
@@ -224,7 +246,7 @@ export function createWorldKeeper({
       stop();
       closing = state === 'lost'
         ? Promise.resolve(lostWith)
-        : end(visit === 'held' ? null : numbered(record ?? newest?.record ?? null));
+        : end(lastOf(record));
       return closing;
     },
 

@@ -659,7 +659,7 @@ test('a field that is missing or of the wrong type is refused, never a failure',
       const { key } = (await enter(code)).body;
       await answered('/claim', { code, key, next: value });
       await answered('/save', { code, key, save });
-      await answered('/end', { code, key, save });
+      await answered('/end', { code, key, next: value, save });
     }
   }
   assert.equal(logged.mock.callCount(), 0);
@@ -676,8 +676,9 @@ test('nothing written to the console holds a token or a key', async (t) => {
   const claim = { code, key: visit.key, next };
   assert.equal((await post('/claim', claim)).status, 200);
   await post('/claim', `${JSON.stringify(claim)}{`);
+  await post('/end', `${JSON.stringify({ ...saveBody(2), next })}{`);
   server.db.exec('DROP TABLE world_members');
-  assert.equal((await post('/end', { ...saveBody(2), key: next })).status, 500);
+  assert.equal((await post('/end', { ...saveBody(2), next })).status, 500);
   assert.equal((await post('/claim', claim)).status, 500);
   const output = written.flatMap((mock) => mock.mock.calls).map((each) => inspect(each.arguments, { depth: 9 })).join('\n');
   assert.match(output, /world_members/);

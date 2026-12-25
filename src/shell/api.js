@@ -143,7 +143,7 @@ export function createApi({ fetch, storage, base = '/api' }) {
       await askInVisit('/worlds/claim', { code, key, next }), ({ saves }) => Number.isSafeInteger(saves),
     ),
     saveVisit: ({ code, key, save }) => askInVisit('/worlds/save', { code, key, save }),
-    // `keepalive`, so that it outlives the page.
-    endVisit: ({ code, key, save }) => askInVisit('/worlds/end', { code, key, save }, { keepalive: true }),
+    // `keepalive`, so that it outlives the page. `next` is there only when a claim has had no answer.
+    endVisit: ({ code, key, next, save }) => askInVisit('/worlds/end', { code, key, next, save }, { keepalive: true }),
   };
 }
