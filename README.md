@@ -70,6 +70,7 @@ You have control as soon as the floor starts. Adding `?ai=1` to the address lets
 | Attack the way you face (3-hit combo) | `J`, `F` or left mouse button | Button 0 (A / Cross) |
 | Dodge roll | `Space` | Button 1 (B / Circle) |
 | Cast a skill the way you face, onto the nearest foe ahead | `1` to `4` | |
+| Swap to your other four skills, in a fight too | `R` | |
 | Drink potion | `Q` | Button 2 (X / Square) |
 | Interact: open a door or a crate | `E` | Button 3 (Y / Triangle) |
 
@@ -87,13 +88,13 @@ Add `?fixture=test-room` to the address for a closed room with five dummies, two
 fine-print-live.html?fixture=test-room&loadout=bolt_from_the_blue,sudden_floor,gravity_assist,phase_step
 ```
 
-Leave a place empty for an empty slot. A list with an unknown id, the same skill twice or more than four places is refused, and the usual loadout stays. The ids are in [`src/game/content/live/skills.js`](src/game/content/live/skills.js). Outside the practice room only skills the contestant knows are accepted.
+Leave a place empty for an empty slot. Four more ids fill the other bar. A list with an unknown id, the same skill twice on a bar or more than eight places is refused, and the usual loadout stays. The ids are in [`src/game/content/live/skills.js`](src/game/content/live/skills.js). Outside the practice room only skills the contestant knows are accepted.
 
 The address can also say who you are and what else is in the room:
 
 | Parameter | What it takes |
 | --- | --- |
-| `race` | `human`, `mallrat`, `gargoyle`, `mothfolk` or `bog_goblin` |
+| `race` | `human`, `mallrat`, `gargoyle`, `mothfolk`, `bog_goblin`, `animatronic`, `trenchcoat_bees`, `stock_model`, `closet_skeleton`, `potted_dryad`, `off_brand_mascot` or `overdue_ghost` |
 | `class` | `electrician`, the only class so far |
 | `level` | A whole number from 1 to 50. One outside that is held to it, and anything else is 1 |
 | `gear` | Gear ids with commas between them, each worn if there is a slot free for it |

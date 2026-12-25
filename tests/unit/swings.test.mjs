@@ -45,6 +45,7 @@ test('a swing is an attack record', () => {
     recovery: 0.28,
     rooted: true,
     shape: { kind: 'arc', range: 1.75, arcHalf: Math.PI * 0.5 },
+    taps: 1,
     effects: [
       { kind: 'damage', type: 'shock', power: 1.5, stat: 'smarts' },
       { kind: 'knockback', force: 4.4 },

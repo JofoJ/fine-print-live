@@ -23,6 +23,8 @@ test('a new sheet', () => {
     unspent: 0,
     skills: { stapler: 0, walk_it_off: 0 },
     loadout: ['stapler', 'walk_it_off', null, null],
+    spare: [null, null, null, null],
+    bar: 0,
     items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 },
     locker: {},
     belt: { restorative: 'stale_bagel', gadget: null },
@@ -148,10 +150,10 @@ test('a video teaches one live skill, once', () => {
 });
 
 test('a skill learned with every slot full is only known', () => {
-  const full = deepFreeze({ ...newSheet(), skills: { a: 0, b: 0, c: 0, d: 0 }, loadout: ['a', 'b', 'c', 'd'] });
+  const full = deepFreeze({ ...newSheet(), skills: { a: 0, b: 0, c: 0, d: 0 }, loadout: ['a', 'b', 'c', 'd'], spare: ['e', 'f', 'g', 'h'] });
   const { sheet } = teachSkill(full, 'phase_step');
   assert.equal(sheet.skills.phase_step, 0);
-  assert.deepEqual(sheet.loadout, ['a', 'b', 'c', 'd']);
+  assert.deepEqual([sheet.loadout, sheet.spare], [full.loadout, full.spare]);
 });
 
 test('use grows only a skill that was learned', () => {
@@ -266,7 +268,7 @@ test('a sheet at a level', () => {
 });
 
 test('a class puts its skills first', () => {
-  const sheet = sheetAtLevel({ race: 'mallrat', cls: 'electrician', level: 22 });
+  const sheet = sheetAtLevel({ race: 'mallrat', cls: 'electrician', level: 23 });
   const general = ['stapler', 'walk_it_off', 'make_a_scene', ...live('cpr_probably', 'pep_talk'), 'cheap_shot'];
   const own = live(...CLASSES.electrician.skills);
   assert.equal(sheet.cls, 'electrician');

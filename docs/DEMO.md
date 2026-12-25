@@ -39,6 +39,14 @@ Played by key presses alone, and not cleverly, on the build of 24 December: the 
 
 **Tab** opens skills, gear and belt, but not during a fight. Change a skill there to show that a build is a choice.
 
+## If somebody asks what makes the next run different
+
+Play an ordinary run for these; the Reel does not show them.
+
+- **Riders:** a monster with a name and terms over its head, such as the Underwriter, who shields the others. One room of Floor 1 has them, and two or three on the floors below.
+- **Segments:** once a floor, a sign lights up in a room you have cleared, after the second or third fight. It offers a wager, marks to hit, a shot to hold, or a deal. **E** takes it; walking on costs nothing. With two players it starts only when both have pressed.
+- **Format Changes:** perks that change how a build is played, three of them dealt to each run.
+
 ## 3. Signing a class (1 minute)
 
 Classes are signed after Floor 1, at the Career Fair, from five contracts. To show it without playing Floor 1, choose **Nobody, Yet** in the Reel, then **The Career Fair** under Floor 3, then **Roll it**. The contracts open by themselves after about three seconds.
@@ -51,7 +59,7 @@ Only the presses travel between them. Each browser runs the whole game and they 
 
 ## 5. Where it goes next (1 minute)
 
-Say it plainly: three floors and two players today. `docs/ONLINE.md` lists what is left before strangers can play: accounts that survive a restart, matchmaking, more than two players, and a server that checks results.
+Say it plainly: three floors and two players today. `docs/ONLINE.md` lists what is left before strangers can play: backups of our own, matchmaking, more than two players, and a server that checks results.
 
 ## Handing over the keyboard
 

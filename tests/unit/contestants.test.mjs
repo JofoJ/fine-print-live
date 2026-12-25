@@ -108,7 +108,7 @@ test('state lists every contestant as plain data', () => {
     id: 'c2', x: 3, z: 0, vx: 0, vz: 0, facing: 0.22, action: 'idle',
     hp: 64, maxHp: 64, mp: 32, maxMp: 32, stamina: 32, maxStamina: 32, level: 1,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 }, dead: false,
-    loadout: ['stapler', 'walk_it_off', null, null], cooldowns: {}, cast: null,
+    loadout: ['stapler', 'walk_it_off', null, null], spare: [null, null, null, null], bar: 0, cooldowns: {}, cast: null,
     name: null, race: null, look: null, cls: null, xp: 0, unspent: 0,
     gold: 0, banked: 0, items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 }, locker: {},
     belt: { restorative: 'stale_bagel', gadget: null }, gear: {}, equipped: {}, known: ['stapler', 'walk_it_off'],
@@ -121,20 +121,22 @@ test('state lists every contestant as plain data', () => {
 /** What a level 1 sheet with these stats of its own learns, beside what every new one knows. */
 function learnedAt(stats) {
   const { sheet } = learnEarned({ ...newSheet(), stats: createStats(stats) });
-  return { known: Object.keys(sheet.skills), loadout: sheet.loadout };
+  return { known: Object.keys(sheet.skills), loadout: sheet.loadout, spare: sheet.spare };
 }
 
 test('a stat of 16 teaches each of its skills up to there', () => {
   assert.deepEqual(learnedAt({ brawn: 16 }), {
     known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'cleave_allegedly'],
     loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
+    spare: ['cleave_allegedly', null, null, null],
   });
 });
 
-test('a skill learned with every slot taken is only known', () => {
+test('a skill learned with every slot at hand taken goes on the other bar', () => {
   assert.deepEqual(learnedAt({ brawn: 12, grit: 8, reflex: 8 }), {
     known: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet', 'shield_bash', 'cheap_shot'],
     loadout: ['stapler', 'walk_it_off', 'gravity_assist', 'filing_cabinet'],
+    spare: ['shield_bash', 'cheap_shot', null, null],
   });
 });
 

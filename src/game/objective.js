@@ -19,7 +19,6 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { dungeon, interactables, enemies } = floor;
   return {
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
-    floorNumber: game.floorNumber,
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
     contestants: game.contestants.map(({ id, body, sheet }) => ({
@@ -43,7 +42,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
  * { x, z }, or null in a fight, when nobody needs telling where.
  */
 export function objectiveOf(facts) {
-  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, floorNumber } = facts;
+  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs } = facts;
   const me = contestants.find(({ id }) => id === contestantId);
   if (!playing || !me) return null;
   const say = (id, text, target = null) => ({ id, text, target: at(target) });
@@ -69,7 +68,7 @@ export function objectiveOf(facts) {
   const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
   // Who clears a room unsigned has seen the desk and thought better of it.
   const begun = rooms.some(({ state }) => state === 'cleared');
-  const careers = floorNumber > 1 && !me.cls && !begun ? stationOf('careers') : null;
+  const careers = !me.cls && !begun ? stationOf('careers') : null;
   if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
   if (keyAt) return say('take', 'Pick up the key', keyAt);
   const cot = me.unspent > 0 ? stationOf('cot') : null;

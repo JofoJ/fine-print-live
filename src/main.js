@@ -92,13 +92,14 @@ function whichGame() {
   };
 }
 
-/** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
+/** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. Four more are the other bar. */
 function loadoutCommand() {
   const text = params.get('loadout');
   if (text === null) return null;
   const slots = text.split(',').map((id) => id.trim() || null);
-  while (slots.length < SKILL_SLOTS) slots.push(null);
-  return { type: 'setLoadout', slots };
+  while (slots.length % SKILL_SLOTS !== 0) slots.push(null);
+  const spare = slots.length > SKILL_SLOTS ? { spare: slots.slice(SKILL_SLOTS) } : {};
+  return { type: 'setLoadout', slots: slots.slice(0, SKILL_SLOTS), ...spare };
 }
 
 function clamp(value, min, max) {
@@ -239,7 +240,7 @@ function readControls(dt) {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
-    || intent.gadgetPressed || intent.skillPressed.includes(true)) {
+    || intent.gadgetPressed || intent.swapPressed || intent.skillPressed.includes(true)) {
     heroDemo.override = false;
   }
   input.update(dt);

@@ -95,6 +95,16 @@ test('a One-Trick Contract favours the first key, whatever is on it', () => {
   assert.equal(me.cooldowns.stapler, 0);
 });
 
+test('the trick stays the first bar\'s, whichever bar is at hand', () => {
+  const sheet = { skills: { stapler: 0, pep_talk: 0 }, loadout: ['stapler', null, null, null], spare: ['pep_talk', null, null, null] };
+  const { sim, me } = playing({ perks: ['one_trick_contract'], sheet });
+  const { stapler, pep_talk: other } = me.derived.mods.potency;
+  press(sim, 'swapPressed');
+  stepFor(sim, 0.1);
+  assert.equal(me.sheet.bar, 1);
+  assert.deepEqual([me.derived.mods.potency.stapler, me.derived.mods.potency.pep_talk], [stapler, other]);
+});
+
 test('One-Trick Contract holds nothing up for a trick that hits nobody, or for no trick', () => {
   for (const first of ['pep_talk', null]) {
     const sheet = { skills: { stapler: 0, pep_talk: 0 }, loadout: [first, 'stapler', null, null] };

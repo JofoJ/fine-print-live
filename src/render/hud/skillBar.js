@@ -1,5 +1,6 @@
 // The skill bar along the bottom of the HUD: the icons, their keys and cooldowns, the
-// flash when Hastened takes time off them, and the name of the skill under the mouse.
+// flash when Hastened takes time off them, and the name of the skill under the mouse. To
+// its right, small and under the letter R, are the four of the other bar.
 
 import { canPay, costOf } from '../../game/costs.js';
 import { skillById } from '../../game/skills.js';
@@ -7,6 +8,8 @@ import { drawPixelText, pixelTextHeight, pixelTextWidth } from '../pixelFont.js'
 import { ICON_SIZE, drawSkillIcon } from '../skillIcons.js';
 import { localEntry } from './local.js';
 
+/** The key that puts the other bar at hand. */
+const SWAP_KEY = 'R';
 export const FLASH_SECONDS = 0.4; // when Hastened takes time off its cooldowns
 const REFUSAL_SECONDS = 0.7;
 const SHAKE_SECONDS = 0.28;
@@ -85,6 +88,26 @@ function skillBarSlots(count, { width, height, scale, margin }) {
   };
 }
 
+/**
+ * Where the four of the other bar sit: two by two, as tall as the bar at hand, right of it, with
+ * the key that swaps them in a strip of its own before them.
+ */
+function spareSlots({ cell, slots }, { scale }) {
+  const last = slots.at(-1);
+  const small = cell / 2;
+  const frame = scale / 2;
+  const size = ICON_SIZE * small + frame * 2;
+  const keyWidth = pixelTextWidth(SWAP_KEY, scale) + scale * 2;
+  const x = last.x + last.size + 3 * scale;
+  const left = x + keyWidth;
+  return {
+    cell: small,
+    frame,
+    key: { x, y: last.y, width: keyWidth, height: last.size },
+    slots: Array.from({ length: 4 }, (_, i) => ({ x: left + (i % 2) * size, y: last.y + Math.floor(i / 2) * size, size })),
+  };
+}
+
 /** What a slot is called under the mouse: its skill, and the level from 2 on. */
 export function nameplate({ name, level }) {
   return level > 1 ? `${name} \u00b7 ${level}` : name;
@@ -102,6 +125,12 @@ export class SkillBar {
   clear() {
     this.flashUntil = 0;
     this.refusal = null;
+  }
+
+  /** The other four are at hand now: what was said of the first four is over. */
+  swapped() {
+    this.refusal = null;
+    this.flash();
   }
 
   /** A skill was asked for and could not be used: its slot shakes and says why. */
@@ -148,11 +177,53 @@ export class SkillBar {
     };
   }
 
-  /** The skill bar, and the name of the skill under the mouse; returns its top edge. */
+  /** The other bar, or null while there is nothing on it: { cell, frame, key, slots }. */
+  spare(state, layout) {
+    const entry = localEntry(state);
+    if (!entry?.spare?.some(Boolean)) return null;
+    const me = this.game.local?.() ?? null;
+    const { cell, slots: atHand } = this.slots(state, layout);
+    const { slots, ...rest } = spareSlots({ cell, slots: atHand }, layout);
+    const entries = skillEntries({ ...state, contestants: [{ ...entry, loadout: entry.spare }], localId: entry.id }, 0, me);
+    const at = this.pointer();
+    return {
+      ...rest,
+      slots: entries.map((each, i) => {
+        const place = slots[i];
+        const hovered = Boolean(at) && each.name !== null && at.x >= place.x && at.x < place.x + place.size
+          && at.y >= place.y && at.y < place.y + place.size;
+        return { ...each, ...place, hovered };
+      }),
+    };
+  }
+
+  #drawSpare(ctx, state, layout) {
+    const spare = this.spare(state, layout);
+    if (!spare) return null;
+    const { cell, frame, key, slots } = spare;
+    const { scale } = layout;
+    ctx.fillStyle = 'rgba(8,10,16,0.8)';
+    ctx.fillRect(key.x, key.y, key.width, key.height);
+    drawPixelText(ctx, SWAP_KEY, key.x + scale, Math.round(key.y + (key.height - pixelTextHeight(scale)) / 2), {
+      scale, color: '#ffe0a8', shadow: null,
+    });
+    for (const { x, y, size, id, cooling, dim, hovered } of slots) {
+      ctx.fillStyle = SLOT_FRAME[hovered ? 'hovered' : dim ? 'dim' : cooling > 0 ? 'cooling' : 'ready'];
+      ctx.fillRect(x, y, size, size);
+      if (!drawSkillIcon(ctx, id, x + frame, y + frame, cell, { grey: dim, cooling })) {
+        ctx.fillStyle = '#0c0e14';
+        ctx.fillRect(x + frame, y + frame, size - frame * 2, size - frame * 2);
+      }
+    }
+    return slots.find(({ hovered }) => hovered) ?? null;
+  }
+
+  /** Both bars, and the name of the skill under the mouse; returns their top edge. */
   draw(ctx, state, layout) {
     const { width, height, scale, margin } = layout;
     const { cell, frame, slots } = this.slots(state, layout);
     const textScale = Math.min(scale, cell);
+    const pointedAt = this.#drawSpare(ctx, state, layout);
     let top = height - margin;
     for (const { x: restX, y, size, id, key, cooldown, cooling, dim, hovered, flash, cost, refusal } of slots) {
       top = Math.min(top, y);
@@ -196,7 +267,7 @@ export class SkillBar {
       }
     }
     // Why a skill did not go off matters more than what one is called.
-    const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered);
+    const named = slots.find(({ refusal }) => refusal) ?? slots.find(({ hovered }) => hovered) ?? pointedAt;
     if (named) {
       const pad = 3 * scale;
       const text = named.refusal?.text ?? nameplate(named);

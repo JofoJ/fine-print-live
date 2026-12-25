@@ -52,6 +52,7 @@ async function createAccount(page, username) {
 async function createContestant(page, name) {
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill(name);
   await ui(page, 'create').click();
   await expect(ui(page, 'pick')).toHaveAttribute('aria-pressed', 'true');
@@ -483,6 +484,7 @@ test('somebody with a link may play without an account, and nothing is sent', as
   await expect(screen(page, 'sign-in')).not.toContainText('needs an account');
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await ui(page, 'create').click();
   await floorStarted(page);
   expect(page.diag.requests.filter((url) => url.includes('/api/'))).toEqual([]);

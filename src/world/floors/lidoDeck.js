@@ -24,7 +24,7 @@ const ROOMS = Object.freeze([
       '...............',
       '...............',
       'l.............G',
-      'C....f___......',
+      'l....f___......',
       '.....____......',
       '.....____......',
       '.....____......',
@@ -217,7 +217,6 @@ const OBJECTS = Object.freeze({
   $: { kind: 'station', station: 'shop' },
   L: { kind: 'station', station: 'locker' },
   P: { kind: 'station', station: 'mail' },
-  C: { kind: 'station', station: 'careers' },
   E: { kind: 'stairs' },
   1: {
     kind: 'sign', id: 'f2_sign_promenade', name: 'Deck Plan',

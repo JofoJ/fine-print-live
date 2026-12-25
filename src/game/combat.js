@@ -186,13 +186,13 @@ export class CombatSystem {
   // ---- Healing -------------------------------------------------------------------
 
   /**
-   * Give Health back: at once, or evenly over `seconds`. The amount is rounded, as
+   * Give Health back, less for one whom healing does less for: at once, or evenly over `seconds`. The amount is rounded, as
    * Health is always whole. Timed heals do not stack: the one with more left to give
    * stays. The `heal` event comes once, with the Health gained at once or the whole
    * amount a timed heal is going to offer.
    */
   heal(target, amount, seconds = 0) {
-    const whole = Math.round(amount);
+    const whole = Math.round(amount * (target.mods?.healTaken ?? 1));
     if (!target.alive || !(whole > 0)) return;
     if (seconds > 0) {
       const { regen } = target;

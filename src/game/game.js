@@ -192,6 +192,8 @@ export class Game {
         stats: { ...body.stats },
         dead: body.dead,
         loadout: [...sheet.loadout],
+        spare: [...sheet.spare],
+        bar: sheet.bar,
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
