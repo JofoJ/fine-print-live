@@ -56,6 +56,7 @@ import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
 import { TideView } from './render/tideView.js';
+import { isDown } from './game/gravity.js';
 import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
@@ -1121,13 +1122,22 @@ function findInReach(body) {
   return thing?.kind === 'find' ? thing : null;
 }
 
+/** The gravity switch, when it is what E would take up, and what E would do to it. One that somebody holds says so. */
+function switchInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  if (thing?.kind !== 'switch') return null;
+  const each = sim.gravity.switchOf(thing.roomId);
+  const does = each.lock > 0 ? `held for ${Math.ceil(each.lock)} s` : isDown(each) ? 'give the room its weight' : 'make the room light';
+  return { kind: 'switch', id: `${thing.id}:${does}`, name: 'Gravity Switch', does };
+}
+
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
   const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) ?? switchInReach(body) : null,
     sheet,
   );
 }
