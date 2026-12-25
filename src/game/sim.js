@@ -42,6 +42,7 @@ import { GearPowers } from './gearPowers.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { RoomSystem } from './rooms.js';
+import { ShortcutSystem } from './shortcuts.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
@@ -260,6 +261,7 @@ export function createSim({
   const combat = new CombatSystem({ events, game, collision });
   const fields = new FieldSystem({ combat, collision, events });
   const rooms = new RoomSystem({ game, combat, collision, events });
+  const shortcuts = new ShortcutSystem({ collision, events, rooms });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
   contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
@@ -378,6 +380,7 @@ export function createSim({
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
+    shortcuts.load({ dungeon, navGrid });
 
     const interactables = new InteractableSystem({ dungeon, collision, events, plans });
     const chestCells = new Map();
@@ -668,6 +671,7 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       rooms.updateClears(game.contestants);
+      shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
     // The rooms with nothing in them to fight, safe ones included.
@@ -777,6 +781,7 @@ export function createSim({
     combat,
     fields,
     rooms,
+    shortcuts,
     perks,
     sponsors,
     pickups,
