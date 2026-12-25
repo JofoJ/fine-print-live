@@ -12,6 +12,7 @@ const FILED_MS = 1500;
 const LEAVE_MS = 2000;
 
 const FAILING = 'Not filed. Trying again.';
+const SIGNED_OUT = 'Not filed. Sign in again in another tab.';
 const LEAVING = 'Filing';
 const TAKEN = ['This world was opened somewhere else.', 'Nothing more is saved here.'];
 const NOT_FILED = ['The last of this run could not be filed.', 'Everything before it is safe.'];
@@ -46,7 +47,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
   function say(words, { news = false } = {}) {
     clearTimeout(clearing);
     note.setAttribute('aria-live', news ? 'polite' : 'off');
-    note.classList.toggle('failing', words === FAILING);
+    note.classList.toggle('failing', words === FAILING || words === SIGNED_OUT);
     if (note.textContent !== words) note.textContent = words;
   }
 
@@ -118,7 +119,7 @@ export function createWorldUi({ parent, lower, sim, keeper, code }) {
     /** What the keeper's `onChange` is told. While a save is out, what was said last stands. */
     show(state) {
       if (state === 'failing') {
-        say(FAILING, { news: true });
+        say(keeper.problem === 'bad_token' ? SIGNED_OUT : FAILING, { news: true });
         isNews = true;
       } else if (state === 'filed') {
         say('Filed', { news: isNews });

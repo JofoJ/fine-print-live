@@ -752,6 +752,23 @@ test('with the server gone the game goes on and says so, and files when it is ba
   expect(page.diag.pageErrors).toEqual([]);
 });
 
+test('a sign-in lost on the floor and made again in another tab files what was done meanwhile', async ({ server, open }) => {
+  const first = await open();
+  const code = await inWorld(first);
+  await expect(filing(first)).toHaveText('Filed');
+  signOutElsewhere(server);
+  await act(first, 'testSetGold', { gold: 33 });
+  await expect(filing(first)).toHaveText('Not filed. Sign in again in another tab.');
+  const second = await first.context().newPage();
+  await second.goto(`${server.origin}/`);
+  await enter(second, 'sign-in', 'mags');
+  await expect(ui(second, 'world')).toHaveCount(1);
+  await first.bringToFront();
+  await expect(filing(first)).toHaveText('Filed');
+  await expect.poll(() => goldOnFile(server, code)).toBeGreaterThanOrEqual(33);
+  assertCleanBut(first.diag, 401);
+});
+
 test('a screen reader hears of the first filing and of a change, not of each one', async ({ open }) => {
   const page = await open();
   await inWorld(page);

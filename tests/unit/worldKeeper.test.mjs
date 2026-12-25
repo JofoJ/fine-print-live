@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { createApi, TOKEN_KEY } from '../../src/shell/api.js';
 import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
 
 const CODE = 'ABCDEF';
@@ -296,4 +297,45 @@ test('a world that is lost is not behind: there is nothing more to file', async 
   keeper.save(2);
   await answer(no('replaced'));
   assert.equal(keeper.behind, false);
+});
+
+test('a sign-in that is lost and made again in another tab files the newest record', async () => {
+  const kept = new Map([[TOKEN_KEY, 'first']]);
+  const storage = { getItem: (name) => kept.get(name) ?? null, setItem: (name, value) => kept.set(name, value), removeItem: (name) => kept.delete(name) };
+  let good = 'first';
+  const filed = [];
+  const fetch = async (url, { headers, body }) => {
+    if (headers.authorization !== `Bearer ${good}`) return new Response(JSON.stringify({ error: 'bad_token', message: 'Sign in again.' }), { status: 401 });
+    if (url.endsWith('/save')) filed.push(JSON.parse(body).save);
+    return new Response('{"ok":true}');
+  };
+  const timers = fakeTimers();
+  const keeper = createWorldKeeper({
+    api: createApi({ fetch, storage }), code: CODE, key: KEY, onChange: () => {}, setTimer: timers.setTimer, clearTimer: timers.clearTimer,
+  });
+  const answered = async () => { for (let i = 0; i < 5; i += 1) await settle(); };
+  keeper.save(1);
+  await answered();
+  assert.deepEqual(filed, [1]);
+
+  good = 'second';
+  keeper.save(2);
+  await answered();
+  keeper.save(3);
+  await answered();
+  assert.equal(keeper.problem, 'bad_token');
+  assert.equal(kept.has(TOKEN_KEY), false);
+  kept.set(TOKEN_KEY, 'second');
+  await timers.pass(10_000);
+  await answered();
+  assert.deepEqual(filed, [1, 3]);
+  assert.equal(keeper.behind, false);
+
+  // The other tab may have signed in before this one heard that its own was over.
+  good = 'third';
+  kept.set(TOKEN_KEY, 'third');
+  keeper.save(4);
+  await answered();
+  assert.deepEqual(filed, [1, 3, 4]);
+  assert.equal(kept.get(TOKEN_KEY), 'third');
 });
