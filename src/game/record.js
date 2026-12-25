@@ -3,7 +3,9 @@
 // `f3:cleared:the_midway` a room cleared, by its name, and `f1:favour:desmond_papers:done` a
 // favour finished. The number is the floor's. It is part of the state's hash.
 
-const ENTRY = /^f[1-9]\d?(:[a-z0-9_]+){2,}$/;
+/** Each part is an id of the game's, some of which have a hyphen, or a name as slugOf writes it. */
+const ENTRY = /^f[1-9]\d?(:[a-z0-9_-]+){2,}$/;
+const isEntry = (id) => typeof id === 'string' && ENTRY.test(id);
 
 /** A room's name as an entry writes it: 'Cubicle Farm, Row A' is 'cubicle_farm_row_a'. */
 export const slugOf = (name) => name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
@@ -18,7 +20,7 @@ export function hasRecord(game, id) {
 
 /** Write an entry, in its place, and tell of it. One that is there already is left alone. Returns whether it is new. */
 export function writeRecord(game, id) {
-  if (typeof id !== 'string' || !ENTRY.test(id)) throw new TypeError(`Not a record: ${String(id)}`);
+  if (!isEntry(id)) throw new TypeError(`Not a record: ${String(id)}`);
   if (hasRecord(game, id)) return false;
   const after = game.record.findIndex((other) => other > id);
   game.record.splice(after < 0 ? game.record.length : after, 0, id);
@@ -26,13 +28,19 @@ export function writeRecord(game, id) {
   return true;
 }
 
+/**
+ * The same, for the middle of a fight: one that is no entry is left out, and nothing is thrown.
+ * `record.test.mjs` goes over all that the content has, so that none is ever left out.
+ */
+export const noteDown = (game, id) => isEntry(id) && writeRecord(game, id);
+
 /** Write down each boss and mini-boss that falls, and each room that is cleared. */
 export function installRecord({ game, rooms, events }) {
   events.on('kill', ({ targetId, kind }) => {
-    if (rooms.enemies?.enemies.get(targetId)?.boss) writeRecord(game, beatEntry(game.floorNumber, kind));
+    if (rooms.enemies?.enemies.get(targetId)?.boss) noteDown(game, beatEntry(game.floorNumber, kind));
   });
   events.on('roomCleared', ({ roomId }) => {
-    const name = rooms.dungeon.rooms[roomId].name; // A generated floor's rooms have none.
-    if (name) writeRecord(game, clearedEntry(game.floorNumber, name));
+    const name = rooms.dungeon.rooms[roomId]?.name; // A generated floor's rooms have none.
+    if (name) noteDown(game, clearedEntry(game.floorNumber, name));
   });
 }
