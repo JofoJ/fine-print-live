@@ -19,4 +19,6 @@ export const KEEPSAKES = Object.fromEntries([
     6, 'rare', { stats: { grit: 4 }, hp: 40 }),
   keepsake('gate_oath', 'Oath, Kept', 'Eleven words long, and all of them were read.',
     9, 'epic', { stats: { brawn: 3, grit: 3 }, hp: 60 }),
+  keepsake('painted_key', 'Key to a Painted Door', 'It fits one door, which was painted on a wall. The door has been opened from the other side.',
+    8, 'epic', { stats: { charm: 3, reflex: 3 }, hp: 40 }),
 ].map((gear) => [gear.id, gear]));

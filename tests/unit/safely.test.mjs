@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { createSafely } from '../../src/shell/safely.js';
@@ -26,4 +27,14 @@ test('each view has its own fault told', () => {
   const safely = createSafely((_, name) => told.push(name));
   for (const name of ['a', 'b', 'a']) safely(name, () => { throw new Error(name); });
   assert.deepEqual(told, ['a', 'b']);
+});
+
+test('every view that a frame draws has its own guard', () => {
+  const main = readFileSync(new URL('../../src/main.js', import.meta.url), 'utf8');
+  const [frame] = main.match(/^function frame\(now\) \{[^]*?^\}/m);
+  const views = frame.split('\n').filter((line) => /\.(sync|render|look|animate|drawBars)\??\.?\(/.test(line));
+  assert.ok(views.length > 30, `${views.length}`);
+  assert.deepEqual(views.filter((line) => !/^ +safely\('\w+', \(\) => /.test(line)), []);
+  const names = [...frame.matchAll(/safely\('(\w+)'/g)].map(([, name]) => name);
+  assert.equal(new Set(names).size, names.length, 'each fault is told under a name of its own');
 });

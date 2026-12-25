@@ -45,7 +45,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);
@@ -60,7 +60,7 @@ test('every floor has a tune, a faster layer, a boss and more boss, of notes tha
       }
     }
   }
-  assert.equal(songsOf(7), songsOf(1), 'a floor with no music of its own is on hold');
+  assert.equal(songsOf(99), songsOf(1), 'a floor with no music of its own is on hold');
 });
 
 test('the faster layer has far more going on than the tune', () => {
@@ -241,6 +241,8 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
     assert.ok(bosses.length >= 2, `Floor ${floor} has ${bosses.length}`);
     for (const boss of bosses) {
       const id = boss.roomId;
+      // No key opens the last door of a turf war; what does has tests of its own.
+      if (sim.game.turf) for (const door of sim.floor.interactables.doors) door.locked = false;
       enterRoom(sim, id);
       const me = local(sim).body;
       me.hurtInvuln = 1e6;

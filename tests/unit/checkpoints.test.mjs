@@ -170,21 +170,22 @@ for (const floor of [1, LAST_FLOOR]) {
   test(`floor ${floor}: results save though one is down in a room still live`, () => {
     const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, 2) });
     const [first, second] = sim.game.contestants;
+    if (sim.game.turf) sim.turf.winForStart(); // Else the tower is sealed.
     clearRoom(sim, sim.floor.dungeon.exitRoomId);
+    const room = sim.rooms.rooms.find(({ id, state }) => id > 1 && state === 'unseen').id;
     change(sim, { gold: 40 }, second);
     sim.game.localId = second.id; // The helpers move whoever is local.
-    const { id: live } = ordinaryRooms(sim)[1];
-    enterRoom(sim, live);
+    enterRoom(sim, room);
     sim.combat.hurt(second.body, { amount: 9999, type: 'blunt', x: second.body.x, z: second.body.z });
     sim.game.step();
     sim.game.localId = first.id;
     assert.equal(second.body.dead, true);
-    assert.equal(sim.rooms.byId(live).state, 'live');
+    assert.equal(sim.rooms.byId(room).state, 'live');
     const records = [];
     sim.game.events.on('checkpoint', () => records.push(saveOf(sim)));
     takeStairs(sim);
     stepFor(sim, 10);
-    assert.equal(sim.rooms.byId(live).state, 'live');
+    assert.equal(sim.rooms.byId(room).state, 'live');
     assert.equal(records.length, 1);
     for (const record of [records[0], sim.closingSave()]) {
       const finished = floor === LAST_FLOOR;
@@ -209,6 +210,37 @@ test('the last save on the way out is the next one, and changes nothing', () => 
   assert.equal(sim.game.saves, 1);
   assert.equal(hashSim(sim), hash);
   assert.deepEqual(numbers, []);
+});
+
+test('a revolve that goes round in a passage is no news by itself', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 8 } });
+  stepFor(sim, 6);
+  const { saves } = sim.game;
+  stepFor(sim, 40);
+  assert.ok(sim.game.revolves[0].at > 0);
+  assert.equal(sim.game.saves, saves);
+  assert.equal(saveOf(sim).world.revolves[0].at, sim.game.revolves[0].at);
+});
+
+test('what lies on a revolve goes round with it and is no news, and what is picked up from it is', () => {
+  const sim = worldSim({ world: { ...newWorld('7'), floor: 8 } });
+  const crossover = sim.game.revolves.find(({ id }) => id === 'crossover');
+  sim.pickups.lay({
+    gold: [{ x: crossover.x + 1.23, z: crossover.z + 0.57, value: 5, ownerId: null }, { x: crossover.x + crossover.radius + 1, z: crossover.z, value: 5, ownerId: null }],
+    items: [{ x: crossover.x - 2.013, z: crossover.z + 1.357, itemId: 'panacea' }], // not to a round hundredth, as it falls
+  });
+  stepFor(sim, 6);
+  const at = () => saveOf(sim).world.gold.map(({ x, z }) => `${x},${z}`)[0];
+  const { saves } = sim.game;
+  const first = at();
+  let turns = 0;
+  sim.game.events.on('revolveSet', ({ revolveId }) => { turns += revolveId === 'crossover' ? 1 : 0; });
+  while (turns < 5) stepFor(sim, 1);
+  assert.notEqual(at(), first); // The save has it where it is.
+  assert.equal(sim.game.saves, saves, `${sim.game.saves - saves} saves in ${turns} turns`);
+  sim.pickups.coins.splice(0, 1);
+  stepFor(sim, 5.1);
+  assert.equal(sim.game.saves, saves + 1);
 });
 
 test('a game that is not saved never says so', () => {
@@ -306,6 +338,7 @@ const ROOM = {
   id: 'saved', state: 'saved', // by its name, if it is cleared: any other is begun again
   seen: 'saved', // of a safe room; a cleared one has been, and any other is as if never opened
   kind: 'rebuilt', noEscape: 'rebuilt',
+  clears: 'rebuilt', // whether its prizes were given is all that is asked of it: they were, if it is cleared or a block that was lost
   entryDoorId: 'let go', // where a fight sends people back to: an encore takes the first door if there is none
   entryAlong: 'let go', // and how far along it
   pay: 'let go', // paid out as the room was cleared, or not yet earned
@@ -346,7 +379,7 @@ const BODY = {
 const GAME = {
   seed: 'saved', floorNumber: 'saved', nextFloor: 'saved', // as `floor` and `finished`
   gameState: 'saved', // results up: the record stands at the next floor
-  record: 'saved',
+  record: 'saved', revolves: 'saved', // but for how far round one is, which follows
   slain: 'saved', deaths: 'saved', beaten: 'saved', saves: 'saved', hasKey: 'saved', // as `key`
   time: 'saved', playedBefore: 'saved', // together, as `seconds`
   contestants: 'saved',
@@ -358,10 +391,17 @@ const GAME = {
   segment: 'let go', // the one being played, in a live room too
   deathCard: 'let go', // nothing is saved while it is up
   hardship: 'let go', // how often one fell in each room: after coming back the show has forgotten, and the heals are in the sheet
+  turf: 'saved', // on a floor that gangs hold
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
   beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
   hitPause: 'let go', lastPause: 'let go', // a held clock
   nextCastId: 'let go', // only tells casts apart
+};
+const TURF = {
+  blocks: 'saved', gangs: 'saved', unsealed: 'saved', called: 'saved',
+  over: 'rebuilt', // from the last room
+  raid: 'let go', // one that is on is spent, and its block still held
+  clock: 'let go', // the next raid comes as after any other
 };
 const CONTESTANT = {
   id: 'saved', // as the member's number
@@ -382,6 +422,7 @@ const LATER = ['lastSkill', 'echo'];
 for (const floor of Object.keys(FLOORS).map(Number)) {
   test(`floor ${floor}: every part of the state is saved, rebuilt or let go`, () => {
     const sim = worldSim({ world: { ...newWorld('7'), floor } });
+    if (sim.game.turf) sim.turf.winForStart();
     clearRoom(sim, sim.floor.dungeon.exitRoomId); // Its boss may bring something of its own.
     const snapshot = snapshotSim(sim);
     const names = (table) => Object.keys(table).sort();
@@ -395,6 +436,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.people).sort(), names(PEOPLE));
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
     assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
+    if (snapshot.game.turf) assert.deepEqual(Object.keys(snapshot.game.turf).sort(), names(TURF));
     for (const room of snapshot.rooms.rooms) {
       assert.deepEqual(Object.keys(room).filter((name) => !(name in OPEN_GROUND)).sort(), names(ROOM));
     }

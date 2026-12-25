@@ -46,6 +46,7 @@ import { installHardship } from './hardship.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { installRecord } from './record.js';
+import { RevolveSystem } from './revolve.js';
 import { RoomSystem } from './rooms.js';
 import { ShortcutSystem } from './shortcuts.js';
 import { useStation } from './safeRooms.js';
@@ -58,6 +59,7 @@ import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
 import { TrapSystem } from './traps.js';
+import { TurfSystem } from './turf.js';
 import { checkContestantName, checkLook, checkRace } from './validation.js';
 import { stepWalkways, walkwaysOf } from './walkways.js';
 import { floorToEnter, restoreFloor, restoreSegment } from './worldRestore.js';
@@ -314,11 +316,14 @@ export function createSim({
   // After what a clear lays out, so that its sign goes up beside it.
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
+  const turf = new TurfSystem(ctx);
   const people = new PeopleSystem(ctx);
   ctx.people = people;
   const classPerks = new ClassPerks(ctx, { pickups });
   const gearPowers = new GearPowers(ctx);
   const oddPerks = new OddPerks(ctx);
+  const revolves = new RevolveSystem(ctx, { pickups, sponsors });
+  ctx.revolves = revolves;
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;
@@ -404,14 +409,17 @@ export function createSim({
     const dungeon = fixture ? null : makeFloor({ seed: floorSeed });
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
+    turf.load(dungeon);
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
-    collision.setGround(dungeon?.floorMap ?? null);
+    collision.setGround(dungeon?.floorMap ?? null); // A revolve moves its scenery and no floor.
+    revolves.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
     shortcuts.load({ dungeon, navGrid });
 
     const interactables = new InteractableSystem({ dungeon, collision, events, plans, people });
+    revolves.useFloor(navGrid, interactables);
     const chestCells = new Map();
     for (const chest of interactables.chests) {
       chestCells.set(chest.id, blockNavCircle(navGrid, chest.x, chest.z, 0.55));
@@ -468,11 +476,12 @@ export function createSim({
       dummies: game.sandbox && foes.length === 0 ? spawnDummies(layout.start, navGrid) : [], // { id, x, z } of each sandbox dummy
     };
     rooms.load({ dungeon, interactables, enemies });
+    turf.tendStalls();
     people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor, shortcuts });
+      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
@@ -582,9 +591,11 @@ export function createSim({
   });
   events.on('roomCleared', ({ roomId }) => {
     if (game.liveBoss?.roomId !== roomId) return;
-    const { floorNumber, liveBoss, beaten } = game;
-    game.beaten = [...beaten.filter((each) => each.floor !== floorNumber), { floor: floorNumber, name: liveBoss.name }];
+    const { floorNumber, liveBoss: { name }, beaten } = game;
     game.liveBoss = null;
+    const { exitRoomId } = floor.dungeon;
+    if (roomId !== exitRoomId && rooms.byId(exitRoomId).state === 'cleared') return; // Whoever was there is the floor's.
+    game.beaten = [...beaten.filter((each) => each.floor !== floorNumber), { floor: floorNumber, name }];
   });
   events.on('chestOpened', ({ chestId }) => {
     for (const { ix, iz } of floor.chestCells.get(chestId) ?? []) floor.navGrid.setBlocked(ix, iz, false);
@@ -680,6 +691,7 @@ export function createSim({
       ...game.contestants.map(({ body }) => body).filter(({ dead }) => !dead),
       ...[...floor.enemies.enemies.values()].filter(({ alive, held, charge }) => alive && !held && !charge),
     ], collision, dt);
+    revolves.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -722,6 +734,7 @@ export function createSim({
       segments.update(dt);
       neighbours.update(dt);
       rooms.updateClears(game.contestants);
+      turf.update(dt);
       shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
@@ -841,6 +854,7 @@ export function createSim({
     people,
     pickups,
     placed,
+    revolves,
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
@@ -849,6 +863,7 @@ export function createSim({
     oddPerks,
     gearDrops,
     segments,
+    turf,
     ai,
     get floor() {
       return floor;

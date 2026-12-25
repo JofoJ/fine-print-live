@@ -22,7 +22,7 @@ export function hallLightsOf(dungeon, color = 0xffffff) {
       const [across, down] = [Math.max(1, Math.round(width / EVERY)), Math.max(1, Math.round(depth / EVERY))];
       return Array.from({ length: across * down }, (_, i) => {
         const at = { x: x + (((i % across) + 0.5) / across) * width, z: z + ((Math.floor(i / across) + 0.5) / down) * depth };
-        const [nearest] = rooms.map((id) => dungeon.rooms[id]).filter(({ kind }) => kind !== 'safe')
+        const [nearest] = rooms.map((id) => dungeon.rooms[id]).filter(({ kind }) => kind === 'sealed')
           .map((room) => ({ id: room.id, far: farFrom(room, at) })).sort((a, b) => a.far - b.far || a.id - b.id);
         return { ...at, width: 7.6, depth: 7.6, color, roomId: nearest?.id ?? null, far: nearest?.far ?? 0 };
       });

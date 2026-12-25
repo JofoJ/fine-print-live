@@ -148,6 +148,52 @@ const LOOKS = Object.freeze({
       town: { edge: 'fence' },
     },
   },
+  blocks: {
+    wall: 'brickWall',
+    cap: 'blocksTrim',
+    floor: 'wetStreet',
+    corridor: 'wetStreet',
+    rubble: ['brickWall', 'blocksTrim', 'brickWall'],
+    /** Roofs, and whoever is still up under them. */
+    around: { material: 'farRoofs', y: -0.04 },
+    light: { key: 0x9ab4ff, power: 0.62 },
+    /** It rains on the corridors and on each style that is `open`. See weatherView.js. */
+    rain: true,
+    styles: {
+      noodle: { wall: 'noodleWall', upper: 'noodleSign', every: 2, floor: 'noodleTile' },
+      street: { upper: 'shopFront', every: 1, floor: 'wetStreet', open: true },
+      garage: { wall: 'shutterWall', floor: 'oilFloor' },
+      underpass: { wall: 'underpassWall', floor: 'underpassRoad' },
+      rooftop: { edge: 'parapet', floor: 'roofTar', open: true },
+      laundry: { wall: 'launderWall', floor: 'launderTile' },
+      arcade: { wall: 'arcadeWall', upper: 'arcadeSign', every: 2, floor: 'arcadeCarpet' },
+      lounge: { wall: 'loungeWall', upper: 'loungeSign', every: 2, floor: 'loungeFloor' },
+      capsules: { wall: 'capsuleWall', floor: 'capsuleFloor' },
+      penthouse: { wall: 'towerWall', cap: 'goldTrim', upper: 'towerWindow', every: 1, floor: 'towerFloor' },
+    },
+  },
+  backstage: {
+    wall: 'flatsWall',
+    cap: 'timberTrim',
+    floor: 'stageBoards',
+    corridor: 'stageBoards',
+    rubble: ['flatsWall', 'timberTrim', 'flatsWall'],
+    /** The machinery under it all, with the lights off. */
+    around: { material: 'underStage', y: -0.04 },
+    light: { key: 0xffd2a0, power: 0.7 },
+    styles: {
+      door: { wall: 'blackBrick', upper: 'ropeWall', every: 3, cap: 'blackTrim', floor: 'stageBoards' },
+      store: { upper: 'flatsNumbered', every: 2, floor: 'paintFloor' },
+      dock: { upper: 'clothWall', every: 2, floor: 'stageBoards' },
+      wardrobe: { wall: 'wardrobeWall', floor: 'wardrobeRug' },
+      tower: { wall: 'blackBrick', cap: 'blackTrim', upper: 'ropeWall', every: 1, floor: 'stageBoards' },
+      trap: { wall: 'dimFlats', upper: 'dimCloth', every: 4, floor: 'trapBoards' },
+      works: { wall: 'ironWall', cap: 'blackTrim', floor: 'treadPlate' },
+      green: { wall: 'greenWall', floor: 'greenCarpet' },
+      rehearsal: { wall: 'houseDrape', cap: 'blackTrim', floor: 'rehearsalBoards' },
+      wrongSide: { upper: 'clothWall', every: 1, floor: 'stageBoards' },
+    },
+  },
   // The same country with the association gone out of it, in the grey before the morning the lease is up.
   eviction: {
     wall: 'castleWall',

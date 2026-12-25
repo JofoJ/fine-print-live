@@ -67,6 +67,8 @@ The frame is the contract, not the office. It is the same on every floor.
 | 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
 | 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
 | 6 | Lesser Haven, booked as the Gated Community | The same country town three years on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 7 | The Blocks | A neon city block at night, in sponsored rain, and a tower at the end of the street | Three gangs that void warranties, collect exact change and sing in static. Leaders: Factory Reset, Out of Order, the Headliner. Boss: the Kingpin. |
+| 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
 | 9 | Lesser Haven, booked as the Eviction | The same town in the grey before the last morning of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
 
 A floor's theme is used on that floor only. It does not leak into what the
@@ -396,6 +398,19 @@ where the detail lives.
   holds it is a permit. Claude's words.
 - 2026-12-25. While the fair is in Lesser Haven, the shop is "The Show's Stall", a tent
   on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
+- 2026-12-25. Floor 7 is the Blocks. The theme and the turf war are Jake's, chosen for
+  the turn-based game, where it is Floor 5. Claude's: that it is played with six blocks
+  and doors on an open street, four blocks for the tower, two raids a gang, a stall in
+  each block, a guard fewer for a leader with each block held of his gang's or next door, the gangs' colours (orange, yellow and pink, with green for the
+  contestants, as red is a monster's), and its gear.
+- 2026-12-25. Floor 8 is Backstage. Its idea is Jake's; its names, its nine monsters,
+  the revolve, the Prop Master's props and its gear are Claude's. A prop is named for the
+  thing and not for the boss it is from, so a contestant who never met that boss is not
+  told of one. "Struck" here is the theatre's word: taken down and put away.
+- 2026-12-25. The people of Floor 8 are its crew: the Doorkeeper, the Fly Hand, the
+  Prompter, the Set Painter and the Dresser. Its way back is the Pass Door, the theatre's
+  name for the door between the stage and everybody else. What the Painter gives is the
+  Key to a Painted Door. Claude's calls.
 - 2026-12-25. On Floor 6 the show's shop is at the end of the Career Fair's cabin, by where
   contestants come in, and Oswin's is to let. Tansy knows who put the fair's music out, and
   Wren who took her letters. Three years have gone by, as Wren was fifteen. The Toll House is where

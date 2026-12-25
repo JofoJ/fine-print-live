@@ -3,10 +3,12 @@
 // Nothing runs down while the room is on hold, and a clear or a reset takes all of it away.
 
 import { ITEMS, liveRecord } from './content/index.js';
+import { applySheet } from './contestants.js';
 import { restore } from './effects.js';
 import { interruptWindup } from './enemies.js';
 import { slow } from './pace.js';
-import { countOf } from './pack.js';
+import { addItem, countOf } from './pack.js';
+import { isOnRevolve } from './revolve.js';
 import { nearestOn } from './rooms.js';
 import { travel } from './shapes.js';
 
@@ -14,6 +16,7 @@ import { travel } from './shapes.js';
 export const LOB_REACH = 4;
 const NEEDS_FREE = 0.4;
 const NEEDS_APART = 0.8;
+const OFF_REVOLVE = 1.6; // Further off than half a line of chalk: what turns would sweep through one.
 const STEP_ON = 0.4; // How near a body's edge comes to have stepped on something.
 const EPSILON = 1e-6;
 
@@ -42,6 +45,7 @@ export function lobProblem(ctx, contestant, { itemId, x, z }) {
   if (gapBetween(nearestOn(near.door, body), { x, z }) > LOB_REACH) return 'too_far';
   if (ctx.rooms.roomAt({ x, z }) !== near.room) return 'outside';
   const free = ctx.collision.isFree(x, z, NEEDS_FREE, { as: 'monster' })
+    && !ctx.game.revolves.some((revolve) => isOnRevolve(revolve, { x, z }, OFF_REVOLVE))
     && ctx.placed.items.every((item) => gapBetween(item, { x, z }) >= NEEDS_APART);
   return free ? null : 'blocked';
 }
@@ -259,6 +263,15 @@ export class PlacedSystem {
   /** Take away everything in a room, with no word of it. */
   clearRoom(roomId) {
     for (const item of this.inRoom(roomId)) this.#end(item, true);
+  }
+
+  /** Take away everything in a room that nobody fought in after all: whoever lobbed a thing has it back, if they are here still. */
+  giveBack(roomId) {
+    for (const { ownerId, itemId } of this.inRoom(roomId)) {
+      const owner = this.ctx.game.contestants.find(({ id }) => id === ownerId);
+      if (owner && !this.ctx.game.sandbox) applySheet(this.ctx, owner, addItem(owner.sheet, itemId).sheet);
+    }
+    this.clearRoom(roomId);
   }
 
   /** Take away everything, as a floor is unloaded. Call it while the floor's colliders are still there. */

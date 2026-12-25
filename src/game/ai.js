@@ -14,9 +14,11 @@ import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
 import { PLAYS } from './plays/index.js';
 import { covers, telegraphOf } from './telegraph.js';
+import { adviceOn } from './turf.js';
 
 export const AI_CONFIG = Object.freeze({
   watchdogSeconds: 6,
+  gain: 0.5, // This much less of the way left than ever before is progress.
   progressDecay: 0,
   targetLockSeconds: 0.55,
   attackInterval: 0.15,
@@ -119,6 +121,8 @@ export class AIController {
     this.fields = fields;
     this.enabled = typeof enabled === 'function' ? enabled : () => Boolean(enabled);
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
+    /** On a floor that gangs hold, the names of the blocks it takes, in that order, before it goes for the tower. */
+    this.blockOrder = null;
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
 
     this.goal = 'idle';
@@ -131,6 +135,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {}; // By goal key, the least there has been of the way there since it last got anything done.
     this.repathTimer = 0;
     this.attackCooldown = 0;
     this.dodgeCooldown = 0;
@@ -245,6 +250,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {};
     this.repathTimer = 0;
     this.attackCooldown = 0;
     this.dodgeCooldown = 0;
@@ -302,6 +308,7 @@ export class AIController {
   }
 
   #onProgress(event) {
+    this.wayLeft = {};
     this.lastProgressEvent = event;
     this.progressAge = 0;
     if (this.game) this.game.progressAge = 0;
@@ -345,6 +352,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {};
     this.target = null;
     this.targetLockUntil = 0;
     this.attackCooldown = 0;
@@ -421,9 +429,11 @@ export class AIController {
     // Nor is there a way to what has a barrier round it.
     const isShut = (roomId) => Boolean(game.rooms?.find(({ id }) => id === roomId)?.shut);
     const isBeyond = (roomId) => isShut(roomId) || (exitLocked && roomId === dungeon.exitRoomId);
+    // Where gangs hold the blocks it goes to one at a time, whoever it can hear through the walls of the rest.
+    const block = game.turf && !game.turf.over ? this.#blockToTake(game, dungeon, body) : null;
     const accessibleEnemies = enemies.filter((enemy) => (barredIn
       ? enemy.roomId === currentRoom.id
-      : !isBeyond(enemy.roomId)));
+      : !isBeyond(enemy.roomId) && (!game.turf || !enemy.held || enemy.roomId === block?.id)));
 
     const threats = accessibleEnemies.filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
@@ -434,7 +444,7 @@ export class AIController {
       : null;
 
     // Low health: retreat from the nearest threat, then use an item when safe.
-    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.who.healsAt : 0.75) && canHeal(game.local())
+    if (!game.local().cast?.itemId && body.hp <= body.maxHp * (this.person ? this.person.drinksAt() : 0.75) && canHeal(game.local())
       && time >= this.healCooldownUntil) {
       const retreat = nearestThreat && dist(nearestThreat.x, nearestThreat.z) < AI_CONFIG.healSafeDistance;
       return {
@@ -507,7 +517,7 @@ export class AIController {
 
     if (this.person) {
       const goal = this.person.nextGoal({
-        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1,
+        contestant: game.local(), floor, cleared: game.clearedRooms ?? [], pickups, blocked: (key) => this.#isBlacklisted(key, time), floorNumber: game.floorNumber, runSeed: game.runSeed, time, alone: game.contestants.length === 1, atWar: Boolean(game.turf), block,
       });
       if (goal) return goal;
     }
@@ -528,7 +538,7 @@ export class AIController {
 
     // Showcase: open one chest before hunting the key so the bot
     // has an item for the guardian fight and the first minute stays compact.
-    if (!this.person && game.beats?.chest === undefined && inter?.chests?.length) {
+    if (!this.person && !game.turf && game.beats?.chest === undefined && inter?.chests?.length) {
       const chests = inter.chests.filter((chest) => !chest.opened && !isBeyond(chest.roomId)
         && !this.#isBlacklisted(`chest:${chest.id}`, time));
       if (chests.length > 0) {
@@ -560,8 +570,17 @@ export class AIController {
       }
     }
 
+    if (block && !this.#isBlacklisted(`room:${block.id}`, time)) {
+      return {
+        goal: 'explore',
+        reason: game.turf.raid ? 'raid' : 'block',
+        key: `room:${block.id}`,
+        target: { kind: 'room', id: block.id, ...this.#wayInto(block, dungeon, inter, body), stop: 0.3 },
+      };
+    }
+
     // ---- Key and locked exit flow ------------------------------------------
-    if (!game.hasKey) {
+    if (!game.hasKey && !game.turf) {
       if (pickups.key) {
         return {
           goal: 'loot',
@@ -640,6 +659,7 @@ export class AIController {
         if (chest.opened || isBeyond(chest.roomId)) return false;
         if (game.beats?.chest !== undefined) return false;
         if (this.#isBlacklisted(`chest:${chest.id}`, time)) return false;
+        if (game.turf && game.rooms[chest.roomId]?.state !== 'cleared') return false; // Whoever has it is not told of above.
         if (this.#roomHasAlive(chest.roomId, accessibleEnemies)) return false;
         return true;
       });
@@ -654,8 +674,8 @@ export class AIController {
       }
     }
 
-    // ---- Exit flow once the key is held ------------------------------------
-    if (game.hasKey) {
+    // ---- Exit flow once the key is held, or the tower is unsealed -----------
+    if (game.hasKey || game.turf?.unsealed) {
       const chestRooms = new Set(game.beats?.chest !== undefined
         ? []
         : (inter?.chests ?? [])
@@ -755,6 +775,42 @@ export class AIController {
       };
     }
     return { goal: 'idle', reason: 'nothing-left', key: 'idle', target: null };
+  }
+
+  /**
+   * The room of a turf war to go to next: a block that is disputed, then those of its order, or the nearest until the tower is
+   * unsealed: of those it is advised to take, if it is, and with a person's habits of those rated for one.
+   */
+  #blockToTake(game, { rooms, exitRoomId }, body) {
+    const { turf } = game;
+    if (turf.raid) return rooms[turf.raid.roomId];
+    const open = turf.blocks.filter(({ holder }) => holder === 'gang').map(({ roomId }) => rooms[roomId]);
+    if (this.blockOrder) {
+      const name = this.blockOrder.find((wanted) => open.some((room) => room.name === wanted));
+      if (name) return open.find((room) => room.name === name);
+    }
+    const advised = adviceOn(game, exitRoomId)?.blocks;
+    if ((turf.unsealed && !advised) || open.length === 0) return null;
+    const isFirst = ({ id, rank = 0 }) => (advised ? advised.includes(id) : !this.person || rank <= this.person.who.bravest);
+    const first = open.filter(isFirst);
+    const gap = ({ cx, cz }) => distance(body.x, body.z, cx, cz);
+    return (first.length > 0 ? first : open).reduce((a, b) => (gap(a) <= gap(b) ? a : b));
+  }
+
+  /** Up to a block's door on the street, and then into the middle of it: the shortest way there may be through somebody else's. */
+  #wayInto(room, { rooms }, inter, body) {
+    const street = rooms.find(({ role }) => role === 'street');
+    const doorOf = (id) => inter.doors.filter(({ roomId }) => roomId === id).reduce((a, b) => (Math.abs(a.x - street.cx) <= Math.abs(b.x - street.cx) ? a : b));
+    const outside = ({ x, z }) => ({ x: x + (street.cx > x ? 1.5 : -1.5), z });
+    const here = rooms.find(({ id }) => id === this.currentRoomId);
+    // Out by the street too: the alley of a block it holds may lead through one it has not come for.
+    if (here?.gang && here.id !== room.id) {
+      const { x, z } = doorOf(here.id);
+      return { x: street.cx > x ? street.x + 1.5 : street.x + street.width - 1.5, z };
+    }
+    const door = doorOf(room.id);
+    const isThere = distance(body.x, body.z, door.x, door.z) < 2.4 || here?.id === room.id;
+    return isThere ? { x: room.cx, z: room.cz } : outside(door);
   }
 
   /** Where a segment wants somebody to stand: on the lit mark, or in the light while nobody is on top of it. */
@@ -1087,6 +1143,7 @@ export class AIController {
     const direct = directKinds.has(target.kind) && nav
       && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false, within: this.#shutIn(floor) });
     if (direct) {
+      this.#gainOn(distanceToTarget);
       const dir = normalize(dx, dz);
       return { moveX: dir.x, moveZ: dir.z, inRange: false };
     }
@@ -1116,8 +1173,28 @@ export class AIController {
       this.pathIndex += 1;
       point = this.path[this.pathIndex];
     }
+    let left = 0;
+    let from = body;
+    for (const next of [...this.path.slice(this.pathIndex), target]) {
+      left += distance(from.x, from.z, next.x, next.z);
+      from = next;
+    }
+    this.#gainOn(left);
     const dir = normalize(point.x - body.x, point.z - body.z);
     return { moveX: dir.x, moveZ: dir.z, inRange: false };
+  }
+
+  /**
+   * To get nearer than ever is progress, however long the way: the watchdog is for one who does not. To and fro is worth
+   * nothing, nor are two goals that take turns, as each is held to the least there has been of its own way.
+   */
+  #gainOn(left) {
+    const least = this.wayLeft[this.goalKey];
+    if (least !== undefined && left > least - AI_CONFIG.gain) return;
+    this.wayLeft[this.goalKey] = left;
+    if (least === undefined) return;
+    this.progressAge = 0;
+    this.game.progressAge = 0;
   }
 
   /** With nothing on the belt to heal with, put on what the pack has. No belt changes in a fight. */
@@ -1131,7 +1208,7 @@ export class AIController {
   /** Between fights, a person sees to its gear, its points and its shopping. */
   #prepare(floor, contestant) {
     if (contestant.intent.command || contestant.cast || floor.interactables?.doors?.some(({ barred }) => barred)) return;
-    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber, runSeed: this.game.runSeed });
+    contestant.intent.command = this.person.prepare(contestant, { stations: floor.interactables?.stations ?? [], floorNumber: this.game.floorNumber, runSeed: this.game.runSeed, turf: this.game.turf });
   }
 
   update(dt, time) {
@@ -1154,10 +1231,12 @@ export class AIController {
     intent.moveZ = 0;
     if (!contestant.cast) intent.hasAim = false; // It aims skills only; a swing goes where it walks.
 
+    this.person?.feel(body);
     this.#fillBelt(floor, contestant);
     if (this.person && !body.dead) this.#prepare(floor, contestant);
 
     if (body.dead) {
+      this.wayLeft = {}; // It starts out again from somewhere else.
       this.#recordGoal('idle', 'dead', 'idle', time);
       game.goal = this.goal;
       return;
@@ -1235,7 +1314,15 @@ export class AIController {
         return;
       }
       this.retreatTime = 0;
-      if (this.attackCooldown <= 0 && canHeal(contestant)
+      // Nobody can roll out of a drink. A person who sees a blow coming lets it come first.
+      if (this.person) {
+        const dodgeThreat = this.#detectDodgeThreat(floor, body, enemies, time);
+        if (dodgeThreat && this.#canDodge(body)) {
+          this.#startAIDodge(floor, body, dodgeThreat.enemy, `heal-${dodgeThreat.reason}`, intent, time);
+          return;
+        }
+      }
+      if (this.attackCooldown <= 0 && canHeal(contestant) && !this.person?.isWary(time)
         && (body.action === 'idle' || body.action === 'walk')) {
         intent.restorativePressed = true;
         this.itemPresses += 1;
@@ -1334,6 +1421,7 @@ export class AIController {
         : true;
       const chase = () => {
         if (hasLos) {
+          this.#gainOn(enemyDist);
           moveX = toEnemy.x;
           moveZ = toEnemy.z;
         } else {
@@ -1637,6 +1725,7 @@ export class AIController {
     this.pathIndex = 0;
     this.pathKey = null;
     this.pathReached = false;
+    this.wayLeft = {};
     this.repathTimer = 0;
     this.attackCooldown = 0;
     this.dodgeCooldown = 0;

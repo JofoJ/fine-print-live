@@ -63,6 +63,16 @@ export const DEPARTURES_THEME = Object.freeze({
   coldTint: 0x6fe8ff,
 });
 
+/** A city block at night, in sponsored rain: wet street, and every sign lit. */
+export const BLOCKS_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'blocks',
+  name: 'The Blocks',
+  look: 'blocks',
+  ambientTint: 0x7088c8,
+  coldTint: 0xff5ac8,
+});
+
 export const ESTATE_THEME = Object.freeze({
   ...FLOOR_THEME,
   id: 'estate',
@@ -70,6 +80,16 @@ export const ESTATE_THEME = Object.freeze({
   look: 'estate',
   ambientTint: 0xc0a888,
   coldTint: 0xc8a0ff,
+});
+
+/** What is behind the other seven: work lamps, dust, and whatever comes through the painted cloth. */
+export const BACKSTAGE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'backstage',
+  name: 'Backstage',
+  look: 'backstage',
+  ambientTint: 0x8c7c74,
+  coldTint: 0xffc98a,
 });
 
 export const EVICTION_THEME = Object.freeze({

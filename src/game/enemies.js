@@ -14,6 +14,7 @@ import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
 import { installRiders, ridersOf, updateRider } from './riders.js';
 import { pickTarget } from './targeting.js';
+import { crewOf } from './turf.js';
 
 const TAU = Math.PI * 2;
 
@@ -421,6 +422,7 @@ export class EnemySystem {
         watched: false,
         folded: Boolean(live.folds) && !unpaid,
         foldedFor: 0,
+        kit: null, // The bosses whose props it has out, once it has looked: propKit.js.
         rider, // The id of the terms the show has attached to it, or null.
         coverIn: 0,
         renewIn: 0,
@@ -479,8 +481,9 @@ export class EnemySystem {
     if (room?.kind !== 'sealed' || !slots?.length) return [];
     const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
     if (room.monsters) {
+      const crew = crewOf(this.game.turf, room);
       const riding = ridersOf(this.game.runSeed, this.game.floorNumber, this.dungeon.rooms).get(roomId);
-      return room.monsters.map((kind, i) => {
+      return crew.map((kind, i) => {
         const rider = riding?.post === i ? riding.rider : null;
         const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rider, rng });
         const enemy = this.enemies.get(info.id);

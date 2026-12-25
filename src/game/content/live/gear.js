@@ -5,6 +5,8 @@
 // power against bare hands' 1. `pace` multiplies how long its swings take, beyond what
 // its kind does. A weapon with no entry is not live.
 
+import { BACKSTAGE_ATTACKS, BACKSTAGE_WEAPONS } from './backstageGear.js';
+import { BLOCKS_ATTACKS, BLOCKS_WEAPONS } from './blocksGear.js';
 import { EARLY_ATTACKS, EARLY_WEAPONS } from './earlyArms.js';
 import { LAST_ATTACKS, LAST_WEAPONS } from './lastGear.js';
 import { LATE_ATTACKS, LATE_WEAPONS } from './lateGear.js';
@@ -12,6 +14,8 @@ import { LATE_ATTACKS, LATE_WEAPONS } from './lateGear.js';
 export const LIVE_GEAR = {
   ...EARLY_WEAPONS,
   ...LATE_WEAPONS,
+  ...BLOCKS_WEAPONS,
+  ...BACKSTAGE_WEAPONS,
   ...LAST_WEAPONS,
   brass_knuckles: {
     id: 'brass_knuckles',
@@ -105,6 +109,8 @@ export const LIVE_GEAR = {
 export const WEAPON_ATTACKS = {
   ...EARLY_ATTACKS,
   ...LATE_ATTACKS,
+  ...BLOCKS_ATTACKS,
+  ...BACKSTAGE_ATTACKS,
   ...LAST_ATTACKS,
   brass_knuckles: { kind: 'fists', stat: 'brawn', power: 1.15 },
   preheated_gauntlets: { kind: 'fists', stat: 'brawn', power: 1.25 },

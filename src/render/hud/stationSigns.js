@@ -30,11 +30,11 @@ export function waitingFor({ unspent, subscribers, subscriberPerks, formats, par
   };
 }
 
-/** A label for each machine in the room: { x, y, z, lines }, from the bottom line up. Round the one at hand there is only its hint. */
+/** A label for each machine in the room that is open: { x, y, z, lines }, from the bottom line up. Round the one at hand there is only its hint. */
 export function stationSigns({ stations, roomId, sheet, atHand = null }) {
   const waiting = waitingFor(sheet);
   const isClear = ({ x, z }) => !atHand || Math.hypot(x - atHand.x, z - atHand.z) > ELBOW_ROOM;
-  return stations.filter((station) => station.roomId === roomId && NAMES[station.station] && isClear(station)).map(({ station, x, z }) => {
+  return stations.filter((station) => station.roomId === roomId && !station.closed && NAMES[station.station] && isClear(station)).map(({ station, x, z }) => {
     const has = waiting[station] ?? [];
     const name = { text: NAMES[station], color: has.length > 0 ? WAITING : PLAIN };
     return { x, y: HEIGHT, z, lines: [...(has.length > 0 ? [{ text: has.join(', ').toUpperCase(), color: WAITING }] : []), name] };

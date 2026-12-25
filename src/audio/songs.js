@@ -2,6 +2,8 @@
 // for a live room and one more for a crowded one, and the boss's with one more for its
 // second half. All layers of a piece are the same length and start together, so any can come and go.
 
+import { backstageSongs } from './backstageSongs.js';
+import { blocksSongs } from './blocksSongs.js';
 import { lateSongs } from './lateSongs.js';
 
 const LETTERS = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -321,7 +323,7 @@ const fair = () => ({
 });
 
 const late = lateSongs(piece);
-const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5], 6: late[6] };
+const FLOORS = { 1: office, 2: ship, 3: fair, 4: late[4], 5: late[5], 6: late[6], 7: blocksSongs(piece), 8: backstageSongs(piece) };
 export const SONG_FLOORS = Object.freeze(Object.keys(FLOORS).map(Number));
 
 /** What sounds in each part of a floor: a piece, and which of its layers. */

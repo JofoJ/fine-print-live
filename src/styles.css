@@ -1193,19 +1193,16 @@ body {
 
 #screens .builds img {
   flex: none;
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
 }
 
-/* Six rows of these stand in the height of the rundown, some with a title of two lines. */
-#screens .builds :is(strong, small) {
-  display: block;
-  line-height: 1.15;
-}
-
+/* Seven rows of these stand in the height of the rundown, some with a title of two lines. */
 #screens .builds strong {
+  display: block;
   font-size: 14px;
+  line-height: 1.15;
 }
 
 #screens .builds small {
@@ -1214,6 +1211,7 @@ body {
 }
 
 #screens .builds .cls {
+  margin-right: 8px;
   color: var(--on-air);
 }
 
@@ -1320,12 +1318,11 @@ body {
 
 /* A table: a column for each floor, a row for each kind of place, whose names stand at the left. */
 #screens .places h2 {
-  height: 36px;
+  height: 45px;
   margin: 0 0 4px;
-  font-size: 14px;
-  line-height: 18px;
-  letter-spacing: 0.04em;
-  white-space: nowrap;
+  font-size: 13px;
+  letter-spacing: 0;
+  line-height: 15px;
 }
 
 #screens .places h2 span {
@@ -1342,7 +1339,7 @@ body {
 
 #screens .kinds {
   align-items: center;
-  padding-top: 40px;
+  padding-top: 49px;
   color: var(--muted);
   font-size: 14px;
 }
@@ -1364,8 +1361,8 @@ body {
 
 #screens .spots strong {
   display: block;
-  font-size: 13px;
-  line-height: 15px;
+  font-size: 12px;
+  line-height: 14px;
 }
 
 #screens .places .go {

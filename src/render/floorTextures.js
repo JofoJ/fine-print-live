@@ -2,6 +2,8 @@
 // A floor's picture covers 4 m. A wall's covers 2 m across, and its lowest two fifths are
 // the part that always stands.
 
+import { drawBackstageSurfaces } from './backstageTextures.js';
+import { drawBlocksSurfaces } from './blocksTextures.js';
 import { drawLateSurfaces } from './lateTextures.js';
 import { RNG } from '../core/rng.js';
 
@@ -453,5 +455,7 @@ export function drawFloorSurfaces() {
     bulbs: bulbs(false),
     bulbsLit: bulbs(true),
     ...drawLateSurfaces({ canvasOf, css, shade, speckle, panel, planks, checks, diamonds, scatter, stripes, curtain, lit, twice, RNG }),
+    ...drawBlocksSurfaces({ canvasOf, css, shade, speckle, panel, checks, scatter, lit, twice, RNG }),
+    ...drawBackstageSurfaces({ canvasOf, css, shade, speckle, panel, checks, scatter, curtain, lit, twice, RNG }),
   };
 }

@@ -7,6 +7,7 @@ import { derive } from '../../src/game/derive.js';
 import { segmentsOf } from '../../src/game/segments.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.js';
 
 /** The empty practice room, with nothing refilled for free unless asked. */
@@ -209,3 +210,7 @@ export function standAtStation(sim, kind, off = 1, { body } = local(sim)) {
   const length = Math.hypot(cx - x, cz - z);
   body.setPosition(x + ((cx - x) / length) * off, z + ((cz - z) / length) * off);
 }
+
+/** The floors with segments and riders: all that are built but one with gangs, whose war is its show. */
+export const showFloors = () => Object.keys(FLOORS).map(Number)
+  .filter((floor) => !FLOORS[floor].build({ seed: 'show' }).rooms.some(({ gang }) => gang));

@@ -12,6 +12,7 @@ import { applyEffects } from './effects.js';
 import { crossingOf, fittingOrbit } from './hazards.js';
 import { isWatched } from './monsterTraits.js';
 import { paceOf } from './pace.js';
+import { hasOut } from './propKit.js';
 import { canReach, clampToRange, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel } from './shapes.js';
 import { skillById } from './skills.js';
 import { hasStatus } from './statuses.js';
@@ -68,7 +69,7 @@ function borrowedFor(den, target) {
 }
 
 function isUsable(den, enemy, target, distance, move) {
-  if ((enemy.cooldowns[move.id] ?? 0) > 0 || (move.phase ?? 1) > enemy.phase) return false;
+  if ((enemy.cooldowns[move.id] ?? 0) > 0 || (move.phase ?? 1) > enemy.phase || !hasOut(den.ctx.game, enemy, move)) return false;
   if (move.shape.kind === 'aid') return helped(den, enemy, move) !== null || maySendIn(den, enemy, move);
   if (move.shape.kind === 'summon') {
     return enemy.sentIn < move.shape.times && alliesOf(den, enemy).filter(({ unpaid }) => unpaid).length < move.shape.most;
@@ -261,6 +262,7 @@ function release(den, enemy, move) {
   ctx.events?.emit('enemySwing', {
     enemyId: enemy.id, kind: enemy.kind, attack: move.name, x: enemy.x, z: enemy.z, facing: enemy.facing,
   });
+  if (move.cues) ctx.revolves?.cue(enemy.roomId);
   if (startRunning(enemy, move, aim)) return;
   switch (move.shape.kind) {
     case 'aid':

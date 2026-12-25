@@ -7,12 +7,13 @@
 
 import { FLOOR1_FAVOURS, FLOOR1_PEOPLE } from './floor1.js';
 import { FLOOR2_FAVOURS, FLOOR2_PEOPLE } from './floor2.js';
+import { FLOOR8_FAVOURS, FLOOR8_PEOPLE } from './floor8.js';
 import { HAVEN_FAVOURS, HAVEN_PEOPLE, HAVEN_PLACES, HAVEN_STANDS } from './lesserHaven.js';
 
 const byId = (list) => Object.freeze(Object.fromEntries(list.map((entry) => [entry.id, entry])));
 
-export const PEOPLE = byId([...FLOOR1_PEOPLE, ...FLOOR2_PEOPLE, ...HAVEN_PEOPLE]);
-export const FAVOURS = byId([...FLOOR1_FAVOURS, ...FLOOR2_FAVOURS, ...HAVEN_FAVOURS]);
+export const PEOPLE = byId([...FLOOR1_PEOPLE, ...FLOOR2_PEOPLE, ...HAVEN_PEOPLE, ...FLOOR8_PEOPLE]);
+export const FAVOURS = byId([...FLOOR1_FAVOURS, ...FLOOR2_FAVOURS, ...HAVEN_FAVOURS, ...FLOOR8_FAVOURS]);
 
 /** Who comes to a floor's last fight, by the floor, and whom it is against: neighbours.js. */
 export const LAST_STANDS = Object.freeze({ 9: Object.freeze({ boss: 'the_undersigned', stands: HAVEN_STANDS }) });

@@ -50,7 +50,7 @@ export const RIDER_TUNING = deepFreeze({
   gold: 3,
   mends: 0.15, // of maximum Health, for each contestant in the room as it is settled with
   /** How many of a floor's rooms have one: the least and the most. A floor that is not here has none. */
-  rooms: { 1: [1, 1], 2: [2, 2], 3: [2, 3], 4: [2, 3], 5: [3, 3], 6: [3, 4], 9: [3, 4] },
+  rooms: { 1: [1, 1], 2: [2, 2], 3: [2, 3], 4: [2, 3], 5: [3, 3], 6: [3, 4], 8: [3, 4], 9: [3, 4] },
   cover: { again: 1.5, seconds: 600 },
   copies: { count: 2, share: 0.25 },
   blast: { radius: 2.3, delay: 1.1, base: 13, perLevel: 1.3, toMonsters: 8 },

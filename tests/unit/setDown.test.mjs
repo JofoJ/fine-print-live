@@ -7,9 +7,11 @@ import { clearIntent } from '../../src/core/intent.js';
 import { cancelCast } from '../../src/game/castState.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { setDown, travel } from '../../src/game/shapes.js';
+import { TURN_SECONDS, isOnRevolve } from '../../src/game/revolve.js';
 import { createSim } from '../../src/game/sim.js';
 import { CollisionWorld } from '../../src/world/collision.js';
 import { floorAtWorld } from '../../src/world/dungeon.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { GROUND } from '../../src/world/worldFloor.js';
 import { castEnds } from './castEnds.mjs';
 import { enterRoom, floorSim, local, ordinaryRooms } from './helpers.mjs';
@@ -90,7 +92,7 @@ function* endsOn({ collision, floor }, radius, every, from = () => true) {
   }
 }
 
-for (const floor of [1, 2, 3, 4, 5, 6, 9]) {
+for (const floor of Object.keys(FLOORS).map(Number)) {
   test(`Floor ${floor}: a skill ends where it did, to the bit, unless that is a place to be stuck in`, () => {
     const sim = createSim({ seed: 'set-down', floor, sandbox: true });
     const { collision } = sim;
@@ -300,6 +302,61 @@ test('ground that is no floor is not a place to be set down on, however free it 
   collision.clear();
   assert.deepEqual(setDown(collision, { x: 1, z: 1 }, { x: 9, z: 1 }, 0.26, 'contestant'), { x: 9, z: 1 }, 'with no ground given it is all floor');
 });
+
+// On Floor 8 the scenery goes round. The floor under it stays floor, so the ground is as it was; where a
+// skill may end is not. Each quarter is looked at as it stands, and the turns from one to the next.
+/** Have a revolve stand at `at`, `turned` of the way to the quarter after it. */
+function standAt(sim, { id, every }, at, turned = 0) {
+  sim.revolves.restore([turned > 0 ? { id, at, phase: 'turning', clock: TURN_SECONDS * (1 - turned) } : { id, at, phase: 'rest', clock: every }]);
+}
+
+const spun = createSim({ seed: 'set-down', floor: 8, sandbox: true }).game.revolves;
+for (const { id, x, z, radius: round } of spun) {
+  test(`Floor 8: however far round ${id} is, a skill on it ends on the floor, where one can walk off`, () => {
+    const sim = createSim({ seed: 'set-down', floor: 8, sandbox: true });
+    const { collision } = sim;
+    const { radius } = sim.game.local().body;
+    const revolve = sim.game.revolves.find((each) => each.id === id);
+    let tried = 0;
+    for (const [at, turned] of [[0], [1], [2], [3], [0, 0.3], [1, 0.5], [2, 0.7]]) {
+      standAt(sim, revolve, at, turned);
+      for (const { origin, end } of endsOn(sim, radius, 3, (from) => isOnRevolve(revolve, from, 2))) {
+        const down = setDown(collision, origin, end, radius, 'contestant');
+        const where = `quarter ${at}, ${turned}: from ${origin.x}, ${origin.z} to ${end.x}, ${end.z}, set down at ${down.x}, ${down.z}`;
+        const isAsItWas = down.x === end.x && down.z === end.z; // Then it may touch something that it is pushed clear of.
+        assert.ok(isAsItWas || collision.isFree(down.x, down.z, radius - 1e-6, { as: 'contestant' }), `not free: ${where}`);
+        assert.ok(floorAtWorld(sim.floor.dungeon, down.x, down.z), `off the floor: ${where}`);
+        tried += 1;
+      }
+    }
+    assert.ok(tried > 300, `${tried}`);
+  });
+
+  for (const skill of ['stapler', 'phase_step', 'antigrav_lift']) {
+    test(`Floor 8: ${skill} on to ${id} as it turns leaves nobody in the scenery`, () => {
+      const played = playing(8, skill);
+      const { sim, me, body } = played;
+      const revolve = sim.game.revolves.find((each) => each.id === id);
+      let went = 0;
+      for (let n = 0; n < 48; n += 1) {
+        const way = (n * Math.PI) / 8;
+        const from = { x: x + Math.sin(way) * (round - 0.6), z: z + Math.cos(way) * (round - 0.6) };
+        standAt(sim, revolve, n % 4, 0.05 + (n % 5) * 0.15);
+        if (!sim.collision.isFree(from.x, from.z, body.radius, { as: 'contestant' })) continue;
+        me.cooldowns = {};
+        body.setPosition(from.x, from.z, 0);
+        const aside = way + Math.PI + ((n % 3) - 1) * 0.5;
+        played.cast(from.x + Math.sin(aside) * 8, from.z + Math.cos(aside) * 8);
+        const said = `cast ${n} from ${from.x.toFixed(2)}, ${from.z.toFixed(2)}: at ${body.x.toFixed(2)}, ${body.z.toFixed(2)}`;
+        assert.ok(sim.collision.isFree(body.x, body.z, body.radius - 0.02, { as: 'contestant' }), `in something, ${said}`);
+        assert.ok(floorAtWorld(sim.floor.dungeon, body.x, body.z), `off the floor, ${said}`);
+        assert.ok(walksAway(played) >= 1.5, `held, ${said}`);
+        if (Math.hypot(body.x - from.x, body.z - from.z) > 0.5) went += 1;
+      }
+      assert.ok(went > 12, `${went} went anywhere`);
+    });
+  }
+}
 
 test('casts recorded before anybody was set down end where they did, to the bit', () => {
   const recorded = JSON.parse(readFileSync(new URL('./castEnds.json', import.meta.url), 'utf8'));

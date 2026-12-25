@@ -2,6 +2,8 @@
 // floor gives it, and keeps within what blocks. walkwayView.js draws what moves underfoot.
 
 import { ARCHIVE_SHAPES } from './archiveFurniture.js';
+import { BACKSTAGE_SHAPES } from './backstageFurniture.js';
+import { BLOCKS_SHAPES } from './blocksFurniture.js';
 import { DEPARTURES_SHAPES } from './departuresFurniture.js';
 import { ESTATE_SHAPES } from './estateFurniture.js';
 import { FAIR_SHAPES } from './fairFurniture.js';
@@ -13,7 +15,7 @@ import { merged } from './paint.js';
 import { TOWN_SHAPES } from './townFurniture.js';
 
 const SHAPES = {
-  ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
+  ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BLOCKS_SHAPES, ...BACKSTAGE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
   ...TOWN_SHAPES,
 };
 

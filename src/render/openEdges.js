@@ -31,6 +31,12 @@ const KINDS = {
     rails: [[0.3, 0.56, 0xd8cebc], [0.62, 0.14, 0xb8ab98]],
     bulbs: null,
   },
+  // Four storeys up, with a strip of light along it so that nobody can say they were not told.
+  parapet: {
+    post: (x, z) => [box(0x4a4e60, [0.5, 1.02, 0.5], [x, 0.51, z]), box(0x6a7088, [0.58, 0.07, 0.58], [x, 1.04, z])],
+    rails: [[0.36, 0.7, 0x3c4056], [0.8, 0.1, 0x6a7088], [0.9, 0.04, 0xff5ad0]],
+    bulbs: [0xff5ad0, 0x5ae8ff, 0xffd94a, 0x5ae8ff],
+  },
   fence: {
     post: (x, z) => [box(0x7a5a3c, [0.14, 1, 0.14], [x, 0.5, z]), box(0xd8ccb8, [0.18, 0.06, 0.18], [x, 1.02, z])],
     rails: [[0.82, 0.12, 0x8f6b46], [0.42, 0.12, 0x7f5d3c]],

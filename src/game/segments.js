@@ -16,8 +16,6 @@ import { grantParcel } from './parcels.js';
 import { PLAYS } from './plays/index.js';
 import { attachRider, drawRiders } from './riders.js';
 
-/** The floors that have a segment. The draw is the same however many of them the show has built. */
-const FLOORS = Object.freeze(Object.keys(TUNING.after).map(Number));
 /** How many kinds a floor with no cast of its own sends. */
 const EXTRAS = 3;
 /** How a sign and a light look for a place: so far from the middle of the room, and from what lies there. */
@@ -28,15 +26,24 @@ const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /**
  * What a run puts on, by floor: { id, after }, `after` which cleared room. No two floors have
- * the same, and at most one has a deal that is only signed: the rest are played.
+ * the same, and at most one has a deal that is only signed, while there is another left: the
+ * rest are played. A floor that is added changes none before it.
  */
-export function segmentsOf(runSeed) {
+export function segmentsOf(runSeed, floors = TUNING.after) {
   const rng = new RNG(deriveSeed(runSeed, 'segments'));
   const played = rng.shuffle(SEGMENT_IDS.filter((id) => !SEGMENTS[id].deal));
   const deals = rng.shuffle(SEGMENT_IDS.filter((id) => SEGMENTS[id].deal));
   const dealOn = rng.pick([...TUNING.deals, null]);
-  return Object.fromEntries(FLOORS.map((floor) => (
-    [floor, { id: (floor === dealOn ? deals : played).pop(), after: rng.int(...TUNING.after[floor]) }])).filter(([, { id }]) => id));
+  const drawn = Object.fromEntries(TUNING.first.map((floor) => (
+    [floor, { id: (floor === dealOn ? deals : played).pop(), after: rng.int(...floors[floor]) }])).filter(([, { id }]) => id));
+  for (const floor of Object.keys(floors).map(Number).sort((a, b) => a - b)) {
+    if (TUNING.first.includes(floor)) continue;
+    const own = new RNG(deriveSeed(runSeed, 'segments', floor));
+    const left = SEGMENT_IDS.filter((id) => !Object.values(drawn).some((each) => each.id === id));
+    const toPlay = left.filter((id) => !SEGMENTS[id].deal);
+    if (left.length > 0) drawn[floor] = { id: own.pick(toPlay.length > 0 ? toPlay : left), after: own.int(...floors[floor]) };
+  }
+  return drawn;
 }
 
 /** Who may walk in on a floor whose rooms these are: its cast, or the smallest of the ordinary monsters in it. */

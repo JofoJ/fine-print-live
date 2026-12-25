@@ -18,7 +18,7 @@ import { newWorld, readSave, readSheet, saveOf } from '../../src/game/worldSave.
 import { FLOORS } from '../../src/world/floors/index.js';
 import {
   MEMBERS, clearRoom, enterRoom, joinAt, killMonsters, local, monstersIn, openDoorOf, ordinaryRooms, press, pressTogether, reloaded, send,
-  settle, standAtStation, stepFor, worldAtSign, worldSim,
+  settle, showFloors, standAtStation, stepFor, worldAtSign, worldSim,
 } from './helpers.mjs';
 
 const BREAK_ROOM = 7; // Floor 1's second safe room.
@@ -58,6 +58,7 @@ function die(sim) {
 
 /** Clear the boss's room and have everybody stand on the stairs until the results are up. */
 function finishFloor(sim) {
+  if (sim.game.turf) sim.turf.winForStart(); // Nobody goes up to the last room of a floor that gangs hold before that.
   clearRoom(sim, sim.floor.dungeon.exitRoomId);
   const { stairs } = sim.floor.interactables;
   for (const [off, seconds] of [[1.6, 0.2], [0, 0.8]]) {
@@ -70,7 +71,7 @@ function finishFloor(sim) {
 for (const floor of numbers) for (const count of [1, 2]) {
   test(`floor ${floor} with ${count}: saved, loaded and saved again is the same`, () => {
     const sim = worldSim({ world: { ...newWorld('7'), floor }, members: MEMBERS.slice(0, count) });
-    clearRoom(sim, ordinaryRooms(sim)[0].id);
+    clearRoom(sim, (ordinaryRooms(sim)[0] ?? sim.rooms.rooms.find(({ kind }) => kind === 'sealed')).id); // Floor 7 has blocks instead.
     assert.deepEqual(saveOf(reloaded(sim)), saveOf(sim));
   });
 }
@@ -153,8 +154,8 @@ function playSegment(sim) {
 }
 
 // Floors 4 to 6 have moving walkways, and bosses with hazards of their own. They are drawn, so a seed
-// changes what lies about and what the show puts on.
-for (const floor of numbers) for (const seed of floor > 3 ? ['7', '20418'] : ['7']) {
+// changes what lies about and what the show puts on. One that gangs hold has turfSave.test.mjs.
+for (const floor of showFloors()) for (const seed of floor > 3 ? ['7', '20418'] : ['7']) {
   test(`floor ${floor}, seed ${seed}: all that was done on it is there again, and two go on alike`, () => {
     let sim = worldSim({ world: { ...newWorld(seed), floor }, members: MEMBERS.slice(0, 2) });
     const { rooms, keyRoomId, exitRoomId } = sim.floor.dungeon;

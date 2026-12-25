@@ -130,6 +130,10 @@ const WEAPONS = {
   polite_raygun: ['ranged', 'shock', 'smarts', 1.7],
   formal_lance: ['spear', 'blunt', 'brawn', 1.85],
   thirsty_heirloom: ['blade', 'sharp', 'reflex', 1.9],
+  chained_moon: ['heavy', 'blunt', 'brawn', 2.8],
+  quiet_thunder: ['ranged', 'shock', 'smarts', 1.95],
+  last_word: ['blade', 'sharp', 'reflex', 2.3],
+  folding_sunrise: ['ranged', 'fire', 'smarts', 2.2],
   moon_hammer: ['heavy', 'blunt', 'brawn', 3.2],
   staff_awake: ['ranged', 'emotional', 'charm', 2.45],
 };
@@ -182,7 +186,7 @@ test('perks, races, classes and gear are live when all they use is', () => {
     const usable = Object.keys(perk).every((key) => key === 'live' || known.includes(key));
     assert.equal(perk.live, usable, perk.id);
   }
-  assert.equal(liveIds(PERKS).length, 153);
+  assert.equal(liveIds(PERKS).length, 171);
   const starters = Object.values(RACES).filter((race) => race.starter);
   assert.equal(starters.length, 12);
   for (const race of starters) assert.equal(race.live, true, race.id);
