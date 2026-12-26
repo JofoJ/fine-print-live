@@ -798,6 +798,7 @@ game.setTelemetryProvider(() => ({
   navigation: floor.navGrid.getInfo(),
   world: worldTelemetry(),
   interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations, offers: floor.interactables.offers },
+  lamps: (game.growth?.lamps ?? []).map(({ id, roomId, x, z, lit, bed }) => ({ id, roomId, x, z, lit, bed })),
   combat: combat.getInfo(),
   fields: fields.getInfo(),
   fieldView: fieldView.getInfo(),
