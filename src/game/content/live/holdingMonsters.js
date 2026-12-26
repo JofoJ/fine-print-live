@@ -81,7 +81,7 @@ export const HOLDING_KINDS = {
       pulled_up: { name: 'Pulled Up', shape: around(1.7), windup: 0.6, recovery: 0.8, cooldown: 3, to: 1.6, effects: [damage('blunt', 0.65, 'brawn')] },
       full_scream: {
         name: 'The Part With the Scream', shape: around(5), windup: 2, recovery: 1.1, cooldown: 8, to: 4.4, breakable: { share: 0.16, stun: 1.8 },
-        effects: [damage('emotional', 1.1, 'smarts'), slow(1.2)],
+        effects: [damage('emotional', 0.9, 'smarts'), slow(1.2)],
       },
       root_and_all: { name: 'Root and All', shape: line(4.4, 0.9), windup: 0.65, recovery: 0.7, cooldown: 1.5, from: 1, to: 4, effects: [damage('sharp', 0.65, 'brawn')] },
     },
@@ -93,7 +93,7 @@ export const HOLDING_KINDS = {
       nothing_left_lying: { name: 'Nothing Left Lying About', lifts: true, shape: around(4.2), windup: 0.9, recovery: 0.8, cooldown: 7, to: 12, effects: [damage('blunt', 0.45, 'brawn')] },
       mind_your_backs: {
         name: 'Mind Your Backs', shape: charge(6.5, 1.2, 9.5, { wallStun: 1.8 }), windup: 0.85, recovery: 1, cooldown: 4.5, from: 2.4, to: 6.5, force: 8,
-        effects: [damage('blunt', 1, 'brawn')],
+        effects: [damage('blunt', 0.72, 'brawn')],
       },
     },
   },
@@ -102,7 +102,7 @@ export const HOLDING_KINDS = {
     radius: 0.38, speed: 2.8, rest: 1, queues: { softer: 1.6, gap: 1.15 }, potionChance: 0.16,
     moves: {
       number_called: { name: 'Your Number, Called', shape: arc(2.5, 0.95), windup: 0.55, recovery: 0.6, to: 2.2, effects: [damage('sharp', 0.6, 'brawn')] },
-      excuse_me: { name: 'Excuse Me', shape: line(5.6, 1), windup: 0.7, recovery: 0.7, cooldown: 2.5, from: 1.8, to: 5.2, force: 5, effects: [damage('blunt', 0.46, 'brawn')] },
+      excuse_me: { name: 'Excuse Me', shape: line(5.6, 1), windup: 0.7, recovery: 0.7, cooldown: 2.5, from: 1.8, to: 5.2, force: 5, effects: [damage('blunt', 0.4, 'brawn')] },
     },
   },
   // The first page has you on a line, and the second has you between two.
@@ -111,11 +111,11 @@ export const HOLDING_KINDS = {
     moves: {
       read_between: {
         name: 'Read Between the Lines', shape: line(11, 1, { rows: [-2.3, 0, 2.3] }), windup: 0.95, recovery: 0.1, cooldown: 4, from: 1.5, to: 10.5,
-        effects: [damage('emotional', 0.85, 'smarts')], then: { move: 'and_over_the_page' },
+        effects: [damage('emotional', 0.62, 'smarts')], then: { move: 'and_over_the_page' },
       },
       and_over_the_page: {
         name: 'And Over the Page', still: true, shape: line(11, 1, { rows: [-3.45, -1.15, 1.15, 3.45] }), windup: 0.8, recovery: 0.9, cooldown: 3, to: 0,
-        effects: [damage('emotional', 0.85, 'smarts')],
+        effects: [damage('emotional', 0.62, 'smarts')],
       },
       hit_your_mark: { name: 'Hit Your Mark', shape: circle(9, 1.4, { delay: 0.8 }), windup: 0.55, recovery: 0.7, cooldown: 5, to: 9, effects: [damage('shock', 0.85, 'smarts')] },
     },
@@ -126,9 +126,9 @@ export const HOLDING_KINDS = {
     moves: {
       sorry_about_this: {
         name: 'So Sorry About This', shape: circle(9, 3.3), leaps: true, windup: 2.3, recovery: 2.6, cooldown: 8, to: 9, force: 10,
-        effects: [damage('blunt', 1.65, 'brawn')],
+        effects: [damage('emotional', 0.85, 'brawn')],
       },
-      with_deepest: { name: 'With Deepest Sympathy', shape: arc(3, 1.05), windup: 0.85, recovery: 1, to: 2.7, force: 7, effects: [damage('blunt', 1, 'brawn')] },
+      with_deepest: { name: 'With Deepest Sympathy', shape: arc(3, 1.05), windup: 0.85, recovery: 1, to: 2.7, force: 7, effects: [damage('blunt', 0.7, 'brawn')] },
     },
   },
   loose_ribbon: {
@@ -178,7 +178,7 @@ export const HOLDING_KINDS = {
     signature: 'every_hand_there_is', opens: 'possession_is_taken', potionChance: 1,
     moves: {
       possession_is_taken: {
-        name: 'Possession Is Taken', hint: 'Beat whoever minds a lot and it is yours', shape: claim(), windup: 1.7, recovery: 0.6, to: 0, force: 5, effects: [damage('emotional', 0.5, 'smarts')],
+        name: 'Possession Is Taken', hint: 'Beat whoever minds a lot and it is yours', shape: claim(), windup: 2, recovery: 0.6, to: 0, force: 5, effects: [damage('emotional', 0.42, 'smarts')],
       },
       after_you: { name: 'After You', shape: arc(3.7, 0.95), windup: 0.75, recovery: 0.9, cooldown: 1.2, to: 3.4, force: 8, effects: [damage('sharp', 0.62, 'brawn')] },
       firm_handshake: {
