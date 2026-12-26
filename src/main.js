@@ -455,6 +455,7 @@ function buildFixtureView({ layout }) {
     cutaway: null,
     stations: [],
     setRoomLook() {},
+    setDarkRoom() {},
     dispose: () => room.traverse((object) => object.geometry?.dispose()),
     roomScreenBounds: screenBounds,
     activeRoomIdsFor: () => ['test-room'],
@@ -479,6 +480,7 @@ function buildDungeonView({ dungeon, layout }) {
     cutaway: built.cutaway,
     stations: built.stations,
     setRoomLook: built.setRoomLook,
+    setDarkRoom: built.setDarkRoom,
     onDeck: built.onDeck,
     hiddenRooms: built.hiddenRooms,
     animate: built.animate,
@@ -613,6 +615,7 @@ function updateActiveLighting() {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
     lighting.setDarkness(isDark ? 1 : 0);
+    floorView.setDarkRoom(isDark ? room.id : null);
   }
 }
 
