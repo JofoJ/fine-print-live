@@ -170,6 +170,12 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       if (line) sayOnce(line.event, line.vars);
     });
   }
+  game.events.on('lampLit', ({ by }) => {
+    const lighter = game.contestants.find(({ id }) => id === by);
+    if (lighter) sayOnce('lampLit', { name: lighter.name });
+  });
+  game.events.on('lampOut', ({ why }) => { if (why === 'power') sayOnce('lampOut'); });
+  game.events.on('hallGrown', () => sayOnce('hallGrown'));
   game.events.on('neighbourCame', (event) => say(`neighbour.${event.does}`, { ...cameFor(event, game.contestants), monster: bossRoom?.monster }));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));

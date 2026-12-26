@@ -284,7 +284,7 @@ test('a hall grows over ten seconds after the last has left it, is slower to wal
   assert.equal(at(), false);
   stepFor(sim, 0.2);
   assert.equal(at(), true);
-  assert.deepEqual(news, [{ name: 'hallGrown', corridorId: DARK_HALL }]);
+  assert.deepEqual(news, [{ name: 'hallGrown', corridorId: DARK_HALL, x: hall.x + hall.width / 2, z: hall.z + hall.depth / 2 }]);
 
   body.setPosition(x, z, 0);
   const walk = () => { for (let i = 0; i < 40; i += 1) { intent.moveZ = 1; sim.game.step(); } intent.moveZ = 0; return body.vz / body.maxSpeed; };

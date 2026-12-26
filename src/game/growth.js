@@ -309,7 +309,7 @@ export class GrowthSystem {
       }
       if (hall.left === null) continue;
       hall.left = hall.left - dt > EPSILON ? hall.left - dt : 0;
-      if (hall.left === 0) events.emit('hallGrown', { corridorId: hall.id });
+      if (hall.left === 0) events.emit('hallGrown', { corridorId: hall.id, x: hall.x + hall.width / 2, z: hall.z + hall.depth / 2 });
     }
   }
 

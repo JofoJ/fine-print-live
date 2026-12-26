@@ -100,6 +100,10 @@ export const CLAUSE_LINES = Object.freeze({
   ],
   // Where the rooms have gravity switches, the first time of each: gravityLines.js.
   switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
+  // Where the floor has lamps, the first time of each: growth.js.
+  lampLit: ['{name} has put a light on. What it reaches is yours for as long as it is lit. The rest belongs to the leaves.'],
+  lampOut: ['There is power for one lamp a head, {name}. The older one has been let go, without notice.'],
+  hallGrown: ['The hall behind you has grown over, {name}. It is still a way through. It is no longer in any hurry.'],
   // Floor 12, whose towns are held or lost: holdingLines.js has which is said when.
   'bossLive.second_in_possession': ['{monster} will see you now, {name}. It has the key, the list and the better chair.'],
   'bossLive.the_receiver': ['{monster} thanks you for coming, {name}. It will be taking the room, a little at a time. Do keep what you can.'],

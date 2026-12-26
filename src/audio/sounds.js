@@ -307,6 +307,14 @@ export const SOUNDS = Object.freeze({
   },
   // In a light room a blow goes on in the walls for a little.
   ringsOn: () => [{ type: 'sine', freq: 1175, endFreq: 1160, duration: 0.55, gain: 0.03, attack: 0.03, delay: 0.04 }, { type: 'sine', freq: 1760, duration: 0.38, gain: 0.014, attack: 0.03, delay: 0.06 }],
+  // A lamp in what has grown: a striker, and then it is warm. Out, it ticks as it cools. Leaves burn, and leaves close.
+  lampLit: () => [
+    noise('bandpass', 2400, { q: 2, duration: 0.05, gain: 0.16 }), noise('lowpass', 500, { endFreq: 900, duration: 0.4, gain: 0.12, attack: 0.08, delay: 0.05 }),
+    ...[330, 415, 494].map((freq, i) => ({ type: 'triangle', freq, duration: 0.8, gain: 0.07, attack: 0.06, delay: 0.06 + i * 0.05 })),
+  ],
+  lampOut: () => [{ type: 'triangle', freq: 330, endFreq: 165, duration: 0.35, gain: 0.09 }, ...[0.1, 0.24, 0.45].map((delay) => noise('bandpass', 3000, { q: 4, duration: 0.025, gain: 0.08, delay }))],
+  growthCut: () => [0, 0.05, 0.12, 0.17, 0.26].map((delay, i) => noise('bandpass', 1700 + (i % 3) * 600, { q: 1.4, duration: 0.05, gain: 0.1, delay })),
+  hallGrown: () => [0, 0.3, 0.55].map((delay) => noise('bandpass', 900, { endFreq: 1700, q: 0.8, duration: 0.45, gain: 0.07, attack: 0.15, delay })),
   // Holding Over. A Notice of Possession is served: three knocks, which are polite, and a page.
   noticeServed: () => [
     ...[0, 0.24, 0.48].flatMap((delay) => [noise('lowpass', 620, { pan: 0, endFreq: 130, duration: 0.11, gain: 0.34, delay }), { pan: 0, type: 'sine', freq: 176, endFreq: 128, duration: 0.12, gain: 0.2, delay }]),
