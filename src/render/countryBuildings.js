@@ -301,6 +301,14 @@ export const SIGHTS = {
     ],
     glow: [],
   }),
+  /** A lamp in the ground for something to land by, in a ring that somebody keeps swept, and their broom. */
+  landingLight: () => ({
+    solid: [
+      rod(STONE_DARK, 1.1, 0.06, [0, 0.03, 0]), rod(STONE, 0.34, 0.24, [0, 0.12, 0]),
+      box(WOOD, [0.07, 1.5, 0.07], [1.5, 0.75, 0.2], [0, 0, 0.16]), box(GOLD, [0.34, 0.3, 0.16], [1.6, 0.16, 0.2]),
+    ],
+    glow: [bulb([0, 0.34, 0], 0xbfe8ff, 0.24), ...[0, 1, 2, 3].map((i) => bulb([Math.cos(i * 1.571) * 0.9, 0.12, Math.sin(i * 1.571) * 0.9], 0xffe28a, 0.07))],
+  }),
 };
 
 /** Capital letters out of boxes, for the very few words that have to be read from the road. */

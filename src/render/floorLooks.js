@@ -265,7 +265,10 @@ const LOOKS = Object.freeze({
   },
 });
 
-export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;
+/** Floor 12 is drawn as Floor 9 is, until it has a look of its own. */
+const BORROWED = Object.freeze({ holding: LOOKS.eviction });
+
+export const lookOf = (theme) => LOOKS[theme.look] ?? BORROWED[theme.look] ?? LOOKS.dungeon;
 
 /** What a room is made of, or, with no style, a corridor or whatever stands between two rooms. */
 export function styleOf(look, room = null) {

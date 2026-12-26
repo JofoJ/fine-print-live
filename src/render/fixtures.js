@@ -247,8 +247,12 @@ const STAIRS = {
 
 const spent = ({ solid, glow }) => ({ solid: merged(solid), glow: glow.length ? merged(glow) : null });
 
+/** Floor 12 has the doors and the stairs of Floor 9, until it has some of its own. */
+const BORROWED = Object.freeze({ holding: 'eviction' });
+
 /** What to draw for a look, as functions giving { solid, glow }, or null for the dungeon's own wood and stone. */
-export function fixturesOf(look) {
+export function fixturesOf(floorLook) {
+  const look = BORROWED[floorLook] ?? floorLook;
   if (!DOORS[look]) return null;
   return {
     door: (width) => spent(DOORS[look](width)),

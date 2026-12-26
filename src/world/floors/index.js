@@ -1,10 +1,11 @@
 // The floors of the show, by number. Each is drawn by hand in a file of its own.
 
-import { ARCHIVE_THEME, BACKSTAGE_THEME, BLOCKS_THEME, DEPARTURES_THEME, ESTATE_THEME, EVICTION_THEME, FAIR_THEME, LIDO_THEME, LOW_ORBIT_THEME, OFFICE_THEME, UNDERTOW_THEME } from '../themes.js';
+import { ARCHIVE_THEME, BACKSTAGE_THEME, BLOCKS_THEME, DEPARTURES_THEME, ESTATE_THEME, EVICTION_THEME, FAIR_THEME, HOLDING_THEME, LIDO_THEME, LOW_ORBIT_THEME, OFFICE_THEME, UNDERTOW_THEME } from '../themes.js';
 import { buildArchive } from './archive.js';
 import { buildBackstage } from './backstage.js';
 import { buildDepartures } from './departures.js';
 import { buildFairgrounds } from './fairgrounds.js';
+import { buildHoldingOver } from './holdingOver.js';
 import { buildLesserHavenAgain } from './lesserHavenAgain.js';
 import { buildLidoDeck } from './lidoDeck.js';
 import { buildLowOrbit } from './lowOrbit.js';
@@ -30,4 +31,5 @@ export const FLOORS = Object.freeze({
   9: Object.freeze({ number: 9, name: 'The Eviction', place: 'Lesser Haven', build: buildTheEviction, theme: EVICTION_THEME, shop: 9, gearFloor: 9, fair: true }),
   10: Object.freeze({ number: 10, name: 'Undertow', build: buildUndertow, theme: UNDERTOW_THEME, shop: 10, gearFloor: 10, fair: true }),
   11: Object.freeze({ number: 11, name: 'Low Orbit', build: buildLowOrbit, theme: LOW_ORBIT_THEME, shop: 11, gearFloor: 11, fair: true }),
+  12: Object.freeze({ number: 12, name: 'Holding Over', place: 'Lesser Haven', build: buildHoldingOver, theme: HOLDING_THEME, shop: 12, gearFloor: 12, fair: true }),
 });

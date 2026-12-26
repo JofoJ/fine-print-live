@@ -207,4 +207,4 @@ export const CLASS_WAYS = {
 };
 
 /** From Floor 2 on, how rare the pieces of a floor's mini-boss and boss are, by the role of the room. On Floor 7 each gang's leader is one, and its lieutenant half of one. */
-export const BOSS_GEAR = { 2: { key: 'rare', exit: 'rare' }, 3: { key: 'rare', exit: 'epic' }, 4: { key: 'rare', exit: 'epic' }, 5: { key: 'rare', exit: 'epic' }, 6: { key: 'rare', exit: 'epic' }, 7: { home: 'rare', outpost: 'uncommon', exit: 'epic' }, 8: { key: 'rare', exit: 'epic' }, 9: { key: 'rare', exit: 'epic' }, 10: { key: 'rare', exit: 'epic' }, 11: { key: 'rare', exit: 'epic' } };
+export const BOSS_GEAR = { 2: { key: 'rare', exit: 'rare' }, 3: { key: 'rare', exit: 'epic' }, 4: { key: 'rare', exit: 'epic' }, 5: { key: 'rare', exit: 'epic' }, 6: { key: 'rare', exit: 'epic' }, 7: { home: 'rare', outpost: 'uncommon', exit: 'epic' }, 8: { key: 'rare', exit: 'epic' }, 9: { key: 'rare', exit: 'epic' }, 10: { key: 'rare', exit: 'epic' }, 11: { key: 'rare', exit: 'epic' }, 12: { key: 'rare', exit: 'epic' } };

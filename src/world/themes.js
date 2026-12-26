@@ -101,6 +101,16 @@ export const EVICTION_THEME = Object.freeze({
   coldTint: 0xffc890,
 });
 
+/** The same country three floors on, and nobody has left it. It looks as Floor 9 did until it has a look of its own. */
+export const HOLDING_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'holding',
+  name: 'Holding Over',
+  look: 'holding',
+  ambientTint: 0xd8b89c,
+  coldTint: 0xffc890,
+});
+
 /** A temple town under a little water: green light from above, and candles that do not mind. */
 export const UNDERTOW_THEME = Object.freeze({
   ...FLOOR_THEME,

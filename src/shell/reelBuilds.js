@@ -112,6 +112,15 @@ export const REEL_BUILDS = Object.freeze([
     floor: 11, startAt: 'boss', show: 'Throw the switch so nothing has any weight, then {skill2} somebody into a wall.',
   },
   {
+    id: 'still_here', title: 'Standing Room Only', name: 'Cones', race: 'gargoyle', look: { body: 1, color: 3 },
+    cls: 'crossing_guard', level: 51, stats: ['grit', 'grit', 'brawn'],
+    gear: ['swung_shield', 'load_bearing_halo', 'folded_mail', 'unannounced_boots', 'tethered_comet', 'devoted_lodestone'],
+    loadout: ['repulsor_wave', 'personal_field', 'kinetic_rebuke', 'stasis_field'],
+    spare: ['barrier_bash', 'attention_beacon', 'firm_redirect', 'walk_it_off'],
+    items: { recovery_gel: 3, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
+    floor: 12, startAt: 'entrance', show: 'Win a green, and stand on it when they come for it. {skill2} first, then {skill1}.',
+  },
+  {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
     cls: null, level: 10, stats: ['brawn', 'reflex', 'grit'],
     gear: ['dull_dagger', 'gambeson', 'loaner_boots', 'ring_strength'],
