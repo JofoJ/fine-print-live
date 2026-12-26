@@ -2,11 +2,12 @@
 // sunlight over the halls. No rule knows of either, as of all that is in floorLife.js.
 
 import * as THREE from 'three';
+import { KETTLE } from './kitchenFurniture.js';
 import { ball, merged } from './paint.js';
 
 const PUFFS = 14;
 const RISE = 7; // seconds from the spout until there is nothing of it
-const SPOUT = Object.freeze({ x: 7.2, y: 5.8, z: 2.2 }); // from the middle of the kettle
+const SPOUT = Object.freeze({ x: 7.2 * KETTLE, y: 5.8 * KETTLE, z: 2.2 * KETTLE }); // from the middle of the kettle
 const MOTES = 70;
 
 /** The kinds of life as FloorLife makes them. */
@@ -30,8 +31,8 @@ export const kitchenLife = [class Steam {
     for (let i = 0; i < PUFFS; i += 1) {
       const share = ((time / RISE) + i / PUFFS) % 1;
       const drift = Math.sin(time * 0.5 + i * 1.9) * share;
-      this.at.position.set(this.kettle.x + SPOUT.x + share * 2.6 + drift, SPOUT.y + share * 9, this.kettle.z + SPOUT.z - share * 1.4 + drift * 0.6);
-      this.at.scale.setScalar(Math.max(0.001, (0.3 + share * 1.9) * Math.min(1, share * 8) * Math.min(1, (1 - share) * 3)));
+      this.at.position.set(this.kettle.x + SPOUT.x + share * 2.6 + drift, SPOUT.y + share * 6.5, this.kettle.z + SPOUT.z - share * 1.4 + drift * 0.6);
+      this.at.scale.setScalar(Math.max(0.001, (0.24 + share * 1.4) * Math.min(1, share * 8) * Math.min(1, (1 - share) * 3)));
       this.at.updateMatrix();
       this.mesh.setMatrixAt(i, this.at.matrix);
     }

@@ -773,11 +773,11 @@ const tiles = (x, z, more = {}) => ({ type: 'tiledWall', x, z, ...more });
 /** Where the sun gets to, all of it from the one window. Painted on the ground, over the halls. */
 const sun = (x, z) => ({ type: 'sunPatch', x, z, halo: { pool: 11, glow: 'sunPatch' } });
 const LANDMARKS = Object.freeze([
-  top(1, 20, 110, 31), top(1, 51, 33, 43), top(79, 51, 32, 33), top(8, 0, 22, 20),
+  top(1, 20, 110, 31), top(1, 51, 33, 43), top(79, 51, 32, 33), top(8, 0, 22, 20), top(66, 10, 20, 10),
   { type: 'sinkWindow', x: 46, z: 20.4 },
   tiles(63, 20), tiles(93, 20), tiles(107, 20),
   ...[32, 46, 60, 74, 88].map((z) => tiles(1.6, z, { runs: 'z' })),
-  { type: 'greatKettle', x: 74, z: 13.6 },
+  { type: 'greatKettle', x: 74, z: 16.6 },
   { type: 'utensilRail', x: 96, z: 20.2 },
   { type: 'dresserBack', x: 19, z: 0.4 },
   { type: 'dinnerTable', x: 56, z: 66 },
@@ -785,7 +785,7 @@ const LANDMARKS = Object.freeze([
   { type: 'tuckedChair', x: 37.6, z: 66 },
   { type: 'tuckedChair', x: 75, z: 66 },
   ...[[29.5, 40], [29.5, 62], [29, 78], [40, 45.5], [57, 46], [73, 45.5], [82.5, 41], [82.5, 64], [48, 23.5], [17, 23.5], [97, 23.5], [4.5, 57], [108.5, 60]].map(([x, z]) => sun(x, z)),
-].map(Object.freeze));
+].map((mark) => Object.freeze({ ...mark, ...(!mark.halo && { giant: true }) })));
 
 /** The whole floor. The seed only says which posts the monsters start at. */
 export function buildTheGiantsKitchen(options) {

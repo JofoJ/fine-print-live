@@ -75,6 +75,10 @@ const crumb = (i, n, wide, deep) => {
   return box(i % 3 ? CRUMB : CRUST, [size * 1.3, size, size], [(some(i + 9, n) - 0.5) * wide, size / 2, (some(i + 31, n) - 0.5) * deep], [some(i, 3), some(i, 4) * 3, 0]);
 };
 
+/** How big the kettle is, against what it is drawn at. It is the biggest that the camera can see all of from the Shelf. */
+export const KETTLE = 0.62;
+const small = (share, pieces) => pieces.map((piece) => piece.scale(share, share, share));
+
 export const KITCHEN_SHAPES = {
   // ---- Light ------------------------------------------------------------------
   // One of last year's, stood in a drop of its own wax.
@@ -242,11 +246,11 @@ export const KITCHEN_SHAPES = {
   }),
   // On the back ring, and nearly there.
   greatKettle: () => ({
-    solid: [
+    solid: small(KETTLE, [
       disc(IRON, 4.4, 4.6, 0.3, [0, 0.1, 0], undefined, 28), turned(COPPER, [[3.6, 0.3], [4.6, 0.7], [4.9, 1.9], [4.5, 3.6], [3.4, 5], [1.9, 5.7]], [0, 0, 0], 32), ring(COPPER_DARK, 4.78, 0.13, [0, 1.3, 0], undefined, undefined, 32), turned(COPPER, [[1.9, 5.7], [1.5, 6.1], [0.5, 6.4], [0.02, 6.5]], [0, 0, 0], 24), ring(COPPER_DARK, 1.92, 0.12, [0, 5.72, 0]), ball(IRON, 0.5, [0, 6.9, 0]),
       tube(COPPER, 0.62, [[3.9, 2.2, 1.2], [5.4, 3.2, 1.7], [6, 4.8, 1.9], [7.1, 5.6, 2.2]], 14, 10), tube(IRON, 0.3, [[-3.3, 4.6, 0], [-3.2, 7.4, 0], [0, 9.2, 0], [3.2, 7.4, 0], [3.3, 4.6, 0]], 20, 8), tube(WOOD_DARK, 0.44, [[-1.9, 8.55, 0], [0, 9.22, 0], [1.9, 8.55, 0]], 8, 8),
-    ],
-    glow: [ring(0xff9a4a, 4.75, 0.12, [0, 0.16, 0], undefined, undefined, 28)],
+    ]),
+    glow: small(KETTLE, [ring(0xff9a4a, 4.75, 0.12, [0, 0.16, 0], undefined, undefined, 28)]),
   }),
   // Pans and a ladle on hooks, high up over the fruit.
   utensilRail: () => ({

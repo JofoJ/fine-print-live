@@ -389,9 +389,11 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       const lists = { pieces: props.filter(isFurniture), edges: edgesOf([roomId]) };
       return (dungeon.rooms[roomId].kind === 'street' ? byPlot(lists) : [lists]).map((plot) => ({ rooms: [roomId], ...plot }));
     }),
-    ...byPlot({ pieces: halls.filter(isFurniture), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
+    // What is far bigger than the floor is a mesh of its own, and throws no shadow on it.
+    ...halls.filter(({ giant }) => giant).map((prop) => ({ rooms: [], pieces: [prop], edges: [], giant: true })),
+    ...byPlot({ pieces: halls.filter((prop) => isFurniture(prop) && !prop.giant), edges: edgesOf([]), panes: glazed }).map((plot) => ({ rooms: [], ...plot })),
   ];
-  for (const { rooms, pieces, edges, panes = [] } of places) {
+  for (const { rooms, pieces, edges, panes = [], giant = false } of places) {
     if (pieces.length + edges.length + panes.length === 0) continue;
     const shapes = edgePieces(edges, dungeon);
     shapes.solid.push(...paneFrames(panes, glazed));
@@ -406,6 +408,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       }
     }
     propCount += pieces.length;
+    if (giant) for (const mesh of group.children) mesh.castShadow = false;
     root.add(group);
     if (rooms.length === 0) continue;
     if (rooms.length === 1) roomLight.take(rooms[0], group.children.filter(({ isMesh }) => isMesh));

@@ -35,6 +35,9 @@ const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flam
 /** What a monster spills that neither hurts nor wets anybody. */
 const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
 
+/** What the floor itself does, and is no monster's move. */
+const FLOOR_COLORS = Object.freeze({ hob_ring: '#ff6a1c' });
+
 export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
 
 /**
@@ -48,7 +51,7 @@ export function skillColor(skillId) {
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
-  const color = SPILL_COLORS[skillId] ?? TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  const color = SPILL_COLORS[skillId] ?? FLOOR_COLORS[skillId] ?? TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
   return skill ? ours(color) : color;
 }
 
