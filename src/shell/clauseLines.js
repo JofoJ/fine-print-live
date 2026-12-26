@@ -104,7 +104,7 @@ export const CLAUSE_LINES = Object.freeze({
   lampLit: ['{name} has put a light on. What it reaches is yours for as long as it is lit. The rest belongs to the leaves.'],
   lampOut: ['There is power for one lamp a head, {name}. The older one has been let go, without notice.'],
   hallGrown: ['The hall behind you has grown over, {name}. It is still a way through. It is no longer in any hurry.'],
-  'lampLit.bed': ['That bed is lit, {name}, and is therefore taken. There are others. She is aware of the others.'],
+  'lampLit.bed': ['That bed is lit, {name}, and is therefore taken. There are others. The Perennial is aware of the others.'],
   'lampOut.put': ['A lamp has been put out. It was not you, {name}. Somebody here is saving electricity, and has been for centuries.'],
   growthCut: ['{name} has cleared some of the garden by fire. It will grow back. It has asked Clause to write down your name.'],
   'bossLive.head_gardener': ['{monster} is ever so sorry about this, {name}. It has ten thousand people to look after, and has you down as a weed.'],
