@@ -151,11 +151,13 @@ export class TideSystem {
     for (const { x, z, width, depth } of this.causeways) {
       const from = navGrid.worldToCell(x - width / 2, z - depth / 2);
       const to = navGrid.worldToCell(x + width / 2, z + depth / 2);
+      // Picked out once for all its cells: what can touch one. A hair to spare for rounding.
+      const near = isShut ? null : this.ctx.collision.around(x, z, Math.hypot(width, depth) / 2 + navGrid.clearance + 0.01);
       for (let iz = from.iz; iz <= to.iz; iz += 1) {
         for (let ix = from.ix; ix <= to.ix; ix += 1) {
           const middle = navGrid.cellToWorld(ix, iz);
           if (!isIn({ x, z, width, depth }, middle)) continue;
-          navGrid.setBlocked(ix, iz, isShut || !this.ctx.collision.isFree(middle.x, middle.z, navGrid.clearance, { as: 'monster' }));
+          navGrid.setBlocked(ix, iz, isShut || !near.isFree(middle.x, middle.z, navGrid.clearance, { as: 'monster' }));
         }
       }
     }

@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { RNG } from '../../src/core/rng.js';
 import { RevolveSystem, TURN_SECONDS, isOnRevolve } from '../../src/game/revolve.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -297,6 +298,46 @@ test('a room with a revolve is not left live with everybody outside it: whoever 
       for (const { body } of sim.game.contestants) if (body.alive) assert.equal(sim.rooms.fightOf(body)?.id, roomId, `${body.id} in ${id}`);
       assert.equal(one.body.alive, !falls);
     }
+  }
+});
+
+test('at each quarter, and as it turns to the next, the cells of a revolve are what they would be if every collider were asked', (t) => {
+  const [sim, asksAll] = [backstage(), backstage()];
+  t.mock.method(asksAll.collision, 'around', () => asksAll.collision);
+  const rng = new RNG('rim');
+  // Things on both sides of every rim, as near it as may be: some reach over it and some only just do not.
+  const { navGrid } = sim.floor;
+  for (const { x, z, radius } of sim.game.revolves) {
+    // First one that only just touches the last cell of it, straight out from the middle.
+    const cells = Array.from(navGrid.blocked, (_, i) => navGrid.cellToWorld(i % navGrid.cols, Math.floor(i / navGrid.cols)));
+    const gap = (cell) => Math.hypot(cell.x - x, cell.z - z);
+    const last = cells.filter((cell) => gap(cell) <= radius).sort((a, b) => gap(b) - gap(a))[0];
+    const out = (navGrid.clearance + 0.1 - 1e-3) / gap(last);
+    for (const each of [sim, asksAll]) each.collision.add({ type: 'circle', x: last.x + (last.x - x) * out, z: last.z + (last.z - z) * out, radius: 0.1 });
+    for (let i = 0; i < 24; i += 1) {
+      const angle = rng.pick([0, 1, 2, 3, rng.float(0, 4)]) * Math.PI / 2;
+      const far = radius + rng.float(-0.6, 1.2);
+      const thing = { type: 'circle', x: x + Math.cos(angle) * far, z: z + Math.sin(angle) * far, radius: rng.float(0.05, 0.6), stops: rng.pick([null, ['monster'], ['contestant']]) };
+      for (const each of [sim, asksAll]) each.collision.add(thing);
+    }
+  }
+  const same = (when) => assert.deepEqual(sim.floor.navGrid.blocked, asksAll.floor.navGrid.blocked, when);
+  for (const { id, roomId } of sim.game.revolves) {
+    if (roomId !== null) for (const each of [sim, asksAll]) each.rooms.byId(roomId).state = 'live';
+    const quarters = QUARTERS.map((at) => {
+      for (const each of [sim, asksAll]) each.revolves.restore([{ id, at, phase: 'rest', clock: 5 }]);
+      same(`${id} at ${at}`);
+      const grid = sim.floor.navGrid.blocked.join('');
+      // The step that it starts to turn on: the scenery is stood at the next quarter, asked about and put back.
+      for (const each of [sim, asksAll]) {
+        each.revolves.restore([{ id, at, phase: 'warned', clock: 0.01 }]);
+        each.revolves.update(1 / 60);
+        assert.equal(stateOf(each, id).phase, 'turning');
+      }
+      same(`${id} from ${at}`);
+      return grid;
+    });
+    assert.ok(new Set(quarters).size > 1, `${id} opens and shuts nothing`);
   }
 });
 
