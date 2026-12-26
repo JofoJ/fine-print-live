@@ -24,7 +24,7 @@ const MOST = { lots: 8, heads: 16 };
 
 /** A ribbon one metre long, striped, with writing nobody will read on the pale ones. */
 const tape = () => merged(Array.from({ length: STRIPES }, (_, i) => (
-  box(i % 2 ? PAPER : RIBBON, [1 / STRIPES, 0.12, 0.018], [(i + 0.5) / STRIPES - 0.5, 0, 0]))));
+  box(i % 2 ? PAPER : RIBBON, [1 / STRIPES, 0.2, 0.018], [(i + 0.5) / STRIPES - 0.5, 0, 0]))));
 const post = () => merged([rod(RIBBON_DARK, 0.035, 0.95, [0, 0.475, 0]), rod(BRASS, 0.13, 0.04, [0, 0.02, 0]), ball(BRASS, 0.065, [0, 0.97, 0])]);
 
 /** Diagonal bands over a square of side 1, cut off at its edges. */

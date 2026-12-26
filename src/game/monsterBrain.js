@@ -84,7 +84,6 @@ function isUsable(den, enemy, target, distance, move) {
   if (move.shape.kind === 'summon') {
     return enemy.sentIn < move.shape.times && alliesOf(den, enemy).filter(({ unpaid }) => unpaid).length < move.shape.most;
   }
-  if (move.shape.kind === 'claim') return lotToTake(den, enemy, target) !== null;
   if (move.lifts && !fieldToLift(den.ctx, enemy, move)) return false;
   if (move.hits === 'self') return enemy.hp < enemy.maxHp;
   if (move.hits === 'others') return alliesOf(den, enemy).length > 0;

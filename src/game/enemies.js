@@ -441,7 +441,7 @@ export class EnemySystem {
       if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
       Object.assign(target, mannersOf(live));
       if (post) target.post = post; // The lot it minds, and for whom: possession.js.
-      if (live.possesses) Object.assign(target, { lots: null, billIn: 0 });
+      if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
     }
 
@@ -1579,7 +1579,7 @@ export class EnemySystem {
       if (enemy.rider && enemy.aggro) updateRider(this.den, enemy, step);
       if (enemy.post && goesHome(this.den, enemy)) continue;
       if (LIVE_MONSTERS[enemy.kind] && enemy.aggro) stepManners(this.den, enemy, step);
-      if (enemy.lots) stepPossession(this.den, enemy, step);
+      if (enemy.lots !== undefined) stepPossession(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
       if (enemy.downFor > 0) {

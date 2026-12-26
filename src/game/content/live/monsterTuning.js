@@ -86,7 +86,7 @@ export const MONSTER_TUNING = deepFreeze({
     mission_control: 18,
     misfiled_turnip: 0.75, // They are planted in threes.
     next_in_line: 0.85, // There is always another one.
-    second_in_possession: 17,
+    second_in_possession: 24,
     the_receiver: 19,
   },
 });

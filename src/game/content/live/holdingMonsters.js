@@ -52,11 +52,11 @@ export const HOLDING_RECORDS = monsterRecords({
     text: 'Forty yards of it, for going round things. It has got away, and is going round things.',
   },
   second_in_possession: {
-    name: 'The Second-in-Possession', level: 46, hp: 1180, stats: [32, 16, 26, 29, 17], xp: 760, gold: [650, 800], weak: ['fire'], resist: ['sharp'],
+    name: 'The Second-in-Possession', level: 46, hp: 1180, stats: [32, 16, 26, 29, 17], xp: 760, gold: [650, 800], weak: ['sharp'], resist: ['fire'],
     text: 'One coat, two ghosts. The first has possession of it. The second is next, and does everything he does.',
   },
   the_receiver: {
-    name: 'The Receiver', level: 49, hp: 1800, stats: [32, 17, 26, 34, 28], xp: 2350, gold: [1620, 1980], weak: ['toxic'], resist: ['emotional'],
+    name: 'The Receiver', level: 49, hp: 1800, stats: [32, 17, 26, 34, 28], xp: 2350, gold: [1620, 1980], weak: ['shock'], resist: ['emotional'],
     text: 'Appointed to take all of this into good hands. It has brought a great many of them.',
   },
 });
@@ -101,8 +101,8 @@ export const HOLDING_KINDS = {
   next_in_line: {
     radius: 0.38, speed: 2.8, rest: 1, queues: { softer: 1.6, gap: 1.15 }, potionChance: 0.16,
     moves: {
-      number_called: { name: 'Your Number, Called', shape: arc(2.5, 0.95), windup: 0.55, recovery: 0.6, to: 2.2, effects: [damage('blunt', 0.95, 'brawn')] },
-      excuse_me: { name: 'Excuse Me', shape: line(5.6, 1), windup: 0.7, recovery: 0.7, cooldown: 2.5, from: 1.8, to: 5.2, force: 5, effects: [damage('blunt', 0.95, 'brawn')] },
+      number_called: { name: 'Your Number, Called', shape: arc(2.5, 0.95), windup: 0.55, recovery: 0.6, to: 2.2, effects: [damage('sharp', 0.6, 'brawn')] },
+      excuse_me: { name: 'Excuse Me', shape: line(5.6, 1), windup: 0.7, recovery: 0.7, cooldown: 2.5, from: 1.8, to: 5.2, force: 5, effects: [damage('blunt', 0.46, 'brawn')] },
     },
   },
   // The first page has you on a line, and the second has you between two.
@@ -149,9 +149,9 @@ export const HOLDING_KINDS = {
     signature: 'both_at_once', opens: 'joint_and_several', potionChance: 1,
     moves: {
       first_refusal: {
-        name: 'First Refusal', shape: arc(3.4, 0.95), windup: 0.75, recovery: 0.1, cooldown: 1.5, to: 3.1, force: 4, effects: [damage('blunt', 0.7, 'brawn')], then: { move: 'second_refusal' },
+        name: 'First Refusal', shape: arc(3.4, 0.95), windup: 0.75, recovery: 0.1, cooldown: 1.5, to: 3.1, force: 4, effects: [damage('sharp', 0.66, 'brawn')], then: { move: 'second_refusal' },
       },
-      second_refusal: { name: 'And Second Refusal', shape: around(3.4), windup: 0.75, recovery: 1.1, to: 0, force: 7, effects: [damage('blunt', 0.75, 'brawn')] },
+      second_refusal: { name: 'And Second Refusal', shape: around(3.4), windup: 0.75, recovery: 1.1, to: 0, force: 7, effects: [damage('sharp', 0.66, 'brawn')] },
       joint_and_several: {
         name: 'Joint', shape: line(11, 1.2, { angles: [-0.42, 0, 0.42] }), windup: 0.9, recovery: 0.1, cooldown: 5, from: 1.5, to: 10.5,
         effects: [damage('shock', 0.75, 'smarts')], then: { move: 'and_several' },
@@ -163,7 +163,7 @@ export const HOLDING_KINDS = {
       },
       right_of_way: {
         name: 'Right of Way, and Back', shape: charge(8, 1.4, 9.5, { returns: true }), windup: 0.95, recovery: 1.1, cooldown: 9, from: 2.6, to: 8, force: 7,
-        effects: [damage('blunt', 0.8, 'brawn')],
+        effects: [damage('blunt', 0.52, 'brawn')],
       },
       both_at_once: {
         name: 'Both at Once', hint: 'Every other square first, and then the rest', phase: 2, shape: lattice(7, 2.3, 1.12, { delay: 0.85, gap: 0.85, beats: 4 }), windup: 1.3, recovery: 2, cooldown: 20, to: 16,
@@ -174,13 +174,13 @@ export const HOLDING_KINDS = {
   // Every lot it has is one fewer to stand on. Whoever minds a lot can be beaten for it.
   the_receiver: {
     radius: 0.78, speed: 2, rest: 1.1, boss: true, scale: 1.8, color: 0xd8485a, enrage: 1.2,
-    possesses: { most: [1, 2, 3], below: [0.75, 0.45], minder: 'next_in_line', health: 0.35, share: 0.012, gold: 8 },
+    possesses: { claim: 'possession_is_taken', every: 9, most: [1, 2, 3], below: [0.75, 0.45], minder: 'next_in_line', health: 0.35, share: 0.012, gold: 8 },
     signature: 'every_hand_there_is', opens: 'possession_is_taken', potionChance: 1,
     moves: {
       possession_is_taken: {
-        name: 'Possession Is Taken', hint: 'Beat whoever minds a lot and it is yours', shape: claim(), windup: 1.7, recovery: 0.8, cooldown: 14, to: 40, force: 5, effects: [damage('emotional', 0.5, 'smarts')],
+        name: 'Possession Is Taken', hint: 'Beat whoever minds a lot and it is yours', shape: claim(), windup: 1.7, recovery: 0.6, to: 0, force: 5, effects: [damage('emotional', 0.5, 'smarts')],
       },
-      after_you: { name: 'After You', shape: arc(3.7, 0.95), windup: 0.75, recovery: 0.9, cooldown: 1.2, to: 3.4, force: 8, effects: [damage('blunt', 0.68, 'brawn')] },
+      after_you: { name: 'After You', shape: arc(3.7, 0.95), windup: 0.75, recovery: 0.9, cooldown: 1.2, to: 3.4, force: 8, effects: [damage('sharp', 0.62, 'brawn')] },
       firm_handshake: {
         name: 'A Firm Handshake', shape: line(9.5, 1.2), windup: 0.9, recovery: 0.2, cooldown: 9, from: 3.6, to: 9, force: -13, effects: [damage('blunt', 0.3, 'brawn')], then: { move: 'after_you' },
       },
@@ -191,7 +191,7 @@ export const HOLDING_KINDS = {
       and_here: { name: 'And Here', still: true, shape: line(12, 1.1, { angles: [-0.25, 0.25] }), windup: 0.75, recovery: 0.8, to: 0, effects: [damage('sharp', 0.58, 'smarts')] },
       many_hands: {
         name: 'Many Hands', shape: circle(12, 1.35, { delay: 0.85, marks: 6, spread: 2.7, gap: 0.22 }), windup: 0.75, recovery: 1, cooldown: 8, from: 1.5, to: 12,
-        effects: [damage('blunt', 0.55, 'smarts')],
+        effects: [damage('blunt', 0.46, 'smarts')],
       },
       an_arms_length: {
         name: 'Kept at Arm\'s Length', shape: ring(2.6, 7), windup: 1.05, recovery: 0.9, cooldown: 10, to: 6.5, force: 6, effects: [damage('emotional', 0.6, 'smarts')],
@@ -199,7 +199,7 @@ export const HOLDING_KINDS = {
       no_rush: { name: 'There Is No Rush', shape: wave(12, 5.6, 0.8), windup: 0.9, recovery: 0.9, cooldown: 12, to: 9, effects: [damage('emotional', 0.55, 'smarts')] },
       every_hand_there_is: {
         name: 'Every Hand There Is', phase: 2, shape: sweep(9.5, 1, 0.95, 3.3, { angles: [0, Math.PI / 2, Math.PI, -Math.PI / 2], reverses: true }), windup: 1.4, recovery: 2, cooldown: 24, to: 12, force: 6,
-        effects: [damage('blunt', 0.62, 'brawn')],
+        effects: [damage('blunt', 0.5, 'brawn')],
       },
     },
   },

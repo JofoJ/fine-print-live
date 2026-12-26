@@ -113,7 +113,7 @@ test('it holds more as it is beaten down, and never more than half the floor', (
     enemy.hp = Math.round(enemy.maxHp * share);
     for (let i = 0; i < 5; i += 1) {
       only(enemy, CLAIM);
-      Object.assign(enemy, { enraged: true, queued: null, attackCooldown: 0 });
+      Object.assign(enemy, { enraged: true, queued: null, attackCooldown: 0, claimIn: 0 });
       stepFor(sim, 3.5);
       body.setPosition([0, 8, -8][i % 3], [6, -6][i % 2], 0);
       assert.ok(heldShare(enemy.lots) <= HALF + 1e-9);
@@ -122,6 +122,16 @@ test('it holds more as it is beaten down, and never more than half the floor', (
   }
   assert.deepEqual(most, possesses.most);
   assert.equal(mindersOf(sim).length, 3);
+});
+
+test('it takes another in its own time once one is taken back, and no sooner', () => {
+  const { sim, body, enemy } = taken();
+  beat(sim, mindersOf(sim)[0], body);
+  Object.assign(body, { maxHp: 1e6, hp: 1e6 });
+  stepFor(sim, possesses.every - 1);
+  assert.equal(heldBy(enemy).length, 0);
+  stepFor(sim, 7);
+  assert.equal(heldBy(enemy).length, 1);
 });
 
 test('when it is beaten, whoever minded a lot for it goes home, and the room can be cleared', () => {

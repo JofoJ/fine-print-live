@@ -1,5 +1,6 @@
 // The rule of the Receiver, the last boss of Floor 12: it takes possession of the room it is in, a lot
 // at a time. `possesses` of its kind says how:
+//   claim    the move that takes one, made `every` so many seconds while it may hold another
 //   most     how many lots it may hold: as many as this at first, then below each of `below`, a share of its Health
 //   minder   the kind that minds each lot it takes, with `health` times the Health that one has elsewhere
 //   share    what whoever stands on a lot of its is billed a second: this share of their Health, but never
@@ -62,19 +63,26 @@ function allowed({ hp, maxHp }, { most, below }) {
   return most[below.filter((share) => hp <= maxHp * share).length];
 }
 
+/** Whether it may take each of its lots now: one that is free, while it holds fewer than it may, and never past half the floor. */
+function open(enemy, possesses) {
+  const { lots } = enemy;
+  const more = lots.filter(({ held }) => held).length < allowed(enemy, possesses);
+  const room = HALF - heldShare(lots) + 1e-9;
+  return lots.map((lot) => more && !lot.held && lot.post !== null && lot.share <= room);
+}
+
 /** The lot it would take next: the one its foe is on if it may, or else the one nearest to them. The index, or null for none. */
 export function lotToTake({ ctx }, enemy, target) {
   const { possesses } = LIVE_MONSTERS[enemy.kind];
   if (!possesses) return null;
   enemy.lots ??= lotsOf(ctx, enemy);
   const { lots } = enemy;
-  if (lots.filter(({ held }) => held).length >= allowed(enemy, possesses)) return null;
-  const room = HALF - heldShare(lots) + 1e-9;
+  const free = open(enemy, possesses);
   const off = (lot) => Math.hypot(
     Math.max(lot.x - target.x, 0, target.x - lot.x - lot.width), Math.max(lot.z - target.z, 0, target.z - lot.z - lot.depth),
   );
   return lots.reduce((best, lot, i) => {
-    if (lot.held || !lot.post || lot.share > room) return best;
+    if (!free[i]) return best;
     return best === null || off(lot) < off(lots[best]) ? i : best;
   }, null);
 }
@@ -82,10 +90,11 @@ export function lotToTake({ ctx }, enemy, target) {
 /** The lot is taken: whoever has not left it is seen off it, and somebody comes to mind it. */
 export function takeLot(den, enemy, move) {
   const { ctx } = den;
-  const { minder, health } = LIVE_MONSTERS[enemy.kind].possesses;
+  const { minder, health, every } = LIVE_MONSTERS[enemy.kind].possesses;
   const lot = enemy.lots[enemy.fit];
   if (!lot || lot.held) return;
   Object.assign(lot, { held: true, since: 0 });
+  enemy.claimIn = every;
   for (const { body } of ctx.game.contestants) {
     if (!body.dead && inLine(stripOf(lot), body)) applyEffects(ctx, { source: enemy, target: body, record: move, from: lot.post });
   }
@@ -107,9 +116,20 @@ function bill({ ctx }, enemy, { share, gold }) {
   }
 }
 
-/** One step of what a boss holds: a lot that nobody minds any more is given up, and who stands on the others is billed. */
+/** With nothing else promised, it promises to take another once it may and has waited long enough. One that came to nothing it promises again. */
+function claimAnother(enemy, possesses, step) {
+  const { claim } = possesses;
+  if (!open(enemy, possesses).includes(true)) return;
+  enemy.claimIn -= step;
+  if (enemy.claimIn > 0 || enemy.queued || (enemy.move === claim && enemy.state === 'windup')) return;
+  enemy.queued = { move: claim, wait: 0, near: false };
+}
+
+/** One step of what a boss holds: a lot that nobody minds any more is given up, another is taken in time, and who stands on them is billed. */
 export function stepPossession(den, enemy, step) {
-  if (!enemy.lots) return;
+  if (enemy.held) return;
+  enemy.lots ??= lotsOf(den.ctx, enemy);
+  claimAnother(enemy, LIVE_MONSTERS[enemy.kind].possesses, step);
   const minded = new Set([...den.enemies.values()].filter(({ alive, post }) => alive && post?.keeperId === enemy.id).map(({ post }) => post.index));
   enemy.lots.forEach((lot, i) => {
     if (!lot.held) return;
