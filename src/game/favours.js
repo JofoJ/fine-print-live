@@ -2,7 +2,8 @@
 // content/live/people. A contestant takes one with an answer, and whoever asked pays for it.
 //
 //   beat    { monster, count }     so many of a kind, whoever puts them down, since the floor began
-//   bring   { thing, look, room }  it lies in that room once the room is cleared
+//   bring   { thing, look, room, lies }  it lies in that room once the room is cleared. `lies` is where in it, as
+//                                  shares of the room from its middle, for a room whose usual place is hidden
 //   visit   { people, anew }       talk to each of them, or read a sign, by its id. `anew` is once it
 //                                  is asked, and not before: with a sign it always is
 //   clear   { room, within, standing }   within so many seconds; without going down

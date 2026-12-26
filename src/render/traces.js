@@ -133,7 +133,7 @@ const MESSES = {
   ],
 };
 /** What has come down off everything, and will be swept up. */
-const GARDEN = { mess: 'leaves', light: 0xffd890 };
+const GARDEN = { mess: 'leaves', light: 0xb4dce4 }; // Starlight: gold on this floor is a lamp's.
 /** One look has names for its rooms that another has used, and means something else by them. */
 const STYLES_OF = {
   orbit: {
@@ -141,8 +141,7 @@ const STYLES_OF = {
     breathing: { ...STATION, light: 0xc0f0f0 }, board: STATION,
   },
   glasshouse: {
-    seeds: GARDEN, border: GARDEN, mushrooms: { ...GARDEN, light: 0xe8c8ff }, orchard: { ...GARDEN, light: 0xffd8c0 }, grafting: GARDEN, lilies: { ...GARDEN, light: 0xe0f0d0 },
-    compost: { ...GARDEN, light: 0xffb870 }, tools: GARDEN, night: GARDEN,
+    seeds: GARDEN, border: GARDEN, mushrooms: GARDEN, orchard: GARDEN, grafting: GARDEN, lilies: GARDEN, compost: GARDEN, tools: GARDEN, night: GARDEN,
   },
 };
 const PIECES_OF_MESS = 12;

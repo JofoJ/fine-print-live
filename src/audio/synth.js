@@ -49,10 +49,12 @@ export const VOICES = Object.freeze({
   choir: [{
     partials: [1, 0.6, 0.25, 0.1, 0.05], attack: 0.16, decay: 1, sustain: 0.9, release: 0.35, detune: [-11, 0, 12],
   }],
+  // A wet finger, round and round the rim.
+  glass: [{ partials: [1, 0.05, 0.22, 0, 0.05], attack: 0.07, decay: 1.2, sustain: 0.75, release: 0.5, detune: [-3, 3], tremolo: { rate: 3.1, depth: 0.3 } }],
   horn: [{ partials: [1, 0.9, 0.75, 0.6, 0.45, 0.35, 0.25, 0.2, 0.12], attack: 0.09, decay: 1, sustain: 0.9, release: 0.3, detune: [-8, 7] }],
 });
 
-/** The drums: how long, a tone that falls from `from` to `to`, and noise between two filters. */
+/** The drums: how long, a tone that goes from `from` to `to`, and noise between two filters. */
 export const DRUMS = Object.freeze({
   kick: { seconds: 0.2, from: 125, to: 44, tone: 1, noise: 0.06, low: 3000, high: 200, decay: 0.07 },
   snare: { seconds: 0.18, from: 210, to: 165, tone: 0.35, noise: 0.8, low: 7000, high: 900, decay: 0.05 },
@@ -64,6 +66,7 @@ export const DRUMS = Object.freeze({
   bell: { seconds: 0.09, from: 565, to: 560, tone: 0.8, noise: 0.05, low: 6000, high: 800, decay: 0.035, square: true },
   conga: { seconds: 0.18, from: 255, to: 205, tone: 1, noise: 0.08, low: 3000, high: 500, decay: 0.05 },
   tumba: { seconds: 0.22, from: 178, to: 145, tone: 1, noise: 0.06, low: 2500, high: 400, decay: 0.07 },
+  drip: { seconds: 0.11, from: 760, to: 1500, tone: 0.9, noise: 0.02, low: 6000, high: 600, decay: 0.028 },
   crash: { seconds: 1.3, from: 0, to: 0, tone: 0, noise: 0.8, low: 9500, high: 3200, decay: 0.38 },
 });
 

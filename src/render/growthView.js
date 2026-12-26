@@ -100,7 +100,7 @@ void main() {
   // Leaf by leaf at its edge, and thick from half a metre in.
   float thick = smoothstep(0.0, 0.5, inside);
   if (leaf.y < 0.55 * (1.0 - thick)) discard;
-  vec3 color = mix(vec3(0.006, 0.024, 0.016), mix(vec3(0.014, 0.09, 0.036), vec3(0.075, 0.23, 0.07), leaf.x), step(0.01, leaf.y));
+  vec3 color = mix(vec3(0.006, 0.024, 0.016), mix(vec3(0.012, 0.072, 0.03), vec3(0.055, 0.17, 0.055), leaf.x), step(0.01, leaf.y));
   color += vec3(0.05, 0.1, 0.02) * (1.0 - smoothstep(0.0, 0.28, inside));
   fragColor = vec4(color, mix(0.72, 0.9, thick));
 }
@@ -136,7 +136,7 @@ in float vTip;
 flat in float vShade;
 out vec4 fragColor;
 void main() {
-  vec3 color = mix(vec3(0.01, 0.045, 0.024), mix(vec3(0.05, 0.21, 0.07), vec3(0.16, 0.28, 0.07), vShade), vTip);
+  vec3 color = mix(vec3(0.01, 0.045, 0.024), mix(vec3(0.04, 0.16, 0.055), vec3(0.12, 0.21, 0.055), vShade), vTip);
   fragColor = vec4(color, 0.95);
 }
 `;
@@ -149,7 +149,7 @@ out vec3 vColor;
 void main() {
   float facing = 0.5 + 0.5 * max(0.0, dot(normal, normalize(vec3(-0.35, 0.85, 0.45))));
   vec3 lit = aLamp.w > 1.5 ? vec3(1.2, 0.42, 0.3) : vec3(1.3, 0.66, 0.13);
-  vColor = aPart > 0.5 ? mix(vec3(0.02, 0.075, 0.062) * (0.6 + facing), lit, aLamp.z) : color * facing * mix(0.8, 1.35, aLamp.z);
+  vColor = aPart > 0.5 ? mix(vec3(0.05, 0.24, 0.2) * (0.6 + facing), lit, aLamp.z) : color * facing * mix(0.8, 1.35, aLamp.z);
   gl_Position = aLamp.w < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(position + vec3(aLamp.x, 0.0, aLamp.y), 1.0);
 }
 `;
@@ -282,9 +282,10 @@ export class GrowthView {
     const tiles = grownTiles(drawn, dungeon);
     this.state = new THREE.InstancedBufferAttribute(new Float32Array(this.lamps.length * 4), 4).setUsage(THREE.DynamicDrawUsage);
     this.meshes = [
-      this.#mesh('GrowthLight', this.#light(), material('GrowthLight', LIGHT_VERTEX, LIGHT_FRAGMENT, { ...lying, blending: THREE.AdditiveBlending }), FLOOR_MARK_ORDER - 1),
       this.#mesh('GrowthMat', this.#mat(tiles), material('GrowthMat', MAT_VERTEX, MAT_FRAGMENT, lying), FLOOR_MARK_ORDER - 1),
       this.#mesh('GrowthTufts', this.#tufts(tiles, new RNG(deriveSeed(dungeon.seed, 'growth'))), material('GrowthTufts', TUFT_VERTEX, TUFT_FRAGMENT, lying), FLOOR_MARK_ORDER),
+      // After the leaves, though it lies lower: the ring round a lamp that is out is found in the thick of them.
+      this.#mesh('GrowthLight', this.#light(), material('GrowthLight', LIGHT_VERTEX, LIGHT_FRAGMENT, { ...lying, blending: THREE.AdditiveBlending }), FLOOR_MARK_ORDER),
       this.#mesh('GrowthLamps', this.#posts(), material('GrowthLamps', LAMP_VERTEX, LAMP_FRAGMENT), 0),
     ];
   }
