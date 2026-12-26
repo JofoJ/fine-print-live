@@ -20,16 +20,17 @@ const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE
 /**
  * The renderer draws shadows with a material of its own, which nobody can ask it to get ready. This adds to `standIns`
  * one shape for each kind of thing in the scene that casts one, in a material like it. They are never drawn, and stay:
- * a shader goes when the last material that has it does.
+ * a shader goes when the last material that has it does. `Shadow` is what the renderer has for a directional light, or
+ * for a lantern.
  */
-function addShadowStandIns(standIns, scene) {
+function addShadowStandIns(standIns, scene, Shadow = THREE.MeshDepthMaterial) {
   scene.traverse((object) => {
     if (!object.isMesh || !object.castShadow) return;
     for (const { map, side, shadowSide } of [object.material].flat()) {
       const from = shadowSide ?? SHADOW_SIDE[side];
       const name = [Boolean(object.isInstancedMesh), Boolean(object.instanceColor), Boolean(map), from].join();
       if (standIns.getObjectByName(name)) continue;
-      const parts = [new THREE.BoxGeometry(), new THREE.MeshDepthMaterial({ map, side: from })];
+      const parts = [new THREE.BoxGeometry(), new Shadow({ map, side: from })];
       const standIn = object.isInstancedMesh ? new THREE.InstancedMesh(...parts, 1) : new THREE.Mesh(...parts);
       if (object.instanceColor) standIn.instanceColor = object.instanceColor;
       standIn.name = name;
@@ -76,6 +77,7 @@ export class RenderPipeline {
 
     this.post = createPostPass();
     this.shadowStandIns = new THREE.Group();
+    this.lanternStandIns = new THREE.Group();
 
     const supportsHalfFloat = this.renderer.extensions.has('EXT_color_buffer_half_float')
       || this.renderer.extensions.has('EXT_color_buffer_float');
@@ -114,7 +116,7 @@ export class RenderPipeline {
     this.targetScale = TARGET_SCALE;
     this.lastStats = { drawCalls: 0, triangles: 0, points: 0, lines: 0 };
 
-    this.shelf = new ShaderShelf({ renderer: this.renderer, scene: this.scene, ask: (object) => this.warm(object) });
+    this.shelf = new ShaderShelf({ renderer: this.renderer, scene: this.scene, ask: (object) => this.warm(object), shadows: () => this.#shadows() });
     // The graphics card was lost, and came back with nothing.
     canvas.addEventListener('webglcontextrestored', () => this.shelf.floorUp());
 
@@ -186,6 +188,13 @@ export class RenderPipeline {
     this.renderer.setRenderTarget(this.sceneTarget);
     this.renderer.compile(this.thrown, this.camera, this.scene);
     this.renderer.setRenderTarget(null);
+  }
+
+  /** A stand-in for all that casts a shadow, by the house lights and by the lantern of a dark room. */
+  #shadows() {
+    addShadowStandIns(this.shadowStandIns, this.scene);
+    addShadowStandIns(this.lanternStandIns, this.scene, THREE.MeshDistanceMaterial);
+    return { house: this.shadowStandIns, lantern: this.lanternStandIns };
   }
 
   /**
@@ -280,7 +289,7 @@ export class RenderPipeline {
       post: this.post.getInfo(),
       camera: this.isoCamera.info(),
       stats: { ...this.lastStats },
-      shadersAhead: this.shelf.waiting.length, // still to be built
+      shadersAhead: this.shelf.left, // still to be built
     };
   }
 }

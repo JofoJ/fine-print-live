@@ -115,12 +115,16 @@ test('a screen left before its faces are drawn leaves nothing behind, and the ne
 test('the reel goes to the floor before its faces are drawn', async ({ page }) => {
   const diag = attachDiagnostics(page);
   await watch(page);
+  // Pressed by the page itself as soon as it is there: asked from here, a busy computer may have drawn every face by then.
+  await page.addInitScript(() => {
+    new MutationObserver((_, watcher) => {
+      const roll = document.querySelector('[data-ui=roll]');
+      if (!roll) return;
+      watcher.disconnect();
+      roll.click();
+    }).observe(document, { childList: true, subtree: true });
+  });
   await page.goto(`${fileUrl()}?reel=1`);
-  await page.waitForFunction(() => {
-    const roll = document.querySelector('[data-ui=roll]');
-    roll?.click();
-    return Boolean(roll);
-  }, null, { polling: 1 });
   await page.waitForFunction(() => Boolean(window.__game));
   expect(await page.evaluate(() => window.taken)).toBeLessThan(REEL_BUILDS.length);
   assertClean(diag);
