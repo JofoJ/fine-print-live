@@ -200,7 +200,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   };
   const fairCall = createFairCall({
     sim,
-    free: () => game.gameState === 'playing' && game.mode === 'player' && !panels.name && !pause.paused,
+    // For two the clock runs on behind the pause card, so that it stands still does not say whether the card is up.
+    free: () => game.gameState === 'playing' && game.mode === 'player' && !panels.name && !pause.shown && !pause.paused,
     open: () => panels.show('careers'),
   });
   game.events.on('floorChanged', () => {
@@ -211,7 +212,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   announceFloor();
   if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
-    if (id !== game.localId || !STATION_PANELS.includes(station)) return;
+    if (id !== game.localId || !STATION_PANELS.includes(station) || pause.shown) return;
     if (station === 'careers' && game.local().sheet.cls) {
       hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
       return;

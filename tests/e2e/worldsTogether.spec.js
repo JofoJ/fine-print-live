@@ -1041,6 +1041,55 @@ test('a page nobody looks at has the visit to itself as the other leaves, and is
   for (const page of [...pages, phone]) expect(page.diag.pageErrors).toEqual([]);
 });
 
+test('while the pause card is up for one of two, no panel opens over it', async ({ server, open }) => {
+  const { code, people } = await worldOf(server, 'Ana', 'Ben');
+  const world = { ...savesOnFile(server, code), floor: 3 }; // Where the Career Fair opens by itself.
+  server.db.prepare('UPDATE worlds SET save = ? WHERE code = ?').run(JSON.stringify(world), code);
+  const pages = [await open('', people[0]), await open('', people[1])];
+  const [ana, ben] = pages;
+  for (const page of pages) await page.goto(`${server.origin}/?table=${code}`);
+  await bothSeated(pages, [/^Ana/, /^Ben/]);
+  // Pressed by his own page: the fair opens 2.6 seconds in, and a busy Mac needs longer.
+  const pressed = ben.waitForFunction(() => {
+    if (!(window.__game?.state().tick > 5)) return false;
+    window.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape' }));
+    return true;
+  }, null, { timeout: 60_000 });
+  await bothReady(pages);
+  await pressed;
+  const card = ui(ben, 'pause');
+  const panel = ben.locator('.panel-frame');
+  await expect(card).toContainText('Not paused');
+  await expect(ana.locator('.panel-frame.careers')).toBeVisible();
+  const later = async () => {
+    const tick = await tickOf(ben);
+    await expect.poll(() => tickOf(ben)).toBeGreaterThan(tick + 60);
+  };
+  await later();
+  await expect(panel).toHaveCount(0);
+  await expect(card).toBeVisible();
+  // It has waited for him.
+  await ben.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(ben.locator('.panel-frame.careers')).toBeVisible();
+  await ben.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+
+  // The game hears the keys behind the card, and the desks do not open.
+  const { x, z } = await ben.evaluate(() => window.__game.telemetry().interactables.stations.find(({ station }) => station === 'shop'));
+  await soonTogether(pages, { places: { c2: { x, z: z + 0.8 } } });
+  await ben.keyboard.press('Escape');
+  await expect(card).toBeVisible();
+  await ben.keyboard.press('KeyE');
+  await later();
+  await expect(panel).toHaveCount(0);
+  await ben.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await ben.keyboard.press('KeyE');
+  await expect(ben.locator('.panel-frame.shop')).toBeVisible();
+  for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
+});
+
 test('once the friend has left, the pause card stops the clock, in a fight too', async ({ server, open }) => {
   const { pages } = await inTogether(server, open);
   const [ana, ben] = pages;
@@ -1187,7 +1236,6 @@ test('one leaves a game by a code and the page goes without a word: the friend h
   await signUpAs(ben, 'Ben');
   await bothReady(pages);
   await bothOnTheFloor(pages);
-  await ben.setViewportSize({ width: 800, height: 700 }); // The keys and the buttons under them are taller than 450.
   await leaveByPause(ben);
   await expect(ui(ben, 'play-friend')).toBeVisible();
   expect(ben.url()).toBe(`${server.origin}/`);
