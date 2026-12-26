@@ -64,6 +64,16 @@ const roomsAre = async (page, wanted) => (await stateOf(page)).rooms.filter(({ s
 const clearedRooms = (page) => roomsAre(page, 'cleared');
 const visitOn = ({ db }, code) => db.prepare('SELECT visit_key FROM worlds WHERE code = ?').get(code).visit_key;
 
+/**
+ * As `assertClean`, for a page that was sent on from the table's address to the world's. It goes the moment its script
+ * runs, and a browser may then call off its request for the page it leaves, though all of it has come.
+ */
+function assertCleanSentOn({ diag }, code) {
+  const isLeftPage = (failed) => failed.endsWith(`/?table=${code} — net::ERR_ABORTED`);
+  expect(diag.failedRequests.filter(isLeftPage).length).toBeLessThan(2);
+  assertClean({ ...diag, failedRequests: diag.failedRequests.filter((failed) => !isLeftPage(failed)) });
+}
+
 /** As `assertClean`, for a page that has been on a floor for two: both save, and the second of each is refused. */
 const assertCleanFloor = ({ diag, faults }) => assertClean({ ...diag, consoleErrors: faults });
 
@@ -327,7 +337,8 @@ test('a member who comes signed out is led through the sign-in to the table, and
   await expect(ui(ana, 'world')).toHaveCount(1);
   await ben.goto(`${server.origin}/?world=${code}`);
   await expect(ui(ben, 'world')).toBeFocused();
-  for (const page of [ana, ben]) assertClean(page.diag);
+  assertClean(ana.diag);
+  assertCleanSentOn(ben, code);
 });
 
 test('the browser’s Back leads from the list to a table that works', async ({ server, open }) => {
@@ -509,7 +520,7 @@ for (const [how, spoil] of Object.entries(NO_STORAGE)) {
     await expect(ui(page, 'go-in')).toBeVisible();
     await expect(ui(page, 'with-friend')).toHaveCount(0);
     expect(page.went).toEqual([`?table=${code}`, `?world=${code}`, '']);
-    assertClean(page.diag);
+    assertCleanSentOn(page, code);
   });
 }
 
