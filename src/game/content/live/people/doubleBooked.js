@@ -693,7 +693,7 @@ export const BOOKED_PEOPLE = deepFreeze([
       {
         id: 'who',
         reply: true,
-        lines: ['My sister, Linnet. She went along with them, the last time. It was a lovely evening. I was there. I never saw her so happy.'],
+        lines: ['My sister, Linnet. She went along with them, last time. It was a lovely evening. I was there. I never saw her so happy.'],
       },
       after('They will lift off soon, and then the whole field will want doing. Good. I would not know what to do with a clean one.'),
       {
