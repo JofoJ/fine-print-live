@@ -3,7 +3,8 @@
 //   share    how much of its Health it comes up with
 //   times    how often it does at the most
 //   after    the seconds it is under in between
-// The beds are the lamps of its room that have a `bed`, as gardeners.js reads them. It only ever comes up
+// The beds are the lamps of its room that have a `bed`, as gardeners.js reads them. It stands in the middle
+// of the bed, which the floor's own `beds` give, and not at the lamp beside it. It only ever comes up
 // in one whose lamp is not lit, and never in the one it was just beaten in. Which bed is next is known, and
 // shown, as it goes under: light that one and it has to take another. With none left it is dead. So that
 // everybody sees it happen it comes up at least once: with every other bed lit, it puts one out for that,
@@ -12,7 +13,7 @@
 // While it is under it is `ebbed` and `held`, as a boss is that is out with the tide: nothing reaches it, it
 // does nothing, and as it is alive its room cannot clear. No wait is without an end: a bed that is lit in
 // time buys that bed's worth of seconds, and none once it has been under for LONGEST. All of it is plain
-// data on the boss: `bed` and `nextBed`, the ids of two lamps, `under` and `sunk`, the seconds still to go
+// data on the boss: `sown`, the post it was made at, `bed` and `nextBed`, the ids of two lamps, `nextAt`, where the next one is, `under` and `sunk`, the seconds still to go
 // and those gone, `ups`, how often it has come up, and `wilts`, that the next end is its last.
 //
 // It is one monster all along. So it is paid for once, and its `kill` is told once, where it really ends.
@@ -32,8 +33,8 @@ const ruleOf = ({ kind }) => LIVE_MONSTERS[kind].perennial;
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** What a new one of a kind keeps for this, or nothing for a kind that dies when it is beaten. */
-export function rootsOf({ perennial }) {
-  return perennial ? { ebbed: false, bed: null, nextBed: null, under: 0, sunk: 0, ups: 0, wilts: false } : {};
+export function rootsOf({ perennial }, { x, z }) {
+  return perennial ? { sown: { x, z }, ebbed: false, bed: null, nextBed: null, nextAt: null, under: 0, sunk: 0, ups: 0, wilts: false } : {};
 }
 
 /** The beds of the room a monster is in, each a lamp. */
@@ -43,20 +44,30 @@ function tell({ events }, name, { id, kind, roomId }, more) {
   events?.emit(name, { enemyId: id, kind, roomId, ...more });
 }
 
+/** The middle of the bed that a lamp is for: the lamp itself, where no floor has drawn one. */
+function middleOf({ beds }, { bed, roomId, x, z }) {
+  const drawn = beds().find((each) => each.bed === bed && each.roomId === roomId);
+  return drawn ? { x: drawn.x, z: drawn.z } : { x, z };
+}
+
 /** Put it in a bed, with its foot on ground that is free. */
-function plantIn({ collision }, enemy, bed) {
-  const { x, z } = collision.resolveCircle(bed.x, bed.z, enemy.radius, { as: 'monster' });
+function plantIn(den, enemy, bed) {
+  const middle = middleOf(den, bed);
+  const { x, z } = den.ctx.collision.resolveCircle(middle.x, middle.z, enemy.radius, { as: 'monster' });
   Object.assign(enemy, { bed: bed.id, x, z, homeX: x, homeZ: z, vx: 0, vz: 0, footing: null, strayed: 0 });
 }
 
-/** Until its room is opened it waits in the bed nearest to its post that is not lit, or in the nearest of all if they all are. */
-export function waitInBed({ ctx }, enemy) {
-  const beds = bedsOf(ctx, enemy);
-  const now = beds.find(({ id }) => id === enemy.bed);
+/**
+ * Until its room is opened it waits in the bed nearest to its post that is not lit, or in the nearest of all
+ * if they all are. It is always its post that counts, and not the bed it is in: which bed it is then hangs only
+ * on which are lit, and a world that is loaded has it where the one that was played had it.
+ */
+export function waitInBed(den, enemy) {
+  const beds = bedsOf(den.ctx, enemy);
   const dark = beds.filter(({ lit }) => !lit);
-  if (beds.length === 0 || (now && (!now.lit || dark.length === 0))) return;
-  const nearest = (dark.length > 0 ? dark : beds).reduce((best, bed) => (gapBetween(bed, enemy) < gapBetween(best, enemy) ? bed : best));
-  plantIn(ctx, enemy, nearest);
+  if (beds.length === 0) return;
+  const nearest = (dark.length > 0 ? dark : beds).reduce((best, bed) => (gapBetween(bed, enemy.sown) < gapBetween(best, enemy.sown) ? bed : best));
+  if (nearest.id !== enemy.bed) plantIn(den, enemy, nearest);
 }
 
 /** The bed it is to come up in, or null if there is none for it. */
@@ -70,9 +81,9 @@ function chooseBed({ ctx, rng }, enemy) {
   return bed;
 }
 
-function stirIn({ ctx }, enemy, bed) {
-  enemy.nextBed = bed.id;
-  tell(ctx, 'bossStirs', enemy, { lampId: bed.id, x: bed.x, z: bed.z });
+function stirIn(den, enemy, bed) {
+  Object.assign(enemy, { nextBed: bed.id, nextAt: middleOf(den, bed) });
+  tell(den.ctx, 'bossStirs', enemy, { lampId: bed.id, ...enemy.nextAt });
 }
 
 /** Go under in place of dying. False for one that has nowhere to come up, or has done so as often as it may. */
@@ -93,18 +104,19 @@ export function goUnder(den, enemy) {
 
 /** There is no bed left for it, so that was the end of it: whoever beat it last has beaten it. */
 function wither({ ctx }, enemy) {
-  Object.assign(enemy, { ebbed: false, held: false, wilts: true, nextBed: null, under: 0, hp: 1 });
+  Object.assign(enemy, { ebbed: false, held: false, wilts: true, nextBed: null, nextAt: null, under: 0, hp: 1 });
   ctx.combat.hurt(enemy, {
     amount: enemy.maxHp * 10, type: 'blunt', source: ctx.combat.byId(enemy.lastHitBy) ?? null, x: enemy.x, z: enemy.z, dot: true,
   });
 }
 
-function comeUp({ ctx }, enemy, bed) {
+function comeUp(den, enemy, bed) {
+  const { ctx } = den;
   const { share, times } = ruleOf(enemy);
   ctx.combat.clearStatuses(enemy); // What was on the blow that beat it.
-  plantIn(ctx, enemy, bed);
+  plantIn(den, enemy, bed);
   Object.assign(enemy, {
-    ebbed: false, held: false, nextBed: null, under: 0, ups: enemy.ups + 1, hp: Math.max(1, Math.round(enemy.maxHp * share)), attackCooldown: UP_SECONDS, stagger: 0, slowed: 0,
+    ebbed: false, held: false, nextBed: null, nextAt: null, under: 0, ups: enemy.ups + 1, hp: Math.max(1, Math.round(enemy.maxHp * share)), attackCooldown: UP_SECONDS, stagger: 0, slowed: 0,
   });
   tell(ctx, 'bossRegrown', enemy, { lampId: bed.id, x: enemy.x, z: enemy.z, ups: enemy.ups, left: times - enemy.ups });
 }
