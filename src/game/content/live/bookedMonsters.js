@@ -127,7 +127,7 @@ export const BOOKED_KINDS = {
   },
   // Hit her hard as she breathes in, and she has to start again from the quiet part.
   unabridged_soprano: {
-    radius: 0.52, speed: 1.6, keep: 5, rest: 1.5, scale: 1.12, louder: { most: 4, wider: 0.18, harder: 0.13 }, potionChance: 0.5,
+    radius: 0.52, speed: 1.6, keep: 5, rest: 1.5, scale: 1.12, poise: true, louder: { most: 4, wider: 0.18, harder: 0.13 }, potionChance: 0.5,
     moves: {
       one_long_note: {
         name: 'One Long Note', hint: 'Hit her hard and she starts again quietly', shape: wave(6, 5.6, 0.8), grows: true, windup: 1.3, recovery: 1, cooldown: 3.5, to: 9, breakable: { share: 0.1, stun: 1.8 },

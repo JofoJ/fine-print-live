@@ -20,7 +20,7 @@ const MOVES = {
   the_warm_up: {
     have_you_heard_it: [4, { x: 9 }], two_men_walk_in: [5, { x: 9.5 }], minds_the_time: [2.4, { z: -6 }], cane_from_the_wings: [4, { x: 6 }], is_this_thing_on: [4, { z: 13.5 }],
   },
-  rest_of_the_act: { and_that_was_the_horse: [4, { x: 9 }], wait_for_the_laugh: [5, { z: 1.8 }], falls_over_it: [4, { x: 7 }], a_big_foam_hand: [2.2, { z: -6 }] },
+  rest_of_the_act: { and_that_was_the_horse: [2, { x: 9 }], wait_for_the_laugh: [5, { z: 1.8 }], falls_over_it: [4, { x: 7 }], a_big_foam_hand: [2.2, { z: -6 }] },
 };
 
 const blow = (sim, enemy, body, amount) => { const { hp } = enemy; sim.combat.hurt(enemy, { amount, type: 'blunt', x: body.x, z: body.z, source: body, bypassGuard: true }); return hp - enemy.hp; };

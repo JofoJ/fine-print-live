@@ -154,7 +154,7 @@ test('a roll is out of it, and a hit by a friend too, and then it stands there w
   const helped = hugged();
   blow(helped.sim, helped.enemy, helped.body, 5);
   assert.equal(helped.ends.length, 0, 'not by whoever is in it');
-  helped.sim.combat.hurt(helped.enemy, { amount: 5, type: 'toxic', x: 0, z: 0, source: { id: 'a friend', side: 'contestant' } });
+  helped.sim.combat.hurt(helped.enemy, { amount: 5, type: 'toxic', x: 0, z: 0, source: { id: 'a friend', side: 'contestant', statuses: {} } });
   assert.deepEqual(helped.ends.map(({ broken }) => broken), [true]);
 });
 
@@ -277,7 +277,7 @@ test('the Soprano gets louder and wider with each note, and starts again quietly
   while (enemy.state !== 'chase') stepFor(sim, STEP);
   assert.equal(enemy.loud, 1);
   assert.ok(reach() > first * 1.1);
-  blow(sim, enemy, body, enemy.maxHp * 0.12);
+  blow(sim, enemy, body, enemy.maxHp * 0.25);
   stepFor(sim, 0.1);
   assert.deepEqual([enemy.loud, quiet.length], [0, 1]);
   assert.ok(enemy.statuses.stunned);

@@ -89,6 +89,7 @@ test('a star that is beaten is worth two', () => {
 /** Spin it, and have it on its way to stop at this one. */
 function spun(setting, id) {
   const { sim, host } = setting;
+  host.hp = Math.min(host.hp, host.maxHp - 1); // He has no use for it before the fight has begun.
   windUp(sim, host, 'round_it_goes');
   for (let i = 0; i < 240 && host.show.wheel.phase !== 'slowing'; i += 1) stepFor(sim, STEP);
   const { wheel } = host.show;
