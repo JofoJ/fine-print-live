@@ -18,6 +18,7 @@ import { healthFactor } from './party.js';
 import { installRiders, ridersOf, updateRider } from './riders.js';
 import { fetchStrays } from './strays.js';
 import { pickTarget } from './targeting.js';
+import { crewFor } from './billing.js';
 import { comersTo } from './holding.js';
 import { crewOf } from './turf.js';
 
@@ -497,7 +498,7 @@ export class EnemySystem {
     const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', roomId));
     if (room.monsters) {
       const comers = comersTo(this.game.holding, roomId);
-      const crew = comers?.kinds ?? crewOf(this.game.turf, room);
+      const crew = crewFor(this.game.billing, roomId) ?? comers?.kinds ?? crewOf(this.game.turf, room);
       const riding = ridersOf(this.game.runSeed, this.game.floorNumber, this.dungeon.rooms).get(roomId);
       return crew.map((kind, i) => {
         const rider = riding?.post === i ? riding.rider : null;
@@ -567,12 +568,13 @@ export class EnemySystem {
     }
   }
 
-  /** Have monsters walk into a room that is live, each at its spot { kind, x, z } and awake. They are worth nothing. */
-  walkIn(roomId, spots, rng) {
-    for (const { kind, x, z } of spots) {
-      const { id } = this.spawnEnemy(kind, { x, z, roomId, attackCooldown: rng.float(0.8, 1.8), unpaid: true, rng });
+  /** Have monsters walk into a room that is live, each at its spot { kind, x, z } and awake, and give their ids. They are worth nothing, unless `more` says otherwise. */
+  walkIn(roomId, spots, rng, more = {}) {
+    return spots.map(({ kind, x, z }) => {
+      const { id } = this.spawnEnemy(kind, { x, z, roomId, attackCooldown: rng.float(0.8, 1.8), unpaid: true, rng, ...more });
       this.#notice(this.enemies.get(id));
-    }
+      return id;
+    });
   }
 
   /** Take every monster of a room away, dead or alive, and those about to appear. */

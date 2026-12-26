@@ -58,6 +58,7 @@ export class Game {
     this.gravity = newGravity(null); // which way the switches of the floor stand, where it has any: gravity.js
     this.tide = null; // { phase, clock } on a floor that the sea comes into: tide.js
     this.growth = null; // the lamps, and what has grown where none of them reaches, on a floor that has them: growth.js
+    this.billing = null; // whose each place is, on the floor that two shows have booked: billing.js
     this.cook = null; // when the Cook looks in, and what there is to be under, on her floor: cook.js
     this.hardship = createHardship(); // who keeps falling where: hardship.js
     this.controlIdleSeconds = 0;
@@ -259,11 +260,12 @@ export class Game {
    */
   snapshot() {
     const {
-      events, actions, systems, telemetryProvider, lastToast, audioEnabled, rng, contestants, rooms, cook, ...state
+      events, actions, systems, telemetryProvider, lastToast, audioEnabled, rng, contestants, rooms, cook, billing, ...state
     } = this;
     return structuredClone({
       ...state,
       ...(cook && { cook }), // Said only where there is one, so that no other floor's hash knows of it.
+      ...(billing && { billing }), // The same.
       rng: rng.snapshot(),
       contestants: contestants.map(({ body, ...entry }) => ({ ...entry, body: body.snapshot() })),
     });

@@ -66,7 +66,7 @@ export class InteractableSystem {
         orientation: door.orientation,
         width: door.width,
         edge,
-        locked: door === lockedDoor,
+        locked: door === lockedDoor && !edge, // Nothing locks the edge of a last room that is open ground: a permit shuts that.
         barred: false, // Shut for a fight: Interact does not open it.
         state: open ? 'open' : door === lockedDoor ? 'locked' : 'closed',
         openProgress: open ? 1 : 0,
