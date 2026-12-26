@@ -203,6 +203,7 @@ export class CombatSystem {
       return;
     }
     const gained = Math.min(target.maxHp - target.hp, whole);
+    if (whole > gained) this.events?.emit('healedOver', { targetId: target.id, amount: whole - gained });
     if (!(gained > 0)) return;
     target.hp += gained;
     this.events?.emit('heal', { targetId: target.id, amount: gained });

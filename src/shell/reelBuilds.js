@@ -132,7 +132,7 @@ export const REEL_BUILDS = Object.freeze([
   {
     id: 'too_many_cooks', title: 'Too Many Swords', name: 'Bain Marie', race: 'gargoyle', look: { body: 1, color: 1 },
     cls: 'line_cook', level: 59, stats: ['brawn', 'brawn', 'smarts'],
-    gear: ['late_scythe', 'load_bearing_halo', 'force_field_smock', 'wall_backed_boots', 'both_hands', 'charged_turnip'],
+    gear: ['titan_hatpin', 'scale_crown', 'force_field_smock', 'oversized_boots', 'palm_dragon', 'giant_medal'],
     loadout: ['stoke', 'sear', 'wildfire', 'too_many_swords'],
     spare: ['thousand_cuts', 'small_flaming_sword', 'hearthfire', 'walk_it_off'],
     items: { healing_potion: 3, throwing_knife: 3 }, belt: { restorative: 'healing_potion', gadget: 'throwing_knife' },

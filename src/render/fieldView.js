@@ -35,7 +35,7 @@ const UNDER = 1.5;
 const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
 
 /** What a contestant leaves wherever it goes, as a share of how strongly ground is drawn: it lies there in most of a fight, and must not cover one. */
-const FAINT = Object.freeze({ slow_minute: 0.4 });
+const FAINT = Object.freeze({ slow_minute: 0.4, tread: 0.5 });
 
 /** What a monster spills that neither hurts nor wets anybody. */
 const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });

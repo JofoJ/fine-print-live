@@ -4,6 +4,7 @@
 import { arm, buildFigure, eyes, worker } from './officeFigures.js';
 import { ball, box, cone, merged, rod } from './paint.js';
 import { GLASSHOUSE_FIGURES } from './glasshousePeople.js';
+import { KITCHEN_FIGURES } from './kitchenPeople.js';
 import { HAVEN_FIGURES } from './havenFigures.js';
 import { NEW_PEOPLE } from './peopleFigures.js';
 import { ORBIT_PEOPLE } from './orbitPeople.js';
@@ -292,13 +293,9 @@ const PEOPLE = {
   }),
 };
 
-/** STAND-INS. Floor 14's people take the figures of Floor 13's until their own are made. Empty this then, and the line that reads it. */
-const STAND_INS = { f14_place_family: 'f13_retired', f14_place_cook: 'f13_cook', f14_place_spoon: 'f13_scarecrow', f14_place_cat: 'f13_fern', f14_place_thimble: 'f13_hat', f14_place_plate: 'f13_ship', f14_place_sugar: 'f13_bee', f14_place_tea: 'f13_under' };
-
 /** The figure of a person or a sign: { solid, glow, arm: { at, solid } | null }. */
-export function buildPerson(who) {
-  const id = STAND_INS[who] ?? who;
-  const figure = PEOPLE[id] ?? NEW_PEOPLE[id] ?? HAVEN_FIGURES[id] ?? UNDERTOW_PEOPLE[id] ?? ORBIT_PEOPLE[id] ?? GLASSHOUSE_FIGURES[id];
+export function buildPerson(id) {
+  const figure = PEOPLE[id] ?? NEW_PEOPLE[id] ?? HAVEN_FIGURES[id] ?? UNDERTOW_PEOPLE[id] ?? ORBIT_PEOPLE[id] ?? GLASSHOUSE_FIGURES[id] ?? KITCHEN_FIGURES[id];
   if (!figure) return buildFigure(id);
   const { solid, glow, arm: limb = null } = figure();
   return {

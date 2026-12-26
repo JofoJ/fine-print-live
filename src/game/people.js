@@ -16,7 +16,7 @@ import { isManned } from './holding.js';
 import { spendItem } from './pack.js';
 import { clearedEntry, noteDown, writeRecord } from './record.js';
 import { countFor } from './shortcuts.js';
-import { answersOf, holds, mayGive, nextWords, spoken } from './talk.js';
+import { answersOf, holds, mayGive, nextWords, spoken, wordsNow } from './talk.js';
 import { floorAtWorld } from '../world/dungeon.js';
 
 const WALK = Object.freeze({ wait: 6, speed: 2.7, unseen: 15, step: 0.3 });
@@ -201,6 +201,7 @@ export class PeopleSystem {
     const contestant = this.#contestant(contestantId);
     if (!person) {
       this.#visited(contestant, speaker.id); // A favour may be to go and read a sign.
+      if (speaker.now) return { lines: wordsNow(speaker.now, this.#facts(speaker, contestant)) };
       return speaker.gate ? { lines: this.#countedWords(speaker) } : null;
     }
     const next = nextWords(person, this.#facts(speaker, contestant), contestant.sheet.talks[speaker.id]);

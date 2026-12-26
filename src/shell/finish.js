@@ -14,9 +14,9 @@ export const conquests = (beaten) => [...beaten].sort(([a], [b]) => a - b)
 
 /**
  * The nodes of the finish. `me` is the local contestant, `facts` are [what, value] pairs, `verdict`
- * is Clause's, and `actions` are the buttons. `dispose()` gives the model back.
+ * is Clause's, `lastWord` what comes after it, if anything does, and `actions` are the buttons. `dispose()` gives the model back.
  */
-export function finishOf({ me, name, facts, beaten, verdict, actions, makePreview = createModelPreview }) {
+export function finishOf({ me, name, facts, beaten, verdict, actions, lastWord = null, makePreview = createModelPreview }) {
   const { sheet, derived, look } = me;
   const cls = classOf(sheet);
   const signed = [cls, secondOf(sheet)].filter(Boolean);
@@ -48,6 +48,7 @@ export function finishOf({ me, name, facts, beaten, verdict, actions, makePrevie
       skills.length > 0 ? el('ul', { className: 'with' }, ...skills.map((id) => el('li', {}, skillIcon(id), SKILLS[id].name))) : null,
       el('p', { className: 'verdict' }, el('b', {}, 'Clause'), ` ${verdict}`),
       el('p', { className: 'legal' }, `Floor ${Math.max(...Object.keys(FLOORS)) + 1} is with Legal.`),
+      lastWord,
       el('div', { className: 'actions' }, ...actions)),
     ...confetti(cls?.color ?? '#d6a060'));
   paint(node, cls ?? {});

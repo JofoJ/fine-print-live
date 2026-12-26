@@ -187,6 +187,11 @@ export class ContestantRig {
     this.parts.extra.add(this.cloakMirror);
   }
 
+  /** Draw the whole of it larger or smaller than it is. */
+  resize(size) {
+    this.group.scale.set(...BUILDS[this.look.body]).multiplyScalar(size);
+  }
+
   /** Build the model again for a look and a race. The pose and the limbs stay as they are. */
   setAppearance({ look = null, race = null } = {}) {
     this.#dropKit(); // Part of it may hang from the cloak; `wear` puts it back.
