@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 import { installExactMath } from '../../src/net/exactMath.js';
 import { lampWorth } from '../../src/game/botLamp.js';
 import { SLOW_PACE } from '../../src/game/content/convert.js';
-import { CREEP_SECONDS, CUT, GROWN_PACE, HALL_SECONDS, LAMP_REACH, LEAF_COVER, MEND, growthOf, isGrown, lampsOf, newGrowth } from '../../src/game/growth.js';
+import { CREEP_SECONDS, CUT, DAZZLE, GROWN_PACE, HALL_SECONDS, LAMP_REACH, LEAF_COVER, MEND, growthOf, isGrown, lampsOf, newGrowth } from '../../src/game/growth.js';
 import { paceOf, slow } from '../../src/game/pace.js';
 import { hashSim, snapshotSim } from '../../src/game/stateHash.js';
 import { readSave, saveOf } from '../../src/game/worldSave.js';
@@ -189,6 +189,45 @@ test('the leaves take some of a blow at a plant in growth, and none in the light
   assert.deepEqual(taken({ dot: true }), [100, 0]);
   assert.deepEqual(taken({ boss: true }), [100, 0]);
   assert.deepEqual(taken({ kind: 'lapsed_satellite' }), [100, 0]);
+});
+
+test('a lamp that a contestant lights dazzles the plants it reaches, once in a while each', () => {
+  const { sim, roomId } = inBay();
+  const kind = 'freeze_dried_dinner';
+  sim.growth.kinds = { [kind]: { plant: true } };
+  const [west, east] = ['west', 'east'].map((side) => lampOf(sim, `${BAY}:${side}`));
+  const here = monstersIn(sim, roomId);
+  const plant = here.find((each) => each.kind === kind);
+  const other = here.find((each) => each.kind !== kind);
+  const stand = (enemy, { x, z }, off = 1) => Object.assign(enemy, { x: x + off, z, vx: 0, vz: 0 });
+  const told = heard(sim, 'plantsDazzled');
+  const isStunned = (enemy) => Boolean(enemy.statuses.stunned);
+  stand(plant, west);
+  stand(other, west, -1);
+  sim.growth.light(west.id);
+  assert.ok(!isStunned(plant), 'one that nobody lit does nothing to them');
+  sim.growth.putOut(west.id);
+  sim.growth.light(west.id, 'c1');
+  assert.deepEqual([isStunned(plant), isStunned(other)], [true, false]);
+  assert.deepEqual(told.map(({ lampId, ids }) => [lampId, ids]), [[west.id, [plant.id]]]);
+  stepFor(sim, DAZZLE.seconds + 0.1);
+  assert.ok(!isStunned(plant));
+  stand(plant, east);
+  sim.growth.light(east.id, 'c1');
+  assert.ok(!isStunned(plant), 'so soon after');
+  stepFor(sim, DAZZLE.again);
+  stand(plant, west, LAMP_REACH + 0.2);
+  sim.growth.light(west.id, 'c1');
+  assert.ok(!isStunned(plant), 'out of its reach');
+  stand(plant, east);
+  Object.assign(plant, { boss: true });
+  sim.growth.light(east.id, 'c1');
+  assert.ok(!isStunned(plant), 'a boss');
+  Object.assign(plant, { boss: false });
+  sim.growth.putOut(east.id);
+  sim.growth.light(east.id, 'c1');
+  assert.ok(isStunned(plant));
+  assert.equal(told.length, 2);
 });
 
 test('a plant that was hurt mends again two seconds later', () => {
@@ -454,15 +493,15 @@ test('the practice room can have lamps of its own, which is what a duel with a m
 
 test('the bot goes to a lamp if nothing lights the fight, one that is near does, and there is a fight left to light', () => {
   const lamp = (id, x, more = {}) => ({ id, roomId: 3, x, z: 0, reach: 4.5, lit: false, bed: null, turn: 0, ...more });
-  const growthWith = (...lamps) => ({ lamps, rooms: [{ id: 3, x: -10, z: -10, width: 30, depth: 20, crept: 2 }], halls: [], cut: [] });
-  const foe = (x, hp = 100, more = {}) => ({ x, z: 0, hp, maxHp: 100, ...more });
-  const pick = (growth, { at = 0, foes = [foe(2)], way } = {}) => lampWorth(growth, 3, { x: at, z: 0 }, foes, way)?.id ?? null;
+  const growthWith = (...lamps) => ({ lamps, rooms: [{ id: 3, x: -10, z: -10, width: 30, depth: 20, crept: 2 }], halls: [], cut: [], dazed: { tired: 3 } });
+  const foe = (x, more = {}) => ({ id: 'one', kind: 'plant', x, z: 0, hp: 100, maxHp: 100, ...more });
+  const pick = (growth, { at = 0, foes = [foe(2)], way } = {}) => lampWorth(growth, 3, { x: at, z: 0 }, foes, way, ['plant'])?.id ?? null;
   assert.equal(pick(growthWith(lamp('a', -4), lamp('b', 5))), 'b');
   assert.equal(pick(growthWith(lamp('a', -4), lamp('b', 5)), { way: 'never' }), null);
-  assert.equal(pick(growthWith(lamp('a', -4, { lit: true }), lamp('b', 5))), null);
-  assert.equal(pick(growthWith(lamp('a', -9, { lit: true }), lamp('b', 5))), 'b');
-  assert.equal(pick(growthWith(lamp('b', 7))), null, 'it crosses no room');
-  assert.equal(pick(growthWith(lamp('b', 5)), { foes: [foe(2, 30)] }), null);
+  assert.equal(pick(growthWith(lamp('a', -1), lamp('b', 5)), { foes: [foe(2), foe(6), foe(7)] }), 'b', 'the one that dazzles most');
+  assert.equal(pick(growthWith(lamp('b', 7)), { foes: [foe(6)] }), null, 'it crosses no room');
+  assert.equal(pick(growthWith(lamp('b', 5)), { foes: [foe(0.6)] }), null, 'out of its reach');
+  for (const more of [{ hp: 30 }, { kind: 'robot' }, { id: 'tired' }, { boss: true }]) assert.equal(pick(growthWith(lamp('b', 5)), { foes: [foe(2, more)] }), null, JSON.stringify(more));
   assert.equal(pick(growthWith(lamp('b', 5)), { foes: [] }), null);
   assert.equal(pick(growthWith(lamp('a', 1, { lit: true }), lamp('bed', 5, { bed: 'x' }))), 'bed');
   assert.equal(pick({ ...growthWith(lamp('b', 5)), rooms: [] }), null);

@@ -4,7 +4,7 @@
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 
 /** What there is to say something about, and is told of by an event. */
-export const GROWTH_EVENTS = Object.freeze(['lampLit', 'lampOut', 'hallGrown', 'growthCut', 'leavesTook', 'bossWilted', 'bossRegrown']);
+export const GROWTH_EVENTS = Object.freeze(['lampLit', 'lampOut', 'hallGrown', 'growthCut', 'leavesTook', 'plantsDazzled', 'bossWilted', 'bossRegrown']);
 
 /** The line for one of those, as { event, vars }, `vars` who it is about. Null for what goes without saying. */
 export function growthLine(type, event, contestants, kinds = LIVE_MONSTERS) {

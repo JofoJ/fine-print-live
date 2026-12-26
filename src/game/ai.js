@@ -131,6 +131,7 @@ export class AIController {
     this.switchWay = 'weigh';
     /** What it does about the lamps of a room that is grown over: 'use', or 'never'. botLamp.js. */
     this.lampWay = 'use';
+    this.plantKinds = null; // for a test, those that are to count as plants
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -477,7 +478,7 @@ export class AIController {
       };
     }
 
-    const lamp = currentRoom && lampWorth(game.growth, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.lampWay);
+    const lamp = currentRoom && lampWorth(game.growth, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.lampWay, this.plantKinds);
     if (lamp && !this.#isBlacklisted(`lamp:${lamp.id}`, time)) {
       return {
         goal: 'clear', reason: 'growth', key: `lamp:${lamp.id}`,

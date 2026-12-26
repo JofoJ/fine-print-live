@@ -145,6 +145,8 @@ test('whether to wake the ten thousand is asked until it is decided, once for ev
     }
     assert.equal(answer('f13_ship', 'ask', choice), null, reply);
     assert.equal(answer('f13_ship', 'ask', 1 - choice, partner), 'gone', 'a partner with the question still open is too late');
+    assert.notEqual(interactables.reading.c2?.group, 'ask', 'and is told how things stand, not left with a dead question');
+    assert.equal(interactables.questionFor('c2')?.answers.some(({ choice: which }) => which === 1 - choice) ?? false, false);
     assert.deepEqual(sim.game.record.filter((entry) => entry.startsWith('f13:told:')), [writes]);
     const after = garden({ record: [writes] });
     assert.ok(!after.all('f13_ship').includes('ask'));
@@ -223,6 +225,7 @@ const TOLD = [
   ['lampLit', { by: 'c2', bed: null }, 'lampLit'], ['lampLit', { by: 'c1', bed: 'bed_2' }, 'lampLit.bed'],
   ['lampOut', { why: 'power' }, 'lampOut'], ['lampOut', { why: 'the_dimmer' }, 'lampOut.put'],
   ['hallGrown', { corridorId: 3 }, 'hallGrown'], ['growthCut', { roomId: 1 }, 'growthCut'],
+  ['leavesTook', { targetId: 'e1' }, 'leavesTook'], ['plantsDazzled', { ids: ['e1'] }, 'plantsDazzled'],
   ['bossWilted', { kind: 'the_perennial' }, 'bossWilted'], ['bossRegrown', { kind: 'the_perennial' }, 'bossRegrown'],
 ];
 

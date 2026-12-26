@@ -11,6 +11,7 @@
 //           it has grown over, 0 once it has, and null if nobody has been and left, or a lamp in it is lit
 //   cut     { roomId, x, z, left }, what fire has cleared, the oldest first
 //   hurt    the id of a plant -> the seconds until it can mend again
+//   dazed   the id of a plant -> the seconds until a lamp can dazzle it again
 //   mends   the id of a plant -> the seconds it has stood in growth since it last mended
 //
 // Growth is all ground that is crept over, or in a hall that has grown, and that no lit lamp and no cut reaches.
@@ -20,6 +21,9 @@
 // There is power in a room for as many lamps as there are contestants, and to light one more puts out the oldest.
 // Those by a bed are on a line of their own. A room that is won has all of its lamps for good, and the bed that is
 // called after it in the last room is lit from the start.
+//
+// Nothing that grows here has seen a lamp in four hundred years: one that a contestant lights in a fight dazzles every
+// plant it reaches, once in a while each. So it is something to lure them to.
 //
 // All but the lamps of the halls follows from which rooms are won, so those are what a save holds.
 
@@ -39,6 +43,8 @@ export const CUT = Object.freeze({ radius: 2, seconds: 8, most: 12, same: 1 });
 export const MEND = Object.freeze({ share: 0.015, after: 2 });
 /** What a plant that stands in growth takes of a blow or a skill, the leaves having the rest. What ticks is not a blow. */
 export const LEAF_COVER = 0.75;
+/** How long a lamp that is lit stuns the plants it reaches, and how long after that none can do it to them again. */
+export const DAZZLE = Object.freeze({ seconds: 2, again: 10 });
 /** How far apart, at the most, along a cone of fire what it clears lies. */
 const CONE_STEP = 2.5;
 const EPSILON = 1e-6;
@@ -65,6 +71,7 @@ export function newGrowth(dungeon) {
     halls: (dungeon.corridors ?? []).map((hall) => ({ ...boxOf(hall), left: null })),
     cut: [],
     hurt: {},
+    dazed: {},
     mends: {},
   };
 }
@@ -190,7 +197,25 @@ export class GrowthSystem {
     if (!lamp || lamp.lit || !this.#mayChange(lamp.roomId)) return false;
     if (this.#isPowered(lamp)) this.#shed(lamp.roomId, this.#power - 1);
     this.#turnOn(lamp, by);
+    if (by !== null) this.#dazzle(lamp);
     return true;
+  }
+
+  /** Whether this is a plant that a light would stun, as the bot asks as well: not a boss, nor one that is away or was dazzled just now. */
+  canDazzle({ id, kind, alive, held, boss }) {
+    return Boolean(this.kinds[kind]?.plant) && alive && !held && !boss && !(this.growth.dazed[id] > 0);
+  }
+
+  #dazzle({ id: lampId, roomId, x, z, reach }) {
+    const { ctx: { combat, events }, growth } = this;
+    const ids = [];
+    for (const target of combat.targets.values()) {
+      if ((target.roomId ?? null) !== roomId || gapTo(target, x, z) > reach || !this.canDazzle(target)) continue;
+      combat.applyStatus(target, 'stunned', DAZZLE.seconds);
+      growth.dazed[target.id] = DAZZLE.again;
+      ids.push(target.id);
+    }
+    if (ids.length > 0) events.emit('plantsDazzled', { lampId, roomId, x, z, ids });
   }
 
   /** Put a lamp out, for whatever reason is given as `why`. One of a room that is won stays lit. Returns whether it went out. */
@@ -346,9 +371,11 @@ export class GrowthSystem {
   /** Give the plants in growth their Health back, a second's worth at a time, but for a boss and for whoever was hurt just now. */
   #mend(dt) {
     const { growth, ctx: { combat } } = this;
-    for (const id of Object.keys(growth.hurt)) {
-      growth.hurt[id] -= dt;
-      if (growth.hurt[id] <= EPSILON) delete growth.hurt[id];
+    for (const waits of [growth.hurt, growth.dazed]) {
+      for (const id of Object.keys(waits)) {
+        waits[id] -= dt;
+        if (waits[id] <= EPSILON) delete waits[id];
+      }
     }
     const mends = {};
     for (const target of combat.targets.values()) {
