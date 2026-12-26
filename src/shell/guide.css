@@ -93,6 +93,12 @@
 #guide .legend .hand::before { width: 0.45em; }
 #guide.large.holding .legend { gap: 0.2em 0.7em; font-size: 0.88em; }
 #guide:not(.holding) .legend :is(.held, .lost, .notice, .hand) { display: none; }
+/* Double Booked, the same way. */
+#guide .theirs { --swatch: #ff7ac0; }
+#guide .headliner { --swatch: #ffd24a; }
+#guide .legend .theirs::before { border-radius: 50% 50% 50% 50% / 42% 42% 58% 58%; }
+#guide .legend .headliner::before { clip-path: polygon(50% 0, 63% 36%, 100% 36%, 70% 59%, 81% 96%, 50% 73%, 19% 96%, 30% 59%, 0 36%, 37% 36%); }
+#guide:not(.booked) .legend :is(.theirs, .headliner) { display: none; }
 #guide.large .objective { font-size: 1.15em; }
 body:has(#guide.large) #ui .lower { visibility: hidden; }
 
