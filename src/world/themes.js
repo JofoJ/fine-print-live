@@ -153,3 +153,15 @@ export const KITCHEN_THEME = Object.freeze({
   ambientScale: 1.2,
   coldTint: 0xa8ccff,
 });
+
+/** Lesser Haven at night, with two shows in it: `ambientTint` on the lanterns' side, and `ambientLate` on the ship's. */
+export const BOOKED_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'double_booked',
+  name: 'Double Booked',
+  look: 'booked',
+  ambientTint: 0x9a8cb4,
+  ambientLate: 0xb088c8,
+  ambientScale: 1.15,
+  coldTint: 0x4ae8dc,
+});
