@@ -67,19 +67,19 @@ export const KITCHEN_ATTACKS = {
 /** No figure here has a point in it: `perkFact`, which leaves the joke off, would take that for the end of a sentence. */
 export const KITCHEN_PERKS = {
   quite_a_crowd: {
-    name: 'Quite a Crowd', crowded: { reach: 5, each: 0.06, most: 5 },
-    text: 'Each enemy near you makes you a little larger, and your hits 6% harder, for up to 5 of them. You were told to fill the room.',
+    name: 'Quite a Crowd', crowded: { reach: 5, each: 0.07, most: 5 },
+    text: 'Each enemy near you makes you a little larger, and your hits 7% harder, for up to 5 of them. You were told to fill the room.',
   },
   the_fine_print: {
-    name: 'The Fine Print', crit: 0.12, execute: 1.35,
-    text: '12% of your hits are critical, and you deal 35% more to anyone below 30% Health. It was there the whole time, at the bottom.',
+    name: 'The Fine Print', crit: 0.15, execute: 1.45,
+    text: '15% of your hits are critical, and you deal 45% more to anyone below 30% Health. It was there the whole time, at the bottom.',
   },
   easily_overlooked: {
-    name: 'Easily Overlooked', small: { every: 5, seconds: 2, taken: 0.65 },
-    text: 'Every 5 seconds, a dodge makes you small for 2 seconds, and what hits you does 35% less. Do not stop to wave.',
+    name: 'Easily Overlooked', small: { every: 4, seconds: 2, taken: 0.6 }, walkMult: 1.1,
+    text: 'You walk 10% faster. Every 4 seconds, a dodge makes you small for 2 seconds, and what hits you does 40% less. Do not stop to wave.',
   },
   coming_through: {
-    name: 'Coming Through', rollHit: { power: 1.6, hasten: 0.4 }, rollMult: 1.15,
+    name: 'Coming Through', rollHit: { power: 2, hasten: 0.4 }, rollMult: 1.15,
     text: 'Your dodge goes 15% further, hits whoever it goes through, and each one shortens your cooldowns. They were on the left.',
   },
   room_for_more: {
@@ -107,7 +107,7 @@ export const KITCHEN_PERKS = {
     text: '10% of your hits are critical, and each kill gives you 6 MP. It would like the corner office, and brought a corner.',
   },
   mind_your_head: {
-    name: 'Mind Your Head', tread: { every: 4, power: 6 },
+    name: 'Mind Your Head', tread: { every: 4, power: 4 },
     text: 'Every 4 seconds, a hit of yours brings down a very large foot on whoever it hit, and on all who are near them. It does not look first.',
   },
   keep_your_distance: {

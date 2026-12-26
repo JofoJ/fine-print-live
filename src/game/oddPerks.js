@@ -122,8 +122,9 @@ export class OddPerks {
   #sized(source, target) {
     const contestant = this.#contestant(source?.id);
     if (!contestant) return 1;
-    const { crowded, far } = contestant.derived.odd;
-    const off = far ? Math.min(1, Math.max(0, (Math.hypot(target.x - source.x, target.z - source.z) - far.from) / (far.to - far.from))) : 0;
+    const { body, derived: { odd: { crowded, far } } } = contestant;
+    // From where they are: what they left on the floor is a source too, and has no place of its own.
+    const off = far ? Math.min(1, Math.max(0, (Math.hypot(target.x - body.x, target.z - body.z) - far.from) / (far.to - far.from))) : 0;
     return (crowded ? 1 + crowded.each * this.#crowd(contestant) : 1) * (far ? 1 + (far.dealt - 1) * off : 1);
   }
 

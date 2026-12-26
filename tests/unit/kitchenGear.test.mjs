@@ -101,6 +101,11 @@ test('the hatpin: the further off, the harder, up to four paces', () => {
   near(hit(2.5) / close, 1.1);
   near(hit(4) / close, 1.2);
   near(hit(9) / close, 1.2);
+  // A skill's ground hurts by way of a source that says whose it is, and not where they are.
+  const { id, side, mods, statuses } = me.body;
+  const foe = dummyAt(sim, 0, 4, FAR);
+  sim.combat.hurt(foe, { amount: 100, type: 'fire', source: { id, side, mods, statuses }, x: 0, z: 4 });
+  assert.ok(foe.hp < FAR);
 });
 
 test('the crown: each enemy near by makes hits harder and its wearer larger, five at most', () => {
@@ -111,10 +116,10 @@ test('the crown: each enemy near by makes hits harder and its wearer larger, fiv
   const sizes = [];
   for (let i = 1; i <= 6; i += 1) {
     dummyAt(sim, Math.sin(i) * 3, Math.cos(i) * 3, FAR);
-    near(strike(sim, me, foe).damage / alone, 1 + 0.06 * Math.min(5, i));
+    near(strike(sim, me, foe).damage / alone, 1 + 0.07 * Math.min(5, i));
     sizes.push(sim.oddPerks.sizeOf('c1'));
   }
-  assert.ok(sizes[0] > 1 && sizes[4] <= 1.25 && sizes[5] === sizes[4]);
+  assert.ok(sizes[0] > 1 && sizes[4] <= 1.25 + 1e-9 && sizes[5] === sizes[4]);
   assert.equal(me.body.radius, wearer().me.body.radius, 'only the picture of them');
 });
 
@@ -126,7 +131,7 @@ test('the slippers: small for two seconds after a dodge, and not again at once',
   press(sim, 'dodgePressed');
   stepFor(sim, 0.9);
   assert.ok(sim.oddPerks.sizeOf('c1') < 0.7);
-  near(struck(sim, me, 60) / whole, 0.65, 0.03);
+  near(struck(sim, me, 60) / whole, 0.6, 0.03);
   stepFor(sim, 1.4);
   assert.equal(sim.oddPerks.sizeOf('c1'), 1);
   assert.equal(struck(sim, me, 60), whole);
@@ -258,7 +263,7 @@ test('the dragon, the monocle, the flask and the ambition: what they say is what
   const { sim: sharp, me } = wearer('fine_print_lens');
   const [whole, low] = [dummyAt(sharp, 0, 3, FAR), dummyAt(sharp, 0, 3, FAR)];
   low.hp = FAR * 0.2;
-  near(strike(sharp, me, low).damage / strike(sharp, me, whole).damage, 1.35);
+  near(strike(sharp, me, low).damage / strike(sharp, me, whole).damage, 1.45);
 
   const flask = derive(wearer('family_flask').me.sheet);
   assert.equal(flask.itemMult, 1.35);
