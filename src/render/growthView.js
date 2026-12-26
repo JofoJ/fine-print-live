@@ -187,7 +187,7 @@ flat out vec3 vState;
 void main() {
   float wide = max(0.9, aReach * aLamp.z) + 0.15;
   vOff = position.xz * wide;
-  vState = vec3(aLamp.z, aReach, aLamp.w);
+  vState = vec3(aLamp.z, aReach, aLamp.w); // the whole of the last is whether it is by a bed, and the rest how much of its flash is left
   gl_Position = aLamp.w < 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(vOff.x + aLamp.x, POOL, vOff.y + aLamp.y, 1.0);
 }
 `;
@@ -205,6 +205,8 @@ void main() {
   float reach = vState.y * lit;
   vec3 gold = vState.z > 1.5 ? vec3(1.0, 0.62, 0.45) : vec3(1.0, 0.72, 0.3);
   float pool = lit * step(far, reach) * (0.8 * (1.0 - smoothstep(0.0, vState.y, far)) + 0.2);
+  // Just lit it is much too bright, for a moment: that is what dazzles them.
+  pool += uFlash * fract(vState.z) * 2.0 * step(far, reach) * (1.2 - 0.6 * far / vState.y);
   float line = lit * (1.0 - smoothstep(0.03, 0.09, abs(far - reach + 0.06))) * 0.75;
   // Out: a small ring in four pieces.
   float turn = fract(atan(vOff.x, vOff.y) / 6.2831853 * 4.0 + 0.5);
@@ -262,6 +264,8 @@ const flatSquare = () => {
   shape.setIndex([0, 2, 1, 1, 2, 3]);
   return shape;
 };
+/** How bright a lamp is as it is lit, below a half as it is kept beside a whole number, and for how long. */
+const FLASH = { most: 0.45, seconds: 0.6 };
 const toward = (from, to, step) => (from < to ? Math.min(to, from + step) : Math.max(to, from - step));
 
 /** The tiles that something can grow on, each with the slot it belongs to: the rooms first, and then the halls. */
@@ -296,6 +300,8 @@ export class GrowthView {
     this.reaches = new Float32Array(this.lamps.length * 3);
     this.cuts = new Float32Array(CUT.most * 4);
     this.lit = new Float32Array(this.lamps.length);
+    this.wasLit = new Uint8Array(this.lamps.length);
+    this.flash = new Float32Array(this.lamps.length); // from FLASH down to 0, once one is lit
     const uniforms = { uIn: { value: this.in }, uLamps: { value: this.reaches }, uCuts: { value: this.cuts }, uTime: { value: 0 }, uFlash: { value: 1 } };
     this.uniforms = uniforms;
     const defines = { SLOTS: this.areas.length, LAMPS: this.lamps.length, CUTS: CUT.most, LYING: LYING.toFixed(3), POOL: POOL.toFixed(3) };
@@ -394,9 +400,11 @@ export class GrowthView {
     for (let i = 0; i < this.lamps.length; i += 1) {
       const drawn = this.lamps[i];
       const lit = growth.lamps[i]?.lit ? 1 : 0;
+      this.flash[i] = !first && lit && !this.wasLit[i] ? FLASH.most : Math.max(0, this.flash[i] - (dt * FLASH.most) / FLASH.seconds);
+      this.wasLit[i] = lit;
       this.lit[i] = first ? lit : toward(this.lit[i], lit, dt * EASE.lamp);
       const shown = drawn.roomId === null || !this.isHidden(drawn);
-      this.state.setXYZW(i, drawn.x, drawn.z, this.lit[i], shown ? (drawn.bed === null ? 1 : 2) : 0);
+      this.state.setXYZW(i, drawn.x, drawn.z, this.lit[i], shown ? (drawn.bed === null ? 1 : 2) + this.flash[i] : 0);
       this.reaches[i * 3] = drawn.x;
       this.reaches[i * 3 + 1] = drawn.z;
       this.reaches[i * 3 + 2] = this.lit[i] * drawn.reach;

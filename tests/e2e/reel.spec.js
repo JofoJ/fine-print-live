@@ -46,6 +46,21 @@ test('the reel puts a finished build at the boss door it was asked for', async (
     return { count, scroll: scrollHeight - clientHeight, wrong: [...cut, ...covered].map(({ textContent }) => textContent) };
   })).toEqual({ count: 18, scroll: 0, wrong: [] });
 
+  // Nor with a build for each of those floors, every one of them of the class with the longest name.
+  expect(await page.evaluate(() => {
+    const builds = document.querySelector('.builds');
+    const longest = [...builds.children].reduce((a, b) => (b.querySelector('strong').textContent.length > a.querySelector('strong').textContent.length ? b : a));
+    const says = [...builds.children].map((each) => each.querySelector('strong').parentElement.innerHTML.replace(/<strong>.*?<\/strong>/, '')).sort((a, b) => b.length - a.length)[0];
+    const title = longest.querySelector('strong').outerHTML;
+    const copies = Array.from({ length: 20 - builds.children.length }, () => { const copy = longest.cloneNode(true); copy.querySelector('strong').parentElement.innerHTML = title + says; return copy; });
+    builds.append(...copies);
+    const top = document.querySelector('.places').getBoundingClientRect().top;
+    const wrong = [...builds.children].filter((card) => card.getBoundingClientRect().bottom > top || card.scrollHeight > card.clientHeight + 1 || card.scrollWidth > card.clientWidth + 1);
+    const count = builds.children.length;
+    copies.forEach((copy) => copy.remove());
+    return { count, wrong: wrong.map(({ textContent }) => textContent) };
+  })).toEqual({ count: 20, wrong: [] });
+
   await page.locator('[data-build=blink]').click();
   await expect(ui(page, 'rundown')).toContainText('Phase Runner');
   await expect(page.locator('[data-place="4-keeper"]')).toHaveAttribute('aria-pressed', 'true');

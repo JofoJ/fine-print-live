@@ -312,6 +312,8 @@ export const SOUNDS = Object.freeze({
     noise('bandpass', 2400, { q: 2, duration: 0.05, gain: 0.16 }), noise('lowpass', 500, { endFreq: 900, duration: 0.4, gain: 0.12, attack: 0.08, delay: 0.05 }),
     ...[330, 415, 494].map((freq, i) => ({ type: 'triangle', freq, duration: 0.8, gain: 0.07, attack: 0.06, delay: 0.06 + i * 0.05 })),
   ],
+  // And whoever has never seen one draws in what it has for breath.
+  plantsDazzled: () => [0, 0.07, 0.13].map((delay, i) => noise('bandpass', 1500 + i * 500, { endFreq: 700, q: 3, duration: 0.22, gain: 0.12, attack: 0.02, delay: 0.05 + delay })),
   lampOut: () => [{ type: 'triangle', freq: 330, endFreq: 165, duration: 0.35, gain: 0.09 }, ...[0.1, 0.24, 0.45].map((delay) => noise('bandpass', 3000, { q: 4, duration: 0.025, gain: 0.08, delay }))],
   growthCut: () => [0, 0.05, 0.12, 0.17, 0.26].map((delay, i) => noise('bandpass', 1700 + (i % 3) * 600, { q: 1.4, duration: 0.05, gain: 0.1, delay })),
   hallGrown: () => [0, 0.3, 0.55].map((delay) => noise('bandpass', 900, { endFreq: 1700, q: 0.8, duration: 0.45, gain: 0.07, attack: 0.15, delay })),

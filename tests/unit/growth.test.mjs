@@ -184,7 +184,7 @@ test('the leaves take some of a blow at a plant in growth, and none in the light
     sim.combat.hurt(enemy, { amount: 100, type: 'blunt', x: enemy.x, z: enemy.z, dot });
     return [1000 - enemy.hp, told.length];
   };
-  assert.deepEqual(taken(), [100 * LEAF_COVER, 1]);
+  assert.deepEqual(taken(), [Math.round(100 * LEAF_COVER), 1]);
   assert.deepEqual(taken({ lit: true }), [100, 0]);
   assert.deepEqual(taken({ dot: true }), [100, 0]);
   assert.deepEqual(taken({ boss: true }), [100, 0]);
