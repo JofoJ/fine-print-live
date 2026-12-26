@@ -2,17 +2,25 @@
 
 import { fnv1a, snapshotSim } from '../game/stateHash.js';
 
+/** 32-bit FNV-1a of a grid of small numbers. One cell that differs always gives another hash. */
+function hashCells(cells) {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < cells.length; i += 1) hash = Math.imul(hash ^ cells[i], 0x01000193);
+  return hash >>> 0;
+}
+
 /**
  * The whole state as text, and its hash. Left out is what is each page's own: whom it
  * follows, which room that one is in, how long its keys have been idle, and the bot, which
- * plays nobody in a game for two. No rule reads them. The walls are only counted and the
- * cost of the ground left out: they are most of the state, and change only with a door or a crate.
+ * plays nobody in a game for two. No rule reads them. The walls are only counted, the cells they
+ * take up go in as a hash, and the cost of the ground is left out: they are most of the state, and change
+ * only with a door or a crate. The page does this between two pictures, so it must stay short.
  */
 export function sharedState(sim) {
-  const { ai, ...state } = snapshotSim(sim);
+  const { ai, ...state } = snapshotSim(sim, { walls: false });
   const { localId, currentRoom, controlIdleSeconds, ...game } = state.game;
-  const { colliders, navGrid, ...floor } = state.floor;
-  const text = JSON.stringify({ ...state, game, floor: { ...floor, colliders: colliders.length, blocked: navGrid.blocked } });
+  const colliders = sim.collision.colliders.length;
+  const text = JSON.stringify({ ...state, game, floor: { ...state.floor, colliders, blocked: hashCells(sim.floor.navGrid.blocked) } });
   return { text, hash: fnv1a(text) };
 }
 
