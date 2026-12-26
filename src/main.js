@@ -24,6 +24,7 @@ import { FieldView } from './render/fieldView.js';
 import { FloorLife } from './render/floorLife.js';
 import { GateView } from './render/gateView.js';
 import { Glimpses, lookOfRoom } from './render/glimpse.js';
+import { GravityView } from './render/gravityView.js';
 import { HallLights } from './render/hallLights.js';
 import { MonsterView } from './render/monsterView.js';
 import { RiderView, addRiderNames } from './render/riderView.js';
@@ -56,6 +57,7 @@ import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
 import { TideView } from './render/tideView.js';
+import { isDown } from './game/gravity.js';
 import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
@@ -229,6 +231,7 @@ let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
 let tideView = null;
+let gravityView = null;
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -407,6 +410,7 @@ function clearFloorView() {
   floorLife.dispose();
   revolveView.dispose();
   tideView.dispose();
+  gravityView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -505,6 +509,7 @@ function showFloor() {
   tideView = new TideView({
     scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
   });
+  gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -1131,13 +1136,22 @@ function findInReach(body) {
   return thing?.kind === 'find' ? thing : null;
 }
 
+/** The gravity switch, when it is what E would take up, and what E would do to it. One that somebody holds says so. */
+function switchInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  if (thing?.kind !== 'switch') return null;
+  const each = sim.gravity.switchOf(thing.roomId);
+  const does = each.lock > 0 ? `held for ${Math.ceil(each.lock)} s` : isDown(each) ? 'give the room its weight' : 'make the room light';
+  return { kind: 'switch', id: `${thing.id}:${does}`, name: 'Gravity Switch', does };
+}
+
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
   const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) ?? switchInReach(body) : null,
     sheet,
   );
 }
@@ -1202,6 +1216,7 @@ function frame(now) {
   }, seconds, dt));
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
+  safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));

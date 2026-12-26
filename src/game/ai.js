@@ -8,6 +8,7 @@ import { suitsRace } from './arms.js';
 import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
+import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
@@ -124,6 +125,8 @@ export class AIController {
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
     /** On a floor that gangs hold, the names of the blocks it takes, in that order, before it goes for the tower. */
     this.blockOrder = null;
+    /** How it plays a gravity switch: botSwitch.js. */
+    this.switchWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
 
     this.goal = 'idle';
@@ -459,6 +462,14 @@ export class AIController {
 
     const wanted = this.#segmentGoal(game.segment, body, nearestThreat);
     if (wanted) return wanted;
+
+    const lever = currentRoom && switchWorth(game.gravity, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.switchWay);
+    if (lever && !this.#isBlacklisted(`switch:${lever.id}`, time)) {
+      return {
+        goal: 'clear', reason: 'gravity', key: `switch:${lever.id}`,
+        target: { kind: 'switch', id: lever.id, x: lever.x, z: lever.z, stop: 1.7, interact: true },
+      };
+    }
 
     if (threats.length > 0) {
       const candidates = threats.filter((enemy) => {

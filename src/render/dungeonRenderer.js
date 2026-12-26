@@ -65,22 +65,24 @@ function addTowers(builder, { wall, roof }, y, { minX, maxX, minZ, maxZ }, margi
 }
 
 /** The night outside, as far as the camera can see past the last room. */
-function addSurroundings(builder, { material, y, towers }, bounds) {
+function addSurroundings(builder, { material, y, towers, across = 6 }, bounds) {
   const { minX, maxX, minZ, maxZ } = bounds;
   const margin = 24 - y; // the lower it is, the more of it is in view
   if (towers) addTowers(builder, towers, y, bounds, margin);
   const width = maxX - minX + margin * 2;
   const depth = maxZ - minZ + margin * 2;
   builder.addPlane(material, width, depth, [(minX + maxX) / 2, y, (minZ + maxZ) / 2], {
-    rotation: [-Math.PI / 2, 0, 0], uvScale: [width / 6, depth / 6], castShadow: false, receiveShadow: true,
+    rotation: [-Math.PI / 2, 0, 0], uvScale: [width / across, depth / across], castShadow: false, receiveShadow: true,
   });
 }
 
 /**
  * The light of a lamp, painted: real ones cost every surface on the screen, and a floor may have dozens.
- * `pool` is how wide it is on the ground, and `y` how high its glow in the air is, if it has one.
+ * `pool` is how wide it is on the ground, and `y` how high its glow in the air is, if it has one. `own` is
+ * the paint of the floor's lamps, for one that has none of its own.
  */
-function addHalo(builder, { x, z, halo: { y = null, pool = 5.4, glow = 'lampGlow', ground = 0 } }) {
+function addHalo(builder, { x, z, halo }, own = 'lampGlow') {
+  const { y = null, pool = 5.4, glow = own, ground = 0 } = halo;
   const painted = { kind: 'basic', castShadow: false, receiveShadow: false, renderOrder: 1 };
   builder.addPlane(glow, pool, pool, [x, ground + 0.014, z], { ...painted, rotation: [-Math.PI / 2, 0, 0] });
   if (y === null) return;
@@ -305,7 +307,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
 
     for (const prop of plan.props) {
       if (prop.light) lamps.push({ x: prop.x, z: prop.z, ...prop.light });
-      if (prop.halo) addHalo(builder, prop);
+      if (prop.halo) addHalo(builder, prop, palette.glow);
       else if (world && !room.indoors && prop.light) addHalo(builder, { ...prop, halo: OUTDOORS });
     }
     lightsByRoom.set(room.id, { flameSlots, coldAccents, lamps });
@@ -315,9 +317,10 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     for (const prop of dungeon.props) if (prop.light) addHalo(builderFor([]), { ...prop, halo: OUTDOORS });
     lightsByRoom.set('country', { flameSlots: [], coldAccents: [], lamps: country.lamps });
   }
-  for (const prop of halls) if (prop.halo) addHalo(builderFor([]), prop);
+  for (const prop of halls) if (prop.halo) addHalo(builderFor([]), prop, palette.glow);
 
   const drifting = palette.around?.drifts ? materials.get(palette.around.material).map : null;
+  const sway = 0.12 / (palette.around?.across ?? 6); // of a picture, which is as far on any floor
   const root = new THREE.Group();
   root.name = 'DungeonWorld';
   const meshes = [];
@@ -397,7 +400,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   const overhead = poolMaterial(materials, 0.24);
   const changes = new Map(); // room id -> { before, after, pools }
   for (const room of dungeon.drawn ? dungeon.rooms : []) {
-    const traces = tracesOf(room, plans.get(room.id), dungeon.seed);
+    const traces = tracesOf(room, plans.get(room.id), dungeon.seed, dungeon.theme?.look);
     if (!traces) continue;
     const [before, after] = ['before', 'after'].map((when) => {
       const { solid, glow } = traces[when];
@@ -488,7 +491,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       }
       for (const { mesh, speed } of turning) mesh.rotation.y = time * speed;
       country?.animate(time);
-      drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * 0.02);
+      drifting?.offset.set((time * 0.012) % 1, Math.sin(time * 0.35) * sway);
     },
     hiddenRooms: () => dungeon.rooms.map(({ id }) => id).filter((id) => !seenRooms.has(id)),
     dispose() {

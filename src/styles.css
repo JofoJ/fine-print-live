@@ -1327,10 +1327,10 @@ body {
 
 #screens .places {
   display: grid;
-  grid-template-columns: 96px;
+  grid-template-columns: 84px;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: 10px;
+  gap: 6px;
   padding: 8px 12px 10px;
 }
 
@@ -1364,7 +1364,7 @@ body {
 
 #screens .spots button {
   min-height: 0;
-  padding: 0 7px;
+  padding: 0 5px;
   text-align: left;
 }
 

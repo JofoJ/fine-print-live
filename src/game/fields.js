@@ -72,7 +72,7 @@ export class FieldSystem {
    */
   spawnZone({ source, record, x, z, castId = null, volley = null, harmless = false, wait = 0, lit = 0 }) {
     const { radius, delay: warning = 0, duration = 0, tick = 0.5, follow = false, blades = 0 } = record.shape;
-    const delay = warning + wait;
+    const delay = warning * (this.combat.gravity?.hangOf(record.shape, { x, z }) ?? 1) + wait;
     const field = this.#fieldOf('zone', { source, record, x, z, castId });
     const zone = {
       ...field, volley: volley ?? field.id, radius, delay, duration, tick, time: 0, applied: 0, harmless, lit,

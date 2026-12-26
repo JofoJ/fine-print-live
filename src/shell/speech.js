@@ -22,7 +22,7 @@ export function takeWords({ rack = false }, equipped) {
 
 /**
  * `sync` takes the line from InteractableSystem.readingOf, and what is in reach: a speaker,
- * a piece on offer, or a thing to pick up. Either may be null. `sheet` is that of whoever
+ * a piece on offer, a thing to pick up, or a gravity switch, which has what the key `does`. Either may be null. `sheet` is that of whoever
  * reads this screen: a weapon on offer is held against the one in its hand. `onAnswer(place)`
  * hears a click on an answer, by its place in the list.
  */
@@ -76,7 +76,7 @@ export function createSpeech(parent, { onAnswer = () => {} } = {}) {
       text.textContent = reading?.text ?? '';
       if (reading?.answers) more.textContent = `${use}  leave it`;
       else if (reading) more.textContent = `${use}  ${reading.line + 1 < reading.of ? 'more' : 'close'}`;
-      else more.textContent = `${use}  ${{ sign: 'read', find: 'take' }[inReach.kind] ?? 'talk'}`;
+      else more.textContent = `${use}  ${inReach.does ?? { sign: 'read', find: 'take' }[inReach.kind] ?? 'talk'}`;
     },
   };
 }

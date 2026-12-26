@@ -5,6 +5,7 @@
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { RIDERS } from './content/live/riders.js';
 import { ITEMS, MONSTERS, hasId } from './content/index.js';
+import { SOFTER } from './gravity.js';
 
 const HAZARDS = Object.freeze({ spikes: 'Floor Spikes', blade: 'Swinging Blade' });
 
@@ -26,7 +27,8 @@ function counted(entries, keyOf) {
   return [...groups.values()].sort(byName);
 }
 
-function foeOf(monster) {
+/** `hasSwitch` is whether the room's gravity can be chosen: only there does it matter which way up a kind is softer. */
+function foeOf(monster, hasSwitch) {
   const recordId = monster.recordId ?? monster.kind;
   const record = LIVE_MONSTERS[recordId] ?? (hasId(MONSTERS, recordId) ? MONSTERS[recordId] : null);
   return {
@@ -36,6 +38,7 @@ function foeOf(monster) {
     ...(monster.rider && { rider: { name: RIDERS[monster.rider].name, does: RIDERS[monster.rider].does } }),
     weak: [...(monster.weak ?? record?.weak ?? [])],
     resist: [...(monster.resist ?? record?.resist ?? [])],
+    ...(hasSwitch && record?.softer && (record.softerBy ?? SOFTER) > 1 && { softer: record.softer }),
   };
 }
 
@@ -46,9 +49,10 @@ function foeOf(monster) {
 export function roomCard({ floor, placed = [] }, room) {
   const monsters = [...floor.enemies.enemies.values()].filter(({ alive, roomId }) => alive && roomId === room.id);
   const traps = (floor.traps?.traps ?? []).filter(({ roomId }) => roomId === room.id);
+  const hasSwitch = (floor.dungeon?.switches ?? []).some(({ roomId }) => roomId === room.id);
   return {
     roomId: room.id,
-    foes: counted(monsters.map(foeOf), ({ recordId, rider }) => (rider ? `${recordId}:${rider.name}` : recordId))
+    foes: counted(monsters.map((monster) => foeOf(monster, hasSwitch)), ({ recordId, rider }) => (rider ? `${recordId}:${rider.name}` : recordId))
       .sort((a, b) => Number(b.boss) - Number(a.boss) || Number(Boolean(b.rider)) - Number(Boolean(a.rider)) || byName(a, b)),
     hazards: counted(
       traps.map(({ kind, damageType }) => ({ name: HAZARDS[kind] ?? wordsOf(kind), type: damageType })),

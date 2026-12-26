@@ -9,6 +9,7 @@ import { resolveAttack } from './attacks.js';
 import { borrowShape, reachOf } from './borrow.js';
 import { HELPING, LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
 import { applyEffects } from './effects.js';
+import { stepCount } from './gravity.js';
 import { crossingOf, fittingOrbit } from './hazards.js';
 import { isWatched } from './monsterTraits.js';
 import { paceOf } from './pace.js';
@@ -69,8 +70,14 @@ function borrowedFor(den, target) {
   return borrowShape(skillById(den.lastSkills[target.id])?.shape);
 }
 
+/** Whether a move that is only for a light room, or only for one with its weight, is for this one, and one that is all for the switch would throw it. */
+function isForThisWeight({ gravity }, { roomId }, move) {
+  return gravity.allows(move, roomId) && (!move.needs || gravity.mayCue(roomId, move.throws));
+}
+
 function isUsable(den, enemy, target, distance, move) {
   if ((enemy.cooldowns[move.id] ?? 0) > 0 || (move.phase ?? 1) > enemy.phase || !hasOut(den.ctx.game, enemy, move)) return false;
+  if (!isForThisWeight(den.ctx, enemy, move)) return false;
   if (move.shape.kind === 'aid') return helped(den, enemy, move) !== null || maySendIn(den, enemy, move);
   if (move.shape.kind === 'summon') {
     return enemy.sentIn < move.shape.times && alliesOf(den, enemy).filter(({ unpaid }) => unpaid).length < move.shape.most;
@@ -264,6 +271,8 @@ function release(den, enemy, move) {
     enemyId: enemy.id, kind: enemy.kind, attack: move.name, x: enemy.x, z: enemy.z, facing: enemy.facing,
   });
   if (move.cues) ctx.revolves?.cue(enemy.roomId);
+  if (move.throws) ctx.gravity.cue(enemy.roomId, move.throws, enemy.id);
+  if (move.recoils) ctx.gravity.recoil(enemy, move.recoils);
   if (startRunning(enemy, move, aim)) return;
   switch (move.shape.kind) {
     case 'aid':
@@ -472,6 +481,13 @@ function breaksOff(den, enemy, move) {
   return true;
 }
 
+/** One that `counts` promises, at nothing, what its room is then for. */
+function countToNothing({ ctx }, enemy, { counts = null }, step) {
+  if (!counts || enemy.queued) return;
+  const move = stepCount(enemy, counts, ctx.gravity.isLightRoom(enemy.roomId), step);
+  if (move) enemy.queued = { move, wait: 0, near: false };
+}
+
 function countDown(enemy, step, haste) {
   const quick = haste * (enemy.hastened > 0 ? HASTENED_PACE : 1);
   for (const id of Object.keys(enemy.cooldowns)) enemy.cooldowns[id] = Math.max(0, enemy.cooldowns[id] - step * quick);
@@ -486,6 +502,7 @@ export function updateMonster(den, enemy, target, distance, step) {
   const haste = enemy.enraged ? live.enrage : 1;
   checkRage(den, enemy);
   countDown(enemy, step, haste);
+  countToNothing(den, enemy, live, step);
   if (staysFolded(den, enemy, distance, step)) return;
   const move = moveNow(enemy);
 
@@ -533,7 +550,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.telegraph = 0;
       enemy.charge = null;
       enemy.sweep = null;
-      enemy.guarding = live.armoured && enemy.guardBrokenTimer <= 0;
+      enemy.guarding = live.armoured && enemy.guardBrokenTimer <= 0 && !(live.floats && den.ctx.gravity.isLight(enemy));
       if (live.slips && enemy.slipIn <= 0 && distance < live.slips.near && slip(den, enemy, target, live.slips)) break;
       const opening = enemy.lastMove === null && enemy.queued !== null; // A boss's first move is the one it promised.
       const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening;

@@ -5,6 +5,7 @@
 import { drawBackstageSurfaces } from './backstageTextures.js';
 import { drawBlocksSurfaces } from './blocksTextures.js';
 import { drawLateSurfaces } from './lateTextures.js';
+import { drawOrbitSurfaces } from './orbitTextures.js';
 import { drawUndertowSurfaces } from './undertowTextures.js';
 import { RNG } from '../core/rng.js';
 
@@ -459,5 +460,6 @@ export function drawFloorSurfaces() {
     ...drawBlocksSurfaces({ canvasOf, css, shade, speckle, panel, checks, scatter, lit, twice, RNG }),
     ...drawBackstageSurfaces({ canvasOf, css, shade, speckle, panel, checks, scatter, curtain, lit, twice, RNG }),
     ...drawUndertowSurfaces({ canvasOf, css, shade, speckle, lit, twice, RNG }),
+    ...drawOrbitSurfaces({ canvasOf, css, shade, speckle, lit, twice, RNG }),
   };
 }

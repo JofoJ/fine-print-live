@@ -36,7 +36,7 @@ const drum = (color, top, bottom, height, at, turn, sides = 14) => paint(new THR
 /** A ball so small, or one of so many, that it needs few sides. */
 const bead = (color, radius, at) => paint(new THREE.SphereGeometry(radius, 7, 5), color, at);
 /** A limb along a line of points, from thick to thin, in `count` lengths. `color` may be by the length. */
-const along = (points, count, [thick, thin], color) => {
+export const along = (points, count, [thick, thin], color) => {
   const sides = 7;
   const curve = new THREE.CatmullRomCurve3(points.map((point) => new THREE.Vector3(...point)));
   const tube = new THREE.TubeGeometry(curve, count, 1, sides);

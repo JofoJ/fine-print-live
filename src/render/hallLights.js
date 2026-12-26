@@ -11,6 +11,7 @@ const LOOKS = {
   office: { color: 0xd8e6f2, dim: 0.3, stutters: 0.34 },
   lido: { color: 0xffc27a, dim: 0.36, stutters: 0 },
   undertow: { color: 0xffc888, dim: 0.34, stutters: 0 },
+  orbit: { color: 0xc4d8ff, dim: 0.32, stutters: 0.18 },
 };
 
 /** Where they hang: `{ x, z, width, depth, color, roomId }`, the room being the nearest that can be won, or null. */

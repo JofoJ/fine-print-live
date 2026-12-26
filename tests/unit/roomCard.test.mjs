@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { SOFTER } from '../../src/game/gravity.js';
 import { roomCard } from '../../src/game/roomCard.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -54,4 +56,21 @@ test('the dead are off the card, and reading it changes nothing', () => {
   assert.equal(hashSim(sim), before);
   for (const monster of sim.floor.enemies.enemies.values()) if (monster.roomId === room.id) monster.alive = false;
   assert.deepEqual(roomCard({ floor: sim.floor }, room).foes, []);
+});
+
+test('a card says which way up a kind is softer, only in a room with a switch, and only if it is', () => {
+  const sim = createSim({ seed: 'card', floor: 11 });
+  const switched = new Set(sim.floor.dungeon.switches.map(({ roomId }) => roomId));
+  const said = new Set();
+  for (const { id } of sim.floor.dungeon.rooms) {
+    for (const { recordId, softer = null } of roomCard({ floor: sim.floor }, sim.rooms.byId(id)).foes) {
+      const kind = LIVE_MONSTERS[recordId];
+      const matters = switched.has(id) && (kind.softerBy ?? SOFTER) > 1;
+      assert.equal(softer, matters ? kind.softer ?? null : null, `${id}: ${recordId}`);
+      if (softer) said.add(softer);
+    }
+  }
+  assert.deepEqual([...said].sort(), ['heavy', 'light']);
+  const office = createSim({ seed: 'card', floor: 5 });
+  for (const { id } of office.floor.dungeon.rooms) assert.ok(roomCard({ floor: office.floor }, office.rooms.byId(id)).foes.every((foe) => !('softer' in foe)));
 });

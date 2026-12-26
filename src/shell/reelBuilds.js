@@ -41,12 +41,12 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'supernova', title: 'Indoor Fireworks', name: 'Cinder', race: 'mothfolk', look: { body: 0, color: 1, hat: 2 },
-    cls: 'pyrotechnician', level: 26, stats: ['smarts', 'smarts', 'grit'],
+    cls: 'pyrotechnician', level: 29, stats: ['smarts', 'smarts', 'grit'],
     gear: ['mostly_fire_wand', 'salamander_faceplate', 'starweave_robe', 'haste_boots', 'ember_charm', 'pocket_star'],
     loadout: ['cinder_bolt', 'firestorm', 'short_fuse', 'small_supernova'],
     spare: ['steam_vent', 'thunderclap', 'smokescreen', 'walk_it_off'],
     items: { focus_tonic: 3, dragon_sneeze: 3 }, belt: { restorative: 'focus_tonic', gadget: 'dragon_sneeze' },
-    floor: 6, startAt: 'entrance', show: 'Walk right up, press {skill4} and roll away. There is one second of warning, for them.',
+    floor: 7, startAt: 'entrance', show: 'Walk right up, press {skill4} and roll away. There is one second of warning, for them.',
   },
   {
     id: 'riptide', title: 'No Lifeguard on Duty', name: 'Brine', race: 'potted_dryad', look: { body: 1, color: 5 },
@@ -104,12 +104,12 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'moon_rig', title: 'Rated for One Moon', name: 'Ballast', race: 'mallrat', look: { body: 2, color: 4 },
-    cls: 'forklift_operator', level: 29, stats: ['brawn', 'brawn', 'grit'],
+    cls: 'forklift_operator', level: 48, stats: ['brawn', 'brawn', 'grit'],
     gear: ['chained_moon', 'load_bearing_halo', 'folded_mail', 'unannounced_boots', 'tethered_comet', 'devoted_lodestone'],
     loadout: ['servo_punch', 'gravity_shove', 'overclock', 'all_the_gravity'],
     spare: ['gravity_assist', 'tractor_beam', 'containment_foam', 'walk_it_off'],
     items: { recovery_gel: 3, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
-    floor: 7, startAt: 'entrance', show: 'Pick a block. Press {skill3}, then {skill4}, and {skill1} for whoever is left. {swap} brings the comet round.',
+    floor: 11, startAt: 'boss', show: 'Throw the switch so nothing has any weight, then {skill2} somebody into a wall.',
   },
   {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },

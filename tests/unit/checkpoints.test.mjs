@@ -329,6 +329,7 @@ const INTERACTABLES = {
   offers: 'saved', // but for the rack, which is laid again for each whose sheet says it is due
   sign: 'saved',
   chests: 'saved', // the opened ones
+  switches: 'rebuilt', // where they stand. Which way is in the game's `gravity`.
   doors: 'rebuilt', stairs: 'rebuilt', stations: 'rebuilt', fixture: 'rebuilt',
   speakers: 'rebuilt', // whoever has gone somewhere is there
   finds: 'rebuilt', // laid again for whoever still looks for them
@@ -393,6 +394,7 @@ const GAME = {
   hardship: 'let go', // how often one fell in each room: after coming back the show has forgotten, and the heals are in the sheet
   turf: 'saved', // on a floor that gangs hold
   tide: 'saved', // on a floor that the sea comes into
+  gravity: 'saved', // which way each switch was left. Who is in the air is not.
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
   beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
   hitPause: 'let go', lastPause: 'let go', // a held clock

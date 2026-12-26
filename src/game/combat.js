@@ -31,6 +31,7 @@ export class CombatSystem {
     this.events = events;
     this.game = game;
     this.collision = collision;
+    this.gravity = null; // What says how far a push goes, given by the sim: gravity.js.
     this.targets = new Map();
     /**
      * What may keep a contestant up, asked in order when a hit would down one:
@@ -276,6 +277,7 @@ export class CombatSystem {
       return null;
     }
 
+    knockback *= source?.mods?.pushMult ?? 1; // Whoever it is, and wherever: a push goes as far as it is fast.
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
       targetId: target.id,
@@ -333,6 +335,7 @@ export class CombatSystem {
       if (!dot) this.game?.triggerHitPause(hitPause);
       const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
       target.takeDamage(result.damage, { ...direction, knockback, dot, standAt });
+      if (!dot) this.gravity?.throwOff(target, direction, knockback, { x, z });
       result.killed = !target.alive;
       this.events?.emit('contestantHit', {
         id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot, shake: felt.shake,
@@ -443,7 +446,7 @@ export class CombatSystem {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.time = time;
     for (const target of this.targets.values()) {
-      if (target.vx !== 0 || target.vz !== 0) {
+      if ((target.vx !== 0 || target.vz !== 0) && !this.gravity?.carryThrown(target, step)) {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
@@ -472,6 +475,7 @@ export class CombatSystem {
       target.stagger = Math.max(0, target.stagger - step);
       if (!target.alive) target.deadTimer += step;
     }
+    this.gravity?.settle();
   }
 
   targetInfo(target) {
@@ -499,7 +503,7 @@ export class CombatSystem {
    * snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, targets, lastStands, terms, rng, ...state } = this;
+    const { events, game, collision, gravity, targets, lastStands, terms, rng, ...state } = this;
     return structuredClone({
       ...state,
       rng: rng?.snapshot() ?? null,

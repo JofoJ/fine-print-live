@@ -64,6 +64,9 @@ export const CLAUSE_LINES = Object.freeze({
     'The audience asked for {monster}. {name} was included at no extra charge.',
     'All liability for {monster} ends at this door, {name}. So does the coverage.',
   ],
+  // A boss with a line of its own: `bossLive.` and which.
+  'bossLive.life_support': ['{monster} has kept this station going for years, {name}. Please end that, and then breathe normally.'],
+  'bossLive.mission_control': ['{monster} would like a go or a no-go from you, {name}. It has never stopped for either.'],
   bossPhase: [
     '{monster} has amended the agreement. The amendments are mostly physical.',
     'Please note: {monster} is now operating under section two.',
@@ -94,6 +97,12 @@ export const CLAUSE_LINES = Object.freeze({
     'Victory logged. Please do not ask what it was worth.',
     'All hostile parties have been dismissed. Applause is optional but noted.',
   ],
+  // Where the rooms have gravity switches, the first time of each: gravityLines.js.
+  switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
+  'slammed.monster': ['{monster} has met the station. Damage to the wall will be itemized.'],
+  'slammed.contestant': ['{name} has been introduced to a wall. Both parties are holding up.'],
+  switchHeld: ['The parties disagree about down. Down is therefore postponed.'],
+  countOut: ['The count has come to nothing, {name}. It was always going to. It will now begin again.'],
   // A way back, by its `says`.
   fire_stairs: ['The Fire Stairs are open. Clause had them down as decorative.'],
   service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
@@ -102,6 +111,7 @@ export const CLAUSE_LINES = Object.freeze({
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
   sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
+  inner_hatch: ['The Inner Hatch is open. It is the shortest way back, and the only thing up here that is straight.'],
   floorHalfWon: [
     'Half of this floor has been settled. Clause had it down for later in the week.',
     'You have won half of the floor, {name}. The other half has been told.',
