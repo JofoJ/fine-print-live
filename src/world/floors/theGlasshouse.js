@@ -29,26 +29,10 @@
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. What is `low` stops whoever walks, or is
 // thrown, and nothing that flies.
 
+import { GLASSHOUSE_SIGNS } from '../../game/content/live/people/floor13.js';
+import { personMark } from '../../game/content/live/people/index.js';
 import { GLASSHOUSE_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
-
-/**
- * STAND-INS. The Glasshouse's own monsters are made in another part (glasshouseMonsters.js). Until they are here
- * each has somebody of Floor 11's in its place. To let the real ones in, make this table empty: nothing else
- * here names a monster of another floor.
- */
-export const STAND_INS = Object.freeze({
-  the_climber: 'slack_tether',
-  delayed_bulb: 'freeze_dried_dinner',
-  full_snapdragon: 'lapsed_satellite',
-  nodding_poppy: 'the_vacuum',
-  the_pruner: 'unoccupied_suit',
-  heavy_can: 'the_ballast',
-  the_dimmer: 'night_shift',
-  head_gardener: 'life_support',
-  the_perennial: 'mission_control',
-});
-const growing = (...kinds) => kinds.map((kind) => STAND_INS[kind] ?? kind);
 
 const ROOMS = Object.freeze([
   {
@@ -69,7 +53,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Seed Library', x: 25, z: 78, style: 'seeds',
-    monsters: growing('delayed_bulb', 'delayed_bulb', 'the_pruner', 'delayed_bulb', 'the_climber'),
+    monsters: ['delayed_bulb', 'delayed_bulb', 'the_pruner', 'delayed_bulb', 'the_climber'],
     loot: { gold: 420, items: { healing_potion: 1, frag_grenade: 1 } },
     rows: [
       'ld__....d__d__d__..l',
@@ -91,7 +75,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Long Border', x: 57, z: 62, style: 'border',
-    monsters: growing('full_snapdragon', 'nodding_poppy', 'the_pruner', 'delayed_bulb', 'delayed_bulb'),
+    monsters: ['full_snapdragon', 'nodding_poppy', 'the_pruner', 'delayed_bulb', 'delayed_bulb'],
     loot: { gold: 420, items: { stim_injector: 1, healing_potion: 1 } },
     rows: [
       'l........l',
@@ -129,7 +113,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Mushroom Decks', x: 25, z: 59, style: 'mushrooms', dark: true, bed: 'mushrooms',
-    monsters: growing('nodding_poppy', 'the_climber', 'the_dimmer', 'nodding_poppy', 'the_pruner'),
+    monsters: ['nodding_poppy', 'the_climber', 'the_dimmer', 'nodding_poppy', 'the_pruner'],
     loot: { gold: 440, items: { panacea: 1, pocket_storm: 1 } },
     rows: [
       'l..................l',
@@ -153,7 +137,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Orchard, Sideways', x: 72, z: 62, style: 'orchard', bed: 'orchard',
-    monsters: growing('the_climber', 'full_snapdragon', 'the_pruner', 'the_climber', 'the_dimmer'),
+    monsters: ['the_climber', 'full_snapdragon', 'the_pruner', 'the_climber', 'the_dimmer'],
     loot: { gold: 440, items: { travel_meteor: 1, healing_potion: 1 } },
     rows: [
       'l..................l',
@@ -178,7 +162,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Grafting Theater', x: 72, z: 82, style: 'grafting', bed: 'grafting',
-    monsters: growing('the_pruner', 'the_dimmer', 'the_pruner', 'full_snapdragon'),
+    monsters: ['the_pruner', 'the_dimmer', 'the_pruner', 'full_snapdragon'],
     loot: { gold: 440, items: { stasis_plate: 1, stim_injector: 1 } },
     rows: [
       '###............###',
@@ -201,7 +185,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Lily Tanks', x: 57, z: 40, style: 'lilies', bed: 'lilies',
-    monsters: growing('heavy_can', 'the_climber', 'nodding_poppy', 'the_dimmer', 'heavy_can'),
+    monsters: ['heavy_can', 'the_climber', 'nodding_poppy', 'the_dimmer', 'heavy_can'],
     loot: { gold: 460, items: { panacea: 1, stim_injector: 1 } },
     rows: [
       'l.q_....q_........q_.l',
@@ -226,7 +210,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Compost Core', x: 25, z: 37, style: 'compost', rank: 1, bed: 'compost',
-    monsters: growing('full_snapdragon', 'heavy_can', 'delayed_bulb', 'full_snapdragon', 'delayed_bulb', 'the_dimmer'),
+    monsters: ['full_snapdragon', 'heavy_can', 'delayed_bulb', 'full_snapdragon', 'delayed_bulb', 'the_dimmer'],
     loot: { gold: 520, items: { phoenix_feather: 1, explosive_rune: 1 } },
     rows: [
       '###......l.......###',
@@ -266,7 +250,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Tool Room', x: 14, z: 13, role: 'key', style: 'tools', monsters: growing('head_gardener'),
+    name: 'The Tool Room', x: 14, z: 13, role: 'key', style: 'tools', monsters: ['head_gardener'],
     loot: { gold: 660, items: { phoenix_feather: 1 } },
     rows: [
       'l.n____.n____.n____l',
@@ -288,7 +272,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Night Garden', x: 36, z: 4, role: 'exit', style: 'night', monsters: growing('the_perennial'),
+    name: 'The Night Garden', x: 36, z: 4, role: 'exit', style: 'night', monsters: ['the_perennial'],
     loot: { gold: 960, items: {} },
     rows: [
       '######..................######',
@@ -396,13 +380,9 @@ const HALLS = Object.freeze([
   { name: 'The Long Sleep', x: 88, z: 54, rows: across(2, 5) },
 ]);
 
-/**
- * STAND-INS, as the monsters are. Eight people and eight signs are made in another part (people/floor13.js), whose
- * GLASSHOUSE_PLACES and GLASSHOUSE_SIGNS say where: they stand there already. Put `personMark(id, { facing })` in
- * place of each somebody, and the sign of the same id in place of each notice but the drawers', which is this map's.
- */
-const somebody = (id, name, facing, line) => ({ kind: 'person', id: `f13_place_${id}`, name, facing, lines: [line] });
-const notice = (id, name, lines, more = {}) => ({ kind: 'sign', id: `f13_sign_${id}`, name, lines, ...more });
+const PLACED_SIGNS = new Map(GLASSHOUSE_SIGNS.map(({ id, name, lines }) => [id, { kind: 'sign', id, name, lines }]));
+/** One of the signs that people/floor13.js has the words of. */
+const notice = (id, more = {}) => ({ ...PLACED_SIGNS.get(`f13_sign_${id}`), ...more });
 const POST = Object.freeze({ post: true });
 
 const OBJECTS = Object.freeze({
@@ -413,26 +393,23 @@ const OBJECTS = Object.freeze({
   P: { kind: 'station', station: 'mail' },
   C: { kind: 'station', station: 'careers' },
   E: { kind: 'stairs' },
-  A: somebody('retired', 'Somebody at the Bench', 0, 'The lamps are ours. Light one, and the garden keeps back from it.'),
-  G: somebody('fern', 'Somebody by the Window', -Math.PI / 2, 'You could see the dome from here, before the ferns got in.'),
-  J: somebody('under', 'Somebody by the Door', -Math.PI / 4, 'It closes up behind you out there. It does not mean anything by it.'),
-  H: somebody('ship', 'Somebody by the Wall', -Math.PI / 2, 'Quiet, please. There are ten thousand of them, and they are only asleep.'),
-  M: somebody('hat', 'Somebody by the Drawers', Math.PI / 4, 'They are warm. I check. It is most of what I do.'),
-  K: somebody('cook', 'Somebody With a Trolley', Math.PI / 4, 'Breakfast is at nine. It has been at nine for four hundred years.'),
-  N: somebody('scarecrow', 'Somebody in the Border', -Math.PI / 4, 'It is quite tidy at this end. I would not go by the other.'),
-  U: somebody('bee', 'Somebody in the Orchard', -Math.PI / 4, 'The trees went in while the ship was still going round. They have not been told.'),
-  1: notice('arrival', 'Shed Rules', ['PLEASE PUT IT BACK WHERE YOU FOUND IT. This applies to everything, and to you.']),
-  2: notice('lamps', 'About the Lamps', [
-    'IN A FIGHT THERE IS POWER FOR ONE LAMP FOR EACH OF YOU. Lighting another puts out the first.',
-    'What grows does not like the light, and slows you where there is none.',
-  ], POST),
-  '&': notice('seeds', 'The Seed Library', ['SEEDS ARE LENT, and are late.'], POST),
-  '%': notice('border', 'The Long Border', ['PLEASE KEEP OFF THE BORDER. It will not keep off you.'], POST),
-  '@': notice('orchard', 'The Orchard, Sideways', ['PLANTED WHEN DOWN WAS OVER THERE.'], POST),
-  '+': notice('compost', 'The Compost Core', ['WARM. Please do not add to it.'], POST),
-  4: notice('tools', 'The Tool Room', ['SHUT WHILE THE GARDEN IS UNTIDY. Clear any four places and it will be looked at again.']),
-  0: notice('night', 'Five Beds, Five Lamps', ['EACH BED IN HERE BELONGS TO A PLACE OUT THERE. Win the place, and its lamp in here is lit.']),
-  3: notice('drawers', 'Do Not Wake', ['PASSENGERS 1 TO 10,000. Breakfast was to be served on waking. It has been put back.']),
+  A: personMark('f13_retired'),
+  G: personMark('f13_fern', { facing: -Math.PI / 2 }),
+  J: personMark('f13_under', { facing: -Math.PI / 4 }),
+  H: personMark('f13_ship', { facing: -Math.PI / 2 }),
+  M: personMark('f13_hat', { facing: Math.PI / 4 }),
+  K: personMark('f13_cook', { facing: Math.PI / 4 }),
+  N: personMark('f13_scarecrow', { facing: -Math.PI / 4 }),
+  U: personMark('f13_bee', { facing: -Math.PI / 4 }),
+  1: notice('arrival'),
+  2: notice('lamps', POST),
+  '&': notice('seeds', POST),
+  '%': notice('border', POST),
+  '@': notice('orchard', POST),
+  '+': notice('compost', POST),
+  4: notice('tools'),
+  0: notice('night'),
+  3: { kind: 'sign', id: 'f13_sign_drawers', name: 'Do Not Wake', lines: ['PASSENGERS 1 TO 10,000. Breakfast was to be served on waking. It has been put back.'] },
 });
 
 const POD = 0x8fe8b0;

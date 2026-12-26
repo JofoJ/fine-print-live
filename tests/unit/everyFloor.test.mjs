@@ -23,12 +23,6 @@ const SEEDS = Array.from({ length: 40 }, (_, i) => `every floor ${i}`);
 const GANGS = { 7: 'gangs hold the floor, and their war is its show' };
 const AS_YET = 'made for the first two floors, and for no other yet: without one, it is still';
 const FIRST_TWO = Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((floor) => [floor, AS_YET]));
-/** What the other parts of Floor 13 bring. Each of these fails once it is there, and is taken out then. */
-const TO_COME = Object.freeze({
-  monsters: { 13: 'night/gh-monsters brings its kinds; STAND_INS in theGlasshouse.js has Floor 11\'s until then' },
-  people: { 13: 'night/gh-people brings it' },
-});
-
 /**
  * What a table says of each floor. `ask(floor)` is true for an entry, false for none, or says what is
  * missing; one that throws is missing too. `except` has the floors that are to have none, and why.
@@ -68,7 +62,7 @@ everyFloor('LIVE_MONSTERS (the list of kinds in monsters.js)', async (floor) => 
   const { monstersOfFloor } = await from('game/content/live/monsters.js');
   const kinds = monstersOfFloor(floor);
   return kinds.some(({ boss }) => boss) && kinds.some(({ boss }) => !boss);
-}, TO_COME.monsters);
+});
 
 everyFloor('RIDER_TUNING.rooms', async (floor) => {
   const { RIDER_TUNING } = await from('game/content/live/riders.js');
@@ -143,7 +137,7 @@ test('FLOOR_GEAR and ARMS, which only the first floors have, have them', async (
 everyFloor('BUILD_GEAR (gear that makes a way of playing)', async (floor) => {
   const { BUILD_GEAR } = await from('game/content/live/buildGear.js');
   return Object.values(BUILD_GEAR).some((gear) => gear.floor === floor && gear.rarity !== 'epic');
-}, { 1: 'nobody has a class there, and it is for classes', ...TO_COME.people });
+}, { 1: 'nobody has a class there, and it is for classes' });
 
 everyFloor('SHOPS', async (floor) => {
   const { SHOPS } = await content();
@@ -159,7 +153,7 @@ everyFloor('ASKS (how much more than its price a shop asks for gear)', async (fl
   const [piece] = Object.values(GEAR).filter((gear) => gear.floor === floor && gear.price > 0);
   if (!piece) return 'there is no gear of it with a price';
   return priceFor({ derived: { stats: { charm: 5 }, priceMult: 1 } }, piece) > piece.price || 'its gear goes at the plain price';
-}, { 1: 'its rooms do not pay enough for more', ...TO_COME.people });
+}, { 1: 'its rooms do not pay enough for more' });
 
 /** HARDSHIP.heal steps, and what it steps to is the plain heal of the floor's own shop. */
 everyFloor('HARDSHIP.heal', async (floor) => {
@@ -177,7 +171,7 @@ const ONLY_LINES = 'its people have lines to say and nothing to ask';
 everyFloor('FAVOURS', async (floor) => {
   const { FAVOURS } = await from('game/content/live/people/index.js');
   return Object.values(FAVOURS).some((favour) => favour.floor === floor);
-}, { 4: ONLY_LINES, 5: ONLY_LINES, 7: ONLY_LINES, ...TO_COME.people });
+}, { 4: ONLY_LINES, 5: ONLY_LINES, 7: ONLY_LINES });
 
 // ---- What is seen and heard ----------------------------------------------------
 

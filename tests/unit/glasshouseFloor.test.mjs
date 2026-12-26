@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { GLASSHOUSE_PLACES, GLASSHOUSE_SIGNS } from '../../src/game/content/live/people/floor13.js';
 import { createSim } from '../../src/game/sim.js';
 import { FloorLife } from '../../src/render/floorLife.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
@@ -13,7 +14,7 @@ import { FURNITURE, furnish } from '../../src/render/furniture.js';
 import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.js';
 import { corridorAtWorld, roomAtWorld, tileKey } from '../../src/world/dungeon.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { LEAVES, REACH, STAND_INS } from '../../src/world/floors/theGlasshouse.js';
+import { LEAVES, REACH } from '../../src/world/floors/theGlasshouse.js';
 import { local, openPermits } from './helpers.mjs';
 
 const floor = FLOORS[13].build({ seed: 'glass' });
@@ -156,10 +157,16 @@ test('its pools soak whoever is in them, and not on a leaf, and there is dry flo
   assert.equal(sim.game.tide, null);
 });
 
-test('nobody in it is a stranger, and those of Floor 11 are here by one table', () => {
-  const kinds = new Set(rooms.flatMap(({ monsters }) => monsters));
-  for (const kind of kinds) assert.ok(LIVE_MONSTERS[kind], kind);
-  for (const real of Object.keys(STAND_INS)) assert.ok(!LIVE_MONSTERS[real], `${real} is made: take it out of STAND_INS`);
+test('its monsters are its own, and all seven kinds are met before the Night Garden', () => {
+  const met = new Set(rooms.flatMap(({ monsters }) => monsters));
+  assert.deepEqual([...met].sort(), ['delayed_bulb', 'full_snapdragon', 'head_gardener', 'heavy_can', 'nodding_poppy', 'the_climber', 'the_dimmer', 'the_perennial', 'the_pruner']);
+  for (const kind of met) assert.ok(LIVE_MONSTERS[kind], kind);
+});
+
+test('everybody and every sign that people/floor13.js has for it stands where it says', () => {
+  const placed = new Map(floor.speakers.map((each) => [each.id, each]));
+  for (const [id, { room }] of Object.entries(GLASSHOUSE_PLACES)) assert.equal(rooms[placed.get(id)?.roomId]?.name, room, id);
+  for (const { id, lines } of GLASSHOUSE_SIGNS) assert.deepEqual(placed.get(id)?.lines, lines, id);
 });
 
 // ---- What is seen --------------------------------------------------------------
