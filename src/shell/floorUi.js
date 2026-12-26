@@ -158,6 +158,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   for (const type of ['bossEbbed', 'bossReturned', 'bossStayed']) {
     game.events.on(type, ({ kind, first }) => { if (!first) sayOnce(type, { monster: LIVE_MONSTERS[kind].name }); }); // As she first comes in she is not back.
   }
+  game.events.on('tagged', (event) => { if (isMe(event)) sayOnce('tagged'); });
+  game.events.on('turnedOver', ({ kind }) => sayOnce('turnedOver', { monster: LIVE_MONSTERS[kind].name }));
   for (const type of ['switchThrown', 'switchHeld', 'slammed']) {
     game.events.on(type, (event) => {
       const line = gravityLine(type, event, game.contestants);

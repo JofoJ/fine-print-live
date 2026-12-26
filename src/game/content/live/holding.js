@@ -5,28 +5,27 @@ import { deepFreeze } from '../../../core/freeze.js';
 import { HOLDING_HANDS } from './people/holdingOver.js';
 
 /**
- * STAND-INS, until the creatures of Floor 12 are here: Floor 9's kinds, and its bosses. This table is
- * the only place that names a monster of the floor. `rooms` is by a room's name, `movers` come to a
- * green that a notice names, `more` is the one more when two greens are stood on at once, and
- * `holdouts` keep one that was lost.
+ * Who is where: holdingMonsters.js says what each is like. `rooms` is by a room's name, `movers` come to a
+ * green that a notice names, `more` is the one more when two greens are stood on at once, and `holdouts`
+ * keep one that was lost.
  */
 export const HOLDING_MONSTERS = deepFreeze({
   rooms: {
-    'The Lower Green': ['bailiff', 'process_server', 'removal_golem', 'bailiff'],
-    'Keepside Green': ['dust_sheet', 'auction_gavel', 'dust_sheet', 'process_server'],
-    'Makeshift Green': ['flat_packed', 'removal_golem', 'distressed_chair', 'flat_packed'],
-    'The Turnip Barn': ['removal_golem', 'distressed_chair', 'distressed_chair', 'flat_packed'],
-    'The Revolving Mill': ['auction_gavel', 'flat_packed', 'bailiff', 'dust_sheet'],
-    'The Lost Flock': ['process_server', 'dust_sheet', 'dust_sheet', 'bailiff'],
-    'The Lit Beans': ['bailiff', 'auction_gavel', 'process_server', 'distressed_chair'],
-    'The Show Castle, Let': ['dust_sheet', 'distressed_chair', 'removal_golem', 'distressed_chair', 'dust_sheet'],
-    'The Rigging Yard': ['removal_golem', 'flat_packed', 'auction_gavel', 'flat_packed'],
-    'The Toll House': ['the_surveyor'],
-    'The Deed Hall': ['the_undersigned'],
+    'The Lower Green': ['next_in_line', 'careful_porter', 'next_in_line', 'deputized_goose'],
+    'Keepside Green': ['deputized_goose', 'the_autocue', 'deputized_goose', 'loose_ribbon'],
+    'Makeshift Green': ['the_autocue', 'sincere_regret', 'next_in_line', 'careful_porter'],
+    'The Turnip Barn': ['careful_porter', 'misfiled_turnip', 'misfiled_turnip', 'deputized_goose'],
+    'The Revolving Mill': ['the_autocue', 'next_in_line', 'next_in_line', 'loose_ribbon'],
+    'The Lost Flock': ['deputized_goose', 'deputized_goose', 'loose_ribbon', 'misfiled_turnip'],
+    'The Lit Beans': ['misfiled_turnip', 'the_autocue', 'next_in_line', 'sincere_regret'],
+    'The Show Castle, Let': ['next_in_line', 'next_in_line', 'sincere_regret', 'next_in_line', 'loose_ribbon'],
+    'The Rigging Yard': ['the_autocue', 'careful_porter', 'loose_ribbon', 'next_in_line'],
+    'The Toll House': ['second_in_possession'],
+    'The Deed Hall': ['the_receiver'],
   },
-  movers: ['removal_golem', 'bailiff', 'flat_packed', 'process_server'],
-  more: 'bailiff',
-  holdouts: ['bailiff', 'removal_golem', 'bailiff'],
+  movers: ['careful_porter', 'next_in_line', 'next_in_line', 'deputized_goose'],
+  more: 'next_in_line',
+  holdouts: ['next_in_line', 'loose_ribbon', 'careful_porter'],
 });
 
 /**
@@ -49,7 +48,7 @@ export const HELD_TOWNS = deepFreeze({
 /** What each machine is called, and what it does for whoever holds it, in so many words. */
 export const MACHINES = deepFreeze({
   weather: { name: 'The Weather, Second-Hand', does: 'Rest at the cot in the Lower Town and leave Refreshed.' },
-  spot: { name: 'The Follow Spot', does: 'Shows who is in every place that is still to be won.' },
+  spot: { name: 'The Follow Spot', does: 'Shows who is in every place to be won, and turns an Autocue round to read for you.' },
   crane: { name: 'The Big Crane', does: 'Sets you down at the next town that is held.' },
 });
 
@@ -66,7 +65,8 @@ const work = (id, shape, effects) => ({
 });
 
 /**
- * What the machines do. `rest` is what being Refreshed gives as the next fight begins, in seconds. In the
+ * What the machines do. `rest` is what being Refreshed gives as the next fight begins, in seconds, and `turns`
+ * for how many an Autocue is on the side of the contestants then, while the Follow Spot is. In the
  * last fight one that is held `soaks` whoever is sent for, `dazzles` the boss, or sets down a line of
  * washing at each quarter of its Health. One that is lost does the `receiver`'s work: a circle on the
  * floor by a contestant, which is drawn for `delay` seconds before anything comes of it, `first` after so
@@ -74,6 +74,7 @@ const work = (id, shape, effects) => ({
  */
 export const MACHINE_TUNING = deepFreeze({
   rest: { hyped: 10, shielded: 10 },
+  turns: 9,
   soaks: 9,
   dazzles: { first: 16, again: 26, seconds: 2 },
   washing: { at: [0.75, 0.5, 0.25], away: [2.2, 3, 1.6] },

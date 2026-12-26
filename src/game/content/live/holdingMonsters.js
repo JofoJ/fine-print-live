@@ -80,7 +80,7 @@ export const HOLDING_KINDS = {
     moves: {
       pulled_up: { name: 'Pulled Up', shape: around(1.7), windup: 0.6, recovery: 0.8, cooldown: 3, to: 1.6, effects: [damage('blunt', 0.65, 'brawn')] },
       full_scream: {
-        name: 'The Part With the Scream', shape: around(5), windup: 2, recovery: 1.1, cooldown: 8, to: 4.4, breakable: { share: 0.16, stun: 1.8 },
+        name: 'The Part With the Scream', hint: 'Hit it hard and it does not get to scream', shape: around(5), windup: 2, recovery: 1.1, cooldown: 8, to: 4.4, breakable: { share: 0.16, stun: 1.8 },
         effects: [damage('emotional', 0.9, 'smarts'), slow(1.2)],
       },
       root_and_all: { name: 'Root and All', shape: line(4.4, 0.9), windup: 0.65, recovery: 0.7, cooldown: 1.5, from: 1, to: 4, effects: [damage('sharp', 0.65, 'brawn')] },

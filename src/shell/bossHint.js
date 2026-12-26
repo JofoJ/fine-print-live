@@ -11,10 +11,10 @@ const STYLE = `
 #boss-hint .left { height: 0.5em; background: #3a2b20; }
 #boss-hint .left i { display: block; height: 100%; background: #ff9a5a; }`;
 
-/** The hint for the move a boss is winding up, { text, left }, or null. `left` is the share still to do, or null. */
+/** The hint for the move that somebody is winding up, a boss before any other, { text, left }, or null. `left` is the share still to do, or null. */
 export function hintFor(enemies) {
-  for (const enemy of enemies) {
-    if (!enemy.alive || !enemy.boss || enemy.state !== 'windup') continue;
+  const winding = [...enemies].filter(({ alive, state }) => alive && state === 'windup');
+  for (const enemy of [...winding.filter(({ boss }) => boss), ...winding.filter(({ boss }) => !boss)]) {
     const move = moveOf(enemy.kind, enemy.move);
     if (!move?.hint) continue;
     const left = move.breakable ? (enemy.hp - enemy.breakAt) / (move.breakable.share * enemy.maxHp) : null;

@@ -11,8 +11,8 @@ const moves = Object.values(LIVE_MONSTERS).flatMap((live) => live.moves.map((mov
 
 test('every move that can be stopped says so, and a hint fits on one line', () => {
   for (const { live, move } of moves) {
-    if (move.breakable && live.boss) assert.ok(move.hint, move.id); // An ordinary one has no bar to put it under, and nothing on screen says it.
-    if (move.hint) assert.ok(live.boss && move.hint.length <= 48 && !move.hint.endsWith('.'), move.id);
+    if (move.breakable) assert.ok(move.hint, move.id);
+    if (move.hint) assert.ok(move.hint.length <= 48 && !move.hint.endsWith('.'), move.id);
   }
 });
 
@@ -29,6 +29,15 @@ test('the hint is up while the bell winds up, and its bar empties as she is hurt
   sim.combat.hurt(enemy, { amount: 1e4 * share, type: 'sharp', x: 0, z: 1, source: body, bypassGuard: true });
   for (let i = 0; i < 5 && enemy.state === 'windup'; i += 1) sim.game.step();
   assert.equal(hintFor([enemy]), null, 'gone once it is stopped');
+});
+
+test('one who is no boss has its hint too, and a boss goes before it', () => {
+  const { sim, enemy } = duel('misfiled_turnip', { gap: 3 });
+  windUp(sim, enemy, 'full_scream');
+  assert.match(hintFor([enemy]).text, /scream/);
+  const { sim: other, enemy: boss } = duel('autopilot', { gap: 3 });
+  windUp(other, boss, 'brace_for_impact');
+  assert.equal(hintFor([enemy, boss]).text, 'Stand close to it');
 });
 
 test('one that cannot be stopped has no bar', () => {

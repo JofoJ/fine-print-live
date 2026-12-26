@@ -1,6 +1,7 @@
 // Which events are worth a notice, and what each says.
 
 import { ITEMS, SKILLS } from '../game/content/index.js';
+import { MACHINES } from '../game/content/live/holding.js';
 import { FAVOURS, PEOPLE } from '../game/content/live/people/index.js';
 import { nameFor } from '../input/keys.js';
 import { itemIcon, nameOf, parcelIcon, skillIcon } from './panels/kit.js';
@@ -78,6 +79,13 @@ export function listenForNews({ game, notices, isMe }) {
     text: [inHand(pay), sent && `sent on by ${whoAsked(favourId).name}`].filter(Boolean).join(', ') || 'Paid in kind.',
   }));
   on('personGave', ({ personId, gives }) => (inHand(gives) ? { kind: 'paid', title: `From ${PEOPLE[personId].name}`, text: inHand(gives), seconds: 2.6 } : null));
+  // Off the belt in a fight, by somebody who means well.
+  on('carriedOff', ({ itemId = null }) => (itemId === null ? null : {
+    kind: 'offer', title: `${ITEMS[itemId].name}: carried off`, text: 'Beat the Porter who has it, and it is yours again.', seconds: 4,
+  }));
+  on('refreshed', () => ({ kind: 'paid', title: 'Refreshed', text: 'You will be Hyped and Shielded as your next fight begins.', seconds: 3 }));
+  // Clause has a word about it. This is what it does.
+  game.events.on('machineStarted', ({ machine }) => notices.push({ kind: 'paid', title: MACHINES[machine].name, text: MACHINES[machine].does, seconds: 5 }));
   // What a deal leaves hanging. Only the signer of Mutual Liability is in it; a debt on Unclaimed Property is everybody's.
   // A partner's yes, wherever this contestant is. By the sign its card says so already; and a yes taken back is no news.
   game.events.on('segmentAgreed', (event) => {

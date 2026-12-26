@@ -555,11 +555,30 @@ function lastFight(states, { count = 1 } = {}) {
 
 test('in the last fight the Weather soaks whoever comes', () => {
   const { sim, boss, heard } = lastFight(['held', 'new', 'new']);
-  sim.floor.enemies.walkIn(boss.roomId, [{ kind: 'bailiff', x: boss.x + 2, z: boss.z }], sim.combat.rng);
+  sim.floor.enemies.walkIn(boss.roomId, [{ kind: 'next_in_line', x: boss.x + 2, z: boss.z }], sim.combat.rng);
   const [, mover] = monstersIn(sim, boss.roomId);
   assert.ok(mover.statuses.soaked);
   assert.equal(boss.statuses.soaked, undefined);
   assert.deepEqual(heard.map(({ machine, by }) => [machine, by]), [['weather', 'contestants']]);
+});
+
+test('while the Follow Spot is held an Autocue reads to its own side as a fight begins, and then turns back', () => {
+  for (const isHeld of [true, false]) {
+    const it = haven();
+    const { sim, idOf } = it;
+    if (isHeld) it.win(KEEPSIDE);
+    const turned = hear(sim, 'turnedOver');
+    const mill = idOf('The Revolving Mill');
+    openDoorOf(sim, mill);
+    it.goTo('The Revolving Mill');
+    settle(sim);
+    assert.equal(sim.rooms.byId(mill).state, 'live');
+    const autocue = monstersIn(sim, mill).find(({ kind }) => kind === 'the_autocue');
+    assert.equal(autocue.side, isHeld ? 'contestant' : 'monster');
+    assert.equal(turned.length, isHeld ? 1 : 0);
+    stepFor(sim, MACHINE_TUNING.turns + 0.5);
+    if (autocue.alive) assert.equal(autocue.side, 'monster');
+  }
 });
 
 test('and the Follow Spot finds the boss, now and then', () => {

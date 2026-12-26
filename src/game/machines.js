@@ -5,6 +5,7 @@
 //              while it is held                       in the last fight, held          lost
 //   weather    whoever rests at its cot is Refreshed  soaks whoever is sent for         a downpour that soaks
 //   spot       shows who is in every place (tend())   dazzles the boss now and then     a glare that slows
+//              and turns an Autocue as a fight begins
 //   crane      goes between the towns that are held   sets down cover at each quarter   a load that is dropped
 //
 // What each has done yet in the last fight is `game.holding.last`: { roomId, bossId, dazzleIn, quarters,
@@ -14,6 +15,7 @@ import { MACHINE_TUNING } from './content/live/holding.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { setDown, stopsOf } from './coach.js';
 import { sideOfMachine } from './holding.js';
+import { turnOver } from './removers.js';
 
 const EPSILON = 1e-6;
 /** How much room a line of washing needs at its middle and near its ends, and between it and anybody. */
@@ -28,6 +30,7 @@ export class MachineSystem {
       if (!this.ctx.game.holding) return;
       this.#begin(roomId);
       this.#wake();
+      this.#turnRound(roomId);
     });
     for (const type of ['roomReset', 'roomCleared', 'escaped']) events.on(type, over);
     events.on('enemySpawned', (spawned) => this.#soak(spawned));
@@ -65,6 +68,12 @@ export class MachineSystem {
       for (const [status, seconds] of Object.entries(MACHINE_TUNING.rest)) combat.applyStatus(body, status, seconds);
       holding.refreshed = holding.refreshed.filter((other) => other !== id);
     }
+  }
+
+  /** One machine of the show's knows another: whatever in the room can be turned reads to its own side for a while. */
+  #turnRound(roomId) {
+    if (!this.#isHeld('spot')) return;
+    for (const monster of this.ctx.rooms.enemies.enemies.values()) if (monster.roomId === roomId) turnOver(this.ctx, monster, MACHINE_TUNING.turns);
   }
 
   /** Take the crane's hook from one town to the next that is held, Lesser Haven being always one; or be told that it goes nowhere. */

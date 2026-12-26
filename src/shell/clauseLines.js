@@ -134,6 +134,9 @@ export const CLAUSE_LINES = Object.freeze({
   'machineStarted.weather': ['The Weather, Second-Hand, is in use by persons it was never licensed to. Rain is expected at four.'],
   'machineStarted.spot': ['The Follow Spot is on, {name}, and is looking into every room before you do. It was built to find talent.'],
   'machineStarted.crane': ['The Big Crane is in service. For the purposes of liability, passengers are laundry.'],
+  // What the Receiver's people do that is unlike the rest, the first time of each.
+  tagged: ['You are tagged for removal, {name}, and they are all coming for the tag. A good roll would shake it off. That was not advice.'],
+  turnedOver: ['The Follow Spot has had a word with {monster}. For the moment it reads to its own side.'],
   'slammed.monster': ['{monster} has met the station. Damage to the wall will be itemized.'],
   'slammed.contestant': ['{name} has been introduced to a wall. Both parties are holding up.'],
   switchHeld: ['The parties disagree about down. Down is therefore postponed.'],
