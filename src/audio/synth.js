@@ -66,6 +66,8 @@ export const VOICES = Object.freeze({
     { partials: [0, 0, 0, 0, 0.35], attack: 0.001, decay: 0.03, sustain: 0, release: 0.02 },
   ],
   kettle: [{ partials: [1, 0.06, 0.12], attack: 0.3, decay: 1, sustain: 0.9, release: 0.3, detune: [-9, 6], vibrato: { rate: 7.3, cents: 12 } }],
+  // Somebody with a tune that will not leave them, and nothing in their hands.
+  whistle: [{ partials: [1, 0.07, 0.03], attack: 0.035, decay: 1, sustain: 0.85, release: 0.09, drift: 6, vibrato: { rate: 5.6, cents: 14 } }],
   horn: [{ partials: [1, 0.9, 0.75, 0.6, 0.45, 0.35, 0.25, 0.2, 0.12], attack: 0.09, decay: 1, sustain: 0.9, release: 0.3, detune: [-8, 7] }],
 });
 
@@ -86,6 +88,8 @@ export const DRUMS = Object.freeze({
   pot: { seconds: 0.26, from: 262, to: 186, tone: 1, noise: 0.12, low: 3200, high: 400, decay: 0.075 },
   board: { seconds: 0.07, from: 690, to: 450, tone: 0.9, noise: 0.4, low: 5200, high: 900, decay: 0.015 },
   lid: { seconds: 1.1, from: 1330, to: 1310, tone: 0.22, noise: 0.6, low: 8500, high: 2600, decay: 0.3, square: true },
+  // A good many people, nearly together.
+  clap: { seconds: 0.15, from: 0, to: 0, tone: 0, noise: 0.9, low: 4600, high: 900, decay: 0.03, attack: 0.007 },
   crash: { seconds: 1.3, from: 0, to: 0, tone: 0, noise: 0.8, low: 9500, high: 3200, decay: 0.38 },
 });
 

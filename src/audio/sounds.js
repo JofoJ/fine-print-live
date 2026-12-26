@@ -244,11 +244,15 @@ export const SOUNDS = Object.freeze({
     { type: 'sawtooth', freq: 84, endFreq: 60, duration: 0.34, gain: 0.16 },
     noise('lowpass', 420, { q: 0.7, duration: 0.3, gain: 0.12 }),
   ],
-  bossPhase: () => [
+  bossPhase: ({ kind } = {}) => (kind === 'the_other_host' ? [
+    // He gives away the ship's lights. They go out one after another, each with a clunk, and somebody goes "ooh".
+    ...[0, 0.16, 0.3, 0.42].flatMap((delay, i) => [noise('lowpass', 1000, { endFreq: 130, duration: 0.11, gain: 0.26, delay }), { type: 'sine', freq: 880 - i * 160, endFreq: 440 - i * 80, duration: 0.3, gain: 0.06, delay }]),
+    noise('bandpass', 620, { endFreq: 480, q: 1.4, duration: 1.1, gain: 0.14, attack: 0.3, delay: 0.5 }),
+  ] : [
     { type: 'sawtooth', freq: 130, endFreq: 44, duration: 0.8, gain: 0.24 },
     { type: 'sawtooth', freq: 137, endFreq: 46, duration: 0.8, gain: 0.18 },
     noise('bandpass', 900, { endFreq: 220, q: 0.8, duration: 0.7, gain: 0.3 }),
-  ],
+  ]),
   contestantDied: () => [
     { type: 'sawtooth', freq: 240, endFreq: 52, duration: 0.85, gain: 0.2 },
     noise('lowpass', 480, { q: 0.7, duration: 0.6, gain: 0.2 }),
@@ -374,6 +378,41 @@ export const SOUNDS = Object.freeze({
     // A ratchet, and a motor that has been asked to lift something.
     crane: [...[0, 0.09, 0.18, 0.27, 0.36, 0.45].map((delay) => noise('bandpass', 1500, { q: 4, duration: 0.035, gain: 0.17, delay })), { type: 'sawtooth', freq: 48, endFreq: 92, duration: 1.7, gain: 0.12, attack: 0.3, delay: 0.4 }, { type: 'triangle', freq: 310, endFreq: 196, duration: 0.4, gain: 0.07, attack: 0.1, delay: 1.7 }],
   }[machine] ?? [noise('lowpass', 900, { endFreq: 130, duration: 0.16, gain: 0.3 })]),
+  // Double Booked, in the key of its music. A place is ours: the lanterns, and the first three notes of the village's
+  // tune. Or it is theirs: a pop, five notes of the other one, and two claps.
+  actWon: ({ by } = {}) => (by === 'theirs'
+    ? [noise('highpass', 2200, { duration: 0.07, gain: 0.16 }), ...notes([1047, 1175, 1047, 880, 698], { type: 'sine', gap: 0.12, gain: 0.1, hold: 0.45 }), ...[0.72, 0.84].map((delay) => noise('bandpass', 1500, { q: 0.8, duration: 0.06, gain: 0.16, delay }))]
+    : [...[0, 0.12].map((delay) => noise('bandpass', 2300, { q: 2, duration: 0.05, gain: 0.15, delay })), ...notes([523, 698, 880], { gap: 0.15, gain: 0.14, hold: 0.7 })]),
+  // The same five notes, and they get as far as the third. Then a van door.
+  crewPutOut: () => [...notes([1047, 1175, 1047], { type: 'sine', gap: 0.12, gain: 0.1, hold: 0.14 }), { pan: 0, type: 'sine', freq: 880, endFreq: 440, duration: 0.55, gain: 0.09, delay: 0.38 }, noise('lowpass', 700, { endFreq: 120, duration: 0.14, gain: 0.26, delay: 0.95 })],
+  // It starts at the first try, and is glad to. Where it stops, it says so, twice.
+  vanSent: () => [{ pan: 0, type: 'sawtooth', freq: 58, endFreq: 110, duration: 0.9, gain: 0.08, attack: 0.12 }, noise('lowpass', 320, { pan: 0, endFreq: 760, duration: 0.9, gain: 0.13, attack: 0.15 })],
+  vanWaits: () => [[0, 0.09], [0.15, 0.26]].flatMap(([delay, duration]) => [698, 880].map((freq) => ({ pan: 0, type: 'square', freq, duration, gain: 0.032, delay }))),
+  // A star walks on: the switch, the arc, a fanfare, and everybody is delighted. Its music is in the songs.
+  starEnters: () => [
+    noise('lowpass', 1000, { pan: 0, endFreq: 130, duration: 0.12, gain: 0.34 }), noise('bandpass', 3800, { pan: 0, q: 1.5, duration: 0.06, gain: 0.15, delay: 0.1 }),
+    ...[0.2, 0.32].map((delay) => ({ pan: 0, type: 'sawtooth', freq: 523, duration: 0.1, gain: 0.07, attack: 0.012, delay })), ...[698, 880, 1047].map((freq) => ({ pan: 0, type: 'sawtooth', freq, duration: 0.8, gain: 0.055, attack: 0.02, delay: 0.46 })),
+    ...cheerSound(0.7).map((layer) => ({ ...layer, delay: (layer.delay ?? 0) + 0.45 })),
+  ],
+  // A headliner in the last fight. Ours go up and theirs come down; then whose turn it is: a whistle to a flock, a
+  // brake let off, or a lid.
+  headlinerWorked: ({ act, by } = {}) => [
+    ...(by === 'theirs' ? [1047, 880] : [523, 698]).map((freq, i) => ({ type: 'triangle', freq, duration: 0.14 + i * 0.16, gain: 0.09, delay: i * 0.09 })),
+    ...({
+      flock: [{ type: 'sine', freq: 1400, endFreq: 2100, duration: 0.14, gain: 0.07, delay: 0.2 }, { type: 'sine', freq: 2100, endFreq: 1250, duration: 0.22, gain: 0.07, delay: 0.36 }],
+      mill: [0.18, 0.3, 0.4].map((delay) => noise('bandpass', 1500, { q: 3, duration: 0.05, gain: 0.15, delay })),
+      bean: [noise('bandpass', 1900, { endFreq: 800, q: 1.4, duration: 0.07, gain: 0.2, delay: 0.16 })],
+    }[act] ?? []),
+  ],
+  // And as it comes, when all of it has been drawn. The Flock says what it says at the same moment. The Mill goes
+  // round. The Bean drops what it drops: something in a bottle, or a great deal of paper.
+  headlinerComes: ({ act, by } = {}) => ({
+    flock: [...[0, 0.13, 0.25, 0.38, 0.5].map((delay) => noise('lowpass', 520, { endFreq: 120, duration: 0.1, gain: 0.24, delay })), ...[311, 370].map((freq) => ({ type: 'sawtooth', freq, endFreq: freq * 0.86, duration: 0.42, gain: 0.05, attack: 0.03, delay: 0.1 }))],
+    mill: [noise('lowpass', 150, { endFreq: 280, duration: by === 'theirs' ? 3.4 : 2, gain: 0.28, attack: 0.4 }), ...[0.4, 1, 1.6].map((delay, i) => ({ type: 'triangle', freq: 196 + i * 22, endFreq: 156 + i * 18, duration: 0.24, gain: 0.05, delay }))],
+    bean: by === 'theirs'
+      ? [noise('highpass', 1800, { duration: 0.09, gain: 0.2 }), noise('highpass', 4600, { endFreq: 6500, duration: 0.9, gain: 0.05, attack: 0.1, delay: 0.06 })]
+      : [{ type: 'sine', freq: 290, endFreq: 640, duration: 0.13, gain: 0.16 }, ...notes([880, 1175], { gap: 0.08, gain: 0.07, hold: 0.3 })],
+  }[act] ?? []),
   // What the Receiver's people do. A ticket gun, and a string drawn tight; and the string gone.
   tagged: () => [noise('highpass', 3200, { duration: 0.03, gain: 0.24 }), noise('lowpass', 900, { endFreq: 200, duration: 0.08, gain: 0.24, delay: 0.05 }), { type: 'triangle', freq: 392, endFreq: 830, duration: 0.24, gain: 0.12, delay: 0.09 }],
   tagLost: () => [noise('highpass', 4200, { duration: 0.04, gain: 0.16 }), { type: 'triangle', freq: 784, endFreq: 523, duration: 0.16, gain: 0.1, delay: 0.03 }],

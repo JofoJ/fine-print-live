@@ -4,7 +4,8 @@
 // possession has a march. The Receiver has the tune as well, in the minor and in tune, as he has received it.
 
 const HOLD_CHORDS = 'D D Bm Bm Em Em A7 A7 D D Bm F#m Em D A7 A7 G G D7 D7 C C G G Em Em D D A7 A7 D D';
-const HOLD_TUNE = `A4:1 D5:1 F#5:1 | E5:.5 F#5:.5 D5:2 | D5:1 F#5:1 B5:1 | A5:.5 B5:.5 F#5:2
+// Floor 15 has it too, in the dark.
+export const HOLD_TUNE = `A4:1 D5:1 F#5:1 | E5:.5 F#5:.5 D5:2 | D5:1 F#5:1 B5:1 | A5:.5 B5:.5 F#5:2
   | G5:1 B5:1 D6:1 | C#6:.5 B5:.5 G5:2 | A5:1 G5:1 E5:1 | C#5:3
   | A4:1 D5:1 F#5:1 | A5:2 F#5:1 | D6:2 B5:1 | C#6:2 A5:1
   | B5:1 G5:1 D5:1 | F#5:2 D5:1 | E5:1 G5:1 C#5:1 | A4:2 r:1

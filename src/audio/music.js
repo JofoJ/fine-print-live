@@ -32,6 +32,7 @@ export class Music {
     this.floor = null;
     this.part = null;
     this.boss = null; // the kind of the boss whose own piece is asked for
+    this.guest = false; // whether somebody else's band is in the room
     this.hushed = false;
     this.playing = null; // { name, startedAt, layers: Map(layer -> { source, gain }) }
     this.buffers = {}; // 'floor:calm' -> its AudioBuffer
@@ -48,15 +49,16 @@ export class Music {
   }
 
   /** Play what the moment asks for. Called every frame; it only acts on a change. */
-  follow({ floor, part, hush, boss = null }) {
+  follow({ floor, part, hush, boss = null, guest = false }) {
     if (floor !== this.floor) this.#load(floor);
     if (hush !== this.hushed) {
       this.hushed = hush;
       this.door.frequency.setTargetAtTime(hush ? HUSHED_HZ : OPEN_HZ, this.ctx.currentTime, 0.12);
     }
-    if (part === this.part && boss === this.boss) return;
+    if (part === this.part && boss === this.boss && guest === this.guest) return;
     this.part = part;
     this.boss = boss;
+    this.guest = guest;
     this.#mix();
   }
 
@@ -106,7 +108,8 @@ export class Music {
     if (!this.part) return;
     const asked = this.boss ? { ...PARTS[this.part], piece: this.boss } : PARTS[this.part];
     // A boss whose music is not drawn yet is met with the room's.
-    const wanted = asked.layers.every((layer) => this.buffers[`${asked.piece}:${layer}`]) ? asked : PARTS.live;
+    const { piece, layers: own } = asked.layers.every((layer) => this.buffers[`${asked.piece}:${layer}`]) ? asked : PARTS.live;
+    const wanted = { piece, layers: this.guest && piece === 'floor' ? [...own, 'guest'] : own };
     const ready = wanted.layers.filter((layer) => this.buffers[`${wanted.piece}:${layer}`]);
     if (ready.length === 0) return;
     const now = this.ctx.currentTime;
