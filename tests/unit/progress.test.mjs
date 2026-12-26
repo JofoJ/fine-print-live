@@ -95,11 +95,11 @@ test('createSim refuses what it cannot make', () => {
   const make = (picked) => () => practiceSim({ contestant: { name: 'Ok', race: 'human', look: LOOK, ...picked } });
   const refused = [
     { race: 'roadside_possum' }, { cls: 'dog_walker' }, { cls: 'constructor' }, { cls: ['electrician'] },
-    { level: 0 }, { level: 51 }, { level: 1.5 }, { level: '3' }, { level: null },
+    { level: 0 }, { level: 100 }, { level: 1.5 }, { level: '3' }, { level: null },
     { gear: 'support_rock' }, { gear: null }, { gear: { support_rock: 1 } },
   ];
   for (const picked of refused) assert.throws(make(picked), TypeError, JSON.stringify(picked));
-  assert.equal(local(make({ level: 50 })()).sheet.level, 50);
+  assert.equal(local(make({ level: 99 })()).sheet.level, 99);
   assert.deepEqual(local(make({ gear: ['nothing', '__proto__', ['support_rock'], 'support_rock'] })()).sheet.gear,
     { support_rock: 1 });
 });

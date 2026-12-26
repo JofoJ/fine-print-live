@@ -199,6 +199,7 @@ export function derive(sheet) {
       reach: has('reach') ? LONG_REACH : 1,
       speedMult: product('speedMult'),
       walkMult: product('walkMult'),
+      pushMult: product('pushMult'),
       healTaken: product('healTaken'),
       statusSeconds: added('statusTurns') * STATUS_TURN_SECONDS,
       dotSpread: has('dotSpread'),

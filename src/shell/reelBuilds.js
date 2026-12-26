@@ -9,6 +9,7 @@ import { fullLook } from '../game/looks.js';
 import { readySheet } from '../game/readyMade.js';
 import { sheetAtLevel } from '../game/sheet.js';
 import { FLOORS } from '../world/floors/index.js';
+import { outlineOf } from '../world/floors/outline.js';
 
 export const REEL_BUILDS = Object.freeze([
   {
@@ -40,21 +41,21 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'supernova', title: 'Indoor Fireworks', name: 'Cinder', race: 'mothfolk', look: { body: 0, color: 1, hat: 2 },
-    cls: 'pyrotechnician', level: 26, stats: ['smarts', 'smarts', 'grit'],
+    cls: 'pyrotechnician', level: 29, stats: ['smarts', 'smarts', 'grit'],
     gear: ['mostly_fire_wand', 'salamander_faceplate', 'starweave_robe', 'haste_boots', 'ember_charm', 'pocket_star'],
     loadout: ['cinder_bolt', 'firestorm', 'short_fuse', 'small_supernova'],
     spare: ['steam_vent', 'thunderclap', 'smokescreen', 'walk_it_off'],
     items: { focus_tonic: 3, dragon_sneeze: 3 }, belt: { restorative: 'focus_tonic', gadget: 'dragon_sneeze' },
-    floor: 6, startAt: 'entrance', show: 'Walk right up, press {skill4} and roll away. There is one second of warning, for them.',
+    floor: 7, startAt: 'entrance', show: 'Walk right up, press {skill4} and roll away. There is one second of warning, for them.',
   },
   {
     id: 'riptide', title: 'No Lifeguard on Duty', name: 'Brine', race: 'potted_dryad', look: { body: 1, color: 5 },
-    cls: 'lifeguard', level: 21, stats: ['smarts', 'smarts', 'smarts', 'grit'],
+    cls: 'lifeguard', level: 44, stats: ['smarts', 'smarts', 'smarts', 'grit'],
     gear: ['tide_staff', 'second_halo', 'storm_mantle', 'grip_boots', 'static_keychain', 'medic_badge'],
     loadout: ['water_jet', 'compact_tidal_wave', 'undertow', 'lifeline'],
     spare: ['damp_smite', 'slippery_when_cursed', 'wash_ashore', 'breath_of_life'],
     items: { healing_mist: 3, pocket_storm: 3 }, belt: { restorative: 'healing_mist', gadget: 'pocket_storm' },
-    floor: 4, startAt: 'boss', show: 'Press {skill3} to put everyone in one place. Then {gadget} for the thunder, and {skill2}.',
+    floor: 10, startAt: 'boss', show: 'She is wet already, so {gadget} is the thunder. {skill3} puts whoever she leaves in one place.',
   },
   {
     id: 'patient_zero', title: 'Please Do Not Touch', name: 'Fester', race: 'bog_goblin', look: { body: 1, color: 6 },
@@ -103,12 +104,12 @@ export const REEL_BUILDS = Object.freeze([
   },
   {
     id: 'moon_rig', title: 'Rated for One Moon', name: 'Ballast', race: 'mallrat', look: { body: 2, color: 4 },
-    cls: 'forklift_operator', level: 29, stats: ['brawn', 'brawn', 'grit'],
+    cls: 'forklift_operator', level: 48, stats: ['brawn', 'brawn', 'grit'],
     gear: ['chained_moon', 'load_bearing_halo', 'folded_mail', 'unannounced_boots', 'tethered_comet', 'devoted_lodestone'],
     loadout: ['servo_punch', 'gravity_shove', 'overclock', 'all_the_gravity'],
     spare: ['gravity_assist', 'tractor_beam', 'containment_foam', 'walk_it_off'],
     items: { recovery_gel: 3, force_field: 2 }, belt: { restorative: 'recovery_gel', gadget: 'force_field' },
-    floor: 7, startAt: 'entrance', show: 'Pick a block. Press {skill3}, then {skill4}, and {skill1} for whoever is left. {swap} brings the comet round.',
+    floor: 11, startAt: 'boss', show: 'Throw the switch so nothing has any weight, then {skill2} somebody into a wall.',
   },
   {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
@@ -157,8 +158,9 @@ export const classNameOf = ({ cls }) => (cls ? CLASSES[cls].name : 'Unsigned');
 
 /** Every place there is to start: { floor, startAt, floorName, name }, and what the keeper is there as, its `kind`. A door goes by the name of who is behind it. */
 export function reelPlaces() {
-  return Object.values(FLOORS).flatMap(({ number, name, build }) => {
-    const { rooms, startRoomId, keyRoomId, exitRoomId } = build({ seed: 'reel' });
+  return Object.values(FLOORS).flatMap((floor) => {
+    const { number, name } = floor;
+    const { rooms, startRoomId, keyRoomId, exitRoomId } = outlineOf(floor);
     const bossOf = (id) => {
       const boss = rooms[id].monsters.map((kind) => LIVE_MONSTERS[kind]).find((monster) => monster?.boss);
       return boss?.bossName ?? boss?.name ?? rooms[id].name;

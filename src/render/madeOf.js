@@ -114,6 +114,26 @@ export const MADE_OF = Object.freeze({
   auction_gavel: ['wood', 'metal'],
   the_surveyor: ['metal', 'wood'],
   the_undersigned: ['cloth', 'paper'],
+  // Floor 10, Undertow
+  damp_acolyte: ['cloth', 'water'],
+  rehoused_hermit: ['stone', 'clay'],
+  votive_angler: ['bones', 'fire'],
+  live_bell_rope: ['cloth', 'metal'],
+  limpet_choir: ['clay', 'music'],
+  rose_window: ['glass', 'magic'],
+  barnacled_pew: ['wood', 'clay'],
+  diving_oracle: ['metal', 'water'],
+  the_high_tide: ['water', 'wood'],
+  // Floor 11, Low Orbit
+  unoccupied_suit: ['cloth', 'metal'],
+  the_vacuum: ['machine', 'cloth'],
+  slack_tether: ['cloth', 'metal'],
+  the_ballast: ['metal', 'stone'],
+  freeze_dried_dinner: ['food', 'ice'],
+  lapsed_satellite: ['machine', 'glass'],
+  night_shift: ['cloth', 'glass'],
+  life_support: ['machine', 'metal'],
+  mission_control: ['machine', 'music'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');

@@ -11,6 +11,7 @@ import { applySheet } from './contestants.js';
 import { FAVOURS, PEOPLE } from './content/live/people/index.js';
 import { hasId } from './content/index.js';
 import { OWED, favourLines, handOver, payFavour, setFavour, stateOfFavour } from './favours.js';
+import { isDown } from './gravity.js';
 import { spendItem } from './pack.js';
 import { clearedEntry, writeRecord } from './record.js';
 import { countFor } from './shortcuts.js';
@@ -119,6 +120,12 @@ export class PeopleSystem {
     return this.#roomState(name) === 'cleared' || this.ctx.game.record.includes(clearedEntry(this.ctx.game.floorNumber, name));
   }
 
+  /** Whether a room has been left without its weight. One with no switch never is, and nor is any on most floors. */
+  #isLight(name) {
+    const room = this.#roomNamed(name);
+    return (this.ctx.game.gravity?.switches ?? []).some((each) => each.roomId === room?.id && isDown(each));
+  }
+
   favourState(id, contestant) {
     return stateOfFavour(id, contestant, {
       slain: this.slain,
@@ -135,6 +142,7 @@ export class PeopleSystem {
     return {
       record: game.record,
       isCleared: (name) => this.#isCleared(name),
+      isLight: (name) => this.#isLight(name),
       floor: game.floorNumber,
       deaths: game.deaths,
       company: game.contestants.length > 1,

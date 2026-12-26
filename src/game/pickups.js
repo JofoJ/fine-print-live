@@ -304,7 +304,7 @@ export class PickupSystem {
   /** Each pickup goes to the nearest living contestant that can take it. */
   update(dt, time, contestants) {
     const step = clampStep(dt);
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // ---- Coins -------------------------------------------------------------
     for (let i = this.coins.length - 1; i >= 0; i -= 1) {
@@ -378,8 +378,6 @@ export class PickupSystem {
         this.#give(contestants.find(({ body }) => body === taker), item);
       }
     }
-
-    return this.getInfo();
   }
 
   /** Put an item in a contestant's pack, or in its locker when the pack is full of them. */

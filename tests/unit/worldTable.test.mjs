@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { inspect } from 'node:util';
 
 import { accountForToken, register } from '../../server/accounts.js';
+import { MAX_SAVE_BYTES } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
 import { createRooms } from '../../server/rooms.js';
 import { addContestant } from '../../server/roster.js';
@@ -333,12 +334,12 @@ test('tables count as games, and wrong codes are counted', async (t) => {
 test('two at a world whose visit is over 64 KB get the same whole start', async (t) => {
   const { db, ana, ben, code, playing } = await relay(t);
   const pad = 'x'.repeat(30_000);
-  // A save has 32 KB at most, but the world and each sheet may be from different ones.
+  // Neither save is that long, but the world and each sheet may be from different ones.
   for (const [i, { id }] of [ana, ben, ben].entries()) {
     const { key, world, members: [me] } = enterWorld(db, id, { code, mark: contentMark() }, Date.now()).value;
     const sheets = i < 2 ? [{ number: me.number, sheet: { ...me.sheet, seen: [pad] } }] : [];
     const save = { world: { ...world, saves: i + 1, rooms: i < 2 ? [] : [pad] }, members: sheets };
-    assert.ok(JSON.stringify({ code, key, save }).length < 32 * 1024);
+    assert.ok(JSON.stringify({ code, key, save }).length < MAX_SAVE_BYTES);
     assert.equal(endVisit(db, id, { code, key, save }, Date.now()).ok, true);
   }
   const { starts: [a, b] } = await playing();

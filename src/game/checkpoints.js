@@ -44,13 +44,16 @@ export function createCheckpoints(sim) {
   const isHeld = () => game.gameState === 'deathCard'
     || (game.gameState !== 'results' && rooms.rooms.some(({ state }) => state === 'live'));
 
-  /** A save but for what differs between any two of the same thing. A revolve in a passage never stops, so how far round one is is no news. */
-  const hashRecord = ({ world: { saves, seconds, revolves, ...world }, members }) => hashOf({ world, members });
+  /**
+   * A save but for what differs between any two of the same thing. A revolve in a passage never stops, so how far
+   * round one is is no news, and what lies on it counts as lying where it would at the first quarter. Nor does the tide,
+   * and a switch that anybody can throw back is no news either: it goes with whatever is.
+   */
+  const hashRecord = ({ world: { saves, seconds, revolves, tide, gravity, ...world }, members }) => hashOf({ world, members });
 
   /** Saves if there is anything new, or if one is due. */
   function look() {
     if (isHeld()) return;
-    // What lies on a revolve counts as lying where it would at the first quarter: it goes round, and that is no news either.
     const save = saveOf(sim, (thing) => sim.revolves.unturned(thing));
     const hash = hashRecord(save);
     const isNews = due || hash !== last;

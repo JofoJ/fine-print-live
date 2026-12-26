@@ -94,6 +94,7 @@ export function createPauseCard({ parent, onSettings, two = false, together = ()
     invite?.reset();
     if (world) showUndone(next ? world.undoes() : null);
     root.hidden = !next;
+    document.body.classList.toggle('recess', next && !two); // guide.css
     if (next) resume.focus();
     else document.activeElement?.blur?.();
   }

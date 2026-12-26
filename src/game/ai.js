@@ -8,12 +8,14 @@ import { suitsRace } from './arms.js';
 import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
+import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
 import { countOf } from './pack.js';
 import { dodgeCost } from './stats.js';
 import { PLAYS } from './plays/index.js';
 import { covers, telegraphOf } from './telegraph.js';
+import { shutUnder } from './tide.js';
 import { adviceOn } from './turf.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -123,6 +125,8 @@ export class AIController {
     this.rng = new RNG(seed ?? deriveSeed(game.runSeed, 'ai'));
     /** On a floor that gangs hold, the names of the blocks it takes, in that order, before it goes for the tower. */
     this.blockOrder = null;
+    /** How it plays a gravity switch: botSwitch.js. */
+    this.switchWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
 
     this.goal = 'idle';
@@ -459,6 +463,14 @@ export class AIController {
     const wanted = this.#segmentGoal(game.segment, body, nearestThreat);
     if (wanted) return wanted;
 
+    const lever = currentRoom && switchWorth(game.gravity, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.switchWay);
+    if (lever && !this.#isBlacklisted(`switch:${lever.id}`, time)) {
+      return {
+        goal: 'clear', reason: 'gravity', key: `switch:${lever.id}`,
+        target: { kind: 'switch', id: lever.id, x: lever.x, z: lever.z, stop: 1.7, interact: true },
+      };
+    }
+
     if (threats.length > 0) {
       const candidates = threats.filter((enemy) => {
         const key = `enemy:${enemy.id}`;
@@ -506,6 +518,11 @@ export class AIController {
           },
         };
       }
+    }
+
+    // Whoever it is shut in with is out with the tide, and has left nobody: she will be back.
+    if (game.tide && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
+      return { goal: 'idle', reason: 'ebbed', key: 'idle', target: null };
     }
 
     // Fixture room: fight spawned enemies, otherwise stay put.
@@ -1139,6 +1156,14 @@ export class AIController {
     const stop = target.stop ?? 0.35;
     if (distanceToTarget <= stop) return { moveX: 0, moveZ: 0, inRange: true };
 
+    // In a causeway as the water comes: out by the dry end, and on from there by the long way.
+    const { flow } = shutUnder(this.game.tide, floor.dungeon?.tidal ?? [], body) ?? {};
+    if (flow) {
+      this.path = null;
+      const { x, z } = normalize(flow.x, flow.z);
+      return { moveX: x, moveZ: z, inRange: false };
+    }
+
     const directKinds = new Set(['enemy', 'key', 'item', 'coin', 'stairs', 'room', 'keyRoom']);
     const direct = directKinds.has(target.kind) && nav
       && nav.lineOfSight({ x: body.x, z: body.z }, { x: target.x, z: target.z }, { allowHazards: false, within: this.#shutIn(floor) });
@@ -1253,7 +1278,7 @@ export class AIController {
     }
 
     const enemies = floor.enemies
-      ? [...floor.enemies.enemies.values()].filter((enemy) => enemy.alive)
+      ? [...floor.enemies.enemies.values()].filter((enemy) => enemy.alive && !enemy.ebbed)
       : [];
 
     let decision = this.#decide(floor, body, enemies, time);

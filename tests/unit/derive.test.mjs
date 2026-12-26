@@ -224,7 +224,7 @@ test('every weapon does more than untrained fists, by the combo or by the second
   const starters = Object.values(RACES).filter((race) => race.starter).map((race) => race.id);
   assert.equal(starters.length, 12);
   const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon').map((gear) => gear.id);
-  assert.equal(weapons.length, 40);
+  assert.equal(weapons.length, 44);
   /** What a combo deals to one foe at level 1 with no perks or statuses, and what it deals a second. */
   const worth = (sheet) => {
     const { stats: counted, attack, mods } = derive(sheet);

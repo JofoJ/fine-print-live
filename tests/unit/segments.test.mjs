@@ -75,23 +75,48 @@ function agree(sim) {
 }
 const over = (heard) => heard.find(({ type }) => type === 'segmentOver');
 
-test('a run has a different segment on each floor, and two runs differ', () => {
+test('a run has a different segment on each floor until all have been on, and two runs differ', () => {
   for (const seed of SEEDS) {
     const drawn = segmentsOf(seed);
-    const ids = Object.values(drawn).map(({ id }) => id);
+    const ids = Object.entries(drawn).filter(([floor]) => floor <= 10).map(([, { id }]) => id);
     assert.equal(new Set(ids).size, ids.length);
+    assert.equal(ids.length, SEGMENT_IDS.length);
     for (const floor of BUILT) assert.ok(SEGMENTS[drawn[floor].id], `floor ${floor}`);
     assert.ok(!SEGMENTS[drawn[1].id].deal);
-    assert.ok(Object.values(drawn).filter(({ id }) => SEGMENTS[id].deal).length <= 1);
+    assert.ok(Object.entries(drawn).filter(([floor, { id }]) => floor < 10 && SEGMENTS[id].deal).length <= 1);
     for (const { after } of Object.values(drawn)) assert.ok(after >= 2 && after <= 3);
     assert.deepEqual(segmentsOf(seed), drawn);
   }
   for (const id of SEGMENT_IDS) assert.ok(SEEDS.some((seed) => Object.values(segmentsOf(seed)).some((each) => each.id === id)), id);
 });
 
+test('Floor 10 has the one that is left, and no floor before it is dealt another for that', () => {
+  const { 10: _, 11: __, ...asItWas } = TUNING.after;
+  for (const seed of SEEDS) {
+    const { 10: last, 11: ___, ...before } = segmentsOf(seed);
+    assert.deepEqual(before, segmentsOf(seed, asItWas));
+    assert.deepEqual([...Object.values(before).map(({ id }) => id), last.id].sort(), [...SEGMENT_IDS].sort());
+    assert.ok(SEGMENTS[last.id].deal, seed);
+  }
+});
+
+test('Floor 11 plays one again that was on at least six floors before, and changes none for it', () => {
+  const { 11: _, ...asItWas } = TUNING.after;
+  const again = new Set();
+  for (const seed of SEEDS) {
+    const { 11: rerun, ...before } = segmentsOf(seed);
+    assert.deepEqual(before, segmentsOf(seed, asItWas));
+    const on = Object.entries(before).filter(([, { id }]) => id === rerun.id).map(([floor]) => Number(floor));
+    assert.ok(on.length === 1 && on[0] <= 5, `${seed}: ${rerun.id} was on Floor ${on}`);
+    assert.ok(!SEGMENTS[rerun.id].deal, seed);
+    again.add(rerun.id);
+  }
+  assert.ok(again.size > 1, 'and not the same for every run');
+});
+
 test('its words have every number filled in, and every monster of it exists', () => {
   for (const id of SEGMENT_IDS) {
-    for (const floor of (SEGMENTS[id].deal ? [...TUNING.deals, 7, 8, 9] : [...BUILT, 4, 5, 6, 7, 8, 9])) {
+    for (const floor of (SEGMENTS[id].deal ? [...TUNING.deals, 7, 8, 9, 10, 11] : [...BUILT, 4, 5, 6, 7, 8, 9, 10, 11])) {
       const words = Object.values(segmentWords(id, floor));
       for (const text of words) assert.ok(!/[{}]|undefined|NaN|\[object/.test(text), text);
       assert.ok(words[0].length <= 22);
@@ -156,7 +181,8 @@ test('it costs nobody more than they carry', () => {
 });
 
 test('Hit Your Marks: each mark can be reached in its time, pays, and goes off behind whoever took it', () => {
-  for (const floor of BUILT) {
+  // Floor 10 has what is left after the floors before it, and that is never one that is played.
+  for (const floor of BUILT.filter((each) => each !== 10)) {
     const { sim, heard } = atSign('marks', { floor });
     const { body } = sim.game.contestants[0];
     press(sim);

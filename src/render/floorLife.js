@@ -1,12 +1,14 @@
 // The small harmless life of a floor. It is drawn and no more: no rule knows of it, it stops
 // nobody, and it keeps out of any room there could be a fight in. The office has cleaning robots,
 // whose round grows with what has been won, and paper that nobody files. The ship has gulls on
-// its rails, and a crew on the deck below, more of whom come out as more of it is won.
+// its rails, and a crew on the deck below, more of whom come out as more of it is won. Undertow
+// has small crabs, and a roof that has never been seen to. Low Orbit has round things with one eye
+// that were sent to help the crew, and those of its socks that Sock Recovery has not found.
 
 import * as THREE from 'three';
 import { RNG, deriveSeed } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
-import { ball, box, cone, glowMaterial, merged, rod, solidMaterial } from './paint.js';
+import { ball, box, cone, glowMaterial, merged, paint, rod, solidMaterial } from './paint.js';
 import { LOWER_DECK } from './shipOutside.js';
 import { tallyOf } from './boardView.js';
 
@@ -330,10 +332,187 @@ class Crew {
   }
 }
 
+// ---- Crabs, and the wet -----------------------------------------------------------------
+
+const CRABS = 16;
+const FRIGHT = 1.5; // metres
+const DRIPS = 24;
+const FALLS_FROM = 4.2;
+
+/** The tiles of the halls that the tide does not come into. */
+function dryTiles({ floorMap, tidal = [] }) {
+  const isLow = (x, z) => tidal.some((low) => Math.abs(x + 0.5 - low.x) < low.width / 2 && Math.abs(z + 0.5 - low.z) < low.depth / 2);
+  return [...floorMap].filter(([, { type }]) => type === 'corridor').map(([key]) => key.split(',').map(Number)).filter(([x, z]) => !isLow(x, z));
+}
+
+class Crabs {
+  constructor({ group, dungeon, rng, solid }) {
+    const tiles = dryTiles(dungeon);
+    this.crabs = Array.from({ length: tiles.length ? CRABS : 0 }, () => {
+      const [x, z] = rng.pick(tiles);
+      return { x: x + 0.5, z: z + 0.5, turn: rng.float(0, 6.28), at: rng.float(0, 40), size: rng.float(0.7, 1.15), hid: 0 };
+    });
+    const shell = 0xc8684a;
+    const crab = merged([
+      ball(shell, 0.1, [0, 0.07, 0], [1.25, 0.6, 0.95]), ...[-1, 1].flatMap((side) => [
+        ball(shell, 0.045, [side * 0.11, 0.06, 0.1], [0.9, 0.7, 1.3]), ...[-0.05, 0.02].map((z) => box(shell, [0.1, 0.015, 0.02], [side * 0.15, 0.04, z], [0, 0, side * -0.4])), ball(0x1a1c1e, 0.014, [side * 0.035, 0.14, 0.07]),
+      ]),
+    ]);
+    this.mesh = new THREE.InstancedMesh(crab, solid, Math.max(1, this.crabs.length));
+    this.mesh.name = 'Crabs';
+    this.mesh.count = this.crabs.length;
+    this.mesh.frustumCulled = false;
+    group.add(this.mesh);
+    this.at = new THREE.Object3D();
+  }
+
+  /** Each goes a little way sideways and back, and lies flat while there is somebody by. */
+  sync({ bodies }, dt, time) {
+    for (let i = 0; i < this.crabs.length; i += 1) {
+      const crab = this.crabs[i];
+      let near = false;
+      for (const { x, z } of bodies) near ||= Math.hypot(crab.x - x, crab.z - z) < FRIGHT;
+      crab.hid = Math.max(0, Math.min(1, crab.hid + (near ? dt * 6 : -dt * 0.7)));
+      crab.at += dt * (1 - crab.hid);
+      const pace = Math.sin(crab.at * 0.6);
+      const along = 0.3 * pace * Math.abs(pace);
+      this.at.position.set(crab.x + Math.cos(crab.turn) * along, 0.01 + 0.012 * Math.abs(Math.sin(crab.at * 9)) * (1 - crab.hid), crab.z - Math.sin(crab.turn) * along);
+      this.at.rotation.set(0, crab.turn, 0);
+      this.at.scale.set(crab.size, crab.size * (1 - 0.6 * crab.hid), crab.size);
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+class Drips {
+  constructor({ group, dungeon, rng, glow }) {
+    const tiles = dryTiles(dungeon);
+    this.drips = Array.from({ length: tiles.length ? DRIPS : 0 }, () => {
+      const [x, z] = rng.pick(tiles);
+      return { x: x + rng.float(0.2, 0.8), z: z + rng.float(0.2, 0.8), at: rng.float(0, 9), every: rng.float(2.4, 6) };
+    });
+    this.mesh = new THREE.InstancedMesh(merged([ball(0x8ac8bc, 0.03, [0, 0, 0])]), glow, Math.max(1, this.drips.length));
+    this.mesh.name = 'Drips';
+    this.mesh.count = this.drips.length;
+    this.mesh.frustumCulled = false;
+    group.add(this.mesh);
+    this.at = new THREE.Object3D();
+  }
+
+  /** A drop falls, and for a moment lies flat where it fell. */
+  sync(now, dt, time) {
+    for (let i = 0; i < this.drips.length; i += 1) {
+      const { x, z, at, every } = this.drips[i];
+      const since = (time + at) % every;
+      const y = FALLS_FROM - 6 * since * since;
+      const lying = y > 0 ? 0 : Math.max(0, 1 - (since - Math.sqrt(FALLS_FROM / 6)) / 0.3);
+      this.at.position.set(x, Math.max(0.02, y), z);
+      if (y > 0) this.at.scale.set(0.5, 2.6, 0.5);
+      else this.at.scale.set(4 * lying * (1.4 - lying), 0.12 * lying, 4 * lying * (1.4 - lying));
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+// ---- Helpers, and socks -----------------------------------------------------------------
+
+const HELPERS = 9;
+const CURIOUS = 4.5; // metres
+const SOCKS = 14;
+const SOCK_PACE = 0.55; // times a second it draws itself up
+
+class Helpers {
+  constructor({ group, dungeon, rng, solid }) {
+    // They have been told to keep out of the way of the count.
+    const boards = dungeon.halls?.props.filter(({ type }) => type === 'spindle') ?? [];
+    const tiles = dryTiles(dungeon).filter(([x, z]) => boards.every((board) => Math.hypot(board.x - x, board.z - z) > 4));
+    this.helpers = Array.from({ length: tiles.length ? HELPERS : 0 }, () => {
+      const [x, z] = rng.pick(tiles);
+      return { x: x + 0.5, z: z + 0.5, back: 0, turn: rng.float(0, 6.28), at: rng.float(0, 9), high: rng.float(1.7, 2.3) };
+    });
+    const orange = 0xe0702a;
+    const helper = merged([
+      ball(0xe6e0d0, 0.15, [0, 0, 0]), paint(new THREE.TorusGeometry(0.155, 0.022, 6, 16), orange, [0, 0, 0], [Math.PI / 2, 0, 0]), ball(0x15171d, 0.085, [0, 0.02, 0.1], [1, 1, 0.7]), ball(0x8ae8ff, 0.04, [0, 0.03, 0.155]),
+      ...[-1, 1].map((side) => box(orange, [0.05, 0.1, 0.1], [side * 0.17, 0, 0])), rod(0x7c7a74, 0.008, 0.16, [0.05, 0.2, -0.04]), ball(orange, 0.02, [0.05, 0.28, -0.04]),
+    ]);
+    this.mesh = new THREE.InstancedMesh(helper, solid, Math.max(1, this.helpers.length));
+    this.mesh.name = 'Helpers';
+    this.mesh.count = this.helpers.length;
+    this.mesh.frustumCulled = false;
+    group.add(this.mesh);
+    this.at = new THREE.Object3D();
+  }
+
+  /** Each hangs over its place, and turns to whoever comes by, and draws back to get all of them in. */
+  sync({ bodies }, dt, time) {
+    for (let i = 0; i < this.helpers.length; i += 1) {
+      const helper = this.helpers[i];
+      let near = CURIOUS;
+      let to = helper.turn + dt * 0.25;
+      for (const { x, z } of bodies) {
+        const far = Math.hypot(x - helper.x, z - helper.z);
+        if (far >= near) continue;
+        near = far;
+        to = Math.atan2(x - helper.x, z - helper.z);
+      }
+      helper.turn += Math.atan2(Math.sin(to - helper.turn), Math.cos(to - helper.turn)) * Math.min(1, dt * 5);
+      helper.back += ((near < CURIOUS ? 0.35 * (1 - near / CURIOUS) : 0) - helper.back) * Math.min(1, dt * 3);
+      this.at.position.set(helper.x - Math.sin(helper.turn) * helper.back, helper.high + Math.sin(time * 0.9 + helper.at) * 0.08, helper.z - Math.cos(helper.turn) * helper.back);
+      this.at.rotation.set(near < CURIOUS ? 0.35 : 0, helper.turn, Math.sin(time * 0.6 + helper.at) * 0.12, 'YXZ');
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+class Socks {
+  constructor({ group, dungeon, rng, solid }) {
+    const tiles = dryTiles(dungeon);
+    const colors = [0xb84a4a, 0x4a78a8, 0xd8b03c, 0x6a9a62, 0xe0dccc, 0x8a5a96];
+    this.socks = Array.from({ length: tiles.length ? SOCKS : 0 }, () => {
+      const [x, z] = rng.pick(tiles);
+      return { x: x + 0.5, z: z + 0.5, turn: rng.float(0, 6.28), at: rng.float(0, 60) };
+    });
+    const sock = merged([box(0xffffff, [0.1, 0.045, 0.2], [0, 0.025, -0.05]), ball(0xffffff, 0.055, [0, 0.03, 0.06], [1, 0.7, 1]), box(0xffffff, [0.09, 0.045, 0.12], [0.05, 0.025, 0.08], [0, 0.9, 0]), box(0x8a8a8a, [0.105, 0.05, 0.03], [0, 0.025, -0.14])]);
+    this.mesh = new THREE.InstancedMesh(sock, solid, Math.max(1, this.socks.length));
+    this.mesh.name = 'Socks';
+    this.mesh.count = this.socks.length;
+    this.mesh.frustumCulled = false;
+    this.socks.forEach((_, i) => this.mesh.setColorAt(i, new THREE.Color(rng.pick(colors))));
+    group.add(this.mesh);
+    this.at = new THREE.Object3D();
+  }
+
+  /** It gets along as a caterpillar does, a hand's breadth out and the same back, unless it is seen. */
+  sync({ bodies }, dt) {
+    for (let i = 0; i < this.socks.length; i += 1) {
+      const sock = this.socks[i];
+      let seen = false;
+      for (const { x, z } of bodies) seen ||= Math.hypot(sock.x - x, sock.z - z) < 2.2;
+      if (!seen) sock.at += dt;
+      const step = (sock.at * SOCK_PACE) % 1;
+      const gone = Math.floor(sock.at * SOCK_PACE) + smooth(step);
+      const along = 0.35 * Math.sin(gone * 0.45);
+      const drawn = Math.sin(step * Math.PI);
+      this.at.position.set(sock.x + Math.sin(sock.turn) * along, 0.008, sock.z + Math.cos(sock.turn) * along);
+      this.at.rotation.set(0, sock.turn + (Math.cos(gone * 0.45) < 0 ? Math.PI : 0), 0);
+      this.at.scale.set(1, 1 + drawn * 1.4, 1 - drawn * 0.35);
+      this.at.updateMatrix();
+      this.mesh.setMatrixAt(i, this.at.matrix);
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
 // ---- All of it ------------------------------------------------------------------------
 
 /** What lives on each look of floor. */
-const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew] };
+const LIFE = { office: [Robots, Papers], lido: [Gulls, Crew], undertow: [Crabs, Drips], orbit: [Helpers, Socks] };
 
 export class FloorLife {
   /** `onDeck` is the tiles of a ship's lower deck that something stands on. */

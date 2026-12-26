@@ -278,6 +278,56 @@ export const SOUNDS = Object.freeze({
     ...[0.5, 1.2, 1.7, 2.3, 3].map((delay, i) => ({ type: 'triangle', freq: 190 + i * 23, endFreq: 150 + i * 18, duration: 0.22, gain: 0.035, delay })),
   ],
   revolveSet: () => [noise('lowpass', 420, { endFreq: 70, duration: 0.32, gain: 0.3 }), { type: 'sine', freq: 82, endFreq: 41, duration: 0.3, gain: 0.2 }],
+  // The bells as the tide turns: down and slow with the sea behind them when it is coming in, up when it goes.
+  tideTurning: ({ to } = {}) => [
+    ...(to === 'high' ? [440, 330, 262, 220] : [262, 330, 440]).flatMap((freq, i) => [
+      { pan: 0, type: 'sine', freq, duration: 1.7, gain: 0.13, delay: i * 0.55 }, { pan: 0, type: 'triangle', freq: freq * 2.4, duration: 0.6, gain: 0.04, delay: i * 0.55 },
+    ]),
+    noise('bandpass', to === 'high' ? 260 : 700, { pan: 0, endFreq: to === 'high' ? 760 : 220, q: 0.6, duration: to === 'high' ? 3.6 : 1.8, gain: 0.13, attack: to === 'high' ? 1.6 : 0.2 }),
+  ],
+  // A gravity switch: the lever goes over with a clunk, and all the air in the room goes up a third or down one.
+  switchThrown: ({ light, seconds = 0.5 } = {}) => [
+    noise('lowpass', 900, { endFreq: 140, duration: 0.12, gain: 0.34 }), { type: 'triangle', freq: 210, endFreq: 118, duration: 0.14, gain: 0.2 }, noise('bandpass', 2600, { q: 3, duration: 0.03, gain: 0.14, delay: 0.05 }),
+    ...[0, 7].map((up) => ({ pan: 0, type: 'sine', freq: semitones(light ? 196 : 247, up), endFreq: semitones(light ? 247 : 196, up), duration: seconds + 0.45, gain: 0.085, attack: 0.1, delay: 0.05 })),
+    noise('bandpass', light ? 420 : 1300, { pan: 0, endFreq: light ? 1300 : 420, q: 0.8, duration: seconds + 0.2, gain: 0.12, attack: 0.18 }),
+  ],
+  // It is that way now: everything that was loose is up, or has landed.
+  gravitySet: ({ light } = {}) => (light
+    ? [988, 1245].map((freq, i) => ({ type: 'sine', freq, duration: 0.6, gain: 0.04, attack: 0.08, delay: i * 0.05 }))
+    : [0, 0.05, 0.085, 0.16].map((delay, i) => noise('lowpass', 520 - i * 70, { endFreq: 90, duration: 0.13, gain: 0.2 - i * 0.035, delay }))),
+  switchHeld: () => [0, 0.09].map((delay) => noise('bandpass', 1500, { q: 4, duration: 0.04, gain: 0.15, delay })).concat({ type: 'square', freq: 174, duration: 0.2, gain: 0.045, delay: 0.1 }),
+  // Somebody into a panel. It is thin, and there is nothing behind it.
+  slammed: ({ into = 4, contestant } = {}) => {
+    const hard = Math.min(1.5, 0.75 + into / 14);
+    return [
+      noise('lowpass', 1100, { endFreq: 110, duration: 0.16, gain: 0.32 * hard }), { type: 'sine', freq: contestant ? 128 : 104, endFreq: 46, duration: 0.24, gain: 0.26 * hard },
+      ...[1, 1.63, 2.74].map((by, i) => ({ type: 'triangle', freq: 236 * by, endFreq: 228 * by, duration: 0.55 - i * 0.13, gain: (0.09 - i * 0.022) * hard })),
+      noise('bandpass', 3100, { endFreq: 1900, q: 2.5, duration: 0.2, gain: 0.06 * hard, delay: 0.05 }),
+    ];
+  },
+  // In a light room a blow goes on in the walls for a little.
+  ringsOn: () => [{ type: 'sine', freq: 1175, endFreq: 1160, duration: 0.55, gain: 0.03, attack: 0.03, delay: 0.04 }, { type: 'sine', freq: 1760, duration: 0.38, gain: 0.014, attack: 0.03, delay: 0.06 }],
+  // Mission Control's count, on a radio: a syllable for each number, by its own two notes, and at nothing a long low one.
+  countSaid: ({ number = 1, loud } = {}) => {
+    const by = loud ? 1 : 0.22;
+    const [open, bright] = number === 0 ? [330, 820] : [300 + ((number * 5) % 7) * 62, 1050 + ((number * 3) % 5) * 210];
+    const long = number === 0 ? 0.62 : 0.17;
+    const fall = number === 0 ? 0.6 : 0.88;
+    return [
+      { pan: 0, type: 'sawtooth', freq: 118, endFreq: 118 * fall, duration: long, gain: 0.07 * by, attack: 0.02 }, { pan: 0, type: 'square', freq: open, endFreq: open * fall, duration: long, gain: 0.035 * by, attack: 0.02 },
+      noise('bandpass', bright, { pan: 0, endFreq: bright * fall, q: 5, duration: long, gain: 0.11 * by, attack: 0.015 }), noise('highpass', 5200, { pan: 0, duration: long + 0.12, gain: 0.03 * by, attack: 0.03 }),
+      ...(number > 0 && number <= 3 ? [{ pan: 0, type: 'sine', freq: 1046, duration: 0.1, gain: 0.07 * by, delay: long }] : []),
+    ];
+  },
+  // A boss that keeps the tide's hours: under she goes, and up she comes.
+  bossEbbed: () => [
+    noise('lowpass', 1500, { endFreq: 160, q: 0.7, duration: 0.9, gain: 0.32 }), { type: 'sine', freq: 190, endFreq: 48, duration: 0.8, gain: 0.2 },
+    ...[0.5, 0.68, 0.9].map((delay, i) => ({ type: 'sine', freq: 300 + i * 90, endFreq: 520 + i * 90, duration: 0.09, gain: 0.05, delay })),
+  ],
+  bossReturned: () => [
+    noise('lowpass', 200, { endFreq: 2200, q: 0.7, duration: 0.7, gain: 0.36, attack: 0.25 }), noise('bandpass', 2400, { endFreq: 700, q: 0.8, duration: 0.8, gain: 0.16, delay: 0.42 }),
+    { type: 'sawtooth', freq: 49, endFreq: 98, duration: 0.9, gain: 0.16, attack: 0.3 }, { type: 'sine', freq: 220, duration: 1.5, gain: 0.12, delay: 0.42 },
+  ],
   floorCleared: () => notes([523, 659, 784, 1047, 784, 1047], { gap: 0.13, gain: 0.14, hold: 0.9 }),
   chestOpened: () => [
     noise('bandpass', 420, { endFreq: 240, q: 1.1, duration: 0.26, gain: 0.16 }),

@@ -64,6 +64,9 @@ export const CLAUSE_LINES = Object.freeze({
     'The audience asked for {monster}. {name} was included at no extra charge.',
     'All liability for {monster} ends at this door, {name}. So does the coverage.',
   ],
+  // A boss with a line of its own: `bossLive.` and which.
+  'bossLive.life_support': ['{monster} has kept this station going for years, {name}. Please end that, and then breathe normally.'],
+  'bossLive.mission_control': ['{monster} would like a go or a no-go from you, {name}. It has never stopped for either.'],
   bossPhase: [
     '{monster} has amended the agreement. The amendments are mostly physical.',
     'Please note: {monster} is now operating under section two.',
@@ -82,19 +85,33 @@ export const CLAUSE_LINES = Object.freeze({
   'neighbour.hedge': ['Reinforcements are in the hedge, {name}. The hedge has read their papers and has questions.'],
   'neighbour.bridge': ['Some of the staff are held up at a bridge. The toll, they say, is a conversation.'],
   'neighbour.lease': ['Somebody is reading the lease out loud, to the end. {monster} had not heard it before. Nor had we.'],
+  // Where the floor has a tide, the first time of each: tide.js.
+  tideTurned: ['The water is in, {name}. The short ways are running. You did not sign for a dry floor.'],
+  causewayRidden: ['{name} has been moved by the current. This is classed as transport, and is non-refundable.'],
+  bossEbbed: ['{monster} has stepped out, {name}. Beat whoever has been left in charge, and the wait is over.'],
+  bossStayed: ['The tide has gone out without {monster}. She is staying, {name}. So, contractually, are you.'],
+  bossReturned: ['{monster} is back. The break was unpaid.'],
   roomCleared: [
     'The room is clear. Clause is mildly disappointed on behalf of the room.',
     'Encounter closed in your favor. This is not a promise of future outcomes.',
     'Victory logged. Please do not ask what it was worth.',
     'All hostile parties have been dismissed. Applause is optional but noted.',
   ],
+  // Where the rooms have gravity switches, the first time of each: gravityLines.js.
+  switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
+  'slammed.monster': ['{monster} has met the station. Damage to the wall will be itemized.'],
+  'slammed.contestant': ['{name} has been introduced to a wall. Both parties are holding up.'],
+  switchHeld: ['The parties disagree about down. Down is therefore postponed.'],
+  countOut: ['The count has come to nothing, {name}. It was always going to. It will now begin again.'],
   // A way back, by its `says`.
   fire_stairs: ['The Fire Stairs are open. Clause had them down as decorative.'],
   service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
   crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
   ride_permit: ['Ride Operations is open. Two places cleared, as required. Clause had hoped you would lose count.'],
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
+  sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
+  inner_hatch: ['The Inner Hatch is open. It is the shortest way back, and the only thing up here that is straight.'],
   floorHalfWon: [
     'Half of this floor has been settled. Clause had it down for later in the week.',
     'You have won half of the floor, {name}. The other half has been told.',

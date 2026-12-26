@@ -21,4 +21,8 @@ export const KEEPSAKES = Object.fromEntries([
     9, 'epic', { stats: { brawn: 3, grit: 3 }, hp: 60 }),
   keepsake('painted_key', 'Key to a Painted Door', 'It fits one door, which was painted on a wall. The door has been opened from the other side.',
     8, 'epic', { stats: { charm: 3, reflex: 3 }, hp: 40 }),
+  keepsake('passed_flame', 'Flame, Passed On', 'Lit from the one before it, every time, since the first. Nobody has ever found out what the first was lit for.',
+    10, 'epic', { stats: { smarts: 4, charm: 3 }, hp: 60 }),
+  keepsake('decided_seed', 'Seed, Mind Made Up', 'Planted where there was no up, it picked one. It has not changed its mind since, and would rather you did not either.',
+    11, 'epic', { stats: { grit: 4, reflex: 4 }, hp: 60 }),
 ].map((gear) => [gear.id, gear]));

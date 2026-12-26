@@ -11,13 +11,18 @@ import { HALL_SHAPES } from './hallFurniture.js';
 import { HAVEN_SHAPES } from './havenFurniture.js';
 import { LIDO_SHAPES } from './lidoFurniture.js';
 import { OFFICE_SHAPES } from './officeFurniture.js';
+import { ORBIT_SHAPES } from './orbitFurniture.js';
 import { merged } from './paint.js';
 import { TOWN_SHAPES } from './townFurniture.js';
+import { UNDERTOW_SHAPES } from './undertowFurniture.js';
 
 const SHAPES = {
   ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BLOCKS_SHAPES, ...BACKSTAGE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
-  ...TOWN_SHAPES,
+  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES,
 };
+/** Two that go by the size they are drawn at: the bell that sank has a frame of three tiles, and the telescope in orbit stands on two. */
+const BIGGER = Object.freeze({ 'bellFrame:3': 'sunkenBell', 'telescope:2': 'observatory' });
+const shapeOf = ({ type, width }) => SHAPES[BIGGER[`${type}:${width}`] ?? type];
 
 export const FURNITURE = Object.freeze(Object.keys(SHAPES));
 /** What goes round and round, and at how many radians a second. */
@@ -30,9 +35,10 @@ export const TURNING = Object.freeze({ carousel: 0.22 });
 export function furnish(props, more = { solid: [], glow: [] }) {
   const solid = [...more.solid];
   const glow = [...more.glow];
-  for (const { type, x, z, runs } of props) {
+  for (const prop of props) {
+    const { x, z, runs } = prop;
     const n = Math.floor(x) * 7 + Math.floor(z) * 3;
-    const shape = SHAPES[type](n);
+    const shape = shapeOf(prop)(n);
     for (const [parts, all] of [[shape.solid, solid], [shape.glow, glow]]) {
       for (const part of parts) {
         if (runs === 'z') part.rotateY(Math.PI / 2);

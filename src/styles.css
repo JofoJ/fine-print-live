@@ -281,6 +281,24 @@ body {
   text-align: center;
 }
 
+/* Only for a wait that can be felt. Both move with no help from the page, which is busy. */
+#screens .floor-note { animation: floor-note-in 0.2s 0.25s both; }
+#screens .floor-note::after {
+  content: '';
+  display: block;
+  width: 7em;
+  height: 2px;
+  margin: 1.2em auto 0;
+  background: var(--brass);
+  animation: floor-note-on 1.1s ease-in-out infinite alternate;
+}
+@keyframes floor-note-in { from { opacity: 0; } }
+@keyframes floor-note-on { from { transform: translateX(-9em); } to { transform: translateX(9em); } }
+@media (prefers-reduced-motion: reduce) {
+  #screens .floor-note::after { animation-name: floor-note-fade; }
+}
+@keyframes floor-note-fade { from { opacity: 0.2; } }
+
 /* A large screen is a television, not a wall of small print. */
 @media (min-width: 1700px) and (min-height: 950px) {
   #screens > * { zoom: 1.4; }
@@ -1314,10 +1332,10 @@ body {
 
 #screens .places {
   display: grid;
-  grid-template-columns: 96px;
+  grid-template-columns: 84px;
   grid-auto-columns: minmax(0, 1fr);
   grid-auto-flow: column;
-  gap: 10px;
+  gap: 6px;
   padding: 8px 12px 10px;
 }
 
@@ -1351,7 +1369,7 @@ body {
 
 #screens .spots button {
   min-height: 0;
-  padding: 0 7px;
+  padding: 0 5px;
   text-align: left;
 }
 

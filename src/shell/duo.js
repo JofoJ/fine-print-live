@@ -37,6 +37,7 @@ export function createDuo({
     seat,
     readLocal,
     send: table.send,
+    roundTrip: table.roundTrip(),
     onDesync(found) {
       report = found;
       onApart(); // Before anything else: neither game may be saved now.

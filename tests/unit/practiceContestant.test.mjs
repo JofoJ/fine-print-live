@@ -37,10 +37,10 @@ test('an id that is not live, or not the table\'s own, is nothing', () => {
   assert.equal(read('race=roadside_possum').race, null);
 });
 
-test('a level is a whole number held to 1 to 50, and anything else is 1', () => {
+test('a level is a whole number held to 1 to 99, and anything else is 1', () => {
   const levels = {
-    abc: 1, '': 1, '-5': 1, 0: 1, 9999: 50, 3.5: 1, '1e1': 1, '0x10': 1, ' 7': 1, '%2B7': 7, 50: 50, 2: 2,
-    '99999999999999999999999': 50,
+    abc: 1, '': 1, '-5': 1, 0: 1, 9999: 99, 3.5: 1, '1e1': 1, '0x10': 1, ' 7': 1, '%2B7': 7, 50: 50, 2: 2,
+    '99999999999999999999999': 99,
   };
   for (const [text, level] of Object.entries(levels)) assert.equal(read(`level=${text}`).level, level, text);
   assert.equal(read('other=1').level, 1);

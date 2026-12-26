@@ -53,8 +53,8 @@ function playOut(from) {
   }
 }
 
-test('there are nine floors, one after the other', () => {
-  assert.deepEqual(Object.keys(FLOORS).map(Number), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+test('there are eleven floors, one after the other', () => {
+  assert.deepEqual(Object.keys(FLOORS).map(Number), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   for (const [number, floor] of Object.entries(FLOORS)) assert.equal(floor.number, Number(number));
 });
 
@@ -62,10 +62,10 @@ test('a world of the six-floor show, at its last stairs, goes on to the end of t
   const sim = opened('stairs');
   assert.deepEqual([sim.game.floorNumber, lastRoom(sim).state, monstersIn(sim, lastRoom(sim).id).length], [6, 'cleared', 0]);
   const { floors, sim: after } = playOut(sim);
-  assert.deepEqual(floors, [6, 7, 8, 9]);
+  assert.deepEqual(floors, [6, 7, 8, 9, 10, 11]);
   const { world, members } = saveOf(after);
-  assert.deepEqual([world.floor, world.finished], [9, true]);
-  assert.deepEqual(world.beaten.map(({ floor }) => floor).sort(), [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.deepEqual([world.floor, world.finished], [11, true]);
+  assert.deepEqual(world.beaten.map(({ floor }) => floor).sort((a, b) => a - b), [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
   for (const entry of OLD.stairs.world.record) assert.ok(world.record.includes(entry), `it forgot ${entry}`);
   assert.deepEqual(members.map(({ number }) => number), OLD.stairs.members.map(({ number }) => number));
   assert.ok(JSON.stringify(saveOf(after)).length < 32 * 1024);
@@ -80,7 +80,7 @@ test('one that was finished there opens on Floor 7, which nobody has touched, an
   assert.deepEqual(sim.game.turf, fresh.game.turf);
   assert.deepEqual([sim.game.slain, sim.game.deaths, sim.game.record], [slain, deaths, record]);
   sim.game.contestants.forEach(({ sheet }, i) => assert.deepEqual([sheet.level, sheet.gold, sheet.gear], [members[i].sheet.level, members[i].sheet.gold, members[i].sheet.gear]));
-  assert.deepEqual(playOut(sim).floors, [7, 8, 9]);
+  assert.deepEqual(playOut(sim).floors, [7, 8, 9, 10, 11]);
 });
 
 for (const name of Object.keys(OLD).filter((key) => key.startsWith('floor'))) {

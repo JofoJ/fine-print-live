@@ -21,7 +21,7 @@ import { noiseSource } from './synth.js';
 const MAX_VOICES = 18;
 const BUSY_VOICES = 9;
 const SMALL = new Set([
-  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot',
+  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot', 'ringsOn', 'countSaid',
 ]);
 /** What is heard over and over, and so never twice at quite the same pitch. */
 const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'comesApart', 'shot', 'blast', 'blocked', 'dodge']);
@@ -76,6 +76,9 @@ const THROTTLES = Object.freeze({
   bossPhase: 0.3,
   cheer: 0.45,
   hitTick: 0.12,
+  ringsOn: 0.16,
+  switchHeld: 0.25,
+  slammed: 0.06,
   combo: 0.12,
   roomLive: 1,
 });
@@ -102,7 +105,9 @@ export class AudioSystem {
     if (!game) throw new Error('AudioSystem requires a game');
     this.game = game;
     this.scene = scene;
-    this.place = place; // what the air sounds like where the listener is: `{ pitch, level }`
+    this.place = place; // what the air sounds like where the listener is: `{ pitch, level }`, whether it is `light` there, and what is `said`
+    this.light = false;
+    this.said = undefined; // the number of the count that was said last
     this.settings = settings;
     this.windowTarget = windowTarget ?? (typeof window !== 'undefined' ? window : null);
     this.supported = Boolean(this.windowTarget
@@ -171,7 +176,8 @@ export class AudioSystem {
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
       'roomLive', 'roomCleared', 'shortcutOpened', 'floorCleared', 'liveDrop', 'liveDropLanded',
       'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
-      'revolveWarned', 'revolveTurning', 'revolveSet',
+      'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
+      'switchThrown', 'gravitySet', 'switchHeld', 'slammed',
       'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
     );
     this.#hearLocal(
@@ -189,6 +195,7 @@ export class AudioSystem {
       const layers = hitSound({ ...event, weapon: held });
       // The thump of a hit that kills is the kill's own.
       this.#play(event.dot ? 'hitTick' : 'hit', event.killed && !event.dot ? layers.slice(1) : layers, event);
+      if (this.light && !event.dot) this.#play('ringsOn', SOUNDS.ringsOn(), event);
     });
     this.#on('kill', (event) => {
       const boss = LIVE_MONSTERS[event.kind]?.boss ?? String(event.kind).includes('-');
@@ -603,11 +610,20 @@ export class AudioSystem {
 
   #followPlace() {
     if (!this.enabled || !this.air) return;
-    const { pitch, level } = this.place();
+    const { pitch, level, light = false, said = null } = this.place();
+    this.light = light;
+    this.#sayCount(said);
     const share = 1 / 60 / AIR_SECONDS;
     const { gain, filter } = this.air;
     gain.gain.value += (AIR_GAIN * level - gain.gain.value) * share;
     filter.frequency.value = pitch;
+  }
+
+  /** Each number once, as it comes up: not the one that was already up when the listener came by. */
+  #sayCount(said) {
+    const number = said?.number ?? null;
+    if (number !== null && this.said !== undefined && this.said !== null && number !== this.said) this.#play('countSaid', SOUNDS.countSaid(said));
+    this.said = number;
   }
 
   getInfo() {

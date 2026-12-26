@@ -15,6 +15,8 @@ const FEET = Object.freeze({
   7: 'Six blocks, three owners, and a dispute.',
   8: 'You were never here. Mind the ropes.',
   9: 'The lease is up. So is everybody in it.',
+  10: 'Services as usual. Bring a second pair of shoes.',
+  11: 'Down is at your discretion. So is the landing.',
 });
 
 export function createFloorTitle(parent) {

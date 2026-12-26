@@ -24,6 +24,10 @@ const MIGRATIONS = [
     number INTEGER NOT NULL, sheet TEXT, joined_at INTEGER NOT NULL,
     PRIMARY KEY (world_id, number), UNIQUE (world_id, account_id));
   CREATE INDEX world_members_by_account ON world_members(account_id);`,
+  // A reset ends an account's sign-ins, and a start drops the lapsed ones. `IF NOT EXISTS`, as the
+  // reset script may be bringing the same file up to date.
+  `CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account_id);
+  CREATE INDEX IF NOT EXISTS sessions_by_expiry ON sessions(expires_at);`,
 ];
 
 function migrate(db) {

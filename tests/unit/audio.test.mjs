@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 
 import { AudioSystem } from '../../src/audio/audio.js';
 import { cheerFor, crowdLevel } from '../../src/audio/crowd.js';
+import { wakeAudio } from '../../src/audio/wake.js';
 import { SOUNDS, UI_SOUNDS, blastSound, comboSound, flightSound, hitSound, killSound, swingSound } from '../../src/audio/sounds.js';
 import { EventBus } from '../../src/core/events.js';
 import { COMBOS } from '../../src/game/combos.js';
@@ -113,6 +114,26 @@ test('the air of a place comes up when it is entered, and only where somebody sa
   assert.ok(near > 0.02 && settle() < 0.005);
   assert.deepEqual(audio.getInfo().loops, ['crowd', 'air']);
   assert.deepEqual(listen().audio.getInfo().loops, ['crowd']);
+});
+
+test('a count is said once for each number, and a blow rings on only where there is no weight', () => {
+  let now = { pitch: 200, level: 1, light: false, said: { number: 9, loud: true } };
+  const { audio, game, wait } = listen({ place: () => now });
+  const heard = (name) => audio.getInfo().soundCounts[name] ?? 0;
+  const hit = () => { wait(1); game.events.emit('hit', { sourceId: 'c1', targetId: 'm', type: 'blunt', amount: 5, x: 0, z: 0 }); };
+  const ticks = () => { for (let i = 0; i < 30; i += 1) game.events.emit('tick', {}); };
+  ticks();
+  assert.equal(heard('countSaid'), 0, 'it was up already');
+  now = { ...now, light: true, said: { number: 8, loud: true } };
+  wait(1);
+  ticks();
+  assert.equal(heard('countSaid'), 1);
+  hit();
+  assert.equal(heard('ringsOn'), 1);
+  now = { pitch: 200, level: 1 };
+  ticks();
+  hit();
+  assert.deepEqual([heard('countSaid'), heard('ringsOn'), audio.getInfo().errors], [1, 1, 0]);
 });
 
 test('a highlight is cheered by those it is about, if enough are there to see it', () => {
@@ -225,4 +246,43 @@ test('a skill\u2019s shot is heard as it goes, one that bursts wide as it ends, 
   game.events.emit('projectileBurst', { id: 'p2', x: 0, z: 0, radius: bolt.shape.burst });
   assert.equal(count('blast'), 1);
   assert.equal(audio.getInfo().errors, 0);
+});
+
+/** A Chromium page that has drawn nothing yet. `setSinkId` is what an audio element of it does with one. */
+function freshPage(setSinkId) {
+  const waiting = { requestAnimationFrame: [], requestIdleCallback: [] };
+  return {
+    navigator: { userAgentData: {} },
+    Audio: class { setSinkId = setSinkId; },
+    requestAnimationFrame: (fn) => waiting.requestAnimationFrame.push(fn),
+    requestIdleCallback: (fn) => waiting.requestIdleCallback.push(fn),
+    draw() { for (const fn of waiting.requestAnimationFrame.splice(0)) fn(); },
+    idle() { for (const fn of waiting.requestIdleCallback.splice(0)) fn(); },
+  };
+}
+
+test('the audio service is woken once, when the page has drawn something and is idle', () => {
+  const asked = [];
+  const page = freshPage((id) => { asked.push(id); return new Promise(() => {}); });
+  wakeAudio(page);
+  page.idle();
+  page.draw();
+  assert.deepEqual(asked, [], 'not while the page opens');
+  page.idle();
+  page.draw();
+  page.idle();
+  assert.deepEqual(asked, [''], 'and with the speakers it has already');
+});
+
+test('a browser that will not wake its audio service, or is not known to gain by it, goes on without', async () => {
+  const no = new Error('no');
+  // A rejection that nobody took would fail this file.
+  for (const setSinkId of [() => Promise.reject(no), () => { throw no; }, undefined]) {
+    const page = freshPage(setSinkId);
+    wakeAudio(page);
+    page.draw();
+    page.idle();
+  }
+  await new Promise((done) => { setTimeout(done); });
+  wakeAudio({ navigator: {}, requestAnimationFrame() { assert.fail('asked'); } });
 });

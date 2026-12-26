@@ -21,6 +21,13 @@
 //   slips      it is `far` off at once when a foe comes `near`, and `again` so many seconds later
 //   tolls      each of its hits takes a share of a contestant's gold, until it is beaten
 //   topples    a hit of this type, while it recovers from the move, knocks it over
+//   ebbs       it is only there at high water, and leaves some of the floor's own behind at low: tide.js
+//   grips      it is thrown no further in a light room than in one with its weight: gravity.js
+//   floats     it is thrown further still there, and has no guard while its room is light
+//   slamStun   how long being thrown into something solid stuns it, where a boss would not be
+//   counts     it counts down out loud, and at nothing makes its `light` move or its `heavy` one, as its room is
+//   softer     which way up its room is when a blow does it more, 'light' or 'heavy' (gravity.js), if that room has a switch; the bot goes by it
+//   softerBy   how many times as much, if not as much as others; slamShare, the Health it loses to a wall, as a share
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
@@ -28,7 +35,9 @@
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
 // `prop` is the boss it was taken from, and it is only made if that is out (propKit.js), `cues`
 // starts the revolve of its room, `hint` says in a few words what to do about a boss's move, while
-// it winds up, and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
+// it winds up, `when` is 'light' or 'heavy' for one that is only made while its room is so, `throws`
+// puts the switch of its room to 'light', 'heavy', 'other' or 'start' (with `needs`, it is not made unless
+// that would change it), `recoils` is how hard a light room throws it back by it, and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
 
 import { deepFreeze } from '../../../core/freeze.js';
 import { convertEffects } from '../convert.js';
@@ -43,10 +52,12 @@ import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
+import { ORBIT_KINDS, ORBIT_RECORDS } from './orbitMonsters.js';
 import { SHIP_KINDS } from './shipMonsters.js';
+import { UNDERTOW_KINDS, UNDERTOW_RECORDS } from './undertowMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -243,7 +254,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {

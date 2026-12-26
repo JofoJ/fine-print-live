@@ -13,7 +13,7 @@ import { local, send } from './helpers.mjs';
 
 const VISITS = [3, 6, 9];
 const factsOn = (floor, facts = {}) => ({
-  record: [], isCleared: () => false, floor, race: 'human', cls: null, held: [], health: 1, talked: 0, moved: false, company: false, deaths: 0,
+  record: [], isCleared: () => false, isLight: () => false, floor, race: 'human', cls: null, held: [], health: 1, talked: 0, moved: false, company: false, deaths: 0,
   favourState: () => 'gone', ...facts,
 });
 const entryOf = ({ id, floor }) => favourEntry(floor, id);

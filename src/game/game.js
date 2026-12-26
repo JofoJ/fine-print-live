@@ -3,6 +3,7 @@ import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
 import { restingViewers } from './audience.js';
+import { newGravity } from './gravity.js';
 import { createHardship } from './hardship.js';
 
 /** Seconds after one hit pause in which only a longer one counts. */
@@ -53,6 +54,8 @@ export class Game {
     this.segment = null; // the one being played: segments.js
     this.turf = null; // who holds what, on a floor that gangs hold: turf.js
     this.revolves = []; // the rounds of floor that turn: revolve.js
+    this.gravity = newGravity(null); // which way the switches of the floor stand, where it has any: gravity.js
+    this.tide = null; // { phase, clock } on a floor that the sea comes into: tide.js
     this.hardship = createHardship(); // who keeps falling where: hardship.js
     this.controlIdleSeconds = 0;
     this.progressAge = 0;

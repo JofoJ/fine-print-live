@@ -6,6 +6,7 @@ import { GANGS } from '../game/content/live/gangs.js';
 import { blockOf } from '../game/turf.js';
 import { isFirstEased } from '../game/hardship.js';
 import { countOf } from '../game/pack.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { RIDERS } from '../game/content/live/riders.js';
 import { PLAYS } from '../game/plays/index.js';
 import { actionOf, codeFor, nameFor } from '../input/keys.js';
@@ -16,10 +17,12 @@ import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
 import { milestoneOf, tallyOf } from '../render/boardView.js';
 import { createBossHint, hintFor } from './bossHint.js';
+import { CLAUSE_LINES } from './clauseLines.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
+import { countedOut, gravityLine } from './gravityLines.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
 import { createNotices } from './notices.js';
@@ -120,7 +123,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     const boss = bossIn(roomId);
     bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
     const rider = [...sim.floor.enemies.enemies.values()].find((monster) => monster.rider && monster.roomId === roomId)?.rider;
-    say(isFirstEased(game, roomId) ? 'hardshipLive' : boss ? 'bossLive' : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
+    const own = `bossLive.${boss?.kind}`;
+    say(isFirstEased(game, roomId) ? 'hardshipLive' : boss ? (Object.hasOwn(CLAUSE_LINES, own) ? own : 'bossLive') : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
@@ -139,6 +143,20 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     });
   });
   game.events.on('shortcutOpened', ({ says }) => say(says));
+  // What the water does is news once. A time that something else was being said does not count.
+  const heard = new Set();
+  const sayOnce = (event, vars) => { if (!heard.has(event) && say(event, vars)) heard.add(event); };
+  game.events.on('tideTurned', ({ to }) => { if (to === 'high') sayOnce('tideTurned'); });
+  game.events.on('causewayRidden', (event) => { if (isMe(event)) sayOnce('causewayRidden'); });
+  for (const type of ['bossEbbed', 'bossReturned', 'bossStayed']) {
+    game.events.on(type, ({ kind, first }) => { if (!first) sayOnce(type, { monster: LIVE_MONSTERS[kind].name }); }); // As she first comes in she is not back.
+  }
+  for (const type of ['switchThrown', 'switchHeld', 'slammed']) {
+    game.events.on(type, (event) => {
+      const line = gravityLine(type, event, game.contestants);
+      if (line) sayOnce(line.event, line.vars);
+    });
+  }
   game.events.on('neighbourCame', (event) => say(`neighbour.${event.does}`, { ...cameFor(event, game.contestants), monster: bossRoom?.monster }));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));
@@ -254,6 +272,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       }
       pause.sync();
       clause.sync(game.time);
+      if (!heard.has('countOut') && countedOut(sim.floor.enemies?.enemies.values() ?? [])) sayOnce('countOut');
       syncRoomCard();
       syncSegment();
       fairCall.sync();

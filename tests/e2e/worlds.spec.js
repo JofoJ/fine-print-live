@@ -10,6 +10,8 @@ const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 120_000 });
 
 const LAST = Math.max(...Object.keys(FLOORS).map(Number));
+/** Until a save that failed is sent again (worldKeeper.js). The page's clock is put on by it, not waited for. */
+const RETRY_MS = 10_000;
 const PASSWORD = 'correct horse';
 const CODE = /^[ABCDEFGHJKMNPQRSTVWXYZ23456789]{6}$/;
 
@@ -877,6 +879,7 @@ test('the lost card covers the pause card', async ({ open }) => {
 
 test('with the server gone the game goes on and says so, and files when it is back', async ({ server, open }) => {
   const page = await open();
+  await page.clock.install();
   const code = await inWorld(page);
   await page.route('**/api/worlds/save', (route) => route.abort());
   await act(page, 'testSetGold', { gold: 33 });
@@ -886,6 +889,7 @@ test('with the server gone the game goes on and says so, and files when it is ba
   await expect(filing(page)).toHaveText('Not filed. Trying again.'); // For as long as it is so.
   expect(await tickOf(page)).toBeGreaterThan(before);
   await page.unroute('**/api/worlds/save');
+  await page.clock.fastForward(RETRY_MS);
   await expect(filing(page)).toHaveText('Filed');
   await expect(filing(page)).toHaveText('');
   expect(savesOnFile(server, code).saves).toBeGreaterThan(0);
@@ -894,6 +898,7 @@ test('with the server gone the game goes on and says so, and files when it is ba
 
 test('a sign-in lost on the floor and made again in another tab files what was done meanwhile', async ({ server, open }) => {
   const first = await open();
+  await first.clock.install();
   const code = await inWorld(first);
   await expect(filing(first)).toHaveText('Filed');
   signOutElsewhere(server);
@@ -904,6 +909,7 @@ test('a sign-in lost on the floor and made again in another tab files what was d
   await enter(second, 'sign-in', 'mags');
   await expect(ui(second, 'world')).toHaveCount(1);
   await first.bringToFront();
+  await first.clock.fastForward(RETRY_MS);
   await expect(filing(first)).toHaveText('Filed');
   await expect.poll(() => goldOnFile(server, code)).toBeGreaterThanOrEqual(33);
   assertCleanBut(first.diag, 401);
@@ -1050,6 +1056,7 @@ test('leaving a world that was taken, or is gone, says so', async ({ server, ope
 
 test('the browser asks before a page with a save not sent is left, the older ones too', async ({ open }) => {
   const page = await open();
+  await page.clock.install();
   await inWorldNotFiled(page);
   // Older browsers go by `returnValue` alone.
   const asks = () => page.evaluate(() => {
@@ -1063,6 +1070,7 @@ test('the browser asks before a page with a save not sent is left, the older one
   await page.unroute('**/api/worlds/{save,end}');
   let answer;
   await page.route('**/api/worlds/save', (route) => { answer = () => route.continue(); }, { times: 1 });
+  await page.clock.fastForward(RETRY_MS);
   await expect.poll(() => typeof answer).toBe('function');
   expect(await asks()).toEqual([true, true]);
   await expect(filing(page)).toHaveText('Not filed. Trying again.');
@@ -1078,6 +1086,7 @@ test('the browser asks before a page with a save not sent is left, the older one
 
 test('leaving while a save fails is asked about, and whoever stays plays on', async ({ server, open }) => {
   const page = await open();
+  await page.clock.install();
   const asked = questions(page, 'dismiss');
   const code = await inWorldNotFiled(page);
   await ui(page, 'leave').click();
@@ -1089,6 +1098,7 @@ test('leaving while a save fails is asked about, and whoever stays plays on', as
   expect(page.diag.requests.filter((url) => url.endsWith('/end'))).toEqual([]);
 
   await page.unroute('**/api/worlds/{save,end}');
+  await page.clock.fastForward(RETRY_MS);
   await expect(filing(page)).toHaveText('Filed');
   expect(goldOnFile(server, code)).toBeGreaterThanOrEqual(33);
   await page.keyboard.press('Escape');

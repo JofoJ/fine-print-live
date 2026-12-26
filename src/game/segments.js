@@ -27,7 +27,8 @@ const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 /**
  * What a run puts on, by floor: { id, after }, `after` which cleared room. No two floors have
  * the same, and at most one has a deal that is only signed, while there is another left: the
- * rest are played. A floor that is added changes none before it.
+ * rest are played. After a floor by which all have been on, one that was on long enough ago is
+ * played again. A floor that is added changes none before it.
  */
 export function segmentsOf(runSeed, floors = TUNING.after) {
   const rng = new RNG(deriveSeed(runSeed, 'segments'));
@@ -39,7 +40,9 @@ export function segmentsOf(runSeed, floors = TUNING.after) {
   for (const floor of Object.keys(floors).map(Number).sort((a, b) => a - b)) {
     if (TUNING.first.includes(floor)) continue;
     const own = new RNG(deriveSeed(runSeed, 'segments', floor));
-    const left = SEGMENT_IDS.filter((id) => !Object.values(drawn).some((each) => each.id === id));
+    const wasOn = (id, since = 0) => Object.entries(drawn).some(([on, each]) => each.id === id && Number(on) > since);
+    const fresh = SEGMENT_IDS.filter((id) => !wasOn(id));
+    const left = fresh.length > 0 ? fresh : SEGMENT_IDS.filter((id) => !wasOn(id, floor - TUNING.rerun));
     const toPlay = left.filter((id) => !SEGMENTS[id].deal);
     if (left.length > 0) drawn[floor] = { id: own.pick(toPlay.length > 0 ? toPlay : left), after: own.int(...floors[floor]) };
   }

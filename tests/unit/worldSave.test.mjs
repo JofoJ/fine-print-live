@@ -1,18 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { MAX_SAVE_BYTES } from '../../server/app.js';
 import {
   MAX_MEMBERS, SAVE_VERSION, checkSeed, contestantId, newWorld, readSave, readSheet, sheetToGoIn, withoutMember,
 } from '../../src/game/worldSave.js';
 import { deepFreeze } from '../../src/core/freeze.js';
 import { CLASSES, GEAR, ITEMS, PERKS } from '../../src/game/content/index.js';
 import { FORMATS } from '../../src/game/content/live/formats.js';
+import { monstersOfFloor } from '../../src/game/content/live/monsters.js';
 import { FAVOURS, PEOPLE } from '../../src/game/content/live/people/index.js';
 import { SEGMENTS } from '../../src/game/content/live/segments.js';
+import { SPONSORS } from '../../src/game/content/live/sponsors.js';
+import { MAX_PARCELS } from '../../src/game/parcels.js';
 import { RACE_IDS } from '../../src/game/races.js';
-import { RECORD_LIMITS } from '../../src/game/record.js';
-import { GEAR_SLOTS, MAX_LEVEL, kindOf, newSheet } from '../../src/game/sheet.js';
-import { MILESTONES } from '../../src/game/subscriberPerks.js';
+import { RECORD_LIMITS, beatEntry, clearedEntry, favourEntry, readRecord } from '../../src/game/record.js';
+import { GEAR_SLOTS, MAX_LEVEL, kindOf, learnEarned, newSheet, sheetAtLevel, teachSkill } from '../../src/game/sheet.js';
+import { MILESTONES, dealFormats } from '../../src/game/subscriberPerks.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
 const json = (value) => JSON.parse(JSON.stringify(value));
 
@@ -72,6 +77,8 @@ const busy = deepFreeze({
     offered: true, lien: false, signed: [3], sign: { id: 'liability', room: 'The Dining Room', x: 22, z: 21, closedTo: [3] },
   },
   revolves: [{ id: 'dock', at: 2, phase: 'turning', clock: 1.25 }],
+  tide: { phase: 'rising', clock: 2.5 },
+  gravity: [{ id: 'The Reheating Bay', light: true }],
   slain: 12,
   deaths: 1,
   beaten: [{ floor: 1, name: 'The Regional Manager' }],
@@ -93,6 +100,11 @@ test('a world with something in every list reads back as it was written', () => 
 test('a world from before there were revolves reads as one with none turned', () => {
   const { revolves, ...before } = json(busy);
   assert.deepEqual(readSave(before), { ...busy, revolves: [] });
+});
+
+test('a world from before there was a tide reads as one with none', () => {
+  const { tide, ...before } = json(busy);
+  assert.deepEqual(readSave(before), { ...busy, tide: null });
 });
 
 test('a seed is 1 to 40 letters, digits, spaces, hyphens or underscores', () => {
@@ -277,14 +289,14 @@ test('a record of every version still loads', () => {
   }
 });
 
-test('a world of version 1 has nothing on its record and no revolves, and is otherwise as it was', () => {
+test('a world of version 1 has nothing on its record, no revolves, no tide and no gravity switches, and is otherwise as it was', () => {
   const { world } = saved(1);
-  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, revolves: [] });
+  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, revolves: [], tide: null, gravity: [] });
 });
 
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
-  assert.deepEqual(readSave(world), { ...world, turf: null, revolves: [] }); // It is from before there were any to keep.
+  assert.deepEqual(readSave(world), { ...world, turf: null, revolves: [], tide: null, gravity: [] }); // It is from before there were any to keep.
   assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, talksOn: 0 }); // It did not say on which floor they were.
 });
 
@@ -316,23 +328,149 @@ test('somebody or a favour the game no longer has is dropped from a sheet', () =
   assert.deepEqual(sheet, full);
 });
 
-test('with a full record, and two who have heard everything a floor has to say, a save is under the 32 KB the server takes', () => {
+test('with a full record, and two who have heard everything a floor has to say, a save has room to spare', () => {
   const record = Array.from({ length: RECORD_LIMITS.entries }, (_, i) => `f10:cleared:${String(i).padStart(4, '0')}`.padEnd(RECORD_LIMITS.letters, 'x'));
   const world = readSave({ ...json(busy), record });
   assert.equal(world.record.length, RECORD_LIMITS.entries);
-  // What a sheet holds of people is of one floor alone.
+  // What a sheet holds of people is of one floor alone. Whoever's id names no floor is counted for Floor 1.
+  const ownFloor = (id) => Number(id.match(/^f(\d+)_/)?.[1] ?? 1);
   const on = (floor) => {
     const favours = Object.values(FAVOURS).filter((favour) => favour.floor === floor);
-    const people = Object.values(PEOPLE).filter(({ id }) => id.startsWith('f2_') === (floor === 2));
+    const people = Object.values(PEOPLE).filter(({ id }) => ownFloor(id) === floor);
     return {
       talks: Object.fromEntries(people.map(({ id, groups }) => [id, { times: 99, said: groups.map((group) => group.id), last: groups[0].id }])),
       favours: Object.fromEntries(favours.map(({ id, people: seen = [] }) => [id, { state: 'taken', seen: [...seen] }])),
     };
   };
-  const sheets = [1, 2].map((floor) => readSheet({ ...full, ...on(floor) }, 'human'));
+  const sheets = [...new Set(Object.keys(PEOPLE).map(ownFloor))].map((floor) => readSheet({ ...full, ...on(floor) }, 'human'));
+  assert.ok(sheets.length >= 4);
   for (const sheet of sheets) {
     assert.ok(sheet);
-    const save = { world, members: [1, 2].map((number) => ({ number, sheet })) };
-    assert.ok(JSON.stringify({ code: 'K7PXMR', key: 'x'.repeat(64), save }).length < 32 * 1024);
+    const size = sizeOf(world, [sheet, sheet]);
+    assert.ok(size < ROOM, `${size} bytes, over by ${size - ROOM}`);
   }
+});
+
+// ---- Eighteen floors -------------------------------------------------------------
+
+const EIGHTEEN = 18;
+/** What a save may come to at the most: well under MAX_SAVE_BYTES, which can never be raised, so that it is heard of here first. */
+const ROOM = 56 * 1024;
+const floors = Object.values(FLOORS).map(({ number, build }) => ({ number, dungeon: build({ seed: 'full' }) }));
+
+/** Everybody of the content who stands on a floor. */
+const peopleOn = ({ speakers }) => speakers.filter(({ id }) => Object.hasOwn(PEOPLE, id)).map(({ id }) => PEOPLE[id]);
+
+/** All that a floor can write in the record: every room, boss and favour, and all that comes of what is said there. */
+function entriesOf({ number, dungeon }) {
+  const said = peopleOn(dungeon).flatMap(({ groups }) => groups.flatMap(({ writes, answers = [] }) => [writes, ...answers.map((answer) => answer.writes)]));
+  return [...new Set([
+    ...dungeon.rooms.map(({ name }) => clearedEntry(number, name)),
+    ...monstersOfFloor(number).filter(({ boss }) => boss).map(({ id }) => beatEntry(number, id)),
+    ...Object.values(FAVOURS).filter(({ floor }) => floor === number).map(({ id }) => favourEntry(number, id)),
+    ...said.filter(Boolean).map((entry) => `f${number}:${entry}`),
+  ])];
+}
+
+const written = floors.map(entriesOf);
+/** The record after so many floors: those there are, and for each still to come as much as the fullest of them. */
+function recordAfter(count) {
+  const fullest = written.reduce((most, each) => (each.length > most.length ? each : most));
+  const later = Array.from({ length: Math.max(0, count - floors.length) }, (_, i) => fullest.map((entry) => entry.replace(/^f\d+/, `f${floors.length + 1 + i}`)));
+  return readRecord([...written, ...later].flat());
+}
+
+/** One late in the show, with a piece of all the gear there is, all the items there are, and all the skills one contestant can learn. */
+function lateSheet(number) {
+  const live = (table) => Object.values(table).filter((each) => each.live);
+  const sized = (value) => JSON.stringify(value).length;
+  const longest = (list, size = sized) => list.reduce((most, each) => (size(each) > size(most) ? each : most));
+  const skilled = longest(live(CLASSES).map(({ id }) => {
+    const levelled = sheetAtLevel({ race: 'human', cls: id, level: MAX_LEVEL });
+    const { sheet } = learnEarned({ ...levelled, stats: Object.fromEntries(Object.keys(levelled.stats).map((name) => [name, 99])) });
+    return live(ITEMS).filter(({ teaches }) => teaches).reduce((so, { teaches }) => teachSkill(so, teaches).sheet, sheet);
+  }), ({ skills }) => sized(skills));
+  // What a sheet holds of people is of one floor alone.
+  const heard = longest(floors.map(({ number: floor, dungeon }) => ({
+    talks: Object.fromEntries(peopleOn(dungeon).map(({ id, groups }) => [id, { times: 99, said: groups.map((group) => group.id), last: groups[0].id }])),
+    talksOn: floor,
+    favours: Object.fromEntries(Object.values(FAVOURS).filter((favour) => favour.floor === floor).map(({ id, people: seen = [] }) => [id, { state: 'taken', seen: [...seen] }])),
+  })));
+  const sponsors = Object.keys(SPONSORS);
+  const sheet = readSheet({
+    ...json(skilled),
+    ...heard,
+    skills: Object.fromEntries(Object.keys(skilled.skills).map((id) => [id, 9999])),
+    gear: Object.fromEntries(live(GEAR).map(({ id }) => [id, 1])),
+    equipped: Object.fromEntries(GEAR_SLOTS.map((slot) => [slot, live(GEAR).filter(({ kind }) => kind === kindOf(slot)).at(slot === 'trinket2' ? 1 : 0).id])),
+    items: Object.fromEntries(live(ITEMS).map(({ id }) => [id, 3])),
+    locker: Object.fromEntries(live(ITEMS).map(({ id }) => [id, 99])),
+    gold: 99_999,
+    banked: 99_999,
+    subscribers: 99_999,
+    subscriberPerks: MILESTONES.map(({ perks }) => perks[0]),
+    formats: dealFormats('full', contestantId(number)),
+    parcels: Array.from({ length: MAX_PARCELS }, (_, i) => ({ id: `p${200 + i}`, tier: 'certified', from: 'kindly_void' })),
+    parcelsGiven: 230,
+    sponsors: sponsors.slice(0, 3).map((id) => ({ id, favor: 1.234567890123, deliveries: 99 })),
+    offers: sponsors.slice(3, 5).map((id) => ({ id, liked: false })),
+    interest: Object.fromEntries(sponsors.map((id) => [id, 999])),
+    dropped: sponsors.slice(5),
+  }, 'human');
+  assert.equal(Object.keys(sheet.gear).length, live(GEAR).length);
+  return sheet;
+}
+
+/** The largest floor with every room won and as many coins about as it can hold, after so many floors. */
+function lateWorld(count) {
+  const { number, dungeon } = floors.reduce((most, each) => (each.dungeon.rooms.length >= most.dungeon.rooms.length ? each : most));
+  const names = dungeon.rooms.map(({ name }) => name);
+  return readSave({
+    ...newWorld('x'.repeat(40)),
+    floor: number,
+    saves: 9999,
+    rooms: names,
+    safeRooms: names.filter((_, i) => dungeon.rooms[i].kind === 'safe'),
+    crates: names,
+    gold: Array.from({ length: 48 }, (_, i) => ({ room: names[i % names.length], x: 123.45, z: 123.45, value: 99, owner: 1 + (i % 2) })),
+    key: 'held',
+    cots: [1, 2].map((each) => ({ number: each, room: names[0] })),
+    segment: { offered: true, lien: true, signed: [1, 2], sign: null },
+    slain: 9999,
+    deaths: 99,
+    beaten: Array.from({ length: count }, (_, i) => ({ floor: i + 1, name: 'The Executive Assistant' })),
+    record: recordAfter(count),
+    seconds: 999_999,
+  });
+}
+
+/** The whole body that carries a save, in bytes: what the server and the browser both count. */
+const sizeOf = (world, sheets) => Buffer.byteLength(JSON.stringify({
+  code: 'K7PXMR', key: 'x'.repeat(64), save: { world, members: sheets.map((sheet, i) => ({ number: i + 1, sheet })) },
+}));
+
+test('what a save may come to is well under what the server takes', () => {
+  assert.ok(ROOM <= MAX_SAVE_BYTES - 8 * 1024);
+  assert.ok(MAX_SAVE_BYTES <= 64 * 1024, 'a browser sends no more than this on the way out');
+});
+
+test('eighteen floors do not fill the record, each still to come being as full as the fullest there is', () => {
+  const record = recordAfter(EIGHTEEN);
+  assert.ok(record, 'more than a save may have');
+  assert.ok(record.some((id) => id.startsWith(`f${EIGHTEEN}:`)));
+  assert.ok(record.length < RECORD_LIMITS.entries, `${record.length} entries`);
+});
+
+test('two late contestants, with all there is to have, have room to spare', () => {
+  const size = sizeOf(lateWorld(floors.length), [1, 2].map(lateSheet));
+  assert.ok(size < ROOM, `${size} bytes, over by ${size - ROOM}`);
+});
+
+test('and so are they after eighteen floors, with as much new gear on each still to come', () => {
+  const last = Object.values(GEAR).filter(({ live, floor }) => live && floor === floors.length);
+  const later = Array.from({ length: EIGHTEEN - floors.length }, (_, i) => last.map(({ id }) => [`${id}_${floors.length + 1 + i}`, 1])).flat();
+  // Put on after it is read, which leaves out what the game has not.
+  const sheets = [1, 2].map(lateSheet).map((sheet) => ({ ...sheet, gear: { ...sheet.gear, ...Object.fromEntries(later) } }));
+  const size = sizeOf(lateWorld(EIGHTEEN), sheets);
+  assert.ok(size < ROOM, `${size} bytes, over by ${size - ROOM}`);
 });

@@ -25,7 +25,7 @@ export function restoreSegment({ segment }, { floor, segments }) {
   });
 }
 
-export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves }) {
+export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves, tide, gravity }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
   const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
@@ -35,6 +35,8 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, tu
   for (const id of idsOf(world.rooms)) if (!blockOf(game.turf, id)) openCleared(rooms.byId(id), floor);
   if (world.turf && game.turf) turf.restore(world.turf);
   revolves.restore(world.revolves); // Before anything is laid out, which is put where their scenery is not.
+  tide.restore(world.tide);
+  gravity.restore(world.gravity);
   // A world from before the record has none of these. What was won on earlier floors is not known.
   const won = rooms.rooms.filter(({ state }) => state === 'cleared')
     .map(({ id }) => clearedEntry(game.floorNumber, dungeon.rooms[id].name));

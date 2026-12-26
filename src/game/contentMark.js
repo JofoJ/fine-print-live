@@ -5,12 +5,13 @@
 
 import { hashSeed } from '../core/rng.js';
 import { FLOORS } from '../world/floors/index.js';
+import { outlineOf } from '../world/floors/outline.js';
 import { CLASSES, GEAR, ITEMS, PARCELS, PERKS, RACES, SKILLS, liveRecord } from './content/index.js';
 import { FORMATS } from './content/live/formats.js';
 import { FAVOURS, PEOPLE } from './content/live/people/index.js';
 import { SEGMENTS } from './content/live/segments.js';
 import { SPONSORS } from './content/live/sponsors.js';
-import { GEAR_SLOTS, newSheet } from './sheet.js';
+import { GEAR_SLOTS, MAX_LEVEL, newSheet } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
 import { MILESTONES } from './subscriberPerks.js';
 import { SAVE_VERSION, newWorld } from './worldSave.js';
@@ -22,6 +23,7 @@ export const contents = () => ({
   version: [SAVE_VERSION],
   sheet: Object.keys(newSheet()),
   world: Object.keys(newWorld('')),
+  levels: [MAX_LEVEL], // `readSheet` refuses a sheet above it whole.
   stats: [...STAT_NAMES],
   slots: [...GEAR_SLOTS],
   milestones: MILESTONES.map(({ at }) => at),
@@ -40,7 +42,7 @@ export const contents = () => ({
   segments: Object.keys(SEGMENTS),
   people: Object.keys(PEOPLE),
   favours: Object.keys(FAVOURS),
-  rooms: Object.values(FLOORS).flatMap(({ number, build }) => build({ seed: '' }).rooms.map(({ name }) => `${number}: ${name}`)),
+  rooms: Object.values(FLOORS).flatMap((floor) => outlineOf(floor).rooms.map(({ name }) => `${floor.number}: ${name}`)),
 });
 
 /** Sorted by code unit, as `sort` does by itself, so that it is the same in every engine and language. */
@@ -50,7 +52,7 @@ export const markOf = (lists) => hashSeed(JSON.stringify(
 
 let mark = null;
 
-/** This version's mark, worked out once: it draws every floor. */
+/** This version's mark, worked out once. */
 export function contentMark() {
   mark ??= markOf(contents());
   return mark;

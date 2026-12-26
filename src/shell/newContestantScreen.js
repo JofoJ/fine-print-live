@@ -7,6 +7,7 @@ import { checkContestantName, checkRace } from '../game/validation.js';
 import { articleFor } from './clauseLines.js';
 import { classTree } from './classTree.js';
 import { button, el, heading, pressOnly, whileBusy } from './dom.js';
+import { faceOf } from './faces.js';
 import { raceCard } from './raceCard.js';
 
 const line = (className, ...words) => el('p', { className }, ...words);
@@ -60,7 +61,7 @@ function partRow({ key, label, kind, names, colors }, onChoose) {
 /**
  * `onCreate({ name, race, look })` gives a promise of the message to show, or null.
  * `onBack` gives a promise that settles once another screen is up.
- * `preview` draws the model, and is null where it cannot be drawn. `portrait` gives a face's address, or null.
+ * `preview` draws the model, and is null where it cannot be drawn. `portrait` draws a face, as `faceOf` asks.
  * `walkOn` is somebody with no account, who goes straight to the floor and need not give a name.
  */
 export function newContestantScreen({ preview, portrait = () => null, walkOn = false, onCreate, onBack, createLabel = walkOn ? 'Walk on' : 'Create contestant' }) {
@@ -78,8 +79,7 @@ export function newContestantScreen({ preview, portrait = () => null, walkOn = f
   raceNote.setAttribute('role', 'alert');
   const raceButtons = RACE_IDS.map((id) => {
     const each = el('button', { type: 'button', 'aria-pressed': 'false', data: { race: id } });
-    const picture = portrait({ race: id, look: fullLook({}) });
-    each.append(...(picture ? [el('img', { src: picture, alt: '' })] : []),
+    each.append(...(preview ? [faceOf({ race: id, look: fullLook({}) }, portrait)] : []),
       el('span', {}, el('strong', {}, RACES[id].name), el('small', {}, raceCard(id).gist)));
     each.addEventListener('click', () => pick(id, each));
     each.addEventListener('dblclick', () => { if (race === id) showStep('look'); });

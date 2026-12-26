@@ -6,7 +6,7 @@ import { AIController } from '../../src/game/ai.js';
 import { createSim } from '../../src/game/sim.js';
 import { newWorld, saveOf } from '../../src/game/worldSave.js';
 import { firstDifference, sharedState } from '../../src/net/digest.js';
-import { Lockstep } from '../../src/net/lockstep.js';
+import { LOCKSTEP, Lockstep } from '../../src/net/lockstep.js';
 import { createWorldKeeper } from '../../src/shell/worldKeeper.js';
 import { MEMBERS, killMonsters } from './helpers.mjs';
 
@@ -33,7 +33,7 @@ function botFor(sim, seat) {
 }
 
 /** Two pages, each with its own sim, and a network between them that is slow, uneven and out of order. */
-function twoPages({ seed = 'two', map = 'office', delay = 0.05, jitter = 0.03, readers = [botFor, botFor], ...options } = {}) {
+function twoPages({ seed = 'two', map = 'office', delay = 0.05, jitter = 0.03, readers = [botFor, botFor], roundTrips = [], ...options } = {}) {
   const rng = new RNG('network');
   let now = 0;
   let stalledUntil = 0;
@@ -47,6 +47,7 @@ function twoPages({ seed = 'two', map = 'office', delay = 0.05, jitter = 0.03, r
       send: (text) => mail.push({ at: Math.max(stalledUntil, now + delay + rng.next() * jitter), to: 1 - seat, text }),
       readLocal: readers[seat](sim, seat),
       onDesync: (report) => reports.push(report),
+      roundTrip: roundTrips[seat],
     });
     return { sim, lockstep, open: true };
   });
@@ -163,6 +164,31 @@ test('the delay follows the network, up and down, and is no more than it needs',
     assert.ok(sim.game.tick > 11 * 60, `${sim.game.tick}`);
   }
   assertOneGame(far);
+});
+
+test('a long line that was measured in the lobby costs no pause in the first seconds', () => {
+  const ticksOf = (roundTrips) => {
+    const two = twoPages({ readers: [walk(1, 0), walk(0, 1)], delay: 0.15, jitter: 0.01, fixture: true, roundTrips });
+    two.run(5);
+    assertOneGame(two);
+    return two.pages.map(({ sim }) => sim.game.tick);
+  };
+  for (const ticks of ticksOf([])) assert.ok(ticks < 270, `${ticks}, so there is nothing to mend`);
+  // Of 300, and the first Intent is on its way for 10 of them.
+  for (const ticks of ticksOf([300, 300])) assert.ok(ticks >= 283, `${ticks}`);
+});
+
+test('a start that was guessed too long is put right within seconds, for the one it is too long for', () => {
+  const two = twoPages({ readers: [walk(1, 0), walk(0, 1)], delay: 0.02, jitter: 0.004, fixture: true, roundTrips: [5000, 40] });
+  assert.deepEqual(two.pages.map(({ lockstep }) => lockstep.delay), [LOCKSTEP.guessDelay, 5]);
+  two.run(4);
+  for (const { lockstep } of two.pages) assert.ok(lockstep.delay <= 5, `${lockstep.delay}`);
+  assertOneGame(two);
+});
+
+test('a line nobody has measured starts as short as it can', () => {
+  const { pages } = twoPages({ fixture: true, roundTrips: [null, NaN] });
+  assert.deepEqual(pages.map(({ lockstep }) => lockstep.delay), [LOCKSTEP.firstDelay, LOCKSTEP.firstDelay]);
 });
 
 test('one stall of the network does not make every press after it slow', () => {
