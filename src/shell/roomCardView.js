@@ -11,16 +11,18 @@ const chips = (label, types, className) => (types.length === 0 ? [] : [
 /** Which way the lever of a room is, in the words of the notice beside the first one. */
 const LEVER = Object.freeze({ light: 'down', heavy: 'up' });
 
-function foeRow({ name, count, boss, weak, resist, softer = null, rider = null }) {
+function foeRow({ recordId, name, count, boss, weak, resist, softer = null, rider = null }, i, foes) {
+  // One with a Rider comes first, and others of its kind below. What the kind is weak to is said once.
+  const said = foes.slice(0, i).some((other) => other.recordId === recordId);
   return el('li', { className: boss ? 'foe boss' : rider ? 'foe rider' : 'foe' },
     el('span', { className: 'count' }, boss ? '★' : `${count}×`),
     el('div', {},
       el('strong', {}, name),
       ...(rider ? [el('p', { className: 'terms' }, el('b', {}, rider.name), ` ${rider.does}`)] : []),
-      el('div', { className: 'facts' },
+      ...(said ? [] : [el('div', { className: 'facts' },
         ...chips('Weak to', weak, 'weak'), ...chips('Resists', resist, 'resist'),
         ...(softer ? [el('span', { className: 'chips lever' }, 'Hurt more: switch ', el('b', {}, LEVER[softer]))] : []),
-        ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))));
+        ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))])));
 }
 
 export function createRoomCardView(parent) {
