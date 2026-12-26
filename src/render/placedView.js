@@ -8,7 +8,7 @@ import { requireIsHidden } from './hidden.js';
 
 const COLORS = {
   explosive_rune: 0xff8a2a, stasis_plate: 0xb48cff, bottled_puddle: 0x5cb8ff, decoy_hologram: 0x7dffd9,
-  warding_chalk: 0xf4f0e0, summoning_circle: 0xff6fae, fruit_basket: 0x8fd44a, war_banner: 0xffcf5a,
+  warding_chalk: 0xf4f0e0, washing_line: 0xf2ead8, summoning_circle: 0xff6fae, fruit_basket: 0x8fd44a, war_banner: 0xffcf5a,
 };
 /** A decoy's reach is left out: it goes far past the walls of a room. */
 const RINGS = { explosive_rune: PLACED.explosive_rune.radius, war_banner: PLACED.war_banner.radius };
@@ -23,10 +23,15 @@ const PARTS = {
   stasis_plate: [['disc', [0.42, 0.06, 0.42], 0.04], ['ring', [0.36, 1, 0.36], 0.09]],
   bottled_puddle: [['disc', [0.55, 0.02, 0.42], 0.03], ['disc', [0.3, 0.02, 0.5], 0.035]],
   decoy_hologram: [['disc', [0.24, 0.05, 0.24], 0.03], ['disc', [0.2, 0.75, 0.2], 0.55], ['ball', [0.19, 0.19, 0.19], 1.15]],
-  warding_chalk: [],
   summoning_circle: [['ring', [0.55, 1, 0.55], 0.04], ['ring', [0.3, 1, 0.3], 0.04]],
   fruit_basket: [['disc', [0.28, 0.2, 0.28], 0.12], ['ball', [0.12, 0.12, 0.12], 0.28], ['ball', [0.1, 0.1, 0.1], 0.33]],
   war_banner: [['disc', [0.035, 1.7, 0.035], 0.85], ['slab', [0.62, 0.72, 0.03], 1.28]],
+};
+
+/** What stands across the way, as [height, thickness, how high its middle is] each. */
+const LINES = {
+  warding_chalk: [[0.03, 0.12, 0.03], [0.7, 0.02, 0.38]],
+  washing_line: [[0.04, 0.04, 1.95], [1.35, 0.05, 1.2]],
 };
 
 export class PlacedView {
@@ -59,10 +64,8 @@ export class PlacedView {
     const root = new THREE.Group();
     root.name = `Placed:${itemId}`;
     root.position.set(x, 0, z);
-    const parts = itemId === 'warding_chalk'
-      ? [['slab', along === 'x' ? [PLACED.warding_chalk.length, 0.03, 0.12] : [0.12, 0.03, PLACED.warding_chalk.length], 0.03],
-        ['slab', along === 'x' ? [PLACED.warding_chalk.length, 0.7, 0.02] : [0.02, 0.7, PLACED.warding_chalk.length], 0.38]]
-      : PARTS[itemId];
+    const parts = LINES[itemId]?.map(([height, thick, y]) => ['slab', along === 'x' ? [PLACED[itemId].length, height, thick] : [thick, height, PLACED[itemId].length], y])
+      ?? PARTS[itemId];
     for (const [shape, scale, height] of parts) {
       const mesh = new THREE.Mesh(this.geometry[shape], material);
       mesh.scale.set(...scale);

@@ -30,12 +30,14 @@ import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
 import { holdPresses } from './heldPress.js';
+import { HoldingSystem } from './holding.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
+import { MachineSystem } from './machines.js';
 import { NeighbourSystem } from './neighbours.js';
 import { OddPerks } from './oddPerks.js';
 import { GravitySystem } from './gravity.js';
@@ -326,6 +328,8 @@ export function createSim({
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
   const turf = new TurfSystem(ctx);
+  const holding = new HoldingSystem(ctx);
+  ctx.holding = holding;
   const people = new PeopleSystem(ctx);
   ctx.people = people;
   const classPerks = new ClassPerks(ctx, { pickups });
@@ -342,6 +346,8 @@ export function createSim({
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;
+  const machines = new MachineSystem(ctx);
+  ctx.machines = machines;
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
@@ -425,6 +431,7 @@ export function createSim({
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
     turf.load(dungeon);
+    holding.load(dungeon);
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
@@ -495,11 +502,12 @@ export function createSim({
     };
     rooms.load({ dungeon, interactables, enemies });
     turf.tendStalls();
+    holding.tend();
     people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf });
+      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves, tide, gravity });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
@@ -756,8 +764,10 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       neighbours.update(dt);
+      machines.update(dt);
       rooms.updateClears(game.contestants);
       turf.update(dt);
+      holding.update(dt);
       shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
@@ -885,10 +895,12 @@ export function createSim({
     loot,
     gearPowers,
     neighbours,
+    machines,
     oddPerks,
     gearDrops,
     segments,
     turf,
+    holding,
     ai,
     get floor() {
       return floor;

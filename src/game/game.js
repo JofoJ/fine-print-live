@@ -53,6 +53,7 @@ export class Game {
     this.boss = null;
     this.segment = null; // the one being played: segments.js
     this.turf = null; // who holds what, on a floor that gangs hold: turf.js
+    this.holding = null; // which towns are held, on the floor where they can be lost: holding.js
     this.revolves = []; // the rounds of floor that turn: revolve.js
     this.gravity = newGravity(null); // which way the switches of the floor stand, where it has any: gravity.js
     this.tide = null; // { phase, clock } on a floor that the sea comes into: tide.js

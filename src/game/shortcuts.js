@@ -13,9 +13,9 @@ import { doorBox } from './interactables.js';
 /** How long a gate takes to swing, for the drawing of it. It blocks nothing from the first moment. */
 export const GATE_SECONDS = 0.8;
 
-/** How far along what a shortcut waits for is: { done, needs }. A cleared room that a segment is played in still counts. */
+/** How far along what a shortcut waits for is: { done, needs }. A cleared room that a segment is played in still counts, and so does one that was lost again. */
 export function leftFor({ opensWith, needs = opensWith.length }, rooms) {
-  const won = rooms.filter(({ id, state, encore }) => opensWith.includes(id) && (state === 'cleared' || encore));
+  const won = rooms.filter(({ id, state, encore, clears }) => opensWith.includes(id) && (state === 'cleared' || encore || clears > 0));
   return { done: Math.min(won.length, needs), needs };
 }
 

@@ -680,7 +680,7 @@ export const HOLDING_MOVES = deepFreeze({
 export const HOLDING_NAMES = Object.freeze({ haven_child: 'Pim, No Longer Nine' });
 /** The two who are only met here, as HAVEN_PLACES has the ten. */
 export const HOLDING_PLACES = deepFreeze({
-  haven_desk: { spot: 'green', where: 'on the green, by the desk of the Career Fair' },
+  haven_desk: { spot: 'career_desk', where: 'by the desk of the Career Fair' },
   haven_till: { spot: 'post_counter', where: 'on the High Street where the post was, with a cart of turnips' },
 });
 

@@ -9,11 +9,12 @@ import { milestonesOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
   cot: 'COT', bank: 'BANK', shop: 'SHOP', locker: 'LOCKER', mail: 'MAIL SLOT', careers: 'CAREER FAIR',
-  coach: 'COACH',
+  coach: 'COACH', crane: 'BIG CRANE',
 });
 const USES = Object.freeze({
   cot: 'REST, SPEND POINTS', bank: 'KEEP GOLD SAFE', shop: 'BUY AND SELL', locker: 'STORE ITEMS',
   mail: 'PARCELS, SPONSORS', careers: 'SIGN FOR A CLASS', coach: 'TO THE OTHER TOWN',
+  crane: 'TO THE NEXT TOWN HELD',
 });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';

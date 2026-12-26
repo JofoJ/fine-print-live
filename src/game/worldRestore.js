@@ -5,6 +5,7 @@
 import { floorAtWorld } from '../world/dungeon.js';
 import { openCleared } from './readyMade.js';
 import { clearedEntry, readRecord } from './record.js';
+import { greenAt } from './holding.js';
 import { blockOf } from './turf.js';
 import { contestantId } from './worldSave.js';
 
@@ -25,15 +26,16 @@ export function restoreSegment({ segment }, { floor, segments }) {
   });
 }
 
-export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves, tide, gravity }) {
+export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity }) {
   const { dungeon, interactables, navGrid, chestCells } = floor;
   const idOf = (name) => roomNamed(dungeon, name);
   const idsOf = (names) => names.map(idOf).filter((id) => id !== null);
   const isHere = (id) => game.contestants.some((contestant) => contestant.id === id);
 
   // Whether a block is open says who holds it, so the war opens those. One cleared with no word of a war is the gang's.
-  for (const id of idsOf(world.rooms)) if (!blockOf(game.turf, id)) openCleared(rooms.byId(id), floor);
+  for (const id of idsOf(world.rooms)) if (!blockOf(game.turf, id) && !(world.holding && greenAt(game.holding, id))) openCleared(rooms.byId(id), floor);
   if (world.turf && game.turf) turf.restore(world.turf);
+  holding.restore(world.holding); // So do the greens, but for a world from before there were any.
   revolves.restore(world.revolves); // Before anything is laid out, which is put where their scenery is not.
   tide.restore(world.tide);
   gravity.restore(world.gravity);
@@ -52,7 +54,7 @@ export function restoreFloor(world, { game, rooms, floor, pickups, gearDrops, tu
 
   for (const { number, room } of world.cots) {
     const contestant = game.contestants.find(({ id }) => id === contestantId(number));
-    const hasCot = interactables.stations.some(({ station, roomId }) => station === 'cot' && roomId === idOf(room));
+    const hasCot = interactables.stations.some(({ station, roomId, closed }) => station === 'cot' && !closed && roomId === idOf(room));
     if (contestant && hasCot) contestant.cotRoomId = idOf(room);
   }
 

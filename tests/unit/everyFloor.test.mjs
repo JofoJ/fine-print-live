@@ -23,6 +23,10 @@ const SEEDS = Array.from({ length: 40 }, (_, i) => `every floor ${i}`);
 const GANGS = { 7: 'gangs hold the floor, and their war is its show' };
 const AS_YET = 'made for the first two floors, and for no other yet: without one, it is still';
 const FIRST_TWO = Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((floor) => [floor, AS_YET]));
+/** What the creatures of Floor 12 bring. This fails once it is there, and is taken out then. */
+const TO_COME = Object.freeze({
+  creatures: { 12: 'night/holding-creatures brings its kinds; HOLDING_MONSTERS has Floor 9\'s until then' },
+});
 
 /**
  * What a table says of each floor. `ask(floor)` is true for an entry, false for none, or says what is
@@ -63,7 +67,7 @@ everyFloor('LIVE_MONSTERS (the list of kinds in monsters.js)', async (floor) => 
   const { monstersOfFloor } = await from('game/content/live/monsters.js');
   const kinds = monstersOfFloor(floor);
   return kinds.some(({ boss }) => boss) && kinds.some(({ boss }) => !boss);
-});
+}, TO_COME.creatures);
 
 everyFloor('RIDER_TUNING.rooms', async (floor) => {
   const { RIDER_TUNING } = await from('game/content/live/riders.js');
@@ -241,7 +245,7 @@ everyFloor('LIFE in floorLife.js, by the theme\'s look', async (floor) => {
 everyFloor('LOOKS in hallLights.js, by the theme\'s look', async (floor) => {
   const [{ HallLights }, THREE] = await Promise.all([from('render/hallLights.js'), import('three')]);
   return new HallLights({ scene: new THREE.Scene(), dungeon: dungeonOf(floor), materials: { getBasic: () => new THREE.MeshBasicMaterial() } }).lights.length > 0;
-}, FIRST_TWO);
+}, { ...FIRST_TWO, 12: 'it is out of doors, and the lamps round its greens say what is won' });
 
 everyFloor('PLACES in audio/scene.js, by the theme\'s look', async (floor) => {
   const { placeScene } = await from('audio/scene.js');

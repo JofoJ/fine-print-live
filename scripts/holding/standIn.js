@@ -4,32 +4,11 @@
 
 import { HOLDING_THEME } from '../../src/world/themes.js';
 import { worldFloor } from '../../src/world/worldFloor.js';
+import { HOLDING_FURNITURE } from '../../src/world/floors/holdingOver.js';
 import { PREMISES } from '../../src/world/floors/demisedPremises.js';
 import { thirdVisit } from '../../src/world/floors/theEviction.js?as-it-is';
 
-/** What the furniture blocks. The map of Floor 12 may copy these as they are. */
-export const HOLDING_FURNITURE = Object.freeze({
-  α: { type: 'tillRobot', solid: { halfX: 0.36, halfZ: 0.34 }, low: true },
-  β: { type: 'turnipStall', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.4 } },
-  γ: { type: 'washingLine', width: 3, depth: 1, solid: { halfX: 1.36, halfZ: 0.18 }, low: true },
-  δ: { type: 'beanRow', width: 2, depth: 1, solid: { halfX: 0.94, halfZ: 0.36 }, low: true },
-  ε: { type: 'millRevolve', width: 3, depth: 3, solid: { radius: 1.32 } },
-  ζ: { type: 'setLamp', solid: { radius: 0.24 }, light: { color: 0xffd08a, intensity: 32, distance: 10, y: 2.1 } },
-  η: { type: 'cableDrum', solid: { radius: 0.42 }, low: true },
-  θ: { type: 'cameraTrolley', solid: { halfX: 0.32, halfZ: 0.44 }, low: true },
-  ι: { type: 'speakerHives', solid: { halfX: 0.42, halfZ: 0.34 }, low: true },
-  κ: { type: 'henMonitors', width: 2, depth: 1, solid: { halfX: 0.92, halfZ: 0.34 }, low: true },
-  λ: { type: 'autocueBoard', solid: { halfX: 0.44, halfZ: 0.18 } },
-  μ: { type: 'flightCases', solid: { halfX: 0.45, halfZ: 0.38 }, low: true },
-  ν: { type: 'greenScreen', width: 3, depth: 1, solid: { halfX: 1.42, halfZ: 0.3 } },
-  ξ: { type: 'applauseSign', solid: { radius: 0.24 } },
-  ο: { type: 'receiverTable', width: 5, depth: 2, solid: { halfX: 2.36, halfZ: 0.78 }, low: true },
-  π: { type: 'ribbonPost', solid: { radius: 0.2 }, low: true },
-  ρ: { type: 'receivedGoods', solid: { halfX: 0.42, halfZ: 0.32 }, low: true },
-  σ: { type: 'weatherMachine', width: 3, depth: 2, solid: { halfX: 1.36, halfZ: 0.78 } },
-  τ: { type: 'followSpot', width: 2, depth: 2, solid: { radius: 0.96 } },
-  υ: { type: 'bigCrane', width: 3, depth: 3, solid: { halfX: 1.2, halfZ: 1.2 } },
-});
+export { HOLDING_FURNITURE };
 
 const GREENS = Object.freeze({
   'The Far Tollgate': {

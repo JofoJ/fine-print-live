@@ -1,6 +1,7 @@
 // The Demised Premises: the small realm the show holds on a lease, which every third floor is a
 // visit to. Everything here is there on every visit; who has booked it is in a file of the visit's
-// own (Floor 3: fairgrounds.js, Floor 6: lesserHavenAgain.js, Floor 9: theEviction.js). Its first town is Lesser Haven.
+// own (Floor 3: fairgrounds.js, Floor 6: lesserHavenAgain.js, Floor 9: theEviction.js, Floor 12:
+// holdingOver.js). Its first town is Lesser Haven.
 //
 // Measured in tiles, x to the east and z to the south, over the whole realm, leased or not. So a
 // later visit adds to this file and moves nothing in it: what was walked on Floor 3 is where it was.
@@ -13,11 +14,13 @@
 //   z 80     . . . . . . . . . . |  Floor 3's lease               | .
 //   z 110    . . . . . . . . . . |            LESSER HAVEN        | .
 //   z 120    . . .  THE HILL (Floor 6)  . . |                     | .
+//   z 144    . . .  MAKESHIFT (Floor 12) . . . . . . . . . . . . . . . .
 //   z 176    . . . . . . . . . . . . . . . . . . . . . . . . . . . .
 
 /**
  * Each mark is a plot of 8 by 8: the floor from which it is leased, or '.' while no lease has it.
- * 'h' is the south of the hill, which goes out of it again on Floor 9 with whoever had it.
+ * 'h' is the south of the hill, which goes out of it again on Floor 9 with whoever had it. 'c' is the
+ * hollow it left there, and is nobody's until Floor 12, when somebody has built on it.
  */
 const LEASES = Object.freeze([
   '............................',
@@ -38,9 +41,9 @@ const LEASES = Object.freeze([
   '.....6666666663333333333....',
   '.....6666666663333333333....',
   '.....666666666..............',
-  '.....hhhhhhhhh..............',
-  '.....hhhhhhhhh..............',
-  '.....hhhhhhhhh..............',
+  '.....ccccccccc..............',
+  '.....ccccccccc..............',
+  '.....ccccccccc..............',
   '.....hhhhhhhhh..............',
 ]);
 
@@ -148,6 +151,29 @@ const KEEPSIDE = Object.freeze([
   'l......l..........l........l.....l',
 ]);
 
+/**
+ * Makeshift, 34 by 16, in the hollow south of the estate's drive: a town made of what the show left
+ * lying about. The gaps in its north side are where the estate's two walks come down to it. Marks as above.
+ */
+const MAKESHIFT = Object.freeze([
+  '#####...########...######...####..',
+  '#####...########...######...####..',
+  '#####...########...######...####..',
+  '#####...########...######...####..',
+  'l.......b...T.$....L..P..........l',
+  '..................................',
+  '..................................',
+  '...v_......W_........l......j.....',
+  '...........__.....................',
+  '..................................',
+  'l................................l',
+  '#####...######......#####...#####.',
+  '#####...######......#####...#####.',
+  '#####...######......#####...#####.',
+  '..................................',
+  '..l..........l........l........l..',
+]);
+
 const LOWER_HOUSES = Object.freeze([
   { id: 'chapel', name: 'The Chapel', x: 0, z: 0, width: 7, depth: 5, style: 'chapel', height: 3.2 },
   { id: 'lodgings', name: 'Lodgings', x: 10, z: 0, width: 7, depth: 4, style: 'shack', height: 2.6 },
@@ -229,6 +255,8 @@ export const PREMISES = Object.freeze({
     from(6, { id: 'wizards_way', half: 1.2, kind: 'cobble', points: line([89.4, 137.5], [89.4, 156]) }),
     // Out by a hole in the estate's north wall, to the road through the wood.
     from(9, { id: 'the_breach', half: 1.3, kind: 'dirt', points: line([63.9, 137], [63.9, 119], [67, 111], [72, 101], [78, 94]) }),
+    // Round the outside of the estate's east wall to the hollow, by where the washing is carried.
+    from(12, { id: 'washing_way', half: 1.3, kind: 'dirt', points: line([110, 124], [109.4, 136], [109.4, 149]) }),
     from(9, { id: 'keep_road', name: 'The Keep Road', half: 1.6, kind: 'dirt', points: line([70, 40], [62, 42], [52, 41], [44, 34.5], [44, 27]) }),
   ],
 
@@ -269,6 +297,9 @@ export const PREMISES = Object.freeze({
     from(9, { x: 66, z: 74, rx: 4, rz: 8 }), from(9, { x: 87, z: 76, rx: 8, rz: 4.5 }), from(9, { x: 86, z: 112, rx: 11, rz: 6 }),
     // And over the estate's lawns, as nobody cuts them now.
     from(9, { x: 51, z: 142, rx: 11, rz: 4 }), from(9, { x: 78, z: 142.5, rx: 9, rz: 4 }), from(9, { x: 98, z: 141, rx: 9, rz: 5 }),
+    // Three floors later they are a wood, and so is what was clipped. It shuts the hollow in, but for the walks down to it.
+    from(12, { x: 80, z: 129.5, rx: 9.5, rz: 7 }), from(12, { x: 51, z: 146, rx: 13, rz: 4 }), from(12, { x: 79, z: 146, rx: 10, rz: 3.8 }),
+    from(12, { x: 98, z: 146, rx: 9, rz: 4 }), from(12, { x: 50, z: 166.5, rx: 11, rz: 3.6 }), from(12, { x: 103, z: 165.5, rx: 9, rz: 3.6 }),
   ],
   rocks: [
     { x: 101, z: 70.5, rx: 4.6, rz: 5.5 }, { x: 99, z: 79, rx: 3.6, rz: 4 }, { x: 103.2, z: 76.5, rx: 1.1, rz: 1.8 },
@@ -327,11 +358,32 @@ export const PREMISES = Object.freeze({
         { id: 'keepside_lane', x: 18, z: 15, facing: 0 },
       ],
     }),
+    from(12, {
+      id: 'makeshift', name: 'Makeshift', x: 62, z: 150, rows: MAKESHIFT,
+      buildings: [
+        { id: 'flats', name: 'The Flats', x: 0, z: 0, width: 5, depth: 4, style: 'flats', height: 2.3 },
+        { id: 'crate_row', name: 'Crate Row', x: 8, z: 0, width: 8, depth: 4, style: 'cases', height: 3.2 },
+        { id: 'rig_house', name: 'The Rig House', x: 19, z: 0, width: 6, depth: 4, style: 'rig', height: 2.6 },
+        { id: 'prompt_corner', name: 'Prompt Corner', x: 28, z: 0, width: 4, depth: 4, style: 'gantry', height: 3.2 },
+        { id: 'makeshift_1', x: 0, z: 11, width: 5, depth: 3, style: 'rig', height: 2.2 },
+        { id: 'makeshift_2', x: 8, z: 11, width: 6, depth: 3, style: 'flats', height: 2 },
+        { id: 'makeshift_3', x: 20, z: 11, width: 5, depth: 3, style: 'gantry', height: 2.4 },
+        { id: 'makeshift_4', x: 28, z: 11, width: 5, depth: 3, style: 'flats', height: 2 },
+      ],
+      spots: [
+        { id: 'flats_step', x: 2, z: 5, facing: 0 },
+        { id: 'crane_foot', x: 29, z: 5, facing: 0 }, // beside where the crane sets down
+        { id: 'makeshift_well', x: 14, z: 8, facing: 0 },
+        { id: 'makeshift_lane', x: 17, z: 12, facing: 0 },
+        { id: 'washing_line', x: 26, z: 9, facing: 0 },
+      ],
+    }),
   ],
 
   // The same, for whoever lives out of town. In tiles of the world.
   spots: [
     { id: 'bridge_foot', x: 152, z: 67, facing: 0 }, // on this bank, whether there is a bridge or not
+    from(12, { id: 'career_desk', x: 146, z: 117, facing: 0 }), // whoever has the desk of the Career Fair
     from(6, { id: 'estate_gate', x: 109, z: 119, facing: 0 }), // the side of the gate that the Gatekeeper has not got
   ],
 
@@ -346,6 +398,8 @@ export const PREMISES = Object.freeze({
   sights: [
     { id: 'far_bank_crate', kind: 'crate', x: 121, z: 58.4, variants: [{ from: 6, gone: true }] }, // It is reached, and is a real one.
     { id: 'cliff_door', kind: 'cliffDoor', x: 102, z: 76.5, facing: Math.PI / 2 }, // Behind fallen rock.
+    // Floor 15's: somebody out in the far field keeps it swept.
+    { id: 'landing_light', kind: 'landingLight', x: 118, z: 158, gone: true, variants: [{ from: 12, gone: false }] },
     { id: 'sold_sign', kind: 'soldSign', x: 109.6, z: 126.4, variants: [{ from: 6, gone: true }] },
   ],
 

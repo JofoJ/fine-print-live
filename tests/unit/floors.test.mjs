@@ -49,15 +49,15 @@ eachFloor('it is sound, and names only monsters, items and gear that exist', ({ 
 });
 
 eachFloor('its safe rooms have every station, and a class is signed for from Floor 3 on', ({ number, fair }, dungeon) => {
-  // The coach is between two towns and no part of what a safe room has to have.
-  const stationsOf = (id) => dungeon.plans.get(id).stations.map(({ kind }) => kind).filter((kind) => kind !== 'coach').sort();
+  // The coach and the crane are between towns, and no part of what a safe room has to have.
+  const stationsOf = (id) => dungeon.plans.get(id).stations.map(({ kind }) => kind).filter((kind) => kind !== 'coach' && kind !== 'crane').sort();
   assert.equal(fair, number >= 3);
   const entrance = fair ? [...EVERYWHERE, 'careers'] : EVERYWHERE;
   assert.deepEqual(stationsOf(dungeon.startRoomId), [...entrance].sort());
   const others = dungeon.rooms.filter(({ kind, id }) => kind === 'safe' && id !== dungeon.startRoomId).map(({ id }) => id);
   assert.equal(others[0], dungeon.safeRoomId);
   for (const id of others) assert.deepEqual(stationsOf(id), [...EVERYWHERE].sort(), dungeon.rooms[id].name);
-  assert.equal(others.length, number === 6 || number === 9 ? 4 : 1); // In the towns and by the roads of Lesser Haven.
+  assert.equal(others.length, { 6: 4, 9: 4, 12: 3 }[number] ?? 1); // In the towns and by the roads of Lesser Haven.
 });
 
 eachFloor('every door is two tiles wide, or the edge of open ground, and joins a corridor to its own room, and the last room has one', (_, dungeon) => {
