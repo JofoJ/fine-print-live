@@ -9,7 +9,7 @@ import { GEAR_SLOTS, freeSlotFor, kindOf } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
 import { rateOf } from './swings.js';
 
-/** How many pieces in three suit the class of whoever gets them. The rest are a surprise. */
+/** How many pieces in three suit a class of whoever gets them. The rest are a surprise. */
 const LEAN = 2 / 3;
 const RARITIES = Object.freeze(['common', 'uncommon', 'rare', 'epic']);
 /** How much more a piece must be worth than the one worn to be called better. */
@@ -52,20 +52,23 @@ export function suitsClass(gearId, cls) {
   return most > 0 && profile.stats.some((name) => stats[name] === most);
 }
 
+/** Whether a piece suits a sheet, or anything with a `cls` and a `second`: either of its classes will do. */
+export const suitsSheet = (gearId, { cls, second = null }) => suitsClass(gearId, cls) || suitsClass(gearId, second);
+
 export const isBuildPiece = (gearId) => Object.hasOwn(BUILD_GEAR, gearId);
 
-/** Roughly what a piece is worth to whoever has this sheet, in points of a stat its class uses. */
-function worthOf(sheet, gearId) {
+/** Roughly what a piece is worth to whoever has this sheet, in points of a stat its classes use. */
+export function worthOf(sheet, gearId) {
   const { attack, stats = {}, hp = 0, mp = 0, sp = 0, perk, typeLevels = {}, skillLevels = {}, skill } = GEAR[gearId];
   const own = ownStats(sheet);
-  const used = sheet.cls ? profileOf(sheet.cls).stats : STAT_NAMES;
+  const used = sheet.cls ? [sheet.cls, sheet.second].filter(Boolean).flatMap((cls) => profileOf(cls).stats) : STAT_NAMES;
   let worth = hp * WORTH.hp + mp * WORTH.mp + sp * WORTH.sp;
   for (const name of STAT_NAMES) worth += (stats[name] ?? 0) * (used.includes(name) ? 1 : WORTH.otherStat);
   if (attack) {
     const best = Math.max(...STAT_NAMES.map((name) => own[name]));
     worth += (WORTH.weapon * rateOf(attack) * (6 + 2 * Math.max(own.brawn, own[attack.stat]))) / (6 + 2 * best);
   }
-  const suited = suitsClass(gearId, sheet.cls);
+  const suited = suitsSheet(gearId, sheet);
   if (perk) worth += suited && isBuildPiece(gearId) ? WORTH.suitedPerk : WORTH.perk;
   if (skill) worth += WORTH.perk;
   if (suited || !sheet.cls) for (const levels of Object.values(typeLevels)) worth += levels * WORTH.levels;
@@ -119,14 +122,14 @@ export function needsBuild(sheet) {
 /** The first piece that changes how a class plays, from this floor or above, or null. No epic is one: they are for bosses. */
 export function firstBuildPiece(rng, sheet, floor) {
   return freshPiece(rng, sheet, Object.values(BUILD_GEAR)
-    .filter((gear) => gear.floor <= floor && gear.rarity !== 'epic' && suitsClass(gear.id, sheet.cls)).map(({ id }) => id));
+    .filter((gear) => gear.floor <= floor && gear.rarity !== 'epic' && suitsSheet(gear.id, sheet)).map(({ id }) => id));
 }
 
-/** One of these, two times in three one that suits its class, or null if it has them all. */
+/** One of these, two times in three one that suits a class of its, or null if it has them all. */
 export function leaningPiece(rng, sheet, ids) {
   if (!sheet.cls) return freshPiece(rng, sheet, ids);
   const suited = rng.chance(LEAN);
-  return freshPiece(rng, sheet, ids.filter((id) => suitsClass(id, sheet.cls) === suited)) ?? freshPiece(rng, sheet, ids);
+  return freshPiece(rng, sheet, ids.filter((id) => suitsSheet(id, sheet) === suited)) ?? freshPiece(rng, sheet, ids);
 }
 
 /** The ids of what a floor may give of a rarity: from it or the floor before, and no exclusive piece. */

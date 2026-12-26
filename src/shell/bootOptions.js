@@ -5,6 +5,7 @@
  * `monsters` is how many skeletons the practice room's address asks to stand in it, and
  * `foes` the kinds of live monster.
  * `start` is where on the show to begin, { floor, startAt }, from the Highlight Reel, or null.
+ * `practice` is whether to open the practice room, whatever the address says: see pairScreen.js.
  * `known` is a contestant this browser has played before, who needs no telling which key walks.
  * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen, and
  * in a saved world, which has a way of its own.
@@ -18,6 +19,6 @@
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
-  seed: null, contestant: null, monsters: 0, foes: [], start: null, known: false, again: null, toReel: null, world: null, api: null, two: null, sound: null, settings: null, settingsCard: null, padMenu: null,
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, practice: false, known: false, again: null, toReel: null, world: null, api: null, two: null, sound: null, settings: null, settingsCard: null, padMenu: null,
   friends: /^https?:/.test(globalThis.location?.protocol),
 };

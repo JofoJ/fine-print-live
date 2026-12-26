@@ -1161,6 +1161,76 @@ body {
   margin-left: 10px;
 }
 
+/* Two contracts, for trying any pair of classes. The whole page fits in 1280 x 720. */
+
+#screens .pair {
+  max-width: 1200px;
+}
+
+#screens .pair .tagline {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+#screens .pair-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+#screens .pair-choices h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+#screens .pair-choices > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#screens .pair-body .pair-choices > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#screens .pair-choices button {
+  min-height: 29px;
+  padding: 2px 8px;
+  border-left: 5px solid var(--on-air, var(--brass));
+  font-size: 13px;
+  text-align: left;
+}
+
+#screens .pair-foot > .pair-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+  margin: 8px 0;
+}
+
+/* As wide as the first place above it, or the arrows go from it past the places to the levels. */
+#screens .pair-row > .primary {
+  min-width: 266px;
+}
+
+#screens .pair-words {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+#screens .pair-words .keys {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  #screens .pair-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #screens .pair-body .pair-choices > div { grid-template-columns: repeat(auto-fill, minmax(min(11.5em, 100%), 1fr)); }
+}
+
 /* The Highlight Reel */
 
 #screens:has(.reel) {

@@ -33,7 +33,7 @@ export function listenForNews({ game, notices, isMe }) {
   const whereIs = (skillId) => {
     const { loadout, spare } = game.local().sheet;
     if (loadout.includes(skillId)) return `It is on key ${nameFor(`skill${loadout.indexOf(skillId) + 1}`)}.`;
-    return spare.includes(skillId) ? `It is on your other bar: ${nameFor('swap')}, then ${nameFor(`skill${spare.indexOf(skillId) + 1}`)}.` : `Press ${nameFor('prep')} to put it on a key.`;
+    return spare.includes(skillId) ? `It is on your other bar: ${nameFor('swap')}, then ${nameFor(`skill${spare.indexOf(skillId) + 1}`)}.` : `${nameFor('prep')}, then ${nameFor('skill1')}, ${nameFor('skill2')}, ${nameFor('skill3')} or ${nameFor('skill4')}, puts it on a key.`;
   };
   on('skillLearned', ({ skillId }) => ({
     kind: 'skill', title: `Learned: ${SKILLS[skillId].name}`, icon: () => skillIcon(skillId), text: whereIs(skillId),

@@ -417,6 +417,7 @@ const CONTESTANT = {
   // afresh too, so a first kill or first death may pay subscribers again: accepted.
   audience: 'let go',
   lastSkill: 'let go', echo: 'let go', // of the last cast
+  countersign: 'let go', // the glow of the last skill: four seconds long
   swapWaiting: 'let go', // with the press it waits for: the bar at hand is the one it was
 };
 /** Fields a contestant has only once it has cast. */

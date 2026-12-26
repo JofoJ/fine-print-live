@@ -7,7 +7,7 @@ import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
 import { waitingFor } from '../render/hud/stationSigns.js';
 import { el } from './dom.js';
-import { classOf, cornerKey, crestIcon, itemIcon, nameOf, parcelIcon } from './panels/kit.js';
+import { classNodes, cornerKey, crestIcon, itemIcon, nameOf, parcelIcon } from './panels/kit.js';
 
 const BELT = Object.freeze(['restorative', 'gadget']);
 const REFUSED_SECONDS = 0.7;
@@ -71,9 +71,10 @@ export function createHudStrip({ parent, game }) {
       parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
       const { cot } = waitingFor(sheet);
-      when('xp', [sheet.level, sheet.xp, sheet.cls, ...cot], () => {
+      when('xp', [sheet.level, sheet.xp, sheet.cls, sheet.second, ...cot], () => {
         level.textContent = `Level ${sheet.level}`;
-        name.textContent = classOf(sheet)?.name ?? 'Unsigned';
+        name.replaceChildren(...(sheet.cls ? classNodes(sheet) : ['Unsigned']));
+        xp.classList.toggle('two', Boolean(sheet.second));
         fill.style.width = `${Math.min(100, (sheet.xp / need) * 100).toFixed(1)}%`;
         left.textContent = `${sheet.xp}/${need} XP`;
         owed.textContent = cot[0] ?? '';
