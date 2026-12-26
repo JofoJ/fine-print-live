@@ -25,6 +25,8 @@ export const ODD_RECORDS = deepFreeze({
   late_cut: record('late_cut', { kind: 'circle', radius: 1.5, range: 0, delay: 1.2 }, [{ kind: 'damage', type: 'sharp' }, { kind: 'knockback', force: 1.5 }], { shake: 0.12 }),
   // The ground a dodge leaves behind, which lasts longer for whoever is on it than for anybody else.
   slow_minute: record('slow_minute', { kind: 'circle', radius: 2.8, range: 0, duration: 3, tick: 0.5 }, [{ kind: 'damage', type: 'emotional' }, { kind: 'slow', seconds: 1 }]),
+  // Whoever's foot it is, it is a moment behind the hit that brought it down.
+  tread: record('tread', { kind: 'circle', radius: 2.7, range: 0, delay: 0.55 }, [{ kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 4 }], { heavy: true, hitPause: 0.05, shake: 0.35 }),
   // What the third hit of a hammer that quakes sends along the floor: swings.js says what it deals.
   aftershock: record('aftershock', { kind: 'wave', radius: 3.4, speed: 9, width: 0.7 }, [
     { kind: 'damage', type: 'blunt' }, { kind: 'knockback', force: 2.4 },
