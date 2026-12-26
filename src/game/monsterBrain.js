@@ -3,7 +3,7 @@
 // and what a kind does besides them is a trait there and one rule here or in monsterTraits.js.
 //
 // `den` is what the EnemySystem lends it:
-// { ctx, rng, enemies, contestants, lastSkills, moveToward, sendIn }.
+// { ctx, rng, enemies, contestants, lastSkills, moveToward, sendIn, sendTo }.
 
 import { resolveAttack } from './attacks.js';
 import { borrowShape, reachOf } from './borrow.js';
@@ -13,7 +13,9 @@ import { stepCount } from './gravity.js';
 import { crossingOf, fittingOrbit } from './hazards.js';
 import { isWatched } from './monsterTraits.js';
 import { paceOf } from './pace.js';
+import { lotToTake, takeLot } from './possession.js';
 import { hasOut } from './propKit.js';
+import { aheadOf, fieldToLift, liftField } from './removers.js';
 import { canReach, clampToRange, inCircle, inLine, lastInSight, linesOf, marksOf, pointAhead, travel } from './shapes.js';
 import { skillById } from './skills.js';
 import { hasStatus } from './statuses.js';
@@ -82,6 +84,8 @@ function isUsable(den, enemy, target, distance, move) {
   if (move.shape.kind === 'summon') {
     return enemy.sentIn < move.shape.times && alliesOf(den, enemy).filter(({ unpaid }) => unpaid).length < move.shape.most;
   }
+  if (move.shape.kind === 'claim') return lotToTake(den, enemy, target) !== null;
+  if (move.lifts && !fieldToLift(den.ctx, enemy, move)) return false;
   if (move.hits === 'self') return enemy.hp < enemy.maxHp;
   if (move.hits === 'others') return alliesOf(den, enemy).length > 0;
   if (move.hits === 'allies') return alliesOf(den, enemy).length > 0 || enemy.hp < enemy.maxHp;
@@ -140,7 +144,10 @@ function joinIn(den, enemy, move) {
 }
 
 /** What a hazard has to know of the room before it is warned of: how wide its ring may be, or how its shelves cross. */
-function fitOf({ ctx, rng }, { roomId }, target, mark, shape) {
+function fitOf(den, enemy, target, mark, shape) {
+  if (shape.kind === 'claim') return lotToTake(den, enemy, target);
+  const { ctx, rng } = den;
+  const { roomId } = enemy;
   if (shape.path === 'orbit') return fittingOrbit(ctx.collision, mark, shape.orbit, shape.radius);
   if (shape.path !== 'shelves') return null;
   const room = ctx.rooms?.dungeon?.rooms[roomId];
@@ -184,7 +191,7 @@ function startMove(den, enemy, move, target) {
 
 /** Follow the target with the aim until the move has settled. */
 function takeAim(enemy, target, step, move) {
-  if ((1 - enemy.telegraph) * move.windup <= SETTLED) return;
+  if (move.still || (1 - enemy.telegraph) * move.windup <= SETTLED) return;
   const { shape } = move;
   const behind = shape.kind === 'sweep' ? -SWEEP_LEAD * enemy.circleDir : 0;
   turnTo(enemy, facingTo(enemy, target) + behind, step * 2);
@@ -282,6 +289,9 @@ function release(den, enemy, move) {
       sentFor(ctx, enemy, move.shape.acts).forEach((kind, i) => den.sendIn(enemy, kind, i % 2 === 0 ? -1 : 1));
       enemy.sentIn += 1;
       return;
+    case 'claim':
+      takeLot(den, enemy, move);
+      return;
     case 'hazard':
       ctx.fields.spawnHazard({
         source: enemy, record: move, ...aim, facing: enemy.facing, fit: enemy.fit,
@@ -296,6 +306,7 @@ function release(den, enemy, move) {
     });
     Object.assign(enemy, { x: landing.x, z: landing.z });
   }
+  if (move.lifts) liftField(ctx, enemy, move);
   resolveAttack(ctx, {
     source: enemy, record: move, origin: { x: enemy.x, z: enemy.z }, facing: enemy.facing, aim, harmless: enemy.lie,
   });
@@ -414,9 +425,20 @@ function slip(den, enemy, target, { again, far }) {
   return false;
 }
 
+/** Stand in line behind whoever is before it, or at its post, and look on. */
+function waitItsTurn(den, enemy, target, step) {
+  const { speed, queues } = LIVE_MONSTERS[enemy.kind];
+  const ahead = aheadOf(den, enemy);
+  const spot = ahead ? pointAhead(ahead, facingTo(target, ahead), ahead.radius + enemy.radius + queues.gap) : { x: enemy.homeX, z: enemy.homeZ };
+  if (gapBetween(enemy, spot) > 0.3 && den.ctx.collision.isFree(spot.x, spot.z, enemy.radius)) den.moveToward(enemy, spot.x, spot.z, speed, step, 0.15);
+  else enemy.moveSpeed = 0;
+  turnTo(enemy, facingTo(enemy, target), step);
+}
+
 /** Where a monster would rather be while it waits: circling, at its distance, or up against its target. */
 function stand(den, enemy, target, distance, step) {
-  const { keep, orbit, between, behind } = LIVE_MONSTERS[enemy.kind];
+  const { orbit, between, behind, carries, ...live } = LIVE_MONSTERS[enemy.kind];
+  const keep = enemy.load ? carries.keep : live.keep; // With something under its arm it would sooner be off.
   const pace = strideOf(den, enemy);
   const seen = canReach(den.ctx.collision, enemy, target);
   const away = facingTo(target, enemy);
@@ -551,6 +573,10 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.charge = null;
       enemy.sweep = null;
       enemy.guarding = live.armoured && enemy.guardBrokenTimer <= 0 && !(live.floats && den.ctx.gravity.isLight(enemy));
+      if (enemy.waiting) {
+        waitItsTurn(den, enemy, target, step);
+        break;
+      }
       if (live.slips && enemy.slipIn <= 0 && distance < live.slips.near && slip(den, enemy, target, live.slips)) break;
       const opening = enemy.lastMove === null && enemy.queued !== null; // A boss's first move is the one it promised.
       const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening;

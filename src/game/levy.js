@@ -5,9 +5,10 @@ import { changeSheet } from './contestants.js';
 
 /**
  * Take a `share` of a contestant's gold, `least` of it at least, and with `mends` give the
- * monster that much of its Health for it. `source` may be what a field keeps of a monster.
+ * monster that much of its Health for it. `source` may be what a field keeps of a monster, and `as` is
+ * the event that tells of it.
  */
-export function levy(ctx, source, { id }, { share, least, mends = 0 }) {
+export function levy(ctx, source, { id }, { share, least, mends = 0, as = 'repossessed' }) {
   const enemy = ctx.combat.byId(source?.id);
   const contestant = ctx.game?.contestants.find((entry) => entry.id === id);
   const gold = contestant?.sheet.gold ?? 0;
@@ -15,6 +16,6 @@ export function levy(ctx, source, { id }, { share, least, mends = 0 }) {
   if (amount <= 0 || !enemy?.alive) return;
   changeSheet(ctx, contestant, { ...contestant.sheet, gold: gold - amount });
   enemy.taken += amount;
-  ctx.events?.emit('repossessed', { id, enemyId: enemy.id, amount, x: enemy.x, z: enemy.z });
+  ctx.events?.emit(as, { id, enemyId: enemy.id, amount, x: enemy.x, z: enemy.z });
   if (mends > 0) ctx.combat.heal(enemy, Math.round(enemy.maxHp * mends));
 }

@@ -15,6 +15,7 @@ import { SPONSORS } from './content/live/sponsors.js';
 import { derive } from './derive.js';
 import { readFavours } from './favours.js';
 import { addItem } from './pack.js';
+import { carriedOff } from './removers.js';
 import { readRecord } from './record.js';
 import { GEAR_SLOTS, MAX_LEVEL, kindOf, learnEarned, newSheet, pointsEarned } from './sheet.js';
 import { STAT_NAMES } from './stats.js';
@@ -447,18 +448,20 @@ function floorRecord(sim, placeOf) {
 
 /**
  * A contestant's sheet with what is out of it for now: the belt place a live drop has borrowed, what
- * it lobbed into a room nobody has entered, and what was thrown to it and is not yet picked up.
+ * it lobbed into a room nobody has entered, what a monster is carrying off, and what was thrown to it
+ * and is not yet picked up.
  */
-function sheetRecord({ game, rooms, placed, sponsors }, { id, sheet }) {
+function sheetRecord({ game, rooms, placed, sponsors, floor }, { id, sheet }) {
   const lent = sponsors.lent[id];
   const own = lent && sheet.belt[lent.slot] === lent.itemId
     ? { ...sheet, belt: { ...sheet.belt, [lent.slot]: lent.was } } : sheet;
   if (game.gameState === 'results') return own; // What lies on a finished floor is left there.
   const lobbed = placed.items.filter(({ ownerId, roomId }) => ownerId === id && rooms.byId(roomId)?.state === 'hold')
     .reduce((so, { itemId }) => addItem(so, itemId).sheet, own);
+  const carried = carriedOff(floor.enemies.enemies, id).reduce((so, itemId) => addItem(so, itemId).sheet, lobbed);
   const thrown = sponsors.drops.filter(({ contestantId }) => contestantId === id)
     .flatMap(({ entry }) => Array(entry.count).fill(entry.itemId))
-    .reduce((so, itemId) => addItem(so, itemId).sheet, lobbed);
+    .reduce((so, itemId) => addItem(so, itemId).sheet, carried);
   return { ...thrown, belt: lobbed.belt }; // Nothing was picked up, so nothing goes on the belt.
 }
 

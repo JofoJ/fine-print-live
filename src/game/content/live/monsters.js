@@ -28,9 +28,17 @@
 //   counts     it counts down out loud, and at nothing makes its `light` move or its `heavy` one, as its room is
 //   softer     which way up its room is when a blow does it more, 'light' or 'heavy' (gravity.js), if that room has a switch; the bot goes by it
 //   softerBy   how many times as much, if not as much as others; slamShare, the Health it loses to a wall, as a share
+//   tags       whoever it hits is come for by all in its room, for so many seconds, or until they roll: removers.js
+//   carries    it goes off with what its moves that `takes` (a gadget off a belt) or `lifts` (a field off the
+//              floor) get it, `keep` metres from its foe, and drops it when it is beaten
+//   queues     as many of its kind come forward as there are contestants, and the rest wait, `softer` times as soft
+//   bows       it takes `softer` times as much while it recovers from this move
+//   turns      it can be turned to fight for the contestants for a while: turnOver in removers.js
+//   possesses  it takes the room it is in, a lot at a time, and has each minded: possession.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
+// `still` keeps the facing of the move before it,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
 // `prop` is the boss it was taken from, and it is only made if that is out (propKit.js), `cues`
@@ -50,6 +58,7 @@ import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
 import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
 import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
+import { HOLDING_KINDS, HOLDING_RECORDS } from './holdingMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
 import { ORBIT_KINDS, ORBIT_RECORDS } from './orbitMonsters.js';
@@ -57,7 +66,7 @@ import { SHIP_KINDS } from './shipMonsters.js';
 import { UNDERTOW_KINDS, UNDERTOW_RECORDS } from './undertowMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -254,7 +263,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {
