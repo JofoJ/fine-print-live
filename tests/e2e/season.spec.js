@@ -422,6 +422,8 @@ test('the Term is asked for with the keyboard, runs along the top, and is rememb
   await expect(ui(page, 'term-switch')).toContainText('The Term: off');
   await page.keyboard.press('KeyE');
   await page.keyboard.press('ArrowDown');
+  await expect(ui(page, 'your-file')).toBeFocused();
+  await page.keyboard.press('ArrowRight');
   await expect(ui(page, 'term-switch')).toBeFocused();
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'term-switch')).toContainText('The Term: on');

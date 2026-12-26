@@ -1455,29 +1455,29 @@ body {
   font-weight: 700;
 }
 
-#screens :is(.wares, .ways-in) {
+#screens .your-file :is(.wares, .starts) {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
   width: 100%;
 }
 
-#screens .ways-in {
+#screens .your-file .starts {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-#screens .way-in {
+#screens .your-file .start {
   display: grid;
   gap: 6px;
   align-content: start;
 }
 
-#screens .way-in h2 {
+#screens .your-file .start h2 {
   margin: 0;
   font-size: 16px;
 }
 
-#screens .ware {
+#screens .your-file .ware {
   display: grid;
   gap: 2px 8px;
   align-content: start;
@@ -1485,41 +1485,41 @@ body {
   text-align: left;
 }
 
-#screens .ware strong {
+#screens .your-file .ware strong {
   font-size: 16px;
 }
 
-#screens .ware small {
+#screens .your-file .ware small {
   font-size: 13px;
   font-weight: 400;
   line-height: 1.3;
 }
 
-#screens .ware .state {
+#screens .your-file .ware .state {
   font-size: 13px;
 }
 
-#screens .way-in .ware {
+#screens .your-file .start .ware {
   grid-template-columns: 1fr auto;
 }
 
-#screens .way-in .ware:has(> img) {
+#screens .your-file .start .ware:has(> img) {
   grid-template-columns: 32px 1fr auto;
 }
 
-#screens .way-in .ware > img {
+#screens .your-file .start .ware > img {
   grid-row: span 2;
   width: 32px;
   height: 32px;
   image-rendering: pixelated;
 }
 
-#screens .way-in .ware .state {
+#screens .your-file .start .ware .state {
   grid-row: 1;
   grid-column: -2;
 }
 
-#screens .ware.short .state {
+#screens .your-file .ware.short .state {
   opacity: 0.6;
 }
 
@@ -1538,15 +1538,15 @@ body {
     font-size: 14px;
   }
 
-  #screens .ware {
+  #screens .your-file .ware {
     padding: 4px 6px;
   }
 
-  #screens .ware strong {
+  #screens .your-file .ware strong {
     font-size: 13px;
   }
 
-  #screens .ware :is(small, .state) {
+  #screens .your-file .ware :is(small, .state) {
     font-size: 11px;
   }
 

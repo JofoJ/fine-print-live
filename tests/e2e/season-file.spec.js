@@ -16,8 +16,12 @@ const FILE = {
   runs: 4, finishes: {}, furthest: 7, downs: { chair: 2 }, streak: 2, same: 1, last: { stop: 3, arena: 'none', by: 'chair' }, lost: ['second_opinion', 'polite_absence'],
   rerun: 'second_opinion', rematch: 'chair', royalties: 36, owned: [], retainer: null, learned: { bouncer: ['stonewall'] }, starts: {},
 };
-/** Before the page: what this browser held, once. */
-const holding = (page, file) => page.addInitScript(([key, held]) => { if (!localStorage.getItem(key)) localStorage.setItem(key, held); }, [KEY, JSON.stringify({ version: 1, file })]);
+/** Before the page: what this browser held. Only once, so that a reload finds what the page kept. */
+const holding = (page, file) => page.addInitScript(([key, held]) => {
+  if (window.name === 'held') return;
+  window.name = 'held';
+  localStorage.setItem(key, held);
+}, [KEY, JSON.stringify({ version: 1, file })]);
 
 async function fall(page) {
   await expect.poll(async () => {

@@ -86,7 +86,7 @@ export function drawFile({ root, file: first, change, onBack }) {
         icon: skillIcon(first), name: 'Pick the first skill', text: `${beside}. Coaching has taught ${open.length - 1} so far`, price: skill.price,
         press: () => ask(skill, `Press it again to change the ${title}’s first skill.`),
       });
-    return el('div', { className: 'way-in', role: 'group', 'aria-label': title }, el('h2', {}, title), arms, taught);
+    return el('div', { className: 'start', role: 'group', 'aria-label': title }, el('h2', {}, title), arms, taught);
   }
 
   function draw(focus) {
@@ -96,7 +96,7 @@ export function drawFile({ root, file: first, change, onBack }) {
       el('p', { className: 'tagline' }, 'Retainers. Own them all, bring one.'),
       el('div', { className: 'wares', role: 'group', 'aria-label': 'Retainers' }, ...retainers()),
       el('p', { className: 'tagline' }, 'Another way to start'),
-      el('div', { className: 'ways-in' }, ...Object.keys(SEASON_CLASSES).map(startsOf)),
+      el('div', { className: 'starts' }, ...Object.keys(SEASON_CLASSES).map(startsOf)),
       el('p', { className: 'said', role: 'status', data: { ui: 'file-said' } }, said),
       el('div', { className: 'foot' }, button('back', 'Back', { onclick: onBack }))));
     (root.querySelector(`[data-ui="${focus}"]`) ?? root.querySelector('.ware')).focus();
