@@ -24,6 +24,7 @@ export const MONSTER_TUNING = deepFreeze({
     11: { health: 14.4, damage: 2.4, helps: 14.4, boss: { health: 1, damage: 2 } },
     12: { health: 15.4, damage: 2.2, helps: 15.4, boss: { health: 1, damage: 2.05 } },
     13: { health: 16.4, damage: 2.15, helps: 16.4, boss: { health: 1, damage: 2.05 } },
+    14: { health: 17.4, damage: 2.15, helps: 17.4, boss: { health: 1, damage: 2.1 } },
   },
   KINDS: {
     intern: 3,

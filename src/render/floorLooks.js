@@ -310,6 +310,33 @@ const LOOKS = Object.freeze({
       night: { floor: 'nightLawn' },
     },
   },
+  // A giant's worktop, an inch high. The halls have no walls: string on cocktail sticks, and then the edge.
+  kitchen: {
+    wall: 'binWall',
+    cap: 'chinaTrim',
+    floor: 'worktopBoards',
+    corridor: 'worktopBoards',
+    corridorEdge: 'cocktailSticks',
+    rubble: ['binWall', 'chinaTrim', 'binWall'],
+    /** The tiles of the kitchen floor, where the cat is. */
+    around: { material: 'quarryTiles', y: -18, across: 30 },
+    glow: 'lampGlow',
+    fitted: true,
+    light: { key: 0xffd8a4, power: 0.86 },
+    styles: {
+      bread: { floor: 'binBoards' },
+      spice: { wall: 'rackWall', cap: 'copperTrim', floor: 'rackBoards' },
+      drawer: { wall: 'drawerSide', floor: 'drawerBaize' },
+      books: { wall: 'spineWall', floor: 'recipePage' },
+      sink: { wall: 'sinkWall', floor: 'drainingGrooves' },
+      hob: { wall: 'hobWall', cap: 'copperTrim', floor: 'hobEnamel' },
+      bowl: { wall: 'willowWall', floor: 'bowlGlaze' },
+      cold: { wall: 'coldWall', floor: 'coldGlass' },
+      caddy: { wall: 'caddyWall', cap: 'copperTrim', floor: 'caddyFoil' },
+      dresser: { wall: 'dresserWall', floor: 'dresserBoards' },
+      table: { edge: 'clothHem', floor: 'tableCloth' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;

@@ -7,6 +7,7 @@ import { WallCutaway } from './cutaway.js';
 import { lookOf, styleOf } from './floorLooks.js';
 import { FURNITURE, TURNING, furnish } from './furniture.js';
 import { StaticMeshBuilder } from './geometry.js';
+import { buildCovers } from './kitchenCovers.js';
 import { edgePieces } from './openEdges.js';
 import { LightPools, poolMaterial } from './lightPools.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
@@ -411,6 +412,13 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     group.visible = false;
     roomParts.push({ rooms, group });
   }
+  // What one can get under: each is on its own, for whoever it is that makes it see-through.
+  const covers = buildCovers(dungeon);
+  for (const cover of covers.values()) {
+    meshes.push(cover.mesh);
+    root.add(cover.group);
+    roomParts.push({ rooms: [cover.roomId], group: cover.group });
+  }
   const glass = glassMesh(glazed);
   if (glass) {
     meshes.push(glass);
@@ -475,6 +483,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     staticTriangles,
     propCount,
     onDeck: ship?.taken,
+    covers,
     /**
      * Draw a room as it now is: null for not at all, or a look of `lookOfRoom` (glimpse.js). The change comes
      * over it bit by bit, or with `snap` at once, as for one that was won before the floor was loaded.
@@ -522,6 +531,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       for (const { pools } of changes.values()) pools.dispose();
       overhead.dispose();
       glass?.material.dispose();
+      for (const { material } of covers.values()) material.dispose();
       for (const material of Object.values(paints)) material.dispose();
     },
   };

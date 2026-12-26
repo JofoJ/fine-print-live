@@ -164,6 +164,7 @@ export const CLAUSE_LINES = Object.freeze({
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
   sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
   tool_room: ['The Tool Room is open. The Head Gardener was going to come out and thank you, and has thought better of it.'],
+  dresser: ['The Dresser is open. Four courses have been served, and nobody has said a word about the washing-up.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
   inner_hatch: ['The Inner Hatch is open. It is the shortest way back, and the only thing up here that is straight.'],
   floorHalfWon: [
