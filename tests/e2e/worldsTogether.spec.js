@@ -979,26 +979,45 @@ test('one whose world is lost on the way out is not offered to play on', async (
   for (const page of pages) expect(page.diag.pageErrors).toEqual([]);
 });
 
-test('two whose pages both died sit down again at once, and go in', async ({ server, open }) => {
-  const { code, people, pages } = await inTogether(server, open);
-  const keyNow = () => server.db.prepare('SELECT visit_key FROM worlds WHERE code = ?').get(code).visit_key;
-  const old = keyNow();
-  const answerEnds = holdCalls(server, 'end'); // The server hears nothing of either.
-  await Promise.all(pages.map((page) => page.close()));
-  const again = [await open('', people[0]), await open('', people[1])];
-  await expect.poll(() => server.play.rooms.size(), { timeout: 40_000 }).toBe(0); // The relay keeps a seat for 20 seconds.
-  expect([inside(server, code).length, keyNow()]).toEqual([2, old]);
-  await meetAt(server, code, again);
-  const key = keyNow();
-  expect(key).not.toBe(old);
-  for (const page of again) {
-    expect((await stateOf(page)).contestants.map(({ name, gold }) => [name, gold])).toEqual([['Ana', 11], ['Ben', 22]]);
-    expect(page.diag.pageErrors).toEqual([]);
-  }
-  answerEnds(); // Late, and under the old key.
-  await again[0].waitForTimeout(500);
-  expect([inside(server, code).length, keyNow()]).toEqual([2, key]);
-});
+/**
+ * How two pages may die, by who then has the visit. `answers` let the server hear what it has been sent. Two never close in
+ * the same moment: whoever is there for a little longer hears that the other has left, and asks for the visit.
+ */
+const DEATHS = {
+  'and the server heard nothing': async (server, pages) => {
+    const answers = ['claim', 'end'].map((what) => holdCalls(server, what));
+    await Promise.all(pages.map((page) => page.close()));
+    return { has: ['ana_account', 'ben_account'], answers };
+  },
+  'the second with the visit to itself': async (server, [ana, ben], code) => {
+    await ana.close();
+    await expect.poll(() => inside(server, code), { timeout: 40_000 }).toEqual(['ben_account']);
+    const answers = [holdCalls(server, 'end')];
+    await ben.close();
+    return { has: ['ben_account'], answers };
+  },
+};
+for (const [how, die] of Object.entries(DEATHS)) {
+  test(`two whose pages both died, ${how}, sit down again at once, and go in`, async ({ server, open }) => {
+    const { code, people, pages } = await inTogether(server, open);
+    const keyNow = () => server.db.prepare('SELECT visit_key FROM worlds WHERE code = ?').get(code).visit_key;
+    const { has, answers } = await die(server, pages, code);
+    const old = keyNow();
+    const again = [await open('', people[0]), await open('', people[1])];
+    await expect.poll(() => server.play.rooms.size(), { timeout: 40_000 }).toBe(0); // The relay keeps a seat for 20 seconds.
+    expect([inside(server, code), keyNow()]).toEqual([has, old]);
+    await meetAt(server, code, again);
+    const key = keyNow();
+    expect(key).not.toBe(old);
+    for (const page of again) {
+      expect((await stateOf(page)).contestants.map(({ name, gold }) => [name, gold])).toEqual([['Ana', 11], ['Ben', 22]]);
+      expect(page.diag.pageErrors).toEqual([]);
+    }
+    for (const answer of answers) answer(); // Late, and under the old key.
+    await again[0].waitForTimeout(500);
+    expect([inside(server, code).length, keyNow()]).toEqual([2, key]);
+  });
+}
 
 test('a page nobody looks at has the visit to itself as the other leaves, and is not told of a friend later', async ({ server, open }) => {
   const { code, people, pages } = await inTogether(server, open);
