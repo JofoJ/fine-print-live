@@ -38,4 +38,5 @@ export const FORMATS = {
 /** The keys that oddPerks.js acts on, in formats and in gear. */
 export const ODD_KEYS = Object.freeze([
   'rollHit', 'swingHaste', 'solo', 'planted', 'paid', 'understudy', 'dragBack', 'orbit', 'carry', 'joined',
+  'stance', 'rain', 'limelight', 'cover', 'alternate', 'claim',
 ]);

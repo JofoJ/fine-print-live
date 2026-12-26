@@ -1,11 +1,12 @@
 // Gear that makes a way of playing rather than bigger numbers, for Floors 2 and 3; what
-// lateGear.js has for Floors 4 to 6, blocksGear.js for Floor 7, backstageGear.js for Floor 8, lastGear.js for Floor 9, undertowGear.js for Floor 10 and orbitGear.js for Floor 11 is joined to it here. Each
+// lateGear.js has for Floors 4 to 6, blocksGear.js for Floor 7, backstageGear.js for Floor 8, lastGear.js for Floor 9, undertowGear.js for Floor 10 and orbitGear.js for Floor 11 and holdingGear.js for Floor 12 is joined to it here. Each
 // piece has one perk; `ways` says which ways of playing it pays, and CLASS_WAYS which ways
 // a class plays in, besides its damage types and stats, which gearFit.js reads off its
 // skills. The perks are read through `derive` like any other.
 
 import { BACKSTAGE_PERKS, BACKSTAGE_PIECES } from './backstageGear.js';
 import { BLOCKS_PERKS, BLOCKS_PIECES } from './blocksGear.js';
+import { HOLDING_PERKS, HOLDING_PIECES } from './holdingGear.js';
 import { LAST_PERKS, LAST_PIECES } from './lastGear.js';
 import { LATE_PERKS, LATE_PIECES } from './lateGear.js';
 import { ORBIT_PERKS, ORBIT_PIECES } from './orbitGear.js';
@@ -68,7 +69,7 @@ const PIECES = [
     'Keep away from children, curtains, and any planet you are fond of.'),
 ];
 
-export const BUILD_GEAR = Object.fromEntries([...PIECES, ...LATE_PIECES, ...BLOCKS_PIECES, ...BACKSTAGE_PIECES, ...LAST_PIECES, ...UNDERTOW_PIECES, ...ORBIT_PIECES].map((gear) => [gear.id, gear]));
+export const BUILD_GEAR = Object.fromEntries([...PIECES, ...LATE_PIECES, ...BLOCKS_PIECES, ...BACKSTAGE_PIECES, ...LAST_PIECES, ...UNDERTOW_PIECES, ...ORBIT_PIECES, ...HOLDING_PIECES].map((gear) => [gear.id, gear]));
 
 /**
  * `leaves` is what the third swing leaves on whoever it hits. A `trigger` goes off at a
@@ -176,7 +177,7 @@ const PERKS = {
     text: 'What you kill explodes over a wide area, and each kill gives you 5 MP. It is going through a phase.',
   },
 };
-export const BUILD_PERKS = Object.fromEntries(Object.entries({ ...PERKS, ...LATE_PERKS, ...BLOCKS_PERKS, ...BACKSTAGE_PERKS, ...LAST_PERKS, ...UNDERTOW_PERKS, ...ORBIT_PERKS }).map(([id, perk]) => [id, { id, ...perk }]));
+export const BUILD_PERKS = Object.fromEntries(Object.entries({ ...PERKS, ...LATE_PERKS, ...BLOCKS_PERKS, ...BACKSTAGE_PERKS, ...LAST_PERKS, ...UNDERTOW_PERKS, ...ORBIT_PERKS, ...HOLDING_PERKS }).map(([id, perk]) => [id, { id, ...perk }]));
 
 /** What each class plays for. A piece of gear with one of these among its `ways` suits it. */
 export const CLASS_WAYS = {
