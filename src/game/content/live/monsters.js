@@ -36,6 +36,8 @@
 //   turns      it can be turned to fight for the contestants for a while: turnOver in removers.js
 //   perExtra   what each contestant after the first adds to its Health, as a share of it, if not what party.js says
 //   possesses  it takes the room it is in, a lot at a time, and has each minded: possession.js
+//   plant      it is one: a heavy can waters it (`plants` of an `aid`), and it mends in the growth
+//   perennial  beaten, it comes up in another bed, as long as one is dark: perennial.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
@@ -43,7 +45,7 @@
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
 // `prop` is the boss it was taken from, and it is only made if that is out (propKit.js), `cues`
-// starts the revolve of its room, `hint` says in a few words what to do about a boss's move, while
+// starts the revolve of its room, `dims` puts out a lamp of its room and `digs` goes under the floor to where it lands (gardeners.js), `hint` says in a few words what to do about a boss's move, while
 // it winds up, `when` is 'light' or 'heavy' for one that is only made while its room is so, `throws`
 // puts the switch of its room to 'light', 'heavy', 'other' or 'start' (with `needs`, it is not made unless
 // that would change it), `recoils` is how hard a light room throws it back by it, and `force` is how hard it pushes, or below 0 pulls. One with a `name` has no copied skill.
@@ -59,6 +61,7 @@ import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
 import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
 import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
+import { GLASSHOUSE_KINDS, GLASSHOUSE_RECORDS } from './glasshouseMonsters.js';
 import { HOLDING_KINDS, HOLDING_RECORDS } from './holdingMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
@@ -67,7 +70,7 @@ import { SHIP_KINDS } from './shipMonsters.js';
 import { UNDERTOW_KINDS, UNDERTOW_RECORDS } from './undertowMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS, ...GLASSHOUSE_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -264,7 +267,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS, GLASSHOUSE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {
