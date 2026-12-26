@@ -81,6 +81,17 @@
 #guide .locked { --swatch: #d48cff; }
 #guide .unleased { --swatch: repeating-linear-gradient(90deg, #5a5a78 0 2px, #17182a 2px 5px); }
 #guide:not(.land) .unleased { display: none; }
+/* Holding Over: told apart by their shapes, as they are on the map. */
+#guide .held { --swatch: #ffcf6a; }
+#guide .lost { --swatch: #e2507e; }
+#guide .notice { --swatch: #fff6df; }
+#guide .hand { --swatch: #fff6df; }
+#guide .legend .held::before { border-radius: 50%; }
+#guide .legend .lost::before { clip-path: polygon(0 0, 50% 40%, 100% 0, 100% 100%, 50% 60%, 0 100%); }
+#guide .legend .notice::before { box-sizing: border-box; border: 2px solid #e0503c; }
+#guide .legend .hand::before { width: 0.45em; }
+#guide.large.holding .legend { gap: 0.2em 0.7em; font-size: 0.88em; }
+#guide:not(.holding) .legend :is(.held, .lost, .notice, .hand) { display: none; }
 #guide.large .objective { font-size: 1.15em; }
 body:has(#guide.large) #ui .lower { visibility: hidden; }
 

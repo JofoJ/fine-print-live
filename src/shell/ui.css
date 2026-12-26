@@ -188,6 +188,44 @@
 #segment.hurry .clock { color: var(--bad); }
 #ui.panel-open :is(#segment, #segment-offer), #ui.over :is(#segment, #segment-offer) { visibility: hidden; }
 
+/* The Notice of Possession: a paper, with a ribbon down one side. The hands are held up, or are not there. */
+#possession {
+  position: absolute;
+  top: 9.5em;
+  left: 1em;
+  width: 18.5em;
+  padding: 0.6em 0.8em 0.6em 1.3em;
+  border: 2px solid #3a2f3a;
+  background: linear-gradient(90deg, #d8447a 0 0.45em, #8e2450 0.45em 0.55em, transparent 0.55em), #f4ecd8;
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.45);
+  color: #2c2430;
+  animation: served 0.25s ease-out;
+}
+#possession .head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; }
+#possession .head > * { white-space: nowrap; }
+#possession .clock { font-size: 1.25em; }
+#possession .bar { height: 0.4em; margin: 0.35em 0 0.5em; background: rgba(44, 36, 48, 0.18); }
+#possession .bar i { display: block; height: 100%; background: #8e2450; }
+#possession ul { margin: 0; padding: 0; list-style: none; }
+#possession li { display: grid; grid-template-columns: 1fr auto; gap: 0.1em 0.6em; padding: 0.3em 0; border-top: 1px dashed rgba(44, 36, 48, 0.4); }
+#possession .green { font-weight: bold; }
+#possession .says { grid-column: 1 / -1; font-size: var(--small); }
+#possession .short .says { color: #a01c30; font-weight: bold; }
+#possession .answered .says, #possession .held .says { color: #1d6440; font-weight: bold; }
+#possession .lost .green { text-decoration: line-through; text-decoration-color: #d8447a; text-decoration-thickness: 0.18em; }
+#possession .lost .says { color: #8e2450; }
+#possession .hands { display: flex; gap: 0.22em; align-items: center; }
+/* A palm and four fingers, or the outline of where one would be. */
+#possession .hands i { width: 0.85em; height: 1.05em; border: 2px solid #2c2430; border-radius: 0.35em 0.35em 0.25em 0.25em; opacity: 0.45; }
+#possession .hands .up {
+  border: 0; border-radius: 0; background: #2c2430; opacity: 1;
+  clip-path: polygon(0 45%, 14% 45%, 22% 55%, 22% 14%, 38% 14%, 38% 45%, 43% 45%, 43% 0, 58% 0, 58% 45%, 63% 45%, 63% 8%, 78% 8%, 78% 48%, 84% 48%, 84% 24%, 100% 24%, 100% 72%, 80% 100%, 34% 100%);
+}
+#possession p { margin: 0.4em 0 0; font-size: var(--small); font-style: italic; }
+#possession.hurry .clock { color: #a01c30; }
+#ui.panel-open #possession, #ui.over #possession, body:has(#guide.large) #possession { visibility: hidden; }
+@keyframes served { from { transform: translateX(-2em) rotate(-3deg); opacity: 0; } }
+
 /* It may be long, so the small map steps aside for it. What to do next stays. */
 body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map { visibility: hidden; }
 
