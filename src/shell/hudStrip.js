@@ -2,7 +2,7 @@
 // right, and to its left what is waiting to be opened and who is paying. It reads the sheet and draws only
 // what has changed.
 
-import { HELD_SLOTS, readAddendum } from '../game/content/live/addenda.js';
+import { HELD_SLOTS, RIDER, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
@@ -131,10 +131,16 @@ export function createHudStrip({ parent, game, keyNames }) {
       // A season has no sponsors at the mail slot, and what has been signed for stands there.
       if (sheet.addenda) {
         when('sponsors', sheet.addenda, (held) => {
-          sponsors.replaceChildren(...Object.keys(HELD_SLOTS).filter((slot) => held[slot] && slot !== 'encore').map((slot) => {
-            const { name: called, sponsor, slot: where, rarity, kind, does } = readAddendum(held[slot]);
-            return el('span', { className: 'addendum', title: `${called} (${kind}). ${does}`, data: { addendum: held[slot].id, rarity } }, crestIcon(SPONSORS[sponsor]), el('small', {}, slot === 'venture' ? 'Joint' : where));
-          }));
+          const picture = (slot, says) => {
+            const { name: called, sponsor, rarity, kind, does } = readAddendum(held[slot]);
+            return el('span', { className: says ? 'addendum' : 'rider', title: `${called} (${kind}). ${does}`, data: { addendum: held[slot].id, rarity } }, crestIcon(SPONSORS[sponsor]), says ? el('small', {}, says) : null);
+          };
+          const taken = Object.keys(HELD_SLOTS).filter((slot) => held[slot] && slot !== 'encore');
+          const riders = taken.filter((slot) => HELD_SLOTS[slot] === RIDER);
+          sponsors.replaceChildren(
+            ...taken.filter((slot) => !riders.includes(slot)).map((slot) => picture(slot, slot === 'venture' ? 'Joint' : HELD_SLOTS[slot])),
+            // Riders have no slot to stand in, so they stand over the rest, small.
+            ...(riders.length > 0 ? [el('span', { className: 'riders' }, ...riders.map((slot) => picture(slot, null)))] : []));
         });
       }
       for (const crest of sponsors.children) crest.classList.toggle('pleased', (pleased.get(crest.dataset.crest) ?? 0) > game.time);
@@ -148,7 +154,7 @@ export function createHudStrip({ parent, game, keyNames }) {
     getInfo: () => ({
       encore: encore.hidden ? null : { full: charge.style.height, ready: encore.classList.contains('ready'), says: encoreWhy.textContent },
       level: level.textContent, className: name.textContent, xp: left.textContent, owed: owed.textContent,
-      belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.children].map(({ dataset }) => dataset.crest ?? dataset.addendum),
+      belt: [...belt.children].map((place) => place.innerText.replace(/\s+/g, ' ').trim()), parcels: held.innerText.trim(), sponsors: [...sponsors.querySelectorAll('[data-crest], [data-addendum]')].map(({ dataset }) => dataset.crest ?? dataset.addendum),
     }),
   };
 }

@@ -179,6 +179,7 @@ test('a Second Reading swaps what is laid out for another sponsor’s, once', ()
   assert.equal(interactables.offers.length, 4);
   taking(sim, swap);
   assert.equal(interactables.offers.length, 3, 'and there is no second swap');
+  assert.ok(interactables.offers.every(({ x, z, from }) => x === swap.x && z === swap.z && from === swap.redraw.sponsor), 'on the same desk');
   assert.ok(sponsorsOf().every((id) => id === swap.redraw.sponsor && id !== first));
   assert.ok(shut(), 'the doors wait for a choice');
   assert.deepEqual(sim.heard.map(([type]) => type), ['offersRedrawn']);

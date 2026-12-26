@@ -335,9 +335,17 @@ export class SkillFx {
         this.#ringOut({ x, z }, 1.3, color);
         this.#burst({ x, z }, color, 12, true);
       } else if (act === 'shells') {
+        const shell = type === 'blunt' ? GOLD : color;
         this.#pillarOf({ x, z }, radius * 0.6, color, 3);
-        this.#ringOut({ x, z }, radius, GOLD, { seconds: 0.3 });
-        this.#burst({ x, z }, GOLD, 16, true);
+        this.#ringOut({ x, z }, radius, shell, { seconds: 0.3 });
+        this.#burst({ x, z }, shell, 16, true);
+      } else if (act === 'verdict') {
+        // One for each of them, from above.
+        for (const point of points ?? []) {
+          this.#pillarOf(point, 0.45, color, 6);
+          this.#cross(point, '#ffffff', 1.5, 1.1);
+          this.#burst(point, color, 12, true);
+        }
       } else {
         for (const point of points ?? []) this.#bolt(point, color);
       }
@@ -358,6 +366,12 @@ export class SkillFx {
         turn: [0, Math.atan2(x - fromX, z - fromZ), 0], from: [0.2, 0.2, length], to: [0.02, 0.02, length],
       });
       this.#burst({ x, z }, typeColor(type), 10);
+    });
+    events.on('crateLeft', ({ type, x, z, radius, seconds }) => {
+      if (this.isHidden({ x, z })) return;
+      const flat = [radius, 1, radius];
+      this.#flash(this.ring, typeColor(type), { x, z, seconds: seconds * 1.5, opacity: 0.9, from: [0.2, 1, 0.2], to: flat });
+      this.#pillarOf({ x, z }, 0.3, typeColor(type), 0.8);
     });
     events.on('encoreShell', ({ x, z, radius, seconds }) => {
       if (this.isHidden({ x, z })) return;

@@ -152,7 +152,7 @@ export class AudioSystem {
       'footstep', 'dodge', 'swingShot', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
-      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded', 'encoreBegan', 'encoreLanded',
+      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded', 'encoreBegan', 'encoreLanded', 'crateLeft',
       'voteClosed', 'crowdActed', 'dareMade', 'dareMet',
     );
     this.#hearLocal(

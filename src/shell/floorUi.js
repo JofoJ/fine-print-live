@@ -29,6 +29,7 @@ import { careersPanel } from './panels/careers.js';
 import { cotPanel } from './panels/cot.js';
 import { createPanelHost } from './panels/host.js';
 import { lockerPanel } from './panels/locker.js';
+import { offerPanel } from './panels/offer.js';
 import { mailPanel } from './panels/mail.js';
 import { prepPanel } from './panels/prep.js';
 import { shopPanel } from './panels/shop.js';
@@ -88,6 +89,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
       locker: lockerPanel,
       mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
       careers: (given) => careersPanel({ ...given, say }),
+      offer: offerPanel,
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -196,6 +198,10 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     }
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
     panels.show(station, { station: at });
+  });
+
+  game.events.on('deskOpened', ({ id, roomId }) => {
+    if (id === game.localId) panels.show('offer', { station: sim.floor.interactables.offers.find((offer) => offer.desk && offer.roomId === roomId) });
   });
 
   /** The menu that is up, or null. */

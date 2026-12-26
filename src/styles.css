@@ -1244,7 +1244,7 @@ body {
 
 #screens .backstage {
   display: grid;
-  gap: 14px;
+  gap: 10px;
   justify-items: center;
   max-width: 1080px;
   text-align: center;
@@ -1311,16 +1311,21 @@ body {
 #screens .backers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px 12px;
   width: 100%;
+}
+
+#screens .deals b {
+  color: #ffe0a8;
 }
 
 #screens .backer {
   display: grid;
   grid-template-columns: 40px 1fr;
-  gap: 2px 10px;
+  gap: 0 10px;
   align-items: center;
-  padding: 10px 12px;
+  min-height: 0;
+  padding: 6px 12px;
   border-left: 6px solid var(--on-air);
   text-align: left;
 }
@@ -1337,7 +1342,8 @@ body {
 }
 
 #screens .backer small {
-  font-size: 14px;
+  color: var(--on-air);
+  font-size: 13px;
   font-weight: 400;
   line-height: 1.3;
 }

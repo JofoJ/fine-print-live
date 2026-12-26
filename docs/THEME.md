@@ -146,6 +146,9 @@ thing.
 | Your File | The Season: what the show has on a contestant's runs, and the page Backstage that shows it |
 | Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
 | Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
+| Rider | The Season: an Addendum that takes no slot and adds to all the others |
+| Backers | The Season: the five sponsors of a run, the one picked Backstage and four drawn |
+| Desk | The Season: the one spot in a cleared room where its reward is chosen |
 | Sign here | The button that starts the floor with the picked contestant |
 
 The rank names and the major quest names are Claude's proposals. They are in
@@ -326,6 +329,10 @@ where the detail lives.
   Favorite. Jake. A vote lands in the next fight, and Trouble on nobody under 25%
   Health. Claude's, open to change: Walk-Ons, Blackout, Spilled Drinks, Jeers,
   Applause, and Clause's lines for them.
+- 2026-12-26. A Season is three floors, its sponsors are more distinct, and what each
+  gives is plain to see. Jake. Claude's, open to change: all eight sponsors with a
+  theme, a portrait and lines in their own voice, Rider, the names of the 44 new
+  Addenda and nine new Joint Ventures, five backers a run, and the desk.
 
 ## Sources
 

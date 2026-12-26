@@ -102,13 +102,16 @@ export function installSeasonRewards(ctx) {
     return { x: body.x + (x - body.x) * share, z: body.z + (z - body.z) * share };
   }
 
-  /** Lay it all on one desk, for everyone to take one of. `from` is the sponsor who gives it, or null for what is nobody's. */
-  function offer(roomId, things, from = null) {
+  /**
+   * Lay it all on one desk, for everyone to take one of. `from` is the sponsor who gives it, or null for what is nobody's,
+   * and `at` where the desk stands already.
+   */
+  function offer(roomId, things, { from = null, at = null } = {}) {
     if (things.length === 0) {
       for (const contestant of living()) payGold(contestant, IN_LIEU);
       return;
     }
-    const [desk] = layOut(ctx, roomId, spotFor(roomId), [{}]);
+    const [desk] = at ? [at] : layOut(ctx, roomId, spotFor(roomId), [{}]);
     rooms.interactables.offer(roomId, things.map((thing) => ({ ...thing, ...desk, desk: true, from })));
     rooms.interactables.barWaysOut(true);
     events.emit('rewardOffered', { roomId, things: structuredClone(things) });
@@ -146,7 +149,7 @@ export function installSeasonRewards(ctx) {
     const drawn = drawWithVenture(rng, sponsor, sheets, lift + favor);
     const things = stop === 0 ? withReruns(drawn, game.contestants.map(({ file }) => file)) : drawn.map((addendum) => ({ addendum }));
     const other = new RNG(deriveSeed(game.runSeed, 'redraw', run, stop)).pick(game.season.backers.filter((id) => id !== sponsor));
-    offer(roomId, [...things, ...(living().some(mayRedraw) ? [{ redraw: { sponsor: other, lift: lift + favor } }] : [])], sponsor);
+    offer(roomId, [...things, ...(living().some(mayRedraw) ? [{ redraw: { sponsor: other, lift: lift + favor } }] : [])], { from: sponsor });
     for (const contestant of game.contestants) {
       const { sheet } = contestant;
       changeSheet(ctx, contestant, { ...sheet, interest: { ...sheet.interest, [sponsor]: 0 } });
@@ -158,12 +161,12 @@ export function installSeasonRewards(ctx) {
   // Three of another sponsor's for those on the floor, for whoever brought a Second Reading.
   events.on('redrawAsked', ({ id, roomId }) => {
     const { interactables } = rooms;
-    const { redraw } = interactables.offers.find((each) => each.redraw);
+    const { redraw, x, z } = interactables.offers.find((each) => each.redraw);
     if (!mayRedraw(game.contestants.find((each) => each.id === id))) return;
     game.season.redrawn.push(id);
     const rng = new RNG(deriveSeed(game.runSeed, 'redrawn', game.season.run, game.season.stop));
     interactables.withdraw(roomId);
-    offer(roomId, drawWithVenture(rng, redraw.sponsor, game.contestants.map(({ sheet }) => sheet), redraw.lift).map((addendum) => ({ addendum })), redraw.sponsor);
+    offer(roomId, drawWithVenture(rng, redraw.sponsor, game.contestants.map(({ sheet }) => sheet), redraw.lift).map((addendum) => ({ addendum })), { from: redraw.sponsor, at: { x, z } });
     events.emit('offersRedrawn', { id, sponsor: redraw.sponsor });
   });
 

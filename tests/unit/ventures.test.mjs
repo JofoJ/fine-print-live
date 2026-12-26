@@ -10,7 +10,7 @@ import {
 import { drawUpgrades, drawWithVenture } from '../../src/game/seasonRewards.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { hasStatus } from '../../src/game/statuses.js';
-import { addendumWords } from '../../src/shell/speech.js';
+import { changeWords } from '../../src/shell/deskWords.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor, withLoadout } from './helpers.mjs';
 
 const holding = (...ids) => Object.fromEntries(ids.map((id) => [addendumById(id).slot, { id, rarity: id in ADDENDA ? 0 : JOINT }]));
@@ -45,7 +45,7 @@ test('there are thirteen Joint Ventures, three or more for every sponsor, each o
     assert.ok(!(id in ADDENDA), id);
     assert.deepEqual([readAddendum({ id, rarity: JOINT }).kind, readAddendum({ id, rarity: JOINT }).rarity], [HELD_SLOTS.venture, 'joint']);
   }
-  assert.match(addendumWords({ addendum: { id: 'after_you', rarity: JOINT } }).text, /^Joint Venture\. A hit/);
+  assert.deepEqual(changeWords({ id: 'after_you', rarity: JOINT }), { tag: 'new', text: 'Takes no slot of yours. One a run.' });
 });
 
 test('one is offered by either sponsor to whoever holds an Addendum of both, and once a run', () => {

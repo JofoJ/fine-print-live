@@ -5,6 +5,7 @@
 // the first whose needs the contestant meets. `short` is the name on a season's door, where
 // the whole one would not fit, `theme` is what its Addenda are about in a few words, wherever it is
 // met, and `deals` is the same in a sentence. `status` is the one it leaves on enemies, if it has one of its own.
+// Of its `colors`, `accent` is the one that can be read on a dark ground.
 
 const item = (itemId, count = 1) => Array.from({ length: count }, () => ({ kind: 'item', itemId }));
 
@@ -22,7 +23,7 @@ export const SPONSORS = {
     likes: 'Healing yourself in a fight, and killing while under half Health.',
     shelf: [item('healing_potion'), item('recovery_gel')],
     drops: ['healing_potion', 'recovery_gel'],
-    colors: { main: 0x3f9a4c, trim: 0xffd86a },
+    colors: { main: 0x3f9a4c, trim: 0xffd86a, accent: 0x8fe08a },
     crest: 'flask',
   },
   ossuary: {
@@ -38,7 +39,7 @@ export const SPONSORS = {
     likes: 'Overkills: a last hit worth twice the Health it had left.',
     shelf: [item('summoning_circle'), [{ kind: 'gear', gearId: 'whetstone_pendant' }]],
     drops: ['stim_injector', 'green_vial'],
-    colors: { main: 0x6a4a8a, trim: 0xf0e6cc },
+    colors: { main: 0x6a4a8a, trim: 0xf0e6cc, accent: 0xc69bff },
     crest: 'skull',
   },
   kindly_void: {
@@ -54,7 +55,7 @@ export const SPONSORS = {
     likes: 'Taking a hit of 15% of your Health or more, and living.',
     shelf: [item('gravity_marble'), item('hourglass')],
     drops: ['gravity_marble', 'hourglass'],
-    colors: { main: 0x1b1638, trim: 0x9ad8ff },
+    colors: { main: 0x1b1638, trim: 0x9ad8ff, accent: 0x9ad8ff },
     crest: 'ring',
   },
   vex: {
@@ -62,7 +63,7 @@ export const SPONSORS = {
     name: 'Vex Halloran, Retired',
     short: 'Vex Halloran',
     who: 'Won an arena season that nobody else survived. Has notes on your footwork.',
-    theme: 'Dodges and critical hits',
+    theme: 'Dodges and crits',
     deals: 'Rewards a dodge at the last moment, and makes your hits critical.',
     status: null,
     like: 'dodge',
@@ -70,7 +71,7 @@ export const SPONSORS = {
     likes: 'Dodging through an attack that would have hit you.',
     shelf: [item('smoke_pellet'), item('force_field')],
     drops: ['force_field'],
-    colors: { main: 0xb8332a, trim: 0xe8edf2 },
+    colors: { main: 0xb8332a, trim: 0xe8edf2, accent: 0xff8a7a },
     crest: 'blade',
   },
   brazen_choir: {
@@ -86,7 +87,7 @@ export const SPONSORS = {
     likes: "One hit worth a third of a monster's Health.",
     shelf: [item('frag_grenade'), item('explosive_rune')],
     drops: ['frag_grenade', 'shirt_cannon'],
-    colors: { main: 0xc8862c, trim: 0x4a2010 },
+    colors: { main: 0xc8862c, trim: 0x4a2010, accent: 0xe8b46a },
     crest: 'cannon',
   },
   duchess: {
@@ -102,7 +103,7 @@ export const SPONSORS = {
     likes: 'Combos, and killing anything that is suffering from an ailment.',
     shelf: [item('pocket_storm'), item('rain_cloud')],
     drops: ['pocket_storm', 'flashbang'],
-    colors: { main: 0x2f6fd8, trim: 0xf6f07a },
+    colors: { main: 0x2f6fd8, trim: 0xf6f07a, accent: 0x7fb2ff },
     crest: 'bolt',
   },
   unit_7: {
@@ -119,7 +120,7 @@ export const SPONSORS = {
     shelf: [item('throwing_knife', 3), item('canned_quagmire', 2)],
     drops: ['throwing_knife'],
     dropCount: 3,
-    colors: { main: 0x6f7a84, trim: 0xff8a2a },
+    colors: { main: 0x6f7a84, trim: 0xff8a2a, accent: 0xff9d4a },
     crest: 'crate',
   },
   murn: {
@@ -135,7 +136,7 @@ export const SPONSORS = {
     likes: 'Clearing a room with gold on you. Every 50 you carry counts again.',
     shelf: [[{ kind: 'gold', amount: 60 }], [{ kind: 'gear', gearId: 'two_tailed_coin' }]],
     drops: ['gumption_elixir'],
-    colors: { main: 0x4c6b4a, trim: 0xf2c230 },
+    colors: { main: 0x4c6b4a, trim: 0xf2c230, accent: 0xf2d84a },
     crest: 'coin',
   },
 };

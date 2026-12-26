@@ -17,6 +17,7 @@ import { button, el, heading, pressOnly } from './dom.js';
 import { drawFile } from './fileScreen.js';
 import { createSeasonFileStore } from './seasonFileStore.js';
 import { createModelPreview } from './modelPreview.js';
+import { cssColor } from '../render/crests.js';
 import { crestIcon, itemIcon, key, nameOf, skillIcon } from './panels/kit.js';
 
 const MODEL = Object.freeze({ width: 270, height: 370 });
@@ -101,11 +102,13 @@ export function runBackstage({ root, storage = null, last = null, seed = null, o
         return card;
       });
 
+      const dealsSay = el('p', { className: 'tagline deals', 'aria-live': 'polite' }, 'And who pays for the first room? Four more sign up on the way.');
       const backers = ADDENDUM_SPONSORS.map((id) => {
-        const { short, deals, colors } = SPONSORS[id];
+        const { short, theme, deals, colors } = SPONSORS[id];
         const backer = el('button', { type: 'button', className: 'backer', data: { ui: `sign-${id}` } },
-          crestIcon(SPONSORS[id]), el('strong', {}, short), el('small', {}, deals));
-        backer.style.setProperty('--on-air', `#${colors.main.toString(16).padStart(6, '0')}`);
+          crestIcon(SPONSORS[id]), el('strong', {}, short), el('small', {}, theme));
+        backer.addEventListener('focus', () => { dealsSay.replaceChildren(el('b', {}, short), ` ${deals}`); });
+        backer.style.setProperty('--on-air', cssColor(colors.accent));
         backer.addEventListener('click', () => {
           keepPicks(storage, { cls: chosen.cls, sponsor: id, term });
           resolve({ seed, contestant: { ...chosen, file }, sponsor: id, term, season: true, keepFile: files.keep });
@@ -147,7 +150,7 @@ export function runBackstage({ root, storage = null, last = null, seed = null, o
         heading('BACKSTAGE'),
         el('p', { className: 'tagline' }, `Three floors, one take. Who is ${name} tonight?`),
         el('div', { className: 'roles', role: 'group', 'aria-label': 'Class' }, ...cards),
-        el('p', { className: 'tagline' }, 'And who pays for the first room?'),
+        dealsSay,
         el('div', { className: 'backers', role: 'group', 'aria-label': 'Sponsor' }, ...backers),
         el('p', { className: 'fine-print how' }, 'Arrows and ', key('E'), ', or a controller’s stick and ', key('A'), '. No mouse is needed from here on.'),
         el('div', { className: 'foot' }, rerun, folder, clock, back)));

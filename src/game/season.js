@@ -60,58 +60,58 @@ export const ENCOUNTERS = deepFreeze({
   },
   2: {
     early: [
-      ['side_order', 'side_order', 'sample_pusher'],
-      ['neon_sign', 'side_order', 'side_order'],
-      ['slush', 'slush'],
-      ['slush', 'sample_pusher'],
-      ['neon_sign', 'sample_pusher'],
-      ['hawker', 'side_order'],
-      ['slush', 'neon_sign', 'side_order'],
-      ['sample_pusher', 'side_order', 'neon_sign'],
+      ['side_order', 'side_order', 'side_order', 'sample_pusher'],
+      ['neon_sign', 'side_order', 'side_order', 'side_order'],
+      ['slush', 'slush', 'side_order'],
+      ['slush', 'sample_pusher', 'side_order'],
+      ['neon_sign', 'neon_sign', 'sample_pusher'],
+      ['hawker', 'side_order', 'side_order'],
+      ['slush', 'neon_sign', 'side_order', 'side_order'],
+      ['sample_pusher', 'sample_pusher', 'neon_sign'],
     ],
     late: [
-      ['hawker', 'slush'],
-      ['sample_pusher', 'sample_pusher', 'side_order'],
-      ['hawker', 'neon_sign'],
-      ['slush', 'slush', 'neon_sign'],
-      ['hawker', 'side_order', 'side_order'],
-      ['sample_pusher', 'slush', 'side_order'],
-      ['sample_pusher', 'hawker'],
-      ['neon_sign', 'neon_sign', 'slush'],
+      ['hawker', 'slush', 'side_order', 'side_order'],
+      ['sample_pusher', 'sample_pusher', 'slush', 'side_order'],
+      ['hawker', 'neon_sign', 'neon_sign'],
+      ['slush', 'slush', 'slush', 'neon_sign'],
+      ['hawker', 'side_order', 'side_order', 'side_order', 'side_order'],
+      ['sample_pusher', 'slush', 'neon_sign', 'side_order'],
+      ['sample_pusher', 'sample_pusher', 'hawker'],
+      ['neon_sign', 'neon_sign', 'slush', 'slush'],
     ],
     rated: [
-      ['pretzel', 'side_order', 'side_order'],
-      ['fryer_sludge', 'slush'],
-      ['pretzel', 'neon_sign'],
-      ['fryer_sludge', 'side_order', 'side_order'],
+      ['pretzel', 'side_order', 'side_order', 'side_order'],
+      ['fryer_sludge', 'slush', 'side_order'],
+      ['pretzel', 'neon_sign', 'neon_sign'],
+      ['fryer_sludge', 'sample_pusher', 'side_order'],
     ],
   },
   3: {
     early: [
-      ['ticket_taker', 'reflection'],
-      ['fried_thing', 'fried_thing'],
-      ['fried_thing', 'reflection', 'reflection'],
-      ['carousel_horse', 'fried_thing'],
-      ['ticket_taker', 'fried_thing'],
-      ['stilt_walker', 'stilt_walker'],
-      ['stilt_walker', 'reflection', 'reflection'],
-      ['carousel_horse', 'reflection'],
+      ['ticket_taker', 'reflection', 'reflection'],
+      ['fried_thing', 'fried_thing', 'fried_thing'],
+      ['fried_thing', 'fried_thing', 'reflection', 'reflection'],
+      ['carousel_horse', 'fried_thing', 'fried_thing'],
+      ['ticket_taker', 'fried_thing', 'reflection'],
+      ['stilt_walker', 'stilt_walker', 'reflection'],
+      ['stilt_walker', 'reflection', 'reflection', 'reflection'],
+      ['carousel_horse', 'reflection', 'reflection'],
     ],
     late: [
-      ['barker', 'fried_thing'],
-      ['ticket_taker', 'ticket_taker'],
-      ['carousel_horse', 'carousel_horse'],
-      ['barker', 'reflection', 'reflection'],
-      ['ticket_taker', 'stilt_walker'],
-      ['carousel_horse', 'fried_thing', 'reflection'],
-      ['barker', 'stilt_walker'],
-      ['ticket_taker', 'fried_thing', 'reflection'],
+      ['barker', 'fried_thing', 'fried_thing', 'reflection'],
+      ['ticket_taker', 'ticket_taker', 'fried_thing'],
+      ['carousel_horse', 'carousel_horse', 'stilt_walker'],
+      ['barker', 'reflection', 'reflection', 'reflection', 'reflection'],
+      ['ticket_taker', 'stilt_walker', 'stilt_walker'],
+      ['carousel_horse', 'fried_thing', 'fried_thing', 'reflection'],
+      ['barker', 'stilt_walker', 'fried_thing'],
+      ['ticket_taker', 'carousel_horse', 'reflection', 'reflection'],
     ],
     rated: [
-      ['prize_plush', 'fried_thing'],
-      ['prize_plush', 'reflection', 'reflection'],
-      ['prize_plush', 'ticket_taker'],
-      ['stilt_walker', 'stilt_walker', 'barker'],
+      ['prize_plush', 'fried_thing', 'fried_thing'],
+      ['prize_plush', 'reflection', 'reflection', 'reflection'],
+      ['prize_plush', 'ticket_taker', 'reflection'],
+      ['stilt_walker', 'stilt_walker', 'stilt_walker', 'barker'],
     ],
   },
 });
@@ -131,6 +131,16 @@ export const SEASON_STOPS = STOPS.length;
 /** Where a stop is: its floor, and which stop of that floor it is, from 0. */
 export const floorOf = (stop) => SEASON_FLOORS[Math.floor(stop / FLOOR_STOPS.length)];
 export const placeOf = (stop) => stop % FLOOR_STOPS.length;
+/**
+ * What a monster's Health and its hits are multiplied by on each floor of a run, a boss's by less. The show's floors were
+ * weighed for whoever has a level and some gear a floor; a build out of eight Addenda goes further than that.
+ */
+const MIGHT = deepFreeze({
+  1: { ordinary: { health: 1, hits: 1 }, boss: { health: 1, hits: 1 } },
+  2: { ordinary: { health: 1.8, hits: 1.4 }, boss: { health: 1.1, hits: 1.05 } },
+  3: { ordinary: { health: 2.6, hits: 1.8 }, boss: { health: 1.4, hits: 1.2 } },
+});
+export const mightOf = (season, boss) => MIGHT[season ? floorOf(season.stop) : 1][boss ? 'boss' : 'ordinary'];
 const SAFE_PLACE = FLOOR_STOPS.indexOf('safe');
 /** The first safe room of a run, and the last, after which gold is only good for what a door asks. */
 export const SAFE_STOP = STOPS.indexOf('safe');

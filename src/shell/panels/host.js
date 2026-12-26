@@ -7,7 +7,7 @@ import { ARROWS, isSlider, isTyping, moveFocus } from '../focusMoves.js';
 
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
-const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+const MOVE_KEYS = Object.freeze({ KeyW: 'ArrowUp', KeyA: 'ArrowLeft', KeyS: 'ArrowDown', KeyD: 'ArrowRight' });
 
 /**
  * `makers` is by name: a function of what a panel is given, that returns
@@ -16,6 +16,7 @@ const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
  *   draw(data)      the nodes inside it
  *   first           optional selector of what has the focus when it opens
  *   modal           true to hold every key and cover the floor
+ *   holds           true to hold every key with the floor in view: the ones for walking move in it
  *   escape()        optional: true if it had something of its own to back out of
  *   key(event)      optional: true if it used the key
  *   onDone, onRefused   optional: a command of the local contestant's was carried out, or was not
@@ -67,7 +68,10 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     const scrolled = Object.fromEntries([...body.querySelectorAll('[data-scroll]')].map((node) => [node.dataset.scroll, node.scrollTop]));
     body.replaceChildren(...panel.draw(data), el('p', { className: 'message', role: 'alert', data: { ui: 'message' } }, refused ?? ''));
     for (const node of body.querySelectorAll('[data-scroll]')) node.scrollTop = scrolled[node.dataset.scroll] ?? 0;
-    if (focused) body.querySelector(`[data-key="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
+    if (!focused) return;
+    const again = body.querySelector(`[data-key="${CSS.escape(focused)}"]`);
+    // What had it may be gone from a panel that has every key: then it goes back to the start.
+    (again ?? (panel.holds ? body.querySelector(panel.first) : null))?.focus({ preventScroll: true });
   }
 
   /** Open a panel in place of any other; `false`, and why on the HUD, when it may not be. */
@@ -106,7 +110,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       return;
     }
     const typing = isTyping(event.target) || (isSlider(event.target) && ARROWS[code]?.[0] !== 0);
-    if (!open.panel.modal && !typing && MOVE_KEYS.includes(code)) return;
+    if (!open.panel.modal && !open.panel.holds && !typing && MOVE_KEYS[code]) return;
     event.stopPropagation();
     if (open.panel.key?.(event)) {
       event.preventDefault();
@@ -125,9 +129,10 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
       return;
     }
     if (code === 'Tab') event.preventDefault();
-    if (ARROWS[code] && !typing) {
+    const way = ARROWS[code] ?? (open.panel.holds && ARROWS[MOVE_KEYS[code]]);
+    if (way && !typing) {
       event.preventDefault();
-      moveFocus(open.body, ARROWS[code]);
+      moveFocus(open.body, way);
     }
   }
   function onKeyUp(event) {

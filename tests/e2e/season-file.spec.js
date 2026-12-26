@@ -29,11 +29,11 @@ async function fall(page) {
     return (await state(page)).gameState;
   }, { intervals: [100] }).toBe('results');
 }
-async function clearRoom(page, says) {
+async function clearRoom(page) {
   await expect.poll(async () => {
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'objective').textContent();
-  }).toBe(says);
+  }).toMatch(/^Hear the offer from /);
 }
 const offers = (page) => page.evaluate(() => window.__game.telemetry().interactables.offers);
 
@@ -60,7 +60,7 @@ test('one press on the card picks what comes back and starts the next run, by ke
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await state(page)).season.run).toBe(2);
   await expect.poll(async () => (await kept(page)).rerun).toBe('second_opinion');
-  await clearRoom(page, 'Pick one Addendum');
+  await clearRoom(page);
   const back = (await offers(page)).filter(({ rerun }) => rerun);
   expect(back.map(({ addendum }) => addendum.id)).toEqual(['second_opinion']);
 
@@ -134,15 +134,19 @@ test('a skill that Coaching taught is one to start with, and a Rematch is on one
   await ui(page, 'play-bouncer').click();
   await ui(page, 'sign-vex').click();
   await readyToPlay(page);
-  await clearRoom(page, 'Pick one Addendum');
+  await clearRoom(page);
   const place = (thing) => act(page, 'testPlaceHero', { x: thing.x, z: thing.z });
 
-  await place((await offers(page)).find(({ redraw }) => redraw));
-  await expect(page.locator('#speech')).toContainText('Second Reading');
+  await place((await offers(page))[0]);
+  await page.keyboard.press('KeyE');
+  const desk = page.locator('.desk');
+  await expect(desk).toHaveAttribute('data-sponsor', 'vex');
+  await expect(ui(page, 'redraw')).toContainText('Second Reading');
+  await ui(page, 'redraw').focus();
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await offers(page)).length).toBe(3);
-  await place((await offers(page))[0]);
-  await expect(page.locator('#speech')).toContainText('take, and leave the others');
+  await expect(desk).not.toHaveAttribute('data-sponsor', 'vex');
+  await expect(page.locator('.offer-card').first()).toBeFocused();
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
 

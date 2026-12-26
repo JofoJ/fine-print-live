@@ -14,7 +14,7 @@ import { drawAddenda, drawUpgrades, rollRarity } from '../../src/game/seasonRewa
 import { newSheet } from '../../src/game/sheet.js';
 import { createSim } from '../../src/game/sim.js';
 import { hasStatus } from '../../src/game/statuses.js';
-import { addendumWords } from '../../src/shell/speech.js';
+import { changeWords } from '../../src/shell/deskWords.js';
 import {
   dummyAt, joinAt, killMonsters, local, monstersIn, openRoom, practiceSim, press, stepFor, takeOffer, withLoadout,
 } from './helpers.mjs';
@@ -397,7 +397,7 @@ test('a cleared room lays out three, the doors wait for one to be taken, and it 
   assert.equal(offers.length, 3);
   assert.equal(me.sheet.interest.vex, 0, 'what it liked is spent');
   assert.ok(outs.every(({ barred }) => barred));
-  assert.equal(objectiveOf(objectiveFacts(sim)).text, 'Pick one Addendum');
+  assert.equal(objectiveOf(objectiveFacts(sim)).text, 'Hear the offer from Vex Halloran');
   for (const { x, z, desk, from } of offers) assert.ok(desk && from === 'vex' && x === offers[0].x && z === offers[0].z && sim.collision.isFree(x, z, 0.4), 'on one desk, on free floor');
   const pick = offers.find(({ addendum }) => ADDENDA[addendum.id].slot === 'dodge') ?? offers[0];
   const { id, rarity } = pick.addendum;
@@ -455,11 +455,12 @@ test('an Upgrade raises one that is held, and gold comes where there is nothing 
   assert.ok(none.sim.floor.interactables.doors.some(({ way, barred }) => way === 'out' && !barred));
 });
 
-test('the prompt says what an Addendum does and what it would replace', () => {
-  const words = (addenda) => addendumWords({ addendum: { id: 'recoil', rarity: 1 } }, addenda).text;
-  assert.match(words({}), /^Dodge, uncommon\. Every 3 seconds, a dodge fires a cannon at your feet, at 270% power\.$/);
-  assert.match(words(held('polite_absence', 2)), / Replaces Polite Absence\.$/);
-  assert.match(words(held('recoil', 0)), / Yours is common\.$/);
+test('the desk says what becomes of what is held: a slot filled, a trade, or the numbers that go up', () => {
+  const words = (addenda, id = 'recoil') => changeWords({ id, rarity: 1 }, addenda);
+  assert.deepEqual(words({}), { tag: 'new', text: 'Fills your empty Dodge slot.' });
+  assert.deepEqual(words({}, 'old_money'), { tag: 'new', text: 'Takes no slot. Adds to all you have.' });
+  assert.deepEqual(words(held('polite_absence', 2)), { tag: 'swap', text: 'Replaces Polite Absence: Each dodge leaves you Shielded for 3 seconds.' });
+  assert.deepEqual(words(held('recoil', 0)), { tag: 'raise', text: 'Yours is common. Goes from 200% to 270%.' });
   assert.equal(readAddendum({ id: 'recoil', rarity: 1 }).slot, 'Dodge');
 });
 

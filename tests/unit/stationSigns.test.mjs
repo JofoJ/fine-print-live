@@ -56,18 +56,20 @@ test('a label that is kept in view stays where it is on the screen, and comes to
   assert.equal(keptInView({ x: 1.2, y: 0.4, lines }).lines[0].text, '40 GOLD →');
 });
 
-test('a sponsor is named on a door, and an Addendum laid out says its slot until it is at hand', () => {
+test('a sponsor is on a door with what they are about, and over their desk until it is at hand', () => {
   const contracts = [{ monsters: ['intern'], reward: { kind: 'addendum', sponsor: 'vex' } }, { monsters: ['chair'], reward: { kind: 'upgrade' } }];
   const doors = contracts.map((_, contract) => ({ id: contract, kind: 'door', way: 'out', contract, x: 0, z: 0, barred: false, collider: {} }));
-  assert.deepEqual(contractSigns({ doors, contracts }).map(({ lines }) => lines[0].text), ['VEX HALLORAN', 'UPGRADE']);
+  assert.deepEqual(contractSigns({ doors, contracts }).map(({ lines, pays }) => [lines.at(-1).text, pays.kind]), [['VEX HALLORAN', 'addendum'], ['UPGRADE', 'upgrade']]);
   const [signed] = contractSigns({ doors, contracts: contracts.map((contract) => ({ ...contract, clause: 'haste' })) });
-  assert.deepEqual(signed.lines.map(({ text }) => text), ['FINE PRINT', 'VEX HALLORAN'], 'from the bottom up');
-  assert.deepEqual(keptInView({ x: 2, y: 0.5, lines: signed.lines }).lines.map(({ text }) => text), ['FINE PRINT', 'VEX HALLORAN →']);
-  const offers = [
-    { id: 'a', kind: 'offer', addendum: { id: 'recoil', rarity: 2 }, x: 0, z: 0 }, { id: 'b', kind: 'offer', addendum: { id: 'opening_salvo', rarity: 0 }, x: 2, z: 0 },
-    { id: 'c', kind: 'offer', gearId: 'dull_dagger', x: 4, z: 0 },
-  ];
-  assert.deepEqual(offerSigns({ offers }).map(({ lines }) => lines[0].text), ['DODGE', 'OPENING']);
-  assert.notEqual(offerSigns({ offers })[0].lines[0].color, offerSigns({ offers })[1].lines[0].color);
-  assert.deepEqual(offerSigns({ offers, atHand: offers[0] }).map(({ lines }) => lines[0].text), ['OPENING']);
+  assert.deepEqual(signed.lines.map(({ text }) => text), ['FINE PRINT', 'DODGES AND CRITS', 'VEX HALLORAN'], 'from the bottom up');
+  const kept = keptInView({ ...signed, x: 2, y: 0 });
+  assert.deepEqual([kept.lines.at(-1).text, kept.pays.sponsor], ['VEX HALLORAN →', 'vex']);
+  assert.ok(kept.y > keptInView({ x: 2, y: 0, lines: [{ text: 'GOLD' }] }).y, 'a taller sign stays further under the bars');
+  const desk = (from, more) => [0, 1, 2].map((i) => ({ id: `${from}${i}`, kind: 'offer', desk: true, roomId: 0, from, x: 0, z: 0, ...more }));
+  const says = (offers, atHand) => offerSigns({ offers, atHand }).map(({ lines }) => lines.map(({ text }) => text));
+  const offers = desk('duchess', { addendum: { id: 'old_money', rarity: 0 } });
+  assert.deepEqual(says(offers), [['WATER AND LIGHTNING', 'THE DUCHESS']], 'one sign for the three');
+  assert.deepEqual(says(offers, offers[2]), []);
+  assert.deepEqual([says(desk(null, { skillId: 'bulwark' }))[0][1], says(desk(null, { addendum: { id: 'recoil', rarity: 1 } }))[0][1]], ['COACHING', 'UPGRADE']);
+  assert.deepEqual(says([{ id: 'c', kind: 'offer', gearId: 'dull_dagger', x: 4, z: 0 }]), []);
 });

@@ -7,8 +7,9 @@ import { pickAddendum } from '../../src/game/botSeason.js';
 import { changeSheet } from '../../src/game/contestants.js';
 import { ADDENDA, ADDENDUM_SPONSORS, HELD_SLOTS, JOINT, RIDER, addendumById, arePartners, readAddendum } from '../../src/game/content/live/addenda.js';
 import { derive } from '../../src/game/derive.js';
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { givenUp } from '../../src/game/price.js';
-import { SEASON_STOPS, drawSeason, nextRoom } from '../../src/game/season.js';
+import { FLOOR_STOPS, SEASON_STOPS, drawSeason, mightOf, nextRoom } from '../../src/game/season.js';
 import { drawAddenda } from '../../src/game/seasonRewards.js';
 import { newSheet } from '../../src/game/sheet.js';
 import { hasStatus } from '../../src/game/statuses.js';
@@ -221,4 +222,23 @@ test('the new Encores: Last Orders mends, Final Viewing takes more from the hurt
   const broke = encoreOf('hostile_takeover', [[3, 0]]);
   const rich = encoreOf('hostile_takeover', [[3, 0]], { gold: 400 });
   near(rich.lost[0] / broke.lost[0], 2, 0.05);
+});
+
+test('monsters are tougher and hit harder on each floor of a season, and not on the show’s floors', () => {
+  const sim = practiceSim({});
+  const [me] = sim.game.contestants;
+  const meets = (floor) => {
+    sim.game.season = floor ? { ...drawSeason('might', 1), stop: (floor - 1) * FLOOR_STOPS.length } : null;
+    const monster = sim.floor.enemies.spawnEnemy('intern', { x: 0, z: 0 });
+    Object.assign(me.body, { hp: me.body.maxHp, hurtInvuln: 0 });
+    const { damage } = sim.combat.hurt(me.body, { amount: 20, type: 'blunt', source: sim.floor.enemies.enemies.get(monster.id) });
+    sim.game.season = null;
+    return [monster.maxHp / LIVE_MONSTERS.intern.hp, damage];
+  };
+  const [show, first, second, third] = [0, 1, 2, 3].map(meets);
+  assert.deepEqual(show, first);
+  assert.ok(first[0] < second[0] && second[0] < third[0], 'Health');
+  assert.ok(first[1] < second[1] && second[1] < third[1], 'hits');
+  const last = { stop: SEASON_STOPS - 1 };
+  assert.ok(mightOf(last, true).health < mightOf(last, false).health, 'a boss goes up by less');
 });

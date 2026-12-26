@@ -267,9 +267,9 @@ const CARD_FROM = 0.67;
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
   const reading = atHand()?.way === 'out'; // The contract's card is up, and covers the right of the screen.
-  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
+  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept, pays }) => {
     const point = projectPoint(x, y, z);
-    const label = { x: point.x, y: 1 - point.y, lines };
+    const label = { x: point.x, y: 1 - point.y, lines, ...(pays ? { pays } : {}) };
     return kept ? { ...keptInView(label), kept } : label;
   }).filter(({ x, kept }) => !(reading && kept && x > CARD_FROM));
 }

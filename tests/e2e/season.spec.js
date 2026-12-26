@@ -139,6 +139,15 @@ test('the next room is drawn as the way out is taken, and today’s floors have 
 });
 
 const place = (page, { x, z }) => page.evaluate((at) => window.__game.act('testPlaceHero', at), { x, z });
+const offersOf = (page) => page.evaluate(() => window.__game.telemetry().interactables.offers);
+const deskSays = /^(Hear the offer from |Pick one (Upgrade|skill) at the desk$)/;
+/** Go to the desk in a cleared room and open it. */
+async function openDesk(page) {
+  await place(page, (await offersOf(page))[0]);
+  await expect(page.locator('#speech')).toContainText('E  see what is on the desk');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('.offer-card').first()).toBeFocused();
+}
 
 test('a cleared room lays out three Addenda; one is taken, and a door shows its contract and is signed', async ({ page }) => {
   const diag = attachDiagnostics(page);
@@ -148,23 +157,34 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   await expect.poll(async () => {
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'objective').textContent();
-  }).toBe('Pick one Addendum');
-  const offers = await page.evaluate(() => window.__game.telemetry().interactables.offers);
-  expect(offers).toHaveLength(3);
-  const speech = page.locator('#speech');
-  for (const offer of offers) {
-    await place(page, offer);
-    await expect(speech).toContainText('E  take, and leave the others');
-  }
-  const called = await speech.locator('strong').textContent();
+  }).toMatch(deskSays);
+  expect(await offersOf(page)).toHaveLength(3);
+  await openDesk(page);
+  const { season: { reward: { sponsor } } } = await state(page);
+  const desk = page.locator('.desk');
+  for (const text of [SPONSORS[sponsor].name, SPONSORS[sponsor].theme, SPONSORS[sponsor].deals]) await expect(desk).toContainText(text);
+  const cards = page.locator('.offer-card');
+  await expect(cards).toHaveCount(3);
+  for (const card of await cards.all()) await expect(card).toContainText(/New (Fills your empty|Takes no slot)/);
+  // The keys for walking move in it, Escape leaves it all on the desk, and it can be opened again.
+  await page.keyboard.press('KeyS');
+  await expect(cards.nth(1)).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(desk).toHaveCount(0);
+  expect(await offersOf(page)).toHaveLength(3);
+  await page.keyboard.press('KeyE');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown');
+  await expect(cards.nth(2)).toBeFocused();
+  const called = await cards.nth(2).locator('strong').textContent();
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
-  await expect(speech).toBeHidden();
-  // On the left of the bar, or for an Encore in its own meter.
-  await expect(page.locator('[data-ui=crests] .addendum, [data-ui=encore] .picture .icon')).toHaveCount(1);
+  await expect(desk).toHaveCount(0);
+  // On the left of the bar, a Rider over the rest, or for an Encore in its own meter.
+  await expect(page.locator('[data-ui=crests] :is(.addendum, .rider), [data-ui=encore] .picture .icon')).toHaveCount(1);
   await page.keyboard.press('Tab');
   await page.getByRole('tab', { name: 'Addenda' }).click();
-  await expect(page.locator('.row.held')).toHaveCount(6);
+  await expect(page.locator('.run-backers .icon')).toHaveCount(5);
   await expect(page.locator('.row.held').filter({ hasText: called })).toHaveCount(1);
   await page.keyboard.press('Escape');
 
@@ -278,7 +298,7 @@ test('a door says what it costs and what the room asks for, refuses whoever cann
   await place(page, door.side === 'south' ? { x: door.x, z: door.z + 1.2 } : { x: door.x + (door.side === 'west' ? 1.2 : -1.2), z: door.z });
   const card = ui(page, 'room-card');
   await expect(card).toContainText('Costs 60 gold. You do not have it.');
-  await expect(card).toContainText('Nobody Quits. The fallen get up again until Perseverance is broken.');
+  await expect(card).toContainText('Nobody Quits. The fallen get up again until the picture is broken.');
   await expect(card).toContainText('1×Perseverance, Framed');
   await page.keyboard.press('KeyE');
   const toast = () => page.evaluate(() => window.__game.telemetry().hud.toast?.text ?? null);
@@ -291,7 +311,7 @@ test('a door says what it costs and what the room asks for, refuses whoever cann
   await expect.poll(async () => (await state(page)).gold).toBeLessThan(200);
   await expect.poll(async () => (await state(page)).season.stop).toBe(2);
   await act('testShow', { health: 1 });
-  await expect(ui(page, 'objective')).toHaveText('Break Perseverance, or nobody stays down');
+  await expect(ui(page, 'objective')).toHaveText('Break the picture, or nobody stays down');
   await strike('intern');
   await expect(ui(page, 'objective')).toContainText('Clear this room for');
 
@@ -386,12 +406,10 @@ test('Coaching lays out three skills, and the one taken goes on the next key', a
   await expect.poll(async () => {
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'objective').textContent();
-  }).toBe('Pick one skill');
-  const { offers } = await page.evaluate(() => window.__game.telemetry().interactables);
-  expect(offers).toHaveLength(3);
-  await place(page, offers[1]);
-  await expect(page.locator('#speech')).toContainText('E  take, and leave the others');
-  await expect(page.locator('#speech')).toContainText(/, every [\d.]+ s\./);
+  }).toBe('Pick one skill at the desk');
+  await openDesk(page);
+  await expect(page.locator('.offer-card')).toHaveCount(3);
+  await expect(page.locator('.offer-card').first()).toContainText(/, every [\d.]+ s/);
   await page.keyboard.press('KeyE');
   await expect(page.getByText('It is on key U.')).toBeVisible();
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
@@ -422,6 +440,7 @@ test('the Term is asked for with the keyboard, runs along the top, and is rememb
   await expect(ui(page, 'term-switch')).toContainText('The Term: off');
   await page.keyboard.press('KeyE');
   await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('ArrowDown'); // Past the second row of sponsors.
   await expect(ui(page, 'your-file')).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(ui(page, 'term-switch')).toBeFocused();
@@ -455,12 +474,11 @@ test('a door says when a Joint Venture is on it, and the one signed for stands w
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'objective').textContent();
   });
-  await clear().toBe('Pick one Addendum');
-  const { offers } = await page.evaluate(() => window.__game.telemetry().interactables);
-  expect(offers.map(({ addendum }) => addendum.id)).toContain('slippery_when_grounded');
-  await place(page, offers.find(({ addendum }) => addendum.id === 'slippery_when_grounded'));
-  await expect(page.locator('#speech')).toContainText('Joint Venture. Dodging through');
-  await page.keyboard.press('KeyE');
+  await clear().toMatch(deskSays);
+  await openDesk(page);
+  const joint = page.locator('.offer-card.is-joint');
+  await expect(joint).toContainText('Dodging through');
+  await joint.click();
   await expect(page.locator('#crests [data-addendum="slippery_when_grounded"]')).toBeVisible();
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
 
@@ -493,14 +511,12 @@ test('the crowd votes, a sponsor dares, and the next card says what is coming', 
   await expect.poll(async () => {
     await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
     return ui(page, 'objective').textContent();
-  }).toBe('Pick one Addendum');
+  }).toMatch(deskSays);
   const { season } = await state(page);
   expect([season.vote, season.dare.state, season.favors]).toEqual([null, 'met', ['brazen_choir']]);
   expect((await audience()).crowd.text).toBe(`NEXT FIGHT: ${CROWD_ACTS[season.verdict].name.toUpperCase()}`);
 
-  const [offer] = await page.evaluate(() => window.__game.telemetry().interactables.offers);
-  await place(page, offer);
-  await expect(page.locator('#speech')).toContainText('E  take');
+  await openDesk(page);
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
   const [door] = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.filter(({ way }) => way === 'out'));

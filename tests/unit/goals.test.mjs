@@ -266,7 +266,7 @@ test('what is asked for stands over the door, and a bot signs only for what it c
   const doors = [0, 1].map((contract) => ({ id: contract, way: 'out', collider: {}, barred: false, contract, x: 0, z: 0 }));
   const reward = { kind: 'addendum', sponsor: 'vex' };
   const priced = { reward, premium: 1, clause: null, goal: 'hold', price: { kind: 'gold', amount: 60 }, rated: false };
-  assert.deepEqual(contractSigns({ doors: [doors[0]], contracts: [priced] })[0].lines.map(({ text }) => text), ['COSTS GOLD', 'STAND YOUR GROUND', 'VEX HALLORAN']);
+  assert.deepEqual(contractSigns({ doors: [doors[0]], contracts: [priced] })[0].lines.map(({ text }) => text), ['COSTS GOLD', 'STAND YOUR GROUND', 'DODGES AND CRITS', 'VEX HALLORAN']);
   const picks = (contract, share, gold = 0) => pickDoor(doors, { contracts: [{ reward, premium: 0, clause: null }, contract] }, {
     body: { hp: share * 100, maxHp: 100 }, sheet: { cls: 'bouncer', gold },
   }).contract;

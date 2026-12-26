@@ -322,7 +322,7 @@ export class CombatSystem {
     if (combo?.id === 'steamed') result.noBurning = true;
     let scaled = amount;
     if (proc && spread) scaled *= pullOf(this, source, target);
-    if (!spread) scaled *= typeFactor(target, type) * houseOf(this.game).dealt; // What spreads has had both.
+    if (!spread) scaled *= typeFactor(target, type) * houseOf(this.game).dealt * (source?.might ?? 1); // What spreads has had them all.
     if (!spread && !dot) {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
       if (combo) scaled *= ((combo.id === 'steamed' && source?.mods?.steam) || combo.factor) * (source?.mods?.comboMult ?? 1);

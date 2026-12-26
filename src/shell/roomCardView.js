@@ -11,7 +11,9 @@ import { GOALS } from '../game/content/live/goals.js';
 import { foesInside } from '../game/roomCard.js';
 import { PARCELS } from '../game/content/index.js';
 import { firstAidOf, parcelOf } from '../game/season.js';
+import { cssColor } from '../render/crests.js';
 import { el } from './dom.js';
+import { crestIcon } from './panels/kit.js';
 
 const chips = (label, types, className) => (types.length === 0 ? [] : [
   el('span', { className: `chips ${className}` }, `${label} `,
@@ -26,6 +28,13 @@ function foeRow({ name, count, boss, weak, resist }) {
       el('div', { className: 'facts' },
         ...chips('Weak to', weak, 'weak'), ...chips('Resists', resist, 'resist'),
         ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))));
+}
+
+/** Whose door it is, and what they are about. */
+function backer(sponsor) {
+  const head = el('div', { className: 'backer' }, crestIcon(sponsor), el('h2', {}, sponsor.name), el('b', {}, sponsor.theme));
+  head.style.setProperty('--accent', cssColor(sponsor.colors.accent));
+  return head;
 }
 
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
@@ -43,7 +52,7 @@ function terms({ reward, premium, venture, room }) {
   }
   if (reward.kind === 'release') return [el('h2', {}, room), el('p', { className: 'small' }, 'The last room. Clear it and the run is yours.')];
   return [
-    el('h2', {}, SPONSORS[reward.sponsor]?.name ?? rewardName(reward)),
+    reward.sponsor ? backer(SPONSORS[reward.sponsor]) : el('h2', {}, rewardName(reward)),
     el('p', { className: 'small' }, `${pays}, once you have cleared ${room}`),
     ...(venture ? [el('p', { className: 'venture' }, 'One will be a Joint Venture')] : []),
     // Fighting the way it likes makes its next Addenda rarer.

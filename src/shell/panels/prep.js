@@ -2,11 +2,12 @@
 // on the right, a tab each. Clear at a glance, and every change is one or two presses.
 
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
-import { HELD_SLOTS } from '../../game/content/live/addenda.js';
+import { HELD_SLOTS, RIDER } from '../../game/content/live/addenda.js';
+import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
 import { button, el } from '../dom.js';
-import { addendumBlock, changeTags, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
+import { addendumBlock, changeTags, crestIcon, gearBlock, itemIcon, key, nameOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
 import { beltSlotOf, gearChanges, gearLines, itemDoes } from './words.js';
 
@@ -24,7 +25,7 @@ function spare(sheet, slot, gearId) {
 }
 
 export function prepPanel({
-  me, send, close, refresh, input, play, portrait = () => null, lobAt = () => null, tab: firstTab = 'skills', piece = null,
+  game, me, send, close, refresh, input, play, portrait = () => null, lobAt = () => null, tab: firstTab = 'skills', piece = null,
 }) {
   let tab = firstTab;
   let slot = Math.max(0, me().sheet.loadout.indexOf(null));
@@ -148,8 +149,10 @@ export function prepPanel({
   }
 
   // ---- Addenda -----------------------------------------------------------------
-  const addendaTab = ({ sheet: { addenda } }) => [el('div', { className: 'list', data: { scroll: 'addenda' } },
-    ...Object.entries(HELD_SLOTS).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
+  const addendaTab = ({ sheet: { addenda } }) => [
+    el('div', { className: 'run-backers' }, el('small', {}, 'Backing this run'), ...game.season.backers.map((id) => el('span', { title: SPONSORS[id].deals }, crestIcon(SPONSORS[id]), SPONSORS[id].short))),
+    el('div', { className: 'list', data: { scroll: 'addenda' } },
+    ...Object.entries(HELD_SLOTS).filter(([id, title]) => title !== RIDER || addenda[id]).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
       ...(addenda[id] ? addendumBlock(addenda[id]) : [el('span', { className: 'icon empty' }), el('span', { className: 'words' },
         el('strong', {}, title), el('span', { className: 'does' }, id === 'venture' ? 'Hold Addenda of two sponsors who get on, and one of them brings it.' : 'Unsigned. A sponsor\u2019s door has something for it.'))]))))];
 

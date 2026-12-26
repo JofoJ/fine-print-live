@@ -38,12 +38,18 @@ export function goalLine(goal, kinds) {
   return goal.left > 0 ? `Last another ${Math.ceil(goal.left)} ${goal.left > 1 ? 'seconds' : 'second'}` : null;
 }
 
+/** Where somebody still has something to choose, whose it is and what: { x, z, from, what }, or null. */
+function deskFor(interactables, contestantId) {
+  const offer = interactables.offers.find(({ roomId }) => !interactables.hasChosen(roomId, contestantId));
+  return offer ? { ...at(offer), from: offer.from, what: offer.skillId ? 'skill' : 'Upgrade' } : null;
+}
+
 /** The parts of a sim an objective goes by, as plain data. */
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
   return {
-    season: game.season && { goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: interactables.offers.some(({ roomId }) => !interactables.hasChosen(roomId, contestantId)) },
+    season: game.season && { goal: rooms.rooms[0].goal && { ...rooms.rooms[0].goal }, reward: { ...game.season.contract.reward }, contracts: game.season.contracts.map(({ reward }) => ({ ...reward })), choosing: deskFor(interactables, contestantId) },
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     floorNumber: game.floorNumber,
     hasKey: game.hasKey,
@@ -91,7 +97,10 @@ export function objectiveOf(facts) {
     if (goal) return say('goal', goal);
     return say('fight', facts.season ? `Clear this room for ${rewardFor(facts.season.reward)}` : 'Clear this room. The doors open when you do');
   }
-  if (facts.season?.choosing) return say('choose', { upgrade: 'Pick one to raise', coaching: 'Pick one skill' }[facts.season.reward.kind] ?? 'Pick one Addendum');
+  if (facts.season?.choosing) {
+    const { from, what } = facts.season.choosing;
+    return say('choose', from ? `Hear the offer from ${SPONSORS[from].short.replace(/^The /, 'the ')}` : `Pick one ${what} at the desk`, facts.season.choosing);
+  }
   if (facts.season && rooms[0].state === 'hold') return say('enter', 'Go in when you are ready', doors.find(({ way }) => way === 'in'));
   if (facts.season && me.parcels > 0 && stations.length > 0) {
     return say('parcels', `Open your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, stations.find(({ station }) => station === 'mail'));

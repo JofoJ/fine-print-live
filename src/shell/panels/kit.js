@@ -6,14 +6,15 @@ import { drawItemIcon } from '../../render/itemIcons.js';
 import { readAddendum } from '../../game/content/live/addenda.js';
 import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { drawCrest, drawParcel } from '../../render/crests.js';
+import { PORTRAIT_SIZE, drawPortrait } from '../../render/sponsorPortraits.js';
 import { el } from '../dom.js';
 import { gearChanges, gearLines, skillDoes, skillPrice } from './words.js';
 
 const pictures = new Map(); // key -> data URL
 
-function picture(key, draw) {
+function picture(key, draw, size = ICON_SIZE * 4) {
   if (!pictures.has(key)) {
-    const canvas = el('canvas', { width: ICON_SIZE * 4, height: ICON_SIZE * 4 });
+    const canvas = el('canvas', { width: size, height: size });
     const ctx = canvas.getContext('2d');
     draw(ctx);
     pictures.set(key, canvas.toDataURL('image/png'));
@@ -97,6 +98,7 @@ export function gearBlock(id, { sheet = null, slot = null, extra = [] } = {}) {
 }
 
 export const crestIcon = (sponsor, className = '') => image(picture(`crest:${sponsor.id}`, (ctx) => drawCrest(ctx, sponsor, 4)), className);
+export const portraitIcon = (sponsor) => image(picture(`portrait:${sponsor.id}`, (ctx) => drawPortrait(ctx, sponsor, 4), PORTRAIT_SIZE * 4), 'portrait');
 export const parcelIcon = (tier, { open = false, className = '' } = {}) => (
   image(picture(`parcel:${tier}:${open}`, (ctx) => drawParcel(ctx, tier, 4, { open })), `parcel-art ${className}`));
 

@@ -1,11 +1,11 @@
 // What stands over the machines of a safe room: the name of each, and what one of them has
 // for this contestant. And what the thing at hand does when E is pressed.
 
-import { readAddendum } from '../../game/content/live/addenda.js';
 import { GOALS } from '../../game/content/live/goals.js';
 import { LIVE_MONSTERS } from '../../game/content/live/monsters.js';
-import { SKILLS } from '../../game/content/index.js';
+import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { rewardName } from '../../game/objective.js';
+import { cssColor } from '../crests.js';
 import { milestonesOf } from '../../game/subscriberPerks.js';
 
 const NAMES = Object.freeze({
@@ -19,8 +19,6 @@ const SEASON_USES = Object.freeze({ cot: 'REST, ONCE', mail: 'OPEN PARCELS' });
 const PLAIN = '#d9d0bc';
 const WAITING = '#ffc23a';
 const REWARDS = Object.freeze({ gold: WAITING, first_aid: '#8fe08a', addendum: '#f1ead8', upgrade: '#74b6ff', coaching: '#c79bff', parcel: '#e0a864', rest: '#8fe08a', release: '#ff8a6a' });
-const SKILL = REWARDS.coaching;
-export const RARITY_COLORS = Object.freeze({ common: '#d8d1c2', uncommon: '#8fe06a', rare: '#74b6ff', joint: '#ffcf5c' });
 const FINE_PRINT = '#ff8a6a';
 const PRICED = Object.freeze({ health: 'COSTS HEALTH', gold: 'COSTS GOLD', addendum: 'COSTS AN ADDENDUM' });
 const HEIGHT = 2.1; // metres over the floor
@@ -30,14 +28,16 @@ const count = (many, one) => `${many} ${one}${many === 1 ? '' : 's'}`;
 
 /** The part of the screen that a label is kept in, clear of the bars above it and the skills below. */
 const KEPT = Object.freeze({ x: [0.1, 0.9], y: [0.215, 0.76] });
+const LINE = 0.026;
 const within = (value, [least, most]) => Math.min(most, Math.max(least, value));
 
 /**
  * A label at `x` and `y`, in fractions of the screen, brought to the nearest edge of the part that is
  * kept clear for it, with an arrow the way its thing lies. In view it stays as it is.
  */
-export function keptInView({ x, y, lines }) {
-  const at = { x: within(x, KEPT.x), y: within(y, KEPT.y) };
+export function keptInView({ x, y, lines, ...more }) {
+  const top = KEPT.y[0] + LINE * (lines.length - 1 + (more.pays ? 1 : 0)); // It goes up from its foot, a line at a time.
+  const at = { ...more, x: within(x, KEPT.x), y: within(y, [top, KEPT.y[1]]) };
   const [right, down] = [x - at.x, y - at.y];
   if (x >= 0 && x <= 1 && y >= 0 && y <= 1) return { ...at, lines };
   const arrow = Math.abs(right) >= Math.abs(down) ? (right > 0 ? '→' : '←') : down > 0 ? '↓' : '↑';
@@ -67,14 +67,18 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 
 /**
  * What each door out of a season's room pays, over it, and whether it has fine print: nothing until they can be opened. The one at
- * hand has its hint instead. `kept` is for a label that stays at the edge while its door is out of view.
+ * hand has its hint instead. `kept` is for a label that stays at the edge while its door is out of view, and `pays` is drawn beside it.
  */
 export function contractSigns({ doors, contracts, atHand = null }) {
   return doors.filter((door) => door.way === 'out' && door.contract !== null && !door.barred && door.collider && door.id !== atHand?.id)
     .map(({ x, z, contract }) => {
       const { reward, clause, goal, price, rated, rematch } = contracts[contract];
       const terms = [rematch && 'REMATCH', clause && 'FINE PRINT', price && PRICED[price.kind], rated && 'RATED', goal && GOALS[goal].name.toUpperCase()].filter(Boolean);
-      return { x, y: HEIGHT, z, kept: true, lines: [...terms.map((text) => ({ text, color: FINE_PRINT })), { text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
+      const { theme, colors } = SPONSORS[reward.sponsor] ?? {};
+      return { x, y: HEIGHT, z, kept: true, pays: { ...reward }, lines: [
+        ...terms.map((text) => ({ text, color: FINE_PRINT })), ...(theme ? [{ text: theme.toUpperCase(), color: PLAIN }] : []),
+        { text: rewardName(reward).toUpperCase(), color: colors ? cssColor(colors.accent) : REWARDS[reward.kind] },
+      ] };
     });
 }
 
@@ -101,13 +105,14 @@ export function goalSigns(enemies) {
   });
 }
 
-/** Which slot each Addendum laid out is for, over it, in the colour of its rarity, or the name of a skill. The one at hand is on the prompt instead. */
+/** Whose desk it is, over it, and what they are about. The one at hand is on the prompt instead. */
 export function offerSigns({ offers, atHand = null }) {
-  return offers.filter(({ id, addendum, skillId, redraw }) => (addendum || skillId || redraw) && id !== atHand?.id).map(({ x, z, addendum, skillId, redraw, rerun }) => {
-    if (redraw) return { x, y: HEIGHT - 0.3, z, lines: [{ text: 'SECOND READING', color: PLAIN }] };
-    if (skillId) return { x, y: HEIGHT - 0.3, z, lines: [{ text: SKILLS[skillId].name.toUpperCase(), color: SKILL }] };
-    const { slot, rarity } = readAddendum(addendum);
-    return { x, y: HEIGHT - 0.3, z, lines: [...(rerun ? [{ text: 'RERUN', color: WAITING }] : []), { text: slot.toUpperCase(), color: RARITY_COLORS[rarity] }] };
+  const desks = offers.filter(({ desk, roomId }, i) => desk && offers.findIndex((other) => other.desk && other.roomId === roomId) === i);
+  return desks.filter(({ roomId }) => !atHand?.desk || atHand.roomId !== roomId).map(({ x, z, from, skillId }) => {
+    const [name, theme, color] = from ? [SPONSORS[from].short, SPONSORS[from].theme, cssColor(SPONSORS[from].colors.accent)]
+      : skillId ? ['Coaching', 'Pick a skill', REWARDS.coaching] : ['Upgrade', 'Raise one of yours', REWARDS.upgrade];
+    const pays = from ? { kind: 'addendum', sponsor: from } : skillId ? { kind: 'coaching', skillId } : { kind: 'upgrade' };
+    return { x, y: HEIGHT + 1, z, kept: true, pays, lines: [{ text: theme.toUpperCase(), color: PLAIN }, { text: name.toUpperCase(), color }] };
   });
 }
 
