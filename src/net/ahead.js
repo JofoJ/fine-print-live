@@ -9,15 +9,19 @@ import { FIXED_STEP } from '../core/loop.js';
 import { ContestantBody } from '../game/contestantBody.js';
 import { canPay } from '../game/costs.js';
 import { holdPresses } from '../game/heldPress.js';
+import { isOnRevolve, turnIn, turnedAbout } from '../game/revolve.js';
+import { carry } from '../game/shapes.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
+import { currentAt } from '../game/tide.js';
+import { stepWalkways } from '../game/walkways.js';
 import { unpackIntent } from './wire.js';
 
 const HITCH = 0.1; // seconds: a frame as long as this was no moment to guess in
 const FAR = 0.5; // metres: a guess this wrong is not followed by another for a while
 const REST = 0.5; // seconds
 const SLIDE = 6; // metres a second at which a wrong guess is put right
-const PUT = 0.3; // metres in a tick: more than it goes by itself, so the game has put it there
+const PUT = 0.4; // metres in a tick: more than it goes by itself, or in a roll with the current, so the game has put it there
 const CATCH_UP = 2; // how fast time may pass for the figure as it gets ahead, but in a roll, which is fast enough,
 const FALL_BACK = 0.5; // and as it is caught up with
 
@@ -32,10 +36,23 @@ function isFree({ body, cast, held }) {
     && body.flinchTime <= 0 && !hasStatus(body, 'stunned') && !(body.slowed > 0);
 }
 
+/** Take a body along as the floor under it will in the step that ends `seconds` from now: as sim.js does after its own step. */
+export function carryOn({ game, floor, collision }, body, seconds) {
+  stepWalkways(floor.walkways, [body], collision, FIXED_STEP);
+  for (const revolve of game.revolves) {
+    const angle = turnIn(revolve, seconds, FIXED_STEP);
+    if (angle !== 0 && isOnRevolve(revolve, body)) Object.assign(body, turnedAbout(revolve, body, angle));
+  }
+  const current = currentAt(game.tide, floor.dungeon?.tidal ?? [], body, seconds);
+  if (current) carry(body, current.x * FIXED_STEP, current.z * FIXED_STEP, collision);
+}
+
 export class Ahead {
-  constructor(contestant) {
+  /** `carryAlong(body, seconds)` moves a body as the floor will, so many seconds from now. */
+  constructor(contestant, carryAlong = () => {}) {
     const { id, body: { collision, x, z } } = contestant;
     this.contestant = contestant;
+    this.carryAlong = carryAlong;
     this.copy = new ContestantBody({ id, collision, x, z });
     this.intent = createIntent();
     this.reset();
@@ -87,6 +104,7 @@ export class Ahead {
         break;
       }
       copy.update(FIXED_STEP, 0, intent);
+      this.carryAlong(copy, (index + 1) * FIXED_STEP);
       places.push({ tick: tick + index + 1, x: copy.x, z: copy.z, pose: copy.pose });
     }
     return { places, casts, isCut };

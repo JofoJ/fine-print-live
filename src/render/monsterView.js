@@ -236,10 +236,16 @@ export class MonsterView {
     }
     for (const enemy of live) {
       const hidden = this.isHidden(enemy);
-      const shown = enemy.alive && !hidden;
+      const isOut = enemy.alive && Boolean(enemy.ebbed); // with the tide: she is nowhere to be seen
+      const shown = enemy.alive && !hidden && !isOut;
       if (shown && !this.views.has(enemy.id)) this.views.set(enemy.id, this.#create(enemy));
       const view = this.views.get(enemy.id);
       if (!view) continue;
+      if (isOut) {
+        view.root.visible = false;
+        view.rose = time; // She gets up out of the water.
+        continue;
+      }
       if (enemy.alive) view.died = null;
       else view.died ??= time;
       // The blow that killed it is still throwing it.

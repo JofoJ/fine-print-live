@@ -4,9 +4,12 @@ import assert from 'node:assert/strict';
 import { RNG } from '../../src/core/rng.js';
 import { AIController } from '../../src/game/ai.js';
 import { createSim } from '../../src/game/sim.js';
-import { Ahead } from '../../src/net/ahead.js';
+import { TIDE } from '../../src/game/tide.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+import { Ahead, carryOn } from '../../src/net/ahead.js';
 import { digestSim, sharedState } from '../../src/net/digest.js';
 import { Lockstep } from '../../src/net/lockstep.js';
+import { unpackIntent } from '../../src/net/wire.js';
 
 const FRAME = 1 / 60;
 const ANA = { name: 'Ana', race: 'mothfolk', look: { body: 1, color: 2 } };
@@ -70,7 +73,7 @@ function play({ drawn = true, seconds, delay = 0.12, readers = [botFor, botFor],
   const [{ sim, lockstep }] = pages;
   const { game } = sim;
   const [me] = game.contestants;
-  const ahead = new Ahead(me);
+  const ahead = new Ahead(me, (body, after) => carryOn(sim, body, after));
   if (drawn) {
     game.events.on('tick', () => ahead.note(game.tick));
     for (const type of ['contestantsWoke', 'broughtIn', 'escaped', 'floorChanged']) game.events.on(type, () => ahead.reset());
@@ -262,6 +265,64 @@ test('one the game puts clear of a door is drawn there at once, and guessed at a
   assert.ok(seen[39].x - seen[38].x > 0.7);
   assert.ok(Math.abs(seen[39].lead - seen[38].lead) < 1e-6, `${seen[38].lead} and ${seen[39].lead}`);
   assert.ok(seen[39].off < 1e-6 && seen[39].rest === 0, JSON.stringify(seen[39]));
+});
+
+/** Ana on a floor that moves under her, ten ticks ahead with `frame` for each: how far the figure is from where she will be. */
+function carriedOn(sim, { seconds, frame, x, z }) {
+  const [me] = sim.game.contestants;
+  const { body } = me;
+  body.moveTo(x, z);
+  const ahead = new Ahead(me, (at, after) => carryOn(sim, at, after));
+  const [played, drawn] = [[], []];
+  for (let tick = 1; tick <= seconds * 60; tick += 1) {
+    for (const each of sim.game.contestants) Object.assign(each.body, { hurtInvuln: 1e6 });
+    unpackIntent(frame, me.intent);
+    sim.game.step();
+    ahead.note(tick);
+    played.push({ x: body.x, z: body.z });
+    const at = ahead.look(Array(10).fill(frame), tick, FRAME) ?? body;
+    drawn.push({ x: at.x, z: at.z });
+  }
+  const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  return { went: gap(played[0], played.at(-1)), wrong: drawn.slice(30, -10).map((at, i) => gap(at, played[30 + i + 10])) };
+}
+
+test('nor does it on a causeway at high water', () => {
+  const change = (sim) => {
+    const { x, z } = sim.floor.dungeon.tidal.filter(({ flow }) => flow).sort((a, b) => b.width * b.depth - a.width * a.depth)[0];
+    sim.tide.restore({ phase: 'high', clock: TIDE.high });
+    for (const { body } of sim.game.contestants) body.moveTo(x, z);
+  };
+  const across = by((frame, intent) => Object.assign(intent, { moveX: Math.sin(frame / 20), moveZ: Math.cos(frame / 20) }));
+  assertOnlyDrawn({ seconds: 6, floor: 10, change, readers: [across, still] });
+});
+
+test('one whom the current of a causeway, a walkway or a revolve takes along is drawn where it takes them', () => {
+  const tide = createSim({ seed: 'two', floor: 10, contestants: [ANA, BEN], local: 0 });
+  const causeway = tide.floor.dungeon.tidal.filter(({ flow }) => flow).sort((a, b) => b.width * b.depth - a.width * a.depth)[0];
+  tide.tide.restore({ phase: 'high', clock: TIDE.high });
+  const { x, z, width, depth, flow } = causeway;
+  const [alongX, alongZ] = [Math.sign(flow.x), Math.sign(flow.z)];
+  const ride = carriedOn(tide, { seconds: 1.2, frame: '0,0,0,0,0', x: x - alongX * (width / 2 - 1), z: z - alongZ * (depth / 2 - 1) });
+  assert.ok(ride.went > 5, `carried ${ride.went}`);
+  assert.ok(Math.max(...ride.wrong) < 0.1, `causeway: ${Math.max(...ride.wrong)} m from where she is`);
+
+  const hall = createSim({ seed: 'two', floor: 5, contestants: [ANA, BEN], local: 0 });
+  const [belt] = [...hall.floor.walkways].sort((a, b) => b.halfX * b.halfZ - a.halfX * a.halfZ);
+  const [byX, byZ] = [Math.sign(belt.carries.x), Math.sign(belt.carries.z)];
+  const onBelt = carriedOn(hall, { seconds: 1.2, frame: '0,0,0,0,0', x: belt.x - byX * (belt.halfX - 0.5), z: belt.z - byZ * (belt.halfZ - 0.5) });
+  assert.ok(onBelt.went > 1, `carried ${onBelt.went}`);
+  assert.ok(Math.max(...onBelt.wrong) < 0.1, `walkway: ${Math.max(...onBelt.wrong)} m from where she is`);
+
+  const [stage] = Object.keys(FLOORS).map(Number).filter((number) => FLOORS[number].build({ seed: 'two' }).revolves?.length);
+  const backstage = createSim({ seed: 'two', floor: stage, contestants: [ANA, BEN], local: 0 });
+  const revolve = backstage.game.revolves.find(({ roomId }) => roomId === null) ?? backstage.game.revolves[0];
+  const spot = Array.from({ length: 40 }, (_, i) => ({ x: revolve.x + Math.cos(i) * revolve.radius * 0.6, z: revolve.z + Math.sin(i) * revolve.radius * 0.6 }))
+    .find((at) => backstage.collision.isFree(at.x, at.z, 0.6));
+  backstage.revolves.restore([{ id: revolve.id, at: 0, phase: 'turning', clock: 3.6 }]);
+  const round = carriedOn(backstage, { seconds: 3, frame: '0,0,0,0,0', ...spot });
+  assert.ok(round.went > 1, `carried ${round.went}`);
+  assert.ok(Math.max(...round.wrong) < 0.1, `revolve: ${Math.max(...round.wrong)} m from where she is`);
 });
 
 test('a key pressed again in a cast is no reason to draw the figure back', () => {

@@ -16,7 +16,9 @@ import { STEP, duel } from './monsterHelpers.mjs';
 
 const BUILT = showFloors();
 const SEEDS = Array.from({ length: 40 }, (_, i) => `rider-${i}`);
-const roomsOf = (floor) => createSim({ seed: 'x', floor }).floor.dungeon.rooms;
+/** The drawn rooms of each floor, which no run changes: built once. */
+const drawn = new Map(BUILT.map((floor) => [floor, createSim({ seed: 'x', floor }).floor.dungeon.rooms]));
+const roomsOf = (floor) => drawn.get(floor);
 /** Kill it, without the moment the clock stops for. */
 const kill = (sim, enemy) => {
   sim.combat.hurt(enemy, { amount: 1e6, type: 'blunt', source: local(sim).body, x: enemy.x + 1, z: enemy.z });

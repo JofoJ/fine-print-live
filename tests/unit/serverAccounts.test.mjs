@@ -168,7 +168,7 @@ test('a database file is kept in WAL mode and opens again as it was', async (t) 
   const again = openDb(path);
   assert.equal(again.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
   assert.equal(again.prepare('PRAGMA foreign_keys').get().foreign_keys, 1);
-  assert.equal(again.prepare('PRAGMA user_version').get().user_version, 2);
+  assert.equal(again.prepare('PRAGMA user_version').get().user_version, 3);
   assert.equal((await login(again, { username: 'jake', password: PASSWORD }, NOW)).ok, true);
   again.close();
 });

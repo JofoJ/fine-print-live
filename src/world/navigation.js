@@ -64,7 +64,11 @@ class MinHeap {
   }
 }
 
+const PATCH = 4; // metres along each side of what a way is straightened by, see `#worldAt`
+
 export class NavGrid {
+  #patches = null; // only while a way is being straightened
+
   constructor({
     bounds,
     cellSize = 0.5,
@@ -126,12 +130,17 @@ export class NavGrid {
     return this.hazardCost[this.index(ix, iz)] > 1.01;
   }
 
-  /** Mark an area by a number: `holds(x, z)` says what is in it. A way may be asked for that stays `within` it. */
-  fence(area, holds) {
+  /**
+   * Mark an area by a number: `holds(x, z)` says what is in it, and it is asked of no place outside `square`, a room's
+   * `x`, `z`, `width` and `depth`, if there is one. A way may be asked for that stays `within` the area.
+   */
+  fence(area, holds, square = { x: this.minX, z: this.minZ, width: Infinity, depth: Infinity }) {
     this.areas ??= new Int16Array(this.length).fill(-1);
     this.fenced.add(area);
-    for (let iz = 0; iz < this.rows; iz += 1) {
-      for (let ix = 0; ix < this.cols; ix += 1) {
+    const from = this.worldToCell(square.x, square.z);
+    const to = this.worldToCell(square.x + square.width, square.z + square.depth);
+    for (let iz = from.iz; iz <= to.iz; iz += 1) {
+      for (let ix = from.ix; ix <= to.ix; ix += 1) {
         const { x, z } = this.cellToWorld(ix, iz);
         if (holds(x, z)) this.areas[this.index(ix, iz)] = area;
       }
@@ -229,6 +238,23 @@ export class NavGrid {
   }
 
   /**
+   * The collision world to ask about a point. Straightening a way asks about hundreds of them, so for that long each
+   * patch of the floor has a world of its own, with only what a circle in the patch can touch.
+   */
+  #worldAt(x, z, clearance) {
+    if (!this.#patches) return this.collision;
+    const [px, pz] = [Math.floor(x / PATCH), Math.floor(z / PATCH)];
+    const key = px * 65536 + pz;
+    let patch = this.#patches.get(key);
+    if (!patch) {
+      const reach = Math.hypot(PATCH, PATCH) / 2 + clearance + 0.01; // A hair to spare for rounding.
+      patch = this.collision.around((px + 0.5) * PATCH, (pz + 0.5) * PATCH, reach);
+      this.#patches.set(key, patch);
+    }
+    return patch;
+  }
+
+  /**
    * Collision- and hazard-checked line of sight used for string pulling.
    * Hazard cells are treated as blocked so smoothing never cuts through traps.
    */
@@ -292,7 +318,8 @@ export class NavGrid {
       const steps = Math.max(1, Math.ceil(distance / (this.cellSize * 0.25)));
       for (let i = 0; i <= steps; i += 1) {
         const t = i / steps;
-        if (!this.collision.isFree(a.x + dx * t, a.z + dz * t, clearance)) return false;
+        const [x, z] = [a.x + dx * t, a.z + dz * t];
+        if (!this.#worldAt(x, z, clearance).isFree(x, z, clearance)) return false;
       }
     }
     return true;
@@ -447,6 +474,7 @@ export class NavGrid {
     }
 
     if (smooth && points.length > 2) {
+      this.#patches = new Map(); // Nothing is moved, added or taken away until the way is straight.
       const simplified = [points[0]];
       let anchor = 0;
       while (anchor < points.length - 1) {
@@ -461,6 +489,7 @@ export class NavGrid {
         anchor = farthest;
       }
       points = simplified;
+      this.#patches = null;
     }
 
     let length = 0;

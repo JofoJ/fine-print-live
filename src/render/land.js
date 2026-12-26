@@ -9,8 +9,9 @@ import { RNG } from '../core/rng.js';
 import { isLeased } from '../world/worldFloor.js';
 
 const TEXELS = 4; // to the metre
-const FRINGE = 1.6; // metres of ground past the lease, before the mist
-const MIST = 2.6;
+export const FRINGE = 1.6; // metres of ground past the lease, before the mist
+export const MIST = 2.6;
+export const HILL = 0.28; // of its distance is what the hill by the town counts for
 const NOISE = 128;
 /** How far each kind of edge is spread, in metres. What the shader cuts is the middle of it. */
 const SOFT = 0.9;
@@ -82,18 +83,40 @@ export function paintLand(world, view) {
   }));
   const sold = landmarks.find(({ id, state }) => id === 'hill' && state === 'sold');
   const isHill = (x, z) => sold && x < sold.x + sold.width / 2 && z > sold.z - sold.depth / 2;
+  // Whatever lies further off than this is in the mist, on the hill too: only the plots nearer than that need asking.
+  const reach = (FRINGE + MIST) / HILL + 1;
+  const nearPlots = new Map(); // a plot of the ground, leased or not -> the leased ones in reach of it, or null if it is leased
+  const nearTo = (px, pz) => {
+    const [i, j] = [Math.floor(px / plot), Math.floor(pz / plot)];
+    const key = `${i} ${j}`;
+    let near = nearPlots.get(key);
+    if (near === undefined) {
+      near = isLeased(world, floor, px, pz) ? null : plots.filter(([x, z]) => (
+        Math.max(Math.abs(x - i * plot), Math.abs(z - j * plot)) - plot <= reach));
+      nearPlots.set(key, near);
+    }
+    return near;
+  };
   for (let j = 0; j < deep; j += 1) {
+    const pz = view.z + (j + 0.5) / TEXELS;
+    let near = null;
+    let until = -Infinity; // where the next plot along begins
     for (let i = 0; i < wide; i += 1) {
-      const [px, pz] = [view.x + (i + 0.5) / TEXELS, view.z + (j + 0.5) / TEXELS];
+      const px = view.x + (i + 0.5) / TEXELS;
+      if (px >= until) {
+        near = nearTo(px, pz);
+        until = (Math.floor(px / plot) + 1) * plot;
+      }
       let far = 0;
-      if (!isLeased(world, floor, px, pz)) {
+      if (near) {
         far = Infinity;
-        for (const [x, z] of plots) {
-          const [dx, dz] = [Math.max(x - px, 0, px - x - plot), Math.max(z - pz, 0, pz - z - plot)];
+        for (const [x, z] of near) {
+          const dx = Math.max(x - px, 0, px - x - plot);
+          const dz = Math.max(z - pz, 0, pz - z - plot);
           far = Math.min(far, dx * dx + dz * dz);
         }
         far = Math.sqrt(far);
-        if (isHill(px, pz)) far *= 0.28;
+        if (isHill(px, pz)) far *= HILL;
       }
       // 1 on the lease, 0.75 at once past it, and down to 0 where the mist has it.
       const value = far === 0 ? 1 : Math.max(0, Math.min(0.75, 0.75 * (1 - (far - FRINGE) / MIST)));

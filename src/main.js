@@ -47,7 +47,7 @@ import { gateHint, pressHint, stationSigns } from './render/hud/stationSigns.js'
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { DEFAULT_VIEW_HEIGHT, OUTDOORS_VIEW_HEIGHT } from './render/camera.js';
-import { createTextureLibrary } from './render/textures.js';
+import { createTextureLibrary, drawTheRest } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { CameraShake } from './render/shake.js';
 import { OddPerkView } from './render/oddPerkView.js';
@@ -55,6 +55,8 @@ import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
 import { RevolveView } from './render/revolveView.js';
+import { TideView } from './render/tideView.js';
+import { lowGroundOf, waterOf } from './game/tide.js';
 import { TurfView } from './render/turfView.js';
 import { WalkwayView } from './render/walkwayView.js';
 import { WeatherView } from './render/weatherView.js';
@@ -63,6 +65,7 @@ import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { isNew } from './shell/prompts.js';
+import { createPauseRest } from './shell/pauseRest.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
@@ -225,6 +228,7 @@ let hallLights = null;
 let floorLife = null;
 let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
+let tideView = null;
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -349,6 +353,9 @@ const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => mus
 const keeper = boot.world && createWorldKeeper({
   api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
 });
+const pauseRest = createPauseRest(); // Before the screens, so that it hears the keys they keep.
+boot.settings.onChange(pauseRest.stir); // Settings opens over a pause, and keeps its keys to itself.
+boot.padMenu.onNames(pauseRest.stir);
 const floorUi = createFloorUi({
   sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
@@ -424,6 +431,7 @@ function clearFloorView() {
   hallLights.dispose();
   floorLife.dispose();
   revolveView.dispose();
+  tideView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -519,6 +527,9 @@ function showFloor() {
   hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
   floorLife = new FloorLife({ scene: pipeline.scene, dungeon, onDeck: floorView.onDeck });
   revolveView = new RevolveView({ scene: pipeline.scene, revolves: floor.dungeon?.revolves ?? [], isHidden });
+  tideView = new TideView({
+    scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
+  });
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -537,6 +548,7 @@ function showFloor() {
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
   fightReady = false;
+  pipeline.shelf.floorUp();
   updateActiveLighting();
 }
 
@@ -586,6 +598,12 @@ function updateActiveLighting() {
 
 // ---- Following the sim ------------------------------------------------------
 game.events.on('floorChanged', showFloor);
+// For a developer: the show as it is comes nowhere near it.
+game.events.on('recordFull', ({ entries }) => console.warn(`The record is full at ${entries} entries. What happens from now on is not written down.`));
+// The card at the stairs is read for a while, which is time to draw what the next floor needs.
+game.events.on('floorCleared', ({ nextFloor }) => {
+  if (nextFloor !== null) drawTheRest();
+});
 /** After the local contestant is put somewhere at once, the camera is there too. */
 function followMove(id = game.localId) {
   if (id !== game.localId) return;
@@ -1156,8 +1174,16 @@ let lastTime = performance.now();
 function frame(now) {
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
+  // The results card stands until somebody reads it, over a floor where nothing happens any more.
+  const drawFor = pauseRest.turn(floorUi.paused || game.gameState === 'results', now); // `now` in play, always
+  if (drawFor === null) {
+    advance(deltaSeconds); // the way on from the results is a step of the rules
+    syncPage();
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
-  const seconds = now / 1000;
+  const seconds = drawFor / 1000;
 
   // Real frame-time monitor with a conservative adaptive fallback. Tests and
   // short interactions stay on the full-quality path; sustained slow frames on
@@ -1177,11 +1203,8 @@ function frame(now) {
     }
   }
 
-  // Two cannot stop the clock for each other.
-  if (duo) {
-    duo.advance(deltaSeconds);
-    safely('drawAhead', () => drawAhead(dt));
-  } else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+  advance(deltaSeconds);
+  if (duo) safely('drawAhead', () => drawAhead(dt));
   safely('glimpses', () => glimpses.look(game.local().body));
   safely('showSeenRooms', () => showSeenRooms());
   safely('interactableView', () => interactableView.sync());
@@ -1204,6 +1227,7 @@ function frame(now) {
     bodies: game.contestants.map(({ body }) => body),
   }, seconds, dt));
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
+  safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));
@@ -1251,11 +1275,22 @@ function frame(now) {
     safely('picture', () => pipeline.render(seconds));
     safely('hud', () => hud.render());
   }
+  syncPage();
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
+  requestAnimationFrame(frame);
+}
+
+/** Two cannot stop the clock for each other. */
+function advance(deltaSeconds) {
+  if (duo) duo.advance(deltaSeconds);
+  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+}
+
+/** What stands beside the picture. It goes on at every refresh, also while a paused floor is not drawn. */
+function syncPage() {
   safely('floorUi', () => floorUi.sync());
   safely('guide', () => guide.sync());
   safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
-  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 }));
-  requestAnimationFrame(frame);
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -1263,4 +1298,14 @@ document.addEventListener('visibilitychange', () => {
   lastTime = performance.now();
 });
 
-requestAnimationFrame(frame);
+// The Curtain lies round open ground from the start, so its shader belongs to the first picture.
+safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, 0));
+
+/**
+ * Kept once the floor is on the way to the screen. No time passes on it before its shaders are ready.
+ * They are asked for a moment after the floor is made: both at once would hold the page for longer.
+ */
+export const opened = new Promise((resolve) => { setTimeout(resolve); }).then(() => pipeline.prepare()).then(() => {
+  lastTime = performance.now();
+  requestAnimationFrame(frame);
+});

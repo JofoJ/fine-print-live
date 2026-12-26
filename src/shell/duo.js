@@ -1,7 +1,7 @@
 // The floor for two: drives the game through the lockstep, and says so when it waits, when
 // the other has left and when the two games have come apart.
 
-import { Ahead } from '../net/ahead.js';
+import { Ahead, carryOn } from '../net/ahead.js';
 import { firstDifference } from '../net/digest.js';
 import { Lockstep } from '../net/lockstep.js';
 import { button, el } from './dom.js';
@@ -28,6 +28,7 @@ export function createDuo({ sim, table, seat, readLocal }) {
     seat,
     readLocal,
     send: table.send,
+    roundTrip: table.roundTrip(),
     onDesync(found) {
       report = found;
       table.trace(found.trace);
@@ -35,7 +36,7 @@ export function createDuo({ sim, table, seat, readLocal }) {
     },
   });
 
-  const ahead = new Ahead(game.contestants[seat]);
+  const ahead = new Ahead(game.contestants[seat], (body, seconds) => carryOn(sim, body, seconds));
   game.events.on('tick', () => ahead.note(game.tick));
 
   alone.addEventListener('click', () => {

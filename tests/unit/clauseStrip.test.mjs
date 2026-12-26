@@ -10,6 +10,16 @@ test('a line gives way to one that matters as much or more, and to no other', ()
   assert.equal(givesWay('segmentOffered', 'rested'), true);
 });
 
+test('what the tide does is said only where nothing else is, and a boss who steps out never talks over a warning', () => {
+  for (const event of ['tideTurned', 'causewayRidden']) {
+    for (const shown of ['roomLive', 'hardshipLive', 'bossLive', 'riderLive', 'bossPhase', 'bossEbbed']) assert.equal(givesWay(shown, event), false, `${event} over ${shown}`);
+  }
+  for (const event of ['bossEbbed', 'bossReturned']) {
+    for (const shown of ['roomLive', 'hardshipLive', 'bossLive']) assert.equal(givesWay(shown, event), false, `${event} over ${shown}`);
+    assert.equal(givesWay('tideTurned', event), true);
+  }
+});
+
 test('whoever is put on the cart is told of the cart, and not only that they stood up', () => {
   // Both are said on one tick, the cart first: neighbours.js, and then the show's.
   assert.equal(givesWay('neighbour.cart', 'stoodUp'), false);
