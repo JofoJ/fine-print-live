@@ -49,11 +49,11 @@ export const glasshouseSongs = (piece) => () => ({
         .tune('glass', 0.2, GARDEN_TUNE)
         .tune('lounge', 0.07, HUM)
         .comp('strings', 0.04, 55, [[0, 5.6]])
-        .bass('bass', 0.26, 33, [[0, 2.7, 0], [3, 2.7, 5]])
+        .bass('bass', 0.23, 33, [[0, 2.7, 0], [3, 2.7, 5]])
         // It drips. Five bars to the round, so that it is never twice in the same place.
-        .drum('drip', 0.1, '.......x....', '............', '...x.....o..', '..........x.', '.o..........')
-        .one('glock', 0.07, 'F6', 11.5, 0.5).one('glock', 0.07, 'Bb6', 46.5, 0.5)
-        .one('glock', 0.07, 'F6', 93.5, 0.5).one('glock', 0.05, 'Bb5', 95, 0.5),
+        .drum('drip', 0.24, '.......x....', '............', '...x.....o..', '..........x.', '.o..........')
+        .one('glock', 0.12, 'F6', 11.5, 0.5).one('glock', 0.12, 'Bb6', 46.5, 0.5)
+        .one('glock', 0.12, 'F6', 93.5, 0.5).one('glock', 0.09, 'Bb5', 95, 0.5),
     },
     live: {
       level: 0.084,
@@ -120,8 +120,8 @@ export const glasshouseSongs = (piece) => () => ({
     last: {
       level: 0.088,
       by: (layer) => layer
-        .tune('brass', 0.26, RUDE_TUNE)
-        .tune('horn', 0.12, TIDY_TUNE, { shift: -12 })
+        .tune('brass', 0.32, RUDE_TUNE)
+        .tune('horn', 0.1, TIDY_TUNE, { shift: -12 })
         .run('organ', 0.07, 57, 0.5, [0, 2, 1, 3, 2, 4, 3, 1])
         .drum('kick', 0.4, '....x.......x.x.')
         .drum('snare', 0.2, 'x.oox.oox.ooxoxo')
