@@ -7,7 +7,7 @@
 
 import * as THREE from 'three';
 import { LEAVES } from '../world/floors/theGlasshouse.js';
-import { ball, box, cone, paint, rod } from './paint.js';
+import { box, paint } from './paint.js';
 
 const IRON = 0x3f6a52;
 const IRON_DARK = 0x243c30;
@@ -32,10 +32,19 @@ const FROST = 0xc4ecff;
 const BLOSSOM = 0xf4a8c4;
 const PETALS = [0xf2708a, 0xf4c84c, 0xe8e4f4, 0xa878d8, 0xf08a4a];
 
+// There are thousands of leaves, caps and petals here, and most are the size of a thumb: a shape has as many
+// sides as can be seen at its size, and no more.
+const ball = (color, radius, at, scale = [1, 1, 1]) => {
+  const [around, down] = radius < 0.07 ? [5, 3] : radius < 0.16 ? [6, 4] : radius < 0.4 ? [8, 5] : [12, 8];
+  return paint(new THREE.SphereGeometry(radius, around, down).scale(...scale), color, at);
+};
+const rod = (color, radius, height, at, turn) => paint(new THREE.CylinderGeometry(radius, radius, height, radius < 0.03 ? 4 : radius < 0.07 ? 6 : 12), color, at, turn);
+const cone = (color, radius, height, at, turn) => paint(new THREE.ConeGeometry(radius, height, radius < 0.12 ? 5 : 10), color, at, turn);
+
 const each = (list, part) => list.flatMap(part);
 const upTo = (count, part) => Array.from({ length: count }, (_, i) => i).flatMap(part);
 const disc = (color, top, bottom, height, at, turn, sides = 14) => paint(new THREE.CylinderGeometry(top, bottom, height, sides), color, at, turn);
-const ring = (color, radius, thick, at, turn = [0, 0, 0], arc = Math.PI * 2, sides = 20) => paint(new THREE.TorusGeometry(radius, thick, 6, sides, arc), color, at, turn);
+const ring = (color, radius, thick, at, turn = [0, 0, 0], arc = Math.PI * 2, sides = 20) => paint(new THREE.TorusGeometry(radius, thick, thick < 0.05 ? 4 : 6, sides, arc), color, at, turn);
 const flat = (color, radius, at, sides = 18) => paint(new THREE.CircleGeometry(radius, sides), color, at, FLAT);
 const tube = (color, thick, points, steps = 12) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((at) => new THREE.Vector3(...at))), steps, thick, 5), color, [0, 0, 0]);
 const LYING = [Math.PI / 2, 0, 0];
@@ -58,8 +67,8 @@ const fronds = ([x, y, z], long, count, n = 0, color = LEAF) => upTo(count, (i) 
 });
 const flower = ([x, y, z], color, size = 0.09) => [rod(LEAF_DARK, 0.012, y * 0.7, [x, y * 0.6, z]), ball(color, size, [x, y, z], [1, 0.7, 1]), ball(0xf4e08a, size * 0.42, [x, y + size * 0.5, z])];
 const mushroom = ([x, y, z], tall, wide, cap, stem = 0xd8d0e4) => ({
-  solid: [disc(stem, wide * 0.2, wide * 0.3, tall, [x, y + tall / 2, z], undefined, 8)],
-  glow: [paint(new THREE.SphereGeometry(wide, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1), cap, [x, y + tall * 0.94, z])],
+  solid: [disc(stem, wide * 0.2, wide * 0.3, tall, [x, y + tall / 2, z], undefined, 5)],
+  glow: [paint(new THREE.SphereGeometry(wide, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.62, 1), cap, [x, y + tall * 0.94, z])],
 });
 /** Parts of several things, each { solid, glow }, as one. */
 const together = (things) => ({ solid: things.flatMap(({ solid }) => solid), glow: things.flatMap(({ glow }) => glow) });
@@ -67,13 +76,15 @@ const together = (things) => ({ solid: things.flatMap(({ solid }) => solid), glo
 /** A bed of the Night Garden: a ring of stones, and what will come up in it, shut. Nothing in it stops anybody. */
 const nightBed = (colors, sprout) => (n) => ({
   solid: [
-    flat(SOIL, 1.42, [0, 0.012, 0], 24), ...upTo(18, (i) => [ball(i % 3 ? STONE : 0x748274, 0.15, [Math.sin(i * 0.349) * 1.4, 0.03, Math.cos(i * 0.349) * 1.4], [1.25, 0.62, 1])]),
+    flat(SOIL, 1.42, [0, 0.012, 0], 24), ...upTo(18, (i) => [ball(i % 3 ? 0xb4c0ac : 0x98a694, 0.2, [Math.sin(i * 0.349) * 1.4, 0.05, Math.cos(i * 0.349) * 1.4], [1.25, 0.8, 1])]),
     ...upTo(9, (i) => {
       const [far, turn] = [0.42 + (i % 3) * 0.3, i * 0.698 + n];
       return sprout([Math.sin(turn) * far, 0, Math.cos(turn) * far], i, colors);
     }),
+    // Six lights on stalks, over the leaves: which bed it is can be told when it is grown over.
+    ...upTo(6, (i) => [rod(LEAF_DARK, 0.018, 0.34, [Math.sin(i * 1.047 + 0.3) * 1.12, 0.17, Math.cos(i * 1.047 + 0.3) * 1.12])]),
   ],
-  glow: upTo(6, (i) => [ball(colors[i % colors.length], 0.035, [Math.sin(i * 1.047 + 0.3) * 1.12, 0.1, Math.cos(i * 1.047 + 0.3) * 1.12])]),
+  glow: upTo(6, (i) => [ball(colors[i % colors.length], 0.065, [Math.sin(i * 1.047 + 0.3) * 1.12, 0.34, Math.cos(i * 1.047 + 0.3) * 1.12])]),
 });
 const bud = ([x, , z], i, colors) => [rod(LEAF_DARK, 0.014, 0.2, [x, 0.1, z]), cone(colors[i % colors.length], 0.055, 0.14, [x, 0.25, z]), ...(i % 2 ? [box(LEAF, [0.16, 0.012, 0.05], [x + 0.08, 0.08, z], [0, i, 0.3])] : [])];
 const cap = ([x, , z], i, colors) => [rod(0xd8d0e4, 0.022, 0.13, [x, 0.065, z]), ball(colors[i % colors.length], 0.085, [x, 0.14, z], [1, 0.55, 1])];
@@ -213,14 +224,15 @@ export const GLASSHOUSE_SHAPES = {
   // Three leaves of it hold whoever stands on them. LEAVES says which.
   lilyPool: (n) => ({
     solid: [
-      box(0x16424c, [4.9, 0.012, 3.9], [0, 0.008, 0]), box(0x1f5a64, [4.3, 0.012, 3.3], [0, 0.014, 0]),
+      // Over the light of a lamp and under what grows: growthView.js.
+      box(0x16424c, [4.9, 0.02, 3.9], [0, 0.0115, 0]), box(0x1f5a64, [4.3, 0.02, 3.3], [0, 0.0135, 0]),
       ...each([-1.94, 1.94], (z) => upTo(10, (i) => [box(i % 2 ? STONE : 0x748274, [0.47, 0.09, 0.14], [-2.21 + i * 0.49, 0.045, z])])), ...each([-2.44, 2.44], (x) => upTo(8, (i) => [box(i % 2 ? STONE : 0x748274, [0.14, 0.09, 0.47], [x, 0.045, -1.72 + i * 0.49])])),
       ...LEAVES.flatMap(({ x, z, radius }, i) => [
         paint(new THREE.CylinderGeometry(radius, radius, 0.03, 22, 1, false, 0.22 + i + n, Math.PI * 2 - 0.44), i % 2 ? 0x5c9a50 : 0x4c8a48, [x, 0.035, z]), ring(LEAF_PALE, radius - 0.03, 0.022, [x, 0.05, z], LYING, undefined, 22), ...upTo(5, (v) => [box(LEAF_PALE, [0.02, 0.008, radius * 0.8], [x + Math.sin(v * 1.257 + n) * radius * 0.42, 0.054, z + Math.cos(v * 1.257 + n) * radius * 0.42], [0, v * 1.257 + n, 0])]),
       ]),
       ...[[-0.4, -1.4], [2.0, 0.9], [-1.9, 1.2]].flatMap(([x, z], i) => [disc(LEAF, 0.24, 0.24, 0.02, [x, 0.03, z]), ...upTo(6, (p) => [ball(i % 2 ? 0xf4e8f4 : BLOSSOM, 0.075, [x + Math.sin(p * 1.047) * 0.1, 0.1, z + Math.cos(p * 1.047) * 0.1], [0.8, 1.2, 0.8])]), ball(0xf4c84c, 0.05, [x, 0.14, z])]),
     ],
-    glow: upTo(7, (i) => [box(0x4aa0b0, [0.34 + (i % 3) * 0.16, 0.006, 0.02], [-1.9 + i * 0.62, 0.024, Math.sin(i * 2.4 + n) * 1.4])]),
+    glow: upTo(7, (i) => [box(0x4aa0b0, [0.34 + (i % 3) * 0.16, 0.004, 0.02], [-1.9 + i * 0.62, 0.0235, Math.sin(i * 2.4 + n) * 1.4])]),
   }),
   waterTank: (n) => ({
     solid: [disc(IRON_DARK, 0.86, 0.9, 0.24, [0, 0.12, 0], undefined, 24), disc(IRON, 0.86, 0.86, 0.12, [0, 2.2, 0], undefined, 24), ...upTo(8, (i) => [rod(IRON, 0.035, 2.0, [Math.sin(i * 0.785) * 0.82, 1.2, Math.cos(i * 0.785) * 0.82])]), ...upTo(6, (i) => [box(LEAF, [0.05, 0.9 + (i % 3) * 0.3, 0.02], [Math.sin(i * 1.1 + n) * 0.81, 0.72, Math.cos(i * 1.1 + n) * 0.81], [0, i * 1.1 + n, 0.12])]), box(PAPER, [0.4, 0.16, 0.02], [0, 0.14, 0.9])],
@@ -236,10 +248,23 @@ export const GLASSHOUSE_SHAPES = {
     ],
     glow: [...upTo(12, (i) => [box(i % 3 ? EMBER : 0xffd080, [0.26, 0.36, 0.05], [Math.sin(i * 0.5236) * 1.48, 0.92, Math.cos(i * 0.5236) * 1.48], [0, i * 0.5236, 0])]), ...upTo(12, (i) => [box(EMBER, [0.18, 0.14, 0.05], [Math.sin(i * 0.5236 + 0.26) * 1.47, 1.5, Math.cos(i * 0.5236 + 0.26) * 1.47], [0, i * 0.5236 + 0.26, 0])]), flat(0xffc070, 0.36, [0, 3.11, 0])],
   }),
-  compostBay: (n) => ({
-    solid: [...each([-1.36, 1.36], (x) => [box(WOOD, [0.08, 0.8, 1.6], [x, 0.4, 0])]), box(WOOD, [2.76, 0.8, 0.08], [0, 0.4, -0.78]), box(WOOD_DARK, [2.76, 0.3, 0.08], [0, 0.15, 0.78]), paint(new THREE.SphereGeometry(1, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).scale(1.28, 0.72, 0.74), 0x5a3e28, [0, 0.1, 0]), ...upTo(12, (i) => [box([LEAF_PALE, 0xd89a3c, CLAY, LEAF_DARK][(i + n) % 4], [0.18, 0.03, 0.1], [-0.9 + (i % 5) * 0.42, 0.62 - Math.abs(-0.9 + (i % 5) * 0.42) * 0.32, 0.36 - (i % 3) * 0.3], [0.3, i, 0.2])]), rod(WOOD, 0.028, 1.2, [0.7, 0.98, 0.1], [0.24, 0, 0.3])],
-    glow: upTo(4, (i) => [ball(EMBER, 0.045, [-0.6 + i * 0.4, 0.56 - (i % 2) * 0.12, 0.42])]),
-  }),
+  compostBay: (n) => {
+    // What is on the heap lies on it, wherever that is: the top of three mounds in a row.
+    const mounds = [[-0.72, 0.62, 0.62], [0.1, 0.86, 0.68], [0.82, 0.5, 0.52]];
+    const top = (x, z) => Math.max(0.2, ...mounds.map(([at, tall, wide]) => 0.1 + tall * Math.sqrt(Math.max(0, 1 - ((x - at) / wide) ** 2 - (z / 0.68) ** 2))));
+    return {
+      solid: [
+        ...each([-1.36, 1.36], (x) => [box(WOOD, [0.08, 0.7, 1.6], [x, 0.35, 0])]), box(WOOD, [2.76, 0.8, 0.08], [0, 0.4, -0.78]), box(WOOD_DARK, [2.76, 0.3, 0.08], [0, 0.15, 0.78]), box(0x3a2a1c, [2.66, 0.2, 1.5], [0, 0.1, 0]),
+        ...mounds.map(([x, tall, wide], i) => paint(new THREE.SphereGeometry(1, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2).scale(wide, tall, 0.68), [0x6a4a30, 0x54402a, 0x7a5636][(i + n) % 3], [x, 0.1, 0])),
+        ...upTo(26, (i) => {
+          const [x, z] = [-1.12 + (i % 9) * 0.28 + ((i * 5 + n) % 3) * 0.04, -0.34 + Math.floor(i / 9) * 0.34 + ((i * 7) % 4) * 0.05];
+          return [box([LEAF_PALE, 0xd89a3c, 0xb8502c, LEAF, 0xe8d8a0][(i * 3 + n) % 5], [0.2, 0.035, 0.13], [x, top(x, z) + 0.015, z], [0.4 * z, i * 1.3, -0.3 * Math.sin(x * 3)])];
+        }),
+        rod(WOOD, 0.028, 1.2, [0.42, 1.2, 0.05], [0.24, 0, -0.3]), box(STEEL_DARK, [0.2, 0.2, 0.03], [0.26, 0.72, -0.08], [0.24, 0, -0.3]),
+      ],
+      glow: upTo(4, (i) => [ball(EMBER, 0.05, [-0.8 + i * 0.5, top(-0.8 + i * 0.5, 0.46) + 0.01, 0.46])]),
+    };
+  },
 
   // ---- The Grafting Theater ---------------------------------------------------
   graftingTable: (n) => ({
@@ -294,7 +319,7 @@ export const GLASSHOUSE_SHAPES = {
     const turns = upTo(9, (i) => [Math.PI * 0.8 + (i / 8) * Math.PI * 0.9]);
     const hoop = (up, thick) => tube(IRON, thick, upTo(13, (i) => [at(Math.PI * 0.8 + (i / 12) * Math.PI * 0.9, up)]), 30);
     return {
-      solid: [...turns.map((turn) => tube(IRON_DARK, 0.13, upTo(7, (i) => [at(turn, (i / 6) * 1.08)]), 14)), hoop(0.42, 0.07), hoop(0.78, 0.07), hoop(1.08, 0.13), ...turns.flatMap((turn, i) => tuft(at(turn, 0.1 + (i % 3) * 0.09), 0.9, i))],
+      solid: [...turns.map((turn) => tube(IRON_DARK, 0.09, upTo(7, (i) => [at(turn, (i / 6) * 1.08)]), 14)), hoop(0.42, 0.045), hoop(0.78, 0.045), hoop(1.08, 0.09), ...turns.flatMap((turn, i) => tuft(at(turn, 0.1 + (i % 3) * 0.09), 0.9, i))],
       glow: turns.flatMap((turn) => [0.42, 0.78, 1.08].map((up) => ball(0xc8f0ff, 0.09, at(turn, up)))),
     };
   },

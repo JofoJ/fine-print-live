@@ -21,7 +21,7 @@ const viewOf = (more = {}) => {
 test('it is four draws, with no light of its own, and on a floor with no lamps it is none', () => {
   const { view, scene } = viewOf();
   view.sync({ game: { growth: newGrowth(dungeon) } }, 1);
-  assert.deepEqual(view.group.children.map(({ name }) => name), ['GrowthLight', 'GrowthMat', 'GrowthTufts', 'GrowthLamps']);
+  assert.deepEqual(view.group.children.map(({ name }) => name), ['GrowthMat', 'GrowthTufts', 'GrowthLight', 'GrowthLamps']);
   assert.equal(scene.getObjectByProperty('isLight', true), undefined);
   const triangles = view.meshes.reduce((sum, { geometry }) => sum + (geometry.index.count / 3) * (geometry.instanceCount && Number.isFinite(geometry.instanceCount) ? geometry.instanceCount : 1), 0);
   assert.ok(triangles < 60000, `${triangles} triangles`);
