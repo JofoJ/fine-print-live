@@ -337,7 +337,7 @@ export class RoomSystem {
     goal.next -= dt;
     if (goal.next <= 0) {
       goal.next = ARRIVALS.every;
-      if (this.enemies.countIn(room.id) < goal.crowd) this.enemies.admitGuest(room.id, this.guests);
+      if (this.enemies.countIn(room.id) < goal.crowd) this.enemies.admitGuests(room.id, this.guests, 1, { unpaid: true });
     }
     return true;
   }

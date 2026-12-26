@@ -202,6 +202,7 @@ export class Game {
       localId: this.localId,
       season: this.season && {
         run: this.season.run, over: this.season.over, stop: this.season.stop + 1, stops: this.season.stops.length, kind: arenaById(this.season.stops[this.season.stop]).kind, reward: this.season.contract.reward, clause: this.season.contract.clause, goal: this.season.contract.goal, term: this.season.term && { ...this.season.term }, contracts: this.season.contracts,
+        vote: this.season.vote && { ...this.season.vote }, verdict: this.season.verdict, act: this.season.act && { ...this.season.act }, dare: this.season.dare && { ...this.season.dare }, favors: [...this.season.favors],
       },
       floorNumber: this.floorNumber,
       nextFloor: this.nextFloor,

@@ -1,4 +1,5 @@
 import { test, expect as baseExpect } from 'playwright/test';
+import { CROWD_ACTS } from '../../src/game/content/live/crowdActs.js';
 import { SPONSORS } from '../../src/game/content/live/sponsors.js';
 import { assertClean, attachDiagnostics, fileUrl } from './helpers.js';
 
@@ -469,5 +470,40 @@ test('a door says when a Joint Venture is on it, and the one signed for stands w
   const door = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.find(({ contract }) => contract === 0));
   await place(page, { north: { x: door.x, z: door.z + 1.2 }, south: { x: door.x, z: door.z - 1.2 }, west: { x: door.x + 1.2, z: door.z }, east: { x: door.x - 1.2, z: door.z } }[door.side]);
   await expect(ui(page, 'room-card')).toContainText('One will be a Joint Venture');
+  assertClean(diag);
+});
+
+test('the crowd votes, a sponsor dares, and the next card says what is coming', async ({ page }) => {
+  const diag = attachDiagnostics(page);
+  await page.goto(`${fileUrl()}?season=1&seed=doors`);
+  await goOn(page);
+  await readyToPlay(page);
+  const act = (name, options) => page.evaluate(([is, given]) => window.__game.act(is, given), [name, options]);
+  const audience = () => page.evaluate(() => window.__game.telemetry().hud.audience);
+
+  await act('testCrowd', { act: 'spilled_drinks' });
+  await expect.poll(async () => (await audience()).crowd?.text ?? '').toMatch(/^SPILLED DRINKS: \d+$/);
+  await act('testCrowd', { lean: -1 });
+  await act('testDare', { id: 'bare_hands' });
+  await expect.poll(async () => (await audience()).crowd.lean).toBeLessThan(-0.5);
+  expect((await audience()).dare.map(({ text }) => text)).toEqual(['BRAZEN CHOIR DARES YOU', 'WIN WITHOUT A SKILL', 'NEXT ADDENDA RARER']);
+
+  await expect.poll(async () => {
+    await page.evaluate(() => window.__game.telemetry().enemies.enemies.forEach(({ id }) => window.__game.act('testSetEnemyHp', { id, hp: 0 })));
+    return ui(page, 'objective').textContent();
+  }).toBe('Pick one Addendum');
+  const { season } = await state(page);
+  expect([season.vote, season.dare.state, season.favors]).toEqual([null, 'met', ['brazen_choir']]);
+  expect((await audience()).crowd.text).toBe(`NEXT FIGHT: ${CROWD_ACTS[season.verdict].name.toUpperCase()}`);
+
+  const [offer] = await page.evaluate(() => window.__game.telemetry().interactables.offers);
+  await place(page, offer);
+  await expect(page.locator('#speech')).toContainText('E  take');
+  await page.keyboard.press('KeyE');
+  await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
+  const [door] = await page.evaluate(() => window.__game.telemetry().world.dungeon.doors.filter(({ way }) => way === 'out'));
+  const step = { north: [0, -1.2], south: [0, 1.2], west: [1.2, 0], east: [-1.2, 0] }[door.side];
+  await place(page, { x: door.x + step[0], z: door.z + step[1] });
+  await expect(ui(page, 'room-card')).toContainText(`The Vote: ${CROWD_ACTS[season.verdict].name}`);
   assertClean(diag);
 });

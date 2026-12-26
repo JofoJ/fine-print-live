@@ -317,6 +317,7 @@ export class Hud {
     const audiencePanel = this.audience.draw(ctx, state, {
       right: statsX,
       top: layout.margin + statsHeight + panelPad + 2 * scale,
+      lowest: height / 2, // Under that is what is said in the middle of a small window.
       scale: audienceScale,
       lineHeight: pixelTextHeight(audienceScale) + 2 * audienceScale,
       pad: panelPad,
@@ -472,7 +473,7 @@ export class Hud {
     const audience = this.audience.readout(state);
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...audience.highlights] : []));
+    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
     for (const { key, cooldown, name, level, hovered, refusal } of skills) {
       if (refusal) visibleText.push(refusal.text);

@@ -43,6 +43,14 @@ export const encoreHolds = ({ encore }) => encore.act !== null && encore.act.tim
 /** Whether it is out of sight, between the first blow of an Encore that takes it from one to the next and the last. */
 export const isVanished = ({ encore: { act } }) => act?.act === 'curtain' && act.time >= CURTAIN.first / 2;
 
+/** Put so much more in somebody's. While one is under way it takes nothing. */
+export function chargeEncore({ events }, { id, encore }, amount) {
+  if (encore.act || encore.charge >= 1 || !(amount > 0)) return;
+  const charge = encore.charge + amount;
+  encore.charge = charge >= 1 - EPSILON ? 1 : charge;
+  if (encore.charge === 1) events.emit('encoreReady', { id });
+}
+
 export class EncoreSystem {
   constructor(ctx) {
     this.ctx = ctx;
@@ -60,12 +68,9 @@ export class EncoreSystem {
 
   /** What one does fills nothing: each would pay for the next. */
   #fill(id, amount) {
-    const { game, events } = this.ctx;
+    const { game } = this.ctx;
     const contestant = game.contestants.find((each) => each.id === id);
-    if (!game.season || !contestant || contestant.encore.act || contestant.encore.charge >= 1 || !(amount > 0)) return;
-    const charge = contestant.encore.charge + amount * houseOf(game).watched;
-    contestant.encore.charge = charge >= 1 - EPSILON ? 1 : charge;
-    if (contestant.encore.charge === 1) events.emit('encoreReady', { id });
+    if (game.season && contestant) chargeEncore(this.ctx, contestant, amount * houseOf(game).watched);
   }
 
   /** Everyone awake that a contestant fights, the nearest first. */

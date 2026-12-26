@@ -6,6 +6,7 @@ import { countOf } from '../game/pack.js';
 import { rewardFor } from '../game/objective.js';
 import { venturesFor } from '../game/content/live/addenda.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
+import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
 import { GOALS } from '../game/content/live/goals.js';
 import { canPay, priceName } from '../game/price.js';
 import { foesInside, roomCard } from '../game/roomCard.js';
@@ -107,6 +108,12 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     say(boss ? 'bossCleared' : 'roomCleared', { monster: boss?.monster });
   });
   for (const type of ['contractSigned', 'waveArrived', 'courierStopped', 'courierLeft', 'reviverBroken', 'groundHeld', 'termWarning', 'termLapsed']) game.events.on(type, () => say(type));
+  game.events.on('voteClosed', ({ side }) => say(side === 'help' ? 'voteHelp' : 'voteTrouble'));
+  game.events.on('crowdActed', ({ act, side }) => {
+    hud.pushToast(CROWD_ACTS[act].cry.toUpperCase());
+    say(side === 'help' ? 'crowdHelped' : 'crowdTroubled');
+  });
+  for (const type of ['dareMade', 'dareMet', 'dareLost']) game.events.on(type, () => say(type));
   game.events.on('signRefused', () => hud.pushToast('YOU CANNOT PAY WHAT THAT DOOR ASKS'));
   game.events.on('pricePaid', (event) => { if (isMe(event)) hud.pushToast(`PAID: ${event.paid.toUpperCase()}`); });
   for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -205,7 +212,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const { contracts, stops, stop } = game.season;
     const { monsters, reward, premium, clause: signed, later, goal, price, rated } = contracts[door.contract];
     const me = game.local();
-    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
+    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, crowd: game.season.verdict, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
   }
 
   function syncRoomCard() {

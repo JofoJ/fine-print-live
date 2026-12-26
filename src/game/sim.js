@@ -48,6 +48,8 @@ import { RoomSystem } from './rooms.js';
 import { useStation } from './safeRooms.js';
 import { STARTS, openWayTo, readySheet } from './readyMade.js';
 import { addUse, newSheet, sheetAtLevel } from './sheet.js';
+import { installCrowd, updateCrowd } from './crowd.js';
+import { installDares, updateDares } from './dares.js';
 import { canPay, takePrice } from './price.js';
 import { GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
@@ -306,6 +308,7 @@ export function createSim({
   let floor = null;
   const placed = new PlacedSystem({ ctx, events, collision, getNavGrid: () => floor?.navGrid ?? null });
   ctx.placed = placed;
+  ctx.pickups = pickups;
   const ai = new AIController({
     game,
     getFloor: () => floor,
@@ -608,6 +611,8 @@ export function createSim({
       takePrice(ctx, game.season.contracts[contract].price);
       events.emit('contractSigned', { contract });
     });
+    installCrowd(ctx);
+    installDares(ctx); // Before the pay, which one that is met may better.
     installSeasonRewards(ctx); // After what the monsters in the room were worth.
   }
   events.on('stationUsed', ({ id, station }) => {
@@ -723,6 +728,8 @@ export function createSim({
   game.addSystem((dt) => {
     if (game.gameState === 'playing') {
       updateTerm(ctx, dt);
+      updateCrowd(ctx, dt); // Whoever it sends in is there before the room could clear.
+      updateDares(ctx, dt);
       rooms.updateClears(game.contestants, dt);
       updateDowned(ctx, game.contestants, dt);
     }

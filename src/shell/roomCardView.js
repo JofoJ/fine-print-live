@@ -4,6 +4,7 @@
 import { SPONSORS } from '../game/content/live/sponsors.js';
 import { rewardName } from '../game/objective.js';
 import { CLAUSES } from '../game/content/live/clauses.js';
+import { CROWD_ACTS } from '../game/content/live/crowdActs.js';
 import { GOALS } from '../game/content/live/goals.js';
 import { foesInside } from '../game/roomCard.js';
 import { PARCELS } from '../game/content/index.js';
@@ -55,12 +56,13 @@ const PLAIN = Object.freeze({
   review: 'none. Attendance is mandatory, which was in the large print.',
 });
 
-/** What a door asks for besides a clear room: the price of signing, a rated group, or a goal. */
-function asks({ goal, price, rated }) {
+/** What a door asks for besides a clear room: the price of signing, a rated group, or a goal. And what the crowd sends in. */
+function asks({ goal, price, rated, crowd }) {
   return [
     ...(price ? [el('p', { className: price.short ? 'price short' : 'price' }, el('b', {}, `Costs ${price.text}`), price.short ? '. You do not have it.' : ', on signing.')] : []),
     ...(rated ? [el('p', { className: 'goal' }, el('b', {}, 'Rated'), '. Worse company, better pay.')] : []),
     ...(goal ? [el('p', { className: 'goal' }, el('b', {}, GOALS[goal].name), `. ${GOALS[goal].text}.`)] : []),
+    ...(crowd ? [el('p', { className: `goal ${CROWD_ACTS[crowd].side}` }, el('b', {}, `The Vote: ${CROWD_ACTS[crowd].name}`), `. ${CROWD_ACTS[crowd].text}.`)] : []),
   ];
 }
 
@@ -84,7 +86,7 @@ export function createRoomCardView(parent) {
   return {
     /**
      * `card` is roomCard's, or null. `title` is the room's name, if it has one. A season's card is
-     * { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, room, key } }, with the key that signs it.
+     * { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, crowd, room, key } }, with the key that signs it.
      */
     sync(card, title = null) {
       const key = JSON.stringify([card, title]);

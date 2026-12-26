@@ -1,15 +1,17 @@
 // The house rules of the room being fought in: what its contract's fine print changes, as
-// numbers. Nothing else asks which clause was signed for.
+// numbers, and over those what the crowd has sent in. Nothing else asks which of either it is.
 
 import { CLAUSES, PLAIN_HOUSE } from './content/live/clauses.js';
+import { CROWD_ACTS } from './content/live/crowdActs.js';
 
 const SOAKED_SECONDS = 4;
 
 /** The rules in force. A clause is over when its room is clear, so nothing of it is left at the doors. */
 export function houseOf(game) {
-  const clause = game?.season?.contract.clause;
-  if (!clause || game.rooms?.[0]?.state === 'cleared') return PLAIN_HOUSE;
-  return CLAUSES[clause].house;
+  if (!game?.season || game.rooms?.[0]?.state === 'cleared') return PLAIN_HOUSE;
+  const { contract: { clause }, act } = game.season;
+  const house = clause ? CLAUSES[clause].house : PLAIN_HOUSE;
+  return act?.left > 0 ? { ...house, ...CROWD_ACTS[act.id].house } : house;
 }
 
 /**

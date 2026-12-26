@@ -117,7 +117,10 @@ export function installSeasonRewards(ctx) {
     if (kind === 'upgrade') offer(roomId, drawUpgrades(rng, sheets, lift).map((addendum) => ({ addendum })));
     if (kind === 'coaching') offer(roomId, drawLessons(rng, sheets).map((skillId) => ({ skillId })));
     if (kind !== 'addendum') return;
-    offer(roomId, drawWithVenture(rng, sponsor, sheets, lift).map((addendum) => ({ addendum })));
+    const { favors } = game.season;
+    const favor = favors.includes(sponsor) ? 1 : 0; // For a dare that was met.
+    game.season.favors = favors.filter((id) => id !== sponsor);
+    offer(roomId, drawWithVenture(rng, sponsor, sheets, lift + favor).map((addendum) => ({ addendum })));
     for (const contestant of game.contestants) {
       const { sheet } = contestant;
       changeSheet(ctx, contestant, { ...sheet, interest: { ...sheet.interest, [sponsor]: 0 } });

@@ -9,6 +9,8 @@ import { deepFreeze } from '../core/freeze.js';
 import { SKILL_SLOTS } from '../core/intent.js';
 import { ADDENDUM_SPONSORS } from './content/live/addenda.js';
 import { CLAUSES, CLAUSE_IDS } from './content/live/clauses.js';
+import { LANDS_AFTER } from './content/live/crowdActs.js';
+import { DARED_AFTER } from './content/live/dares.js';
 import { GOALS, GOAL_IDS } from './content/live/goals.js';
 import { worthOf } from './roomPay.js';
 import { allocateStats } from './sheet.js';
@@ -58,6 +60,10 @@ const RATED = Object.freeze(['suggestion_box', 'fun_coordinator']);
 export const STOPS = Object.freeze(['fight', 'fight', 'fight', 'fight', 'keeper', 'safe', 'fight', 'fight', 'fight', 'fight', 'boss']);
 export const SEASON_STOPS = STOPS.length;
 export const SAFE_STOP = STOPS.indexOf('safe');
+/** The stops at which the crowd votes: every other fight, and always with one after it for the vote to land in. */
+export const VOTED = Object.freeze([0, 2, 6, 8]);
+/** How many of the fights after the first have a dare in them. */
+const DARES_A_RUN = 3;
 /** One of each pair of these stops has First Aid on one of its doors. */
 const AIDED = Object.freeze([[2, 3], [6, 7], [8, 9]]);
 /** How many skills Coaching teaches in a run: as many as there are slots left empty. */
@@ -232,12 +238,21 @@ function drawContracts(runSeed, season) {
   return addTerms(runSeed, addGoals(runSeed, plain, season), season);
 }
 
+/** What the audience does at a stop: whether it votes, what it voted for in the last, and whether anybody is dared. */
+const audienceAt = ({ stop, dares, verdict }) => ({
+  vote: VOTED.includes(stop) ? { lean: 0 } : null,
+  verdict: null,
+  act: verdict && { id: verdict, wait: LANDS_AFTER, left: 0, landed: false, landing: false },
+  dare: dares.includes(stop) ? { id: null, wait: DARED_AFTER } : null,
+});
+
 /**
  * The `run`th run of a seed: { run, sponsor, stop, stops, met, aid, lessons, contract, contracts, rested, leaving }.
  * `sponsor` is who was picked to pay for the first room, or null for one drawn. `stop` counts from 0, and `stops` has the
  * room of each. `met` has the `inside` of every contract so far. `aid` has the stops that one door offers First Aid for, and `lessons` is how many have been signed for.
  * `contract` is what was signed for the room they are in, and `contracts` what is on its doors out. `rested` has who has
- * used the cot. `term` is the clock on it, from term.js, or null without one. `leaving` is null but in a doorway, when it is { seconds, contract }.
+ * used the cot. `vote`, `verdict`, `act` and `sent` are of crowd.js, and `dare`, `favors` and `combined`, whether anybody
+ * has set off a combo yet, of dares.js: `dares` has the stops with one. `term` is the clock on it, from term.js, or null without one. `leaving` is null but in a doorway, when it is { seconds, contract }.
  */
 export function drawSeason(runSeed, run, { sponsor = null, term = false } = {}) {
   if (sponsor !== null && !ADDENDUM_SPONSORS.includes(sponsor)) throw new TypeError(`No such sponsor for a season: ${sponsor}`);
@@ -247,7 +262,10 @@ export function drawSeason(runSeed, run, { sponsor = null, term = false } = {}) 
   const monsters = rng.pick(ENCOUNTERS.early);
   const aid = AIDED.map((pair) => rng.pick(pair));
   const contract = contractFor(monsters, { kind: 'addendum', sponsor: sponsor ?? rng.pick(ADDENDUM_SPONSORS) });
-  const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, term: term ? newTerm() : null, began: 0, over: null };
+  const dares = new RNG(deriveSeed(runSeed, 'dares', run))
+    .shuffle(STOPS.flatMap((kind, stop) => (kind === 'fight' && stop > 0 ? [stop] : []))).slice(0, DARES_A_RUN);
+  const audience = { sent: [], dares, favors: [], combined: false };
+  const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, ...audience, ...audienceAt({ stop: 0, dares, verdict: null }), term: term ? newTerm() : null, began: 0, over: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
 }
 
@@ -255,7 +273,7 @@ export function drawSeason(runSeed, run, { sponsor = null, term = false } = {}) 
 export function nextRoom(runSeed, season) {
   const contract = season.contracts[season.leaving.contract];
   const lessons = season.lessons + (contract.reward.kind === 'coaching' ? 1 : 0);
-  const next = { ...season, stop: season.stop + 1, met: [...season.met, contract.inside], lessons, contract, rested: [], leaving: null };
+  const next = { ...season, stop: season.stop + 1, met: [...season.met, contract.inside], lessons, contract, rested: [], leaving: null, ...audienceAt({ ...season, stop: season.stop + 1 }) };
   return { ...next, contracts: drawContracts(runSeed, next) };
 }
 

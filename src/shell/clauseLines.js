@@ -2,6 +2,35 @@
 // each before any again. `{name}`, `{monster}` and `{class}` are filled in by `clauseLine`.
 
 export const CLAUSE_LINES = Object.freeze({
+  voteHelp: [
+    'The crowd votes Help. Clause abstained, loudly.',
+    'Help it is. The audience has grown attached, {name}. Clause has asked it to stop.',
+    'The ballots say Help. A recount was requested and, regrettably, held.',
+  ],
+  voteTrouble: [
+    'The crowd votes Trouble. It feels you were getting comfortable, {name}.',
+    'Trouble, by a comfortable margin. The margin was the last comfortable thing.',
+    'The people have spoken, {name}. They would like to see you work for it.',
+  ],
+  crowdHelped: [
+    'A gift from the audience. It is taxable.',
+    'The audience has intervened. Clause will be reviewing the seating.',
+  ],
+  crowdTroubled: [
+    'As voted. Complaints may be addressed to several thousand people.',
+    'The audience sends its regards, and something else.',
+  ],
+  dareMade: [
+    'A sponsor has made a suggestion, {name}. You are free to ignore it. They will remember.',
+    'That is a dare, not a term. Clause would have charged more.',
+  ],
+  dareMet: [
+    'Dare met. The sponsor pays, and Clause takes note of who can be talked into things.',
+    'Done as dared. Payment is immediate, which Clause considers a poor habit.',
+  ],
+  dareLost: [
+    'Dare missed. Nothing is owed, except perhaps an apology.',
+  ],
   runStarted: [
     'Welcome, {name}. Your consent was gathered while you were still deciding.',
     '{name} joins the program. Please locate the exits; they are decorative.',

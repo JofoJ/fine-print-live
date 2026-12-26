@@ -1,6 +1,6 @@
 # The audience acts: design
 
-2026-12-26. For approval. Nothing here is built.
+2026-12-26. Approved, and built. Where the numbers below differ from the ones first proposed, they are the ones in the game.
 
 ## The idea
 
@@ -21,26 +21,30 @@ How you fight decides both. Neither is a dice roll that happens to you.
 
 One line under the viewers, with the sponsor's name, a count and what it pays:
 
-> **VEX DARES YOU** Dodge through 3 attacks · 1/3 · Encore +50%
+> **VEX DARES YOU** Dodge through 2 attacks · 1/2 · +50% Encore
 
-- **When:** 2 seconds into about one fight in three. One at a time.
+- **When:** 2 seconds into three fights of a run, never the first. One at a time.
 - **Taking it:** you do it. There is nothing to accept, and ignoring it costs nothing.
-- **It ends** with the fight.
+- **It ends** with the fight, and says whether it was met.
 - **Who asks:** one of the four sponsors of Addenda, more often one you already hold an Addendum from.
 
 | Dare | Pays |
 | --- | --- |
-| Dodge through 3 attacks | Encore, half full |
-| Set off 3 combos | Encore, half full |
-| Finish without a potion | That sponsor's next three Addenda, a rarity up |
-| Take no hit for 10 seconds | 40 gold |
-| Beat 2 within 3 seconds | 40 gold |
-| Finish under half Health | First Aid, 15% |
-| Finish without a skill | That sponsor's next three Addenda, a rarity up |
-| Beat one with a trap or the floor | 40 gold |
+| Vex Halloran: Dodge through 2 attacks | Encore, half full |
+| Vex Halloran: Take no hit for 10 seconds | 40 gold |
+| Vex Halloran: Beat one with a trap | 40 gold |
+| The Duchess: Set off 2 combos | Encore, half full |
+| The Duchess: Beat 2 within 3 seconds | 40 gold |
+| Brazen Choir: Land an overkill | 40 gold |
+| Brazen Choir: Win without a skill | Its next three Addenda, a rarity up |
+| The Kindly Void: Win at half Health or less | 15% of Health |
+| The Kindly Void: Win without a potion | Its next three Addenda, a rarity up |
 
-A dare that the room or the build cannot meet is never made: no "dodge" dare without an attacker, no "trap" dare
-without a trap. All the numbers here are first guesses, to be measured.
+Gold is 80 after the safe room. A dare that the room or the build cannot meet is never made: no trap dare without a
+trap, no combo dare before anybody has set one off, no potion dare to somebody who has none or needs none.
+
+Changed in the building: two dodges and two combos in place of three, as half of the fights are over in 16 seconds; and
+the overkill, so that each sponsor has two.
 
 ## The vote
 
@@ -50,7 +54,7 @@ that is ahead wins, and the result is named at the doors. It lands 3 seconds int
 **What moves it.** The crowd wants a close fight:
 
 - Winning easily, or doing nothing for 8 seconds, moves it to trouble.
-- Being under 30% Health, or a close call, moves it to help.
+- Being hurt, by how much of your Health it took, moves it to help. So does every second under 30% Health.
 
 So it also evens out a run, in the open, where you can see it and play to it.
 
@@ -61,8 +65,9 @@ So it also evens out a run, in the open, where you can see it and play to it.
 | Every monster is Demoralized for 6 seconds | One monster becomes the crowd's favorite: half as much Health again, and it drops gold |
 | Your Encore fills by half | The floor is wet for 10 seconds |
 
-- **When:** a vote is open in every other fight, so that it stays an event.
-- **Limits:** trouble never lands on anyone under 30% Health. Help is never needed to win.
+- **When:** a vote is open in every other fight, so that it stays an event: rooms 1, 3, 7 and 9.
+- **Limits:** trouble never lands on anyone under 25% Health; it waits. No result comes twice in a run, and none that a
+  door's fine print already does. Help is never needed to win.
 - **Trouble always pays**, so a strong player can go looking for it.
 - **With the doors:** the result is known before you sign, so it changes which door is best. A wet floor is good news
   if you carry lightning.
@@ -79,9 +84,11 @@ So it also evens out a run, in the open, where you can see it and play to it.
 ## How it would be built
 
 - Rules in `src/game`, seeded, as plain data on the season: `season.dare` and `season.vote`. A recorded run replays.
-- What lands uses what is there: the house numbers of the clauses, `admitGuest`, statuses and the Encore's charge.
+- What lands uses what is there: the house numbers of the clauses, `admitGuests`, statuses and the Encore's charge.
 - The dares count the events that sponsors' likes are counted from already.
 - Bots ignore dares and live with votes. 300 bot runs before and after say what it does to difficulty.
+
+All three steps are built.
 
 | Step | You can play |
 | --- | --- |
@@ -95,7 +102,9 @@ Because a vote is one value with two sides, a real one could stand in for it. A 
 Dead Cells has a mode in which chat votes on a run. It would need the vote on the Intent, so that a recording still
 replays, and a connection to the chat service. Not part of this.
 
-## To decide
+## Decided
+
+The next fight; yes, but under 25% Health and not 30%; and yes. The questions were:
 
 1. **Does the vote land in the next fight, or in this one?** I recommend the next. Fights here often last 10 to 16
    seconds in bot runs, too short to watch a bar, see the result and use it. It also makes the doors matter more.

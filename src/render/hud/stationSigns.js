@@ -78,6 +78,12 @@ export function contractSigns({ doors, contracts, atHand = null }) {
     });
 }
 
+/** Over whoever the crowd of a season has taken to. */
+export function favoriteSigns(enemies) {
+  return [...enemies].filter(({ alive, favorite }) => alive && favorite > 0)
+    .map(({ x, z }) => ({ x, y: HEIGHT + 0.5, z, lines: [{ text: 'CROWD FAVORITE', color: WAITING }] }));
+}
+
 /** Over whoever a room's goal is about, for as long as it stands: what is to be done about it, and how long there is. */
 export function goalSigns(enemies) {
   return [...enemies].filter(({ alive }) => alive).flatMap(({ kind, x, z, errand }) => {

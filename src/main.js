@@ -18,6 +18,7 @@ import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
 import { CurtainView } from './render/curtainView.js';
 import { isVanished } from './game/encore.js';
+import { houseOf } from './game/house.js';
 import { ContestantRig } from './render/contestantRig.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
@@ -35,7 +36,7 @@ import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
-import { contractSigns, goalSigns, keptInView, offerSigns, pressHint, stationSigns } from './render/hud/stationSigns.js';
+import { contractSigns, favoriteSigns, goalSigns, keptInView, offerSigns, pressHint, stationSigns } from './render/hud/stationSigns.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
 import { createTextureLibrary } from './render/textures.js';
@@ -253,7 +254,7 @@ function signs() {
   if (game.season && game.gameState === 'playing') {
     const near = { atHand: atHand() };
     return [
-      ...goalSigns(sim.floor.enemies.enemies.values()), ...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near }),
+      ...goalSigns(sim.floor.enemies.enemies.values()), ...favoriteSigns(sim.floor.enemies.enemies.values()), ...contractSigns({ doors, contracts: game.season.contracts, ...near }), ...offerSigns({ offers, ...near }),
       ...stationSigns({ stations, roomId: 0, sheet: game.local().sheet, ...near }),
     ];
   }
@@ -473,13 +474,13 @@ function updateActiveLighting() {
     pipeline.warmForAFight();
   }
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
-  const key = ids.join(',');
+  // In a corridor it stays as light as the corridor is.
+  const dark = Boolean(floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z)?.dark) || houseOf(game).dark;
+  const key = `${ids.join(',')} ${dark}`;
   if (key !== floorView.lastActiveRoomKey) {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
-    // In a corridor it stays as light as the corridor is.
-    const room = floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z);
-    lighting.setDarkness(room?.dark ? 1 : 0);
+    lighting.setDarkness(dark ? 1 : 0);
   }
 }
 
@@ -746,6 +747,14 @@ game.registerAction('testTerm', ({ left = 1 } = {}) => {
 });
 /** Other terms on one of the doors out of a season's room. */
 game.registerAction('testDoor', ({ at = 0, contract = {} } = {}) => Object.assign(game.season.contracts[at], contract));
+/** What the crowd of a season's room is up to: `lean` for the vote, or an `act` on its way in, in `wait` seconds. */
+game.registerAction('testCrowd', ({ lean = null, act = null, wait = 0 } = {}) => {
+  const { season } = game;
+  season.vote = lean === null ? null : { lean: Number(lean) };
+  season.act = act && { id: act, wait: Number(wait), left: 0, landed: false, landing: false };
+});
+/** One dare for a season's room, made already. */
+game.registerAction('testDare', ({ id }) => { game.season.dare = { id, count: 0, time: 0, state: 'open' }; });
 game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   const tx = Number(x);
   const tz = Number(z);

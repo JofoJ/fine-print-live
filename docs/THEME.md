@@ -317,6 +317,10 @@ where the detail lives.
   mini-boss and the boss stay as they are. Jake. Claude's, open to change: Stand Your
   Ground, Stop the Courier, Nobody Quits, the Interoffice Courier and Perseverance,
   Framed.
+- 2026-12-26. The Season's crowd acts: Dare, The Vote, Help, Trouble and Crowd
+  Favorite. Jake. A vote lands in the next fight, and Trouble on nobody under 25%
+  Health. Claude's, open to change: Walk-Ons, Blackout, Spilled Drinks, Jeers,
+  Applause, and Clause's lines for them.
 
 ## Sources
 

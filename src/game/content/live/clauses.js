@@ -9,6 +9,7 @@ export const GUEST_HEALTH = 0.4;
 /** The rules of a room whose contract has no fine print. */
 export const PLAIN_HOUSE = Object.freeze({
   soaked: false, // Everyone is kept Soaked.
+  dark: false, // The lights are out.
   watched: 1, // What a highlight is worth, in subscribers and to the Encore.
   healing: true, // Anyone may gain Health.
   pace: 1, // How fast everyone walks, winds up and swings.

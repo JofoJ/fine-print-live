@@ -135,10 +135,15 @@
   #room-card.terms { top: 8.2em; padding-block: 0.5em; }
   #room-card.terms .facts { display: none; }
 }
+@media (max-height: 480px) {
+  #room-card .goal:is(.help, .trouble) { display: none; } /* The panel over it has the name. */
+}
 #room-card .likes { color: var(--arc); }
 #room-card .venture { margin-top: 0.3em; color: #ffcf5c; }
 #room-card .goal { margin-top: 0.4em; }
 #room-card .goal b { color: #ffc23a; }
+#room-card .goal.help b { color: #9adf8a; }
+#room-card .goal.trouble b { color: #ff8f7a; }
 #room-card .price { margin-top: 0.4em; }
 #room-card .price b { color: var(--bad); }
 #room-card .price.short { color: var(--bad); }

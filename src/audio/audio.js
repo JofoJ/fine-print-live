@@ -153,6 +153,7 @@ export class AudioSystem {
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
       'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded', 'encoreBegan', 'encoreLanded',
+      'voteClosed', 'crowdActed', 'dareMade', 'dareMet',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
@@ -221,6 +222,7 @@ export class AudioSystem {
     });
     this.#on('tick', () => this.#followCrowd());
     this.#onLocal('highlight', ({ kind }) => this.#cheer(cheerFor(kind, this.#viewers())));
+    this.#on('crowdActed', () => this.#cheer(1));
     this.#onLocal('stoodUp', () => this.#cheer(1));
     this.#onLocal('liveDropLanded', () => this.#cheer(0.9));
   }

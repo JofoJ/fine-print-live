@@ -412,6 +412,7 @@ export class EnemySystem {
         breakAt: null,
         errand: null, // The stops it has left to make: see #giveErrand.
         fallen: [], // Whom it is about to have back on their feet, as { kind, x, z, left }.
+        favorite: 0, // The gold that the crowd has put on it.
         hushed: 0, // Seconds in which it can make no move.
         hastened: 0,
         watched: false,
@@ -1497,9 +1498,9 @@ export class EnemySystem {
     return [...this.enemies.values()].filter((enemy) => enemy.alive && enemy.roomId === roomId).length;
   }
 
-  /** One of these kinds comes into a live room, worth nothing. */
-  admitGuest(roomId, kinds) {
-    this.admit(roomId, [this.rng.pick(kinds)], { unpaid: true });
+  /** So many of these kinds come into a live room. */
+  admitGuests(roomId, kinds, count, options) {
+    this.admit(roomId, Array.from({ length: count }, () => this.rng.pick(kinds)), options);
   }
 
   /** Everyone in a room goes down at once. Nobody killed them, so nobody is paid. */

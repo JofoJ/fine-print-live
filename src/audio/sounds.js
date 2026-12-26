@@ -243,6 +243,14 @@ export const SOUNDS = Object.freeze({
     { pan: 0, freq: 2349, duration: 0.5, gain: 0.05, delay: 0.16 },
     noise('highpass', 3500, { pan: 0, duration: 0.06, gain: 0.14 }),
   ],
+  // The crowd of a season: how it voted, what it sent, and a sponsor's dare.
+  voteClosed: ({ side }) => notes(side === 'help' ? [523, 659, 784] : [392, 330, 262], { gap: 0.09, gain: 0.11, hold: 0.4 }),
+  crowdActed: ({ side }) => (side === 'help' ? notes([784, 988, 1175], { gap: 0.05, gain: 0.12, hold: 0.5 }) : [
+    { pan: 0, type: 'square', freq: 150, endFreq: 82, duration: 0.7, gain: 0.1, attack: 0.03 },
+    { pan: 0, type: 'square', freq: 159, endFreq: 87, duration: 0.7, gain: 0.08, attack: 0.03 },
+  ]),
+  dareMade: () => notes([880, 880, 1175], { gap: 0.1, gain: 0.08, hold: 0.2 }),
+  dareMet: () => notes([784, 1047, 1319, 1568], { gap: 0.06, gain: 0.12, hold: 0.5 }),
   // An Encore: it is full, it begins, and each blow of it.
   encoreReady: () => [
     ...notes([659, 880, 1109, 1319], { gap: 0.07, gain: 0.12, hold: 0.6 }),

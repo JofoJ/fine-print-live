@@ -188,6 +188,7 @@ export class TrapSystem {
       contestantHit,
       contestantBlocked,
       enemyHits: damagingHits.length,
+      enemiesKilled: damagingHits.filter(({ killed }) => killed).length,
     });
     return {
       contestantHit,

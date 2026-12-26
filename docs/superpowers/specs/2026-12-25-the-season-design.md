@@ -112,6 +112,11 @@ Any door to a fight after the first may have one, and the card says so. About ha
 
 No group of monsters is met twice in a run. The Performance Review and The Regional Manager are the same every run.
 
+### The audience
+
+It votes on what lands in the next fight, and its sponsors dare you to do things. That has a design of its own:
+`2026-12-26-the-audience-acts-design.md`.
+
 ### Clauses
 
 A clause that no build wants is cut.

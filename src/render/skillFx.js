@@ -303,6 +303,14 @@ export class SkillFx {
     });
   }
 
+  /** A bolt from the ceiling: a hard white core in a wider light. */
+  #bolt(point, color) {
+    this.#flash(this.streak, '#ffffff', { ...point, y: BOLT / 2, seconds: 0.3, opacity: 1, turn: [0, 0.6, 0.05], from: [0.16, BOLT, 0.16], to: [0.02, BOLT, 0.02] });
+    this.#flash(this.streak, color, { ...point, y: BOLT / 2, seconds: 0.45, opacity: 0.8, turn: [0, 0.2, -0.03], from: [0.4, BOLT, 0.4], to: [0.06, BOLT, 0.06] });
+    this.#ringOut(point, 1.5, color);
+    this.#burst(point, color, 12, true);
+  }
+
   /** The Encores: how each begins, and what each blow of it looks like. `encore.js` tells of them. */
   #listenForEncores(events, at) {
     events.on('encoreBegan', ({ id, act, type, x, z, seconds }) => {
@@ -331,12 +339,15 @@ export class SkillFx {
         this.#ringOut({ x, z }, radius, GOLD, { seconds: 0.3 });
         this.#burst({ x, z }, GOLD, 16, true);
       } else {
-        for (const point of points ?? []) {
-          // A bolt from the ceiling: a hard white core in a wider light.
-          this.#flash(this.streak, '#ffffff', { ...point, y: BOLT / 2, seconds: 0.3, opacity: 1, turn: [0, 0.6, 0.05], from: [0.16, BOLT, 0.16], to: [0.02, BOLT, 0.02] });
-          this.#flash(this.streak, color, { ...point, y: BOLT / 2, seconds: 0.45, opacity: 0.8, turn: [0, 0.2, -0.03], from: [0.4, BOLT, 0.4], to: [0.06, BOLT, 0.06] });
-          this.#ringOut(point, 1.5, color);
-          this.#burst(point, color, 12, true);
+        for (const point of points ?? []) this.#bolt(point, color);
+      }
+    });
+    events.on('crowdActed', ({ act, points }) => {
+      for (const point of points) {
+        if (act === 'lightning') this.#bolt(point, typeColor('shock'));
+        else {
+          this.#pillarOf(point, 0.8, GOLD, 5);
+          this.#burst(point, GOLD, 16, true);
         }
       }
     });

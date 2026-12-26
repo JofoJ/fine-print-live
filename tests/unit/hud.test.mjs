@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { Hud } from '../../src/render/hud.js';
+import { drawSeason } from '../../src/game/season.js';
 import { createSim } from '../../src/game/sim.js';
 import { local, practiceSim } from './helpers.mjs';
 
@@ -80,6 +81,19 @@ for (const [width, height] of [[1280, 720], [640, 360], [375, 812]]) {
     assert.deepEqual([audience.highlights.length, skills[0].hovered, skills[0].flash > 0], [3, true, true]);
     assert.ok(visibleText.some((text) => text.endsWith('\u00b7 9')), 'the level is on the nameplate');
     frame('a fight');
+
+    // A season's crowd and its dares, which no boss is ever there for.
+    game.boss = null;
+    game.season = { ...drawSeason('hud', 1), vote: { lean: -0.6 }, dare: { id: 'dodge', count: 1, time: 0, state: 'open' } };
+    const season = hud.getInfo().audience;
+    assert.equal(season.crowd.lean, -0.6);
+    assert.deepEqual(season.dare.map(({ text }) => text), ['VEX HALLORAN DARES YOU', 'DODGE THROUGH 2 ATTACKS 1/2', '+50% ENCORE']);
+    frame('a vote and a dare');
+    Object.assign(game.season, { vote: null, verdict: 'crowd_favorite', dare: { ...game.season.dare, state: 'met' } });
+    game.events.emit('dareMet', {});
+    assert.equal(hud.getInfo().audience.crowd.text, 'NEXT FIGHT: CROWD FAVORITE');
+    assert.deepEqual(hud.getInfo().audience.dare.map(({ text }) => text), ['DARE MET', '+50% ENCORE']);
+    frame('what was voted for, and a dare met');
   });
 }
 
