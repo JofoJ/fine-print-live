@@ -282,6 +282,34 @@ const LOOKS = Object.freeze({
       board: { wall: 'boardCabin', floor: 'boardCarpet' },
     },
   },
+  // A garden with a ship round it. Glass wherever there is a wall, and the stars wherever there is glass.
+  glasshouse: {
+    wall: 'paneWall',
+    cap: 'gardenTrim',
+    floor: 'gardenPath',
+    corridor: 'gardenPath',
+    rubble: ['coreWall', 'gardenTrim', 'paneWall'],
+    around: { material: 'shipStars', y: -18, drifts: true, across: 26 },
+    skirt: 'gardenHull',
+    drop: 3,
+    glow: 'podGlow',
+    /** Its round rooms have floor only as far as their walls: past those there is nothing but stars. */
+    fitted: true,
+    light: { key: 0xb8e4d0, power: 0.72 },
+    styles: {
+      shed: { wall: 'shedWall', floor: 'shedBoards' },
+      seeds: { wall: 'seedWall', floor: 'seedBoards' },
+      border: { floor: 'borderGravel' },
+      mushrooms: { wall: 'sporeWall', floor: 'sporeDeck' },
+      orchard: { wall: 'blossomWall', floor: 'orchardGrass' },
+      grafting: { wall: 'graftWall', floor: 'graftTile' },
+      lilies: { wall: 'lilyWall', floor: 'lilyDeck' },
+      compost: { wall: 'coreWall', floor: 'coreSoil' },
+      drawers: { wall: 'frostWall', floor: 'frostTile' },
+      tools: { wall: 'toolWall', floor: 'toolBoards' },
+      night: { floor: 'nightLawn' },
+    },
+  },
 });
 
 export const lookOf = (theme) => LOOKS[theme.look] ?? LOOKS.dungeon;

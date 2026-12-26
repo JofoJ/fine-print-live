@@ -86,6 +86,14 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => faces((z) => box(0x9fffd0, [0.2, 0.045, 0.02], [x, 1.86, z * 1.1]))),
   }),
+  // Glass in iron, two to a doorway, and wiped once at about the height of a face.
+  glasshouse: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0x3f6a52, [w - 0.02, 0.5, THICK], [x, 0.25, 0]), box(0x3f6a52, [w - 0.02, 0.12, THICK], [x, 1.94, 0]), box(0x3f6a52, [w - 0.02, 0.07, THICK * 0.8], [x, 1.24, 0]), ...[-0.5, 0.5].map((by) => box(0x3f6a52, [0.1, 2, THICK], [x + by * (w - 0.12), 1, 0])), box(0x3f6a52, [0.05, 1.5, THICK * 0.7], [x, 1.22, 0]),
+      box(0x1c3a40, [w - 0.14, 1.44, THICK * 0.4], [x, 1.2, 0]), ...faces((z) => box(0xc8963c, [0.05, 0.26, 0.04], [x + w * 0.32, 1.04, z * 1.1])), ...[-0.3, -0.12, 0.06].flatMap((by, i) => faces((z) => box(0x4c8a48, [0.14, 0.1 + i * 0.08, 0.02], [x + by * w, 0.54 + i * 0.05, z * 1.04]))),
+    ]),
+    glow: leaves(width, (x, w) => faces((z) => box(0x9cf0b8, [w - 0.4, 0.03, 0.02], [x, 1.94, z * 1.06]))),
+  }),
   // Scenery, like the rest: a door that was painted on, and then cut out.
   backstage: (width) => ({
     solid: leaves(width, (x, w) => [
@@ -242,6 +250,14 @@ const STAIRS = {
       box(0x7ac4ff, [1.5, 0.03, 0.02], [0, 0.62, -0.9]), ...[-0.85, 0.85].map((x) => box(0xffb070, [0.03, 0.03, 1.7], [x, 0.62, 0])), box(0x9fffd0, [0.05, 0.2, 0.02], [0, 1.62, -0.88]),
       ...[-0.7, 0.7].map((turn) => box(0x9fffd0, [0.05, 0.14, 0.02], [-Math.sign(turn) * 0.045, 1.53, -0.88], [0, 0, turn])),
     ],
+  }),
+  // A trap in the lawn, for the gardeners, who went down by it and came up by it for as long as there was anybody to.
+  glasshouse: () => ({
+    solid: [
+      ...well(0x8c9a8c, 0x5c6e62), ...[-0.92, 0.92].flatMap((x) => [box(0x3f6a52, [0.12, 2.2, 0.12], [x, 1.1, -0.95]), rod(0xc8963c, 0.035, 0.9, [x, 0.45, 0.85]), rod(0xc8963c, 0.03, 1.8, [x, 0.9, -0.05], [Math.PI / 2, 0, 0])]),
+      box(0x3f6a52, [2.0, 0.12, 0.14], [0, 2.2, -0.95]), ...[-0.8, -0.4, 0, 0.4, 0.8].flatMap((x, i) => [ball(i % 2 ? 0x4c8a48 : 0x2f6238, 0.2, [x, 2.26 + (i % 2) * 0.06, -0.93], [1.2, 0.7, 0.9]), ball([0xf2708a, 0xf4c84c, 0xe8e4f4][i % 3], 0.06, [x + 0.08, 2.32, -0.78])]), box(0xeee6cc, [0.66, 0.24, 0.02], [0, 1.9, -0.88]),
+    ],
+    glow: [box(0x9cf0b8, [1.5, 0.03, 0.02], [0, 0.62, -0.9]), box(0x2f8a58, [0.05, 0.14, 0.02], [0, 1.93, -0.865]), ...[-0.7, 0.7].map((turn) => box(0x2f8a58, [0.05, 0.1, 0.02], [-Math.sign(turn) * 0.035, 1.87, -0.865], [0, 0, turn])), ...[-0.92, 0.92].map((x) => ball(0xffd48a, 0.08, [x, 0.98, 0.85]))],
   }),
   // Behind the throne, where there was always a draught. The lease comes up out of it.
   eviction: () => ({

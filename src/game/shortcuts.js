@@ -87,10 +87,10 @@ export class ShortcutSystem {
     this.settled = true;
   }
 
-  /** Whether enough is cleared. What goes round a room that has been fought in, however that came about, is in nobody's way. */
+  /** Whether enough is cleared. What goes round a room that has been fought in, however that came about, is in nobody's way. One with walls is 'unseen' until its door is opened. */
   #isDue(shortcut) {
     const { done, needs } = leftFor(shortcut, this.rooms.rooms);
-    return done >= needs || (shortcut.roomId !== undefined && this.rooms.byId(shortcut.roomId).state !== 'hold');
+    return done >= needs || (shortcut.roomId !== undefined && !['hold', 'unseen'].includes(this.rooms.byId(shortcut.roomId).state));
   }
 
   /** Open what goes round a room, before the first step: a run may begin beside it. */

@@ -26,7 +26,7 @@ export function musicScene({ game, rooms, floor }, { paused = false } = {}) {
 }
 
 /** What a floor sounds like when nothing happens: how high the noise in it is, in Hz, and how loud, from 0 to 1. */
-const PLACES = { office: { pitch: 150, hall: 0.5, room: 0.34, outside: 0.5 }, lido: { pitch: 420, hall: 0.8, room: 0.3, outside: 1 }, undertow: { pitch: 300, hall: 0.75, room: 0.4, outside: 1 }, orbit: { pitch: 210, hall: 0.6, room: 0.5, outside: 1 }, holding: { pitch: 520, hall: 0.55, room: 0.34, outside: 0.6 } };
+const PLACES = { office: { pitch: 150, hall: 0.5, room: 0.34, outside: 0.5 }, lido: { pitch: 420, hall: 0.8, room: 0.3, outside: 1 }, undertow: { pitch: 300, hall: 0.75, room: 0.4, outside: 1 }, orbit: { pitch: 210, hall: 0.6, room: 0.5, outside: 1 }, holding: { pitch: 520, hall: 0.55, room: 0.34, outside: 0.6 }, glasshouse: { pitch: 340, hall: 0.6, room: 0.42, outside: 1 } };
 /** What a big machine puts under the air of a green, while the green is held: a boiler, an arc, a motor. */
 const HUMS = { weather: 240, spot: 110, crane: 78 };
 /** The air of a light room is a third higher. */

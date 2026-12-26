@@ -121,6 +121,15 @@ export const REEL_BUILDS = Object.freeze([
     floor: 12, startAt: 'entrance', show: 'Win a green, and stand on it when they come for it. {skill2} first, then {skill1}.',
   },
   {
+    id: 'deadhead', title: 'Off With Its Heads', name: 'Trowel', race: 'potted_dryad', look: { body: 0, color: 2 },
+    cls: 'barber', level: 54, stats: ['reflex', 'reflex', 'brawn'],
+    gear: ['lightning_on_its_word', 'thin_air_helm', 'returned_jetpack', 'solid_moonlight', 'following_lantern', 'pound_of_luck'],
+    loadout: ['lacerate', 'flurry', 'precise_incision', 'bloodlust'],
+    spare: ['hamstring', 'dread_whisper', 'elective_bloodletting', 'walk_it_off'],
+    items: { healing_potion: 3, throwing_knife: 3 }, belt: { restorative: 'healing_potion', gadget: 'throwing_knife' },
+    floor: 13, startAt: 'keeper', show: 'Light a lamp and stay in what it lights. Press {skill4}, {skill1}, {skill2}, {skill3}.',
+  },
+  {
     id: 'unsigned', title: 'No Class at All', name: 'Several', race: 'trenchcoat_bees', look: { body: 1, color: 3 },
     cls: null, level: 10, stats: ['brawn', 'reflex', 'grit'],
     gear: ['dull_dagger', 'gambeson', 'loaner_boots', 'ring_strength'],

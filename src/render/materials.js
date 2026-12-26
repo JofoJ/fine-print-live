@@ -266,6 +266,34 @@ export const MESH_DEFINITIONS = Object.freeze({
   orbitHull: { mapKey: 'stationHull', color: 0xc8c0b0, roughness: 0.7, metalness: 0.1 },
   /** What the station goes round. It has its own daylight. */
   planet: { mapKey: 'planet', emissiveMapKey: 'planet', emissive: 0x606060, roughness: 1, metalness: 0 },
+  // The Glasshouse. One wall of panes, tinted by the wing, with the stars in it; the floors are kept dark and
+  // green, as a warning has to be the brightest thing on them, and a lamp the next.
+  paneWall: { mapKey: 'gardenPanes', emissiveMapKey: 'gardenPanesLit', emissive: 0xffffff, roughness: 0.5, metalness: 0 },
+  sporeWall: { mapKey: 'gardenPanes', emissiveMapKey: 'gardenPanesLit', emissive: 0x8a78c8, color: 0x8c78b8, roughness: 0.6, metalness: 0 },
+  blossomWall: { mapKey: 'gardenPanes', emissiveMapKey: 'gardenPanesLit', emissive: 0xffd8e4, color: 0xf0c0cc, roughness: 0.5, metalness: 0 },
+  lilyWall: { mapKey: 'gardenPanes', emissiveMapKey: 'gardenPanesLit', emissive: 0xa8e0ff, color: 0x90c8e4, roughness: 0.4, metalness: 0 },
+  frostWall: { mapKey: 'gardenPanes', emissiveMapKey: 'gardenPanesLit', emissive: 0xffffff, color: 0xc8e0f4, roughness: 0.4, metalness: 0 },
+  shedWall: { mapKey: 'darkBoards', color: 0xe0c098, roughness: 0.9, metalness: 0 },
+  seedWall: { mapKey: 'drawerWall', color: 0xd8c8a8, roughness: 0.8, metalness: 0 },
+  graftWall: { mapKey: 'tileWall', color: 0xa8d8cc, roughness: 0.4, metalness: 0 },
+  coreWall: { mapKey: 'stationHull', color: 0xe09868, roughness: 0.7, metalness: 0.1 },
+  toolWall: { mapKey: 'darkBoards', color: 0x98b088, roughness: 0.9, metalness: 0 },
+  gardenPath: { mapKey: 'gardenPath', color: 0xb8c8b0, roughness: 0.6, metalness: 0 },
+  shedBoards: { mapKey: 'deckPlanks', color: 0xb89878, roughness: 0.85, metalness: 0 },
+  seedBoards: { mapKey: 'herringbone', color: 0xd8c4a0, roughness: 0.7, metalness: 0 },
+  borderGravel: { mapKey: 'gardenPath', color: 0xc8b898, roughness: 0.9, metalness: 0 },
+  sporeDeck: { mapKey: 'platedFloor', color: 0x8478a8, roughness: 0.7, metalness: 0.05 },
+  orchardGrass: { mapKey: 'grass', color: 0xe8e8a8, roughness: 1, metalness: 0 },
+  lilyDeck: { mapKey: 'deckPlanks', color: 0x789ca0, roughness: 0.5, metalness: 0 },
+  coreSoil: { mapKey: 'gardenSoil', color: 0xe8b890, roughness: 1, metalness: 0 },
+  graftTile: { mapKey: 'galleyTile', color: 0x84aca4, roughness: 0.4, metalness: 0 },
+  frostTile: { mapKey: 'portTile', color: 0x7c98ac, roughness: 0.4, metalness: 0 },
+  toolBoards: { mapKey: 'darkBoards', color: 0xc0c8a0, roughness: 0.85, metalness: 0 },
+  nightLawn: { mapKey: 'nightLawn', roughness: 1, metalness: 0 },
+  gardenTrim: { color: 0x15231c, roughness: 0.8, metalness: 0 },
+  gardenHull: { mapKey: 'stationHull', color: 0x7ca890, roughness: 0.7, metalness: 0.1 },
+  /** The sky, which is on every side of a ship, and so is under this one too. */
+  shipStars: { mapKey: 'starfield', emissiveMapKey: 'starfield', emissive: 0xc8d8e8, roughness: 1, metalness: 0 },
   weedTrim: { color: 0x5e7c66, roughness: 0.6, metalness: 0 },
   saltTrim: { color: 0xe2e8dc, roughness: 0.9, metalness: 0 },
   leafTrim: { color: 0x8a6c38, roughness: 0.45, metalness: 0.2 },
@@ -297,6 +325,13 @@ export const BASIC_DEFINITIONS = Object.freeze({
   /** A strip along the ceiling, or a planet. */
   stripGlow: {
     mapKey: 'lampGlow', color: 0x8cbcf0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  },
+  /** What a pod gives, and what a spore does. */
+  podGlow: {
+    mapKey: 'lampGlow', color: 0x58d088, transparent: true, opacity: 0.36, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
+  },
+  sporeGlow: {
+    mapKey: 'lampGlow', color: 0x5ab0f0, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,
   },
   neonGlow: {
     mapKey: 'lampGlow', color: 0xff4f9a, transparent: true, opacity: 0.12, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false,

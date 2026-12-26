@@ -7,6 +7,7 @@ import { BLOCKS_SHAPES } from './blocksFurniture.js';
 import { DEPARTURES_SHAPES } from './departuresFurniture.js';
 import { ESTATE_SHAPES } from './estateFurniture.js';
 import { FAIR_SHAPES } from './fairFurniture.js';
+import { GLASSHOUSE_SHAPES } from './glasshouseFurniture.js';
 import { HALL_SHAPES } from './hallFurniture.js';
 import { HAVEN_SHAPES } from './havenFurniture.js';
 import { HOLDING_SHAPES } from './holdingFurniture.js';
@@ -19,7 +20,7 @@ import { UNDERTOW_SHAPES } from './undertowFurniture.js';
 
 const SHAPES = {
   ...OFFICE_SHAPES, ...LIDO_SHAPES, ...FAIR_SHAPES, ...ARCHIVE_SHAPES, ...DEPARTURES_SHAPES, ...ESTATE_SHAPES, ...BLOCKS_SHAPES, ...BACKSTAGE_SHAPES, ...HALL_SHAPES, ...HAVEN_SHAPES,
-  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES, ...HOLDING_SHAPES,
+  ...TOWN_SHAPES, ...UNDERTOW_SHAPES, ...ORBIT_SHAPES, ...HOLDING_SHAPES, ...GLASSHOUSE_SHAPES,
 };
 /** Two that go by the size they are drawn at: the bell that sank has a frame of three tiles, and the telescope in orbit stands on two. */
 const BIGGER = Object.freeze({ 'bellFrame:3': 'sunkenBell', 'telescope:2': 'observatory' });
