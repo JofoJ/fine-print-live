@@ -183,7 +183,7 @@ export class OddPerks {
     if (!again || !record || !contestant.body.alive || !this.#ready(id, 'again', again.every)) return;
     const { body } = contestant;
     const aim = castPoint(this.ctx, { source: body, record, origin: body, facing: body.facing });
-    contestant.echo = { skillId: record.id, facing: body.facing, aim, time: ECHO_SECONDS, share: 1 };
+    contestant.echo = { skillId: record.id, facing: body.facing, aim, time: ECHO_SECONDS, share: again.share };
   }
 
   /** Leave a cut on the ground that a swing has just landed on, to come later. */

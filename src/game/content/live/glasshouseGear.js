@@ -30,7 +30,7 @@ export const GLASSHOUSE_PIECES = [
     'Somebody is still looking for it. They have been late for everything since.'),
   piece('worn_yesterday', 'Yesterday, Worn Twice', 'body', 'rare', 'see_me_tomorrow', ['hurt', 'shield', 'thorns', 'kill'], { grit: 9, brawn: 3 },
     'A little loose at the elbows. Everything that was going to happen to it has.', { hp: 80 }),
-  piece('moments_notice', "Moment's Notice", 'feet', 'rare', 'slow_minute', ['dodge', 'slowed', 'crowd'], { reflex: 7, grit: 4 },
+  piece('moments_notice', "Moment's Notice", 'feet', 'rare', 'slow_minute', ['dodge', 'slowed', 'crowd'], { reflex: 6, grit: 4 },
     'Soft boots, always packed. They leave before you do, and hold the door.'),
   piece('nick_of_time', 'Nick of Time', 'trinket', 'rare', 'as_you_were', ['shield', 'hurt', 'heal', 'thorns'], { grit: 7, brawn: 4 },
     'It is a very small nick. You would have to know exactly where to look, and when.'),
@@ -72,8 +72,8 @@ export const GLASSHOUSE_PERKS = {
     text: '35% of what a hit takes from you comes over the next 4 seconds instead, and a kill lets you off the rest. It is only putting it off.',
   },
   slow_minute: {
-    name: 'A Slow Minute', minute: { every: 4, power: 0.6 },
-    text: 'Every 4 seconds, a dodge leaves a slow minute behind, which for 3 seconds Slows and hurts whoever is in it. They feel all sixty.',
+    name: 'A Slow Minute', minute: { every: 8, power: 0.2 },
+    text: 'Every 8 seconds, a dodge leaves a slow minute behind, which for 3 seconds Slows and hurts whoever is in it. They feel all sixty.',
   },
   as_you_were: {
     name: 'As You Were', undo: { below: 0.3, back: 4, every: 45 },
@@ -84,15 +84,15 @@ export const GLASSHOUSE_PERKS = {
     text: 'Your ailments last half as long again, your lasting damage is 35% higher, and each ailment on a target is 10% more from you. It is still today.',
   },
   stroke_of_twelve: {
-    name: 'Stroke of Twelve', triggers: [{ on: 'cast', type: 'emotional', power: 1.55, radius: 7.5, bolts: 3, every: 1 }], freeCast: 0.14,
-    text: 'Each skill you use also strikes the 3 nearest enemies, and 14% of your skills cost nothing. It has only ever counted to three.',
+    name: 'Stroke of Twelve', triggers: [{ on: 'cast', type: 'emotional', power: 0.45, radius: 7.5, bolts: 3, every: 1 }], freeCast: 0.1,
+    text: 'Each skill you use also strikes the 3 nearest enemies, and 10% of your skills cost nothing. It has only ever counted to three.',
   },
   well_rested: {
     name: 'Well Rested', healMult: 1.3, triggers: [{ on: 'heal', type: 'emotional', share: 3, radius: 4.8, every: 1 }],
     text: 'Your heals are 30% stronger, and what you heal goes out as harm to everyone near you. They were having a lovely one.',
   },
   already_there: {
-    name: 'Already There', triggers: [{ on: 'kill', type: 'sharp', power: 3.3, radius: 4.4, every: 0 }], walkMult: 1.1,
+    name: 'Already There', triggers: [{ on: 'kill', type: 'sharp', power: 2.8, radius: 4.4, every: 0 }], walkMult: 1.1,
     text: 'What you kill bursts and cuts everyone around it, and you walk 10% faster. You are remembered in places you have yet to go.',
   },
   both_halves: {
@@ -104,8 +104,8 @@ export const GLASSHOUSE_PERKS = {
     text: 'Each item you use sends a very long time into everyone near you, and 22% are not used up. You will never see the back of it.',
   },
   once_more: {
-    name: 'Once More', again: { every: 4 },
-    text: 'Every 4 seconds, a change of skill bars repeats your last aimed skill where you face, at full strength, for nothing. It never gets old.',
+    name: 'Once More', again: { every: 3, share: 2 },
+    text: 'Every 3 seconds, a change of skill bars repeats your last aimed skill where you face, twice as strong, for nothing. It never gets old.',
   },
   grand_entrance: {
     name: 'A Grand Entrance', late: { after: 1.1, share: 1 },
