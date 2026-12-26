@@ -75,7 +75,7 @@ Ask with `liveRecord(table, id)`, which also refuses an id that the table does n
 3. Casting: the commands that change a sheet (`commands.js`), cooldowns, skill presses, and casts under way, which land here.
 4. Contestants act on their Intents: moving, rolling, drinking and the basic attack. In a sandbox their MP refills.
 5. Crossings: a room on hold that a contestant has just walked into goes live, and is barred once everyone living is in it.
-6. Fields: zones, waves, then projectiles. Then what has been lobbed into a live room, the revolves, and the tide: its clock, whoever a causeway carries, and whoever a pool Soaks. Then the gravity switches, and whoever is adrift in a light room. Last the growth: how far it has crept, which halls have closed, what fire has cleared, and the plants that mend.
+6. Fields: zones, waves, then projectiles. Then what has been lobbed into a live room, the revolves, and the tide: its clock, whoever a causeway carries, and whoever a pool Soaks. Then the gravity switches, and whoever is adrift in a light room. Then the growth: how far it has crept, which halls have closed, what fire has cleared, and the plants that mend. Last the Cook: her clock, who runs for cover, and who is put back on the board.
 7. Combat: knockback, stagger and death timers. In a sandbox, dead dummies stand up again.
 8. Monsters.
 9. Statuses, Slows and timed heals: each counts down, and status damage that falls due is dealt.
@@ -294,6 +294,12 @@ All of it follows from `game.holding` each frame, so a saved floor is drawn as i
 
 `holdingSights.test.mjs` asks the shapes, the states, the count of meshes and the card; `holdingSounds.test.mjs` the events and the hum. Neither can say whether a lost green is told from a held one at a glance: look at the pictures.
 
+### The rings of the Hob
+
+A floor whose drawing gives `rings`, each `{ id, roomId, x, z, radius }` and all in one room, has them take turns while that room is being fought in (`src/game/hobRings.js`): one glows for 3 s, is hot for 2.4 s, and then it is the next one's turn, in the order they were put in. There is no chance in it. What burns is two of the game's own delayed zones, one for each side, by the id `hob_ring`; so a dodge takes one through it and monsters burn on it as well. `game.rings` is there only while the fight is on, and no fight is saved. `ringView.js` lights the coil. `kitchenFloor.test.mjs` has the turns, the burn, and that no other floor has any; it does not say that the damage is fair at level 59.
+
+**Covers and boards.** `dungeon.covers` and `dungeon.boards` are where the drawing of Floor 14 puts them. A cover is no furniture: `kitchenCovers.js` draws each as a mesh of its own, in `covers` of what `buildDungeonWorld` gives, by its id, with `fade(share)`.
+
 ### Growth and light
 
 A floor whose drawing gives `lamps`, each `{ id, roomId, x, z, reach }` with `roomId` null in a hall, has growth: all the ground that no lit lamp reaches. `src/game/growth.js` has the rule and its numbers, and `game.growth` the state, null on every other floor, where each hook below answers as if there were no such thing. It is made for Floor 13. `isGrown(growth, roomId, x, z)` is the one answer to where it is, with null for the halls.
@@ -312,6 +318,22 @@ A floor whose drawing gives `lamps`, each `{ id, roomId, x, z, reach }` with `ro
 `growth.test.mjs` has the rule, the save and a walk along every hall both ways, grown and not; `growthRun.test.mjs` the bot through a whole floor, alone and as two pages, with every hall grown from the first step. Both play Low Orbit given lamps (`growthHelpers.mjs`), so neither says anything about Floor 13's own map. Nothing checks that a lamp is worth the walk to it.
 
 `growthView.js` draws it, and changes nothing: the light of the lamps, a mat of leaves, the tufts that stand up out of it, and the lamps themselves, a draw for each. It writes no depth for what is on the floor and has `FLOOR_MARK_ORDER` or less, so no leaf is ever in front of a warning. Its shaders work out where growth ends as `isGrown` does, from the same numbers: change the two together. A hall shows leaves at its sides before it closes, and is no slower for them until it has.
+
+### The Cook
+
+A floor whose drawing gives `covers`, each `{ id, roomId, x, z, radius }`, has the Cook, and `boards`, `{ roomId, x, z, radius }`, say where she puts back whoever she sees; a room with covers and no board of its own has one in its middle. `src/game/cook.js` has the rule and its numbers, and `game.cook` the state: `covers`, `boards`, `fight` (the clock of the room that is being fought in) and `open` (while the door is). On every other floor it is null, and is not in the state that is hashed. It is made for Floor 14. `isCovered(cook, roomId, x, z)` is the one answer to who is not seen, and `comingIn(cook, roomId)` gives the seconds until she looks once her steps are heard.
+
+- **She looks in** by the clock alone, while a room is live. Whoever has their middle outside every cover is set down on the board, on free ground, clear of the furniture and of each other, and stunned; what they were in the middle of is ended first (`cancelCast` for a contestant, `fields.letGo(id)` for what draws others to a monster). A contestant is safe from blows for as long as they are stunned and 0.3 s more. A dodge does not help. It is no hit: it takes no Health, and somebody whom nothing can stun is moved and not stunned.
+- **Who stays:** the dead, whoever lies beaten or is `held` or away, and a boss, unless its kind is `boarded: seconds`, which is also how long it lies there.
+- **Being hidden is worth something** as nobody is there to wake the rest: with no contestant caught, monsters lie for `PUT_BACK.served` and not `PUT_BACK.monster`, and a blow does them `SOFTER` times as much until they wake.
+- **`scuttles: true`** on a kind has it run for the nearest cover it can be under in time, one to a cover. It gives up one that a contestant comes to.
+- **Events:** `cookComes { roomId, seconds }`; `cookSteps { roomId, step, of, seconds }` for each step; `cookLooks { roomId, caught, moved }`, with the ids in `caught` and, in `moved`, where each was and is.
+- **The bot** (`botCook.js`) hides if it can be there in time, or with `ai.cookWay` at `'never'` does not care. A save holds nothing of her.
+- **For a duel**, `sim.cook.load({ covers })` in the practice room makes that one room, always being fought in.
+
+`cook.test.mjs` has the rule; `cookRun.test.mjs` the bot through a whole floor, alone and as two pages, and a look at every kind of monster in the middle of whatever it does. Both play Low Orbit given covers (`cookHelpers.mjs`), so neither says anything about Floor 14's own map, and nothing checks what hiding is worth: that was measured by hand.
+
+`cookView.js` draws the rings, the crumbs and the light, all under every warning, and says how see-through each cover is, which another file draws. `hud/cookMark.js` is the plate at the top of the screen.
 
 ### Halls, glass and ways back
 

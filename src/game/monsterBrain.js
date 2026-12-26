@@ -487,6 +487,18 @@ function goToLight(den, enemy, target, pace, step) {
   return true;
 }
 
+/** Run for the cover it has picked, and keep still under it. False for whoever is not running from the Cook. */
+function scuttle(den, enemy, target, step) {
+  const refuge = den.ctx.cook?.refugeOf(enemy);
+  if (!refuge) return false;
+  if (gapBetween(enemy, refuge) > refuge.radius * 0.3) den.moveToward(enemy, refuge.x, refuge.z, refuge.pace, step, refuge.radius * 0.25);
+  else {
+    enemy.moveSpeed = 0;
+    turnTo(enemy, facingTo(enemy, target), step);
+  }
+  return true;
+}
+
 /** Where a monster would rather be while it waits: circling, at its distance, or up against its target. */
 function stand(den, enemy, target, distance, step) {
   const { orbit, between, behind, carries, ...live } = LIVE_MONSTERS[enemy.kind];
@@ -635,6 +647,7 @@ export function updateMonster(den, enemy, target, distance, step) {
         waitItsTurn(den, enemy, target, step);
         break;
       }
+      if (scuttle(den, enemy, target, step)) break;
       if (live.slips && enemy.slipIn <= 0 && distance < live.slips.near && slip(den, enemy, target, live.slips)) break;
       const opening = enemy.lastMove === null && enemy.queued !== null; // A boss's first move is the one it promised.
       const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening;

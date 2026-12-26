@@ -44,6 +44,7 @@
 //   deflects   nothing from within `half` radians of its front hurts it while it has somebody to stand before, and it only turns at `turn` radians a second
 //   crumbles   `at` each of these shares of its Health a piece comes off it, which it throws by that `move`, and it is so much `quicker`
 //   helpings   it comes to pieces, which have to be cleared, and what is left gets up once: helpings.js
+//   scuttles   it runs for cover when the Cook is heard, and `boarded` is how long being put back on the board stuns it, boss or not: cook.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,

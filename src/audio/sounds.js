@@ -327,6 +327,22 @@ export const SOUNDS = Object.freeze({
   jellySet: () => [noise('highpass', 3800, { duration: 0.18, gain: 0.1, attack: 0.06 }), ...[1319, 1760].map((freq, i) => ({ type: 'sine', freq, duration: 0.35, gain: 0.06, delay: 0.05 + i * 0.07 }))],
   jellyLoose: () => [0, 0.12, 0.22].map((delay, i) => ({ type: 'sine', freq: 190 - i * 20, endFreq: 260 - i * 30, duration: 0.11, gain: 0.13, delay })),
   cameOff: () => [noise('bandpass', 1500, { endFreq: 700, q: 1.5, duration: 0.06, gain: 0.28 }), noise('highpass', 3000, { duration: 0.03, gain: 0.12 })],
+  // The Giant's Kitchen. A slipper as big as a room comes down in another one: the weight of it, the boards, and
+  // what is on the shelves. Each is louder than the last, and nearer.
+  cookSteps: ({ step = 1, of = 6 } = {}) => {
+    const near = step / of;
+    return [
+      { pan: 0, type: 'sine', freq: 62 + 14 * near, endFreq: 30, duration: 0.34 + 0.1 * near, gain: 0.14 + 0.36 * near },
+      noise('lowpass', 170 + 330 * near, { pan: 0, endFreq: 70, duration: 0.2, gain: 0.08 + 0.3 * near }),
+      ...(step > 2 ? [2350, 3130].map((freq, i) => ({ pan: 0, type: 'triangle', freq, duration: 0.08, gain: 0.012 + 0.03 * near, delay: 0.07 + i * 0.045 })) : []),
+    ];
+  },
+  // The latch, a door as tall as a church, the light, and it is shut again.
+  cookLooks: () => [
+    noise('bandpass', 1500, { pan: 0, q: 2, duration: 0.05, gain: 0.3 }), noise('lowpass', 900, { pan: 0, endFreq: 200, duration: 0.14, gain: 0.32, delay: 0.03 }),
+    { pan: 0, type: 'sawtooth', freq: 88, endFreq: 176, duration: 0.42, gain: 0.09, attack: 0.08, delay: 0.06 }, ...[392, 494, 587].map((freq) => ({ pan: 0, type: 'triangle', freq, duration: 0.5, gain: 0.07, attack: 0.04, delay: 0.1 })),
+    noise('lowpass', 420, { pan: 0, endFreq: 60, duration: 0.3, gain: 0.42, delay: 0.82 }), { pan: 0, type: 'sine', freq: 70, endFreq: 34, duration: 0.36, gain: 0.34, delay: 0.82 },
+  ],
   // Holding Over. A Notice of Possession is served: three knocks, which are polite, and a page.
   noticeServed: () => [
     ...[0, 0.24, 0.48].flatMap((delay) => [noise('lowpass', 620, { pan: 0, endFreq: 130, duration: 0.11, gain: 0.34, delay }), { pan: 0, type: 'sine', freq: 176, endFreq: 128, duration: 0.12, gain: 0.2, delay }]),

@@ -1,5 +1,5 @@
-// The Second Helping comes to pieces, is cleared up, or is not, and gets up once: helpings.js. It has the last room of
-// Floor 12 here, and the Cook of these tests only says that she has looked in: kitchenHelpers.mjs.
+// The Second Helping comes to pieces, is cleared up, or is not, and gets up once: helpings.js. It has its own
+// room of Floor 14 here, or the practice room with something to be under in a corner of it.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ import { PIECE_RADIUS } from '../../src/game/helpings.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { newWorld } from '../../src/game/worldSave.js';
 import { MEMBERS, enterRoom, local, monstersIn, reloaded, worldSim } from './helpers.mjs';
-import { lookIn } from './kitchenHelpers.mjs';
+import { coverWith, lookIn } from './kitchenHelpers.mjs';
 import { STEP, duel, only } from './monsterHelpers.mjs';
 
 const KIND = 'second_helping';
@@ -34,12 +34,10 @@ function listen(sim) {
 }
 
 /** The last fight, begun, with so many contestants. */
-function lastFight({ count = 1, sim = worldSim({ world: { ...newWorld('pie'), floor: 12 }, members: MEMBERS.slice(0, count) }) } = {}) {
+function lastFight({ count = 1, sim = worldSim({ world: { ...newWorld('pie'), floor: 14 }, members: MEMBERS.slice(0, count) }) } = {}) {
   sim.game.hasKey = true;
   const { dungeon } = sim.floor;
   const room = dungeon.rooms[dungeon.exitRoomId];
-  room.monsters = [KIND];
-  sim.rooms.refill(room.id);
   const heard = listen(sim);
   enterRoom(sim, room.id);
   const { body } = local(sim);
@@ -54,6 +52,7 @@ function lastFight({ count = 1, sim = worldSim({ world: { ...newWorld('pie'), fl
 /** One in the practice room, that does nothing, with a contestant so far in front of it. */
 function pie(gap = 9) {
   const { sim, body, enemy: boss } = duel(KIND, { gap });
+  coverWith(sim, [{ x: -13, z: -13 }]);
   only(boss);
   pass(sim, STEP);
   return { sim, body, boss, ...listen(sim) };
@@ -173,7 +172,7 @@ test('as the Cook looks in, each piece that lies there goes back with a third of
   assert.equal(boss.cloth.length, 0);
   take(sim, boss, 0.003);
   assert.equal(boss.cloth.length, 1);
-  lookIn(sim, 7);
+  sim.game.events.emit('cookLooks', { roomId: 7, caught: [], moved: [] });
   assert.equal(boss.cloth.length, 1, 'that was another room');
 });
 
@@ -235,8 +234,9 @@ test('the Cook does nothing to one that has fallen in, nor to what gets up', () 
   assert.equal(names('piecesBack').length, 0);
 });
 
-test('with no Cook, with nobody near and with every piece cleared it gets up all the same, and can be beaten for good', () => {
+test('with no Cook on the floor, with nobody near and with every piece cleared it gets up all the same, and can be beaten for good', () => {
   const { sim, body, boss, names } = pie();
+  sim.cook.load(null);
   body.setPosition(12, 12, 0);
   beat(sim, boss);
   boss.cloth.length = 0;

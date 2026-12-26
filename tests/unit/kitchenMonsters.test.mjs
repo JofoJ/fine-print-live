@@ -291,20 +291,19 @@ test('four blackbirds come out of the pie and after whoever is there, and can be
   assert.equal(body.alive, true);
 });
 
-test('when the Cook is heard the Mouse runs for the cover; if somebody is under it he is caught, and lies on the board for four seconds', async (t) => {
+test('when the Cook is heard the Mouse runs for the cover; if somebody is under it he is caught, and lies on the board for four seconds', () => {
   const looked = (isTaken) => {
     const { sim, body, enemy } = duel('resident_mouse', { gap: 8 });
-    if (!coverWith(sim, [{ x: 4, z: 0 }])) return null;
+    coverWith(sim, [{ x: 4, z: 0 }]);
     for (let i = 0; i < 60 * 13 && !sim.game.cook.open; i += 1) {
       only(enemy);
       if (isTaken) body.setPosition(4, 0, 0);
-      else body.setPosition(-6, 6, 0);
+      else body.setPosition(-1.5, 1, 0);
       stepFor(sim, STEP);
     }
     return { sim, enemy, at: Math.hypot(enemy.x - 4, enemy.z), stunned: enemy.statuses.stunned?.time ?? enemy.statuses.stunned ?? null };
   };
   const free = looked(false);
-  if (!free) return t.skip('there is no Cook in the game yet');
   assert.ok(free.at < 1.2 && !free.stunned, 'he got under it');
   const { sim, enemy, at, stunned } = looked(true);
   assert.ok(at > 1.2 && stunned, 'he was not caught');
@@ -312,7 +311,6 @@ test('when the Cook is heard the Mouse runs for the cover; if somebody is under 
   assert.ok(enemy.statuses.stunned);
   stepFor(sim, 1);
   assert.ok(!enemy.statuses.stunned);
-  return undefined;
 });
 
 test('the same fight twice is the same fight', () => {

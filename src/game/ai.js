@@ -9,6 +9,7 @@ import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
 import { lampWorth } from './botLamp.js';
+import { coverWorth } from './botCook.js';
 import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -132,6 +133,8 @@ export class AIController {
     /** What it does about the lamps of a room that is grown over: 'use', or 'never'. botLamp.js. */
     this.lampWay = 'use';
     this.plantKinds = null; // for a test, those that are to count as plants
+    /** What it does when the Cook is heard: 'hide', or 'never'. botCook.js. */
+    this.cookWay = 'hide';
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -469,6 +472,13 @@ export class AIController {
 
     const wanted = this.#segmentGoal(game.segment, body, nearestThreat);
     if (wanted) return wanted;
+
+    const cover = game.cook && coverWorth(game.cook, currentRoom?.id ?? null, body, { way: this.cookWay, isOff: this.goalKey.startsWith('cover:') });
+    if (cover) {
+      return {
+        goal: 'clear', reason: 'cook', key: `cover:${cover.id}`, target: { kind: 'cover', id: cover.id, x: cover.x, z: cover.z, stop: cover.radius * 0.5 },
+      };
+    }
 
     const lever = currentRoom && switchWorth(game.gravity, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.switchWay);
     if (lever && !this.#isBlacklisted(`switch:${lever.id}`, time)) {
@@ -1446,9 +1456,13 @@ export class AIController {
         };
         return;
       }
-      if (dodgeThreat && this.#canDodge(body)) {
+      // On its way under something it rolls there, and once it is there it stays.
+      const toCover = target.kind === 'cover' ? normalize(target.x - body.x, target.z - body.z) : null;
+      const isUnder = toCover && distance(body.x, body.z, target.x, target.z) < target.stop * 1.6;
+      if (dodgeThreat && !isUnder && this.#canDodge(body)) {
         this.lastBranch = `dodge:${dodgeThreat.reason}`;
         this.#startAIDodge(floor, body, dodgeThreat.enemy, dodgeThreat.reason, intent, time);
+        if (toCover) Object.assign(intent, { moveX: toCover.x, moveZ: toCover.z });
         return;
       }
     }
@@ -1811,7 +1825,7 @@ export class AIController {
   /** The bot's whole plan as plain data. A monster it targets is kept by id. */
   snapshot() {
     const {
-      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed,
+      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay,
       enabled, rng, target, blacklist, visitedRooms, ...state
     } = this;
     const { enemy, ...plainTarget } = target ?? {};

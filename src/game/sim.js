@@ -42,6 +42,7 @@ import { NeighbourSystem } from './neighbours.js';
 import { OddPerks } from './oddPerks.js';
 import { GravitySystem } from './gravity.js';
 import { GrowthSystem } from './growth.js';
+import { CookSystem } from './cook.js';
 import { PeopleSystem } from './people.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
@@ -64,6 +65,7 @@ import { SegmentSystem } from './segments.js';
 import { SponsorSystem } from './sponsors.js';
 import { standInFor } from './standIns.js';
 import { dealFormats } from './subscriberPerks.js';
+import { HobRings } from './hobRings.js';
 import { TideSystem } from './tide.js';
 import { TrapSystem } from './traps.js';
 import { TurfSystem } from './turf.js';
@@ -347,7 +349,11 @@ export function createSim({
   const growth = new GrowthSystem(ctx);
   ctx.growth = growth;
   combat.terms.push((source, target) => growth.coverOf(target));
+  const hobRings = new HobRings(ctx);
+  const cook = new CookSystem(ctx);
+  ctx.cook = cook;
   combat.terms.push((source, target) => gravity.softenedBy(target));
+  combat.terms.push((source, target) => cook.softerOf(target));
   combat.terms.push((source, target) => mannersFactor(combat, source, target));
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
@@ -446,6 +452,8 @@ export function createSim({
     tide.load(dungeon);
     gravity.load(dungeon);
     growth.load(dungeon);
+    hobRings.load(dungeon);
+    cook.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
     shortcuts.load({ dungeon, navGrid });
 
@@ -733,6 +741,8 @@ export function createSim({
     tide.update(dt);
     gravity.update(dt);
     growth.update(dt);
+    hobRings.update(dt);
+    cook.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -901,6 +911,8 @@ export function createSim({
     tide,
     gravity,
     growth,
+    hobRings,
+    cook,
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,
