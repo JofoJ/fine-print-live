@@ -27,11 +27,11 @@ has about 2,000 gold it had no use for, so the last safe room could sell somethi
 
 - All eight can be picked Backstage for the first room. Before, there were four.
 - Each has a theme, a sentence on what they deal in, a colour, a crest, a portrait and a voice.
-- Each has the same eight Addenda: one for each of the five slots, and three **Riders**.
-- A **Rider** takes no slot. It adds to all you have, so a build goes on growing once the slots are full.
+- Each has the same eight Addenda: one for each of the five slots, and three **Endorsements**.
+- An **Endorsement** takes no slot. It adds to all you have, so a build goes on growing once the slots are full.
 - Five sponsors back a run: the one you picked and four drawn from the seed. Only they have doors, so a build can
   gather. Each of them has a Joint Venture with at least one other.
-- At most one of three things offered is a Rider while you have an empty slot.
+- At most one of three things offered is an Endorsement while you have an empty slot.
 
 ## One desk, and one clear choice
 
@@ -64,9 +64,9 @@ What each does at common.
 | Skill | Billed by the Bolt | Using a skill also throws lightning at the 2 nearest enemies. |
 | Opening | Weather Advisory | As a fight begins, every enemy is Soaked for 6 seconds. |
 | Encore | Grand Overture | Lightning strikes every enemy at 200% power, and jumps from each Soaked one to the next at half that. |
-| Rider | Old Money | Your combos deal 15% more. |
-| Rider | Lingering Weather | What you leave on enemies lasts 2 seconds longer. Being stunned does not. |
-| Rider | Static Build-Up | You regain 10% of your MP every 10 seconds. |
+| Endorsement | Old Money | Your combos deal 15% more. |
+| Endorsement | Lingering Weather | What you leave on enemies lasts 2 seconds longer. Being stunned does not. |
+| Endorsement | Static Build-Up | You regain 10% of your MP every 10 seconds. |
 
 ### Vex Halloran, Retired
 
@@ -79,9 +79,9 @@ What each does at common.
 | Skill | First Impression | Your first hit on each enemy deals 35% more. Leave one alone for 5 seconds and it counts again. |
 | Opening | Professional Entrance | For the first 4 seconds of a fight you move faster and your cooldowns run twice as fast. |
 | Encore | Curtain Call | You vanish, then strike each enemy once from behind. Each strike is critical, at 160% power. |
-| Rider | Where It Hurts | Your critical hits deal 80% more, rather than 50%. |
-| Rider | Bend Your Knees | Dodging costs 2 less Stamina. |
-| Rider | On a Roll | Each kill and each combo adds 4% to your damage until the fight ends, up to 30%. |
+| Endorsement | Where It Hurts | Your critical hits deal 80% more, rather than 50%. |
+| Endorsement | Bend Your Knees | Dodging costs 2 less Stamina. |
+| Endorsement | On a Roll | Each kill and each combo adds 4% to your damage until the fight ends, up to 30%. |
 
 ### The Kindly Void
 
@@ -94,9 +94,9 @@ What each does at common.
 | Skill | Sympathy Pains | After a hit lands on you, your next skill that strikes enemies deals 40% more. |
 | Opening | Warm Welcome | As a fight begins, every enemy comes for you, and you are Shielded for 5 seconds. |
 | Encore | The Void Says Hello | A well opens ahead of you, drags in the whole room and shuts on it, at 260% power. |
-| Rider | Equal and Opposite | Enemies who hit you from up close take 100% of that hit back. |
-| Rider | More of You | Your maximum Health is 8% higher. |
-| Rider | A Quiet Word | Every 4 seconds, using a skill leaves you Shielded for 1 second. |
+| Endorsement | Equal and Opposite | Enemies who hit you from up close take 100% of that hit back. |
+| Endorsement | More of You | Your maximum Health is 8% higher. |
+| Endorsement | A Quiet Word | Every 4 seconds, using a skill leaves you Shielded for 1 second. |
 
 ### Brazen Choir Armaments
 
@@ -109,9 +109,9 @@ What each does at common.
 | Skill | Twelve-Part Harmony | Skills that strike enemies repeat at half strength 15% of the time. |
 | Opening | Opening Salvo | As a fight begins, a shell lands on each of 2 enemies. |
 | Encore | Full Broadside | Twelve shells come down across the room, at 100% power each. |
-| Rider | Full Volume | Skills that strike an area deal 15% more. |
-| Rider | By Popular Demand | Your Encore charges 20% faster. |
-| Rider | Final Chord | Enemies you finish go off with a blast, at 60% power. |
+| Endorsement | Full Volume | Skills that strike an area deal 15% more. |
+| Endorsement | By Popular Demand | Your Encore charges 20% faster. |
+| Endorsement | Final Chord | Enemies you finish go off with a blast, at 60% power. |
 
 ### Grubb & Daughter, Potions
 
@@ -124,9 +124,9 @@ What each does at common.
 | Skill | Side Effects | Your hits deal 10% more for each ailment the enemy has, up to four. |
 | Opening | Morning Dose | As a fight begins, you heal 6% of your Health. |
 | Encore | Last Orders | You heal 20% of your Health, and everyone within 5 metres is thrown back at 170% power and Poisoned for 8 seconds. |
-| Rider | The Daughter’s Recipe | Potions, food and drink give you 25% more. |
-| Rider | Extra Strength | Poisoned, Burning and Bleeding deal 30% more. |
-| Rider | It Is Catching | Enemies you finish burst, at 30% power. The burst leaves the rest Poisoned for 5 seconds. |
+| Endorsement | The Daughter’s Recipe | Potions, food and drink give you 25% more. |
+| Endorsement | Extra Strength | Poisoned, Burning and Bleeding deal 30% more. |
+| Endorsement | It Is Catching | Enemies you finish burst, at 30% power. The burst leaves the rest Poisoned for 5 seconds. |
 
 ### Madame Ossuary
 
@@ -139,9 +139,9 @@ What each does at common.
 | Skill | Estate Sale | Your hits deal 35% more to enemies under 30% Health. |
 | Opening | Reading of the Will | As a fight begins, every enemy loses 12% of its Health. A boss loses a third of that. |
 | Encore | Final Viewing | Every enemy is struck at 160% power, up to double the less Health it has, and left Bleeding for 8 seconds. |
-| Rider | Hand-Me-Downs | Each enemy you finish heals you by 1.5% of your Health. |
-| Rider | Quick Burial | Each enemy you finish takes 0.6 seconds off your cooldowns. |
-| Rider | Deep Cuts | Your sharp and blunt damage is 12% higher. |
+| Endorsement | Hand-Me-Downs | Each enemy you finish heals you by 1.5% of your Health. |
+| Endorsement | Quick Burial | Each enemy you finish takes 0.6 seconds off your cooldowns. |
+| Endorsement | Deep Cuts | Your sharp and blunt damage is 12% higher. |
 
 ### Unit 7, Bulk Division
 
@@ -154,9 +154,9 @@ What each does at common.
 | Skill | Bulk Rate | Your hits deal 6% more for each other enemy that is up, to five. |
 | Opening | Everyone Gets One | As a fight begins, a crate lands on every enemy, at 60% power, and leaves them Burning for 4 seconds. |
 | Encore | Bulk Delivery | Two dozen crates come down across the room, at 60% power each, and leave enemies Burning for 4 seconds. |
-| Rider | Rounded Up | Every Parcel you open has 1 more item in it. |
-| Rider | Overstock | 20% of the time, an item you use is not used up. |
-| Rider | Chain of Custody | Enemies you finish catch fire, at 40% power, and leave those near them Burning for 4 seconds. |
+| Endorsement | Rounded Up | Every Parcel you open has 1 more item in it. |
+| Endorsement | Overstock | 20% of the time, an item you use is not used up. |
+| Endorsement | Chain of Custody | Enemies you finish catch fire, at 40% power, and leave those near them Burning for 4 seconds. |
 
 ### Murn, Tolls & Holdings
 
@@ -169,9 +169,9 @@ What each does at common.
 | Skill | Late Fee | Using a skill also throws a coin at the 2 nearest enemies, at 25% power. It leaves them Flagged for 4 seconds. |
 | Opening | Opening Balance | As a fight begins, every enemy is Flagged for 5 seconds. |
 | Encore | Hostile Takeover | Every enemy is struck at 150% power, and more for every 50 gold on you: double with 400. |
-| Rider | Compound Interest | Clearing a room pays you 8% of the gold on you, up to 50. |
-| Rider | Preferred Rates | Everything in the shop costs 15% less. |
-| Rider | Small Claims | Your first hit on each enemy knocks 2 gold out of it. |
+| Endorsement | Compound Interest | Clearing a room pays you 8% of the gold on you, up to 50. |
+| Endorsement | Preferred Rates | Everything in the shop costs 15% less. |
+| Endorsement | Small Claims | Your first hit on each enemy knocks 2 gold out of it. |
 
 ## Joint Ventures
 

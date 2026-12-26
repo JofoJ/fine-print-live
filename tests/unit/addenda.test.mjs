@@ -57,15 +57,15 @@ function entering(id, rarity, cls = 'bouncer') {
   return { sim, me: local(sim), went, foes: () => monstersIn(sim, 0) };
 }
 
-test('all eight sponsors have one Addendum for each slot and three Riders, in three rarities that each say their number', () => {
+test('all eight sponsors have one Addendum for each slot and three Endorsements, in three rarities that each say their number', () => {
   assert.equal(Object.keys(ADDENDA).length, 64);
   assert.deepEqual([...ADDENDUM_SPONSORS].sort(), Object.keys(SPONSORS).sort());
   for (const sponsor of ADDENDUM_SPONSORS) {
     const { short, theme, deals } = SPONSORS[sponsor];
     assert.ok(short.length <= 15 && theme.length <= 26 && deals.endsWith('.'), 'it fits on a door');
     const own = Object.values(ADDENDA).filter((one) => one.sponsor === sponsor);
-    assert.deepEqual(own.filter(({ rider }) => !rider).map(({ slot }) => slot), Object.keys(ADDENDUM_SLOTS));
-    assert.deepEqual(own.filter(({ rider }) => rider).map(({ id, slot }) => id === slot), [true, true, true]);
+    assert.deepEqual(own.filter(({ endorsement }) => !endorsement).map(({ slot }) => slot), Object.keys(ADDENDUM_SLOTS));
+    assert.deepEqual(own.filter(({ endorsement }) => endorsement).map(({ id, slot }) => id === slot), [true, true, true]);
   }
   for (const [id, { name, perks, texts, aside }] of Object.entries(ADDENDA)) {
     assert.ok(name.length <= 22, id);

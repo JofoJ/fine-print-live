@@ -2,7 +2,7 @@
 // on the right, a tab each. Clear at a glance, and every change is one or two presses.
 
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
-import { HELD_SLOTS, RIDER } from '../../game/content/live/addenda.js';
+import { HELD_SLOTS, ENDORSEMENT } from '../../game/content/live/addenda.js';
 import { SPONSORS } from '../../game/content/live/sponsors.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
 import { betterThanWorn } from '../../game/gearFit.js';
@@ -152,7 +152,7 @@ export function prepPanel({
   const addendaTab = ({ sheet: { addenda } }) => [
     el('div', { className: 'run-backers' }, el('small', {}, 'Backing this run'), ...game.season.backers.map((id) => el('span', { title: SPONSORS[id].deals }, crestIcon(SPONSORS[id]), SPONSORS[id].short))),
     el('div', { className: 'list', data: { scroll: 'addenda' } },
-    ...Object.entries(HELD_SLOTS).filter(([id, title]) => title !== RIDER || addenda[id]).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
+    ...Object.entries(HELD_SLOTS).filter(([id, title]) => title !== ENDORSEMENT || addenda[id]).map(([id, title]) => el('div', { className: 'row held', data: { addendum: id } },
       ...(addenda[id] ? addendumBlock(addenda[id]) : [el('span', { className: 'icon empty' }), el('span', { className: 'words' },
         el('strong', {}, title), el('span', { className: 'does' }, id === 'venture' ? 'Hold Addenda of two sponsors who get on, and one of them brings it.' : 'Unsigned. A sponsor\u2019s door has something for it.'))]))))];
 

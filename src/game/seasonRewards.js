@@ -41,9 +41,9 @@ export function drawAddenda(rng, sponsor, sheets, lift = 0) {
   const liked = Math.max(...sheets.map(({ interest }) => interest[sponsor] ?? 0));
   const heldAt = ({ id, slot }) => Math.max(-1, ...sheets.map(({ addenda = {} }) => (addenda[slot]?.id === id ? addenda[slot].rarity : -1)));
   const open = rng.shuffle(Object.values(ADDENDA).filter((each) => each.sponsor === sponsor && heldAt(each) < RAREST));
-  const [riders, slotted] = [open.filter(({ rider }) => rider), open.filter(({ rider }) => !rider)];
-  // One Rider among three, and more only where the slots have run out.
-  return [...slotted.slice(0, CHOICES - 1), ...riders.slice(0, 1), ...slotted.slice(CHOICES - 1), ...riders.slice(1)].slice(0, CHOICES)
+  const [endorsements, slotted] = [open.filter(({ endorsement }) => endorsement), open.filter(({ endorsement }) => !endorsement)];
+  // One Endorsement among three, and more only where the slots have run out.
+  return [...slotted.slice(0, CHOICES - 1), ...endorsements.slice(0, 1), ...slotted.slice(CHOICES - 1), ...endorsements.slice(1)].slice(0, CHOICES)
     .map((each) => ({ id: each.id, rarity: Math.min(RAREST, Math.max(rollRarity(rng, liked), heldAt(each) + 1) + lift) }));
 }
 

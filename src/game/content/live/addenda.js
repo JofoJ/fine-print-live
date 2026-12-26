@@ -1,6 +1,6 @@
 // The Addenda of The Season: what a sponsor adds to a contestant for the rest of a run. Each
 // comes in three rarities, a value for each. A sponsor has one for every slot, which takes the place
-// of what was there, and three Riders, which take no slot and add up. `perks` are perk records
+// of what was there, and three Endorsements, which take no slot and add up. `perks` are perk records
 // like any other, one for each rarity, which `derive` reads beside those of race, class and gear.
 
 import { deepFreeze } from '../../../core/freeze.js';
@@ -9,7 +9,7 @@ import { HASTE_SECONDS } from '../convert.js';
 export const RARITIES = Object.freeze(['common', 'uncommon', 'rare']);
 export const ADDENDUM_SLOTS = deepFreeze({ attack: 'Attack', dodge: 'Dodge', skill: 'Skill', opening: 'Opening', encore: 'Encore' });
 /** What an Addendum without a slot is called. On a sheet it stands under its own id, so any number fit. */
-export const RIDER = 'Rider';
+export const ENDORSEMENT = 'Endorsement';
 /** The rarity a Joint Venture is held at. It comes in one, which nothing raises. */
 export const JOINT = RARITIES.length;
 
@@ -30,12 +30,12 @@ const DODGE_PER_STAMINA = 0.04;
 
 /** `values` are by rarity. `perk` and `does` make the record and the words of one; `aside` is Clause's. */
 const addendum = (id, name, sponsor, slot, values, perk, does, aside) => [id, {
-  id, name, sponsor, slot, rider: false, perks: values.map(perk), texts: values.map(does), aside,
+  id, name, sponsor, slot, endorsement: false, perks: values.map(perk), texts: values.map(does), aside,
 }];
 /** The same for one that takes no slot. */
-const rider = (id, name, sponsor, values, perk, does, aside) => {
+const endorsement = (id, name, sponsor, values, perk, does, aside) => {
   const [, record] = addendum(id, name, sponsor, id, values, perk, does, aside);
-  return [id, { ...record, rider: true }];
+  return [id, { ...record, endorsement: true }];
 };
 
 export const ADDENDA = deepFreeze(Object.fromEntries([
@@ -54,13 +54,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('grand_overture', 'Grand Overture', 'duchess', 'encore', [2, 2.7, 3.5],
     (power) => ({ encore: { act: 'lightning', type: 'shock', power } }),
     (n) => `Lightning strikes every enemy at ${percent(n)} power, and jumps from each Soaked one to the next at half that.`, 'Ear protection is an Addendum of its own.'),
-  rider('old_money', 'Old Money', 'duchess', [1.15, 1.22, 1.32],
+  endorsement('old_money', 'Old Money', 'duchess', [1.15, 1.22, 1.32],
     (comboMult) => ({ comboMult }),
     (n) => `Your combos deal ${percent(n - 1)} more.`, 'It has always been in the family. So has the lightning.'),
-  rider('lingering_weather', 'Lingering Weather', 'duchess', [2, 3, 4.5],
+  endorsement('lingering_weather', 'Lingering Weather', 'duchess', [2, 3, 4.5],
     (seconds) => ({ statusTurns: seconds / STATUS_TURN_SECONDS }),
     (n) => `What you leave on enemies lasts ${n} seconds longer. Being stunned does not.`, 'She does not do short visits.'),
-  rider('static_build_up', 'Static Build-Up', 'duchess', [0.03, 0.045, 0.06],
+  endorsement('static_build_up', 'Static Build-Up', 'duchess', [0.03, 0.045, 0.06],
     (mpRegen) => ({ mpRegen }),
     (n) => `You regain ${percent(n * 10 / 3)} of your MP every 10 seconds.`, 'Shuffle your feet. Carpet is best.'),
 
@@ -79,13 +79,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('curtain_call', 'Curtain Call', 'vex', 'encore', [1.6, 2.2, 2.8],
     (power) => ({ encore: { act: 'curtain', type: 'sharp', power } }),
     (n) => `You vanish, then strike each enemy once from behind. Each strike is critical, at ${percent(n)} power.`, 'Take the bow after. Not during.'),
-  rider('where_it_hurts', 'Where It Hurts', 'vex', [1.8, 2.1, 2.5],
+  endorsement('where_it_hurts', 'Where It Hurts', 'vex', [1.8, 2.1, 2.5],
     (critMult) => ({ critMult }),
     (n) => `Your critical hits deal ${percent(n - 1)} more, rather than 50%.`, 'She has a chart. It is well worn.'),
-  rider('bend_your_knees', 'Bend Your Knees', 'vex', [2, 3, 4],
+  endorsement('bend_your_knees', 'Bend Your Knees', 'vex', [2, 3, 4],
     (stamina) => ({ dodge: stamina * DODGE_PER_STAMINA }),
     (n) => `Dodging costs ${n} less Stamina.`, 'She has said it five times now.'),
-  rider('on_a_roll', 'On a Roll', 'vex', [0.04, 0.06, 0.08],
+  endorsement('on_a_roll', 'On a Roll', 'vex', [0.04, 0.06, 0.08],
     (momentum) => ({ momentum }),
     (n) => `Each kill and each combo adds ${percent(n)} to your damage until the fight ends, up to 30%.`, 'Do not look down. Do not look anywhere.'),
 
@@ -104,13 +104,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('void_says_hello', 'The Void Says Hello', 'kindly_void', 'encore', [2.6, 3.5, 4.5],
     (power) => ({ encore: { act: 'well', type: 'emotional', power } }),
     (n) => `A well opens ahead of you, drags in the whole room and shuts on it, at ${percent(n)} power.`, 'It has been practising the greeting.'),
-  rider('equal_and_opposite', 'Equal and Opposite', 'kindly_void', [1, 1.5, 2.2],
+  endorsement('equal_and_opposite', 'Equal and Opposite', 'kindly_void', [1, 1.5, 2.2],
     (times) => ({ thorns: times / THORNS_FACTOR }),
     (n) => `Enemies who hit you from up close take ${percent(n)} of that hit back.`, 'It is only being fair.'),
-  rider('more_of_you', 'More of You', 'kindly_void', [1.08, 1.12, 1.18],
+  endorsement('more_of_you', 'More of You', 'kindly_void', [1.08, 1.12, 1.18],
     (hpMult) => ({ hpMult }),
     (n) => `Your maximum Health is ${percent(n - 1)} higher.`, 'It had some spare. Do not ask whose.'),
-  rider('a_quiet_word', 'A Quiet Word', 'kindly_void', [1, 1.5, 2],
+  endorsement('a_quiet_word', 'A Quiet Word', 'kindly_void', [1, 1.5, 2],
     (shield) => ({ triggers: [{ on: 'cast', type: 'emotional', shield, every: 4 }] }),
     (n) => `Every 4 seconds, using a skill leaves you Shielded for ${n} ${n === 1 ? 'second' : 'seconds'}.`, 'The word is "careful".'),
 
@@ -129,13 +129,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('full_broadside', 'Full Broadside', 'brazen_choir', 'encore', [1, 1.35, 1.75],
     (power) => ({ encore: { act: 'shells', type: 'blunt', power } }),
     (n) => `Twelve shells come down across the room, at ${percent(n)} power each.`, 'One for each cannon. None were spared.'),
-  rider('full_volume', 'Full Volume', 'brazen_choir', [1.15, 1.22, 1.32],
+  endorsement('full_volume', 'Full Volume', 'brazen_choir', [1.15, 1.22, 1.32],
     (aoeMult) => ({ aoeMult }),
     (n) => `Skills that strike an area deal ${percent(n - 1)} more.`, 'There is no other setting.'),
-  rider('popular_demand', 'By Popular Demand', 'brazen_choir', [1.2, 1.35, 1.55],
+  endorsement('popular_demand', 'By Popular Demand', 'brazen_choir', [1.2, 1.35, 1.55],
     (encoreRate) => ({ encoreRate }),
     (n) => `Your Encore charges ${percent(n - 1)} faster.`, 'The demand was measured in the front row.'),
-  rider('final_chord', 'Final Chord', 'brazen_choir', [0.6, 0.85, 1.15],
+  endorsement('final_chord', 'Final Chord', 'brazen_choir', [0.6, 0.85, 1.15],
     (power) => ({ triggers: [{ on: 'kill', type: 'blunt', power, radius: 2.4, every: 0 }] }),
     (n) => `Enemies you finish go off with a blast, at ${percent(n)} power.`, 'They were flat. Now they are flatter.'),
 
@@ -154,13 +154,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('last_orders', 'Last Orders', 'grubb', 'encore', [1.7, 2.3, 3],
     (power) => ({ encore: { act: 'wave', type: 'toxic', power, leaves: { id: 'poisoned', seconds: 8 }, heal: 0.2 } }),
     (n) => `You heal 20% of your Health, and everyone within 5 metres is thrown back at ${percent(n)} power and Poisoned for 8 seconds.`, 'One for you. The rest for them.'),
-  rider('daughters_recipe', 'The Daughter\u2019s Recipe', 'grubb', [1.25, 1.4, 1.6],
+  endorsement('daughters_recipe', 'The Daughter\u2019s Recipe', 'grubb', [1.25, 1.4, 1.6],
     (itemMult) => ({ itemMult }),
     (n) => `Potions, food and drink give you ${percent(n - 1)} more.`, 'She found out what the first ingredient was.'),
-  rider('extra_strength', 'Extra Strength', 'grubb', [1.3, 1.5, 1.8],
+  endorsement('extra_strength', 'Extra Strength', 'grubb', [1.3, 1.5, 1.8],
     (dotMult) => ({ dotMult }),
     (n) => `Poisoned, Burning and Bleeding deal ${percent(n - 1)} more.`, 'The first strength was a trial.'),
-  rider('it_is_catching', 'It Is Catching', 'grubb', [0.3, 0.45, 0.6],
+  endorsement('it_is_catching', 'It Is Catching', 'grubb', [0.3, 0.45, 0.6],
     (power) => ({ triggers: [{ on: 'kill', type: 'toxic', power, radius: 2.6, leaves: { id: 'poisoned', seconds: 5 }, every: 0 }] }),
     (n) => `Enemies you finish burst, at ${percent(n)} power. The burst leaves the rest Poisoned for 5 seconds.`, 'They were going to share it anyway.'),
 
@@ -179,13 +179,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('final_viewing', 'Final Viewing', 'ossuary', 'encore', [1.6, 2.1, 2.7],
     (power) => ({ encore: { act: 'verdict', type: 'sharp', power, missing: 1, leaves: { id: 'bleeding', seconds: 8 } } }),
     (n) => `Every enemy is struck at ${percent(n)} power, up to double the less Health it has, and left Bleeding for 8 seconds.`, 'Please form an orderly line. It moves.'),
-  rider('hand_me_downs', 'Hand-Me-Downs', 'ossuary', [0.015, 0.022, 0.032],
+  endorsement('hand_me_downs', 'Hand-Me-Downs', 'ossuary', [0.015, 0.022, 0.032],
     (killHeal) => ({ killHeal }),
     (n) => `Each enemy you finish heals you by ${(n * 100).toFixed(1)}% of your Health.`, 'They were nearly finished with it.'),
-  rider('quick_burial', 'Quick Burial', 'ossuary', [0.6, 0.9, 1.3],
+  endorsement('quick_burial', 'Quick Burial', 'ossuary', [0.6, 0.9, 1.3],
     (killCooldown) => ({ killCooldown }),
     (n) => `Each enemy you finish takes ${n} seconds off your cooldowns.`, 'There is a queue. There is always a queue.'),
-  rider('deep_cuts', 'Deep Cuts', 'ossuary', [1.12, 1.18, 1.26],
+  endorsement('deep_cuts', 'Deep Cuts', 'ossuary', [1.12, 1.18, 1.26],
     (sharp) => ({ dealt: { sharp, blunt: sharp } }),
     (n) => `Your sharp and blunt damage is ${percent(n - 1)} higher.`, 'On the prices as well. Mostly on them.'),
 
@@ -204,13 +204,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('bulk_delivery', 'Bulk Delivery', 'unit_7', 'encore', [0.6, 0.8, 1.05],
     (power) => ({ encore: { act: 'shells', type: 'fire', power, count: 24, leaves: { id: 'burning', seconds: 4 } } }),
     (n) => `Two dozen crates come down across the room, at ${percent(n)} power each, and leave enemies Burning for 4 seconds.`, 'There is no smaller size.'),
-  rider('rounded_up', 'Rounded Up', 'unit_7', [1, 2, 3],
+  endorsement('rounded_up', 'Rounded Up', 'unit_7', [1, 2, 3],
     (parcelItems) => ({ parcelItems }),
     (n) => `Every Parcel you open has ${n} more ${n === 1 ? 'item' : 'items'} in it.`, 'To the nearest pallet.'),
-  rider('overstock', 'Overstock', 'unit_7', [0.2, 0.3, 0.42],
+  endorsement('overstock', 'Overstock', 'unit_7', [0.2, 0.3, 0.42],
     (itemSave) => ({ itemSave }),
     (n) => `${percent(n)} of the time, an item you use is not used up.`, 'It sent two. It always sends two.'),
-  rider('chain_of_custody', 'Chain of Custody', 'unit_7', [0.4, 0.55, 0.75],
+  endorsement('chain_of_custody', 'Chain of Custody', 'unit_7', [0.4, 0.55, 0.75],
     (power) => ({ triggers: [{ on: 'kill', type: 'fire', power, radius: 2.6, leaves: { id: 'burning', seconds: 4 }, every: 0 }] }),
     (n) => `Enemies you finish catch fire, at ${percent(n)} power, and leave those near them Burning for 4 seconds.`, 'Each must sign for the next.'),
 
@@ -229,13 +229,13 @@ export const ADDENDA = deepFreeze(Object.fromEntries([
   addendum('hostile_takeover', 'Hostile Takeover', 'murn', 'encore', [1.5, 2, 2.6],
     (power) => ({ encore: { act: 'verdict', type: 'blunt', power, rich: 1 / 8 } }),
     (n) => `Every enemy is struck at ${percent(n)} power, and more for every 50 gold on you: double with 400.`, 'The bridge has been informed.'),
-  rider('compound_interest', 'Compound Interest', 'murn', [0.08, 0.12, 0.17],
+  endorsement('compound_interest', 'Compound Interest', 'murn', [0.08, 0.12, 0.17],
     (interestRate) => ({ interestRate }),
     (n) => `Clearing a room pays you ${percent(n)} of the gold on you, up to 50.`, 'It compounds whether you are in or not.'),
-  rider('preferred_rates', 'Preferred Rates', 'murn', [0.85, 0.75, 0.65],
+  endorsement('preferred_rates', 'Preferred Rates', 'murn', [0.85, 0.75, 0.65],
     (priceMult) => ({ priceMult }),
     (n) => `Everything in the shop costs ${percent(1 - n)} less.`, 'He owns the shop. He owns the word "shop".'),
-  rider('small_claims', 'Small Claims', 'murn', [2, 3, 4],
+  endorsement('small_claims', 'Small Claims', 'murn', [2, 3, 4],
     (pickpocket) => ({ pickpocket }),
     (n) => `Your first hit on each enemy knocks ${n} gold out of it.`, 'All of them are small. There are many.'),
 ]));
@@ -285,11 +285,11 @@ export const JOINT_VENTURES = deepFreeze(Object.fromEntries([
     'Items give a quarter more and are kept a quarter of the time, and each enemy you finish heals you by 1%.', 'The tenth one is free. Nobody has reached the tenth.'),
 ]));
 
-/** Where a sheet may hold an Addendum of one sponsor's: a slot, or a Rider's own place. */
+/** Where a sheet may hold an Addendum of one sponsor's: a slot, or an Endorsement's own place. */
 export const OWN_PLACES = deepFreeze({
-  ...ADDENDUM_SLOTS, ...Object.fromEntries(Object.values(ADDENDA).filter((each) => each.rider).map(({ id }) => [id, RIDER])),
+  ...ADDENDUM_SLOTS, ...Object.fromEntries(Object.values(ADDENDA).filter((each) => each.endorsement).map(({ id }) => [id, ENDORSEMENT])),
 });
-/** All that a sheet has room for in a season, by where it is held: one a slot, one Joint Venture, and every Rider. */
+/** All that a sheet has room for in a season, by where it is held: one a slot, one Joint Venture, and every Endorsement. */
 export const HELD_SLOTS = deepFreeze({ ...ADDENDUM_SLOTS, venture: 'Joint Venture', ...OWN_PLACES });
 
 /** The Joint Ventures a sponsor could bring to these sheets: both its partner's Addenda and its own are held, and no Venture is. */

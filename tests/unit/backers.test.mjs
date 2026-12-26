@@ -1,11 +1,11 @@
-// The four sponsors who came to The Season second, the Riders, and who backs a run.
+// The four sponsors who came to The Season second, the Endorsements, and who backs a run.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { RNG } from '../../src/core/rng.js';
 import { pickAddendum } from '../../src/game/botSeason.js';
 import { changeSheet } from '../../src/game/contestants.js';
-import { ADDENDA, ADDENDUM_SPONSORS, HELD_SLOTS, JOINT, RIDER, addendumById, arePartners, readAddendum } from '../../src/game/content/live/addenda.js';
+import { ADDENDA, ADDENDUM_SPONSORS, HELD_SLOTS, JOINT, ENDORSEMENT, addendumById, arePartners, readAddendum } from '../../src/game/content/live/addenda.js';
 import { derive } from '../../src/game/derive.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { givenUp } from '../../src/game/price.js';
@@ -54,24 +54,24 @@ test('five sponsors back a run, the one who was signed with among them, and each
   assert.equal(met.size, 8);
 });
 
-test('a Rider takes no slot, any number are held, and one at most is among three until the slots run out', () => {
-  const riders = Object.values(ADDENDA).filter(({ rider }) => rider);
-  assert.equal(riders.length, 24);
-  for (const { id, slot } of riders) assert.deepEqual([slot, HELD_SLOTS[id], readAddendum({ id, rarity: 0 }).slot], [id, RIDER, RIDER]);
+test('an Endorsement takes no slot, any number are held, and one at most is among three until the slots run out', () => {
+  const endorsements = Object.values(ADDENDA).filter(({ endorsement }) => endorsement);
+  assert.equal(endorsements.length, 24);
+  for (const { id, slot } of endorsements) assert.deepEqual([slot, HELD_SLOTS[id], readAddendum({ id, rarity: 0 }).slot], [id, ENDORSEMENT, ENDORSEMENT]);
   const sheet = { ...newSheet('human'), addenda: holding('old_money', 'full_volume', 'more_of_you') };
   const { mods, maxHp } = derive(sheet);
   assert.deepEqual([mods.comboMult, mods.aoeMult], [1.15, 1.15]);
   near(maxHp / derive({ ...sheet, addenda: {} }).maxHp, 1.08, 0.01);
   for (let seed = 0; seed < 40; seed += 1) {
     const drawn = drawAddenda(new RNG(seed), 'murn', [{ interest: {}, addenda: {} }]);
-    assert.equal(drawn.filter(({ id }) => ADDENDA[id].rider).length, 1);
-    const full = Object.fromEntries(Object.values(ADDENDA).filter(({ sponsor, rider }) => sponsor === 'murn' && !rider).map(({ id, slot }) => [slot, { id, rarity: 2 }]));
+    assert.equal(drawn.filter(({ id }) => ADDENDA[id].endorsement).length, 1);
+    const full = Object.fromEntries(Object.values(ADDENDA).filter(({ sponsor, endorsement }) => sponsor === 'murn' && !endorsement).map(({ id, slot }) => [slot, { id, rarity: 2 }]));
     assert.equal(drawAddenda(new RNG(seed), 'murn', [{ interest: {}, addenda: full }]).length, 3, 'and then it is all of them');
   }
   assert.equal(givenUp({ addenda: holding('old_money') }).id, 'old_money', 'a door that asks for an Addendum takes one');
   const offers = [{ addendum: { id: 'old_money', rarity: 0 } }, { addendum: { id: 'loose_connection', rarity: 0 } }, { addendum: { id: 'damp_handshake', rarity: 2 } }];
   assert.equal(pickAddendum(offers, { addenda: holding('weight_of_gold') }), offers[1], 'a bot fills a slot first');
-  assert.equal(pickAddendum(offers, { addenda: holding('weight_of_gold', 'recoil') }), offers[0], 'and then takes the Rider');
+  assert.equal(pickAddendum(offers, { addenda: holding('weight_of_gold', 'recoil') }), offers[0], 'and then takes the Endorsement');
 });
 
 test('the Grubbs: a dodge leaves Poisoned behind, ailments make hits count for more, and a fight begins with a dose', () => {

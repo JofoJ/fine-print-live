@@ -8,8 +8,8 @@ import { LIVE_MONSTERS } from './content/live/monsters.js';
 /** The Addendum a bot takes of those laid out: for an empty slot if it can, and then the rarest. If none has one, it swaps them where it may. Null where they are not Addenda. */
 export function pickAddendum(offers, { addenda = {} }) {
   const worth = ({ addendum: { id, rarity } }) => {
-    const { slot, rider } = addendumById(id);
-    return rarity + (addenda[slot] ? 0 : rider ? 4 : 5); // A Rider always fits, so an empty slot goes first.
+    const { slot, endorsement } = addendumById(id);
+    return rarity + (addenda[slot] ? 0 : endorsement ? 4 : 5); // An Endorsement always fits, so an empty slot goes first.
   };
   const swap = offers.find(({ redraw }) => redraw);
   if (swap && offers.every(({ addendum }) => !addendum || worth({ addendum }) < 4)) return swap;

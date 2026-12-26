@@ -180,8 +180,8 @@ test('a cleared room lays out three Addenda; one is taken, and a door shows its 
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'objective')).toHaveText('Pick a door and sign for it');
   await expect(desk).toHaveCount(0);
-  // On the left of the bar, a Rider over the rest, or for an Encore in its own meter.
-  await expect(page.locator('[data-ui=crests] :is(.addendum, .rider), [data-ui=encore] .picture .icon')).toHaveCount(1);
+  // On the left of the bar, an Endorsement over the rest, or for an Encore in its own meter.
+  await expect(page.locator('[data-ui=crests] :is(.addendum, .endorsement), [data-ui=encore] .picture .icon')).toHaveCount(1);
   await page.keyboard.press('Tab');
   await page.getByRole('tab', { name: 'Addenda' }).click();
   await expect(page.locator('.run-backers .icon')).toHaveCount(5);

@@ -50,10 +50,10 @@ function raisedBy(from, to) {
 
 /** What signing does to what is held: { tag, text } with `tag` one of 'new', 'raise' or 'swap'. */
 export function changeWords({ id, rarity }, held = {}) {
-  const { slot, rider } = addendumById(id);
+  const { slot, endorsement } = addendumById(id);
   const old = held[slot];
   if (!old) {
-    if (rider) return { tag: 'new', text: 'Takes no slot. Adds to all you have.' };
+    if (endorsement) return { tag: 'new', text: 'Takes no slot. Adds to all you have.' };
     if (rarity >= RARITIES.length) return { tag: 'new', text: 'Takes no slot of yours. One a run.' };
     return { tag: 'new', text: `Fills your empty ${readAddendum({ id, rarity }).slot} slot.` };
   }

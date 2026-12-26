@@ -1,6 +1,6 @@
 # The Season: design
 
-**Changed since:** a run is three floors, with eight sponsors, Riders and one desk for each choice. See
+**Changed since:** a run is three floors, with eight sponsors, Endorsements and one desk for each choice. See
 `2026-12-26-three-floors-and-sponsors-design.md`, which wins where the two differ.
 
 Agreed 2026-12-25. A second mode beside the show as it is today, which keeps working unchanged.

@@ -304,14 +304,14 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .desk.nobodys .who { flex-direction: row; gap: 1em; align-items: baseline; padding-block: 0.7em; border-right: 0; border-bottom: 1px solid var(--line); }
 .desk.nobodys .who h2 { margin: 0; }
 .desk .offer-cards { display: grid; gap: 0.55em; }
-.panel-frame .offer-card { position: relative; display: grid; grid-template-columns: 5.6em minmax(0, 1fr); gap: 0.9em; align-items: center; padding: 0.65em 0.9em 0.65em 0.6em; border: 2px solid var(--line); border-left: 6px solid var(--rare, #d8d1c2); text-align: left; }
+.panel-frame .offer-card { position: relative; display: grid; grid-template-columns: 6.3em minmax(0, 1fr); gap: 0.9em; align-items: center; padding: 0.65em 0.9em 0.65em 0.6em; border: 2px solid var(--line); border-left: 6px solid var(--rare, #d8d1c2); text-align: left; }
 .offer-card.is-uncommon { --rare: #8fe06a; }
 .offer-card.is-rare { --rare: #74b6ff; }
 .offer-card.is-joint { --rare: #ffcf5c; }
 .offer-card.is-skill { --rare: #c79bff; }
 .panel-frame .offer-card:is(:hover, :focus-visible) { border-color: var(--accent); background: #2b2530; }
 .panel-frame .offer-card:focus-visible { outline: 3px solid var(--accent); }
-.offer-card .slot { display: grid; gap: 0.3em; justify-items: center; font-size: var(--small); letter-spacing: 0.06em; text-align: center; text-transform: uppercase; }
+.offer-card .slot { display: grid; gap: 0.3em; justify-items: center; font-size: var(--small); letter-spacing: 0; text-align: center; text-transform: uppercase; }
 .offer-card .slot .whose { display: flex; gap: 0.2em; }
 .offer-card .slot .icon { width: 2em; height: 2em; }
 .offer-card > .icon { justify-self: center; }
@@ -555,8 +555,8 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #term.short:not(.stopped) b { color: var(--bad); animation: pleased 1s ease-out infinite; }
 #crests:has(.addendum) { gap: 0; }
 #crests .addendum .icon { border: 2px solid currentColor; }
-#crests .riders { position: absolute; right: 0; bottom: calc(100% + 0.3em); display: flex; flex-wrap: wrap-reverse; gap: 2px; justify-content: flex-end; }
-#crests .riders .icon { width: 1.6em; height: 1.6em; border: 2px solid currentColor; }
+#crests .endorsements { position: absolute; right: 0; bottom: calc(100% + 0.3em); display: flex; flex-wrap: wrap-reverse; gap: 2px; justify-content: flex-end; }
+#crests .endorsements .icon { width: 1.6em; height: 1.6em; border: 2px solid currentColor; }
 #crests .addendum small { margin-top: 2px; padding: 0 0.2em; font-size: 0.72rem; letter-spacing: -0.03em; background: rgba(8, 10, 16, 0.85); color: var(--ink); line-height: 1.25; }
 #crests .pleased { animation: pleased 0.6s ease-out; }
 @keyframes pleased { 30% { transform: translateY(-0.4em) scale(1.18); filter: brightness(1.5); } }
