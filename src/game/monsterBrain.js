@@ -11,7 +11,9 @@ import { HELPING, LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
 import { applyEffects } from './effects.js';
 import { dim, lampsToDim, reachLamp } from './gardeners.js';
 import { stepCount } from './gravity.js';
-import { crossingOf, fittingOrbit } from './hazards.js';
+import { crossingOf, fittingOrbit, lanesOf } from './hazards.js';
+import { secondPace } from './helpings.js';
+import { lightFor, quickerBy } from './larder.js';
 import { isWatched } from './monsterTraits.js';
 import { paceOf } from './pace.js';
 import { lotToTake, takeLot } from './possession.js';
@@ -45,7 +47,8 @@ function setState(enemy, state) {
 
 function turnTo(enemy, facing, step) {
   const off = Math.atan2(Math.sin(facing - enemy.facing), Math.cos(facing - enemy.facing));
-  const turned = enemy.facing + off * (1 - Math.exp(-TURN_RATE * step));
+  const most = (LIVE_MONSTERS[enemy.kind].deflects?.turn ?? Infinity) * step; // Whoever is quick gets round a lid.
+  const turned = enemy.facing + Math.max(-most, Math.min(most, off * (1 - Math.exp(-TURN_RATE * step))));
   enemy.facing = Math.atan2(Math.sin(turned), Math.cos(turned));
 }
 
@@ -152,11 +155,11 @@ function fitOf(den, enemy, target, mark, shape) {
   const { ctx, rng } = den;
   const { roomId } = enemy;
   if (shape.path === 'orbit') return fittingOrbit(ctx.collision, mark, shape.orbit, shape.radius);
-  if (shape.path !== 'shelves') return null;
+  if (shape.path !== 'shelves' && shape.path !== 'lanes') return null;
   const room = ctx.rooms?.dungeon?.rooms[roomId];
   const { bounds } = ctx.collision;
   const walls = room ? { minX: room.x, maxX: room.x + room.width, minZ: room.z, maxZ: room.z + room.depth } : bounds;
-  return crossingOf(walls, target, shape, rng);
+  return shape.path === 'lanes' ? lanesOf(walls, target, shape) : crossingOf(walls, target, shape, rng);
 }
 
 function startMove(den, enemy, move, target) {
@@ -264,6 +267,9 @@ function startRunning(enemy, { shape }, aim) {
     const { x, z, radius } = loopOf(shape, enemy, aim);
     const whole = radius * Math.PI * 2;
     enemy.charge = { x, z, radius, left: whole, whole, angle: facingTo({ x, z }, enemy) };
+  } else if (shape.kind === 'whirl') {
+    const whole = shape.turns * Math.PI * 2;
+    enemy.charge = { x: enemy.x, z: enemy.z, left: whole, whole, angle: enemy.facing, round: 0 };
   } else if (shape.kind === 'sweep') {
     enemy.sweep = { left: shape.seconds, dir: enemy.circleDir, hold: 0, turned: false };
   } else return false;
@@ -369,6 +375,30 @@ function runCharge(den, enemy, move, step) {
   return false;
 }
 
+/** Go on round a whirl, a little wider all the time, hitting each body it meets once each time round. True when it is over, or it has met a wall: it is dizzy then. */
+function runWhirl(den, enemy, move, step) {
+  const { ctx } = den;
+  const { charge } = enemy;
+  const { least, most, speed, width, dizzy } = move.shape;
+  const out = () => least + (most - least) * (1 - Math.max(0, charge.left) / charge.whole);
+  const turn = Math.min(charge.left, (speed * step) / Math.max(1, out())); // Near its middle it is a matter of turning.
+  charge.left -= turn;
+  charge.angle += enemy.circleDir * turn;
+  const round = Math.floor((charge.whole - charge.left) / (Math.PI * 2));
+  if (round > charge.round) Object.assign(enemy, { struck: [] });
+  charge.round = round;
+  const next = pointAhead(charge, charge.angle, out());
+  const from = { x: enemy.x, z: enemy.z };
+  const length = gapBetween(from, next);
+  const path = length > 1e-6 ? travel(enemy, { x: (next.x - from.x) / length, z: (next.z - from.z) / length }, length, { radius: enemy.radius, collision: ctx.collision, as: 'monster' }) : { ...from, distance: 0, blocked: false };
+  Object.assign(enemy, { x: path.x, z: path.z, moveSpeed: path.distance / step, facing: Math.atan2(Math.sin(charge.angle), Math.cos(charge.angle)) });
+  strikeMet(den, enemy, move, from, (body) => inCircle(enemy, width / 2, body) && canReach(ctx.collision, enemy, body));
+  if (!path.blocked && charge.left > 1e-6) return false;
+  ctx.combat.applyStatus(enemy, 'stunned', dizzy);
+  enemy.attackCooldown = Math.max(enemy.attackCooldown, dizzy + LIVE_MONSTERS[enemy.kind].rest);
+  return true;
+}
+
 /** Turn a sweep on, hitting each body its strips pass once each way. True when it is over. */
 function runSweep(den, enemy, move, step) {
   const { sweep } = enemy;
@@ -392,7 +422,7 @@ function runSweep(den, enemy, move, step) {
 function strideOf(den, enemy) {
   const { speed, enrage, shy } = LIVE_MONSTERS[enemy.kind];
   if (shy) enemy.watched = isWatched(enemy, den.contestants, (body) => canReach(den.ctx.collision, enemy, body));
-  return speed * (enemy.enraged ? enrage : 1) * (enemy.hastened > 0 ? HASTENED_PACE : 1)
+  return speed * quickerBy(enemy) * secondPace(enemy) * (enemy.enraged ? enrage : 1) * (enemy.hastened > 0 ? HASTENED_PACE : 1)
     * (shy ? shy[enemy.watched ? 'watched' : 'unwatched'] : 1);
 }
 
@@ -447,6 +477,16 @@ function waitItsTurn(den, enemy, target, step) {
   turnTo(enemy, facingTo(enemy, target), step);
 }
 
+/** Go to whatever is alight, and round it. False when nothing is, and for whoever does not care. */
+function goToLight(den, enemy, target, pace, step) {
+  const { drawn } = LIVE_MONSTERS[enemy.kind];
+  const light = drawn ? lightFor(den, enemy, target) : null;
+  if (!light) return false;
+  const spot = light === target ? target : pointAhead(light, facingTo(light, enemy) + enemy.circleDir * 0.5, 0.9);
+  den.moveToward(enemy, spot.x, spot.z, pace * drawn.pace, step, light === target ? enemy.radius + target.radius + 0.3 : 0.15);
+  return true;
+}
+
 /** Where a monster would rather be while it waits: circling, at its distance, or up against its target. */
 function stand(den, enemy, target, distance, step) {
   const { orbit, between, behind, carries, ...live } = LIVE_MONSTERS[enemy.kind];
@@ -454,7 +494,7 @@ function stand(den, enemy, target, distance, step) {
   const pace = strideOf(den, enemy);
   const seen = canReach(den.ctx.collision, enemy, target);
   const away = facingTo(target, enemy);
-  if ((between && standBetween(den, enemy, target, pace, step)) || (behind && standBehind(den, enemy, target, pace, step))) {
+  if (goToLight(den, enemy, target, pace, step) || (between && standBetween(den, enemy, target, pace, step)) || (behind && standBehind(den, enemy, target, pace, step))) {
     // It has somewhere to be.
   } else if (pace > 0 && orbit !== null && enemy.attackCooldown > 0.2 && distance < orbit + 1.5 && seen) {
     const spot = pointAhead(target, away + enemy.circleDir * 0.5, orbit);
@@ -559,7 +599,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.stateTime += step;
       let over;
       if (enemy.charge) {
-        over = runCharge(den, enemy, move, step);
+        over = (move.shape.kind === 'whirl' ? runWhirl : runCharge)(den, enemy, move, step);
         enemy.swingProgress = 1 - Math.max(0, enemy.charge.left) / (enemy.charge.whole ?? move.shape.distance);
       } else if (enemy.sweep) {
         over = runSweep(den, enemy, move, step);

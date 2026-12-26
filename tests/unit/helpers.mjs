@@ -160,8 +160,8 @@ export function monstersIn(sim, roomId) {
 
 /** Kill every living monster of a room at once. A big slime leaves its halves for the next step. One that is out with the tide is brought in first. */
 export function killMonsters(sim, roomId) {
-  const under = monstersIn(sim, roomId).find(({ ebbed, nextBed }) => ebbed && nextBed);
-  if (under) { // It comes up in its next bed at once: perennial.js.
+  const under = monstersIn(sim, roomId).find(({ ebbed, under: left }) => ebbed && left > 0);
+  if (under) { // It comes up in its next bed at once, or as what is left of it: perennial.js, helpings.js.
     under.under = 0;
     sim.game.step();
   } else if (monstersIn(sim, roomId).some(({ ebbed }) => ebbed)) {
