@@ -347,6 +347,7 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
   let propCount = 0;
   const seenRooms = new Set();
   const roomParts = []; // { rooms, group }
+  const furniture = []; // { rooms, casting }, of the rooms and of the halls: the meshes that cast a shadow
   const roomLight = new RoomLight();
   for (const { rooms, builder } of parts.values()) {
     const built = builder.build(root, `DungeonStatic:${rooms.join()}`);
@@ -406,6 +407,9 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
     }
     propCount += pieces.length;
     root.add(group);
+    const casting = [];
+    group.traverse((mesh) => { if (mesh.castShadow) casting.push(mesh); });
+    furniture.push({ rooms, casting });
     if (rooms.length === 0) continue;
     if (rooms.length === 1) roomLight.take(rooms[0], group.children.filter(({ isMesh }) => isMesh));
     group.visible = false;
@@ -494,6 +498,16 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
       }
       roomLight.aim(roomId, look, snap);
       cutaway.setRoomSeen(roomId, look !== null);
+    },
+    /**
+     * The room that is lit by the lantern alone, or null. The lantern draws all that casts a shadow six times over,
+     * so where rooms are seen through glass, what stands outside this one casts none meanwhile. Its walls still do.
+     */
+    setDarkRoom(roomId) {
+      if (!palette.fitted) return;
+      for (const { rooms, casting } of furniture) {
+        for (const mesh of casting) mesh.castShadow = roomId === null || rooms.includes(roomId);
+      }
     },
     /** What moves by itself: the sea, the carousel, and the lights of a room that has just been cleared. */
     animate(time) {

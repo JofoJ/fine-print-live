@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { GLASSHOUSE_PLACES, GLASSHOUSE_SIGNS } from '../../src/game/content/live/people/floor13.js';
 import { createSim } from '../../src/game/sim.js';
+import { buildDungeonWorld } from '../../src/render/dungeonRenderer.js';
 import { FloorLife } from '../../src/render/floorLife.js';
 import { lookOf, styleOf } from '../../src/render/floorLooks.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
@@ -203,4 +204,24 @@ test('its rooms, doors and stairs are drawn, and something lives in it', () => {
   const { door, stairs } = fixturesOf('glasshouse');
   assert.ok(door(2).solid && stairs().solid);
   assert.ok(new FloorLife({ scene: new THREE.Scene(), dungeon: floor }).kinds.length > 0);
+});
+
+test('by the lantern alone, only what stands in that room casts a shadow, and afterwards all of it does again', () => {
+  const { dungeon, layout } = simHere().floor;
+  const plain = (Material) => () => new Material({ map: new THREE.Texture() });
+  const materials = { get: plain(THREE.MeshStandardMaterial), getBasic: plain(THREE.MeshBasicMaterial), getSprite: plain(THREE.SpriteMaterial) };
+  const world = buildDungeonWorld({ dungeon, layout, materials });
+  const casting = () => {
+    const names = new Set();
+    world.group.traverse((mesh) => { if (mesh.castShadow && mesh.parent.name.startsWith('Furniture:')) names.add(mesh.parent.name); });
+    return names;
+  };
+  const before = casting();
+  const dark = dungeon.rooms.find((room) => room.dark);
+  assert.ok(before.size > 5);
+  world.setDarkRoom(dark.id);
+  assert.deepEqual([...casting()], [`Furniture:${dark.id}`]);
+  world.setDarkRoom(null);
+  assert.deepEqual(casting(), before);
+  world.dispose();
 });
