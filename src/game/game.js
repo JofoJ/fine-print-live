@@ -3,6 +3,7 @@ import { clearEdges } from '../core/intent.js';
 import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
 import { arenaById } from '../world/floors/chambers.js';
+import { FLOOR_STOPS, placeOf } from './season.js';
 import { restingViewers } from './audience.js';
 
 /** Seconds after one hit pause in which only a longer one counts. */
@@ -201,7 +202,7 @@ export class Game {
       })),
       localId: this.localId,
       season: this.season && {
-        run: this.season.run, over: this.season.over, stop: this.season.stop + 1, stops: this.season.stops.length, kind: arenaById(this.season.stops[this.season.stop]).kind, reward: this.season.contract.reward, clause: this.season.contract.clause, rematch: this.season.contract.rematch ? this.season.rematch : null, goal: this.season.contract.goal, term: this.season.term && { ...this.season.term }, contracts: this.season.contracts,
+        run: this.season.run, over: this.season.over, stop: this.season.stop + 1, stops: this.season.stops.length, place: placeOf(this.season.stop) + 1, places: FLOOR_STOPS.length, kind: arenaById(this.season.stops[this.season.stop]).kind, reward: this.season.contract.reward, clause: this.season.contract.clause, rematch: this.season.contract.rematch ? this.season.rematch : null, goal: this.season.contract.goal, term: this.season.term && { ...this.season.term }, contracts: this.season.contracts,
         vote: this.season.vote && { ...this.season.vote }, verdict: this.season.verdict, act: this.season.act && { ...this.season.act }, dare: this.season.dare && { ...this.season.dare }, favors: [...this.season.favors],
       },
       floorNumber: this.floorNumber,

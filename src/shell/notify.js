@@ -54,7 +54,7 @@ export function listenForNews({ game, notices, isMe, slotKeys = () => ['1', '2',
     kind: 'milestone', title: `${at.toLocaleString('en-US')} subscribers`, text: 'Pick a perk at a cot.',
   }));
   on('parcelGranted', ({ tier }) => ({
-    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: game.season ? 'Open it in the Break Room.' : 'Open it at a mail slot.',
+    kind: 'parcel', title: 'A Parcel for you', icon: () => parcelIcon(tier), text: game.season ? 'Open it in the next safe room.' : 'Open it at a mail slot.',
     join: ({ title }) => ({ title: title === 'A Parcel for you' ? 'Two Parcels for you' : 'A pile of Parcels' }),
   }));
   on('sponsorOffer', () => ({ kind: 'offer', title: 'Sponsors want you', text: 'Three contracts wait at a mail slot.', join: () => ({}) }));

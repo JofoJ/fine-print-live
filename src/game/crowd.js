@@ -7,14 +7,14 @@
 //   verdict  the id of what it chose, from the clear until the next room
 //   act      { id, wait, left, landed, landing } in the fight it lands in: `wait` until it does, `left` of what
 //            lasts, and `landing` on the very step
-//   sent     the ids of all it chose in this run, so that none comes twice
+//   sent     the ids of all it chose on this floor, so that none comes twice
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { isDark } from '../world/floors/chambers.js';
 import { CROWD_ACTS } from './content/live/crowdActs.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { chargeEncore } from './encore.js';
-import { SAFE_STOP } from './season.js';
+import { floorOf } from './season.js';
 
 /** What moves the vote. Being hurt is by the share of maximum Health that went. */
 const SWAY = Object.freeze({
@@ -97,7 +97,7 @@ const DOES = Object.freeze({
     const foe = fit.reduce((best, each) => (best && best.maxHp >= each.maxHp ? best : each), null);
     if (!foe) return [];
     const more = Math.round(foe.maxHp * (health - 1));
-    Object.assign(foe, { maxHp: foe.maxHp + more, hp: foe.hp + more, favorite: game.season.stop < SAFE_STOP ? gold.early : gold.late });
+    Object.assign(foe, { maxHp: foe.maxHp + more, hp: foe.hp + more, favorite: gold[floorOf(game.season.stop)] });
     return [foe];
   },
 });

@@ -20,7 +20,7 @@ export const CROWD_ACTS = Object.freeze(Object.fromEntries([
     house: { dark: true, watched: 2 }, seconds: 10, clashes: ['lights_out'], dark: true,
   }),
   act('crowd_favorite', 'trouble', 'Crowd Favorite', 'One monster has half as much Health again, and drops gold', 'The crowd has a favorite', {
-    does: { kind: 'favorite', health: 1.5, gold: { early: 30, late: 60 } },
+    does: { kind: 'favorite', health: 1.5, gold: { 1: 30, 2: 60, 3: 90 } },
   }),
   act('spilled_drinks', 'trouble', 'Spilled Drinks', 'A wet floor for 10 seconds. Highlights count double', 'The crowd spills its drinks', {
     house: { soaked: true, watched: 2 }, seconds: 10, clashes: ['wet_floor'],

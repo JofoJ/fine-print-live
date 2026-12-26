@@ -2,16 +2,19 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import { changeSheet } from '../../src/game/contestants.js';
-import { CLASSES } from '../../src/game/content/index.js';
+import { CLASSES, GEAR } from '../../src/game/content/index.js';
+import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { fullLook } from '../../src/game/looks.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import {
-  FIRST_AID, LEAVE_SECONDS, REST, SAFE_STOP, SEASON_CLASSES, SEASON_STOPS, STOPS, drawSeason, nextRoom, seasonContestant,
+  ARRIVAL, FIRST_AID, LEAVE_SECONDS, REST, SAFE_STOP, SEASON_CLASSES, SEASON_STOPS, STOPS, drawSeason, floorOf, nextRoom, seasonContestant,
 } from '../../src/game/season.js';
 import { shopStock } from '../../src/game/shop.js';
-import { createSim } from '../../src/game/sim.js';
+import { buildNavGrid, createSim } from '../../src/game/sim.js';
+import { CollisionWorld } from '../../src/world/collision.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { ARENAS, arenasFor, buildChamber } from '../../src/world/floors/chambers.js';
+import { ARENAS, arenaById, buildChamber } from '../../src/world/floors/chambers.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
 import { killMonsters, monstersIn, press, settle } from './helpers.mjs';
 
@@ -94,28 +97,40 @@ test('every arena has one, two or three ways out, each in view and with its cont
   }
 });
 
+/** The grid of a room on its own, as `loadFloor` makes one. */
+function gridOf(dungeon) {
+  const layout = layoutFloor(dungeon);
+  const collision = new CollisionWorld();
+  collision.setBounds(layout.bounds);
+  collision.addMany(layout.colliders);
+  return buildNavGrid(collision, layout.bounds, dungeon);
+}
+
 test('every arena can be walked from its way in to each way out, and to every post', () => {
-  for (const id of arenasFor('fight')) {
-    const dungeon = buildChamber({ arena: id, monsters: ['intern', 'intern', 'intern'], contracts: 3, seed: id });
+  for (const { id, kind, leave } of ARENAS) {
+    const dungeon = buildChamber({ arena: id, monsters: kind === 'safe' ? [] : ['intern', 'intern', 'intern'], contracts: leave.length, seed: id });
     assert.equal(dungeon.rooms.length, 1, id);
     const layout = layoutFloor(dungeon);
     assert.deepEqual([layout.start.x, layout.start.z], [dungeon.entry.x, dungeon.entry.z], id);
     const posts = dungeon.plans.get(0).spawnSlots;
-    assert.ok(posts.length >= 3, `${id} has a post for each of three`);
-    const { navGrid } = simIn(id).floor;
-    for (const to of [...posts, ...dungeon.doors]) {
+    assert.ok(kind === 'safe' || posts.length >= 3, `${id} has a post for each of three`);
+    const navGrid = gridOf(dungeon);
+    for (const to of [...posts, ...dungeon.doors, ...layout.plans.get(0).stations ?? []]) {
       const { points } = navGrid.findPath(dungeon.entry, to, { allowPartial: true });
       const end = points.at(-1);
-      assert.ok(Math.hypot(end.x - to.x, end.z - to.z) < 1.2, `${id}: ${to.x},${to.z} can be reached`);
+      assert.ok(end && Math.hypot(end.x - to.x, end.z - to.z) < 1.2, `${id}: ${to.x},${to.z} can be reached`);
     }
   }
 });
 
-test('a run is eight fights in eight different rooms, with the mini-boss, a safe room and the boss, the same from the same seed', () => {
+test('a run is three floors, each of five fights, a mini-boss, a safe room and a boss, all in different rooms and the same from the same seed', () => {
   const run = drawSeason('a', 1);
-  assert.equal(SEASON_STOPS, 11);
-  assert.equal(new Set(run.stops).size, 11);
-  assert.deepEqual([run.stops[4], run.stops[5], run.stops[10]], ['performance_review', 'break_room', 'corner_office']);
+  assert.equal(SEASON_STOPS, 24);
+  assert.equal(new Set(run.stops).size, 24);
+  assert.deepEqual(STOPS.slice(0, 8), ['fight', 'fight', 'fight', 'keeper', 'safe', 'fight', 'fight', 'boss']);
+  run.stops.forEach((id, stop) => assert.deepEqual([arenaById(id).floor, arenaById(id).kind], [floorOf(stop), STOPS[stop]], id));
+  assert.deepEqual([3, 4, 7].map((place) => run.stops[place]), ['performance_review', 'break_room', 'corner_office']);
+  assert.deepEqual([7, 15, 23].map((stop) => run.stops[stop]), ['corner_office', 'bridge', 'big_top']);
   assert.deepEqual(run, drawSeason('a', 1));
   assert.notDeepEqual(run.stops, drawSeason('a', 2).stops);
 });
@@ -141,7 +156,7 @@ test('two or three doors to each fight, no two alike, one a sponsor\'s, and Firs
         assert.ok(rewards.some(({ kind }) => kind === 'addendum'));
         assert.ok(next > 1 || !rewards.some(({ kind }) => kind === 'upgrade'));
         for (const { kind, amount } of rewards) {
-          kinds[next < SAFE_STOP ? 'early' : 'late'].add(kind);
+          kinds[next < 20 ? 'early' : 'late'].add(kind);
           if (kind === 'gold') assert.ok(amount > 0 && amount % 5 === 0);
         }
         if (rewards.some(({ kind }) => kind === 'first_aid')) aided.push(next);
@@ -151,27 +166,50 @@ test('two or three doors to each fight, no two alike, one a sponsor\'s, and Firs
       met.push(run.contract.inside);
     }
     assert.ok(lessons <= 2, 'there are two slots to teach for');
-    assert.equal(aided.length, 3);
-    [[2, 3], [6, 7], [8, 9]].forEach((pair, at) => assert.ok(pair.includes(aided[at])));
+    assert.equal(aided.length, 6);
+    [[1, 2], [5, 6], [9, 10], [13, 14], [17, 18], [21, 22]].forEach((pair, at) => assert.ok(pair.includes(aided[at])));
     assert.deepEqual(run.contracts, []);
   }
   assert.deepEqual([...kinds.early].sort(), ['addendum', 'coaching', 'first_aid', 'gold', 'parcel', 'upgrade']);
   assert.deepEqual([...kinds.late].sort(), ['addendum', 'coaching', 'first_aid', 'upgrade'], 'no gold with nowhere left to spend it');
 });
 
-test('every door before the mini-boss leads to it and pays a rarity more; one leads to the safe room, and one to the boss', () => {
+test('every door before a mini-boss leads to it and pays a rarity more, or two before a boss with a floor after it; one leads to a safe room, and one to the last boss', () => {
   let run = drawSeason('stops', 1);
-  const seen = {};
+  const seen = [run.contracts];
   while (run.stop + 1 < SEASON_STOPS) {
-    seen[STOPS[run.stop + 1]] = run.contracts;
     run = nextRoom('stops', { ...run, leaving: { seconds: 0, contract: 0 } });
+    seen.push(run.contracts);
   }
-  assert.ok(seen.keeper.length >= 2);
-  assert.ok(seen.keeper.every(({ premium, monsters }) => premium && monsters.join() === seen.keeper[0].monsters.join()));
-  assert.notEqual(seen.keeper[0].reward.sponsor, seen.keeper[1].reward.sponsor);
-  assert.deepEqual(seen.safe.map(({ reward, monsters }) => [reward.kind, monsters]), [['rest', []]]);
-  assert.deepEqual(seen.boss.map(({ reward }) => reward.kind), ['release']);
-  assert.ok(seen.boss[0].monsters.includes('regional_manager'));
+  for (const [stop, premium] of [[3, 1], [7, 2], [11, 1], [15, 2], [19, 1]]) {
+    const doors = seen[stop - 1];
+    assert.ok(doors.length >= 2, `stop ${stop}`);
+    assert.ok(doors.every((door) => door.premium === premium && door.monsters.join() === doors[0].monsters.join()));
+    assert.notEqual(doors[0].reward.sponsor, doors[1].reward.sponsor);
+  }
+  assert.deepEqual([3, 11, 19].map((stop) => seen[stop].map(({ reward, monsters }) => [reward.kind, reward.place, monsters])),
+    [[['rest', 'Break Room', []]], [['rest', 'Interior Stateroom', []]], [['rest', 'First Aid Tent', []]]]);
+  assert.deepEqual(seen[22].map(({ reward }) => [reward.kind, reward.place]), [['release', 'The Big Top']]);
+  assert.ok(seen[22][0].monsters.includes('ringmaster'));
+});
+
+test('the stairs lead from a boss to the next floor, with its theme, its monsters and its shop, and 35% of Health', () => {
+  const sim = season('bouncer');
+  const arrived = [];
+  sim.game.events.on('seasonFloor', ({ floor }) => arrived.push(floor));
+  goTo(sim, 7);
+  assert.equal(sim.game.floorNumber, 1);
+  clearChamber(sim);
+  const { body } = sim.game.local();
+  body.hp = 1;
+  openWayOut(sim);
+  for (let i = 0; i <= LEAVE_SECONDS * 60 + 2 && sim.game.season.stop === 7; i += 1) sim.game.step();
+  assert.deepEqual([sim.game.season.stop, sim.game.floorNumber, arrived], [8, 2, [2]]);
+  assert.equal(sim.floor.dungeon.theme, FLOORS[2].theme);
+  assert.ok(Math.abs(body.hp - (1 + body.maxHp * ARRIVAL)) < 2, `${body.hp} of ${body.maxHp}`);
+  assert.ok(monstersIn(sim, 0).every(({ kind }) => LIVE_MONSTERS[kind].floor === 2));
+  const { gear } = shopStock(2, { runSeed: sim.game.runSeed, contestant: sim.game.local(), season: sim.game.season });
+  assert.ok(gear.length > 0 && gear.every((id) => GEAR[id].floor === 2));
 });
 
 test('the mini-boss and the boss are looked at from outside, and the door shuts once somebody goes in', () => {
@@ -488,7 +526,7 @@ test('a bot finishes a run as each class', () => {
   for (const cls of Object.keys(SEASON_CLASSES)) {
     const won = ['one', 'two', 'three'].some((seed) => {
       const sim = season(cls, { ai: true, seed });
-      while (sim.game.gameState === 'playing' && sim.game.time < 700) sim.game.step();
+      while (sim.game.gameState === 'playing' && sim.game.time < 1800) sim.game.step();
       return sim.game.season.over?.won === true;
     });
     assert.ok(won, cls);

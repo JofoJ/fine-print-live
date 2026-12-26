@@ -310,6 +310,9 @@ const FURNITURE = Object.freeze({
   l: { type: 'lampPost', solid: { radius: 0.2 }, light: { color: 0xffa850, intensity: 34, distance: 11, y: 2.2 } },
 });
 
+/** What the floor is drawn from. The Season cuts its chambers out of it: see chambers.js. */
+export const FAIRGROUNDS = Object.freeze({ rooms: ROOMS, objects: OBJECTS, furniture: FURNITURE });
+
 /** The whole floor. The seed only says which posts the monsters start at. */
 export const buildFairgrounds = drawnFloor({
   number: 3, theme: FAIR_THEME, rooms: ROOMS, halls: HALLS, objects: OBJECTS, furniture: FURNITURE,

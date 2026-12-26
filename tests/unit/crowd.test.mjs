@@ -36,7 +36,7 @@ function fight({ seed = 'crowd', lean = null, act = null, dare = null } = {}) {
 const hurt = (sim, damage) => sim.game.events.emit('contestantHit', { id: sim.game.localId, damage });
 const names = (sim) => sim.heard.map(([type]) => type);
 
-test('a vote is held only in a fight with a fight after it, so none lands on the Performance Review or the Regional Manager', () => {
+test('a vote is held only in a fight with a fight after it, so none lands on a boss', () => {
   for (const stop of VOTED) assert.deepEqual([STOPS[stop], STOPS[stop + 1]], ['fight', 'fight']);
   for (let i = 0; i < 40; i += 1) {
     let season = drawSeason(`votes ${i}`, 1);
@@ -49,7 +49,7 @@ test('a vote is held only in a fight with a fight after it, so none lands on the
       season = nextRoom(`votes ${i}`, { ...season, verdict, leaving: { seconds: 0, contract: 0 } });
       assert.equal(season.verdict, null);
     }
-    assert.equal(season.dares.length, 3);
+    assert.deepEqual([0, 1, 2].map((floor) => season.dares.filter((stop) => Math.floor(stop / 8) === floor).length), [2, 2, 2]);
     assert.ok(!season.dares.includes(0), 'nobody is dared in the first room');
   }
 });

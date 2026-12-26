@@ -62,7 +62,7 @@ test('a season is started, played and paused with the keyboard alone', async ({ 
   await readyToPlay(page);
 
   const first = await state(page);
-  expect(first.season).toMatchObject({ run: 1, stop: 1, stops: 11 });
+  expect(first.season).toMatchObject({ run: 1, stop: 1, stops: 24 });
   expect(first.contestants[0].cls).toBe('pyrotechnician');
   await expect(ui(page, 'objective')).toHaveText('Clear this room for an Addendum');
 
@@ -319,7 +319,7 @@ test('going down ends the run on a card that waits: go again, or back to Backsta
   await fall();
   const card = ui(page, 'results');
   await expect(card.getByRole('heading')).toHaveText('The run is over');
-  await expect(card).toContainText('3 of 11');
+  await expect(card).toContainText('Floor 1, room 3');
   await expect(ui(page, 'results-on')).toBeFocused();
   await pad.tap(0);
   await expect.poll(async () => (await state(page)).season.run).toBe(2);
@@ -343,7 +343,7 @@ test('the safe room is rested, shopped and signed out of with the keyboard', asy
   await goOn(page);
   await readyToPlay(page);
   const act = (name, options) => page.evaluate(([action, given]) => window.__game.act(action, given), [name, options]);
-  await act('testStop', { stop: 6 });
+  await act('testStop', { stop: 5 });
   await act('testShow', { health: 0.4, sheet: { gold: 300, parcels: [{ id: 'p1', tier: 'priority', from: 'contract' }] } });
   await expect(ui(page, 'objective')).toHaveText('Open your Parcel at the mail slot');
   const { stations } = await page.evaluate(() => window.__game.telemetry().interactables);
@@ -403,7 +403,7 @@ test('the mini-boss is looked at from outside: its card is up, and going in shut
   await page.goto(`${fileUrl()}?season=1&seed=review`);
   await goOn(page);
   await readyToPlay(page);
-  await page.evaluate(() => window.__game.act('testStop', { stop: 5 }));
+  await page.evaluate(() => window.__game.act('testStop', { stop: 4 }));
   await expect(ui(page, 'objective')).toHaveText('Go in when you are ready');
   await expect(ui(page, 'room-card').getByRole('heading')).toHaveText('The Performance Review');
   await page.keyboard.down('KeyW');
@@ -431,7 +431,7 @@ test('the Term is asked for with the keyboard, runs along the top, and is rememb
   expect(await focused(page)).toMatch(/^sign-/);
   await page.keyboard.press('KeyE');
   await readyToPlay(page);
-  await expect(ui(page, 'term')).toHaveText(/The Term1[12]:\d\d/);
+  await expect(ui(page, 'term')).toHaveText(/The Term2[56]:\d\d/);
   await page.evaluate(() => window.__game.act('testTerm', { left: 0.2 }));
   await expect(ui(page, 'term')).toContainText('LAPSED');
   await page.evaluate(() => window.__game.act('testShow', { health: 0.01 }));

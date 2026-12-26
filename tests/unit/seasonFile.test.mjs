@@ -267,10 +267,10 @@ test('one door in a run leads to a Rematch, at the first set that can, and nothi
     assert.deepEqual(taken, [1], 'taking it brings no second one');
   }
   assert.deepEqual([...new Set(offered.chair)], [1]);
-  assert.ok(offered.auditor.every((stop) => stop >= 8));
+  assert.ok(offered.auditor.every((stop) => stop === 6));
   assert.deepEqual([...new Set(offered.performance_review)], [STOPS.indexOf('keeper')]);
   assert.deepEqual([...new Set(offered.regional_manager)], [STOPS.indexOf('boss')]);
-  assert.ok(ENCOUNTERS.late.flat().every(mayMeet) && !mayMeet('courier') && !mayMeet(null));
+  assert.ok([1, 2, 3].every((floor) => ENCOUNTERS[floor].late.flat().every(mayMeet)) && !mayMeet('courier') && !mayMeet(null));
 });
 
 test('winning a Rematch pays at the end of the run and closes it', () => {

@@ -130,7 +130,7 @@ export const CLAUSE_LINES = Object.freeze({
     'Delivered elsewhere. The better half of your reward sends its regards.',
   ],
   reviverBroken: [
-    'Perseverance has given up. Everybody else may now follow its example.',
+    'The picture has given up. Everybody else may now follow its example.',
     'Morale has been removed from the wall. The floor will do for the rest.',
   ],
   groundHeld: [

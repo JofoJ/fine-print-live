@@ -41,13 +41,13 @@ function goalOf({ goal = null, rooms } = {}) {
 }
 
 export class RoomSystem {
-  /** `guests` are the kinds that come in while a room is held. */
-  constructor({ game, combat, collision, events, guests = [] }) {
+  /** `guests` are the kinds that come in while a room is held, by floor. */
+  constructor({ game, combat, collision, events, guests = {} }) {
     this.game = game;
     this.combat = combat;
     this.collision = collision;
     this.events = events;
-    this.guests = guests;
+    this.guestsOf = guests;
     this.dungeon = null;
     this.interactables = null;
     this.enemies = null;
@@ -350,6 +350,11 @@ export class RoomSystem {
   }
 
   /** The rooms as plain data; the Curtains by the doors they hang in, as the colliders are in the floor's. */
+  /** The kinds that come in on this floor. */
+  get guests() {
+    return this.guestsOf[this.game.floorNumber] ?? [];
+  }
+
   snapshot() {
     return structuredClone({ rooms: this.rooms, curtains: [...this.curtains.keys()] });
   }

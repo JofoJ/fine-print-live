@@ -27,5 +27,5 @@ export const DARES = Object.freeze(Object.fromEntries([
 
 /** Seconds into a fight at which it is made. */
 export const DARED_AFTER = 2;
-/** The gold one pays, before the safe room and after it. */
-export const DARE_GOLD = Object.freeze({ early: 40, late: 80 });
+/** The gold one pays, by floor. */
+export const DARE_GOLD = Object.freeze({ 1: 40, 2: 80, 3: 120 });

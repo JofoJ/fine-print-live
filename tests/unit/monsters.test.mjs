@@ -39,7 +39,7 @@ function finish(sim, enemy, seconds = 4) {
 }
 
 test('every monster of the three floors is live, with the copied numbers and its Health tuned', () => {
-  assert.deepEqual([1, 2, 3].map((floor) => monstersOfFloor(floor).length), [16, 9, 9]);
+  assert.deepEqual([1, 2, 3].map((floor) => monstersOfFloor(floor).length), [16, 11, 11]);
   for (const kind of KINDS) {
     const live = LIVE_MONSTERS[kind];
     const copied = MONSTERS[live.like];

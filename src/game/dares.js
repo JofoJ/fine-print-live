@@ -11,7 +11,7 @@ import { DARES, DARE_GOLD } from './content/live/dares.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { chargeEncore } from './encore.js';
 import { changeGold, countOf } from './pack.js';
-import { SAFE_STOP } from './season.js';
+import { floorOf } from './season.js';
 
 /** `hurting` is somebody with less of their Health than this: a potion nobody needs is no dare. */
 const HURTING_BELOW = 0.7;
@@ -43,7 +43,7 @@ function drawDare(ctx, living) {
 }
 
 /** The gold a dare pays at this point of a run. */
-export const dareGold = ({ stop }) => (stop < SAFE_STOP ? DARE_GOLD.early : DARE_GOLD.late);
+export const dareGold = ({ stop }) => DARE_GOLD[floorOf(stop)];
 
 function pay(ctx, { sponsor, pays: { kind, amount } }) {
   const { game, combat } = ctx;

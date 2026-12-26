@@ -53,7 +53,7 @@ import { installDares, updateDares } from './dares.js';
 import { canPay, takePrice } from './price.js';
 import { openRematch, pickReruns, settleRun, watchRun } from './afterRun.js';
 import { newFile, readFile } from './seasonFile.js';
-import { GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
+import { ARRIVAL, GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawSeason, floorOf, nextRoom, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
 import { SponsorSystem } from './sponsors.js';
@@ -112,7 +112,7 @@ export const MAX_MONSTERS = ROOM_MONSTERS.length;
 // Many small steps do not add up exactly.
 const EPSILON = 1e-6;
 
-function buildNavGrid(collision, bounds, dungeon) {
+export function buildNavGrid(collision, bounds, dungeon) {
   const navGrid = new NavGrid({ bounds, cellSize: 0.5, collision, clearance: 0.32 });
   navGrid.buildFromCollision();
   if (!dungeon) return navGrid;
@@ -474,7 +474,7 @@ export function createSim({
   }
 
   /**
-   * On to the next room of a season. Health, MP, cooldowns and what a perk does once a run
+   * On to the next room of a season, and with it perhaps the next floor, which gives some Health back. Health, MP, cooldowns and what a perk does once a run
    * are as they were; what lay about goes along, and what ailed anyone does not.
    */
   function nextChamber() {
@@ -484,7 +484,13 @@ export function createSim({
       combat.clearStatuses(contestant.body);
     }
     game.season = nextRoom(game.runSeed, game.season);
+    const floorNumber = floorOf(game.season.stop);
+    const arrived = floorNumber !== game.floorNumber;
+    game.floorNumber = floorNumber;
     loadFloor({ next: true });
+    if (!arrived) return;
+    for (const { body } of game.contestants) if (body.alive) combat.heal(body, body.maxHp * ARRIVAL);
+    events.emit('seasonFloor', { floor: floorNumber });
   }
 
   /** The next run of the season, in other rooms, with the sheets the first began with. */

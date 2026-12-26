@@ -143,4 +143,16 @@ export const SHIP_KINDS = {
       },
     },
   },
+  // The two that a season's goals bring aboard: see goals.js.
+  cabin_courier: {
+    like: 'intern', name: 'Cabin Courier',
+    radius: 0.34, speed: 2.4, rest: 1, poise: true, errand: { stops: 3, pause: 2.4 }, potionChance: 0, moves: {},
+  },
+  captains_portrait: {
+    like: 'poster', name: 'The Captain, Framed',
+    radius: 0.46, speed: 0, rest: 2.8, scale: 1.2, revives: { seconds: 5, share: 0.5 }, potionChance: 0,
+    moves: {
+      follows_you: { name: 'Follows You Round', shape: line(12, 0.9), windup: 0.95, recovery: 0.5, to: 12, effects: [damage('emotional', 1.05, 'smarts')] },
+    },
+  },
 };

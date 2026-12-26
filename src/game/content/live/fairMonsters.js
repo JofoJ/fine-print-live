@@ -127,4 +127,16 @@ export const FAIR_KINDS = {
       },
     },
   },
+  // The two that a season's goals bring to the fair: see goals.js.
+  midway_courier: {
+    like: 'intern', name: 'Midway Courier',
+    radius: 0.34, speed: 2.5, rest: 1, poise: true, errand: { stops: 3, pause: 2.4 }, potionChance: 0, moves: {},
+  },
+  grand_prize: {
+    like: 'poster', name: 'The Grand Prize, Framed',
+    radius: 0.46, speed: 0, rest: 2.8, scale: 1.2, revives: { seconds: 5, share: 0.5 }, potionChance: 0,
+    moves: {
+      so_close: { name: 'So Close', shape: line(12, 0.9), windup: 0.95, recovery: 0.5, to: 12, effects: [damage('emotional', 1.05, 'smarts')] },
+    },
+  },
 };

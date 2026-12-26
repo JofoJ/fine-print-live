@@ -1,11 +1,20 @@
-// The rooms The Season is fought in, one at a time: each is a room of Floor 1 cut out of its
+// The rooms The Season is fought in, one at a time: each is a room of a floor of the show cut out of its
 // drawing, with a short hall to come in by and another to leave by. What comes out is a
 // floor of one room, so everything that runs on a floor runs on it.
 
 import { RNG, deriveSeed } from '../../core/rng.js';
-import { OFFICE_THEME } from '../themes.js';
+import { FAIR_THEME, LIDO_THEME, OFFICE_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
+import { FAIRGROUNDS } from './fairgrounds.js';
+import { LIDO_DECK } from './lidoDeck.js';
 import { ORIENTATION } from './orientation.js';
+
+/** What the rooms of each floor are cut out of. Floor 1 is drawn on one map, the others room by room. */
+const DRAWINGS = Object.freeze({
+  1: { theme: OFFICE_THEME, ...ORIENTATION },
+  2: { theme: LIDO_THEME, ...LIDO_DECK },
+  3: { theme: FAIR_THEME, ...FAIRGROUNDS },
+});
 
 /** Where the room lies on its sheet: halls and walls fit on every side of it. */
 const AT = 5;
@@ -21,36 +30,88 @@ const ELBOW_ROOM = Object.freeze({ wall: 1, door: 3, apart: 2.5 });
 const OPPOSITE = Object.freeze({ north: 'south', south: 'north', west: 'east', east: 'west' });
 
 /**
- * `room` is a room of ORIENTATION. `enter` is a doorway, and `leave` the three there may be out:
+ * `room` is a room of its floor's drawing. `enter` is a doorway, and `leave` those there may be out:
  * a side of the room, and the first of the two tiles along it, counted from the room's
  * north-west. The ways out are to the north and west, whose walls stand tall, so that the doors
- * are in view. With fewer than three, the first ones are used. `kind` is what the room is for. What stands
- * on `without` is left out: a season has no use for a bank, a locker or the stairs.
+ * are in view. With fewer than all of them, the first ones are used. `kind` is what the room is for. What stands
+ * on `without` is left out: a season has no use for a bank, a locker or the stairs. What stands in a
+ * doorway is left out too, so a door may be cut through a counter.
  */
 export const ARENAS = Object.freeze([
-  { id: 'row_a', room: 1, enter: ['south', 0], leave: [['north', 10], ['west', 4], ['north', 1]] },
-  { id: 'row_b', room: 2, enter: ['south', 10], leave: [['west', 4], ['north', 9], ['north', 1]] },
-  { id: 'suggestions', room: 3, enter: ['south', 4], leave: [['north', 6], ['west', 4], ['north', 2]] },
-  { id: 'open_plan', room: 4, enter: ['east', 5], leave: [['north', 9], ['west', 5], ['north', 4]] },
-  { id: 'copy_room', room: 5, enter: ['south', 3], leave: [['north', 8], ['west', 4], ['north', 3]] },
-  { id: 'conference_b', room: 6, enter: ['south', 5], leave: [['north', 8], ['west', 4], ['north', 2]] },
-  { id: 'records', room: 8, enter: ['south', 5], leave: [['north', 8], ['west', 4], ['north', 2]] },
-  { id: 'executive_south', room: 9, enter: ['south', 5], leave: [['north', 9], ['west', 5], ['north', 2]] },
-  { id: 'executive_north', room: 10, enter: ['south', 5], leave: [['north', 5], ['west', 5], ['north', 9]] },
-  { id: 'break_room', room: 7, kind: 'safe', without: 'TL', enter: ['south', 5], leave: [['north', 7], ['west', 6]] },
-  { id: 'performance_review', room: 11, kind: 'keeper', enter: ['south', 6], leave: [['north', 9]] },
-  { id: 'corner_office', room: 12, kind: 'boss', without: 'E', enter: ['east', 5], leave: [['north', 6]] },
-].map((arena) => Object.freeze({ kind: 'fight', without: '', ...arena })));
+  ...onFloor(1, [
+    { id: 'row_a', room: 1, enter: ['south', 0], leave: [['north', 10], ['west', 4], ['north', 1]] },
+    { id: 'row_b', room: 2, enter: ['south', 10], leave: [['west', 4], ['north', 9], ['north', 1]] },
+    { id: 'suggestions', room: 3, enter: ['south', 4], leave: [['north', 6], ['west', 4], ['north', 2]] },
+    { id: 'open_plan', room: 4, enter: ['east', 5], leave: [['north', 9], ['west', 5], ['north', 4]] },
+    { id: 'copy_room', room: 5, enter: ['south', 3], leave: [['north', 8], ['west', 4], ['north', 3]] },
+    { id: 'conference_b', room: 6, enter: ['south', 5], leave: [['north', 8], ['west', 4], ['north', 2]] },
+    { id: 'records', room: 8, enter: ['south', 5], leave: [['north', 8], ['west', 4], ['north', 2]] },
+    { id: 'executive_south', room: 9, enter: ['south', 5], leave: [['north', 9], ['west', 5], ['north', 2]] },
+    { id: 'executive_north', room: 10, enter: ['south', 5], leave: [['north', 5], ['west', 5], ['north', 9]] },
+    { id: 'break_room', room: 7, kind: 'safe', without: 'TL', enter: ['south', 5], leave: [['north', 7], ['west', 6]] },
+    { id: 'performance_review', room: 11, kind: 'keeper', enter: ['south', 6], leave: [['north', 9]] },
+    { id: 'corner_office', room: 12, kind: 'boss', without: 'E', enter: ['east', 5], leave: [['north', 9], ['west', 5], ['north', 3]] },
+  ]),
+  ...onFloor(2, [
+    { id: 'dining_room', room: 1, enter: ['south', 9], leave: [['north', 9], ['west', 5], ['north', 5]] },
+    { id: 'theater', room: 2, enter: ['south', 7], leave: [['north', 14], ['west', 5], ['north', 0]] },
+    { id: 'galley', room: 3, enter: ['south', 5], leave: [['north', 9], ['west', 4], ['north', 3]] },
+    { id: 'cabins', room: 4, enter: ['east', 5], leave: [['north', 11], ['west', 4], ['north', 6]] },
+    { id: 'laundry', room: 6, enter: ['south', 5], leave: [['north', 7], ['west', 5], ['north', 3]] },
+    { id: 'pool_bar', room: 7, enter: ['south', 8], leave: [['north', 8], ['west', 4], ['north', 3]] },
+    { id: 'stateroom', room: 5, kind: 'safe', without: 'TL', enter: ['south', 7], leave: [['north', 7], ['west', 5]] },
+    { id: 'adult_swim', room: 8, kind: 'keeper', enter: ['south', 9], leave: [['north', 9]] },
+    { id: 'bridge', room: 9, kind: 'boss', without: 'E', enter: ['east', 6], leave: [['north', 13], ['west', 5], ['north', 8]] },
+  ]),
+  ...onFloor(3, [
+    { id: 'midway', room: 1, enter: ['south', 9], leave: [['north', 10], ['west', 5], ['north', 3]] },
+    { id: 'barn', room: 2, enter: ['south', 6], leave: [['north', 9], ['west', 5], ['north', 3]] },
+    { id: 'food_row', room: 3, enter: ['south', 8], leave: [['north', 10], ['west', 5], ['north', 6]] },
+    { id: 'mirrors', room: 5, enter: ['south', 7], leave: [['north', 12], ['west', 5], ['north', 2]] },
+    { id: 'carousel', room: 6, enter: ['south', 7], leave: [['north', 11], ['west', 7], ['north', 4]] },
+    { id: 'first_aid', name: 'First Aid Tent', room: 4, kind: 'safe', without: 'TL', enter: ['south', 5], leave: [['north', 7], ['west', 4]] },
+    { id: 'ride_operations', room: 7, kind: 'keeper', enter: ['south', 5], leave: [['north', 9]] },
+    { id: 'big_top', room: 8, kind: 'boss', without: 'E', enter: ['east', 9], leave: [['north', 9]] },
+  ]),
+]);
 
+function onFloor(floor, arenas) {
+  return arenas.map((arena) => Object.freeze({ floor, kind: 'fight', without: '', ...arena }));
+}
+
+const roomOf = ({ floor, room }) => DRAWINGS[floor].rooms[room];
 export const arenaById = (id) => ARENAS.find((arena) => arena.id === id) ?? null;
-/** The ids of the rooms of a kind: 'fight', 'keeper', 'safe' or 'boss'. */
-export const arenasFor = (kind) => ARENAS.filter((arena) => arena.kind === kind).map(({ id }) => id);
+/** The ids of a floor's rooms of a kind, 'fight', 'keeper', 'safe' or 'boss', or of every floor's. */
+export const arenasFor = (kind, floor = null) => ARENAS.filter((arena) => arena.kind === kind && (floor === null || arena.floor === floor)).map(({ id }) => id);
 /** Whoever is in a room on the show's floor. */
-export const housedIn = (id) => ORIENTATION.rooms[arenaById(id).room].monsters;
+export const housedIn = (id) => roomOf(arenaById(id)).monsters;
 /** The most doors out that a room has. */
 export const waysOutOf = (id) => arenaById(id).leave.length;
-export const isDark = (id) => Boolean(ORIENTATION.rooms[arenaById(id).room].dark);
-export const arenaName = (id) => ORIENTATION.rooms[arenaById(id).room].name;
+export const isDark = (id) => Boolean(roomOf(arenaById(id)).dark);
+export const arenaName = (id) => arenaById(id).name ?? roomOf(arenaById(id)).name;
+
+/** A room as rows of marks, cut out of its floor's map or drawn on its own, with what is `without` left out. */
+function rowsOf({ floor, room: index, without }) {
+  const { map = null, rooms } = DRAWINGS[floor];
+  const { x, z, width, depth, rows } = rooms[index];
+  const cut = map ? map.slice(z, z + depth).map((row) => row.slice(x, x + width)) : rows;
+  return cut.map((row) => [...row].map((mark) => (without.includes(mark) ? '.' : mark)).join(''));
+}
+
+/** The same with nothing standing in its doorways: a wide piece that reaches into one goes whole. */
+function clearSills(rows, sills, furniture) {
+  const marks = rows.map((row) => [...row]);
+  const pieces = marks.flatMap((row, z) => row.flatMap((mark, x) => {
+    if (mark === '_' || mark === '#' || mark === ',') return [];
+    const { width = 1, depth = 1, solid } = furniture[mark] ?? {};
+    return furniture[mark] && !solid ? [] : [{ x, z, width, depth }]; // Nobody is stopped by a stage.
+  }));
+  for (const { x, z, width, depth } of pieces) {
+    if (!sills.some((sill) => sill.x >= x && sill.x < x + width && sill.z >= z && sill.z < z + depth)) continue;
+    for (let dz = 0; dz < depth; dz += 1) for (let dx = 0; dx < width; dx += 1) marks[z + dz][x + dx] = '.';
+  }
+  return marks.map((row) => row.join(''));
+}
 
 /** The hall outside a doorway, as a piece of a drawn floor. */
 function hallAt([side, along], { width, depth }) {
@@ -70,11 +131,11 @@ function sillOf([side, along], { width, depth }) {
   }));
 }
 
-/** Put `count` of a mark on bare floor, clear of the walls, the doorways and what was put there before. */
-function scatter(rng, rows, mark, count, clearOf) {
+/** Put `count` of a mark on bare floor, clear of the walls, the doorways and what was put there before, and where `fits` says. */
+function scatter(rng, rows, mark, count, clearOf, fits = () => true) {
   const free = rng.shuffle(rows.flatMap((row, z) => [...row].flatMap((at, x) => (at === '.' ? [{ x, z }] : []))))
     .filter(({ x, z }) => Math.min(x, z, rows[0].length - 1 - x, rows.length - 1 - z) >= ELBOW_ROOM.wall
-      && clearOf.every((door) => Math.hypot(door.x - x, door.z - z) >= ELBOW_ROOM.door));
+      && clearOf.every((door) => Math.hypot(door.x - x, door.z - z) >= ELBOW_ROOM.door) && fits(x, z));
   const chosen = [];
   for (const tile of free) {
     if (chosen.length === count) break;
@@ -93,20 +154,29 @@ function scatter(rng, rows, mark, count, clearOf) {
  * cleared, from goals.js.
  */
 export function buildChamber({ arena: id, monsters, contracts = 0, later = [], goal = null, terms = {}, seed }) {
-  const { room: index, kind, without, enter, leave } = arenaById(id);
+  const arena = arenaById(id);
+  const { floor, kind, enter, leave } = arena;
   const exits = leave.slice(0, Math.max(1, contracts));
-  const { map, rooms, objects, furniture } = ORIENTATION;
-  const { x, z, width, depth, rank, ...room } = rooms[index]; // Nobody chooses to come in, so no door is rated.
-  const drawnRows = map.slice(z, z + depth).map((row) => [...row.slice(x, x + width)].map((mark) => (without.includes(mark) ? '.' : mark)).join(''));
+  const { theme, objects, furniture } = DRAWINGS[floor];
+  const { x, z, width: _, depth: __, rank, ...room } = roomOf(arena); // Nobody chooses to come in, so no door is rated.
+  const cut = rowsOf(arena);
+  const size = { width: cut[0].length, depth: cut.length };
   const rng = new RNG(deriveSeed(seed, 'terms'));
-  const sills = [enter, ...exits].flatMap((exit) => sillOf(exit, { width, depth }));
+  const sills = [enter, ...exits].flatMap((exit) => sillOf(exit, size));
+  const drawnRows = clearSills(cut, sills, furniture);
   const lent = scatter(rng, drawnRows, 'S', terms.spikes ?? 0, sills);
-  const posts = [...drawnRows.join('')].filter((mark) => mark === '*').length;
-  const { rows } = scatter(rng, lent.rows, '*', Math.max(0, monsters.length - posts), sills);
+  // A post on top of whoever comes in is no post, so there are as many again.
+  const [near] = sillOf(enter, size);
+  const inward = { north: [0.5, INSIDE], south: [0.5, -INSIDE], west: [INSIDE, 0.5], east: [-INSIDE, 0.5] }[enter[0]];
+  const breathes = (at, down) => Math.hypot(near.x + inward[0] - at, near.z + inward[1] - down) >= ROOM_TO_BREATHE + 0.5;
+  const posts = (rows) => rows.flatMap((row, down) => [...row].filter((mark, at) => mark === '*' && breathes(at, down))).length;
+  const apart = scatter(rng, lent.rows, '*', Math.max(0, monsters.length - posts(lent.rows)), sills, breathes).rows;
+  const all = [...apart.join('')].filter((mark) => mark === '*').length;
+  const { rows } = scatter(rng, apart, '*', Math.max(0, monsters.length - all), sills); // In a small room somebody has to.
   const dungeon = drawnFloor({
-    number: 1, theme: OFFICE_THEME, objects, furniture,
+    number: floor, theme, objects, furniture,
     rooms: [{ ...room, role: kind === 'safe' ? 'safe' : 'combat', dark: Boolean(room.dark || terms.dark), monsters, x: AT, z: AT, rows }],
-    halls: [hallAt(enter, { width, depth }), ...exits.map((exit) => hallAt(exit, { width, depth }))],
+    halls: [hallAt(enter, size), ...exits.map((exit) => hallAt(exit, size))],
   })({ seed });
 
   // A door's `side` is the way from its hall into the room.

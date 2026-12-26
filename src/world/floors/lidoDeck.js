@@ -320,6 +320,9 @@ const FURNITURE = Object.freeze({
   t: { type: 'captainsTable', width: 4, depth: 2, solid: { halfX: 1.9, halfZ: 0.72 } },
 });
 
+/** What the floor is drawn from. The Season cuts its chambers out of it: see chambers.js. */
+export const LIDO_DECK = Object.freeze({ rooms: ROOMS, objects: OBJECTS, furniture: FURNITURE });
+
 /** The whole floor. The seed only says which posts the monsters start at. */
 export const buildLidoDeck = drawnFloor({
   number: 2, theme: LIDO_THEME, rooms: ROOMS, halls: HALLS, objects: OBJECTS, furniture: FURNITURE,

@@ -165,7 +165,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     if (game.season) {
       const { season } = game.state();
       const foot = { safe: 'Nothing in here is trying to kill you', keeper: 'Look in first. The door shuts behind you', boss: 'Look in first. The door shuts behind you' };
-      title.showRoom(season, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? GOALS[season.goal]?.objective ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
+      title.showRoom({ ...season, floor: game.floorNumber }, sim.floor.dungeon.rooms[0].name, foot[season.kind] ?? GOALS[season.goal]?.objective ?? `Clear it for ${rewardFor(season.reward)}`, game.time);
       return;
     }
     if (!game.sandbox && sim.floor.dungeon?.theme === FLOORS[game.floorNumber]?.theme) title.show(game.floorNumber, game.time);
@@ -180,6 +180,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     announceFloor();
     fairCall.arrive();
   });
+  game.events.on('seasonFloor', () => say('floorChanged'));
   game.events.on('chamberChanged', () => {
     notices.clear(); // What was still waiting to be said was of the last room.
     announceFloor();

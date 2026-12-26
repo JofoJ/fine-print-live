@@ -36,7 +36,7 @@ function terms({ reward, premium, venture, room }) {
     addendum: `Your pick of three Addenda${premium ? `, each ${premium > 1 ? 'two rarities' : 'a rarity'} up` : ''}`,
     upgrade: premium ? 'One of your Addenda made as rare as they get' : 'One of your Addenda made rarer',
     coaching: `Your pick of three skills${premium ? `, ${premium > 1 ? 'two levels' : 'a level'} up` : ''}`,
-    parcel: `${/^[AEIOU]/.test(PARCELS[parcelOf({ premium })].name) ? 'An' : 'A'} ${PARCELS[parcelOf({ premium })].name}, for the mail slot in the Break Room`,
+    parcel: `${/^[AEIOU]/.test(PARCELS[parcelOf({ premium })].name) ? 'An' : 'A'} ${PARCELS[parcelOf({ premium })].name}, for the mail slot in the next safe room`,
   }[reward.kind];
   if (reward.kind === 'rest') {
     return [el('h2', {}, room), el('p', { className: 'small' }, 'Nobody inside. A cot for 30% of your Health, once, a shop that takes gold, and a mail slot for Parcels.')];
@@ -51,7 +51,7 @@ function terms({ reward, premium, venture, room }) {
   ];
 }
 
-/** What is said where no clause is on offer: on the ways to the safe room, the boss and the mini-boss. */
+/** What is said where no clause is on offer: on the ways to a safe room, the last boss, and any other boss. */
 const PLAIN = Object.freeze({
   rest: 'breaks are recorded.',
   release: 'none. Clause has nothing to add to what is in there.',

@@ -46,7 +46,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
   let finish = null; // the finish on show, which holds a model
 
   /** The end of a run of The Season, won or lost: how far it went, with what, and what ended it. */
-  function drawRun({ season, slain, gold }) {
+  function drawRun({ season, slain, gold, floorNumber }) {
     const { id, sheet, name: who, file } = game.local();
     const name = who ?? 'the contestant';
     const { won, seconds, earned: { [id]: earned } } = season.over;
@@ -70,7 +70,7 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
     if (other && affords) other.append(el('small', {}, `You can afford ${affords}`));
     const facts = [
       ['Royalties', `+${earned.royalties} (${number(file.royalties)})`],
-      ['Room reached', `${season.stop} of ${season.stops}`], ['Slain', number(slain)],
+      ['Reached', `Floor ${floorNumber}, room ${season.place}`], ['Slain', number(slain)],
       ['Gold carried', number(gold)], ['Time', clock(seconds)],
       ...(season.term ? [['The Term', season.term.left > 0 ? `${clockOf(season.term.left)} left` : 'Lapsed']] : []),
     ];

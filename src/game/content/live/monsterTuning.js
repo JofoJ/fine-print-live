@@ -48,6 +48,10 @@ export const MONSTER_TUNING = deepFreeze({
     combo_meal: 7.5,
     ride_operator: 6.5,
     ringmaster: 8.5,
+    cabin_courier: 4,
+    captains_portrait: 4.4,
+    midway_courier: 3.8,
+    grand_prize: 4.2,
   },
 });
 

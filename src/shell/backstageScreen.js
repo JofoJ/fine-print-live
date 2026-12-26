@@ -145,7 +145,7 @@ export function runBackstage({ root, storage = null, last = null, seed = null, o
       const back = button('back', 'Back', { onclick: () => ([...backers, clock, rerun, folder].includes(document.activeElement) ? toClasses() : onBack()) });
       root.replaceChildren(el('section', { className: 'backstage', data: { screen: 'backstage' } },
         heading('BACKSTAGE'),
-        el('p', { className: 'tagline' }, `Eleven rooms, one take. Who is ${name} tonight?`),
+        el('p', { className: 'tagline' }, `Three floors, one take. Who is ${name} tonight?`),
         el('div', { className: 'roles', role: 'group', 'aria-label': 'Class' }, ...cards),
         el('p', { className: 'tagline' }, 'And who pays for the first room?'),
         el('div', { className: 'backers', role: 'group', 'aria-label': 'Sponsor' }, ...backers),

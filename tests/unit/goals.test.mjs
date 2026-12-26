@@ -10,7 +10,7 @@ import { fullLook } from '../../src/game/looks.js';
 import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { canPay, givenUp, priceName } from '../../src/game/price.js';
 import {
-  ENCOUNTERS, LEAVE_SECONDS, SAFE_STOP, SEASON_STOPS, STOPS, drawSeason, nextRoom, raised, seasonContestant,
+  ENCOUNTERS, GUESTS, LEAVE_SECONDS, SEASON_FLOORS, SEASON_STOPS, STOPS, drawSeason, floorOf, nextRoom, raised, seasonContestant,
 } from '../../src/game/season.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -24,7 +24,7 @@ function withGoal(goal, { monsters = ['intern', 'intern'], seed = 'goal', reward
   const contestant = seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls: 'bouncer' });
   const sim = createSim({ seed, map: 'season', contestant, ...more });
   const { brings } = GOALS[goal] ?? {};
-  Object.assign(sim.game.season.contract, { goal, reward, monsters: [...(brings ? [brings] : []), ...monsters] });
+  Object.assign(sim.game.season.contract, { goal, reward, monsters: [...(brings ? [brings[1]] : []), ...monsters] });
   sim.restartFloor();
   const me = local(sim);
   const heard = [];
@@ -48,19 +48,26 @@ test('each goal says what it is, and those with somebody to go for bring a monst
     assert.ok(name.length <= 26 && !text.endsWith('.') && objective.length < 60, name);
     assert.ok(clashes.every((id) => id in CLAUSES), name);
     assert.ok(Boolean(brings) !== Boolean(seconds), name);
-    if (brings) assert.ok(LIVE_MONSTERS[brings].errand || LIVE_MONSTERS[brings].revives, name);
+    if (!brings) continue;
+    for (const floor of SEASON_FLOORS) {
+      const { errand, revives, floor: home } = LIVE_MONSTERS[brings[floor]];
+      assert.ok((errand || revives) && home === floor, `${name} on Floor ${floor}`);
+    }
   }
 });
 
-test('there are ten groups before the safe room, ten after it and four rated ones, all of monsters that are live', () => {
-  assert.deepEqual([ENCOUNTERS.early.length, ENCOUNTERS.late.length, ENCOUNTERS.rated.length], [10, 10, 4]);
-  const all = Object.values(ENCOUNTERS).flat();
-  assert.equal(new Set(all.map((group) => group.join())).size, all.length);
-  for (const group of all) assert.ok(group.every((kind) => LIVE_MONSTERS[kind] && !LIVE_MONSTERS[kind].boss), group.join());
-  for (const group of ENCOUNTERS.rated) assert.ok(LIVE_MONSTERS[group[0]].poise, group.join());
+test('each floor has eight groups or more before its safe room, as many after it and four rated ones, all of its own monsters', () => {
+  for (const floor of SEASON_FLOORS) {
+    const { early, late, rated } = ENCOUNTERS[floor];
+    assert.ok(early.length >= 8 && late.length >= 8 && rated.length === 4, `Floor ${floor}`);
+    const all = [...early, ...late, ...rated];
+    assert.equal(new Set(all.map((group) => group.join())).size, all.length);
+    for (const group of [...all, GUESTS[floor]]) assert.ok(group.every((kind) => LIVE_MONSTERS[kind].floor === floor && !LIVE_MONSTERS[kind].boss), group.join());
+    for (const group of rated) assert.ok(LIVE_MONSTERS[group[0]].poise, group.join());
+  }
 });
 
-test('a run meets nobody twice, one of its last doors is rated, and the goals and prices on its doors vary', () => {
+test('a run meets nobody twice, one door near the end of each floor is rated, and the goals and prices on its doors vary', () => {
   const goals = new Set();
   const prices = new Set();
   let asking = 0;
@@ -78,13 +85,13 @@ test('a run meets nobody twice, one of its last doors is rated, and the goals an
         asking += asked.length > 0 ? 1 : 0;
         assert.equal(new Set(asked).size, asked.length, 'no goal is on two doors');
         assert.ok(!run.contract.goal || !asked.includes(run.contract.goal), 'nor is what was just done');
-        assert.equal(contracts.filter(({ rated }) => rated).length, next >= 8 ? 1 : 0);
+        assert.equal(contracts.filter(({ rated }) => rated).length, [6, 13, 14, 21, 22].includes(next) ? 1 : 0);
         assert.ok(contracts.filter(({ price }) => price).length <= 1);
         for (const { goal, price, reward, monsters } of contracts) {
           if (goal) goals.add(goal);
-          if (GOALS[goal]?.brings) assert.equal(monsters[0], GOALS[goal].brings);
+          if (GOALS[goal]?.brings) assert.equal(monsters[0], GOALS[goal].brings[floorOf(next)]);
           if (!price) continue;
-          prices.add(`${price.kind} ${next < SAFE_STOP ? 'early' : 'late'}`);
+          prices.add(`${price.kind} ${floorOf(next)}`);
           assert.ok(next >= 2);
           assert.ok(!(price.kind === 'gold' && reward.kind === 'gold') && !(price.kind === 'health' && reward.kind === 'first_aid'));
           if (price.kind === 'addendum') assert.equal(reward.kind, 'addendum');
@@ -93,10 +100,10 @@ test('a run meets nobody twice, one of its last doors is rated, and the goals an
       run = nextRoom(seed, { ...run, leaving: { seconds: 0, contract: i % contracts.length } });
     }
     const fights = run.met.filter((_, stop) => STOPS[stop] === 'fight');
-    assert.equal(new Set(fights).size, 8);
+    assert.equal(new Set(fights).size, 15);
   }
   assert.deepEqual([...goals].sort(), [...GOAL_IDS].sort());
-  assert.deepEqual([...prices].sort(), ['addendum late', 'gold early', 'gold late', 'health early', 'health late']);
+  assert.deepEqual([...prices].sort(), ['addendum 2', 'addendum 3', 'gold 1', 'gold 2', 'gold 3', 'health 1', 'health 2', 'health 3']);
   assert.ok(asking / sets > 0.6, `${asking} of ${sets} sets have a goal on a door`);
 });
 

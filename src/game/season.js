@@ -1,9 +1,10 @@
 // The Season: a run of single rooms, one after another, for one contestant with a class.
 // What a run holds is drawn from the run's seed as it begins and is plain data on the game,
-// so a recording of it replays. See docs/superpowers/specs/2026-12-25-the-season-design.md.
+// so a recording of it replays. See docs/superpowers/specs/2026-12-25-the-season-design.md, and
+// 2026-12-26-three-floors-and-sponsors-design.md for its three floors.
 
 import { RNG, deriveSeed } from '../core/rng.js';
-import { arenasFor, housedIn, isDark, waysOutOf } from '../world/floors/chambers.js';
+import { arenaName, arenasFor, housedIn, isDark, waysOutOf } from '../world/floors/chambers.js';
 import { CLASSES } from './content/index.js';
 import { deepFreeze } from '../core/freeze.js';
 import { SKILL_SLOTS } from '../core/intent.js';
@@ -21,66 +22,142 @@ import { allocateStats } from './sheet.js';
 import { newTerm } from './term.js';
 
 /**
- * Who is inside, apart from which room it is. The rooms before the safe one draw from the first list, those after it
- * from the second, and none is met twice in a run. In the last two fights one door has a group from the third.
+ * Who is inside, by floor and apart from which room it is. The fights before a floor's safe room draw from its first list,
+ * those after it from the second, and none is met twice in a run. Near the end of each floor one door has a group from the third.
  */
 export const ENCOUNTERS = deepFreeze({
-  early: [
-    ['intern', 'intern', 'intern'],
-    ['intern', 'intern', 'poster'],
-    ['reply_all', 'reply_all', 'poster'],
-    ['chair', 'chair', 'intern'],
-    ['reply_all', 'intern', 'intern'],
-    ['chair', 'reply_all'],
-    ['icebreaker', 'intern', 'intern'],
-    ['icebreaker', 'chair'],
-    ['discrepancy', 'intern', 'intern'],
-    ['discrepancy', 'reply_all'],
-  ],
-  late: [
-    ['shredder', 'chair'],
-    ['toner_wraith', 'intern', 'intern'],
-    ['executive_assistant', 'executive_assistant', 'poster'],
-    ['shredder', 'toner_wraith'],
-    ['shredder', 'reply_all', 'reply_all'],
-    ['icebreaker', 'icebreaker', 'executive_assistant'],
-    ['toner_wraith', 'toner_wraith', 'chair'],
-    ['discrepancy', 'discrepancy', 'shredder'],
-    ['executive_assistant', 'chair', 'chair'],
-    ['toner_wraith', 'discrepancy', 'reply_all'],
-  ],
-  rated: [
-    ['suggestion_box', 'intern', 'intern'],
-    ['fun_coordinator', 'icebreaker'],
-    ['auditor', 'intern'],
-    ['fun_coordinator', 'toner_wraith'],
-  ],
+  1: {
+    early: [
+      ['intern', 'intern', 'intern'],
+      ['intern', 'intern', 'poster'],
+      ['reply_all', 'reply_all', 'poster'],
+      ['chair', 'chair', 'intern'],
+      ['reply_all', 'intern', 'intern'],
+      ['chair', 'reply_all'],
+      ['icebreaker', 'intern', 'intern'],
+      ['icebreaker', 'chair'],
+      ['discrepancy', 'intern', 'intern'],
+      ['discrepancy', 'reply_all'],
+    ],
+    late: [
+      ['shredder', 'chair'],
+      ['toner_wraith', 'intern', 'intern'],
+      ['executive_assistant', 'executive_assistant', 'poster'],
+      ['shredder', 'toner_wraith'],
+      ['shredder', 'reply_all', 'reply_all'],
+      ['icebreaker', 'icebreaker', 'executive_assistant'],
+      ['toner_wraith', 'toner_wraith', 'chair'],
+      ['discrepancy', 'discrepancy', 'shredder'],
+      ['executive_assistant', 'chair', 'chair'],
+      ['toner_wraith', 'discrepancy', 'reply_all'],
+    ],
+    rated: [
+      ['suggestion_box', 'intern', 'intern'],
+      ['fun_coordinator', 'icebreaker'],
+      ['auditor', 'intern'],
+      ['fun_coordinator', 'toner_wraith'],
+    ],
+  },
+  2: {
+    early: [
+      ['side_order', 'side_order', 'sample_pusher'],
+      ['neon_sign', 'side_order', 'side_order'],
+      ['slush', 'slush'],
+      ['slush', 'sample_pusher'],
+      ['neon_sign', 'sample_pusher'],
+      ['hawker', 'side_order'],
+      ['slush', 'neon_sign', 'side_order'],
+      ['sample_pusher', 'side_order', 'neon_sign'],
+    ],
+    late: [
+      ['hawker', 'slush'],
+      ['sample_pusher', 'sample_pusher', 'side_order'],
+      ['hawker', 'neon_sign'],
+      ['slush', 'slush', 'neon_sign'],
+      ['hawker', 'side_order', 'side_order'],
+      ['sample_pusher', 'slush', 'side_order'],
+      ['sample_pusher', 'hawker'],
+      ['neon_sign', 'neon_sign', 'slush'],
+    ],
+    rated: [
+      ['pretzel', 'side_order', 'side_order'],
+      ['fryer_sludge', 'slush'],
+      ['pretzel', 'neon_sign'],
+      ['fryer_sludge', 'side_order', 'side_order'],
+    ],
+  },
+  3: {
+    early: [
+      ['ticket_taker', 'reflection'],
+      ['fried_thing', 'fried_thing'],
+      ['fried_thing', 'reflection', 'reflection'],
+      ['carousel_horse', 'fried_thing'],
+      ['ticket_taker', 'fried_thing'],
+      ['stilt_walker', 'stilt_walker'],
+      ['stilt_walker', 'reflection', 'reflection'],
+      ['carousel_horse', 'reflection'],
+    ],
+    late: [
+      ['barker', 'fried_thing'],
+      ['ticket_taker', 'ticket_taker'],
+      ['carousel_horse', 'carousel_horse'],
+      ['barker', 'reflection', 'reflection'],
+      ['ticket_taker', 'stilt_walker'],
+      ['carousel_horse', 'fried_thing', 'reflection'],
+      ['barker', 'stilt_walker'],
+      ['ticket_taker', 'fried_thing', 'reflection'],
+    ],
+    rated: [
+      ['prize_plush', 'fried_thing'],
+      ['prize_plush', 'reflection', 'reflection'],
+      ['prize_plush', 'ticket_taker'],
+      ['stilt_walker', 'stilt_walker', 'barker'],
+    ],
+  },
 });
-/** Who the fine print brings: anybody ordinary, or one that a rated door has behind it. */
-export const GUESTS = Object.freeze(['intern', 'intern', 'reply_all', 'chair']);
-const RATED = Object.freeze(['suggestion_box', 'fun_coordinator']);
+/** Who the fine print and the crowd bring, by floor: anybody ordinary, or one that a rated door has behind it. */
+export const GUESTS = deepFreeze({
+  1: ['intern', 'intern', 'reply_all', 'chair'],
+  2: ['side_order', 'side_order', 'neon_sign', 'slush'],
+  3: ['reflection', 'reflection', 'fried_thing', 'stilt_walker'],
+});
+const RATED = deepFreeze({ 1: ['suggestion_box', 'fun_coordinator'], 2: ['pretzel', 'fryer_sludge'], 3: ['prize_plush'] });
 
-/** What stands at each stop of a run, in order: eight fights, a mini-boss, a safe room and a boss. */
-export const STOPS = Object.freeze(['fight', 'fight', 'fight', 'fight', 'keeper', 'safe', 'fight', 'fight', 'fight', 'fight', 'boss']);
+/** The floors of a run, in order, and what stands at each stop of one: five fights, a mini-boss, a safe room and a boss. */
+export const SEASON_FLOORS = Object.freeze([1, 2, 3]);
+export const FLOOR_STOPS = Object.freeze(['fight', 'fight', 'fight', 'keeper', 'safe', 'fight', 'fight', 'boss']);
+export const STOPS = Object.freeze(SEASON_FLOORS.flatMap(() => FLOOR_STOPS));
 export const SEASON_STOPS = STOPS.length;
+/** Where a stop is: its floor, and which stop of that floor it is, from 0. */
+export const floorOf = (stop) => SEASON_FLOORS[Math.floor(stop / FLOOR_STOPS.length)];
+export const placeOf = (stop) => stop % FLOOR_STOPS.length;
+const SAFE_PLACE = FLOOR_STOPS.indexOf('safe');
+/** The first safe room of a run, and the last, after which gold is only good for what a door asks. */
 export const SAFE_STOP = STOPS.indexOf('safe');
-/** The stops at which the crowd votes: every other fight, and always with one after it for the vote to land in. */
-export const VOTED = Object.freeze([0, 2, 6, 8]);
-/** How many of the fights after the first have a dare in them. */
-const DARES_A_RUN = 3;
-/** One of each pair of these stops has First Aid on one of its doors. */
-const AIDED = Object.freeze([[2, 3], [6, 7], [8, 9]]);
+const LAST_SAFE = STOPS.lastIndexOf('safe');
+/** The stops of a run that are at one of these places on their floors. */
+const everyFloor = (places) => SEASON_FLOORS.flatMap((_, i) => places.map((place) => i * FLOOR_STOPS.length + place));
+/** The stops at which the crowd votes: always with a fight after it for the vote to land in. */
+export const VOTED = Object.freeze(everyFloor([0, 5]));
+/** How many of a floor's fights after its first have a dare in them. */
+const DARES_A_FLOOR = 2;
+/** On each floor, one of each pair of these places has First Aid on one of its doors. */
+const AIDED = Object.freeze([[1, 2], [5, 6]]);
 /** How many skills Coaching teaches in a run: as many as there are slots left empty. */
 const LESSONS = 2;
+/** The share of maximum Health that taking the stairs to the next floor gives back. */
+export const ARRIVAL = 0.35;
 
 /** What a door's contract pays once its room is clear. `FIRST_AID` is the share of maximum Health it gives back. */
 export const FIRST_AID = 0.3;
 /** What the cot of the safe room gives back, once each. */
 export const REST = 0.3;
+/** How much better what a mini-boss and a boss pay is than what a fight does. */
+const BOSS_PREMIUM = Object.freeze({ keeper: 1, boss: 2 });
 /** What a better contract adds to it, for each time it is better: a rarity, half the gold again, or more First Aid. */
 export const PREMIUM = Object.freeze({ rarity: 1, gold: 1.5, firstAid: 0.2 });
 const PARCEL = Object.freeze({ plain: 'priority', premium: 'express' });
-/** `premium` is how many times a contract is raised: by fine print, a price, a rated group, a Courier that was stopped or the mini-boss. */
+/** `premium` is how many times a contract is raised: by fine print, a price, a rated group, a Courier that was stopped or the boss of a floor. */
 export const firstAidOf = ({ premium }) => FIRST_AID + premium * PREMIUM.firstAid;
 export const liftOf = ({ premium }) => premium * PREMIUM.rarity;
 export const parcelOf = ({ premium }) => (premium ? PARCEL.premium : PARCEL.plain);
@@ -98,22 +175,22 @@ const PACK = Object.freeze({ items: { healing_potion: 2, throwing_knife: 3 }, be
 export const LEAVE_SECONDS = 0.35;
 
 /**
- * What a door may ask before it opens, before the safe room and after it, and what each is no use with. One that costs an
- * Addendum pays two rarities more, for an Addendum. After the safe room, this is what gold is for.
+ * What a door may ask before it opens, by floor, and what each is no use with. One that costs an
+ * Addendum pays two rarities more, for an Addendum. After the last safe room, this is what gold is for.
  */
 const PRICES = deepFreeze({
-  health: { early: { kind: 'health', share: 0.2 }, late: { kind: 'health', share: 0.25 }, premium: 1, clashes: ['first_aid'] },
-  gold: { early: { kind: 'gold', amount: 60 }, late: { kind: 'gold', amount: 150 }, premium: 1, clashes: ['gold'] },
-  addendum: { early: null, late: { kind: 'addendum' }, premium: 2, clashes: ['first_aid', 'coaching', 'upgrade'] },
+  health: { 1: { kind: 'health', share: 0.2 }, 2: { kind: 'health', share: 0.25 }, 3: { kind: 'health', share: 0.25 }, premium: 1, clashes: ['first_aid'] },
+  gold: { 1: { kind: 'gold', amount: 60 }, 2: { kind: 'gold', amount: 150 }, 3: { kind: 'gold', amount: 250 }, premium: 1, clashes: ['gold'] },
+  addendum: { 1: null, 2: { kind: 'addendum' }, 3: { kind: 'addendum' }, premium: 2, clashes: ['first_aid', 'coaching', 'upgrade'] },
 });
-/** The first stop with a price on a door, the first with a rated group behind one, and how often a set has a price. */
+/** The first stop with a price on a door, the places of a floor with a rated group behind one, and how often a set has a price. */
 const PRICED_FROM = 2;
-const RATED_FROM = 8;
+const RATED_AT = deepFreeze({ 1: [6], 2: [5, 6], 3: [5, 6] });
 const PRICED = 0.5;
 /** What the doors of a set may ask for inside, one each: a goal, or for as many again nothing. */
 const GOAL_POOL = Object.freeze([...GOAL_IDS, ...GOAL_IDS.map(() => null)]);
 
-const encountersOf = (stop) => (stop < SAFE_STOP ? ENCOUNTERS.early : ENCOUNTERS.late);
+const encountersOf = (stop) => ENCOUNTERS[floorOf(stop)][placeOf(stop) < SAFE_PLACE ? 'early' : 'late'];
 
 /** A contract as a door has it. `inside` is who is in there before any fine print. */
 const contractFor = (monsters, reward, more = {}) => ({
@@ -122,14 +199,14 @@ const contractFor = (monsters, reward, more = {}) => ({
 
 /**
  * What the doors to a fight offer: always one sponsor's Addenda, First Aid if the stop is one of its, and for
- * the rest another sponsor's or what is of use. No two are alike. Gold and Parcels are for the safe room, so
- * they are not offered after it.
+ * the rest another sponsor's or what is of use. No two are alike. Gold and Parcels are for a safe room, so
+ * they are not offered after the last.
  */
 function drawRewards(rng, { insides, aided, stop, lessons }) {
   const sponsors = rng.shuffle([...ADDENDUM_SPONSORS]);
   const others = rng.shuffle([
     'addendum', 'addendum',
-    ...(stop < SAFE_STOP ? ['gold', 'parcel'] : []),
+    ...(stop < LAST_SAFE ? ['gold', 'parcel'] : []),
     ...(lessons < LESSONS ? ['coaching', 'coaching'] : []),
     ...(stop > 1 ? ['upgrade'] : []),
   ]);
@@ -148,27 +225,27 @@ export const raised = (contract, times = 1) => (times === 0 ? contract
   : raised({ ...contract, premium: contract.premium + 1, reward: better(contract.reward) }, times - 1));
 
 /** A contract with a clause in it: who else is inside for it, who comes later, and what it adds to the reward. */
-function withClause(rng, contract, clause) {
+function withClause(rng, contract, clause, floor) {
   const { guests = 0, rated = false, later = 0 } = CLAUSES[clause].room;
   const { monsters } = contract;
-  const some = (count) => Array.from({ length: count }, () => rng.pick(GUESTS));
+  const some = (count) => Array.from({ length: count }, () => rng.pick(GUESTS[floor]));
   return {
     ...raised(contract),
     clause,
-    monsters: [...monsters, ...some(guests), ...(rated ? [rng.pick(RATED)] : [])],
+    monsters: [...monsters, ...some(guests), ...(rated ? [rng.pick(RATED[floor])] : [])],
     later: some(later),
   };
 }
 
 /** Whether anybody of this kind may be behind a door of a season, so that a Rematch with them can be had. */
-export const mayMeet = (kind) => Object.values(ENCOUNTERS).flat(2).includes(kind)
-  || ['keeper', 'boss'].some((stop) => arenasFor(stop).some((arena) => housedIn(arena).includes(kind)));
+export const mayMeet = (kind) => SEASON_FLOORS.some((floor) => Object.values(ENCOUNTERS[floor]).flat(2).includes(kind)
+  || ['keeper', 'boss'].some((stop) => arenasFor(stop, floor).some((arena) => housedIn(arena).includes(kind))));
 
 /** What a door asks for the reward it has, or null where nothing makes sense. */
-function drawPrice(rng, contract, when) {
-  const open = Object.values(PRICES).filter((price) => price[when] && !price.clashes.includes(contract.reward.kind)
-    && (price[when].kind !== 'addendum' || contract.reward.kind === 'addendum'));
-  const { premium, [when]: price } = rng.pick(open);
+function drawPrice(rng, contract, floor) {
+  const open = Object.values(PRICES).filter((price) => price[floor] && !price.clashes.includes(contract.reward.kind)
+    && (price[floor].kind !== 'addendum' || contract.reward.kind === 'addendum'));
+  const { premium, [floor]: price } = rng.pick(open);
   return { ...raised(contract, premium), price: { ...price } };
 }
 
@@ -185,9 +262,9 @@ function addTerms(runSeed, contracts, { run, stop, stops, contract: signed }) {
   const pool = rng.shuffle(CLAUSE_IDS.filter((id) => id !== signed.clause && !(CLAUSES[id].room.dark && isDark(stops[next]))));
   return contracts.map((contract, i) => {
     if (i === clean || contract.rated) return contract;
-    if (i === priced) return drawPrice(rng, contract, next < SAFE_STOP ? 'early' : 'late');
+    if (i === priced) return drawPrice(rng, contract, floorOf(next));
     const at = pool.findIndex((id) => !CLAUSES[id].clashes.includes(contract.reward.kind) && !GOALS[contract.goal]?.clashes.includes(id));
-    return withClause(rng, contract, ...pool.splice(at, 1));
+    return withClause(rng, contract, pool.splice(at, 1)[0], floorOf(next));
   });
 }
 
@@ -198,15 +275,15 @@ function addGoals(runSeed, contracts, { run, stop, contract: signed }) {
   return contracts.map((contract, i) => {
     const goal = contract.rated ? null : pool[i];
     const { brings = null } = GOALS[goal] ?? {};
-    return { ...contract, goal, monsters: [...(brings ? [brings] : []), ...contract.monsters] };
+    return { ...contract, goal, monsters: [...(brings ? [brings[floorOf(stop + 1)]] : []), ...contract.monsters] };
   });
 }
 
-/** Who is behind each door of a set: nobody met before in the run, and near its end one rated group. */
+/** Who is behind each door of a set: nobody met before in the run, and near the end of a floor one rated group. */
 function drawInsides(rng, next, doors, met) {
   const fresh = (list) => rng.shuffle(list.filter((monsters) => !met.includes(monsters.join())));
   const insides = fresh(encountersOf(next)).slice(0, doors).map((monsters) => ({ monsters, rated: false }));
-  if (next >= RATED_FROM) insides[rng.int(0, doors - 1)] = { monsters: fresh(ENCOUNTERS.rated)[0], rated: true };
+  if (RATED_AT[floorOf(next)].includes(placeOf(next))) insides[rng.int(0, doors - 1)] = { monsters: fresh(ENCOUNTERS[floorOf(next)].rated)[0], rated: true };
   return insides;
 }
 
@@ -216,7 +293,7 @@ function withRematch(runSeed, insides, { run, stop, met, rematch }) {
   const marked = (at, inside) => insides.map((each, i) => (i === at ? { ...inside, rematch: true } : each));
   const already = insides.findIndex(({ monsters }) => monsters.includes(rematch));
   if (already >= 0) return marked(already, insides[already]);
-  const groups = (rated) => (rated ? ENCOUNTERS.rated : encountersOf(stop + 1))
+  const groups = (rated) => (rated ? ENCOUNTERS[floorOf(stop + 1)].rated : encountersOf(stop + 1))
     .filter((monsters) => monsters.includes(rematch) && !met.includes(monsters.join()));
   const at = insides.findIndex(({ rated }) => groups(rated).length > 0);
   if (at < 0) return insides;
@@ -227,21 +304,23 @@ function withRematch(runSeed, insides, { run, stop, met, rematch }) {
 /**
  * The contracts on the doors out of a season's room, as { inside, monsters, reward, premium, clause, later, goal, price, rated, rematch }.
  * To a fight there are two or three, no two with the same monsters, and never any met before in the run. To the
- * mini-boss there are as many, for what beating it pays, a rarity up. One door leads to the safe room, one to the
- * boss, and none on from there.
+ * boss of a floor or its mini-boss there are as many, for what beating it pays, a rarity up or two. One door leads to a safe
+ * room, one to the last boss, and none on from there.
  */
 function drawContracts(runSeed, season) {
   const { run, stop, stops, met, aid, lessons, rematch } = season;
   const next = stop + 1;
   if (next >= SEASON_STOPS) return [];
-  if (STOPS[next] === 'safe') return [contractFor([], { kind: 'rest' })];
-  if (STOPS[next] === 'boss') return [contractFor(housedIn(stops[next]), { kind: 'release' }, { rematch: housedIn(stops[next]).includes(rematch) })];
+  if (STOPS[next] === 'safe') return [contractFor([], { kind: 'rest', place: arenaName(stops[next]) })];
+  const housed = housedIn(stops[next]);
+  const known = { rematch: housed.includes(rematch) };
+  if (next + 1 === SEASON_STOPS) return [contractFor(housed, { kind: 'release', place: arenaName(stops[next]) }, known)];
   const rng = new RNG(deriveSeed(runSeed, 'contracts', run, stop));
   const doors = rng.int(2, waysOutOf(stops[stop]));
-  if (STOPS[next] === 'keeper') {
+  if (STOPS[next] !== 'fight') {
     const sponsors = rng.shuffle([...ADDENDUM_SPONSORS]);
     const pays = [{ kind: 'addendum', sponsor: sponsors[0] }, { kind: 'addendum', sponsor: sponsors[1] }, { kind: 'upgrade' }].slice(0, doors);
-    return pays.map((reward) => contractFor(housedIn(stops[next]), reward, { premium: 1, rematch: housedIn(stops[next]).includes(rematch) }));
+    return pays.map((reward) => contractFor(housed, reward, { premium: BOSS_PREMIUM[STOPS[next]], ...known }));
   }
   const drawn = drawInsides(rng, next, doors, met);
   const insides = withRematch(runSeed, drawn, season);
@@ -272,13 +351,16 @@ const audienceAt = ({ stop, dares, verdict }) => ({
 export function drawSeason(runSeed, run, { sponsor = null, term = false, rematch = null } = {}) {
   if (sponsor !== null && !ADDENDUM_SPONSORS.includes(sponsor)) throw new TypeError(`No such sponsor for a season: ${sponsor}`);
   const rng = new RNG(deriveSeed(runSeed, 'season', run));
-  const rooms = rng.shuffle(arenasFor('fight'));
-  const stops = STOPS.map((kind) => (kind === 'fight' ? rooms.pop() : arenasFor(kind)[0]));
-  const monsters = rng.pick(ENCOUNTERS.early);
-  const aid = AIDED.map((pair) => rng.pick(pair));
+  const stops = SEASON_FLOORS.flatMap((floor) => {
+    const rooms = rng.shuffle(arenasFor('fight', floor));
+    return FLOOR_STOPS.map((kind) => (kind === 'fight' ? rooms.pop() : arenasFor(kind, floor)[0]));
+  });
+  const monsters = rng.pick(encountersOf(0));
+  const aid = SEASON_FLOORS.flatMap((_, i) => AIDED.map((pair) => i * FLOOR_STOPS.length + rng.pick(pair)));
   const contract = contractFor(monsters, { kind: 'addendum', sponsor: sponsor ?? rng.pick(ADDENDUM_SPONSORS) });
-  const dares = new RNG(deriveSeed(runSeed, 'dares', run))
-    .shuffle(STOPS.flatMap((kind, stop) => (kind === 'fight' && stop > 0 ? [stop] : []))).slice(0, DARES_A_RUN);
+  const daring = new RNG(deriveSeed(runSeed, 'dares', run));
+  const open = FLOOR_STOPS.flatMap((kind, place) => (kind === 'fight' && place > 0 ? [place] : []));
+  const dares = SEASON_FLOORS.flatMap((_, i) => daring.shuffle([...open]).slice(0, DARES_A_FLOOR).map((place) => i * FLOOR_STOPS.length + place));
   const audience = { sent: [], dares, favors: [], combined: false };
   const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, ...audience, ...audienceAt({ stop: 0, dares, verdict: null }), term: term ? newTerm() : null, rematch, settled: null, redrawn: [], began: 0, over: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
@@ -291,7 +373,8 @@ export function nextRoom(runSeed, season) {
   // One door of a run leads to a Rematch, taken or not.
   const offered = season.contract.rematch || season.contracts.some((each) => each.rematch);
   const rematch = offered && !contract.rematch ? null : season.rematch;
-  const next = { ...season, rematch, stop: season.stop + 1, met: [...season.met, contract.inside], lessons, contract, rested: [], leaving: null, ...audienceAt({ ...season, stop: season.stop + 1 }) };
+  const sent = floorOf(season.stop + 1) === floorOf(season.stop) ? season.sent : []; // The crowd of each floor has its own ideas.
+  const next = { ...season, rematch, sent, stop: season.stop + 1, met: [...season.met, contract.inside], lessons, contract, rested: [], leaving: null, ...audienceAt({ ...season, stop: season.stop + 1 }) };
   // In the room with the Rematch it is still open, and no door out leads to another.
   return { ...next, contracts: drawContracts(runSeed, { ...next, rematch: contract.rematch ? null : rematch }) };
 }

@@ -7,19 +7,22 @@ import { SPONSORS } from './content/live/sponsors.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const nearest = (from, things) => things.reduce((best, thing) => (best && gap(from, best) <= gap(from, thing) ? best : thing), null);
+/** The same of a place. */
+const thePlace = (name) => (/^the /i.test(name) ? theOne(name) : `the ${name}`);
 const at = (thing) => (thing ? { x: thing.x, z: thing.z } : null);
 /** "the Lifeguard", whether or not its name has a "The" of its own. */
 const theOne = (name) => `the ${name.replace(/^the /i, '')}`;
 
+const sentence = (text) => text[0].toUpperCase() + text.slice(1);
+
 /** A cot this near, in metres, is worth a word for any points at all; from further off it takes this many. */
 const POINTS = Object.freeze({ near: 9, many: 6 });
 
-/** The rest, which are the same whoever pays them. The last two are doors with nothing to pay: to the safe room, and to the boss. */
-const REWARDS = Object.freeze({
-  upgrade: 'Upgrade', first_aid: 'First Aid', coaching: 'Coaching', parcel: 'Parcel', rest: 'Break Room', release: 'Corner Office',
-});
+/** The rest, which are the same whoever pays them. A door with nothing to pay, to a safe room or the last boss, says where it goes. */
+const REWARDS = Object.freeze({ upgrade: 'Upgrade', first_aid: 'First Aid', coaching: 'Coaching', parcel: 'Parcel' });
 /** What a contract pays, in a word or two. */
-export function rewardName({ kind, amount, sponsor }) {
+export function rewardName({ kind, amount, sponsor, place }) {
+  if (place) return place;
   if (kind === 'gold') return `${amount} gold`;
   if (kind === 'addendum') return SPONSORS[sponsor].short;
   return REWARDS[kind];
@@ -31,7 +34,7 @@ export const rewardFor = (reward) => ({ addendum: 'an Addendum', upgrade: 'an Up
 export function goalLine(goal, kinds) {
   if (!goal) return null;
   const { brings, objective } = GOALS[goal.id];
-  if (brings) return kinds.includes(brings) ? objective : null;
+  if (brings) return Object.values(brings).some((kind) => kinds.includes(kind)) ? objective : null;
   return goal.left > 0 ? `Last another ${Math.ceil(goal.left)} ${goal.left > 1 ? 'seconds' : 'second'}` : null;
 }
 
@@ -94,7 +97,8 @@ export function objectiveOf(facts) {
     return say('parcels', `Open your ${me.parcels === 1 ? 'Parcel' : 'Parcels'} at the mail slot`, stations.find(({ station }) => station === 'mail'));
   }
   if (facts.season?.contracts.length === 1) {
-    return say('go-on', facts.season.contracts[0].kind === 'rest' ? 'Go through to the Break Room' : 'The Corner Office is next', doors.find(({ way }) => way === 'out'));
+    const [{ kind, place }] = facts.season.contracts;
+    return say('go-on', kind === 'rest' ? `Go through to ${thePlace(place)}` : `${sentence(thePlace(place))} is next`, doors.find(({ way }) => way === 'out'));
   }
   if (facts.season?.contracts.length > 0 && stations.length > 0) return say('sign', 'Rest and shop, then pick a door');
   if (facts.season?.contracts.length > 0) return say('sign', 'Pick a door and sign for it'); // Which one is nobody's to point at.
