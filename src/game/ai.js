@@ -97,6 +97,9 @@ function rotateDir(dir, angle) {
   return { x: dir.x * c - dir.z * s, z: dir.x * s + dir.z * c };
 }
 
+/** Whether a fight has the doors barred. The way in to a season's room is shut behind whoever came by it, for good, and says nothing. */
+const isShutIn = ({ interactables }) => Boolean(interactables?.doors?.some(({ barred, way }) => barred && way !== 'in'));
+
 export class AIController {
   constructor({
     game,
@@ -1105,14 +1108,14 @@ export class AIController {
   /** With nothing on the belt to heal with, put on what the pack has. No belt changes in a fight. */
   #fillBelt(floor, contestant) {
     const { body, sheet, cast, intent } = contestant;
-    if (body.dead || cast || canHeal(contestant) || floor.interactables?.doors?.some(({ barred }) => barred)) return;
+    if (body.dead || cast || canHeal(contestant) || isShutIn(floor)) return;
     const itemId = Object.keys(sheet.items).find((id) => heals(contestant, id));
     if (itemId) intent.command = { type: 'setBelt', restorative: itemId, gadget: sheet.belt.gadget };
   }
 
   /** Between fights, a person sees to its gear, its points and its shopping, and in a season so does a bot. */
   #prepare(floor, contestant) {
-    if (contestant.intent.command || contestant.cast || floor.interactables?.doors?.some(({ barred }) => barred)) return;
+    if (contestant.intent.command || contestant.cast || isShutIn(floor)) return;
     const { game } = this;
     const stations = floor.interactables?.stations ?? [];
     const errand = game.season ? errandCommand(game, stations, contestant) : null;
