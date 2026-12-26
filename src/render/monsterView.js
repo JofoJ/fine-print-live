@@ -16,6 +16,9 @@ const SMALL = 0.72; // Half of a split swarm.
 const RIDDEN = 1.18; // One the show has attached terms to.
 const LANDING_SECONDS = 0.14;
 const RISE_SECONDS = 0.45;
+const DEEP = 2.2; // How far down one that `digs` goes, or that has roots and is beaten for now.
+const SINKS = 0.7; // Seconds.
+const COMES_UP = 0.55;
 const FALL_SECONDS = 0.55;
 const UNFOLD_SECONDS = 0.35;
 
@@ -104,7 +107,7 @@ export class MonsterView {
     this.group.add(root);
     return {
       boss: Boolean(LIVE_MONSTERS[kind].boss), recoil: null, flash: { color: new THREE.Color('#ffffff'), strength: 0.6 },
-      folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9, rose: -9,
+      folded, unfolded: null, died: null, root, body, arm, material, figure, phase: (x * 0.7 + z * 1.3) % 6.28, leapt: -9, rose: -9, dug: -9, sank: null, grew: -9,
     };
   }
 
@@ -137,6 +140,10 @@ export class MonsterView {
       if (move.leaps) lift += 2.4 * ease((enemy.telegraph - 0.55) / 0.45);
       if (figure.spins) turn = p * p * time * 14;
       if (move.leaps && enemy.telegraph > 0.95) view.leapt = time;
+      if (move.digs) {
+        lift -= DEEP * scale * ease(enemy.telegraph / 0.35);
+        view.dug = time;
+      }
     } else if (enemy.state === 'swing') {
       const p = ease(enemy.swingProgress * 2);
       lean = 0.34 * p;
@@ -170,6 +177,8 @@ export class MonsterView {
       squash = 0.012 * Math.sin(time * 2.4 + phase);
     }
     if (move?.leaps && enemy.state !== 'windup') lift += 2.4 * Math.max(0, 1 - (time - view.leapt) / LANDING_SECONDS);
+    if (enemy.state !== 'windup') lift -= DEEP * scale * Math.max(0, 1 - (time - view.dug) / LANDING_SECONDS);
+    lift -= DEEP * scale * (1 - ease((time - view.grew) / COMES_UP));
     if (enemy.state !== 'down') lean -= 1.45 * (1 - ease((time - view.rose) / RISE_SECONDS));
     if (view.unfolded !== null) squash += 0.75 * (1 - ease((time - view.unfolded) / UNFOLD_SECONDS));
     squash += 0.2 * enemy.hitFlash; // It takes a hit with the whole of itself.
@@ -241,6 +250,17 @@ export class MonsterView {
       if (shown && !this.views.has(enemy.id)) this.views.set(enemy.id, this.#create(enemy));
       const view = this.views.get(enemy.id);
       if (!view) continue;
+      if (isOut && LIVE_MONSTERS[enemy.kind].perennial) {
+        // It goes down where it stood, and comes up out of another bed the same way.
+        view.sank ??= time;
+        view.grew = time;
+        const down = ease((time - view.sank) / SINKS);
+        view.root.visible = !hidden && down < 1;
+        view.body.position.y = -DEEP * LIVE_MONSTERS[enemy.kind].scale * down;
+        view.body.rotation.set(0.25 * down, 0, 0.12 * Math.sin(time * 30) * (1 - down));
+        continue;
+      }
+      view.sank = null;
       if (isOut) {
         view.root.visible = false;
         view.rose = time; // She gets up out of the water.

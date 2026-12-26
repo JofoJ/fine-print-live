@@ -107,6 +107,11 @@ export const CLAUSE_LINES = Object.freeze({
   // Floor 12, whose towns are held or lost: holdingLines.js has which is said when.
   'bossLive.second_in_possession': ['{monster} will see you now, {name}. It has the key, the list and the better chair.'],
   'bossLive.the_receiver': ['{monster} thanks you for coming, {name}. It will be taking the room, a little at a time. Do keep what you can.'],
+  // Floor 13, whose last boss comes up again: perennial.js.
+  'bossLive.head_gardener': ['{monster} has put down the watering, {name}. It would like a word about where you have been standing.'],
+  'bossLive.the_perennial': ['{monster} is in flower, {name}. It has five beds and only needs one. The lamps are over there.'],
+  bossWilted: ['{monster} has died, {name}, as it does each year. It has reserved another bed. It cannot use one with a light on.'],
+  bossRegrown: ['{monster} is back. This is what the word means, {name}. Clause did look it up.'],
   noticeServed: [
     'Notice of Possession: {green} and {other}. Objections are made in person, and so in one place at a time.',
     'Possession is sought of {green} and {other}. Objections are heard standing up, on the grass.',

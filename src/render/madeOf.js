@@ -144,6 +144,16 @@ export const MADE_OF = Object.freeze({
   loose_ribbon: ['cloth'],
   second_in_possession: ['cloth', 'magic'],
   the_receiver: ['cloth', 'paper'],
+  // Floor 13, The Glasshouse
+  the_climber: ['leaves', 'wood'],
+  delayed_bulb: ['food', 'leaves'],
+  full_snapdragon: ['leaves', 'fire'],
+  nodding_poppy: ['leaves', 'magic'],
+  the_pruner: ['machine', 'metal'],
+  heavy_can: ['metal', 'water'],
+  the_dimmer: ['cloth', 'glass'],
+  head_gardener: ['machine', 'clay'],
+  the_perennial: ['leaves', 'party'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');

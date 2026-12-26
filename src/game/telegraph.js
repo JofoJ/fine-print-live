@@ -62,6 +62,9 @@ function areasOf(move, enemy) {
       const lot = enemy.lots?.[enemy.fit];
       return lot ? [{ kind: 'strip', ...stripOf(lot) }] : [];
     }
+    case 'dim': // Itself, and each lamp it has its eye on.
+      return [{ x, z, radius: enemy.radius + 0.6 }, ...(Array.isArray(enemy.fit) ? enemy.fit : []).map((lamp) => ({ x: lamp.x, z: lamp.z, radius: 1.1 }))]
+        .map((disc) => ({ kind: 'disc', ...disc }));
     case 'hazard':
       return hazardAreas(shape, enemy, aim);
     default:

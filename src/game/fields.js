@@ -68,15 +68,16 @@ export class FieldSystem {
    * part, and does nothing. The marks of one circle share a `volley`, the first one's
    * id. A lobbed one keeps where it was thrown from, for the picture. `lit` is the time
    * from which it is drawn. One that follows goes where its source goes, and ends when
-   * that is dead; `blades` is how many are drawn round it.
+   * that is dead; `blades` is how many are drawn round it. One that `lulls` stuns whoever stays in it.
    */
   spawnZone({ source, record, x, z, castId = null, volley = null, harmless = false, wait = 0, lit = 0 }) {
-    const { radius, delay: warning = 0, duration = 0, tick = 0.5, follow = false, blades = 0 } = record.shape;
+    const { radius, delay: warning = 0, duration = 0, tick = 0.5, follow = false, blades = 0, lulls = null } = record.shape;
     const delay = warning * (this.combat.gravity?.hangOf(record.shape, { x, z }) ?? 1) + wait;
     const field = this.#fieldOf('zone', { source, record, x, z, castId });
     const zone = {
       ...field, volley: volley ?? field.id, radius, delay, duration, tick, time: 0, applied: 0, harmless, lit,
       ...(follow && { follow, blades }),
+      ...(lulls && { lulls, stayed: {} }),
     };
     if (record.shape.lobbed && source) Object.assign(zone, { throwX: source.x, throwZ: source.z });
     this.zones.push(zone);
@@ -169,12 +170,26 @@ export class FieldSystem {
     for (const other of fields) if (other.volley === volley) Object.assign(other, { landed, reported });
   }
 
+  /** One that `lulls` stuns whoever has been in it for as many ticks in a row, and begins again with them. */
+  #lull(zone) {
+    const { lulls: { ticks, seconds }, stayed, sourceId, side, mods } = zone;
+    const inside = this.#targetsOf(zone, (target) => inCircle(zone, zone.radius, target));
+    for (const id of Object.keys(stayed)) if (!inside.some((target) => target.id === id)) delete stayed[id];
+    for (const target of inside) {
+      stayed[target.id] = (stayed[target.id] ?? 0) + 1;
+      if (stayed[target.id] < ticks) continue;
+      stayed[target.id] = 0;
+      this.combat.applyStatus(target, 'stunned', seconds, { source: { id: sourceId, side, mods } });
+    }
+  }
+
   /** Land a zone once. What that settles for its cast is settled for the rest of its volley. */
   #landZone(ctx, zone) {
     if (zone.harmless) return;
     ctx.growth?.underField(zone);
     this.#land(ctx, zone, this.#targetsOf(zone, (target) => inCircle(zone, zone.radius, target)));
     this.#settle(this.zones, zone);
+    if (zone.lulls) this.#lull(zone);
   }
 
   /** A zone lands when its delay is over, then every tick, up to and including its last moment. */

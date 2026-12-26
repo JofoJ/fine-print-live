@@ -1,0 +1,146 @@
+// The rule of the Perennial, the last boss of Floor 13: beaten in one bed, it comes up in another.
+// `perennial` of its kind says how:
+//   share    how much of its Health it comes up with
+//   times    how often it does at the most
+//   after    the seconds it is under in between
+// The beds are the lamps of its room that have a `bed`, as gardeners.js reads them. It only ever comes up
+// in one whose lamp is not lit, and never in the one it was just beaten in. Which bed is next is known, and
+// shown, as it goes under: light that one and it has to take another. With none left it is dead. So that
+// everybody sees it happen it comes up at least once: with every other bed lit, it puts one out for that,
+// the first time and no other.
+//
+// While it is under it is `ebbed` and `held`, as a boss is that is out with the tide: nothing reaches it, it
+// does nothing, and as it is alive its room cannot clear. No wait is without an end: a bed that is lit in
+// time buys that bed's worth of seconds, and none once it has been under for LONGEST. All of it is plain
+// data on the boss: `bed` and `nextBed`, the ids of two lamps, `under` and `sunk`, the seconds still to go
+// and those gone, `ups`, how often it has come up, and `wilts`, that the next end is its last.
+//
+// It is one monster all along. So it is paid for once, and its `kill` is told once, where it really ends.
+
+import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { lampsIn, putOutLamp } from './gardeners.js';
+import { carry } from './shapes.js';
+
+/** A bed that is chosen late is seen for this long before anything comes up in it. */
+const SHOWN = 1.2;
+/** The most seconds under, however many beds are lit meanwhile. */
+const LONGEST = 9;
+/** Seconds after it is up before it does anything: it is seen first. */
+const UP_SECONDS = 1.1;
+
+const ruleOf = ({ kind }) => LIVE_MONSTERS[kind].perennial;
+const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+
+/** What a new one of a kind keeps for this, or nothing for a kind that dies when it is beaten. */
+export function rootsOf({ perennial }) {
+  return perennial ? { ebbed: false, bed: null, nextBed: null, under: 0, sunk: 0, ups: 0, wilts: false } : {};
+}
+
+/** The beds of the room a monster is in, each a lamp. */
+export const bedsOf = (ctx, { roomId }) => lampsIn(ctx, roomId).filter(({ bed }) => bed);
+
+function tell({ events }, name, { id, kind, roomId }, more) {
+  events?.emit(name, { enemyId: id, kind, roomId, ...more });
+}
+
+/** Put it in a bed, with its foot on ground that is free. */
+function plantIn({ collision }, enemy, bed) {
+  const { x, z } = collision.resolveCircle(bed.x, bed.z, enemy.radius, { as: 'monster' });
+  Object.assign(enemy, { bed: bed.id, x, z, homeX: x, homeZ: z, vx: 0, vz: 0, footing: null, strayed: 0 });
+}
+
+/** Until its room is opened it waits in the bed nearest to its post that is not lit, or in the nearest of all if they all are. */
+export function waitInBed({ ctx }, enemy) {
+  const beds = bedsOf(ctx, enemy);
+  const now = beds.find(({ id }) => id === enemy.bed);
+  const dark = beds.filter(({ lit }) => !lit);
+  if (beds.length === 0 || (now && (!now.lit || dark.length === 0))) return;
+  const nearest = (dark.length > 0 ? dark : beds).reduce((best, bed) => (gapBetween(bed, enemy) < gapBetween(best, enemy) ? bed : best));
+  plantIn(ctx, enemy, nearest);
+}
+
+/** The bed it is to come up in, or null if there is none for it. */
+function chooseBed({ ctx, rng }, enemy) {
+  const others = bedsOf(ctx, enemy).filter(({ id }) => id !== enemy.bed);
+  const dark = others.filter(({ lit }) => !lit);
+  if (dark.length > 0) return rng.pick(dark);
+  if (enemy.ups > 0 || others.length === 0) return null;
+  const bed = rng.pick(others);
+  putOutLamp(ctx, bed.id, enemy.kind);
+  return bed;
+}
+
+function stirIn({ ctx }, enemy, bed) {
+  enemy.nextBed = bed.id;
+  tell(ctx, 'bossStirs', enemy, { lampId: bed.id, x: bed.x, z: bed.z });
+}
+
+/** Go under in place of dying. False for one that has nowhere to come up, or has done so as often as it may. */
+export function goUnder(den, enemy) {
+  const { times, after } = ruleOf(enemy);
+  if (enemy.wilts || enemy.ups >= times) return false;
+  const bed = chooseBed(den, enemy);
+  if (!bed) return false;
+  den.ctx.combat.clearStatuses(enemy);
+  Object.assign(enemy, {
+    ebbed: true, held: true, under: after, sunk: 0, state: 'chase', stateTime: 0, move: null, attack: null, telegraph: 0, telegraphRadius: 0,
+    swingProgress: 0, charge: null, sweep: null, queued: null, braced: false, breakAt: null, guarding: false, moveSpeed: 0, vx: 0, vz: 0, stagger: 0,
+  });
+  tell(den.ctx, 'bossWilted', enemy, { x: enemy.x, z: enemy.z, seconds: after, ups: enemy.ups });
+  stirIn(den, enemy, bed);
+  return true;
+}
+
+/** There is no bed left for it, so that was the end of it: whoever beat it last has beaten it. */
+function wither({ ctx }, enemy) {
+  Object.assign(enemy, { ebbed: false, held: false, wilts: true, nextBed: null, under: 0, hp: 1 });
+  ctx.combat.hurt(enemy, {
+    amount: enemy.maxHp * 10, type: 'blunt', source: ctx.combat.byId(enemy.lastHitBy) ?? null, x: enemy.x, z: enemy.z, dot: true,
+  });
+}
+
+function comeUp({ ctx }, enemy, bed) {
+  const { share, times } = ruleOf(enemy);
+  ctx.combat.clearStatuses(enemy); // What was on the blow that beat it.
+  plantIn(ctx, enemy, bed);
+  Object.assign(enemy, {
+    ebbed: false, held: false, nextBed: null, under: 0, ups: enemy.ups + 1, hp: Math.max(1, Math.round(enemy.maxHp * share)), attackCooldown: UP_SECONDS, stagger: 0, slowed: 0,
+  });
+  tell(ctx, 'bossRegrown', enemy, { lampId: bed.id, x: enemy.x, z: enemy.z, ups: enemy.ups, left: times - enemy.ups });
+}
+
+/** One step of being under. What it is to come up with comes back meanwhile, for the bar to show. */
+export function stepUnder(den, enemy, step) {
+  const { share, after } = ruleOf(enemy);
+  enemy.sunk += step;
+  enemy.under -= step;
+  let bed = bedsOf(den.ctx, enemy).find(({ id }) => id === enemy.nextBed);
+  if (!bed || bed.lit) {
+    bed = chooseBed(den, enemy);
+    if (!bed) {
+      wither(den, enemy);
+      return;
+    }
+    stirIn(den, enemy, bed);
+    if (enemy.sunk < LONGEST) enemy.under = Math.max(enemy.under, SHOWN);
+  }
+  enemy.hp = Math.max(1, Math.round(enemy.maxHp * share * Math.max(0, Math.min(1, 1 - enemy.under / after))));
+  if (enemy.under <= 1e-6) comeUp(den, enemy, bed);
+}
+
+/** It has roots: whatever pushes it, it stands where it came up. */
+export function holdFast(enemy) {
+  Object.assign(enemy, { x: enemy.homeX, z: enemy.homeZ, vx: 0, vz: 0 });
+}
+
+/** And whoever stands in it is put out of it, as it does not give way. */
+export function makeRoom({ collision }, enemy, contestants) {
+  for (const { body } of contestants) {
+    if (body.dead || (body.dodge && body.haunts)) continue;
+    const gap = gapBetween(body, enemy);
+    const over = enemy.radius + body.radius - gap;
+    if (over <= 0) continue;
+    const way = gap < 1e-6 ? { x: 0, z: 1 } : { x: (body.x - enemy.x) / gap, z: (body.z - enemy.z) / gap };
+    carry(body, way.x * (over + 0.001), way.z * (over + 0.001), collision);
+  }
+}

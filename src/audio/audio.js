@@ -182,6 +182,7 @@ export class AudioSystem {
       'roomLive', 'roomCleared', 'shortcutOpened', 'floorCleared', 'liveDrop', 'liveDropLanded',
       'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
       'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
+      'bossWilted', 'bossStirs', 'bossRegrown',
       'switchThrown', 'gravitySet', 'switchHeld', 'slammed',
       'lampLit', 'lampOut', 'growthCut', 'hallGrown',
       'noticeServed', 'noticeAnswered', 'greenHeld', 'greenLost', 'greenRetaken', 'machineStarted',

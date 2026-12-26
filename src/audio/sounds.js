@@ -375,6 +375,15 @@ export const SOUNDS = Object.freeze({
     noise('lowpass', 200, { endFreq: 2200, q: 0.7, duration: 0.7, gain: 0.36, attack: 0.25 }), noise('bandpass', 2400, { endFreq: 700, q: 0.8, duration: 0.8, gain: 0.16, delay: 0.42 }),
     { type: 'sawtooth', freq: 49, endFreq: 98, duration: 0.9, gain: 0.16, attack: 0.3 }, { type: 'sine', freq: 220, duration: 1.5, gain: 0.12, delay: 0.42 },
   ],
+  // A boss that has another bed: down it goes in a sigh of leaves, something moves in the soil, and up it comes.
+  bossWilted: () => [
+    noise('bandpass', 1900, { endFreq: 420, q: 0.8, duration: 1.1, gain: 0.2, attack: 0.05 }), { type: 'triangle', freq: 330, endFreq: 82, duration: 1, gain: 0.16 }, noise('lowpass', 420, { endFreq: 90, duration: 0.5, gain: 0.26, delay: 0.55 }),
+  ],
+  bossStirs: () => [0, 0.16, 0.34].flatMap((delay, i) => [noise('lowpass', 380 + i * 120, { endFreq: 140, duration: 0.14, gain: 0.2, delay }), { type: 'sine', freq: 90 + i * 24, endFreq: 70, duration: 0.14, gain: 0.12, delay }]),
+  bossRegrown: () => [
+    noise('lowpass', 260, { endFreq: 1800, q: 0.7, duration: 0.45, gain: 0.32, attack: 0.12 }), { type: 'sawtooth', freq: 55, endFreq: 110, duration: 0.7, gain: 0.14, attack: 0.15 },
+    ...[262, 330, 392, 523].map((freq, i) => ({ type: 'triangle', freq, duration: 0.7, gain: 0.08, attack: 0.03, delay: 0.3 + i * 0.07 })),
+  ],
   floorCleared: () => notes([523, 659, 784, 1047, 784, 1047], { gap: 0.13, gain: 0.14, hold: 0.9 }),
   chestOpened: () => [
     noise('bandpass', 420, { endFreq: 240, q: 1.1, duration: 0.26, gain: 0.16 }),

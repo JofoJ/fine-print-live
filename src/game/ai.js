@@ -542,8 +542,8 @@ export class AIController {
       };
     }
 
-    // Whoever it is shut in with is out with the tide, and has left nobody: she will be back.
-    if (game.tide && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
+    // Whoever it is shut in with is out with the tide, or under in its bed, and has left nobody: it will be back.
+    if ((game.tide || game.growth) && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
       return { goal: 'idle', reason: 'ebbed', key: 'idle', target: null };
     }
 

@@ -12,6 +12,7 @@ const CARTS = [0xe0344a, 0x2f8fd8, 0xf0b52a];
 const BOOKS = [0x9a3630, 0x35705a, 0x3c5088, 0xb08840, 0x74406a, 0x56646a, 0xc0a878];
 const SHIPS = [0x2f8c94, 0xd8503a, 0xd8a83a, 0x6a5aa8];
 const SEAS = [0x1f8c88, 0x27988f, 0x1a7f80];
+const POLLENS = [0xf2cc4a, 0xe8bc3a, 0xf8d868];
 const SHIRTS = [0xff5a8a, 0x35c4b0, 0xffc23a, 0x8f6ae0, 0xff8a3c, 0x4aa8ff, 0x9ad84a];
 
 function cart(color) {
@@ -70,6 +71,14 @@ function swell(color) {
   ]);
 }
 
+/** A length of a drift of pollen, which is after everybody's nose. */
+function pollen(color) {
+  return merged([
+    ...[[-0.3, 0.42, 0, 0.42], [0.28, 0.5, 0.08, 0.46], [0, 0.98, -0.08, 0.44], [-0.24, 1.36, 0.06, 0.28], [0.26, 1.42, -0.04, 0.25]].map(([x, y, z, size], i) => ball(i % 2 ? 0xfff0a8 : color, size, [x, y, z], [1.15, 0.85, 0.75])),
+    ...Array.from({ length: 9 }, (_, i) => ball(i % 3 ? 0xfff6d0 : 0xe89a2a, 0.06, [Math.sin(i * 2.4) * 0.58, 0.3 + (i % 5) * 0.32, Math.cos(i * 2.4) * 0.42])),
+  ]);
+}
+
 /** The same sea, on its way out by the middle of the floor. */
 const eddy = () => merged([1.35, 1, 0.66, 0.34].map((radius, i) => (
   paint(new THREE.TorusGeometry(radius, 0.07, 6, 36), [0x8ff0de, 0x3fc6b4, 0x1f8c88, 0x0c4a50][i], [0.06 * i, 0.3 - i * 0.07, 0], [Math.PI / 2 + 0.08 * (i - 1), 0.08 * i, 0]))));
@@ -84,10 +93,10 @@ export class HazardView {
   }
 
   #shape(looks, i) {
-    const palette = { cart: CARTS, dancer: SHIRTS, shelf: [0, 1, 2, 3], shuttle: SHIPS, swell: SEAS }[looks] ?? [0];
+    const palette = { cart: CARTS, dancer: SHIRTS, shelf: [0, 1, 2, 3], shuttle: SHIPS, swell: SEAS, pollen: POLLENS }[looks] ?? [0];
     const color = palette[i % palette.length];
     const key = `${looks}:${color}`;
-    if (!this.shapes.has(key)) this.shapes.set(key, { cart, dancer, shelf, shuttle, well: pit, swell, eddy, spotlight: light }[looks](color));
+    if (!this.shapes.has(key)) this.shapes.set(key, { cart, dancer, shelf, shuttle, well: pit, swell, eddy, pollen, spotlight: light }[looks](color));
     return this.shapes.get(key);
   }
 
