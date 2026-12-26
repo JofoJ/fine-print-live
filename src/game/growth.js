@@ -42,9 +42,9 @@ export const CUT = Object.freeze({ radius: 2, seconds: 8, most: 12, same: 1 });
 /** What a plant gets back in growth each second, as a share of its Health, and how long a blow puts that off. */
 export const MEND = Object.freeze({ share: 0.015, after: 2 });
 /** What a plant that stands in growth takes of a blow or a skill, the leaves having the rest. What ticks is not a blow. */
-export const LEAF_COVER = 0.75;
+export const LEAF_COVER = 2 / 3;
 /** How long a lamp that is lit stuns the plants it reaches, and how long after that none can do it to them again. */
-export const DAZZLE = Object.freeze({ seconds: 2, again: 10 });
+export const DAZZLE = Object.freeze({ seconds: 2.5, again: 10 });
 /** How far apart, at the most, along a cone of fire what it clears lies. */
 const CONE_STEP = 2.5;
 const EPSILON = 1e-6;
