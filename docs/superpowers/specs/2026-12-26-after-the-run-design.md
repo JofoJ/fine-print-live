@@ -90,7 +90,7 @@ Two kinds of thing, and both are choices. Nothing you can use today gets locked.
 | Class | Other weapon | Another first skill |
 | --- | --- | --- |
 | Bouncer | Low-Tide Staff: reach, for less damage | Any that Coaching has taught you. The second stays: Ward of Warding |
-| Pyromancer | Stun Baton, Unlicensed: shock, up close | The same, beside Scatterflame |
+| Pyromancer | Arc Lance, Recalled: shock, up close, and one Healing Potion fewer | The same, beside Scatterflame |
 | Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same, beside Scar Tissue. Not Transfusion |
 
 **A Retainer.** You can own them all and **bring one**. That is the cap on strength: run 100 has one, and so may run 2.

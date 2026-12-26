@@ -307,11 +307,13 @@ export function seasonContestant({ name, race, look, cls, file = newFile() }) {
  * teaches nothing here, which `coached` says; skills come from Coaching. `addenda` has { id, rarity } by slot.
  */
 export function seasonSheet(sheet, file = newFile()) {
-  const known = startOf(file, sheet.cls).skills;
+  const { skills: known, less } = startOf(file, sheet.cls);
   const { retainer } = file;
   const loadout = Array.from({ length: SKILL_SLOTS }, (_, slot) => known[slot] ?? null);
   const { gold, items } = retainer ? RETAINERS[retainer] : { gold: 0, items: {} };
-  const carried = Object.entries(items).reduce((held, [id, more]) => ({ ...held, [id]: Math.min(MAX_CARRIED, (held[id] ?? 0) + more) }), sheet.items);
+  const change = (held, id, by) => ({ ...held, [id]: Math.max(0, Math.min(MAX_CARRIED, (held[id] ?? 0) + by)) });
+  const packed = Object.entries(less).reduce((held, [id, fewer]) => change(held, id, -fewer), sheet.items);
+  const carried = Object.entries(items).reduce((held, [id, more]) => change(held, id, more), packed);
   return { ...sheet, addenda: {}, retainer, gold: sheet.gold + gold, items: carried, coached: true, skills: Object.fromEntries(known.map((id) => [id, 0])), loadout };
 }
 

@@ -78,7 +78,7 @@ test('what a browser kept is read back whole, and what makes no sense is left ou
   for (const bad of [null, 7, 'x', [], {}, { runs: -1, royalties: 1.5, owned: 'all', retainer: 'catering', rematch: 'nobody', lost: ['toString', 4], rerun: 'x', last: { stop: 'one' }, learned: { bouncer: ['cinder_bolt'], x: 1 }, starts: { bouncer: null }, downs: { constructor: 2 } }]) {
     const read = readFile(bad);
     assert.deepEqual({ ...read, learned: {}, starts: {} }, newFile());
-    assert.deepEqual(startOf(read, 'bouncer'), { weapon: 'starter_club', skills: SEASON_CLASSES.bouncer.skills });
+    assert.deepEqual(startOf(read, 'bouncer'), { weapon: 'starter_club', less: {}, skills: SEASON_CLASSES.bouncer.skills });
   }
 
   const kept = new Map();
@@ -132,6 +132,12 @@ test('another way to start is what the run starts with, once it has been bought'
   assert.equal(setStart(file, 'bouncer', { skill: 'banish' }).starts.bouncer.skill, null, 'one it was never taught');
   const healer = { ...newFile(), royalties: 15, learned: { stunt_double: ['transfusion'] } };
   assert.equal(whyNotBuy(healer, 'skill_stunt_double'), 'untaught', 'both skills may not give Health back');
+});
+
+test('the Arc Lance costs a Healing Potion, and Catering brings one all the same', () => {
+  const potions = (file) => season({ cls: 'pyrotechnician', file }).me.sheet.items.healing_potion;
+  const lance = buy({ ...newFile(), royalties: 25 }, 'weapon_pyrotechnician');
+  assert.deepEqual([potions(newFile()), potions(lance), potions(buy(lance, 'catering')), potions(setStart(lance, 'pyrotechnician', { weapon: false }))], [2, 1, 2, 2]);
 });
 
 test('a Retainer brings what it says, in the first run and in the next', () => {

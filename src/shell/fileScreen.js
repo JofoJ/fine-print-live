@@ -62,17 +62,17 @@ export function drawFile({ root, file: first, change, onBack }) {
   });
 
   function startsOf(cls) {
-    const { weapon: usual, other } = SEASON_CLASSES[cls];
+    const { weapon: usual, other, lessText = '' } = SEASON_CLASSES[cls];
     const [weapon, skill] = [WARES[`weapon_${cls}`], WARES[`skill_${cls}`]];
     const { weapon: held, skills: [first, second] } = startOf(file, cls);
     const open = firstSkills(file, cls);
     const title = CLASSES[cls].name;
     const arms = file.owned.includes(weapon.id)
       ? ware(weapon.id, {
-        icon: itemIcon(held), name: nameOf(held), text: 'Begins with this', on: held === other, state: 'Change',
+        icon: itemIcon(held), name: nameOf(held), text: held === other && lessText ? `Begins with this. ${lessText}` : 'Begins with this', on: held === other, state: 'Change',
         press: () => set(setStart(file, cls, { weapon: held !== other }), `The ${title} begins with the ${nameOf(held === other ? usual : other)}.`),
       })
-      : ware(weapon.id, { icon: itemIcon(other), name: nameOf(other), text: `Instead of the ${nameOf(usual)}`, price: weapon.price, press: () => ask(weapon, `The ${title} begins with the ${nameOf(other)}.`) });
+      : ware(weapon.id, { icon: itemIcon(other), name: nameOf(other), text: `Instead of the ${nameOf(usual)}${lessText && `. ${lessText}`}`, price: weapon.price, press: () => ask(weapon, `The ${title} begins with the ${nameOf(other)}.`) });
     const beside = `Goes with ${SKILLS[second].name}`;
     const taught = file.owned.includes(skill.id)
       ? ware(skill.id, {

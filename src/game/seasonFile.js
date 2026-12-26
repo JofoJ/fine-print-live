@@ -69,12 +69,14 @@ export function readFile(data) {
   return file;
 }
 
-/** What a class goes in with by this file, { weapon, skills }: its usual, but for what has been bought and chosen. */
+/** What a class goes in with by this file, { weapon, skills, less }, `less` being the items it goes without: its usual, but for what has been bought and chosen. */
 export function startOf({ owned, starts }, cls) {
-  const { weapon, other, skills: [first, second] } = SEASON_CLASSES[cls];
+  const { weapon, other, less, skills: [first, second] } = SEASON_CLASSES[cls];
   const chosen = starts[cls];
+  const swapped = Boolean(chosen?.weapon) && owned.includes(`weapon_${cls}`);
   return {
-    weapon: chosen?.weapon && owned.includes(`weapon_${cls}`) ? other : weapon,
+    weapon: swapped ? other : weapon,
+    less: swapped ? less : {},
     skills: [(owned.includes(`skill_${cls}`) && chosen?.skill) || first, second],
   };
 }
