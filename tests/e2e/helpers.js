@@ -7,6 +7,7 @@ import { expect } from 'playwright/test';
 import { createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
 import { attachPlay } from '../../server/play.js';
+import { worldsForPlay } from '../../server/worlds.js';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const BUILT_FILE = path.join(ROOT, 'dist', 'fine-print-live.html');
@@ -163,16 +164,16 @@ export async function startStaticServer() {
 }
 
 /**
- * The real server on a free port, with a database that lives as long as it does. `db` is that database.
+ * The real server on a free port, with a database that lives as long as it does. `db` is that database, and `play` the relay.
  * `edge` sees each request first, as the host does, and gives true for one that it has dealt with itself.
  */
 export async function startGameServer({ pagePath = BUILT_FILE, edge = () => false } = {}) {
   const db = openDb();
-  const app = createApp({ db, pagePath });
+  const app = createApp({ db, pagePath, hasTable: (code) => play.rooms.hasTable(code) });
   const server = createServer((request, response) => edge(request, response) || app(request, response));
-  const play = attachPlay(server);
+  const play = attachPlay(server, { worlds: worldsForPlay({ db }) });
   const listening = await listen(server);
-  return { db, ...listening, close: () => { play.close(); return listening.close(); } };
+  return { db, play, http: server, ...listening, close: () => { play.close(); return listening.close(); } };
 }
 
 async function listen(server) {

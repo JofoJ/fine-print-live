@@ -89,7 +89,7 @@ If one side loses its connection, wait about 12 seconds before pressing **Carry 
 
 Sign in on the first screen, or create an account there, then **New world**, pick a contestant and **Sign here**. The world is on file with its floor, its cleared rooms and all the contestant carries. Leave by **Escape** and **Leave the run**, and **Go in** on the list brings it back. A room left in the middle of its fight starts that fight again.
 
-Each world has a code. A friend with an account can sign for it with **Join**, but only one of the two can be in it at a time, for now. **Play with a friend** is the way to play together, and those runs are not kept.
+Each world has a code. To play it with a friend, press **With a friend** on it and send the link. The friend signs in, picks a contestant and sits down, and when both are ready the two go in together, saved for both. A game by **Play with a friend** needs no account and is not kept.
 
 Make the account and one world before the pitch, and try it once on the online address: it has been tried on private servers, not there.
 
@@ -105,5 +105,5 @@ Tell them four things: move with **WASD**, attack with **J** or a click, dodge w
 
 - **The online page does not load:** it is restarting, which takes under a minute, or the connection is down. Go on with the local game and come back to it.
 - **Somebody dies again and again:** use the Reel to start them with a finished build.
-- **The game for two stops:** open the online address again and start a new game. It is a new run.
+- **The game for two stops:** open the online address again and start a new game. It is a new run. A saved world is still there: **With a friend** goes back to its last save.
 - **No sound:** click in the page, then check **N**, which mutes.

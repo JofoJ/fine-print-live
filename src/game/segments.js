@@ -215,13 +215,16 @@ export class SegmentSystem {
       events.emit('segmentStarted', started);
       return;
     }
-    rooms.interactables.sign = null;
     if (id === 'property') {
+      rooms.interactables.sign = null;
       events.emit('segmentStarted', started);
       this.lien = 'next';
       this.#handOver();
       return;
     }
+    // Said while its sign is up, its stakes are unpaid and its room is cleared: coming back begins it again from there.
+    events.emit('roomGoingLive', { roomId });
+    rooms.interactables.sign = null;
     this.now = { id, roomId, x: sign.x, z: sign.z, phase: 'ready', left: TUNING.ready, total: TUNING.ready, next: null, ...this.#setUp(id, roomId, { x: sign.x, z: sign.z }) };
     this.#mend();
     events.emit('segmentStarted', started);

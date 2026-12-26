@@ -11,7 +11,7 @@ import { createApi } from './shell/api.js';
 import { boot } from './shell/bootOptions.js';
 import { el } from './shell/dom.js';
 import { showFloorNote } from './shell/floorNote.js';
-import { runFriendScreens } from './shell/friendScreens.js';
+import { runFriendScreens, runWorldTable } from './shell/friendScreens.js';
 import { createPadMenu } from './shell/padMenu.js';
 import { relabelKeys } from './shell/panels/kit.js';
 import { practiceContestant } from './shell/practiceContestant.js';
@@ -68,25 +68,50 @@ async function choose() {
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
   if (pair) return runPair({ root });
+  const storage = pageStorage();
+  const api = createApi({ fetch: window.fetch.bind(window), storage });
+  if (params.has('table')) {
+    const { seed, world, ...two } = await runWorldTable({ root, api, code: params.get('table').trim(), location: window.location });
+    // The two are gone from the table by the time of a reload, which is to lead to the list.
+    window.history.replaceState(null, '', window.location.pathname);
+    return { seed, two, world, api };
+  }
   if (forTwo) {
     const { seed, ...two } = await runFriendScreens({
       root, code: params.get('join'), seed: params.get('seed'), location: window.location,
     });
     return { seed, two };
   }
-  const api = createApi({ fetch: window.fetch.bind(window), storage: pageStorage() });
   const chosen = await runScreens({
     root,
     api,
     initialSeed: params.get('seed') ?? '',
-    storage: pageStorage(),
+    storage,
     startNew: params.get('sign') === 'new',
     worldCode: takeWorldCode(),
     onReel: () => goTo('?reel=1'),
     onSettings: boot.settingsCard.open,
     onFriend: boot.friends ? () => goTo('?play=friend') : null,
+    onTable: (code) => goTo(`?table=${code}`),
   });
   return { ...chosen, api };
+}
+
+/**
+ * The relay opens a visit before either page has built its floor. Whoever has none to stand on leaves the friend
+ * and the world, or both would be kept out until the visit lapsed.
+ */
+function letGoOfFloor() {
+  try {
+    boot.two?.table.leave();
+    if (!boot.world) return;
+    const { code, key } = boot.world;
+    // A keeper that is up goes on renewing the visit until it is closed, and has nothing more to end as the page goes.
+    if (boot.closeVisit) boot.closeVisit();
+    else boot.api.endVisit({ code, key, save: null });
+  } catch (error) {
+    console.error(error);
+  }
 }
 
 /** Once what is on the page can be seen, or soon after in a tab that is hidden, which paints nothing. */
@@ -101,7 +126,7 @@ async function start() {
     if (boot.two) needExactMath();
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
     else if (pair) boot.again = { text: 'Another pair', go: () => goTo('?pair=1') };
-    else if (boot.two) boot.again = { text: 'Leave the table', go: () => goTo('') };
+    else if (boot.two && !boot.world) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
     if (!reel && !pair && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
     showFloorNote(root);
@@ -115,6 +140,7 @@ async function start() {
     root.replaceChildren(el('p', { className: 'screen-note', role: 'alert' },
       'The floor failed to open. Reload the page to try again. The Show accepts no liability for the floor.'));
     root.hidden = false;
+    letGoOfFloor();
   }
 }
 

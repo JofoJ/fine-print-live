@@ -90,7 +90,7 @@ left before choosing finds theirs waiting.
 
 **Not saved:** where anybody stands, bars, statuses, cooldowns, monsters, rooms opened but not cleared, and viewers.
 
-A sheet is 0.6 to 2.2 KB as measured today, so a save for two is about 6 KB at most, with what lies on the ground.
+A sheet is 0.7 to 2.9 KB, and a save for two is under 12 KB at the end of six floors, with what lies on the ground.
 
 ## When it saves
 
@@ -99,6 +99,8 @@ A new system emits `checkpoint` with a number that counts up:
 
 - when a room is cleared, when a floor is entered, and when everybody wakes after a death;
 - when a floor's results come up. That save already stands at the next floor's entrance, or marks the world finished;
+- when a piece of gear on offer is taken, and just before a room goes live if the record has changed. Of two, one can
+  drop out of the fight, and what they took before it must be on their sheet and not only gone from the world;
 - otherwise, while no room is live, when 5 seconds have passed since the last one and the record has changed. This
   catches the gold and crates after a clear, and shopping, points, gear and signing for a class.
 

@@ -309,6 +309,19 @@ test('at a question the first three digits are its answers, and no skill is pres
   assert.deepEqual(step(), [null, true], 'with no question it is a skill again');
 });
 
+test('the word that the player leaves goes out once, whatever is up and with the keys at rest', () => {
+  for (const gameState of ['playing', 'results', 'deathCard']) {
+    const { game, intent, input } = makeInput({ isPaused: () => true });
+    game.gameState = gameState;
+    input.askToLeave();
+    input.update(1 / 60);
+    assert.equal(intent.leavePressed, true, gameState);
+    clearEdges(intent);
+    input.update(1 / 60);
+    assert.equal(intent.leavePressed, false, gameState);
+  }
+});
+
 test('a changed key does what it now stands for, and its old place does the other thing', (t) => {
   t.after(() => useKeys(DEFAULT_KEYS));
   useKeys(rebind(rebind(DEFAULT_KEYS, 'dodge', 0, 'KeyE'), 'up', 0, 'KeyI'));

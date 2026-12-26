@@ -30,9 +30,9 @@ export function worldSim({ world = newWorld('7'), members = MEMBERS.slice(0, 1),
   return createSim({ save: world, contestants: members, local: seat });
 }
 
-/** The game built again from the save of this one, as it is after a trip to the server. */
-export function reloaded(sim) {
-  const { world, members } = JSON.parse(JSON.stringify(saveOf(sim)));
+/** The game built again from the save of this one, or from another `save` of the same members, as it is after a trip to the server. */
+export function reloaded(sim, save = saveOf(sim)) {
+  const { world, members } = JSON.parse(JSON.stringify(save));
   return worldSim({
     world: readSave(world),
     members: members.map(({ number, sheet }, i) => {

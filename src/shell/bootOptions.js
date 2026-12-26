@@ -13,12 +13,13 @@
  * `world` is the visit to a saved world, { code, key, world, members: [{ number, name, race, look, sheet }], local }, or null.
  * Its key lets a page save there, so it goes in no address, log or storage.
  * `api` is the page's client for the server, with the sign-in that world was entered with, or null.
- * `two` is a game with a friend: { contestants, seat, table }, or null.
+ * `closeVisit()` ends the visit for the keeper that `main.js` has made, once and with all its timers. Null until then.
+ * `two` is a game with a friend: { contestants, seat, table }, or null. With a `world` too, the two are in that one.
  * `sound` is how loud the player wants it, `settings` what else they have changed, and
  * `settingsCard` where both are changed. `padMenu` is the gamepad, wherever it is not the contestant's.
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
-  seed: null, contestant: null, monsters: 0, foes: [], start: null, practice: false, known: false, again: null, toReel: null, world: null, api: null, two: null, sound: null, settings: null, settingsCard: null, padMenu: null,
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, practice: false, known: false, again: null, toReel: null, world: null, api: null, closeVisit: null, two: null, sound: null, settings: null, settingsCard: null, padMenu: null,
   friends: /^https?:/.test(globalThis.location?.protocol),
 };

@@ -9,11 +9,14 @@ import { MAX_CONTESTANTS } from '../game/validation.js';
 import { createAccountFile } from './accountFile.js';
 import { linkToWorld } from './copyLink.js';
 import { el } from './dom.js';
+import { showFinding } from './friendScreens.js';
 import { createHistoryStep } from './historyStep.js';
+import { createLastSave } from './lastSave.js';
 import { createModelPreview } from './modelPreview.js';
 import { newContestantScreen } from './newContestantScreen.js';
 import { rosterScreen, unfitReason } from './rosterScreen.js';
 import { signInScreen } from './signInScreen.js';
+import { tabStorage } from './storage.js';
 import { tryAgainScreen } from './tryAgainScreen.js';
 import { createWalkOn, numberedName } from './walkOn.js';
 import { createWorldFile } from './worldFile.js';
@@ -27,11 +30,14 @@ const MODEL = Object.freeze({ width: 300, height: 410 });
  * `world` is the Visit, or null for a walk-on, whose null `seed` asks for a new one.
  * `startNew` opens on New Contestant for somebody with no account, who has just finished with the last one.
  * `worldCode` is a friend's, from a link, or null.
+ * `onTable(code)` goes to a saved world's table, which is another page.
  */
-export function runScreens({ root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onSettings }) {
+export function runScreens({
+  root, api, initialSeed, storage = null, startNew = false, worldCode = null, onReel = null, onFriend = null, onTable, onSettings,
+}) {
   return new Promise((resolve) => {
     const file = createAccountFile(api);
-    const worldFile = createWorldFile(api);
+    const worldFile = createWorldFile(api, { lastSave: createLastSave(tabStorage()) });
     let picked = null;
     let seed = initialSeed;
     const walkOn = createWalkOn(storage);
@@ -115,8 +121,23 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
       else showTryAgain(result.message, () => openWorlds({ focusOn: shown.focusOn, typed: shown.typed }));
     }
 
+    /** The table is another page, and one without the sign-in would ask for it and lead back here, round and round. */
+    const canSit = () => api.isStored();
+
+    /** To a world's table. Nothing on this page may be pressed while the browser is on its way. */
+    function sitDown(code) {
+      if (!canSit()) {
+        waiting = code; // As with a friend's link, the sign-in leads on to it.
+        showSignIn('This browser no longer has your sign-in. Sign in again to sit down.', { invited: false });
+        return;
+      }
+      showFinding(root);
+      onTable(code);
+    }
+
     /**
-     * Looks the waiting code up: a member is shown the world on the list, and anybody else picks who joins it.
+     * Looks the waiting code up: a member goes to its table if somebody waits there, and else is shown the world on
+     * the list. Anybody else picks who joins it.
      * `problem` is what to say to whoever picks. Gives the refusal, or null once another screen is up.
      */
     async function openWaiting({ quiet = false, problem = '' } = {}) {
@@ -126,12 +147,13 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         return null;
       }
       if (!result.ok) return result;
-      const { code, floor, names, finished, member } = result.value;
+      const { code, floor, names, finished, member, table } = result.value;
       // To sign for it would put a world on the list that has no way in.
       if (finished && !member) return { ok: false, error: 'finished', message: 'That world is finished.' };
       if (member) {
         letGo();
-        await openWorlds({ focusOn: code });
+        if (table && !finished && canSit()) sitDown(code);
+        else await openWorlds({ focusOn: code });
       } else {
         joining = { code, floor, names };
         await openFile({ problem });
@@ -170,8 +192,14 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
         ? await api.joinWorld({ code: joining.code, contestant: picked.id })
         : await worldFile.make({ contestant: picked, seed: seed.trim() });
       if (signed.ok) {
-        letGo();
         const { code } = signed.value;
+        const isFriends = joining !== null;
+        letGo();
+        // Whoever sent the link may be waiting.
+        if (isFriends && canSit() && (await api.lookUpWorld(code)).value?.table) {
+          sitDown(code);
+          return null;
+        }
         const refused = await goIn(code);
         // It is on the list by now. Here a second press would make a second one.
         if (refused) await openWorlds({ focusOn: code, problem: refused.message });
@@ -199,12 +227,12 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
       resolve({ seed: chosen, contestant, known, world });
     }
 
-    function showSignIn(message = '') {
+    function showSignIn(message = '', { invited = waiting !== null } = {}) {
       walkingOn = false;
       const last = walkOn.last();
       show(signInScreen({
         message,
-        invited: waiting !== null,
+        invited,
         last,
         portrait,
         onAgain: () => goOn({ seed: null, contestant: last, known: true }),
@@ -248,13 +276,14 @@ export function runScreens({ root, api, initialSeed, storage = null, startNew = 
           username: worldFile.username,
           worlds: worldFile.worlds,
           linkTo: linkToWorld,
+          onFriend: canSit() ? sitDown : null,
           onNew: () => startWorld(initialSeed),
           onSameSeed: startWorld,
           onSignOut: signOut,
           onSettings,
           onEnter: async (code) => heard(code, await goIn(code)),
           async onLeave(code) {
-            const result = await api.leaveWorld(code);
+            const result = await worldFile.leave(code);
             if (result.ok) await openWorlds({ message: `You have left ${code}. The Show has stopped forwarding your mail.` });
             else if (result.error === 'bad_token') showSignIn(result.message);
             else return heard(code, result);

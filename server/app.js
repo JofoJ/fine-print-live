@@ -6,7 +6,7 @@ import { createPage } from './page.js';
 import { addContestant, listContestants } from './roster.js';
 import { createThrottle } from './throttle.js';
 import {
-  createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
+  claimVisit, createWorld, endVisit, enterWorld, joinWorld, keepVisit, leaveWorld, listWorlds, lookUpWorld, saveVisit,
 } from './worlds.js';
 
 const MAX_BODY_BYTES = 10 * 1024;
@@ -19,7 +19,7 @@ export const MAX_SAVE_BYTES = 64 * 1024;
 export const STATUS_OF = {
   invalid: 400, bad_credentials: 401, username_taken: 409, contestant_limit: 409,
   no_world: 404, full: 409, in_use: 409, world_limit: 409, replaced: 409, old: 409, newer: 409, finished: 409,
-  other_account: 409,
+  other_account: 409, wait: 409,
 };
 
 const JSON_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
@@ -88,7 +88,8 @@ const NEW_ACCOUNTS = 30;
 /** Codes that are no world's, a minute, from one address and by one account. */
 const WRONG_CODES = 20;
 
-export function createApp({ db, pagePath = null, now = Date.now, throttle = createThrottle() }) {
+/** `hasTable(code)` is whether a friend could sit down at that world's table now: the relay knows. */
+export function createApp({ db, pagePath = null, now = Date.now, throttle = createThrottle(), hasTable = () => false }) {
   // A client can write its own address in the header. These two do not depend on it.
   const byUsername = createThrottle({ limit: USERNAME_FAILURES });
   const newAccounts = createThrottle({ limit: NEW_ACCOUNTS });
@@ -127,6 +128,13 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
     }
     return answerFor(result, 200);
   };
+
+  /** Whether somebody waits at the table is for members alone, as is the number of saves. */
+  function lookUp(...asked) {
+    const result = lookUpWorld(...asked);
+    if (!result.ok || !result.value.member) return result;
+    return { ...result, value: { ...result.value, table: hasTable(result.value.code) } };
+  }
 
   const built = pagePath === null ? notFound : createPage(pagePath);
   async function page(req) {
@@ -197,11 +205,12 @@ export function createApp({ db, pagePath = null, now = Date.now, throttle = crea
       return answerFor(createWorld(db, id, await readBody(req), now()), 201);
     },
 
-    'POST /api/worlds/look': codeRoute(lookUpWorld),
+    'POST /api/worlds/look': codeRoute(lookUp),
     'POST /api/worlds/join': codeRoute(joinWorld),
     'POST /api/worlds/leave': worldRoute(leaveWorld),
     'POST /api/worlds/enter': worldRoute(enterWorld),
     'POST /api/worlds/keep': worldRoute(keepVisit),
+    'POST /api/worlds/claim': worldRoute(claimVisit),
     'POST /api/worlds/save': worldRoute(saveVisit, MAX_SAVE_BYTES),
     'POST /api/worlds/end': worldRoute(endVisit, MAX_SAVE_BYTES),
   };

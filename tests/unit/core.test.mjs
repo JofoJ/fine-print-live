@@ -120,7 +120,7 @@ test('the Intent has the full shape', () => {
     skillPressed: [false, false, false, false],
     swapPressed: false,
     restorativePressed: false, gadgetPressed: false,
-    interactPressed: false, command: null,
+    interactPressed: false, leavePressed: false, command: null,
   });
 });
 
@@ -131,7 +131,7 @@ test('an Intent with every field set copies whole and clears to a new one', () =
     skillPressed: [true, true, true, true],
     swapPressed: true,
     restorativePressed: true, gadgetPressed: true,
-    interactPressed: true, command: { type: 'x' },
+    interactPressed: true, leavePressed: true, command: { type: 'x' },
   };
   const target = copyIntent(createIntent(), source);
   assert.deepEqual(target, source);

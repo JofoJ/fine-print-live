@@ -433,6 +433,8 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #world-lost span { display: block; }
 #world-lost button { min-height: 2.8em; border: 2px solid var(--gold); background: var(--brass); color: #17110a; font: inherit; font-weight: 700; cursor: pointer; }
 #world-lost button:hover { background: var(--gold); }
+#world-lost button.quiet { border-color: var(--brass); background: none; color: var(--gold); }
+#world-lost button.quiet:hover { background: rgba(214, 160, 96, 0.18); }
 #world-lost button:focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {

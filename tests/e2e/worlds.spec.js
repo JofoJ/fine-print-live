@@ -3,8 +3,9 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { normalizeSeed } from '../../src/core/rng.js';
 import { newSheet } from '../../src/game/sheet.js';
+import { PAD_BUTTONS } from '../../src/input/pad.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { assertClean, assertCleanBut, attachDiagnostics, soon, startGameServer } from './helpers.js';
+import { assertClean, assertCleanBut, attachDiagnostics, fakePad, soon, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 120_000 });
@@ -132,6 +133,20 @@ async function inWorldNotFiled(page) {
   await expect(ui(page, 'pause')).toBeVisible();
   return code;
 }
+
+/** The server hears of the end of a visit once it has told a page to wait. Playwright's routes miss it: a page sends it as it closes. */
+function holdEnds({ http }) {
+  let letGo;
+  const toldToWait = new Promise((resolve) => { letGo = resolve; });
+  const [handle] = http.listeners('request');
+  http.removeListener('request', handle);
+  http.on('request', async (req, res) => {
+    if (req.url === '/api/worlds/enter') res.on('finish', () => { if (res.statusCode === 409) letGo(); });
+    if (req.url === '/api/worlds/end') await toldToWait;
+    handle(req, res);
+  });
+}
+
 const savesOnFile = ({ db }, code) => JSON.parse(db.prepare('SELECT save FROM worlds WHERE code = ?').get(code).save);
 
 // The list stays in the page while a game is on, hidden: whoever is back on it can see it.
@@ -173,6 +188,13 @@ async function takeTheStairs(page) {
   await expect.poll(() => stateOfRoom(page, exit)).toBe('cleared');
   await soon(page, { places: { c1: { x: stairs.x, z: stairs.z } } });
   await expect.poll(async () => (await stateOf(page)).gameState).toBe('results');
+}
+
+/** Presses the button of the last word, which takes no press for its first half second. */
+async function pressLastWord(page) {
+  await expect(ui(page, 'world-lost-back')).toBeVisible();
+  await page.waitForTimeout(500);
+  await ui(page, 'world-lost-back').click();
 }
 
 const signOutElsewhere = ({ db }) => db.exec('DELETE FROM sessions');
@@ -230,7 +252,7 @@ test('a friend joins by the link, after signing in, and both see the other', asy
   await expect(screen(ben, 'roster')).toBeVisible();
   await expect(ui(ben, 'joining')).toContainText('Ana');
   await expect(ui(ben, 'joining')).toContainText('Floor 1, Orientation');
-  await expect(ui(ben, 'joining')).toContainText('One of you at a time, for now.');
+  await expect(ui(ben, 'joining')).toContainText('Two of you can go in together.');
   await expect(ben.getByLabel('Seed')).toHaveCount(0);
   await createContestant(ben, 'Ben');
   await expect(ui(ben, 'joining')).toBeVisible();
@@ -798,7 +820,7 @@ test('a second tab takes the world, and the first says so', async ({ server, ope
   const tick = await tickOf(first);
   for (const key of ['KeyD', 'KeyE', 'Tab', 'Escape', 'Escape', 'KeyM', 'KeyN', 'Space']) await first.keyboard.press(key);
   await first.mouse.click(300, 300);
-  await first.waitForTimeout(300);
+  await first.waitForTimeout(500); // Nor does the card take a press for its first half second.
   expect(await tickOf(first)).toBe(tick);
   await expect(card).toBeVisible();
   await expect(ui(first, 'pause')).toBeHidden();
@@ -827,9 +849,37 @@ test('Space presses the button of the last word once it has been let go', async 
   await inWorldTaken(page, () => page.keyboard.down('Space'));
   await page.keyboard.down('Space'); // Held, it repeats.
   await page.keyboard.up('Space');
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(500); // The card takes no press before.
   await expect(ui(page, 'world-lost')).toBeVisible();
   await page.keyboard.press('Space');
+  await expect(ui(page, 'world')).toBeVisible();
+});
+
+test('the last word stands while a pad\'s attack is hammered, and takes a press once it has rested', async ({ open }) => {
+  const page = await open();
+  const pad = await fakePad(page);
+  // From before the card comes up until well past the half second for which it takes no press at first.
+  await inWorldTaken(page, () => page.evaluate((button) => {
+    const { buttons } = window.__pad;
+    let openAt = null;
+    let presses = 0;
+    window.__hammered = new Promise((done) => {
+      const next = () => {
+        buttons[button].pressed = !buttons[button].pressed;
+        if (document.querySelector('#world-lost[open]')) {
+          openAt ??= performance.now();
+          if (buttons[button].pressed) presses += 1;
+        }
+        if (openAt === null || performance.now() < openAt + 1500) requestAnimationFrame(next);
+        else { buttons[button].pressed = false; done(presses); }
+      };
+      next();
+    });
+  }, PAD_BUTTONS.attack));
+  expect(await page.evaluate(() => window.__hammered)).toBeGreaterThan(3);
+  await expect(ui(page, 'world-lost')).toBeVisible();
+  await page.waitForTimeout(600);
+  await pad.hold(PAD_BUTTONS.attack, true); // Not `tap`, as the page goes on this press.
   await expect(ui(page, 'world')).toBeVisible();
 });
 
@@ -843,7 +893,7 @@ test('a last word that the browser closes comes back, and the floor stands still
   await expect(ui(page, 'world-lost-back')).toBeFocused();
   await page.waitForTimeout(300);
   expect(await tickOf(page)).toBe(tick);
-  await ui(page, 'world-lost-back').click();
+  await pressLastWord(page);
   await expect(ui(page, 'world')).toBeVisible();
 });
 
@@ -852,7 +902,7 @@ test('the lost card covers the pause card', async ({ open }) => {
   await inWorldTaken(page, () => page.keyboard.press('Escape'));
   await expect(ui(page, 'pause')).toBeVisible();
   await expect(ui(page, 'world-lost-back')).toBeFocused();
-  await ui(page, 'world-lost-back').click();
+  await pressLastWord(page);
   await expect(ui(page, 'world')).toBeVisible();
 });
 
@@ -913,7 +963,7 @@ test('the pause card has the code and copies the link, with a clipboard or witho
   const { key } = await (await answered).json();
   await page.keyboard.press('Escape');
   await expect(ui(page, 'pause')).toContainText(code);
-  await expect(ui(page, 'pause')).toContainText('One of you at a time, for now.');
+  await expect(ui(page, 'pause')).toContainText('Two of you can go in together.');
   const link = `${server.origin}/?world=${code}`;
   const copy = page.locator('#pause [data-ui=copy-world]');
   await copy.click();
@@ -962,6 +1012,19 @@ test('leaving by the pause card keeps the last gold picked up', async ({ open })
   assertClean(page.diag);
 });
 
+test('a quick reload waits for the last save of the page before it', async ({ server, open }) => {
+  const page = await open();
+  await inWorld(page);
+  await expect(filing(page)).toHaveText('Filed'); // The next is not for 5 seconds.
+  holdEnds(server);
+  await act(page, 'testSetGold', { gold: 33 });
+  await page.reload();
+  await ui(page, 'go-in').click();
+  await floorStarted(page);
+  expect((await sheetOf(page)).gold).toBe(33);
+  assertCleanBut(page.diag, 409); // Each time it asks too soon.
+});
+
 test('leaving waits two seconds for a server that does not answer, and then says so', async ({ open }) => {
   const page = await open();
   const asked = questions(page);
@@ -995,7 +1058,7 @@ test('leaving while the server is gone says what was not filed, and its button g
   await expect(ui(page, 'world-lost')).toContainText(NOT_FILED);
   await expect(ui(page, 'world-lost')).not.toContainText('somewhere else');
   await expect(ui(page, 'world-lost-back')).toBeFocused();
-  await ui(page, 'world-lost-back').click();
+  await pressLastWord(page);
   await expect(ui(page, 'world')).toBeVisible();
   expect(asked).toEqual([]);
 });
@@ -1013,7 +1076,7 @@ test('leaving a world that was taken, or is gone, says so', async ({ server, ope
     await taken();
     await ui(page, 'leave').click();
     await expect(ui(page, 'world-lost')).toContainText('This world was opened somewhere else. Nothing more is saved here.');
-    await ui(page, 'world-lost-back').click();
+    await pressLastWord(page);
     await expect(screen(page, 'worlds')).toBeVisible();
     if (await ui(page, 'go-in').count() > 0) await goIn(page, code);
   }
@@ -1138,7 +1201,7 @@ test('the way to the Highlight Reel files the last of a world too, or says that 
     await answer();
     if (gone) {
       await expect(ui(page, 'world-lost')).toContainText(NOT_FILED);
-      await ui(page, 'world-lost-back').click();
+      await pressLastWord(page);
       await expect(ui(page, 'world')).toBeVisible();
     } else {
       await expect(screen(page, 'reel')).toBeVisible();

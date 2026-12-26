@@ -2,6 +2,8 @@
 // player to the end of the run. It says hello again by itself when the connection drops.
 // The socket class and the timers are passed in, so it runs in Node.
 
+import { contentMark } from '../game/contentMark.js';
+
 const PING_MS = 2000;
 const QUIET_MS = 8000; // nothing heard for this long is a dropped connection
 const RETRY_MS = 1000;
@@ -18,8 +20,9 @@ export function relayUrl({ protocol, host }) {
 
 /**
  * `on` has a function for each thing the lobby shows: `seated({ code, seat })`,
- * `lobby(players)`, `start({ seed, seat, players })`, `refused(message)` and `lost(message)`,
- * the last two each the end of it. `build` is the page's version: both must have the same.
+ * `lobby(players)`, `problem(message)`, `start({ seed, seat, players, world })`, `refused(message, error)`
+ * and `lost(message)`, the last two each the end of it. After a `problem` nobody is ready, and both may try
+ * again. `world` is the visit of a saved world's table. `build` is the page's version: both must have the same.
  */
 export function createTable({ url, build, me, on, Socket = globalThis.WebSocket, now = () => performance.now(), random = Math.random }) {
   let socket = null;
@@ -129,6 +132,9 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
       case 'lobby':
         on.lobby?.(message.players);
         break;
+      case 'problem':
+        on.problem?.(message.message);
+        break;
       case 'start':
         playing = true;
         on.start?.(message);
@@ -145,7 +151,7 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
           goOnAlone();
         } else {
           end();
-          on.refused?.(message.message);
+          on.refused?.(message.message, message.error);
         }
         break;
       case 'left':
@@ -178,6 +184,8 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
   return {
     host: (seed) => open(() => ({ t: 'host', me, build, ...(seed && { seed }) })),
     join: (code) => open(() => ({ t: 'join', code, me, build })),
+    /** The table of a saved world, whose code and sign-in say who one is. */
+    atWorld: (code, token) => open(() => ({ t: 'table', code, token, build, mark: contentMark() })),
     ready: (isReady) => say({ t: 'ready', on: isReady }),
     /** An Intent or a hash. None before `resumed`: the relay takes no gap, and `framesAfter` gives them again. */
     send: (text) => { if (lostAt === null) sendText(text); },
@@ -193,10 +201,15 @@ export function createTable({ url, build, me, on, Socket = globalThis.WebSocket,
     },
     /** Milliseconds to the relay and back, as the lobby found it, or null. */
     roundTrip: () => roundTrip,
-    /** Leave for good, and say so. */
+    /** Leave for good, and say so. Gives when the relay has heard it, as it answers the close; at once if there is no line to it. */
     leave() {
-      if (socket?.readyState === 1) say({ t: 'leave' });
+      const last = socket?.readyState === 1 ? socket : null;
+      if (last) say({ t: 'leave' });
       end();
+      return new Promise((resolve) => {
+        if (last) last.onclose = resolve;
+        else resolve();
+      });
     },
     /** Whether the connection is down for now. */
     isLost: () => lostAt !== null && !over,

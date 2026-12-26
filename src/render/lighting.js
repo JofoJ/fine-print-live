@@ -219,8 +219,11 @@ export class LightingRig {
   inTheDark(fn) {
     const { visible } = this.lanternLight;
     this.lanternLight.visible = true;
-    fn();
-    this.lanternLight.visible = visible;
+    try {
+      fn();
+    } finally {
+      this.lanternLight.visible = visible;
+    }
   }
 
   #applyDarkness(lanternFlicker) {

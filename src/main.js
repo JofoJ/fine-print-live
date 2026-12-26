@@ -68,10 +68,12 @@ import { boot } from './shell/bootOptions.js';
 import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
+import { createLastSave } from './shell/lastSave.js';
 import { isNew } from './shell/prompts.js';
 import { createPauseRest } from './shell/pauseRest.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
+import { tabStorage } from './shell/storage.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
 import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
@@ -300,6 +302,9 @@ const duo = boot.two && createDuo({
     readControls(dt);
     if (duoBotOn) duoBot(dt);
   },
+  onApart: () => keeper?.hold(),
+  isHeld: () => keeper?.state === 'held',
+  onAlone: () => keeper?.claim(),
 });
 if (!duo) sim.onBeforeStep(readControls);
 if (duo || boot.world) installTestAtTick(sim);
@@ -358,13 +363,15 @@ const cameraShake = new CameraShake({
 });
 const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
 const keeper = boot.world && createWorldKeeper({
-  api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
+  api: boot.api, code: boot.world.code, key: boot.world.key, shared: Boolean(boot.two), onChange: (state) => floorUi.world.show(state),
+  lastSave: createLastSave(tabStorage()),
 });
+boot.closeVisit = keeper && keeper.close; // For `boot.js`, should anything below fail.
 const pauseRest = createPauseRest(); // Before the screens, so that it hears the keys they keep.
 boot.settings.onChange(pauseRest.stir); // Settings opens over a pause, and keeps its keys to itself.
 boot.padMenu.onNames(pauseRest.stir);
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world || boot.signsAs), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: duo, again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world || boot.signsAs), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));
@@ -552,7 +559,7 @@ function showFloor() {
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
   fightReady = false;
-  pipeline.shelf.floorUp();
+  pipeline.shelf.floorUp(floor.dungeon?.rooms.some(({ dark }) => dark) ? (fn) => lighting.inTheDark(fn) : null);
   updateActiveLighting();
 }
 
@@ -567,8 +574,9 @@ function showSeenRooms({ snap = false } = {}) {
 
 /**
  * A dark room needs shaders of its own, which stop the game for a third of a second if they are first
- * asked for at its door. The browser builds them in the background once somebody is near one. Not
- * before, as it is slow work where there is no graphics card.
+ * asked for at its door. The shelf (shaderShelf.js) has them built well before. Where it cannot, or
+ * somebody was quicker, they are asked for all at once when a dark room is near. Not before, as it is
+ * slow work where there is no graphics card.
  */
 let darkReady = false;
 let fightReady = false;
@@ -578,7 +586,7 @@ function prepareForTheDark({ x, z }) {
   const near = (room) => Math.abs(x - room.cx) < room.width / 2 + DARK_NEAR && Math.abs(z - room.cz) < room.depth / 2 + DARK_NEAR;
   if (!floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
   darkReady = true;
-  lighting.inTheDark(() => pipeline.warm());
+  if (!pipeline.shelf.askedAll) lighting.inTheDark(() => pipeline.warm());
 }
 
 function updateActiveLighting() {
@@ -1187,7 +1195,7 @@ function frame(now) {
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
   // The results card stands until somebody reads it, over a floor where nothing happens any more.
-  const drawFor = pauseRest.turn(floorUi.paused || game.gameState === 'results', now); // `now` in play, always
+  const drawFor = pauseRest.turn(standsStill() || game.gameState === 'results', now); // `now` in play, always
   if (drawFor === null) {
     advance(deltaSeconds); // the way on from the results is a step of the rules
     syncPage();
@@ -1296,17 +1304,20 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 
-/** Two cannot stop the clock for each other. */
+/** Two cannot stop the clock for each other, but whoever is left can. */
+const standsStill = () => floorUi.paused && (!duo || duo.alone);
+
 function advance(deltaSeconds) {
+  if (standsStill()) return;
   if (duo) duo.advance(deltaSeconds);
-  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+  else accumulator.advance(deltaSeconds, () => game.step());
 }
 
 /** What stands beside the picture. It goes on at every refresh, also while a paused floor is not drawn. */
 function syncPage() {
   safely('floorUi', () => floorUi.sync());
   safely('guide', () => guide.sync());
-  safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
+  safely('audio', () => audio.sync({ paused: standsStill() }));
 }
 
 document.addEventListener('visibilitychange', () => {

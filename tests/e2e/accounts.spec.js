@@ -359,6 +359,7 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
     await expect(each).toBeVisible();
     // The name is beside it.
     await expect(each).toHaveAttribute('alt', '');
+    await expect(each).toHaveAttribute('src', /^data:/); // It comes in once the screen is up.
     expect(await each.evaluate((img) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
     expect(contrast(await picture(each))).toBeGreaterThan(MODEL_CONTRAST);
   }
@@ -369,7 +370,7 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
   await page.reload();
   await toContestants(page);
   await expect(portraits(page)).toHaveCount(2);
-  expect(await portraits(page).first().getAttribute('src')).toBe(marlow);
+  await expect(portraits(page).first()).toHaveAttribute('src', marlow);
   assertClean(diag);
 });
 

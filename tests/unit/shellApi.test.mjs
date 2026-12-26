@@ -60,6 +60,28 @@ test('login posts the credentials, keeps the token and sends it from then on', a
   assert.equal(calls[1].init.headers.authorization, 'Bearer abc');
 });
 
+test('the sign-in is stored only where the next page would find this very one', async () => {
+  const signIn = async (storage) => {
+    const api = createApi({ fetch: fakeFetch([200, { token: 'abc', username: 'Jo' }]).fetch, storage });
+    assert.equal(api.isStored(), false);
+    await api.login('Jo', 'hunter2hunter2');
+    assert.equal(api.hasToken(), true);
+    return api;
+  };
+  const storage = fakeStorage();
+  const api = await signIn(storage);
+  assert.equal(api.isStored(), true);
+  storage.map.set(TOKEN_KEY, 'of another tab');
+  assert.equal(api.isStored(), false);
+  storage.map.clear();
+  assert.equal(api.isStored(), false);
+
+  const refuse = () => { throw new Error('no'); };
+  assert.equal((await signIn({ ...fakeStorage(), setItem: refuse })).isStored(), false); // A full quota.
+  assert.equal((await signIn({ getItem: refuse, setItem: refuse, removeItem: refuse })).isStored(), false);
+  assert.equal((await signIn(null)).isStored(), false);
+});
+
 test('register keeps the token too', async () => {
   const { fetch, calls } = fakeFetch([201, { token: 'new', username: 'Jo' }]);
   const storage = fakeStorage();
@@ -74,6 +96,15 @@ test('a stored token is used by a new page', async () => {
   assert.equal(api.hasToken(), true);
   await api.listContestants();
   assert.equal(calls[0].init.headers.authorization, 'Bearer abc');
+});
+
+test('the token is there for the relay, for as long as the sign-in is', async () => {
+  const { api } = signedInApi([200, { ok: true }], [200, { token: 'new', username: 'Jo' }]);
+  assert.equal(api.token(), 'abc');
+  await api.logout();
+  assert.equal(api.token(), null);
+  await api.login('Jo', 'hunter2hunter2');
+  assert.equal(api.token(), 'new');
 });
 
 test('createContestant posts the pick and gives back the contestant', async () => {
@@ -267,16 +298,23 @@ const WORLD_CALLS = [
   [(api) => api.createWorld({ contestant: 1, seed: 's' }), 'POST', '/worlds', { contestant: 1, seed: 's' },
     { code: 'ABCDEF' }],
   [(api) => api.lookUpWorld('ABCDEF'), 'POST', '/worlds/look', { code: 'ABCDEF' }, LOOKED],
+  [(api) => api.lookUpWorld('ABCDEF'), 'POST', '/worlds/look', { code: 'ABCDEF' }, { ...LOOKED, member: true, saves: 0 }],
   [(api) => api.joinWorld({ code: 'ABCDEF', contestant: 1 }), 'POST', '/worlds/join',
     { code: 'ABCDEF', contestant: 1 }, { code: 'ABCDEF' }],
   [(api) => api.leaveWorld('ABCDEF'), 'POST', '/worlds/leave', { code: 'ABCDEF' }, {}],
   [(api) => api.enterWorld('ABCDEF'), 'POST', '/worlds/enter',
-    { code: 'ABCDEF', mark: contentMark() }, ENTERED],
+    { code: 'ABCDEF', mark: contentMark(), after: null }, ENTERED],
+  [(api) => api.enterWorld('ABCDEF', { after: 7 }), 'POST', '/worlds/enter',
+    { code: 'ABCDEF', mark: contentMark(), after: 7 }, ENTERED],
   [(api) => api.keepVisit({ code: 'ABCDEF', key: 'k' }), 'POST', '/worlds/keep', { code: 'ABCDEF', key: 'k' }, {}],
+  [(api) => api.claimVisit({ code: 'ABCDEF', key: 'k', next: 'n' }), 'POST', '/worlds/claim',
+    { code: 'ABCDEF', key: 'k', next: 'n' }, { saves: 3 }],
   [(api) => api.saveVisit({ code: 'ABCDEF', key: 'k', save: KEPT }), 'POST', '/worlds/save',
     { code: 'ABCDEF', key: 'k', save: KEPT }, {}],
   [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', save: null }), 'POST', '/worlds/end',
     { code: 'ABCDEF', key: 'k', save: null }, {}],
+  [(api) => api.endVisit({ code: 'ABCDEF', key: 'k', next: 'n', save: KEPT }), 'POST', '/worlds/end',
+    { code: 'ABCDEF', key: 'k', next: 'n', save: KEPT }, {}],
 ];
 
 test('each call for worlds asks its route and gives the answer, and only ending a visit outlives the page', async () => {
@@ -299,11 +337,15 @@ test('a call for worlds without the fields it should have is offline', async () 
     [(api) => api.createWorld({}), {}],
     [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, names: undefined }],
     [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, member: undefined }],
+    [(api) => api.lookUpWorld('ABCDEF'), { ...LOOKED, member: true }],
     [(api) => api.joinWorld({}), {}],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, key: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, world: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, members: undefined }],
     [(api) => api.enterWorld('ABCDEF'), { ...ENTERED, local: undefined }],
+    [(api) => api.claimVisit({}), {}],
+    [(api) => api.claimVisit({}), { saves: '3' }],
+    [(api) => api.claimVisit({}), { saves: 2 ** 53 }],
   ];
   for (const [call, body] of cases) {
     const { api } = signedInApi([200, body]);
@@ -326,7 +368,7 @@ test('ending a visit has reached fetch before the call returns', () => {
 // Its key is what says whose a visit is. Anything else would be done to the account of whoever signed in there.
 test('only a visit goes on with the sign-in of another tab', async () => {
   const refused = [401, { error: 'bad_token', message: 'Sign in again.' }];
-  const VISIT = ['/worlds/keep', '/worlds/save', '/worlds/end'];
+  const VISIT = ['/worlds/keep', '/worlds/claim', '/worlds/save', '/worlds/end'];
   for (const [call, , path, , answer] of WORLD_CALLS) {
     const { api, calls, storage } = signedInApi(refused, [200, answer]);
     storage.map.set(TOKEN_KEY, 'other');

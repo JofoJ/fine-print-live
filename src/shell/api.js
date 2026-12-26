@@ -64,10 +64,12 @@ export function createApi({ fetch, storage, base = '/api' }) {
     return { ok: false, error, message };
   }
 
-  /** A call whose answer is the value, so long as `has` finds in it what it should. */
+  /** The answer, so long as `has` finds in its value what it should. */
+  const checked = (result, has) => (!result.ok || has(result.value) ? result : offline());
+
+  /** A call whose answer is the value. */
   async function ask(method, path, body, has = () => true, options) {
-    const result = await send(method, path, body, options);
-    return !result.ok || has(result.value) ? result : offline();
+    return checked(await send(method, path, body, options), has);
   }
 
   /**
@@ -101,6 +103,10 @@ export function createApi({ fetch, storage, base = '/api' }) {
 
   return {
     hasToken: () => Boolean(token),
+    /** The sign-in itself, for the relay alone. It goes in no address and no log. */
+    token: () => token,
+    /** Whether the next page would have this sign-in. Storage may be blocked, full, or hold another tab's by now. */
+    isStored: () => Boolean(token) && stored() === token,
 
     register: (username, password) => signIn('/register', username, password),
     login: (username, password) => signIn('/login', username, password),
@@ -130,15 +136,19 @@ export function createApi({ fetch, storage, base = '/api' }) {
       ({ username, worlds }) => username && Array.isArray(worlds)),
     createWorld: ({ contestant, seed }) => ask('POST', '/worlds', { contestant, seed }, ({ code }) => code),
     lookUpWorld: (code) => ask('POST', '/worlds/look', { code }, (world) => world.code && world.floor !== undefined
-      && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'),
+      && Array.isArray(world.names) && typeof world.finished === 'boolean' && typeof world.member === 'boolean'
+      && (!world.member || Number.isSafeInteger(world.saves))),
     joinWorld: ({ code, contestant }) => ask('POST', '/worlds/join', { code, contestant }, (world) => world.code),
     leaveWorld: (code) => ask('POST', '/worlds/leave', { code }),
-    enterWorld: (code) => ask('POST', '/worlds/enter', { code, mark: contentMark() }, (visit) => visit.code
+    enterWorld: (code, { after = null } = {}) => ask('POST', '/worlds/enter', { code, mark: contentMark(), after }, (visit) => visit.code
       && visit.key && visit.world && Array.isArray(visit.members) && Number.isInteger(visit.local)),
 
     keepVisit: ({ code, key }) => askInVisit('/worlds/keep', { code, key }),
+    claimVisit: async ({ code, key, next }) => checked(
+      await askInVisit('/worlds/claim', { code, key, next }), ({ saves }) => Number.isSafeInteger(saves),
+    ),
     saveVisit: ({ code, key, save }) => askInVisit('/worlds/save', { code, key, save }),
-    // `keepalive`, so that it outlives the page.
-    endVisit: ({ code, key, save }) => askInVisit('/worlds/end', { code, key, save }, { keepalive: true }),
+    // `keepalive`, so that it outlives the page. `next` is there only when a claim has had no answer.
+    endVisit: ({ code, key, next, save }) => askInVisit('/worlds/end', { code, key, next, save }, { keepalive: true }),
   };
 }

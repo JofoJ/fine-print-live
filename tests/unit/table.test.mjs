@@ -4,7 +4,9 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 
 import { attachPlay } from '../../server/play.js';
+import { Refused } from '../../server/rooms.js';
 import { createIntent } from '../../src/core/intent.js';
+import { contentMark } from '../../src/game/contentMark.js';
 import { createTable, relayUrl } from '../../src/net/table.js';
 import { packInput, packIntent, readInput } from '../../src/net/wire.js';
 
@@ -12,9 +14,9 @@ const LOOK = { body: 1, color: 2 };
 const FRAME = packIntent(createIntent());
 const input = (first, count) => packInput({ first, at: first, lead: 0, peak: 0, frames: Array(count).fill(FRAME) });
 
-async function relay(t) {
+async function relay(t, options) {
   const server = createServer();
-  const play = attachPlay(server);
+  const play = attachPlay(server, options);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const { port } = server.address();
@@ -27,13 +29,15 @@ async function relay(t) {
     const heard = [];
     const wake = new Set();
     const note = (type) => (value) => { heard.push([type, value]); for (const each of wake) each(); };
-    const on = Object.fromEntries(['seated', 'lobby', 'start', 'refused', 'lost'].map((type) => [type, note(type)]));
+    const on = Object.fromEntries(['seated', 'lobby', 'problem', 'start', 'refused', 'lost'].map((type) => [type, note(type)]));
     const table = createTable({
       url: relayUrl({ protocol: 'http:', host: `127.0.0.1:${port}` }), build: 'b1', me: { name, race: null, look: LOOK }, on, Socket,
     });
     t.after(() => table.leave());
     return {
       table,
+      /** All that `refused` is given. */
+      onRefused(hear) { on.refused = (...given) => hear(given); },
       heard: note('game'),
       until: (type) => new Promise((resolve, reject) => {
         const late = setTimeout(() => reject(new Error(`No ${type}`)), 5000);
@@ -69,7 +73,7 @@ test('the lobby measures the way to the relay and back: the least of its pings, 
     close() {}
   }
   const table = createTable({ url: 'ws://a.example', build: 'b1', me: {}, on: {}, Socket, now: () => at });
-  t.after(() => table.leave());
+  t.after(() => { table.leave(); }); // Not waited for: no such socket says that it has closed.
   const hear = (message) => socket.onmessage({ data: JSON.stringify(message) });
   const pong = (after) => { at += after; hear({ t: 'pong' }); };
   table.host();
@@ -127,8 +131,28 @@ test('two sit down, play, and one whose connection drops gets what it missed', a
   assert.equal((await ana.until('game')).t, 'back');
   assert.equal(readInput(await ana.until('game')).frames.length, 5, 'and sends what it had sent into the dark');
 
-  ben.table.leave();
+  await ben.table.leave();
   assert.deepEqual(await ana.until('game'), { t: 'left', tick: 6 });
+});
+
+test('whoever leaves is told when the relay has heard it, and at once with no line to it', async () => {
+  let line;
+  class Socket {
+    constructor() { Object.assign(this, { readyState: 1, sent: [] }); line = this; }
+    send(text) { this.sent.push(JSON.parse(text)); }
+    close(code) { this.sent.push(code); }
+  }
+  const table = createTable({ url: 'ws://a.example', build: 'b1', me: {}, on: {}, Socket });
+  table.join('AAAAA');
+  let isHeard = false;
+  const goodbye = table.leave().then(() => { isHeard = true; });
+  assert.deepEqual(line.sent, [{ t: 'leave' }, 1000]);
+  await new Promise(setImmediate);
+  assert.equal(isHeard, false);
+  line.onclose();
+  await goodbye;
+  await table.leave();
+  assert.equal(line.sent.length, 2);
 });
 
 test('a wrong code is refused, and a server that is not there is said to be lost', { timeout: 30_000 }, async (t) => {
@@ -150,6 +174,57 @@ test('a wrong code is refused, and a server that is not there is said to be lost
   assert.match(await lost, /cannot be reached/);
 });
 
+test('two at a saved world\'s table hear why they cannot go in, stay seated, and then go in', async (t) => {
+  const asked = [];
+  let busy = true;
+  const world = { code: 'K7PXMR', key: 'k', world: { seed: '7' }, members: [] };
+  const page = await relay(t, {
+    worlds: {
+      seat(token, code, mark) {
+        asked.push([code, mark]);
+        return { accountId: token, me: { name: token, race: null, look: LOOK } };
+      },
+      enter() {
+        if (busy) throw new Refused('in_use', 'Dov is in there now. One visit at a time.');
+        return world;
+      },
+    },
+  });
+  const pages = [page(), page()];
+  const [ana, ben] = pages;
+  ana.table.atWorld('K7PXMR', 'Ana');
+  assert.equal((await ana.until('seated')).code, 'K7PXMR');
+  ben.table.atWorld('K7PXMR', 'Ben');
+  await ben.until('seated');
+  assert.deepEqual(asked, [['K7PXMR', contentMark()], ['K7PXMR', contentMark()]]);
+
+  for (const { table } of pages) table.ready(true);
+  for (const each of pages) assert.equal(await each.until('problem'), 'Dov is in there now. One visit at a time.');
+  busy = false;
+  for (const { table } of pages) table.ready(true);
+  for (const [seat, each] of pages.entries()) {
+    const start = await each.until('start');
+    assert.deepEqual([start.seat, start.seed, start.world], [seat, '7', world]);
+  }
+
+  // In play it comes back by the world's own code.
+  ana.table.play({ have: () => 0, framesAfter: () => [], hear: ana.heard });
+  ben.table.play({ have: () => 0, framesAfter: () => [], hear: ben.heard });
+  ben.table.drop();
+  assert.equal((await ana.until('game')).t, 'away');
+  assert.equal((await ana.until('game')).t, 'back');
+});
+
+test('whoever is refused is told what kind of refusal it is', async (t) => {
+  const page = await relay(t);
+  const heard = await new Promise((resolve) => {
+    const ana = page('Ana');
+    ana.onRefused(resolve);
+    ana.table.atWorld('K7PXMR', 'Ana');
+  });
+  assert.deepEqual(heard, ['No world of yours has that code.', 'no_game']);
+});
+
 /** A page in play whose clock and sockets are the test's: `pass(ms)` lets time go by, and `sockets` are those it has made. */
 function pageInPlay(t) {
   t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
@@ -166,7 +241,7 @@ function pageInPlay(t) {
     close(code) { this.closed = code; this.readyState = 2; }
   }
   const table = createTable({ url: 'x', build: 'b1', me: {}, on: {}, Socket, now: () => time, random: () => 0.5 });
-  t.after(() => table.leave());
+  t.after(() => { table.leave(); }); // Not waited for: no such socket says that it has closed.
   table.host();
   sockets[0].open();
   sockets[0].hear({ t: 'seated', code: 'ABCDE', seat: 0, key: 'k' });
