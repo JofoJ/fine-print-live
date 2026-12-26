@@ -161,19 +161,19 @@ export const KITCHEN_KINDS = {
     signature: 'somebody_elses_spoon', opens: 'gravy_down_the_middle', potionChance: 1,
     moves: {
       gravy_down_the_middle: {
-        name: 'Gravy Down the Middle', shape: line(13, 1.3), trail: { radius: 0.75, duration: 5, tick: 1, share: 0.3 }, windup: 0.95, recovery: 0.6, cooldown: 4, from: 1.4, to: 12.5, effects: [damage('blunt', 0.62, 'brawn'), slow(1.2)],
+        name: 'Gravy Down the Middle', shape: line(13, 1.3), trail: { radius: 0.75, duration: 5, tick: 1, share: 0.3 }, windup: 0.95, recovery: 0.6, cooldown: 4, from: 1.4, to: 12.5, effects: [damage('blunt', 0.46, 'brawn'), slow(1.2)],
         then: { move: 'and_down_both_sides', phase: 2 },
       },
-      and_down_both_sides: { name: 'And Down Both Sides', still: true, shape: line(13, 1.3, { angles: [-0.42, 0.42] }), windup: 0.8, recovery: 0.9, to: 0, effects: [damage('blunt', 0.62, 'brawn'), slow(1.2)] },
-      lets_off_steam: { name: 'Lets Off Steam', hint: 'Roll through it as it comes', shape: wave(9.5, 5.2, 0.9), windup: 1.1, recovery: 1, cooldown: 8, to: 8.5, effects: [damage('fire', 0.55, 'smarts'), status('burning', 3)] },
+      and_down_both_sides: { name: 'And Down Both Sides', still: true, shape: line(13, 1.3, { angles: [-0.42, 0.42] }), windup: 0.8, recovery: 0.9, to: 0, effects: [damage('blunt', 0.46, 'brawn'), slow(1.2)] },
+      lets_off_steam: { name: 'Lets Off Steam', hint: 'Roll through it as it comes', shape: wave(9.5, 5.2, 0.9), windup: 1.1, recovery: 1, cooldown: 8, to: 8.5, effects: [damage('fire', 0.41, 'smarts'), status('burning', 3)] },
       four_of_the_twenty: {
-        name: 'Four of the Twenty', shape: bolt(5, 15, 0.32, 0.75, { angles: [-2.1, -0.75, 0.75, 2.1], turn: 1.35 }), windup: 1, recovery: 0.9, cooldown: 9, from: 1.5, to: 14, effects: [damage('sharp', 0.5, 'smarts')],
+        name: 'Four of the Twenty', shape: bolt(5, 15, 0.32, 0.75, { angles: [-2.1, -0.75, 0.75, 2.1], turn: 1.35 }), windup: 1, recovery: 0.9, cooldown: 9, from: 1.5, to: 14, effects: [damage('sharp', 0.37, 'smarts')],
       },
-      mind_the_spoon: { name: 'Mind the Spoon', shape: circle(17, 2.2, { delay: 1.15 }), windup: 0.65, recovery: 0.9, cooldown: 5, from: 1.5, to: 17, force: 8, effects: [damage('blunt', 0.78, 'brawn')] },
-      too_near_the_crust: { name: 'Too Near the Crust', shape: around(3.1), windup: 0.95, recovery: 1, cooldown: 2.5, to: 2.7, force: 8, effects: [damage('blunt', 0.7, 'brawn')] },
+      mind_the_spoon: { name: 'Mind the Spoon', shape: circle(17, 2.2, { delay: 1.15 }), windup: 0.65, recovery: 0.9, cooldown: 5, from: 1.5, to: 17, force: 8, effects: [damage('blunt', 0.58, 'brawn')] },
+      too_near_the_crust: { name: 'Too Near the Crust', shape: around(3.1), windup: 0.95, recovery: 1, cooldown: 2.5, to: 2.7, force: 8, effects: [damage('blunt', 0.52, 'brawn')] },
       somebody_elses_spoon: {
         name: 'And Somebody Else\'s Spoon', hint: 'One spoon after another: keep walking', phase: 2, shape: circle(17, 2, { delay: 1.1, marks: 4, spread: 3.2, gap: 0.45 }), windup: 1, recovery: 1.5, cooldown: 18, to: 17, force: 8,
-        effects: [damage('blunt', 0.72, 'brawn')],
+        effects: [damage('blunt', 0.53, 'brawn')],
       },
     },
   },
