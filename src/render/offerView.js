@@ -1,7 +1,7 @@
 // Draws what a cleared room offers. A weapon floats over a ring and turns slowly; the ring of
 // the one that suits this screen's contestant is gold, and a beam stands on it. An Addendum is
 // its sponsor's crest, a Joint Venture both of theirs, over a ring in the colour of its rarity, with a beam on a rare one, and a
-// skill is its picture.
+// skill is its picture. What swaps them for another sponsor's is that one's crest, smaller.
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -83,9 +83,9 @@ export class OfferView {
     this.drawn = new Map(); // offer id -> { root, float }
   }
 
-  #draw({ gearId, skillId, addendum, x, z }, race) {
+  #draw({ gearId, skillId, addendum, redraw, x, z }, race) {
     const root = new THREE.Group();
-    root.name = `Offer:${gearId ?? skillId ?? addendum.id}`;
+    root.name = `Offer:${gearId ?? skillId ?? addendum?.id ?? 'redraw'}`;
     root.position.set(x, 0, z);
     const words = addendum && readAddendum(addendum);
     const best = addendum ? addendum.rarity >= RARITIES.length - 1 : Boolean(gearId) && suitsRace(gearId, race);
@@ -98,7 +98,7 @@ export class OfferView {
         color, transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       })).position.y = 1.2;
     }
-    const float = addendum ? pictureOf((ctx, cell) => drawCrests(ctx, words.sponsors, cell))
+    const float = redraw ? pictureOf((ctx, cell) => drawCrest(ctx, SPONSORS[redraw.sponsor], cell * 0.7)) : addendum ? pictureOf((ctx, cell) => drawCrests(ctx, words.sponsors, cell))
       : skillId ? pictureOf((ctx, cell) => drawSkillIcon(ctx, skillId, 0, 0, cell)) : weaponOf(gearId);
     root.add(float);
     this.group.add(root);

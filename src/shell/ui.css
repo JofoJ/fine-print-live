@@ -555,7 +555,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 
 /* ---- The card at the foot of the stairs */
 
-#results { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(6, 5, 10, 0.74); pointer-events: auto; }
+#results { position: absolute; inset: 0; display: grid; place-items: safe center; overflow-y: auto; background: rgba(6, 5, 10, 0.74); pointer-events: auto; }
 #results section {
   position: relative;
   display: grid;
@@ -583,6 +583,20 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #results .signed li { display: grid; grid-template-columns: 2.2em 1fr; gap: 0 0.7em; align-items: center; text-align: left; }
 #results .signed img { grid-row: span 2; width: 2.2em; height: 2.2em; image-rendering: pixelated; }
 #results .signed span { color: #6b4a2c; font-size: var(--small); }
+#results .run { gap: 0.6em; width: 46em; padding: 1.4em 2.2em; }
+#results .run h2 { font-size: 2.4em; }
+#results .run dl { grid-template-columns: repeat(auto-fit, minmax(6em, 1fr)); padding: 0.5em 0; }
+#results .run dd { font-size: 1.35em; }
+#results .run .verdict { font-size: 1.15em; }
+#results .run :is(.who, .next) { font-size: 1em; }
+#results .reruns { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5em 0.7em; }
+#results .reruns button { display: grid; grid-template-columns: 2.2em 1fr; gap: 0 0.7em; align-items: center; min-height: 0; padding: 0.35em 0.6em; text-align: left; }
+#results .reruns img { grid-row: span 2; width: 2.2em; height: 2.2em; image-rendering: pixelated; }
+#results .reruns span { color: #6b4a2c; font-size: var(--small); }
+#results .reruns button:focus { background: #221a14; color: var(--gold); }
+#results .reruns button:focus span { color: #d8cbb0; }
+#results .reruns button:not(:focus) kbd { visibility: hidden; }
+#results .actions small { display: block; letter-spacing: 0; text-transform: none; }
 #results button:is(:hover, :focus-visible) { outline: 3px solid #b83a2c; outline-offset: 2px; }
 #results .stamp-mark {
   position: absolute;

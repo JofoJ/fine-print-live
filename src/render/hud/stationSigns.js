@@ -72,10 +72,16 @@ export function stationSigns({ stations, roomId, sheet, atHand = null }) {
 export function contractSigns({ doors, contracts, atHand = null }) {
   return doors.filter((door) => door.way === 'out' && door.contract !== null && !door.barred && door.collider && door.id !== atHand?.id)
     .map(({ x, z, contract }) => {
-      const { reward, clause, goal, price, rated } = contracts[contract];
-      const terms = [clause && 'FINE PRINT', price && PRICED[price.kind], rated && 'RATED', goal && GOALS[goal].name.toUpperCase()].filter(Boolean);
+      const { reward, clause, goal, price, rated, rematch } = contracts[contract];
+      const terms = [rematch && 'REMATCH', clause && 'FINE PRINT', price && PRICED[price.kind], rated && 'RATED', goal && GOALS[goal].name.toUpperCase()].filter(Boolean);
       return { x, y: HEIGHT, z, kept: true, lines: [...terms.map((text) => ({ text, color: FINE_PRINT })), { text: rewardName(reward).toUpperCase(), color: REWARDS[reward.kind] }] };
     });
+}
+
+/** Over the one a contestant has a Rematch with. */
+export function rematchSigns(enemies) {
+  return [...enemies].filter(({ alive, rematch }) => alive && rematch)
+    .map(({ x, z }) => ({ x, y: HEIGHT + 0.5, z, lines: [{ text: 'REMATCH', color: FINE_PRINT }] }));
 }
 
 /** Over whoever the crowd of a season has taken to. */
@@ -97,10 +103,11 @@ export function goalSigns(enemies) {
 
 /** Which slot each Addendum laid out is for, over it, in the colour of its rarity, or the name of a skill. The one at hand is on the prompt instead. */
 export function offerSigns({ offers, atHand = null }) {
-  return offers.filter(({ id, addendum, skillId }) => (addendum || skillId) && id !== atHand?.id).map(({ x, z, addendum, skillId }) => {
+  return offers.filter(({ id, addendum, skillId, redraw }) => (addendum || skillId || redraw) && id !== atHand?.id).map(({ x, z, addendum, skillId, redraw, rerun }) => {
+    if (redraw) return { x, y: HEIGHT - 0.3, z, lines: [{ text: 'SECOND READING', color: PLAIN }] };
     if (skillId) return { x, y: HEIGHT - 0.3, z, lines: [{ text: SKILLS[skillId].name.toUpperCase(), color: SKILL }] };
     const { slot, rarity } = readAddendum(addendum);
-    return { x, y: HEIGHT - 0.3, z, lines: [{ text: slot.toUpperCase(), color: RARITY_COLORS[rarity] }] };
+    return { x, y: HEIGHT - 0.3, z, lines: [...(rerun ? [{ text: 'RERUN', color: WAITING }] : []), { text: slot.toUpperCase(), color: RARITY_COLORS[rarity] }] };
   });
 }
 

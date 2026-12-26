@@ -17,6 +17,7 @@ import { arenaName } from '../world/floors/chambers.js';
 import { FLOORS } from '../world/floors/index.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { roomLine } from './fileLines.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { createHudStrip } from './hudStrip.js';
@@ -46,9 +47,9 @@ const STATION_PANELS = Object.freeze(['cot', 'bank', 'shop', 'locker', 'mail', '
 /**
  * `again` is the way to somebody else, { text, go }, and `toReel` the way to the Highlight Reel;
  * null when there is none. `sound` is how loud the player wants it, from settings.js; `play`
- * makes one of the panels' sounds. `arrived` is whether the page starts as if from the stairs.
+ * makes one of the panels' sounds. `keepFile` is told of the contestant's file as a run of The Season ends. `arrived` is whether the page starts as if from the stairs.
  */
-export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false }) {
+export function createFloorUi({ sim, input, hud, sound, two = false, play = () => {}, again = null, toReel = null, teach = false, arrived = false, keepFile = () => {} }) {
   const slotKeys = () => input.keyNames().skills;
   const { game } = sim;
   const root = el('div', { id: 'ui' });
@@ -66,7 +67,7 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
   const notices = createNotices(root);
   const title = createFloorTitle(root);
   const results = createResultsCard({
-    parent: root, game, again, toReel, beaten, downedBy: () => hud.downedBy,
+    parent: root, game, again, toReel, beaten, downedBy: () => hud.downedBy, command: (given) => input.queueCommand(given),
     // The stairs are the interact key, so the button is one more way to press it.
     press: () => window.dispatchEvent(Object.assign(new KeyboardEvent('keydown', { code: 'KeyE' }), { fromPad: input.device === 'pad' })),
   });
@@ -99,7 +100,11 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const boss = bossIn(roomId);
     bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
     const fine = CLAUSES[game.season?.contract.clause]?.fine;
-    if (fine) clause.sayLine('roomLive', fine);
+    const remembered = game.season && roomLine(game.local().file, {
+      name: game.local().name, stop: game.season.stop + 1, arena: game.season.stops[game.season.stop], rematch: game.season.contract.rematch ? game.season.rematch : null,
+    });
+    if (remembered) clause.sayLine('roomLive', remembered.text);
+    else if (fine) clause.sayLine('roomLive', fine);
     else say(boss ? 'bossLive' : 'roomLive', { monster: bossRoom?.monster });
   });
   game.events.on('roomCleared', ({ roomId }) => {
@@ -114,6 +119,13 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     say(side === 'help' ? 'crowdHelped' : 'crowdTroubled');
   });
   for (const type of ['dareMade', 'dareMet', 'dareLost']) game.events.on(type, () => say(type));
+  game.events.on('rematchWon', ({ royalties }) => {
+    hud.pushToast(`REMATCH WON: ${royalties} ROYALTIES`);
+    say('rematchWon');
+  });
+  game.events.on('offersRedrawn', ({ id }) => { if (id === game.localId) hud.pushToast('A SECOND READING'); });
+  // What the run leaves is kept as it ends, and again once an Addendum has been picked to come back.
+  for (const type of ['runEnded', 'runStarted']) game.events.on(type, () => { if (game.season) keepFile(game.local().file); });
   game.events.on('signRefused', () => hud.pushToast('YOU CANNOT PAY WHAT THAT DOOR ASKS'));
   game.events.on('pricePaid', (event) => { if (isMe(event)) hud.pushToast(`PAID: ${event.paid.toUpperCase()}`); });
   for (const type of ['addendumSigned', 'encoreBegan']) game.events.on(type, (event) => { if (isMe(event)) say(type); });
@@ -210,9 +222,9 @@ export function createFloorUi({ sim, input, hud, sound, two = false, play = () =
     const door = game.gameState === 'playing' && !game.season.leaving && !panels.modal ? sim.floor.interactables.doorInReach(game.local().body) : null;
     if (door?.way !== 'out' || door.contract === null) return null;
     const { contracts, stops, stop } = game.season;
-    const { monsters, reward, premium, clause: signed, later, goal, price, rated } = contracts[door.contract];
+    const { monsters, reward, premium, clause: signed, later, goal, price, rated, rematch } = contracts[door.contract];
     const me = game.local();
-    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, crowd: game.season.verdict, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
+    return { foes: foesInside(monsters), contract: { reward, premium, venture: reward.kind === 'addendum' && venturesFor(reward.sponsor, game.contestants.map(({ sheet }) => sheet)).length > 0, clause: signed, later, goal, rated, rematch: rematch ? game.season.rematch : null, crowd: game.season.verdict, price: price && { text: priceName(price, me), short: !canPay(price, me) }, room: arenaName(stops[stop + 1]), key: input.keyNames().interact } };
   }
 
   function syncRoomCard() {

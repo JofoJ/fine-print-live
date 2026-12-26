@@ -3,6 +3,8 @@
 
 import { GEAR, RACES, SKILLS } from '../game/content/index.js';
 import { addendumById, readAddendum } from '../game/content/live/addenda.js';
+import { RETAINERS } from '../game/content/live/retainers.js';
+import { SPONSORS } from '../game/content/live/sponsors.js';
 import { suitsRace } from '../game/gearDrops.js';
 import { el } from './dom.js';
 import { gearLines, skillDoes, skillPrice } from './panels/words.js';
@@ -26,6 +28,9 @@ export function skillWords({ skillId }) {
   const { cost, cooldown } = skillPrice(skillId);
   return { name: SKILLS[skillId].name, text: `${skillDoes(skillId)} ${cost}, every ${cooldown}.` };
 }
+
+/** And of a Second Reading: whose Addenda it brings instead. */
+export const redrawWords = ({ redraw }) => ({ name: RETAINERS.second_reading.name, text: `Send these back, for three from ${SPONSORS[redraw.sponsor].short}. Once a run.` });
 
 /**
  * `sync` takes the line from InteractableSystem.readingOf, and what is in reach: a speaker,
@@ -51,11 +56,11 @@ export function createSpeech(parent) {
       delete name.dataset.rarity;
       if (root.hidden) return;
       if (offered) {
-        const words = inReach.addendum ? addendumWords(inReach, addenda) : inReach.skillId ? skillWords(inReach) : { name: GEAR[inReach.gearId].name, text: offerWords(inReach, race) };
+        const words = inReach.redraw ? redrawWords(inReach) : inReach.addendum ? addendumWords(inReach, addenda) : inReach.skillId ? skillWords(inReach) : { name: GEAR[inReach.gearId].name, text: offerWords(inReach, race) };
         name.textContent = words.name;
         text.textContent = words.text;
         if (words.rarity) name.dataset.rarity = words.rarity;
-        more.textContent = `${press}  take, and leave the others`;
+        more.textContent = inReach.redraw ? `${press}  swap them all` : `${press}  take, and leave the others`;
         return;
       }
       name.textContent = (reading ?? inReach).name;

@@ -10,7 +10,12 @@ import { SEASON_CLASSES, seasonContestant } from '../game/season.js';
 import { sheetAtLevel } from '../game/sheet.js';
 import { TERM_SECONDS } from '../game/term.js';
 import { keyNames } from '../input/keyNames.js';
+import { ADDENDA } from '../game/content/live/addenda.js';
+import { RETAINERS } from '../game/content/live/retainers.js';
+import { pickRerun, startOf } from '../game/seasonFile.js';
 import { button, el, heading, pressOnly } from './dom.js';
+import { drawFile } from './fileScreen.js';
+import { createSeasonFileStore } from './seasonFileStore.js';
 import { createModelPreview } from './modelPreview.js';
 import { crestIcon, itemIcon, key, nameOf, skillIcon } from './panels/kit.js';
 
@@ -55,72 +60,100 @@ function portraits(contestants) {
 }
 
 /**
- * Settles once, on a sponsor: { seed, contestant, sponsor, term, season }. `last` is the last walk-on, or null.
+ * Settles once, on a sponsor: { seed, contestant, sponsor, term, season, keepFile }. `last` is the last walk-on, or null.
  * The class is the one that had the focus last, so choosing one only moves on to the sponsors.
  */
 export function runBackstage({ root, storage = null, last = null, seed = null, onBack }) {
   return new Promise((resolve) => {
     const names = keyNames({ season: true });
     const { name, race, look } = last ?? STAND_IN;
-    const cast = Object.keys(SEASON_CLASSES).map((cls) => seasonContestant({ name, race, look: fullLook(look), cls }));
-    const pictures = portraits(cast);
-
-    const picks = lastPicks(storage);
-    let chosen = cast.find(({ cls }) => cls === picks.cls) ?? cast[0];
-
-    const cards = cast.map((contestant, i) => {
-      const { cls, gear: [weapon] } = contestant;
-      const { name: title, plays, color } = CLASSES[cls];
-      const keyed = (code, icon, what) => el('span', { className: 'keyed' }, key(code), icon, el('span', {}, what));
-      const card = el('button', { type: 'button', className: 'role', 'aria-pressed': String(contestant === chosen), data: { ui: `play-${cls}` } },
-        pictures[i] ? el('img', { src: pictures[i], alt: '' }) : null,
-        el('strong', {}, title), el('small', {}, plays),
-        keyed('J', itemIcon(weapon), nameOf(weapon)),
-        ...SEASON_CLASSES[cls].skills.map((id, slot) => keyed(names.skills[slot], skillIcon(id), SKILLS[id].name)));
-      card.style.setProperty('--on-air', color);
-      card.addEventListener('focus', () => {
-        chosen = contestant;
-        pressOnly(cards, card);
-      });
-      card.addEventListener('click', () => (backers.find(({ dataset }) => dataset.ui === `sign-${picks.sponsor}`) ?? backers[0]).focus());
-      return card;
-    });
-
-    const backers = ADDENDUM_SPONSORS.map((id) => {
-      const { short, deals, colors } = SPONSORS[id];
-      const backer = el('button', { type: 'button', className: 'backer', data: { ui: `sign-${id}` } },
-        crestIcon(SPONSORS[id]), el('strong', {}, short), el('small', {}, deals));
-      backer.style.setProperty('--on-air', `#${colors.main.toString(16).padStart(6, '0')}`);
-      backer.addEventListener('click', () => {
-        keepPicks(storage, { cls: chosen.cls, sponsor: id, term });
-        resolve({ seed, contestant: chosen, sponsor: id, term, season: true });
-      });
-      return backer;
-    });
-
-    // Pressing it keeps the focus on it: the run starts at a sponsor, up from here.
-    let { term } = picks;
-    const termSays = el('b');
-    const clock = el('button', { type: 'button', className: 'term', data: { ui: 'term-switch' } }, el('strong', {}, 'The Term: '), termSays,
-      el('small', {}, `${TERM_SECONDS / 60} minutes for the whole run. After that the floor collects Health by the second. Breaks are off the clock.`));
-    const showTerm = () => {
-      termSays.textContent = term ? 'on' : 'off';
-      clock.setAttribute('aria-pressed', String(term));
+    const files = createSeasonFileStore(storage);
+    let file = files.read();
+    const change = (next) => {
+      file = next;
+      files.keep(file);
     };
-    clock.addEventListener('click', () => { term = !term; showTerm(); });
-    showTerm();
+    const picks = lastPicks(storage);
+    let { cls: chosenClass, term } = picks;
 
-    const toClasses = () => cards[cast.indexOf(chosen)].focus();
-    // A controller's B presses this with the focus still on a sponsor or the clock: that goes back to the classes, not off the page.
-    const back = button('back', 'Back', { onclick: () => (backers.includes(document.activeElement) || document.activeElement === clock ? toClasses() : onBack()) });
-    root.replaceChildren(el('section', { className: 'backstage', data: { screen: 'backstage' } },
-      heading('BACKSTAGE'),
-      el('p', { className: 'tagline' }, `Eleven rooms, one take. Who is ${name} tonight?`),
-      el('div', { className: 'roles', role: 'group', 'aria-label': 'Class' }, ...cards),
-      el('p', { className: 'tagline' }, 'And who pays for the first room?'),
-      el('div', { className: 'backers', role: 'group', 'aria-label': 'Sponsor' }, ...backers),
-      el('p', { className: 'fine-print how' }, 'Arrows and ', key('E'), ', or a controller’s stick and ', key('A'), '. No mouse is needed from here on.'),
-      el('div', { className: 'foot' }, clock, back)));
-    toClasses();
+    /** The page itself, drawn again after each look at the file: that may have changed what a class goes in with. */
+    function draw(focus = null) {
+      const cast = Object.keys(SEASON_CLASSES).map((cls) => seasonContestant({ name, race, look: fullLook(look), cls, file }));
+      const pictures = portraits(cast);
+      let chosen = cast.find(({ cls }) => cls === chosenClass) ?? cast[0];
+
+      const cards = cast.map((contestant, i) => {
+        const { cls, gear: [weapon] } = contestant;
+        const { name: title, plays, color } = CLASSES[cls];
+        const keyed = (code, icon, what) => el('span', { className: 'keyed' }, key(code), icon, el('span', {}, what));
+        const card = el('button', { type: 'button', className: 'role', 'aria-pressed': String(contestant === chosen), data: { ui: `play-${cls}` } },
+          pictures[i] ? el('img', { src: pictures[i], alt: '' }) : null,
+          el('strong', {}, title), el('small', {}, plays),
+          keyed('J', itemIcon(weapon), nameOf(weapon)),
+          ...startOf(file, cls).skills.map((id, slot) => keyed(names.skills[slot], skillIcon(id), SKILLS[id].name)));
+        card.style.setProperty('--on-air', color);
+        card.addEventListener('focus', () => {
+          chosen = contestant;
+          chosenClass = cls;
+          pressOnly(cards, card);
+        });
+        card.addEventListener('click', () => (backers.find(({ dataset }) => dataset.ui === `sign-${picks.sponsor}`) ?? backers[0]).focus());
+        return card;
+      });
+
+      const backers = ADDENDUM_SPONSORS.map((id) => {
+        const { short, deals, colors } = SPONSORS[id];
+        const backer = el('button', { type: 'button', className: 'backer', data: { ui: `sign-${id}` } },
+          crestIcon(SPONSORS[id]), el('strong', {}, short), el('small', {}, deals));
+        backer.style.setProperty('--on-air', `#${colors.main.toString(16).padStart(6, '0')}`);
+        backer.addEventListener('click', () => {
+          keepPicks(storage, { cls: chosen.cls, sponsor: id, term });
+          resolve({ seed, contestant: { ...chosen, file }, sponsor: id, term, season: true, keepFile: files.keep });
+        });
+        return backer;
+      });
+
+      // What the last run left: the Addendum that is on offer again, which each press changes, and the way to the rest.
+      const rerunSays = el('b');
+      const rerun = file.lost.length === 0 ? null : el('button', { type: 'button', className: 'extra', data: { ui: 'rerun' } }, el('strong', {}, 'Rerun: '), rerunSays,
+        el('small', {}, file.lost.length > 1 ? 'On offer again in the first room. Press for another you held.' : 'On offer again in the first room.'));
+      const showRerun = () => { rerunSays.textContent = ADDENDA[file.rerun].name; };
+      if (rerun) {
+        rerun.addEventListener('click', () => {
+          change(pickRerun(file, file.lost[(file.lost.indexOf(file.rerun) + 1) % file.lost.length]));
+          showRerun();
+        });
+        showRerun();
+      }
+      const folder = el('button', { type: 'button', className: 'extra', data: { ui: 'your-file' } }, el('strong', {}, 'Your File: '), el('b', {}, `${file.royalties} Royalties`),
+        el('small', {}, file.retainer ? `${RETAINERS[file.retainer].name} comes along.` : 'Retainers, other ways to start, and how it has gone.'));
+      folder.addEventListener('click', () => drawFile({ root, file, change, onBack: () => draw('your-file') }));
+
+      // Pressing it keeps the focus on it: the run starts at a sponsor, up from here.
+      const termSays = el('b');
+      const clock = el('button', { type: 'button', className: 'extra', data: { ui: 'term-switch' } }, el('strong', {}, 'The Term: '), termSays,
+        el('small', {}, `${TERM_SECONDS / 60} minutes for the run. Then the floor collects Health by the second. Breaks are off the clock.`));
+      const showTerm = () => {
+        termSays.textContent = term ? 'on' : 'off';
+        clock.setAttribute('aria-pressed', String(term));
+      };
+      clock.addEventListener('click', () => { term = !term; showTerm(); });
+      showTerm();
+
+      const toClasses = () => cards[cast.indexOf(chosen)].focus();
+      // A controller's B presses this with the focus still on a sponsor or anything under them: that goes back to the classes, not off the page.
+      const back = button('back', 'Back', { onclick: () => ([...backers, clock, rerun, folder].includes(document.activeElement) ? toClasses() : onBack()) });
+      root.replaceChildren(el('section', { className: 'backstage', data: { screen: 'backstage' } },
+        heading('BACKSTAGE'),
+        el('p', { className: 'tagline' }, `Eleven rooms, one take. Who is ${name} tonight?`),
+        el('div', { className: 'roles', role: 'group', 'aria-label': 'Class' }, ...cards),
+        el('p', { className: 'tagline' }, 'And who pays for the first room?'),
+        el('div', { className: 'backers', role: 'group', 'aria-label': 'Sponsor' }, ...backers),
+        el('p', { className: 'fine-print how' }, 'Arrows and ', key('E'), ', or a controller’s stick and ', key('A'), '. No mouse is needed from here on.'),
+        el('div', { className: 'foot' }, rerun, folder, clock, back)));
+      if (focus) root.querySelector(`[data-ui="${focus}"]`).focus();
+      else toClasses();
+    }
+    draw();
   });
 }

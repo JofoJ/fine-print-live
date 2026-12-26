@@ -1349,13 +1349,14 @@ body {
   max-width: 100%;
 }
 
-#screens .backstage .term {
+#screens .backstage .extra {
+  flex: 1 1 0;
   min-width: 0;
   padding: 6px 14px;
   font-size: 16px;
 }
 
-#screens .backstage .term small {
+#screens .backstage .extra small {
   display: block;
   font-size: 13px;
   font-weight: 400;
@@ -1416,6 +1417,140 @@ body {
   }
 
   #screens .backer small {
+    font-size: 12px;
+  }
+
+  #screens .backstage .extra {
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  #screens .backstage .extra small {
+    font-size: 11px;
+  }
+}
+
+/* Your File, a page of Backstage */
+
+#screens .your-file {
+  gap: 8px;
+}
+
+#screens .your-file dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 28px;
+  justify-content: center;
+  margin: 0;
+}
+
+#screens .your-file dt {
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+#screens .your-file dd {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+#screens :is(.wares, .ways-in) {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+}
+
+#screens .ways-in {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#screens .way-in {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+}
+
+#screens .way-in h2 {
+  margin: 0;
+  font-size: 16px;
+}
+
+#screens .ware {
+  display: grid;
+  gap: 2px 8px;
+  align-content: start;
+  padding: 8px 10px;
+  text-align: left;
+}
+
+#screens .ware strong {
+  font-size: 16px;
+}
+
+#screens .ware small {
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.3;
+}
+
+#screens .ware .state {
+  font-size: 13px;
+}
+
+#screens .way-in .ware {
+  grid-template-columns: 1fr auto;
+}
+
+#screens .way-in .ware:has(> img) {
+  grid-template-columns: 32px 1fr auto;
+}
+
+#screens .way-in .ware > img {
+  grid-row: span 2;
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+}
+
+#screens .way-in .ware .state {
+  grid-row: 1;
+  grid-column: -2;
+}
+
+#screens .ware.short .state {
+  opacity: 0.6;
+}
+
+#screens .your-file .said {
+  min-height: 1.4em;
+  margin: 0;
+  font-size: 15px;
+}
+
+@media (max-width: 1040px), (max-height: 700px) {
+  #screens .your-file {
+    gap: 5px;
+  }
+
+  #screens .your-file dd {
+    font-size: 14px;
+  }
+
+  #screens .ware {
+    padding: 4px 6px;
+  }
+
+  #screens .ware strong {
+    font-size: 13px;
+  }
+
+  #screens .ware :is(small, .state) {
+    font-size: 11px;
+  }
+
+  #screens .your-file .said {
     font-size: 12px;
   }
 }

@@ -8,6 +8,7 @@
  * `season` is whether it is a run of The Season, for which the contestant has a class.
  * `sponsor` is who pays for its first room, or null for one drawn.
  * `term` is whether that run has a clock.
+ * `keepFile` keeps the file that a run of The Season leaves its contestant.
  * `known` is a contestant this browser has played before, who needs no telling which key walks.
  * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen.
  * `toReel` goes to the Highlight Reel, from the last card; null where that is already the way on, or nobody's to choose.
@@ -15,6 +16,6 @@
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
-  seed: null, contestant: null, monsters: 0, foes: [], start: null, season: false, sponsor: null, term: false, known: false, again: null, toReel: null, two: null,
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, season: false, sponsor: null, term: false, keepFile: () => {}, known: false, again: null, toReel: null, two: null,
   friends: /^https?:/.test(globalThis.location?.protocol),
 };

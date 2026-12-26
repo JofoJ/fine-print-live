@@ -9,16 +9,20 @@ import { finishOf } from './finish.js';
 import { clockOf } from './termClock.js';
 import { HELD_SLOTS, readAddendum } from '../game/content/live/addenda.js';
 import { SPONSORS } from '../game/content/live/sponsors.js';
+import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { ROYALTIES, WARES, whyNotBuy } from '../game/seasonFile.js';
+import { RETAINERS } from '../game/content/live/retainers.js';
+import { cardLine } from './fileLines.js';
 import { classOf, crestIcon, key } from './panels/kit.js';
 
-/** What Clause makes of a finished run of The Season. */
-const SEASON_VERDICT = '{name} has finished the run. Clause has checked, and is not required to look pleased.';
-/** And of one that was not finished, by the kind of room it ended in. */
+/** What Clause makes of a run of The Season that was not finished, by the kind of room it ended in, where it remembers nothing worth saying. */
 const LOST = Object.freeze({
   fight: 'The run ends where {name} does. Section one, first line. There is always another run.',
   keeper: 'The Performance Review is complete. {name} may appeal, by doing it again.',
   boss: 'So close to the door that Clause had started on the paperwork. It keeps.',
 });
+/** The dearest Retainer that a file has the Royalties for, by name, or null. */
+const inReach = (file) => Object.values(RETAINERS).filter(({ id }) => whyNotBuy(file, WARES[id].id) === null).sort((a, b) => b.price - a.price)[0]?.name ?? null;
 const signedFor = ({ name, sponsor, kind }) => el('li', {}, crestIcon(SPONSORS[sponsor]), el('strong', {}, name), el('span', {}, kind));
 const clock = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 
@@ -34,8 +38,8 @@ export function verdict(name, subscribers) {
   return VERDICTS.findLast(([from]) => subscribers >= from)[1].replaceAll('{name}', name);
 }
 
-/** `beaten` has the bosses beaten this run, by floor number. `downedBy()` names whoever ended it, or gives null. `toReel` goes to the Highlight Reel, or is null. */
-export function createResultsCard({ parent, game, press, again, toReel = null, beaten = new Map(), downedBy = () => null }) {
+/** `beaten` has the bosses beaten this run, by floor number. `downedBy()` names whoever ended it, or gives null. `command` gives the contestant's Intent one. `toReel` goes to the Highlight Reel, or is null. */
+export function createResultsCard({ parent, game, press, again, toReel = null, beaten = new Map(), downedBy = () => null, command = () => {} }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
   let drawnFor = null;
@@ -43,31 +47,47 @@ export function createResultsCard({ parent, game, press, again, toReel = null, b
 
   /** The end of a run of The Season, won or lost: how far it went, with what, and what ended it. */
   function drawRun({ season, slain, gold }) {
-    const { sheet, name: who } = game.local();
+    const { id, sheet, name: who, file } = game.local();
     const name = who ?? 'the contestant';
-    const { won, seconds } = season.over;
+    const { won, seconds, earned: { [id]: earned } } = season.over;
     const by = won ? null : downedBy() ?? (season.term?.left === 0 ? 'The Term' : null);
-    const on = button('results-on', 'Go again', { className: 'primary' });
-    on.append(' ', key('E'));
-    on.addEventListener('click', press);
+    // Each Addendum that may come back is a way on, so that picking one is the press that goes again.
+    const back = Object.values(sheet.addenda).filter((addendum) => file.lost.includes(addendum.id))
+      .sort((a, b) => file.lost.indexOf(a.id) - file.lost.indexOf(b.id)).map((addendum) => {
+        const { name: title, sponsor, kind } = readAddendum(addendum);
+        const pick = el('button', { type: 'button', data: { ui: `rerun-${addendum.id}` } }, crestIcon(SPONSORS[sponsor]), el('strong', {}, title, ' ', key('E')), el('span', {}, kind));
+        pick.addEventListener('click', () => command({ type: 'rerun', addendum: addendum.id }));
+        return pick;
+      });
+    const on = back[0] ?? button('results-on', 'Go again', { className: 'primary' });
+    if (back.length === 0) {
+      on.append(' ', key('E'));
+      on.addEventListener('click', press);
+    }
     const other = again ? button('results-new', again.text) : null;
     other?.addEventListener('click', again.go);
+    const affords = inReach(file);
+    if (other && affords) other.append(el('small', {}, `You can afford ${affords}`));
     const facts = [
+      ['Royalties', `+${earned.royalties} (${number(file.royalties)})`],
       ['Room reached', `${season.stop} of ${season.stops}`], ['Slain', number(slain)],
       ['Gold carried', number(gold)], ['Time', clock(seconds)],
       ...(season.term ? [['The Term', season.term.left > 0 ? `${clockOf(season.term.left)} left` : 'Lapsed']] : []),
     ];
-    const signed = Object.keys(HELD_SLOTS).map((slot) => sheet.addenda[slot]).filter(Boolean);
+    const signed = Object.keys(HELD_SLOTS).map((slot) => sheet.addenda[slot]).filter((addendum) => addendum && !file.lost.includes(addendum.id));
     root.classList.toggle('won', won);
-    root.replaceChildren(el('section', {},
+    root.replaceChildren(el('section', { className: 'run' },
       el('p', { className: 'stamp-mark' }, won ? 'Finished' : 'Downed'),
       el('small', {}, `The Season, run ${season.run}`),
       el('h2', {}, won ? 'The run is yours' : 'The run is over'),
       el('p', { className: 'who' }, `${name}, level ${sheet.level} ${classOf(sheet).name}`, by ? `. Downed by ${oneOf(by)}.` : null),
       el('dl', {}, ...facts.map(([what, value]) => el('div', {}, el('dt', {}, what), el('dd', {}, value)))),
+      back.length > 0 ? el('p', { className: 'next' }, 'Pick one to have on offer again, and go:') : null,
+      back.length > 0 ? el('div', { className: 'reruns', role: 'group', 'aria-label': 'Rerun' }, ...back) : null,
       signed.length > 0 ? el('ul', { className: 'signed' }, ...signed.map((addendum) => signedFor(readAddendum(addendum)))) : null,
-      el('p', { className: 'verdict' }, el('b', {}, 'Clause'), ` ${(won ? SEASON_VERDICT : LOST[season.kind]).replace('{name}', name)}`),
-      el('div', { className: 'actions' }, on, other)));
+      el('p', { className: 'verdict' }, el('b', {}, 'Clause'), ` ${cardLine(file, { name, won, kind: season.kind, best: earned.best }) ?? LOST[season.kind].replace('{name}', name)}`),
+      file.rematch ? el('p', { className: 'next' }, 'Rematch open: ', el('strong', {}, LIVE_MONSTERS[file.rematch].name), `. ${ROYALTIES.rematch} Royalties if you win it.`) : null,
+      el('div', { className: 'actions' }, back.length === 0 ? on : null, other)));
     root.hidden = false;
     on.focus({ preventScroll: true });
   }

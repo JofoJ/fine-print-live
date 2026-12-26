@@ -1,5 +1,5 @@
 // What Clause says as things happen, by event. Lines take turns, so a contestant hears
-// each before any again. `{name}`, `{monster}` and `{class}` are filled in by `clauseLine`.
+// each before any again. `{name}`, `{monster}`, `{class}` and `{count}` are filled in by `clauseLine`.
 
 export const CLAUSE_LINES = Object.freeze({
   voteHelp: [
@@ -27,6 +27,56 @@ export const CLAUSE_LINES = Object.freeze({
   dareMet: [
     'Dare met. The sponsor pays, and Clause takes note of who can be talked into things.',
     'Done as dared. Payment is immediate, which Clause considers a poor habit.',
+  ],
+  // The rest of these are of the file: see fileLines.js.
+  fileShort: [
+    'A short run. Clause has filed it under samples.',
+    'One room, {name}. The paperwork took longer.',
+    'That was over before the sponsors had found their seats.',
+  ],
+  fileSame: [
+    '{monster} again, {name}. Clause is starting to think it is personal.',
+    '{monster}, twice running or more. A pattern has been noted.',
+    'Clause sees the name {monster} twice running, and has moved it to speed dial.',
+  ],
+  fileBoss: [
+    'That makes {count} losses to {monster}. The diary now keeps a space for you.',
+    '{monster}: {count}. {name}: under review.',
+  ],
+  fileStreak: [
+    '{count} in a row, {name}. The audience has started to root for you, which Clause calls a conflict of interest.',
+    '{count} consecutive losses. Clause admires a contestant who honors a pattern.',
+  ],
+  fileBest: [
+    'Room {count}. That is further than ever, and Clause had already printed the old number.',
+    'Your furthest yet, {name}. Clause had not set aside this much ink.',
+    'A personal best. Clause is told to be encouraging, and has now been.',
+  ],
+  fileFinish: [
+    'Clause has reread the contract. It appears you were allowed to do that.',
+    'A first finish for {name}. The form for this had never been needed, and is blank.',
+  ],
+  fileFinishAgain: [
+    '{count} finishes now. Clause has stopped calling the first one an error.',
+    'Finished again, {name}. The show is reviewing its doors.',
+  ],
+  fileBack: [
+    'You will remember this room. It has kept your deposit.',
+    'Back where it went wrong, {name}. Nothing has been moved, out of respect.',
+    'This is where you stopped last time. The stain has been itemized.',
+  ],
+  fileFurther: [
+    'This is new territory, {name}. Clause has no paperwork for it yet.',
+    'You have never been this far. Neither has the insurance.',
+  ],
+  fileRematch: [
+    'A rematch with {monster}. Clause has it in writing.',
+    '{monster} remembers you, {name}. Fondly, as one remembers lunch.',
+  ],
+  rematchWon: [
+    'Settled out of court. Barely.',
+    'The matter is closed, and so is the other party.',
+    'Grievance resolved, {name}. Clause had backed the other side.',
   ],
   dareLost: [
     'Dare missed. Nothing is owed, except perhaps an apology.',
@@ -150,7 +200,7 @@ export const CLAUSE_LINES = Object.freeze({
 export const articleFor = (name) => (/^[aeiou]/i.test(name) ? 'an' : 'a');
 
 /** The line for the `count`th time, from 0, that something has happened; null for what has no line. */
-export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant' } = {}) {
+export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant', count: times = 0 } = {}) {
   const lines = Object.hasOwn(CLAUSE_LINES, event) ? CLAUSE_LINES[event] : null;
   if (!lines) return null;
   const line = lines[count % lines.length];
@@ -158,6 +208,7 @@ export function clauseLine(event, count = 0, { name = 'the contestant', monster 
     // Only a sentence may start with a monster's "The".
     .replaceAll('{monster}', (_, at) => (/(^|[.!?:] )$/.test(line.slice(0, at)) ? monster : monster.replace(/^The /, 'the ')))
     .replaceAll('{name}', name)
+    .replaceAll('{count}', String(times))
     .replaceAll('a {class}', `${articleFor(cls)} ${cls}`)
     .replaceAll('{class}', cls)
     .replace(/^./, (first) => first.toUpperCase());

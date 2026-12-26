@@ -57,12 +57,16 @@ async function choose() {
   });
 }
 
-/** The screens can be worked with the arrows, or with a controller, until the floor is up. */
+/** The screens can be worked with the arrows, or with a controller, until the floor is up. Escape goes back Backstage, as B does. */
 function hearMenus() {
   const openMenu = () => (root.hidden ? null : root);
+  const goBack = () => root.querySelector('[data-ui=back]')?.click();
+  const onEscape = ({ key, repeat }) => { if (season && key === 'Escape' && !repeat && openMenu()) goBack(); };
+  window.addEventListener('keydown', onEscape);
   const stops = [
+    () => window.removeEventListener('keydown', onEscape),
     listenForMenuKeys(openMenu),
-    createPadMenu({ openMenu, onBack: () => root.querySelector('[data-ui=back]')?.click() }),
+    createPadMenu({ openMenu, onBack: goBack }),
   ];
   return () => { for (const stop of stops) stop(); };
 }
