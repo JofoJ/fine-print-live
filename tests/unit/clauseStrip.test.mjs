@@ -34,3 +34,11 @@ test('whoever is put on the cart is told of the cart, and not only that they sto
   assert.equal(givesWay('neighbour.cart', 'stoodUp'), false);
   assert.equal(givesWay('neighbour.cart', 'contestantDied'), true);
 });
+
+test('a notice is heard over whatever is up, and what became of a green is not talked over by the room it was won in', () => {
+  for (const shown of ['roomLive', 'roomCleared', 'machineStarted.spot', 'greenHeld.neighbours']) assert.equal(givesWay(shown, 'noticeServed'), true, shown);
+  for (const line of ['greenHeld.contestants', 'greenRetaken', 'greenLost', 'machineStarted.crane']) assert.equal(givesWay(line, 'roomCleared'), false, line);
+  // Both ends of a notice are told of on one tick. Of one held and one lost, the lost one is news.
+  assert.equal(givesWay('greenLost', 'greenHeld.neighbours'), false);
+  assert.equal(givesWay('greenHeld.contestants', 'greenLost'), true);
+});

@@ -24,6 +24,7 @@ import { contractDue, deskFloor } from '../game/careers.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { countedOut, gravityLine } from './gravityLines.js';
+import { HOLDING_EVENTS, holdingLine } from './holdingLines.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
 import { createNotices } from './notices.js';
@@ -130,6 +131,13 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   // On a floor that gangs hold, what changes hands.
   for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
     game.events.on(type, ({ roomId, gang }) => say(type, { block: sim.floor.dungeon.rooms[roomId].name, gang: GANGS[gang]?.name }));
+  }
+  // On the floor whose towns are come for, what is held and what is lost.
+  for (const type of HOLDING_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = holdingLine(type, event, sim.floor.dungeon.rooms);
+      say(line.event, line.vars);
+    });
   }
   game.events.on('guardLeft', ({ roomId, gang, left }) => {
     const { name, bossName = name } = bossIn(roomId);
