@@ -27,7 +27,7 @@ What makes it one place is **the light**. It is dim and green when you come. Eve
 - **A save** holds which hall lamps are lit, by name. All else follows from which rooms are won. A world saved before has none.
 - **The bot** lights the lamp nearest to where it means to stand if it has none, and never crosses a room for one.
 
-What makes it a choice in every fight: plants are better fought in the light, robots do not care, and one of the robots puts lamps out. The better use of lamps should be worth a tenth to a quarter of a fight's time, and the bots measure it (`ai.lampWay`: 'use', 'never').
+What makes it a choice in every fight: plants are better fought in the light, robots do not care, and one of the robots puts lamps out. The better use of lamps should be worth a tenth to a quarter of a fight's time, and the bots measure it (`ai.lampWay`: 'use', 'never'). *Measured on 25 December in the seven rooms, two builds, six starts each:* with lamps they take 3% less time and lose 7% and 14% less Health, so less than was meant. More than half of the Health in these rooms is robots', one build clears its own growth by fire, and the bot does not go for what is dazzled as a person would. The Perennial takes from a third to a half less time with its beds lit.
 
 ## The map
 
