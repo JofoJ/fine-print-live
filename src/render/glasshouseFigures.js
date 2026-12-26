@@ -11,6 +11,11 @@ const LEAF = 0x5fa83e;
 const LEAF_DARK = 0x35702f;
 const LEAF_PALE = 0xa4d468;
 const STEM = 0x4a8438;
+// What stands in the leaves is not the color of the leaves: old wood, and ivy that has gone cream.
+const VINE = 0xb88a5c;
+const VINE_DARK = 0x7e5638;
+const IVY = 0xf4ecc8;
+const IVY_DARK = 0xd4d494;
 const WOOD = 0x7a5a3a;
 const SOIL = 0x5a4030;
 const CLAY = 0xc8704a;
@@ -28,8 +33,8 @@ const BULB_DARK = 0x94602f;
 const SNAP = 0xf2683a;
 const SNAP_DARK = 0xb83a24;
 const THROAT = 0xffd05a;
-const POPPY = 0xd83a4c;
-const POPPY_DARK = 0x9a2236;
+const POPPY = 0xff4a56;
+const POPPY_DARK = 0xd02c44;
 const PINK = 0xff7ab8;
 const PINK_DARK = 0xc83e84;
 const MOUSTACHE = 0x7a8a5a;
@@ -64,14 +69,14 @@ export const GLASSHOUSE_FIGURES = {
   // Four arms, and no idea of personal space.
   the_climber: () => ({
     solid: [
-      ...along([[0, 0.05, 0], [0.12, 0.5, 0.06], [-0.1, 0.95, 0], [0.04, 1.4, 0.06]], 14, [0.17, 0.1], STEM), ...along([[0.14, 0.05, -0.08], [-0.14, 0.5, 0.02], [0.14, 1.0, 0.06], [0, 1.4, 0]], 14, [0.1, 0.07], LEAF_DARK),
-      ...upTo(5, (i) => along([[0, 0.12, 0], [Math.sin(i * 1.257) * 0.34, 0.12, Math.cos(i * 1.257) * 0.34], [Math.sin(i * 1.257 + 0.3) * 0.6, 0.03, Math.cos(i * 1.257 + 0.3) * 0.6]], 6, [0.07, 0.025], STEM)),
+      ...along([[0, 0.05, 0], [0.12, 0.5, 0.06], [-0.1, 0.95, 0], [0.04, 1.4, 0.06]], 14, [0.17, 0.1], VINE), ...along([[0.14, 0.05, -0.08], [-0.14, 0.5, 0.02], [0.14, 1.0, 0.06], [0, 1.4, 0]], 14, [0.1, 0.07], VINE_DARK),
+      ...upTo(5, (i) => along([[0, 0.12, 0], [Math.sin(i * 1.257) * 0.34, 0.12, Math.cos(i * 1.257) * 0.34], [Math.sin(i * 1.257 + 0.3) * 0.6, 0.03, Math.cos(i * 1.257 + 0.3) * 0.6]], 6, [0.07, 0.025], VINE)),
       // It holds them out, with a curl at the end of each.
       ...each([-1, 1], (side) => [
-        ...along([[side * 0.06, 1.05, 0.04], [side * 0.46, 1.3, 0.1], [side * 0.78, 1.05, 0.34], [side * 0.72, 0.8, 0.52], [side * 0.58, 0.92, 0.5]], 14, [0.07, 0.03], LEAF),
-        blade(LEAF_PALE, [side * 0.44, 1.28, 0.1], side * 0.5, 0.7, 0.34, 0.2), blade(LEAF_DARK, [side * 0.7, 1.14, 0.28], side * 1.9, 0.4, 0.3, 0.18),
+        ...along([[side * 0.06, 1.05, 0.04], [side * 0.46, 1.3, 0.1], [side * 0.78, 1.05, 0.34], [side * 0.72, 0.8, 0.52], [side * 0.58, 0.92, 0.5]], 14, [0.07, 0.03], VINE),
+        blade(IVY, [side * 0.44, 1.28, 0.1], side * 0.5, 0.7, 0.34, 0.2), blade(IVY_DARK, [side * 0.7, 1.14, 0.28], side * 1.9, 0.4, 0.3, 0.18),
       ]),
-      ...ruff(6, [LEAF, LEAF_PALE], [0, 0.62, 0], 0.35, 0.42, 0.24, 0.4), ...ruff(5, [LEAF_DARK, LEAF], [0, 1.18, 0], 0.75, 0.36, 0.22), ball(LEAF, 0.21, [0, 1.52, 0.06], [1, 1.1, 0.95]),
+      ...ruff(6, [IVY, IVY_DARK], [0, 0.62, 0], 0.35, 0.42, 0.24, 0.4), ...ruff(5, [IVY_DARK, IVY], [0, 1.18, 0], 0.75, 0.36, 0.22), ball(VINE, 0.21, [0, 1.52, 0.06], [1, 1.1, 0.95]),
       ...ruff(6, [VIOLET, 0xb48af0], [0, 1.66, 0.02], 0.85, 0.32, 0.2), box(BLACK, [0.16, 0.035, 0.03], [0, 1.44, 0.255]),
     ],
     glow: [...eyes(AMBER, 1.54, 0.25, 0.08, 0.036), ball(LAMP, 0.055, [0, 1.76, 0.02])],
@@ -101,13 +106,12 @@ export const GLASSHOUSE_FIGURES = {
   // Its head is too heavy for it, and it is about to be too heavy for you.
   nodding_poppy: () => ({
     solid: [
-      ...along([[0, 0.04, 0], [-0.08, 0.6, -0.12], [0, 1.22, -0.16], [0.02, 1.62, 0.06], [0.02, 1.5, 0.3]], 16, [0.085, 0.055], STEM), ...ruff(6, [LEAF_DARK, LEAF], [0, 0.08, 0], 0.45, 0.62, 0.17), ...each([-1, 1], (side) => [blade(LEAF, [0, 0.78, -0.12], side * 1.25, 0.5, 0.6, 0.18), blade(LEAF_PALE, [0, 1.02, -0.15], side * 1.9, 0.3, 0.4, 0.14)]),
-      ...facing(5, [POPPY, 0xe85a62], [0.02, 1.4, 0.34], 0.5, 0.46, 0.3), ...facing(5, [POPPY_DARK, POPPY], [0.02, 1.4, 0.29], 0.56, 0.4, 0.94), ball(BLACK, 0.185, [0.02, 1.4, 0.38], [1, 1, 0.55]),
-      ...upTo(10, (i) => [ball(CREAM, 0.024, [0.02 + Math.sin(i * 0.628) * 0.21, 1.4 + Math.cos(i * 0.628) * 0.21, 0.42])]),
+      ...along([[0, 0.04, 0], [-0.08, 0.6, -0.12], [0, 1.22, -0.16], [0.02, 1.62, 0.06], [0.02, 1.5, 0.3]], 16, [0.1, 0.07], LEAF_PALE), ...ruff(6, [LEAF_PALE, IVY_DARK], [0, 0.08, 0], 0.45, 0.62, 0.17), ...each([-1, 1], (side) => [blade(LEAF, [0, 0.78, -0.12], side * 1.25, 0.5, 0.6, 0.18), blade(LEAF_PALE, [0, 1.02, -0.15], side * 1.9, 0.3, 0.4, 0.14)]),
+      ...facing(5, [POPPY, 0xff8a80], [0.02, 1.4, 0.34], 0.5, 0.46, 0.3), ...facing(5, [POPPY_DARK, POPPY], [0.02, 1.4, 0.29], 0.56, 0.4, 0.94), ball(BLACK, 0.185, [0.02, 1.4, 0.38], [1, 1, 0.55]),
       // Two lids, most of the way down, and the seed head it keeps for later.
       ...each([-1, 1], (side) => [ball(POPPY_DARK, 0.062, [0.02 + side * 0.075, 1.455, 0.47], [1.15, 0.55, 0.6])]), ...along([[0, 0.5, -0.08], [0.24, 0.86, -0.2], [0.3, 1.14, -0.24]], 7, [0.035, 0.03], STEM), ball(LEAF_PALE, 0.115, [0.3, 1.24, -0.24], [1, 1.2, 1]), drum(BULB_DARK, 0.12, 0.07, 0.05, [0.3, 1.38, -0.24]),
     ],
-    glow: [...each([-1, 1], (side) => [ball(0xd8b0ff, 0.045, [0.02 + side * 0.075, 1.415, 0.478], [1, 0.6, 0.6])])],
+    glow: [...upTo(10, (i) => [ball(0xfff0c8, 0.03, [0.02 + Math.sin(i * 0.628) * 0.21, 1.4 + Math.cos(i * 0.628) * 0.21, 0.42])]), ...each([-1, 1], (side) => [ball(0xd8b0ff, 0.045, [0.02 + side * 0.075, 1.415, 0.478], [1, 0.6, 0.6])])],
   }),
   // A tidy machine with one idea.
   the_pruner: () => ({

@@ -193,7 +193,7 @@ export const GLASSHOUSE_KINDS = {
       under_the_flower: { name: 'Too Near the Flower', shape: around(3), windup: 0.95, recovery: 1, cooldown: 2.5, to: 2.7, force: 8, effects: [damage('sharp', 0.78, 'brawn')] },
       dark_early_here: { name: 'It Gets Dark Early Here', shape: summon([['the_dimmer']], 3, 1), windup: 1.3, recovery: 0.7, cooldown: 26 },
       in_full_bloom: {
-        name: 'In Full Bloom', hint: 'Stand right under it, and then do not', phase: 2, shape: ring(3.2, 14), windup: 1.7, recovery: 0.1, cooldown: 22, to: 14, effects: [damage('emotional', 0.72, 'smarts')],
+        name: 'In Full Bloom', hint: 'Stand right under it, and then do not', phase: 2, shape: ring(3.2, 9), windup: 1.7, recovery: 0.1, cooldown: 22, to: 9, effects: [damage('emotional', 0.72, 'smarts')],
         then: { move: 'closes_at_dusk' },
       },
       closes_at_dusk: { name: 'And Closes at Dusk', shape: around(3.4), windup: 1, recovery: 1.5, to: 0, force: 9, effects: [damage('sharp', 0.78, 'brawn')] },

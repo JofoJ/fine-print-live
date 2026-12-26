@@ -220,6 +220,7 @@ export class EnemySystem {
       moveToward: (...args) => this.#moveToward(...args),
       sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
       sendTo: (enemy, kind, spot, more) => this.#sendTo(enemy, kind, spot, more),
+      beds: () => this.dungeon?.beds ?? [],
     };
     this.eventCounts = {
       enemyAggro: 0,

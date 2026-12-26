@@ -303,3 +303,25 @@ test('the same fight twice is the same fight', () => {
   };
   assert.equal(run(), run());
 });
+
+test('in the Night Garden it waits, and comes up, in the middle of a bed, and not at the lamp beside it', () => {
+  const sim = worldSim({ world: { ...newWorld('glass'), floor: 13 }, members: MEMBERS.slice(0, 1) });
+  sim.game.hasKey = true;
+  const { exitRoomId, beds } = sim.floor.dungeon;
+  const told = [];
+  sim.game.events.on('bossStirs', ({ x, z }) => told.push({ x, z }));
+  enterRoom(sim, exitRoomId);
+  pass(sim, 0.2);
+  const [boss] = monstersIn(sim, exitRoomId);
+  const isInOne = () => beds.some(({ x, z }) => x === boss.x && z === boss.z);
+  assert.ok(isInOne());
+  for (let i = 1; i <= TIMES; i += 1) {
+    only(boss);
+    beat(sim, boss);
+    pass(sim, AFTER + 0.1);
+    assert.deepEqual([boss.ups, isInOne(), told.at(-1)], [i, true, { x: boss.x, z: boss.z }]);
+  }
+  beat(sim, boss);
+  pass(sim, 0.1);
+  assert.equal(sim.rooms.byId(exitRoomId).state, 'cleared');
+});
