@@ -59,6 +59,19 @@ test('nobody stands under a cover, on a board, or so near one as to be in the wa
   }
 });
 
+test('nobody stands in the furniture, and there is room to walk all round them', () => {
+  const { colliders } = kitchen().sim.floor.layout;
+  for (const { id, x, z, girth = 0.34 } of drawn.filter(({ kind }) => kind === 'person')) {
+    const others = colliders.filter((each) => !(each.type === 'circle' && each.x === x && each.z === z));
+    assert.equal(others.length, colliders.length - 1, `${id} is not solid`);
+    for (const each of others) {
+      const gap = each.type === 'circle' ? Math.hypot(each.x - x, each.z - z) - each.radius
+        : Math.hypot(Math.max(0, Math.abs(each.x - x) - each.halfX), Math.max(0, Math.abs(each.z - z) - each.halfZ));
+      assert.ok(gap > girth, `${id} stands in ${each.tag ?? each.type} at ${each.x}, ${each.z}`);
+    }
+  }
+});
+
 test('everybody greets once, and nobody says another\'s line', () => {
   const { all } = kitchen();
   for (const id of everybody) {

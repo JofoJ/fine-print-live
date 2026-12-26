@@ -107,7 +107,7 @@ export const KITCHEN_PERKS = {
     text: '10% of your hits are critical, and each kill gives you 6 MP. It would like the corner office, and brought a corner.',
   },
   mind_your_head: {
-    name: 'Mind Your Head', tread: { every: 4, power: 4 },
+    name: 'Mind Your Head', tread: { every: 4, power: 2.7 },
     text: 'Every 4 seconds, a hit of yours brings down a very large foot on whoever it hit, and on all who are near them. It does not look first.',
   },
   keep_your_distance: {
