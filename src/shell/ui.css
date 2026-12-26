@@ -944,6 +944,9 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   /* There is no room beside the bar for what stands there, so it goes under the Health. */
   #xp { top: 7.6em; bottom: auto; left: 0.6em; }
   #belt { top: 12.8em; bottom: auto; left: 0.6em; }
+  /* The notice goes under the belt, and says all that the line it covers does. */
+  #possession { top: 16.6em; left: 0.6em; }
+  body:has(#possession:not([hidden])) #guide:not(.large) .objective { visibility: hidden; }
   #left-of-bar, .large-text #xp.two ~ #left-of-bar { top: 7.6em; right: 0.6em; bottom: auto; }
   /* The sheet on Tab goes over its tabs, with the five stats in a row. */
   .panel-frame.prep .panel-body:not(:has(.lobbing)) { flex-direction: column; gap: 0.7em; }
