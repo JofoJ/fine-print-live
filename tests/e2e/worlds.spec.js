@@ -1296,3 +1296,18 @@ test('twenty worlds fit every size, whatever is in them', async ({ server, open 
   expect(new Set(labels).size).toBe(labels.length);
   assertCleanBut(page.diag, 409);
 });
+
+test('The Season is a button away for whoever is signed in, and the worlds are as they were on the way back', async ({ open, server }) => {
+  const page = await open();
+  await withWorlds(page, 'seasoned', 'Ondine', ['before-season']);
+  await page.reload();
+  await expect(screen(page, 'worlds')).toBeVisible();
+  const worlds = count(server, 'worlds');
+  await ui(page, 'season').click();
+  await expect(page).toHaveURL(/[?&]season=1/);
+  await expect(screen(page, 'worlds')).toHaveCount(0);
+  await page.goBack();
+  await expect(screen(page, 'worlds')).toBeVisible();
+  expect(count(server, 'worlds')).toBe(worlds);
+  assertClean(page.diag);
+});

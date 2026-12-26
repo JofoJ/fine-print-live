@@ -189,6 +189,9 @@ Bot runs, each against the same seeds with nothing carried, which bots win about
 | Pyromancer, another first skill | -9.4 (±8.4) | 180 | 5 either way, **missed** |
 | Stunt Double, another first skill | 112 of 150 won, much as usual | 150 | 5 either way |
 
+These are from before the live game was merged in, whose aim help shots now have here too. After it, bots with nothing
+carried won 471 of 600, 78.5 in 100 (±3.3), and Stunt Insurance was +5.7 over 300 runs. The rest were not run again.
+
 What to know about these:
 
 - **The first skills are an average of all there are to pick.** Most are close to the usual one. Three are well under
