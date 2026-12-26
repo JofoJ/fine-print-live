@@ -741,7 +741,7 @@ export const FLOOR14_PEOPLE = deepFreeze([
       },
     ],
     idle: [
-      'It was raining on the window. It was the kettle. It is usually the kettle.',
+      'There was rain on the window, and it was the kettle. It is usually the kettle.',
       'I have been lied to by harder eggs than you.',
       { when: { talked: [3] }, line: 'Have we met? You walk like somebody that I have met. It has been a long three minutes.' },
       { when: { record: DAYS }, line: 'Somebody told a ship what day it was, and never sent a bill. I would like to shake that person by the hand.' },
