@@ -643,6 +643,7 @@ const GAME = {
   holding: 'saved', // on a floor whose towns can be lost
   tide: 'saved', // on a floor that the sea comes into
   growth: 'saved', // which lamps of the halls are lit. The rest follows from the rooms.
+  cook: 'let go', // she looks into a room that is being fought in, and no fight is saved
   gravity: 'saved', // which way each switch was left. Who is in the air is not.
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
   beats: 'let go', // firsts of this visit, for the bot and tests: no pay hangs on one
