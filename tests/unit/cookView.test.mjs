@@ -27,11 +27,11 @@ const show = (view, cook, { at = [], monsters = [] } = {}, seconds = 1) => view.
 
 test('it is three draws with no light of its own, and on a floor with nothing to be under it is none', () => {
   const { view, scene } = viewOf();
-  show(view, cookAt(9));
+  show(view, cookAt(0.5));
   assert.deepEqual(view.meshes.map(({ name }) => name), ['CookLight', 'CookRings', 'CookCrumbs']);
   assert.equal(scene.getObjectByProperty('isLight', true), undefined);
-  const triangles = view.meshes.reduce((sum, { geometry }) => sum + (geometry.index.count / 3) * (Number.isFinite(geometry.instanceCount) ? geometry.instanceCount : 1), 0);
-  assert.ok(triangles < 15000, `${triangles} triangles`);
+  const triangles = view.meshes.reduce((sum, { geometry }) => sum + (Math.min(geometry.drawRange.count, (geometry.index ?? geometry.getAttribute('position')).count) / 3) * (Number.isFinite(geometry.instanceCount) ? geometry.instanceCount : 1), 0);
+  assert.ok(triangles < 5000, `${triangles} triangles`);
   view.dispose();
   assert.equal(scene.children.length, 0);
   const plain = new CookView({ scene, dungeon: buildLowOrbit({ seed: 'cook' }), isHidden: () => false });

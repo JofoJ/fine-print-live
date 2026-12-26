@@ -34,12 +34,10 @@ const BESIDE = 0.35;
 export const STATES = Object.freeze({ calm: 0, free: 1, ours: 2, theirs: 3, board: 4 });
 
 const LIGHT_VERTEX = /* glsl */ `
-in float aSlot;
-uniform float uSlot;
 out vec2 vAt;
 void main() {
   vAt = position.xz;
-  gl_Position = abs(aSlot - uSlot) > 0.5 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -199,9 +197,12 @@ export class CookView {
     const material = (name, vertexShader, fragmentShader, more) => new THREE.ShaderMaterial({ name, glslVersion: THREE.GLSL3, defines: { SLOTS: this.rooms.length }, vertexShader, fragmentShader, uniforms: this.uniforms, toneMapped: false, ...more });
     const lying = { transparent: true, depthWrite: false, side: THREE.DoubleSide };
     const tiles = this.rooms.map((room) => tilesOf(room, dungeon));
+    let first = 0;
     this.spans = tiles.map((list) => {
       const far = list.map(({ x, z }) => (x + 0.5) * ACROSS.x + (z + 0.5) * ACROSS.z);
-      return { from: Math.min(...far) - 1, to: Math.max(...far) + 1 };
+      const start = first;
+      first += list.length * 6;
+      return { from: Math.min(...far) - 1, to: Math.max(...far) + 1, start, count: list.length * 6 };
     });
     this.light = this.#mesh('CookLight', lightShape(tiles), material('CookLight', LIGHT_VERTEX, LIGHT_FRAGMENT, lying), FLOOR_MARK_ORDER - 1);
     this.light.visible = false;
@@ -267,6 +268,7 @@ export class CookView {
     const isComing = left !== null && left <= LIGHT_FOR;
     this.light.visible = Boolean(span) && (Boolean(open) || isComing);
     if (!this.light.visible) return;
+    this.light.geometry.setDrawRange(span.start, span.count); // the tiles of that room alone
     const { uFront, uBright, uCovers } = this.uniforms;
     uFront.value = open ? span.to + 9 : span.from + (span.to - span.from) * (1 - left / LIGHT_FOR);
     uBright.value = open ? (0.3 + 0.3 * comfort.flash) * Math.max(0, open.left / DOOR_SECONDS) : 0.38;
@@ -328,21 +330,16 @@ function tilesOf(room, dungeon) {
   return tiles;
 }
 
+/** One room after another, so that one can be drawn by itself. */
 function lightShape(rooms) {
-  const [position, slots, index] = [[], [], []];
-  rooms.forEach((tiles, slot) => {
-    for (const { x, z } of tiles) {
-      const start = position.length / 3;
-      for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-        position.push(x + dx, LYING.light, z + dz);
-        slots.push(slot);
-      }
-      index.push(start, start + 2, start + 1, start + 1, start + 2, start + 3);
-    }
-  });
+  const [position, index] = [[], []];
+  for (const { x, z } of rooms.flat()) {
+    const start = position.length / 3;
+    for (const [dx, dz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) position.push(x + dx, LYING.light, z + dz);
+    index.push(start, start + 2, start + 1, start + 1, start + 2, start + 3);
+  }
   const shape = new THREE.BufferGeometry();
   shape.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
-  shape.setAttribute('aSlot', new THREE.Float32BufferAttribute(slots, 1));
   shape.setIndex(index);
   return shape;
 }
@@ -360,10 +357,10 @@ function ringShape(spots, states) {
 function crumbShape(rooms, rng) {
   const crumbs = rooms.flatMap((tiles, slot) => tiles.filter(() => rng.chance(CRUMBS)).map(({ x, z }) => (
     { slot, at: [x + rng.float(0.1, 0.9), z + rng.float(0.1, 0.9), rng.float(0.07, 0.15), rng.float(0, 1)] })));
-  const box = new THREE.BoxGeometry(1.3, 0.8, 1);
+  // Four faces: there are hundreds of them, and none is more than a few dots across.
+  const chip = new THREE.TetrahedronGeometry(0.85).rotateX(0.6).scale(1.2, 0.9, 1);
   const shape = new THREE.InstancedBufferGeometry();
-  for (const name of ['position', 'normal']) shape.setAttribute(name, box.getAttribute(name));
-  shape.setIndex(box.index);
+  for (const name of ['position', 'normal']) shape.setAttribute(name, chip.getAttribute(name));
   shape.setAttribute('aAt', new THREE.InstancedBufferAttribute(new Float32Array(crumbs.flatMap(({ at }) => at)), 4));
   shape.setAttribute('aSlot', new THREE.InstancedBufferAttribute(new Float32Array(crumbs.map(({ slot }) => slot)), 1));
   shape.instanceCount = crumbs.length;
