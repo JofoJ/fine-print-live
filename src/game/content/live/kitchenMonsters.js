@@ -157,7 +157,7 @@ export const KITCHEN_KINDS = {
   // As wide as a pond, and it has been standing.
   second_helping: {
     radius: 1, speed: 0.9, rest: 1.1, boss: true, scale: 1.65, color: 0xe08a3a, enrage: 1.12,
-    helpings: { pieces: 10, back: 0.33, second: 0.33, each: 0.05, after: 4 },
+    helpings: { pieces: 10, back: 0.25, second: 0.33, each: 0.05, after: 4 },
     signature: 'somebody_elses_spoon', opens: 'gravy_down_the_middle', potionChance: 1,
     moves: {
       gravy_down_the_middle: {

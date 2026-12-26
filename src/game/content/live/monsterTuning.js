@@ -101,7 +101,7 @@ export const MONSTER_TUNING = deepFreeze({
     unattached_lid: 0.8, // Half of what is meant for it is turned.
     unset_jelly: 0.9,
     resident_mouse: 31, // He lies on the board for four seconds in twenty, if somebody knows how.
-    second_helping: 17, // What gets up has a third of this again, and with every piece still there more than two.
+    second_helping: 15.5, // What gets up has a third of this again, and with every piece still there more than two.
   },
 });
 

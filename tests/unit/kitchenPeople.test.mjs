@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { FIRST_LOOK, LOOK_EVERY, STEPS_FOR } from '../../src/game/cook.js';
+import { LOOK_EVERY, STEPS_FOR } from '../../src/game/cook.js';
 import { GEAR } from '../../src/game/content/index.js';
 import { FLOOR14_FAVOURS, FLOOR14_PEOPLE, KITCHEN_SIGNS } from '../../src/game/content/live/people/floor14.js';
 import { FAVOURS, PEOPLE } from '../../src/game/content/live/people/index.js';
@@ -249,7 +249,7 @@ test('Clause explains the Cook as she first looks in, then whoever is put back, 
 
 test('nothing is said over her steps, and what was said as the door opened is gone before they are heard again', () => {
   assert.ok(!COOK_EVENTS.includes('cookComes') && !COOK_EVENTS.includes('cookSteps'));
-  const quiet = Math.min(FIRST_LOOK, LOOK_EVERY - STEPS_FOR);
+  const quiet = LOOK_EVERY - STEPS_FOR;
   for (const about of ['cookLooks', 'cookLooks.back', 'cookLooks.served']) {
     assert.ok(clauseLine(about, 0, { name: 'W'.repeat(18) }).length / 14 < quiet, about); // As long as clauseStrip.js keeps it up.
   }

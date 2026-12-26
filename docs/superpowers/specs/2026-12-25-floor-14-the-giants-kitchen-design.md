@@ -16,7 +16,7 @@ What makes it one place is **the worktop**. The whole floor is one long top that
 
 `src/game/cook.js`, state `game.cook`, null on a floor whose drawing gives no `covers`. Plain data; its clock has no randomness.
 
-- **When.** In a room that is being fought in, and nowhere else. First after 12 s, then every 16 s. Nothing happens in a hall, a won room or a safe one.
+- **When.** In a room that is being fought in, and nowhere else. First after 6 s, then every 14 s (built as 12 and 16: with the gear a contestant has by then a room was over before she came twice, and hiding was worth nothing). Nothing happens in a hall, a won room or a safe one.
 - **It is told of, three times over.** 4 s before: steps, each louder than the last, crumbs that jump at each, and a mark at the top of the screen that fills. In the last second the light under the door goes across the floor. With the sound off it is as plain.
 - **Then the door opens, for a moment.** Whoever is **in the open**, contestant or monster, is picked up and **put back on the board**: the chopping board in the middle of every room. They are set down in a ring on it, a contestant stunned for 1 s and a monster for 1.8 s. No Health is lost by it. **If no contestant is caught**, the monsters lie there for 4.5 s and take 1.4 times the damage until they wake. (Built and measured on 25 December: with the seconds first written here, hiding was worth 2%.)
 - **Cover.** `dungeon.covers`: `{ id, roomId, x, z, radius }`, three or four in a room, the nearest about 6 m from its board: an upturned cup, a colander, a lettuce leaf, a sieve. Whoever is under one is not seen. It is no wall: one walks under, and it is drawn see-through while anybody of yours is there. Room for all of two contestants.

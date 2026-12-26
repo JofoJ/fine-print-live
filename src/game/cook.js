@@ -30,8 +30,8 @@ import { hasStatus } from './statuses.js';
 import { isItsGround } from './strays.js';
 
 /** The seconds of a fight before she looks in, and those between one time and the next. */
-export const FIRST_LOOK = 12;
-export const LOOK_EVERY = 16;
+export const FIRST_LOOK = 6;
+export const LOOK_EVERY = 14;
 /** How long before it she is heard, and how long before it the light under the door goes across the floor. */
 export const STEPS_FOR = 4;
 export const LIGHT_FOR = 1;
