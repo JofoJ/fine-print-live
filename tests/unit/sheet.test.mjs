@@ -20,6 +20,7 @@ test('a new sheet', () => {
     xp: 0,
     race: null,
     cls: null,
+    second: null,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 },
     unspent: 0,
     skills: { stapler: 0, walk_it_off: 0 },

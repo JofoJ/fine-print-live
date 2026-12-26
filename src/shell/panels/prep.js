@@ -4,10 +4,11 @@
 import { SKILL_SLOTS } from '../../core/intent.js';
 import { GEAR, ITEMS, SKILLS, hasId, liveRecord } from '../../game/content/index.js';
 import { GEAR_SLOTS } from '../../game/derive.js';
+import { layByContract } from '../../game/sheet.js';
 import { betterThanWorn } from '../../game/gearFit.js';
 import { actionOf, nameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
-import { changeTags, cornerKey, gearBlock, itemIcon, keyFor, keysFor, nameOf, skillBlock, skillIcon } from './kit.js';
+import { changeTags, classOf, cornerKey, gearBlock, itemIcon, keyFor, keysFor, markFor, nameOf, secondOf, skillBlock, skillIcon } from './kit.js';
 import { sheetColumn } from './sheetColumn.js';
 import { beltSlotOf, gearChanges, gearLines, itemDoes } from './words.js';
 
@@ -27,10 +28,12 @@ const eightOf = ({ loadout, spare, bar }) => (bar === 0 ? [...loadout, ...spare]
 const firstEmpty = (slots) => slots.indexOf(null);
 
 export function prepPanel({
-  me, send, close, refresh, input, play, portrait = () => null, aimLob = () => null, atDoor = () => false, tab: firstTab = 'skills', piece = null,
+  me, send, close, refresh, input, play, portrait = () => null, aimLob = () => null, atDoor = () => false, tab: firstTab = 'skills', piece = null, skill = null,
 }) {
   let tab = firstTab;
   let slot = Math.max(0, firstEmpty(eightOf(me().sheet))); // of the eight
+  let inHand = skill; // a skill just learned, first in the list until it has a key
+  if (skill && SKILLS[skill].cls === me().sheet.second && slot < SKILL_SLOTS) slot = SKILL_SLOTS; // The second bar is the second contract's, as it is laid out.
   let gearSlot = 'weapon';
   if (piece) gearSlot = betterThanWorn(me().sheet, piece)?.slot ?? GEAR_SLOTS.find((each) => kindOf(each) === GEAR[piece].kind);
   let aimed = null; // the skill last pointed at or reached by keyboard, which a skill key is for
@@ -58,11 +61,30 @@ export function prepPanel({
     slots[at] = skillId;
     sendEight(slots);
     play('slot');
+    if (skillId === inHand) inHand = null;
     const empty = firstEmpty(slots);
     slot = empty >= 0 ? empty : at;
     refresh();
   }
-  function skillsTab({ eight, bar, known, levels }) {
+  /** A bar for each contract, its first skills on the keys. What is on a key already keeps one. */
+  function layOut() {
+    const { loadout, spare } = layByContract(me().sheet);
+    const { bar } = me().sheet;
+    send({ type: 'setLoadout', slots: [loadout, spare][bar], spare: [loadout, spare][1 - bar] });
+    play('slot');
+  }
+  /** The skills there are, under a heading each: what is in hand, those of either contract, and the rest. With one contract there are no headings. */
+  function groupsOf(known, sheet) {
+    const rest = known.filter((id) => id !== inHand);
+    const hand = inHand && known.includes(inHand) ? [{ title: ['Just learned. ', keysFor('skills'), ' puts it on a key'], ids: [inHand] }] : [];
+    if (!sheet.second) return [...hand, { title: hand.length ? ['The rest'] : null, ids: rest }];
+    const under = (cls, shape) => ({ title: [markFor(shape, cls), cls.name], ids: rest.filter((id) => SKILLS[id].cls === cls.id) });
+    return [
+      ...hand, under(classOf(sheet), 'round'), under(secondOf(sheet), 'cornered'),
+      { title: ['Under no contract'], ids: rest.filter((id) => ![sheet.cls, sheet.second].includes(SKILLS[id].cls)) },
+    ].filter(({ ids }) => ids.length > 0);
+  }
+  function skillsTab({ eight, bar, known, levels, sheet }) {
     const slotButton = (id, i) => el('button', {
       type: 'button', 'aria-pressed': String(i === slot), data: { slot: i, key: `slot-${i}` }, onclick: go(() => { slot = i; }), onfocus: () => { aimed = null; },
       ondblclick: () => {
@@ -79,8 +101,9 @@ export function prepPanel({
     return [
       barRow(0),
       barRow(1),
-      el('p', { className: 'tip' }, 'Pick a slot, then a skill. Or press ', keysFor('skills'), ' on a skill.'),
-      el('div', { className: 'list two', data: { scroll: 'skills' } }, ...known.map((id) => {
+      el('div', { className: 'tip-row' }, el('p', { className: 'tip' }, 'Pick a slot, then a skill. Or press ', keysFor('skills'), ' on a skill.'),
+        sheet.second ? el('button', { type: 'button', data: { ui: 'by-contract', key: 'by-contract' }, onclick: layOut }, 'Lay out by contract') : null),
+      el('div', { className: 'list two', data: { scroll: 'skills' } }, ...groupsOf(known, sheet).flatMap(({ title, ids }) => [title && el('h3', {}, ...title), ...ids.map((id) => {
         const on = whereOn(id);
         return el('button', {
           type: 'button', className: 'row', 'aria-pressed': String(on.length > 0), data: { skill: id, key: `skill-${id}` },
@@ -89,7 +112,7 @@ export function prepPanel({
           onpointerleave: () => { aimed = null; },
           onfocus: () => { aimed = id; },
         }, ...skillBlock(id, { level: levels[id], extra: on.length > 0 ? [el('span', { className: 'on-bars' }, on.join(', '))] : [] }));
-      })),
+      })])),
     ];
   }
 
@@ -189,13 +212,13 @@ export function prepPanel({
 
   return {
     title: 'You, on paper',
-    first: piece ? `button[data-wear="${piece}"]:enabled` : `button[data-slot="${slot}"]`,
+    first: piece ? `button[data-wear="${piece}"]:enabled` : skill ? `button[data-skill="${skill}"]` : `button[data-slot="${slot}"]`,
     data() {
       const { sheet, derived } = me();
       const items = Object.entries(sheet.items).filter(([id, count]) => count > 0 && hasId(ITEMS, id)).map(([id, count]) => ({ id, count }));
       if (lob && !(sheet.items[lob.itemId] > 0 && atDoor())) disarm();
       return {
-        tab, slot, gearSlot, lob: lob?.itemId, items, sheet, known: derived.known, levels: derived.skillLevels, eight: eightOf(sheet), bar: sheet.bar,
+        tab, slot, inHand, gearSlot, lob: lob?.itemId, items, sheet, known: derived.known, levels: derived.skillLevels, eight: eightOf(sheet), bar: sheet.bar,
         belt: sheet.belt, door: atDoor(), stats: derived.stats,
       };
     },

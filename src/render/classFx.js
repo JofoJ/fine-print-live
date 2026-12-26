@@ -3,7 +3,7 @@
 // color, and a motion for when it casts, for whoever its skills hit, and for the floor
 // they land on. A class with no line here has the plain effects and nothing more.
 
-import { skillById } from '../game/skills.js';
+import { recordById } from '../game/items.js';
 import { lit } from './fxFamilies.js';
 import { GLYPHS } from './glyphs.js';
 import { classColor } from './classColors.js';
@@ -367,7 +367,7 @@ export class ClassFx {
     this.fields = fields;
     this.signatures = new Signatures({ recipes });
     this.looks = new Map(Object.keys(CLASS_FX).map((cls) => [cls, lookOf(cls)]));
-    this.casts = new Map(); // contestant id -> how long its blows are still taken for a skill's
+    this.casts = new Map(); // contestant id -> { until, look }: how long its blows are still taken for a skill's, and of which class
     this.signed = new Map(); // monster id -> until when it is let be
     this.lying = new Map(); // zone id -> its picture on the floor
     this.time = 0;
@@ -376,11 +376,12 @@ export class ClassFx {
     events?.on('skillCast', (cast) => this.#onCast(cast));
     events?.on('hit', (hit) => this.#onHit(hit));
     events?.on('zoneSpawned', (zone) => this.#onZone(zone));
+    events?.on('countersigned', (sign) => this.#onCountersigned(sign));
     events?.on('chain', ({ skillId, points }) => { for (const at of points.slice(1)) this.#strike(this.#lookOf(skillId), { ...at, y: 1 }, null); });
   }
 
   #lookOf(skillId) {
-    return this.looks.get(skillById(skillId)?.cls) ?? null;
+    return this.looks.get(recordById(skillId)?.cls) ?? null;
   }
 
   #bodyOf(id) {
@@ -391,7 +392,7 @@ export class ClassFx {
     const look = this.#lookOf(skillId);
     if (!look) return;
     const facing = this.#bodyOf(id)?.facing ?? 0;
-    this.casts.set(id, this.time + CAST_LASTS);
+    this.casts.set(id, { until: this.time + CAST_LASTS, look });
     this.count += 1;
     this.signatures[look.casts]({ x, y: 1, z, dirX: Math.sin(facing), dirZ: Math.cos(facing) }, look);
   }
@@ -409,9 +410,17 @@ export class ClassFx {
 
   /** Only what a skill did: a basic attack has its step in the combo, and what gear adds says that it did. */
   #onHit({ sourceId, targetId, comboStep, dot, proc, x, z, dirX, dirZ }) {
-    if (dot || proc || Number.isInteger(comboStep) || !(this.casts.get(sourceId) > this.time)) return;
-    const cls = this.game.contestants.find((entry) => entry.id === sourceId)?.sheet.cls;
-    this.#strike(this.looks.get(cls), { x, y: 1, z, dirX, dirZ }, targetId);
+    if (dot || proc || Number.isInteger(comboStep) || !(this.casts.get(sourceId)?.until > this.time)) return;
+    this.#strike(this.casts.get(sourceId).look, { x, y: 1, z, dirX, dirZ }, targetId);
+  }
+
+  /** The other contract's own picture, on whoever it lands on and whatever else was signed there just now. */
+  #onCountersigned({ cls, x, z, fromX, fromZ, onFoe }) {
+    const look = this.looks.get(cls);
+    const [dx, dz] = [x - fromX, z - fromZ];
+    const far = Math.hypot(dx, dz) || 1;
+    this.count += 1;
+    this.signatures[onFoe ? look.strikes : look.casts]({ x, y: 1, z, dirX: dx / far, dirZ: dz / far }, look);
   }
 
   /** What a skill puts on the floor carries its class's picture for as long as it lies there. */

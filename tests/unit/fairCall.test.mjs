@@ -41,3 +41,15 @@ test('it never opens on Floors 1 and 2, nor for somebody who has signed', () => 
   changeSheet({ game: sim.game, events: sim.game.events }, local(sim), { ...local(sim).sheet, cls: 'bouncer' });
   assert.equal(opened(LOOK_ROUND * 2), 0);
 });
+
+test('in a rehearsal it opens for each contract that is wanting, as on the floor it stands for, and at no other', () => {
+  for (const [signsAs, cls, times] of [[12, 'bouncer', 1], [15, 'bouncer', 1], [18, null, 1], [13, 'bouncer', 0]]) {
+    const contestant = { name: 'Pat', race: 'human', look: { body: 1, color: 2 }, cls, level: 51 };
+    const sim = createSim({ seed: 'call', fixture: true, signsAs, contestant });
+    let opened = 0;
+    const call = createFairCall({ sim, free: () => true, open: () => { opened += 1; } });
+    call.arrive();
+    for (let i = 0; i < 3; i += 1) { stepFor(sim, LOOK_ROUND); call.sync(); }
+    assert.equal(opened, times, `${signsAs} ${cls}`);
+  }
+});

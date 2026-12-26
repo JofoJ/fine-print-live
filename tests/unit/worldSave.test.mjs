@@ -26,7 +26,7 @@ const full = deepFreeze({
   level: 9,
   xp: 40,
   race: 'human',
-  cls: 'electrician',
+  cls: 'electrician', second: null,
   stats: { brawn: 6, reflex: 8, grit: 9, smarts: 12, charm: 7 },
   unspent: 3,
   skills: { attack: 12, stapler: 4, bolt_from_the_blue: 20, static_cling: 0, forked_lightning: 2, jump_start: 0 },
@@ -297,7 +297,7 @@ test('a world of version 1 has nothing on its record, no revolves, no tide and n
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
   assert.deepEqual(readSave(world), { ...world, turf: null, revolves: [], tide: null, gravity: [] }); // It is from before there were any to keep.
-  assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, talksOn: 0 }); // It did not say on which floor they were.
+  assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, second: null, talksOn: 0 }); // It did not say on which floor they were.
 });
 
 test('a sheet from before there were people has heard nothing and owes nothing', () => {

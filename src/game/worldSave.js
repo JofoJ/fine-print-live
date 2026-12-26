@@ -208,13 +208,19 @@ export function readSheet(raw, race) {
     const start = newSheet(race);
     const read = (field, reader) => (record[field] === undefined ? start[field] : reader(record[field]));
     const gear = read('gear', held(GEAR));
-    const cls = read('cls', nullOr(text));
+    const signed = (field) => {
+      const id = read(field, nullOr(text));
+      return liveRecord(CLASSES, id) && isOpenTo(race, id) ? id : null;
+    };
+    const cls = signed('cls');
+    const second = signed('second');
     const formats = readFormats(record.formats);
     const sheet = {
       ...start,
       level: read('level', whole(1, MAX_LEVEL)),
       xp: read('xp', count),
-      cls: liveRecord(CLASSES, cls) && isOpenTo(race, cls) ? cls : null,
+      cls,
+      second: cls !== null && second !== cls ? second : null,
       stats: read('stats', (value) => {
         const stats = object(value);
         return Object.fromEntries(STAT_NAMES.map((name) => [name, count(stats[name] === undefined ? start.stats[name] : stats[name])]));

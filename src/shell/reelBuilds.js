@@ -128,7 +128,7 @@ export const REEL_BUILDS = Object.freeze([
 ]);
 
 /** Every stat point of the level, dealt out round and round. */
-function pointsOf(level, stats) {
+export function statPoints(level, stats) {
   const points = {};
   if (stats.length > 0) for (let i = 0; i < (level - 1) * 3; i += 1) points[stats[i % stats.length]] = (points[stats[i % stats.length]] ?? 0) + 1;
   return points;
@@ -137,7 +137,7 @@ function pointsOf(level, stats) {
 /** A build as `createSim` takes a contestant. */
 export function reelContestant({ name, race, look, cls, level, stats, gear, loadout, spare, items, belt }) {
   const sheet = {
-    ...(stats.length > 0 && { points: pointsOf(level, stats) }),
+    ...(stats.length > 0 && { points: statPoints(level, stats) }),
     ...(loadout && { loadout }),
     ...(spare && { spare }),
     ...(level > 1 && { trained: level > 14 ? 3 : 2, subscribers: 40 * level }),
