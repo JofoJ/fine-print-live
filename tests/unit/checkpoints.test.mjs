@@ -350,6 +350,7 @@ const ROOM = {
 const OPEN_GROUND = {
   sighted: 'let go', // who has it is known again to whoever comes near
   shut: 'rebuilt', // from which rooms are cleared
+  lit: 'rebuilt', // from whose the Follow Spot is
 };
 const PERKS = {
   stood: 'let go', // after coming back, a perk that is good once a floor is good again: accepted
@@ -393,6 +394,7 @@ const GAME = {
   deathCard: 'let go', // nothing is saved while it is up
   hardship: 'let go', // how often one fell in each room: after coming back the show has forgotten, and the heals are in the sheet
   turf: 'saved', // on a floor that gangs hold
+  holding: 'saved', // on a floor whose towns can be lost
   tide: 'saved', // on a floor that the sea comes into
   gravity: 'saved', // which way each switch was left. Who is in the air is not.
   goal: 'let go', progressAge: 'let go', controlIdleSeconds: 'let go', // the bot's and the camera's
@@ -405,6 +407,12 @@ const TURF = {
   over: 'rebuilt', // from the last room
   raid: 'let go', // one that is on is spent, and its block still held
   clock: 'let go', // the next raid comes as after any other
+};
+const HOLDING = {
+  greens: 'saved', served: 'saved', due: 'saved',
+  notice: 'saved', // the two it names: the time to answer it starts again
+  refreshed: 'let go', // a rest: the cot is where it was
+  last: 'let go', // set only in the last fight
 };
 const CONTESTANT = {
   id: 'saved', // as the member's number
@@ -441,6 +449,7 @@ for (const floor of Object.keys(FLOORS).map(Number)) {
     assert.deepEqual(Object.keys(snapshot.floor.interactables).sort(), names(INTERACTABLES));
     assert.deepEqual(Object.keys(snapshot.game).sort(), names(GAME));
     if (snapshot.game.turf) assert.deepEqual(Object.keys(snapshot.game.turf).sort(), names(TURF));
+    if (snapshot.game.holding) assert.deepEqual(Object.keys(snapshot.game.holding).sort(), names(HOLDING));
     for (const room of snapshot.rooms.rooms) {
       assert.deepEqual(Object.keys(room).filter((name) => !(name in OPEN_GROUND)).sort(), names(ROOM));
     }

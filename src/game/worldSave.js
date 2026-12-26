@@ -57,6 +57,7 @@ export function newWorld(seed) {
     key: null, // null | 'held' | { room, x, z }
     cots: [], // { number, room }: the last cot each contestant in the visit used on this floor
     turf: null, // null | { blocks: [{ room, gang, holder, holdouts }], gangs: { id: { broken, raids } }, unsealed, called }: turf.js
+    holding: null, // null | { greens: [{ room, state }], served, due, notice: null | [room, room] }: holding.js
     segment: null, // null | { offered, lien, signed: [number], sign: null | { id, room, x, z, closedTo: [number] } }
     revolves: [], // { id, at, phase, clock }: see revolve.js
     tide: null, // { phase, clock }, or null on a floor with none: see tide.js
@@ -319,6 +320,15 @@ const war = (value) => {
     called: count(called),
   };
 };
+const green = (value) => {
+  const { room, state } = object(value);
+  need(['new', 'held', 'lost'].includes(state));
+  return { room: text(room), state };
+};
+const towns = (value) => {
+  const { greens, served, due, notice } = object(value);
+  return { greens: list(green)(greens), served: count(served), due: flag(due), notice: nullOr(texts)(notice) };
+};
 const quarter = whole(0, 3);
 const revolve = (value) => {
   const { id, at, phase, clock } = object(value);
@@ -358,6 +368,7 @@ export function readSave(raw) {
       key: record.key === 'held' ? 'held' : nullOr(spot)(record.key),
       cots: list(cot)(record.cots),
       turf: nullOr(war)(record.turf ?? null), // A save from before there was a war has none.
+      holding: nullOr(towns)(record.holding ?? null), // Nor this: every green that is won is held.
       segment: nullOr(segment)(record.segment),
       revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       tide: nullOr(tide)(record.tide ?? null), // Nor this: low water.
@@ -444,6 +455,7 @@ function floorRecord(sim, placeOf) {
     cots: game.contestants.filter(({ cotRoomId }) => cotRoomId !== null)
       .map(({ id, cotRoomId }) => ({ number: numberOf(id), room: nameOf(cotRoomId) })),
     turf: sim.turf.record(),
+    holding: sim.holding.record(),
     segment: segmentRecord(sim),
     revolves: sim.revolves.record(),
     tide: sim.tide.record(),
