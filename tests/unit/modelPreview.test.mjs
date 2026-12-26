@@ -99,10 +99,11 @@ test('whatever a contestant is and wears, it takes no other shader', () => {
   const preview = createModelPreview();
   card.built = true;
   const weapons = Object.keys(GEAR).filter((id) => GEAR[id].attack);
-  const dressed = (cls, weapon) => ({ sheet: { cls }, derived: { attack: { ...GEAR[weapon].attack, weapon } } });
+  const dressed = (cls, weapon, second = null) => ({ sheet: { cls, second }, derived: { attack: { ...GEAR[weapon].attack, weapon } } });
   for (const race of [null, ...RACE_IDS]) preview.face({ look: {}, race });
   for (const { key, names } of LOOK_PARTS) names.forEach((_, choice) => preview.face({ look: { [key]: choice }, race: 'human' }));
   for (const cls of [null, ...Object.keys(CLASSES)]) preview.face({ ...who, wearing: dressed(cls, weapons[0]) });
+  for (const second of Object.keys(CLASSES)) preview.face({ ...who, wearing: dressed(Object.keys(CLASSES)[0], weapons[0], second) });
   for (const weapon of weapons) preview.face({ ...who, wearing: dressed(null, weapon) });
   assert.equal(card.linked, 2);
 });
