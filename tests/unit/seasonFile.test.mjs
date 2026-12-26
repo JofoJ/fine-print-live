@@ -73,7 +73,7 @@ test('a loss is remembered: who, where, how often, and what was held, the rarest
 
 test('what a browser kept is read back whole, and what makes no sense is left out of it', () => {
   let file = settle({ ...newFile(), royalties: 60 }, ended({ sheet: { ...START, skills: { stonewall: 0 }, addenda: { attack: { id: 'second_opinion', rarity: 1 } } } })).file;
-  file = setStart(buy(buy(file, 'skills_bouncer'), 'catering'), 'bouncer', { skills: ['stonewall', 'halt_mortal'] });
+  file = setStart(buy(buy(file, 'skill_bouncer'), 'catering'), 'bouncer', { skill: 'stonewall' });
   assert.deepEqual(readFile(JSON.parse(JSON.stringify(file))), file);
   for (const bad of [null, 7, 'x', [], {}, { runs: -1, royalties: 1.5, owned: 'all', retainer: 'catering', rematch: 'nobody', lost: ['toString', 4], rerun: 'x', last: { stop: 'one' }, learned: { bouncer: ['cinder_bolt'], x: 1 }, starts: { bouncer: null }, downs: { constructor: 2 } }]) {
     const read = readFile(bad);
@@ -95,7 +95,7 @@ test('what a browser kept is read back whole, and what makes no sense is left ou
 
 test('Royalties buy a ware once, and one Retainer comes along at a time', () => {
   const rich = { ...newFile(), royalties: 26 };
-  assert.equal(whyNotBuy(rich, 'skills_bouncer'), 'untaught');
+  assert.equal(whyNotBuy(rich, 'skill_bouncer'), 'untaught');
   assert.equal(buy(rich, 'toString'), null);
   const one = buy(rich, 'catering');
   assert.deepEqual([one.royalties, one.owned, one.retainer], [16, ['catering'], 'catering']);
@@ -122,14 +122,14 @@ test('every ware is a real thing, and no name is too long for its place', () => 
 
 test('another way to start is what the run starts with, once it has been bought', () => {
   const learned = { ...newFile(), royalties: 30, learned: { bouncer: ['stonewall'] } };
-  const unpaid = setStart(learned, 'bouncer', { weapon: true, skills: ['stonewall', 'halt_mortal'] });
+  const unpaid = setStart(learned, 'bouncer', { weapon: true, skill: 'stonewall' });
   assert.deepEqual(startOf(unpaid, 'bouncer'), startOf(newFile(), 'bouncer'));
-  const file = setStart(buy(buy(learned, 'weapon_bouncer'), 'skills_bouncer'), 'bouncer', { skills: ['stonewall', 'halt_mortal'] });
+  const file = setStart(buy(buy(learned, 'weapon_bouncer'), 'skill_bouncer'), 'bouncer', { skill: 'stonewall' });
   const { me } = season({ file });
   assert.equal(me.derived.attack.weapon, 'tide_staff');
-  assert.deepEqual(me.sheet.loadout, ['stonewall', 'halt_mortal', null, null]);
-  assert.equal(setStart(file, 'bouncer', { skills: ['stonewall', 'stonewall'] }).starts.bouncer.skills, null);
-  assert.equal(setStart(file, 'bouncer', { skills: ['stonewall', 'banish'] }).starts.bouncer.skills, null, 'one it was never taught');
+  assert.deepEqual(me.sheet.loadout, ['stonewall', 'ward_of_warding', null, null]);
+  assert.equal(setStart(file, 'bouncer', { skill: 'ward_of_warding' }).starts.bouncer.skill, null, 'the second is not the first as well');
+  assert.equal(setStart(file, 'bouncer', { skill: 'banish' }).starts.bouncer.skill, null, 'one it was never taught');
 });
 
 test('a Retainer brings what it says, in the first run and in the next', () => {

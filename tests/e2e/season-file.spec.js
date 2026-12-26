@@ -96,10 +96,10 @@ test('Royalties are spent Backstage with the keyboard, and what they bought is t
   await expect(ui(page, 'ware-catering')).toBeFocused();
   await ui(page, 'ware-weapon_bouncer').focus();
   await page.keyboard.press('KeyE');
-  await ui(page, 'ware-skills_bouncer').focus();
+  await ui(page, 'ware-skill_bouncer').focus();
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'file-said')).toHaveText('4 more Royalties needed.');
-  await ui(page, 'ware-skills_stunt_double').focus();
+  await ui(page, 'ware-skill_stunt_double').focus();
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'file-said')).toHaveText('Learn a skill by Coaching first.');
   await page.keyboard.press('Escape');
@@ -119,12 +119,12 @@ test('Royalties are spent Backstage with the keyboard, and what they bought is t
 
 test('a skill that Coaching taught is one to start with, and a Rematch is on one door and over the monster', async ({ page }) => {
   const diag = attachDiagnostics(page);
-  await holding(page, { ...FILE, owned: ['skills_bouncer', 'second_reading'], retainer: 'second_reading' });
+  await holding(page, { ...FILE, owned: ['skill_bouncer', 'second_reading'], retainer: 'second_reading' });
   await page.goto(`${fileUrl()}?season=1&seed=rematch`);
   await ui(page, 'your-file').click();
-  await ui(page, 'ware-skills_bouncer:1').focus();
+  await ui(page, 'ware-skill_bouncer').focus();
   await page.keyboard.press('KeyE');
-  await expect(ui(page, 'ware-skills_bouncer:1')).toContainText('Stonewall');
+  await expect(ui(page, 'ware-skill_bouncer')).toContainText('Stonewall');
   await ui(page, 'back').click();
   await expect(ui(page, 'play-bouncer')).toContainText('Stonewall');
   await ui(page, 'play-bouncer').click();

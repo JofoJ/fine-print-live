@@ -5,7 +5,7 @@ import { CLASSES, SKILLS } from '../game/content/index.js';
 import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
 import { RETAINERS } from '../game/content/live/retainers.js';
 import { SEASON_CLASSES } from '../game/content/live/seasonClasses.js';
-import { WARES, bring, buy, finishesOf, knownTo, setStart, startOf, whyNotBuy } from '../game/seasonFile.js';
+import { WARES, bring, buy, finishesOf, firstSkills, setStart, startOf, whyNotBuy } from '../game/seasonFile.js';
 import { SEASON_STOPS } from '../game/season.js';
 import { button, el, heading } from './dom.js';
 import { itemIcon, nameOf, skillIcon } from './panels/kit.js';
@@ -45,7 +45,7 @@ export function drawFile({ root, file: first, change, onBack }) {
   }
 
   function ware(id, { icon = null, name, text, state, price = null, press, on = false }) {
-    const short = price !== null && whyNotBuy(file, id.split(':')[0]) !== null;
+    const short = price !== null && whyNotBuy(file, id) !== null;
     const node = el('button', { type: 'button', className: `ware${short ? ' short' : ''}`, 'aria-pressed': String(on), data: { ui: `ware-${id}` } },
       icon, el('strong', {}, name), el('small', {}, text), el('b', { className: 'state' }, price !== null ? `${price} Royalties` : state));
     node.addEventListener('click', () => { press(); draw(`ware-${id}`); });
@@ -63,9 +63,9 @@ export function drawFile({ root, file: first, change, onBack }) {
 
   function startsOf(cls) {
     const { weapon: usual, other } = SEASON_CLASSES[cls];
-    const [weapon, skills] = [WARES[`weapon_${cls}`], WARES[`skills_${cls}`]];
-    const { weapon: held, skills: pair } = startOf(file, cls);
-    const known = knownTo(file, cls);
+    const [weapon, skill] = [WARES[`weapon_${cls}`], WARES[`skill_${cls}`]];
+    const { weapon: held, skills: [first, second] } = startOf(file, cls);
+    const open = firstSkills(file, cls);
     const title = CLASSES[cls].name;
     const arms = file.owned.includes(weapon.id)
       ? ware(weapon.id, {
@@ -73,16 +73,20 @@ export function drawFile({ root, file: first, change, onBack }) {
         press: () => set(setStart(file, cls, { weapon: held !== other }), `The ${title} begins with the ${nameOf(held === other ? usual : other)}.`),
       })
       : ware(weapon.id, { icon: itemIcon(other), name: nameOf(other), text: `Instead of the ${nameOf(usual)}`, price: weapon.price, press: () => ask(weapon, `The ${title} begins with the ${nameOf(other)}.`) });
-    /** The next skill that is not in the other place. */
-    const turn = (slot) => {
-      const after = known.slice(known.indexOf(pair[slot]) + 1).concat(known).find((id) => id !== pair[1 - slot]);
-      const next = pair.map((id, i) => (i === slot ? after : id));
-      set(setStart(file, cls, { skills: next }), `The ${title} begins with ${next.map((id) => SKILLS[id].name).join(' and ')}.`);
-    };
-    const taught = file.owned.includes(skills.id)
-      ? pair.map((id, slot) => ware(`${skills.id}:${slot}`, { icon: skillIcon(id), name: SKILLS[id].name, text: `One of the ${known.length} it knows`, state: 'Change', press: () => turn(slot) }))
-      : [ware(skills.id, { name: 'Pick both skills', text: `From the usual two and any that Coaching has taught: ${known.length - 2} so far`, price: skills.price, press: () => ask(skills, `Press a skill of the ${title}’s to change it.`) })];
-    return el('div', { className: 'way-in', role: 'group', 'aria-label': title }, el('h2', {}, title), arms, ...taught);
+    const beside = `Goes with ${SKILLS[second].name}`;
+    const taught = file.owned.includes(skill.id)
+      ? ware(skill.id, {
+        icon: skillIcon(first), name: SKILLS[first].name, text: `${beside}. One of ${open.length}`, on: first !== open[0], state: 'Change',
+        press: () => {
+          const next = open[(open.indexOf(first) + 1) % open.length];
+          set(setStart(file, cls, { skill: next }), `The ${title} begins with ${SKILLS[next].name} and ${SKILLS[second].name}.`);
+        },
+      })
+      : ware(skill.id, {
+        icon: skillIcon(first), name: 'Pick the first skill', text: `${beside}. Coaching has taught ${open.length - 1} so far`, price: skill.price,
+        press: () => ask(skill, `Press it again to change the ${title}’s first skill.`),
+      });
+    return el('div', { className: 'way-in', role: 'group', 'aria-label': title }, el('h2', {}, title), arms, taught);
   }
 
   function draw(focus) {
@@ -95,7 +99,7 @@ export function drawFile({ root, file: first, change, onBack }) {
       el('div', { className: 'ways-in' }, ...Object.keys(SEASON_CLASSES).map(startsOf)),
       el('p', { className: 'said', role: 'status', data: { ui: 'file-said' } }, said),
       el('div', { className: 'foot' }, button('back', 'Back', { onclick: onBack }))));
-    (root.querySelector(`[data-ui="${focus}"]`) ?? root.querySelector(`[data-ui="${focus}:0"]`) ?? root.querySelector('.ware')).focus();
+    (root.querySelector(`[data-ui="${focus}"]`) ?? root.querySelector('.ware')).focus();
   }
   draw(null);
 }

@@ -87,11 +87,11 @@ Two kinds of thing, and both are choices. Nothing you can use today gets locked.
 
 **Another way to start**, 15 each. It must win within 5 runs in 100 of the usual one, or it is changed.
 
-| Class | Other weapon | Other two skills |
+| Class | Other weapon | Another first skill |
 | --- | --- | --- |
-| Bouncer | Low-Tide Staff: reach, for less damage | Any two you have learned by Coaching or start with |
-| Pyromancer | Arc Lance, Recalled: shock, up close | The same |
-| Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same |
+| Bouncer | Low-Tide Staff: reach, for less damage | Any that Coaching has taught you. The second stays: Ward of Warding |
+| Pyromancer | Arc Lance, Recalled: shock, up close | The same, beside Scatterflame |
+| Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same, beside Scar Tissue |
 
 **A Retainer.** You can own them all and **bring one**. That is the cap on strength: run 100 has one, and so may run 2.
 

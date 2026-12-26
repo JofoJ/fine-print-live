@@ -12,10 +12,10 @@ import { SEASON_CLASSES } from './content/live/seasonClasses.js';
 export const ROYALTIES = Object.freeze({ subscribers: 100, finish: 10, rematch: 5, firstLoss: 10 });
 const START_PRICE = 15;
 
-/** All that Royalties buy, by id: { id, kind: 'retainer' | 'weapon' | 'skills', cls, price }. */
+/** All that Royalties buy, by id: { id, kind: 'retainer' | 'weapon' | 'skill', cls, price }. */
 export const WARES = Object.freeze(Object.fromEntries([
   ...Object.values(RETAINERS).map(({ id, price }) => ({ id, kind: 'retainer', cls: null, price })),
-  ...Object.keys(SEASON_CLASSES).flatMap((cls) => ['weapon', 'skills'].map((kind) => ({ id: `${kind}_${cls}`, kind, cls, price: START_PRICE }))),
+  ...Object.keys(SEASON_CLASSES).flatMap((cls) => ['weapon', 'skill'].map((kind) => ({ id: `${kind}_${cls}`, kind, cls, price: START_PRICE }))),
 ].map((ware) => [ware.id, Object.freeze(ware)])));
 
 /**
@@ -23,7 +23,7 @@ export const WARES = Object.freeze(Object.fromEntries([
  * the same kind. `last` is where the last run was lost, { stop, arena, by }, or null after a finish. `lost` has the Addenda
  * held then, by id, and `rerun` the one of them that the next run begins with on offer. `rematch` is the kind of monster still to be
  * settled with. `learned` has the skills Coaching has taught, by class, `owned` the wares bought, `retainer` the one brought along, and
- * `starts` each class's own way in, { weapon, skills }: whether it is the other weapon, and two skills or null for the usual.
+ * `starts` each class's own way in, { weapon, skill }: whether it is the other weapon, and the first skill or null for the usual.
  */
 export const newFile = () => ({
   runs: 0, finishes: {}, furthest: 0, downs: {}, streak: 0, same: 0, last: null,
@@ -39,11 +39,13 @@ const listOf = (value, test) => (Array.isArray(value) ? [...new Set(value.filter
 const entriesOf = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : []);
 const counts = (value, record) => Object.fromEntries(entriesOf(value).filter(([key, times]) => has(record, key) && isCount(times)));
 
-/** The skills a class may begin a run with: its usual two, and those it has been taught. */
-export const knownTo = ({ learned }, cls) => [...new Set([...SEASON_CLASSES[cls].skills, ...(learned[cls] ?? [])])];
+/** What may be a class's first skill as a run begins: its usual one, and those it has been taught. The second is always the same. */
+export function firstSkills({ learned }, cls) {
+  const [usual, second] = SEASON_CLASSES[cls].skills;
+  return [...new Set([usual, ...(learned[cls] ?? [])])].filter((id) => id !== second);
+}
 
-const pairOf = (file, cls, skills) => (Array.isArray(skills) && skills.length === 2 && skills[0] !== skills[1]
-  && skills.every((id) => knownTo(file, cls).includes(id)) ? [...skills] : null);
+const skillOf = (file, cls, id) => (firstSkills(file, cls).includes(id) ? id : null);
 
 /** A file out of whatever was kept, which may be old or damaged: what makes no sense is left out. */
 export function readFile(data) {
@@ -62,28 +64,28 @@ export function readFile(data) {
     if (has(SEASON_CLASSES, cls)) file.learned[cls] = listOf(skills, (id) => CLASSES[cls].skills.includes(id));
   }
   for (const [cls, start] of entriesOf(kept.starts)) {
-    if (has(SEASON_CLASSES, cls)) file.starts[cls] = { weapon: start?.weapon === true, skills: pairOf(file, cls, start?.skills) };
+    if (has(SEASON_CLASSES, cls)) file.starts[cls] = { weapon: start?.weapon === true, skill: skillOf(file, cls, start?.skill) };
   }
   return file;
 }
 
 /** What a class goes in with by this file, { weapon, skills }: its usual, but for what has been bought and chosen. */
 export function startOf({ owned, starts }, cls) {
-  const { weapon, other, skills } = SEASON_CLASSES[cls];
+  const { weapon, other, skills: [first, second] } = SEASON_CLASSES[cls];
   const chosen = starts[cls];
   return {
     weapon: chosen?.weapon && owned.includes(`weapon_${cls}`) ? other : weapon,
-    skills: [...((owned.includes(`skills_${cls}`) && chosen?.skills) || skills)],
+    skills: [(owned.includes(`skill_${cls}`) && chosen?.skill) || first, second],
   };
 }
 
-const withStart = (file, cls, change) => ({ ...file, starts: { ...file.starts, [cls]: { weapon: false, skills: null, ...file.starts[cls], ...change } } });
+const withStart = (file, cls, change) => ({ ...file, starts: { ...file.starts, [cls]: { weapon: false, skill: null, ...file.starts[cls], ...change } } });
 
-/** Why a ware cannot be bought: 'owned', 'untaught' for skills where there are none to choose from, 'short', or null. */
+/** Why a ware cannot be bought: 'owned', 'untaught' for a skill where there is none to choose from, 'short', or null. */
 export function whyNotBuy(file, id) {
   const { kind, cls, price } = WARES[id];
   if (file.owned.includes(id)) return 'owned';
-  if (kind === 'skills' && knownTo(file, cls).length <= 2) return 'untaught';
+  if (kind === 'skill' && firstSkills(file, cls).length < 2) return 'untaught';
   return file.royalties < price ? 'short' : null;
 }
 
@@ -99,9 +101,9 @@ export function buy(file, id) {
 /** The file with a Retainer it owns brought along, or with `null` none. */
 export const bring = (file, id) => (id === null || (has(RETAINERS, id) && file.owned.includes(id)) ? { ...file, retainer: id } : file);
 
-/** The file with a class's own way in changed: `weapon` or `skills`. Neither is any use before it is bought. */
-export function setStart(file, cls, { weapon, skills }) {
-  return withStart(file, cls, { ...(weapon !== undefined && { weapon }), ...(skills !== undefined && { skills: pairOf(file, cls, skills) }) });
+/** The file with a class's own way in changed: `weapon` or `skill`. Neither is any use before it is bought. */
+export function setStart(file, cls, { weapon, skill }) {
+  return withStart(file, cls, { ...(weapon !== undefined && { weapon }), ...(skill !== undefined && { skill: skillOf(file, cls, skill) }) });
 }
 
 /** The file with another of the Addenda just lost on offer again. */
