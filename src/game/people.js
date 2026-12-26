@@ -13,7 +13,7 @@ import { hasId } from './content/index.js';
 import { OWED, favourLines, handOver, payFavour, setFavour, stateOfFavour } from './favours.js';
 import { isDown } from './gravity.js';
 import { spendItem } from './pack.js';
-import { clearedEntry, writeRecord } from './record.js';
+import { clearedEntry, noteDown, writeRecord } from './record.js';
 import { countFor } from './shortcuts.js';
 import { answersOf, holds, mayGive, nextWords, spoken } from './talk.js';
 import { floorAtWorld } from '../world/dungeon.js';
@@ -45,6 +45,9 @@ export class PeopleSystem {
       for (const { downed } of Object.values(this.fights)) if (!downed.includes(id)) downed.push(id);
     });
     events.on('roomCleared', ({ roomId }) => this.#onCleared(roomId));
+    // Whoever stood there says so for the rest of the floor, whatever becomes of the green after.
+    events.on('greenHeld', ({ roomId, by }) => { if (by === 'neighbours') this.#noteGreen(roomId, 'kept'); });
+    events.on('greenLost', ({ roomId }) => this.#noteGreen(roomId, 'lost'));
     events.on('floorChanged', () => this.#settleIn());
     // Or they would wait for good on one who is not there to hear the end of it.
     events.on('contestantLeft', ({ id }) => { delete this.floor?.interactables.reading[id]; });
@@ -126,6 +129,20 @@ export class PeopleSystem {
     return (this.ctx.game.gravity?.switches ?? []).some((each) => each.roomId === room?.id && isDown(each));
   }
 
+  /** The green a machine stands on, and whether a notice that is out now names it; null where there is none. */
+  #greenOf(machine) {
+    const { holding } = this.ctx.game;
+    const green = holding?.greens.find((each) => each.machine === machine);
+    return green ? { ...green, named: Boolean(holding.notice?.greens.includes(green.roomId)) } : null;
+  }
+
+  /** `f12:kept:spot` is a green the neighbours held alone, and `f12:lost:spot` one that was taken. */
+  #noteGreen(roomId, what) {
+    const { game } = this.ctx;
+    const green = game.holding?.greens.find((each) => each.roomId === roomId);
+    if (green) noteDown(game, `f${game.floorNumber}:${what}:${green.machine}`);
+  }
+
   favourState(id, contestant) {
     return stateOfFavour(id, contestant, {
       slain: this.slain,
@@ -143,11 +160,13 @@ export class PeopleSystem {
       record: game.record,
       isCleared: (name) => this.#isCleared(name),
       isLight: (name) => this.#isLight(name),
+      greenOf: (machine) => this.#greenOf(machine),
       floor: game.floorNumber,
       deaths: game.deaths,
       company: game.contestants.length > 1,
       race: sheet.race,
       cls: sheet.cls,
+      second: sheet.second ?? null, // Until a second class can be signed for, a sheet has no such thing.
       held: [...Object.keys(sheet.items), ...Object.keys(sheet.gear)],
       health: body.hp / body.maxHp,
       talked: sheet.talks[speaker.id]?.times ?? 0,
