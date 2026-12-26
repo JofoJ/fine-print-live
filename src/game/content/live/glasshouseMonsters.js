@@ -89,9 +89,9 @@ export const GLASSHOUSE_KINDS = {
     radius: 0.5, speed: 1.8, keep: 2.6, rest: 1.6, scale: 1.1, plant: true, potionChance: 0.24,
     moves: {
       breathes_out: {
-        name: 'Breathes Out', shape: cone(5.6, 0.5), windup: 1, recovery: 1, cooldown: 4, to: 5.2, effects: [damage('fire', 0.75, 'smarts'), status('burning', 4)],
+        name: 'Breathes Out', shape: cone(5.6, 0.5), windup: 1, recovery: 1, cooldown: 4, to: 5.2, effects: [damage('fire', 0.64, 'smarts'), status('burning', 4)],
       },
-      snaps_at_you: { name: 'Snaps at You', shape: arc(2.5, 0.7), windup: 0.6, recovery: 0.8, cooldown: 1.5, to: 2.3, effects: [damage('sharp', 0.8, 'brawn')] },
+      snaps_at_you: { name: 'Snaps at You', shape: arc(2.5, 0.7), windup: 0.6, recovery: 0.8, cooldown: 1.5, to: 2.3, effects: [damage('sharp', 0.7, 'brawn')] },
     },
   },
   // Nothing in it hurts much. That is how it gets anybody to stay.

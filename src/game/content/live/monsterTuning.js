@@ -90,7 +90,10 @@ export const MONSTER_TUNING = deepFreeze({
     second_in_possession: 24,
     the_receiver: 19,
     delayed_bulb: 0.75, // They are planted in threes.
-    heavy_can: 0.9, // It is armoured.
+    heavy_can: 0.8, // It is armoured, and two of them share a room.
+    full_snapdragon: 0.8, // The leaves take a quarter of what is meant for these three.
+    the_climber: 0.85,
+    nodding_poppy: 0.85,
     head_gardener: 26,
     the_perennial: 12.5, // It has 2.05 times this, unless its beds are lit.
   },
