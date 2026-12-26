@@ -191,6 +191,19 @@ test('games, connections, wrong codes and messages all have a limit', async (t) 
   assert.equal(await three.closed, 1008);
 });
 
+test('play does not look through the wrong codes, which may be many, and a code still does', async (t) => {
+  let looked = 0;
+  const wrongCodes = { blocked: () => { looked += 1; return false; }, fail() {} };
+  const { playing } = await start(t, { wrongCodes });
+  const { ana, ben } = await playing();
+  assert.ok(looked >= 1);
+  looked = 0;
+  for (let tick = 1; tick <= 20; tick += 1) ana.send(packInput({ first: tick, at: tick, lead: 0, peak: 0, frames: ['0,0,0,0,0'] }));
+  ana.send(packHash(20, 'deadbeef'));
+  await ben.until('H');
+  assert.equal(looked, 0);
+});
+
 test('only this server\'s own page or one on this computer may connect', async (t) => {
   const { page, port } = await start(t);
   assert.equal((await page({ origin: 'https://elsewhere.example' })).opened, false);
