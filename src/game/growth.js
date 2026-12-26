@@ -37,7 +37,7 @@ export const GROWN_PACE = Object.freeze({ room: 0.8, hall: 0.7 });
 export const CUT = Object.freeze({ radius: 2, seconds: 8, most: 12, same: 1 });
 /** What a plant gets back in growth each second, as a share of its Health, and how long a blow puts that off. */
 export const MEND = Object.freeze({ share: 0.015, after: 2 });
-/** How far apart along a cone of fire what it clears lies. */
+/** How far apart, at the most, along a cone of fire what it clears lies. */
 const CONE_STEP = 2.5;
 const EPSILON = 1e-6;
 
@@ -270,7 +270,10 @@ export class GrowthSystem {
   underCone(record, origin, facing) {
     if (!this.growth || !burns(record)) return;
     const roomId = this.#roomIdAt(origin);
-    for (let far = CONE_STEP / 2; far <= record.shape.range; far += CONE_STEP) {
+    const { range } = record.shape;
+    const steps = Math.ceil(range / CONE_STEP);
+    for (let i = 0; i < steps; i += 1) {
+      const far = ((i + 0.5) * range) / steps;
       const at = { x: origin.x + Math.sin(facing) * far, z: origin.z + Math.cos(facing) * far };
       if (this.#roomIdAt(at) !== roomId) return;
       this.cutAt(at);
