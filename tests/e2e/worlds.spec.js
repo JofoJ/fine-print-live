@@ -3,8 +3,9 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { normalizeSeed } from '../../src/core/rng.js';
 import { newSheet } from '../../src/game/sheet.js';
+import { PAD_BUTTONS } from '../../src/input/pad.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { assertClean, assertCleanBut, attachDiagnostics, soon, startGameServer } from './helpers.js';
+import { assertClean, assertCleanBut, attachDiagnostics, fakePad, soon, startGameServer } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 120_000 });
@@ -851,6 +852,34 @@ test('Space presses the button of the last word once it has been let go', async 
   await page.waitForTimeout(500); // The card takes no press before.
   await expect(ui(page, 'world-lost')).toBeVisible();
   await page.keyboard.press('Space');
+  await expect(ui(page, 'world')).toBeVisible();
+});
+
+test('the last word stands while a pad\'s attack is hammered, and takes a press once it has rested', async ({ open }) => {
+  const page = await open();
+  const pad = await fakePad(page);
+  await inWorldTaken(page);
+  await expect(ui(page, 'world-lost-back')).toBeFocused();
+  // Well past the half second for which the card takes no press at first.
+  const presses = await page.evaluate((button) => new Promise((done) => {
+    const { buttons } = window.__pad;
+    const until = performance.now() + 1500;
+    let count = 0;
+    let frame = 0;
+    const next = () => {
+      frame += 1;
+      const pressed = frame % 6 < 3;
+      if (pressed && !buttons[button].pressed) count += 1;
+      buttons[button].pressed = pressed;
+      if (performance.now() < until) requestAnimationFrame(next);
+      else { buttons[button].pressed = false; done(count); }
+    };
+    next();
+  }), PAD_BUTTONS.attack);
+  expect(presses).toBeGreaterThan(3);
+  await expect(ui(page, 'world-lost')).toBeVisible();
+  await page.waitForTimeout(600);
+  await pad.hold(PAD_BUTTONS.attack, true); // Not `tap`, as the page goes on this press.
   await expect(ui(page, 'world')).toBeVisible();
 });
 

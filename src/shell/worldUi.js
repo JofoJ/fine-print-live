@@ -11,7 +11,10 @@ import { LOSES } from './worldKeeper.js';
 const FILED_MS = 1500;
 /** How long the last save has before the player is told it was not filed. */
 const LEAVE_MS = 2000;
-/** How long the last word takes no press: one that was on its way as it came up was not meant for it. */
+/**
+ * How long the last word takes no press: one that was on its way as it came up was not meant for it. Each press
+ * in that time starts it again, so whoever was hammering their attack has to stop before the card hears them.
+ */
 const DEAF_MS = 500;
 
 const FAILING = 'Not filed. Trying again.';
@@ -137,7 +140,10 @@ export function createWorldUi({ parent, lower, sim, input, keeper, code, goodbye
   }
 
   /** Not `disabled` meanwhile, which would take the focus from the button. */
-  const onPress = (pressed, act) => pressed.addEventListener('click', () => { if (performance.now() >= hearsFrom) act(); });
+  const onPress = (pressed, act) => pressed.addEventListener('click', () => {
+    if (performance.now() >= hearsFrom) act();
+    else hearsFrom = performance.now() + DEAF_MS;
+  });
   onPress(back, toWorlds);
   onPress(playOn, () => {
     unsaved = true;
