@@ -161,8 +161,8 @@ export function layoutFloor(dungeon) {
   for (const prop of dungeon.props ?? []) addProp(prop);
   dungeon.halls?.props.forEach(addProp);
 
-  for (const { kind, x, z } of dungeon.speakers ?? []) {
-    if (kind === 'person') colliders.push(roundCollider(x, z));
+  for (const { kind, x, z, girth } of dungeon.speakers ?? []) {
+    if (kind === 'person') colliders.push(roundCollider(x, z, { radius: girth }));
   }
 
   // Guarantee at least one swinging blade and one spike plate on every generated floor.

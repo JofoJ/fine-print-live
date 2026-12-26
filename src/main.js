@@ -206,6 +206,7 @@ const monsterView = new MonsterView({ scene: pipeline.scene, isHidden: isOutOfSi
 const riderView = new RiderView({ scene: pipeline.scene, isHidden });
 const oddPerkView = new OddPerkView({
   game, combat, oddPerks: sim.oddPerks, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
+  rigOf: (id) => (id === game.localId ? heroRig : partnerView.rigOf(id)),
 });
 const segmentView = new SegmentView({ scene: pipeline.scene, isHidden });
 const telegraphView = new TelegraphView({

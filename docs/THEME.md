@@ -74,6 +74,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 11 | Low Orbit | The show's own space station, a wheel over a small blue world, that nobody has been up to look at in some time | What was left running: suits with nobody in them, dinners that got loose, a night shift that was never relieved. Mini-boss: Life Support. Boss: Mission Control, who is always counting down. |
 | 12 | Holding Over | Lesser Haven again. The lease ran out and nobody left; the towns have put the show's machines to work, and a Receiver has been appointed | Movers, polite and with paperwork (Floor 9's until its own are in). Mini-boss: the Second-in-Possession. Boss: the Receiver. |
 | 13 | The Glasshouse | The garden of a starship, the *Long Way Round*, four hundred years out and lit by whichever lamps still are | Plants grown past what was meant, and what was built to tend them: a snapdragon at full size, a bulb that is late, a robot that saves electricity. Mini-boss: the Head Gardener. Boss: the Perennial, who dies and comes up again. |
+| 14 | The Giant's Kitchen | The worktop of somebody very large, who is getting dinner and has not noticed the show | What lives on a worktop, and dinner. The Cook herself is no monster: she looks in, and puts things back. Mini-boss: the Mouse in Residence. Boss: the Second Helping. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -502,6 +503,17 @@ where the detail lives.
 - 2026-12-25. On Floor 13 what comes in from the walls is the garden, or growth, a light is a lamp, and what
   the Perennial comes up in is a bed. Clause has the garden down as a party to the contract. The line under
   the title is "Please keep to the path. There was a path." Claude's calls.
+- 2026-12-26. Floor 14's gear is things of the wrong size: a Hatpin, a Titan's, Slippers, Pixie Fit, a
+  Coat, Ogre's Cast-Off, a Dragon, Palm-Sized, Thunder, Full Size, a Footstep, Unattended. None of it is of
+  the kitchen. Whoever wears the crown or the slippers is drawn larger or smaller for it. Claude's calls.
+- 2026-12-26. Floor 14's people are eight who live on a worktop: the Underloafs, All Five, the Breakfast
+  Cook, Abroad, who has come to see how it is done, the Spoon, in Confidence, the Cat, Off Duty, Somebody's
+  Lost Thimble, the Shepherdess, Chipped, the Sugar Mouse, Not Him, and the Egg Timer, Hard-Boiled. The
+  Cook lays for one, and there was a second plate. Whether to put it out is asked once, of whoever is asked
+  first; nobody is told that there is a right answer, and no fight is easier or harder for it. Claude's calls.
+- 2026-12-26. The giant Cook is never explained and never wicked. She says one thing, "There you are.",
+  which is the last thing on the floor and the same whatever was done. Nobody quotes her: she
+  hums, and has not said a word since. What the family gives for its crumb is Pride, Justified. Claude's calls.
 
 ## Sources
 

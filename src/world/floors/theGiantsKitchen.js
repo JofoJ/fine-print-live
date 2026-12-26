@@ -41,6 +41,8 @@
 // Any other mark is a key of OBJECTS, and stands on a tile of floor. Of two marks for one thing the second is the
 // same thing turned to lie north and south. What is `low` stops whoever walks, or is thrown, and nothing that flies.
 
+import { KITCHEN_SIGNS } from '../../game/content/live/people/floor14.js';
+import { personMark } from '../../game/content/live/people/index.js';
 import { KITCHEN_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
 
@@ -82,7 +84,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Spice Rack', x: 7, z: 62, style: 'spice',
     monsters: served('loose_peppercorn', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn', 'knighted_silverfish', 'loose_peppercorn'),
-    loot: { gold: 440, items: { healing_potion: 1, frag_grenade: 1 } },
+    loot: { gold: 440, items: { healing_potion: 1, frag_grenade: 1 }, gear: ['palm_dragon'] },
     rows: [
       'l............q_.....',
       '..j__..j__...__..j__',
@@ -107,7 +109,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Cutlery Drawer', x: 7, z: 46, style: 'drawer', dark: true,
     monsters: served('knighted_silverfish', 'overworked_whisk', 'larder_moth', 'knighted_silverfish', 'unattached_lid'),
-    loot: { gold: 440, items: { stim_injector: 1, healing_potion: 1 } },
+    loot: { gold: 440, items: { stim_injector: 1, healing_potion: 1 }, gear: ['giant_medal'] },
     rows: [
       '.v___.........v___..',
       '.............y__....',
@@ -128,7 +130,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Cookery Books', x: 7, z: 26, style: 'books',
     monsters: served('larder_moth', 'knighted_silverfish', 'bitter_gingerbread', 'larder_moth', 'knighted_silverfish'),
-    loot: { gold: 460, items: { panacea: 1, explosive_rune: 1 } },
+    loot: { gold: 460, items: { panacea: 1, explosive_rune: 1 }, gear: ['fine_print_lens'] },
     rows: [
       'Q__Q__.......Q__Q__l',
       '....................',
@@ -153,7 +155,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Draining Board', x: 34, z: 26, style: 'sink',
     monsters: served('unset_jelly', 'unattached_lid', 'knighted_silverfish', 'overworked_whisk', 'larder_moth'),
-    loot: { gold: 480, items: { panacea: 1, stim_injector: 1 } },
+    loot: { gold: 480, items: { panacea: 1, stim_injector: 1 }, gear: ['pixie_slippers'] },
     rows: [
       'l....................l',
       '......t___..t___......',
@@ -178,7 +180,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Hob', x: 57, z: 26, style: 'hob', rank: 1,
     monsters: served('overworked_whisk', 'unset_jelly', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn', 'bitter_gingerbread'),
-    loot: { gold: 540, items: { phoenix_feather: 1, pocket_storm: 1 } },
+    loot: { gold: 540, items: { phoenix_feather: 1, pocket_storm: 1 }, gear: ['drawn_thunder'] },
     rows: [
       'l....................l',
       '..................o__.',
@@ -203,7 +205,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Fruit Bowl', x: 86, z: 26, style: 'bowl',
     monsters: served('larder_moth', 'unset_jelly', 'bitter_gingerbread', 'larder_moth', 'overworked_whisk'),
-    loot: { gold: 460, items: { travel_meteor: 1, healing_potion: 1 } },
+    loot: { gold: 460, items: { travel_meteor: 1, healing_potion: 1 }, gear: ['scale_crown'] },
     rows: [
       '###.....g__......###',
       '##......___.......##',
@@ -228,7 +230,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Cold Shelf', x: 86, z: 48, style: 'cold',
     monsters: served('unset_jelly', 'bitter_gingerbread', 'knighted_silverfish', 'unset_jelly', 'larder_moth'),
-    loot: { gold: 460, items: { stasis_plate: 1, stim_injector: 1 } },
+    loot: { gold: 460, items: { stasis_plate: 1, stim_injector: 1 }, gear: ['ogre_coat'] },
     rows: [
       'l...........m_.....X',
       '.d__........__......',
@@ -459,8 +461,8 @@ const HALLS = Object.freeze([
       'l,,,,,,p_%,,,,,r_,l,,,,,,,,l,,f__,,,,@,,,r_,,,l',
       ',,=___,,,,,,,,,__,,,:_,,,,,,,,,,,,,,,,,,,__,,,,',
       ',,____,,,,,,,,,,,,,,__,,,,,,,,:_,,,,,,,,,,,,?_,',
-      ',,____,,,,,,,,,,,,,,,,,,,,,,,,__,,,,,,,,,,,,,,,',
-      ',,,,,,s__l,,,-____,,0,,,,?_,,,,,G,,,,,l,,i__,,,',
+      ',,____,,,,,,,,,,,,,,,,,,,,,,,,__G,,,,,,,,,,,,,,',
+      ',,,,,,s__l,,,-____,,0,,,,?_,,,,,,,,,,,l,,i__,,,',
     ],
   },
   {
@@ -627,13 +629,6 @@ const HALLS = Object.freeze([
   { x: 104, z: 71, rows: across(3, 2) },
 ]);
 
-/**
- * STAND-INS, as the monsters are. The people and the signs are made in another part (people/floor14.js). Each mark
- * here is where one of the eight is to stand, and each notice a sign. Put `personMark(id, { facing })` and the real
- * signs in their places, a mark for a mark.
- */
-const somebody = (id, name, facing, line) => ({ kind: 'person', id: `f14_place_${id}`, name, facing, lines: [line] });
-const notice = (id, name, lines, more = {}) => ({ kind: 'sign', id: `f14_sign_${id}`, name, lines, ...more });
 const POST = Object.freeze({ post: true });
 
 const OBJECTS = Object.freeze({
@@ -644,31 +639,27 @@ const OBJECTS = Object.freeze({
   P: { kind: 'station', station: 'mail' },
   C: { kind: 'station', station: 'careers' },
   E: { kind: 'stairs' },
-  // The family of the bread bin, and the Breakfast Cook come up from the Glasshouse.
-  A: somebody('family', 'Somebody by the Crust', 0, 'Mind the crumbs. We know where every one of them is.'),
-  K: somebody('cook', 'Somebody With a Notebook', -Math.PI / 4, 'I have the breakfasts down. It is the dinners I came up for.'),
-  // The spoon that has heard everything, in the first hall. The Cat, Off Duty, by the edge under the hob, with the well behind.
-  N: somebody('spoon', 'Somebody Leaning', Math.PI / 2, 'I have been in everything. I do not repeat it.'),
-  G: somebody('cat', 'Somebody by the Edge', 0, 'There is a cat. I would not call it a small one.'),
-  // Half way over the washing line, the thimble. By the foot of the Dresser, whoever knows of the second plate.
-  J: somebody('thimble', 'Somebody Under a Thimble', Math.PI / 4, 'I came in with the show. I did not go out with it.'),
-  U: somebody('plate', 'Somebody by the Steps', Math.PI / 4, 'It is laid for one. It has been laid for one a long time.'),
-  // And two in the Tea Caddy: the sugar mouse, and one more.
-  M: somebody('sugar', 'Somebody Made of Sugar', Math.PI / 4, 'There is another mouse. We are not on terms.'),
-  H: somebody('tea', 'Somebody by the Tea', -Math.PI / 2, 'It smells wonderful in here. It is the only thing it does.'),
-  1: notice('arrival', 'Bread Bin Rules', ['PLEASE KEEP THE LID SHUT. This is not a matter of manners.']),
-  2: notice('menu', 'The Menu', [
-    'TODAY. Something from the draining board. Something with pepper. Something found in the drawer.',
-    'Fruit. A page of the book. Something cold. Something off the hob.',
-    'ANY FOUR COURSES, and the dresser is opened for the good plates.',
-  ], POST),
-  '&': notice('spice', 'The Spice Rack', ['IN ALPHABETICAL ORDER. The pepper has asked not to be.'], POST),
-  '%': notice('sink', 'The Draining Board', ['LEFT TO DRY. Please do not put anything back wet, yourself included.'], POST),
-  '@': notice('hob', 'The Hob', ['ONE RING AT A TIME IS HOT. It glows first. Take that as notice.'], POST),
-  '+': notice('cold', 'The Cold Shelf', ['KEEPS FOR A WEEK. Contestants, rather less.'], POST),
-  4: notice('dresser', 'The Best Plates', ['SHUT UNTIL FOUR COURSES HAVE BEEN SERVED. They are only for company.'], POST),
-  0: notice('table', 'The Dinner Table', ['LAID FOR ONE. You are not the one.'], POST),
-  3: notice('caddy', 'The Tea Caddy', ['HALFWAY. Somebody comes for tea at four, and always has.']),
+  // The Underloafs of the bread bin, and the Breakfast Cook, come up from the Glasshouse.
+  A: personMark('f14_family', { facing: 0 }),
+  K: personMark('f14_cook', { facing: -Math.PI / 4 }),
+  // The Spoon, that has heard everything, in the first hall. The Cat by the edge under the hob, with the well behind.
+  N: personMark('f14_spoon', { facing: Math.PI / 2 }),
+  G: personMark('f14_cat', { facing: 0 }),
+  // Half way over the washing line, the thimble. By the foot of the Dresser, whoever asks about the second plate.
+  J: personMark('f14_thimble', { facing: Math.PI / 4 }),
+  U: personMark('f14_plate', { facing: Math.PI / 4 }),
+  // And two in the Tea Caddy: the sugar mouse, and the egg timer.
+  M: personMark('f14_sugar', { facing: Math.PI / 4 }),
+  H: personMark('f14_tea', { facing: -Math.PI / 2 }),
+  1: KITCHEN_SIGNS.arrival,
+  2: { ...KITCHEN_SIGNS.menu, ...POST },
+  '&': { ...KITCHEN_SIGNS.spice, ...POST },
+  '%': { ...KITCHEN_SIGNS.sink, ...POST },
+  '@': { ...KITCHEN_SIGNS.hob, ...POST },
+  '+': { ...KITCHEN_SIGNS.cold, ...POST },
+  4: { ...KITCHEN_SIGNS.dresser, ...POST },
+  0: { ...KITCHEN_SIGNS.table, ...POST },
+  3: KITCHEN_SIGNS.caddy,
 });
 
 const FLAME = 0xffc878;

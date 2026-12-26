@@ -40,4 +40,5 @@ export const ODD_KEYS = Object.freeze([
   'rollHit', 'swingHaste', 'solo', 'planted', 'paid', 'understudy', 'dragBack', 'orbit', 'carry', 'joined',
   'stance', 'rain', 'limelight', 'cover', 'alternate', 'claim',
   'late', 'defer', 'minute', 'undo', 'again',
+  'far', 'tread', 'crowded', 'small', 'kept', 'fall', 'large',
 ]);

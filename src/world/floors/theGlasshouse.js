@@ -54,7 +54,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Seed Library', x: 25, z: 78, style: 'seeds',
     monsters: ['delayed_bulb', 'delayed_bulb', 'the_pruner', 'delayed_bulb', 'the_climber'],
-    loot: { gold: 420, items: { healing_potion: 1, frag_grenade: 1 } },
+    loot: { gold: 420, items: { healing_potion: 1, frag_grenade: 1 }, gear: ['stolen_hour'] },
     rows: [
       'ld__....d__d__d__..l',
       '....................',
@@ -76,7 +76,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Long Border', x: 57, z: 62, style: 'border',
     monsters: ['full_snapdragon', 'nodding_poppy', 'the_pruner', 'delayed_bulb', 'delayed_bulb'],
-    loot: { gold: 420, items: { stim_injector: 1, healing_potion: 1 } },
+    loot: { gold: 420, items: { stim_injector: 1, healing_potion: 1 }, gear: ['brimmed_midnight'] },
     rows: [
       'l........l',
       'F.......NF',
@@ -114,7 +114,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Mushroom Decks', x: 25, z: 59, style: 'mushrooms', dark: true, bed: 'mushrooms',
     monsters: ['nodding_poppy', 'the_climber', 'the_dimmer', 'nodding_poppy', 'the_pruner'],
-    loot: { gold: 440, items: { panacea: 1, pocket_storm: 1 } },
+    loot: { gold: 440, items: { panacea: 1, pocket_storm: 1 }, gear: ['long_afternoon'] },
     rows: [
       'l..................l',
       '.r__.r__..r__.r__...',
@@ -138,7 +138,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Orchard, Sideways', x: 72, z: 62, style: 'orchard', bed: 'orchard',
     monsters: ['the_climber', 'full_snapdragon', 'the_pruner', 'the_climber', 'the_dimmer'],
-    loot: { gold: 440, items: { travel_meteor: 1, healing_potion: 1 } },
+    loot: { gold: 440, items: { travel_meteor: 1, healing_potion: 1 }, gear: ['worn_yesterday'] },
     rows: [
       'l..................l',
       '..a_.........a_.....',
@@ -186,7 +186,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Lily Tanks', x: 57, z: 40, style: 'lilies', bed: 'lilies',
     monsters: ['heavy_can', 'the_climber', 'nodding_poppy', 'the_dimmer', 'heavy_can'],
-    loot: { gold: 460, items: { panacea: 1, stim_injector: 1 } },
+    loot: { gold: 460, items: { panacea: 1, stim_injector: 1 }, gear: ['moments_notice'] },
     rows: [
       'l.q_....q_........q_.l',
       '..__....__........__..',
@@ -211,7 +211,7 @@ const ROOMS = Object.freeze([
   {
     name: 'The Compost Core', x: 25, z: 37, style: 'compost', rank: 1, bed: 'compost',
     monsters: ['full_snapdragon', 'heavy_can', 'delayed_bulb', 'full_snapdragon', 'delayed_bulb', 'the_dimmer'],
-    loot: { gold: 520, items: { phoenix_feather: 1, explosive_rune: 1 } },
+    loot: { gold: 520, items: { phoenix_feather: 1, explosive_rune: 1 }, gear: ['hundred_year_nap'] },
     rows: [
       '###......l.......###',
       '##................##',

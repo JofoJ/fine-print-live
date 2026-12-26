@@ -1,7 +1,7 @@
 // The perks and gear that change the pattern of a fight: a dodge that hits, drags or
 // leaves a likeness, blades that a kill sets circling, a third swing that carries, foes
 // joined to each other, standing still, paying for a cast, ground that is claimed or rained on, swings,
-// harm and skills that come again or later. Each is a key on a perk record
+// harm and skills that come again or later, and being the wrong size for a fight. Each is a key on a perk record
 // that `derive` gathers in `odd`, so nothing here asks what class or gear anyone has.
 // What goes off by itself is made of the attacks and fields there are already.
 
@@ -27,6 +27,9 @@ const THIRD = 2;
 const LATE_REACH = 1;
 /** How often what was put off is asked for, and how often Health is noted for `undo`. */
 const BEAT = 0.5;
+/** How large one is who has been made small, and how much larger for each enemy that makes one larger. Only the picture changes. */
+const SMALL = 0.6;
+const LARGER = 0.05;
 const EPSILON = 1e-6;
 
 const bestStat = ({ stats }) => STAT_NAMES.reduce((best, name) => (stats[name] > stats[best] ? name : best));
@@ -54,20 +57,27 @@ export class OddPerks {
     this.softened = null; // the contestant whose hit, in this very call, `defer` has made less of
     this.last = {}; // contestant id -> the last skill it used that can be done over
     this.swung = {}; // contestant id -> true once the swing it is in has left its late cut
+    this.tiny = {}; // contestant id -> seconds left of being small
+    this.kept = {}; // contestant id -> the Health it has been healed past full, and has yet to have
+    this.counted = {}; // contestant id -> aimed skills since the last that was done over
     this.shares = []; // { id, targetId, amount, type }: what joined foes have coming
     const { events, combat } = ctx;
     events.on('dodge', (dodge) => this.#onDodge(dodge));
-    events.on('kill', ({ sourceId }) => this.#onKill(sourceId));
+    events.on('kill', ({ sourceId, targetId, x, z }) => {
+      this.#onKill(sourceId);
+      this.#fall(sourceId, targetId, { x, z });
+    });
     events.on('hit', (hit) => this.#onHit(hit));
     events.on('skillCast', (cast) => this.#onCast(cast));
     events.on('contestantHit', (hit) => this.#onContestantHit(hit));
+    events.on('healedOver', ({ targetId, amount }) => this.#keep(targetId, amount));
     events.on('barSwapped', ({ id }) => this.#again(id));
     events.on('floorChanged', () => this.#clear());
-    combat.terms.push((source, target) => this.#dealt(source) * this.#taken(target));
+    combat.terms.push((source, target) => this.#dealt(source) * this.#sized(source, target) * this.#taken(target));
   }
 
   #clear() {
-    Object.assign(this, { still: {}, paid: {}, rolled: {}, waits: {}, joined: {}, covered: {}, school: {}, changed: {}, owed: {}, was: {}, last: {}, swung: {}, shares: [] });
+    Object.assign(this, { still: {}, paid: {}, rolled: {}, waits: {}, joined: {}, covered: {}, school: {}, changed: {}, owed: {}, was: {}, last: {}, swung: {}, tiny: {}, kept: {}, counted: {}, shares: [] });
   }
 
   #contestant(id) {
@@ -94,13 +104,37 @@ export class OddPerks {
       * (claim && this.#isHome(this.#contestant(source.id).body) ? claim.dealt : 1);
   }
 
-  /** And what the first two of those are worth against one, and what one puts off. */
+  /** How many enemies are near enough to make one larger. */
+  #crowd({ body, derived: { odd: { crowded } } }) {
+    if (!crowded) return 0;
+    const near = foesOf(this.ctx.combat, body.side).filter((foe) => !foe.held && inCircle(body, crowded.reach, foe));
+    return Math.min(crowded.most, near.length);
+  }
+
+  /** How large somebody is to be drawn: 1 is their own size. */
+  sizeOf(id) {
+    if (this.tiny[id] > 0) return SMALL;
+    const contestant = this.#contestant(id);
+    return contestant?.body.alive ? 1 + LARGER * this.#crowd(contestant) : 1;
+  }
+
+  /** What the size of a crowd, and how far off the one that is hit stands, are worth to a hit. */
+  #sized(source, target) {
+    const contestant = this.#contestant(source?.id);
+    if (!contestant) return 1;
+    const { body, derived: { odd: { crowded, far } } } = contestant;
+    // From where they are: what they left on the floor is a source too, and has no place of its own.
+    const off = far ? Math.min(1, Math.max(0, (Math.hypot(target.x - body.x, target.z - body.z) - far.from) / (far.to - far.from))) : 0;
+    return (crowded ? 1 + crowded.each * this.#crowd(contestant) : 1) * (far ? 1 + (far.dealt - 1) * off : 1);
+  }
+
+  /** And what the first two of those are worth against one, what being small is, and what one puts off. */
   #taken(target) {
     const odd = this.#contestant(target?.id)?.derived.odd;
     if (!odd) return 1;
-    const { stance, cover, defer } = odd;
+    const { stance, cover, defer, small } = odd;
     if (defer) this.softened = target.id;
-    return (defer ? 1 - defer.share : 1) * (this.#stands(target.id, stance) ? stance.taken : 1) * (cover && this.covered[target.id] ? cover.taken : 1);
+    return (defer ? 1 - defer.share : 1) * (small && this.tiny[target.id] > 0 ? small.taken : 1) * (this.#stands(target.id, stance) ? stance.taken : 1) * (cover && this.covered[target.id] ? cover.taken : 1);
   }
 
   /** Whether a dodge may do this again yet, and if so, from when. */
@@ -115,8 +149,9 @@ export class OddPerks {
     if (!contestant) return;
     const { ctx } = this;
     const { body, derived } = contestant;
-    const { rollHit, understudy, dragBack, minute } = derived.odd;
+    const { rollHit, understudy, dragBack, minute, small } = derived.odd;
     if (rollHit) this.rolled[id] = [];
+    if (small && this.#ready(id, 'small', small.every)) this.tiny[id] = small.seconds;
     if (minute && this.#ready(id, 'minute', minute.every)) {
       ctx.fields.spawnZone({ source: body, record: recordFor(contestant, 'slow_minute', minute.power), x, z });
     }
@@ -136,9 +171,39 @@ export class OddPerks {
     const isLess = this.softened === id && !dot;
     this.softened = null;
     if (killed) delete this.owed[id];
+    if (!dot && !killed) this.#giveBack(id, damage);
     if (!defer || !isLess || killed) return;
     const { amount = 0, next = BEAT } = this.owed[id] ?? {};
     this.owed[id] = { amount: amount + (damage * defer.share) / (1 - defer.share), time: defer.over, next };
+  }
+
+  /** Keep what somebody is healed past full, as much as they have room for. */
+  #keep(id, amount) {
+    const contestant = this.#contestant(id);
+    const kept = contestant?.derived.odd.kept;
+    if (kept) this.kept[id] = Math.min(Math.round(contestant.body.maxHp * kept.most), (this.kept[id] ?? 0) + amount);
+  }
+
+  /** And let them have as much of it as a hit has just taken. */
+  #giveBack(id, damage) {
+    const contestant = this.#contestant(id);
+    const amount = Math.min(this.kept[id] ?? 0, damage);
+    if (!contestant?.derived.odd.kept || !(amount > 0)) return;
+    this.kept[id] -= amount;
+    this.ctx.combat.heal(contestant.body, amount);
+  }
+
+  /** Let one that is killed come down on the nearest of the others. */
+  #fall(sourceId, targetId, at) {
+    const contestant = this.#contestant(sourceId);
+    const fall = contestant?.derived.odd.fall;
+    const fallen = fall && this.ctx.combat.byId(targetId);
+    if (!fallen) return;
+    const gap = (foe) => Math.hypot(foe.x - at.x, foe.z - at.z);
+    const under = foesOf(this.ctx.combat, contestant.body.side)
+      .filter((foe) => foe.alive && !foe.held && foe.id !== targetId && gap(foe) <= fall.reach)
+      .reduce((best, foe) => (best && gap(best) <= gap(foe) ? best : foe), null);
+    if (under) this.shares.push({ id: sourceId, targetId: under.id, amount: fallen.maxHp * fall.share, type: 'blunt' });
   }
 
   /** Ask for what was put off, a part at each beat. It never takes the last of anybody. */
@@ -223,8 +288,12 @@ export class OddPerks {
   #onHit({ sourceId, targetId, damage, type, dot, proc = false, comboStep }) {
     const contestant = this.#contestant(sourceId);
     if (!contestant || dot || proc) return;
-    const { swingHaste, joined, limelight } = contestant.derived.odd;
-    const { combat } = this.ctx;
+    const { swingHaste, joined, limelight, tread } = contestant.derived.odd;
+    const { combat, fields } = this.ctx;
+    if (tread && this.#ready(sourceId, 'tread', tread.every)) {
+      const { x, z } = combat.byId(targetId);
+      fields.spawnZone({ source: contestant.body, record: recordFor(contestant, 'tread', tread.power), x, z });
+    }
     if (limelight && combat.byId(targetId)?.alive && this.#ready(sourceId, 'limelight', limelight.every)) {
       combat.applyStatus(combat.byId(targetId), 'flagged', limelight.seconds, { source: contestant.body });
     }
@@ -246,10 +315,13 @@ export class OddPerks {
     const contestant = this.#contestant(id);
     if (!contestant) return;
     const { body, derived } = contestant;
-    const { paid, rain, alternate, claim } = derived.odd;
+    const { paid, rain, alternate, claim, large } = derived.odd;
     const { fields } = this.ctx;
     const cast = skillById(skillId);
-    if (cast && canRepeat(cast)) this.last[id] = skillId;
+    if (cast && canRepeat(cast)) {
+      this.last[id] = skillId;
+      if (large) this.#count(contestant, cast, { x: aimX, z: aimZ }, large);
+    }
     if (rain && this.#ready(id, 'rain', rain.every)) fields.spawnZone({ source: body, record: ODD_RECORDS.own_rain, x: aimX, z: aimZ });
     if (claim && this.#ready(id, 'claim', claim.every)) {
       fields.spawnZone({ source: body, record: recordFor(contestant, 'claimed_ground', claim.power), x: body.x, z: body.z });
@@ -263,6 +335,21 @@ export class OddPerks {
     applySheet(this.ctx, contestant, { ...contestant.sheet, gold: contestant.sheet.gold - paid.gold });
     this.paid[id] = paid.seconds;
     this.ctx.events.emit('castPaid', { id, gold: paid.gold, x: contestant.body.x, z: contestant.body.z });
+  }
+
+  /** Do every so many of somebody's aimed skills over. One that is to be said twice already waits for the next. */
+  #count(contestant, cast, aim, { nth, share }) {
+    const { id, body } = contestant;
+    this.counted[id] = Math.min(nth, (this.counted[id] ?? 0) + 1);
+    if (this.counted[id] < nth || contestant.echo) return;
+    this.counted[id] = 0;
+    contestant.echo = { skillId: cast.id, facing: body.facing, aim, time: cast.windup + ECHO_SECONDS, share };
+  }
+
+  /** Whether the next aimed skill is one that is done over. */
+  isNextLarge(id) {
+    const large = this.#contestant(id)?.derived.odd.large;
+    return Boolean(large) && this.counted[id] >= large.nth - 1;
   }
 
   #stand(contestant, dt) {
@@ -355,7 +442,7 @@ export class OddPerks {
   }
 
   update(dt) {
-    for (const table of [this.waits, this.paid, this.changed, ...Object.values(this.joined)]) {
+    for (const table of [this.waits, this.paid, this.changed, this.tiny, ...Object.values(this.joined)]) {
       for (const [key, left] of Object.entries(table)) {
         if (left > dt) table[key] = left - dt;
         else delete table[key];
@@ -378,7 +465,7 @@ export class OddPerks {
   }
 
   snapshot() {
-    const { still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, shares } = this;
-    return structuredClone({ still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, shares });
+    const { still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, tiny, kept, counted, shares } = this;
+    return structuredClone({ still, paid, rolled, waits, joined, covered, school, changed, owed, was, last, swung, tiny, kept, counted, shares });
   }
 }

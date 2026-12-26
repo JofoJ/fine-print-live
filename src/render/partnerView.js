@@ -22,6 +22,11 @@ export class PartnerView {
     return this.game.contestants.filter(({ id }) => id !== this.game.localId);
   }
 
+  /** The model of a contestant, or null. */
+  rigOf(id) {
+    return this.rigs.get(id)?.rig ?? null;
+  }
+
   /** Once a tick, as the local model: a body that was not stepped holds its pose. */
   update(dt, time) {
     for (const contestant of this.#others) {
