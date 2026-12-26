@@ -1,0 +1,177 @@
+# After the run: design
+
+2026-12-26. For approval. Nothing here is built. What a run of The Season leaves behind for the next one.
+
+## The problem
+
+Today a lost run leaves nothing. "Go again" starts the same class and sponsor from zero, and Clause says one of three
+lines, picked by the kind of room it ended in.
+
+## The rule
+
+**Dying gives you something to do, not a bigger number.** Everything below adds a choice or a reason to go again. None
+of it stacks up into a stronger contestant, for three reasons:
+
+- Permanent strength blurs whether you got better or your numbers did.
+- Bots already finish 238 of 300 runs. There may be little difficulty to spare. That is a bot's result, not a person's.
+- A mode tuned for run 30 is unfair on run 1, and tuned for run 1 is dull on run 30.
+
+## What carries over
+
+| | What it is | When you feel it |
+| --- | --- | --- |
+| **Rerun** | One Addendum you just lost is on offer again | On the card, and in the next first room |
+| **Rematch** | Whoever downed you is behind a door next run, with a bounty | In the next run |
+| **Your File** | Clause remembers, and says so | On the card and in the room you died in |
+| **Royalties** | The show pays you for the run. You spend it Backstage | Every few runs |
+
+Gold, level, skills, items and the other Addenda are lost, as now.
+
+### Rerun
+
+- The card for a lost run lists the Addenda you held. You pick one, and that press also starts the next run. **It is
+  still one press from dying to playing.** With none held, the button says Go again, as today.
+- In the next first room it takes the place of one of the three on offer, whoever the sponsor is, at common.
+- So you still choose one of three, and are no stronger. You have a build to pick up from.
+- It lasts one run. A finished run has none: there is nothing to put right.
+
+### Rematch
+
+- In the next run, one door leads to a group with the kind of monster that downed you. The door says **REMATCH**, and
+  so does the monster.
+- Beat it for **5 Royalties**, on top of what the door pays. It has its ordinary Health and attacks.
+- **You need not take that door**, so losing never makes the next run harder.
+- It comes at the first set of doors that may have that kind. An intern is met early, an Auditor only near the end.
+- It stays open from run to run until you beat it, or something else downs you.
+- **If it was the Performance Review or the Regional Manager,** nothing about that fight changes. Beating it pays
+  the bounty.
+- Traps and the Term do not get a Rematch.
+
+### Your File
+
+What is kept: runs, finishes by class, the furthest room, who downed you and how often, and how many runs you have lost in
+a row. Clause uses it in two places, the card and the start of a room. Lines like these, only ever about something true:
+
+| When | Clause |
+| --- | --- |
+| Downed twice running by the same kind | "The Swivel Chair again, {name}. Clause is starting to think it is personal." |
+| Back in the room you last died in | "You will remember this room. It has kept your deposit." |
+| Further than ever before | "This is new territory, {name}. Clause has no paperwork for it yet." |
+| Downed in room 1 | "A short run. Clause has filed it under samples." |
+| Lost at the boss, again | "Attempt {count}. The Regional Manager has begun to block out the time." |
+| Rematch won | "Settled out of court. Barely." |
+| Fifth loss in a row | "Five in a row. The audience has started to root for you, which Clause considers a conflict of interest." |
+| First finish | "Clause has reread the contract. It appears you were allowed to do that." |
+
+About 25 lines to begin with. Backstage gets a page that shows the numbers.
+
+### Royalties
+
+**1 for every 100 subscribers the run won, rounded up.** Subscribers are already counted in a season and shown in the
+corner, and they do nothing there. This gives them a point, and it makes showing off pay: highlights that count double,
+combos and close calls are all subscribers. Dying on air wins some already.
+
+| Run | Subscribers, bot median | Royalties |
+| --- | --- | --- |
+| Downed in room 3 | about 360 | 4 |
+| Downed by the mini-boss | about 1,000 | 10 |
+| Downed by the boss | about 2,000 to 2,500 | 20 to 25 |
+| Finished | about 2,350 | 24, and 10 for finishing |
+
+From 120 bot runs. The deaths are few, 18 in all, so those rows are rough. The first run you lose pays at least 10, so
+there is always something to buy after it.
+
+## What Royalties buy
+
+Two kinds of thing, and both are choices. Nothing you can use today gets locked.
+
+**Another way to start**, 15 each. It must win within 5 runs in 100 of the usual one, or it is changed.
+
+| Class | Other weapon | Other two skills |
+| --- | --- | --- |
+| Bouncer | Low-Tide Staff: reach, for less damage | Any two you have learned by Coaching or start with |
+| Pyromancer | Arc Lance, Recalled: shock, up close | The same |
+| Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same |
+
+**A Retainer.** You can own them all and **bring one**. That is the cap on strength: run 100 has one, and so may run 2.
+
+| Retainer | What it does | Costs |
+| --- | --- | --- |
+| Catering | One more Healing Potion | 10 |
+| Petty Cash | Start with 60 gold, the price of an early door | 10 |
+| Warm-Up Act | Start with your Encore half full | 15 |
+| Second Reading | Once a run, swap the three on offer for three others | 20 |
+| Stunt Insurance | Once a run, stand up at 20% Health instead of going down | 25 |
+
+It all comes to 170: about 8 runs at a bot's pace, and perhaps 15 for somebody who mostly falls at the mini-boss. The
+second figure is a guess. After that Royalties have nothing to buy until **Additional Terms** and more sponsors
+exist. For a test floor that is enough.
+
+## What the card looks like
+
+```
+                DOWNED
+          The Season, run 4
+           The run is over
+  Pat, level 5 Bouncer. Downed by the Auditor.
+
+  Room reached 10 of 11     Royalties +21 (36)
+
+  Take one into the rerun:
+  [ Recoil        E ]   Damp Handshake   Warm Welcome
+
+  Rematch: the Auditor. 5 Royalties if you win it.
+  Clause: "Ten rooms. Clause had set aside nine."
+
+  Backstage: you can afford Stunt Insurance
+```
+
+Left and right choose, E or A goes. The rest needs no reading.
+
+## Left out, and why
+
+| Idea | Why not |
+| --- | --- |
+| Health or damage bought for good | The rule above |
+| Unspent gold becomes Royalties | It looks like the fix for the 600 or so gold left over, but it would teach hoarding and make doors that cost gold a worse deal |
+| Royalties you lose if you die | It punishes the runs that this is here to soften |
+| Locking a class or an Addendum | It takes away something you have, to give it back |
+| A stronger monster for a Rematch | Losing would make the next run harder |
+
+## How it would be built
+
+- **Rules in `src/game`.** `createSim` takes `carry`, plain data like `sponsor` and `term`: the Rerun, the Rematch, the
+  Retainer, the way to start and the file. One function works out the next `carry` from the last one and how the run ended. "Go
+  again" never leaves the page, so the rules do it, not the screen, and a recording still replays.
+- **The choice of a Rerun is a field on the Intent**, like every other choice.
+- **Much of it is there.** Stunt Insurance is the `standUp` perk. A Rematch uses the Crowd Favorite's sign. The first room
+  already lays out three.
+- **One new fact is needed:** the rules do not note who downed you. Only the HUD does.
+- **Kept in this browser,** beside your last class and sponsor, with a version number. A damaged file starts afresh.
+  Clearing the browser's data loses it. Accounts could hold it later: each contestant there has a place for data.
+- **Two players:** a Rerun and a Retainer are each contestant's own, and a Rematch is the run's.
+
+| Step | You can play | Done when |
+| --- | --- | --- |
+| 1 | Rerun and Clause's memory | One press from death to play, by keyboard or controller. With nothing carried, a run plays out exactly as it does today |
+| 2 | Rematch | Bots win as often with one open as without, within 5 in 100 |
+| 3 | Royalties, Retainers, other ways to start | No Retainer adds more than 10 wins in 100. If one does, it is weakened |
+
+## One argument against doing step 3 now
+
+The season's design has a test: do 6 of 8 people start a second run without being told to? A shop is a reason to go
+again that has nothing to do with whether the fights are fun, so it could hide a weak core. Steps 1 and 2 are part of
+the run itself and do less of that. **I would build 1 and 2, let some people play, and then build 3.**
+
+## To decide
+
+1. **Bring one Retainer, or stack them?** I recommend one. It keeps strength capped and makes each a choice.
+2. **Does a Rerun come back at common, or at the rarity it had?** I recommend common. At its old rarity a rare one would be
+   the right pick every time.
+3. **Steps 1 and 2 first, or all three at once?** I recommend 1 and 2 first.
+4. **Are the names right?** Rerun, Rematch, Your File, Retainer, and the five Retainers.
+
+## Source
+
+Hades' writer on a story that moves on when you die:
+https://inlander.com/culture/hades-writer-greg-kasavin-on-how-he-made-video-game-deaths-drive-a-feel-good-story-22725237

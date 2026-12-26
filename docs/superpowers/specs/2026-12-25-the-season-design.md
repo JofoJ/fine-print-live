@@ -267,5 +267,5 @@ Judgement, not data, and agreed before testing.
 
 ## Left out of the test
 
-Royalties and Additional Terms, story beyond Clause's lines, two players, Floors 2 and 3, the other classes and
+Royalties (now proposed in `2026-12-26-after-the-run-design.md`) and Additional Terms, story beyond Clause's lines, two players, Floors 2 and 3, the other classes and
 the other four sponsors.
