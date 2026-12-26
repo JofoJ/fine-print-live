@@ -32,6 +32,9 @@ const UNDER = 1.5;
 /** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
 const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
 
+/** What a contestant leaves wherever it goes, as a share of how strongly ground is drawn: it lies there in most of a fight, and must not cover one. */
+const FAINT = Object.freeze({ slow_minute: 0.4 });
+
 /** What a monster spills that neither hurts nor wets anybody. */
 const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
 
@@ -127,9 +130,10 @@ export class FieldView {
     // A delayed circle is the shadow of something on its way down, and red like any warning if a monster sent it.
     const shadow = recordById(skillId) ? '#000000' : DANGER;
     const under = recordById(skillId) ? UNDER : 0;
+    const faint = FAINT[skillId] ?? 1;
     const clippingPlanes = this.#edgesAt(x, z);
-    const discMaterial = overlayMaterial({ color: delay > 0 ? shadow : color, opacity: 0.2, clippingPlanes });
-    const rimMaterial = overlayMaterial({ color, opacity: 0.75, clippingPlanes });
+    const discMaterial = overlayMaterial({ color: delay > 0 ? shadow : color, opacity: 0.2 * faint, clippingPlanes });
+    const rimMaterial = overlayMaterial({ color, opacity: 0.75 * faint, clippingPlanes });
     for (const [geometry, material, order] of [
       [this.discGeometry, discMaterial, 5], [this.rimGeometry, rimMaterial, 6],
     ]) {
@@ -141,7 +145,7 @@ export class FieldView {
     if (duration > 0 && recordById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
-      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.28, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
+      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.28 * faint, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
       const count = blades || 6;
       for (let i = 0; i < count; i += 1) {
         const arm = new THREE.Group();

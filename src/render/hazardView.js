@@ -71,11 +71,11 @@ function swell(color) {
   ]);
 }
 
-/** A length of a drift of pollen, which is after everybody's nose. */
+/** A length of a drift of pollen, which is after everybody's nose. It is no higher than a knee, so that whoever is behind it is seen. */
 function pollen(color) {
   return merged([
-    ...[[-0.3, 0.42, 0, 0.42], [0.28, 0.5, 0.08, 0.46], [0, 0.98, -0.08, 0.44], [-0.24, 1.36, 0.06, 0.28], [0.26, 1.42, -0.04, 0.25]].map(([x, y, z, size], i) => ball(i % 2 ? 0xfff0a8 : color, size, [x, y, z], [1.15, 0.85, 0.75])),
-    ...Array.from({ length: 9 }, (_, i) => ball(i % 3 ? 0xfff6d0 : 0xe89a2a, 0.06, [Math.sin(i * 2.4) * 0.58, 0.3 + (i % 5) * 0.32, Math.cos(i * 2.4) * 0.42])),
+    ...[[-0.34, 0.2, 0, 0.28], [0.3, 0.22, 0.08, 0.3], [0, 0.34, -0.08, 0.3]].map(([x, y, z, size], i) => ball(i % 2 ? 0xfff0a8 : color, size, [x, y, z], [1.15, 0.7, 0.8])),
+    ...Array.from({ length: 9 }, (_, i) => ball(i % 3 ? 0xfff6d0 : 0xe89a2a, 0.05, [Math.sin(i * 2.4) * 0.58, 0.3 + (i % 5) * 0.2, Math.cos(i * 2.4) * 0.42])),
   ]);
 }
 

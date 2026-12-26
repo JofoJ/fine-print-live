@@ -346,6 +346,7 @@ export function createSim({
   combat.gravity = gravity;
   const growth = new GrowthSystem(ctx);
   ctx.growth = growth;
+  combat.terms.push((source, target) => growth.coverOf(target));
   combat.terms.push((source, target) => gravity.softenedBy(target));
   combat.terms.push((source, target) => mannersFactor(combat, source, target));
   installHardship(ctx);

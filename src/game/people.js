@@ -266,8 +266,11 @@ export class PeopleSystem {
     const speaker = interactables.speakers.find(({ id }) => id === speakerId);
     const person = this.personOf(speaker);
     const answer = person.groups.find(({ id }) => id === asked.group).answers[choice];
-    // Asked again now: since the question, a partner may have made it too late.
-    if (!mayGive(answer, this.#facts(speaker, contestant))) return 'gone';
+    // Asked again now: since the question, a partner may have made it too late. Then they hear how things stand, and the old question goes.
+    if (!mayGive(answer, this.#facts(speaker, contestant))) {
+      interactables.reply(contestant.id, speaker, this.begin(contestant.id, speaker));
+      return 'gone';
+    }
     if (answer.spends) applySheet(this.ctx, contestant, spendItem(contestant.sheet, answer.spends));
     this.#doAs(contestant, speaker, answer);
     if (answer.takes) this.#take(contestant, answer.takes);

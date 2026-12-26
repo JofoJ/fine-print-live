@@ -193,7 +193,7 @@ test('the Nick of Time: whoever has been low all along has nothing to go back to
   assert.equal(sim.oddPerks.waits['c1 undo'], undefined);
 });
 
-test('the folded years: a change of bars does the last skill over at full strength, where its wearer faces, for nothing', () => {
+test('the folded years: a change of bars does the last skill over at twice its strength, where its wearer faces, for nothing', () => {
   const { sim, me, hits } = wearer('folded_years');
   const [ahead, behind] = [dummyAt(sim, 0, 3, FAR), dummyAt(sim, 0, -3, FAR)];
   const echoes = [];
@@ -215,10 +215,11 @@ test('the folded years: a change of bars does the last skill over at full streng
   assert.ok(me.body.mp >= mp - 0.01);
   stepFor(sim, 1.2);
   assert.deepEqual(echoes.map(({ skillId }) => skillId), ['forked_lightning']);
-  assert.equal(hits.filter(({ targetId }) => targetId === behind.id).reduce((all, { damage }) => all + damage, 0), own);
+  const again = hits.filter(({ targetId }) => targetId === behind.id).reduce((all, { damage }) => all + damage, 0);
+  assert.ok(Math.abs(again - own * 2) <= 2, `${again} for ${own}, but for rounding`);
   swap(sim);
   stepFor(sim, 1);
-  assert.equal(echoes.length, 1, 'once in four seconds');
+  assert.equal(echoes.length, 1, 'once in three seconds');
   stepFor(sim, 3);
   swap(sim);
   stepFor(sim, 1);
@@ -237,7 +238,7 @@ test('the folded years: one that carries its caster off, or is done to friends, 
   cast(sim, 'forked_lightning');
   cast(sim, 'stapler');
   swap(sim);
-  assert.deepEqual([me.echo.skillId, me.echo.share], ['forked_lightning', 1]);
+  assert.deepEqual([me.echo.skillId, me.echo.share], ['forked_lightning', 2]);
 });
 
 test('the rest go off at the moment they say', () => {

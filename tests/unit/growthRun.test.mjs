@@ -16,6 +16,7 @@ const ready = (build) => reelContestant({ ...REEL_BUILDS.find(({ id }) => id ===
 /** Lamps, short fights, some of its monsters plants, and every hall grown over already. */
 function prepare(sim) {
   sim.growth.kinds = { freeze_dried_dinner: { plant: true }, slack_tether: { plant: true } };
+  if (sim.ai) sim.ai.plantKinds = Object.keys(sim.growth.kinds);
   replant(sim);
   for (const hall of sim.game.growth.halls) hall.left = 0;
   for (const enemy of sim.floor.enemies.enemies.values()) enemy.hp *= 0.35;

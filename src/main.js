@@ -455,6 +455,7 @@ function buildFixtureView({ layout }) {
     cutaway: null,
     stations: [],
     setRoomLook() {},
+    setDarkRoom() {},
     dispose: () => room.traverse((object) => object.geometry?.dispose()),
     roomScreenBounds: screenBounds,
     activeRoomIdsFor: () => ['test-room'],
@@ -479,6 +480,7 @@ function buildDungeonView({ dungeon, layout }) {
     cutaway: built.cutaway,
     stations: built.stations,
     setRoomLook: built.setRoomLook,
+    setDarkRoom: built.setDarkRoom,
     onDeck: built.onDeck,
     hiddenRooms: built.hiddenRooms,
     animate: built.animate,
@@ -613,6 +615,7 @@ function updateActiveLighting() {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
     lighting.setDarkness(isDark ? 1 : 0);
+    floorView.setDarkRoom(isDark ? room.id : null);
   }
 }
 
@@ -1266,7 +1269,7 @@ function frame(now) {
   safely('growthView', () => growthView.sync({ game }, seconds));
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
-  safely('perennialView', () => perennialView.sync({ growth: game.growth, enemies: floor.enemies.enemies }, seconds));
+  safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));

@@ -133,7 +133,7 @@ const MESSES = {
   ],
 };
 /** What has come down off everything, and will be swept up. */
-const GARDEN = { mess: 'leaves', light: 0xb4dce4 }; // Starlight: gold on this floor is a lamp's.
+const GARDEN = { mess: 'leaves', light: 0x5c7278 }; // Starlight: gold on this floor is a lamp's.
 /** One look has names for its rooms that another has used, and means something else by them. */
 const STYLES_OF = {
   orbit: {

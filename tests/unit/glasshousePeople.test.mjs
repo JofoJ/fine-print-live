@@ -25,7 +25,7 @@ const ROOMS = ['The Potting Shed', 'The Seed Library', 'The Long Border', 'The M
   'The Compost Core', 'The Cold Drawers', 'The Tool Room', 'The Night Garden'];
 const TOMATO = 'f11:favour:f11_tomato:done';
 const everybody = FLOOR13_PEOPLE.map(({ id }) => id);
-const lampsLit = (count) => ({ lamps: Array.from({ length: 14 }, (_, i) => ({ id: `lamp_${i}`, lit: i < count })) });
+const lampsLit = (count) => ({ lamps: Array.from({ length: 42 }, (_, i) => ({ id: `lamp_${i}`, lit: i < count })) });
 const valuesOf = (when, key) => Object.entries(when ?? {}).flatMap(([each, value]) => (
   each === key ? [value].flat() : each === 'not' ? valuesOf(value, key) : each === 'any' ? value.flatMap((other) => valuesOf(other, key)) : []));
 
@@ -80,7 +80,7 @@ test('all eight have something new to say as the floor goes on, and it is not al
   assert.equal(newFor({ cleared: ['The Night Garden'] }).length >= 5, true);
   const rooms = ROOMS.filter((name) => !['The Potting Shed', 'The Cold Drawers', 'The Tool Room', 'The Night Garden'].includes(name));
   assert.equal(newFor({ cleared: rooms }).length >= 5, true, `rooms: ${newFor({ cleared: rooms })}`);
-  assert.deepEqual(newFor({ lit: 8 }).sort(), ['f13_fern', 'f13_ship']);
+  assert.deepEqual(newFor({ lit: 14 }).sort(), ['f13_fern', 'f13_ship']);
   const spokenOf = new Set(FLOOR13_PEOPLE.flatMap(({ groups, idle }) => [...groups, ...idle].flatMap(({ when }) => valuesOf(when, 'cleared'))));
   for (const name of rooms) assert.ok(spokenOf.has(name), `nobody speaks of ${name}`);
 });
@@ -88,7 +88,7 @@ test('all eight have something new to say as the floor goes on, and it is not al
 test('the ship feels each lamp, and says nothing of them where there are none', () => {
   assert.ok(!garden({ lit: 2 }).all('f13_ship').includes('first_lamps'));
   assert.ok(garden({ lit: 3 }).all('f13_ship').includes('first_lamps'));
-  assert.ok(garden({ lit: 10 }).all('f13_ship').includes('more_lamps'));
+  assert.ok(garden({ lit: 26 }).all('f13_ship').includes('more_lamps'));
   const { sim, all } = garden();
   sim.game.growth = null;
   assert.ok(!all('f13_ship').includes('first_lamps'));
@@ -145,6 +145,8 @@ test('whether to wake the ten thousand is asked until it is decided, once for ev
     }
     assert.equal(answer('f13_ship', 'ask', choice), null, reply);
     assert.equal(answer('f13_ship', 'ask', 1 - choice, partner), 'gone', 'a partner with the question still open is too late');
+    assert.notEqual(interactables.reading.c2?.group, 'ask', 'and is told how things stand, not left with a dead question');
+    assert.equal(interactables.questionFor('c2')?.answers.some(({ choice: which }) => which === 1 - choice) ?? false, false);
     assert.deepEqual(sim.game.record.filter((entry) => entry.startsWith('f13:told:')), [writes]);
     const after = garden({ record: [writes] });
     assert.ok(!after.all('f13_ship').includes('ask'));
@@ -173,16 +175,18 @@ test('two favours: a chair to fetch, and a day to tell three people of', () => {
   const { sim, me, say } = garden();
   say('f13_retired'); // Who has been met already, and is told all the same.
   me.sheet = { ...me.sheet, favours: { f13_days: { state: 'taken', seen: [] } } };
-  for (const id of FAVOURS.f13_days.people) assert.equal(say(id).group, 'tell', id);
+  for (const id of FAVOURS.f13_days.people) {
+    if (id !== 'f13_retired') assert.equal(say(id).group, 'hello', `${id} says good morning first`);
+    assert.equal(say(id).group, 'tell', id);
+  }
   assert.equal(me.sheet.favours.f13_days.state, 'ready');
   assert.equal(say('f13_ship').group, 'paid');
   assert.ok(sim.game.record.includes('f13:favour:f13_days:done'));
-  assert.equal(say('f13_hat').group, 'hello', 'and there is still a greeting to come');
 });
 
 test('the same talk leaves the same state', () => {
   const hashOf = () => {
-    const { sim, all } = garden({ lit: 5, cleared: ['The Lily Tanks'] });
+    const { sim, all } = garden({ lit: 8, cleared: ['The Lily Tanks'] });
     for (const id of everybody) all(id);
     return hashSim(sim);
   };
@@ -221,6 +225,7 @@ const TOLD = [
   ['lampLit', { by: 'c2', bed: null }, 'lampLit'], ['lampLit', { by: 'c1', bed: 'bed_2' }, 'lampLit.bed'],
   ['lampOut', { why: 'power' }, 'lampOut'], ['lampOut', { why: 'the_dimmer' }, 'lampOut.put'],
   ['hallGrown', { corridorId: 3 }, 'hallGrown'], ['growthCut', { roomId: 1 }, 'growthCut'],
+  ['leavesTook', { targetId: 'e1' }, 'leavesTook'], ['plantsDazzled', { ids: ['e1'] }, 'plantsDazzled'],
   ['bossWilted', { kind: 'the_perennial' }, 'bossWilted'], ['bossRegrown', { kind: 'the_perennial' }, 'bossRegrown'],
 ];
 

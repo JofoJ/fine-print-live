@@ -12,18 +12,20 @@ import { CREEP_SECONDS, CUT, HALL_SECONDS, creptIn, newGrowth } from '../game/gr
 import { tileKey } from '../world/dungeon.js';
 import { comfort } from './comfort.js';
 import { requireIsHidden } from './hidden.js';
-import { ball, box, merged, rod } from './paint.js';
+import { box, merged, paint } from './paint.js';
 import { FLOOR_MARK_ORDER } from './tideView.js';
 
 const LYING = 0.026; // above the rugs, and below the telegraphs
 const POOL = 0.02;
 const EASE = Object.freeze({ lamp: 6, hall: 2.5, cut: 5 }); // of the whole way, a second
-const TUFTS = 1.3; // to a tile
+const TUFTS = 0.9; // to a tile
 /** How far in from its sides a hall shows leaves while it has yet to close, of the way to its middle. It is no slower for it. */
 const WARNING = 0.45;
 /** Once it has got to the middle it goes on by this much, as it is thin at its edge and there is none there. */
 const DEEP = 0.8;
 const NEAREST = 4;
+/** What a shader gives is laid on, and what is there already is times its alpha, which may be more than 1. */
+const LIGHTEN = Object.freeze({ blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.SrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor });
 /** What a hall is called where rooms go by their ids. */
 const HALLS = -1;
 
@@ -93,6 +95,11 @@ vec2 leaves(vec2 p) {
   }
   return best;
 }
+float patches(vec2 p) {
+  vec2 cell = floor(p);
+  vec2 f = smoothstep(0.0, 1.0, p - cell);
+  return mix(mix(hash(cell), hash(cell + vec2(1.0, 0.0)), f.x), mix(hash(cell + vec2(0.0, 1.0)), hash(cell + vec2(1.0, 1.0)), f.x), f.y);
+}
 void main() {
   float inside = grownAt(vAt, vOwn.x, vOwn.y, vRect, vLamps);
   if (inside < 0.0) discard;
@@ -100,9 +107,14 @@ void main() {
   // Leaf by leaf at its edge, and thick from half a metre in.
   float thick = smoothstep(0.0, 0.5, inside);
   if (leaf.y < 0.55 * (1.0 - thick)) discard;
-  vec3 color = mix(vec3(0.006, 0.024, 0.016), mix(vec3(0.012, 0.072, 0.03), vec3(0.055, 0.17, 0.055), leaf.x), step(0.01, leaf.y));
+  // Plain at the edge, where it matters that it is there. Further in it is a ground to see others on: dark, and
+  // in wide patches with hardly a leaf to be made out.
+  float near = 1.0 - smoothstep(0.35, 1.5, inside);
+  float plain = max(near, mix(0.05, 0.3, smoothstep(0.42, 0.62, patches(vAt * 0.3))));
+  vec3 under = mix(vec3(0.008, 0.032, 0.022), vec3(0.006, 0.024, 0.016), near);
+  vec3 color = mix(under, mix(vec3(0.012, 0.072, 0.03), vec3(0.055, 0.17, 0.055), leaf.x), step(0.01, leaf.y) * plain);
   color += vec3(0.05, 0.1, 0.02) * (1.0 - smoothstep(0.0, 0.28, inside));
-  fragColor = vec4(color, mix(0.72, 0.9, thick));
+  fragColor = vec4(color, mix(0.72, 0.965, thick));
 }
 `;
 
@@ -115,10 +127,15 @@ in float aTip; // from 0 at the root of a leaf to 1 at its tip
 uniform float uTime;
 out float vTip;
 flat out float vShade;
+flat out float vNear; // 1 at the edge of what has grown, and 0 well inside it
 ${GROWN}
 void main() {
   float most = uIn[int(aOwn.x + 0.5)];
-  float up = most < 0.0 ? 0.0 : clamp(grownAt(aAt.xy, aOwn.x, aOwn.y, aRect, aLamps) / 0.6, 0.0, 1.0);
+  float inside = most < 0.0 ? -1.0 : grownAt(aAt.xy, aOwn.x, aOwn.y, aRect, aLamps);
+  vNear = 1.0 - smoothstep(0.6, 1.6, inside);
+  // Away from the edge three in four of them lie down, and the rest are low.
+  float stands = mix(step(0.75, fract(aAt.z * 13.7)) * 0.6, 1.0, vNear);
+  float up = clamp(inside / 0.6, 0.0, 1.0) * stands;
   float c = cos(aAt.z);
   float s = sin(aAt.z);
   vec3 at = position * aAt.w * up;
@@ -134,10 +151,11 @@ const TUFT_FRAGMENT = /* glsl */ `
 precision highp float;
 in float vTip;
 flat in float vShade;
+flat in float vNear;
 out vec4 fragColor;
 void main() {
   vec3 color = mix(vec3(0.01, 0.045, 0.024), mix(vec3(0.04, 0.16, 0.055), vec3(0.12, 0.21, 0.055), vShade), vTip);
-  fragColor = vec4(color, 0.95);
+  fragColor = vec4(color * mix(0.4, 1.0, vNear), 0.95);
 }
 `;
 
@@ -186,20 +204,24 @@ void main() {
   float lit = vState.x;
   float reach = vState.y * lit;
   vec3 gold = vState.z > 1.5 ? vec3(1.0, 0.62, 0.45) : vec3(1.0, 0.72, 0.3);
-  float pool = lit * step(far, reach) * (0.34 * (1.0 - smoothstep(0.0, vState.y, far)) + 0.07);
+  float pool = lit * step(far, reach) * (0.8 * (1.0 - smoothstep(0.0, vState.y, far)) + 0.2);
   float line = lit * (1.0 - smoothstep(0.03, 0.09, abs(far - reach + 0.06))) * 0.75;
   // Out: a small ring in four pieces.
   float turn = fract(atan(vOff.x, vOff.y) / 6.2831853 * 4.0 + 0.5);
   float breath = 0.55 + 0.25 * uFlash * sin(uTime * 2.4);
   float ring = (1.0 - lit) * (1.0 - smoothstep(0.03, 0.07, abs(far - 0.72))) * step(0.22, turn) * breath;
-  float glow = pool + line;
-  if (glow + ring < 0.004) discard;
-  fragColor = vec4(gold * glow + vec3(0.45, 0.95, 0.78) * ring, 1.0);
+  if (pool + line + ring < 0.004) discard;
+  // The first three are laid on, and what lies under them is made brighter by the last: so a floor in the light
+  // still shows what it is made of, with a little gold on it.
+  fragColor = vec4(gold * (pool * 0.055 + line) + vec3(0.45, 0.95, 0.78) * ring, 1.0 + 0.7 * pool);
 }
 `;
 
 /** A post with a cage on it and a glass in that: an inch taller than whoever is to light it. */
 function lampShape() {
+  // A post for every lamp of the floor is drawn at once, and none is nearer than the camera is: a few sides do.
+  const rod = (color, radius, height, at) => paint(new THREE.CylinderGeometry(radius, radius, height, 6, 1), color, at);
+  const ball = (color, radius, at, scale) => paint(new THREE.SphereGeometry(radius, 7, 4).scale(...scale), color, at);
   const iron = 0x4c5a52;
   const parts = [
     [rod(iron, 0.05, 1.75, [0, 0.875, 0]), rod(iron, 0.19, 0.1, [0, 0.05, 0]), rod(0x9a7a3c, 0.075, 0.07, [0, 1.45, 0]), rod(iron, 0.17, 0.05, [0, 1.76, 0]), rod(iron, 0.19, 0.06, [0, 2.2, 0]),
@@ -215,11 +237,11 @@ function lampShape() {
   return whole;
 }
 
-/** Five leaves from one root, each bent over at its tip. */
+/** Four leaves from one root, each bent over at its tip. */
 function tuftShape() {
   const [position, tip, index] = [[], [], []];
-  for (let i = 0; i < 5; i += 1) {
-    const turn = (i / 5) * Math.PI * 2 + 0.3;
+  for (let i = 0; i < 4; i += 1) {
+    const turn = (i / 4) * Math.PI * 2 + 0.3;
     const [out, high] = [0.34 + 0.08 * (i % 2), 0.36 + 0.13 * ((i * 2) % 3)];
     const [s, c] = [Math.sin(turn), Math.cos(turn)];
     const first = position.length / 3;
@@ -285,7 +307,7 @@ export class GrowthView {
       this.#mesh('GrowthMat', this.#mat(tiles), material('GrowthMat', MAT_VERTEX, MAT_FRAGMENT, lying), FLOOR_MARK_ORDER - 1),
       this.#mesh('GrowthTufts', this.#tufts(tiles, new RNG(deriveSeed(dungeon.seed, 'growth'))), material('GrowthTufts', TUFT_VERTEX, TUFT_FRAGMENT, lying), FLOOR_MARK_ORDER),
       // After the leaves, though it lies lower: the ring round a lamp that is out is found in the thick of them.
-      this.#mesh('GrowthLight', this.#light(), material('GrowthLight', LIGHT_VERTEX, LIGHT_FRAGMENT, { ...lying, blending: THREE.AdditiveBlending }), FLOOR_MARK_ORDER),
+      this.#mesh('GrowthLight', this.#light(), material('GrowthLight', LIGHT_VERTEX, LIGHT_FRAGMENT, { ...lying, ...LIGHTEN }), FLOOR_MARK_ORDER),
       this.#mesh('GrowthLamps', this.#posts(), material('GrowthLamps', LAMP_VERTEX, LAMP_FRAGMENT), 0),
     ];
   }

@@ -2,7 +2,7 @@
 // make room for whoever comes by. No rule knows of them, as of all that is in floorLife.js.
 
 import * as THREE from 'three';
-import { ball, merged } from './paint.js';
+import { merged, paint } from './paint.js';
 
 const MOTES = 60;
 const SHY = 2.4; // metres
@@ -15,7 +15,7 @@ export const gardenLife = [class Motes {
       const [x, z] = rng.pick(tiles);
       return { x: x + 0.5, z: z + 0.5, high: rng.float(0.7, 2.6), at: rng.float(0, 60), pace: rng.float(0.25, 0.6), away: 0 };
     });
-    this.mesh = new THREE.InstancedMesh(merged([ball(0xd8ff9a, 0.032, [0, 0, 0])]), glow, Math.max(1, this.motes.length));
+    this.mesh = new THREE.InstancedMesh(merged([paint(new THREE.OctahedronGeometry(0.036), 0xd8ff9a, [0, 0, 0])]), glow, Math.max(1, this.motes.length));
     this.mesh.name = 'Motes';
     this.mesh.count = this.motes.length;
     this.mesh.frustumCulled = false;

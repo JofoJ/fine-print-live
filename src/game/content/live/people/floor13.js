@@ -18,6 +18,8 @@
 //   The Scarecrow, Trying  wants to frighten somebody, once.
 //   The Bee, Singular      does the work of forty thousand, and has heard of a garden with no bees.
 //
+// A lamp counts in a hall or in a room that is won, which lights all of its own. There are 42.
+//
 // The choice is whether to wake the ten thousand. It is the ship that asks, and whoever is asked
 // first decides, for the whole run: `f13:told:wake` or `f13:told:sleep`. The cook, the bee, the
 // undergardener and the scarecrow would wake them; the passenger, the old gardener and, as far as
@@ -43,8 +45,8 @@ const LEASE = 'f12:told:lease';
 const WAKE = 'f13:told:wake';
 const SLEEP = 'f13:told:sleep';
 const UNDECIDED = Object.freeze({ not: { any: [{ record: WAKE }, { record: SLEEP }] } });
-/** Somebody has been asked to say what day it is, and this is one to say it to. */
-const TELLING = Object.freeze({ favour: { f13_days: ['taken', 'ready'] } });
+/** Somebody has been asked to say what day it is, and this is one to say it to: after good morning, not before. */
+const TELLING = Object.freeze({ talked: [1], favour: { f13_days: ['taken', 'ready'] } });
 /** What somebody says to the choice, whichever way it went. */
 const onWaking = (woken, sleeping) => [
   { id: 'woken', once: true, when: { record: WAKE }, lines: woken },
@@ -238,8 +240,8 @@ export const FLOOR13_PEOPLE = deepFreeze([
     ],
     idle: [
       'I have a trowel. It is a starter trowel. It has a cork on it.',
-      { when: { not: { lamps: 5 } }, line: 'It is good when it is dark. That is what they say. I hum, so that it knows where I am.' },
-      { when: { lamps: 5 }, line: 'Have you seen how many lamps are on? I can see my own feet. There are two.' },
+      { when: { not: { lamps: 8 } }, line: 'It is good when it is dark. That is what they say. I hum, so that it knows where I am.' },
+      { when: { lamps: 8 }, line: 'Have you seen how many lamps are on? I can see my own feet. There are two.' },
       { when: { cleared: LILIES }, line: 'You can stand on the lilies. I did it by accident. I was over before I had time to be the wrong weight.' },
       { when: { cleared: TOOLS }, line: 'I take the cork off now. Only when I am sitting down.' },
     ],
@@ -285,7 +287,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
       {
         id: 'lamps',
         once: true,
-        when: { lamps: 8 },
+        when: { lamps: 14 },
         lines: ['The fern is at the other end of the window, where the light comes in. The pot has left no mark. You check.'],
       },
       ...onWaking(
@@ -368,7 +370,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
       {
         id: 'more_lamps',
         once: true,
-        when: { lamps: 10 },
+        when: { lamps: 26 },
         lines: ['I can feel it nearly all the way along now. There is a draft in the lilies. I have had it for sixty years.'],
       },
       {
@@ -425,7 +427,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
       },
     ],
     idle: [
-      'I say good night to each of them by name. By the time I have finished, it is time to say good morning.',
+      { when: { not: { record: WAKE } }, line: 'I say good night to each of them by name. By the time I have finished, it is time to say good morning.' },
       { when: { lamps: 1 }, line: 'I can feel where you have been. It is warm there. Everywhere else is still thinking about it.' },
       { when: { not: { lamps: 1 } }, line: 'It is dark, where you came in. I know that I have a front. I am told that it was very good.' },
       { when: { record: WAKE }, line: 'Number seven has sat up, and gone back to sleep on the other side. That is how it starts.' },
@@ -470,7 +472,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
         once: true,
         when: { talked: [1], ...UNDECIDED },
         lines: [
-          'It will ask you about waking them, sooner or later. It asks me too. I always say, not just yet. I would want to tidy up.',
+          'Has it asked you about waking them? It asks me. I always say, not just yet. I would want to tidy up.',
           'She said, "You will be here when I wake up?" and I said, "Where would I go?" She has never seen this hat, you know.',
         ],
       },
@@ -579,7 +581,7 @@ export const FLOOR13_PEOPLE = deepFreeze([
     ],
     idle: [
       'Fourteen thousand slices. I do extra for the ones who say that they are not hungry.',
-      'I ring a bell at seven. It is a small one. I do not want to WAKE anybody.',
+      { when: { not: { record: WAKE } }, line: 'I ring a bell at seven. It is a small one. I do not want to WAKE anybody.' },
       { when: { record: WAKE }, line: 'One of them asked if there was any more. ANY MORE. I had to go and stand in the larder.' },
       { when: { record: SLEEP }, line: 'I set your place this morning. I know that you do not live here. It is only a plate.' },
       { when: { cleared: LILIES }, line: 'The way to the Lily Tanks is open, so there is mint. There has been no mint since before I had this apron.' },
