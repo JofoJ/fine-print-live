@@ -40,13 +40,13 @@ const each = (list, part) => list.flatMap(part);
 const upTo = (count, part) => Array.from({ length: count }, (_, i) => i).flatMap(part);
 // As many sides as can be seen at its size, and no more.
 const ball = (color, radius, at, scale = [1, 1, 1]) => {
-  const [around, down] = radius < 0.08 ? [5, 3] : radius < 0.2 ? [7, 4] : radius < 0.5 ? [10, 6] : [18, 12];
+  const [around, down] = radius < 0.08 ? [5, 3] : radius < 0.2 ? [6, 4] : radius < 0.55 ? [9, 5] : radius < 1 ? [14, 9] : [18, 12];
   return paint(new THREE.SphereGeometry(radius, around, down).scale(...scale), color, at);
 };
 const disc = (color, high, low, height, at, turn, sides = 16) => paint(new THREE.CylinderGeometry(high, low, height, sides), color, at, turn);
 const rod = (color, radius, height, at, turn) => disc(color, radius, radius, height, at, turn, radius < 0.04 ? 5 : radius < 0.1 ? 7 : 12);
 const cone = (color, radius, height, at, turn) => paint(new THREE.ConeGeometry(radius, height, radius < 0.15 ? 6 : 12), color, at, turn);
-const ring = (color, radius, thick, at, turn = LYING, arc = Math.PI * 2, sides = 20) => paint(new THREE.TorusGeometry(radius, thick, thick < 0.05 ? 4 : 6, sides, arc), color, at, turn);
+const ring = (color, radius, thick, at, turn = LYING, arc = Math.PI * 2, sides = 20) => paint(new THREE.TorusGeometry(radius, thick, thick < 0.05 ? 3 : 5, sides, arc), color, at, turn);
 const flat = (color, radius, at, sides = 20) => paint(new THREE.CircleGeometry(radius, sides), color, at, FLAT);
 const sheet = (color, [width, depth], [x, y, z], turn = 0) => paint(new THREE.PlaneGeometry(width, depth), color, [x, y, z], [-Math.PI / 2, 0, turn]);
 /** A shape turned on a wheel: `[radius, height]` from the foot up. */
@@ -184,7 +184,7 @@ export const KITCHEN_SHAPES = {
   breadCrust: (n) => ({ solid: [ball(CRUST, 0.96, [0, 0.52, 0], [1.42, 0.62, 0.84]), ball(CRUMB, 0.8, [0.72, 0.48, 0.12], [0.66, 0.68, 0.84]), ...upTo(3, (i) => [box(0xd89c54, [0.13, 0.05, 1.0], [-0.72 + i * 0.42, 1.06 - Math.abs(i - 1) * 0.04, 0], [0, 0.4, 0.2 - i * 0.16])]), ...upTo(5, (i) => [crumb(i, n, 2.8, 1.7)])], glow: [] }),
 
   // ---- All over ---------------------------------------------------------------------------------
-  cottonReel: (n) => ({ solid: [disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 0.08, 0], undefined, 18), disc(THREADS[n % 4], 0.6, 0.6, 0.94, [0, 0.62, 0], undefined, 18), ...upTo(5, (i) => [ring(THREADS[n % 4], 0.6, 0.035, [0, 0.26 + i * 0.18, 0], [Math.PI / 2 + 0.05, 0, 0])]), disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 1.16, 0], undefined, 18), flat(WOOD_DARK, 0.16, [0, 1.245, 0], 12)], glow: [] }),
+  cottonReel: (n) => ({ solid: [disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 0.08, 0], undefined, 18), disc(THREADS[n % 4], 0.6, 0.6, 0.94, [0, 0.62, 0], undefined, 18), ...upTo(4, (i) => [ring(THREADS[n % 4], 0.6, 0.04, [0, 0.28 + i * 0.22, 0], [Math.PI / 2 + 0.05, 0, 0])]), disc(WOOD_PALE, 0.76, 0.76, 0.16, [0, 1.16, 0], undefined, 18), flat(WOOD_DARK, 0.16, [0, 1.245, 0], 12)], glow: [] }),
   matchbox: (n) => ({ solid: [box(n % 2 ? 0xd8a23c : 0x3a6a9a, [1.5, 0.48, 0.82], [-0.08, 0.24, 0]), box(PAPER, [0.9, 0.012, 0.56], [-0.08, 0.487, 0]), box(RED, [0.5, 0.014, 0.3], [-0.08, 0.49, 0]), box(0x5c4434, [1.5, 0.3, 0.02], [-0.08, 0.24, 0.415]), box(WOOD_PALE, [0.24, 0.34, 0.7], [0.76, 0.2, 0]), ...[-0.2, 0, 0.2].map((z) => ball(RED, 0.055, [0.82, 0.4, z]))], glow: [] }),
   clothesPeg: () => ({ solid: [box(WOOD_PALE, [1.76, 0.14, 0.18], [0, 0.18, -0.12], [0, 0.07, 0]), box(WOOD_PALE, [1.76, 0.14, 0.18], [0, 0.18, 0.12], [0, -0.07, 0]), ring(STEEL_DARK, 0.17, 0.04, [0.1, 0.18, 0], [0, Math.PI / 2, 0], undefined, 12), box(STEEL_DARK, [0.34, 0.05, 0.42], [0.1, 0.28, 0])], glow: [] }),
   saltCellar: (n) => ({ solid: [turned(n % 2 ? CHINA : 0xdce4e8, [[0.62, 0], [0.66, 0.1], [0.56, 1.1], [0.44, 1.5]], [0, 0, 0], 8), turned(STEEL, [[0.48, 1.5], [0.48, 1.66], [0.3, 1.92], [0.02, 2]], [0, 0, 0], 12), ring(BLUE, 0.6, 0.04, [0, 0.5, 0]), ...upTo(5, (i) => [ball(IRON, 0.04, [Math.sin(i * 1.257) * 0.17, 1.96, Math.cos(i * 1.257) * 0.17])])], glow: [] }),

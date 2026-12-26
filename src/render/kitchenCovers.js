@@ -28,9 +28,9 @@ const PAPER = 0xf2e8d0;
 const LYING = [Math.PI / 2, 0, 0];
 const upTo = (count, part) => Array.from({ length: count }, (_, i) => i).flatMap(part);
 const disc = (color, high, low, height, at, turn, sides = 24, open = false) => paint(new THREE.CylinderGeometry(high, low, height, sides, 1, open), color, at, turn);
-const ring = (color, radius, thick, at, turn = LYING, arc = Math.PI * 2, sides = 28) => paint(new THREE.TorusGeometry(radius, thick, 5, sides, arc), color, at, turn);
-const turned = (color, points, at = [0, 0, 0], sides = 26) => paint(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), sides), color, at);
-const ball = (color, radius, at, scale = [1, 1, 1]) => paint(new THREE.SphereGeometry(radius, 8, 5).scale(...scale), color, at);
+const ring = (color, radius, thick, at, turn = LYING, arc = Math.PI * 2, sides = 28) => paint(new THREE.TorusGeometry(radius, thick, thick < 0.06 ? 3 : 5, sides, arc), color, at, turn);
+const turned = (color, points, at = [0, 0, 0], sides = 22) => paint(new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), sides), color, at);
+const ball = (color, radius, at, scale = [1, 1, 1]) => paint(new THREE.SphereGeometry(radius, 7, 5).scale(...scale), color, at);
 const tube = (color, thick, points, steps = 12) => paint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((at) => new THREE.Vector3(...at))), steps, thick, 5), color, [0, 0, 0]);
 /** Three of something under the rim, for it to stand on. */
 const props = (far, part) => upTo(3, (i) => { const turn = i * 2.094 + 0.5; return part(Math.sin(turn) * far, Math.cos(turn) * far, i); });
@@ -83,7 +83,7 @@ const SHAPES = {
     return [leaf, tube(LEAF_PALE, 0.1, [[0, 2.5, 0.1], [0, 2.36, -0.7], [0, 1.6, -1.3], [0, 0.9, -1.62]], 10), ...[[1.3, 0.5], [-1.3, 0.4], [0.5, 1.4], [-0.6, 1.36]].map(([x, z]) => tube(LEAF_DARK, 0.07, [[x * 0.8, 1.7, z * 0.8], [x * 1.02, 0.9, z * 1.02], [x * 1.08, 0, z * 1.08]], 6))];
   },
   sieve: () => [
-    ring(STEEL_DARK, 1.52, 0.1, [0, 1.16, 0]), ...upTo(7, (i) => [ring(STEEL, 1.5, 0.028, [0, 1.16, 0], [0, i * 0.449, 0], Math.PI, 20)]), ...[[0.4, 1.38], [0.78, 1.28], [1.1, 1.02], [1.34, 0.67]].map(([up, r]) => ring(STEEL, r, 0.028, [0, 1.16 + up, 0], LYING, undefined, 24)),
+    ring(STEEL_DARK, 1.52, 0.1, [0, 1.16, 0]), ...upTo(6, (i) => [ring(STEEL, 1.5, 0.032, [0, 1.16, 0], [0, i * 0.5236, 0], Math.PI, 14)]), ...[[0.4, 1.38], [0.78, 1.28], [1.1, 1.02], [1.34, 0.67]].map(([up, r]) => ring(STEEL, r, 0.032, [0, 1.16 + up, 0], LYING, undefined, 18)),
     turned(0xd4dade, [[1.46, 1.2], [1.3, 1.86], [0.96, 2.32], [0.5, 2.6], [0.02, 2.66]], undefined, 18), box(WOOD, [0.3, 0.16, 0.4], [1.62, 1.16, 0]), ...props(1.42, (x, z, i) => [disc(i === 1 ? RED : WOOD, 0.09, 0.09, 1.1, [x, 0.55, z], undefined, 6)]),
   ],
   cheeseDish: () => [
