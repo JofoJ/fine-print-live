@@ -68,7 +68,11 @@ export class LootSystem {
 
   /** A kill in a live room waits for the clear. One that is in no room, as in the practice room, pays its gold and items now. */
   #onKill(kill) {
-    if (!this.pickups || kill.unpaid || kill.kind === 'dummy') return;
+    if (!this.pickups || kill.kind === 'dummy') return;
+    // What it was carrying off is somebody's, and does not wait for the clear.
+    const { load } = this.ctx?.combat.byId(kill.targetId) ?? {};
+    if (load?.itemId) this.drop.item(kill.x, kill.z, load.itemId);
+    if (kill.unpaid) return;
     const killer = this.ctx?.game?.contestants.find(({ id }) => id === kill.sourceId);
     const goldMult = killer?.derived.goldMult ?? 1;
     const room = this.#liveRoomOf(kill.targetId);

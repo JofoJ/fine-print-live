@@ -8,6 +8,8 @@ import { RIDER_TUNING } from './content/live/riders.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
+import { goesHome, stepPossession } from './possession.js';
+import { giveBack, mannersOf, soughtBy, stepManners } from './removers.js';
 import { paceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
@@ -216,6 +218,7 @@ export class EnemySystem {
       lastSkills: this.lastSkills,
       moveToward: (...args) => this.#moveToward(...args),
       sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
+      sendTo: (enemy, kind, spot, more) => this.#sendTo(enemy, kind, spot, more),
     };
     this.eventCounts = {
       enemyAggro: 0,
@@ -284,6 +287,7 @@ export class EnemySystem {
     damage = null,
     unpaid = false,
     rider = null,
+    post = null,
     rng = this.rng,
   } = {}) {
     const px = Number(x);
@@ -436,6 +440,9 @@ export class EnemySystem {
         slipIn: 0,
       });
       if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
+      Object.assign(target, mannersOf(live));
+      if (post) target.post = post; // The lot it minds, and for whom: possession.js.
+      if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
     }
 
@@ -573,6 +580,8 @@ export class EnemySystem {
 
   /** Take one away, as if it had never come: it is not beaten, and pays nobody. */
   remove(id) {
+    const enemy = this.enemies.get(id);
+    if (enemy?.load) giveBack(this.ctx, enemy);
     this.enemies.delete(id);
     this.combat.targets.delete(id);
   }
@@ -587,6 +596,11 @@ export class EnemySystem {
       radius, collision: this.collision, as: 'monster',
     });
     return blocked ? { x, z } : { x: enemy.x + dx, z: enemy.z + dz };
+  }
+
+  /** Send another monster in at a spot in a monster's room. It is worth nothing. */
+  #sendTo({ roomId }, kind, { x, z }, more = {}) {
+    this.pendingSpawns.push({ kind, opts: { x, z, roomId, attackCooldown: this.rng.float(0.8, 1.2), unpaid: true, ...more } });
   }
 
   /** Send another monster in beside this one, on its left or its right. It is worth nothing. */
@@ -694,7 +708,10 @@ export class EnemySystem {
   }
 
   clearEnemies() {
-    for (const id of this.enemies.keys()) this.combat.targets.delete(id);
+    for (const enemy of this.enemies.values()) {
+      if (enemy.load) giveBack(this.ctx, enemy);
+      this.combat.targets.delete(enemy.id);
+    }
     this.enemies.clear();
   }
 
@@ -1562,6 +1579,9 @@ export class EnemySystem {
       if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;
       this.#brace(enemy);
       if (enemy.rider && enemy.aggro) updateRider(this.den, enemy, step);
+      if (enemy.post && goesHome(this.den, enemy)) continue;
+      if (LIVE_MONSTERS[enemy.kind] && enemy.aggro) stepManners(this.den, enemy, step);
+      if (enemy.lots !== undefined) stepPossession(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 
       if (enemy.downFor > 0) {
@@ -1597,7 +1617,8 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const target = pickTarget(enemy, this.#opponentsOf(enemy), [...(this.ctx?.placed?.decoysIn(enemy.roomId) ?? []), ...decoysOf(this.combat)]);
+      const decoys = enemy.turned > 0 ? [] : [...(this.ctx?.placed?.decoysIn(enemy.roomId) ?? []), ...decoysOf(this.combat)];
+      const target = pickTarget(enemy, soughtBy(this.den, enemy, this.#opponentsOf(enemy)), decoys);
       if (!target && this.contestants.some(({ body }) => !body.dead)) {
         // Whoever is left is on their way in: wait for them.
         interruptWindup(enemy);

@@ -134,6 +134,16 @@ export const MADE_OF = Object.freeze({
   night_shift: ['cloth', 'glass'],
   life_support: ['machine', 'metal'],
   mission_control: ['machine', 'music'],
+  // Floor 12, Holding Over
+  deputized_goose: ['plush'],
+  misfiled_turnip: ['food', 'leaves'],
+  careful_porter: ['cloth', 'wood'],
+  next_in_line: ['cloth', 'paper'],
+  the_autocue: ['machine', 'glass'],
+  sincere_regret: ['cloth', 'leaves'],
+  loose_ribbon: ['cloth'],
+  second_in_possession: ['cloth', 'magic'],
+  the_receiver: ['cloth', 'paper'],
 });
 
 const slugOf = (name) => name.toLowerCase().replace(/^the /, '').replace(/[^a-z0-9]+/g, '_');

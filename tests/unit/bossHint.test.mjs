@@ -11,7 +11,7 @@ const moves = Object.values(LIVE_MONSTERS).flatMap((live) => live.moves.map((mov
 
 test('every move that can be stopped says so, and a hint fits on one line', () => {
   for (const { live, move } of moves) {
-    if (move.breakable) assert.ok(live.boss && move.hint, move.id);
+    if (move.breakable && live.boss) assert.ok(move.hint, move.id); // An ordinary one has no bar to put it under, and nothing on screen says it.
     if (move.hint) assert.ok(live.boss && move.hint.length <= 48 && !move.hint.endsWith('.'), move.id);
   }
 });

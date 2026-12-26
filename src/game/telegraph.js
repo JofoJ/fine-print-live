@@ -2,7 +2,7 @@
 // draws these areas and the bot steps out of them, so both know what a player knows.
 
 import { HELPING, moveOf } from './content/live/monsters.js';
-import { inArc, inCircle, inLine, linesOf, marksOf, pointAhead } from './shapes.js';
+import { inArc, inCircle, inLine, linesOf, marksOf, pointAhead, stripOf } from './shapes.js';
 
 /** The move a monster is making or made last, with the shape it has borrowed for it, or null. */
 export function moveNow(enemy) {
@@ -58,6 +58,10 @@ function areasOf(move, enemy) {
     }
     case 'summon':
       return [{ kind: 'disc', x, z, radius: enemy.radius + 0.9 }];
+    case 'claim': {
+      const lot = enemy.lots?.[enemy.fit];
+      return lot ? [{ kind: 'strip', ...stripOf(lot) }] : [];
+    }
     case 'hazard':
       return hazardAreas(shape, enemy, aim);
     default:

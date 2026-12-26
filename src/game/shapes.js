@@ -41,14 +41,26 @@ export function inCircle(center, radius, target) {
 
 /**
  * The strips a line shape covers, as { x, z, facing, length, width }, each from its near
- * end: one for each of its `angles` from the facing, out of the origin, or through the aim.
+ * end: one for each of its `angles` from the facing, out of the origin, or through the aim. With
+ * `rows` there is one beside another, each so many metres to the side of the origin.
  */
-export function linesOf({ length, width, angles = [0], through = false }, origin, facing, aim) {
-  return angles.map((angle) => {
+export function linesOf({ length, width, angles = [0], through = false, rows = null }, origin, facing, aim) {
+  return angles.flatMap((angle) => {
     const along = facing + angle;
     const start = through ? pointAhead(aim, along, -length / 2) : { x: origin.x, z: origin.z };
-    return { ...start, facing: along, length, width };
+    if (!rows) return { ...start, facing: along, length, width };
+    return rows.map((aside) => ({ ...pointAhead(start, along + Math.PI / 2, aside), facing: along, length, width }));
   });
+}
+
+/** Whether a point is on a piece of the floor, { x, z, width, depth } from its corner. */
+export function inRect({ x, z, width, depth }, point) {
+  return point.x >= x && point.x < x + width && point.z >= z && point.z < z + depth;
+}
+
+/** The same piece as a strip, a hand's breadth inside its edges, where the walls of a room are. */
+export function stripOf({ x, z, width, depth }) {
+  return { x: x + width / 2, z: z + 0.25, facing: 0, length: depth - 0.5, width: width - 0.5 };
 }
 
 /** Whether a target's centre is beside the strip, and any of it is within the width. */

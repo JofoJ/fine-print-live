@@ -22,7 +22,7 @@ export const MONSTER_TUNING = deepFreeze({
     9: { health: 11.4, damage: 2, helps: 11.4, boss: { health: 1, damage: 2.35 } },
     10: { health: 12.4, damage: 2.1, helps: 12.4, boss: { health: 1, damage: 2.45 } },
     11: { health: 14.4, damage: 2.4, helps: 14.4, boss: { health: 1, damage: 2 } },
-    12: { health: 15.4, damage: 2.5, helps: 15.4, boss: { health: 1, damage: 2.1 } },
+    12: { health: 15.4, damage: 2.2, helps: 15.4, boss: { health: 1, damage: 2.05 } },
   },
   KINDS: {
     intern: 3,
@@ -84,6 +84,10 @@ export const MONSTER_TUNING = deepFreeze({
     freeze_dried_dinner: 0.65, // There are six of them in the first room.
     life_support: 16,
     mission_control: 18,
+    misfiled_turnip: 0.75, // They are planted in threes.
+    next_in_line: 0.85, // There is always another one.
+    second_in_possession: 24,
+    the_receiver: 19,
   },
 });
 
