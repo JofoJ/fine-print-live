@@ -18,6 +18,7 @@ test('a combatant with no mods has the neutral ones, which cannot be changed', (
     thorns: 0, reach: 1, speedMult: 1, statusSeconds: 0, dotSpread: false, killMp: 0, killHaste: 0, dodgeHaste: 0,
     dodgeShield: 0, grudge: 0, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, echoAll: false, freeCast: 0, mpRegen: 0,
     cheatDeath: false, variety: false, freeRoll: 0, pullMult: 1,
+    crowded: 0, richDealt: 0, foreclose: 0, steam: 0, critLeaves: null, shieldHeal: 0,
   });
   assert.ok([NO_MODS, NO_MODS.dealt, NO_MODS.potency].every(Object.isFrozen));
   assert.equal(modsOf(null), NO_MODS);

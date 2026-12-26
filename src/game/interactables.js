@@ -31,7 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
-    this.offers = []; // one to be taken by each contestant: { id, gearId, addendum, skillId or redraw, roomId, x, z, takenBy }
+    this.offers = []; // one to be taken by each contestant: { id, gearId, addendum, skillId or redraw, roomId, x, z, takenBy }, and with `desk` read there and taken by command, `from` a sponsor or null
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -273,6 +273,33 @@ export class InteractableSystem {
     return thing?.kind === 'offer' ? thing : null;
   }
 
+  #take(id, thing) {
+    if (thing.redraw) {
+      this.#emit('redrawAsked', { id, roomId: thing.roomId });
+      return;
+    }
+    thing.takenBy.push(id);
+    this.#emit('offerTaken', {
+      id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : thing.skillId ? { skillId: thing.skillId } : { gearId: thing.gearId }),
+    });
+  }
+
+  /** Everything on the desk that a press from this body would open, or nothing. */
+  deskInReach(body) {
+    const at = this.offerInReach(body);
+    return at?.desk ? this.offers.filter((offer) => offer.desk && offer.roomId === at.roomId) : [];
+  }
+
+  /** Take one thing off the desk a contestant stands at, by its id: null, or why not. */
+  takeFromDesk({ id, body }, offerId) {
+    const desk = this.deskInReach(body);
+    if (desk.length === 0) return 'away';
+    const thing = desk.find((offer) => offer.id === offerId);
+    if (!thing) return 'not_offered';
+    this.#take(id, thing);
+    return null;
+  }
+
   /** The person or sign a press from this body would start, or null. */
   speakerInReach(body) {
     const thing = this.#pressTarget(body);
@@ -349,14 +376,8 @@ export class InteractableSystem {
     }
     for (const { id, thing } of targets) {
       if (thing?.kind !== 'offer') continue;
-      if (thing.redraw) {
-        this.#emit('redrawAsked', { id, roomId: thing.roomId });
-        continue;
-      }
-      thing.takenBy.push(id);
-      this.#emit('offerTaken', {
-        id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : thing.skillId ? { skillId: thing.skillId } : { gearId: thing.gearId }),
-      });
+      if (thing.desk) this.#emit('deskOpened', { id, roomId: thing.roomId });
+      else this.#take(id, thing);
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
       if (thing && !thing.lines && !['station', 'offer'].includes(thing.kind)) this.#use(thing, { hasKey, maySign });
@@ -426,7 +447,7 @@ export class InteractableSystem {
         openProgress: Number(door.openProgress.toFixed(4)),
         blocking: Boolean(door.collider),
       })),
-      offers: this.offers.map(({ id, roomId, x, z, gearId = null, skillId = null, addendum = null, redraw = null, rerun = false }) => ({ id, roomId, x, z, gearId, skillId, addendum: addendum && { ...addendum }, redraw: redraw && { ...redraw }, rerun })),
+      offers: this.offers.map(({ id, roomId, x, z, gearId = null, skillId = null, addendum = null, redraw = null, rerun = false, desk = false, from = null }) => ({ id, roomId, x, z, desk, from, gearId, skillId, addendum: addendum && { ...addendum }, redraw: redraw && { ...redraw }, rerun })),
       chests: this.chests.map((chest) => ({
         id: chest.id,
         roomId: chest.roomId,

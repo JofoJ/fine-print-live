@@ -14,6 +14,10 @@ const FINISH_BELOW = 0.35;
 const FORGET_SECONDS = 5;
 /** Seconds that a pull is remembered. */
 const PULLED_SECONDS = 4;
+/** How many others being up are counted for a hit that a crowd makes worth more. */
+const MOST_OTHERS = 5;
+/** Gold counts by the fifty, up to 400. */
+const GOLD = Object.freeze({ each: 50, most: 8 });
 /** What a volatile hit is worth, at worst and at best. */
 const SWING = Object.freeze([0.6, 1.7]);
 
@@ -22,6 +26,9 @@ export function ailmentsOf(target) {
   const count = AILMENTS.filter((id) => hasStatus(target, id)).length + (target.slowed > 0 ? 1 : 0);
   return Math.min(MOST_AILMENTS, count);
 }
+
+/** How many times over the gold on a contestant counts, 0 to 8. */
+export const richesOf = ({ sheet }) => Math.min(GOLD.most, Math.floor(sheet.gold / GOLD.each));
 
 /** Someone has pulled a target in: their next blast or skill on it may be worth more. */
 export function markPulled(combat, source, target) {
@@ -44,7 +51,7 @@ export function pullOf({ pulled, time }, source, target) {
  */
 export function strikeOf(combat, source, target, { crit = false, swung = false } = {}) {
   const {
-    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, execute = 1, swing = false,
+    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, execute = 1, swing = false, crowded = 0, richDealt = 0,
   } = modsOf(source);
   const { rng, openings, time } = combat;
   const critical = crit || Boolean(chance > 0 && rng?.chance(chance));
@@ -56,6 +63,14 @@ export function strikeOf(combat, source, target, { crit = false, swung = false }
     openings[key] = time;
   }
   if (execute !== 1 && target.hp < target.maxHp * EXECUTE_BELOW) factor *= execute;
+  if (crowded > 0) {
+    const others = combat.combatants().filter((each) => each.side === target.side && each !== target && !each.held).length;
+    factor *= 1 + crowded * Math.min(MOST_OTHERS, others);
+  }
+  if (swung && richDealt > 0) {
+    const striker = combat.game?.contestants.find(({ body }) => body === source);
+    if (striker) factor *= 1 + richDealt * richesOf(striker);
+  }
   if (!swung) factor *= pullOf(combat, source, target);
   if (swing && rng) factor *= rng.float(...SWING);
   return { factor, crit: critical };

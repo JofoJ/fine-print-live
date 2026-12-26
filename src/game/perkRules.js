@@ -18,6 +18,7 @@ export class PerkRules {
     for (const type of ['roomLive', 'waveArrived']) events.on(type, ({ roomId }) => this.#onLive(roomId));
     events.on('hit', (hit) => this.#onHit(hit));
     events.on('kill', (kill) => this.#onKill(kill));
+    events.on('statusApplied', (applied) => this.#onStatus(applied));
     combat.lastStands.push((contestant) => this.#stand(contestant));
   }
 
@@ -32,6 +33,13 @@ export class PerkRules {
     }
   }
 
+  /** A Shield that mends whoever is behind it, while there is a fight to be shielded from. */
+  #onStatus({ targetId, id, seconds }) {
+    const holder = id === 'shielded' ? this.#byId(targetId) : null;
+    const { shieldHeal = 0 } = holder?.body.mods ?? {};
+    if (shieldHeal > 0 && this.rooms.countsAsLive(holder.body)) this.combat.heal(holder.body, shieldHeal * seconds * holder.body.maxHp, seconds);
+  }
+
   /** The gold is the monster's own, so one sent in or split off has none, and each pays once. */
   #onHit({ sourceId, targetId, x, z }) {
     const thief = this.#byId(sourceId);
@@ -43,10 +51,11 @@ export class PerkRules {
     this.pickups.spawnCoins(x, z, thief.derived.pickpocket);
   }
 
-  #onKill({ sourceId, unpaid }) {
+  #onKill({ sourceId, unpaid, x, z }) {
     const killer = this.#byId(sourceId);
     if (!killer || unpaid) return;
-    const { killCooldown, killHeal } = killer.derived;
+    const { killCooldown, killHeal, killGold } = killer.derived;
+    if (killGold) this.pickups.spawnCoins(x, z, killGold);
     if (killCooldown) hasten(killer, killCooldown);
     if (killHeal) this.combat.heal(killer.body, killHeal * killer.body.maxHp);
   }

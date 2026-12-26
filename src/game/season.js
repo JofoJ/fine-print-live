@@ -8,7 +8,7 @@ import { arenaName, arenasFor, housedIn, isDark, waysOutOf } from '../world/floo
 import { CLASSES } from './content/index.js';
 import { deepFreeze } from '../core/freeze.js';
 import { SKILL_SLOTS } from '../core/intent.js';
-import { ADDENDUM_SPONSORS } from './content/live/addenda.js';
+import { ADDENDUM_SPONSORS, arePartners } from './content/live/addenda.js';
 import { CLAUSES, CLAUSE_IDS } from './content/live/clauses.js';
 import { LANDS_AFTER } from './content/live/crowdActs.js';
 import { DARED_AFTER } from './content/live/dares.js';
@@ -192,6 +192,16 @@ const GOAL_POOL = Object.freeze([...GOAL_IDS, ...GOAL_IDS.map(() => null)]);
 
 const encountersOf = (stop) => ENCOUNTERS[floorOf(stop)][placeOf(stop) < SAFE_PLACE ? 'early' : 'late'];
 
+/** How many of the sponsors back a run: few enough that what they give adds up to something. */
+const BACKERS = 5;
+
+/** Who backs a run, the one who was signed with first: each of the rest has a Joint Venture with somebody before them. */
+function drawBackers(rng, first) {
+  const backers = [first];
+  while (backers.length < BACKERS) backers.push(rng.pick(ADDENDUM_SPONSORS.filter((id) => !backers.includes(id) && backers.some((other) => arePartners(id, other)))));
+  return backers;
+}
+
 /** A contract as a door has it. `inside` is who is in there before any fine print. */
 const contractFor = (monsters, reward, more = {}) => ({
   inside: monsters.join(), monsters: [...monsters], reward, premium: 0, clause: null, later: [], goal: null, price: null, rated: false, rematch: false, ...more,
@@ -202,8 +212,8 @@ const contractFor = (monsters, reward, more = {}) => ({
  * the rest another sponsor's or what is of use. No two are alike. Gold and Parcels are for a safe room, so
  * they are not offered after the last.
  */
-function drawRewards(rng, { insides, aided, stop, lessons }) {
-  const sponsors = rng.shuffle([...ADDENDUM_SPONSORS]);
+function drawRewards(rng, { insides, aided, stop, lessons, backers }) {
+  const sponsors = rng.shuffle([...backers]);
   const others = rng.shuffle([
     'addendum', 'addendum',
     ...(stop < LAST_SAFE ? ['gold', 'parcel'] : []),
@@ -318,13 +328,13 @@ function drawContracts(runSeed, season) {
   const rng = new RNG(deriveSeed(runSeed, 'contracts', run, stop));
   const doors = rng.int(2, waysOutOf(stops[stop]));
   if (STOPS[next] !== 'fight') {
-    const sponsors = rng.shuffle([...ADDENDUM_SPONSORS]);
+    const sponsors = rng.shuffle([...season.backers]);
     const pays = [{ kind: 'addendum', sponsor: sponsors[0] }, { kind: 'addendum', sponsor: sponsors[1] }, { kind: 'upgrade' }].slice(0, doors);
     return pays.map((reward) => contractFor(housed, reward, { premium: BOSS_PREMIUM[STOPS[next]], ...known }));
   }
   const drawn = drawInsides(rng, next, doors, met);
   const insides = withRematch(runSeed, drawn, season);
-  const rewards = drawRewards(rng, { insides: insides.map(({ monsters }) => monsters), aided: aid.includes(next), stop: next, lessons });
+  const rewards = drawRewards(rng, { insides: insides.map(({ monsters }) => monsters), aided: aid.includes(next), stop: next, lessons, backers: season.backers });
   const plain = insides.map(({ monsters, rated, rematch: again = false }, i) => {
     const contract = contractFor(monsters, rewards[i], { rated, rematch: again });
     return rated ? raised(contract) : contract;
@@ -341,12 +351,12 @@ const audienceAt = ({ stop, dares, verdict }) => ({
 });
 
 /**
- * The `run`th run of a seed: { run, sponsor, stop, stops, met, aid, lessons, contract, contracts, rested, leaving }.
- * `sponsor` is who was picked to pay for the first room, or null for one drawn. `stop` counts from 0, and `stops` has the
+ * The `run`th run of a seed: { run, sponsor, backers, stop, stops, met, aid, lessons, contract, contracts, rested, leaving }.
+ * `sponsor` is who was picked to pay for the first room, or null for one drawn, and `backers` has the five who give Addenda in it. `stop` counts from 0, and `stops` has the
  * room of each. `met` has the `inside` of every contract so far. `aid` has the stops that one door offers First Aid for, and `lessons` is how many have been signed for.
  * `contract` is what was signed for the room they are in, and `contracts` what is on its doors out. `rested` has who has
  * used the cot. `vote`, `verdict`, `act` and `sent` are of crowd.js, and `dare`, `favors` and `combined`, whether anybody
- * has set off a combo yet, of dares.js: `dares` has the stops with one. `term` is the clock on it, from term.js, or null without one. `rematch` is the kind of monster this run may settle with, until a door has led to it, and `settled` that kind once it has been beaten. `redrawn` has who has used a Second Reading. `leaving` is null but in a doorway, when it is { seconds, contract }.
+ * has set off a combo yet, of dares.js, as `ailed` is whether anybody has beaten one with an ailment: `dares` has the stops with one. `term` is the clock on it, from term.js, or null without one. `rematch` is the kind of monster this run may settle with, until a door has led to it, and `settled` that kind once it has been beaten. `redrawn` has who has used a Second Reading. `leaving` is null but in a doorway, when it is { seconds, contract }.
  */
 export function drawSeason(runSeed, run, { sponsor = null, term = false, rematch = null } = {}) {
   if (sponsor !== null && !ADDENDUM_SPONSORS.includes(sponsor)) throw new TypeError(`No such sponsor for a season: ${sponsor}`);
@@ -358,11 +368,12 @@ export function drawSeason(runSeed, run, { sponsor = null, term = false, rematch
   const monsters = rng.pick(encountersOf(0));
   const aid = SEASON_FLOORS.flatMap((_, i) => AIDED.map((pair) => i * FLOOR_STOPS.length + rng.pick(pair)));
   const contract = contractFor(monsters, { kind: 'addendum', sponsor: sponsor ?? rng.pick(ADDENDUM_SPONSORS) });
+  const backers = drawBackers(new RNG(deriveSeed(runSeed, 'backers', run)), contract.reward.sponsor);
   const daring = new RNG(deriveSeed(runSeed, 'dares', run));
   const open = FLOOR_STOPS.flatMap((kind, place) => (kind === 'fight' && place > 0 ? [place] : []));
   const dares = SEASON_FLOORS.flatMap((_, i) => daring.shuffle([...open]).slice(0, DARES_A_FLOOR).map((place) => i * FLOOR_STOPS.length + place));
-  const audience = { sent: [], dares, favors: [], combined: false };
-  const season = { run, sponsor, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, ...audience, ...audienceAt({ stop: 0, dares, verdict: null }), term: term ? newTerm() : null, rematch, settled: null, redrawn: [], began: 0, over: null };
+  const audience = { sent: [], dares, favors: [], combined: false, ailed: false };
+  const season = { run, sponsor, backers, stop: 0, stops, met: [contract.inside], aid, lessons: 0, contract, rested: [], leaving: null, ...audience, ...audienceAt({ stop: 0, dares, verdict: null }), term: term ? newTerm() : null, rematch, settled: null, redrawn: [], began: 0, over: null };
   return { ...season, contracts: drawContracts(runSeed, season) };
 }
 

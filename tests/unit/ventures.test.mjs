@@ -34,12 +34,13 @@ function slipThrough(sim, me) {
   assert.equal(sim.combat.hurt(me.body, { amount: 5, type: 'blunt', x: 1, z: 0 }), null);
 }
 
-test('there are four Joint Ventures, each of two sponsors who give Addenda', () => {
+test('there are thirteen Joint Ventures, three or more for every sponsor, each of two sponsors who give Addenda', () => {
   const all = Object.values(JOINT_VENTURES);
-  assert.equal(all.length, 4);
-  assert.equal(new Set(all.map(({ sponsors }) => [...sponsors].sort().join())).size, 4);
+  assert.equal(all.length, 13);
+  assert.equal(new Set(all.map(({ sponsors }) => [...sponsors].sort().join())).size, 13);
+  for (const id of ADDENDUM_SPONSORS) assert.ok(all.filter(({ sponsors }) => sponsors.includes(id)).length >= 3, id);
   for (const { id, name, sponsors, does, aside } of all) {
-    assert.ok(name.length <= 26 && does.endsWith('.') && aside, id);
+    assert.ok(name.length <= 22 && does.endsWith('.') && aside, id);
     assert.ok(sponsors.length === 2 && sponsors.every((each) => ADDENDUM_SPONSORS.includes(each)), id);
     assert.ok(!(id in ADDENDA), id);
     assert.deepEqual([readAddendum({ id, rarity: JOINT }).kind, readAddendum({ id, rarity: JOINT }).rarity], [HELD_SLOTS.venture, 'joint']);

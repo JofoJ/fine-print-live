@@ -33,6 +33,13 @@ export function press(sim, field, index) {
   else intent[field][index] = true;
 }
 
+/** Stand somebody at the desk with what a cleared room of a season offers, and take one thing off it. */
+export function takeOffer(sim, offer, contestant = local(sim)) {
+  contestant.body.setPosition(offer.x, offer.z);
+  contestant.intent.command = { type: 'takeOffer', offerId: offer.id };
+  sim.game.step();
+}
+
 /** Give the local contestant these four slots, and know what is in them. */
 export function withLoadout(sim, slots) {
   const me = local(sim);

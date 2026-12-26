@@ -11,10 +11,12 @@ import { DARES, DARE_GOLD } from './content/live/dares.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { chargeEncore } from './encore.js';
 import { changeGold, countOf } from './pack.js';
+import { AILMENTS } from './perkFactors.js';
 import { floorOf } from './season.js';
 
 /** `hurting` is somebody with less of their Health than this: a potion nobody needs is no dare. */
 const HURTING_BELOW = 0.7;
+const WHOLE_FROM = 0.75;
 /** How much likelier a sponsor is that somebody has an Addendum of. */
 const KEENER = 3;
 
@@ -24,10 +26,14 @@ function factsOf({ game, rooms }, living) {
   return {
     attackers: foes.some(({ kind }) => LIVE_MONSTERS[kind]?.moves?.length > 0),
     crowd: foes.length >= 2,
+    many: foes.length >= 3,
     traps: rooms.dungeon.plans.get(0).trapSlots.length > 0,
     combined: game.season.combined,
     skills: living.some(({ sheet }) => sheet.loadout.some(Boolean)),
     potion: living.some(({ sheet }) => sheet.belt.restorative && countOf(sheet.items, sheet.belt.restorative) > 0),
+    item: living.some(({ sheet }) => Object.values(sheet.belt).some((id) => id && countOf(sheet.items, id) > 0)),
+    ailments: game.season.ailed,
+    whole: living.some(({ body }) => body.hp >= body.maxHp * WHOLE_FROM),
     hurting: living.some(({ body }) => body.hp < body.maxHp * HURTING_BELOW),
   };
 }
@@ -72,6 +78,7 @@ export function installDares(ctx) {
   /** Something was done that a dare may be about. */
   function saw(what) {
     if (what === 'combo') game.season.combined = true;
+    if (what === 'ailing') game.season.ailed = true;
     const record = openDare();
     if (record?.counts !== what) return;
     const { dare } = game.season;
@@ -90,11 +97,16 @@ export function installDares(ctx) {
   events.on('contestantHit', ({ dot }) => { if (!dot) saw('hurt'); });
   events.on('combo', ({ sourceId }) => { if (isOurs(sourceId)) saw('combo'); });
   events.on('skillCast', ({ id }) => { if (isOurs(id) && isLive()) saw('skill'); });
-  events.on('itemUsed', ({ slot }) => { if (slot === 'restorative' && isLive()) saw('potion'); });
-  events.on('kill', ({ sourceId, overkill }) => {
+  events.on('itemUsed', ({ slot }) => {
+    if (!isLive()) return;
+    saw('item');
+    if (slot === 'restorative') saw('potion');
+  });
+  events.on('kill', ({ sourceId, overkill, statuses = {} }) => {
     if (!isOurs(sourceId)) return;
     saw('kill');
     if (overkill) saw('overkill');
+    if (AILMENTS.some((id) => Object.hasOwn(statuses, id))) saw('ailing');
   });
   events.on('trapTriggered', ({ enemiesKilled }) => { if (enemiesKilled > 0) saw('trapped'); });
   events.on('roomCleared', () => {
@@ -121,8 +133,9 @@ export function updateDares(ctx, dt) {
   }
   if (dare.state !== 'open') return;
   dare.time += dt;
-  const { kind, need, below } = DARES[dare.id];
+  const { kind, need, below, above } = DARES[dare.id];
+  const meets = ({ alive, hp, maxHp }) => alive && (below === null ? hp >= maxHp * above : hp <= maxHp * below);
   // Kept up as the fight goes: what clearing the room pays may be a level, and that fills Health.
-  if (kind === 'finish') dare.count = game.contestants.some(({ body }) => body.alive && body.hp <= body.maxHp * below) ? 1 : 0;
+  if (kind === 'finish') dare.count = game.contestants.some(({ body }) => meets(body)) ? 1 : 0;
   if (kind === 'last' && dare.time >= need) end(ctx, 'met');
 }

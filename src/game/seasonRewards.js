@@ -1,12 +1,12 @@
 // What a season's room pays once it is clear, by the contract that was signed for it: gold,
 // First Aid, a Parcel, one of three Addenda, an Upgrade of one that is held, or one of three
-// skills. The last three are laid out on the floor, and the doors stay barred until everyone
-// has taken one. Whoever brought a Second Reading may have the Addenda swapped once.
+// skills. The last three are laid out on one desk, where they are read and chosen from by command, and the
+// doors stay barred until everyone has taken one. Whoever brought a Second Reading may have the Addenda swapped once.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { applySheet, changeSheet } from './contestants.js';
 import { CLASSES } from './content/index.js';
-import { ADDENDA, ADDENDUM_SPONSORS, JOINT, RARITIES, addendumById, venturesFor } from './content/live/addenda.js';
+import { ADDENDA, JOINT, RARITIES, addendumById, venturesFor } from './content/live/addenda.js';
 import { layOut } from './offers.js';
 import { changeGold } from './pack.js';
 import { grantParcel } from './parcels.js';
@@ -19,6 +19,7 @@ const RAREST = RARITIES.length - 1;
 const ODDS = Object.freeze({ uncommon: 0.25, rare: 0.05, uncommonEach: 0.04, rareEach: 0.02, most: 10 });
 /** What is paid where there is nothing left to give. */
 const IN_LIEU = 50;
+const MOST_INTEREST = 50;
 /** How far from whoever is nearest them the offers lie, toward the middle of the room. */
 const AHEAD = 2.4;
 
@@ -39,8 +40,10 @@ export function rollRarity(rng, liked) {
 export function drawAddenda(rng, sponsor, sheets, lift = 0) {
   const liked = Math.max(...sheets.map(({ interest }) => interest[sponsor] ?? 0));
   const heldAt = ({ id, slot }) => Math.max(-1, ...sheets.map(({ addenda = {} }) => (addenda[slot]?.id === id ? addenda[slot].rarity : -1)));
-  return rng.shuffle(Object.values(ADDENDA).filter((each) => each.sponsor === sponsor && heldAt(each) < RAREST))
-    .slice(0, CHOICES)
+  const open = rng.shuffle(Object.values(ADDENDA).filter((each) => each.sponsor === sponsor && heldAt(each) < RAREST));
+  const [riders, slotted] = [open.filter(({ rider }) => rider), open.filter(({ rider }) => !rider)];
+  // One Rider among three, and more only where the slots have run out.
+  return [...slotted.slice(0, CHOICES - 1), ...riders.slice(0, 1), ...slotted.slice(CHOICES - 1), ...riders.slice(1)].slice(0, CHOICES)
     .map((each) => ({ id: each.id, rarity: Math.min(RAREST, Math.max(rollRarity(rng, liked), heldAt(each) + 1) + lift) }));
 }
 
@@ -99,12 +102,14 @@ export function installSeasonRewards(ctx) {
     return { x: body.x + (x - body.x) * share, z: body.z + (z - body.z) * share };
   }
 
-  function offer(roomId, things) {
+  /** Lay it all on one desk, for everyone to take one of. `from` is the sponsor who gives it, or null for what is nobody's. */
+  function offer(roomId, things, from = null) {
     if (things.length === 0) {
       for (const contestant of living()) payGold(contestant, IN_LIEU);
       return;
     }
-    rooms.interactables.offer(roomId, layOut(ctx, roomId, spotFor(roomId), things));
+    const [desk] = layOut(ctx, roomId, spotFor(roomId), [{}]);
+    rooms.interactables.offer(roomId, things.map((thing) => ({ ...thing, ...desk, desk: true, from })));
     rooms.interactables.barWaysOut(true);
     events.emit('rewardOffered', { roomId, things: structuredClone(things) });
   }
@@ -116,8 +121,15 @@ export function installSeasonRewards(ctx) {
     events.emit('courierStopped', { x, z });
   });
 
+  /** What gold on somebody earns them of itself. */
+  function payInterest(contestant) {
+    const amount = Math.min(MOST_INTEREST, Math.round(contestant.sheet.gold * contestant.derived.interestRate));
+    if (amount > 0) payGold(contestant, amount);
+  }
+
   events.on('roomCleared', ({ roomId }) => {
     const { run, stop, contract } = game.season;
+    living().forEach(payInterest);
     const { kind, amount, sponsor } = contract.reward;
     const lift = liftOf(contract);
     const rng = new RNG(deriveSeed(game.runSeed, 'addenda', run, stop));
@@ -133,8 +145,8 @@ export function installSeasonRewards(ctx) {
     game.season.favors = favors.filter((id) => id !== sponsor);
     const drawn = drawWithVenture(rng, sponsor, sheets, lift + favor);
     const things = stop === 0 ? withReruns(drawn, game.contestants.map(({ file }) => file)) : drawn.map((addendum) => ({ addendum }));
-    const other = new RNG(deriveSeed(game.runSeed, 'redraw', run, stop)).pick(ADDENDUM_SPONSORS.filter((id) => id !== sponsor));
-    offer(roomId, [...things, ...(living().some(mayRedraw) ? [{ redraw: { sponsor: other, lift: lift + favor } }] : [])]);
+    const other = new RNG(deriveSeed(game.runSeed, 'redraw', run, stop)).pick(game.season.backers.filter((id) => id !== sponsor));
+    offer(roomId, [...things, ...(living().some(mayRedraw) ? [{ redraw: { sponsor: other, lift: lift + favor } }] : [])], sponsor);
     for (const contestant of game.contestants) {
       const { sheet } = contestant;
       changeSheet(ctx, contestant, { ...sheet, interest: { ...sheet.interest, [sponsor]: 0 } });
@@ -151,7 +163,7 @@ export function installSeasonRewards(ctx) {
     game.season.redrawn.push(id);
     const rng = new RNG(deriveSeed(game.runSeed, 'redrawn', game.season.run, game.season.stop));
     interactables.withdraw(roomId);
-    offer(roomId, drawWithVenture(rng, redraw.sponsor, game.contestants.map(({ sheet }) => sheet), redraw.lift).map((addendum) => ({ addendum })));
+    offer(roomId, drawWithVenture(rng, redraw.sponsor, game.contestants.map(({ sheet }) => sheet), redraw.lift).map((addendum) => ({ addendum })), redraw.sponsor);
     events.emit('offersRedrawn', { id, sponsor: redraw.sponsor });
   });
 

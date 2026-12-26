@@ -3,7 +3,7 @@
 // between visits is the shell's business.
 
 import { CLASSES } from './content/index.js';
-import { ADDENDA, ADDENDUM_SLOTS } from './content/live/addenda.js';
+import { ADDENDA, OWN_PLACES } from './content/live/addenda.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { RETAINERS } from './content/live/retainers.js';
 import { SEASON_CLASSES } from './content/live/seasonClasses.js';
@@ -115,7 +115,7 @@ const total = (counted) => Object.values(counted).reduce((sum, times) => sum + t
 export const finishesOf = ({ finishes }) => total(finishes);
 
 /** The Addenda of a sheet that may be had again, the rarest first. A Joint Venture takes two, so it is not one. */
-const heldBy = ({ addenda = {} }) => Object.keys(ADDENDUM_SLOTS).filter((slot) => addenda[slot])
+const heldBy = ({ addenda = {} }) => Object.keys(OWN_PLACES).filter((slot) => addenda[slot])
   .sort((a, b) => addenda[b].rarity - addenda[a].rarity).map((slot) => addenda[slot].id);
 
 /**

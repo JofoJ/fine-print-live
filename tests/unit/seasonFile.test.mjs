@@ -16,7 +16,7 @@ import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { cardLine, roomLine } from '../../src/shell/fileLines.js';
 import { createSeasonFileStore } from '../../src/shell/seasonFileStore.js';
-import { killMonsters, monstersIn, press } from './helpers.mjs';
+import { killMonsters, monstersIn, press, takeOffer } from './helpers.mjs';
 
 const START = Object.freeze({ cls: 'bouncer', subscribers: 0, skills: { halt_mortal: 0, ward_of_warding: 0 }, addenda: {} });
 const ended = (more = {}) => ({ won: false, stop: 3, arena: 'somewhere', by: 'chair', mayMeet: true, sheet: START, settled: null, ...more });
@@ -36,11 +36,7 @@ function fall(sim, by = monstersIn(sim, 0)[0]) {
   for (let i = 0; i < 900 && sim.game.gameState !== 'results'; i += 1) sim.game.step();
   assert.equal(sim.game.gameState, 'results');
 }
-const taking = (sim, offer) => {
-  Object.assign(sim.me.body, { x: offer.x, z: offer.z, vx: 0, vz: 0 });
-  press(sim, 'interactPressed');
-  sim.game.step();
-};
+const taking = (sim, offer) => takeOffer(sim, offer);
 
 test('a run pays by its subscribers, more for a finish and a Rematch, and the first loss never less than buys something', () => {
   const pay = (file, more) => settle(file, ended(more)).earned.royalties;

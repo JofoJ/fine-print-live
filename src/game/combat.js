@@ -325,14 +325,16 @@ export class CombatSystem {
     if (!spread) scaled *= typeFactor(target, type) * houseOf(this.game).dealt; // What spreads has had both.
     if (!spread && !dot) {
       scaled *= (flat ? 1 : dealtFactor(source)) * takenFactor(target);
-      if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
+      if (combo) scaled *= ((combo.id === 'steamed' && source?.mods?.steam) || combo.factor) * (source?.mods?.comboMult ?? 1);
       const strike = strikeOf(this, source, target, { crit, swung: comboStep !== null });
       scaled *= strike.factor;
       result.crit = strike.crit;
     }
     const worth = Math.max(1, Math.round(scaled + EPSILON));
+    // A hit that leaves so little may take the rest too, but for a boss's.
+    const forecloses = !dot && !isContestant && !target.boss && target.hp - worth < target.maxHp * (source?.mods?.foreclose ?? 0);
     // Only the Health that comes off. A lethal guard takes it all.
-    result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
+    result.damage = guard?.lethal || forecloses ? target.hp : Math.min(worth, target.hp);
     if (isContestant) {
       if (!dot) this.game?.triggerHitPause(hitPause);
       const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
@@ -396,6 +398,8 @@ export class CombatSystem {
         statuses, // as it had them
       });
     }
+    const { critLeaves = null } = source?.mods ?? {};
+    if (critLeaves && result.crit && !result.killed) this.applyStatus(target, critLeaves.id, critLeaves.seconds, { source });
     if (combo) this.#followCombo(combo, target, result, source);
     return result;
   }

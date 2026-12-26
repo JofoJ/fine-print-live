@@ -182,7 +182,7 @@ export class PersonHabits {
     const { offers = [] } = floor.interactables ?? {};
     const open = offers.filter(({ id, roomId }) => !blocked(`offer:${id}`) && !floor.interactables.hasChosen(roomId, body.id));
     const offer = pickAddendum(open, sheet) ?? open.filter(({ gearId }) => gearId).sort((a, b) => worth(contestant, b.gearId) - worth(contestant, a.gearId))[0] ?? open[0];
-    if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: true });
+    if (offer) return goTo('loot', 'offer', `offer:${offer.id}`, { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.6, interact: !offer.desk, desk: offer.desk });
 
     const { rooms, keyRoomId, exitRoomId } = floor.dungeon;
     const ahead = rooms.filter(({ id, rank = 0, monsters }) => !cleared.includes(id) && monsters.length > 0 && rank <= this.who.bravest);

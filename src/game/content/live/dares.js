@@ -4,13 +4,13 @@
 //   count    `need` of what it `counts`, and with `within`, all of them in so many seconds
 //   last     `need` seconds without what it `counts`
 //   abstain  the room cleared without what it `counts`
-//   finish   the room cleared by somebody at `below` that share of their Health, or less
+//   finish   the room cleared by somebody at `below` that share of their Health or less, or at `above` it or more
 // `asks` is what there has to be for it to be made at all, by the names `factsOf` in dares.js gives.
 // `pays` is { kind: 'encore' | 'first_aid', amount }, { kind: 'gold' } or { kind: 'favor' }: the
 // sponsor's next three Addenda come a rarity up.
 
 const dare = (id, sponsor, text, kind, more) => [id, Object.freeze({
-  id, sponsor, text, kind, counts: null, need: 1, within: null, below: null, ...more, asks: Object.freeze(more.asks ?? []), pays: Object.freeze(more.pays),
+  id, sponsor, text, kind, counts: null, need: 1, within: null, below: null, above: null, ...more, asks: Object.freeze(more.asks ?? []), pays: Object.freeze(more.pays),
 })];
 
 export const DARES = Object.freeze(Object.fromEntries([
@@ -23,6 +23,14 @@ export const DARES = Object.freeze(Object.fromEntries([
   dare('bare_hands', 'brazen_choir', 'Win without a skill', 'abstain', { counts: 'skill', asks: ['skills'], pays: { kind: 'favor' } }),
   dare('brink', 'kindly_void', 'Win at half Health or less', 'finish', { below: 0.5, pays: { kind: 'first_aid', amount: 0.15 } }),
   dare('dry', 'kindly_void', 'Win without a potion', 'abstain', { counts: 'potion', asks: ['potion', 'hurting'], pays: { kind: 'favor' } }),
+  dare('dose', 'grubb', 'Drink a potion', 'count', { counts: 'potion', asks: ['potion', 'hurting'], pays: { kind: 'favor' } }),
+  dare('ailing', 'grubb', 'Beat 2 that have an ailment', 'count', { counts: 'ailing', need: 2, asks: ['crowd', 'ailments'], pays: { kind: 'encore', amount: 0.5 } }),
+  dare('thorough', 'ossuary', 'Land 2 overkills', 'count', { counts: 'overkill', need: 2, asks: ['crowd'], pays: { kind: 'gold' } }),
+  dare('spree', 'ossuary', 'Beat 3 within 8 seconds', 'count', { counts: 'kill', need: 3, within: 8, asks: ['many'], pays: { kind: 'encore', amount: 0.5 } }),
+  dare('volume', 'unit_7', 'Use 3 skills', 'count', { counts: 'skill', need: 3, asks: ['skills'], pays: { kind: 'encore', amount: 0.5 } }),
+  dare('expedite', 'unit_7', 'Use an item', 'count', { counts: 'item', asks: ['item'], pays: { kind: 'favor' } }),
+  dare('solvent', 'murn', 'Win at 3/4 Health or more', 'finish', { above: 0.75, asks: ['attackers', 'whole'], pays: { kind: 'gold' } }),
+  dare('thrifty', 'murn', 'Win without an item', 'abstain', { counts: 'item', asks: ['item'], pays: { kind: 'gold' } }),
 ]));
 
 /** Seconds into a fight at which it is made. */

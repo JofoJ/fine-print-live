@@ -3,7 +3,8 @@
 // is higher for what is done less often. `shelf` is what they send: each entry is one gift,
 // as the lines of an opened Parcel. `drops` is what they throw into a fight, best first:
 // the first whose needs the contestant meets. `short` is the name on a season's door, where
-// the whole one would not fit, and `deals` is what its Addenda are for, Backstage.
+// the whole one would not fit, `theme` is what its Addenda are about in a few words, wherever it is
+// met, and `deals` is the same in a sentence. `status` is the one it leaves on enemies, if it has one of its own.
 
 const item = (itemId, count = 1) => Array.from({ length: count }, () => ({ kind: 'item', itemId }));
 
@@ -11,7 +12,11 @@ export const SPONSORS = {
   grubb: {
     id: 'grubb',
     name: 'Grubb & Daughter, Potions',
+    short: 'The Grubbs',
     who: 'Goblin alchemists. The daughter does the labels, and most of the work.',
+    theme: 'Poison and potions',
+    deals: 'Poisons whoever you touch, and gets more out of every bottle you drink.',
+    status: 'poisoned',
     like: 'desperate',
     worth: 1,
     likes: 'Healing yourself in a fight, and killing while under half Health.',
@@ -23,7 +28,11 @@ export const SPONSORS = {
   ossuary: {
     id: 'ossuary',
     name: 'Madame Ossuary',
+    short: 'Madame Ossuary',
     who: 'A lich with a second-hand shop. Every item has had exactly one previous owner.',
+    theme: 'Bleeding and last hits',
+    deals: 'Opens wounds, then pays you for finishing what you started.',
+    status: 'bleeding',
     like: 'overkill',
     worth: 0.75,
     likes: 'Overkills: a last hit worth twice the Health it had left.',
@@ -37,7 +46,9 @@ export const SPONSORS = {
     name: 'The Kindly Void',
     short: 'The Kindly Void',
     who: 'A hole in the universe with lovely manners. It worries about you.',
-    deals: 'Pulling them all in, and shields to stand behind.',
+    theme: 'Pulls and Shields',
+    deals: 'Drags enemies in where you want them, and keeps you safe among them.',
+    status: null,
     like: 'survive',
     worth: 1.5,
     likes: 'Taking a hit of 15% of your Health or more, and living.',
@@ -51,7 +62,9 @@ export const SPONSORS = {
     name: 'Vex Halloran, Retired',
     short: 'Vex Halloran',
     who: 'Won an arena season that nobody else survived. Has notes on your footwork.',
-    deals: 'Dodges that pay, and hits that count for more.',
+    theme: 'Dodges and critical hits',
+    deals: 'Rewards a dodge at the last moment, and makes your hits critical.',
+    status: null,
     like: 'dodge',
     worth: 1.5,
     likes: 'Dodging through an attack that would have hit you.',
@@ -65,7 +78,9 @@ export const SPONSORS = {
     name: 'Brazen Choir Armaments',
     short: 'Brazen Choir',
     who: 'Twelve enchanted cannons that sing in harmony and invoice separately.',
-    deals: 'Shells and blasts, for whoever is standing close.',
+    theme: 'Blasts and Encores',
+    deals: 'Sets off blasts around you, and brings your Encore back sooner.',
+    status: null,
     like: 'big_hit',
     worth: 0.75,
     likes: "One hit worth a third of a monster's Health.",
@@ -79,7 +94,9 @@ export const SPONSORS = {
     name: 'The Duchess of Static',
     short: 'The Duchess',
     who: 'Storm fae, old money. Has never touched a door handle.',
-    deals: 'Soaking them, then lightning. Your skills do the rest.',
+    theme: 'Water and lightning',
+    deals: 'Soaks enemies, then sends lightning from one to the next.',
+    status: 'soaked',
     like: 'chemistry',
     worth: 1.5,
     likes: 'Combos, and killing anything that is suffering from an ailment.',
@@ -91,7 +108,11 @@ export const SPONSORS = {
   unit_7: {
     id: 'unit_7',
     name: 'Unit 7, Bulk Division',
+    short: 'Unit 7',
     who: 'A warehouse golem that is unable to ship one of anything.',
+    theme: 'Fire, by the crate',
+    deals: 'Sets everyone alight at once. The more of them there are, the better.',
+    status: 'burning',
     like: 'crowd',
     worth: 1,
     likes: 'Kills while two or more other monsters are still up.',
@@ -104,7 +125,11 @@ export const SPONSORS = {
   murn: {
     id: 'murn',
     name: 'Murn, Tolls & Holdings',
+    short: 'Murn',
     who: 'A bridge troll who moved into finance. The bridge is still involved.',
+    theme: 'Gold and Flagged',
+    deals: 'Turns the gold you carry into damage, and marks enemies to take more.',
+    status: 'flagged',
     like: 'carry_gold',
     worth: 1,
     likes: 'Clearing a room with gold on you. Every 50 you carry counts again.',

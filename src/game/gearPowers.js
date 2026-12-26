@@ -4,7 +4,8 @@
 // and addenda.js) say which, and `derive` passes them on, so nothing here asks what anyone
 // has. What goes off never counts as the skill's own hit: it sets off no combo and no crit,
 // and its hits are `proc`, which nobody is healed for. `derived.burstType` makes all of it
-// one type, which does set off combos.
+// one type, which does set off combos. A trigger's `leaves` is the status on whoever it hits, and
+// `derived.burstLeaves` one more on all of them.
 
 import { foesOf } from './attacks.js';
 import { applyEffects } from './effects.js';
@@ -16,8 +17,11 @@ import { canReach, inCircle } from './shapes.js';
 const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7 });
 /** Shells come down one after another. */
 const SHELL_GAP = 0.12;
+const SHELLS_WITHIN = 1;
 /** How many bursts may follow from one kill, each from the kill of the one before. */
 const MOST_IN_A_ROW = 5;
+/** What a boss is spared of a `cull`. */
+const BOSS_CULL = 1 / 3;
 /** Only a burst the wearer meant to set off pushes and staggers. One a second would hold a room still. */
 const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, third: 2.5, live: 2.5 });
 /** Which of a combo's swings, from 0, is the third. */
@@ -66,28 +70,43 @@ export class GearPowers {
       const key = `${id} ${on} ${i}`;
       if (this.waits[key] > 0) return;
       if (trigger.every > 0) this.waits[key] = trigger.every;
-      this.pending.push({ time: DELAY[on], id, trigger, x, z, healed, row });
+      const time = trigger.delay ?? DELAY[on];
+      this.pending.push({ time, id, trigger, x, z, healed, row });
+      if (trigger.delay) this.ctx.events.emit('crateLeft', { id, type: trigger.type, x, z, radius: trigger.radius, seconds: time });
     });
   }
 
   /**
    * What a trigger does to everyone awake: a status on them all, or on those within its `radius` if it has
-   * one, or a shell on each of the nearest. `charge` makes the wearer's next hit one of its type.
+   * one, or a shell on each of the nearest. `charge` makes the wearer's next hit one of its type, `heal` mends
+   * the wearer, `cull` takes a share of everyone's Health, and `shows` has it seen where nothing else would be.
    */
-  #greet({ id, trigger, row }, { body }) {
+  #greet({ id, trigger, row }, { body, derived: { shellMult } }) {
     const { combat, events } = this.ctx;
-    const { on, type, status, shield, shells, radius = null, charge } = trigger;
+    const { on, type, status, shield, shells, radius = null, charge, heal, cull, shows } = trigger;
     const awake = foesOf(combat, body.side).filter((foe) => !foe.held && (shells || radius === null || inCircle(body, radius, foe)));
-    if (charge) {
-      body.charged = type;
+    if (charge) body.charged = type;
+    if (charge || shows) {
       events.emit('gearWentOff', { id, on, type, x: body.x, z: body.z, radius, points: null });
     }
     if (status) for (const foe of awake) combat.applyStatus(foe, status.id, status.seconds, { source: body });
     if (shield) combat.applyStatus(body, 'shielded', shield, { source: body });
+    if (heal) combat.heal(body, heal * body.maxHp);
+    if (cull && awake.length > 0) {
+      events.emit('gearWentOff', { id, on, type, x: body.x, z: body.z, radius, points: awake.map(({ x, z }) => ({ x, z })) });
+      for (const foe of awake) {
+        combat.hurt(foe, {
+          amount: cull * foe.maxHp * (foe.boss ? BOSS_CULL : 1), type, source: body, x: body.x, z: body.z, bypassGuard: true, spread: true, proc: true, soft: true,
+        });
+      }
+    }
     if (!shells) return;
     awake.sort((a, b) => Math.hypot(a.x - body.x, a.z - body.z) - Math.hypot(b.x - body.x, b.z - body.z));
-    awake.slice(0, shells).forEach(({ x, z }, i) => {
-      this.pending.push({ time: SHELL_GAP * i, id, trigger: { ...trigger, shells: 0 }, x, z, healed: 0, row });
+    // The last of a great many still comes down while it is an opening.
+    const targets = Array.from({ length: shellMult }, () => awake.slice(0, shells)).flat();
+    const gap = Math.min(SHELL_GAP, SHELLS_WITHIN / targets.length);
+    targets.forEach(({ x, z }, i) => {
+      this.pending.push({ time: gap * i, id, trigger: { ...trigger, shells: 0 }, x, z, healed: 0, row });
     });
   }
 
@@ -106,7 +125,7 @@ export class GearPowers {
     const { id, trigger, x, z, healed, row } = due;
     const contestant = this.#contestant(id);
     if (!contestant?.body.alive) return;
-    if (trigger.status || trigger.shells) {
+    if (trigger.status || trigger.shells || trigger.shield || trigger.heal || trigger.cull) {
       this.#greet(due, contestant);
       return;
     }
@@ -118,8 +137,8 @@ export class GearPowers {
     const { body, sheet } = contestant;
     // A burst stays where its moment was. Bolts and what follows a heal go out from the wearer.
     const from = x === null || trigger.bolts ? { x: body.x, z: body.z } : { x, z };
-    const { radius, bolts = null } = trigger;
-    const { burstType } = contestant.derived;
+    const { radius, bolts = null, leaves = null } = trigger;
+    const { burstType, burstLeaves } = contestant.derived;
     const type = burstType ?? trigger.type ?? typeOfClass(sheet.cls);
     const amount = trigger.share ? healed * trigger.share : worthOf(contestant, { power: trigger.power, type });
     const gap = (foe) => Math.hypot(foe.x - from.x, foe.z - from.z);
@@ -136,6 +155,7 @@ export class GearPowers {
         amount: amount * gritFactor(foe), type, source: body, ...from, knockback: PUSH[trigger.on],
         bypassGuard: true, spread: !trigger.combos && !burstType, proc: true, soft: PUSH[trigger.on] === 0,
       });
+      for (const status of [leaves, burstLeaves]) if (status && foe.alive) combat.applyStatus(foe, status.id, status.seconds, { source: body });
     }
     this.row = 0;
   }

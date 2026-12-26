@@ -16,7 +16,7 @@ import { hashSim } from '../../src/game/stateHash.js';
 import { ARENAS, arenaById, buildChamber } from '../../src/world/floors/chambers.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { layoutFloor } from '../../src/world/floorLayout.js';
-import { killMonsters, monstersIn, press, settle } from './helpers.mjs';
+import { killMonsters, monstersIn, press, settle, takeOffer as takeFromDesk } from './helpers.mjs';
 
 const player = (cls = 'bouncer') => seasonContestant({ name: 'Pat', race: 'human', look: fullLook({ body: 0, color: 0 }), cls });
 const season = (cls, { seed = 'season', ...more } = {}) => createSim({ seed, map: 'season', contestant: player(cls), ...more });
@@ -35,9 +35,7 @@ function takeOffer(sim) {
   const [offer] = sim.floor.interactables.offers;
   if (!offer) return;
   settle(sim);
-  sim.game.local().body.setPosition(offer.x, offer.z);
-  press(sim, 'interactPressed');
-  sim.game.step();
+  takeFromDesk(sim, offer);
 }
 
 /** Past the Curtain of the mini-boss's room or the boss's, which they start outside. */

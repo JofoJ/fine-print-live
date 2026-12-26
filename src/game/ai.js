@@ -513,7 +513,7 @@ export class AIController {
         goal: 'loot',
         reason: 'offer',
         key: `offer:${offer.id}`,
-        target: { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.5, interact: true },
+        target: { kind: 'offer', id: offer.id, x: offer.x, z: offer.z, stop: 0.5, interact: !offer.desk, desk: offer.desk },
       };
     }
 
@@ -1504,6 +1504,7 @@ export class AIController {
       this.lastBranch = `nav:${target.kind}`;
       if (target.interact && !target.unlock) wantInteract = true;
       if (target.unlock) wantInteract = true;
+      if (target.desk) intent.command = { type: 'takeOffer', offerId: target.id };
     } else {
       this.lastBranch = `nav:${target.kind}`;
       const follow = this.#followTarget(floor, body, target, time, dt);
