@@ -12,6 +12,7 @@ import { suitsClass } from '../../src/game/gearFit.js';
 import { addGear, sheetAtLevel, wearNew } from '../../src/game/sheet.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { rateOf } from '../../src/game/swings.js';
+import { OddPerkView } from '../../src/render/oddPerkView.js';
 import { gearLines } from '../../src/shell/panels/words.js';
 import { dummyAt, local, openRoom, practiceSim, press, stepFor } from './helpers.mjs';
 
@@ -194,6 +195,22 @@ test('the crook: whoever it hits is joined to the rest, and its third swing fetc
   }
   assert.ok(shared.length > 0 && near1.hp < FAR && far.hp < FAR);
   assert.ok(far.z < 2.4, `${far.z}`);
+});
+
+test('a ring says when the boots or the handshake pay, and goes with them', () => {
+  const { sim, me } = wearer('wall_backed_boots', 'both_hands');
+  const view = new OddPerkView({ game: sim.game, combat: sim.combat, oddPerks: sim.oddPerks, scene: { add() {} }, isHidden: () => false, sparks() {} });
+  const isShown = () => { view.update(1 / 60, sim.game.time); return Boolean(view.stands.get('c1')?.visible); };
+  stepFor(sim, 0.1);
+  assert.equal(isShown(), false);
+  sim.oddPerks.changed.c1 = 1;
+  assert.equal(isShown(), true);
+  sim.oddPerks.changed = {};
+  sim.collision.add({ type: 'circle', x: me.body.x + 1.2, z: me.body.z, radius: 0.4 });
+  stepFor(sim, 0.1);
+  assert.equal(isShown(), true);
+  changeSheet(me.body.ctx, me, { ...me.sheet, equipped: {} });
+  assert.equal(isShown(), false);
 });
 
 test('all of it is in the state, and plays the same twice', () => {
