@@ -38,6 +38,7 @@ export const LIVE_PERK_KINDS = deepFreeze([
   'dotSpread', 'statusTurns', 'perStatus', 'swing', 'opener', 'execute', 'loadout', 'generalMult', 'mpRegen', 'itemSave',
   'partyLeech', 'freeCast', 'momentum', 'echo', 'cheatDeath', 'lowHpDealt', 'onDodge',
   'startGauge', 'killCooldown', 'killHeal', 'pickpocket', 'steady', 'rollMult', 'standUp', 'parcelItems', 'previewRooms',
+  'startEncore', 'redraws',
   'triggers', 'leaves',
 ]);
 

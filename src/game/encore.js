@@ -61,7 +61,7 @@ export class EncoreSystem {
     events.on('runStarted', () => {
       for (const contestant of ctx.game.contestants) {
         this.#end(contestant);
-        contestant.encore.charge = 0;
+        contestant.encore.charge = contestant.derived.startEncore;
       }
     });
   }

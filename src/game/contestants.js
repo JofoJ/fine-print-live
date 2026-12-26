@@ -21,8 +21,9 @@ export function contestantOf(game, body) {
  * while it moves; one that leaps has `leap`: { fromX, fromZ, x, z, share } while
  * it is in the air; one with strikes counts those landed in `strikes`.
  * `audience` is who watches it: see `audience.js`. `encore` is what it has charged up: see `encore.js`. `firstSheet` is the sheet it began the run with.
+ * `file` is what its runs of The Season have left it, or null on the show: see `seasonFile.js`.
  */
-export function createContestant({ id, body, name = null, look = null, sheet = newSheet() }) {
+export function createContestant({ id, body, name = null, look = null, sheet = newSheet(), file = null }) {
   const derived = derive(sheet);
   body.applyDerived(derived, sheet.level, { fill: true });
   return {
@@ -39,7 +40,9 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     held: null, // a press that came too early: see heldPress.js
     downTime: 0, // seconds down with nobody fighting: see downed.js
     audience: createAudience(),
-    encore: { charge: 0, act: null },
+    encore: { charge: derived.startEncore, act: null },
+    file,
+    downedBy: null, // the kind of monster that last did
   };
 }
 

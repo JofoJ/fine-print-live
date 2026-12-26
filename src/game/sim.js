@@ -51,6 +51,8 @@ import { addUse, newSheet, sheetAtLevel } from './sheet.js';
 import { installCrowd, updateCrowd } from './crowd.js';
 import { installDares, updateDares } from './dares.js';
 import { canPay, takePrice } from './price.js';
+import { openRematch, pickReruns, settleRun, watchRun } from './afterRun.js';
+import { newFile, readFile } from './seasonFile.js';
 import { GUESTS, LEAVE_SECONDS, SEASON_STOPS, drawSeason, nextRoom, seasonSheet, spendPoints } from './season.js';
 import { installSeasonRewards } from './seasonRewards.js';
 import { SKILLS } from './skills.js';
@@ -197,7 +199,7 @@ function placeDummies({ start, collision, navGrid }) {
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
-    name, race, look, cls = null, level = 1, gear = [], sheet = {},
+    name, race, look, cls = null, level = 1, gear = [], sheet = {}, file = null,
   } = picked;
   const problem = checkContestantName(name) ?? (race === null ? null : checkRace(race)) ?? checkLook(look);
   if (problem) throw new TypeError(problem);
@@ -211,6 +213,7 @@ function pickedContestant(picked) {
     name: name.trim(),
     look: fullLook(look),
     sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
+    file,
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
 }
@@ -241,7 +244,7 @@ function sandboxSheet(sheet) {
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
  * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
  * a `level` and the `gear` it owns if it has them, and a `sheet` of choices made already
- * (see readyMade.js). A sandbox given none of race, class, level and gear knows every live
+ * (see readyMade.js), and for a season the `file` its earlier runs left (see seasonFile.js). A sandbox given none of race, class, level and gear knows every live
  * skill; any other contestant knows what it has earned.
  * `startAt` is where on its first floor: 'entrance', or the door of the 'keeper' or the 'boss'.
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
@@ -264,7 +267,11 @@ export function createSim({
 
   const game = new Game({ seed: String(seed) });
   game.sandbox = Boolean(sandbox);
-  if (map === 'season') game.season = drawSeason(game.runSeed, 1, { sponsor, term });
+  const cast = contestants.map(pickedContestant);
+  if (map === 'season') {
+    for (const each of cast) each.file = each.file ? readFile(each.file) : newFile();
+    game.season = drawSeason(game.runSeed, 1, { sponsor, term, rematch: openRematch(cast) });
+  }
   const { events } = game;
   const collision = new CollisionWorld();
   const combat = new CombatSystem({ events, game, collision });
@@ -272,11 +279,11 @@ export function createSim({
   const rooms = new RoomSystem({ game, combat, collision, events, guests: GUESTS });
   /** What an attack needs to resolve. The same object goes to everything that attacks. */
   const ctx = { game, combat, events, collision, fields, rooms };
-  contestants.map(pickedContestant).forEach(({ bare, ...picked }, index) => {
+  cast.forEach(({ bare, ...picked }, index) => {
     const id = idAt(index);
     if (game.sandbox && bare) picked.sheet = sandboxSheet(picked.sheet);
     if (game.season && !picked.sheet.cls) throw new TypeError('A season needs a class');
-    if (game.season) picked.sheet = seasonSheet(picked.sheet);
+    if (game.season) picked.sheet = seasonSheet(picked.sheet, picked.file);
     if (kit === 'all') picked.sheet = withKit(picked.sheet);
     game.addContestant(createContestant({
       id,
@@ -482,7 +489,7 @@ export function createSim({
 
   /** The next run of the season, in other rooms, with the sheets the first began with. */
   function nextRun() {
-    game.season = { ...drawSeason(game.runSeed, game.season.run + 1, { sponsor, term }), began: game.time };
+    game.season = { ...drawSeason(game.runSeed, game.season.run + 1, { sponsor, term, rematch: openRematch(game.contestants) }), began: game.time };
     startOver();
   }
 
@@ -528,7 +535,8 @@ export function createSim({
       const { body } = contestant;
       clearCasting(contestant);
       contestant.audience = createAudience();
-      changeSheet(ctx, contestant, { ...contestant.sheet, gold: 0 });
+      contestant.downedBy = null;
+      changeSheet(ctx, contestant, { ...contestant.sheet, gold: game.season ? contestant.firstSheet.gold : 0 });
       combat.clearStatuses(body);
       body.setTorchTier(0);
     }
@@ -611,6 +619,7 @@ export function createSim({
       takePrice(ctx, game.season.contracts[contract].price);
       events.emit('contractSigned', { contract });
     });
+    watchRun(ctx);
     installCrowd(ctx);
     installDares(ctx); // Before the pay, which one that is met may better.
     installSeasonRewards(ctx); // After what the monsters in the room were worth.
@@ -772,8 +781,10 @@ export function createSim({
 
   /** A run of the season is over, one way or the other. The results card says which, and waits. */
   function endRun(won) {
-    game.season = { ...game.season, leaving: null, over: { won, seconds: game.time - game.season.began } };
+    const earned = settleRun(game, won);
+    game.season = { ...game.season, leaving: null, over: { won, seconds: game.time - game.season.began, earned } };
     game.deathCard = null;
+    events.emit('runEnded', { won });
     if (won) {
       endFloor(null);
       return;
@@ -807,7 +818,8 @@ export function createSim({
   // as the floor ends does not count: the system above has just cleared it.
   game.addSystem(() => {
     if (game.gameState !== 'results') return;
-    if (!game.contestants.some(({ intent }) => intent.interactPressed)) return;
+    const again = game.season !== null && pickReruns(game.contestants);
+    if (!again && !game.contestants.some(({ intent }) => intent.interactPressed)) return;
     if (game.season) nextRun();
     else if (game.nextFloor !== null) goToFloor(game.nextFloor);
     else if (map === 'generated') restartFloor();

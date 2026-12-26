@@ -1,12 +1,12 @@
 // What a season's room pays once it is clear, by the contract that was signed for it: gold,
 // First Aid, a Parcel, one of three Addenda, an Upgrade of one that is held, or one of three
 // skills. The last three are laid out on the floor, and the doors stay barred until everyone
-// has taken one.
+// has taken one. Whoever brought a Second Reading may have the Addenda swapped once.
 
 import { RNG, deriveSeed } from '../core/rng.js';
 import { applySheet, changeSheet } from './contestants.js';
 import { CLASSES } from './content/index.js';
-import { ADDENDA, JOINT, RARITIES, addendumById, venturesFor } from './content/live/addenda.js';
+import { ADDENDA, ADDENDUM_SPONSORS, JOINT, RARITIES, addendumById, venturesFor } from './content/live/addenda.js';
 import { layOut } from './offers.js';
 import { changeGold } from './pack.js';
 import { grantParcel } from './parcels.js';
@@ -49,6 +49,17 @@ export function drawWithVenture(rng, sponsor, sheets, lift = 0) {
   const drawn = drawAddenda(rng, sponsor, sheets, lift);
   const ventures = venturesFor(sponsor, sheets);
   return ventures.length === 0 ? drawn : [...drawn.slice(0, CHOICES - 1), { id: rng.pick(ventures).id, rarity: JOINT }];
+}
+
+/** The Addenda laid out in the first room, with what each contestant had back from their last run in the place of the last of them. */
+export function withReruns(drawn, files) {
+  const back = [...new Set(files.map((file) => file?.rerun).filter(Boolean))];
+  const missing = back.filter((id) => !drawn.some((each) => each.id === id)).slice(0, CHOICES);
+  // One that was drawn anyway is not put out of its place by another's.
+  const spare = drawn.filter(({ id }) => !back.includes(id));
+  const out = spare.slice(Math.max(0, spare.length - missing.length));
+  const kept = drawn.filter((each) => !out.includes(each));
+  return [...kept, ...missing.map((id) => ({ id, rarity: 0 }))].map((addendum) => ({ addendum, ...(back.includes(addendum.id) && { rerun: true }) }));
 }
 
 /** Up to three of the Addenda held, each a rarity up, and `lift` more. */
@@ -120,11 +131,28 @@ export function installSeasonRewards(ctx) {
     const { favors } = game.season;
     const favor = favors.includes(sponsor) ? 1 : 0; // For a dare that was met.
     game.season.favors = favors.filter((id) => id !== sponsor);
-    offer(roomId, drawWithVenture(rng, sponsor, sheets, lift + favor).map((addendum) => ({ addendum })));
+    const drawn = drawWithVenture(rng, sponsor, sheets, lift + favor);
+    const things = stop === 0 ? withReruns(drawn, game.contestants.map(({ file }) => file)) : drawn.map((addendum) => ({ addendum }));
+    const other = new RNG(deriveSeed(game.runSeed, 'redraw', run, stop)).pick(ADDENDUM_SPONSORS.filter((id) => id !== sponsor));
+    offer(roomId, [...things, ...(living().some(mayRedraw) ? [{ redraw: { sponsor: other, lift: lift + favor } }] : [])]);
     for (const contestant of game.contestants) {
       const { sheet } = contestant;
       changeSheet(ctx, contestant, { ...sheet, interest: { ...sheet.interest, [sponsor]: 0 } });
     }
+  });
+
+  const mayRedraw = ({ id, derived }) => derived.redraws > game.season.redrawn.filter((each) => each === id).length;
+
+  // Three of another sponsor's for those on the floor, for whoever brought a Second Reading.
+  events.on('redrawAsked', ({ id, roomId }) => {
+    const { interactables } = rooms;
+    const { redraw } = interactables.offers.find((each) => each.redraw);
+    if (!mayRedraw(game.contestants.find((each) => each.id === id))) return;
+    game.season.redrawn.push(id);
+    const rng = new RNG(deriveSeed(game.runSeed, 'redrawn', game.season.run, game.season.stop));
+    interactables.withdraw(roomId);
+    offer(roomId, drawWithVenture(rng, redraw.sponsor, game.contestants.map(({ sheet }) => sheet), redraw.lift).map((addendum) => ({ addendum })));
+    events.emit('offersRedrawn', { id, sponsor: redraw.sponsor });
   });
 
   /** Once everyone has chosen, what is left goes and the doors can be signed for. */
@@ -134,8 +162,9 @@ export function installSeasonRewards(ctx) {
     interactables.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
     if (interactables.offers.length === 0) interactables.barWaysOut(false);
   }
-  events.on('offerTaken', ({ id, addendum, skillId }) => {
+  events.on('offerTaken', ({ id, roomId, addendum, skillId }) => {
     const contestant = game.contestants.find((each) => each.id === id);
+    rooms.interactables.withdraw(roomId, ({ redraw }) => redraw); // Nobody swaps what somebody has chosen from.
     if (skillId) {
       // Better paid, it comes a level up, as if it had been used as often as that takes.
       const { sheet, learned } = teachSkill(contestant.sheet, skillId);

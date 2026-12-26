@@ -6,6 +6,7 @@ import { SKILL_SLOTS } from '../core/intent.js';
 import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
 import { PLAIN_ENCORE, addendumPerks } from './content/live/addenda.js';
+import { RETAINERS } from './content/live/retainers.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -77,7 +78,7 @@ export function derive(sheet) {
   const gear = wornGear(sheet);
   const stats = countedStats(sheet, gear);
   const perks = perkIds(sheet, gear);
-  const records = [...perks.map((id) => PERKS[id]), ...addendumPerks(sheet)];
+  const records = [...perks.map((id) => PERKS[id]), ...addendumPerks(sheet), RETAINERS[sheet.retainer]?.perk].filter(Boolean);
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
   const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
@@ -156,6 +157,8 @@ export function derive(sheet) {
     steady: records.some((perk) => perk.steady),
     previewRooms: records.some((perk) => perk.previewRooms),
     rollMult: product('rollMult'),
+    startEncore: added('startEncore'),
+    redraws: added('redraws'),
     standUp: Math.max(0, ...records.map((perk) => perk.standUp ?? 0)),
     mods: {
       dealt,

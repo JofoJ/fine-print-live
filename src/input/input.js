@@ -286,13 +286,15 @@ export class InputController {
     return { active: pad.any || pushed, moveX: move.x, moveZ: move.z, down };
   }
 
-  /** On the results card only a fresh interact press gets through. */
+  /** On the results card only a fresh interact press gets through, and what the card itself asks for. In a season its buttons are all a pad presses: see padMenu.js. */
   #updateResults() {
     const { down } = this.#padState(readPad(this.navigatorTarget));
-    const padInteract = down.has('interact') && !this.padWasDown.has('interact');
+    const padInteract = !this.game.season && down.has('interact') && !this.padWasDown.has('interact');
     this.padWasDown = down;
     const intent = this.game.local()?.intent;
     if (intent && (this.pending.has('interact') || padInteract)) intent.interactPressed = true;
+    const command = this.commands.shift();
+    if (intent && command) intent.command = command;
     this.#clearTransient();
   }
 

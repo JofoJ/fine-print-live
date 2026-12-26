@@ -1,0 +1,11 @@
+// The classes a season can be played as, and what each goes in with: a weapon, the `other` one that Royalties
+// buy, and two skills. That pair has to stand on its own for a whole run: one that is paid for in Health comes with
+// one that gives some back.
+
+import { deepFreeze } from '../../../core/freeze.js';
+
+export const SEASON_CLASSES = deepFreeze({
+  bouncer: { weapon: 'starter_club', other: 'tide_staff', skills: ['halt_mortal', 'ward_of_warding'] },
+  pyrotechnician: { weapon: 'mostly_fire_wand', other: 'arc_lance', skills: ['cinder_bolt', 'scatterflame'] },
+  stunt_double: { weapon: 'brass_knuckles', other: 'dull_dagger', skills: ['blood_price', 'scar_tissue'] },
+});

@@ -31,7 +31,7 @@ export class InteractableSystem {
     this.stations = [];
     this.speakers = []; // people and signs: { kind, id, name, lines, roomId, x, z, facing }
     this.reading = {}; // contestant id -> { id, line } of the speaker they are listening to
-    this.offers = []; // one to be taken by each contestant: { id, gearId, addendum or skillId, roomId, x, z, takenBy }
+    this.offers = []; // one to be taken by each contestant: { id, gearId, addendum, skillId or redraw, roomId, x, z, takenBy }
     this.stairs = null;
     this.eventCounts = {};
     this.lastEvent = null;
@@ -241,7 +241,7 @@ export class InteractableSystem {
   /** Lay out what the contestants may each take one of, as [{ gearId, x, z }], or with an `addendum` { id, rarity } or a `skillId` for the gear. */
   offer(roomId, choices) {
     this.offers.push(...choices.map((choice) => ({
-      id: `offer-${roomId}-${choice.gearId ?? choice.skillId ?? choice.addendum.id}`, kind: 'offer', roomId, ...choice, takenBy: [],
+      id: `offer-${roomId}-${choice.gearId ?? choice.skillId ?? choice.addendum?.id ?? 'redraw'}`, kind: 'offer', roomId, ...choice, takenBy: [],
     })));
   }
 
@@ -253,6 +253,11 @@ export class InteractableSystem {
   /** Whether a contestant has taken its one from what a room offers. */
   hasChosen(roomId, contestantId) {
     return this.offers.some((offer) => offer.roomId === roomId && offer.takenBy.includes(contestantId));
+  }
+
+  /** Take away one kind of thing that a room offers, or all of it. */
+  withdraw(roomId, test = () => true) {
+    this.offers = this.offers.filter((offer) => offer.roomId !== roomId || !test(offer));
   }
 
   /** Take away what each room offers where `isDone` says so of those who have chosen, by id. */
@@ -344,6 +349,10 @@ export class InteractableSystem {
     }
     for (const { id, thing } of targets) {
       if (thing?.kind !== 'offer') continue;
+      if (thing.redraw) {
+        this.#emit('redrawAsked', { id, roomId: thing.roomId });
+        continue;
+      }
       thing.takenBy.push(id);
       this.#emit('offerTaken', {
         id, roomId: thing.roomId, ...(thing.addendum ? { addendum: { ...thing.addendum } } : thing.skillId ? { skillId: thing.skillId } : { gearId: thing.gearId }),
@@ -417,7 +426,7 @@ export class InteractableSystem {
         openProgress: Number(door.openProgress.toFixed(4)),
         blocking: Boolean(door.collider),
       })),
-      offers: this.offers.map(({ id, roomId, x, z, gearId = null, skillId = null, addendum = null }) => ({ id, roomId, x, z, gearId, skillId, addendum: addendum && { ...addendum } })),
+      offers: this.offers.map(({ id, roomId, x, z, gearId = null, skillId = null, addendum = null, redraw = null, rerun = false }) => ({ id, roomId, x, z, gearId, skillId, addendum: addendum && { ...addendum }, redraw: redraw && { ...redraw }, rerun })),
       chests: this.chests.map((chest) => ({
         id: chest.id,
         roomId: chest.roomId,

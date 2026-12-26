@@ -412,6 +412,7 @@ export class EnemySystem {
         breakAt: null,
         errand: null, // The stops it has left to make: see #giveErrand.
         fallen: [], // Whom it is about to have back on their feet, as { kind, x, z, left }.
+        rematch: false, // Whether it is the one a contestant has a Rematch with.
         favorite: 0, // The gold that the crowd has put on it.
         hushed: 0, // Seconds in which it can make no move.
         hastened: 0,
@@ -452,6 +453,7 @@ export class EnemySystem {
         const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });
         const enemy = this.enemies.get(info.id);
         enemy.held = true;
+        enemy.rematch = Boolean(season?.contract.rematch) && kind === season.rematch && room.monsters.indexOf(kind) === i;
         enemy.keyGuardian = room.role === 'key' && i === 0; // The first on its list has the key.
         this.#giveErrand(enemy);
         if (kind === room.guest) enemy.hp = enemy.maxHp = Math.round(enemy.maxHp * GUEST_HEALTH);
