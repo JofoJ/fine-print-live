@@ -36,7 +36,7 @@ It must not feel like the evening of Floor 12, which was bunting and brass. It i
 
 | Headliner | For you in the last fight | For him |
 |---|---|---|
-| The Flock, Now Synchronized | Runs through the room, and what it runs into is thrown | Runs along a lane that is lit first |
+| The Flock, Synchronized | Runs through the room, and what it runs into is thrown | Runs along a lane that is lit first |
 | The Mill, Going Round | A part of the floor turns, with him on it, and puts him where it is lit | Turns with you on it, slower |
 | The Big Bean | Drops a Healing Potion, twice | Drops confetti that Slows |
 
