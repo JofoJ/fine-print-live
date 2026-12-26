@@ -204,7 +204,8 @@ function edgesOf(room, floorMap) {
 
 /**
  * What goes round open ground with a `permit`, as a shortcut all along its edges: it opens once so many of the
- * others are cleared, whichever they are. The boss's room is no part of the count.
+ * others are cleared, whichever they are. The boss's room is no part of the count. `among` says that some of
+ * them have to be rooms that have something, as { with, needs, one, many }: on Floor 12, greens, which `holds` a town.
  */
 function permitsOf(drawn, rooms, doors) {
   return rooms.flatMap(({ id, name }) => {
@@ -213,7 +214,9 @@ function permitsOf(drawn, rooms, doors) {
     const opensWith = rooms.filter((room) => room.kind === 'sealed' && room.role !== 'exit' && room.id !== id).map((room) => room.id);
     if (rooms[id].indoors || opensWith.length < permit.needs) throw new Error(`${name} cannot be shut by a permit`);
     const round = doors.filter(({ roomId }) => roomId === id).map(({ x, z, orientation, width, corridorId }) => ({ x, z, orientation, width, corridorId, edge: true }));
-    return [{ ...permit, name, roomId: id, opensWith, doors: round }];
+    const { among, ...rest } = permit;
+    const named = among && { among: { rooms: rooms.filter((room) => room[among.with]).map((room) => room.id), needs: among.needs, one: among.one, many: among.many } };
+    return [{ ...rest, ...named, name, roomId: id, opensWith, doors: round }];
   });
 }
 

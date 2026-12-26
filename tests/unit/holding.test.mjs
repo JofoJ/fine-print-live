@@ -11,7 +11,7 @@ import { objectiveFacts, objectiveOf } from '../../src/game/objective.js';
 import { isKnown } from '../../src/game/rooms.js';
 import { createSim } from '../../src/game/sim.js';
 import { hashSim } from '../../src/game/stateHash.js';
-import { leftFor } from '../../src/game/shortcuts.js';
+import { countFor, leftFor } from '../../src/game/shortcuts.js';
 import { newWorld, readSave } from '../../src/game/worldSave.js';
 import { mapOf } from '../../src/render/hud/floorMap.js';
 import { FLOORS } from '../../src/world/floors/index.js';
@@ -331,6 +331,16 @@ test('what was won counts for the Toll House though it is lost again', () => {
   settle(sim);
   settle(sim);
   assert.equal(leftFor(round, sim.rooms.rooms).done, 4);
+});
+
+test('five places of the country and one green do not open the Toll House: a second green does, and it says so', () => {
+  const rooms = (...won) => [0, 1, 2, 3, 4, 5, 6, 7, 8].map((id) => ({ id, state: won.includes(id) ? 'cleared' : 'unseen' }));
+  const gate = { opensWith: [0, 1, 2, 3, 4, 5, 6, 7, 8], needs: 5, among: { rooms: [0, 1, 2], needs: 2, one: 'green', many: 'greens' } };
+  assert.equal(countFor(gate, rooms()), '0 of 5, with 2 greens to come');
+  assert.equal(countFor(gate, rooms(3, 4, 5, 6, 7, 8)), '3 of 5, with 2 greens to come');
+  assert.equal(countFor(gate, rooms(0, 3, 4, 5, 6, 7)), '4 of 5, with 1 green to come');
+  assert.equal(countFor(gate, rooms(0, 1, 3)), '3 of 5');
+  assert.deepEqual(leftFor(gate, rooms(0, 1, 3, 4, 5)), { done: 5, needs: 5, short: 0 });
 });
 
 test('beating the last boss ends a notice, whoever has come', () => {

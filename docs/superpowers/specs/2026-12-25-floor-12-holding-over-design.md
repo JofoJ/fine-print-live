@@ -37,7 +37,7 @@ The realm as it stood on Floor 9, in `demisedPremises.js`, with ground added and
 - **Makeshift** is where the south side of the hill was: the hollow the association left, built up out of flats, crates and lighting rigs. New ground, 'c' for Floor 12, in `LEASES`.
 - The survey line of Floor 9 is gone. In its place the villagers' own stakes, with bunting. What was across it and in sight is walked now, and something new is in sight for Floor 15: a landing light in the far field, being swept.
 - The Keep is let to whoever fits. The Deed Hall is the exit, now with the Receiver at the long table.
-- Three greens, six country rooms (two to a town), a key room, the last room, and three or four safe rooms (Lesser Haven, the Lower Town, Keepside, Makeshift). Any order. The key is had from the **Second-in-Possession**, who has set up in the Toll House.
+- Three greens, six country rooms (two to a town), a key room, the last room, and three or four safe rooms (Lesser Haven, the Lower Town, Keepside, Makeshift). Any order. The Toll House opens after any five of the nine, two of them greens, so that nobody goes by without a notice. The key is had from the **Second-in-Possession**, who has set up in the Toll House.
 - `fair: true` and a station `careers` in Lesser Haven, with a villager at it who has run it since the Show left, and has read none of it.
 
 ## Monsters

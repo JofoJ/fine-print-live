@@ -47,10 +47,11 @@ const BY_THE_GATE = 2.6; // metres
 
 /** What a gate that is still shut has to say to whoever stands at it: `{ text, x, z }`, or null. It names no room that has not been seen. */
 export function gateHint({ shortcuts, rooms, nameOf, body }) {
-  for (const { roomId, needs, open, opensWith, doors } of shortcuts) {
+  for (const shortcut of shortcuts) {
+    const { roomId, open, opensWith, doors } = shortcut;
     const door = !open && doors.map((each) => nearestOn(each, body)).find(({ x, z }) => Math.hypot(x - body.x, z - body.z) <= BY_THE_GATE);
     if (!door) continue;
-    if (roomId !== undefined) return { text: `SHUT. PLACES CLEARED: ${countFor({ opensWith, needs }, rooms).toUpperCase()}`, x: door.x, z: door.z };
+    if (roomId !== undefined) return { text: `SHUT. PLACES CLEARED: ${countFor(shortcut, rooms).toUpperCase()}`, x: door.x, z: door.z };
     const next = rooms.find(({ id, state }) => opensWith.includes(id) && state !== 'cleared');
     return { text: next?.seen ? `OPENS ONCE YOU WIN ${nameOf(next.id).toUpperCase()}` : 'OPENS ONCE YOU WIN A ROOM FURTHER ON', x: door.x, z: door.z };
   }

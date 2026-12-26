@@ -59,6 +59,14 @@ test('one who goes where the hands are few gets to the stairs, and holds what it
   assert.equal(local(sim).sheet.second, null, 'with one class');
 });
 
+test('whoever takes the shortest way to the stairs has a notice served all the same', () => {
+  const sim = createSim({ seed: 'holding-run', floor: 12, ai: true, contestant: ready() });
+  sim.game.mode = 'attract';
+  ease(sim);
+  const seen = playOn(sim, watch(sim));
+  assert.ok(seen.served >= 1, JSON.stringify(seen));
+});
+
 test('one who never goes to a notice gets there too, and loses a town by it', () => {
   const { seen } = played('never');
   assert.ok(seen.served >= 1 && seen.answered === 0 && seen.held === 0, JSON.stringify(seen));

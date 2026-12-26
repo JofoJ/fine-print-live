@@ -96,9 +96,10 @@ test('Makeshift stands in the hollow, with two ways in that go round each other'
   assert.ok(walk(start, town, (x, z) => z === 144 && x <= 104) !== null, 'by the washing');
 });
 
-test('the Toll House is shut until five of the others are won, and lies across nobody\'s way', () => {
+test('the Toll House is shut until five of the others are won, two of them greens, and lies across nobody\'s way', () => {
   const [gate, ...more] = floor.shortcuts;
   assert.deepEqual([gate.name, gate.roomId, gate.needs, gate.opensWith.length, more.length], ['The Toll House', floor.keyRoomId, 5, 9, 0]);
+  assert.deepEqual([gate.among.needs, gate.among.rooms.map((id) => floor.rooms[id].name)], [2, ['The Lower Green', 'Keepside Green', 'Makeshift Green']]);
   assert.equal(floor.rooms[floor.exitRoomId].name, 'The Deed Hall');
   const isGate = (x, z) => floor.floorMap.get(`${x},${z}`)?.id === floor.keyRoomId && floor.floorMap.get(`${x},${z}`).type === 'room';
   for (const room of floor.rooms) if (room.id !== floor.keyRoomId) assert.ok(walk(floor.rooms[0], room, isGate) !== null, room.name);

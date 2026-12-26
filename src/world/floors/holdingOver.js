@@ -6,7 +6,8 @@
 // bridge, Keepside under the keep, and Makeshift, which is new and stands in the hollow where the
 // south of the hill was. A green `holds` its town, and a room in the country `helps` one: the rule is
 // game/holding.js's, and who is in each of them is content/live/holding.js's. The Toll House, where
-// the key is, is shut until five of the nine have been won, whichever they are. The Deed Hall is
+// the key is, is shut until five of the nine have been won, two of them greens: a notice names two, so nobody
+// goes by without having had one. The Deed Hall is
 // the last.
 //
 //   H  hay, stacked   a Greek letter  what the show left: HOLDING_FURNITURE   the rest: demisedPremises.js and hillEstate.js
@@ -211,7 +212,7 @@ const COUNTRY_ROOMS = Object.freeze([
 const LAST_TWO = Object.freeze([
   {
     name: 'The Toll House', x: 157, z: 73, role: 'key', style: 'open',
-    permit: { id: 'toll_house', says: 'toll_house', needs: 5 },
+    permit: { id: 'toll_house', says: 'toll_house', needs: 5, among: { with: 'holds', needs: 2, one: 'green', many: 'greens' } },
     loot: { gold: 620, items: { phoenix_feather: 1 } },
     rows: [
       '..............',
