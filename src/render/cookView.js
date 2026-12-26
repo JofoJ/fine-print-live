@@ -23,7 +23,7 @@ const LYING = Object.freeze({ light: 0.03, ring: 0.036 });
 /** To the right in the picture. */
 const ACROSS = Object.freeze({ x: Math.SQRT1_2, z: -Math.SQRT1_2 });
 const MOST_COVERS = 8; // in one room
-const CRUMBS = 0.3; // to a tile
+const CRUMBS = 0.2; // to a tile
 const HOP = Object.freeze({ first: 0.16, each: 0.09, door: 1.1 }); // metres: the first step's, what each after it adds, and the door's
 /** How much of a cover is left with somebody under it or behind it, and how much of the way it goes a second. */
 const THIN = 0.3;
