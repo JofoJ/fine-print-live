@@ -140,7 +140,7 @@ test('the lamps of a green stand round it, and off the ground anybody fights on'
   for (const [name] of GREENS) {
     const room = dungeon.rooms[idOf(name)];
     const { poles, spans } = roundOf(dungeon, room.id);
-    assert.ok(poles.length >= 6 && spans.length >= 6, `${name}: ${poles.length}`);
+    assert.ok(poles.length >= 6 && spans.length >= 4, `${name}: ${poles.length}`); // Makeshift has the drop on two sides.
     for (const { x, z } of poles) assert.ok(x <= room.x + 0.8 || x >= room.x + room.width - 0.8 || z <= room.z + 0.8 || z >= room.z + room.depth - 0.8, `${name}: ${x}, ${z}`);
   }
 });
