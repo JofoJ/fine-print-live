@@ -468,6 +468,11 @@ where the detail lives.
   one word to hand. It is Turnip, Once Till Four. Pim is No Longer Nine. The machines are people here,
   and nobody laughs at them. What Turnip gives is a Place, Kept for You. Nobody is told that there is
   a right answer to whether the village should sign. Claude's calls.
+- 2026-12-25: Floor 12, Holding Over, in pictures and sound. The village has put the show's machines to
+  work: flight cases are houses, hens live in monitors, the till sells turnips. The Receiver's things are
+  tied in pink ribbon with a bow, and he is courteous on paper ("Received, with thanks."). The floor's
+  tune is Lesser Haven's in a major key, on brass; the Receiver has it in the minor, in tune. The line
+  under the title is "The lease has ended. Nobody has left." Claude's calls.
 
 ## Sources
 
