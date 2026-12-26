@@ -25,4 +25,6 @@ export const KEEPSAKES = Object.fromEntries([
     10, 'epic', { stats: { smarts: 4, charm: 3 }, hp: 60 }),
   keepsake('decided_seed', 'Seed, Mind Made Up', 'Planted where there was no up, it picked one. It has not changed its mind since, and would rather you did not either.',
     11, 'epic', { stats: { grit: 4, reflex: 4 }, hp: 60 }),
+  keepsake('kept_place', 'Place, Kept for You', 'A bowl, a spoon, and a chair that nobody else is given. It is laid whether you come or not.',
+    12, 'epic', { stats: { charm: 5, grit: 4 }, hp: 60 }),
 ].map((gear) => [gear.id, gear]));

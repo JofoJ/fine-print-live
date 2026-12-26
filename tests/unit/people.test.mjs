@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { GEAR, ITEMS, MONSTERS, RACES, CLASSES, hasId } from '../../src/game/content/index.js';
 import { FAVOURS, PEOPLE } from '../../src/game/content/live/people/index.js';
+import { HOLDING_HANDS } from '../../src/game/content/live/people/holdingOver.js';
 import { clearedEntry, favourEntry } from '../../src/game/record.js';
 import { rollParcel } from '../../src/game/parcels.js';
 import { createSim } from '../../src/game/sim.js';
@@ -61,7 +62,8 @@ function answer(sim, words, contestant = local(sim)) {
 const clear = (sim, name) => clearRoom(sim, roomNamed(sim, name).id);
 
 const FACTS = {
-  record: ['f1:cleared:copy_room'], isCleared: (name) => name === 'Copy Room', isLight: (name) => name === 'Break Room', floor: 1, race: 'human', cls: null, held: ['stale_bagel'], health: 0.5, talked: 1, moved: false,
+  record: ['f1:cleared:copy_room'], isCleared: (name) => name === 'Copy Room', isLight: (name) => name === 'Break Room',
+  greenOf: (machine) => ({ spot: { state: 'held', hands: 2, named: true }, crane: { state: 'lost', hands: 0, named: false } }[machine] ?? null), second: null, floor: 1, race: 'human', cls: null, held: ['stale_bagel'], health: 0.5, talked: 1, moved: false,
   company: false, deaths: 0, favourState: () => 'open',
 };
 
@@ -74,6 +76,15 @@ test('a condition holds when every part of it does', () => {
   assert.ok(holds({ not: { deaths: 1 }, any: [{ race: 'gargoyle' }, { floor: 1 }] }, FACTS));
   assert.ok(holds({ light: 'Break Room' }, FACTS) && !holds({ light: 'Copy Room' }, FACTS));
   assert.throws(() => holds({ mood: 'fine' }, FACTS), /No such condition/);
+});
+
+test('a condition can ask how a green stands, who a notice names, what hands there are, and after a second class', () => {
+  assert.ok(holds({ green: { spot: 'held', crane: ['new', 'lost'] } }, FACTS) && !holds({ green: { spot: 'held', crane: 'held' } }, FACTS));
+  assert.ok(holds({ notice: 'spot' }, FACTS) && !holds({ notice: 'crane' }, FACTS));
+  assert.ok(holds({ hands: { spot: [2], crane: [0, 1] } }, FACTS) && !holds({ hands: { spot: [0, 1] } }, FACTS) && !holds({ hands: { crane: [1] } }, FACTS));
+  assert.ok(holds({ second: null }, FACTS) && !holds({ not: { second: null } }, FACTS) && holds({ second: ['bard', 'x'] }, { ...FACTS, second: 'x' }));
+  // Where there is no such green, nothing holds of it.
+  for (const when of [{ green: { weather: ['new', 'held', 'lost'] } }, { notice: 'weather' }, { hands: { weather: [0] } }]) assert.ok(!holds(when, FACTS), JSON.stringify(when));
 });
 
 test('the first group that holds is said, a reply never by itself, and nothing twice running', () => {
@@ -535,6 +546,7 @@ test('every person is whole: ids, lines, answers and what they lead to', () => {
 
 test('every record a person asks after is one that something writes', () => {
   const written = new Set(Object.values(FAVOURS).map(({ floor, id }) => favourEntry(floor, id)));
+  for (const machine of Object.keys(HOLDING_HANDS)) for (const what of ['kept', 'lost']) written.add(`f12:${what}:${machine}`);
   for (const { number, build } of Object.values(FLOORS)) {
     const { rooms } = build({ seed: 1 });
     for (const { name, monsters } of rooms) {
@@ -544,7 +556,7 @@ test('every record a person asks after is one that something writes', () => {
   }
   for (const { groups } of Object.values(PEOPLE)) {
     for (const { writes, answers = [], when } of groups) {
-      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10, 11];
+      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10, 11, 12];
       for (const entry of [writes, ...answers.map((answer) => answer.writes)]) if (entry) for (const floor of floors) written.add(`f${floor}:${entry}`);
       // What a reply writes goes under the floor of the answer that led to it.
       if (writes && !when?.floor) for (const floor of [3, 6, 9, 10, 11]) written.add(`f${floor}:${writes}`);
