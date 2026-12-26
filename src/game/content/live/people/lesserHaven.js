@@ -1,5 +1,6 @@
 // The residents of Lesser Haven, the first town of the Demised Premises. They are there on
-// Floors 3, 6, 9 and 12, and remember. What they say on Floor 12 is in holdingOver.js. HAVEN_PLACES says where each of them stands on which
+// Floors 3, 6, 9, 12 and 15, and remember. What they say on Floor 12 is in holdingOver.js, and on Floor 15 in
+// doubleBooked.js. HAVEN_PLACES says where each of them stands on which
 // visit, and a visit has them there with `residentsOn(floor)` from index.js.
 //
 // The realm is held on a lease. Its last ruler signed for that without reading it, and has not
@@ -11,6 +12,7 @@
 //   Floor 9, the Eviction    The lease is up. The keep is lit, and everybody is to leave.
 //
 //   Floor 12, holding over   Nobody left. The show did, without its machines, and wants them back.
+//   Floor 15, double booked  Another show has come down in the Far Field, for the same night.
 //
 // What each of them goes through over the first three:
 //   Tansy, innkeeper   Keeps the ruler's supper table laid; is told to charge for it; sits down at it.
@@ -32,6 +34,7 @@
 // they bring. neighbours.js has what comes of it in the last fight.
 
 import { deepFreeze } from '../../../../core/freeze.js';
+import { BOOKED_MOVES, withBooked } from './doubleBooked.js';
 import { HOLDING_FAVOURS, HOLDING_MOVES, HOLDING_WORDS } from './holdingOver.js';
 
 const FAIR_WON = 'f3:beat:ringmaster';
@@ -936,7 +939,7 @@ export const HAVEN_PEOPLE = deepFreeze([
       ...small(9, 'Vesper says if I get lost she will ring until I come back. So I am allowed to go anywhere, really.', 'I packed. It is mostly rocks.'),
     ],
   },
-].map(withHolding));
+].map(withHolding).map(withBooked));
 
 export const HAVEN_FAVOURS = deepFreeze([
   {
@@ -1029,14 +1032,14 @@ export const HAVEN_FAVOURS = deepFreeze([
 export const HAVEN_PLACES = deepFreeze({
   haven_innkeeper: { spot: 'inn_step', where: 'the inn, by its step' },
   haven_shopkeep: { spot: 'store_front', moved: { 6: 'swap_shop' }, where: 'the front of the shop' },
-  haven_ostler: { spot: 'well', moved: { 6: 'chapel_yard', 9: 'keepside_cart', 12: HOLDING_MOVES.haven_ostler }, where: 'by the well, or wherever the horses are' },
-  haven_post: { spot: 'post_counter', moved: { 9: 'keepside_well', 12: HOLDING_MOVES.haven_post }, where: 'outside the post office, or on the last of the round' },
+  haven_ostler: { spot: 'well', moved: { 6: 'chapel_yard', 9: 'keepside_cart', 12: HOLDING_MOVES.haven_ostler, 15: BOOKED_MOVES.haven_ostler }, where: 'by the well, or wherever the horses are' },
+  haven_post: { spot: 'post_counter', moved: { 9: 'keepside_well', 12: HOLDING_MOVES.haven_post, 15: BOOKED_MOVES.haven_post }, where: 'outside the post office, or on the last of the round' },
   haven_bridgewarden: { spot: 'bridge_foot', where: 'the town\'s side of the bridge north' },
-  haven_gateguard: { spot: 'south_lane', moved: { 6: 'estate_gate', 9: 'keep_gate', 12: HOLDING_MOVES.haven_gateguard }, where: 'the gate, or wherever the survey line is' },
+  haven_gateguard: { spot: 'south_lane', moved: { 6: 'estate_gate', 9: 'keep_gate', 12: HOLDING_MOVES.haven_gateguard, 15: BOOKED_MOVES.haven_gateguard }, where: 'the gate, or wherever the survey line is' },
   haven_sexton: { spot: 'bell', where: 'by the bell' },
-  haven_baker: { spot: 'green', moved: { 12: HOLDING_MOVES.haven_baker }, where: 'the green, across from the inn' },
-  haven_hedgewitch: { spot: 'back_gardens', moved: { 12: HOLDING_MOVES.haven_hedgewitch }, where: 'the last garden in town, by a hedge' },
-  haven_child: { spot: 'high_street_west', moved: { 12: HOLDING_MOVES.haven_child }, where: 'the end of town that looks at the hill' },
+  haven_baker: { spot: 'green', moved: { 12: HOLDING_MOVES.haven_baker, 15: BOOKED_MOVES.haven_baker }, where: 'the green, across from the inn' },
+  haven_hedgewitch: { spot: 'back_gardens', moved: { 12: HOLDING_MOVES.haven_hedgewitch, 15: BOOKED_MOVES.haven_hedgewitch }, where: 'the last garden in town, by a hedge' },
+  haven_child: { spot: 'high_street_west', moved: { 12: HOLDING_MOVES.haven_child, 15: BOOKED_MOVES.haven_child }, where: 'the end of town that looks at the hill' },
 });
 
 /** Who stands with the contestants on Floor 9, by what was done for them, and what they bring: `does` is neighbours.js's. */

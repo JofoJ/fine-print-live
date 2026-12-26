@@ -28,6 +28,9 @@
 //                      'new', 'held' or 'lost' (holding.js). On a floor with no greens none is in any state
 //   notice             a machine whose green the Notice of Possession that is out now names
 //   manned             a machine whose green has the hands to be held by itself, by that notice
+//   act                { act: side } or { act: [sides] }, of the running order: 'open', 'ours' or 'theirs' (billing.js).
+//                      On a floor with no such order no act is on any side
+//   bill               { ours: least, theirs: least }, either or both: how many acts each show has, at the least
 //   lamps              the least number of lamps that are lit on this floor (growth.js). With none of them it is 0
 //   floor              the floor's number
 //   race, cls, holds   an id, or a list of which one will do; `cls: null` is nobody's class yet.
@@ -55,6 +58,8 @@ const TESTS = Object.freeze({
   green: (wanted, { greenOf }) => Object.entries(wanted).every(([machine, states]) => list(states).includes(greenOf(machine)?.state)),
   notice: (machine, { greenOf }) => greenOf(machine)?.named === true,
   manned: (machine, { greenOf }) => greenOf(machine)?.manned === true,
+  act: (wanted, { sideOf }) => Object.entries(wanted).every(([act, sides]) => list(sides).includes(sideOf(act))),
+  bill: (wanted, { actsOf }) => Object.entries(wanted).every(([side, least]) => actsOf(side) >= least),
   lamps: (least, { lamps }) => lamps >= least,
   floor: (floors, { floor }) => list(floors).includes(floor),
   race: (ids, { race }) => list(ids).includes(race),
@@ -109,10 +114,13 @@ export function answersOf(group, facts) {
 
 /**
  * What a sign says that tells how things stand, as lines: each is a list of parts, a text or { when, line, else },
- * which is `line` while its condition holds. For the menu of Floor 14, whose courses are crossed off it.
+ * which is `line` while its condition holds, and `else` may be such a part itself. For the menu of Floor 14, whose
+ * courses are crossed off it, and the running order of Floor 15.
  */
-export const wordsNow = (now, facts) => now.map((parts) => (
-  parts.map((part) => (typeof part === 'string' ? part : holds(part.when, facts) ? part.line : part.else)).join(' ')));
+export const wordsNow = (now, facts) => {
+  const said = (part) => (typeof part === 'string' ? part : said(holds(part.when, facts) ? part.line : part.else));
+  return now.map((parts) => parts.map(said).join(' '));
+};
 
 /** A line with the listener's name in it, where it asks for one. */
 export const spoken = (line, name) => line.replaceAll('{name}', name ?? 'contestant');

@@ -31,4 +31,6 @@ export const KEEPSAKES = Object.fromEntries([
     13, 'epic', { stats: { smarts: 5, grit: 5 }, hp: 60 }),
   keepsake('justified_pride', 'Pride, Justified', 'Held a little high, and quite right too. It has been handed down so often that nobody recalls what it was for.',
     14, 'epic', { stats: { charm: 6, brawn: 5 }, hp: 60 }),
+  keepsake('footnote', 'Footnote, Load-Bearing', 'Take it out, and the whole page comes down. Nobody has read it, which is how it has lasted.',
+    15, 'epic', { stats: { smarts: 6, grit: 6 }, hp: 60 }),
 ].map((gear) => [gear.id, gear]));

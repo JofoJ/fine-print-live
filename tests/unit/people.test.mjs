@@ -65,6 +65,7 @@ const FACTS = {
   record: ['f1:cleared:copy_room'], isCleared: (name) => name === 'Copy Room', isLight: (name) => name === 'Break Room',
   greenOf: (machine) => ({ spot: { state: 'held', manned: true, named: true }, crane: { state: 'lost', manned: false, named: false } }[machine] ?? null), second: null, floor: 1, race: 'human', cls: null, held: ['stale_bagel'], health: 0.5, talked: 1, moved: false,
   company: false, deaths: 0, fell: 1, lamps: 3, favourState: () => 'open',
+  sideOf: (act) => ({ flock: 'ours', mill: 'theirs' })[act] ?? null, actsOf: (side) => ({ ours: 3, theirs: 1 })[side] ?? 0,
 };
 
 test('a condition holds when every part of it does', () => {
@@ -75,6 +76,8 @@ test('a condition holds when every part of it does', () => {
   assert.ok(!holds({ healthBelow: 0.5 }, FACTS) && !holds({ talked: [0, 0] }, FACTS) && !holds({ talked: [2] }, FACTS));
   assert.ok(holds({ not: { deaths: 1 }, any: [{ race: 'gargoyle' }, { floor: 1 }] }, FACTS));
   assert.ok(holds({ light: 'Break Room' }, FACTS) && !holds({ light: 'Copy Room' }, FACTS));
+  assert.ok(holds({ act: { flock: 'ours', mill: ['open', 'theirs'] } }, FACTS) && !holds({ act: { mill: 'ours' } }, FACTS) && !holds({ act: { bean: ['open', 'ours', 'theirs'] } }, FACTS));
+  assert.ok(holds({ bill: { ours: 3 } }, FACTS) && holds({ bill: { ours: 2, theirs: 1 } }, FACTS) && !holds({ bill: { ours: 3, theirs: 2 } }, FACTS));
   assert.ok(holds({ lamps: 3, fell: 1 }, FACTS) && !holds({ lamps: 4 }, FACTS) && !holds({ fell: 2 }, FACTS));
   assert.throws(() => holds({ mood: 'fine' }, FACTS), /No such condition/);
 });
@@ -557,10 +560,10 @@ test('every record a person asks after is one that something writes', () => {
   }
   for (const { groups } of Object.values(PEOPLE)) {
     for (const { writes, answers = [], when } of groups) {
-      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10, 11, 12, 13, 14];
+      const floors = when?.floor ? [when.floor] : [1, 2, 3, 6, 9, 10, 11, 12, 13, 14, 15];
       for (const entry of [writes, ...answers.map((answer) => answer.writes)]) if (entry) for (const floor of floors) written.add(`f${floor}:${entry}`);
       // What a reply writes goes under the floor of the answer that led to it.
-      if (writes && !when?.floor) for (const floor of [3, 6, 9, 10, 11, 13, 14]) written.add(`f${floor}:${writes}`);
+      if (writes && !when?.floor) for (const floor of [3, 6, 9, 10, 11, 13, 14, 15]) written.add(`f${floor}:${writes}`);
     }
   }
   for (const { id, groups, idle, moves = [] } of Object.values(PEOPLE)) {
