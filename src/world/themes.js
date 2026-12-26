@@ -132,3 +132,13 @@ export const HOLDING_THEME = Object.freeze({
   ambientScale: 1.35,
   coldTint: 0xffb46a,
 });
+
+/** The garden of a starship, by starlight through wet glass: dim and green, until a lamp is lit. */
+export const GLASSHOUSE_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'glasshouse',
+  name: 'The Glasshouse',
+  look: 'glasshouse',
+  ambientTint: 0x86b89c,
+  coldTint: 0xffd27a,
+});
