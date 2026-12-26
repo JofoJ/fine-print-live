@@ -61,10 +61,10 @@ async function openPages(browser, server, tokens, query, viewport) {
     const page = await context.newPage();
     page.diag = attachDiagnostics(page);
     page.diag.allowedOrigins.push(server.origin);
-    // Both of two send every save, and the second of each is refused.
+    // Both of two send every save, the last one with the end of the visit, and the second of each is refused.
     page.faults = [];
     page.on('console', (said) => {
-      if (said.type() === 'error' && !(said.location().url.endsWith('/api/worlds/save') && said.text().includes('status of 409'))) page.faults.push(`${said.text()} (${said.location().url})`);
+      if (said.type() === 'error' && !(/\/api\/worlds\/(save|end)$/.test(said.location().url) && said.text().includes('status of 409'))) page.faults.push(`${said.text()} (${said.location().url})`);
     });
     await page.goto(`${server.origin}/${query}`);
     if (tokens.length > 1) await expect(ui(page, 'seat').nth(i)).toHaveText(new RegExp(`^${NAMES[i]}`));
@@ -122,6 +122,26 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
       await goIn(pages);
       const contracts = async (page) => (await stateOf(page)).contestants.map(({ cls, second }) => ({ cls, second }));
       expect(await contracts(pages[0])).toEqual(classes.map((cls) => ({ cls, second: null })));
+
+      // For two the clock runs on behind the pause card. Nothing opens over it, neither by itself nor at a press by the desk.
+      if (classes.length > 1) {
+        for (const page of pages) {
+          await page.bringToFront();
+          await page.keyboard.press('Escape');
+          await expect(ui(page, 'pause')).toBeVisible();
+        }
+        const { x, z } = await pages[0].evaluate(() => window.__game.telemetry().interactables.stations.find(({ station }) => station === 'careers'));
+        await soonTogether(pages, { places: { c1: { x: x - 0.4, z: z + 1.2 }, c2: { x: x + 0.4, z: z + 1.2 } } });
+        for (const page of pages) await expect.poll(async () => (await stateOf(page)).time).toBeGreaterThan(5);
+        for (const page of pages) {
+          await page.bringToFront();
+          await page.keyboard.press('KeyE');
+          await page.waitForTimeout(600);
+          await expect(ui(page, 'pause')).toBeVisible();
+          await expect(page.locator('.panel-frame')).toHaveCount(0);
+          await page.keyboard.press('Escape');
+        }
+      }
 
       // The desk calls each of them by itself, and what it teaches is on a bar.
       for (const page of pages) await sign(page);

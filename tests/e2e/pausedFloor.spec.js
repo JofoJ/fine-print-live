@@ -185,3 +185,23 @@ test('the floor behind the results rests too, while its rules go on, and the sta
   expect((await over(page, 30))[0]).toBeGreaterThanOrEqual(29);
   assertClean(diag);
 });
+
+for (const [width, height] of [[1280, 720], [800, 450], [375, 812]]) {
+  test(`at ${width}x${height} every button of the pause card is in sight`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const diag = await openFile(page, { query: '?seed=still', map: '1' });
+    await page.keyboard.press('Escape');
+    for (const name of ['resume', 'settings', 'leave']) await expect(page.locator(`#pause [data-ui="${name}"]`)).toBeInViewport({ ratio: 1 });
+    assertClean(diag);
+  });
+}
+
+test('in a window too low for the pause card, it scrolls to its last button', async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 260 });
+  const diag = await openFile(page, { query: '?seed=still', map: '1' });
+  await page.keyboard.press('Escape');
+  await page.mouse.move(400, 130);
+  await page.mouse.wheel(0, 1000);
+  await expect(page.locator('#pause [data-ui="leave"]')).toBeInViewport({ ratio: 1 });
+  assertClean(diag);
+});
