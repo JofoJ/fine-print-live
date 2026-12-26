@@ -6,15 +6,15 @@ import { moveOf } from '../game/content/live/monsters.js';
 import { el } from './dom.js';
 
 const STYLE = `
-#boss-hint { position: absolute; top: 8.6em; left: 50%; display: grid; gap: 0.4em; padding: 0.4em 1em 0.45em; background: rgba(14, 12, 19, 0.9); border-bottom: 3px solid #ff9a5a; color: var(--gold); font-weight: 700; text-align: center; white-space: nowrap; transform: translateX(-50%); pointer-events: none; }
+#boss-hint { position: absolute; top: 8.6em; left: 50%; display: grid; gap: 0.4em; padding: 0.4em 1em 0.45em; background: rgba(14, 12, 19, 0.9); border-bottom: 3px solid #ff9a5a; color: var(--gold); font-weight: 700; text-align: center; width: max-content; max-width: calc(100% - 1.2em); box-sizing: border-box; transform: translateX(-50%); pointer-events: none; }
 #boss-hint[hidden], #boss-hint .left[hidden] { display: none; }
 #boss-hint .left { height: 0.5em; background: #3a2b20; }
 #boss-hint .left i { display: block; height: 100%; background: #ff9a5a; }`;
 
-/** The hint for the move a boss is winding up, { text, left }, or null. `left` is the share still to do, or null. */
+/** The hint for the move that somebody is winding up, a boss before any other, { text, left }, or null. `left` is the share still to do, or null. */
 export function hintFor(enemies) {
-  for (const enemy of enemies) {
-    if (!enemy.alive || !enemy.boss || enemy.state !== 'windup') continue;
+  const winding = [...enemies].filter(({ alive, state }) => alive && state === 'windup');
+  for (const enemy of [...winding.filter(({ boss }) => boss), ...winding.filter(({ boss }) => !boss)]) {
     const move = moveOf(enemy.kind, enemy.move);
     if (!move?.hint) continue;
     const left = move.breakable ? (enemy.hp - enemy.breakAt) / (move.breakable.share * enemy.maxHp) : null;

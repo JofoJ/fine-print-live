@@ -22,6 +22,7 @@ import { runCommand } from './commands.js';
 import { CombatSystem } from './combat.js';
 import { ContestantBody } from './contestantBody.js';
 import { CLASSES, GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
+import { teachDue } from './careers.js';
 import { changeSheet, createContestant } from './contestants.js';
 import { ATTACK_ID } from './derive.js';
 import { updateDowned } from './downed.js';
@@ -29,12 +30,14 @@ import { EnemySystem } from './enemies.js';
 import { FieldSystem } from './fields.js';
 import { Game } from './game.js';
 import { holdPresses } from './heldPress.js';
+import { HoldingSystem } from './holding.js';
 import { InteractableSystem } from './interactables.js';
 import { fullLook } from './looks.js';
 import { LootSystem } from './loot.js';
 import { resizeMonsters } from './party.js';
 import { MAX_CARRIED } from './pack.js';
 import { installParcelPrizes } from './parcels.js';
+import { MachineSystem } from './machines.js';
 import { NeighbourSystem } from './neighbours.js';
 import { OddPerks } from './oddPerks.js';
 import { GravitySystem } from './gravity.js';
@@ -47,6 +50,7 @@ import { installHardship } from './hardship.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { installRecord } from './record.js';
+import { mannersFactor } from './removers.js';
 import { RevolveSystem } from './revolve.js';
 import { RoomSystem } from './rooms.js';
 import { ShortcutSystem } from './shortcuts.js';
@@ -214,10 +218,10 @@ const memberContestant = ({ sheet, ...who }) => ({ ...checkedWho(who), sheet, ba
 function pickedContestant(picked) {
   if (picked === null) return { name: null, look: null, sheet: newSheet(), bare: true };
   const {
-    name, race, look, cls = null, level = 1, gear = [], sheet = {},
+    name, race, look, cls = null, second = null, level = 1, gear = [], sheet = {},
   } = picked;
   const who = checkedWho({ name, race, look });
-  if (cls !== null && !liveRecord(CLASSES, cls)) throw new TypeError(`No such class: ${String(cls)}`);
+  for (const id of [cls, second]) if (id !== null && !liveRecord(CLASSES, id)) throw new TypeError(`No such class: ${String(id)}`);
   if (!Number.isInteger(level) || level < 1 || level > MAX_LEVEL) {
     throw new TypeError(`Level must be a whole number from 1 to ${MAX_LEVEL}`);
   }
@@ -225,7 +229,7 @@ function pickedContestant(picked) {
   const owned = gear.filter((id) => hasId(GEAR, id));
   return {
     ...who,
-    sheet: readySheet(sheetAtLevel({ race, cls, level, gear: owned }), sheet),
+    sheet: readySheet(sheetAtLevel({ race, cls, second, level, gear: owned }), sheet),
     bare: race === null && cls === null && level === 1 && owned.length === 0,
   };
 }
@@ -253,12 +257,14 @@ function sandboxSheet(sheet) {
  * `foes` are kinds of live monster to stand there instead, with no dummies about.
  * `ai` lets the bot play, and 'person' or 'firstTimer' has it play as one of them does, for measuring; to change that later, replace `sim.ai.enabled`. In a
  * `sandbox` MP refills by itself and five dummies stand about to be hit. `contestant`
- * is the { name, race, look } a player picked, for the local contestant, with a `cls`,
+ * is the { name, race, look } a player picked, for the local contestant, with a `cls`, a `second` one,
  * a `level` and the `gear` it owns if it has them, and a `sheet` of choices made already
  * (see readyMade.js). A sandbox given none of race, class, level and gear knows every live
  * skill; any other contestant knows what it has earned.
  * `startAt` is where on its first floor: 'entrance', or the door of the 'keeper' or the 'boss'.
  * With `kit` 'all', as in every sandbox, it has three of each item that is used in a fight.
+ * `signsAs` is for a rehearsal: the desk of the Career Fair, and what a second contract teaches, go by
+ * that floor in place of the one it is on.
  * For more than one, give `contestants`, a list of the same, and `local`, the place in it
  * of the one this screen plays. The place changes no rule.
  * `save` is the world to go on in, as `readSave` gives it: the seed and the floor are the
@@ -266,7 +272,7 @@ function sandboxSheet(sheet) {
  */
 export function createSim({
   save = null, seed = save?.seed, floor: firstFloor = save && floorToEnter(save), map = firstFloor === null ? 'generated' : 'office', fixture = false, ai: aiEnabled = false, sandbox = fixture, contestant = null, monsters = 0,
-  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0,
+  foes = [], kit = sandbox ? 'all' : null, startAt = 'entrance', contestants = [contestant], local = 0, signsAs = null,
 } = {}) {
   if (seed === undefined || seed === null || seed === '') throw new TypeError('createSim requires a seed');
   if (!MAPS.includes(map)) throw new TypeError(`No such map: ${map}`);
@@ -303,6 +309,7 @@ export function createSim({
   });
   game.localId = ids[local];
   game.floorNumber = firstFloor ?? 1;
+  if (signsAs !== null) game.signsAs = signsAs;
 
   /** The seed of a generator that rolls on through the run. Each save starts it afresh, so that coming back does not repeat its rolls. */
   const rollSeed = (name) => deriveSeed(game.runSeed, name, ...(game.saves > 0 ? [game.saves] : []));
@@ -322,6 +329,8 @@ export function createSim({
   const segments = new SegmentSystem(ctx, { pickups, isDrawn: () => !fixture && map === 'office' });
   const sponsors = new SponsorSystem({ ctx, audience });
   const turf = new TurfSystem(ctx);
+  const holding = new HoldingSystem(ctx);
+  ctx.holding = holding;
   const people = new PeopleSystem(ctx);
   ctx.people = people;
   const classPerks = new ClassPerks(ctx, { pickups });
@@ -335,9 +344,12 @@ export function createSim({
   ctx.gravity = gravity;
   combat.gravity = gravity;
   combat.terms.push((source, target) => gravity.softenedBy(target));
+  combat.terms.push((source, target) => mannersFactor(combat, source, target));
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;
+  const machines = new MachineSystem(ctx);
+  ctx.machines = machines;
   const perkSeed = rollSeed('perks');
   combat.rng = new RNG(perkSeed);
 
@@ -421,6 +433,7 @@ export function createSim({
     const layout = fixture ? layoutFixtureRoom() : layoutFloor(dungeon);
     const plans = layout.plans ?? null;
     turf.load(dungeon);
+    holding.load(dungeon);
 
     collision.setBounds(layout.bounds);
     collision.addMany(layout.colliders);
@@ -491,16 +504,18 @@ export function createSim({
     };
     rooms.load({ dungeon, interactables, enemies });
     turf.tendStalls();
+    holding.tend();
     people.load({ dungeon, interactables, navGrid });
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
-      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf });
+      : openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, revolves, tide, gravity });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity });
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
     });
     if (world) restoreSegment(world, { floor, segments });
+    for (const contestant of game.contestants) teachDue(ctx, contestant);
   }
 
   /**
@@ -751,8 +766,10 @@ export function createSim({
     if (game.gameState === 'playing') {
       segments.update(dt);
       neighbours.update(dt);
+      machines.update(dt);
       rooms.updateClears(game.contestants);
       turf.update(dt);
+      holding.update(dt);
       shortcuts.update(dt);
       updateDowned(ctx, game.contestants, dt);
     }
@@ -880,10 +897,12 @@ export function createSim({
     loot,
     gearPowers,
     neighbours,
+    machines,
     oddPerks,
     gearDrops,
     segments,
     turf,
+    holding,
     ai,
     get floor() {
       return floor;

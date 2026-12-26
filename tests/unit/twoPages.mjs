@@ -11,13 +11,14 @@ export const pairAt = (level) => [0, 1].map((i) => ({
 }));
 
 /** The bot at one contestant's keyboard. What it keeps for itself is no part of the state. */
-function botFor(sim, seat) {
+function botFor(sim, seat, { person = null, noticeWay = 'weigh' }) {
   const contestant = sim.game.contestants[seat];
   const game = Object.create(sim.game, { local: { value: () => contestant } });
   game.mode = 'attract';
   const ai = new AIController({
-    game, getFloor: () => sim.floor, pickups: sim.pickups, collision: sim.collision, fields: sim.fields, enabled: () => true, seed: 100 + seat,
+    game, getFloor: () => sim.floor, pickups: sim.pickups, collision: sim.collision, fields: sim.fields, enabled: () => true, seed: 100 + seat, person,
   });
+  ai.noticeWay = noticeWay;
   return () => {
     game.goal = 'idle';
     ai.update(1 / 60, sim.game.time);
@@ -26,12 +27,12 @@ function botFor(sim, seat) {
 
 /**
  * Play a floor with a bot at each page, `who` being the two of them, until they stand on the stairs or
- * `limit` ticks are over. `prepare(sim)` is done to both pages before the first tick. The pages must have one game all the way. Gives { sims, cleared }, by name.
+ * `limit` ticks are over. `bots` is how each of them plays: as which `person`, and its `noticeWay`. `prepare(sim)` is done to both pages before the first tick. The pages must have one game all the way. Gives { sims, cleared }, by name.
  */
-export function playTwoPages({ seed, floor: number, who, limit, prepare = () => {} }) {
+export function playTwoPages({ seed, floor: number, who, limit, prepare = () => {}, bots: ways = [{}, {}] }) {
   const sims = [0, 1].map((seat) => createSim({ seed, floor: number, contestants: who, local: seat }));
   sims.forEach(prepare);
-  const bots = sims.map((sim, seat) => botFor(sim, seat));
+  const bots = sims.map((sim, seat) => botFor(sim, seat, ways[seat]));
   const [{ game, floor }] = sims;
   const cleared = [];
   let arrived = false;

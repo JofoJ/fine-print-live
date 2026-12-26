@@ -1,6 +1,6 @@
 # A second class: design
 
-2026-12-25. Nothing here is built. **Jake's:** a second class is signed for; Floors 1 to 9 stay as hard as they are; fun first; no long balancing; no mouse needed; eight classes belong to one race each. Floor 12 is from the brief. **All else is Claude's proposal**, names too. Jake's questions are at the end.
+2026-12-25. **Jake approved this design whole on 2026-12-25, with all three picks at the end.** Pieces 1 to 4 are being built first; he tries Countersigned before 5 and 6 are begun. **Jake's from the start:** a second class is signed for; Floors 1 to 9 stay as hard as they are; fun first; no long balancing; no mouse needed; eight classes belong to one race each. Floor 12 is from the brief. **All else was Claude's proposal**, names too.
 
 ## The signing
 
@@ -103,7 +103,7 @@ Each piece lands alone; 2 to 6 show nothing before Floor 12.
 
 **The Floor 12 builder provides:** `fair: true`; a `careers` desk, with a villager at it, in the room contestants arrive in; monsters tuned for about level 51 with two new skills, yet beatable with one class. Floors 13 to 18 have the desk too.
 
-## For Jake
+## For Jake (all three picks approved)
 
 1. **Is Countersigned how two classes work together?** Pick: yes, tried in the practice room first.
 2. **All 15 or 16 classes on the table, or five again?** Pick: all; other races' classes stay shut.

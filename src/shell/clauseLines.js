@@ -1,5 +1,6 @@
 // What Clause says as things happen, by event. Lines take turns, so a contestant hears
-// each before any again. `{name}`, `{monster}`, `{class}`, `{block}` and `{gang}` are filled in by `clauseLine`.
+// each before any again. `{name}`, `{monster}`, `{class}`, `{block}`, `{gang}`, `{green}` and
+// `{other}`, a second green, are filled in by `clauseLine`.
 
 export const CLAUSE_LINES = Object.freeze({
   runStarted: [
@@ -99,6 +100,43 @@ export const CLAUSE_LINES = Object.freeze({
   ],
   // Where the rooms have gravity switches, the first time of each: gravityLines.js.
   switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
+  // Floor 12, whose towns are held or lost: holdingLines.js has which is said when.
+  'bossLive.second_in_possession': ['{monster} will see you now, {name}. It has the key, the list and the better chair.'],
+  'bossLive.the_receiver': ['{monster} thanks you for coming, {name}. It will be taking the room, a little at a time. Do keep what you can.'],
+  noticeServed: [
+    'Notice of Possession: {green} and {other}. Objections are made in person, and so in one place at a time.',
+    'Possession is sought of {green} and {other}. Objections are heard standing up, on the grass.',
+    'Due notice, {name}: {green}, and {other}. It is all in order. Clause checked, and was a little sorry.',
+  ],
+  noticeAnswered: [
+    'An objection has been lodged at {green}. The movers will hear it now.',
+    'Somebody is standing on {green}, which counts as a reply. The movers have been told to bring pens.',
+    'The objection at {green} is noted, {name}. So are you, by several people with a van.',
+  ],
+  'greenHeld.contestants': [
+    'Possession of {green} stays with whoever was standing on it. Clause thanks the parties for standing.',
+    'The objection at {green} is upheld. The movers have been moved.',
+    'Title to {green} is unchanged. It was never written down, which made it very hard to take.',
+  ],
+  'greenHeld.neighbours': [
+    '{green} was held by the neighbours, {name}. Nobody had asked them to. Clause has no form for that.',
+    'A second objection was raised at {green}, by the people who live there. It was sustained, largely with a ladder.',
+    'The neighbours have kept {green}. They would like you to know that they did it without a permit.',
+  ],
+  greenLost: [
+    '{green} has been taken into possession. It is where you left it, with a ribbon round it.',
+    'Possession of {green} has passed to the Receiver. You could walk on and dispute it. Clause did not say so.',
+  ],
+  greenRetaken: [
+    '{green} is back with the people who live there. The ribbon was only on loan, and has been asked for.',
+    'Repossession of {green} is itself repossessed. The paperwork is going to be beautiful.',
+  ],
+  'machineStarted.weather': ['The Weather, Second-Hand, is in use by persons it was never licensed to. Rain is expected at four.'],
+  'machineStarted.spot': ['The Follow Spot is on, {name}, and is looking into every room before you do. It was built to find talent.'],
+  'machineStarted.crane': ['The Big Crane is in service. For the purposes of liability, passengers are laundry.'],
+  // What the Receiver's people do that is unlike the rest, the first time of each.
+  tagged: ['You are tagged for removal, {name}, and they are all coming for the tag. A good roll would shake it off. That was not advice.'],
+  turnedOver: ['The Follow Spot has had a word with {monster}. For the moment it reads to its own side.'],
   'slammed.monster': ['{monster} has met the station. Damage to the wall will be itemized.'],
   'slammed.contestant': ['{name} has been introduced to a wall. Both parties are holding up.'],
   switchHeld: ['The parties disagree about down. Down is therefore postponed.'],
@@ -108,6 +146,7 @@ export const CLAUSE_LINES = Object.freeze({
   service_corridor: ['The Service Corridor is open. Staff may now leave in either direction.'],
   crew_gates: ['The Crew Gates are up. You are not crew. Clause has stopped checking.'],
   ride_permit: ['Ride Operations is open. Two places cleared, as required. Clause had hoped you would lose count.'],
+  toll_house: ['The Toll House will see you now. You were expected in ones and twos, and you have come in numbers.'],
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
   sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
@@ -183,6 +222,13 @@ export const CLAUSE_LINES = Object.freeze({
     '{name} is now a {class}. There is no cooling-off period. There is barely a floor.',
     'Signed, sealed, and already regretted by someone. Welcome aboard, {class}.',
   ],
+  careersSecond: [
+    'One contract was meant to be enough. The Show has reviewed your survival and would like a second signature.',
+  ],
+  classSignedSecond: [
+    '{name} is now a {class} as well. The first contract has not been told.',
+    'A {class}, on top of everything else. {name} may now be blamed under two headings.',
+  ],
   victory: [
     'Every floor we have, one contestant, and no refunds. Clause finds {name} in breach of every expectation it had.',
   ],
@@ -192,7 +238,7 @@ export const CLAUSE_LINES = Object.freeze({
 export const articleFor = (name) => (/^[aeiou]/i.test(name) ? 'an' : 'a');
 
 /** The line for the `count`th time, from 0, that something has happened; null for what has no line. */
-export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant', block = 'the block', gang = 'the gang' } = {}) {
+export function clauseLine(event, count = 0, { name = 'the contestant', monster = 'opposition', cls = 'contestant', block = 'the block', gang = 'the gang', green = 'the green', other = 'the other green' } = {}) {
   const lines = Object.hasOwn(CLAUSE_LINES, event) ? CLAUSE_LINES[event] : null;
   if (!lines) return null;
   const line = lines[count % lines.length];
@@ -202,6 +248,8 @@ export function clauseLine(event, count = 0, { name = 'the contestant', monster 
     .replaceAll('{monster}', placed(monster))
     .replaceAll('{block}', placed(block))
     .replaceAll('{gang}', placed(gang))
+    .replaceAll('{green}', placed(green))
+    .replaceAll('{other}', placed(other))
     .replaceAll('{name}', name)
     .replaceAll('a {class}', `${articleFor(cls)} ${cls}`)
     .replaceAll('{class}', cls)

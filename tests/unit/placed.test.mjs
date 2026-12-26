@@ -38,7 +38,7 @@ function setup() {
 }
 
 test('everything that is placed has its work', () => {
-  assert.deepEqual(EVERY.sort(), Object.keys(PLACED).sort());
+  assert.deepEqual(EVERY.sort(), Object.keys(PLACED).filter((id) => id !== 'washing_line').sort()); // That one is the Big Crane's to set down.
 });
 
 test('a lob lands in a room on hold, is used up, and is seen in the state', () => {

@@ -120,3 +120,15 @@ export const LOW_ORBIT_THEME = Object.freeze({
   ambientTint: 0x9fb4d8,
   coldTint: 0xffb070,
 });
+
+/** The same town in late summer, three floors after it was to be empty. `ambientLate` is what the tint has come to once its towns are held. */
+export const HOLDING_THEME = Object.freeze({
+  ...FLOOR_THEME,
+  id: 'holding_over',
+  name: 'Holding Over',
+  look: 'holding',
+  ambientTint: 0xcfc49a,
+  ambientLate: 0x9a86b0,
+  ambientScale: 1.35,
+  coldTint: 0xffb46a,
+});

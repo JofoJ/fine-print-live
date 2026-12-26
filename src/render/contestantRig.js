@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { fullLook } from '../game/looks.js';
-import { buildGarb, buildWeapon } from './contestantKit.js';
+import { buildGarb, buildSash, buildWeapon } from './contestantKit.js';
 import { buildParts } from './contestantParts.js';
 
 const TAU = Math.PI * 2;
@@ -101,8 +101,8 @@ function mergePieces(pieces) {
   return mergeGeometries(plain, false);
 }
 
-/** All that `wear` goes by: the class for the garb, and the attack for the weapon. */
-export const kitKey = ({ sheet, derived: { attack } }) => `${sheet.cls} ${attack.weapon} ${attack.kind} ${attack.type}`;
+/** All that `wear` goes by: the class for the garb, the second for the sash, and the attack for the weapon. */
+export const kitKey = ({ sheet, derived: { attack } }) => `${sheet.cls} ${sheet.second} ${attack.weapon} ${attack.kind} ${attack.type}`;
 
 /**
  * A contestant, built from its look and race. Local +Z is forward, +X is the
@@ -241,6 +241,7 @@ export class ContestantRig {
     this.swordTip.position.set(0, buildWeapon(attack, add), 0);
     this.weaponKind = attack.kind;
     buildGarb(sheet.cls, add);
+    buildSash(sheet.second, add);
   }
 
   #dropKit() {

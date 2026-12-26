@@ -131,6 +131,15 @@ const SHAPES = {
     ],
     glow: [ball(0xffd27a, 0.1, [0.36, 2.12, 0.1]), box(0xffd27a, [0.3, 0.05, 0.02], [-0.16, 0.92, -0.155])],
   }),
+  /** Where the Big Crane sets down: a crate with a rail round it, and the hook it goes up by. */
+  crane: () => ({
+    solid: [
+      box(0x4a3526, [0.98, 0.1, 0.9], [0, 0.05, 0]), ...[-0.44, 0.44].flatMap((x) => [-0.4, 0.4].map((z) => box(0x7a5236, [0.08, 0.8, 0.08], [x, 0.5, z]))),
+      box(0x7a5236, [0.96, 0.07, 0.07], [0, 0.86, -0.4]), ...[-0.44, 0.44].map((x) => box(0x7a5236, [0.07, 0.07, 0.88], [x, 0.86, 0])),
+      rod(0x3a3f4a, 0.03, 1.4, [0, 1.6, -0.3]), paint(new THREE.TorusGeometry(0.13, 0.04, 6, 12), 0xd8a23c, [0, 1.0, -0.3]),
+    ],
+    glow: [ball(0xffd27a, 0.09, [0.44, 1.0, 0.4]), ball(0xffd27a, 0.09, [-0.44, 1.0, 0.4])],
+  }),
 };
 
 export class StationView {

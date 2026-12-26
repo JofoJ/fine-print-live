@@ -16,6 +16,7 @@ import { dodgeCost } from './stats.js';
 import { PLAYS } from './plays/index.js';
 import { covers, telegraphOf } from './telegraph.js';
 import { shutUnder } from './tide.js';
+import { greenAt, isManned } from './holding.js';
 import { adviceOn } from './turf.js';
 
 export const AI_CONFIG = Object.freeze({
@@ -127,6 +128,8 @@ export class AIController {
     this.blockOrder = null;
     /** How it plays a gravity switch: botSwitch.js. */
     this.switchWay = 'weigh';
+    /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
+    this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
 
     this.goal = 'idle';
@@ -520,6 +523,14 @@ export class AIController {
       }
     }
 
+    const green = this.#greenToStandOn(game, dungeon, body);
+    if (green) {
+      const isThere = currentRoom?.id === green.id;
+      return isThere ? { goal: 'idle', reason: 'notice', key: 'idle', target: null } : {
+        goal: 'explore', reason: 'notice', key: `notice:${green.id}`, target: { kind: 'room', id: green.id, x: green.cx, z: green.cz, stop: 0.3 },
+      };
+    }
+
     // Whoever it is shut in with is out with the tide, and has left nobody: she will be back.
     if (game.tide && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
       return { goal: 'idle', reason: 'ebbed', key: 'idle', target: null };
@@ -812,6 +823,23 @@ export class AIController {
     const first = open.filter(isFirst);
     const gap = ({ cx, cz }) => distance(body.x, body.z, cx, cz);
     return (first.length > 0 ? first : open).reduce((a, b) => (gap(a) <= gap(b) ? a : b));
+  }
+
+  /**
+   * The green to go and stand on for a notice, or null: none while there is a fight on. Two contestants
+   * go to one each, if there are two to go to, the first of them to the one that is nearer to it.
+   */
+  #greenToStandOn(game, dungeon, body) {
+    const notice = game.holding?.notice;
+    if (!notice || this.noticeWay === 'never' || game.rooms.some(({ state }) => state === 'live')) return null;
+    if (notice.at !== null) return dungeon.rooms[notice.at];
+    const wanted = notice.greens.filter((roomId) => this.noticeWay === 'always' || !isManned(game.holding, greenAt(game.holding, roomId))).map((roomId) => dungeon.rooms[roomId]);
+    if (wanted.length < 2) return wanted[0] ?? null;
+    const up = game.contestants.filter((contestant) => contestant.body.alive);
+    const first = up[0]?.body ?? body;
+    const gap = ({ cx, cz }) => distance(first.x, first.z, cx, cz);
+    const [near, far] = gap(wanted[0]) <= gap(wanted[1]) ? wanted : [...wanted].reverse();
+    return up.findIndex((contestant) => contestant.body === body) % 2 === 1 ? far : near;
   }
 
   /** Up to a block's door on the street, and then into the middle of it: the shortest way there may be through somebody else's. */

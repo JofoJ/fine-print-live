@@ -24,8 +24,13 @@
 //
 //   record, cleared    an entry of the record; a room of this floor, by name. A list is all of them
 //   light              a room of this floor, by name, whose gravity switch is down
+//   green              { machine: state } or { machine: [states] }, of the green that machine stands on:
+//                      'new', 'held' or 'lost' (holding.js). On a floor with no greens none is in any state
+//   notice             a machine whose green the Notice of Possession that is out now names
+//   manned             a machine whose green has the hands to be held by itself, by that notice
 //   floor              the floor's number
 //   race, cls, holds   an id, or a list of which one will do; `cls: null` is nobody's class yet.
+//   second             the same of a second class: `second: null` is whoever has signed for one or none
 //                      `holds` is an item in the pack or a piece of gear
 //   healthBelow        a share of all Health
 //   talked             [least, most] times this contestant has talked to them on this floor
@@ -45,9 +50,13 @@ const TESTS = Object.freeze({
   record: (ids, { record }) => list(ids).every((id) => record.includes(id)),
   cleared: (names, { isCleared }) => list(names).every((name) => isCleared(name)),
   light: (name, { isLight }) => isLight(name),
+  green: (wanted, { greenOf }) => Object.entries(wanted).every(([machine, states]) => list(states).includes(greenOf(machine)?.state)),
+  notice: (machine, { greenOf }) => greenOf(machine)?.named === true,
+  manned: (machine, { greenOf }) => greenOf(machine)?.manned === true,
   floor: (floors, { floor }) => list(floors).includes(floor),
   race: (ids, { race }) => list(ids).includes(race),
   cls: (ids, { cls }) => list(ids).includes(cls),
+  second: (ids, { second }) => list(ids).includes(second),
   holds: (ids, { held }) => list(ids).some((id) => held.includes(id)),
   healthBelow: (share, { health }) => health < share,
   talked: ([least, most = Infinity], { talked }) => talked >= least && talked <= most,

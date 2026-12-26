@@ -10,10 +10,14 @@ import { itemIcon, keyFor, nameOf, skillIcon, wordsWithKeys } from './panels/kit
 import { REEL_BUILDS, classNameOf, reelContestant, reelPlaces, wearingOf } from './reelBuilds.js';
 
 const MODEL = Object.freeze({ width: 270, height: 370 });
-/** The rows of the table. Who stands before the boss is not the same on every floor, so each place says that itself. */
+/** Who stands before the boss is not the same on every floor, so each place says that itself. */
 const PLACE_KINDS = Object.freeze({ entrance: 'Entrance', keeper: 'Before the boss', boss: 'The boss' });
-/** A name without its "The": there is a column for each floor, and they are narrow. */
+/** What a button says. There are three to a floor and room for eighteen floors, so the place's own name is beside Roll it. */
+const PLACE_WORDS = Object.freeze({ entrance: 'Door', keeper: 'Key', boss: 'Boss' });
+/** A name without its "The". */
 const short = (name) => name.replace(/^The /, '');
+const kindOf = ({ kind, startAt }) => kind ?? PLACE_KINDS[startAt];
+const wordOf = ({ kind, startAt }) => (kind === 'Leads a gang' ? 'Gang' : PLACE_WORDS[startAt]);
 const colorOf = ({ cls }) => (cls ? CLASSES[cls].color : '#a89f8e');
 
 function makePreview() {
@@ -72,15 +76,18 @@ export function runReel({ root, onBack }) {
     });
 
     const places = reelPlaces().map((each) => {
-      const spot = el('button', { type: 'button', 'aria-pressed': 'false', data: { place: `${each.floor}-${each.startAt}` } },
-        el('small', {}, each.kind ?? PLACE_KINDS[each.startAt]), el('strong', {}, short(each.name)));
+      const spot = el('button', { type: 'button', 'aria-pressed': 'false', title: `${kindOf(each)}: ${each.name}`, 'aria-label': `${kindOf(each)}: ${each.name}`, data: { place: `${each.floor}-${each.startAt}` } }, wordOf(each));
       spot.addEventListener('click', () => put(each));
       return { ...each, spot };
     });
 
+    const from = el('p', { className: 'from', 'aria-live': 'polite', data: { ui: 'from' } });
+
     function put({ floor, startAt }) {
       place = { floor, startAt };
-      pressOnly(places.map(({ spot }) => spot), places.find((each) => each.floor === floor && each.startAt === startAt).spot);
+      const picked = places.find((each) => each.floor === floor && each.startAt === startAt);
+      pressOnly(places.map(({ spot }) => spot), picked.spot);
+      from.replaceChildren(el('small', {}, `Floor ${floor}. ${kindOf(picked)}`), el('strong', {}, picked.name));
     }
 
     function pick(next) {
@@ -108,13 +115,12 @@ export function runReel({ root, onBack }) {
         preview ? el('div', { className: 'stage' }, el('div', { className: 'beam' }), preview.canvas) : null,
         details),
       el('div', { className: 'panel places' },
-        el('div', { className: 'kinds', 'aria-hidden': 'true' }, ...Object.values(PLACE_KINDS).map((kind) => el('span', {}, kind))),
-        ...floors.map((floor) => {
+        el('div', { className: 'floors' }, ...floors.map((floor) => {
           const here = places.filter((each) => each.floor === floor);
-          return el('div', { role: 'group', 'aria-label': `Floor ${floor}` },
-            el('h2', {}, el('span', {}, `Floor ${floor}`), ` ${short(here[0].floorName)}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
-        }),
-        el('div', { className: 'go' }, roll, back))));
+          return el('div', { role: 'group', 'aria-label': `Floor ${floor}, ${here[0].floorName}` },
+            el('h2', {}, el('span', {}, `${floor}`), ` ${short(here[0].floorName)}`), el('div', { className: 'spots' }, ...here.map(({ spot }) => spot)));
+        })),
+        el('div', { className: 'go' }, from, roll, back))));
     pick(REEL_BUILDS[0]);
     roll.focus();
   });

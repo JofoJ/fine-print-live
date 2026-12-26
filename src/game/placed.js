@@ -26,12 +26,15 @@ export const PLACED = Object.freeze({
   stasis_plate: { stun: 3 },
   bottled_puddle: { charges: 3, soaked: 9, slowed: 2 },
   decoy_hologram: { seconds: 20, radius: 6 },
-  warding_chalk: { seconds: 30, length: 3, thickness: 0.16 },
+  warding_chalk: { seconds: 30, length: 3, thickness: 0.16, stops: ['monster'] },
   summoning_circle: { radius: 8, to: 1, speed: 16 },
   fruit_basket: { charges: 3, hp: 25 },
+  washing_line: { seconds: 30, length: 3.4, thickness: 0.3, stops: ['monster', 'effect'] }, // Nobody lobs one: the Big Crane sets it down (machines.js).
   war_banner: { seconds: 60, radius: 3, shielded: 6, every: 0.5 },
 });
 
+/** Whether it stands across the way. */
+const isLine = ({ itemId }) => PLACED[itemId].length !== undefined;
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
 /** Why this contestant cannot lob this item there, or null. */
@@ -72,7 +75,7 @@ export class PlacedSystem {
     };
     this.nextId += 1;
     this.items.push(item);
-    if (itemId === 'warding_chalk') this.#drawLine(item);
+    if (isLine(item)) this.#drawLine(item);
     this.events.emit('itemPlaced', { id: item.id, itemId, roomId, ownerId, x, z });
     return item;
   }
@@ -87,10 +90,10 @@ export class PlacedSystem {
       .map(({ id, x, z }) => ({ id, x, z, radius: 0.3, reach: PLACED.decoy_hologram.radius, alive: true, dead: false }));
   }
 
-  // ---- A line of chalk ---------------------------------------------------------
+  // ---- A line, of chalk or of washing -------------------------------------------
 
-  #lineOf({ x, z, along }) {
-    const { length, thickness } = PLACED.warding_chalk;
+  #lineOf({ itemId, x, z, along }) {
+    const { length, thickness } = PLACED[itemId];
     return {
       type: 'box', x, z, halfX: (along === 'x' ? length : thickness) / 2, halfZ: (along === 'x' ? thickness : length) / 2,
     };
@@ -98,7 +101,7 @@ export class PlacedSystem {
 
   #drawLine(item) {
     const line = this.#lineOf(item);
-    this.collision.add({ ...line, tag: item.id, stops: ['monster'] });
+    this.collision.add({ ...line, tag: item.id, stops: [...PLACED[item.itemId].stops] });
     this.#blockCells(item);
   }
 
@@ -122,14 +125,14 @@ export class PlacedSystem {
     const grid = this.getNavGrid();
     for (const { ix, iz } of item.cells) grid?.setBlocked(ix, iz, false);
     // Another line may have found some of those cells taken.
-    for (const other of this.items) if (other.itemId === 'warding_chalk') this.#blockCells(other);
+    for (const other of this.items) if (isLine(other)) this.#blockCells(other);
   }
 
   // ---- Going to work -----------------------------------------------------------
 
   #end(item, quietly = false) {
     this.items = this.items.filter((other) => other !== item);
-    if (item.itemId === 'warding_chalk') this.#rubOut(item);
+    if (isLine(item)) this.#rubOut(item);
     if (!quietly) this.events.emit('placedEnded', { id: item.id, itemId: item.itemId, roomId: item.roomId, x: item.x, z: item.z });
   }
 

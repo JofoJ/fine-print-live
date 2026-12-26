@@ -26,12 +26,12 @@ export function createDuoBot(sim, contestant) {
 }
 
 /**
- * `testAtTick({ tick, sheets, places, finish, cleared, doors, segment, crowd })`, to be called on both pages with a tick
+ * `testAtTick({ tick, sheets, places, finish, cleared, doors, segment, crowd, signsAs })`, to be called on both pages with a tick
  * neither has reached. `sheets` and `places` are by contestant id: parts of a sheet, and
  * { x, z }. `finish` kills whatever lives in a room being fought in, and
  * `cleared` lists rooms to have been cleared already. `doors` opens every door. `segment` is { roomId, id }: that room is
  * cleared too, with the sign of that one up. `crowd` is { spots, roomId, rider }: monsters that walk
- * into it, the first with a rider.
+ * into it, the first with a rider. `signsAs` is the floor the Career Fair's desk is to go by.
  */
 export function installTestAtTick(sim) {
   const { game, combat, rooms } = sim;
@@ -45,7 +45,8 @@ export function installTestAtTick(sim) {
     // A hit holds the clock for whoever is alone, and no rule runs on those ticks: what was due on one is made on the next that does.
     const now = due.filter(({ tick }) => tick <= game.tick);
     for (const change of now) due.splice(due.indexOf(change), 1);
-    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], doors = false, segment = null, crowd = null } of now) {
+    for (const { tick, sheets = {}, places = {}, finish = false, cleared = [], doors = false, segment = null, crowd = null, signsAs = null } of now) {
+      if (signsAs !== null) game.signsAs = signsAs;
       if (doors) sim.floor.interactables.openAllDoors();
       for (const roomId of [...cleared, ...(segment ? [segment.roomId] : [])]) {
         Object.assign(rooms.byId(roomId), { state: 'cleared', seen: true });

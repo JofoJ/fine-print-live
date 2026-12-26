@@ -25,6 +25,7 @@ import { FloorLife } from './render/floorLife.js';
 import { GateView } from './render/gateView.js';
 import { Glimpses, lookOfRoom } from './render/glimpse.js';
 import { GravityView } from './render/gravityView.js';
+import { HoldingView } from './render/holdingView.js';
 import { HallLights } from './render/hallLights.js';
 import { MonsterView } from './render/monsterView.js';
 import { RiderView, addRiderNames } from './render/riderView.js';
@@ -34,13 +35,14 @@ import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
 import { AimView } from './render/aimView.js';
 import { markedFoe } from './game/aiming.js';
-import { lookOf } from './render/floorLooks.js';
+import { lightAt } from './render/floorLooks.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { PossessionView } from './render/possessionView.js';
 import { FindView } from './render/findView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
@@ -87,7 +89,7 @@ import {
 import { FLOORS } from './world/floors/index.js';
 
 const params = new URLSearchParams(window.location.search);
-const fixtureMode = params.get('fixture') === 'test-room';
+const fixtureMode = params.get('fixture') === 'test-room' || boot.practice;
 
 /** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {
@@ -136,6 +138,7 @@ const sim = createSim({
   ai: aiEnabled,
   monsters: boot.monsters,
   foes: boot.foes,
+  signsAs: boot.signsAs,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
@@ -234,6 +237,9 @@ let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
 let tideView = null;
 let gravityView = null;
+let possessionView = null;
+let holdingView = null;
+let shownHour = 0; // of the afternoon that is on the screen
 let walkwayView = null;
 let weatherView = null;
 let liveDropView = null;
@@ -365,7 +371,7 @@ const pauseRest = createPauseRest(); // Before the screens, so that it hears the
 boot.settings.onChange(pauseRest.stir); // Settings opens over a pause, and keeps its keys to itself.
 boot.padMenu.onNames(pauseRest.stir);
 const floorUi = createFloorUi({
-  sim, input, hud, two: duo, again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: duo, again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world || boot.signsAs), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
 });
 const bossCard = createBossCard(document.getElementById('ui'));
@@ -418,6 +424,8 @@ function clearFloorView() {
   revolveView.dispose();
   tideView.dispose();
   gravityView.dispose();
+  possessionView.dispose();
+  holdingView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -457,9 +465,7 @@ function buildFixtureView({ layout }) {
 function buildDungeonView({ dungeon, layout }) {
   const built = buildDungeonWorld({ dungeon, layout, materials });
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
-  lighting.setAmbient({
-    tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale, ...lookOf(dungeon.theme).light,
-  });
+  lighting.setAmbient(lightAt(dungeon.theme));
   cameraFollow.setBounds(built.cameraBounds);
   pipeline.setViewHeight(dungeon.world ? OUTDOORS_VIEW_HEIGHT : DEFAULT_VIEW_HEIGHT);
   return {
@@ -470,6 +476,7 @@ function buildDungeonView({ dungeon, layout }) {
     onDeck: built.onDeck,
     hiddenRooms: built.hiddenRooms,
     animate: built.animate,
+    setHour: built.country?.setHour,
     dispose: built.dispose,
     roomScreenBounds: { ...dungeon.bounds, floorY: 0, wallTop: 2.72 },
     activeRoomIdsFor: (x, z) => activeRoomsAt(dungeon, x, z),
@@ -481,6 +488,18 @@ function buildDungeonView({ dungeon, layout }) {
       planSummaries: built.planSummaries,
     },
   };
+}
+
+/** On a floor where it gets late, the light and the sky go by how late it is. */
+function showHour(isNew = false) {
+  const { hour } = holdingView;
+  if (!floor.dungeon || (isNew ? hour === 0 : Math.abs(hour - shownHour) < 0.004)) {
+    if (isNew) shownHour = 0;
+    return;
+  }
+  shownHour = hour;
+  lighting.setAmbient(lightAt(floor.dungeon.theme, hour));
+  floorView.setHour?.(hour);
 }
 
 /** Swap everything drawn for the floor the sim has just loaded. */
@@ -517,6 +536,11 @@ function showFloor() {
     scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
   });
   gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
+  possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
+  holdingView = new HoldingView({
+    scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
+  });
+  showHour(true);
   walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
   turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
   weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
@@ -601,7 +625,7 @@ function followMove(id = game.localId) {
   floorView?.cutaway?.update(body.x, body.z, 0, { snap: true });
 }
 game.events.on('contestantsWoke', () => followMove());
-for (const type of ['broughtIn', 'escaped', 'coachRode']) game.events.on(type, ({ id }) => followMove(id));
+for (const type of ['broughtIn', 'escaped', 'coachRode', 'craneRode']) game.events.on(type, ({ id }) => followMove(id));
 game.events.on('contestantDied', () => {
   if (game.gameState === 'deathCard') heroDemo.override = false;
 });
@@ -1224,6 +1248,9 @@ function frame(now) {
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
+  safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
+  safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
+  safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
   safely('floor', () => floorView.animate?.(seconds));

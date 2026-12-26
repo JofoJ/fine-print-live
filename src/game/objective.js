@@ -2,10 +2,12 @@
 // and nothing is kept, so it is the same on every screen and after a descent. It never
 // gives away a room nobody has seen: not where the key is, nor who is behind the locked door.
 
+import { contractDue, deskFloor } from './careers.js';
 import { GANGS, TURF_TUNING } from './content/live/gangs.js';
 import { segmentWords } from './content/live/segments.js';
 import { isKnown } from './rooms.js';
 import { countFor } from './shortcuts.js';
+import { noticeCard } from './holding.js';
 import { adviceOn } from './turf.js';
 
 const gap = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -56,7 +58,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
     hasKey: game.hasKey,
     keyAt: at(pickups.key),
     contestants: game.contestants.map(({ id, body, sheet }) => ({
-      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls,
+      id, x: body.x, z: body.z, dead: body.dead, parcels: sheet.parcels.length, offers: sheet.offers.length, unspent: sheet.unspent, cls: sheet.cls, contract: contractDue(sheet, deskFloor(game)),
     })),
     contestantId,
     segment: game.segment ? { goal: segmentWords(game.segment.id, game.floorNumber).goal, spot: at(game.segment.mark ?? game.segment.spot) } : null,
@@ -73,6 +75,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
       held: game.turf.blocks.filter(({ holder }) => holder === 'contestants').length,
       raid: game.turf.raid && { roomId: game.turf.raid.roomId, room: dungeon.rooms[game.turf.raid.roomId].name, gang: GANGS[game.turf.raid.gang].name, left: game.turf.raid.left },
     } : null,
+    notice: noticeCard(game, dungeon),
     rack: interactables.offers.filter(({ rack, roomId }) => rack && interactables.mayTake(roomId, contestantId)).map(at),
     monsters: [...(enemies?.enemies.values() ?? [])].filter(({ alive }) => alive).map((monster) => ({
       roomId: monster.roomId, x: monster.x, z: monster.z, boss: Boolean(monster.boss),
@@ -86,7 +89,7 @@ export function objectiveFacts(sim, contestantId = sim.game.localId) {
  * { x, z }, or null in a fight, when nobody needs telling where.
  */
 export function objectiveOf(facts) {
-  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [], permit = null } = facts;
+  const { playing, contestants, contestantId, rooms, doors, stations, monsters, hasKey, keyAt, stairs, rack = [], permit = null, notice = null } = facts;
   const me = contestants.find(({ id }) => id === contestantId);
   if (!playing || !me) return null;
   const say = (id, text, target = null) => ({ id, text, target: at(target) });
@@ -117,14 +120,24 @@ export function objectiveOf(facts) {
     return say('raid', `${turf.raid.gang} want ${turf.raid.room}. Be there in ${Math.max(5, Math.ceil(turf.raid.left / 5) * 5)} s`, doorTo(rooms.find(({ id }) => id === turf.raid.roomId)));
   }
 
+  if (notice) {
+    const left = `${Math.max(5, Math.ceil(notice.left / 5) * 5)} s`;
+    const come = notice.greens.find((green) => green.at);
+    if (come) return say('notice', `Go back to ${inLine(come.name)} in ${left}`, doorTo({ id: come.roomId }));
+    // Whichever the neighbours cannot hold, and the nearer of two that are alike.
+    const short = notice.greens.filter(({ manned }) => !manned);
+    const door = nearestDoor(doors.filter(({ roomId }) => (short.length > 0 ? short : notice.greens).some((green) => green.roomId === roomId)));
+    return say('notice', `Stand on ${notice.greens.map(({ name }) => inLine(name)).join(' or ')}: ${left}`, door);
+  }
+
   const seen = new Set(rooms.filter((room) => room.seen).map(({ id }) => id));
   const stationOf = (station) => nearest(me, stations.filter((entry) => entry.station === station && seen.has(entry.roomId)));
   // Who clears a room unsigned has seen the desk and thought better of it.
   const begun = rooms.some(({ state }) => state === 'cleared');
   const weapon = begun ? null : nearest(me, rack);
   if (weapon && gap(me, weapon) < RACK_NEAR) return say('rack', 'Choose a weapon, or walk on with your fists', weapon);
-  const careers = !me.cls && !begun ? stationOf('careers') : null;
-  if (careers) return say('careers', 'Sign for a class at the Career Fair desk', careers);
+  const careers = (!me.cls || me.contract === 'second') && !begun ? stationOf('careers') : null;
+  if (careers) return say('careers', me.cls ? 'The Career Fair desk has a second contract for you' : 'Sign for a class at the Career Fair desk', careers);
   if (keyAt) return say('take', 'Pick up the key', keyAt);
   const cot = me.unspent > 0 ? stationOf('cot') : null;
   const points = () => say('points', `Spend your ${me.unspent === 1 ? 'point' : 'points'} at the cot`, cot);

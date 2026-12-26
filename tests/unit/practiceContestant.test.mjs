@@ -10,7 +10,7 @@ import { local, practiceSim, stepFor } from './helpers.mjs';
 
 const LOOK = { body: 1, color: 2 };
 const read = (query) => practiceContestant(new URLSearchParams(query));
-const NOTHING = { race: null, cls: null, level: 1, gear: [], monsters: 0, foes: [] };
+const NOTHING = { race: null, cls: null, second: null, level: 1, gear: [], monsters: 0, foes: [] };
 
 /** The practice room as this address opens it for a guest. */
 function open(query) {
@@ -35,6 +35,13 @@ test('an id that is not live, or not the table\'s own, is nothing', () => {
   for (const cls of ['dog_walker']) assert.equal(read(`class=${cls}`).cls, null, cls);
   // A race the content has and no contestant starts as.
   assert.equal(read('race=roadside_possum').race, null);
+});
+
+test('a second class needs a first, and is another', () => {
+  assert.deepEqual([read('class=courier&second=bouncer').cls, read('class=courier&second=bouncer').second], ['courier', 'bouncer']);
+  for (const query of ['second=bouncer', 'class=courier&second=courier', 'class=courier&second=dog_walker', 'class=courier']) {
+    assert.equal(read(query).second, null, query);
+  }
 });
 
 test('a level is a whole number held to 1 to 99, and anything else is 1', () => {

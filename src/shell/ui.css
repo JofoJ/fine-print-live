@@ -188,6 +188,44 @@
 #segment.hurry .clock { color: var(--bad); }
 #ui.panel-open :is(#segment, #segment-offer), #ui.over :is(#segment, #segment-offer) { visibility: hidden; }
 
+/* The Notice of Possession: a paper, with a ribbon down one side. The hands are held up, or are not there. */
+#possession {
+  position: absolute;
+  top: 9.5em;
+  left: 1em;
+  width: 18.5em;
+  padding: 0.6em 0.8em 0.6em 1.3em;
+  border: 2px solid #3a2f3a;
+  background: linear-gradient(90deg, #d8447a 0 0.45em, #8e2450 0.45em 0.55em, transparent 0.55em), #f4ecd8;
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.45);
+  color: #2c2430;
+  animation: served 0.25s ease-out;
+}
+#possession .head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; }
+#possession .head > * { white-space: nowrap; }
+#possession .clock { font-size: 1.25em; }
+#possession .bar { height: 0.4em; margin: 0.35em 0 0.5em; background: rgba(44, 36, 48, 0.18); }
+#possession .bar i { display: block; height: 100%; background: #8e2450; }
+#possession ul { margin: 0; padding: 0; list-style: none; }
+#possession li { display: grid; grid-template-columns: 1fr auto; gap: 0.1em 0.6em; padding: 0.3em 0; border-top: 1px dashed rgba(44, 36, 48, 0.4); }
+#possession .green { font-weight: bold; }
+#possession .says { grid-column: 1 / -1; font-size: var(--small); }
+#possession .short .says { color: #a01c30; font-weight: bold; }
+#possession .answered .says, #possession .held .says { color: #1d6440; font-weight: bold; }
+#possession .lost .green { text-decoration: line-through; text-decoration-color: #d8447a; text-decoration-thickness: 0.18em; }
+#possession .lost .says { color: #8e2450; }
+#possession .hands { display: flex; gap: 0.22em; align-items: center; }
+/* A palm and four fingers, or the outline of where one would be. */
+#possession .hands i { width: 0.85em; height: 1.05em; border: 2px solid #2c2430; border-radius: 0.35em 0.35em 0.25em 0.25em; opacity: 0.45; }
+#possession .hands .up {
+  border: 0; border-radius: 0; background: #2c2430; opacity: 1;
+  clip-path: polygon(0 45%, 14% 45%, 22% 55%, 22% 14%, 38% 14%, 38% 45%, 43% 45%, 43% 0, 58% 0, 58% 45%, 63% 45%, 63% 8%, 78% 8%, 78% 48%, 84% 48%, 84% 24%, 100% 24%, 100% 72%, 80% 100%, 34% 100%);
+}
+#possession p { margin: 0.4em 0 0; font-size: var(--small); font-style: italic; }
+#possession.hurry .clock { color: #a01c30; }
+#ui.panel-open #possession, #ui.over #possession, body:has(#guide.large) #possession { visibility: hidden; }
+@keyframes served { from { transform: translateX(-2em) rotate(-3deg); opacity: 0; } }
+
 /* It may be long, so the small map steps aside for it. What to do next stays. */
 body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map { visibility: hidden; }
 
@@ -461,6 +499,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .contract.open .contract-head .emblem { width: 3.9em; height: 3.9em; }
 .contract.open .emblem { grid-row: 1 / 3; }
 .contract.open .contract-name { font-size: 1.9em; }
+.contract:not(.open) .contract-role { letter-spacing: -0.06em; overflow-wrap: anywhere; }
 .contract.open .contract-role { align-self: start; font-size: 1em; }
 
 .contract-brief { display: flex; flex: 1; flex-direction: column; gap: 0.8em; align-items: center; padding: 0.9em 0.5em; text-align: center; }
@@ -660,7 +699,11 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   position: relative;
   display: grid;
   gap: 0.75em;
+  box-sizing: border-box;
   width: 40em;
+  max-width: calc(100vw - 1.2em);
+  max-height: calc(100vh - 1.2em);
+  overflow: hidden auto;
   padding: 2em 2.4em 1.8em;
   background: linear-gradient(175deg, #f3ebd8, #d8cbb0);
   color: #221a14;
@@ -700,7 +743,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 /* ---- The finish, after the last floor: the winner on the left, the certificate on the right */
 
 .finish {
-  position: absolute; inset: 0; display: grid; grid-template-columns: 22em 46em; gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
+  position: absolute; inset: 0; display: grid; grid-template-columns: minmax(16em, 22em) minmax(0, 46em); gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
   background: radial-gradient(circle at 30% 45%, color-mix(in srgb, var(--class) 26%, #0b0910), #07060b 75%);
 }
 .finish .rays { left: 24%; opacity: 0.8; animation: turn 60s linear infinite; }
@@ -708,7 +751,7 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .winner canvas { width: 20em; height: 31.6em; margin-bottom: -2.4em; }
 #ui .winner-name { color: var(--gold); font-size: 1.5em; font-weight: 700; overflow-wrap: anywhere; }
 #ui .winner-class { padding: 0.05em 0.5em; background: var(--class); color: var(--on-class); font-size: 2em; font-weight: 800; box-shadow: 0.12em 0.12em 0 #000; }
-#results .finish section { width: auto; gap: 0.6em; padding: 1.6em 2em 1.5em; }
+#results .finish section { width: auto; max-width: none; gap: 0.6em; padding: 1.6em 2em 1.5em; }
 #results .finish dl { grid-template-columns: repeat(5, auto); padding: 0.55em 0; }
 #results .met { display: grid; gap: 0.15em; }
 #results .met li { display: flex; justify-content: space-between; gap: 1em; }
@@ -719,6 +762,32 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 #results .finish .actions { flex-wrap: wrap; }
 #results .finish .actions button { flex: 1 1 auto; }
 #results .finish .actions .primary { flex-grow: 3; }
+#results .actions { position: sticky; bottom: -1px; z-index: 1; background: #dcd0b6; box-shadow: 0 0 0 0.5em #dcd0b6, 0 1.6em 0 0.5em #dcd0b6; }
+#ui .winner.two .winner-class { font-size: 1.5em; }
+#ui .winner.two .winner-class + .winner-class { margin-top: 0.25em; }
+.winner.two canvas { width: 18em; height: 28.4em; }
+@media (max-width: 1119px) {
+  .finish { grid-template-columns: 17em minmax(0, 1fr); padding: 0 0.6em; }
+  .winner canvas, .winner.two canvas { width: 17em; height: 26.9em; }
+  #ui .winner .winner-class, #ui .winner.two .winner-class { font-size: 1.4em; }
+}
+@media (max-width: 760px) {
+  /* The winner is as wide as the page, with the names beside the model, and the certificate has the rest. */
+  .finish { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.4em; padding: 0.6em; }
+  .winner, .winner.two { grid-template-columns: auto 1fr; gap: 0.3em 0.8em; align-content: center; justify-items: start; text-align: left; }
+  .winner canvas, .winner.two canvas { grid-row: 1 / span 4; width: 7em; height: 11em; margin: 0; }
+  #ui .winner .winner-class, #ui .winner.two .winner-class { margin: 0; font-size: 1.15em; }
+  #ui .winner-name { align-self: end; }
+  #results section, #results .finish section { padding: 1.2em 1.1em 1em; }
+  #results .finish section { align-self: start; max-width: none; max-height: 100%; }
+  #results h2 { font-size: 2em; }
+  #results small { max-width: 62%; }
+  #results .stamp-mark { font-size: 1.1em; }
+  #results dl, #results .finish dl { grid-template-columns: 1fr 1fr; }
+  #results .with { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.35em 0.5em; }
+  #results .with .icon { width: 1.9em; height: 1.9em; }
+  #results .finish .actions { gap: 0.4em; }
+}
 @media (prefers-reduced-motion: reduce) { .finish .rays, .winner { animation: none; } .finish .bit { display: none; } }
 
 /* ---- What to press, for somebody new */
@@ -835,6 +904,98 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
   .contract.open { flex-grow: 5; }
 }
 
+/* ---- Two contracts ----
+   What belongs to the first is round and what belongs to the second has four corners, everywhere
+   either has a mark: two classes may have nearly the same colour. */
+.contract-mark { display: inline-block; flex: none; width: 0.62em; height: 0.62em; margin: 0 0.4em 0 0.1em; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 1px #000; }
+.contract-mark.cornered { border-radius: 0; transform: rotate(45deg) scale(0.92); }
+.signed-as { white-space: nowrap; }
+.panel-frame .identity .both { display: grid; color: var(--ink); }
+/* A line for each name, and the level and its bar on one, so that it is no taller than what stands over it allows. How much XP that is, the sheet says. */
+#xp.two { grid-template-columns: auto 1fr; gap: 0 0.6em; align-items: center; }
+#xp.two b { display: grid; justify-items: start; }
+#xp.two .track { grid-row: 2; grid-column: 2; }
+#xp.two .xp-left, #xp.two .track:has(~ .owed:not(:empty)) { display: none; }
+#xp.two .owed { text-align: left; }
+.large-text #xp.two ~ #left-of-bar { bottom: calc(16px + 5.4em); }
+
+.panel-frame .tip-row { display: flex; gap: 0.8em; align-items: center; justify-content: space-between; }
+.panel-frame .tip-row button { flex: none; font-size: var(--small); font-weight: 700; }
+.panel-frame .list h3 { grid-column: 1 / -1; margin-top: 0.3em; font-size: 1em; }
+
+.fair footer .pages { display: flex; gap: 0.6em; align-items: center; margin-left: 1.2em; }
+.fair footer .pages span.page-of { margin: 0; color: var(--ink); font-family: inherit; font-size: 1em; font-style: normal; white-space: nowrap; }
+.fair footer .pages button { min-height: 2.2em; padding: 0 0.8em; font-weight: 700; white-space: nowrap; }
+.large-text .fair footer .pages span.page-of { display: inline; }
+.contract-full .signs { font-weight: 700; }
+.contract-full:has(.signs) .plays { font-size: 1.05em; }
+.drop .drop-bar { align-self: center; color: var(--gold); font-weight: 700; white-space: nowrap; }
+.reveal-role .contract-mark { margin-left: 0.3em; }
+
+/* A low window has the numbers of the sheet without a word on each, so that all of it is seen. */
+@media (max-height: 640px) { .panel-frame.prep .stats .does { display: none; } }
+@media (max-width: 1119px) {
+  .fair footer:has(.pages) .aside { display: none; }
+  .contract:not(.open) .contract-name { font-size: 0.92em; letter-spacing: -0.05em; }
+}
+.large-text .contract:not(.open) .contract-name { font-size: 0.92em; letter-spacing: -0.05em; }
+/* A page this narrow has the five heads side by side and the open contract under all of them. */
+@media (max-width: 760px) {
+  /* There is no room beside the bar for what stands there, so it goes under the Health. */
+  #xp { top: 7.6em; bottom: auto; left: 0.6em; }
+  #belt { top: 12.8em; bottom: auto; left: 0.6em; }
+  /* The notice goes under the belt, and says all that the line it covers does. */
+  #possession { top: 16.6em; left: 0.6em; }
+  body:has(#possession:not([hidden])) #guide:not(.large) .objective { visibility: hidden; }
+  #left-of-bar, .large-text #xp.two ~ #left-of-bar { top: 7.6em; right: 0.6em; bottom: auto; }
+  /* The sheet on Tab goes over its tabs, with the five stats in a row. */
+  .panel-frame.prep .panel-body:not(:has(.lobbing)) { flex-direction: column; gap: 0.7em; }
+  .panel-frame.prep .sheet { width: auto; padding: 0; border: 0; }
+  .panel-frame.prep .sheet dl, .panel-frame.prep .stats .does { display: none; }
+  .panel-frame.prep .stats { grid-template-columns: repeat(5, 1fr); gap: 0.3em; }
+  .panel-frame.prep .stats li { grid-template-columns: 1fr; gap: 0.1em; text-align: center; }
+  .panel-frame.prep .stats strong { font-size: var(--small); }
+  .panel-frame.prep .side { min-height: 0; }
+  .panel-frame.prep .identity { grid-template-columns: 4em 1fr; }
+  .panel-frame.prep .face { width: 4em; height: 4em; }
+  .panel-frame.prep .slots button { min-height: 0; padding: 0.15em; }
+  .panel-frame.prep .slots button > span:last-child, .panel-frame.prep .tip-row .tip { display: none; }
+  .panel-frame.prep .tip-row { justify-content: flex-end; }
+  .panel-frame.prep .tabs [role='tab'] { flex: none; min-width: 0; padding: 0 0.35em; }
+  .panel-frame.prep .tabs { gap: 0.2em; }
+  .panel-frame.prep .tabs .shut { padding: 0 0.1em; font-size: var(--small); white-space: nowrap; }
+  .panel-frame.prep .two { grid-template-columns: minmax(0, 1fr); }
+  .panel-frame.prep .gear { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .panel-frame.prep .gear-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .panel-frame.prep .gear-slots .icon { display: none; }
+  .fair { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.6em; padding: 0.8em 0.7em 0.6em; }
+  .fair header { flex-wrap: wrap; gap: 0.2em 0.8em; }
+  .fair header h2 { font-size: 1.1em; }
+  #ui .fair header .clause { flex: 1 1 100%; order: 1; height: auto; font-size: 1em; line-height: 1.25; visibility: visible; }
+  .contracts { display: grid; grid-template: auto minmax(0, 1fr) / repeat(5, minmax(0, 1fr)); gap: 0.4em 0.3em; }
+  .contract { display: contents; }
+  .contract:not(.open) .contract-brief { display: none; }
+  .careers .contract .contract-head { display: grid; grid-template: auto / 1fr; grid-row: 1; justify-items: center; min-height: 0; padding: 0.35em 0.1em; border: 2px solid #000; opacity: 0.6; }
+  .careers .contract.open .contract-head { opacity: 1; outline: 2px solid var(--gold); outline-offset: 1px; }
+  .contract .contract-head .emblem, .contract.open .contract-head .emblem { grid-row: auto; width: 2.6em; height: 2.6em; }
+  .contract-name, .contract-role { display: none; }
+  .contract.open .contract-full { grid-row: 2; grid-column: 1 / -1; min-width: 0; padding: 0 0.8em; border: 2px solid #000; background: linear-gradient(175deg, #f7f0de, #e2d6ba); color: #221a14; }
+  .contract-full::before { content: attr(data-name); padding: 0.3em 0.8em; margin: 0 -0.8em; background: var(--class); color: var(--on-class); font-size: 1.25em; font-weight: 800; }
+  .contract-full dl { grid-template-columns: 7.4em 1fr; }
+  .fair footer { flex-wrap: wrap; justify-content: space-between; }
+  .fair footer .aside { display: none; }
+  .fair footer .pages { margin-left: 0; }
+  .binding > div { width: auto; margin: 0 0.6em; padding: 1.1em 1em; }
+  .deed { box-sizing: border-box; width: calc(100vw - 2em); padding: 1.6em 1.2em 1.2em; }
+  .deed .signature { width: 100%; }
+  #ui .deed .deed-class { font-size: 1.5em; }
+  #ui .reveal h2 { font-size: 1.9em; }
+  .drop { bottom: 9.4em; gap: 0.9em; padding: 0 0.7em; }
+  .drop .drop-bar { position: absolute; bottom: calc(100% + 0.7em); }
+  .drop-slot > span:not(.icon) { width: 5.6em; }
+  .reveal-clause { bottom: 2.4em; padding: 0 0.8em; font-size: 1em; line-height: 1.2; }
+}
+
 /* A narrow window has its map elsewhere. */
 @media (max-width: 760px) { #ui .lower { width: calc(100vw - 2em); } }
 
@@ -875,4 +1036,8 @@ body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map 
 .class-tree .tags .cost { color: #7fd4ff; }
 .class-tree .tree-does { color: #d8cfbb; font-size: max(14px, 0.875em); }
 .class-tree .tree-foot { display: flex; gap: 0.8em; justify-content: flex-end; }
-@media (max-width: 760px) { .class-tree ol { grid-template-columns: 1fr; } }
+@media (max-width: 760px) {
+  .class-tree ol { grid-template-columns: 1fr; }
+  .class-tree header { flex-wrap: wrap; }
+  :is(#ui, #screens) .class-tree header > .tree-bonus { flex: 1 1 100%; }
+}

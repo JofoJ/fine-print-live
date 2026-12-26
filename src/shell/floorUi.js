@@ -20,9 +20,11 @@ import { createBossHint, hintFor } from './bossHint.js';
 import { CLAUSE_LINES } from './clauseLines.js';
 import { createClauseStrip } from './clauseStrip.js';
 import { el } from './dom.js';
+import { contractDue, deskFloor } from '../game/careers.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { countedOut, gravityLine } from './gravityLines.js';
+import { HOLDING_EVENTS, holdingLine } from './holdingLines.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
 import { createNotices } from './notices.js';
@@ -40,6 +42,7 @@ import { portraitOf } from './portraits.js';
 import { createPrompts } from './prompts.js';
 import { createResultsCard } from './resultsCard.js';
 import { createRoomCardView } from './roomCardView.js';
+import { createNoticeCard } from './noticeCard.js';
 import { createSegmentCard, offerCard, playCard } from './segmentCard.js';
 import { SHOW_EVENTS, cameFor, showLine } from './showLines.js';
 import { createWorldUi } from './worldUi.js';
@@ -68,6 +71,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   if (speech) lower.append(speech);
   const card = createRoomCardView(root);
   const segmentCard = createSegmentCard(root);
+  const possession = createNoticeCard(root, { game, dungeonOf: () => sim.floor.dungeon });
   const strip = createHudStrip({ parent: root, game });
   const notices = createNotices(root);
   const bossHint = createBossHint(root);
@@ -110,7 +114,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       shop: shopPanel,
       locker: lockerPanel,
       mail: (given) => mailPanel({ ...given, lastOpened: () => lastOpened }),
-      careers: (given) => careersPanel({ ...given, say }),
+      careers: (given) => careersPanel({ ...given, say, again: () => panels.show('careers', { station: given.station }) }),
       cot: (given) => cotPanel({ ...given, skillName: (id) => SKILLS[id].name }),
     },
   });
@@ -134,6 +138,13 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
     game.events.on(type, ({ roomId, gang }) => say(type, { block: sim.floor.dungeon.rooms[roomId].name, gang: GANGS[gang]?.name }));
   }
+  // On the floor whose towns are come for, what is held and what is lost.
+  for (const type of HOLDING_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = holdingLine(type, event, sim.floor.dungeon.rooms);
+      say(line.event, line.vars);
+    });
+  }
   game.events.on('guardLeft', ({ roomId, gang, left }) => {
     const { name, bossName = name } = bossIn(roomId);
     notices.push({
@@ -151,6 +162,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   for (const type of ['bossEbbed', 'bossReturned', 'bossStayed']) {
     game.events.on(type, ({ kind, first }) => { if (!first) sayOnce(type, { monster: LIVE_MONSTERS[kind].name }); }); // As she first comes in she is not back.
   }
+  game.events.on('tagged', (event) => { if (isMe(event)) sayOnce('tagged'); });
+  game.events.on('turnedOver', ({ kind }) => sayOnce('turnedOver', { monster: LIVE_MONSTERS[kind].name }));
   for (const type of ['switchThrown', 'switchHeld', 'slammed']) {
     game.events.on(type, (event) => {
       const line = gravityLine(type, event, game.contestants);
@@ -213,8 +226,8 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   if (arrived) fairCall.arrive();
   game.events.on('stationUsed', ({ id, roomId, station }) => {
     if (id !== game.localId || !STATION_PANELS.includes(station) || pause.shown) return;
-    if (station === 'careers' && game.local().sheet.cls) {
-      hud.pushToast('YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
+    if (station === 'careers' && !contractDue(game.local().sheet, deskFloor(game))) {
+      hud.pushToast(game.local().sheet.second ? 'YOU HAVE SIGNED TWICE. THE DESK IS WORRIED FOR YOU.' : 'YOU HAVE ALREADY SIGNED. ONCE WAS PLENTY.');
       return;
     }
     const at = sim.floor.interactables.stations.find((entry) => entry.roomId === roomId && entry.station === station);
@@ -235,6 +248,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     const floor = game.floorNumber;
     const { segment } = game;
     const playing = game.gameState === 'playing';
+    possession.sync(playing);
     const alive = segment ? [...sim.floor.enemies.enemies.values()].filter((monster) => monster.alive && monster.roomId === segment.roomId).length : 0;
     segmentCard.sync(
       playing && !panels.modal ? offerCard({ sign: sim.floor.interactables.sign, floor, contestant: game.local(), contestants: game.contestants }) : null,
@@ -291,7 +305,7 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       root.classList.toggle('downed', state.gameState === 'deathCard');
     },
     getInfo: () => ({
-      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), paused: pause.paused,
+      strip: strip.getInfo(), notice: notices.text, noticed: notices.said, results: results.shown, prompt: prompts?.text ?? null, panel: panels.name, clause: clause.text, roomCard: card.text(), segment: segmentCard.text(), possession: possession.text(), paused: pause.paused,
     }),
   };
 }

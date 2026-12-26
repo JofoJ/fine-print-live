@@ -5,11 +5,13 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { GLOW_SECONDS, countersignById, countersignId } from '../game/content/live/countersigns.js';
 import { decoysOf } from '../game/decoyTargets.js';
 import { skillById } from '../game/skills.js';
 import { hasStatus } from '../game/statuses.js';
 import { classColor } from './classColors.js';
 import { comfort } from './comfort.js';
+import { markOf } from './contractMarks.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { rimMaterial } from './rimMaterial.js';
@@ -76,6 +78,10 @@ export class SkillFx {
     scene.add(this.group);
     this.ring = new THREE.RingGeometry(0.9, 1, 44).rotateX(-UP);
     this.disc = new THREE.CircleGeometry(1, 44).rotateX(-UP);
+    // The marks of a second contract have four corners where those of a first are round, as two classes may be of one colour.
+    this.square = new THREE.RingGeometry(0.86, 1, 4).rotateX(-UP);
+    this.tile = new THREE.CircleGeometry(1, 4).rotateX(-UP);
+    this.shard = new THREE.OctahedronGeometry(1).scale(0.75, 1.5, 0.75);
     this.pillar = pillarGeometry();
     this.streak = new THREE.BoxGeometry(1, 1, 1);
     this.slash = slashGeometry();
@@ -108,7 +114,7 @@ export class SkillFx {
     mesh.rotation.set(...turn);
     mesh.scale.set(...from);
     // What lies on the floor is under the warnings, and under the mark round whoever is aimed at.
-    mesh.renderOrder = geometry === this.ring || geometry === this.disc ? 4.6 : 9;
+    mesh.renderOrder = [this.ring, this.disc, this.square, this.tile].includes(geometry) ? 4.6 : 9;
     this.group.add(mesh);
     this.flashes.push({ mesh, material, age: 0, seconds, opacity, from, to, spin });
   }
@@ -118,8 +124,8 @@ export class SkillFx {
     material.dispose();
   }
 
-  #ringOut(point, radius, color, { seconds = 0.35, from = 0.2, opacity = 0.9 } = {}) {
-    this.#flash(this.ring, color, { ...point, seconds, opacity, from: [from, 1, from], to: [radius, 1, radius] });
+  #ringOut(point, radius, color, { seconds = 0.35, from = 0.2, opacity = 0.9, ring = this.ring } = {}) {
+    this.#flash(ring, color, { ...point, seconds, opacity, from: [from, 1, from], to: [radius, 1, radius] });
   }
 
   #ringIn(point, radius, color) {
@@ -218,6 +224,26 @@ export class SkillFx {
     this.sparks(x, 0.9, z, { count, heavy, color });
   }
 
+  /** The other contract signs: its colour goes from the hands to where it lands, and stands up there; the skill's own ring goes round it. */
+  #countersigned({ id, cls, by, x, z, fromX, fromZ }) {
+    const color = classColor(cls);
+    const cornered = this.game.contestants.find((entry) => entry.id === id)?.sheet.second === cls;
+    const radius = countersignById(countersignId(cls)).shape.radius ?? 1.6;
+    const length = Math.hypot(x - fromX, z - fromZ);
+    if (length > 0.5) {
+      this.#flash(this.streak, color, {
+        x: (x + fromX) / 2, y: 0.95, z: (z + fromZ) / 2, seconds: 0.3, opacity: 1,
+        turn: [0, Math.atan2(x - fromX, z - fromZ), 0], from: [0.3, 0.22, length], to: [0.03, 0.03, length],
+      });
+    }
+    this.#pillarOf({ x, z }, Math.min(1.3, radius * 0.5), color, 7);
+    this.#flash(this.bubble, color, { x, y: 0.8, z, seconds: 0.32, opacity: 1, from: [0.4, 0.4, 0.4], to: [radius * 0.8, radius * 0.6, radius * 0.8] });
+    this.#flash(cornered ? this.tile : this.disc, color, { x, z, seconds: 0.45, opacity: 0.4, from: [radius, 1, radius] });
+    this.#ringOut({ x, z }, radius, color, { seconds: 0.4, opacity: 1, ring: cornered ? this.square : this.ring });
+    this.#ringOut({ x, z }, radius * 1.35, classColor(by), { seconds: 0.55, ring: cornered ? this.ring : this.square });
+    this.#burst({ x, z }, color, 24, true);
+  }
+
   #listen(events) {
     const at = (id) => this.game.contestants.find((entry) => entry.id === id)?.body;
     events.on('skillCast', ({ id, skillId, x, z }) => {
@@ -299,6 +325,7 @@ export class SkillFx {
         this.#burst(to, color, 9);
       }
     });
+    events.on('countersigned', (sign) => this.#countersigned(sign));
     events.on('classSigned', ({ id }) => {
       const body = at(id);
       if (!body) return;
@@ -353,19 +380,57 @@ export class SkillFx {
         this.group.add(mesh);
         return mesh;
       };
-      this.marks.set(contestant.id, { feet: make(this.ring), shield: make(this.bubble, rimMaterial(PLAIN, 0, 0.06)), vow: make(this.ring) });
+      this.marks.set(contestant.id, { feet: make(this.ring), outer: make(this.square), shield: make(this.bubble, rimMaterial(PLAIN, 0, 0.06)), vow: make(this.ring),
+        hands: [make(this.bubble), make(this.bubble)], halo: make(this.ring), pool: make(this.disc) });
     }
     return this.marks.get(contestant.id);
   }
 
-  /** What stands round each contestant: its class's ring, its Shield and what that has soaked up, a vow. */
+  /**
+   * What the last contract left on the hands: a light in each, and a ring round a pool of light at the feet that
+   * closes as it runs out. Those of the first contract are round, and those of the second have corners.
+   */
+  #showGlow({ body, sheet, countersign }, { hands, halo, pool, seen, time }) {
+    const on = seen && Boolean(countersign);
+    for (const mesh of [...hands, halo, pool]) mesh.visible = on;
+    if (!on) return;
+    const color = classColor(countersign.cls) ?? PLAIN;
+    const left = Math.min(1, countersign.time / GLOW_SECONDS);
+    const cornered = markOf(sheet, countersign.cls) === 'cornered';
+    // At its end it flickers, as a decoy does; or, with fewer flashes, it is dimmer throughout and only fades.
+    const quiet = comfort.flash < 1;
+    const ending = left < 0.25;
+    const strength = quiet ? 0.6 * (ending ? 0.35 + 2.6 * left : 1) : ending ? 0.55 + 0.45 * Math.sin(time * 26) : 1;
+    const beat = quiet ? 0 : 1;
+    halo.geometry = cornered ? this.square : this.ring;
+    pool.geometry = cornered ? this.tile : this.disc;
+    hands.forEach((mesh, i) => {
+      const side = i === 0 ? 1 : -1;
+      const [sine, cosine] = [Math.sin(body.facing), Math.cos(body.facing)];
+      mesh.material.color.set(color);
+      mesh.material.opacity = 0.85 * strength;
+      mesh.position.set(body.x + cosine * 0.42 * side + sine * 0.18, 0.86 + 0.04 * Math.sin(time * 9 + i * 3), body.z - sine * 0.42 * side + cosine * 0.18);
+      mesh.geometry = cornered ? this.shard : this.bubble;
+      mesh.scale.setScalar((cornered ? 0.25 : 0.27) + 0.035 * beat * Math.sin(time * 14 + i * 2));
+    });
+    halo.material.color.set(color);
+    halo.material.opacity = 0.7 * strength;
+    halo.position.set(body.x, 0.08, body.z);
+    halo.scale.setScalar(0.55 + 0.6 * left);
+    pool.material.color.set(color);
+    pool.material.opacity = 0.3 * strength;
+    pool.position.set(body.x, 0.05, body.z);
+    pool.scale.set(halo.scale.x, 1, halo.scale.z);
+  }
+
+  /** What stands round each contestant: its class's ring, and one with corners round that for a second class, its Shield and what that has soaked up, a vow. */
   #updateMarks(dt, time) {
     this.sinceGhost += dt;
     const ghosts = this.sinceGhost >= GHOST_EVERY;
     if (ghosts) this.sinceGhost = 0;
     for (const contestant of this.game.contestants) {
       const { body, sheet } = contestant;
-      const { feet, shield, vow } = this.#marksOf(contestant);
+      const { feet, outer, shield, vow, hands, halo, pool } = this.#marksOf(contestant);
       const color = this.#classColor(contestant.id);
       const seen = body.alive && !this.isHidden(body);
       feet.visible = seen && sheet.cls !== null;
@@ -373,6 +438,11 @@ export class SkillFx {
       feet.material.opacity = 0.55;
       feet.position.set(body.x, 0.06, body.z);
       feet.scale.setScalar(0.5);
+      outer.visible = seen && Boolean(sheet.second);
+      outer.material.color.set(classColor(sheet.second) ?? PLAIN);
+      outer.material.opacity = 0.7;
+      outer.position.set(body.x, 0.062, body.z);
+      outer.scale.setScalar(0.78);
 
       shield.visible = seen && hasStatus(body, 'shielded');
       const debt = Math.min(1, (body.stored ?? 0) / Math.max(1, body.maxHp * 0.4));
@@ -386,6 +456,8 @@ export class SkillFx {
       vow.material.opacity = 0.7 + 0.3 * Math.sin(time * 8);
       vow.position.set(body.x, 0.07, body.z);
       vow.scale.setScalar(0.9 + 0.08 * Math.sin(time * 8));
+
+      this.#showGlow(contestant, { hands, halo, pool, seen, time });
 
       if (ghosts && seen && body.rush > 0 && body.lastSpeed > 0.5) this.#ghost(body, body.facing, color, 0.28);
     }

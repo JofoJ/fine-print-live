@@ -6,10 +6,10 @@ import { BUILD_GEAR, CLASS_WAYS } from '../../src/game/content/live/buildGear.js
 import { changeSheet } from '../../src/game/contestants.js';
 import { derive } from '../../src/game/derive.js';
 import {
-  betterThanWorn, firstBuildPiece, isBuildPiece, leaningPiece, needsBuild, piecesOf, suitsClass,
+  betterThanWorn, firstBuildPiece, isBuildPiece, leaningPiece, needsBuild, piecesOf, suitsClass, suitsSheet, worthOf,
 } from '../../src/game/gearFit.js';
 import { RNG } from '../../src/core/rng.js';
-import { newSheet, wearNew, addGear } from '../../src/game/sheet.js';
+import { newSheet, sheetAtLevel, wearNew, addGear } from '../../src/game/sheet.js';
 import { shopStock } from '../../src/game/shop.js';
 import { hashSim } from '../../src/game/stateHash.js';
 import { gearLines } from '../../src/shell/panels/words.js';
@@ -238,4 +238,18 @@ test('a better piece in the pack is named once: as it comes, or as a class makes
   changeSheet(me.body.ctx, me, { ...me.sheet, cls: 'pyrotechnician' });
   for (let i = 0; i < 2; i += 1) sim.game.events.emit('classSigned', { id: 'c1', cls: 'pyrotechnician', slots: [] });
   assert.deepEqual(advice, [{ id: 'c1', gearId: 'psychic_circlet', slot: 'head', over: 'hood_of_mystery' }]);
+});
+
+test('gear suits either class of two, and is judged by the stats of both', () => {
+  const pieces = Object.values(GEAR).filter(({ live }) => live).map(({ id }) => id);
+  for (const cls of live) {
+    for (const second of live) for (const id of pieces) assert.equal(suitsSheet(id, { cls, second }), suitsClass(id, cls) || suitsClass(id, second));
+  }
+  assert.ok(pieces.every((id) => suitsSheet(id, { cls: 'bouncer' }) === suitsClass(id, 'bouncer') && !suitsSheet(id, { cls: null })));
+  // What only a Tidecaller has a use for is worth more to a Bouncer who is one as well.
+  const bouncer = sheetAtLevel({ cls: 'bouncer', level: 51 });
+  const both = { ...bouncer, second: 'lifeguard' };
+  const theirs = pieces.filter((id) => suitsClass(id, 'lifeguard') && !suitsClass(id, 'bouncer') && !GEAR[id].attack);
+  const more = theirs.filter((id) => worthOf(both, id) > worthOf(bouncer, id));
+  assert.ok(theirs.length > 5 && more.length >= theirs.length * 0.8, `${more.length} of ${theirs.length}`);
 });

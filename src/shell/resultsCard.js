@@ -2,12 +2,13 @@
 // the last floor Clause's verdict. It is drawn from state; the stairs themselves are the
 // interact key, which its button presses.
 
+import { deskCalls } from '../game/careers.js';
 import { FLOORS } from '../world/floors/index.js';
 import { resultsLines } from '../render/hud/cards.js';
 import { button, el } from './dom.js';
 import { finishOf } from './finish.js';
-import { arrowsMoveIn } from './moveFocus.js';
-import { classOf, keyFor } from './panels/kit.js';
+import { ARROWS, arrowsMoveIn } from './moveFocus.js';
+import { classWords, keyFor } from './panels/kit.js';
 
 const number = (value) => Math.round(value).toLocaleString('en-US');
 
@@ -28,7 +29,14 @@ export function verdict(name, subscribers) {
 export function createResultsCard({ parent, game, press, again, toReel = null, toWorlds = null }) {
   const root = el('div', { id: 'results', hidden: true, role: 'dialog', 'aria-label': 'Results', data: { ui: 'results' } });
   parent.append(root);
+  // What does not fit is under the buttons: up and down go to it where there is no button that way.
+  let from = null;
+  root.addEventListener('keydown', () => { from = document.activeElement; }, true);
   arrowsMoveIn(root);
+  root.addEventListener('keydown', ({ code }) => {
+    const page = root.querySelector('section');
+    if (from === document.activeElement && ARROWS[code]?.[1]) page?.scrollBy({ top: ARROWS[code][1] * page.clientHeight * 0.4 });
+  });
   let drawnFor = null;
   let finish = null; // the finish on show, which holds a model
 
@@ -69,10 +77,11 @@ export function createResultsCard({ parent, game, press, again, toReel = null, t
       el('p', { className: 'stamp-mark' }, 'Cleared'),
       el('small', {}, `Floor ${state.floorNumber}: ${FLOORS[state.floorNumber]?.name ?? 'Unlisted'}`),
       el('h2', {}, 'Floor cleared'),
-      el('p', { className: 'who' }, `${name}, level ${sheet.level}${classOf(sheet) ? ` ${classOf(sheet).name}` : ', unsigned'}`),
+      el('p', { className: 'who' }, `${name}, level ${sheet.level}${classWords(sheet) ? ` ${classWords(sheet)}` : ', unsigned'}`),
       el('dl', {}, ...facts.map(([what, value]) => el('div', {}, el('dt', {}, what), el('dd', {}, value)))),
       next ? el('p', { className: 'next' }, 'Next: ', el('strong', {}, `Floor ${next.number}, ${next.name}`)) : null,
-      next?.fair && !sheet.cls ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ', el('strong', {}, 'Have a pen ready.')) : null,
+      next && deskCalls(sheet, next.number, next) ? el('p', { className: 'next' }, 'The Career Fair is downstairs. ',
+        el('strong', {}, sheet.cls ? 'It would like a second signature.' : 'Have a pen ready.')) : null,
       el('div', { className: 'actions' }, on, other)));
     root.hidden = false;
     on.focus({ preventScroll: true });

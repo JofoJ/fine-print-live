@@ -28,14 +28,16 @@ export function stationNear(ctx, contestant, kind) {
 
 /**
  * What Interact does at a station, besides saying that it was used: a cot fills the three
- * bars, and is where that contestant wakes after a death; the coach goes to the next town.
+ * bars, and is where that contestant wakes after a death; the coach goes to the next town, and so does the crane.
  */
 export function useStation(ctx, contestant, { station, roomId }) {
   if (station === 'coach') rideCoach(ctx, contestant, roomId);
+  if (station === 'crane') ctx.machines.ride(contestant, roomId);
   if (station !== 'cot') return;
   contestant.cotRoomId = roomId;
   contestant.body.refreshBars({ fill: true });
   ctx.events.emit('rested', { id: contestant.id });
+  ctx.machines.rested(contestant, roomId);
 }
 
 /** Whether a contestant has the skill a video teaches, or holds the video already. */

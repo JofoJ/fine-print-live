@@ -81,7 +81,7 @@ test('a skill just learned says which key it is on, or how to put it on one', ()
   const { id, sheet } = local(sim);
   local(sim).sheet = { ...sheet, loadout: ['stapler', null, 'shield_bash', null] };
   for (const skillId of ['shield_bash', 'second_wind']) sim.game.events.emit('skillLearned', { id, skillId });
-  assert.deepEqual(told, ['It is on key 3.', 'Press Tab to put it on a key.']);
+  assert.deepEqual(told, ['It is on key 3.', 'Tab, then 1, 2, 3 or 4, puts it on a key.']);
 });
 
 test('a skill that a hit broke off says so on its slot; one that had gone off does not', () => {

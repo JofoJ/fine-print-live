@@ -3,7 +3,7 @@
 //
 // The world is what is always there: rivers, roads, woods, rock, bridges, towns, and `leases`,
 // a chart with a mark for each plot saying from which floor on it is open, or for a letter what
-// LAPSING says: from which, and from which no more. Any piece of it may
+// LAPSING says: from which, from which no more, and from which again. Any piece of it may
 // have `variants`, each `from` a floor on, or `when` the record has an entry, or both: what it
 // says goes over the piece, and a later one over an earlier.
 //
@@ -41,14 +41,14 @@ export function pieceAt({ variants = [], ...piece }, floor, record) {
     .reduce((now, { from, when, ...change }) => ({ ...now, ...change }), piece);
 }
 
-/** Plots that go out of the lease again, by the letter they have on a chart. */
-const LAPSING = Object.freeze({ h: Object.freeze({ from: 6, until: 9 }) });
+/** Plots that go out of the lease again, by the letter they have on a chart, and those that come back into it. */
+const LAPSING = Object.freeze({ h: Object.freeze({ from: 6, until: 9 }), c: Object.freeze({ from: 6, until: 9, again: 12 }) });
 
 /** Whether the plot a tile is in is leased on this floor. */
 export function isLeased({ leases, plot }, floor, x, z) {
   const mark = leases[Math.floor(z / plot)]?.[Math.floor(x / plot)] ?? '.';
-  const { from, until = Infinity } = LAPSING[mark] ?? { from: Number(mark) };
-  return mark !== '.' && from <= floor && floor < until;
+  const { from, until = Infinity, again = Infinity } = LAPSING[mark] ?? { from: Number(mark) };
+  return mark !== '.' && ((from <= floor && floor < until) || again <= floor);
 }
 
 /** The square of how far a point is from the nearest point of a line of points. */
@@ -204,7 +204,8 @@ function edgesOf(room, floorMap) {
 
 /**
  * What goes round open ground with a `permit`, as a shortcut all along its edges: it opens once so many of the
- * others are cleared, whichever they are. The boss's room is no part of the count.
+ * others are cleared, whichever they are. The boss's room is no part of the count. `among` says that some of
+ * them have to be rooms that have something, as { with, needs, one, many }: on Floor 12, greens, which `holds` a town.
  */
 function permitsOf(drawn, rooms, doors) {
   return rooms.flatMap(({ id, name }) => {
@@ -213,7 +214,9 @@ function permitsOf(drawn, rooms, doors) {
     const opensWith = rooms.filter((room) => room.kind === 'sealed' && room.role !== 'exit' && room.id !== id).map((room) => room.id);
     if (rooms[id].indoors || opensWith.length < permit.needs) throw new Error(`${name} cannot be shut by a permit`);
     const round = doors.filter(({ roomId }) => roomId === id).map(({ x, z, orientation, width, corridorId }) => ({ x, z, orientation, width, corridorId, edge: true }));
-    return [{ ...permit, name, roomId: id, opensWith, doors: round }];
+    const { among, ...rest } = permit;
+    const named = among && { among: { rooms: rooms.filter((room) => room[among.with]).map((room) => room.id), needs: among.needs, one: among.one, many: among.many } };
+    return [{ ...rest, ...named, name, roomId: id, opensWith, doors: round }];
   });
 }
 

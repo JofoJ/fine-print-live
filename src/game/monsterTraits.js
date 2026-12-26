@@ -4,6 +4,7 @@
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { levy } from './levy.js';
+import { hearManners } from './removers.js';
 
 /** Listen for what the traits answer to. Returns what stops it. */
 export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
@@ -38,9 +39,10 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
       lastSkills[id] = skillId;
     },
   };
-  for (const [name, hear] of Object.entries(heard)) events.on(name, hear);
+  const listening = [heard, hearManners({ ctx, enemies })].flatMap(Object.entries);
+  for (const [name, hear] of listening) events.on(name, hear);
   return () => {
-    for (const [name, hear] of Object.entries(heard)) events.off(name, hear);
+    for (const [name, hear] of listening) events.off(name, hear);
   };
 }
 

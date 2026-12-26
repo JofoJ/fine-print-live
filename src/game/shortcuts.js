@@ -4,6 +4,8 @@
 //
 // A shortcut with a `roomId` is what goes round open ground that is shut until others are won,
 // and `needs` is how many of those in `opensWith` it takes. It is no way back, but works the same.
+// If it has `among`, { rooms, needs, one, many }, so many of them have to be from those rooms, by whatever
+// one and many of them are called.
 //
 // Which are open follows from which rooms are cleared, so there is nothing here to save. On
 // the first step of a floor those already won stand open, and nothing is said of it.
@@ -13,16 +15,22 @@ import { doorBox } from './interactables.js';
 /** How long a gate takes to swing, for the drawing of it. It blocks nothing from the first moment. */
 export const GATE_SECONDS = 0.8;
 
-/** How far along what a shortcut waits for is: { done, needs }. A cleared room that a segment is played in still counts. */
-export function leftFor({ opensWith, needs = opensWith.length }, rooms) {
-  const won = rooms.filter(({ id, state, encore }) => opensWith.includes(id) && (state === 'cleared' || encore));
-  return { done: Math.min(won.length, needs), needs };
+/**
+ * How far along what a shortcut waits for is: { done, needs, short }. A cleared room that a segment is played in
+ * still counts, and so does one that was lost again. `short` is how many are missing from `among`: others do not
+ * count in place of them.
+ */
+export function leftFor({ opensWith, needs = opensWith.length, among = null }, rooms) {
+  const won = rooms.filter(({ id, state, encore, clears }) => opensWith.includes(id) && (state === 'cleared' || encore || clears > 0));
+  const short = among ? Math.max(0, among.needs - won.filter(({ id }) => among.rooms.includes(id)).length) : 0;
+  return { done: Math.min(won.length, needs - short), needs, short };
 }
 
-/** The same in words: "1 of 2". */
+/** The same in words: "1 of 2", or "3 of 5, with 1 green to come". */
 export function countFor(shortcut, rooms) {
-  const { done, needs } = leftFor(shortcut, rooms);
-  return `${done} of ${needs}`;
+  const { done, needs, short } = leftFor(shortcut, rooms);
+  const { one, many } = shortcut.among ?? {};
+  return `${done} of ${needs}${short > 0 ? `, with ${short} ${short === 1 ? one : many} to come` : ''}`;
 }
 
 export class ShortcutSystem {

@@ -26,7 +26,7 @@ const full = deepFreeze({
   level: 9,
   xp: 40,
   race: 'human',
-  cls: 'electrician',
+  cls: 'electrician', second: null,
   stats: { brawn: 6, reflex: 8, grit: 9, smarts: 12, charm: 7 },
   unspent: 3,
   skills: { attack: 12, stapler: 4, bolt_from_the_blue: 20, static_cling: 0, forked_lightning: 2, jump_start: 0 },
@@ -79,6 +79,7 @@ const busy = deepFreeze({
   revolves: [{ id: 'dock', at: 2, phase: 'turning', clock: 1.25 }],
   tide: { phase: 'rising', clock: 2.5 },
   gravity: [{ id: 'The Reheating Bay', light: true }],
+  holding: { greens: [{ room: 'Keepside Green', state: 'lost' }], served: 1, due: true, notice: ['The Lower Green', 'Makeshift Green'] },
   slain: 12,
   deaths: 1,
   beaten: [{ floor: 1, name: 'The Regional Manager' }],
@@ -291,13 +292,13 @@ test('a record of every version still loads', () => {
 
 test('a world of version 1 has nothing on its record, no revolves, no tide and no gravity switches, and is otherwise as it was', () => {
   const { world } = saved(1);
-  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, revolves: [], tide: null, gravity: [] });
+  assert.deepEqual(readSave(world), { ...world, v: SAVE_VERSION, record: [], turf: null, holding: null, revolves: [], tide: null, gravity: [] });
 });
 
 test('a world and a sheet of version 2 lose nothing', () => {
   const { world, sheet } = saved(2);
-  assert.deepEqual(readSave(world), { ...world, turf: null, revolves: [], tide: null, gravity: [] }); // It is from before there were any to keep.
-  assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, talksOn: 0 }); // It did not say on which floor they were.
+  assert.deepEqual(readSave(world), { ...world, turf: null, holding: null, revolves: [], tide: null, gravity: [] }); // It is from before there were any to keep.
+  assert.deepEqual(readSheet(sheet, sheet.race), { ...sheet, second: null, talksOn: 0 }); // It did not say on which floor they were.
 });
 
 test('a sheet from before there were people has heard nothing and owes nothing', () => {

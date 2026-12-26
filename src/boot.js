@@ -15,6 +15,7 @@ import { runFriendScreens, runWorldTable } from './shell/friendScreens.js';
 import { createPadMenu } from './shell/padMenu.js';
 import { relabelKeys } from './shell/panels/kit.js';
 import { practiceContestant } from './shell/practiceContestant.js';
+import { runPair } from './shell/pairScreen.js';
 import { runReel } from './shell/reelScreen.js';
 import { runScreens } from './shell/screens.js';
 import { createSettings } from './shell/settings.js';
@@ -25,6 +26,7 @@ const params = new URLSearchParams(window.location.search);
 const practice = params.get('fixture') === 'test-room';
 const guest = params.get('guest') === '1' || practice;
 const reel = params.get('reel') === '1';
+const pair = params.get('pair') === '1';
 const root = document.getElementById('screens');
 boot.sound = createSoundSettings({ storage: pageStorage() });
 boot.settings = createSettings({
@@ -65,6 +67,7 @@ async function choose() {
   if (params.has('sign')) window.history.replaceState(null, '', window.location.pathname);
   root.hidden = false;
   if (reel) return runReel({ root, onBack: () => goTo('') });
+  if (pair) return runPair({ root });
   const storage = pageStorage();
   const api = createApi({ fetch: window.fetch.bind(window), storage });
   if (params.has('table')) {
@@ -122,9 +125,10 @@ async function start() {
     Object.assign(boot, await choose());
     if (boot.two) needExactMath();
     if (reel) boot.again = { text: 'Another highlight', go: () => goTo('?reel=1') };
+    else if (pair) boot.again = { text: 'Another pair', go: () => goTo('?pair=1') };
     else if (boot.two && !boot.world) boot.again = { text: 'Leave the table', go: () => goTo('') };
     else if (!guest && !boot.world) boot.again = { text: 'Send somebody else', go: () => goTo('?sign=new') };
-    if (!reel && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
+    if (!reel && !pair && !boot.two && !practice) boot.toReel = () => goTo('?reel=1');
     showFloorNote(root);
     await painted();
     // `main.js` makes the floor as it loads, so it is not loaded before now.

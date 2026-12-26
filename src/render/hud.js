@@ -120,6 +120,12 @@ export class Hud {
     this.#on('coachRefused', ({ id }) => {
       if (id === this.game.localId) this.pushToast('NO COACH WHILE THE TROLL HAS THE BRIDGE.');
     });
+    this.#on('craneRefused', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('THE CRANE GOES BETWEEN TOWNS THAT ARE HELD.');
+    });
+    this.#on('refreshed', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('REFRESHED. IT LASTS UNTIL YOUR NEXT FIGHT.');
+    });
     this.#on('combo', ({ name, sourceId }) => {
       if (sourceId !== this.game.localId && this.game.contestants.some(({ id }) => id === sourceId)) return; // a partner's
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
