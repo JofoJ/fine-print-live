@@ -63,8 +63,17 @@ The frame is the contract, not the office. It is the same on every floor.
 |---|---|---|---|
 | 1 | Orientation | An endless abandoned office park | Workplace horrors: interns, a possessed shredder, motivational posters. Boss: the Regional Manager. |
 | 2 | The Lido Deck | A budget cruise ship, the *Non-Refundable*, that never docks | Cruise staff and what the buffet became: an Appetizer Pusher, a Feral Towel Animal, a Karaoke Machine. Mini-boss: the Lifeguard. Boss: the Cruise Director. |
-| 3 | The Fairgrounds | A county fair stuck at midnight | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
-| 4 | The Archive | An infinite library whose shelves rearrange | Boss: the Head Librarian. |
+| 3 | Lesser Haven | A country town on the Demised Premises, with a county fair stuck at midnight beside it | Mini-boss: the Ride Operator. Boss: the Ringmaster. |
+| 4 | The Archive | An infinite library whose shelves rearrange | Books that bite, ink that got out, a reader with too many eyes. Mini-boss: the Index. Boss: the Head Librarian. |
+| 5 | Departures | A starport between worlds where every ship has been delayed since it opened | Luggage with teeth, drones, tourists who are not from here. Mini-boss: the Customs Officer. Boss: the Autopilot. |
+| 6 | Lesser Haven, booked as the Gated Community | The same country town three years on, with an estate of castles on its hill run by a homeowners association, at a golden evening | Knights clipped from hedge, gnomes, a wizard who retired, tenants of the crypt. Mini-boss: the Toll Troll. Boss: the Chairdragon. |
+| 7 | The Blocks | A neon city block at night, in sponsored rain, and a tower at the end of the street | Three gangs that void warranties, collect exact change and sing in static. Leaders: Factory Reset, Out of Order, the Headliner. Boss: the Kingpin. |
+| 8 | Backstage | The show's own understage: a prop store, scene dock, fly tower and trap room, full of what was struck from the floors above | Rigging, lamps, costumes and scenery with one good side. Mini-boss: the Dress Rehearsal. Boss: the Prop Master, who has one of everything that was used on you. |
+| 9 | Lesser Haven, booked as the Eviction | The same town in the grey before the last morning of its lease, half packed, with a third town, Keepside, under a keep that is lit at last | Whoever has come to empty it: a Bailiff, a heron who serves papers, and the furniture. Mini-boss: the Surveyor. Boss: the Undersigned. |
+| 10 | Undertow | A temple town the sea moved into, lit by candles that do not mind | Whoever stayed: acolytes, a hermit in somebody else's font, a bell rope that is an eel. Mini-boss: the Diving Oracle. Boss: the High Tide, who is only in for half of it. |
+| 11 | Low Orbit | The show's own space station, a wheel over a small blue world, that nobody has been up to look at in some time | What was left running: suits with nobody in them, dinners that got loose, a night shift that was never relieved. Mini-boss: Life Support. Boss: Mission Control, who is always counting down. |
+| 12 | Holding Over | Lesser Haven again. The lease ran out and nobody left; the towns have put the show's machines to work, and a Receiver has been appointed | Movers, polite and with paperwork (Floor 9's until its own are in). Mini-boss: the Second-in-Possession. Boss: the Receiver. |
+| 13 | The Glasshouse | The garden of a starship, the *Long Way Round*, four hundred years out and lit by whichever lamps still are | Plants grown past what was meant, and what was built to tend them: a snapdragon at full size, a bulb that is late, a robot that saves electricity. Mini-boss: the Head Gardener. Boss: the Perennial, who dies and comes up again. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -137,7 +146,10 @@ thing.
 | Show issue | A small extra drop any monster can give, paid by the show for the kill |
 | Rated room, rank | An optional boss room. Ranks 1 to 5: Nuisance, Hazard, Liability, Gross Negligence, Force Majeure |
 | Major quest | A quest the show issues about a whole floor: Substantial Performance, Entire Agreement, Viewer's Choice, Without Limitation |
+| Hardship Clause | Live: what the show gives whoever keeps falling in one room, from the fourth try |
 | Career Fair | Where a contestant signs for a class on Floor 3 |
+| Further Obligations | Live: the Career Fair's table from Floor 12, where a contestant signs for a second class |
+| Countersigned | Live: a skill of one contract used while the glow of the other is on the hands. It carries the other class's sign |
 | Contestants on File | The screen that lists an account's contestants |
 | New Contestant | The screen where a contestant is made |
 | File Unavailable | The screen a signed-in player sees when their contestants cannot be loaded |
@@ -147,11 +159,19 @@ thing.
 | Royalties | The Season: what a run pays, for subscribers. Spent Backstage |
 | Retainer | The Season: a small advantage bought with Royalties. One comes along on a run |
 | Sign here | The button that starts the floor with the picked contestant |
+| Worlds Under Contract | The screen that lists an account's saved worlds. The word on its buttons is "world" |
+| JOINT LIABILITY | The screen where a game for two without accounts is started or joined |
+| CO-SIGNERS | The table where two sit down before the floor opens, by a code or in a saved world |
+| Filed | Shown on the floor when the game has been saved |
+| Not saved | Shown on the floor for as long as a player goes on in a world that their friend has |
+| Play on unsaved | The button that lets them |
+| Settings | The card with the sound, the keys and what is easier on the eyes |
 
 The rank names and the major quest names are Claude's proposals. They are in
 use and Jake has not objected, but he has not ruled on them either. Contestants
-on File, New Contestant, File Unavailable and "Sign here" are Claude's proposals
-too.
+on File, New Contestant, File Unavailable, "Sign here", Worlds Under Contract,
+JOINT LIABILITY, CO-SIGNERS, "Filed", "Not saved" and "Play on unsaved" are
+Claude's proposals too.
 
 ## Each class's school
 
@@ -220,6 +240,11 @@ A race is not a floor's fixture: no mall mannequin, fair prize or parking-lot
 animal. The twist does the joking ("in a pot, by a window"; "about one breath
 of it"), so the noun can be a plain genre word. A race's picture matches its
 name. A perk or knack is named for what the race is now.
+
+Fine Print: Live has twelve of them: Human, Ratfolk, Gargoyle, Mothfolk, Bog
+Goblin, Automaton, Nanite Swarm, Hologram, Closet Skeleton, Potted Dryad,
+Changeling and Overdue Ghost. Each has a perk and a drawback. A drawback says
+plainly what it costs; the joke, if there is one, comes after.
 
 Ids kept the old names: `mallrat` is the Ratfolk, `vendling` the Supply
 Drone, `balloon_animal` the Sylph.
@@ -318,6 +343,170 @@ where the detail lives.
   names of that design. A Parcel comes from a mini-boss, a boss, a rated room or a
   sponsor. Claude's: what each starting race's perk adds in Live, the wording of
   what three sponsors like, and Clause's lines for the show. Built overnight.
+- 2026-12-24. Fine Print: Live has twelve races with a perk and a drawback each,
+  eight of them with a class nobody else may sign for, and a race is chosen
+  before anything else. Classes wait for Floor 3. Jake. Which race has which
+  class, the perks, the drawbacks and the writing are Claude's. Races, bars and
+  six floors design.
+- 2026-12-24. Fine Print: Live's stronger monsters have a Rider attached: terms the
+  show adds to one party after the contestant has signed. They are contract words, so
+  they go on any floor: Underwriter, In Duplicate, Severance Package, Penalty Rate,
+  Repossessor; from Floor 2 also Auto-Renewal, from Floor 3 Life Insurance. Claude's
+  proposals.
+- 2026-12-24. Between fights the show puts on a Segment, at a lit sign: Double or
+  Nothing, Hit Your Marks, Hold the Shot, Handle With Care, Clear the Set, Flight
+  Risk, Read It Back, Unclaimed Property, Mutual Liability. They
+  are television and contract words, so they go on any floor. Claude's proposals.
+- 2026-12-24. A Format Change stands beside the two perks of three milestones: Contact
+  Sport, Billable Swings, One-Trick Contract, Standing Engagement, Pay Per Cast. Five
+  pieces of gear change the pattern of a fight: Boots, Still Occupied; Sandals With a
+  Tide; Orrery, Slightly Used; Helm With a Megaphone; Handcuffs, Ceremonial. Both
+  travel, so they are fantasy, sci-fi and contract words. Claude's proposals.
+- 2026-12-24. A rack of three weapons stands at the entrance of Floor 1, and walking past
+  it is a choice too: Fisticuffs. Thirteen early weapons, among them Flail, Fully
+  Rotational and Leash, Astral, Extending. They travel, so they are fantasy and sci-fi
+  with a deadpan qualifier, and none is an office joke. Claude's calls.
+- 2026-12-25. The ways back: Fire Stairs and Service Corridor in the office, Crew
+  Gates and Crew Stairs on the ship. They stay on their floor, so they are named for
+  it. The office's landmark is an atrium tree that grows back as the floor is won, and
+  the ship's an anchor whose bulbs light. The office has cleaning robots, the ship
+  gulls and a crew below. The horizon does not tilt: the camera looks down, and it
+  would only make people ill. Claude's calls.
+- 2026-12-24. What people of a floor ask for is a favour. The people are of their
+  floor: Ines, Fire Warden; Priya, Night Cleaner; The Lobby Fish; The Winner, Cabin
+  14; A Lobster, Reprieved. What they give travels, so it is fantasy and contract
+  words: Seal of Prior Approval; Lantern, Last One Out; Swan, Loyal, Folded. Nobody
+  shares a joke, and everybody has something that changes as the floor is won. A few
+  of them notice the tree, the anchor, the boards and the ways back.
+  Claude's calls.
+- 2026-12-25. Whoever falls three times in one room of Fine Print: Live has the Hardship
+  Clause applied: softer hits in there and two heals. Contract words, so it goes on any
+  floor, and Clause says so aloud. Claude's proposal.
+- 2026-12-24. Fine Print: Live saves worlds. The list of them is Worlds Under
+  Contract, and a save shows "Filed". Claude's proposals. Saved worlds design.
+- 2026-12-24. Fine Print: Live has Floors 4 to 6, which lean further into fantasy and
+  sci-fi: the Archive, Departures and the Gated Community. Jake asked for the floors
+  and the lean. The names of Floors 5 and 6, everything on all three floors but the
+  Archive and its Librarian, and the gear of each are Claude's proposals.
+- 2026-12-25. Floor 3 is a visit to Lesser Haven, a town on the Demised Premises, and
+  the Fairgrounds are pitched outside it. The land is leased plot by plot, so a road
+  out of the lease ends in survey tape. The Keep, the Lookout, the Hill and the sold
+  sign are there to be seen and not reached. The fair's rooms keep their names.
+  Claude's proposals. `docs/ARCHITECTURE.md`, "A floor that is a visit to a world".
+- 2026-12-25. Floor 6 is Lesser Haven again, and the Gated Community is what it is
+  booked as: a walled estate on the Hill, whose rooms keep their names. New names: the
+  Lower Town, for those the dues priced out, the Old Midway, the Allotments, the Far
+  Bank, the Stepping Stones. The Toll Troll has the North Bridge, the association
+  writes to hedges and nails it up, and a coach runs between the towns once the bridge
+  is free. Oswin and Bram have been priced out to it, Quill has half of the estate's
+  gate, and the other seven are where they were. Claude's proposals.
+- 2026-12-25. The ten residents of Lesser Haven are tenants of a leased fantasy
+  realm, so nothing about them is an office: Tansy Marrow, Innkeeper; Oswin Pell,
+  Sundries; Bram Oatley, Ostler; Wren, Who Has the Post; Hollis, of the Bridge;
+  Serjeant Quill, the Gate; Old Vesper, at the Bell; Posy Hearth, Baker; Nettle,
+  Hedge-Witch; Pim, Aged Nine. The ruler who signed the lease unread is "the
+  Undersigned", and has no other name. Claude's calls.
+- 2026-12-25. What Lesser Haven has of its own is a bell in a frame, a hedge that is
+  thinking and Bram's three horses, so that what its people talk about is there to be
+  seen. Hollis lives at the bridge and not in the town. Pim's favour is A Light in the
+  Keep. Claude's calls.
+- 2026-12-25. Ride Operations is shut until any two other places are clear, and the
+  sign, the objective, the barrier and the map all give the count, "0 of 2". What
+  holds it is a permit. Claude's words.
+- 2026-12-25. While the fair is in Lesser Haven, the shop is "The Show's Stall", a tent
+  on the green by the door of the Big Top, and not Oswin's General Store. Claude's call.
+- 2026-12-25. Floor 7 is the Blocks. The theme and the turf war are Jake's, chosen for
+  the turn-based game, where it is Floor 5. Claude's: that it is played with six blocks
+  and doors on an open street, four blocks for the tower, two raids a gang, a stall in
+  each block, a guard fewer for a leader with each block held of his gang's or next door, the gangs' colours (orange, yellow and pink, with green for the
+  contestants, as red is a monster's), and its gear.
+- 2026-12-25. Floor 8 is Backstage. Its idea is Jake's; its names, its nine monsters,
+  the revolve, the Prop Master's props and its gear are Claude's. A prop is named for the
+  thing and not for the boss it is from, so a contestant who never met that boss is not
+  told of one. "Struck" here is the theatre's word: taken down and put away.
+- 2026-12-25. The people of Floor 8 are its crew: the Doorkeeper, the Fly Hand, the
+  Prompter, the Set Painter and the Dresser. Its way back is the Pass Door, the theatre's
+  name for the door between the stage and everybody else. What the Painter gives is the
+  Key to a Painted Door. Claude's calls.
+- 2026-12-25. On Floor 6 the show's shop is at the end of the Career Fair's cabin, by where
+  contestants come in, and Oswin's is to let. Tansy knows who put the fair's music out, and
+  Wren who took her letters. Three years have gone by, as Wren was fifteen. The Toll House is where
+  whoever is short of the toll may wait. Claude's calls.
+- 2026-12-25. Floor 9 is Lesser Haven a third time, booked as the Eviction. That the keep is
+  lit, that there is a third town under it, that everybody is to leave and that the boss is the
+  Undersigned are the design's. The rest is Claude's: Keepside, the Deed Hall, the nine places
+  where a household is being put out, that any five of them open the Keep Road, that the
+  association gave up the south of the hill, and the nine monsters.
+- 2026-12-25. The Undersigned is ashamed and not wicked, and fights with the pen the lease was
+  signed with. Whoever was done a favour on Floors 3, 6 or 9 helps in that fight, each with
+  the thing they said they would bring. Claude's calls.
+- 2026-12-25. Floor 9's gear is things too large to be carried, carried: a horizon, a sea, a
+  moon on a stick. None of it is of the town. Claude's names.
+- 2026-12-25. The themes of Floors 10 to 18 are Jake's choice from Claude's list, as a mix
+  of fantasy and sci-fi: Undertow, Low Orbit, Lesser Haven (Holding Over), the Glasshouse, the
+  Giant's Kitchen, Lesser Haven (Double Booked), the Appeal, Previous Contestants, Lesser Haven
+  (Out of Contract). Their names, rules and bosses are Claude's.
+- 2026-12-25. Floor 10 is a temple to nobody in particular: no god is named, and no faith of
+  this world is. What was taught there is about the tide, which was always going to win. Its
+  gear is not of the sea: that stays on the floor. Claude's calls.
+- 2026-12-25. The card where a player changes the sound, the keys and what is easier on the eyes
+  is called Settings, and what is on it has plain names, as somebody looking for it is not there
+  for a joke. Clause has the one line under the title. Claude's proposal.
+- 2026-12-25. A second class is signed on Floor 12. **Countersigned** is what a skill of one
+  contract is when it follows one of the other: the glowing class signs as well. **Further
+  Obligations** is the table it is signed at. Claude proposed both and Jake approved them with the
+  design. **Two Contracts**, the page for trying a pair, is Claude's proposal.
+- 2026-12-25. At the second table each class has one line on what it does with the contract that is
+  signed already. It is a plain fact of the two, with a dry second half, and never a promise: every
+  one is drawn from the skills themselves. Whatever is of the first contract is marked round, and
+  whatever is of the second has four corners, so that no colour has to be told apart. Claude's lines
+  and Claude's marks, for Jake to change.
+- 2026-12-25. When two in a saved world part, whoever no longer has it may "Play on
+  unsaved", and the floor then says "Not saved". Claude's proposals. Saved worlds design.
+- 2026-12-25. Fine Print: Live for two: a game by a code starts at JOINT LIABILITY, and
+  the two meet at a table called CO-SIGNERS, as do two members of a saved world.
+  Claude's proposals. Saved worlds design.
+- 2026-12-25. Floor 10's gear is things that were promised, and have come: a destiny that was
+  somebody else's, half a kingdom, a happy ending, the lightning there would be if this was
+  not true. Its people are the five who stayed when the water came: the Ferryman, the
+  Candlewright, the Bell Ringer, the Cartographer and the clerk of Lost Property. What the
+  Candlewright gives is a Flame, Passed On. The names of its monsters and moves are Claude's.
+- 2026-12-25. Floor 11's gear is things that ought to weigh nothing, sold by weight: a silence, a
+  breeze, a second thought, a grudge. None of it is of the station, which stays on the floor. Its
+  people are the Airlock Attendant, the Relief Crew, who is one person and early, the Voice From
+  the Ground, the Gardener and the Off-Duty Astronaut. What the Gardener gives is a Seed, Mind Made
+  Up. Nobody up there says how long they have been, and nobody is a joke about anybody who has
+  really gone. Claude's calls.
+- 2026-12-25. Floor 12's gear is what a village has about the house, with some of the show's magic got
+  into it: a smock, a hat, a lantern, a handshake, a turnip, a crook, and a Deed, Held Over. None of it
+  is one of the three machines, which stay on the floor. The ten residents of Lesser Haven are back,
+  with two of the show's machines and hands: Cobb, who minds the desk of the Career Fair and has read
+  none of it, and the queue announcer of the fair, whom the village asked its name and who had only the
+  one word to hand. It is Turnip, Once Till Four. Pim is No Longer Nine. The machines are people here,
+  and nobody laughs at them. What Turnip gives is a Place, Kept for You. Nobody is told that there is
+  a right answer to whether the village should sign. Claude's calls.
+- 2026-12-25: Floor 12, Holding Over, in pictures and sound. The village has put the show's machines to
+  work: flight cases are houses, hens live in monitors, the till sells turnips. The Receiver's things are
+  tied in pink ribbon with a bow, and he is courteous on paper ("Received, with thanks."). The floor's
+  tune is Lesser Haven's in a major key, on brass; the Receiver has it in the minor, in tune. The line
+  under the title is "The lease has ended. Nobody has left." Claude's calls.
+- 2026-12-25. Floor 12's rule is the Notice of Possession: two greens are named, and neighbours are
+  **hands**. The machines are The Weather, Second-Hand, The Follow Spot and The Big Crane. The new town is
+  Makeshift, and its places are named for what they were: The Flats, Crate Row, The Rig House, Prompt
+  Corner. Rooms are the village's own (The Lit Beans, The Lost Flock, The Show Castle, Let). Claude's calls.
+- 2026-12-25. Floor 13's gear is amounts of time that can be carried: an Hour, Stolen, a Yesterday, Worn
+  Twice, a Moment's Notice, a Nap, a Hundred Years, a Thousand Years, Folded. None of it is of the garden.
+  Its weapon is the Scythe, Fashionably Late: what it cuts, it cuts again a moment after. Claude's calls.
+- 2026-12-25. Floor 13's people are eight who are awake aboard ten thousand who are not: the Gardener
+  Emeritus, who retired and cannot stop, the New Undergardener, ninety-one years in, Passenger 4,418, who
+  got up for a glass of water, the Breakfast Cook, the Scarecrow, Trying, the Bee, Singular, the ship, and
+  A Fern, as Far as We Know. The fern is never explained, and nobody says that it is only a fern. The ship
+  got there ninety years ago and did not like to wake anybody. Whether to is asked once, of whoever is
+  asked first, and nobody is told that there is a right answer. The Head Gardener is sorry and not wicked.
+  What the old gardener gives is a Thumb, Green, Honorary. Claude's calls.
+- 2026-12-25. On Floor 13 what comes in from the walls is the garden, or growth, a light is a lamp, and what
+  the Perennial comes up in is a bed. Clause has the garden down as a party to the contract. The line under
+  the title is "Please keep to the path. There was a path." Claude's calls.
 - 2026-12-26. The Season's rooms have goals and some of its doors have a price. The
   mini-boss and the boss stay as they are. Jake. Claude's, open to change: Stand Your
   Ground, Stop the Courier, Nobody Quits, the Interoffice Courier and Perseverance,

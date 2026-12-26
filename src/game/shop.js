@@ -2,9 +2,11 @@
 
 import { GEAR, ITEMS, SHOPS, hasId, liveRecord } from './content/index.js';
 import { RNG, deriveSeed } from '../core/rng.js';
+import { armsOf } from './arms.js';
 import { BUILD_GEAR } from './content/live/buildGear.js';
+import { ARMS } from './content/live/earlyArms.js';
 import { FLOOR_GEAR } from './content/live/floorGear.js';
-import { suitsClass } from './gearFit.js';
+import { suitsSheet } from './gearFit.js';
 
 /** On sale on the first floor too, so that a skill can be bought before any gear is. */
 const ALWAYS = Object.freeze(['video_localized_weather', 'video_phase_step']);
@@ -28,12 +30,12 @@ export function sellPrice(base) {
  * How much more than its price a shop asks for gear of a floor, where rooms pay more than
  * one good piece costs: enough for one a floor, and to want the second. It buys at the plain price.
  */
-const ASKS = Object.freeze({ 2: 2.2, 3: 2.2 });
+const ASKS = Object.freeze({ 2: 2.2, 3: 2.2, 4: 2, 5: 2, 6: 2, 7: 2, 8: 2, 9: 2, 10: 2, 11: 2, 12: 2, 13: 2 });
 
-/** What this contestant pays for a record. */
-export function priceFor({ derived }, { id, price }) {
+/** What this contestant pays for a record, at a shop that takes `off` this share of its price: never less than it sells for. */
+export function priceFor({ derived }, { id, price }, off = 0) {
   const asks = hasId(GEAR, id) ? ASKS[GEAR[id].floor] ?? 1 : 1;
-  return buyPrice(price * asks, derived.stats.charm, derived.priceMult);
+  return Math.max(sellPrice(price), buyPrice(price * asks * (1 - off), derived.stats.charm, derived.priceMult));
 }
 
 /** What the one shop of a season has: enough to mend with, and anything of the first floor's but the best. */
@@ -43,25 +45,39 @@ const SEASON_STOCK = Object.freeze({
 });
 
 /** What the shop puts out for one who signed for a class: so many pieces that suit it, and so many that do not. */
-const PUT_OUT = Object.freeze({ suited: 4, other: 2 });
+const PUT_OUT = Object.freeze({ suited: 4, other: 2, unsigned: 6 });
+
+/** These without any weapon of a kind that one before it is of already. */
+function noKindTwice(ids) {
+  const kinds = new Set();
+  return ids.filter((id) => {
+    const kind = GEAR[id].attack?.kind;
+    if (!kind) return true;
+    return !kinds.has(kind) && Boolean(kinds.add(kind));
+  });
+}
 
 /**
  * What is for sale on a floor, as { items: [id], gear: [id] }: what is live and has a price.
- * For a contestant with a class, given with the run's seed, the gear is a few pieces it
- * does not own, none of them common, most of them made for it. What it buys makes room for the next.
+ * For a contestant, given with the run's seed, the gear past the first floor is a few pieces it
+ * does not own, none of them common, most of them made for a class of its if it has one. What it buys
+ * makes room for the next. No two weapons of these are of one kind. The first floor has two
+ * weapons of its run's own, of kinds that nobody was offered.
  * `season` is the run of The Season that the shop is in, if it is in one.
  */
 export function shopStock(floorNumber, { runSeed = null, contestant = null, season = null } = {}) {
   const stock = season ? SEASON_STOCK : allOf(floorNumber);
   const { sheet, id: buyer } = contestant ?? {};
-  if (!sheet?.cls || (floorNumber < 2 && !season)) return stock;
+  if (floorNumber < 2 && !season) return { items: stock.items, gear: [...stock.gear, ...(runSeed === null ? [] : armsOf(runSeed, floorNumber)?.stall ?? [])] };
+  if (!sheet) return stock;
   const order = new Map(stock.gear.map((id) => [id, new RNG(deriveSeed(runSeed, 'shop', season ? `season ${season.run}` : floorNumber, buyer, id)).next()]));
-  const fresh = stock.gear.filter((id) => !(sheet.gear[id] > 0) && GEAR[id].rarity !== 'common').sort((a, b) => order.get(a) - order.get(b));
-  const suited = fresh.filter((id) => suitsClass(id, sheet.cls));
+  const fresh = noKindTwice(stock.gear.filter((id) => !(sheet.gear[id] > 0) && GEAR[id].rarity !== 'common')
+    .sort((a, b) => order.get(a) - order.get(b)));
+  const suited = fresh.filter((id) => suitsSheet(id, sheet));
   // A piece that makes a way of playing is always out, while there is one it does not have.
   const build = suited.find((id) => Object.hasOwn(BUILD_GEAR, id));
   const first = [...new Set([build, ...suited].filter(Boolean))].slice(0, PUT_OUT.suited);
-  const others = fresh.filter((id) => !suited.includes(id)).slice(0, PUT_OUT.other);
+  const others = fresh.filter((id) => !suited.includes(id)).slice(0, sheet.cls ? PUT_OUT.other : PUT_OUT.unsigned);
   const gear = [...first, ...others].sort((a, b) => GEAR[a].price - GEAR[b].price || order.get(a) - order.get(b));
   return { items: stock.items, gear };
 }
@@ -73,7 +89,7 @@ function allOf(floorNumber) {
   return {
     items: [...new Set([...items, ...ALWAYS])].filter(sold(ITEMS)),
     gear: [
-      ...gear, ...(FLOOR_GEAR[floorNumber]?.shop ?? []),
+      ...gear, ...(FLOOR_GEAR[floorNumber]?.shop ?? []), ...(ARMS[floorNumber]?.shop ?? []),
       // An epic is a boss's to give.
       ...Object.values(BUILD_GEAR).filter(({ floor, rarity }) => floor === floorNumber && rarity !== 'epic').map(({ id }) => id),
     ].filter(sold(GEAR)),

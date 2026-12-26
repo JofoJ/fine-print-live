@@ -9,13 +9,21 @@
  * `sponsor` is who pays for its first room, or null for one drawn.
  * `term` is whether that run has a clock.
  * `keepFile` keeps the file that a run of The Season leaves its contestant.
+ * `practice` is whether to open the practice room, whatever the address says: see pairScreen.js.
  * `known` is a contestant this browser has played before, who needs no telling which key walks.
- * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen.
+ * `again` is the way off the last card to somebody else, { text, go }; null for a guest, who came by no screen, and
+ * in a saved world, which has a way of its own.
  * `toReel` goes to the Highlight Reel, from the last card; null where that is already the way on, or nobody's to choose.
- * `two` is a game with a friend: { contestants, seat, table }, or null.
+ * `world` is the visit to a saved world, { code, key, world, members: [{ number, name, race, look, sheet }], local }, or null.
+ * Its key lets a page save there, so it goes in no address, log or storage.
+ * `api` is the page's client for the server, with the sign-in that world was entered with, or null.
+ * `closeVisit()` ends the visit for the keeper that `main.js` has made, once and with all its timers. Null until then.
+ * `two` is a game with a friend: { contestants, seat, table }, or null. With a `world` too, the two are in that one.
+ * `sound` is how loud the player wants it, `settings` what else they have changed, and
+ * `settingsCard` where both are changed. `padMenu` is the gamepad, wherever it is not the contestant's.
  * `friends` is whether the page can offer one: it came from a server, which has the relay.
  */
 export const boot = {
-  seed: null, contestant: null, monsters: 0, foes: [], start: null, season: false, sponsor: null, term: false, keepFile: () => {}, known: false, again: null, toReel: null, two: null,
+  seed: null, contestant: null, monsters: 0, foes: [], start: null, season: false, sponsor: null, term: false, keepFile: () => {}, practice: false, known: false, again: null, toReel: null, world: null, api: null, closeVisit: null, two: null, sound: null, settings: null, settingsCard: null, padMenu: null,
   friends: /^https?:/.test(globalThis.location?.protocol),
 };

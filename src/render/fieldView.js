@@ -1,5 +1,6 @@
 // Draws what an attack leaves in play: zones on the floor, what is lobbed at one, waves
-// that spread over the floor, projectiles in the air, and the line of a chain or a beam.
+// that spread over the floor and projectiles in the air. The line of a chain or a beam is
+// impactFx.js's, with all else that is over in a moment.
 // Zones, waves and projectiles are read from the FieldSystem each frame, so whatever it
 // drops is gone from the screen as well.
 
@@ -11,8 +12,8 @@ import { STATUS_COLORS } from './combatView.js';
 import { HazardView } from './hazardView.js';
 import { requireIsHidden } from './hidden.js';
 import { createEdges, fitEdges } from './roomEdges.js';
-
-export const CHAIN_FADE_SECONDS = 0.15;
+import { classColor } from './classColors.js';
+import { DANGER, ours } from './sides.js';
 
 const TYPE_COLORS = Object.freeze({
   blunt: '#d8c7a4', sharp: '#ffe8bd', fire: '#ff8a2a', shock: '#7cc4ff', toxic: '#8fd44a', emotional: '#e07ad8',
@@ -21,37 +22,54 @@ const DEFAULT_COLOR = '#f0e6d2';
 const FLIGHT_HEIGHT = 0.9;
 const BALL_RADIUS = 0.15;
 const CHAIN_WIDTH = 0.08;
-const CHAIN_THICKNESS = 1.4;
-const BEAM_THICKNESS = 2; // times a chain's
 const LOB_ARC = 2.2; // how far over the straight line a lobbed ball flies
 const ROCK_COLOR = '#8c6a50'; // what is thrown that is heavy
 const WAVE_SEGMENTS = 64;
 const HARMLESS_COLOR = '#dff4ff';
-const WARNING_COLOR = '#ff4326';
+/** What a contestant leaves on the floor lies under every warning, and under the mark round whoever is aimed at. */
+const UNDER = 1.5;
 
 /** The Line Cook is white steel, and half of what it does is fire: that half is drawn as fire. */
 const OWN_COLORS = Object.freeze({ sear: '#ff9a45', stoke: '#ff9a45', small_flaming_sword: '#ffb35c' });
 
-export const typeColor = (type) => TYPE_COLORS[type] ?? DEFAULT_COLOR;
+/** What a contestant leaves wherever it goes, as a share of how strongly ground is drawn: it lies there in most of a fight, and must not cover one. */
+const FAINT = Object.freeze({ slow_minute: 0.4 });
 
-/** The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type, or else of its first status. */
+/** What a monster spills that neither hurts nor wets anybody. */
+const SPILL_COLORS = Object.freeze({ spilled_ink: '#5a5ae0' });
+
+export const typeColor = (type) => ours(TYPE_COLORS[type] ?? DEFAULT_COLOR);
+
+/**
+ * The colour of a skill: its class's. One of no class, an item or a monster's move has that of its first damage type,
+ * or else of its first status. What is not a monster's is kept clear of the red of a warning.
+ */
 export function skillColor(skillId) {
   const skill = recordById(skillId);
-  if (OWN_COLORS[skillId]) return OWN_COLORS[skillId];
-  if (skill?.cls && CLASSES[skill.cls].color) return CLASSES[skill.cls].color;
+  if (OWN_COLORS[skillId]) return ours(OWN_COLORS[skillId]);
+  if (skill?.cls && CLASSES[skill.cls].color) return classColor(skill.cls);
   const effects = (skill ?? moveById(skillId))?.effects ?? [];
   const type = effects.find(({ kind }) => kind === 'damage')?.type;
   const status = effects.find(({ kind }) => kind === 'status')?.id;
-  return TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  const color = SPILL_COLORS[skillId] ?? TYPE_COLORS[type] ?? STATUS_COLORS[status] ?? DEFAULT_COLOR;
+  return skill ? ours(color) : color;
+}
+
+/** The colour of a projectile or a zone: its skill's, and for a basic attack's shot that of what the weapon deals. */
+export function shotColor({ skillId, effects = [] }) {
+  const type = effects.find(({ kind }) => kind === 'damage')?.type;
+  return type && (!skillId || skillId === 'attack') ? typeColor(type) : skillColor(skillId);
 }
 
 function overlayMaterial(options) {
   return new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, toneMapped: false, ...options });
 }
 
-/** A flat ring that `sizeRing` can give any two radii. */
-function ringGeometry() {
+/** A flat ring that `sizeRing` can give any two radii. Its front is full, and it thins to `back` behind. */
+function ringGeometry(back) {
   const geometry = new THREE.BufferGeometry();
+  const colors = Array.from({ length: (WAVE_SEGMENTS + 1) * 8 }, (_, i) => (i % 8 === 3 ? back : 1));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
   geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array((WAVE_SEGMENTS + 1) * 6), 3));
   const index = [];
   for (let i = 0; i < WAVE_SEGMENTS * 2; i += 2) index.push(i, i + 1, i + 2, i + 1, i + 3, i + 2);
@@ -94,9 +112,6 @@ export class FieldView {
     this.hazards = new Map(); // hazard id -> its drawing
     this.hazardView = new HazardView();
     this.tubeGeometry = new THREE.TorusGeometry(0.34, 0.11, 8, 20).rotateX(Math.PI / 2);
-    this.chains = []; // { root, material, born }, of a chain or a beam, where `born` is a game time
-    game.events.on('chain', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), CHAIN_THICKNESS));
-    game.events.on('beam', ({ points, skillId }) => this.#addBolts(points, skillColor(skillId), BEAM_THICKNESS));
   }
 
   /** The edges of the room a mark lies in, which it is cut off at. */
@@ -113,22 +128,24 @@ export class FieldView {
     root.add(floor);
     const color = harmless ? HARMLESS_COLOR : skillColor(skillId);
     // A delayed circle is the shadow of something on its way down, and red like any warning if a monster sent it.
-    const shadow = recordById(skillId) ? '#000000' : WARNING_COLOR;
+    const shadow = recordById(skillId) ? '#000000' : DANGER;
+    const under = recordById(skillId) ? UNDER : 0;
+    const faint = FAINT[skillId] ?? 1;
     const clippingPlanes = this.#edgesAt(x, z);
-    const discMaterial = overlayMaterial({ color: delay > 0 ? shadow : color, opacity: 0.2, clippingPlanes });
-    const rimMaterial = overlayMaterial({ color, opacity: 0.75, clippingPlanes });
+    const discMaterial = overlayMaterial({ color: delay > 0 ? shadow : color, opacity: 0.2 * faint, clippingPlanes });
+    const rimMaterial = overlayMaterial({ color, opacity: 0.75 * faint, clippingPlanes });
     for (const [geometry, material, order] of [
       [this.discGeometry, discMaterial, 5], [this.rimGeometry, rimMaterial, 6],
     ]) {
       const mesh = new THREE.Mesh(geometry, material);
-      mesh.renderOrder = order;
+      mesh.renderOrder = order - under;
       floor.add(mesh);
     }
     const view = { root, discMaterial, edges: clippingPlanes, color, landed: false, owned: [discMaterial, rimMaterial] };
     if (duration > 0 && recordById(skillId)) {
       // What stays turns: spokes on the floor, or blades in the air.
       view.turning = new THREE.Group();
-      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.4, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
+      const material = overlayMaterial({ color, opacity: blades ? 0.95 : 0.28 * faint, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, clippingPlanes });
       const count = blades || 6;
       for (let i = 0; i < count; i += 1) {
         const arm = new THREE.Group();
@@ -136,7 +153,7 @@ export class FieldView {
         const piece = new THREE.Mesh(blades ? this.bladeGeometry : this.spokeGeometry, material);
         if (blades) piece.position.set(0, FLIGHT_HEIGHT, radius * 0.8);
         else { piece.scale.set(radius, 1, radius); piece.position.y = 0.01; }
-        piece.renderOrder = 7;
+        piece.renderOrder = blades ? 7 : 7 - UNDER - 1;
         arm.add(piece);
         view.turning.add(arm);
       }
@@ -162,25 +179,48 @@ export class FieldView {
     return new THREE.Mesh(heavy ? this.rockGeometry : this.ballGeometry, material);
   }
 
-  #createWave({ skillId, x, z }) {
-    const material = overlayMaterial({ color: skillColor(skillId), opacity: 0.7, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
-    const geometry = ringGeometry();
+  #createWave({ skillId, x, z, effects }) {
+    // The ring of a hammer is of what the hammer deals.
+    const color = skillId === 'aftershock' ? shotColor({ effects }) : skillColor(skillId);
+    const material = overlayMaterial({ color, opacity: 0.85, vertexColors: true, side: THREE.DoubleSide, clippingPlanes: this.#edgesAt(x, z) });
+    // A monster's is a warning, and as wide as it looks: that one stays solid to its back.
+    const geometry = ringGeometry(recordById(skillId) ? 0.05 : 0.6);
     const root = new THREE.Mesh(geometry, material);
     root.frustumCulled = false;
-    root.renderOrder = 6;
+    root.renderOrder = recordById(skillId) ? 6 - UNDER : 6;
     return { root, owned: [material, geometry] };
   }
 
   /** What comes back to its thrower is a ring, to be told from what does not. */
   #createTube() {
-    const material = new THREE.MeshStandardMaterial({ color: '#ff5a3c', emissive: '#ff5a3c', emissiveIntensity: 0.45 });
+    const material = new THREE.MeshStandardMaterial({ color: ours('#ff5a3c'), emissive: ours('#ff5a3c'), emissiveIntensity: 0.45 });
     return { root: new THREE.Mesh(this.tubeGeometry, material), owned: [material] };
   }
 
-  #createProjectile({ skillId, returns, wall = 0, dirX, dirZ }) {
-    if (returns) return this.#createTube();
+  /** A weapon that is thrown: a bright rim round a dark plate, as wide as what it hits. */
+  #createDisc(color, radius) {
+    const rim = new THREE.MeshBasicMaterial({ color, toneMapped: false });
+    const plate = new THREE.MeshStandardMaterial({ color: '#c3cbd6', emissive: color, emissiveIntensity: 0.25, roughness: 0.5 });
+    const glow = this.materials.getSprite('glint').clone();
+    glow.color.set(color);
+    glow.opacity = 0.55;
     const root = new THREE.Group();
-    const color = skillColor(skillId);
+    const size = radius / 0.45; // the tube is that far out
+    const ring = new THREE.Mesh(this.tubeGeometry, rim);
+    ring.scale.set(size, size * 0.6, size);
+    const sprite = new THREE.Sprite(glow);
+    sprite.scale.setScalar(radius * 4.5);
+    sprite.renderOrder = 8;
+    const middle = new THREE.Mesh(this.boltGeometry, plate);
+    middle.scale.set((radius * 1.5) / CHAIN_WIDTH, 0.6, radius * 0.4);
+    root.add(ring, middle, sprite);
+    return { root, owned: [rim, plate, glow], spins: 16 };
+  }
+
+  #createProjectile({ skillId, effects, returns, radius, wall = 0, dirX, dirZ }) {
+    if (returns) return skillId === 'attack' ? this.#createDisc(shotColor({ skillId, effects }), radius) : this.#createTube();
+    const root = new THREE.Group();
+    const color = shotColor({ skillId, effects });
     root.rotation.y = Math.atan2(dirX, dirZ);
     if (wall > 0) return this.#createWall(root, color, wall);
     const ballMaterial = new THREE.MeshBasicMaterial({ color: '#fff3d6', toneMapped: false });
@@ -214,28 +254,6 @@ export class FieldView {
       owned.push(material);
     }
     return { root, owned };
-  }
-
-  #addBolts(points, color, thickness = 1) {
-    const root = new THREE.Group();
-    const material = overlayMaterial({ color });
-    for (let i = 1; i < points.length; i += 1) {
-      const from = new THREE.Vector3(points[i - 1].x, FLIGHT_HEIGHT, points[i - 1].z);
-      const to = new THREE.Vector3(points[i].x, FLIGHT_HEIGHT, points[i].z);
-      const bolt = new THREE.Mesh(this.boltGeometry, material);
-      bolt.position.lerpVectors(from, to, 0.5);
-      bolt.lookAt(to);
-      bolt.scale.set(thickness, thickness, from.distanceTo(to));
-      bolt.renderOrder = 9;
-      root.add(bolt);
-    }
-    this.group.add(root);
-    this.chains.push({ root, material, born: this.game.time });
-  }
-
-  #dropChain(chain) {
-    this.group.remove(chain.root);
-    chain.material.dispose();
   }
 
   /** Give everything in `list` a drawing, and take away the drawing of what is gone. */
@@ -275,7 +293,7 @@ export class FieldView {
         // It has landed, and what is left of it lies there.
         if (!view.landed) discMaterial.color.set(view.color);
         view.landed = true;
-        discMaterial.opacity = (turning ? 0.24 : 0.34) * Math.min(1, (delay + duration - time) * 2);
+        discMaterial.opacity = (turning ? 0.16 : 0.26) * Math.min(1, (delay + duration - time) * 2);
         if (ball) ball.visible = false;
         continue;
       }
@@ -299,30 +317,22 @@ export class FieldView {
 
     this.#match(this.projectiles, projectiles, (projectile) => this.#createProjectile(projectile));
     for (const { id, x, z } of projectiles) {
-      const { root } = this.projectiles.get(id);
+      const { root, spins } = this.projectiles.get(id);
       root.visible = !this.isHidden({ x, z });
       root.position.set(x, FLIGHT_HEIGHT, z);
+      if (spins) root.rotation.y = this.game.time * spins;
     }
 
     this.#match(this.hazards, hazards, (hazard) => this.hazardView.create(hazard));
     for (const hazard of hazards) this.hazardView.pose(this.hazards.get(hazard.id), hazard, this.isHidden);
-
-    this.chains = this.chains.filter((chain) => {
-      const left = 1 - (this.game.time - chain.born) / CHAIN_FADE_SECONDS;
-      chain.material.opacity = Math.max(0, left);
-      if (left <= 0) this.#dropChain(chain);
-      return left > 0;
-    });
   }
 
-  /** Drop the chains when the floor changes; the rest goes with the fields themselves. */
+  /** What is drawn goes with the fields themselves. */
   resetFloor() {
-    for (const chain of this.chains) this.#dropChain(chain);
-    this.chains = [];
     this.sync();
   }
 
   getInfo() {
-    return { zones: this.zones.size, projectiles: this.projectiles.size, chains: this.chains.length };
+    return { zones: this.zones.size, projectiles: this.projectiles.size };
   }
 }

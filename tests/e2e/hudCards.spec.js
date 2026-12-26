@@ -1,5 +1,11 @@
 import { test as base, expect as baseExpect } from 'playwright/test';
 import { assertClean, attachDiagnostics, openFile, openTestRoom, startGameServer, visibleText } from './helpers.js';
+import { reelPlaces } from '../../src/shell/reelBuilds.js';
+import { CLASSES } from '../../src/game/content/index.js';
+import { FLOORS } from '../../src/world/floors/index.js';
+
+const LAST = Math.max(...Object.keys(FLOORS).map(Number));
+const lastBoss = reelPlaces().find(({ floor, startAt }) => floor === LAST && startAt === 'boss').name;
 
 const expect = baseExpect.configure({ timeout: 20_000 });
 base.describe.configure({ timeout: 90_000 });
@@ -39,6 +45,47 @@ test('the floor has a name, and the strip shows the level and the belt', async (
   assertClean(diag);
 });
 
+test('the strip has room for the name of every class, alone and with another, at any level and size', async ({ page }) => {
+  const diag = await openFile(page, { query: '?seed=strip', map: 'office' });
+  const classes = Object.values(CLASSES).filter(({ live }) => live).map(({ id }) => id);
+  expect(classes).toHaveLength(24);
+  for (const large of [false, true]) {
+    await page.evaluate((on) => document.documentElement.classList.toggle('large-text', on), large);
+    for (const [width, height] of [[375, 812], [768, 1024], [1024, 600], [1280, 720], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      const wrong = await page.evaluate(async (ids) => {
+        const drawn = () => new Promise((done) => { requestAnimationFrame(() => requestAnimationFrame(done)); });
+        const strip = document.querySelector('#xp');
+        /** Where the words themselves are, which may be wider than the box that holds them. */
+        const words = (node) => {
+          const range = document.createRange();
+          range.selectNodeContents(node);
+          return range.getBoundingClientRect();
+        };
+        const found = [];
+        await drawn();
+        // Every name in either place at the widest level, and then all else that the strip can say beside one of them.
+        const cases = [
+          ...ids.flatMap((cls, i) => [null, ids[(i + 1) % ids.length]].map((second) => [99, cls, second, 0])),
+          ...[9, 44, 99].flatMap((level) => [null, ids[0]].flatMap((second) => [0, 12].map((unspent) => [level, ids[1], second, unspent]))),
+        ];
+        for (const [level, cls, second, unspent] of cases) {
+          window.__game.act('testShow', { sheet: { level, cls, second, unspent, xp: level * 29 } });
+          await drawn();
+          const box = strip.getBoundingClientRect();
+          const parts = [...strip.children].filter((node) => node.offsetParent && node.textContent).map(words);
+          const isOut = parts.some(({ left, right }) => left < box.left || right > box.right) || box.left < 0 || box.right > window.innerWidth;
+          const isOver = parts.some((a, at) => parts.slice(at + 1).some((b) => a.right > b.left + 1 && b.right > a.left + 1 && a.bottom > b.top + 2 && b.bottom > a.top + 2));
+          if (parts.length < 2 || isOut || isOver) found.push(`${level} ${cls} ${second} ${unspent}`);
+        }
+        return found;
+      }, classes);
+      expect(wrong, `${width} x ${height}${large ? ', large text' : ''}`).toEqual([]);
+    }
+  }
+  assertClean(diag);
+});
+
 test('a skill pressed again too soon says so on its slot', async ({ page }) => {
   const diag = await openTestRoom(page, { seed: 'refused' });
   await page.evaluate(() => {
@@ -69,6 +116,11 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = await openFile(page, { query: '?seed=card', map: 'office' });
   await finishFloor(page);
+  await expect(ui(page, 'results')).toContainText('Next: Floor 2');
+  await expect(ui(page, 'results')).not.toContainText('Career Fair'); // Floor 2 has none.
+  await page.keyboard.press('KeyE');
+  await expect.poll(async () => (await floorOf(page)).floor).toBe(2);
+  await finishFloor(page);
   await expect(ui(page, 'results')).toContainText('The Career Fair is downstairs');
   await page.keyboard.press('KeyE');
   await expect(page.locator('.contract')).toHaveCount(5);
@@ -77,6 +129,7 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
   await page.waitForTimeout(400);
   expect((await readout(page)).panel).toBe(null); // It asks once. The desk is still there.
 
+  await openFile(page, { query: '?seed=card', map: '2' });
   await finishFloor(page);
   await page.keyboard.press('KeyE');
   await expect.poll(async () => (await floorOf(page)).floor).toBe(3);
@@ -89,7 +142,7 @@ test('the Career Fair opens by itself for whoever comes down unsigned, once, and
 
 test('the finish names the boss that was beaten, and leads to the Highlight Reel', async ({ page }) => {
   await page.setViewportSize({ width: 960, height: 540 });
-  await openFile(page, { query: '?seed=card', map: '3' });
+  await openFile(page, { query: '?seed=card', map: String(LAST) });
   await page.evaluate(() => {
     const { act, telemetry } = window.__game;
     act('testOpenAllDoors');
@@ -98,7 +151,7 @@ test('the finish names the boss that was beaten, and leads to the Highlight Reel
     act('advance', { seconds: 0.3 });
   });
   await finishFloor(page);
-  await expect(ui(page, 'results')).toContainText('The Ringmaster, beaten');
+  await expect(ui(page, 'results')).toContainText(`${lastBoss}, beaten`);
   const { bottom } = await page.locator('.finish section').evaluate((node) => node.getBoundingClientRect().toJSON());
   expect(bottom).toBeLessThanOrEqual(540);
   await ui(page, 'results-reel').click();
@@ -109,9 +162,10 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await page.setViewportSize({ width: 1280, height: 720 });
   const diag = attachDiagnostics(page);
   diag.allowedOrigins.push(server.origin);
-  await page.goto(`${server.origin}/?floor=3`);
+  await page.goto(`${server.origin}/?floor=${LAST}`);
   await ui(page, 'play').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await page.waitForFunction(() => Boolean(window.__game));
@@ -126,7 +180,7 @@ test('after the last floor Clause gives a verdict, and one press sends the same 
   await finishFloor(page);
   // Going again starts at the top, so there may be a floor to go down to.
   const other = ui(page, 'results-new');
-  for (let floor = 0; floor < 3 && !(await other.isVisible()); floor += 1) {
+  for (let floor = 0; floor < LAST && !(await other.isVisible()); floor += 1) {
     await ui(page, 'results-on').click();
     await expect.poll(async () => (await floorOf(page)).gameState).toBe('playing');
     await finishFloor(page);

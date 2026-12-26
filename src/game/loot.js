@@ -5,6 +5,8 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { crateGear, gainGear } from './gearDrops.js';
 import { createPay, earn, payOut } from './roomPay.js';
+import { RIDER_TUNING } from './content/live/riders.js';
+import { riderPay } from './riders.js';
 
 /** What a crate holds on a floor that does not say. */
 export const CHEST_LOOT = Object.freeze({ goldMin: 9, goldMax: 14, beltItems: 2, placedItems: 1 });
@@ -67,13 +69,24 @@ export class LootSystem {
 
   /** A kill in a live room waits for the clear. One that is in no room, as in the practice room, pays its gold and items now. */
   #onKill(kill) {
-    if (!this.pickups || kill.unpaid || kill.kind === 'dummy') return;
+    if (!this.pickups || kill.kind === 'dummy') return;
+    // What it was carrying off is somebody's, and does not wait for the clear.
+    const { load } = this.ctx?.combat.byId(kill.targetId) ?? {};
+    if (load?.itemId) this.drop.item(kill.x, kill.z, load.itemId);
+    if (kill.unpaid) return;
     if (!houseOf(this.ctx?.game).pays) return;
     const killer = this.ctx?.game?.contestants.find(({ id }) => id === kill.sourceId);
     const goldMult = killer?.derived.goldMult ?? 1;
     const room = this.#liveRoomOf(kill.targetId);
     const pay = room?.pay ?? createPay();
-    earn(pay, kill, { rng: this.rng, goldMult });
+    const enemy = this.ctx?.combat.byId(kill.targetId);
+    earn(pay, kill, { rng: this.rng, goldMult, ...(enemy?.rider && { times: RIDER_TUNING }) });
+    if (enemy?.rider) {
+      const { gold, itemId } = riderPay(enemy, { rng: this.rng, items: liveItems(FOR_THE_BELT) });
+      if (gold > 0) pay.gold.push({ x: kill.x, z: kill.z, amount: gold });
+      pay.items.push({ x: kill.x, z: kill.z, itemId });
+    }
+    if (enemy?.taken > 0 && !enemy.rider) pay.gold.push({ x: kill.x, z: kill.z, amount: enemy.taken }); // A toll is paid back.
     if (room) return;
     for (const { x, z, amount } of pay.gold) this.drop.gold(x, z, amount);
     for (const { x, z, itemId } of pay.items) this.drop.item(x, z, itemId);

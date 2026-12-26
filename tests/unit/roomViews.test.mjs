@@ -60,7 +60,7 @@ function drawFloor(sim) {
   const draw = () => {
     time += 1 / 60;
     for (const { id, seen } of game.rooms) {
-      world.setRoomSeen(id, seen);
+      world.setRoomLook(id, seen ? 'seen' : null);
       lighting.setRoomSeen(id, seen);
     }
     world.cutaway.update(local(sim).body.x, local(sim).body.z, 1 / 60);
@@ -106,6 +106,9 @@ function eachDrawnPoint(scene, visit) {
         object.getMatrixAt(i, instance);
         if (instance.getMaxScaleOnAxis() > 0) visitVertices(object, instance.premultiply(object.matrixWorld));
       }
+    } else if (object.geometry?.isInstancedBufferGeometry) {
+      const { iPos } = object.geometry.attributes;
+      for (let i = 0; i < object.geometry.instanceCount; i += 1) visit(object.name, point.fromBufferAttribute(iPos, i));
     } else if (object.isMesh) visitVertices(object, object.matrixWorld);
   });
 }
@@ -152,7 +155,7 @@ test('nothing is drawn of an unseen room, whatever is in it, and all of it from 
   const seen = drawnInRooms(scene, dungeon);
   const everywhere = new Set([...seen.values()].flatMap((names) => [...names]));
   for (const { id } of dungeon.rooms) assert.ok(seen.get(id).size > 5, `room ${id} shows only ${[...seen.get(id)]}`);
-  for (const name of ['CoinInstances', 'ItemCases', 'ItemGlows', 'Debris:bone', 'SparkCloud', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
+  for (const name of ['CoinInstances', 'ItemCases', 'ItemGlows', 'Debris:bone', 'ImpactSprites', 'EmberCloud', 'StairsView', 'ColdAccent:']) {
     assert.ok([...everywhere].some((drawn) => drawn.startsWith(name)), `${name} is never drawn, so nothing shows it hides`);
   }
 
@@ -235,7 +238,7 @@ test('a Curtain hangs in each open doorway of a room on hold, and in no other', 
 });
 
 test('each station is drawn where it stands, inside the box that blocks, and hides with its room', () => {
-  const kinds = ['cot', 'bank', 'shop', 'locker', 'mail', 'careers'];
+  const kinds = ['cot', 'bank', 'shop', 'locker', 'mail', 'careers', 'coach'];
   const scene = new THREE.Scene();
   const view = new StationView(scene);
   const stations = kinds.map((kind, i) => ({ kind, roomId: i % 2, x: i * 4, z: 1, facing: Math.PI / 2 }));
@@ -259,7 +262,7 @@ test('each station is drawn where it stands, inside the box that blocks, and hid
     assert.ok(min.x >= x - STATION_SIZE.depth / 2 - slack && max.x <= x + STATION_SIZE.depth / 2 + slack, `${kind} depth`);
     assert.ok(min.z >= z - STATION_SIZE.width / 2 - slack && max.z <= z + STATION_SIZE.width / 2 + slack, `${kind} width`);
   }
-  assert.deepEqual([...drawn([{ id: 0, seen: true }, { id: 1, seen: false }]).keys()], ['cot', 'shop', 'mail']);
+  assert.deepEqual([...drawn([{ id: 0, seen: true }, { id: 1, seen: false }]).keys()], ['cot', 'shop', 'mail', 'coach']);
   view.dispose();
   assert.equal(scene.children.length, 0);
 });

@@ -1,8 +1,10 @@
-// Native-resolution HUD overlay: pixel-font stats, three bars, statuses, the skill
+// Native-resolution HUD overlay: pixel-font stats, three bars, the tide, statuses, the skill
 // bar of icons (which flashes when Hastened), labels over combatants, boss bar,
 // toasts, title card, death card, results card, and the corner sound hint. No
 // WebGL text is used.
 
+import { shortNameFor } from '../input/keys.js';
+import { comfort } from './comfort.js';
 import { AudienceHud } from './audienceHud.js';
 import { STATUS_COLORS } from './combatView.js';
 import { requireIsHidden } from './hidden.js';
@@ -15,6 +17,8 @@ import { deathLines, drawDeathCard, resultsLines } from './hud/cards.js';
 import { CombatNumbers } from './hud/combatNumbers.js';
 import { localEntry } from './hud/local.js';
 import { SkillBar, nameplate } from './hud/skillBar.js';
+import { TextRoom } from './hud/textRoom.js';
+import { drawTideDial, tideText } from './hud/tideDial.js';
 
 export const HUD_CONFIG = Object.freeze({
   titleSeconds: 2,
@@ -22,6 +26,9 @@ export const HUD_CONFIG = Object.freeze({
   comboSeconds: 1.2,
   barWidth: 140, // shared by the three bars of the local contestant
 });
+
+/** How many lines up a label may move to be clear of another. */
+const LABEL_MOVES = 4;
 
 /** The three bars of that contestant, top to bottom. */
 /** The purse, what the bank holds if it holds anything, and the count of the fallen. */
@@ -64,7 +71,7 @@ export class Hud {
    * in fractions from its bottom left; without it no hit throws up a number.
    */
   constructor({
-    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null, skillKeys,
+    canvas, game, labels = () => [], pointer = () => null, doorHint = () => null, isHidden, project = null, nameOf = () => null,
   } = {}) {
     if (!canvas) throw new Error('Hud requires a canvas');
     if (!game) throw new Error('Hud requires a game');
@@ -76,11 +83,12 @@ export class Hud {
     this.nameOf = nameOf;
     this.downedBy = null; // the name of whoever last downed the local contestant
     this.isHidden = requireIsHidden(isHidden, 'Hud');
+    this.dialBottom = 0; // how far down the tide's dial comes, in pixels, or 0 without one: what is drawn below it asks
     this.lift = 0; // how high what stands over the skill bar in HTML is, in pixels: the toasts go over it
     this.toast = null;
     this.toastQueue = [];
     this.combo = null; // { text, until }: beside the toasts, so it never waits for one
-    this.skillBar = new SkillBar({ game, pointer, keys: skillKeys });
+    this.skillBar = new SkillBar({ game, pointer });
     this.audience = new AudienceHud({ game });
     this.numbers = project ? new CombatNumbers({ game, project, isHidden }) : null;
     this.bossVisual = null;
@@ -106,15 +114,39 @@ export class Hud {
   #subscribe() {
     this.#on('keyCollected', () => this.pushToast('KEY FOUND'));
     this.#on('doorUnlocked', () => this.pushToast('DOOR UNLOCKED'));
-    this.#on('doorLocked', () => this.pushToast('LOCKED. SOMEONE HERE HAS THE KEY.'));
+    this.#on('doorLocked', () => this.pushToast(this.game.turf ? 'SEALED. HOLD FOUR BLOCKS AT ONCE.' : 'LOCKED. SOMEONE HERE HAS THE KEY.'));
     this.#on('doorBarred', () => this.pushToast('BARRED UNTIL THIS ROOM IS CLEAR.'));
     this.#on('chestSealed', () => this.pushToast('SEALED UNTIL THIS ROOM IS CLEAR.'));
+    this.#on('coachRefused', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('NO COACH WHILE THE TROLL HAS THE BRIDGE.');
+    });
+    this.#on('craneRefused', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('THE CRANE GOES BETWEEN TOWNS THAT ARE HELD.');
+    });
+    this.#on('refreshed', ({ id }) => {
+      if (id === this.game.localId) this.pushToast('REFRESHED. IT LASTS UNTIL YOUR NEXT FIGHT.');
+    });
     this.#on('combo', ({ name, sourceId }) => {
       if (sourceId !== this.game.localId && this.game.contestants.some(({ id }) => id === sourceId)) return; // a partner's
       this.combo = { text: name.toUpperCase(), until: this.game.time + HUD_CONFIG.comboSeconds };
     });
     this.#on('hastened', ({ id }) => {
       if (id === this.game.localId) this.skillBar.flash();
+    });
+    this.#on('repossessed', ({ id, enemyId, amount }) => {
+      if (id === this.game.localId) this.pushToast(`${this.nameOf(enemyId).toUpperCase()} TOOK ${amount} GOLD. BEAT IT TO GET IT BACK.`);
+    });
+    let told = false;
+    this.#on('wentDown', () => {
+      // Said once. After that they know.
+      if (!told) this.pushToast('NOT FINISHED. HIT IT WHILE IT IS DOWN.');
+      told = true;
+    });
+    this.#on('hideWorn', ({ id, type }) => {
+      if (id === this.game.localId) this.pushToast(`WEARING ITS HIDE. ${type.toUpperCase()} HURTS LESS.`);
+    });
+    this.#on('barSwapped', ({ id }) => {
+      if (id === this.game.localId) this.skillBar.swapped();
     });
     this.#on('skillFailed', (event) => {
       if (event.id === this.game.localId) this.skillBar.refuse(event);
@@ -178,7 +210,7 @@ export class Hud {
   }
 
   #layout(width, height) {
-    const scale = width >= 1600 ? 3 : 2;
+    const scale = (width >= 1600 ? 3 : 2) + Number(comfort.large);
     const titleScale = Math.max(3, Math.min(6, Math.floor(width / 280)));
     const deathScale = Math.max(3, Math.min(5, Math.floor(width / 320)));
     const lineHeight = pixelTextHeight(scale) + 2 * scale;
@@ -188,7 +220,8 @@ export class Hud {
       height,
       scale,
       // In a narrow window a full-size audience would reach the bars and statuses on the left.
-      audienceScale: width < 480 ? 1 : scale,
+      audienceScale: width < (comfort.large ? 630 : 480) ? 1 : scale,
+      dialScale: width < 480 ? 2 : scale, // The tide's dial, which has the same neighbour.
       titleScale,
       deathScale,
       lineHeight,
@@ -198,11 +231,18 @@ export class Hud {
     };
   }
 
-  /** The names and statuses over combatants. Each label's lines run from the bottom up. */
-  #drawLabels({ width, height, scale, lineHeight }) {
+  /**
+   * The names and statuses over combatants. Each label's lines run from the bottom up. The contestants'
+   * come first and keep their place; in a crowd one that would end up far from its monster is left out.
+   */
+  #drawLabels({ width, height, scale, lineHeight }, room) {
     for (const { x, y, lines } of this.labels()) {
+      const tall = lines.length * lineHeight;
+      const wide = Math.max(...lines.map(({ text }) => pixelTextWidth(text, scale)));
+      const top = room.place({ x: x * width, top: y * height - tall, width: wide, height: tall, most: LABEL_MOVES * lineHeight });
+      if (top === null) continue;
       lines.forEach(({ text, color }, i) => {
-        drawPixelText(this.ctx, text, Math.round(x * width), y * height - pixelTextHeight(scale) - i * lineHeight, {
+        drawPixelText(this.ctx, text, Math.round(x * width), top + tall - pixelTextHeight(scale) - i * lineHeight, {
           scale, align: 'center', color,
         });
       });
@@ -238,7 +278,7 @@ export class Hud {
 
     // ---- Low-health pulse (soft red edge vignette) -------------------------
     if (isLowHealth(state)) {
-      const pulse = 0.55 + 0.3 * Math.sin(this.game.time * 6.4);
+      const pulse = 0.55 + 0.3 * comfort.flash * Math.sin(this.game.time * 6.4);
       const gradient = ctx.createRadialGradient(
         width / 2, height / 2, Math.min(width, height) * 0.32,
         width / 2, height / 2, Math.max(width, height) * 0.72,
@@ -250,14 +290,16 @@ export class Hud {
       ctx.fillRect(0, 0, width, height);
     }
 
-    this.#drawLabels(layout);
-    this.numbers?.draw(ctx, layout);
+    const room = new TextRoom();
+    this.#drawLabels(layout, room);
+    this.numbers?.draw(ctx, layout, room);
     this.#drawDoorHint(layout);
     const skillBarTop = this.skillBar.draw(ctx, state, layout);
     // For what stands over and beside it in HTML.
     const slots = this.skillBar.slots(state, layout).slots;
     this.skillBarTop = slots[0]?.y ?? height;
-    this.skillBarSides = slots.length > 0 ? [slots[0].x, slots.at(-1).x + slots.at(-1).size] : [width / 2, width / 2];
+    const last = this.skillBar.spare(state, layout)?.slots.at(-1) ?? slots.at(-1);
+    this.skillBarSides = slots.length > 0 ? [slots[0].x, last.x + last.size] : [width / 2, width / 2];
 
     // ---- Health, Stamina and MP (top-left) ---------------------------------
     const panelPad = 8;
@@ -287,8 +329,14 @@ export class Hud {
       });
     });
 
-    // ---- Statuses on the local contestant (under the bars) -----------------
-    const statusTop = layout.margin + bars.length * barStep + panelPad + 2 * scale;
+    // ---- The tide (under the bars, on a floor that has one) ----------------
+    const { tide } = this.game;
+    this.dialBottom = tide && bars.length > 0 ? drawTideDial(ctx, tide, {
+      left: layout.margin - panelPad, top: layout.margin + bars.length * barStep + panelPad + scale, width, scale: layout.dialScale, pad: panelPad, time: this.game.time,
+    }) : 0;
+
+    // ---- Statuses on the local contestant (under those) --------------------
+    const statusTop = Math.max(layout.margin + bars.length * barStep + panelPad, this.dialBottom) + 2 * scale;
     statusLines(this.game.local()?.body).forEach(({ text, color }, i) => {
       drawPixelText(ctx, text, layout.margin, statusTop + i * layout.lineHeight, { scale, color });
     });
@@ -467,18 +515,21 @@ export class Hud {
       }
       : null;
     const skills = this.skillBar.slots(state, layout).slots;
+    const spare = this.skillBar.spare(state, layout);
     const statuses = statusLines(this.game.local()?.body).map(({ text }) => text);
+    const tide = bars.length > 0 ? tideText(this.game.tide, width, layout.dialScale) : null;
     const doorHint = this.doorHint();
     const soundHintVisible = Boolean(this.soundHint) && !this.game.audioEnabled;
     const audience = this.audience.readout(state);
     const visibleText = [];
     if (titleVisible) visibleText.push('FINE PRINT: LIVE');
-    visibleText.push(...bars.map(({ text }) => text), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
+    visibleText.push(...bars.map(({ text }) => text), ...(tide ? [tide] : []), ...statuses, ...stats, ...(audience ? [...audience.lines, ...(audience.crowd ? [audience.crowd.text ?? 'HELP TROUBLE'] : []), ...audience.dare.map(({ text }) => text), ...audience.highlights] : []));
     // A slot says its key, the seconds left when it is cooling, and its name under the mouse.
     for (const { key, cooldown, name, level, hovered, refusal } of skills) {
       if (refusal) visibleText.push(refusal.text);
       visibleText.push(key, ...(cooldown ? [cooldown] : []), ...(hovered ? [nameplate({ name, level })] : []));
     }
+    if (spare) visibleText.push(shortNameFor('swap'), ...spare.slots.filter(({ hovered }) => hovered).map(nameplate));
     if (boss) visibleText.push(String(boss.name).toUpperCase());
     if (this.combo) visibleText.push(this.combo.text);
     if (toast) visibleText.push(toast.text);
@@ -497,9 +548,11 @@ export class Hud {
       },
       bars: bars.map(({ label, value, max, text }) => ({ label, value, max, text })),
       statuses,
+      tide,
       skills: skills.map(({ slot, id, key, name, level, cooldown, dim, hovered, flash, refusal }) => ({
         slot, id, key, name, level, cooldown, dim, hovered, flash, refused: refusal?.text ?? null,
       })),
+      spareSkills: spare?.slots.map(({ slot, id, cooling, dim }) => ({ slot, id, cooling, dim })) ?? [],
       numbers: this.numbers?.readout() ?? [],
       skillSlots: skills.map(({ x, y, size }) => ({ x, y, size })),
       labels: this.labels().map(({ lines }) => lines.map(({ text }) => text)),

@@ -1,10 +1,10 @@
 // Gear and Addenda that go off at a moment: a burst where their wearer dodged from, where
-// something died, where a third swing struck or as the wearer is healed, bolts beside a
-// skill, and what meets a room as it goes live. A perk's `triggers` (content/live/buildGear.js
-// and addenda.js) say which, and `derive` passes them on, so nothing here asks what anyone
-// has. What goes off never counts as the skill's own hit: it sets off no combo and no crit,
-// and its hits are `proc`, which nobody is healed for. `derived.burstType` makes all of it
-// one type, which does set off combos.
+// something died, where a third swing struck, or round the wearer as they are healed or
+// hit, change bars or use an item, bolts beside a skill, and what meets a room as it goes
+// live. A perk's `triggers` (content/live/buildGear.js and addenda.js) say which, and
+// `derive` passes them on, so nothing here asks what anyone has. What goes off never counts
+// as the skill's own hit: it sets off no combo and no crit, and its hits are `proc`, which
+// nobody is healed for. `derived.burstType` makes all of it one type, which does set off combos.
 
 import { foesOf } from './attacks.js';
 import { applyEffects } from './effects.js';
@@ -13,13 +13,13 @@ import { gritFactor, worthOf } from './power.js';
 import { canReach, inCircle } from './shapes.js';
 
 /** Seconds between the moment and what it sets off, so that one is seen to follow from the other. */
-const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7 });
+const DELAY = Object.freeze({ dodge: 0.08, evaded: 0, kill: 0.16, cast: 0.14, heal: 0, third: 0.06, live: 0.7, swap: 0.05, item: 0.1, hurt: 0.08 });
 /** Shells come down one after another. */
 const SHELL_GAP = 0.12;
 /** How many bursts may follow from one kill, each from the kill of the one before. */
 const MOST_IN_A_ROW = 5;
 /** Only a burst the wearer meant to set off pushes and staggers. One a second would hold a room still. */
-const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, third: 2.5, live: 2.5 });
+const PUSH = Object.freeze({ dodge: 2.5, kill: 2.5, cast: 0, heal: 0, third: 2.5, live: 2.5, swap: 2.5, item: 2.5, hurt: 4 });
 /** Which of a combo's swings, from 0, is the third. */
 const THIRD = 2;
 const PLAIN_TYPE = 'blunt';
@@ -48,6 +48,9 @@ export class GearPowers {
         for (const { id, body } of ctx.game.contestants) if (ctx.rooms.roomAt(body)?.id === roomId) this.#set('live', id, {});
       });
     }
+    events.on('barSwapped', ({ id }) => this.#set('swap', id, {}));
+    events.on('itemUsed', ({ id }) => this.#set('item', id, {}));
+    events.on('contestantHit', ({ id, dot, damage }) => { if (!dot && damage > 0) this.#set('hurt', id, {}); });
     events.on('floorChanged', () => { this.pending = []; this.waits = {}; });
     events.on('chamberChanged', () => { this.pending = []; });
   }

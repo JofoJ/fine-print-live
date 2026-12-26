@@ -6,12 +6,16 @@
 // lands as that ends. While a cast lasts, `body.hold` and `body.castPose` tell
 // the body how far it may move and how it looks.
 
-import { advanceDash, bentFacing, castPoint, landLeap, reachesDowned, resolveAttack } from './attacks.js';
+import { aimAgain, isShot } from './aiming.js';
+import {
+  advanceDash, castPoint, landLeap, reachesDowned, resolveAttack,
+} from './attacks.js';
 import { cancelCast, inTheAir, letGo } from './castState.js';
 import { BELT_KEYS, itemById, itemRefusal, recordById, useUp } from './items.js';
 import { CARRYING, ECHO_SECONDS } from './classPerks.js';
 import { changeSheet } from './contestants.js';
 import { canPay, pay } from './costs.js';
+import { countersignFor, fadeGlow, signCast } from './countersign.js';
 import { hasten, rechargeOf, strikePaceOf } from './pace.js';
 import { modsOf } from './power.js';
 import { skillById } from './skills.js';
@@ -46,11 +50,20 @@ function resolveCast(ctx, contestant, record, strike = null) {
   const { body, cast } = contestant;
   cast.resolved = true;
   if (cast.itemId) useUp(ctx, contestant, cast.itemId, cast.slot);
+  if (cast.targetId) { // Who shoots and who is shot may both have moved since the cast began.
+    cast.facing = aimAgain(ctx, { source: body, record, facing: cast.facing, targetId: cast.targetId });
+    cast.aim = castPoint(ctx, { source: body, record, origin: body, facing: cast.facing });
+    if (body.hold === 'rooted') body.facing = cast.facing;
+  }
+  if (!strike && record.shape.kind !== 'leap') signCast(ctx, contestant, record);
+  if (contestant.cast !== cast) return;
   resolveAttack(ctx, {
     source: body, record, origin: { x: body.x, z: body.z }, facing: cast.facing, aim: cast.aim, castId: cast.castId,
-    state: cast, strike,
+    state: cast, strike, targetId: cast.targetId ?? null,
   });
-  if (!cast.dash && !cast.leap && !strike) landBeside(ctx, body, cast, record);
+  if (cast.dash || cast.leap || strike) return;
+  landBeside(ctx, body, cast, record);
+  signCast(ctx, contestant, record, { arrived: true });
 }
 
 /** Land what a skill does beside its own effects, for the other side say: where its caster is now, or at the aim. */
@@ -79,9 +92,11 @@ function fly({ body, cast }, record) {
 }
 
 /** Put a leaping body down at the leap's end, and land it there. */
-function comeDown(ctx, { body, cast }, record) {
+function comeDown(ctx, contestant, record) {
+  const { body, cast } = contestant;
   body.moveTo(cast.leap.x, cast.leap.z);
   cast.leap = null;
+  signCast(ctx, contestant, record);
   landLeap(ctx, { source: body, record, state: cast });
   landBeside(ctx, body, cast, record);
 }
@@ -97,6 +112,7 @@ function advanceCast(ctx, contestant, dt) {
     if (over) {
       Object.assign(cast, { phase: 'recovery', time: 0, dash: null });
       landBeside(ctx, contestant.body, cast, record);
+      signCast(ctx, contestant, record, { arrived: true });
     }
     holdBody(contestant, record);
     return;
@@ -164,9 +180,12 @@ function payFor(ctx, contestant, record) {
   cooldowns[record.id] = record.cooldown;
 }
 
-/** Whether a skill may be said twice: one aimed at a single enemy, that does not carry its caster off. With `all`, any that strikes. */
+/** Whether a skill can be done over where it is: one that is done to enemies, and does not carry its caster off. */
+export const canRepeat = (record) => record.hits === 'foes' && !CARRYING.includes(record.shape.kind);
+
+/** Whether a skill may be said twice: such a one, aimed at a single enemy. With `all`, any that strikes. */
 function mayEcho(record, all) {
-  return record.hits === 'foes' && (all || (!record.aoe && !CARRYING.includes(record.shape.kind)));
+  return all ? record.hits === 'foes' : !record.aoe && canRepeat(record);
 }
 
 function tryCast(ctx, contestant, slot, dt) {
@@ -179,15 +198,17 @@ function tryCast(ctx, contestant, slot, dt) {
     return;
   }
   body.endSwing();
-  body.faceMove(intent);
-  body.facing = bentFacing(ctx, { source: body, record, origin: body, facing: body.facing });
+  const targetId = body.faceShot(intent, record);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   const castId = ctx.game.nextCastId;
+  const signing = countersignFor(contestant, record);
   ctx.game.nextCastId += 1;
   contestant.cast = {
     skillId, itemId: null, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId,
     fromX: body.x, fromZ: body.z,
+    ...(isShot(record) && { targetId }), // the foe a shot is meant for
     ...(record.strikes && { strikes: 0 }),
+    ...(signing && { signing }), // the class whose countersign it carries
   };
   // A grudge goes into the first skill that can carry it, and is that skill's until the next one.
   if (record.hits === 'foes') Object.assign(body, { grudgeSkill: body.grudge ? skillId : null, grudge: false });
@@ -211,11 +232,11 @@ function tryItem(ctx, contestant, slot, dt) {
   }
   const record = itemById(itemId);
   body.endSwing();
-  body.faceMove(intent);
-  body.facing = bentFacing(ctx, { source: body, record, origin: body, facing: body.facing });
+  const targetId = body.faceShot(intent, record);
   const aim = castPoint(ctx, { source: body, record, origin: body, facing: body.facing });
   contestant.cast = {
     skillId: null, itemId, slot, phase: 'windup', time: 0, facing: body.facing, aim, resolved: false, castId: null,
+    ...(isShot(record) && { targetId }),
   };
   holdBody(contestant, record);
   ctx.events.emit('itemStarted', { id, itemId, slot, x: body.x, z: body.z, aimX: aim.x, aimZ: aim.z });
@@ -225,6 +246,7 @@ function tryItem(ctx, contestant, slot, dt) {
 export function updateCasting(ctx, contestants, dt) {
   for (const contestant of contestants) {
     const { body, intent } = contestant;
+    fadeGlow(contestant, dt);
     if (!body.alive) continue;
     countDown(contestant.cooldowns, dt * rechargeOf(body));
     const wasCasting = contestant.cast !== null;

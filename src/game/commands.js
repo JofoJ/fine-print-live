@@ -10,6 +10,7 @@ import { CAREER_COMMANDS } from './careers.js';
 import { applySheet } from './contestants.js';
 import { ITEMS, hasId } from './content/index.js';
 import { LOB_COMMANDS } from './lobs.js';
+import { PEOPLE_COMMANDS } from './people.js';
 import { SAFE_ROOM_COMMANDS } from './safeRooms.js';
 import { SHOW_COMMANDS } from './showCommands.js';
 import { equip, setLoadout, teachSkill } from './sheet.js';
@@ -22,24 +23,24 @@ export function notPreparing({ game, rooms }, { body, cast }) {
   return cast ? 'casting' : null;
 }
 
-/** The sheet with these four slots, or null. In a sandbox, a live skill it does not know is taught first. */
-function slotted(game, { sheet, derived }, slots) {
-  if (!Array.isArray(slots) || slots.length !== SKILL_SLOTS) return null;
+/** The sheet with these four at hand and, if given, these on the other bar; or null. In a sandbox, a live skill it does not know is taught first. */
+function slotted(game, { sheet, derived }, slots, spare = sheet.spare) {
+  if (![slots, spare].every((bar) => Array.isArray(bar) && bar.length === SKILL_SLOTS)) return null;
   let taught = sheet;
   if (game.sandbox) {
     // A skill that gear gives is known already, and stays off the sheet.
-    for (const id of slots) {
+    for (const id of [...slots, ...spare]) {
       if (skillById(id) && !derived.known.includes(id)) taught = teachSkill(taught, id).sheet;
     }
   }
-  return setLoadout(taught, slots);
+  return setLoadout(taught, slots, spare);
 }
 
 const PREP_COMMANDS = {
-  setLoadout: (ctx, contestant, { slots }) => {
+  setLoadout: (ctx, contestant, { slots, spare }) => {
     const refused = notPreparing(ctx, contestant) ?? (contestant.cast ? 'casting' : null);
     if (refused) return refused;
-    const sheet = slotted(ctx.game, contestant, slots);
+    const sheet = slotted(ctx.game, contestant, slots, spare);
     if (!sheet) return 'slots';
     applySheet(ctx, contestant, sheet, { always: true });
     return null;
@@ -70,6 +71,7 @@ export const COMMANDS = Object.freeze({
   ...LOB_COMMANDS,
   ...SHOW_COMMANDS,
   ...CAREER_COMMANDS,
+  ...PEOPLE_COMMANDS,
 });
 
 /** Carry out the contestant's command, if it has one of these. The dead have none. */

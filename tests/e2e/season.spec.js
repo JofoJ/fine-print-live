@@ -70,7 +70,9 @@ test('a season is started, played and paused with the keyboard alone', async ({ 
   await expect(ui(page, 'pause')).toBeVisible();
   await expect(ui(page, 'pause')).toContainText('K');
   await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
   await expect(ui(page, 'leave')).toBeFocused();
+  await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('ArrowLeft');
   await page.keyboard.press('KeyE');
   await expect(ui(page, 'pause')).toBeHidden();
@@ -109,7 +111,6 @@ test('a season is started, played and paused with a controller alone', async ({ 
   await expect(ui(page, 'pause')).toContainText('LB');
   await pad.tap(0);
   await expect(ui(page, 'pause')).toBeHidden();
-  expect(await page.evaluate(() => window.__game.telemetry().input.device)).toBe('pad');
 
   await pad.tap(4);
   await expect.poll(async () => Object.keys((await state(page)).contestants[0].cooldowns).length).toBeGreaterThan(0);

@@ -43,14 +43,22 @@ async function enter(page, button, { username = USERNAME, password = PASSWORD } 
   await ui(page, button).click();
 }
 
+/** From Worlds Under Contract, where a sign-in and a reload lead, to Contestants on File. */
+async function toContestants(page) {
+  await expect(screen(page, 'worlds')).toBeVisible();
+  await ui(page, 'new-world').click();
+}
+
 async function createAccount(page) {
   await enter(page, 'create-account');
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
 }
 
 async function createMarlow(page) {
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await ui(page, 'create').click();
   await expect(ui(page, 'contestant')).toHaveCount(1);
@@ -85,6 +93,12 @@ const contrast = (image) => {
   const { min, max } = imageLumaStats(image);
   return max - min;
 };
+/** The model comes in a moment after its screen, once its shaders are built. Gives its picture. */
+async function modelIn(page) {
+  let seen;
+  await expect.poll(async () => contrast(seen = await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
+  return seen;
+}
 
 /**
  * The contrast in the middle of the floor's own canvas, read just after a frame is drawn on it. A
@@ -106,6 +120,12 @@ const floorContrast = (page) => page.evaluate(() => new Promise((resolve) => {
     resolve(max - min);
   });
 }));
+
+/** On to the look and the name, as a race. */
+async function dress(page, race = 'human') {
+  await page.locator(`button[data-race=${race}]`).click();
+  await ui(page, 'next').click();
+}
 
 async function openNewContestant(page, server) {
   await page.goto(`${server.origin}/`);
@@ -149,10 +169,12 @@ test('an account, a contestant, and the floor', async ({ page, server, diag }) =
   await expect(page.locator('button[data-race=mothfolk]')).toHaveAttribute('aria-pressed', 'true');
   const card = ui(page, 'race-card');
   expect(await card.textContent()).toContain('Smarts +3  Reflex +2  Grit −1');
-  await expect(card).toContainText('Perk — Drawn to the Light: ');
+  await expect(card).toContainText('Drawn to the Light');
+  await expect(card).toContainText('The catchFire hurts more.');
   await expect(card).toContainText('Starts with Budget Fireball.');
   await expect(card).toContainText('Clause: “Ah, Mothfolk.');
   await expect(card).not.toContainText('Benefit pending');
+  await ui(page, 'next').click();
   await page.locator('[data-part=hat][data-choice="3"]').click();
   await page.locator('[data-part=color][data-choice="5"]').click();
   await page.locator('[data-part=body][data-choice="1"]').click();
@@ -186,6 +208,7 @@ test('coming back, signing out and signing in again', async ({ page, server, dia
   await floorStarted(page);
 
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'contestant')).toContainText('Marlow · Mothfolk');
   await expect(screen(page, 'sign-in')).toHaveCount(0);
   await expect(ui(page, 'sign-here')).toBeDisabled();
@@ -198,6 +221,7 @@ test('coming back, signing out and signing in again', async ({ page, server, dia
   // Enter does what the Sign in button does.
   await page.locator('input[name=password]').fill(PASSWORD);
   await page.locator('input[name=password]').press('Enter');
+  await toContestants(page);
   await expect(ui(page, 'contestant')).toContainText('Marlow · Mothfolk');
   assertCleanBut(diag, 401);
 });
@@ -245,15 +269,16 @@ test('a contestant with no race or a bad name is not sent', async ({ page, serve
   await page.goto(`${server.origin}/`);
   await createAccount(page);
   await ui(page, 'new-contestant').click();
-  await page.locator('input[name=name]').fill('Marlow');
-  await ui(page, 'create').click();
-  await expect(message(page)).toHaveText('Pick a race.');
+  await ui(page, 'next').click();
+  await expect(ui(page, 'race-message')).toHaveText('Pick a race.');
 
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Mar-low');
   await page.locator('input[name=name]').press('Enter');
   await expect(message(page)).toHaveText('Contestant name must be 1–16 letters, digits or spaces.');
 
+  await ui(page, 'change-race').click();
   await ui(page, 'back').click();
   await expect(ui(page, 'used')).toHaveText('0 of 8 used');
   await expect(ui(page, 'contestant')).toHaveCount(0);
@@ -270,6 +295,7 @@ test('Surprise me changes the look and leaves the race and name', async ({ page,
   await expect(page.locator('[data-part][aria-pressed=true]')).toHaveCount(10);
   await expect(page.locator('[data-choice="0"][aria-pressed=true]')).toHaveCount(10);
   await page.locator('button[data-race=gargoyle]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Brick');
   await ui(page, 'surprise').click();
   await expect(page.locator('[data-part][aria-pressed=true]')).toHaveCount(10);
@@ -288,10 +314,10 @@ test('the model on New Contestant follows the race and the look', async ({ page,
   const plain = await shown(page);
   expect(plain.race).toBe('');
   expect(Object.keys(plain.look)).toHaveLength(10);
-  const human = await picture(preview(page));
-  expect(contrast(human)).toBeGreaterThan(MODEL_CONTRAST);
+  const human = await modelIn(page);
 
   await page.locator('button[data-race=gargoyle]').click();
+  await ui(page, 'next').click();
   await page.locator('[data-part=hat][data-choice="6"]').click();
   const crowned = await shown(page);
   expect(crowned.race).toBe('gargoyle');
@@ -306,18 +332,18 @@ test('the model on New Contestant follows the race and the look', async ({ page,
 
 test('the model turns, and stands still for someone who asks for less motion', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
-  const before = await picture(preview(page));
+  const before = await modelIn(page);
   await expect.poll(async () => meanAbsDiff(before, await picture(preview(page)))).toBeGreaterThan(1);
   expect(changed(before, await picture(preview(page)))).toBeGreaterThan(1000);
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await ui(page, 'back').click();
   await ui(page, 'new-contestant').click();
-  const still = await picture(preview(page));
-  expect(contrast(still)).toBeGreaterThan(MODEL_CONTRAST);
+  const still = await modelIn(page);
   await page.waitForTimeout(500);
   expect(changed(still, await picture(preview(page)))).toBe(0);
-  // Standing still, it still changes with the look.
+  // Standing still, it still changes with the race and the look.
+  await dress(page);
   await page.locator('[data-part=hat][data-choice="3"]').click();
   await expect.poll(async () => meanAbsDiff(still, await picture(preview(page)))).toBeGreaterThan(0.5);
   assertClean(diag);
@@ -329,6 +355,7 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
   await createMarlow(page);
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mallrat]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await expect(portraits(page)).toHaveCount(2);
@@ -336,6 +363,7 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
     await expect(each).toBeVisible();
     // The name is beside it.
     await expect(each).toHaveAttribute('alt', '');
+    await expect(each).toHaveAttribute('src', /^data:/); // It comes in once the screen is up.
     expect(await each.evaluate((img) => img.decode().then(() => img.naturalWidth))).toBeGreaterThan(0);
     expect(contrast(await picture(each))).toBeGreaterThan(MODEL_CONTRAST);
   }
@@ -344,8 +372,9 @@ test('each contestant on file has a portrait of its own', async ({ page, server,
   expect(marlow).not.toBe(pip);
 
   await page.reload();
+  await toContestants(page);
   await expect(portraits(page)).toHaveCount(2);
-  expect(await portraits(page).first().getAttribute('src')).toBe(marlow);
+  await expect(portraits(page).first()).toHaveAttribute('src', marlow);
   assertClean(diag);
 });
 
@@ -360,9 +389,10 @@ test('one renderer draws every model, and it is gone before the floor', async ({
   await ui(page, 'back').click();
   await ui(page, 'sign-out').click();
   await enter(page, 'sign-in');
+  await toContestants(page);
   await expect(portraits(page)).toHaveCount(1);
   await ui(page, 'new-contestant').click();
-  expect(contrast(await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
+  await modelIn(page);
   expect(await contextsLost(page)).toEqual([false]);
 
   await ui(page, 'back').click();
@@ -388,12 +418,28 @@ test('with no WebGL the screens work without the model and the portraits', async
   });
   await openNewContestant(page, server);
   await expect(page.locator('#screens canvas')).toHaveCount(0);
+  await dress(page);
   await page.locator('[data-part=hat][data-choice="6"]').click();
   await ui(page, 'surprise').click();
+  await ui(page, 'change-race').click();
   await ui(page, 'back').click();
   await createMarlow(page);
   await expect(page.locator('#screens img')).toHaveCount(0);
   await expect(ui(page, 'sign-here')).toBeEnabled();
+  assertClean(diag);
+});
+
+test('a race\'s own class can be read to the end before the race is chosen', async ({ page, server, diag }) => {
+  await openNewContestant(page, server);
+  await page.locator('button[data-race=overdue_ghost]').click();
+  await ui(page, 'own-tree').click();
+  const tree = page.locator('[data-tree=process_server]');
+  await expect(tree.locator('[data-tree-skill]')).toHaveCount(8);
+  await expect(tree.locator('[data-perk]')).toHaveCount(2);
+  await page.keyboard.press('Escape');
+  await expect(tree).toHaveCount(0);
+  await page.locator('button[data-race=mothfolk]').click();
+  await expect(ui(page, 'own-tree')).toHaveCount(0);
   assertClean(diag);
 });
 
@@ -406,14 +452,17 @@ test('New Contestant fits a small laptop without scrolling, whatever the race', 
       return clientHeight - scrollHeight;
     });
     expect(spare, await race.textContent()).toBe(0);
-    await expect(ui(page, 'create')).toBeInViewport({ ratio: 1 });
+    await expect(ui(page, 'next')).toBeInViewport({ ratio: 1 });
   }
+  await ui(page, 'next').click();
+  await expect(ui(page, 'create')).toBeInViewport({ ratio: 1 });
   assertClean(diag);
 });
 
 test('on a phone the model stays in sight as far as the last row', async ({ page, server, diag }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await openNewContestant(page, server);
+  await dress(page);
   await page.locator('[data-part=accent][data-choice="4"]').click();
   await expect(preview(page)).toBeInViewport({ ratio: 1 });
   const sideways = await page.evaluate(() => {
@@ -429,15 +478,18 @@ test('a button pressed twice acts once', async ({ page, server, diag }) => {
   await page.locator('input[name=username]').fill(USERNAME);
   await page.locator('input[name=password]').fill(PASSWORD);
   await ui(page, 'create-account').dblclick();
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
 
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await ui(page, 'create').dblclick();
   await expect(ui(page, 'contestant')).toHaveCount(1);
   await expect(ui(page, 'used')).toHaveText('1 of 8 used');
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'used')).toHaveText('1 of 8 used');
   assertClean(diag);
 });
@@ -473,6 +525,7 @@ test('buttons are off while a request is out', async ({ page, server, diag }) =>
   await expect(ui(page, 'sign-in')).toBeDisabled();
   await expect.poll(() => typeof answer).toBe('function');
   await answer();
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
   assertClean(diag);
 });
@@ -482,6 +535,7 @@ test('eight contestants are the most', async ({ page, server, diag }) => {
   await createAccount(page);
   await putOnFile(page, EIGHT);
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'used')).toHaveText('8 of 8 used');
   await expect(ui(page, 'new-contestant')).toBeDisabled();
   assertClean(diag);
@@ -494,6 +548,7 @@ test('Sign here is in reach with eight on file, and Enter in the seed field pres
   for (const size of [{ width: 1280, height: 720 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(size);
     await page.reload();
+    await toContestants(page);
     await expect(ui(page, 'contestant')).toHaveCount(8);
     await expect(ui(page, 'sign-here')).toBeInViewport({ ratio: 1 });
     await expect(page.getByLabel('Seed')).toBeInViewport({ ratio: 1 });
@@ -536,9 +591,11 @@ for (const { what, column, value, reason } of [
       await expect(ui(page, 'sign-here')).toBeDisabled();
     }
     await page.reload();
+    await toContestants(page);
     await expectOneGoodRow();
     await ui(page, 'sign-out').click();
     await enter(page, 'sign-in');
+    await toContestants(page);
     await expectOneGoodRow();
 
     // The whole of a good row picks it; a spoiled one takes no click anywhere.
@@ -583,13 +640,13 @@ test('a portrait that fails leaves its row without a picture', async ({ page, se
   // The half-made portrait is cleared away: the model has its canvas to itself again.
   await ui(page, 'new-contestant').click();
   expect(await preview(page).evaluate(({ width, height }) => [width, height])).toEqual([300, 410]);
-  expect(contrast(await picture(preview(page)))).toBeGreaterThan(MODEL_CONTRAST);
+  await modelIn(page);
   expect(diag.consoleErrors.every((text) => text.includes('no picture')), String(diag.consoleErrors)).toBe(true);
   assertClean({ ...diag, consoleErrors: [] });
 });
 
 /** One answer of the list goes wrong, and the next is the server's own. */
-const spoilOneList = (page, answer) => page.route('**/api/contestants', (route) => route.fulfill(answer), { times: 1 });
+const spoilOneList = (page, answer, list = 'contestants') => page.route(`**/api/${list}`, (route) => route.fulfill(answer), { times: 1 });
 
 test('a server that is out for a moment does not sign anyone out', async ({ page, server, diag }) => {
   await page.goto(`${server.origin}/`);
@@ -597,6 +654,7 @@ test('a server that is out for a moment does not sign anyone out', async ({ page
   await putOnFile(page, ['Marlow']);
   await spoilOneList(page, { status: 502, body: 'Bad gateway' });
   await page.reload();
+  await toContestants(page);
   await expect(screen(page, 'try-again')).toBeVisible();
   await expect(message(page)).toHaveText('The server cannot be reached.');
   await expect(ui(page, 'try-again')).toBeFocused();
@@ -605,6 +663,7 @@ test('a server that is out for a moment does not sign anyone out', async ({ page
 
   await spoilOneList(page, { status: 502, body: 'Bad gateway' });
   await page.reload();
+  await toContestants(page);
   await ui(page, 'sign-out').click();
   await expect(screen(page, 'sign-in')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('fine-print-live.token'))).toBeNull();
@@ -613,7 +672,7 @@ test('a server that is out for a moment does not sign anyone out', async ({ page
 
 test('an account that is made while the list fails is signed in, not told its name is taken', async ({ page, server, diag }) => {
   await page.goto(`${server.origin}/`);
-  await spoilOneList(page, { status: 502, body: 'Bad gateway' });
+  await spoilOneList(page, { status: 502, body: 'Bad gateway' }, 'worlds');
   await enter(page, 'create-account');
   await expect(screen(page, 'try-again')).toBeVisible();
   await ui(page, 'try-again').click();
@@ -627,6 +686,7 @@ test('a list that cannot be drawn can be tried again', async ({ page, server, di
   const broken = { json: { username: USERNAME, contestants: [null] } };
   await spoilOneList(page, broken);
   await page.reload();
+  await toContestants(page);
   await expect(message(page)).toHaveText('Something went wrong.');
   await spoilOneList(page, broken);
   await ui(page, 'try-again').click();
@@ -641,6 +701,7 @@ test('a list that cannot be drawn can be tried again', async ({ page, server, di
 test('a contestant whose answer was lost is not made twice', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await page.route('**/api/contestants', async (route) => {
     await route.fetch();
@@ -653,6 +714,7 @@ test('a contestant whose answer was lost is not made twice', async ({ page, serv
   await expect(message(page)).toHaveText('Marlow is on file.');
   await expect(ui(page, 'pick')).toHaveAttribute('aria-pressed', 'true');
   await page.reload();
+  await toContestants(page);
   await expect(ui(page, 'used')).toHaveText('1 of 8 used');
   assertCleanBut(diag, 502);
 });
@@ -663,6 +725,7 @@ test('the pick outlasts a contestant that could not be made', async ({ page, ser
   await createMarlow(page);
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await page.route('**/api/contestants', (route) => (route.request().method() === 'POST'
     ? route.fulfill({ status: 502, body: 'Bad gateway' }) : route.continue()));
@@ -672,6 +735,7 @@ test('the pick outlasts a contestant that could not be made', async ({ page, ser
     await expect(ui(page, 'create')).toBeEnabled();
     await expect(message(page)).toHaveText('The server cannot be reached.');
   }
+  await ui(page, 'change-race').click();
   await ui(page, 'back').click();
   await expect(ui(page, 'pick')).toHaveAttribute('aria-pressed', 'true');
   await expect(ui(page, 'sign-here')).toBeEnabled();
@@ -710,6 +774,7 @@ test('the browser goes back from New Contestant to Contestants on File', async (
 test('signing out and reloading leave no step behind', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
   await page.reload();
+  await toContestants(page);
   await expect(screen(page, 'roster')).toBeVisible();
   await ui(page, 'sign-out').click();
   await expect(screen(page, 'sign-in')).toBeVisible();
@@ -724,6 +789,7 @@ test('signing out and reloading leave no step behind', async ({ page, server, di
 test('going back while a contestant is being made waits for the answer', async ({ page, server, diag }) => {
   await openNewContestant(page, server);
   await page.locator('button[data-race=mothfolk]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   let answer;
   await page.route('**/api/contestants', (route) => { answer = (how) => how(route); });
@@ -738,6 +804,7 @@ test('going back while a contestant is being made waits for the answer', async (
   answer = null;
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Pip');
   await ui(page, 'create').click();
   await expect.poll(() => typeof answer).toBe('function');
@@ -767,6 +834,7 @@ test('a sign-in that ends while a contestant is being made goes back to Sign in'
   }).then((response) => response.json()));
   await ui(page, 'new-contestant').click();
   await page.locator('button[data-race=human]').click();
+  await ui(page, 'next').click();
   await page.locator('input[name=name]').fill('Marlow');
   await ui(page, 'create').click();
   await expect(screen(page, 'sign-in')).toBeVisible();

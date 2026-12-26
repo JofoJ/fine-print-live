@@ -3,16 +3,21 @@ import assert from 'node:assert/strict';
 import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import {
-  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync,
+  chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync,
+  writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { inspect } from 'node:util';
 
 import { SESSION_TTL_MS, login, register } from '../../server/accounts.js';
-import { createApp } from '../../server/app.js';
+import { STATUS_OF, createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
+import { createPage } from '../../server/page.js';
+import { hashPassword } from '../../server/passwords.js';
 import { createThrottle } from '../../server/throttle.js';
+import { contentMark } from '../../src/game/contentMark.js';
 
 const ROOT = join(import.meta.dirname, '..', '..');
 const PASSWORD = 'correct horse';
@@ -24,9 +29,9 @@ const BAD_TOKEN = { error: 'bad_token', message: 'Sign in again.' };
 const NOT_FOUND = { error: 'not_found', message: 'No such route.' };
 const RATE_LIMITED = { error: 'rate_limited', message: 'Too many attempts. Try again in a minute.' };
 
-async function start(t, { pagePath = null, db = openDb() } = {}) {
+async function start(t, { pagePath = null, db = openDb(), hasTable } = {}) {
   const clock = { now: 1_800_000_000_000 };
-  const server = createServer(createApp({ db, pagePath, now: () => clock.now }));
+  const server = createServer(createApp({ db, pagePath, now: () => clock.now, hasTable }));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => { server.closeAllConnections(); server.close(); });
@@ -310,7 +315,7 @@ test('the page is served as it is on disk, with or without a query', async (t) =
     const page = await call('GET', path);
     assertAnswer(page, 200, '<p>hi</p>');
     assert.equal(page.headers.get('content-type'), 'text/html; charset=utf-8');
-    assert.equal(page.headers.get('cache-control'), 'no-store');
+    assert.equal(page.headers.get('cache-control'), 'no-cache');
   }
   const head = await call('HEAD', '/');
   assert.equal(head.status, 200);
@@ -321,7 +326,81 @@ test('the page is served as it is on disk, with or without a query', async (t) =
   assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
 });
 
-test('an answer is not kept, not guessed at, and the page is not framed', async (t) => {
+test('a browser that has the page is told so, however its tag comes back, and any other gets it whole', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, '<p>one é</p>');
+  const { call } = await start(t, { pagePath });
+  const first = await call('GET', '/');
+  const etag = first.headers.get('etag');
+  assert.match(etag, /^W\/"[0-9a-f]{32}"$/);
+  const strong = etag.slice(2);
+  const ask = (tag, method = 'GET') => call(method, '/?sign=new', { headers: { 'if-none-match': tag } });
+
+  // An edge may weaken a tag or make it strong, and a browser may send several.
+  for (const tag of [etag, strong, `"other", ${etag}`, `W/"other",${strong} , "more"`, '*']) {
+    for (const method of ['GET', 'HEAD']) {
+      const kept = await ask(tag, method);
+      assert.deepEqual([kept.status, kept.body], [304, ''], tag);
+      assert.equal(kept.headers.get('etag'), etag);
+      assert.equal(kept.headers.get('cache-control'), 'no-cache');
+      assert.equal(kept.headers.get('content-security-policy'), "frame-ancestors 'none'");
+      assert.equal(kept.headers.get('x-content-type-options'), 'nosniff');
+    }
+  }
+  // An edge may strip it, too. Whatever is not this page's tag gets the page.
+  for (const tag of ['', '"other"', 'W/""', strong.slice(1, -1), strong.slice(0, -2), 'garbage, "', etag.toUpperCase()]) {
+    assertAnswer(await ask(tag), 200, first.body);
+  }
+
+  // A new build shows at once, to whoever has the old one, and without a restart.
+  writeFileSync(pagePath, '<p>two</p>');
+  const second = await ask(etag);
+  assertAnswer(second, 200, '<p>two</p>');
+  assert.notEqual(second.headers.get('etag'), etag);
+  writeFileSync(pagePath, '<p>one é</p>');
+  assert.equal((await ask(etag)).status, 304);
+});
+
+test('the page is read once for everybody, until there is a new one', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  const when = new Date(1_700_000_000_000);
+  writeFileSync(pagePath, '<p>one</p>');
+  utimesSync(pagePath, when, when);
+  const { call } = await start(t, { pagePath });
+  assertAnswer(await call('GET', '/'), 200, '<p>one</p>');
+  // As long, and as old, as the page that was read: only a second reading could tell them apart.
+  writeFileSync(pagePath, '<p>two</p>');
+  utimesSync(pagePath, when, when);
+  assertAnswer(await call('GET', '/'), 200, '<p>one</p>');
+  utimesSync(pagePath, when, new Date());
+  assertAnswer(await call('GET', '/'), 200, '<p>two</p>');
+});
+
+test('the page does not wait for the passwords being hashed', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, '<p>hi</p>');
+  const page = createPage(pagePath);
+  let hashed = 0;
+  // More than there are threads for it. Whatever waits on a promise of a file is behind them.
+  const hashes = Array.from({ length: 8 }, () => hashPassword('correct horse').then(() => { hashed += 1; }));
+  const [status, html] = await page({ headers: {} });
+  assert.deepEqual([status, String(html), hashed], [200, '<p>hi</p>', 0]);
+  await Promise.all(hashes);
+});
+
+test('a page that could not be read is read again the next time', async (t) => {
+  t.mock.method(console, 'error', () => {});
+  const pagePath = join(tempFolder(t), 'page.html');
+  mkdirSync(pagePath);
+  const { call } = await start(t, { pagePath });
+  for (let i = 0; i < 2; i += 1) assert.equal((await call('GET', '/')).status, 500);
+  rmSync(pagePath, { recursive: true });
+  assertAnswer(await call('GET', '/'), 404, NOT_FOUND);
+  writeFileSync(pagePath, '<p>back</p>');
+  assertAnswer(await call('GET', '/'), 200, '<p>back</p>');
+});
+
+test('no answer but the page is kept, none is guessed at, and the page is not framed', async (t) => {
   const pagePath = join(tempFolder(t), 'page.html');
   writeFileSync(pagePath, '<p>hi</p>');
   const { call, signUp, db } = await start(t, { pagePath });
@@ -341,10 +420,10 @@ test('an answer is not kept, not guessed at, and the page is not framed', async 
   db.exec('DROP TABLE contestants');
   answers.push(await call('GET', '/api/contestants', { token }));
   assert.deepEqual(answers.map(({ status }) => status), [200, 200, 200, 401, 404, 404, 500]);
-  for (const { headers } of answers) {
-    assert.equal(headers.get('x-content-type-options'), 'nosniff');
-    assert.equal(headers.get('cache-control'), 'no-store');
-  }
+  for (const { headers } of answers) assert.equal(headers.get('x-content-type-options'), 'nosniff');
+  // The page is the same for everybody, and is asked for again each time. Nothing else is kept at all.
+  assert.deepEqual(answers.map(({ headers }) => headers.get('cache-control')),
+    ['no-cache', ...Array(answers.length - 1).fill('no-store')]);
 });
 
 test('Vercel serves the page itself, so it sends the page\'s headers too', () => {
@@ -474,4 +553,215 @@ test('the reset script makes no database where there is none', (t) => {
   assert.equal(result.status, 1);
   assert.match(result.stderr, /No database at /);
   assert.equal(existsSync(path), false);
+});
+
+const WORLD_ROUTES = ['look', 'join', 'leave', 'enter', 'keep', 'claim', 'save', 'end'].map((name) => `/api/worlds/${name}`);
+const NO_WORLD = { error: 'no_world', message: 'No world has that code.' };
+const TOO_LARGE = { error: 'too_large', message: 'Request body is too large.' };
+const NOBODYS = 'ZZZZZZ';
+
+/** Signed in with one contestant, with a `post` to /api/worlds and an `enter` as that account. */
+async function player({ call, signUp }, username = 'jake') {
+  const token = await signUp(username);
+  const made = await call('POST', '/api/contestants', { token, body: { name: 'Mags', race: 'human', look: LOOK } });
+  const post = (route, body, { from } = {}) => call('POST', `/api/worlds${route}`, {
+    token, body, headers: from ? { 'x-forwarded-for': from } : {},
+  });
+  const enter = (code) => post('/enter', { code, mark: contentMark() });
+  return { token, contestant: made.body.contestant.id, post, enter };
+}
+
+/** A player in a visit to a world of their own, and the body that saves it. */
+async function visiting(server) {
+  const who = await player(server);
+  const { code } = (await who.post('', { contestant: who.contestant, seed: '7' })).body;
+  const visit = (await who.enter(code)).body;
+  const saveBody = (saves) => ({
+    code, key: visit.key, save: { world: { ...visit.world, saves }, members: [] },
+  });
+  return { ...who, code, visit, saveBody };
+}
+
+/** `body` padded to exactly `size` bytes with a part of the save that nothing reads. */
+function paddedTo(size, body) {
+  const bare = JSON.stringify({ ...body, save: { ...body.save, pad: '' } });
+  return JSON.stringify({ ...body, save: { ...body.save, pad: 'x'.repeat(size - bare.length) } });
+}
+
+test('every world route needs a live token, and asks before it reads', async (t) => {
+  const { call } = await start(t);
+  assertAnswer(await call('GET', '/api/worlds'), 401, BAD_TOKEN);
+  for (const path of ['/api/worlds', ...WORLD_ROUTES]) {
+    assertAnswer(await call('POST', path, { body: {} }), 401, BAD_TOKEN);
+    assertAnswer(await call('POST', path, { body: 'x'.repeat(40_000), token: 'nope' }), 401, BAD_TOKEN);
+  }
+});
+
+test('a whole visit goes through over HTTP, and shows no username but the owner\'s', async (t) => {
+  const server = await start(t);
+  const jake = await player(server);
+  const ben = await player(server, 'ben_account');
+  const list = (who) => server.call('GET', '/api/worlds', { token: who.token });
+  assertAnswer(await list(jake), 200, { username: 'jake', worlds: [] });
+
+  const made = await jake.post('', { contestant: jake.contestant, seed: '7' });
+  assert.equal(made.status, 201);
+  const { code } = made.body;
+  const looked = await ben.post('/look', { code });
+  assertAnswer(looked, 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
+  assertAnswer(await ben.post('/join', { code, contestant: ben.contestant }), 200, { code });
+
+  const entered = await jake.enter(code);
+  assert.equal(entered.status, 200);
+  const { key, world } = entered.body;
+  const shut = await ben.enter(code);
+  assert.equal(shut.status, 409);
+  assert.equal(shut.body.error, 'in_use');
+  assertAnswer(await jake.post('/enter', { code, mark: 'old' }), 409, { error: 'newer', message: 'Reload the page to go in.' });
+  assertAnswer(await jake.post('/enter', { code, mark: contentMark(), after: 1 }), 409,
+    { error: 'wait', message: 'The last of that run has not reached the server yet.' });
+  assertAnswer(await jake.post('/keep', { code, key }), 200, {});
+  assertAnswer(await jake.post('/save', { code, key, save: { world: { ...world, saves: 1 }, members: [] } }), 200, {});
+  const next = 'n'.repeat(24);
+  assertAnswer(await jake.post('/claim', { code, key, next }), 200, { saves: 1 });
+  assert.equal((await jake.post('/keep', { code, key })).body.error, 'replaced');
+  assertAnswer(await jake.post('/end', { code, key: next, save: { world: { ...world, saves: 2 }, members: [] } }), 200, {});
+  assert.equal((await jake.post('/keep', { code, key: next })).body.error, 'replaced');
+
+  const bens = await list(ben);
+  assert.equal(bens.body.worlds[0].code, code);
+  assert.doesNotMatch(JSON.stringify([looked.body, entered.body, shut.body]), /jake|ben_account/);
+  assert.doesNotMatch(JSON.stringify(bens.body.worlds), /jake|ben_account/);
+  assertAnswer(await ben.post('/leave', { code }), 200, {});
+  assertAnswer(await list(ben), 200, { username: 'ben_account', worlds: [] });
+  assertAnswer(await ben.enter(code), 404, NO_WORLD);
+});
+
+test('looking a code up says to a member, and to nobody else, whether a table is open there', async (t) => {
+  const tables = new Set();
+  const server = await start(t, { hasTable: (code) => tables.has(code) });
+  const jake = await player(server);
+  const { code } = (await jake.post('', { contestant: jake.contestant, seed: '7' })).body;
+  assert.equal((await jake.post('/look', { code })).body.table, false);
+  tables.add(code);
+  assert.equal((await jake.post('/look', { code: code.toLowerCase() })).body.table, true);
+  const ben = await player(server, 'ben_account');
+  assertAnswer(await ben.post('/look', { code }), 200, { code, floor: 1, finished: false, names: ['Mags'], member: false });
+  assert.equal((await ben.post('/join', { code, contestant: ben.contestant })).status, 200);
+  assert.equal((await ben.post('/look', { code })).body.table, true);
+  assertAnswer(await jake.post('/look', { code: 'AAAAAA' }), 404, NO_WORLD);
+});
+
+test('every error a saved world can answer has its status', () => {
+  // Without its comments, which speak of the shape of an answer too.
+  const source = readFileSync(join(ROOT, 'server/worlds.js'), 'utf8').replace(/\/\/.*$/gm, '');
+  const errors = [...source.matchAll(/\bfail\('(\w+)'/g)].map(([, error]) => error);
+  // One built any other way would not be seen above.
+  assert.equal(errors.length, source.match(/\bfail\(/g).length);
+  assert.equal(source.match(/ok: false/g).length, 1);
+  for (const error of errors) {
+    assert.equal(STATUS_OF[error], { no_world: 404, invalid: 400 }[error] ?? 409, error);
+  }
+});
+
+test('a save may be 64 KB and no more, and every other body 10 KB', async (t) => {
+  const server = await start(t);
+  const { post, saveBody } = await visiting(server);
+  assertAnswer(await post('/save', paddedTo(40_000, saveBody(1))), 200, {});
+  assertAnswer(await post('/save', paddedTo(64 * 1024, saveBody(2))), 200, {});
+  assertAnswer(await post('/save', paddedTo(64 * 1024 + 1, saveBody(3))), 413, TOO_LARGE);
+  assertAnswer(await post('/end', paddedTo(65 * 1024, saveBody(3))), 413, TOO_LARGE);
+  assertAnswer(await post('/end', paddedTo(64 * 1024, saveBody(3))), 200, {});
+  for (const route of ['', '/look', '/join', '/leave', '/enter', '/keep', '/claim']) {
+    assertAnswer(await post(route, 'x'.repeat(11_000)), 413, TOO_LARGE);
+  }
+});
+
+test('the 21st wrong code in a minute is refused, and a right one is not counted', async (t) => {
+  const server = await start(t);
+  const { post, enter, code, contestant } = await visiting(server);
+  const wrong = (i, from) => post(i % 2 ? '/join' : '/look', { code: NOBODYS, contestant }, { from });
+  for (let i = 0; i < 19; i += 1) assertAnswer(await wrong(i), 404, NO_WORLD);
+  // Right codes, whatever they are answered, and no_world from a route a stranger learns nothing by.
+  for (let i = 0; i < 3; i += 1) {
+    assert.equal((await post('/look', { code })).status, 200);
+    assert.equal((await post('/join', { code, contestant })).status, 400);
+    assert.equal((await enter(NOBODYS)).status, 404);
+  }
+  assertAnswer(await wrong(19), 404, NO_WORLD);
+  assertAnswer(await wrong(20), 429, RATE_LIMITED);
+  assertAnswer(await post('/look', { code }), 429, RATE_LIMITED);
+  assertAnswer(await post('/join', { code, contestant }), 429, RATE_LIMITED);
+  server.clock.now += 60_000;
+  assert.equal((await post('/look', { code })).status, 200);
+});
+
+test('wrong codes are counted by account and by address, each on its own', async (t) => {
+  const server = await start(t);
+  const jake = await player(server);
+  const ben = await player(server, 'ben_account');
+  const third = await player(server, 'third');
+  const guess = (who, from) => who.post('/look', { code: NOBODYS }, { from });
+
+  // An address made up for each guess.
+  for (let i = 0; i < 20; i += 1) assert.equal((await guess(jake, `203.0.113.${i}`)).status, 404);
+  assertAnswer(await guess(jake, '203.0.113.99'), 429, RATE_LIMITED);
+  assert.equal((await guess(ben, '203.0.113.99')).status, 404);
+
+  // Another account for each guess.
+  for (let i = 0; i < 20; i += 1) assert.equal((await guess(i % 2 ? ben : third, '198.51.100.1')).status, 404);
+  assertAnswer(await guess(third, '198.51.100.1'), 429, RATE_LIMITED);
+  assert.equal((await guess(third, '198.51.100.2')).status, 404);
+});
+
+test('a field that is missing or of the wrong type is refused, never a failure', async (t) => {
+  const server = await start(t);
+  const logged = t.mock.method(console, 'error', () => {});
+  const { post, enter, code, contestant, saveBody } = await visiting(server);
+  const odd = [undefined, null, 7, -1, 1.5, true, '', 'x'.repeat(9000), [], {}, ['a'], { length: 99 }];
+  const answered = async (route, body) => {
+    server.clock.now += 60_000; // So that no code is refused for the ones before it.
+    const { status } = await post(route, body);
+    assert.ok(status < 500, `${route} ${JSON.stringify(body).slice(0, 200)} gave ${status}`);
+  };
+  for (const value of odd) {
+    await answered('', { contestant: value, seed: value });
+    await answered('', { contestant, seed: value });
+    for (const route of ['/look', '/join', '/leave', '/enter', '/keep', '/claim', '/save', '/end']) {
+      await answered(route, { code: value, contestant: value, key: value, next: value, save: value });
+    }
+    await answered('/join', { code, contestant: value });
+    await answered('/enter', { code, mark: value });
+    await answered('/enter', { code, mark: contentMark(), after: value });
+    await answered('/keep', { code, key: value });
+    // With the right key, to get as far as reading the save.
+    for (const save of [value, { world: value, members: value }, { world: saveBody(1).save.world, members: [value] },
+      { world: saveBody(1).save.world, members: [{ number: 1, sheet: value }] }]) {
+      const { key } = (await enter(code)).body;
+      await answered('/claim', { code, key, next: value });
+      await answered('/save', { code, key, save });
+      await answered('/end', { code, key, next: value, save });
+    }
+  }
+  assert.equal(logged.mock.callCount(), 0);
+});
+
+test('nothing written to the console holds a token or a key', async (t) => {
+  const written = ['log', 'info', 'warn', 'error', 'debug'].map((name) => t.mock.method(console, name, () => {}));
+  const server = await start(t);
+  const { post, token, code, visit, saveBody } = await visiting(server);
+  await post('/keep', { code, key: visit.key });
+  await post('/save', saveBody(1));
+  await post('/save', `${JSON.stringify(saveBody(2))}{`);
+  const next = 'n'.repeat(24);
+  const claim = { code, key: visit.key, next };
+  assert.equal((await post('/claim', claim)).status, 200);
+  await post('/claim', `${JSON.stringify(claim)}{`);
+  await post('/end', `${JSON.stringify({ ...saveBody(2), next })}{`);
+  server.db.exec('DROP TABLE world_members');
+  assert.equal((await post('/end', { ...saveBody(2), next })).status, 500);
+  assert.equal((await post('/claim', claim)).status, 500);
+  const output = written.flatMap((mock) => mock.mock.calls).map((each) => inspect(each.arguments, { depth: 9 })).join('\n');
+  assert.match(output, /world_members/);
+  for (const secret of [token, visit.key, next]) assert.ok(!output.includes(secret), output);
 });

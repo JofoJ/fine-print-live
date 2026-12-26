@@ -4,27 +4,39 @@
 // with per-event throttling and spatial gain. music.js plays beside it. It listens to
 // events and reads state, and changes neither.
 
-import { LIVE_MONSTERS } from '../game/content/live/monsters.js';
+import { LIVE_MONSTERS, moveById } from '../game/content/live/monsters.js';
+import { ATTACK_ID } from '../game/derive.js';
 import { recordById } from '../game/items.js';
 import { skillById } from '../game/skills.js';
 import { cheerFor, crowdLevel } from './crowd.js';
 import { Music } from './music.js';
-import { castSound, noteOf, refusedSound } from './skillSounds.js';
-import { SOUNDS, UI_SOUNDS, cheerSound, comboSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
+import { castSound, noteOf, refusedSound, swapSound } from './skillSounds.js';
+import { madeOf } from '../render/madeOf.js';
+import { BOSS_SOUNDS } from './bossSounds.js';
+import { MADE_OF_SOUNDS } from './madeOfSounds.js';
+import { SOUNDS, UI_SOUNDS, blastSound, cheerSound, comboSound, countersignSound, flightSound, hitSound, killSound, signedSound, swingSound } from './sounds.js';
 import { noiseSource } from './synth.js';
 
 /** No sound starts with this many voices already going, and none that hardly matters with half as many. */
 const MAX_VOICES = 18;
 const BUSY_VOICES = 9;
 const SMALL = new Set([
-  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick',
+  'footstep', 'swingMiss', 'enemySwing', 'enemyWindup', 'slimeHop', 'coinCollected', 'torchSweep', 'torchRecoil', 'doorOpened', 'hitTick', 'shot', 'ringsOn', 'countSaid',
 ]);
 /** What is heard over and over, and so never twice at quite the same pitch. */
-const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected']);
+const VARIED = new Set(['footstep', 'swingHit', 'swingMiss', 'swingShot', 'hit', 'kill', 'contestantHit', 'enemySwing', 'coinCollected', 'comesApart', 'shot', 'blast', 'blocked', 'dodge']);
 const VARIES_BY = 0.06;
+/** And each of its layers by a little more, and by how loud and long: the same blow is never made of quite the same parts. */
+const LAYER_PITCH = 0.025;
+const LAYER_SOFTER = 0.22;
+const LAYER_LENGTH = 0.15;
+/** From this radius a burst is heard as a blast. */
+const BLAST_RADIUS = 0.8;
 const DEFAULT_THROTTLE = 0.03;
 const MIN_GAIN = 0.0001;
 const CROWD_GAIN = 0.5; // with a full house
+const AIR_GAIN = 0.05;
+const AIR_SECONDS = 0.9; // to pass from the air of one place to the next's
 const CROWD_SECONDS = 0.6; // for the murmur to follow the count
 const SOUND_GAIN = 1.5;
 const MUSIC_GAIN = 0.45;
@@ -58,10 +70,21 @@ const THROTTLES = Object.freeze({
   trapTriggered: 0.06,
   torchRecoil: 0.06,
   torchSweep: 0.06,
+  shot: 0.06,
+  blast: 0.1,
   bossWindup: 0.12,
   bossPhase: 0.3,
   cheer: 0.45,
   hitTick: 0.12,
+  ringsOn: 0.16,
+  switchHeld: 0.25,
+  lampLit: 0.12,
+  lampOut: 0.12,
+  plantsDazzled: 0.12,
+  growthCut: 0.2,
+  hallGrown: 0.8,
+  slammed: 0.06,
+  tagged: 0.3,
   combo: 0.12,
   roomLive: 1,
 });
@@ -84,10 +107,13 @@ export class AudioSystem {
    * `scene()` says which music the moment asks for, as scene.js gives it; without one there
    * is no music. `settings` is what settings.js makes: how loud the player wants it.
    */
-  constructor({ game, windowTarget, scene = null, settings = null } = {}) {
+  constructor({ game, windowTarget, scene = null, place = null, settings = null } = {}) {
     if (!game) throw new Error('AudioSystem requires a game');
     this.game = game;
     this.scene = scene;
+    this.place = place; // what the air sounds like where the listener is: `{ pitch, level }`, whether it is `light` there, and what is `said`
+    this.light = false;
+    this.said = undefined; // the number of the count that was said last
     this.settings = settings;
     this.windowTarget = windowTarget ?? (typeof window !== 'undefined' ? window : null);
     this.supported = Boolean(this.windowTarget
@@ -105,6 +131,7 @@ export class AudioSystem {
     this.noiseBuffer = null;
     this.loops = [];
     this.crowdGain = null;
+    this.air = null;
     this.vary = noiseSource(0x9e3779b9);
     this.voiceCount = 0;
     this.mostVoices = 0;
@@ -117,6 +144,7 @@ export class AudioSystem {
     this.lastGain = 0;
     this.lastDuration = 0;
     this.lastPlayed = new Map();
+    this.flying = new Map(); // projectile id -> the type of what it deals
     this.subscriptions = [];
     this.#subscribe();
   }
@@ -149,15 +177,23 @@ export class AudioSystem {
   #subscribe() {
     this.#on('userGesture', ({ source } = {}) => this.enable(source ?? 'gesture'));
     this.#hear(
-      'footstep', 'dodge', 'swingShot', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
+      'footstep', 'dodge', 'blocked', 'guardBroken', 'enemyWindup', 'enemySwing', 'slimeHop', 'slimeSplit',
       'coinCollected', 'itemPicked', 'itemStarted', 'chestOpened', 'keyCollected', 'keySpawned', 'doorOpened', 'doorUnlocked',
       'doorLocked', 'stairsReached', 'trapTriggered', 'torchRecoil', 'torchSweep', 'bossWindup', 'bossPhase',
-      'roomLive', 'roomCleared', 'floorCleared', 'liveDrop', 'liveDropLanded', 'encoreBegan', 'encoreLanded',
-      'voteClosed', 'crowdActed', 'dareMade', 'dareMet',
+      'roomLive', 'roomCleared', 'shortcutOpened', 'floorCleared', 'liveDrop', 'liveDropLanded',
+      'blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost',
+      'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
+      'bossWilted', 'bossStirs', 'bossRegrown',
+      'switchThrown', 'gravitySet', 'switchHeld', 'slammed',
+      'lampLit', 'lampOut', 'plantsDazzled', 'growthCut', 'hallGrown',
+      'noticeServed', 'noticeAnswered', 'greenHeld', 'greenLost', 'greenRetaken', 'machineStarted',
+      'putDown', 'turnedOver', 'turnedBack', 'lotTaken', 'lotRetaken',
+      'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
+      'encoreBegan', 'encoreLanded', 'voteClosed', 'crowdActed', 'dareMade', 'dareMet',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
-      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken', 'encoreReady',
+      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken', 'encoreReady', 'tagged', 'tagLost', 'carriedOff',
     );
     this.#onLocal('encoreRefused', () => { if (this.game.season) this.#play('encoreRefused', SOUNDS.encoreRefused(), this.game.local().body); });
 
@@ -166,18 +202,25 @@ export class AudioSystem {
       this.#on(type, (event) => this.#play(type, swingSound(this.#heldBy(event.sourceId), Boolean(event.heavy)), event));
     }
     this.#on('hit', (event) => {
-      const layers = hitSound(event);
+      // Only a basic attack has a step, and what is held may have changed since a shot left it.
+      const held = Number.isInteger(event.comboStep) ? this.#heldBy(event.sourceId) : null;
+      const layers = hitSound({ ...event, weapon: held });
       // The thump of a hit that kills is the kill's own.
       this.#play(event.dot ? 'hitTick' : 'hit', event.killed && !event.dot ? layers.slice(1) : layers, event);
+      if (this.light && !event.dot) this.#play('ringsOn', SOUNDS.ringsOn(), event);
     });
     this.#on('kill', (event) => {
       const boss = LIVE_MONSTERS[event.kind]?.boss ?? String(event.kind).includes('-');
       this.#play('kill', killSound({ ...event, boss }), event);
+      if (!boss) this.#play('comesApart', MADE_OF_SOUNDS[madeOf(event.kind)[0]] ?? [], event);
       if (boss) this.music?.duck(0.15, 0.9);
       else if (event.overkill) this.music?.duck(0.45, 0.2);
     });
     this.#on('combo', (event) => this.#play('combo', comboSound(event.id), event));
     this.#on('bossPhase', () => this.music?.duck(0.2, 0.5));
+    this.#on('wentDown', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
+    this.#on('gotUp', (event) => this.#play('trapTriggered', SOUNDS.trapTriggered(), event));
+    this.#on('slipped', (event) => this.#play('dodge', SOUNDS.dodge(), event));
     this.#on('decoyBurst', (event) => this.#play('guardBroken', SOUNDS.guardBroken(), event));
 
     // ---- Skills ----------------------------------------------------------------
@@ -186,7 +229,9 @@ export class AudioSystem {
       if (['dash', 'leap'].includes(skill?.shape.kind)) this.#play('dodge', SOUNDS.dodge(), event);
       if (skill) this.#play('skillCast', castSound(skill), event);
     });
+    this.#on('countersigned', (event) => this.#play('countersigned', countersignSound(noteOf(event.cls), noteOf(event.by)), event));
     this.#on('blink', (event) => this.#play('dodge', SOUNDS.dodge(), event));
+    this.#onLocal('barSwapped', ({ bar }) => this.#play('barSwapped', swapSound(bar), this.game.local().body));
     // Busy is no refusal to be told of: the key was only pressed early.
     this.#onLocal('skillFailed', ({ reason }) => {
       if (reason !== 'busy') this.#play('skillFailed', refusedSound(reason), this.game.local().body);
@@ -198,7 +243,26 @@ export class AudioSystem {
       if (heard || !(kinds.includes('cleanse') || kinds.includes('strip'))) return;
       this.#zap(this.game.contestants.find((entry) => entry.id === id)?.body);
     });
-    this.#on('projectileSpawned', (event) => this.#play('torchSweep', SOUNDS.torchSweep(), event));
+    // A weapon's own shot is told by who holds it; any other by what it is.
+    this.#on('swingShot', (event) => {
+      const type = this.game.contestants?.find((entry) => entry.id === event.sourceId)?.derived?.attack.type;
+      this.#play('swingShot', [...SOUNDS.swingShot({ ...event, weapon: this.#heldBy(event.sourceId) }), ...flightSound(type)], event);
+    });
+    this.#on('waveSpawned', (event) => {
+      if (event.skillId === 'aftershock') this.#play('blast', blastSound('blunt'), event);
+    });
+    this.#on('projectileSpawned', (event) => {
+      if (event.skillId === ATTACK_ID) return;
+      const type = this.#typeOf(event.skillId);
+      this.flying.set(event.id, type);
+      this.#play('shot', flightSound(type), event);
+    });
+    this.#on('projectileBurst', (event) => {
+      const type = this.flying.get(event.id);
+      this.flying.delete(event.id);
+      if (event.radius >= BLAST_RADIUS) this.#play('blast', blastSound(type ?? 'blunt'), event);
+    });
+    this.#on('floorChanged', () => this.flying.clear());
     this.#on('chain', ({ points }) => this.#zap(points[0]));
     this.#on('beam', ({ points }) => this.#zap(points[0]));
     this.#on('zoneSpawned', (event) => {
@@ -220,7 +284,10 @@ export class AudioSystem {
     this.#on('chestLooted', ({ gear }) => {
       if (gear?.length > 0) this.#play('gearFound', SOUNDS.gearFound());
     });
-    this.#on('tick', () => this.#followCrowd());
+    this.#on('tick', () => {
+      this.#followCrowd();
+      this.#followPlace();
+    });
     this.#onLocal('highlight', ({ kind }) => this.#cheer(cheerFor(kind, this.#viewers())));
     this.#on('crowdActed', () => this.#cheer(1));
     this.#onLocal('stoodUp', () => this.#cheer(1));
@@ -231,12 +298,22 @@ export class AudioSystem {
     this.#play('trapTriggered', SOUNDS.trapTriggered(), at);
   }
 
+  /** What a skill, an item or a move deals, as a damage type, or null. */
+  #typeOf(id) {
+    return (recordById(id) ?? moveById(id))?.effects?.find(({ kind }) => kind === 'damage')?.type ?? null;
+  }
+
   #restored() {
     this.#play('restored', SOUNDS.restored(), this.game.local().body);
   }
 
   #cheer(force) {
     if (force > 0) this.#play('cheer', cheerSound(force));
+  }
+
+  /** One of a boss's moments, for bossShow.js. */
+  moment(kind) {
+    this.#play(`boss:${kind}`, BOSS_SOUNDS[kind]());
   }
 
   /** A sound the panels ask for by name. One there is no such sound for does nothing. */
@@ -372,9 +449,38 @@ export class AudioSystem {
       this.loops = [
         { name: 'crowd', nodes: [crowd, breath] },
       ];
+      if (this.place) this.#startAir(ctx);
     } catch {
       this.errors += 1;
     }
+  }
+
+  /** The air of the place: the same noise, low, with a swell in it slow enough for a sea. */
+  #startAir(ctx) {
+    const noise = ctx.createBufferSource();
+    noise.buffer = this.noiseBuffer;
+    noise.loop = true;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    const swell = ctx.createGain();
+    swell.gain.value = 0.75;
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    noise.connect(filter);
+    filter.connect(swell);
+    swell.connect(gain);
+    gain.connect(this.loopBus);
+    noise.start();
+    const tide = ctx.createOscillator();
+    tide.type = 'sine';
+    tide.frequency.value = 0.13;
+    const depth = ctx.createGain();
+    depth.gain.value = 0.25;
+    tide.connect(depth);
+    depth.connect(swell.gain);
+    tide.start();
+    this.air = { filter, gain };
+    this.loops.push({ name: 'air', nodes: [noise, tide] });
   }
 
   /** Whether there is room for one more sound of this kind. A sound is asked for once, however many layers it has. */
@@ -394,8 +500,17 @@ export class AudioSystem {
   #play(key, layers, event = null) {
     if (layers.length === 0 || !this.#mayPlay(key)) return;
     this.soundCounts[key] = (this.soundCounts[key] ?? 0) + 1;
-    const pitch = VARIED.has(key) ? 1 + VARIES_BY * this.vary() : 1;
-    for (const layer of layers) this.#voice(key, layer, event, pitch);
+    if (!VARIED.has(key)) {
+      for (const layer of layers) this.#voice(key, layer, event, 1);
+      return;
+    }
+    const pitch = 1 + VARIES_BY * this.vary();
+    for (const [i, layer] of layers.entries()) {
+      // The first is the weight of it, and always as written.
+      const gain = (layer.gain ?? 0.18) * (i === 0 ? 1 : 1 - LAYER_SOFTER * Math.abs(this.vary()));
+      const duration = (layer.duration ?? 0.15) * (i === 0 ? 1 : 1 + LAYER_LENGTH * this.vary());
+      this.#voice(key, { ...layer, gain, duration }, event, pitch * (1 + LAYER_PITCH * this.vary()));
+    }
   }
 
   /** Where a sound comes from: to one side of the listener, and fainter with distance. */
@@ -511,6 +626,24 @@ export class AudioSystem {
     gain.value += (target - gain.value) * (1 / 60 / CROWD_SECONDS);
   }
 
+  #followPlace() {
+    if (!this.enabled || !this.air) return;
+    const { pitch, level, light = false, said = null } = this.place();
+    this.light = light;
+    this.#sayCount(said);
+    const share = 1 / 60 / AIR_SECONDS;
+    const { gain, filter } = this.air;
+    gain.gain.value += (AIR_GAIN * level - gain.gain.value) * share;
+    filter.frequency.value = pitch;
+  }
+
+  /** Each number once, as it comes up: not the one that was already up when the listener came by. */
+  #sayCount(said) {
+    const number = said?.number ?? null;
+    if (number !== null && this.said !== undefined && this.said !== null && number !== this.said) this.#play('countSaid', SOUNDS.countSaid(said));
+    this.said = number;
+  }
+
   getInfo() {
     return {
       supported: this.supported,
@@ -522,6 +655,7 @@ export class AudioSystem {
       volumes: this.settings ? { ...this.settings.now } : null,
       music: this.music?.getInfo() ?? null,
       loops: this.loops.map((loop) => loop.name),
+      air: this.air ? Number(this.air.gain.gain.value.toFixed(3)) : 0,
       crowd: this.crowdGain ? Number(this.crowdGain.gain.value.toFixed(3)) : 0,
       activeVoices: this.voiceCount,
       mostVoices: this.mostVoices,

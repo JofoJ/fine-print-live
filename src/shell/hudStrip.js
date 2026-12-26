@@ -8,7 +8,7 @@ import { xpToNext } from '../game/sheet.js';
 import { favorNeeded } from '../game/sponsors.js';
 import { waitingFor } from '../render/hud/stationSigns.js';
 import { el } from './dom.js';
-import { classOf, crestIcon, itemIcon, key, nameOf, parcelIcon } from './panels/kit.js';
+import { classNodes, cornerKey, crestIcon, itemIcon, nameOf, parcelIcon } from './panels/kit.js';
 
 const BELT = Object.freeze(['restorative', 'gadget']);
 const REFUSED_SECONDS = 0.7;
@@ -25,7 +25,7 @@ const countOf = (sheet, id) => sheet.items?.[id] ?? 0;
 const TIERS = ['crumpled', 'standard', 'priority', 'express', 'certified', 'notarized'];
 const bestOf = (parcels) => parcels.reduce((best, { tier }) => (TIERS.indexOf(tier) > TIERS.indexOf(best) ? tier : best), 'crumpled');
 
-export function createHudStrip({ parent, game, keyNames }) {
+export function createHudStrip({ parent, game }) {
   const name = el('b', {});
   const level = el('span', { className: 'level' });
   const fill = el('i', {});
@@ -37,11 +37,11 @@ export function createHudStrip({ parent, game, keyNames }) {
   const sponsors = el('div', { id: 'crests', data: { ui: 'crests' } });
   const charge = el('i', {});
   const encorePicture = el('span', { className: 'picture' });
-  const encoreKey = el('span', {});
+  const encoreKey = cornerKey('encore');
   const encoreWhy = el('em', { hidden: true });
   const encore = el('div', { id: 'encore', data: { ui: 'encore' } }, el('span', { className: 'well' }, charge, encorePicture), encoreKey, el('small', {}, 'Encore'), encoreWhy);
   parent.append(xp, el('div', { id: 'left-of-bar' }, sponsors, held), el('div', { id: 'right-of-bar' }, belt, encore));
-  const shown = { xp: '', belt: '', held: '', sponsors: '', encore: '', encoreKey: '' };
+  const shown = { xp: '', belt: '', held: '', sponsors: '', encore: '' };
   let encoreRefused = null; // { text, until }
   let refused = null; // { slot, text, until }
 
@@ -80,7 +80,6 @@ export function createHudStrip({ parent, game, keyNames }) {
     encore.classList.toggle('refused', encoreRefused !== null);
     encoreWhy.hidden = encoreRefused === null;
     encoreWhy.textContent = encoreRefused?.text ?? '';
-    when('encoreKey', keyNames().encore, (code) => encoreKey.replaceChildren(key(code)));
     when('encore', addenda.encore ?? null, (held) => {
       const read = held && readAddendum(held);
       encorePicture.replaceChildren(read ? crestIcon(SPONSORS[read.sponsor]) : el('b', {}, '\u2605'));
@@ -101,25 +100,24 @@ export function createHudStrip({ parent, game, keyNames }) {
       parent.style.setProperty('--bar-right', `${sides[1]}px`);
       const need = xpToNext(sheet.level);
       const { cot } = game.season ? { cot: [] } : waitingFor(sheet); // A season has no cot to spend anything at.
-      when('xp', [sheet.level, sheet.xp, sheet.cls, ...cot], () => {
+      when('xp', [sheet.level, sheet.xp, sheet.cls, sheet.second, ...cot], () => {
         level.textContent = `Level ${sheet.level}`;
-        name.textContent = classOf(sheet)?.name ?? 'Unsigned';
+        name.replaceChildren(...(sheet.cls ? classNodes(sheet) : ['Unsigned']));
+        xp.classList.toggle('two', Boolean(sheet.second));
         fill.style.width = `${Math.min(100, (sheet.xp / need) * 100).toFixed(1)}%`;
         left.textContent = `${sheet.xp}/${need} XP`;
         owed.textContent = cot[0] ?? '';
         owed.title = cot.length > 0 ? `At any cot: ${cot.join(' and ')}` : '';
       });
       if (refused && game.time >= refused.until) refused = null;
-      const names = keyNames();
       const places = BELT.map((slot) => {
-        const code = names[slot];
         const id = sheet.belt?.[slot] ?? null;
-        return { slot, code, id, count: id ? countOf(sheet, id) : 0, refused: refused?.slot === slot ? refused.text : null };
+        return { slot, id, count: id ? countOf(sheet, id) : 0, refused: refused?.slot === slot ? refused.text : null };
       });
       when('belt', places, () => {
-        belt.replaceChildren(...places.map(({ slot, code, id, count, refused: why }) => el('span', {
+        belt.replaceChildren(...places.map(({ slot, id, count, refused: why }) => el('span', {
           className: `place ${id && count > 0 ? '' : 'out'} ${why ? 'refused' : ''}`, title: id ? nameOf(id) : `${slot}: nothing on the belt`, data: { belt: slot },
-        }, itemIcon(id), key(code), id ? el('b', { className: 'count' }, String(count)) : null, why ? el('em', {}, why) : null)));
+        }, itemIcon(id), cornerKey(slot), id ? el('b', { className: 'count' }, String(count)) : null, why ? el('em', {}, why) : null)));
       });
       if (!sheet.addenda) when('sponsors', sheet.sponsors.map((entry) => ({ id: entry.id, favor: entry.favor, needed: favorNeeded(entry) })), (all) => {
         sponsors.replaceChildren(...all.map(({ id, favor, needed }) => {

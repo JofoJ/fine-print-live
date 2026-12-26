@@ -91,15 +91,17 @@ export class PickupSystem {
   }
 
   /** The nearest spot to a drop where a contestant can stand, looked for in rings: a floor cannot be finished without its key. */
-  #keySpot(x, z) {
+  keySpot(x, z) {
     const drop = this.#dropSpot(x, z);
     const collision = this.ctx?.collision;
-    if (!collision || collision.isFree(drop.x, drop.z, KEY_ROOM)) return drop;
+    // For a contestant, whom a pool or a table stops too: what is low is nothing to anything else.
+    const isFree = (spot) => collision.isFree(spot.x, spot.z, KEY_ROOM, { as: 'contestant' });
+    if (!collision || isFree(drop)) return drop;
     for (let away = 0.25; away <= KEY_SEARCH; away += 0.25) {
       for (let turn = 0; turn < 16; turn += 1) {
         const angle = (turn / 16) * TAU;
         const spot = { x: drop.x + Math.cos(angle) * away, z: drop.z + Math.sin(angle) * away };
-        if (this.#isSamePlace(drop, spot.x, spot.z) && collision.isFree(spot.x, spot.z, KEY_ROOM)) return spot;
+        if (this.#isSamePlace(drop, spot.x, spot.z) && isFree(spot)) return spot;
       }
     }
     return drop;
@@ -204,7 +206,7 @@ export class PickupSystem {
   /** The key does not fly: it lies where it is dropped, or beside that if nobody could get there. */
   spawnKey(atX, atZ) {
     if (!Number.isFinite(Number(atX)) || !Number.isFinite(Number(atZ))) throw new TypeError('Key position must be finite');
-    const { x, z } = this.#keySpot(Number(atX), Number(atZ));
+    const { x, z } = this.keySpot(Number(atX), Number(atZ));
     this.key = {
       id: `key-${this.nextId}`,
       type: 'key',
@@ -218,6 +220,25 @@ export class PickupSystem {
     this.nextId += 1;
     this.events?.emit('keySpawned', { x, z });
     return { x, z };
+  }
+
+  /**
+   * Put things down where a save has them, as { gold: [{ x, z, value, ownerId }], items: [{ x, z,
+   * itemId }], key: { x, z } | null }. They lie at rest, and draw nothing from the generator.
+   */
+  lay({ gold = [], items = [], key = null }) {
+    const atRest = { vx: 0, vz: 0, vy: 0, age: 0, magnet: false, grounded: true };
+    const nextId = (type) => {
+      this.nextId += 1;
+      return `${type}-${this.nextId - 1}`;
+    };
+    for (const { x, z, value, ownerId } of gold) {
+      this.coins.push({ id: nextId('coin'), type: 'coin', x, z, y: 0.12, ...atRest, value, ownerId, spin: 0, spinSpeed: 7 });
+    }
+    for (const { x, z, itemId } of items) {
+      this.items.push({ id: nextId('item'), type: 'item', itemId, x, z, y: 0.14, ...atRest, bob: 0 });
+    }
+    if (key) this.key = { id: nextId('key'), type: 'key', x: key.x, z: key.z, y: 0.28, age: 0, spin: 0, bob: 0 };
   }
 
   #moveCoin(coin, step) {
@@ -283,7 +304,7 @@ export class PickupSystem {
   /** Each pickup goes to the nearest living contestant that can take it. */
   update(dt, time, contestants) {
     const step = clampStep(dt);
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // ---- Coins -------------------------------------------------------------
     for (let i = this.coins.length - 1; i >= 0; i -= 1) {
@@ -345,8 +366,6 @@ export class PickupSystem {
         this.#give(contestants.find(({ body }) => body === taker), item);
       }
     }
-
-    return this.getInfo();
   }
 
   #takeCoin(contestant, coin) {

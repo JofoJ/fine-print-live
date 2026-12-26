@@ -104,7 +104,7 @@ export function installSeasonRewards(ctx) {
       for (const contestant of living()) payGold(contestant, IN_LIEU);
       return;
     }
-    rooms.interactables.offer(roomId, layOut(ctx, roomId, spotFor(roomId), things));
+    rooms.interactables.offer(roomId, layOut(ctx, roomId, spotFor(roomId), things), game.contestants.map(({ id }) => id));
     rooms.interactables.barWaysOut(true);
     events.emit('rewardOffered', { roomId, things: structuredClone(things) });
   }
@@ -159,7 +159,7 @@ export function installSeasonRewards(ctx) {
   function tidy() {
     const { interactables } = rooms;
     if (!interactables?.offers.length) return;
-    interactables.dropOffers((takenBy) => game.contestants.every(({ id }) => takenBy.includes(id)));
+    interactables.dropOffers();
     if (interactables.offers.length === 0) interactables.barWaysOut(false);
   }
   events.on('offerTaken', ({ id, roomId, addendum, skillId }) => {

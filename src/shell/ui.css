@@ -2,7 +2,10 @@
    Everything is measured in em from one size that follows the window, so the layout is the
    same at 1280x720 and at 2560x1440. Nothing is smaller than 14 pixels. */
 
-#ui {
+:root { --text: 1; }
+.large-text { --text: 1.2; }
+
+#ui, #settings {
   --ink: #f1ead8;
   --muted: #b5ab98;
   --gold: #ffe0a8;
@@ -18,27 +21,31 @@
   --small: max(14px, 0.875em);
   --over-bar: 90px;
 
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px));
+  line-height: 1.4;
+}
+#ui {
   position: fixed;
   inset: 0;
   z-index: 8;
-  color: var(--ink);
-  font-family: var(--mono);
-  font-size: clamp(14px, min(1.25vw, 2.2222vh), 32px);
-  line-height: 1.4;
   pointer-events: none;
 }
 
 #ui [hidden] { display: none !important; }
-#ui :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
-#ui ul { list-style: none; }
+:is(#ui, #settings) :is(h2, h3, p, ul, dl, dd) { margin: 0; padding: 0; }
+:is(#ui, #settings) ul { list-style: none; }
 #ui small, #ui .small, #ui .does, #ui .tip, #ui em { font-size: var(--small); }
 #ui em { color: var(--muted); font-style: normal; font-weight: 400; }
 #ui .does, #ui small, #ui .small { color: var(--muted); line-height: 1.3; }
-#ui .clause, #ui .empty { font-family: var(--serif); font-size: 1.1em; font-style: italic; color: var(--muted); }
-#ui h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
-#ui h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
+:is(#ui, #settings) :is(.clause, .empty) { font-family: var(--serif); font-size: 1.1em; font-style: italic; color: var(--muted); }
+:is(#ui, #settings) h2 { color: var(--gold); font-size: 1.35em; letter-spacing: 0.04em; line-height: 1.15; text-shadow: 0.12em 0.12em 0 #000; }
+:is(#ui, #settings) h3 { color: var(--brass); font-size: 1em; letter-spacing: 0.1em; text-transform: uppercase; }
 
-#ui kbd {
+.keys-for { display: contents; }
+:is(.tip, .lobbing) .keys-for kbd + kbd { margin-left: 0.25em; }
+:is(#ui, #settings) kbd {
   display: inline-block;
   min-width: 1.6em;
   padding: 0 0.4em;
@@ -77,6 +84,24 @@
   transform: translateX(-50%);
 }
 
+/* How the filing of a saved world goes: out of the way on the left, over the level and the crests. */
+#filing {
+  position: absolute;
+  bottom: 0;
+  left: calc(50% - 50vw + 0.8em); /* the window's edge, from inside a column in its middle */
+  max-width: calc(50vw - 50% - 1.4em); /* up to that column: its longest words take a second line */
+  padding: 0.25em 0.6em 0.3em;
+  border-left: 3px solid var(--good);
+  background: rgba(8, 10, 16, 0.8);
+  font-size: var(--small);
+  line-height: 1.3;
+}
+#filing:empty { padding: 0; border: 0; }
+#filing.failing { border-color: var(--bad); color: var(--bad); }
+/* Narrow enough to stay clear of the longest toast, and on a phone at the top of the column. */
+@media (max-width: 1000px) { #filing { max-width: 17ch; } }
+@media (max-width: 760px) { #filing:not(:empty) { position: static; order: -1; max-width: none; } }
+
 #ui #speech { position: static; width: min(100%, 38em); transform: none; font-size: 1em; }
 #ui #speech span { font-size: var(--small); }
 #ui #speech.hint { width: auto; }
@@ -95,6 +120,8 @@
 #ui .lower:has(#speech:not([hidden], .hint)) :is(#prompt, #clause) { display: none; }
 /* A panel says enough for itself. */
 #ui.panel-open #clause, #ui.over #clause { visibility: hidden; }
+/* No room for it below the card. */
+@media (max-height: 520px) { #ui.downed #clause { visibility: hidden; } }
 
 /* ---- The card at a door */
 
@@ -102,7 +129,7 @@
   position: absolute;
   top: 10.5em;
   right: 1em;
-  width: 20em;
+  width: 22.5em;
   padding: 0.8em 1em 0.9em;
   border: 2px solid var(--line);
   border-top: 5px solid var(--brass);
@@ -114,7 +141,9 @@
 #room-card .foe { display: grid; grid-template-columns: 2em 1fr; }
 #room-card .count { color: var(--brass); font-weight: 700; }
 #room-card .foe.boss strong { color: #ff8a6a; }
-#room-card .facts { display: flex; flex-direction: column; color: var(--muted); font-size: var(--small); }
+#room-card .terms { color: var(--ink); font-size: var(--small); }
+#room-card .terms b { color: var(--arc); }
+#room-card .facts { display: flex; flex-wrap: wrap; column-gap: 0.7em; color: var(--muted); font-size: var(--small); }
 #room-card .chips b { margin-right: 0.5em; }
 #room-card .hazards { padding-top: 0.55em; border-top: 1px dashed var(--line); font-size: var(--small); }
 #room-card .placed { margin-top: 0.6em; color: var(--arc); font-size: var(--small); }
@@ -152,8 +181,85 @@
 #room-card .fine-print .does { margin: 0.25em 0; color: var(--ink); font-size: 1rem; font-style: normal; }
 #room-card .tip { margin-top: 0.7em; color: var(--muted); }
 
+/* ---- A segment: the card at its sign, and the one over the fight ---- */
+
+#segment-offer {
+  position: absolute;
+  top: 10.5em;
+  right: 1em;
+  width: 21em;
+  padding: 0.8em 1em 0.9em;
+  border: 2px solid var(--line);
+  border-top: 5px solid var(--own);
+  background: var(--panel);
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.45);
+  animation: slide-in 0.18s ease-out;
+}
+#ui #segment-offer h2 { color: var(--own); }
+#segment-offer p { margin-top: 0.5em; line-height: 1.35; }
+#segment-offer .risk { color: var(--gold); }
+#segment-offer .agreed { font-weight: bold; color: var(--own); }
+#segment-offer .tip { color: var(--muted); }
+
+#segment {
+  position: absolute;
+  top: 4.6em;
+  left: 50%;
+  width: min(25em, 60vw);
+  padding: 0.5em 0.9em 0.6em;
+  border: 2px solid var(--own);
+  background: var(--panel);
+  transform: translateX(-50%);
+}
+#segment .head { display: flex; justify-content: space-between; gap: 1em; }
+#segment strong { color: var(--own); font-size: 1.15em; }
+#segment .clock { color: var(--ink); font-size: 1.15em; }
+#segment .bar { height: 0.5em; margin-top: 0.4em; border: 1px solid var(--line); background: var(--well); }
+#segment .bar i { display: block; height: 100%; background: var(--own); }
+#segment .count { font-size: var(--small); }
+#segment.hurry .clock { color: var(--bad); }
+#ui.panel-open :is(#segment, #segment-offer), #ui.over :is(#segment, #segment-offer) { visibility: hidden; }
+
+/* The Notice of Possession: a paper, with a ribbon down one side. The hands are held up, or are not there. */
+#possession {
+  position: absolute;
+  top: 9.5em;
+  left: 1em;
+  width: 18.5em;
+  padding: 0.6em 0.8em 0.6em 1.3em;
+  border: 2px solid #3a2f3a;
+  background: linear-gradient(90deg, #d8447a 0 0.45em, #8e2450 0.45em 0.55em, transparent 0.55em), #f4ecd8;
+  box-shadow: 0.35em 0.35em 0 rgba(0, 0, 0, 0.45);
+  color: #2c2430;
+  animation: served 0.25s ease-out;
+}
+#possession .head { display: flex; justify-content: space-between; align-items: baseline; gap: 0.6em; }
+#possession .head > * { white-space: nowrap; }
+#possession .clock { font-size: 1.25em; }
+#possession .bar { height: 0.4em; margin: 0.35em 0 0.5em; background: rgba(44, 36, 48, 0.18); }
+#possession .bar i { display: block; height: 100%; background: #8e2450; }
+#possession ul { margin: 0; padding: 0; list-style: none; }
+#possession li { display: grid; grid-template-columns: 1fr auto; gap: 0.1em 0.6em; padding: 0.3em 0; border-top: 1px dashed rgba(44, 36, 48, 0.4); }
+#possession .green { font-weight: bold; }
+#possession .says { grid-column: 1 / -1; font-size: var(--small); }
+#possession .short .says { color: #a01c30; font-weight: bold; }
+#possession .answered .says, #possession .held .says { color: #1d6440; font-weight: bold; }
+#possession .lost .green { text-decoration: line-through; text-decoration-color: #d8447a; text-decoration-thickness: 0.18em; }
+#possession .lost .says { color: #8e2450; }
+#possession .hands { display: flex; gap: 0.22em; align-items: center; }
+/* A palm and four fingers, or the outline of where one would be. */
+#possession .hands i { width: 0.85em; height: 1.05em; border: 2px solid #2c2430; border-radius: 0.35em 0.35em 0.25em 0.25em; opacity: 0.45; }
+#possession .hands .up {
+  border: 0; border-radius: 0; background: #2c2430; opacity: 1;
+  clip-path: polygon(0 45%, 14% 45%, 22% 55%, 22% 14%, 38% 14%, 38% 45%, 43% 45%, 43% 0, 58% 0, 58% 45%, 63% 45%, 63% 8%, 78% 8%, 78% 48%, 84% 48%, 84% 24%, 100% 24%, 100% 72%, 80% 100%, 34% 100%);
+}
+#possession p { margin: 0.4em 0 0; font-size: var(--small); font-style: italic; }
+#possession.hurry .clock { color: #a01c30; }
+#ui.panel-open #possession, #ui.over #possession, body:has(#guide.large) #possession { visibility: hidden; }
+@keyframes served { from { transform: translateX(-2em) rotate(-3deg); opacity: 0; } }
+
 /* It may be long, so the small map steps aside for it. What to do next stays. */
-body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden; }
+body:has(:is(#room-card, #segment-offer):not([hidden])) #guide:not(.large) .map { visibility: hidden; }
 
 @keyframes slide-in { from { opacity: 0; transform: translateX(1em); } }
 
@@ -174,6 +280,10 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
   animation: open-up 0.14s ease-out;
 }
 @keyframes open-up { from { opacity: 0; transform: translateY(0.6em); } }
+
+/* What the larger text takes comes out of what is under the panel. */
+.panel-frame:not(.modal) { max-width: calc(100vw - 2em); }
+.large-text .panel-frame:not(.modal, :has(.lobbing)) { height: calc(100vh - 2em); }
 
 .panel-frame .panel-body { display: flex; gap: 1.2em; height: 100%; padding: 1.2em 1.3em; }
 .panel-frame .message { position: absolute; right: 1.2em; bottom: 0.8em; left: 1.2em; padding: 0.5em 0.9em; background: #4a1f16; color: #ffd9c8; font-weight: 700; }
@@ -207,6 +317,8 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .tags { display: flex; gap: 0.9em; color: var(--muted); font-size: var(--small); }
 .panel-frame .tags .cost { color: var(--arc); }
 .panel-frame .changes { display: flex; flex-wrap: wrap; gap: 0 0.8em; color: var(--muted); font-size: var(--small); }
+.panel-frame .feel { display: flex; gap: 0.7em; align-items: center; }
+.panel-frame .feel:empty { display: none; }
 .panel-frame .up { color: var(--good); }
 .panel-frame .down { color: var(--bad); }
 
@@ -215,8 +327,11 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 /* A name wraps before the badge in its corner. */
 .panel-frame :has(> .worn) .words > strong { display: block; padding-right: 4.6em; }
 .panel-frame .worn { position: absolute; top: 0; right: 0; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
-.panel-frame .list { display: grid; flex: 1; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
-.panel-frame .two { grid-template-columns: 1fr 1fr; }
+/* Rows as tall as their words: a button's min-height would let an auto row squash to it before the list scrolled. */
+.panel-frame .list { display: grid; flex: 1; grid-auto-rows: max-content; align-content: start; gap: 0.4em; min-height: 0; padding: 3px 0.5em 0.5em 3px; overflow: hidden auto; scrollbar-color: var(--brass) transparent; scrollbar-width: thin; }
+/* Where a skill already is: a line of its own over the name, as it may be on both bars. */
+.panel-frame .on-bars { order: -1; align-self: flex-start; padding: 0 0.5em; background: var(--gold); color: #17110a; font-size: var(--small); font-weight: 700; }
+.panel-frame .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .panel-frame .choices { display: grid; gap: 0.4em; }
 .panel-frame .tip { color: var(--muted); }
 
@@ -244,9 +359,23 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .side { display: flex; flex: 1; flex-direction: column; gap: 0.7em; min-width: 0; }
 .panel-frame .tabs { display: flex; gap: 0.3em; border-bottom: 2px solid var(--line); }
 .panel-frame .tabs [role='tab'] { min-width: 6.5em; margin-bottom: -2px; font-weight: 700; text-align: center; }
-.panel-frame .slots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5em; }
-.panel-frame .slots button { position: relative; display: grid; grid-template-columns: auto 1fr; gap: 0.5em; align-items: center; min-height: 4.4em; padding: 0.4em; font-size: var(--small); line-height: 1.2; }
+.panel-frame .bar-row { display: grid; gap: 0.25em; }
+.panel-frame .bar-name { display: flex; gap: 0.7em; align-items: center; font-size: var(--small); line-height: 1.5; }
+.panel-frame .bar-name small { color: var(--muted); }
+.panel-frame .slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5em; }
+.panel-frame .slots button { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.2em; align-content: start; justify-items: center; min-height: 5em; padding: 0.3em 0.2em; font-size: var(--small); line-height: 1.15; text-align: center; }
+.panel-frame .slots button .icon { width: 2.4em; height: 2.4em; }
+/* Under its icon a name has the whole slot, which the longest word of one just fits. */
+.panel-frame .slots button > span:last-child { max-width: 100%; letter-spacing: -0.05em; overflow-wrap: anywhere; }
 .panel-frame .slots kbd { position: absolute; top: -2px; left: -2px; z-index: 1; }
+/* A low window keeps its room for the list: each bar on one line, the icons without their names. */
+@media (max-height: 560px) {
+  .panel-frame .bar-row { grid-template-columns: 7.5em 1fr; align-items: center; }
+  .panel-frame .bar-name { flex-wrap: wrap; gap: 0 0.7em; }
+  .panel-frame .slots button { min-height: 0; grid-template-columns: auto; justify-content: center; padding: 0.15em; }
+  .panel-frame .slots button > span:last-child { display: none; }
+  .panel-frame .bar-row ~ .tip { display: none; }
+}
 .panel-frame .gear { display: grid; flex: 1; grid-template-columns: 15em 1fr; gap: 0.9em; min-height: 0; }
 .panel-frame .gear-slots { display: grid; align-content: start; gap: 0.4em; }
 .panel-frame .gear-slots button { display: flex; gap: 0.6em; align-items: center; }
@@ -257,6 +386,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 /* A lob in hand: the panel gets out of the way of the doorway. */
 .panel-frame:has(.lobbing) { width: auto; height: auto; }
 .panel-frame .lobbing { display: flex; gap: 0.9em; align-items: center; }
+.panel-frame .lobbing .does { line-height: 1.8; }
 
 /* The cot */
 .panel-frame.cot { width: 60em; }
@@ -276,14 +406,69 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #pause .keys { display: grid; gap: 0.45em; }
 #pause .keys li { display: grid; grid-template-columns: 10em 1fr; align-items: center; }
 #pause .keys span { display: flex; gap: 0.25em; }
-#pause .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1em; align-items: center; }
-#pause .sound label { display: flex; align-items: center; gap: 0.6em; }
-#pause .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
-#pause .sound button { display: flex; align-items: center; justify-content: center; gap: 0.5em; min-width: 7.2em; }
-#pause .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
-#pause button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
-#pause button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
-#pause button:hover { border-color: var(--gold); }
+#pause .world { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.5em 1em; align-items: center; }
+#pause .world strong { margin-left: 0.4em; color: var(--gold); font-size: 1.2em; letter-spacing: 0.12em; user-select: all; -webkit-user-select: all; }
+#pause .world div { display: flex; flex-wrap: wrap; gap: 0 1.2em; align-items: baseline; }
+#pause .world button { min-width: 8.5em; }
+#pause .world input { grid-column: 1 / -1; min-width: 0; padding: 0.4em 0.6em; border: 2px solid var(--line); background: var(--well); color: var(--ink); font: inherit; }
+#pause .actions { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.7em; }
+#pause .undone { order: 1; grid-column: 1 / -1; color: var(--bad); text-align: right; }
+/* The card is taller than a low window, so there the keys go two abreast. */
+#pause section { max-width: 100vw; max-height: 100vh; overflow: auto; }
+@media (min-width: 740px) and (max-height: 640px) {
+  #pause section { gap: 0.8em; width: 52em; padding: 1.2em 1.6em; }
+  #pause .keys { grid-template-columns: 1fr 1fr; }
+  #pause .keys li { grid-template-columns: 8.5em 1fr; }
+  #pause .actions:has(.undone:not([hidden])) { grid-template-columns: 1fr auto auto auto; }
+  #pause .undone { order: 0; grid-column: auto; align-self: center; }
+}
+:is(#pause, #settings) button { min-height: 2.6em; border: 2px solid var(--line); background: #1c1a22; color: var(--ink); font: inherit; cursor: pointer; }
+:is(#pause, #settings) button.primary { border-color: var(--gold); background: var(--brass); color: #17110a; font-weight: 700; }
+:is(#pause, #settings) button:hover { border-color: var(--gold); }
+#pause button:disabled, #results button:disabled { opacity: 0.5; cursor: default; }
+
+/* ---- Settings: over the floor and over the screens before it */
+
+#settings { width: 60em; max-width: calc(100vw - 1.5em); max-height: calc(100vh - 1.5em); padding: 0; border: 2px solid var(--brass); background: linear-gradient(160deg, #211a22, #100e15 45%); box-shadow: 0.45em 0.45em 0 rgba(0, 0, 0, 0.5); scrollbar-color: var(--brass) transparent; }
+#settings::backdrop { background: rgba(6, 5, 10, 0.72); }
+#settings header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2em 1em; }
+#settings section { display: grid; gap: 0.7em; padding: 1.2em 1.6em 1.3em; }
+#settings .sound { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 1.6em; align-items: center; }
+#settings .sound label { display: flex; align-items: center; gap: 0.6em; }
+#settings .sound input { flex: 1; min-width: 0; accent-color: var(--gold); }
+#settings .sound button { min-width: 7.2em; }
+#settings .comfort { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6em 1.6em; }
+#settings .comfort div { display: flex; align-items: center; gap: 0.4em; }
+#settings .comfort span { margin-right: 0.3em; }
+#settings .comfort button { min-height: 2.2em; }
+#settings [aria-pressed="true"] { border-color: var(--gold); background: #4a3418; color: var(--gold); }
+#settings .says { color: var(--muted); font-size: var(--small); }
+#settings .binds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35em 2em; }
+#settings .binds li { display: flex; align-items: center; gap: 0.4em; }
+#settings .binds span { flex: 1; }
+#settings .binds button { min-width: 2.6em; min-height: 2em; padding: 0.1em 0.5em; border-bottom-width: 4px; color: var(--gold); font-weight: 700; }
+#settings .binds .waiting { border-color: #8fb4ff; color: transparent; animation: waits 0.9s steps(2) infinite; }
+@keyframes waits { 50% { background: rgba(143, 180, 255, 0.35); } }
+#settings .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.7em; }
+#settings .actions .primary { grid-column: 2; }
+:is(#pause, #settings) :is(button, input):focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
+
+/* A browser shows the focus to whoever used a key, and has not heard of a pad. */
+.by-pad :is(button, input):focus { outline: 3px solid #8fb4ff !important; outline-offset: 2px; }
+
+/* ---- The last word on a saved world, taken or not filed: over everything, whatever is up */
+
+#world-lost { width: 100%; max-width: none; height: 100%; max-height: none; padding: 0; border: 0; background: rgba(6, 5, 10, 0.86); color: inherit; pointer-events: auto; }
+#world-lost[open] { display: grid; place-items: center; }
+#world-lost::backdrop { background: none; }
+#world-lost section { display: grid; gap: 1.2em; width: min(30em, calc(100vw - 2em)); padding: 1.6em 1.9em; border: 2px solid var(--brass); background: linear-gradient(160deg, #211a22, #100e15 45%); box-shadow: 0.45em 0.45em 0 rgba(0, 0, 0, 0.5); text-align: center; }
+#world-lost p { color: var(--gold); font-family: var(--serif); font-size: 1.35em; line-height: 1.35; text-wrap: balance; }
+#world-lost span { display: block; }
+#world-lost button { min-height: 2.8em; border: 2px solid var(--gold); background: var(--brass); color: #17110a; font: inherit; font-weight: 700; cursor: pointer; }
+#world-lost button:hover { background: var(--gold); }
+#world-lost button.quiet { border-color: var(--brass); background: none; color: var(--gold); }
+#world-lost button.quiet:hover { background: rgba(214, 160, 96, 0.18); }
+#world-lost button:focus-visible { outline: 3px solid #8fb4ff; outline-offset: 2px; }
 
 @media (prefers-reduced-motion: reduce) {
   #ui * { animation-duration: 0.01ms !important; transition: none !important; }
@@ -347,6 +532,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .contract.open .contract-head .emblem { width: 3.9em; height: 3.9em; }
 .contract.open .emblem { grid-row: 1 / 3; }
 .contract.open .contract-name { font-size: 1.9em; }
+.contract:not(.open) .contract-role { letter-spacing: -0.06em; overflow-wrap: anywhere; }
 .contract.open .contract-role { align-self: start; font-size: 1em; }
 
 .contract-brief { display: flex; flex: 1; flex-direction: column; gap: 0.8em; align-items: center; padding: 0.9em 0.5em; text-align: center; }
@@ -354,7 +540,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .contract-brief .gist { font-size: var(--small); line-height: 1.35; }
 .contract-brief .pair { order: -1; display: grid; gap: 0.5em; }
 .contract.open .contract-brief, .contract:not(.open) .contract-full { display: none; }
-.contract-full { display: flex; flex: 1; flex-direction: column; gap: 0.5em; min-width: 21em; min-height: 0; padding: 0.6em 1em 0.8em; animation: read-in 0.22s ease-out; }
+.contract-full { display: flex; flex: 1; flex-direction: column; gap: 0.35em; min-width: 21em; min-height: 0; padding: 0.5em 1em 0.6em; animation: read-in 0.22s ease-out; }
 @keyframes read-in { from { opacity: 0; } }
 .contract-full .plays { font-family: var(--serif); font-size: 1.22em; font-weight: 600; line-height: 1.2; }
 .contract-full .because { padding-left: 0.6em; border-left: 3px solid var(--class); font-size: var(--small); line-height: 1.35; }
@@ -364,15 +550,17 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .contract-full dd { font-weight: 400; line-height: 1.3; }
 .contract-full dt, .contract-full dd { font-size: var(--small); }
 .contract-full .bonus b { margin-right: 0.9em; }
-.contract-full .now { display: grid; gap: 0.5em; }
+.contract-full .now { display: grid; gap: 0.35em; }
 .contract-full .now-skill { display: grid; grid-template-columns: 3em 1fr; gap: 0.7em; line-height: 1.25; }
 .contract-full .now-skill p { font-size: var(--small); line-height: 1.25; }
 #ui .contract-full .tags { color: #6b5b45; line-height: 1.25; }
 #ui .contract-full .tags .cost { color: #1d5a86; font-weight: 700; }
-.contract-full .later { display: flex; gap: 0.35em; justify-content: space-between; }
-.contract-full .later span { display: grid; justify-items: center; color: #6b5b45; font-size: var(--small); line-height: 1.2; white-space: nowrap; }
-.contract-full .later :is(.icon, b) { width: 1.9em; height: 1.9em; opacity: 0.8; }
-.contract-full .later b { display: grid; place-items: center; background: #5b4630; color: var(--gold); opacity: 1; }
+.careers .contract-full .later { display: flex; flex-shrink: 0; flex-wrap: wrap; gap: 0.1em 0.35em; justify-content: space-between; width: 100%; min-height: 0; padding: 0.25em 0.4em 0.1em; border: 2px solid rgba(60, 40, 20, 0.45); background: rgba(255, 255, 255, 0.25); color: #221a14; }
+.careers .contract-full .later:enabled:hover { border-color: var(--class); background: #fff; }
+.contract-full .later .read-all { flex-basis: 100%; font-size: var(--small); line-height: 1.5; text-align: center; }
+.contract-full .later > span { display: grid; justify-items: center; color: #6b5b45; font-size: var(--small); line-height: 1.2; white-space: nowrap; }
+.contract-full .later :is(.icon, .promotion b) { width: 1.9em; height: 1.9em; opacity: 0.8; }
+.contract-full .later .promotion b { display: grid; place-items: center; background: #5b4630; color: var(--gold); opacity: 1; }
 .contract-foot { margin-top: auto; }
 .careers .contract-foot button { width: 100%; min-height: 2.7em; border: 2px solid #000; background: #221a14; color: var(--gold); font-size: 1.1em; }
 .careers .contract-foot button:enabled:hover { background: #b83a2c; color: #fff; }
@@ -381,6 +569,10 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .binding > div { display: grid; gap: 0.9em; width: 34em; padding: 1.6em 1.8em; border: 3px solid var(--class); background: #15111b; box-shadow: 0.5em 0.5em 0 #000; }
 #ui .binding h3 { color: var(--gold); font-size: 1.7em; letter-spacing: 0.02em; text-transform: none; }
 #ui .binding .clause { font-size: 1.25em; }
+.binding.reading { grid-template-rows: minmax(0, 1fr); }
+.binding.reading > div { display: flex; width: min(68em, 96%); padding: 1em 1.2em; }
+.large-text .binding.reading > div { max-height: calc(100% - 6em); } /* clear of the hint about sound */
+.class-tree .tree-foot button { min-height: 2.5em; padding: 0 1.2em; }
 .binding .actions { display: grid; grid-template-columns: 2fr 1fr; gap: 0.7em; }
 .binding button { min-height: 3em; text-align: center; }
 
@@ -423,6 +615,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 }
 .stamped::before { content: ''; position: absolute; inset: 0; z-index: 2; background: #fff; opacity: 0; animation: flash 0.3s 0.16s; pointer-events: none; }
 @keyframes flash { 10% { opacity: 0.4; } }
+.few-flashes .stamped::before { animation: none; }
 .titled .deed { animation: deed-out 0.35s ease-in forwards; }
 @keyframes deed-out { to { transform: translate(-50%, -330%) rotate(-14deg); } }
 
@@ -464,12 +657,15 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 
 #xp { position: absolute; bottom: 16px; left: calc(var(--bar-left) - 14.8em); display: grid; grid-template-columns: auto 1fr; gap: 0.15em 0.6em; align-items: baseline; width: 14em; padding: 0.35em 0.6em 0.45em; background: rgba(8, 10, 16, 0.62); font-size: var(--small); line-height: 1.2; }
 #xp .level { color: var(--gold); font-weight: 700; }
-#xp b { overflow: hidden; color: var(--ink); text-align: right; white-space: nowrap; }
-#xp .track { grid-column: 1 / -1; height: 0.5em; background: #1c1a22; }
+/* The name has a line to itself: beside the level there is no room for the longest. */
+#xp b { grid-column: 1 / -1; grid-row: 1; overflow: hidden; color: var(--ink); white-space: nowrap; }
+#xp .track { grid-column: 1 / -1; grid-row: 3; height: 0.5em; background: #1c1a22; }
 #xp .track i { display: block; height: 100%; background: linear-gradient(#ffd98a, #c8893c); transition: width 0.4s ease-out; }
-#xp .xp-left { color: var(--muted); white-space: nowrap; }
-#xp .owed { color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
+#xp .xp-left { grid-row: 2; grid-column: 2; color: var(--muted); text-align: right; white-space: nowrap; }
+#xp .xp-left:has(~ .owed:not(:empty)) { display: none; } /* The sheet says it. What is owed is news. */
+#xp .owed { grid-row: 2; grid-column: 2; color: #ffc23a; font-weight: 700; text-align: right; white-space: nowrap; }
 #left-of-bar { position: absolute; bottom: 16px; right: calc(100vw - var(--bar-left) + 15.6em); display: flex; gap: 0.7em; align-items: end; }
+.large-text #left-of-bar { right: calc(100vw - var(--bar-left) + 0.8em); bottom: calc(16px + 4.6em); }
 #held, #crests { display: flex; gap: 0.45em; align-items: end; }
 #held[hidden], #crests[hidden] { display: none; }
 #crests .crest { display: block; width: 2.5em; }
@@ -544,12 +740,14 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #notice.level { border-color: var(--arc); }
 #notice.level strong { color: var(--arc); font-size: 1.5em; }
 #notice.paid, #notice.reward { border-color: var(--good); }
+#notice.favour { border-color: #7fd4ff; }
 #notice.milestone, #notice.offer { border-color: #ff8f7a; }
 #notice.leaving, #floor-title.leaving { opacity: 0; transition: opacity 0.22s; }
 
 #floor-title { position: absolute; top: 33%; left: 0; right: 0; padding: 1em 0 1.2em; background: radial-gradient(ellipse 34em 100% at 50% 50%, rgba(8, 7, 13, 0.82) 35%, transparent); display: grid; justify-items: center; gap: 0.1em; text-align: center; animation: title-in 0.5s ease-out; }
 #floor-title small { color: var(--brass); font-size: 1.1em; font-weight: 700; letter-spacing: 0.25em; text-transform: uppercase; text-shadow: 0 0.1em 0.3em #000; }
 #floor-title strong { color: var(--gold); font-size: 3.6em; line-height: 1.05; text-shadow: 0.07em 0.07em 0 #000, 0 0 0.5em rgba(0, 0, 0, 0.8); }
+#floor-title b { color: var(--brass); font-size: 1.5em; letter-spacing: 0.06em; text-shadow: 0 0.1em 0.3em #000; }
 #ui #floor-title em { color: var(--ink); font-family: var(--serif); font-size: 1.15em; font-style: italic; }
 @keyframes title-in { from { opacity: 0; transform: scale(1.06); } }
 
@@ -560,7 +758,11 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
   position: relative;
   display: grid;
   gap: 0.75em;
+  box-sizing: border-box;
   width: 40em;
+  max-width: calc(100vw - 1.2em);
+  max-height: calc(100vh - 1.2em);
+  overflow: hidden auto;
   padding: 2em 2.4em 1.8em;
   background: linear-gradient(175deg, #f3ebd8, #d8cbb0);
   color: #221a14;
@@ -618,7 +820,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 /* ---- The finish, after the last floor: the winner on the left, the certificate on the right */
 
 .finish {
-  position: absolute; inset: 0; display: grid; grid-template-columns: 22em 46em; gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
+  position: absolute; inset: 0; display: grid; grid-template-columns: minmax(16em, 22em) minmax(0, 46em); gap: 1.5em; align-items: center; justify-content: center; overflow: hidden;
   background: radial-gradient(circle at 30% 45%, color-mix(in srgb, var(--class) 26%, #0b0910), #07060b 75%);
 }
 .finish .rays { left: 24%; opacity: 0.8; animation: turn 60s linear infinite; }
@@ -626,7 +828,7 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .winner canvas { width: 20em; height: 31.6em; margin-bottom: -2.4em; }
 #ui .winner-name { color: var(--gold); font-size: 1.5em; font-weight: 700; overflow-wrap: anywhere; }
 #ui .winner-class { padding: 0.05em 0.5em; background: var(--class); color: var(--on-class); font-size: 2em; font-weight: 800; box-shadow: 0.12em 0.12em 0 #000; }
-#results .finish section { width: auto; gap: 0.6em; padding: 1.6em 2em 1.5em; }
+#results .finish section { width: auto; max-width: none; gap: 0.6em; padding: 1.6em 2em 1.5em; }
 #results .finish dl { grid-template-columns: repeat(5, auto); padding: 0.55em 0; }
 #results .met { display: grid; gap: 0.15em; }
 #results .met li { display: flex; justify-content: space-between; gap: 1em; }
@@ -637,6 +839,32 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 #results .finish .actions { flex-wrap: wrap; }
 #results .finish .actions button { flex: 1 1 auto; }
 #results .finish .actions .primary { flex-grow: 3; }
+#results .actions { position: sticky; bottom: -1px; z-index: 1; background: #dcd0b6; box-shadow: 0 0 0 0.5em #dcd0b6, 0 1.6em 0 0.5em #dcd0b6; }
+#ui .winner.two .winner-class { font-size: 1.5em; }
+#ui .winner.two .winner-class + .winner-class { margin-top: 0.25em; }
+.winner.two canvas { width: 18em; height: 28.4em; }
+@media (max-width: 1119px) {
+  .finish { grid-template-columns: 17em minmax(0, 1fr); padding: 0 0.6em; }
+  .winner canvas, .winner.two canvas { width: 17em; height: 26.9em; }
+  #ui .winner .winner-class, #ui .winner.two .winner-class { font-size: 1.4em; }
+}
+@media (max-width: 760px) {
+  /* The winner is as wide as the page, with the names beside the model, and the certificate has the rest. */
+  .finish { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); gap: 0.4em; padding: 0.6em; }
+  .winner, .winner.two { grid-template-columns: auto 1fr; gap: 0.3em 0.8em; align-content: center; justify-items: start; text-align: left; }
+  .winner canvas, .winner.two canvas { grid-row: 1 / span 4; width: 7em; height: 11em; margin: 0; }
+  #ui .winner .winner-class, #ui .winner.two .winner-class { margin: 0; font-size: 1.15em; }
+  #ui .winner-name { align-self: end; }
+  #results section, #results .finish section { padding: 1.2em 1.1em 1em; }
+  #results .finish section { align-self: start; max-width: none; max-height: 100%; }
+  #results h2 { font-size: 2em; }
+  #results small { max-width: 62%; }
+  #results .stamp-mark { font-size: 1.1em; }
+  #results dl, #results .finish dl { grid-template-columns: 1fr 1fr; }
+  #results .with { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.35em 0.5em; }
+  #results .with .icon { width: 1.9em; height: 1.9em; }
+  #results .finish .actions { gap: 0.4em; }
+}
 @media (prefers-reduced-motion: reduce) { .finish .rays, .winner { animation: none; } .finish .bit { display: none; } }
 
 /* ---- What to press, for somebody new */
@@ -680,11 +908,14 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 .panel-frame .milestone > p { grid-column: 1 / -1; color: var(--muted); }
 .panel-frame .milestone > p.open { color: var(--arc); font-weight: 700; }
 .panel-frame .milestone button:enabled { border-color: var(--arc); }
+.panel-frame .milestone button.format { grid-column: 1 / -1; }
+.panel-frame .milestone button.format:enabled { border-color: var(--gold); }
+.panel-frame .milestone button.format small { display: block; color: var(--gold); font-weight: 700; }
 .panel-frame .had { display: grid; gap: 0.2em; color: var(--muted); font-size: var(--small); }
 
 .panel-frame .tabs .dot { display: inline-block; width: 0.55em; height: 0.55em; margin-left: 0.5em; border-radius: 50%; background: #ff6a4a; }
 .panel-frame .post { display: grid; flex: 1; grid-template-columns: 19em 1fr; gap: 1.1em; min-height: 0; }
-.panel-frame .pile-of { display: grid; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
+.panel-frame .pile-of { display: grid; grid-auto-rows: max-content; align-content: start; gap: 0.35em; padding: 3px; overflow: hidden auto; scrollbar-width: thin; }
 .panel-frame .parcel-art { border: 0; background: none; }
 .panel-frame .bench { display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 0.5em; min-height: 0; padding: 1em; border: 1px solid var(--line); background: radial-gradient(ellipse at 50% 22%, rgba(255, 224, 168, 0.2), transparent 60%), var(--well); }
 .panel-frame .bench .box .icon { width: 10em; height: 10em; transform-origin: 50% 90%; }
@@ -735,5 +966,155 @@ body:has(#room-card:not([hidden])) #guide:not(.large) .map { visibility: hidden;
 /* The hint about sound stands in the bottom right corner, so what is said along the foot of the fair stays left of it. */
 .panel-frame.careers footer span { margin-left: 2.4em; }
 
+/* However long a contract is, the place to sign it stays in sight. */
+.contract-full { overflow: hidden auto; padding-bottom: 0; scroll-padding-bottom: 4em; }
+.contract-foot { position: sticky; bottom: 0; padding: 0.3em 0 0.6em; background: #e5dabf; box-shadow: 0 0.4em 0 #e5dabf; }
+/* Where the text is large for the window, the contracts have the room of the model, who comes on for the signing. */
+.large-text .fair { grid-template-columns: 1fr; }
+.large-text .fair-stage { display: none; }
+.large-text .contract.open { flex-grow: 5; }
+.large-text .contract-brief .gist, .large-text .fair footer span:not(.keys-for) { display: none; }
+.large-text .reveal canvas { width: 10.7em; height: 17em; }
+@media (max-width: 1119px) {
+  .fair { grid-template-columns: 1fr; }
+  .fair-stage { display: none; }
+  .contract.open { flex-grow: 5; }
+}
+
+/* ---- Two contracts ----
+   What belongs to the first is round and what belongs to the second has four corners, everywhere
+   either has a mark: two classes may have nearly the same colour. */
+.contract-mark { display: inline-block; flex: none; width: 0.62em; height: 0.62em; margin: 0 0.4em 0 0.1em; border-radius: 50%; background: var(--mark); box-shadow: 0 0 0 1px #000; }
+.contract-mark.cornered { border-radius: 0; transform: rotate(45deg) scale(0.92); }
+.signed-as { white-space: nowrap; }
+.panel-frame .identity .both { display: grid; color: var(--ink); }
+/* A line for each name, and the level and its bar on one, so that it is no taller than what stands over it allows. How much XP that is, the sheet says. */
+#xp.two { grid-template-columns: auto 1fr; gap: 0 0.6em; align-items: center; }
+#xp.two b { display: grid; justify-items: start; }
+#xp.two .track { grid-row: 2; grid-column: 2; }
+#xp.two .xp-left, #xp.two .track:has(~ .owed:not(:empty)) { display: none; }
+#xp.two .owed { text-align: left; }
+.large-text #xp.two ~ #left-of-bar { bottom: calc(16px + 5.4em); }
+
+.panel-frame .tip-row { display: flex; gap: 0.8em; align-items: center; justify-content: space-between; }
+.panel-frame .tip-row button { flex: none; font-size: var(--small); font-weight: 700; }
+.panel-frame .list h3 { grid-column: 1 / -1; margin-top: 0.3em; font-size: 1em; }
+
+.fair footer .pages { display: flex; gap: 0.6em; align-items: center; margin-left: 1.2em; }
+.fair footer .pages span.page-of { margin: 0; color: var(--ink); font-family: inherit; font-size: 1em; font-style: normal; white-space: nowrap; }
+.fair footer .pages button { min-height: 2.2em; padding: 0 0.8em; font-weight: 700; white-space: nowrap; }
+.large-text .fair footer .pages span.page-of { display: inline; }
+.contract-full .signs { font-weight: 700; }
+.contract-full:has(.signs) .plays { font-size: 1.05em; }
+.drop .drop-bar { align-self: center; color: var(--gold); font-weight: 700; white-space: nowrap; }
+.reveal-role .contract-mark { margin-left: 0.3em; }
+
+/* A low window has the numbers of the sheet without a word on each, so that all of it is seen. */
+@media (max-height: 640px) { .panel-frame.prep .stats .does { display: none; } }
+@media (max-width: 1119px) {
+  .fair footer:has(.pages) .aside { display: none; }
+  .contract:not(.open) .contract-name { font-size: 0.92em; letter-spacing: -0.05em; }
+}
+.large-text .contract:not(.open) .contract-name { font-size: 0.92em; letter-spacing: -0.05em; }
+/* A page this narrow has the five heads side by side and the open contract under all of them. */
+@media (max-width: 760px) {
+  /* There is no room beside the bar for what stands there, so it goes under the Health. */
+  #xp { top: 7.6em; bottom: auto; left: 0.6em; }
+  #belt { top: 12.8em; bottom: auto; left: 0.6em; }
+  /* The notice goes under the belt, and says all that the line it covers does. */
+  #possession { top: 16.6em; left: 0.6em; }
+  body:has(#possession:not([hidden])) #guide:not(.large) .objective { visibility: hidden; }
+  #left-of-bar, .large-text #xp.two ~ #left-of-bar { top: 7.6em; right: 0.6em; bottom: auto; }
+  /* The sheet on Tab goes over its tabs, with the five stats in a row. */
+  .panel-frame.prep .panel-body:not(:has(.lobbing)) { flex-direction: column; gap: 0.7em; }
+  .panel-frame.prep .sheet { width: auto; padding: 0; border: 0; }
+  .panel-frame.prep .sheet dl, .panel-frame.prep .stats .does { display: none; }
+  .panel-frame.prep .stats { grid-template-columns: repeat(5, 1fr); gap: 0.3em; }
+  .panel-frame.prep .stats li { grid-template-columns: 1fr; gap: 0.1em; text-align: center; }
+  .panel-frame.prep .stats strong { font-size: var(--small); }
+  .panel-frame.prep .side { min-height: 0; }
+  .panel-frame.prep .identity { grid-template-columns: 4em 1fr; }
+  .panel-frame.prep .face { width: 4em; height: 4em; }
+  .panel-frame.prep .slots button { min-height: 0; padding: 0.15em; }
+  .panel-frame.prep .slots button > span:last-child, .panel-frame.prep .tip-row .tip { display: none; }
+  .panel-frame.prep .tip-row { justify-content: flex-end; }
+  .panel-frame.prep .tabs [role='tab'] { flex: none; min-width: 0; padding: 0 0.35em; }
+  .panel-frame.prep .tabs { gap: 0.2em; }
+  .panel-frame.prep .tabs .shut { padding: 0 0.1em; font-size: var(--small); white-space: nowrap; }
+  .panel-frame.prep .two { grid-template-columns: minmax(0, 1fr); }
+  .panel-frame.prep .gear { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .panel-frame.prep .gear-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .panel-frame.prep .gear-slots .icon { display: none; }
+  .fair { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 0.6em; padding: 0.8em 0.7em 0.6em; }
+  .fair header { flex-wrap: wrap; gap: 0.2em 0.8em; }
+  .fair header h2 { font-size: 1.1em; }
+  #ui .fair header .clause { flex: 1 1 100%; order: 1; height: auto; font-size: 1em; line-height: 1.25; visibility: visible; }
+  .contracts { display: grid; grid-template: auto minmax(0, 1fr) / repeat(5, minmax(0, 1fr)); gap: 0.4em 0.3em; }
+  .contract { display: contents; }
+  .contract:not(.open) .contract-brief { display: none; }
+  .careers .contract .contract-head { display: grid; grid-template: auto / 1fr; grid-row: 1; justify-items: center; min-height: 0; padding: 0.35em 0.1em; border: 2px solid #000; opacity: 0.6; }
+  .careers .contract.open .contract-head { opacity: 1; outline: 2px solid var(--gold); outline-offset: 1px; }
+  .contract .contract-head .emblem, .contract.open .contract-head .emblem { grid-row: auto; width: 2.6em; height: 2.6em; }
+  .contract-name, .contract-role { display: none; }
+  .contract.open .contract-full { grid-row: 2; grid-column: 1 / -1; min-width: 0; padding: 0 0.8em; border: 2px solid #000; background: linear-gradient(175deg, #f7f0de, #e2d6ba); color: #221a14; }
+  .contract-full::before { content: attr(data-name); padding: 0.3em 0.8em; margin: 0 -0.8em; background: var(--class); color: var(--on-class); font-size: 1.25em; font-weight: 800; }
+  .contract-full dl { grid-template-columns: 7.4em 1fr; }
+  .fair footer { flex-wrap: wrap; justify-content: space-between; }
+  .fair footer .aside { display: none; }
+  .fair footer .pages { margin-left: 0; }
+  .binding > div { width: auto; margin: 0 0.6em; padding: 1.1em 1em; }
+  .deed { box-sizing: border-box; width: calc(100vw - 2em); padding: 1.6em 1.2em 1.2em; }
+  .deed .signature { width: 100%; }
+  #ui .deed .deed-class { font-size: 1.5em; }
+  #ui .reveal h2 { font-size: 1.9em; }
+  .drop { bottom: 9.4em; gap: 0.9em; padding: 0 0.7em; }
+  .drop .drop-bar { position: absolute; bottom: calc(100% + 0.7em); }
+  .drop-slot > span:not(.icon) { width: 5.6em; }
+  .reveal-clause { bottom: 2.4em; padding: 0 0.8em; font-size: 1em; line-height: 1.2; }
+}
+
 /* A narrow window has its map elsewhere. */
 @media (max-width: 760px) { #ui .lower { width: calc(100vw - 2em); } }
+
+/* ---- A class's whole skill tree: on the race screen and over the Career Fair ---- */
+
+.class-tree {
+  --class: #d6a060;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7em;
+  box-sizing: border-box;
+  width: min(68em, 100%);
+  max-height: 100%;
+  padding: 1em 1.2em;
+  border: 3px solid var(--class);
+  background: #15111b;
+  box-shadow: 0.5em 0.5em 0 #000;
+  color: #f1ead8;
+  font-size: calc(var(--text) * clamp(14px, min(1.25vw, 2.2222vh), 32px));
+  line-height: 1.3;
+  text-align: left;
+}
+.class-tree :is(p, h3, ol) { margin: 0; padding: 0; }
+.class-tree header { display: flex; gap: 0.9em; align-items: center; }
+:is(#ui, #screens) .class-tree header > div { flex: 1 1 0; min-width: 0; }
+:is(#ui, #screens) .class-tree header > div p { white-space: normal; }
+.class-tree h3 { color: var(--class); font-size: 1.6em; line-height: 1.1; }
+.class-tree .tree-bonus { flex: none; color: #a6dc7c; font-weight: 700; white-space: pre; }
+.class-tree .icon { flex: none; width: 3.2em; height: 3.2em; border: 2px solid #000; image-rendering: pixelated; }
+.class-tree .star { display: grid; place-items: center; background: #5b4630; color: #ffe0a8; }
+.class-tree ol { display: grid; grid-template-columns: 1fr 1fr; gap: 0.45em 0.8em; overflow: auto; min-height: 0; list-style: none; }
+.class-tree li { display: flex; gap: 0.7em; padding: 0.45em 0.6em; border-left: 4px solid #3a3028; background: #0c0b11; }
+.class-tree li.ready { border-color: var(--class); }
+.class-tree li > div { flex: 1; min-width: 0; }
+.class-tree .tree-line { display: flex; gap: 0.7em; justify-content: space-between; }
+.class-tree .at-level { flex: none; color: #ffe0a8; font-size: max(14px, 0.875em); }
+.class-tree .tags { display: flex; gap: 0.9em; color: #b5ab98; font-size: max(14px, 0.875em); }
+.class-tree .tags .cost { color: #7fd4ff; }
+.class-tree .tree-does { color: #d8cfbb; font-size: max(14px, 0.875em); }
+.class-tree .tree-foot { display: flex; gap: 0.8em; justify-content: flex-end; }
+@media (max-width: 760px) {
+  .class-tree ol { grid-template-columns: 1fr; }
+  .class-tree header { flex-wrap: wrap; }
+  :is(#ui, #screens) .class-tree header > .tree-bonus { flex: 1 1 100%; }
+}

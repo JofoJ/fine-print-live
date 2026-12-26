@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { DEFAULT_VIEW_HEIGHT, IsoCamera } from './camera.js';
 import { createPostPass } from './post.js';
+import { ShaderShelf } from './shaderShelf.js';
 
 export const TARGET_SCALE = 0.5;
 export const MAX_TARGET_WIDTH = 1280;
@@ -8,6 +9,35 @@ export const MAX_TARGET_HEIGHT = 720;
 export const MIN_TARGET_WIDTH = 160;
 export const MIN_TARGET_HEIGHT = 90;
 export const MAX_DEVICE_PIXEL_RATIO = 2;
+
+/** How long to wait for shaders at most, should a driver never say. What is not ready by then is waited for as it is drawn. */
+const PATIENCE_MS = 5000;
+const POLL_MS = 10;
+
+/** Which side of a shape casts its shadow, as the renderer has it. */
+const SHADOW_SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
+
+/**
+ * The renderer draws shadows with a material of its own, which nobody can ask it to get ready. This adds to `standIns`
+ * one shape for each kind of thing in the scene that casts one, in a material like it. They are never drawn, and stay:
+ * a shader goes when the last material that has it does. `Shadow` is what the renderer has for a directional light, or
+ * for a lantern.
+ */
+function addShadowStandIns(standIns, scene, Shadow = THREE.MeshDepthMaterial) {
+  scene.traverse((object) => {
+    if (!object.isMesh || !object.castShadow) return;
+    for (const { map, side, shadowSide } of [object.material].flat()) {
+      const from = shadowSide ?? SHADOW_SIDE[side];
+      const name = [Boolean(object.isInstancedMesh), Boolean(object.instanceColor), Boolean(map), from].join();
+      if (standIns.getObjectByName(name)) continue;
+      const parts = [new THREE.BoxGeometry(), new Shadow({ map, side: from })];
+      const standIn = object.isInstancedMesh ? new THREE.InstancedMesh(...parts, 1) : new THREE.Mesh(...parts);
+      if (object.instanceColor) standIn.instanceColor = object.instanceColor;
+      standIn.name = name;
+      standIns.add(standIn);
+    }
+  });
+}
 
 /**
  * Owns the WebGL renderer and the fixed render graph:
@@ -46,6 +76,8 @@ export class RenderPipeline {
     this.camera = this.isoCamera.camera;
 
     this.post = createPostPass();
+    this.shadowStandIns = new THREE.Group();
+    this.lanternStandIns = new THREE.Group();
 
     const supportsHalfFloat = this.renderer.extensions.has('EXT_color_buffer_half_float')
       || this.renderer.extensions.has('EXT_color_buffer_float');
@@ -83,6 +115,10 @@ export class RenderPipeline {
     this.targetHeight = 1;
     this.targetScale = TARGET_SCALE;
     this.lastStats = { drawCalls: 0, triangles: 0, points: 0, lines: 0 };
+
+    this.shelf = new ShaderShelf({ renderer: this.renderer, scene: this.scene, ask: (object) => this.warm(object), shadows: () => this.#shadows() });
+    // The graphics card was lost, and came back with nothing.
+    canvas.addEventListener('webglcontextrestored', () => this.shelf.floorUp());
 
     this.resize();
   }
@@ -130,11 +166,20 @@ export class RenderPipeline {
     return this.getInfo();
   }
 
+  /** How many metres of height the screen shows. */
+  setViewHeight(viewHeight) {
+    this.isoCamera.viewHeight = viewHeight;
+    this.isoCamera.setViewport(this.cssWidth, this.cssHeight);
+  }
+
   /** Ask for the shaders the scene needs as it stands, without waiting for them. */
-  warm() {
+  warm(object = this.scene) { // or one thing, as the scene would light it
     this.renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
-    this.renderer.compile(this.scene, this.camera);
-    this.renderer.setRenderTarget(null);
+    try {
+      this.renderer.compile(object, this.camera, this.scene);
+    } finally {
+      this.renderer.setRenderTarget(null);
+    }
   }
 
   /** Draw the scene once where nobody sees it: some of a shader is only made as it is first drawn with. */
@@ -150,6 +195,55 @@ export class RenderPipeline {
     this.renderer.setRenderTarget(this.sceneTarget);
     this.renderer.compile(this.thrown, this.camera, this.scene);
     this.renderer.setRenderTarget(null);
+  }
+
+  /** A stand-in for all that casts a shadow, by the house lights and by the lantern of a dark room. */
+  #shadows() {
+    addShadowStandIns(this.shadowStandIns, this.scene);
+    addShadowStandIns(this.lanternStandIns, this.scene, THREE.MeshDistanceMaterial);
+    return { house: this.shadowStandIns, lantern: this.lanternStandIns };
+  }
+
+  /**
+   * Ask for every shader the scene needs as it stands, all at once: they are built side by side and in the
+   * background. One first asked for as it is drawn stops the page until it is built, and so does the next.
+   * Gives a promise that is kept when they are ready, or null if there is nothing to wait for. Whatever goes
+   * wrong here, the floor is drawn all the same: it asks for whatever it lacks.
+   */
+  prepare() {
+    const { renderer, scene, camera, post } = this;
+    const gl = renderer.getContext();
+    // Without this the browser cannot say when one is ready, and asking early would only move the wait.
+    if (gl.isContextLost() || !renderer.extensions.has('KHR_parallel_shader_compile')) return null;
+    try {
+      addShadowStandIns(this.shadowStandIns, scene);
+      renderer.setRenderTarget(this.sceneTarget); // what is drawn to is part of a shader
+      renderer.compile(scene, camera);
+      renderer.compile(this.shadowStandIns, camera, scene);
+      renderer.setRenderTarget(null);
+      renderer.compile(post.scene, post.camera);
+    } catch (error) {
+      console.warn('The shaders could not be asked for ahead.', error);
+      renderer.setRenderTarget(null);
+      return null;
+    }
+
+    const isReady = () => {
+      try {
+        return gl.isContextLost() || renderer.info.programs.every((shader) => shader.isReady());
+      } catch {
+        return true; // it cannot say
+      }
+    };
+    if (isReady()) return null;
+    const until = performance.now() + PATIENCE_MS;
+    return new Promise((resolve) => {
+      const look = () => {
+        if (isReady() || performance.now() > until) resolve();
+        else setTimeout(look, POLL_MS);
+      };
+      setTimeout(look, POLL_MS);
+    });
   }
 
   render(time = 0) {
@@ -168,6 +262,7 @@ export class RenderPipeline {
       points: this.renderer.info.render.points,
       lines: this.renderer.info.render.lines,
     };
+    this.shelf.frameDrawn();
   }
 
   setPostTuning(options = {}) {
@@ -201,6 +296,7 @@ export class RenderPipeline {
       post: this.post.getInfo(),
       camera: this.isoCamera.info(),
       stats: { ...this.lastStats },
+      shadersAhead: this.shelf.left, // still to be built
     };
   }
 }

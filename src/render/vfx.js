@@ -6,17 +6,20 @@ import { recordById } from '../game/items.js';
 import { skillColor, typeColor } from './fieldView.js';
 import { requireIsHidden } from './hidden.js';
 import { PARTNERS } from './hud/combatNumbers.js';
-import { ParticleCloud } from './particles.js';
+import { ClassFx } from './classFx.js';
+import { ImpactFx } from './impactFx.js';
+import { bandGeometry, lightSweep, sweepMaterial } from './sweepMaterial.js';
 
 const TAU = Math.PI * 2;
-const SPARK_CAPACITY = 192;
 const COIN_CAPACITY = 48;
 const ITEM_CAPACITY = 24;
 /** The glow of an item on the floor, by how it is used. */
 const ITEM_COLORS = { restorative: 0xff8f7a, gadget: 0x7ad7ff, placed: 0xffd27a, video: 0xc79bff };
-const SWEEP_SECONDS = 0.2;
-const SWEEP_OPACITY = 0.62;
+const SWEEP_SECONDS = 0.28;
+const SWEEP_OPACITY = 0.95;
 const STRIKE_TILT = 0.5;
+/** The wake of a swing stays for this many times as long as the swing can land. */
+const ARC_LINGERS = 1.9;
 // The ring round a caster who used a skill on themselves: longer, as it is all there is to see.
 const SELF_SECONDS = 0.5;
 const SELF_COLOR = '#7ee08a';
@@ -26,42 +29,20 @@ function clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
 }
 
-/** A flat band `half` radians to each side of +z, between two distances from the middle. */
-function arcGeometry(half, inner, outer) {
-  const segments = 22;
-  const positions = [];
-  const indices = [];
-  for (let i = 0; i <= segments; i += 1) {
-    const angle = -half + (i / segments) * half * 2;
-    const s = Math.sin(angle);
-    const c = Math.cos(angle);
-    positions.push(s * inner, 0, c * inner, s * outer, 0, c * outer);
-    if (i < segments) {
-      const a = i * 2;
-      indices.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
-    }
-  }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
-  return geometry;
-}
-
 /**
  * The band that shows what a skill covers when it lands around its caster, or on
  * the caster alone, or null for one that lands elsewhere or later.
  */
 function sweepGeometry({ kind, range, arcHalf, radius }, hits = 'foes') {
-  if (kind === 'arc' || kind === 'cone') return arcGeometry(arcHalf, 0.42, range);
-  if (kind === 'self') return arcGeometry(Math.PI, 0.45, 0.85); // round the caster's feet
+  if (kind === 'arc' || kind === 'cone') return bandGeometry(arcHalf, 0.42, range);
+  if (kind === 'self') return bandGeometry(Math.PI, 0.45, 0.85); // round the caster's feet
   const round = kind === 'leap' || (kind === 'circle' && range === 0);
   // One for the caster's own side is a thin line: the broad band is for what hurts.
-  return round ? arcGeometry(Math.PI, radius * (hits === 'allies' ? 0.92 : 0.55), radius) : null;
+  return round ? bandGeometry(Math.PI, radius * (hits === 'allies' ? 0.92 : 0.55), radius) : null;
 }
 
 /**
- * Combat and pickup presentation: sword arcs, spark bursts, persistent
+ * Combat and pickup presentation: sword arcs, impacts, persistent
  * bone/wood/goo debris, and instanced coin/item meshes. Pools are fixed-size
  * ring buffers so repeated kills never grow entity counts without bound.
  */
@@ -77,6 +58,7 @@ export class VfxSystem {
     events,
     seed = 'vfx',
     isHidden,
+    fields = null,
   }) {
     this.isHidden = requireIsHidden(isHidden, 'VfxSystem');
     this.scene = scene;
@@ -87,48 +69,25 @@ export class VfxSystem {
     this.game = game;
     this.rng = new RNG(seed);
     this.time = 0;
-    this.landings = new Map(); // where each delayed zone is going to land, by its id
 
     this.#buildArc();
-    this.#buildSparks();
+    this.impacts = new ImpactFx({ scene, game, events, fields, isHidden: this.isHidden, rng: this.rng });
+    this.classFx = new ClassFx({ game, events, fields, recipes: this.impacts.recipes });
     this.#buildDebrisPools();
     this.#buildPickupViews();
     this.#bindEvents(events);
   }
 
   #buildArc() {
-    const geometry = arcGeometry(Math.PI * 0.48, 0.42, 1.62);
-    this.arcMaterial = new THREE.MeshBasicMaterial({
-      color: 0xffe8bd,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
-    this.arc = new THREE.Mesh(geometry, this.arcMaterial);
-    this.arc.name = 'SwordArc';
-    this.arc.visible = false;
-    this.arc.frustumCulled = false;
-    this.arc.renderOrder = 8;
-    this.scene.add(this.arc);
-
+    this.arcs = new Map(); // contestant id -> the light of its swing
     this.arcGeometries = new Map(); // kind of weapon and step -> geometry
     this.sweepGeometries = new Map(); // skill id -> geometry or null
     this.sweeps = new Map(); // contestant id -> the band of the skill it uses, as #sweepOf makes it
 
-    // Short-lived warm flame trail for torch sweeps on attacks and dodge rolls.
-    this.torchTrailMaterial = new THREE.MeshBasicMaterial({
-      color: 0xff8a2a,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
-    this.torchTrail = new THREE.Mesh(geometry, this.torchTrailMaterial);
+    // The torch's own wake, on a dodge roll: a swing has its blade's.
+    this.torchTrailMaterial = sweepMaterial();
+    lightSweep(this.torchTrailMaterial, { color: typeColor('fire'), mode: 'slash' });
+    this.torchTrail = new THREE.Mesh(bandGeometry(Math.PI * 0.48, 0.42, 1.62), this.torchTrailMaterial);
     this.torchTrail.name = 'TorchSweepTrail';
     this.torchTrail.visible = false;
     this.torchTrail.frustumCulled = false;
@@ -137,21 +96,6 @@ export class VfxSystem {
     this.torchTrailTime = 0;
     this.torchTrailDuration = 0.22;
     this.torchTrailFacing = 0;
-  }
-
-  #buildSparks() {
-    this.sparkCloud = new ParticleCloud({
-      texture: this.textures.glint,
-      max: SPARK_CAPACITY,
-      blending: THREE.AdditiveBlending,
-      renderOrder: 9,
-      name: 'SparkCloud',
-    });
-    this.scene.add(this.sparkCloud.points);
-    this.sparkCloud.clear();
-    this.sparks = Array.from({ length: SPARK_CAPACITY }, () => ({ active: false }));
-    this.sparkCursor = 0;
-    this.activeSparks = 0;
   }
 
   #buildDebrisPools() {
@@ -274,31 +218,14 @@ export class VfxSystem {
 
   #bindEvents(events) {
     if (!events) return;
-    events.on('hit', (hit) => {
-      this.spawnSparks(hit.x, 1.0, hit.z, {
-        count: hit.dot ? 3 : hit.heavy ? 18 : 10,
-        dirX: hit.dirX ?? 0,
-        dirZ: hit.dirZ ?? 0,
-        heavy: Boolean(hit.heavy),
-      });
-    });
-    events.on('projectileBurst', ({ x, z }) => this.spawnSparks(x, 0.9, z, { count: 18, heavy: true }));
-    events.on('zoneSpawned', ({ id, x, z, delay }) => {
-      if (delay > 0) this.landings.set(id, { x, z });
-    });
-    events.on('zoneEnded', ({ id }) => {
-      const landing = this.landings.get(id);
-      if (landing) this.spawnSparks(landing.x, 0.3, landing.z, { count: 18, heavy: true });
-      this.landings.delete(id);
-    });
     events.on('blink', ({ fromX, fromZ, x, z }) => {
       this.#spawnTorchEmbers(fromX, fromZ, 14);
       this.#spawnTorchEmbers(x, z, 14);
     });
     events.on('torchSweep', (sweep) => {
-      this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 7);
+      this.#spawnTorchEmbers(sweep.x, sweep.z, sweep.source === 'dodge' ? 10 : 3);
       // The trail is drawn on the local contestant; others only throw embers.
-      if (sweep.id !== this.game.localId) return;
+      if (sweep.id !== this.game.localId || sweep.source !== 'dodge') return;
       this.torchTrailTime = this.torchTrailDuration;
       this.torchTrailFacing = sweep.facing;
     });
@@ -340,63 +267,21 @@ export class VfxSystem {
       pool.cursor = 0;
       pool.mesh.instanceMatrix.needsUpdate = true;
     }
-    for (const spark of this.sparks) spark.active = false;
-    this.sparkCursor = 0;
-    this.activeSparks = 0;
-    this.sparkCloud.clear();
+    this.impacts.resetFloor();
+    this.classFx.resetFloor();
     this.torchTrailTime = 0;
     this.torchTrail.visible = false;
-    this.arc.visible = false;
-    this.landings.clear();
+    for (const { mesh } of this.arcs.values()) mesh.visible = false;
     for (const sweep of this.sweeps.values()) Object.assign(sweep, { time: 0 }).mesh.visible = false;
     this.#updatePickupViews();
   }
 
-  spawnSparks(x, y, z, { count = 10, dirX = 0, dirZ = 0, heavy = false, color = null } = {}) {
-    const tint = color && new THREE.Color(color);
-    for (let n = 0; n < count; n += 1) {
-      const spark = this.sparks[this.sparkCursor];
-      this.sparkCursor = (this.sparkCursor + 1) % SPARK_CAPACITY;
-      const angle = this.rng.float(0, TAU);
-      const speed = this.rng.float(1.2, 4.2) * (heavy ? 1.25 : 1);
-      const life = this.rng.float(0.25, 0.55);
-      spark.active = true;
-      spark.x = x + this.rng.float(-0.12, 0.12);
-      spark.y = y + this.rng.float(-0.18, 0.18);
-      spark.z = z + this.rng.float(-0.12, 0.12);
-      spark.vx = Math.cos(angle) * speed + dirX * 1.8;
-      spark.vz = Math.sin(angle) * speed + dirZ * 1.8;
-      spark.vy = this.rng.float(1.2, 4.5);
-      spark.life = life;
-      spark.maxLife = life;
-      spark.size = this.rng.float(0.045, 0.095) * (heavy ? 1.2 : 1);
-      spark.r = tint ? tint.r : 1;
-      spark.g = tint ? tint.g : this.rng.float(0.62, 0.9);
-      spark.b = tint ? tint.b : this.rng.float(0.18, 0.45);
-    }
+  spawnSparks(x, y, z, options) {
+    this.impacts.sparks(x, y, z, options);
   }
 
   #spawnTorchEmbers(x, z, count = 7) {
-    for (let n = 0; n < count; n += 1) {
-      const spark = this.sparks[this.sparkCursor];
-      this.sparkCursor = (this.sparkCursor + 1) % SPARK_CAPACITY;
-      const angle = this.rng.float(0, TAU);
-      const speed = this.rng.float(0.7, 2.4);
-      const life = this.rng.float(0.3, 0.62);
-      spark.active = true;
-      spark.x = x + this.rng.float(-0.16, 0.16);
-      spark.y = 1.05 + this.rng.float(-0.1, 0.2);
-      spark.z = z + this.rng.float(-0.16, 0.16);
-      spark.vx = Math.cos(angle) * speed;
-      spark.vz = Math.sin(angle) * speed;
-      spark.vy = this.rng.float(1.0, 2.8);
-      spark.life = life;
-      spark.maxLife = life;
-      spark.size = this.rng.float(0.045, 0.085);
-      spark.r = 1;
-      spark.g = this.rng.float(0.38, 0.62);
-      spark.b = this.rng.float(0.08, 0.2);
-    }
+    this.impacts.recipes.embers(x, 1.05, z, count, '#ff9a3c');
   }
 
   spawnDebris(type, x, z, count = 6) {
@@ -429,30 +314,37 @@ export class VfxSystem {
     }
   }
 
-  #updateArc(body) {
-    const attack = body?.attack;
-    // What is thrown is seen in the air instead.
-    if (!attack || attack.record.shape.kind !== 'arc') {
-      this.arc.visible = false;
+  /** The wake of a swing, from the moment it can land until a little after. What is thrown is seen in the air instead. */
+  #updateArc({ id, body }) {
+    const attack = body.attack;
+    const definition = attack?.record;
+    const swung = definition?.shape.kind === 'arc' && body.alive;
+    const local = swung ? (attack.time - definition.windup) / definition.active : 0;
+    const shown = swung && local > 0 && local < ARC_LINGERS && !(id !== this.game.localId && this.isHidden(body));
+    if (!shown) {
+      if (this.arcs.has(id)) this.arcs.get(id).mesh.visible = false;
       return;
     }
-    const definition = attack.record;
-    const local = (attack.time - definition.windup) / definition.active;
-    if (local <= 0 || local >= 1.2) {
-      this.arc.visible = false;
-      return;
+    if (!this.arcs.has(id)) {
+      const mesh = new THREE.Mesh(undefined, sweepMaterial());
+      mesh.name = 'SwordArc';
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 8;
+      this.scene.add(mesh);
+      this.arcs.set(id, { mesh });
     }
-    const opacity = Math.sin(Math.PI * clamp(local, 0, 1));
-    if (opacity <= 0.015) {
-      this.arc.visible = false;
-      return;
-    }
-    this.arc.visible = true;
-    this.arc.geometry = this.#arcGeometryFor(definition);
-    this.arc.position.set(body.x, 0.92, body.z);
-    this.arc.rotation.y = attack.facing;
-    this.arcMaterial.opacity = opacity * (attack.step === 2 ? 0.95 : 0.82);
-    this.arcMaterial.color.set(typeColor(definition.effects[0].type));
+    const { mesh } = this.arcs.get(id);
+    mesh.visible = true;
+    mesh.geometry = this.#arcGeometryFor(definition);
+    mesh.position.set(body.x, 0.92, body.z);
+    mesh.rotation.y = attack.facing;
+    const thrust = ['fists', 'spear', 'lash'].includes(definition.swing);
+    const fading = 1 - Math.max(0, local - 1) / (ARC_LINGERS - 1);
+    lightSweep(mesh.material, {
+      color: typeColor(definition.effects[0].type), mode: thrust && !definition.heavy ? 'thrust' : 'slash', turn: attack.step === 1 ? 1 : -1,
+      // A hit may hold the game still as it lands, so the edge is already well over by then.
+      progress: 0.5 + local * 0.7, opacity: (definition.heavy ? 1 : 0.85) * fading * (id === this.game.localId ? 1 : PARTNERS),
+    });
   }
 
   /** As wide and as long as the swing itself. */
@@ -472,11 +364,11 @@ export class VfxSystem {
   /** The same band as a swing's for a skill, as wide and as long as what the skill covers. */
   #sweepOf(id) {
     if (!this.sweeps.has(id)) {
-      const mesh = new THREE.Mesh(this.arc.geometry, this.arcMaterial.clone());
+      const mesh = new THREE.Mesh(this.torchTrail.geometry, sweepMaterial());
       mesh.name = 'SkillSweep';
       mesh.visible = false;
       mesh.frustumCulled = false;
-      mesh.renderOrder = 8;
+      mesh.renderOrder = 4.7; // on the floor, so under the warnings and the mark round whoever is aimed at
       this.scene.add(mesh);
       // `cast` is the one last looked at, so that each of its landings is drawn once.
       this.sweeps.set(id, { mesh, time: 0, seconds: SWEEP_SECONDS, cast: null, strikes: 0 });
@@ -504,16 +396,19 @@ export class VfxSystem {
         mesh.rotation.y = cast.facing + (strikes ? (strikes % 2 ? -1 : 1) * STRIKE_TILT : 0);
         // What is for the caster alone, and of no class, has no damage or status to take a color from.
         const own = recordById(id).shape.kind === 'self' && !recordById(id).cls;
-        mesh.material.color.set(own ? SELF_COLOR : skillColor(id));
+        const { kind, arcHalf = Math.PI } = recordById(id).shape;
+        sweep.slash = kind === 'arc';
+        lightSweep(mesh.material, {
+          color: own ? SELF_COLOR : skillColor(id), mode: sweep.slash ? 'slash' : 'blast', turn: strikes % 2 ? 1 : -1, breadth: arcHalf / Math.PI,
+        });
       }
     }
     const isPartner = contestantId !== this.game.localId;
     mesh.visible = sweep.time > 0 && !(isPartner && this.isHidden(mesh.position));
     const left = sweep.time / sweep.seconds;
-    mesh.material.opacity = SWEEP_OPACITY * (isPartner ? PARTNERS : 1) * left;
-    // It opens outward as it fades.
-    const scale = 1 - 0.35 * left ** 2;
-    mesh.scale.set(scale, 1, scale);
+    lightSweep(mesh.material, {
+      progress: (1 - left) * (sweep.slash ? 1.7 : 1), opacity: SWEEP_OPACITY * (isPartner ? PARTNERS : 1) * Math.min(1, left * 2),
+    });
   }
 
   #updateTorchTrail(step, body) {
@@ -529,43 +424,9 @@ export class VfxSystem {
     }
     this.torchTrail.visible = true;
     this.torchTrail.position.set(body.x, 0.86, body.z);
-    this.torchTrail.rotation.y = this.torchTrailFacing + (1 - t) * 0.9;
-    const scale = 0.7 + 0.2 * (1 - t);
-    this.torchTrail.scale.set(scale, 1, scale);
-    this.torchTrailMaterial.opacity = t * 0.58;
-  }
-
-  #updateSparks(step) {
-    let active = 0;
-    for (let i = 0; i < SPARK_CAPACITY; i += 1) {
-      const spark = this.sparks[i];
-      if (!spark.active) {
-        this.sparkCloud.write(i, 0, -100, 0, 0, 0, 0, 0, 0);
-        continue;
-      }
-      spark.life -= step;
-      if (spark.life <= 0) {
-        spark.active = false;
-        this.sparkCloud.write(i, 0, -100, 0, 0, 0, 0, 0, 0);
-        continue;
-      }
-      active += 1;
-      spark.vy -= 9.8 * step;
-      spark.x += spark.vx * step;
-      spark.y += spark.vy * step;
-      spark.z += spark.vz * step;
-      if (spark.y < 0.04) {
-        spark.y = 0.04;
-        spark.vy = -spark.vy * 0.35;
-        spark.vx *= 0.6;
-        spark.vz *= 0.6;
-        if (Math.abs(spark.vy) < 0.3) spark.active = false;
-      }
-      const alpha = this.isHidden(spark) ? 0 : Math.pow(Math.max(0, spark.life / spark.maxLife), 0.7);
-      this.sparkCloud.write(i, spark.x, spark.y, spark.z, spark.size, spark.r, spark.g, spark.b, alpha);
-    }
-    this.activeSparks = active;
-    this.sparkCloud.commit();
+    this.torchTrail.rotation.y = this.torchTrailFacing;
+    this.torchTrail.scale.set(0.8, 1, 0.8);
+    lightSweep(this.torchTrailMaterial, { progress: (1 - t) * 1.6, opacity: t * 0.7 });
   }
 
   #updateDebris(step) {
@@ -676,11 +537,13 @@ export class VfxSystem {
     this.time = time;
     const contestant = this.game.local();
     const body = contestant?.body;
-    this.#updateArc(body);
+    for (const each of this.game.contestants) this.#updateArc(each);
+    for (const [id, { mesh }] of this.arcs) if (!this.game.contestants.some((each) => each.id === id)) mesh.visible = false;
     for (const each of this.game.contestants) this.#updateSweep(step, each);
     for (const [id, { mesh }] of this.sweeps) if (!this.game.contestants.some((each) => each.id === id)) mesh.visible = false;
     this.#updateTorchTrail(step, body);
-    this.#updateSparks(step);
+    this.classFx.update(step);
+    this.impacts.update(step);
     this.#updateDebris(step);
     this.#updatePickupViews();
   }
@@ -695,11 +558,11 @@ export class VfxSystem {
       debrisCapacity += pool.capacity;
     }
     return {
-      arcVisible: this.arc.visible,
+      arcVisible: Boolean(this.arcs.get(this.game.localId)?.mesh.visible),
       sweepVisible: Boolean(this.sweeps.get(this.game.localId)?.mesh.visible),
       partnerSweeps: [...this.sweeps].filter(([id, { mesh }]) => id !== this.game.localId && mesh.visible).length,
       torchTrail: { active: this.torchTrail.visible, time: Number(this.torchTrailTime.toFixed(3)) },
-      sparks: { active: this.activeSparks, capacity: SPARK_CAPACITY },
+      sparks: this.impacts.getInfo(),
       debris,
       activeDebris,
       debrisCapacity,

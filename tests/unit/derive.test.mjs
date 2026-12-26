@@ -5,6 +5,7 @@ import { GEAR, RACES } from '../../src/game/content/index.js';
 import { ATTACK_ID, attackName, derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
 import { NO_MODS } from '../../src/game/power.js';
 import { newSheet } from '../../src/game/sheet.js';
+import { rateOf, swingsFor } from '../../src/game/swings.js';
 
 const BARE_HANDS = { weapon: null, kind: 'fists', type: 'blunt', stat: 'brawn', power: 1 };
 const stats = (brawn, reflex, grit, smarts, charm) => ({ brawn, reflex, grit, smarts, charm });
@@ -21,7 +22,7 @@ test('stats and maximums by race, class and level', () => {
   const rows = [
     [newSheet(), stats(5, 5, 5, 5, 5), [64, 32, 32]],
     [newSheet('human'), stats(6, 6, 6, 6, 6), [70, 36, 36]],
-    [newSheet('mallrat'), stats(5, 8, 4, 5, 7), [58, 32, 28]],
+    [newSheet('mallrat'), stats(5, 8, 4, 5, 7), [49, 32, 28]],
     [newSheet('gargoyle'), stats(7, 3, 9, 5, 5), [88, 32, 48]],
     [newSheet('mothfolk'), stats(5, 7, 4, 8, 5), [58, 44, 28]],
     [newSheet('bog_goblin'), stats(6, 5, 7, 7, 4), [76, 40, 40]],
@@ -63,8 +64,17 @@ test('everything a guest has', () => {
     killCooldown: 0,
     killHeal: 0,
     pickpocket: 0,
+    startStatus: null,
+    killStatus: null,
+    roomStand: 0,
+    regen: 0,
+    dodgeHaunt: 0,
+    wearsHide: false,
+    bareTaken: 1,
+    staminaMult: 1,
     parcelItems: 0,
     steady: false,
+    odd: {},
     triggers: [],
     burstType: null,
     encore: { act: 'wave', type: 'blunt', power: 2 },
@@ -91,12 +101,12 @@ test('everything a guest has', () => {
   });
 });
 
-test('the Electrician is promoted at 12', () => {
-  const before = derive(electrician(11));
+test('the Electrician is promoted at 18', () => {
+  const before = derive(electrician(17));
   assert.deepEqual(before.perks, ['read_the_terms', 'live_wire']);
   assert.deepEqual(before.mods.dealt, { shock: 1.2 });
   assert.equal(before.mods.spreadMult, 1);
-  const after = derive(electrician(12));
+  const after = derive(electrician(18));
   assert.deepEqual(after.perks, ['read_the_terms', 'live_wire', 'up_to_code']);
   assert.equal(after.mods.spreadMult, 2);
 });
@@ -214,24 +224,27 @@ test("the attack's name", () => {
   for (const [equipped, name] of rows) assert.equal(attackName(derive(wearing(newSheet(), equipped)).attack), name);
 });
 
-test('every weapon hits harder than untrained fists', () => {
+test('every weapon does more than untrained fists, by the combo or by the second', () => {
   const starters = Object.values(RACES).filter((race) => race.starter).map((race) => race.id);
-  assert.equal(starters.length, 5);
+  assert.equal(starters.length, 12);
   const weapons = Object.values(GEAR).filter((gear) => gear.kind === 'weapon').map((gear) => gear.id);
-  assert.equal(weapons.length, 15);
-  /** A first swing at level 1 with no perks or statuses. */
-  const swing = (sheet) => {
+  assert.equal(weapons.length, 46);
+  /** What a combo deals to one foe at level 1 with no perks or statuses, and what it deals a second. */
+  const worth = (sheet) => {
     const { stats: counted, attack, mods } = derive(sheet);
-    return Math.round(0.6 * (6 + 2 * counted[attack.stat] + sheet.level) * attack.power * mods.potency.attack);
+    const second = (6 + 2 * counted[attack.stat] + sheet.level) * rateOf(attack) * mods.potency.attack;
+    const seconds = swingsFor(attack).reduce((sum, { windup, active, recovery }) => sum + windup + active + recovery, 0);
+    return { second, combo: second * seconds };
   };
   for (const race of [null, ...starters]) {
     for (const name of Object.keys(newSheet().stats)) {
       for (const points of [0, 12]) {
         const sheet = newSheet(race);
         sheet.stats[name] += points;
-        const bare = swing(sheet);
+        const bare = worth(sheet);
         for (const id of weapons) {
-          assert.ok(swing(wearing(sheet, { weapon: id })) > bare, `${id}, ${race}, ${points} in ${name}`);
+          const armed = worth(wearing(sheet, { weapon: id }));
+          assert.ok(armed.combo > bare.combo || armed.second > bare.second, `${id}, ${race}, ${points} in ${name}`);
         }
       }
     }

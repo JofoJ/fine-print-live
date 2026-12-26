@@ -4,6 +4,8 @@ import { FIXED_STEP } from '../core/loop.js';
 import { RNG, normalizeSeed } from '../core/rng.js';
 import { arenaById } from '../world/floors/chambers.js';
 import { restingViewers } from './audience.js';
+import { newGravity } from './gravity.js';
+import { createHardship } from './hardship.js';
 
 /** Seconds after one hit pause in which only a longer one counts. */
 const PAUSE_APART = 0.15;
@@ -15,9 +17,11 @@ export const GAME_VERSION = '0.1.0';
  * and run state. `sim.js` registers the play actions and the systems.
  */
 export class Game {
-  constructor({ seed } = {}) {
+  /** `save` is the world a run goes on from, as worldSave.js has it, or null. */
+  constructor({ seed, save = null } = {}) {
     if (seed === undefined || seed === null || seed === '') throw new TypeError('Game requires a seed');
     this.version = GAME_VERSION;
+    this.seed = String(seed); // as it was given, for the record of a saved world
     this.runSeed = normalizeSeed(seed);
     this.rng = new RNG(this.runSeed);
     this.events = new EventBus();
@@ -34,14 +38,28 @@ export class Game {
 
     this.floorNumber = 1;
     this.nextFloor = null; // where the stairs of the floor just cleared lead, or null: the run is over
-    this.slain = 0;
-    this.deaths = 0; // times everyone was down at once
+    this.slain = save?.slain ?? 0;
+    this.deaths = save?.deaths ?? 0; // times everyone was down at once
+    this.beaten = (save?.beaten ?? []).map((each) => ({ ...each })); // { floor, name } of each boss beaten this run
+    this.liveBoss = null; // { roomId, name } of the boss in the live room, or null
+    this.saved = save !== null; // whether the run is of a saved world
+    this.saves = save?.saves ?? 0; // how many times that world has been saved
+    this.playedBefore = save?.seconds ?? 0; // seconds played in it before this visit
+    this.record = [...(save?.record ?? [])]; // what has happened in this run: record.js
     this.floorSeed = null;
     this.currentRoom = null;
     this.clearedRooms = [];
     this.rooms = []; // RoomSystem's own list
     this.enemiesAlive = 0;
     this.boss = null;
+    this.segment = null; // the one being played: segments.js
+    this.turf = null; // who holds what, on a floor that gangs hold: turf.js
+    this.holding = null; // which towns are held, on the floor where they can be lost: holding.js
+    this.revolves = []; // the rounds of floor that turn: revolve.js
+    this.gravity = newGravity(null); // which way the switches of the floor stand, where it has any: gravity.js
+    this.tide = null; // { phase, clock } on a floor that the sea comes into: tide.js
+    this.growth = null; // the lamps, and what has grown where none of them reaches, on a floor that has them: growth.js
+    this.hardship = createHardship(); // who keeps falling where: hardship.js
     this.controlIdleSeconds = 0;
     this.progressAge = 0;
     this.beats = {};
@@ -155,11 +173,12 @@ export class Game {
   state() {
     return {
       version: this.version,
-      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, audience, encore }) => ({
+      contestants: this.contestants.map(({ id, name, look, body, sheet, derived, cooldowns, cast, countersign, audience, encore }) => ({
         id,
         name,
         race: sheet.race,
         cls: sheet.cls,
+        second: sheet.second,
         look: look ? { ...look } : null,
         x: body.x,
         z: body.z,
@@ -186,10 +205,13 @@ export class Game {
         stats: { ...body.stats },
         dead: body.dead,
         loadout: [...sheet.loadout],
+        spare: [...sheet.spare],
+        bar: sheet.bar,
         known: [...derived.known],
         skillLevels: { ...derived.skillLevels },
         cooldowns: { ...cooldowns },
         encore: { charge: encore.charge, act: encore.act?.act ?? null },
+        countersign: countersign ? { ...countersign } : null,
         cast: cast ? { skillId: cast.skillId, itemId: cast.itemId ?? null, phase: cast.phase } : null,
         audience: {
           viewers: audience.viewers,
@@ -210,6 +232,7 @@ export class Game {
       banked: this.local()?.sheet.banked ?? 0,
       slain: this.slain,
       deaths: this.deaths,
+      record: [...this.record],
       goal: this.goal,
       mode: this.mode,
       gameState: this.gameState,

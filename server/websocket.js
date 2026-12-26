@@ -1,6 +1,7 @@
 // The server's end of a WebSocket (RFC 6455), for short text messages between a page and
 // this server. It takes whole, masked text frames of a set size at most. A message in
 // pieces, a binary one or an extension is refused: no browser sends one so short that way.
+// What it sends may be longer: a saved world goes out in one message.
 
 import { createHash } from 'node:crypto';
 
@@ -34,7 +35,9 @@ function frameOf(opcode, payload) {
   } else if (length < 65536) {
     head = Buffer.from([0x80 | opcode, 126, length >> 8, length & 0xff]);
   } else {
-    throw new RangeError('Message too long to send');
+    head = Buffer.alloc(10);
+    head.set([0x80 | opcode, 127]);
+    head.writeBigUInt64BE(BigInt(length), 2);
   }
   return Buffer.concat([head, payload]);
 }

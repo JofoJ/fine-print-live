@@ -5,14 +5,22 @@
 import { RNG, deriveSeed } from '../core/rng.js';
 import { GUEST_HEALTH } from './content/live/clauses.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { RIDER_TUNING } from './content/live/riders.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
+import { goUnder, holdFast, makeRoom, rootsOf, stepUnder, waitInBed } from './perennial.js';
+import { goesHome, stepPossession } from './possession.js';
+import { giveBack, mannersOf, soughtBy, stepManners } from './removers.js';
 import { paceOf, strikePaceOf } from './pace.js';
 import { hasStatus } from './statuses.js';
 import { canReach, inArc, inCircle, travel } from './shapes.js';
 import { healthFactor } from './party.js';
+import { installRiders, ridersOf, updateRider } from './riders.js';
+import { fetchStrays } from './strays.js';
 import { pickTarget } from './targeting.js';
+import { comersTo } from './holding.js';
+import { crewOf } from './turf.js';
 
 const TAU = Math.PI * 2;
 
@@ -214,6 +222,8 @@ export class EnemySystem {
       sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
       sendBack: (enemy, fallen) => this.#sendBack(enemy, fallen),
       leave: (enemy) => this.#leave(enemy),
+      sendTo: (enemy, kind, spot, more) => this.#sendTo(enemy, kind, spot, more),
+      beds: () => this.dungeon?.beds ?? [],
     };
     this.eventCounts = {
       enemyAggro: 0,
@@ -251,6 +261,9 @@ export class EnemySystem {
         this.dropTraits = installTraits({
           events, enemies: this.enemies, interrupt: interruptWindup, lastSkills: this.lastSkills, ctx,
         });
+        this.dropRiders = installRiders({
+          events, enemies: this.enemies, sendIn: (...args) => this.#sendIn(...args), ctx,
+        });
       }
     }
   }
@@ -260,6 +273,7 @@ export class EnemySystem {
       if (this.onBlocked) this.events.off('blocked', this.onBlocked);
       if (this.onKill) this.events.off('kill', this.onKill);
       this.dropTraits?.();
+      this.dropRiders?.();
     }
     this.clearEnemies();
     this.pendingSpawns.length = 0;
@@ -277,6 +291,8 @@ export class EnemySystem {
     size = null,
     damage = null,
     unpaid = false,
+    rider = null,
+    post = null,
     rng = this.rng,
   } = {}) {
     const px = Number(x);
@@ -290,7 +306,8 @@ export class EnemySystem {
     const cfg = live ?? bossCfg
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
-    const maxHp = Math.max(1, hasHp ? Number(hp) : Math.round(cfg.hp * healthFactor(this.contestants.length)));
+    const maxHp = Math.max(1, hasHp ? Number(hp)
+      : Math.round(Math.round(cfg.hp * (rider ? RIDER_TUNING.health : 1)) * healthFactor(this.contestants.length, enemyKind)));
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.
@@ -335,6 +352,8 @@ export class EnemySystem {
       homeX: spawn.x,
       homeZ: spawn.z,
       roomId,
+      footing: null, // Where it last stood on its room's own ground, once that is live: strays.js.
+      strayed: 0, // How long it has been off it.
       speed: cfg.speed,
       moveSpeed: 0,
       walkPhase: 0,
@@ -414,12 +433,27 @@ export class EnemySystem {
         fallen: [], // Whom it is about to have back on their feet, as { kind, x, z, left }.
         rematch: false, // Whether it is the one a contestant has a Rematch with.
         favorite: 0, // The gold that the crowd has put on it.
+        spent: false, // It ended itself with a move, and leaves nothing behind.
         hushed: 0, // Seconds in which it can make no move.
         hastened: 0,
         watched: false,
         folded: Boolean(live.folds) && !unpaid,
         foldedFor: 0,
+        kit: null, // The bosses whose props it has out, once it has looked: propKit.js.
+        rider, // The id of the terms the show has attached to it, or null.
+        coverIn: 0,
+        renewIn: 0,
+        taken: 0, // Gold it has off contestants.
+        risen: !live.rises || unpaid, // It has got up already, or never does.
+        downFor: 0, // Seconds it still lies where it fell. Any hit then is its last.
+        slipIn: 0,
       });
+      if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
+      Object.assign(target, mannersOf(live), rootsOf(live, spawn));
+      if (post) target.post = post; // The lot it minds, and for whom: possession.js.
+      if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
+      if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
+      if (live.perennial) target.onLethal = () => goUnder(this.den, target);
     }
 
     if (enemyKind === 'skeleton' || live?.armoured) {
@@ -441,6 +475,27 @@ export class EnemySystem {
     return this.dungeon.rooms.flatMap(({ id }) => this.populateRoom(id));
   }
 
+  /** Fall down in place of dying, once. False for one that has been up again already. */
+  #goDown(enemy, { seconds }) {
+    if (enemy.risen) return false;
+    Object.assign(enemy, {
+      risen: true, downFor: seconds, state: 'down', stateTime: 0, telegraph: 0, swingProgress: 0, attack: null, charge: null, sweep: null, queued: null, guarding: false, moveSpeed: 0,
+    });
+    this.combat.clearStatuses(enemy);
+    this.events?.emit('wentDown', { enemyId: enemy.id, kind: enemy.kind, seconds, x: enemy.x, z: enemy.z });
+    return true;
+  }
+
+  /** One step of lying there. At the end of it, up it gets with a share of its Health. */
+  #lie(enemy, step) {
+    enemy.downFor = Math.max(0, enemy.downFor - step);
+    Object.assign(enemy, { state: 'down', stateTime: enemy.stateTime + step, guarding: false, moveSpeed: 0, stagger: 0 });
+    if (enemy.downFor > 0) return;
+    enemy.hp = Math.max(1, Math.round(enemy.maxHp * LIVE_MONSTERS[enemy.kind].rises.share));
+    Object.assign(enemy, { state: 'chase', stateTime: 0, attackCooldown: 0.8 });
+    this.events?.emit('gotUp', { enemyId: enemy.id, kind: enemy.kind, x: enemy.x, z: enemy.z });
+  }
+
   /** Fill one sealed room with held monsters. Each call gives the same ones at the same posts. */
   populateRoom(roomId) {
     const room = this.dungeon?.rooms[roomId];
@@ -449,8 +504,13 @@ export class EnemySystem {
     const { season } = this.game;
     const rng = new RNG(deriveSeed(this.game.runSeed, 'posts', ...(season ? ['season', season.run, season.stop] : [roomId])));
     if (room.monsters) {
-      return room.monsters.map((kind, i) => {
-        const info = this.spawnEnemy(kind, { ...slots[i], roomId, attackCooldown: rng.float(0.5, 1.6), rng });
+      const comers = comersTo(this.game.holding, roomId);
+      const crew = comers?.kinds ?? crewOf(this.game.turf, room);
+      // In a season it is the doors that say what is different about a fight.
+      const riding = season ? null : ridersOf(this.game.runSeed, this.game.floorNumber, this.dungeon.rooms).get(roomId);
+      return crew.map((kind, i) => {
+        const rider = riding?.post === i ? riding.rider : null;
+        const info = this.spawnEnemy(kind, { ...slots[comers?.posts?.[i] ?? i], roomId, attackCooldown: rng.float(0.5, 1.6), rider, rng });
         const enemy = this.enemies.get(info.id);
         enemy.held = true;
         enemy.rematch = Boolean(season?.contract.rematch) && kind === season.rematch && room.monsters.indexOf(kind) === i;
@@ -519,14 +579,26 @@ export class EnemySystem {
     }
   }
 
+  /** Have monsters walk into a room that is live, each at its spot { kind, x, z } and awake. They are worth nothing. */
+  walkIn(roomId, spots, rng) {
+    for (const { kind, x, z } of spots) {
+      const { id } = this.spawnEnemy(kind, { x, z, roomId, attackCooldown: rng.float(0.8, 1.8), unpaid: true, rng });
+      this.#notice(this.enemies.get(id));
+    }
+  }
+
   /** Take every monster of a room away, dead or alive, and those about to appear. */
   removeRoom(roomId) {
-    for (const enemy of [...this.enemies.values()]) {
-      if (enemy.roomId !== roomId) continue;
-      this.enemies.delete(enemy.id);
-      this.combat.targets.delete(enemy.id);
-    }
+    for (const enemy of [...this.enemies.values()]) if (enemy.roomId === roomId) this.remove(enemy.id);
     this.pendingSpawns = this.pendingSpawns.filter(({ opts }) => opts.roomId !== roomId);
+  }
+
+  /** Take one away, as if it had never come: it is not beaten, and pays nobody. */
+  remove(id) {
+    const enemy = this.enemies.get(id);
+    if (enemy?.load) giveBack(this.ctx, enemy);
+    this.enemies.delete(id);
+    this.combat.targets.delete(id);
   }
 
   /**
@@ -545,6 +617,11 @@ export class EnemySystem {
   #sendBack({ roomId, facing }, { kind, x, z, share }) {
     this.pendingSpawns.push({ kind, opts: { x, z, roomId, facing, share, unpaid: true, attackCooldown: this.rng.float(0.6, 1.2) } });
     this.events?.emit('monsterRose', { kind, x, z, roomId });
+  }
+
+  /** Send another monster in at a spot in a monster's room. It is worth nothing. */
+  #sendTo({ roomId }, kind, { x, z }, more = {}) {
+    this.pendingSpawns.push({ kind, opts: { x, z, roomId, attackCooldown: this.rng.float(0.8, 1.2), unpaid: true, ...more } });
   }
 
   /** Send another monster in beside this one, on its left or its right. It is worth nothing. */
@@ -652,7 +729,10 @@ export class EnemySystem {
   }
 
   clearEnemies() {
-    for (const id of this.enemies.keys()) this.combat.targets.delete(id);
+    for (const enemy of this.enemies.values()) {
+      if (enemy.load) giveBack(this.ctx, enemy);
+      this.combat.targets.delete(enemy.id);
+    }
     this.enemies.clear();
   }
 
@@ -664,14 +744,14 @@ export class EnemySystem {
       const path = this.navGrid.findPath(
         { x: enemy.x, z: enemy.z },
         { x: targetX, z: targetZ },
-        { allowPartial: true, smooth: true },
+        { allowPartial: true, smooth: true, within: enemy.roomId },
       );
       enemy.path = path.points.length > 0 ? path.points : null;
       enemy.pathIndex = enemy.path && enemy.path.length > 1 ? 1 : 0;
       enemy.direct = Boolean(this.navGrid.lineOfSight(
         { x: enemy.x, z: enemy.z },
         { x: targetX, z: targetZ },
-        { allowHazards: true, clearance: 0.3 },
+        { allowHazards: true, clearance: 0.3, within: enemy.roomId },
       ));
       enemy.repathTimer = 0.32 + this.rng.float(0, 0.18);
       enemy.lastTargetX = targetX;
@@ -1392,7 +1472,7 @@ export class EnemySystem {
 
   getBossInfo() {
     for (const enemy of this.enemies.values()) {
-      if (enemy.boss && enemy.alive && !enemy.held) {
+      if (enemy.boss && enemy.alive && (!enemy.held || enemy.ebbed)) { // One that is out with the tide, or under in its bed, has not lost.
         return {
           id: enemy.id,
           kind: enemy.kind,
@@ -1457,6 +1537,7 @@ export class EnemySystem {
     // Enemies cannot overlap a contestant; the enemy yields.
     for (const enemy of living) {
       for (const { body } of this.contestants) {
+        if (body.dodge && body.haunts) continue; // It goes straight through.
         let dx = enemy.x - body.x;
         let dz = enemy.z - body.z;
         const minDistance = enemy.radius + body.radius;
@@ -1472,6 +1553,11 @@ export class EnemySystem {
         const push = minDistance - distance + 0.001;
         this.#push(enemy, dx * push, dz * push);
       }
+    }
+    for (const enemy of living) {
+      if (!LIVE_MONSTERS[enemy.kind]?.perennial) continue;
+      holdFast(enemy);
+      makeRoom(this.ctx, enemy, this.contestants);
     }
   }
 
@@ -1529,7 +1615,7 @@ export class EnemySystem {
   update(dt, time) {
     const step = clampStep(dt);
     this.time = time;
-    if (step <= 0) return this.getInfo();
+    if (step <= 0) return;
 
     // Children from slime splits enter on the next fixed step, after the swing
     // that caused them has finished iterating its targets.
@@ -1549,6 +1635,7 @@ export class EnemySystem {
 
     const all = [...this.enemies.values()];
     for (const enemy of all) {
+      if (enemy.held && LIVE_MONSTERS[enemy.kind]?.perennial) (enemy.ebbed ? stepUnder : waitInBed)(this.den, enemy, step);
       if (enemy.held) continue;
       if (!enemy.alive) {
         if (enemy.state !== 'dead') {
@@ -1570,7 +1657,16 @@ export class EnemySystem {
       if (enemy.cowerTimer > 0) enemy.cowerTimer = Math.max(0, enemy.cowerTimer - step);
       if (enemy.boss || LIVE_MONSTERS[enemy.kind]?.poise) enemy.stagger = 0;
       this.#brace(enemy);
+      if (enemy.rider && enemy.aggro) updateRider(this.den, enemy, step);
+      if (enemy.post && goesHome(this.den, enemy)) continue;
+      if (LIVE_MONSTERS[enemy.kind] && enemy.aggro) stepManners(this.den, enemy, step);
+      if (enemy.lots !== undefined) stepPossession(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
+
+      if (enemy.downFor > 0) {
+        this.#lie(enemy, step);
+        continue;
+      }
 
       const stunned = hasStatus(enemy, 'stunned');
       if (stunned) {
@@ -1600,7 +1696,8 @@ export class EnemySystem {
         if (enemy.kind === 'slime') enemy.hopTimer = this.rng.float(0.1, 0.3);
       }
 
-      const target = pickTarget(enemy, this.#opponentsOf(enemy), [...(this.ctx?.placed?.decoysIn(enemy.roomId) ?? []), ...decoysOf(this.combat)]);
+      const decoys = enemy.turned > 0 ? [] : [...(this.ctx?.placed?.decoysIn(enemy.roomId) ?? []), ...decoysOf(this.combat)];
+      const target = pickTarget(enemy, soughtBy(this.den, enemy, this.#opponentsOf(enemy)), decoys);
       if (!target && this.contestants.some(({ body }) => !body.dead)) {
         // Whoever is left is on their way in: wait for them.
         interruptWindup(enemy);
@@ -1634,7 +1731,7 @@ export class EnemySystem {
     }
 
     this.#separate();
-    return this.getInfo();
+    fetchStrays(this.ctx, all, (roomId) => this.plans?.get(roomId)?.spawnSlots?.[0] ?? null, step);
   }
 
   enemyInfo(enemy) {
@@ -1642,6 +1739,7 @@ export class EnemySystem {
       id: enemy.id,
       kind: enemy.kind,
       name: enemy.name ?? enemy.bossName ?? null,
+      rider: enemy.rider ?? null,
       statuses: Object.keys(enemy.statuses),
       x: enemy.x,
       z: enemy.z,
@@ -1692,12 +1790,12 @@ export class EnemySystem {
    */
   snapshot() {
     const {
-      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, dropTraits, rng, enemies, ctx, den, ...state
+      collision, navGrid, combat, contestants, events, game, dungeon, plans, onBlocked, onKill, dropTraits, dropRiders, rng, enemies, ctx, den, ...state
     } = this;
     return structuredClone({
       ...state,
       rng: rng.snapshot(),
-      enemies: [...enemies.values()].map(({ onIncomingHit, onDeath, ...enemy }) => enemy),
+      enemies: [...enemies.values()].map(({ onIncomingHit, onLethal, onDeath, ...enemy }) => enemy),
     });
   }
 

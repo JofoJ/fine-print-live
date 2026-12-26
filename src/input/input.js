@@ -4,54 +4,27 @@
 // few idle seconds. With the bot off there is no hand-over in either direction.
 
 import { clearIntent, normalizeMove } from '../core/intent.js';
-import { PAD, readPad } from './gamepad.js';
-import { keyNames } from './keyNames.js';
+import { actionOf } from './keys.js';
+import { PAD_ARROWS, PAD_BUTTONS, PAD_SEASON, buttonsDown, readPad, stick } from './pad.js';
 
 export const INPUT_CONFIG = Object.freeze({
   idleReturnSeconds: 4,
   deadzone: 0.28,
 });
 
-const KEY_MOVES = Object.freeze({
-  KeyW: [-1, -1],
-  ArrowUp: [-1, -1],
-  KeyS: [1, 1],
-  ArrowDown: [1, 1],
-  KeyA: [-1, 1],
-  ArrowLeft: [-1, 1],
-  KeyD: [1, -1],
-  ArrowRight: [1, -1],
-});
+/** Which way each action walks: up the screen is into both axes. */
+const MOVES = Object.freeze({ up: [-1, -1], down: [1, 1], left: [-1, 1], right: [1, -1] });
 
-const ACTION_KEYS = Object.freeze({
-  KeyJ: 'attack', // beside WASD's free hand
-  KeyF: 'attack', // beside the arrow keys' free hand
-  Space: 'dodge',
-  KeyQ: 'restorative',
-  KeyE: 'interact',
-  KeyR: 'encore',
-  Digit1: 'skill1',
-  Digit2: 'skill2',
-  Digit3: 'skill3',
-  Digit4: 'skill4',
-  Digit5: 'gadget',
-  KeyK: 'skill1', // beside J, for a hand that never leaves it
-  KeyL: 'skill2',
-  KeyU: 'skill3',
-  KeyI: 'skill4',
-  KeyO: 'gadget',
-});
+/** What a press writes on the Intent. The other actions that have a key are the shell's. */
+const PRESSES = Object.freeze(['attack', 'dodge', 'restorative', 'interact', 'skill1', 'skill2', 'skill3', 'skill4', 'gadget', 'swap', 'encore']);
 
-/** What each button of the pad does in play. Start, Select and the menus are padMenu.js's. */
-const PAD_ACTIONS = Object.freeze({
-  attack: PAD.a, dodge: PAD.b, restorative: PAD.x, interact: PAD.y,
-  skill1: PAD.lb, skill2: PAD.rb, skill3: PAD.lt, skill4: PAD.rt,
-});
+/** While somebody waits for an answer, these are the answers, and press no skill. */
+const ANSWERS = Object.freeze(['skill1', 'skill2', 'skill3']);
 
 export class InputController {
   constructor({
     game, ai = null, windowTarget = null, navigatorTarget = null, onGesture = null, botEnabled = () => false,
-    aimAt = () => null, isPaused = () => false, inMenu = () => false, isFighting = () => false,
+    aimAt = () => null, isPaused = () => false, questionFor = () => null, isFighting = () => false,
   } = {}) {
     if (!game) throw new Error('InputController requires a game');
     this.game = game;
@@ -61,22 +34,22 @@ export class InputController {
     this.onGesture = onGesture;
     this.botEnabled = botEnabled;
     this.aimAt = aimAt; // screen point to floor point, or null off the floor
-    this.inMenu = inMenu; // while a menu is up the pad moves in it, and not the contestant
-    this.isFighting = isFighting; // whether the local contestant is in a live room
     this.isPaused = isPaused; // while the clock stands still, no press waits for it to go on
+
+    this.isFighting = isFighting; // whether the local contestant is in a live room
+    this.questionFor = questionFor; // what the local contestant is being asked: InteractableSystem.questionFor
 
     this.keys = new Set();
     this.attacking = new Set(); // the attack keys and buttons that are down: each keeps swinging
     this.tapped = new Set(); // move keys pressed since the last step: one already up again still turns them
     this.pending = new Set(); // actions pressed since the last step
     this.commands = []; // queued by the panels, one to a step
-    this.floorClick = null; // what has asked for the next press on the floor
+    this.leaving = false; // the player has said that they leave, since the last step
+    this.aiming = null; // what has the controls in place of the contestant, while a lob is aimed
     this.pointer = null; // last seen screen position, { x, y }
     this.aimStale = false; // the pad was used since the pointer last moved
-    this.padWasDown = new Set(); // the actions whose buttons were down at the last look
-    this.padKept = new Set(); // actions whose buttons were last pressed in a menu: nothing until they are let go
-    this.device = 'keys'; // or 'pad': what was last played with
-    this.gamepadSuppressed = false;
+    this.padWas = []; // the actions whose buttons were down on the pad at the last step
+    this.gamepadSuppressed = false; // the pad does nothing until everything on it is let go
     this.handoverCount = 0;
     this.resumeCount = 0;
     this.gestureCount = 0;
@@ -121,24 +94,35 @@ export class InputController {
     this.onGesture?.(source, this.game);
   }
 
-  /** The buttons that are down now were pressed in a menu: they do nothing in play until they are let go. */
-  leavePad() {
-    this.padKept = this.#padState(readPad(this.navigatorTarget)).down;
-  }
-
-  /** What to call the keys of whatever is being played with. */
-  keyNames() {
-    return keyNames({ pad: this.device === 'pad', season: Boolean(this.game.season) });
-  }
-
   /** A panel's choice, for the Intent: one goes out with each step. */
   queueCommand(command) {
     this.commands.push(command);
   }
 
-  /** `fn({ x, z })` hears a press on the floor before it is an attack, and returns true to keep it. Null for nobody. */
-  onFloorClick(fn) {
-    this.floorClick = fn;
+  /** The player leaves, for the Intent. It goes out with the next step, whatever is up and whether the clock seems to stand still. */
+  askToLeave() {
+    this.leaving = true;
+  }
+
+  /** Give one of the answers to the question that is open, by its place on the screen. Returns whether there is one open. */
+  answer(place) {
+    const asked = this.questionFor();
+    if (!asked) return false;
+    const answer = asked.answers[place];
+    if (answer) this.queueCommand({ type: 'answer', speaker: asked.id, group: asked.group, choice: answer.choice });
+    return true;
+  }
+
+  /**
+   * Give the controls to `aim` until this is called with null: move(way, seconds) for the walking keys and the
+   * stick, at({ x, z }) for the mouse, throw() for attack, interact and a click on the floor, back() for dodge.
+   * What is held at the end of it does nothing until it is pressed again.
+   */
+  aimWith(aim) {
+    if (!aim && !this.aiming) return;
+    this.aiming = aim;
+    this.#clearTransient();
+    this.yieldPad();
   }
 
   /** The keyboard, mouse and pad only ever drive the local contestant. */
@@ -185,10 +169,10 @@ export class InputController {
   #handleKeyDown(event) {
     // Browser and system shortcuts are not game keys.
     if (event?.metaKey || event?.ctrlKey || event?.altKey) return;
-    if (!event?.fromPad) this.device = 'keys'; // What a pad does in a menu comes as keys too: see padMenu.js.
     const code = event?.code;
-    const move = KEY_MOVES[code];
-    const action = ACTION_KEYS[code];
+    const bound = actionOf(code);
+    const move = MOVES[bound];
+    const action = PRESSES.includes(bound) ? bound : null;
     if (move || action) event.preventDefault?.();
     if (this.game.gameState === 'results') {
       if (action === 'interact' && !event.repeat) this.pending.add(action);
@@ -209,12 +193,14 @@ export class InputController {
     if (move) this.keys.add(code);
     if (move && !event.repeat && !this.isPaused()) this.tapped.add(code);
     if (action === 'attack') this.attacking.add(code);
+    if (ANSWERS.includes(action) && !event.repeat && !this.isPaused() && this.answer(ANSWERS.indexOf(action))) return;
     if (action && !event.repeat && !this.isPaused()) this.pending.add(action);
   }
 
   #handleKeyUp(event) {
     const code = event?.code;
-    if (KEY_MOVES[code] || ACTION_KEYS[code]) event.preventDefault?.();
+    const bound = actionOf(code);
+    if (MOVES[bound] || PRESSES.includes(bound)) event.preventDefault?.();
     this.keys.delete(code);
     this.attacking.delete(code);
     // A Mac says nothing of the keys let go while Cmd is down, so none is taken to be down after it.
@@ -240,9 +226,13 @@ export class InputController {
     this.game.controlIdleSeconds = 0;
     const target = event?.target;
     if (target && typeof target.closest === 'function' && target.closest('[data-ui]')) return;
-    if (this.floorClick) {
+    if (this.aiming) {
       const point = this.aimAt(event.clientX, event.clientY);
-      if (point && this.floorClick(point)) return;
+      if (point) {
+        this.aiming.at(point);
+        this.aiming.throw();
+        return;
+      }
     }
     if (event?.button === 0 && source === 'pointer' && !this.isPaused()) {
       this.pending.add('attack');
@@ -254,6 +244,8 @@ export class InputController {
     this.#trackPointer(event);
     this.aimStale = false;
     if (event?.buttons === 0) this.attacking.delete('pointer'); // It was let go outside the window.
+    const point = this.aiming && this.pointer && this.aimAt(this.pointer.x, this.pointer.y);
+    if (point) this.aiming.at(point);
     if (this.game.mode === 'player') this.game.controlIdleSeconds = 0;
   }
 
@@ -266,41 +258,45 @@ export class InputController {
     }
   }
 
-  /** The pad as the rules want it: which way it moves, and the actions whose buttons are down. */
-  #padState(pad) {
-    if (!pad) return { active: false, moveX: 0, moveZ: 0, down: new Set() };
-    let [screenX, screenY] = pad.axes;
-    const magnitude = Math.hypot(screenX, screenY);
-    const pushed = magnitude >= INPUT_CONFIG.deadzone;
-    if (!pushed) [screenX, screenY] = [0, 0];
-    else if (magnitude > 1) [screenX, screenY] = [screenX / magnitude, screenY / magnitude];
-    // In a season the D-pad is for the belt. Elsewhere it walks, and the belt is under the right stick.
-    const { season } = this.game;
-    if (!season) {
-      screenX += Number(pad.pressed(PAD.right)) - Number(pad.pressed(PAD.left));
-      screenY += Number(pad.pressed(PAD.down)) - Number(pad.pressed(PAD.up));
-    }
-    const move = normalizeMove((screenX + screenY) / Math.SQRT2, (-screenX + screenY) / Math.SQRT2);
-    const buttons = { ...PAD_ACTIONS, gadget: season ? PAD.up : PAD.rightStick };
-    const down = new Set(Object.keys(buttons).filter((action) => pad.pressed(buttons[action])));
-    return { active: pad.any || pushed, moveX: move.x, moveZ: move.z, down };
+  /** The pad is at a menu: whatever is down on it now is no use here until it is let go. */
+  yieldPad() {
+    this.gamepadSuppressed = true;
   }
 
-  /** On the results card only a fresh interact press gets through, and what the card itself asks for. In a season its buttons are all a pad presses: see padMenu.js. */
+  /** What the pad says: { active, moveX, moveZ, down }, where `down` has the actions whose buttons are held. */
+  #gamepadState(pad) {
+    if (!pad) return { active: false, moveX: 0, moveZ: 0, down: [] };
+    let { x, y } = stick(pad, 0);
+    const far = Math.hypot(x, y);
+    if (far < INPUT_CONFIG.deadzone) [x, y] = [0, 0];
+    else if (far > 1) [x, y] = [x / far, y / far];
+    const pressed = buttonsDown(pad);
+    const active = pressed.size > 0 || far >= INPUT_CONFIG.deadzone;
+    const { season } = this.game; // In one the arrows are for the belt.
+    const arrow = (way) => Number(!season && pressed.has(PAD_ARROWS[way]));
+    x += arrow('right') - arrow('left');
+    y += arrow('down') - arrow('up');
+    const move = normalizeMove((x + y) / Math.SQRT2, (-x + y) / Math.SQRT2);
+    return { active, moveX: move.x, moveZ: move.z, down: PRESSES.filter((action) => pressed.has(PAD_BUTTONS[action]) || (season && pressed.has(PAD_SEASON[action]))) };
+  }
+
+  /** On the results card only a fresh interact press gets through. */
   #updateResults() {
-    const { down } = this.#padState(readPad(this.navigatorTarget));
-    const padInteract = !this.game.season && down.has('interact') && !this.padWasDown.has('interact');
-    this.padWasDown = down;
+    const { down } = this.#gamepadState(readPad(this.navigatorTarget));
+    // In a season its buttons are all a pad presses: see padMenu.js.
+    const padInteract = !this.game.season && down.includes('interact') && !this.padWas.includes('interact');
+    this.padWas = down;
     const intent = this.game.local()?.intent;
     if (intent && (this.pending.has('interact') || padInteract)) intent.interactPressed = true;
-    const command = this.commands.shift();
-    if (intent && command) intent.command = command;
+    if (intent && this.game.season) intent.command = this.commands.shift() ?? null; // What comes back next run is picked there.
     this.#clearTransient();
   }
 
   update(dt) {
     const game = this.game;
     if (!game) return;
+    if (this.leaving) game.local().intent.leavePressed = true;
+    this.leaving = false;
     if (game.gameState === 'results') {
       this.#updateResults();
       return;
@@ -312,18 +308,15 @@ export class InputController {
       return;
     }
     const pad = readPad(this.navigatorTarget);
-    const padState = this.#padState(pad);
-    if (padState.active) {
-      this.aimStale = true;
-      this.device = 'pad';
-    }
+    const padState = this.#gamepadState(pad);
+    if (padState.active) this.aimStale = true;
     if (game.mode === 'attract') {
       this.#clearTransient();
       if (padState.active) {
         this.#gesture('gamepad');
         this.takeOver('gamepad');
         this.gamepadSuppressed = true;
-        this.padWasDown = padState.down;
+        this.padWas = padState.down;
       }
       return;
     }
@@ -331,24 +324,24 @@ export class InputController {
 
     if (this.gamepadSuppressed && !padState.active) {
       this.gamepadSuppressed = false;
-      this.padWasDown = new Set();
+      this.padWas = [];
     }
-    const usePad = pad && !this.gamepadSuppressed && !this.inMenu();
-    this.padKept = new Set([...this.padKept].filter((action) => padState.down.has(action)));
-    const padDown = new Set(usePad ? [...padState.down].filter((action) => !this.padKept.has(action)) : []);
-    if (!this.gamepadSuppressed) {
-      const fresh = [...padDown].filter((action) => !this.padWasDown.has(action));
+    const usePad = pad && !this.gamepadSuppressed;
+    if (usePad) {
       // In a season's fight there is nothing to interact with, and that button is the Encore's.
       const encore = Boolean(game.season) && this.isFighting();
-      for (const action of fresh) this.pending.add(action === 'interact' && encore ? 'encore' : action);
-      if (fresh.length > 0 && !game.audioEnabled) this.#gesture('gamepad'); // The sound waits for one.
-      this.padWasDown = padDown;
-    }
+      for (const action of padState.down) {
+        if (this.padWas.includes(action)) continue;
+        if (!game.audioEnabled) this.#gesture('gamepad');
+        if (!ANSWERS.includes(action) || !this.answer(ANSWERS.indexOf(action))) this.pending.add(action === 'interact' && encore ? 'encore' : action);
+      }
+      this.padWas = padState.down;
+    } else if (!pad) this.padWas = [];
 
     let moveX = 0;
     let moveZ = 0;
     for (const code of new Set([...this.keys, ...this.tapped])) {
-      const vector = KEY_MOVES[code];
+      const vector = MOVES[actionOf(code)];
       if (vector) {
         moveX += vector[0];
         moveZ += vector[1];
@@ -375,10 +368,15 @@ export class InputController {
     if (!intent) return;
     const command = this.commands.shift();
     if (command) intent.command = command;
+    if (this.aiming) {
+      [intent.moveX, intent.moveZ] = [0, 0];
+      this.#aim(move, dt);
+      return;
+    }
     intent.moveX = move.x;
     intent.moveZ = move.z;
     this.#writeAim(intent);
-    if (this.pending.has('attack') || this.attacking.size > 0 || padDown.has('attack')) {
+    if (this.pending.has('attack') || this.attacking.size > 0 || (usePad && padState.down.includes('attack'))) {
       intent.attackPressed = true;
     }
     if (this.pending.has('dodge')) intent.dodgePressed = true;
@@ -388,8 +386,20 @@ export class InputController {
       if (this.pending.has(`skill${slot + 1}`)) intent.skillPressed[slot] = true;
     }
     if (this.pending.has('gadget')) intent.gadgetPressed = true;
+    if (this.pending.has('swap') && !game.season) intent.swapPressed = true; // There is no second bar in a season.
     if (this.pending.has('encore')) intent.encorePressed = true;
     this.pending.clear();
+  }
+
+  /** The contestant stands still, and what is pressed goes to what is aimed. */
+  #aim(way, dt) {
+    const { aiming, pending } = this;
+    const [back, thrown] = [pending.has('dodge'), pending.has('attack') || pending.has('interact')];
+    pending.clear();
+    this.attacking.clear();
+    aiming.move(way, dt);
+    if (back) aiming.back();
+    else if (thrown) aiming.throw();
   }
 
   /** Asked again every step: the camera moves under a pointer that is still. */
@@ -407,7 +417,6 @@ export class InputController {
       mode: this.game?.mode ?? 'player',
       idleSeconds: Number((this.game?.controlIdleSeconds ?? 0).toFixed(4)),
       keys: [...this.keys],
-      device: this.device,
       gamepadSuppressed: this.gamepadSuppressed,
       handoverCount: this.handoverCount,
       resumeCount: this.resumeCount,

@@ -21,9 +21,33 @@ export function heading(...children) {
   return el('h1', { tabIndex: -1 }, ...children);
 }
 
+/** What The Season is, wherever it is on offer. */
+export const SEASON_SAYS = 'Eleven rooms, one class, one life. Mind the boss.';
+
+/** The top of a screen for somebody signed in: { header, title }. `onSeason` is null where The Season is not to be had. */
+export function accountHeader(text, username, { onSignOut, onSettings, onSeason = null }) {
+  const title = heading(text);
+  const signOut = button('sign-out', 'Sign out', { className: 'quiet' });
+  signOut.addEventListener('click', onSignOut);
+  const header = el('header', {},
+    title,
+    el('p', { className: 'account' },
+      el('span', { data: { ui: 'signed-in-as' } }, `signed in as ${username}`),
+      onSeason ? button('season', 'The Season', { className: 'quiet', onclick: onSeason, title: SEASON_SAYS }) : null,
+      button('settings', 'Settings', { className: 'quiet', onclick: onSettings }), signOut));
+  return { header, title };
+}
+
 /** Presses one of a row of choices and lets the others go. */
 export function pressOnly(buttons, pressed) {
   for (const each of buttons) each.setAttribute('aria-pressed', String(each === pressed));
+}
+
+/** Does what a button of a screen is for, and puts the message it gives in the screen's note. */
+export async function pressOn(screen, note, work) {
+  note.setAttribute('role', 'alert');
+  note.textContent = '';
+  note.textContent = await whileBusy(screen, work) ?? '';
 }
 
 /** Turns every button on the screen off while `work` is out, so nothing is sent twice. */

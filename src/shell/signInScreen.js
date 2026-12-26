@@ -2,7 +2,8 @@
 // one form for both an old account and a new one.
 
 import { RACES } from '../game/races.js';
-import { button, el, heading, whileBusy } from './dom.js';
+import { SEASON_SAYS, button, el, heading, whileBusy } from './dom.js';
+import { faceOf } from './faces.js';
 
 function field({ label, hint, ...input }) {
   const hintId = `${input.name}-hint`;
@@ -16,11 +17,11 @@ function field({ label, hint, ...input }) {
 }
 
 /** What there is to press before anybody is asked for a password. */
-function playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend }) {
+function playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend, onSettings }) {
   const again = last && button('play-again', '', { className: 'primary play' });
   if (again) {
-    const picture = portrait(last);
-    again.append(...(picture ? [el('img', { src: picture, alt: '' })] : []),
+    // In a box of its own, which keeps its room where no face can be drawn.
+    again.append(el('span', { className: 'face' }, faceOf(last, portrait)),
       el('span', {}, el('strong', {}, `Go on as ${last.name}`), el('small', {}, `${RACES[last.race].name}. The Show kept the file. It always does.`)));
     again.addEventListener('click', onAgain);
   }
@@ -29,26 +30,31 @@ function playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend
     el('strong', {}, again ? 'Go on as somebody new' : 'Play now, sign nothing'),
     el('small', {}, again ? 'A new race, a new face. No account.' : 'No account, no password. Pick a race and walk on.')));
   play.addEventListener('click', onPlay);
+  const season = onSeason && button('season', '', { className: 'play', onclick: onSeason });
+  season?.append(el('span', {}, el('strong', {}, 'The Season'), el('small', {}, SEASON_SAYS)));
   const more = [
-    onSeason && button('season', 'The Season', { onclick: onSeason, title: 'Eight rooms in a row, one class, no cot' }),
     onReel && button('reel', 'The Highlight Reel', { onclick: onReel, title: 'Start at any boss with a finished build' }),
     onFriend && button('play-friend', 'Play with a friend', { onclick: onFriend }),
+    button('settings', 'Settings', { onclick: onSettings }),
   ].filter(Boolean);
   return {
     first: again || play,
-    node: el('div', { className: 'panel play-now' }, ...(again ? [again] : []), play,
-      ...(more.length ? [el('div', { className: 'more' }, ...more)] : [])),
+    node: el('div', { className: 'panel play-now' }, ...(again ? [again] : []), play, season,
+      el('div', { className: 'more' }, ...more)),
   };
 }
 
 /**
  * `onSubmit('login' | 'register', username, password)` gives a promise of the message to show, or null.
- * `last` is the walk-on this browser remembers, or null. `onSeason`, `onReel` and `onFriend` are null where there is no such thing.
+ * `invited` is somebody with a link to a friend's world, which is no use without an account.
+ * `last` is the walk-on this browser remembers, or null, and `portrait` draws a face, as `faceOf` asks.
+ * `onSeason`, `onReel` and `onFriend` are null where there is no such thing.
  */
-export function signInScreen({ message, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onSeason = null, onReel = null, onFriend = null }) {
-  const play = playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend });
+export function signInScreen({ message, invited = false, onSubmit, last = null, portrait = () => null, onAgain, onPlay, onSeason = null, onReel = null, onFriend = null, onSettings }) {
+  const play = playPanel({ last, portrait, onAgain, onPlay, onSeason, onReel, onFriend, onSettings });
   const username = field({
     label: 'Username', name: 'username', autocomplete: 'username', autocapitalize: 'none',
+    'aria-describedby': invited ? 'invited username-hint' : 'username-hint',
     hint: '3–20 letters, digits or underscores',
   });
   const password = field({
@@ -61,6 +67,7 @@ export function signInScreen({ message, onSubmit, last = null, portrait = () => 
   // The server's own messages say what is missing or wrong, so the browser's bubbles stay out of it.
   const form = el('form', { className: 'panel account-form', noValidate: true },
     el('h2', {}, 'Have a file with us?'),
+    invited ? el('p', { id: 'invited' }, 'You are invited into a friend’s world. A world is kept on file, so joining one needs an account.') : null,
     username.row,
     password.row,
     el('div', { className: 'actions' },
@@ -88,6 +95,6 @@ export function signInScreen({ message, onSubmit, last = null, portrait = () => 
   });
   createAccount.addEventListener('click', () => submit('register'));
 
-  // After a refused sign-in the form is where they were.
-  return { section, focus: message ? username.control : play.first };
+  // After a refused sign-in the form is where they were, and it is what a friend's link is for.
+  return { section, focus: message || invited ? username.control : play.first };
 }

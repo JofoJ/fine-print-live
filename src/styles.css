@@ -281,6 +281,24 @@ body {
   text-align: center;
 }
 
+/* Only for a wait that can be felt. Both move with no help from the page, which is busy. */
+#screens .floor-note { animation: floor-note-in 0.2s 0.25s both; }
+#screens .floor-note::after {
+  content: '';
+  display: block;
+  width: 7em;
+  height: 2px;
+  margin: 1.2em auto 0;
+  background: var(--brass);
+  animation: floor-note-on 1.1s ease-in-out infinite alternate;
+}
+@keyframes floor-note-in { from { opacity: 0; } }
+@keyframes floor-note-on { from { transform: translateX(-9em); } to { transform: translateX(9em); } }
+@media (prefers-reduced-motion: reduce) {
+  #screens .floor-note::after { animation-name: floor-note-fade; }
+}
+@keyframes floor-note-fade { from { opacity: 0.2; } }
+
 /* A large screen is a television, not a wall of small print. */
 @media (min-width: 1700px) and (min-height: 950px) {
   #screens > * { zoom: 1.4; }
@@ -354,9 +372,18 @@ body {
   font-weight: 400;
 }
 
+#screens .play .face {
+  flex: none; /* also with nothing in it */
+}
+
+#screens .play .face,
 #screens .play img {
+  display: block;
   width: 84px;
   height: 84px;
+}
+
+#screens .play img {
   border: 2px solid #17110a;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
 }
@@ -431,15 +458,17 @@ body {
   gap: 16px;
 }
 
-/* Contestants on File */
+/* Contestants on File, and Worlds Under Contract */
 
-#screens .roster {
+#screens .roster,
+#screens .worlds {
   display: grid;
   gap: 18px;
   max-width: 720px;
 }
 
-#screens .roster header {
+#screens .roster header,
+#screens .worlds header {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -494,7 +523,7 @@ body {
 }
 
 /* A contestant that cannot be picked, and why. There is no portrait to give the row its height. */
-#screens .contestants li:has(:disabled) {
+#screens .contestants .unfit {
   min-height: 68px;
   padding: 6px 8px 6px 12px;
 }
@@ -527,6 +556,85 @@ body {
 
 #screens .roster-foot span {
   color: var(--muted);
+}
+
+#screens .worlds {
+  max-width: 900px;
+}
+
+#screens .worlds ul {
+  display: grid;
+  gap: 8px;
+  list-style: none;
+}
+
+#screens .worlds li {
+  display: grid;
+  grid-template-columns: minmax(0, 11em) minmax(0, 1fr) minmax(0, 14em);
+  gap: 10px 18px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  background: #15131a;
+  overflow-wrap: anywhere;
+}
+
+/* The one the page shows. A browser's own :focus-visible would leave it out after a click on Join. */
+#screens .worlds li.shown:focus {
+  outline: 2px solid #8fb4ff;
+  outline-offset: 2px;
+}
+
+#screens .worlds li > strong {
+  grid-column: 1;
+  color: var(--gold);
+  font-size: 16px;
+  line-height: 1.35;
+}
+
+#screens .world-done {
+  grid-column: 2;
+}
+
+#screens .world-ids {
+  grid-column: 3;
+  color: var(--muted);
+}
+
+#screens .world-ids span {
+  color: var(--ink);
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+#screens .in-use {
+  color: var(--brass);
+}
+
+#screens .world-actions,
+#screens .world-question {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+#screens .world-actions,
+#screens .world-question,
+#screens .worlds li input {
+  grid-column: 2 / -1;
+}
+
+#screens .world-actions .quiet {
+  margin: 0;
+}
+
+#screens .world-question p {
+  flex: 1 1 16em;
+  color: #ff9a7a;
+}
+
+#screens .joining {
+  flex: 3 1 240px;
 }
 
 /* What a screen ends in, and what is wrong with it, stay in reach however far the rest is scrolled. */
@@ -579,50 +687,133 @@ body {
   max-width: 1232px;
 }
 
-#screens .new-contestant form {
+#screens .race-step,
+#screens .look-step {
   display: grid;
-  grid-template-columns: minmax(0, 400px) 300px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 550px) 300px minmax(0, 1fr);
   gap: 10px;
   margin-top: 8px;
 }
 
+#screens .look-step {
+  grid-template-columns: 300px minmax(0, 1fr);
+}
+
+#screens .race-step[hidden],
+#screens .look-step[hidden],
+#screens .part[hidden] {
+  display: none;
+}
+
 #screens .races {
   display: grid;
-  gap: 5px;
-  margin: 8px 0 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
 }
 
 #screens .races button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 0 8px 0 0;
-  text-align: left;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  gap: 4px;
+  padding: 0 0 6px;
+  text-align: center;
 }
 
 #screens .races img {
-  width: 46px;
-  height: 46px;
+  width: 100%;
+  height: 58px;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
+  object-fit: contain;
 }
 
 #screens .races strong {
   display: block;
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.2;
 }
 
 #screens .races small {
   display: block;
+  padding: 0 6px;
   color: var(--muted);
   font-size: 14px;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 #screens .race-card {
   display: grid;
-  gap: 7px;
+  gap: 9px;
+  align-content: start;
   line-height: 1.35;
+}
+
+#screens .race-card h2.race-name {
+  color: var(--gold);
+  font-size: 26px;
+  line-height: 1;
+}
+
+#screens .race-card strong {
+  display: block;
+}
+
+#screens .race-card :is(.card-perk, .card-drawback, .card-class) {
+  padding-left: 12px;
+  border-left: 4px solid #a6dc7c;
+}
+
+#screens .race-card .card-perk strong {
+  color: #a6dc7c;
+}
+
+#screens .race-card .card-drawback {
+  border-color: #ff9a7a;
+}
+
+#screens .race-card .card-drawback strong {
+  color: #ff9a7a;
+}
+
+#screens .race-card .card-class {
+  border-color: var(--gold);
+}
+
+#screens .race-card .card-class strong {
+  color: var(--gold);
+}
+
+#screens .race-card .card-class button {
+  margin-top: 6px;
+  padding: 4px 12px;
+}
+
+#screens .step-words {
+  flex: 1 1 260px;
+  align-self: center;
+  color: var(--muted);
+}
+
+#screens .new-contestant [data-ui='next'] {
+  min-width: 260px;
+  font-size: 17px;
+}
+
+#screens .chosen-race {
+  flex: 1;
+  margin-left: 14px;
+  color: var(--gold);
+}
+
+#screens .tree-over {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  overflow: auto;
+  padding: 16px;
+  background: rgba(6, 4, 9, 0.82);
 }
 
 #screens .new-contestant .panel {
@@ -743,7 +934,8 @@ body {
 
 /* Too narrow for the race, the model and the rows side by side. */
 @media (max-width: 1100px) {
-  #screens .new-contestant form {
+  #screens .race-step,
+  #screens .look-step {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -825,6 +1017,23 @@ body {
   }
 }
 
+/* A phone held upright: a world's columns go one under another. */
+@media (max-width: 600px) {
+  #screens .worlds li {
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* The last button lines up with the edge on a line of its own, and keeps clear of the one before it on a shared one. */
+  #screens .world-actions {
+    column-gap: 16px;
+  }
+
+  #screens .world-actions .quiet {
+    margin-left: -10px;
+  }
+}
+
 /* A phone on its side has no height to spare for a fixed bar. */
 @media (max-height: 480px) {
   #screens,
@@ -838,6 +1047,15 @@ body {
 
   #screens .signing {
     position: static;
+  }
+
+  /* But an answer to a press on a row is no use at the end of a long list. */
+  #screens .worlds .signing:has(.message:not(:empty)) {
+    position: sticky;
+  }
+
+  #screens:has(.worlds .message:not(:empty)) {
+    scroll-padding-bottom: 130px;
   }
 }
 
@@ -854,7 +1072,7 @@ body {
   border: 1px solid rgba(230, 205, 160, 0.35);
   background: rgba(8, 10, 16, 0.88);
   color: #f1ead8;
-  font: 14px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: calc(14px * var(--text))/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   pointer-events: none;
 }
 
@@ -873,7 +1091,69 @@ body {
 
 #speech span {
   color: #a9a08c;
-  font-size: 14px;
+  font-size: calc(14px * var(--text));
+}
+
+#speech .against {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+#speech .against:empty {
+  display: none;
+}
+
+#speech .against .swing {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border: 1px solid rgba(230, 205, 160, 0.35);
+}
+
+#speech .against .changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+}
+
+#speech .against .up {
+  color: #8fd17a;
+}
+
+#speech .against .down {
+  color: #f08a78;
+}
+
+#speech ol {
+  margin: 0 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+#speech ol[hidden] {
+  display: none;
+}
+
+#speech button {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  width: 100%;
+  margin: 0;
+  padding: 1px 6px;
+  border: 0;
+  background: none;
+  color: #ffe0a8;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+#speech button:hover {
+  background: rgba(255, 194, 58, 0.16);
 }
 
 #speech.best {
@@ -893,6 +1173,76 @@ body {
 
 #speech.hint span {
   margin-left: 10px;
+}
+
+/* Two contracts, for trying any pair of classes. The whole page fits in 1280 x 720. */
+
+#screens .pair {
+  max-width: 1200px;
+}
+
+#screens .pair .tagline {
+  margin: 0 0 6px;
+  font-size: 16px;
+}
+
+#screens .pair-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 24px;
+}
+
+#screens .pair-choices h2 {
+  margin: 0 0 4px;
+  font-size: 14px;
+}
+
+#screens .pair-choices > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+#screens .pair-body .pair-choices > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+#screens .pair-choices button {
+  min-height: 29px;
+  padding: 2px 8px;
+  border-left: 5px solid var(--on-air, var(--brass));
+  font-size: 13px;
+  text-align: left;
+}
+
+#screens .pair-foot > .pair-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 24px;
+  margin: 8px 0;
+}
+
+/* As wide as the first place above it, or the arrows go from it past the places to the levels. */
+#screens .pair-row > .primary {
+  min-width: 266px;
+}
+
+#screens .pair-words {
+  padding: 8px 14px;
+  font-size: 14px;
+}
+
+#screens .pair-words .keys {
+  margin-bottom: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+@media (max-width: 900px) {
+  #screens .pair-body { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  #screens .pair-body .pair-choices > div { grid-template-columns: repeat(auto-fill, minmax(min(11.5em, 100%), 1fr)); }
 }
 
 /* The Highlight Reel */
@@ -918,53 +1268,62 @@ body {
 #screens .reel-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 270px 400px;
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
-  height: 446px;
-  margin: 8px 0 10px;
+  height: 432px;
+  margin: 6px 0 8px;
 }
 
 #screens .builds {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 4px 6px;
 }
 
 #screens .builds button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
   padding: 0 8px 0 0;
   border-left: 5px solid var(--on-air);
   text-align: left;
 }
 
-#screens .builds button:last-child {
+#screens .builds button:last-child:nth-child(odd) {
   grid-column: 1 / -1;
 }
 
 #screens .builds img {
   flex: none;
-  width: 64px;
-  height: 64px;
+  align-self: stretch;
+  width: 46px;
+  height: auto;
+  min-height: 0;
+  object-fit: cover;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
 }
 
-#screens .builds :is(strong, small) {
+/* As many rows as there are share the height of the rundown: ten at the most, with a build for each of eighteen floors and two over. */
+#screens .builds strong {
   display: block;
-  line-height: 1.2;
+  font-size: 14px;
+  line-height: 1.15;
 }
 
-#screens .builds strong {
-  font-size: 15px;
+#screens .builds button > :last-child {
+  line-height: 14px;
+  white-space: nowrap;
 }
 
 #screens .builds small {
   color: var(--muted);
-  font-size: 14px;
+  font-size: 12px;
 }
 
 #screens .builds .cls {
+  margin-right: 7px;
   color: var(--on-air);
 }
 
@@ -980,15 +1339,15 @@ body {
 #screens .rundown {
   display: flex;
   flex-direction: column;
-  gap: 9px;
-  padding: 14px 16px;
+  gap: 7px;
+  padding: 10px 14px;
   border-top: 5px solid var(--on-air);
   overflow: hidden auto;
 }
 
 #screens .rundown h2 {
   margin: 0;
-  font-size: 21px;
+  font-size: 19px;
 }
 
 #screens .rundown p {
@@ -1006,20 +1365,30 @@ body {
 }
 
 #screens .rundown .try {
-  padding: 7px 10px;
+  padding: 5px 9px;
   border-left: 3px solid var(--gold);
   background: rgba(255, 224, 168, 0.09);
-  font-size: 15px;
+  font-size: 14px;
 }
 
 #screens .rundown .try strong {
   color: var(--gold);
 }
 
+#screens .rundown :is(.spare, .wearing) {
+  font-size: 13px;
+  line-height: 1.3;
+}
+
+#screens .rundown .spare kbd {
+  display: inline-block;
+  width: 24px;
+}
+
 #screens .rundown .keys {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 6px 10px;
+  gap: 4px 10px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1050,46 +1419,82 @@ body {
   text-align: center;
 }
 
+/* Every floor there is, nine to a row and two rows of them, with where to start in each. The place that is picked is named beside the button. */
 #screens .places {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr)) 170px;
+  grid-template-columns: minmax(0, 1fr) 168px;
   gap: 14px;
-  padding: 10px 14px 12px;
+  padding: 7px 12px 9px;
 }
 
-#screens .places h2 {
-  margin: 0 0 6px;
+#screens .floors {
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  grid-auto-rows: 69px;
+  gap: 7px 8px;
+}
+
+#screens .floors h2 {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  height: 34px;
+  margin: 0 0 3px;
+  font-size: 11px;
+  letter-spacing: 0;
+  line-height: 11px;
+}
+
+#screens .floors h2 span {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 22px;
+  background: rgba(255, 224, 168, 0.12);
+  color: var(--gold);
   font-size: 15px;
 }
 
 #screens .spots {
   display: grid;
-  gap: 4px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
 }
 
 #screens .spots button {
-  display: grid;
-  grid-template-columns: 106px 1fr;
-  align-items: baseline;
+  height: 32px;
   min-height: 0;
-  padding: 3px 9px;
-  text-align: left;
-}
-
-#screens .spots small {
-  font-size: 14px;
-  opacity: 0.75;
-}
-
-#screens .spots strong {
-  font-size: 14px;
-  line-height: 1.25;
+  padding: 0;
+  font-size: 12px;
+  text-align: center;
 }
 
 #screens .places .go {
   display: grid;
-  grid-template-rows: 1fr auto;
+  grid-template-rows: 1fr auto auto;
   gap: 6px;
+}
+
+#screens .places .from {
+  align-self: center;
+  margin: 0;
+  line-height: 1.2;
+}
+
+#screens .places .from small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+#screens .places .from strong {
+  font-size: 14px;
+}
+
+#screens .places .go button {
+  min-height: 0;
+  padding: 5px 0;
 }
 
 #screens .places [data-ui='roll'] {
@@ -1099,11 +1504,16 @@ body {
 @media (max-width: 1100px) {
   #screens .reel-body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     height: auto;
   }
 
   #screens .places {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  #screens .floors {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
   }
 }
 
@@ -1184,6 +1594,7 @@ body {
   border: 2px solid var(--line);
   border-left: 6px solid var(--top-color, var(--line));
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 #screens .friend .seats .nobody {
@@ -1192,6 +1603,7 @@ body {
 }
 
 #screens .friend .seats strong {
+  flex: none;
   color: var(--brass);
 }
 
@@ -1216,7 +1628,7 @@ body {
   border: 2px solid #5b4630;
   background: rgba(18, 16, 22, 0.94);
   color: #ffe0a8;
-  font: 15px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font: calc(15px * var(--text))/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   text-align: center;
 }
 

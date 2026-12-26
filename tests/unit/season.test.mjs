@@ -495,11 +495,25 @@ test('a bot finishes a run as each class', () => {
   }
 });
 
+test('no monster of a season has a Rider: a door says all that is different about a fight', () => {
+  for (let i = 0; i < 40; i += 1) {
+    const sim = season('bouncer', { seed: `riders ${i}` });
+    assert.ok([...sim.floor.enemies.enemies.values()].every(({ rider }) => !rider), `riders ${i}`);
+  }
+});
+
+test('there is one bar of skills in a season, and nothing on the other', () => {
+  for (const cls of Object.keys(SEASON_CLASSES)) {
+    const { sheet } = season(cls).game.local();
+    assert.deepEqual([sheet.bar, sheet.spare], [0, [null, null, null, null]], cls);
+  }
+});
+
 test('the show has no season in its state', () => {
   assert.equal(createSim({ seed: 'show', floor: 1 }).game.season, null);
 });
 
-test('a narrow attack bends at most 20 degrees to the nearest foe ahead, in a season alone', () => {
+test('a dash bends at most 20 degrees to the nearest foe ahead, in a season alone', () => {
   const shoot = (sim, degrees) => {
     const { body, intent } = sim.game.local();
     for (const monster of sim.floor.enemies.enemies.values()) monster.alive = false;
@@ -512,9 +526,8 @@ test('a narrow attack bends at most 20 degrees to the nearest foe ahead, in a se
     return (sim.game.local().cast.facing * 180) / Math.PI;
   };
   const practice = (inSeason) => {
-    const sim = createSim({ seed: 'bend', fixture: true, contestant: player('pyrotechnician') });
-    const slots = sim.game.local().sheet.loadout;
-    assert.equal(slots[0], 'cinder_bolt');
+    const sim = createSim({ seed: 'bend', fixture: true, contestant: player('stunt_double') });
+    assert.equal(sim.game.local().sheet.loadout[0], 'blood_price');
     if (inSeason) sim.game.season = drawSeason('bend', 1);
     return sim;
   };

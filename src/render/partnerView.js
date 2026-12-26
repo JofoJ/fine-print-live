@@ -34,6 +34,7 @@ export class PartnerView {
         this.scene.add(view.rig.group);
       }
       view.rig.group.visible = !this.isHidden(body) && !isVanished(contestant);
+      view.rig.wear(contestant); // It changes with what they sign for and hold, and only then.
       if (view.seq === body.poseSeq) continue;
       view.seq = body.poseSeq;
       view.rig.group.position.set(body.x, 0, body.z);

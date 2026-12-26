@@ -1,79 +1,136 @@
-// A controller in the menus: the stick or the D-pad moves, A chooses, B goes back, and Start
-// is the pause card. Each is turned into the key or the click it stands for, so a menu needs
-// to know nothing of controllers. In play the pad is read by InputController instead.
+// A gamepad outside the fight: it moves about whatever card, panel or screen is up, and opens
+// the map, the sheet and the pause card. What it does to the contestant is in src/input/input.js.
+// It presses the player's own keys, so everything it reaches has a key as well.
 
-import { PAD, readPad } from '../input/gamepad.js';
-import { isSlider } from './focusMoves.js';
+import { codeFor, usePad } from '../input/keys.js';
+import { PAD_ARROWS, PAD_BUTTONS, buttonsDown, padNames, readPad, stick } from '../input/pad.js';
+import { moveFocus } from './moveFocus.js';
+import { relabelKeys } from './panels/kit.js';
 
-/** Seconds a direction is held before it moves again, and then between two moves. */
-const REPEAT = Object.freeze({ first: 0.36, next: 0.13 });
-const PUSHED = 0.55; // how far the stick has to be over to count
+const TILT = 0.6; // how far a stick goes before it counts as a press
+const REPEAT_AFTER = 380; // milliseconds, of a direction that is held
+const REPEAT_EVERY = 110;
+const WAYS = Object.freeze({ up: [0, -1, 'ArrowUp'], down: [0, 1, 'ArrowDown'], left: [-1, 0, 'ArrowLeft'], right: [1, 0, 'ArrowRight'] });
 
-function wayOf({ axes, pressed }) {
-  const [x, y] = axes;
-  if (pressed(PAD.up) || (y < -PUSHED && Math.abs(y) >= Math.abs(x))) return 'ArrowUp';
-  if (pressed(PAD.down) || (y > PUSHED && Math.abs(y) >= Math.abs(x))) return 'ArrowDown';
-  if (pressed(PAD.left) || x < -PUSHED) return 'ArrowLeft';
-  if (pressed(PAD.right) || x > PUSHED) return 'ArrowRight';
-  return null;
-}
+/** Whatever has the pad to itself while it is up, the topmost first. */
+const MENUS = Object.freeze([
+  '#world-lost[open]', '#settings[open]', '#pause:not([hidden])', '#duo:not([hidden]):has(button:not([hidden]))', '.panel-frame:not(:has(.lobbing))',
+  '#results:not([hidden])', '.tree-over', '#screens:not([hidden])',
+]);
+/** Those that hear every key by themselves, wherever the focus is. */
+const HEARS_KEYS = '#settings, .panel-frame';
+
+/** What a button does in a panel, as well as on the bar or the belt it stands for. */
+const IN_PANEL = Object.freeze({ interact: () => codeFor('interact'), restorative: () => 'KeyT', ...Object.fromEntries(
+  ['prep', 'swap', 'skill1', 'skill2', 'skill3', 'skill4'].map((action) => [action, () => codeFor(action)])) });
 
 const press = (code) => (document.activeElement ?? document.body)
-  .dispatchEvent(Object.assign(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }), { fromPad: true }));
+  .dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
 
-function slide(input, code) {
-  if (code === 'ArrowRight') input.stepUp();
-  else input.stepDown();
-  input.dispatchEvent(new Event('input', { bubbles: true }));
-}
+/** Made once, for the whole page. */
+export function createPadMenu({ nav = navigator } = {}) {
+  let down = null; // the buttons of the last look, or null before the first
+  let held = null; // { way, next }: the direction that is held, and when it counts again
+  let flick = null; // the right stick is over: whether that still may be a flick
+  let using = null; // the names of the pad that was used last
+  let whileOpen = () => {};
+  let renamed = () => {};
 
-/**
- * `openMenu()` gives the element that is up, or null. `onBack(root)` is B, where Escape is not what
- * shuts it. `canPause()` is whether Start or Select means anything with no menu up. `whileOpen()`
- * runs each time the pad is looked at with a menu up. Returns the way to stop.
- */
-export function createPadMenu({ openMenu, onBack = null, canPause = () => false, whileOpen = () => {}, navigatorTarget = navigator }) {
-  let before = new Set([PAD.a, PAD.b, PAD.start, PAD.select]); // What is down at first was pressed for something else.
-  let way = null;
-  let again = 0; // when the held direction moves next
-  let stopped = false;
+  function show(names) {
+    if (names === using) return;
+    using = names;
+    usePad(names);
+    document.documentElement.classList.toggle('by-pad', Boolean(names));
+    relabelKeys();
+    renamed();
+  }
+
+  /** The way that is pressed at this look, once for each press and then again and again. */
+  function wayNow(pad, now) {
+    const { x, y } = stick(pad, 0);
+    const tilted = Math.max(Math.abs(x), Math.abs(y)) < TILT ? null
+      : Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : (y > 0 ? 'down' : 'up');
+    const way = Object.keys(PAD_ARROWS).find((each) => down.has(PAD_ARROWS[each])) ?? tilted;
+    if (!way) {
+      held = null;
+      return null;
+    }
+    if (held?.way === way && now < held.next) return null;
+    held = { way, next: now + (held?.way === way ? REPEAT_EVERY : REPEAT_AFTER) };
+    return way;
+  }
+
+  function inMenu(menu, fresh, way) {
+    const hears = menu.matches(HEARS_KEYS);
+    if (way) {
+      if (hears) press(WAYS[way][2]);
+      else moveFocus(menu, WAYS[way]);
+    }
+    if (fresh('attack')) {
+      const at = document.activeElement;
+      if (at?.matches('button') && menu.contains(at)) at.click();
+      else if (hears) press('Enter');
+    }
+    if (fresh('dodge')) {
+      if (hears || menu.id === 'pause') press('Escape');
+      else menu.querySelector('[data-ui="close-tree"], [data-ui="back"]')?.click();
+    }
+    if (fresh('pause') && menu.id === 'pause') press('Escape');
+    if (menu.matches('.panel-frame')) for (const [action, code] of Object.entries(IN_PANEL)) if (fresh(action)) press(code());
+  }
+
+  /** A push of the right stick, let go again. A press of it tilts it too, and is not one. */
+  function flicked(pad) {
+    const { x, y } = stick(pad, 1);
+    const over = Math.hypot(x, y) > TILT;
+    if (over) flick = (flick ?? true) && !down.has(PAD_BUTTONS.swap);
+    else if (flick !== null) {
+      const was = flick;
+      flick = null;
+      return was;
+    }
+    return false;
+  }
 
   function look(now) {
-    if (stopped) return;
-    requestAnimationFrame(look);
-    const pad = readPad(navigatorTarget);
-    const root = openMenu();
-    if (root) whileOpen();
+    const pad = readPad(nav);
     if (!pad) {
-      before = new Set();
+      down = null;
+      show(null);
       return;
     }
-    const down = new Set([PAD.a, PAD.b, PAD.start, PAD.select].filter(pad.pressed));
-    const fresh = (button) => down.has(button) && !before.has(button);
-    const [a, b, start, select] = [PAD.a, PAD.b, PAD.start, PAD.select].map(fresh);
-    before = down;
-    if (!root) {
-      way = wayOf(pad); // Held as a menu opens, it does not move in it.
-      again = now + REPEAT.first * 1000;
-      if (start && canPause()) press('Escape');
-      else if (select && canPause()) press('Tab');
+    // A browser shows a pad only once something on it is pressed, and that press was meant for nothing.
+    const before = down ?? buttonsDown(pad);
+    down = buttonsDown(pad);
+    const fresh = (action) => down.has(PAD_BUTTONS[action]) && !before.has(PAD_BUTTONS[action]);
+    const { x, y } = stick(pad, 0);
+    if ([...down].some((button) => !before.has(button)) || Math.hypot(x, y) > TILT) show(padNames(pad));
+    const way = wayNow(pad, now);
+    const isFlick = flicked(pad);
+    const menu = MENUS.map((each) => document.querySelector(each)).find(Boolean);
+    if (menu) {
+      whileOpen();
+      inMenu(menu, fresh, way);
       return;
     }
-    const next = wayOf(pad);
-    if (next && (next !== way || now >= again)) {
-      again = now + (next === way ? REPEAT.next : REPEAT.first) * 1000;
-      const { activeElement } = document;
-      if (isSlider(activeElement) && (next === 'ArrowLeft' || next === 'ArrowRight')) slide(activeElement, next);
-      else press(next);
-    }
-    way = next;
-    if (a && root.contains(document.activeElement)) document.activeElement.click();
-    else if (a) press('ArrowDown'); // Nothing has the focus yet: this finds the first.
-    else if (b || start) {
-      if (onBack) onBack(root);
-      else press('Escape');
-    }
+    if (fresh('pause')) press('Escape');
+    else if (fresh('prep')) press(codeFor('prep'));
+    else if (isFlick) press(codeFor('map'));
   }
-  requestAnimationFrame(look);
-  return () => { stopped = true; };
+
+  const frame = (now) => {
+    look(now);
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+  for (const type of ['keydown', 'pointerdown']) {
+    window.addEventListener(type, ({ isTrusted }) => { if (isTrusted) show(null); }, true);
+  }
+
+  return {
+    /** `fn` is called every frame that a menu has the pad. */
+    onMenu(fn) { whileOpen = fn; },
+    /** `fn` is called when what is written on the keys changes: to a pad's buttons, or back. */
+    onNames(fn) { renamed = fn; },
+  };
 }

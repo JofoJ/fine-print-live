@@ -32,12 +32,15 @@ export class CombatSystem {
     this.events = events;
     this.game = game;
     this.collision = collision;
+    this.gravity = null; // What says how far a push goes, given by the sim: gravity.js.
     this.targets = new Map();
     /**
      * What may keep a contestant up, asked in order when a hit would down one:
      * (contestant, { dot }) => the share of maximum Health to stand at, or 0.
      */
     this.lastStands = [];
+    /** Asked of every hit, but not of a status's: (source, target) => what it is worth, 1 for as it is. */
+    this.terms = [];
     this.nextTargetId = 1;
     this.time = 0;
     this.lastHit = null;
@@ -186,13 +189,13 @@ export class CombatSystem {
   // ---- Healing -------------------------------------------------------------------
 
   /**
-   * Give Health back: at once, or evenly over `seconds`. The amount is rounded, as
+   * Give Health back, less for one whom healing does less for: at once, or evenly over `seconds`. The amount is rounded, as
    * Health is always whole. Timed heals do not stack: the one with more left to give
    * stays. The `heal` event comes once, with the Health gained at once or the whole
    * amount a timed heal is going to offer.
    */
   heal(target, amount, seconds = 0) {
-    const whole = Math.round(amount);
+    const whole = Math.round(amount * (target.mods?.healTaken ?? 1));
     if (!target.alive || !(whole > 0) || !houseOf(this.game).healing) return;
     if (seconds > 0) {
       const { regen } = target;
@@ -276,6 +279,7 @@ export class CombatSystem {
       return null;
     }
 
+    knockback *= source?.mods?.pushMult ?? 1; // Whoever it is, and wherever: a push goes as far as it is fast.
     // A charge goes into the first hit of its holder's own.
     if (source?.charged && !dot && !proc && !spread) {
       type = source.charged;
@@ -328,15 +332,18 @@ export class CombatSystem {
       if (combo) scaled *= combo.factor * (source?.mods?.comboMult ?? 1);
       const strike = strikeOf(this, source, target, { crit, swung: comboStep !== null });
       scaled *= strike.factor;
+      for (const term of this.terms) scaled *= term(source, target);
       result.crit = strike.crit;
     }
     const worth = Math.max(1, Math.round(scaled + EPSILON));
     // Only the Health that comes off. A lethal guard takes it all.
-    result.damage = guard?.lethal ? target.hp : Math.min(worth, target.hp);
+    // One that lies where it fell has no defence left, whatever it had got back.
+    result.damage = guard?.lethal || target.downFor > 0 ? target.hp : Math.min(worth, target.hp);
     if (isContestant) {
       if (!dot) this.game?.triggerHitPause(hitPause);
       const standAt = result.damage >= target.hp ? this.#lastStand(target, { dot }) : 0;
       target.takeDamage(result.damage, { ...direction, knockback, dot, standAt });
+      if (!dot) this.gravity?.throwOff(target, direction, knockback, { x, z });
       result.killed = !target.alive;
       this.events?.emit('contestantHit', {
         id: target.id, ...result, hp: target.hp, x: target.x, z: target.z, ...direction, dot, shake: felt.shake,
@@ -350,7 +357,9 @@ export class CombatSystem {
       return result;
     }
 
-    const overkill = !dot && worth >= target.hp * OVERKILL_FACTOR;
+    // A monster may go down in place of dying: it is left with nothing but its last point.
+    if (result.damage >= target.hp && target.onLethal?.()) result.damage = target.hp - 1;
+    const overkill = !dot && result.damage >= target.hp && worth >= target.hp * OVERKILL_FACTOR;
     target.hp = Math.max(0, target.hp - result.damage);
     result.killed = target.hp <= 0;
     target.hitFlash = 1;
@@ -445,7 +454,7 @@ export class CombatSystem {
     const step = Math.max(0, Math.min(Number.isFinite(dt) ? dt : 0, 0.1));
     this.time = time;
     for (const target of this.targets.values()) {
-      if (target.vx !== 0 || target.vz !== 0) {
+      if ((target.vx !== 0 || target.vz !== 0) && !this.gravity?.carryThrown(target, step)) {
         let nx = target.x + target.vx * step;
         let nz = target.z + target.vz * step;
         if (this.collision) {
@@ -474,6 +483,7 @@ export class CombatSystem {
       target.stagger = Math.max(0, target.stagger - step);
       if (!target.alive) target.deadTimer += step;
     }
+    this.gravity?.settle();
   }
 
   targetInfo(target) {
@@ -501,7 +511,7 @@ export class CombatSystem {
    * snapshot holds them.
    */
   snapshot() {
-    const { events, game, collision, targets, lastStands, rng, ...state } = this;
+    const { events, game, collision, gravity, targets, lastStands, terms, rng, ...state } = this;
     return structuredClone({
       ...state,
       rng: rng?.snapshot() ?? null,

@@ -378,7 +378,8 @@ export function validateDungeon(dungeon) {
     if (!drawn && corridor.width !== 2 && corridor.depth !== 2) errors.push(`corridor ${corridor.id} is not 2 tiles wide`);
   }
   const roles = rooms.map((room) => room.role);
-  for (const role of ['start', 'key', 'exit']) {
+  const keyless = Boolean(drawn) && dungeon.keyRoomId === null; // Its last door is opened some other way: see game/turf.js.
+  for (const role of keyless ? ['start', 'exit'] : ['start', 'key', 'exit']) {
     if (roles.filter((value) => value === role).length !== 1) errors.push(`role ${role} must be assigned exactly once`);
   }
   if (dungeon.keyRoomId === dungeon.exitRoomId || dungeon.keyRoomId === dungeon.startRoomId) {
@@ -388,7 +389,7 @@ export function validateDungeon(dungeon) {
   const distances = graphDistances(rooms, dungeon.startRoomId);
   const connected = rooms.every((room) => Number.isFinite(distances.get(room.id)));
   if (!connected) errors.push('room graph is not connected');
-  if (!Number.isFinite(distances.get(dungeon.keyRoomId))) errors.push('key room is unreachable');
+  if (!keyless && !Number.isFinite(distances.get(dungeon.keyRoomId))) errors.push('key room is unreachable');
   if (!Number.isFinite(distances.get(dungeon.exitRoomId))) errors.push('exit room is unreachable');
 
   for (const key of floorMap.keys()) {
@@ -475,7 +476,12 @@ export function floorAtWorld(dungeon, x, z) {
   return dungeon.floorMap.get(tileKey(Math.floor(x), Math.floor(z))) ?? null;
 }
 
+/** On a floor that is a world a room is the tiles it says it is, and its square is only what they fit in. */
 export function roomAtWorld(dungeon, x, z) {
+  if (dungeon.world) {
+    const tile = floorAtWorld(dungeon, x, z);
+    return tile?.type === 'room' ? dungeon.rooms[tile.id] : null;
+  }
   for (const room of dungeon.rooms) {
     if (x >= room.x && x < room.x + room.width && z >= room.z && z < room.z + room.depth) return room;
   }
@@ -483,6 +489,7 @@ export function roomAtWorld(dungeon, x, z) {
 }
 
 export function corridorAtWorld(dungeon, x, z) {
+  if (dungeon.world) return floorAtWorld(dungeon, x, z)?.type === 'corridor' ? dungeon.corridors[0] : null;
   for (const corridor of dungeon.corridors) {
     if (x >= corridor.x && x < corridor.x + corridor.width
       && z >= corridor.z && z < corridor.z + corridor.depth) return corridor;

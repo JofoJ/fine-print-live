@@ -7,6 +7,8 @@ import { CLASSES, GEAR, PERKS, RACES, SKILLS } from './content/index.js';
 import { DODGE_POINTS_PER_STAMINA } from './content/convert.js';
 import { PLAIN_ENCORE, addendumPerks } from './content/live/addenda.js';
 import { RETAINERS } from './content/live/retainers.js';
+import { countersignId } from './content/live/countersigns.js';
+import { ODD_KEYS } from './content/live/formats.js';
 import { STAT_NAMES, maxHealth, maxMp, maxStamina } from './stats.js';
 
 export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trinket1', 'trinket2']);
@@ -14,11 +16,11 @@ export const GEAR_SLOTS = Object.freeze(['weapon', 'head', 'body', 'feet', 'trin
 export const ATTACK_ID = 'attack';
 
 /** The level at which a class gives its second perk. */
-export const PROMOTION_LEVEL = 12;
+export const PROMOTION_LEVEL = 18;
 /** What `reach` does to the length of a swing. */
 const LONG_REACH = 1.35;
 /** What a turn of the main game's status is worth, for a perk that adds turns. */
-const STATUS_TURN_SECONDS = 3;
+export const STATUS_TURN_SECONDS = 3;
 const CRIT_MULT = 1.5;
 /** Seconds of Shielded that a dodge leaves for `guardMult`, the main game's guard. */
 const GUARD_SHIELD_SECONDS = 1.6;
@@ -41,16 +43,19 @@ export function attackName(attack) {
   return attack.kind === 'fists' ? SKILLS[ATTACK_ID].name : GEAR[attack.weapon].name;
 }
 
-/** The sheet's stats with its race, its class and `gear` counted, none below 1. */
+/** The sheet's stats with its race, both its classes and `gear` counted, none below 1. */
 function countedStats(sheet, gear) {
-  const sources = [sheet.race && RACES[sheet.race], sheet.cls && CLASSES[sheet.cls], ...gear];
+  const sources = [sheet.race && RACES[sheet.race], sheet.cls && CLASSES[sheet.cls], sheet.second && CLASSES[sheet.second], ...gear];
   return Object.fromEntries(STAT_NAMES.map((name) => {
     const total = sources.reduce((sum, source) => sum + (source?.stats?.[name] ?? 0), sheet.stats[name]);
     return [name, Math.max(1, total)];
   }));
 }
 
-/** Race and class counted, gear not. */
+/** The skill of a One-Trick Contract: key 1 of the first bar, whichever bar is at hand. */
+export const trickOf = ({ bar, loadout, spare }) => (bar === 0 ? loadout : spare)[0];
+
+/** Race and classes counted, gear not. */
 export function ownStats(sheet) {
   return countedStats(sheet, []);
 }
@@ -69,9 +74,28 @@ function perkIds(sheet, gear) {
     cls?.perk,
     ...sheet.subscriberPerks,
     sheet.level >= PROMOTION_LEVEL && cls?.promotion,
+    sheet.second && CLASSES[sheet.second].perk, // and no promotion: that is the first contract's
     ...gear.map((piece) => piece.perk),
   ];
   return [...new Set(ids.filter(Boolean))];
+}
+
+const statsUsed = new Map();
+
+/** Every stat that the skills of a class go by, once each. */
+function statsOf(cls) {
+  if (!statsUsed.has(cls)) {
+    const effects = CLASSES[cls].skills.map((id) => SKILLS[id])
+      .flatMap(({ effects: own, also, trail }) => [own, also?.effects, trail?.effects].flatMap((each) => each ?? []));
+    statsUsed.set(cls, STAT_NAMES.filter((name) => effects.some(({ stat }) => stat === name)));
+  }
+  return statsUsed.get(cls);
+}
+
+/** The best of the stats the first class's skills go by. The second's go by it too, where it beats their own: no pair is a trap. */
+function bestOfFirst({ cls, second }, stats) {
+  if (!cls || !second) return null;
+  return statsOf(cls).reduce((best, name) => (best && stats[best] >= stats[name] ? best : name), null);
 }
 
 export function derive(sheet) {
@@ -79,11 +103,17 @@ export function derive(sheet) {
   const stats = countedStats(sheet, gear);
   const perks = perkIds(sheet, gear);
   const records = [...perks.map((id) => PERKS[id]), ...addendumPerks(sheet), RETAINERS[sheet.retainer]?.perk].filter(Boolean);
+  // A second class's perk leaves maximum Health alone, unless something else gives the same one.
+  const fromSecond = sheet.second ? CLASSES[sheet.second].perk : null;
+  const onlyOfSecond = perkIds({ ...sheet, second: null }, gear).includes(fromSecond) ? null : fromSecond;
 
   const worn = (key) => gear.reduce((sum, piece) => sum + (piece[key] ?? 0), 0);
-  const product = (key) => records.reduce((total, perk) => total * (perk[key] ?? 1), 1);
+  const productOf = (from, key) => from.reduce((total, perk) => total * (perk[key] ?? 1), 1);
+  const product = (key) => productOf(records, key);
   const has = (key) => records.some((perk) => perk[key]);
   const added = (key) => records.reduce((total, perk) => total + (perk[key] ?? 0), 0);
+  const most = (key) => Math.max(0, ...records.map((perk) => perk[key] ?? 0));
+  const first = (key) => records.find((perk) => perk[key])?.[key] ?? null;
   const listed = (key) => [...new Set(records.flatMap((perk) => perk[key] ?? []))];
 
   const dealt = {};
@@ -104,6 +134,7 @@ export function derive(sheet) {
     power: held.power,
     ...(held.pace && { pace: held.pace }),
     ...(leaves.length && { leaves }),
+    ...(has('doubleTap') && { tap: most('doubleTap') }),
   };
   const fists = attack.kind === 'fists';
 
@@ -125,14 +156,27 @@ export function derive(sheet) {
     skillLevels[id] = Math.min(MAX_SKILL_LEVEL, level);
   }
   // 5% a level, divided last so that level 3 is exactly 1.1.
+  const ofSecond = (id) => Boolean(sheet.second) && SKILLS[id].cls === sheet.second;
   const potency = Object.fromEntries(Object.entries(skillLevels).map(([id, level]) => {
-    const foreign = id !== ATTACK_ID && SKILLS[id].cls !== sheet.cls;
+    const foreign = id !== ATTACK_ID && SKILLS[id].cls !== sheet.cls && !ofSecond(id);
     return [id, ((19 + level) / 20) * (foreign ? product('generalMult') : 1)];
   }));
 
+  const lent = bestOfFirst(sheet, stats);
+  const reads = lent ? Object.fromEntries([...known.filter(ofSecond), countersignId(sheet.second)].map((id) => [id, lent])) : {};
+
+  // What oddPerks.js acts on: the first perk with a key gives it.
+  const odd = {};
+  for (const key of ODD_KEYS) {
+    const from = records.find((perk) => perk[key]);
+    if (from) odd[key] = from[key];
+  }
+  const trick = trickOf(sheet);
+  if (odd.solo && potency[trick]) potency[trick] *= odd.solo.potency;
+
   return {
     stats,
-    maxHp: Math.round((maxHealth(stats, sheet.level) + worn('hp')) * product('hpMult')),
+    maxHp: Math.round((maxHealth(stats, sheet.level) + worn('hp')) * productOf(records.filter(({ id }) => id !== onlyOfSecond), 'hpMult')),
     maxMp: Math.round((maxMp(stats, sheet.level) + worn('mp')) * product('mpMult')),
     maxStamina: maxStamina(stats, sheet.level) + worn('sp'),
     weak: listed('weak'),
@@ -145,6 +189,7 @@ export function derive(sheet) {
     goldMult: product('goldMult'),
     itemMult: product('itemMult'),
     itemSave: Math.min(MOST.itemSave, added('itemSave')),
+    odd,
     triggers: listed('triggers'), // what gearPowers.js sets off
     burstType: records.find((perk) => perk.burstType)?.burstType ?? null, // the type of all that goes off, whatever its own
     encore: records.findLast((perk) => perk.encore)?.encore ?? PLAIN_ENCORE, // what encore.js does
@@ -153,13 +198,21 @@ export function derive(sheet) {
     killCooldown: added('killCooldown'),
     killHeal: added('killHeal'),
     pickpocket: added('pickpocket'),
+    startStatus: first('startStatus'),
+    killStatus: first('killStatus'),
+    roomStand: most('roomStand'),
+    regen: added('regen'),
+    dodgeHaunt: most('dodgeHaunt'),
+    wearsHide: has('wearsHide'),
+    bareTaken: product('bareTaken'),
+    staminaMult: product('staminaMult'),
     parcelItems: added('parcelItems'),
     steady: records.some((perk) => perk.steady),
     previewRooms: records.some((perk) => perk.previewRooms),
     rollMult: product('rollMult'),
     startEncore: added('startEncore'),
     redraws: added('redraws'),
-    standUp: Math.max(0, ...records.map((perk) => perk.standUp ?? 0)),
+    standUp: most('standUp'),
     mods: {
       dealt,
       spreadMult: product('spreadMult'),
@@ -168,17 +221,23 @@ export function derive(sheet) {
       comboMult: product('comboMult'),
       aoeMult: product('aoeMult'),
       potency,
+      reads, // skill id -> another stat it may go by, if that is the higher
       crit: added('crit'),
       critMult: Math.max(CRIT_MULT, ...records.map((perk) => perk.critMult ?? 0)),
       perStatus: added('perStatus'),
       opener: product('opener'),
+      firstHit: product('firstHit'),
       execute: product('execute'),
       swing: has('swing'),
       lowHpDealt: product('lowHpDealt'),
       momentum: added('momentum'),
       thorns: added('thorns'),
+      thornSlow: most('thornSlow'),
       reach: has('reach') ? LONG_REACH : 1,
       speedMult: product('speedMult'),
+      walkMult: product('walkMult'),
+      pushMult: product('pushMult'),
+      healTaken: product('healTaken'),
       statusSeconds: added('statusTurns') * STATUS_TURN_SECONDS,
       dotSpread: has('dotSpread'),
       killMp: records.reduce((sum, perk) => sum + (perk.onKill?.mp ?? 0), 0),

@@ -7,12 +7,12 @@ import { SKILL_SLOTS, clearIntent, copyIntent, createIntent } from './core/inten
 import { FIXED_STEP, createAccumulator } from './core/loop.js';
 import { deriveSeed, randomSeed } from './core/rng.js';
 import { AudioSystem } from './audio/audio.js';
-import { musicScene } from './audio/scene.js';
-import { createSoundSettings } from './audio/settings.js';
+import { musicScene, placeScene } from './audio/scene.js';
 import { InputController } from './input/input.js';
 import { DODGE, HURT } from './game/contestantBody.js';
 import { changeSheet } from './game/contestants.js';
 import { nextRoom } from './game/season.js';
+import { laidOver } from './game/readyMade.js';
 import { createSim } from './game/sim.js';
 import { CameraFollow, screenToGround } from './render/cameraFollow.js';
 import { CombatView, combatLabels } from './render/combatView.js';
@@ -20,36 +20,67 @@ import { CurtainView } from './render/curtainView.js';
 import { isVanished } from './game/encore.js';
 import { houseOf } from './game/house.js';
 import { ContestantRig } from './render/contestantRig.js';
+import { BoardView, isWon } from './render/boardView.js';
 import { buildDungeonWorld } from './render/dungeonRenderer.js';
 import { EnemyView } from './render/enemyView.js';
 import { FieldView } from './render/fieldView.js';
+import { FloorLife } from './render/floorLife.js';
+import { GateView } from './render/gateView.js';
+import { Glimpses, lookOfRoom } from './render/glimpse.js';
+import { GravityView } from './render/gravityView.js';
+import { GrowthView } from './render/growthView.js';
+import { HoldingView } from './render/holdingView.js';
+import { HallLights } from './render/hallLights.js';
 import { MonsterView } from './render/monsterView.js';
+import { RiderView, addRiderNames } from './render/riderView.js';
+import { SegmentView, addSignName } from './render/segmentView.js';
 import { LiveDropView } from './render/liveDropView.js';
 import { SpeakerView } from './render/speakerView.js';
 import { TelegraphView } from './render/telegraphView.js';
-import { lookOf } from './render/floorLooks.js';
+import { AimView } from './render/aimView.js';
+import { markedFoe } from './game/aiming.js';
+import { lightAt } from './render/floorLooks.js';
 import { InteractableView } from './render/interactableView.js';
 import { LightingRig } from './render/lighting.js';
 import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { PerennialView } from './render/perennialView.js';
+import { PossessionView } from './render/possessionView.js';
+import { FindView } from './render/findView.js';
 import { OfferView } from './render/offerView.js';
 import { PartnerView } from './render/partnerView.js';
-import { contractSigns, favoriteSigns, goalSigns, keptInView, offerSigns, pressHint, rematchSigns, stationSigns } from './render/hud/stationSigns.js';
+import { contractSigns, favoriteSigns, gateHint, goalSigns, keptInView, offerSigns, pressHint, rematchSigns, stationSigns } from './render/hud/stationSigns.js';
 import { StationView } from './render/stationView.js';
 import { createTestRoom } from './render/testRoom.js';
-import { createTextureLibrary } from './render/textures.js';
+import { DEFAULT_VIEW_HEIGHT, OUTDOORS_VIEW_HEIGHT } from './render/camera.js';
+import { createTextureLibrary, drawTheRest } from './render/textures.js';
 import { TrapView } from './render/trapView.js';
 import { CameraShake } from './render/shake.js';
+import { OddPerkView } from './render/oddPerkView.js';
+import { BossShow } from './render/bossShow.js';
 import { SkillFx } from './render/skillFx.js';
 import { VfxSystem } from './render/vfx.js';
+import { RevolveView } from './render/revolveView.js';
+import { TideView } from './render/tideView.js';
+import { isDown } from './game/gravity.js';
+import { lowGroundOf, waterOf } from './game/tide.js';
+import { TurfView } from './render/turfView.js';
+import { WalkwayView } from './render/walkwayView.js';
+import { WeatherView } from './render/weatherView.js';
 import { boot } from './shell/bootOptions.js';
+import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
+import { createLastSave } from './shell/lastSave.js';
+import { isNew } from './shell/prompts.js';
+import { createPauseRest } from './shell/pauseRest.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
-import { pageStorage } from './shell/storage.js';
+import { tabStorage } from './shell/storage.js';
+import { createWorldKeeper } from './shell/worldKeeper.js';
+import { createSafely, throwLater } from './shell/safely.js';
 import { createSpeech } from './shell/speech.js';
 import { installTestApi } from './test/api.js';
 import {
@@ -63,7 +94,7 @@ import {
 import { FLOORS } from './world/floors/index.js';
 
 const params = new URLSearchParams(window.location.search);
-const fixtureMode = params.get('fixture') === 'test-room';
+const fixtureMode = params.get('fixture') === 'test-room' || boot.practice;
 
 /** The seed field, left blank, asks for a new seed even when the address still holds one. */
 function initialSeed() {
@@ -80,13 +111,24 @@ function whichFloor() {
   return { floor: Object.hasOwn(FLOORS, asked) ? Number(asked) : 1 };
 }
 
-/** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. */
+/** What the sim is to build. A saved world has a seed and a floor of its own, whatever the address asks for. */
+function whichGame() {
+  if (boot.world) return { save: boot.world.world, contestants: boot.world.members, local: boot.world.local };
+  return {
+    seed: initialSeed(),
+    ...whichFloor(),
+    ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
+  };
+}
+
+/** `?loadout=a,b,c,d` as a command: skill ids, with nothing between the commas for an empty slot. Four more are the other bar. */
 function loadoutCommand() {
   const text = params.get('loadout');
   if (text === null) return null;
   const slots = text.split(',').map((id) => id.trim() || null);
-  while (slots.length < SKILL_SLOTS) slots.push(null);
-  return { type: 'setLoadout', slots };
+  while (slots.length % SKILL_SLOTS !== 0) slots.push(null);
+  const spare = slots.length > SKILL_SLOTS ? { spare: slots.slice(SKILL_SLOTS) } : {};
+  return { type: 'setLoadout', slots: slots.slice(0, SKILL_SLOTS), ...spare };
 }
 
 function clamp(value, min, max) {
@@ -97,18 +139,19 @@ function clamp(value, min, max) {
 // the other, and no part of the rules.
 let aiEnabled = params.get('ai') === '1' && !boot.two;
 const sim = createSim({
-  seed: initialSeed(),
-  ...whichFloor(),
+  ...whichGame(),
   fixture: fixtureMode,
   ai: aiEnabled,
-  ...(boot.two ? { contestants: boot.two.contestants, local: boot.two.seat } : { contestant: boot.contestant }),
   monsters: boot.monsters,
   foes: boot.foes,
+  signsAs: boot.signsAs,
 });
 const { game, collision, combat, fields, pickups, loot, ai } = sim;
 installTestApi(game);
 /** Whether a point is in a room nobody has opened. No view draws what is there. */
 const isHidden = (point) => sim.rooms.inUnseenRoom(point);
+/** The same for what may be made out through glass: who and what stands in a room, and nothing that happens there. */
+const isOutOfSight = (point) => isHidden(point) && !glimpses?.has(sim.rooms.roomAt(point).id);
 
 const canvas = document.getElementById('game');
 const hudCanvas = document.getElementById('hud');
@@ -146,6 +189,7 @@ const vfx = new VfxSystem({
   events: game.events,
   seed: deriveSeed(game.runSeed, 'vfx'),
   isHidden,
+  fields,
 });
 const skillFx = new SkillFx({
   game, combat, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
@@ -157,16 +201,22 @@ const enemyView = new EnemyView({
   materials,
   textures: textureLibrary.textures,
   scene: pipeline.scene,
-  isHidden,
+  isHidden: isOutOfSight,
 });
-const monsterView = new MonsterView({ scene: pipeline.scene, isHidden });
+const monsterView = new MonsterView({ scene: pipeline.scene, isHidden: isOutOfSight, events: game.events });
+const riderView = new RiderView({ scene: pipeline.scene, isHidden });
+const oddPerkView = new OddPerkView({
+  game, combat, oddPerks: sim.oddPerks, scene: pipeline.scene, isHidden, sparks: (...at) => vfx.spawnSparks(...at),
+});
+const segmentView = new SegmentView({ scene: pipeline.scene, isHidden });
 const telegraphView = new TelegraphView({
   scene: pipeline.scene,
   isHidden,
   isWall: (x, z) => Boolean(floor.dungeon?.wallSet.has(tileKey(Math.floor(x), Math.floor(z)))),
   roomAt,
 });
-const speech = createSpeech(document.body);
+const aimView = new AimView({ scene: pipeline.scene, isHidden });
+const speech = createSpeech(document.body, { onAnswer: (place) => input.answer(place) });
 const cameraFollow = new CameraFollow(pipeline.isoCamera, {
   smoothTime: 0.22,
   lookAheadSmoothTime: 0.16,
@@ -181,8 +231,25 @@ let trapView = null;
 let curtainView = null;
 let placedView = null;
 let offerView = null;
+let findView = null;
 let stationView = null;
 let speakerView = null;
+let turfView = null;
+let gateView = null;
+let boardView = null;
+let hallLights = null;
+let floorLife = null;
+let glimpses = null; // the rooms that have been made out through glass
+let revolveView = null;
+let tideView = null;
+let gravityView = null;
+let growthView = null;
+let possessionView = null;
+let holdingView = null;
+let perennialView = null;
+let shownHour = 0; // of the afternoon that is on the screen
+let walkwayView = null;
+let weatherView = null;
 let liveDropView = null;
 
 const perf = {
@@ -212,19 +279,20 @@ const input = new InputController({
   ai,
   botEnabled: ai.enabled,
   isPaused: () => floorUi.paused,
-  inMenu: () => floorUi.menuOpen,
   isFighting: () => sim.rooms.isLive(game.local().body),
+  questionFor: () => (game.gameState === 'playing' ? sim.floor.interactables.questionFor(game.localId) : null),
   aimAt: (clientX, clientY) => screenToGround(
     pipeline.camera, canvas.getBoundingClientRect(), clientX, clientY,
   ),
 });
+boot.padMenu.onMenu(() => input.yieldPad());
 let bootCommand = loadoutCommand(); // goes out with the first step
 /** Write what the player is doing now to the local contestant's Intent. */
 function readControls(dt) {
   const { intent } = game.local();
   // Any play action given since the last step ends the posed model.
   if (intent.moveX || intent.moveZ || intent.attackPressed || intent.dodgePressed || intent.restorativePressed
-    || intent.gadgetPressed || intent.encorePressed || intent.skillPressed.includes(true)) {
+    || intent.gadgetPressed || intent.swapPressed || intent.encorePressed || intent.skillPressed.includes(true)) {
     heroDemo.override = false;
   }
   input.update(dt);
@@ -243,9 +311,12 @@ const duo = boot.two && createDuo({
     readControls(dt);
     if (duoBotOn) duoBot(dt);
   },
+  onApart: () => keeper?.hold(),
+  isHeld: () => keeper?.state === 'held',
+  onAlone: () => keeper?.claim(),
 });
-if (duo) installTestAtTick(sim);
-else sim.onBeforeStep(readControls);
+if (!duo) sim.onBeforeStep(readControls);
+if (duo || boot.world) installTestAtTick(sim);
 /** What E would act on now for the local contestant, or null. */
 const atHand = () => (game.gameState === 'playing' ? sim.floor.interactables.thingInReach(game.local().body) : null);
 /** The names over the machines of the safe room the local contestant is in, or what a season's doors pay. */
@@ -267,7 +338,7 @@ const CARD_FROM = 0.67;
 /** The labels over the combatants and the machines, placed in fractions of the screen from its top left corner. */
 function screenLabels() {
   const reading = atHand()?.way === 'out'; // The contract's card is up, and covers the right of the screen.
-  return [...partnerView.addNames(combatLabels(combat)), ...signs()].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
+  return [...addRiderNames(partnerView.addNames(combatLabels(combat)), sim.floor.enemies.enemies), ...addSignName(signs(), sim.floor.interactables.sign, game.localId)].filter((label) => !isHidden(label)).map(({ x, y, z, lines, kept }) => {
     const point = projectPoint(x, y, z);
     const label = { x: point.x, y: 1 - point.y, lines };
     return kept ? { ...keptInView(label), kept } : label;
@@ -285,27 +356,48 @@ function hudPointer() {
   const { left, top } = hudCanvas.getBoundingClientRect();
   return { x: mouseAt.x - left, y: mouseAt.y - top };
 }
+/** Why a gate is shut, over the gate. */
+function hintAtGate() {
+  if (game.gameState !== 'playing' || !sim.floor.dungeon) return null;
+  const { rooms } = sim.floor.dungeon;
+  const hint = gateHint({ shortcuts: sim.shortcuts.shortcuts, rooms: game.rooms, nameOf: (id) => rooms[id].name, body: game.local().body });
+  if (!hint) return null;
+  const point = projectPoint(hint.x, 2.5, hint.z);
+  return { text: hint.text, x: point.x, y: 1 - point.y };
+}
 /** What E does to the thing at hand, and where to say so in fractions of the screen, or null. */
 function doorHint() {
   const thing = atHand();
-  const text = pressHint(thing, input.keyNames().interact, game.season?.contracts);
-  if (!text) return null;
-  const point = projectPoint(thing.x, thing.kind === 'chest' ? 1.4 : 2.2, thing.z);
+  const text = pressHint(thing, { id: game.localId, alone: game.contestants.length === 1, contracts: game.season?.contracts });
+  if (!text) return hintAtGate();
+  const point = projectPoint(thing.x, { chest: 1.4, 'sign-up': 0.9 }[thing.kind] ?? 2.2, thing.z);
   return { text, x: point.x, y: 1 - point.y };
 }
 const hud = new Hud({
   canvas: hudCanvas, game, labels: screenLabels, pointer: hudPointer, doorHint, isHidden, project: projectPoint,
-  nameOf: (id) => combat.byId(id)?.name ?? null, skillKeys: () => input.keyNames().skills,
+  nameOf: (id) => combat.byId(id)?.name ?? null,
 });
 const cameraShake = new CameraShake({
   events: game.events,
   isLocal: (id) => id === game.localId,
-  calm: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false,
 });
-const soundSettings = createSoundSettings({ storage: pageStorage() });
-const audio = new AudioSystem({ game, settings: soundSettings, scene: (page) => musicScene(sim, page) });
+const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => musicScene(sim, page), place: () => placeScene(sim) });
+const keeper = boot.world && createWorldKeeper({
+  api: boot.api, code: boot.world.code, key: boot.world.key, shared: Boolean(boot.two), onChange: (state) => floorUi.world.show(state),
+  lastSave: createLastSave(tabStorage()),
+});
+boot.closeVisit = keeper && keeper.close; // For `boot.js`, should anything below fail.
+const pauseRest = createPauseRest(); // Before the screens, so that it hears the keys they keep.
+boot.settings.onChange(pauseRest.stir); // Settings opens over a pause, and keeps its keys to itself.
+boot.padMenu.onNames(pauseRest.stir);
 const floorUi = createFloorUi({
-  sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, teach: !boot.known, arrived: Boolean(boot.start), keepFile: boot.keepFile, sound: soundSettings, play: (sound) => audio.ui(sound),
+  sim, input, hud, two: duo, again: boot.again, toReel: boot.toReel, keepFile: boot.keepFile, arrived: Boolean(boot.start || boot.world || boot.signsAs), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
+  teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
+});
+const bossCard = createBossCard(document.getElementById('ui'));
+const bossShow = new BossShow({
+  events: game.events, recipes: vfx.impacts.recipes, enemies: () => sim.floor.enemies?.enemies ?? new Map(),
+  moment: (kind, { name }) => { bossCard.show(kind, name, game.time); audio.moment(kind); },
 });
 const guide = createFloorGuide({ sim, project: projectPoint });
 const soundHintButton = document.getElementById('sound-hint');
@@ -342,8 +434,23 @@ function clearFloorView() {
   curtainView.dispose();
   placedView.dispose();
   offerView.dispose();
+  findView.dispose();
   stationView.dispose();
   speakerView.dispose();
+  turfView.dispose();
+  gateView.dispose();
+  boardView.dispose();
+  hallLights.dispose();
+  floorLife.dispose();
+  revolveView.dispose();
+  tideView.dispose();
+  gravityView.dispose();
+  growthView.dispose();
+  possessionView.dispose();
+  holdingView.dispose();
+  perennialView.dispose();
+  walkwayView.dispose();
+  weatherView.dispose();
   liveDropView.dispose();
   interactableView.dispose();
   interactableView = null;
@@ -356,6 +463,7 @@ function clearFloorView() {
 function buildFixtureView({ layout }) {
   const room = createTestRoom({ layout, materials });
   const { cameraBounds, screenBounds, flameSlots, coldAccents } = room.userData;
+  pipeline.setViewHeight(DEFAULT_VIEW_HEIGHT);
   lighting.addRoom('test-room', { flameSlots, coldAccents });
   lighting.setAmbient();
   cameraFollow.setBounds(cameraBounds);
@@ -363,7 +471,8 @@ function buildFixtureView({ layout }) {
     worldGroup: room,
     cutaway: null,
     stations: [],
-    setRoomSeen() {},
+    setRoomLook() {},
+    setDarkRoom() {},
     dispose: () => room.traverse((object) => object.geometry?.dispose()),
     roomScreenBounds: screenBounds,
     activeRoomIdsFor: () => ['test-room'],
@@ -380,17 +489,19 @@ function buildFixtureView({ layout }) {
 function buildDungeonView({ dungeon, layout }) {
   const built = buildDungeonWorld({ dungeon, layout, materials });
   for (const [roomId, lights] of built.lightsByRoom) lighting.addRoom(roomId, lights);
-  lighting.setAmbient({
-    tint: dungeon.theme.ambientTint, scale: dungeon.theme.ambientScale, ...lookOf(dungeon.theme).light,
-  });
+  lighting.setAmbient(lightAt(dungeon.theme));
   cameraFollow.setBounds(built.cameraBounds);
+  pipeline.setViewHeight(dungeon.world ? OUTDOORS_VIEW_HEIGHT : DEFAULT_VIEW_HEIGHT);
   return {
     worldGroup: built.group,
     cutaway: built.cutaway,
     stations: built.stations,
-    setRoomSeen: built.setRoomSeen,
+    setRoomLook: built.setRoomLook,
+    setDarkRoom: built.setDarkRoom,
+    onDeck: built.onDeck,
     hiddenRooms: built.hiddenRooms,
     animate: built.animate,
+    setHour: built.country?.setHour,
     dispose: built.dispose,
     roomScreenBounds: { ...dungeon.bounds, floorY: 0, wallTop: 2.72 },
     activeRoomIdsFor: (x, z) => activeRoomsAt(dungeon, x, z),
@@ -404,6 +515,18 @@ function buildDungeonView({ dungeon, layout }) {
   };
 }
 
+/** On a floor where it gets late, the light and the sky go by how late it is. */
+function showHour(isNew = false) {
+  const { hour } = holdingView;
+  if (!floor.dungeon || (isNew ? hour === 0 : Math.abs(hour - shownHour) < 0.004)) {
+    if (isNew) shownHour = 0;
+    return;
+  }
+  shownHour = hour;
+  lighting.setAmbient(lightAt(floor.dungeon.theme, hour));
+  floorView.setHour?.(hour);
+}
+
 /** Swap everything drawn for the floor the sim has just loaded. */
 function showFloor() {
   clearFloorView();
@@ -413,17 +536,42 @@ function showFloor() {
   pipeline.scene.add(floorView.worldGroup);
   lighting.setPointScale(pipeline.targetHeight / pipeline.isoCamera.viewHeight);
 
+  const { dungeon = null } = floor;
+  glimpses = new Glimpses(dungeon);
   interactableView = new InteractableView({
-    system: floor.interactables, materials, scene: pipeline.scene, isHidden, look: floor.dungeon?.theme.look,
+    system: floor.interactables, materials, scene: pipeline.scene, isHidden: isOutOfSight, look: dungeon?.theme.look,
   });
-  if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden });
+  if (!floor.fixture) trapView = new TrapView({ traps: floor.traps, materials, scene: pipeline.scene, isHidden: isOutOfSight });
   curtainView = new CurtainView(pipeline.scene);
   placedView = new PlacedView({ placed: sim.placed, scene: pipeline.scene, isHidden });
   offerView = new OfferView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
+  findView = new FindView({ interactables: floor.interactables, scene: pipeline.scene, isHidden });
   stationView = new StationView(pipeline.scene);
   liveDropView = new LiveDropView(pipeline.scene);
-  speakerView = new SpeakerView({ scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden });
-  showSeenRooms();
+  speakerView = new SpeakerView({
+    scene: pipeline.scene, speakers: floor.interactables.speakers, isHidden,
+    newsOf: (speaker) => sim.people.has(game.local(), speaker),
+  });
+  gateView = new GateView({ scene: pipeline.scene, shortcuts: sim.shortcuts.shortcuts, look: dungeon?.theme.look });
+  boardView = new BoardView({ scene: pipeline.scene, dungeon, rooms: sim.rooms });
+  hallLights = new HallLights({ scene: pipeline.scene, dungeon, materials });
+  floorLife = new FloorLife({ scene: pipeline.scene, dungeon, onDeck: floorView.onDeck });
+  revolveView = new RevolveView({ scene: pipeline.scene, revolves: floor.dungeon?.revolves ?? [], isHidden });
+  tideView = new TideView({
+    scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
+  });
+  gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
+  growthView = new GrowthView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden });
+  possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
+  perennialView = new PerennialView({ scene: pipeline.scene, isHidden });
+  holdingView = new HoldingView({
+    scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
+  });
+  showHour(true);
+  walkwayView = new WalkwayView({ scene: pipeline.scene, walkways: floor.walkways, isHidden });
+  turfView = new TurfView({ scene: pipeline.scene, turf: game.turf, dungeon: floor.dungeon, doors: floor.interactables.doors, stations: floorView.stations });
+  weatherView = new WeatherView({ scene: pipeline.scene, dungeon: floor.dungeon });
+  showSeenRooms({ snap: true });
   enemyView.enemies = floor.enemies;
   vfx.resetFloor();
   skillFx.resetFloor();
@@ -438,21 +586,25 @@ function showFloor() {
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = Boolean(game.season) && darkReady;
   fightReady = Boolean(game.season) && fightReady; // Every room of a season has the same theme.
+  // A season can be dark in any room of it, whether or not this one is.
+  pipeline.shelf.floorUp(game.season || floor.dungeon?.rooms.some(({ dark }) => dark) ? (fn) => lighting.inTheDark(fn) : null);
   updateActiveLighting();
 }
 
-/** Draw each room that has been seen, and none of the rest. */
-function showSeenRooms() {
-  for (const { id, seen } of game.rooms) {
-    floorView.setRoomSeen(id, seen);
+/** Draw each room that has been seen, as it now stands, those made out through glass, and none of the rest. */
+function showSeenRooms({ snap = false } = {}) {
+  for (const room of game.rooms) {
+    const { id, seen } = room;
+    floorView.setRoomLook(id, lookOfRoom(room, glimpses.has(id)), { snap });
     lighting.setRoomSeen(id, seen);
   }
 }
 
 /**
  * A dark room needs shaders of its own, which stop the game for a third of a second if they are first
- * asked for at its door. The browser builds them in the background once somebody is near one. Not
- * before, as it is slow work where there is no graphics card.
+ * asked for at its door. The shelf (shaderShelf.js) has them built well before. Where it cannot, or
+ * somebody was quicker, they are asked for all at once when a dark room is near. Not before, as it is
+ * slow work where there is no graphics card.
  */
 let darkReady = false;
 let fightReady = false;
@@ -463,7 +615,8 @@ function prepareForTheDark({ x, z }) {
   // In a season the next room is one step away, so it is made ready as the first is shown.
   if (!game.season && !floor.dungeon.rooms.some((room) => room.dark && near(room))) return;
   darkReady = true;
-  lighting.inTheDark(() => (game.season ? pipeline.drawUnseen() : pipeline.warm()));
+  if (game.season) lighting.inTheDark(() => pipeline.drawUnseen());
+  else if (!pipeline.shelf.askedAll) lighting.inTheDark(() => pipeline.warm());
 }
 
 function updateActiveLighting() {
@@ -474,18 +627,26 @@ function updateActiveLighting() {
     pipeline.warmForAFight();
   }
   const ids = floorView.activeRoomIdsFor(body.x, body.z);
-  // In a corridor it stays as light as the corridor is.
-  const dark = Boolean(floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z)?.dark) || houseOf(game).dark;
-  const key = `${ids.join(',')} ${dark}`;
+  // In a corridor it stays as light as the corridor is, and a dark room is dark until it is cleared.
+  const room = floor.dungeon && roomAtWorld(floor.dungeon, body.x, body.z);
+  const isDark = (Boolean(room?.dark) && !isWon(sim.rooms.byId(room.id))) || houseOf(game).dark;
+  const key = `${ids.join(',')}${isDark ? ' dark' : ''}`;
   if (key !== floorView.lastActiveRoomKey) {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
-    lighting.setDarkness(dark ? 1 : 0);
+    lighting.setDarkness(isDark ? 1 : 0);
+    floorView.setDarkRoom(isDark ? room?.id ?? null : null);
   }
 }
 
 // ---- Following the sim ------------------------------------------------------
 for (const type of ['floorChanged', 'chamberChanged']) game.events.on(type, showFloor);
+// For a developer: the show as it is comes nowhere near it.
+game.events.on('recordFull', ({ entries }) => console.warn(`The record is full at ${entries} entries. What happens from now on is not written down.`));
+// The card at the stairs is read for a while, which is time to draw what the next floor needs.
+game.events.on('floorCleared', ({ nextFloor }) => {
+  if (nextFloor !== null) drawTheRest();
+});
 /** After the local contestant is put somewhere at once, the camera is there too. */
 function followMove(id = game.localId) {
   if (id !== game.localId) return;
@@ -495,7 +656,7 @@ function followMove(id = game.localId) {
   floorView?.cutaway?.update(body.x, body.z, 0, { snap: true });
 }
 game.events.on('contestantsWoke', () => followMove());
-for (const type of ['broughtIn', 'escaped']) game.events.on(type, ({ id }) => followMove(id));
+for (const type of ['broughtIn', 'escaped', 'coachRode', 'craneRode']) game.events.on(type, ({ id }) => followMove(id));
 game.events.on('contestantDied', () => {
   if (game.gameState === 'deathCard') heroDemo.override = false;
 });
@@ -506,7 +667,9 @@ game.events.on('contestantDied', () => {
 game.events.on('tick', ({ time, paused }) => {
   if (paused) return;
   vfx.update(FIXED_STEP, time);
+  bossShow.update(FIXED_STEP);
   skillFx.update(FIXED_STEP, time);
+  oddPerkView.update(FIXED_STEP, time);
   partnerView.update(FIXED_STEP, time);
   if (heroDemo.override || game.local().body.poseSeq === shownPoseSeq) return;
   poseHeroRig(FIXED_STEP, time);
@@ -657,7 +820,8 @@ game.setTelemetryProvider(() => ({
   intent: copyIntent(createIntent(), game.local().intent),
   navigation: floor.navGrid.getInfo(),
   world: worldTelemetry(),
-  interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations },
+  interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations, offers: floor.interactables.offers },
+  lamps: (game.growth?.lamps ?? []).map(({ id, roomId, x, z, lit, bed }) => ({ id, roomId, x, z, lit, bed })),
   combat: combat.getInfo(),
   fields: fields.getInfo(),
   fieldView: fieldView.getInfo(),
@@ -671,6 +835,7 @@ game.setTelemetryProvider(() => ({
   duo: duo && { ...duo.getInfo(), partners: partnerView.getInfo() },
   hud: hud.getInfo(),
   ui: floorUi.getInfo(),
+  aimedLob: input.aiming?.spot ?? null,
   guide: guide.getInfo(),
   audio: audio.getInfo(),
   perf: {
@@ -706,6 +871,14 @@ game.registerAction('testGiveKey', ({ hasKey = true } = {}) => {
   game.hasKey = Boolean(hasKey);
   return { hasKey: game.hasKey };
 });
+/** Clear rooms by hand, by id, as if they had been fought for: nothing is paid. Without `ids` it is every room there is to win. */
+game.registerAction('testClearRooms', ({ ids = null } = {}) => {
+  for (const { id, kind } of floor.dungeon.rooms) {
+    if (kind !== 'sealed' || (ids && !ids.includes(id))) continue;
+    floor.enemies.removeRoom(id);
+    Object.assign(sim.rooms.byId(id), { seen: true, state: 'cleared' });
+  }
+});
 game.registerAction('testOpenAllDoors', () => floor.interactables.openAllDoors());
 game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {}) => {
   const px = Number(x);
@@ -722,7 +895,7 @@ game.registerAction('testPlaceHero', ({ x, z, facing, snapCutaway = true } = {})
 /** Put the show in a state it takes a floor to reach: `sheet` is laid over the local contestant's own. */
 game.registerAction('testShow', ({ sheet = {}, viewers = null, health = null, encore = null } = {}) => {
   const contestant = game.local();
-  changeSheet(contestant.body.ctx, contestant, { ...contestant.sheet, ...sheet });
+  changeSheet(contestant.body.ctx, contestant, laidOver(contestant.sheet, sheet));
   if (viewers !== null) contestant.audience.viewers = Number(viewers);
   if (health !== null) contestant.body.hp = contestant.body.maxHp * Number(health);
   if (encore !== null) contestant.encore.charge = Number(encore);
@@ -768,6 +941,11 @@ game.registerAction('testMoveTorch', ({ x, z } = {}) => {
   clearIntentMovement();
   placeLocalContestant(nextX, nextZ, body.facing);
   return lighting.getTorchPosition();
+});
+/** Stand a revolve at one of its quarters, in one of its phases. */
+game.registerAction('testSetRevolve', ({ id, at = 0, phase = 'rest', clock = 1 } = {}) => {
+  sim.revolves.restore([{ id, at, phase, clock }]);
+  return structuredClone(game.revolves);
 });
 game.registerAction('testFindPath', ({ from, to, allowPartial = false, smooth = true, allowHazards = false } = {}) => {
   if (!from || !to || !Number.isFinite(from.x) || !Number.isFinite(from.z) || !Number.isFinite(to.x) || !Number.isFinite(to.z)) {
@@ -842,7 +1020,7 @@ game.registerAction('testFloorPacing', () => {
   if (!floor.dungeon) return { fixture: true };
   const dungeon = floor.dungeon;
   const start = dungeon.rooms[dungeon.startRoomId];
-  const key = dungeon.rooms[dungeon.keyRoomId];
+  const key = dungeon.rooms[dungeon.keyRoomId ?? game.turf.blocks[0].roomId];
   const exit = dungeon.rooms[dungeon.exitRoomId];
   const toKey = floor.navGrid.findPath({ x: start.cx, z: start.cz }, { x: key.cx, z: key.cz });
   const toExit = floor.navGrid.findPath({ x: key.cx, z: key.cz }, { x: exit.cx, z: exit.cz });
@@ -958,6 +1136,15 @@ game.registerAction('testSetGold', ({ gold = 0 } = {}) => {
   changeSheet(me.body.ctx, me, { ...me.sheet, gold: Math.max(0, Math.floor(value)) });
   return { gold: me.sheet.gold };
 });
+game.registerAction('testSegment', ({ segment } = {}) => {
+  // The room the contestant is in is cleared by hand, and has the sign of this one in it.
+  const { id } = sim.rooms.roomAt(game.local().body);
+  Object.assign(sim.rooms.byId(id), { state: 'cleared', seen: true, entryDoorId: floor.interactables.doors.find(({ roomId }) => roomId === id).id });
+  floor.enemies.removeRoom(id);
+  floor.interactables.openRoom(id);
+  sim.segments.open(id, segment);
+  return { ...floor.interactables.sign };
+});
 game.registerAction('testSpawnCoins', ({ x, z, count = 4 } = {}) => pickups.spawnCoins(Number(x), Number(z), Number(count)));
 game.registerAction('testSpawnItem', ({ x, z, itemId = 'stale_bagel' } = {}) => pickups.spawnItem(Number(x), Number(z), itemId));
 game.registerAction('testRestartFloor', () => sim.restartFloor());
@@ -972,9 +1159,9 @@ game.registerAction('testSpawnDebris', ({ kind = 'bone', x = game.local().body.x
   vfx.spawnDebris(kind, Number(x), Number(z), Number(count));
   return vfx.getInfo();
 });
-game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0 } = {}) => {
+game.registerAction('testSpawnEnemy', ({ kind = 'skeleton', x = 0, z = 0, hp, attackCooldown, roomId = null, facing = 0, rider = null } = {}) => {
   const info = floor.enemies.spawnEnemy(kind, {
-    x: Number(x), z: Number(z), hp, attackCooldown, roomId, facing,
+    x: Number(x), z: Number(z), hp, attackCooldown, roomId, facing, rider,
   });
   game.boss = floor.enemies.getBossInfo();
   return info;
@@ -987,6 +1174,12 @@ game.registerAction('testSetEnemyHp', ({ id = null, index = 0, hp = 1 } = {}) =>
   if (target.hp <= 0) target.alive = false;
   game.boss = floor.enemies.getBossInfo();
   return floor.enemies.enemyInfo(target);
+});
+/** Bring the next raid of a turf war, or the end of the notice given of one, to so many seconds from now. */
+game.registerAction('testTurf', ({ clock = null, left = null } = {}) => {
+  if (clock !== null) game.turf.clock = Number(clock);
+  if (left !== null && game.turf.raid) game.turf.raid.left = Number(left);
+  return structuredClone(game.turf);
 });
 game.registerAction('testClearEnemies', () => {
   floor.enemies.clearEnemies();
@@ -1028,26 +1221,55 @@ window.addEventListener('resize', handleResize);
 // ---- Draw the floor the sim booted with and start the render loop ----------
 showFloor();
 
+/** What somebody asked for, when it is what E would take up. */
+function findInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  return thing?.kind === 'find' ? thing : null;
+}
+
+/** The gravity switch, when it is what E would take up, and what E would do to it. One that somebody holds says so. */
+function switchInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  if (thing?.kind !== 'switch') return null;
+  const each = sim.gravity.switchOf(thing.roomId);
+  const does = each.lock > 0 ? `held for ${Math.ceil(each.lock)} s` : isDown(each) ? 'give the room its weight' : 'make the room light';
+  return { kind: 'switch', id: `${thing.id}:${does}`, name: 'Gravity Switch', does };
+}
+
+/** A lamp that is out, when it is what E would take up. */
+function lampInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  return thing?.kind === 'lamp' ? { kind: 'lamp', id: thing.id, name: 'Lamp, Unlit', does: 'light it' } : null;
+}
+
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
   const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) ?? switchInReach(body) ?? lampInReach(body) : null,
     sheet,
-    input.keyNames().interact,
   );
 }
 
 const accumulator = createAccumulator();
+const safely = createSafely(throwLater);
 let lastTime = performance.now();
 
 function frame(now) {
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
+  // The results card stands until somebody reads it, over a floor where nothing happens any more.
+  const drawFor = pauseRest.turn(standsStill() || game.gameState === 'results', now); // `now` in play, always
+  if (drawFor === null) {
+    advance(deltaSeconds); // the way on from the results is a step of the rules
+    syncPage();
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
-  const seconds = now / 1000;
+  const seconds = drawFor / 1000;
 
   // Real frame-time monitor with a conservative adaptive fallback. Tests and
   // short interactions stay on the full-quality path; sustained slow frames on
@@ -1067,25 +1289,47 @@ function frame(now) {
     }
   }
 
-  // Two cannot stop the clock for each other.
-  if (duo) duo.advance(deltaSeconds);
-  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
-  showSeenRooms();
-  interactableView.sync();
-  combatView.sync();
-  fieldView.sync();
-  enemyView.sync(seconds);
-  monsterView.sync(floor.enemies.enemies, seconds);
-  telegraphView.sync(floor.enemies.enemies, seconds);
-  speakerView.sync(game.local().body, seconds, dt);
-  floorView.animate?.(seconds);
-  syncSpeech();
-  trapView?.sync(seconds);
-  liveDropView.sync(sim.sponsors.drops, seconds);
-  curtainView.sync(floor.interactables.doors, game.rooms, seconds);
-  placedView.sync(game.rooms, seconds);
-  offerView.sync(game.local().sheet.race, seconds);
-  stationView.sync(floorView.stations, game.rooms, seconds);
+  advance(deltaSeconds);
+  safely('glimpses', () => glimpses.look(game.local().body));
+  safely('showSeenRooms', () => showSeenRooms());
+  safely('interactableView', () => interactableView.sync());
+  safely('combatView', () => combatView.sync());
+  safely('fieldView', () => fieldView.sync());
+  safely('enemyView', () => enemyView.sync(seconds));
+  safely('monsterView', () => monsterView.sync(floor.enemies.enemies, seconds));
+  safely('bossCard', () => bossCard.sync(game.time, ['playing', 'victory'].includes(game.gameState)));
+  safely('riderView', () => riderView.sync(floor.enemies.enemies, seconds));
+  safely('segmentView', () => segmentView.sync({ sign: floor.interactables.sign, segment: game.segment, contestantId: game.localId }, seconds));
+  safely('telegraphView', () => telegraphView.sync(floor.enemies.enemies, seconds));
+  safely('aimView', () => aimView.sync(game.gameState === 'playing' ? markedFoe(sim, game.local()) : null, seconds));
+  safely('speakerView', () => speakerView.sync(game.local().body, seconds, dt));
+  safely('turfView', () => turfView.sync(game.turf, game.rooms, seconds));
+  safely('gateView', () => gateView.sync(seconds));
+  safely('boardView', () => boardView.sync(seconds));
+  safely('hallLights', () => hallLights.sync(game.rooms, seconds));
+  safely('floorLife', () => floorLife.sync({
+    rooms: game.rooms, shortcuts: sim.shortcuts.shortcuts, doors: floor.interactables.doors ?? [],
+    bodies: game.contestants.map(({ body }) => body),
+  }, seconds, dt));
+  safely('revolveView', () => revolveView.sync(game.revolves, seconds));
+  safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
+  safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
+  safely('growthView', () => growthView.sync({ game }, seconds));
+  safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
+  safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
+  safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));
+  safely('hour', () => showHour());
+  safely('walkwayView', () => walkwayView.sync(floor.time));
+  safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));
+  safely('floor', () => floorView.animate?.(seconds));
+  safely('syncSpeech', () => syncSpeech());
+  safely('trapView', () => trapView?.sync(seconds));
+  safely('liveDropView', () => liveDropView.sync(sim.sponsors.drops, seconds));
+  safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, seconds));
+  safely('placedView', () => placedView.sync(game.rooms, seconds, input.aiming?.spot));
+  safely('offerView', () => offerView.sync(game.local(), seconds));
+  safely('findView', () => findView.sync(game.localId, seconds));
+  safely('stationView', () => stationView.sync(floorView.stations, game.rooms, seconds));
 
   if (heroDemo.override) {
     let heroAnim;
@@ -1103,8 +1347,8 @@ function frame(now) {
   }
 
   const { body, intent } = game.local();
-  updateActiveLighting();
-  floorView.cutaway?.update(body.x, body.z, dt);
+  safely('updateActiveLighting', () => updateActiveLighting());
+  safely('cutaway', () => floorView.cutaway?.update(body.x, body.z, dt));
 
   const lookX = heroDemo.override ? heroDemo.moveX : intent.moveX;
   const lookZ = heroDemo.override ? heroDemo.moveZ : intent.moveZ;
@@ -1118,14 +1362,28 @@ function frame(now) {
 
   lighting.update(seconds, dt);
   if (!floorUi.covers) { // a panel over the whole screen hides the floor: there is nothing to draw
-    pipeline.render(seconds);
-    hud.render();
+    safely('picture', () => pipeline.render(seconds));
+    safely('hud', () => hud.render());
   }
-  floorUi.sync();
-  guide.sync();
-  audio.sync({ paused: floorUi.paused && !duo });
-  partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28)), scale: 2 });
+  syncPage();
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
   requestAnimationFrame(frame);
+}
+
+/** Two cannot stop the clock for each other, but whoever is left can. */
+const standsStill = () => floorUi.paused && (!duo || duo.alone);
+
+function advance(deltaSeconds) {
+  if (standsStill()) return;
+  if (duo) duo.advance(deltaSeconds);
+  else accumulator.advance(deltaSeconds, () => game.step());
+}
+
+/** What stands beside the picture. It goes on at every refresh, also while a paused floor is not drawn. */
+function syncPage() {
+  safely('floorUi', () => floorUi.sync());
+  safely('guide', () => guide.sync());
+  safely('audio', () => audio.sync({ paused: standsStill() }));
 }
 
 document.addEventListener('visibilitychange', () => {
@@ -1133,4 +1391,14 @@ document.addEventListener('visibilitychange', () => {
   lastTime = performance.now();
 });
 
-requestAnimationFrame(frame);
+// The Curtain lies round open ground from the start, so its shader belongs to the first picture.
+safely('curtainView', () => curtainView.sync(floor.interactables.doors, game.rooms, 0));
+
+/**
+ * Kept once the floor is on the way to the screen. No time passes on it before its shaders are ready.
+ * They are asked for a moment after the floor is made: both at once would hold the page for longer.
+ */
+export const opened = new Promise((resolve) => { setTimeout(resolve); }).then(() => pipeline.prepare()).then(() => {
+  lastTime = performance.now();
+  requestAnimationFrame(frame);
+});

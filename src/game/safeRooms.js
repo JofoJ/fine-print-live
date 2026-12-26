@@ -1,6 +1,7 @@
 // What a safe room is for. `stationNear` is how a command asks whether the contestant
 // stands at what it needs. Each command gives the first reason it has to refuse.
 
+import { rideCoach } from './coach.js';
 import { applySheet } from './contestants.js';
 import { GEAR, ITEMS, hasId, liveRecord } from './content/index.js';
 import { gainGear } from './gearDrops.js';
@@ -8,38 +9,53 @@ import { addItem, changeGold, countOf, spendItem, stowItem, takeItem } from './p
 import { REST } from './season.js';
 import { addGear, allocateStats, teachSkill } from './sheet.js';
 import { priceFor, sellPrice, shopStock } from './shop.js';
+import { stallOff } from './turf.js';
 
 /** How far off a station can be used: as far as Interact works on it. */
 export const STATION_REACH = 2;
 
-/** Whether a contestant is within reach of a station of this kind, in the same room as it. */
-export function stationNear({ rooms }, { body }, kind) {
+/** The station of this kind that is open and that a contestant is within reach of, in the same room as it, or null. */
+function stationAt({ rooms }, { body }, kind) {
   const room = rooms.roomAt(body);
-  if (!room || !body.alive) return false;
-  return rooms.interactables.stations.some(({ station, roomId, x, z }) => (
-    station === kind && roomId === room.id && Math.hypot(body.x - x, body.z - z) < STATION_REACH));
+  if (!room || !body.alive) return null;
+  return rooms.interactables.stations.find(({ station, roomId, x, z, closed }) => (
+    station === kind && !closed && roomId === room.id && Math.hypot(body.x - x, body.z - z) < STATION_REACH)) ?? null;
+}
+
+/** Whether a contestant can use a station of this kind where it stands. */
+export function stationNear(ctx, contestant, kind) {
+  return stationAt(ctx, contestant, kind) !== null;
+}
+
+/** The cot of a season's stop: a share of Health and the other two bars, once each. */
+function restInSeason({ events, game, combat }, { id, body }) {
+  if (game.season.rested.includes(id)) {
+    events.emit('restRefused', { id });
+    return;
+  }
+  game.season.rested.push(id);
+  const before = body.hp;
+  combat.heal(body, body.maxHp * REST);
+  Object.assign(body, { mp: body.maxMp, stamina: body.maxStamina });
+  events.emit('rested', { id, amount: body.hp - before });
 }
 
 /**
- * What Interact does at a station, besides saying that it was used: a cot fills the three bars. In a season it
- * gives back a share of Health and fills the other two, once each.
+ * What Interact does at a station, besides saying that it was used: a cot fills the three
+ * bars, and is where that contestant wakes after a death; the coach goes to the next town, and so does the crane.
  */
-export function useStation({ events, game, combat }, { id, body }, station) {
+export function useStation(ctx, contestant, { station, roomId }) {
+  if (station === 'coach') rideCoach(ctx, contestant, roomId);
+  if (station === 'crane') ctx.machines.ride(contestant, roomId);
   if (station !== 'cot') return;
-  if (game.season) {
-    if (game.season.rested.includes(id)) {
-      events.emit('restRefused', { id });
-      return;
-    }
-    game.season.rested.push(id);
-    const before = body.hp;
-    combat.heal(body, body.maxHp * REST);
-    Object.assign(body, { mp: body.maxMp, stamina: body.maxStamina });
-    events.emit('rested', { id, amount: body.hp - before });
+  if (ctx.game.season) {
+    restInSeason(ctx, contestant);
     return;
   }
-  body.refreshBars({ fill: true });
-  events.emit('rested', { id });
+  contestant.cotRoomId = roomId;
+  contestant.body.refreshBars({ fill: true });
+  ctx.events.emit('rested', { id: contestant.id });
+  ctx.machines.rested(contestant, roomId);
 }
 
 /** Whether a contestant has the skill a video teaches, or holds the video already. */
@@ -79,14 +95,15 @@ export const SAFE_ROOM_COMMANDS = {
   withdraw: (ctx, contestant, { amount }) => bank(ctx, contestant, amount, -1),
   /** At the shop, `itemId` or `gearId`, with the gold it carries. */
   buy: (ctx, contestant, { itemId = null, gearId = null }) => {
-    if (!stationNear(ctx, contestant, 'shop')) return 'away';
+    const shop = stationAt(ctx, contestant, 'shop');
+    if (!shop) return 'away';
     const stock = shopStock(ctx.game.floorNumber, { runSeed: ctx.game.runSeed, contestant, season: ctx.game.season });
     const record = itemId !== null
       ? stock.items.includes(itemId) && ITEMS[itemId]
       : stock.gear.includes(gearId) && GEAR[gearId];
     if (!record) return 'not_sold';
     if (record.teaches && hasSeen(contestant, record)) return 'known';
-    const paid = changeGold(contestant.sheet, -priceFor(contestant, record));
+    const paid = changeGold(contestant.sheet, -priceFor(contestant, record, stallOff(ctx.game.turf, shop)));
     if (!paid) return 'gold';
     if (itemId !== null) applySheet(ctx, contestant, addItem(paid, itemId).sheet);
     else gainGear(ctx, contestant, gearId, { from: 'shop', sheet: paid });

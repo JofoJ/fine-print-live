@@ -18,6 +18,9 @@ const DOORSTEP = 1.8;
 const ROOM_TO_BREATHE = 3.5;
 /** How near a wall, a doorway or each other the things that fine print puts in a room may be, in tiles. */
 const ELBOW_ROOM = Object.freeze({ wall: 1, door: 3, apart: 2.5 });
+/** What there is on the floor but its gates and its people: those join rooms, and these go to and send for others, that a chamber does not have. */
+const THINGS = Object.freeze(Object.fromEntries(Object.entries(ORIENTATION.objects).filter(([, { kind }]) => !['gate', 'person'].includes(kind))));
+const PEOPLE = Object.entries(ORIENTATION.objects).filter(([, { kind }]) => kind === 'person').map(([mark]) => mark).join('');
 const OPPOSITE = Object.freeze({ north: 'south', south: 'north', west: 'east', east: 'west' });
 
 /**
@@ -95,16 +98,16 @@ function scatter(rng, rows, mark, count, clearOf) {
 export function buildChamber({ arena: id, monsters, contracts = 0, later = [], goal = null, terms = {}, seed }) {
   const { room: index, kind, without, enter, leave } = arenaById(id);
   const exits = leave.slice(0, Math.max(1, contracts));
-  const { map, rooms, objects, furniture } = ORIENTATION;
+  const { map, rooms, furniture } = ORIENTATION;
   const { x, z, width, depth, rank, ...room } = rooms[index]; // Nobody chooses to come in, so no door is rated.
-  const drawnRows = map.slice(z, z + depth).map((row) => [...row.slice(x, x + width)].map((mark) => (without.includes(mark) ? '.' : mark)).join(''));
+  const drawnRows = map.slice(z, z + depth).map((row) => [...row.slice(x, x + width)].map((mark) => ((without + PEOPLE).includes(mark) ? '.' : mark)).join(''));
   const rng = new RNG(deriveSeed(seed, 'terms'));
   const sills = [enter, ...exits].flatMap((exit) => sillOf(exit, { width, depth }));
   const lent = scatter(rng, drawnRows, 'S', terms.spikes ?? 0, sills);
   const posts = [...drawnRows.join('')].filter((mark) => mark === '*').length;
   const { rows } = scatter(rng, lent.rows, '*', Math.max(0, monsters.length - posts), sills);
   const dungeon = drawnFloor({
-    number: 1, theme: OFFICE_THEME, objects, furniture,
+    number: 1, theme: OFFICE_THEME, objects: THINGS, furniture,
     rooms: [{ ...room, role: kind === 'safe' ? 'safe' : 'combat', dark: Boolean(room.dark || terms.dark), monsters, x: AT, z: AT, rows }],
     halls: [hallAt(enter, { width, depth }), ...exits.map((exit) => hallAt(exit, { width, depth }))],
   })({ seed });

@@ -4,9 +4,10 @@ import { deepFreeze } from '../../src/core/freeze.js';
 import { CLASSES, SKILLS, liveRecord } from '../../src/game/content/index.js';
 import { derive, ownStats, skillLevelOf } from '../../src/game/derive.js';
 import {
-  GEAR_SLOTS, addGear, addUse, allocateStats, equip, grantXp, learnEarned, newSheet, pointsEarned, setLoadout,
+  GEAR_SLOTS, MAX_LEVEL, addGear, addUse, allocateStats, equip, grantXp, learnEarned, newSheet, pointsEarned, setLoadout,
   sheetAtLevel, teachSkill, usesForLevel, xpToNext,
 } from '../../src/game/sheet.js';
+import { readSheet } from '../../src/game/worldSave.js';
 
 // Every sheet handed to a function is frozen, so changing one would throw.
 const fresh = (race) => deepFreeze(newSheet(race));
@@ -19,10 +20,13 @@ test('a new sheet', () => {
     xp: 0,
     race: null,
     cls: null,
+    second: null,
     stats: { brawn: 5, reflex: 5, grit: 5, smarts: 5, charm: 5 },
     unspent: 0,
     skills: { stapler: 0, walk_it_off: 0 },
     loadout: ['stapler', 'walk_it_off', null, null],
+    spare: [null, null, null, null],
+    bar: 0,
     items: { stale_bagel: 2, smelling_salts: 1, stasis_plate: 1 },
     locker: {},
     belt: { restorative: 'stale_bagel', gadget: null },
@@ -43,6 +47,10 @@ test('a new sheet', () => {
     counters: {},
     seen: [],
     companions: {},
+    racked: false,
+    talks: {},
+    talksOn: 0,
+    favours: {},
   });
 });
 
@@ -89,6 +97,16 @@ test('XP carries on over several levels', () => {
   // The skill for the downed takes no slot by itself.
   assert.deepEqual(sheet.loadout, ['stapler', 'walk_it_off', 'make_a_scene', null]);
   assert.equal(sheet.skills.make_a_scene, 0);
+});
+
+test('no XP gives a level above the highest, and it goes on counting', () => {
+  const total = Array.from({ length: MAX_LEVEL - 1 }, (_, i) => xpToNext(i + 1)).reduce((sum, need) => sum + need);
+  const first = grantXp(fresh('human'), total + 10 * xpToNext(MAX_LEVEL));
+  assert.deepEqual([first.sheet.level, first.levelsGained, first.sheet.xp], [MAX_LEVEL, MAX_LEVEL - 1, 10 * xpToNext(MAX_LEVEL)]);
+  assert.equal(first.sheet.unspent, pointsEarned(MAX_LEVEL));
+  const second = grantXp(deepFreeze(first.sheet), 5);
+  assert.deepEqual([second.sheet.level, second.levelsGained, second.sheet.xp], [MAX_LEVEL, 0, first.sheet.xp + 5]);
+  assert.deepEqual(readSheet(second.sheet, 'human'), second.sheet);
 });
 
 test('XP is floored, and nothing comes of none', () => {
@@ -148,10 +166,10 @@ test('a video teaches one live skill, once', () => {
 });
 
 test('a skill learned with every slot full is only known', () => {
-  const full = deepFreeze({ ...newSheet(), skills: { a: 0, b: 0, c: 0, d: 0 }, loadout: ['a', 'b', 'c', 'd'] });
+  const full = deepFreeze({ ...newSheet(), skills: { a: 0, b: 0, c: 0, d: 0 }, loadout: ['a', 'b', 'c', 'd'], spare: ['e', 'f', 'g', 'h'] });
   const { sheet } = teachSkill(full, 'phase_step');
   assert.equal(sheet.skills.phase_step, 0);
-  assert.deepEqual(sheet.loadout, ['a', 'b', 'c', 'd']);
+  assert.deepEqual([sheet.loadout, sheet.spare], [full.loadout, full.spare]);
 });
 
 test('use grows only a skill that was learned', () => {
@@ -266,7 +284,7 @@ test('a sheet at a level', () => {
 });
 
 test('a class puts its skills first', () => {
-  const sheet = sheetAtLevel({ race: 'mallrat', cls: 'electrician', level: 22 });
+  const sheet = sheetAtLevel({ race: 'mallrat', cls: 'electrician', level: 23 });
   const general = ['stapler', 'walk_it_off', 'make_a_scene', ...live('cpr_probably', 'pep_talk'), 'cheap_shot'];
   const own = live(...CLASSES.electrician.skills);
   assert.equal(sheet.cls, 'electrician');

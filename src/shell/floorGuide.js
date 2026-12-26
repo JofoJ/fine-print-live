@@ -4,16 +4,21 @@
 
 import { CLAUSES } from '../game/content/live/clauses.js';
 import { objectiveFacts, objectiveOf } from '../game/objective.js';
+import { FLOORS } from '../world/floors/index.js';
 import { drawMap, fitMap, headingOnMap, mapOf, tilesOf, toMap } from '../render/hud/floorMap.js';
+import { paintWorldMap } from '../render/hud/worldMap.js';
 import { Nudge, alongPath, arrowTo } from '../render/hud/nudge.js';
+import { actionOf } from '../input/keys.js';
 import { el } from './dom.js';
+import { keyFor } from './panels/kit.js';
 
 const LOOK_SECONDS = 0.1; // between two looks at what the map and the objective say
 const PATH_SECONDS = 0.4;
 const AHEAD = 7; // how far along the way the arrow points, in metres
 const LEGEND = Object.freeze([
   ['unfought', 'Not cleared'], ['cleared', 'Cleared'], ['live', 'Fighting'], ['safe', 'Safe'],
-  ['shut', 'Shut door'], ['locked', 'Locked door'],
+  ['shut', 'Shut door'], ['locked', 'Locked door'], ['unleased', 'Not leased'],
+  ['held', 'Held'], ['lost', 'Lost'], ['notice', 'Notice'], ['hand', 'Hands'],
 ]);
 const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
@@ -25,12 +30,13 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   const goal = el('i', { className: 'goal', hidden: true });
   pins.append(goal);
   const title = el('b', { className: 'title' });
-  const map = el('div', { className: 'map', data: { ui: 'map' }, title: 'Map (M)' },
-    title, canvas, pins, el('kbd', {}, 'M'),
+  const map = el('div', { className: 'map', data: { ui: 'map' }, title: 'Map' },
+    title, canvas, pins, keyFor('map'),
     el('p', { className: 'legend' }, ...LEGEND.map(([kind, text]) => el('span', { className: kind }, text))));
   const words = el('p', { className: 'objective', role: 'status', data: { ui: 'objective' } });
+  const favours = el('ul', { className: 'favours', hidden: true, data: { ui: 'favours' } });
   const small = el('p', { className: 'fine-print', hidden: true, data: { ui: 'fine-print' } });
-  const root = el('div', { id: 'guide', hidden: true }, map, words, small);
+  const root = el('div', { id: 'guide', hidden: true }, map, words, small, favours);
   const arrow = el('div', { id: 'way', hidden: true, 'aria-hidden': 'true' }, el('i', {}));
   root.classList.toggle('no-map', Boolean(game.season));
   parent.append(root, arrow);
@@ -38,8 +44,10 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   let large = false;
   let tiles = null; // of the floor below
   let dungeon = null;
+  let land = null; // and what they lie on, if it is out of doors
   let fit = null;
   let drawn = ''; // what the map last showed
+  let asked = ''; // what the favours last said
   let draws = 0;
   let objective = null;
   let doing = null;
@@ -56,7 +64,7 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   map.addEventListener('click', () => setLarge(!large));
   window.addEventListener('keydown', (event) => {
     if (root.hidden || game.season || event.repeat || event.metaKey || event.ctrlKey || event.altKey || isTyping(event.target)) return;
-    if (event.code === 'KeyM') setLarge(!large);
+    if (actionOf(event.code) === 'map') setLarge(!large);
     else if (event.code === 'Escape' && large) {
       setLarge(false);
       event.stopImmediatePropagation(); // it shut the map, so it does not pause as well
@@ -68,15 +76,27 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
   const covered = () => game.gameState !== 'playing' || game.sandbox || !sim.floor.dungeon
     || Boolean(document.querySelector('#ui.panel-open, #ui.over'));
 
+  /** Under the objective, and never in its place: what people have asked for, and who waits to pay. */
+  function showFavours(lines) {
+    const says = JSON.stringify(lines);
+    if (says === asked) return;
+    asked = says;
+    favours.hidden = lines.length === 0;
+    favours.replaceChildren(...lines.map(({ text, ready }) => el('li', { className: ready ? 'ready' : '' }, text)));
+  }
+
   function look() {
     if (sim.floor.dungeon !== dungeon) {
       dungeon = sim.floor.dungeon;
       tiles = tilesOf(dungeon);
+      land = dungeon.world ? paintWorldMap(dungeon) : null;
+      root.classList.toggle('land', Boolean(land));
       drawn = '';
     }
     const { doors, stairs, chests } = sim.floor.interactables;
     const facts = objectiveFacts(sim);
     objective = objectiveOf(facts);
+    root.classList.toggle('holding', Boolean(game.holding));
     // Whoever is under the map in a fight must be seen, and hit by a click on them.
     root.classList.toggle('fight', facts.rooms.some(({ state }) => state === 'live'));
     if (words.textContent !== (objective?.text ?? '')) words.textContent = objective?.text ?? '';
@@ -84,28 +104,33 @@ export function createFloorGuide({ sim, project, parent = document.body }) {
     const clause = facts.rooms.some(({ state }) => state === 'live') ? CLAUSES[game.season?.contract.clause] : null;
     small.hidden = !clause;
     if (clause && small.textContent !== clause.text) small.textContent = clause.text;
+    const lines = sim.people.linesFor(game.local());
+    showFavours(lines);
     const { sheet } = game.local();
     doing = objective?.target && game.mode === 'player' ? JSON.stringify([
       objective.id, game.floorNumber, game.slain, sheet.gold, sheet.parcels.length, sheet.items,
       facts.rooms.map(({ state }) => state), chests.filter(({ opened }) => opened).length,
-      sim.floor.interactables.readingOf(game.localId),
+      sim.floor.interactables.readingOf(game.localId), lines,
     ]) : null;
 
-    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey });
+    const shown = mapOf({ dungeon, rooms: sim.rooms.rooms, doors, stairs, hasKey: game.hasKey, shortcuts: sim.shortcuts.shortcuts, turf: game.turf, holding: game.holding, monsters: [...sim.floor.enemies.enemies.values()] });
     const { clientWidth: width, clientHeight: height } = canvas;
     const sharp = Math.min(3, window.devicePixelRatio || 1);
     const says = JSON.stringify([shown, width, height, sharp, large]);
     if (says === drawn || width === 0 || game.season) return;
     drawn = says;
     draws += 1;
-    title.textContent = dungeon.theme.name;
+    const floor = FLOORS[game.floorNumber];
+    title.textContent = floor?.theme === dungeon.theme ? floor.name : dungeon.theme.name;
     const em = parseFloat(getComputedStyle(root).fontSize);
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(height * sharp);
-    fit = fitMap(shown, tiles, { width, height, most: em * (large ? 1.1 : 0.42) });
+    fit = fitMap(shown, tiles, { width, height, most: em * (large ? 1.1 : 0.42), whole: Boolean(land) });
     const ctx = canvas.getContext('2d');
     ctx.setTransform(sharp, 0, 0, sharp, 0, 0);
-    drawMap(ctx, shown, tiles, fit, { width, height, text: large ? em * 0.9 : 0 });
+    drawMap(ctx, shown, tiles, fit, {
+      width, height, text: large ? em * 0.9 : 0, land, places: dungeon.world?.towns.map(({ name, x, z, rows }) => ({ name, x: x + rows[0].length / 2 + 5, z: z + rows.length + 5 })),
+    });
   }
 
   const pin = (node, point, turn = '') => {

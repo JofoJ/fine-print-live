@@ -7,21 +7,22 @@ import { STAT_NAMES } from './stats.js';
 
 /** What the perks of a combatant that has none change: nothing. */
 export const NO_MODS = deepFreeze({
-  dealt: {}, spreadMult: 1, healMult: 1, dotMult: 1, comboMult: 1, aoeMult: 1, potency: {},
+  dealt: {}, spreadMult: 1, healMult: 1, dotMult: 1, comboMult: 1, aoeMult: 1, potency: {}, reads: {},
   crit: 0, critMult: 1.5, perStatus: 0, opener: 1, execute: 1, swing: false, lowHpDealt: 1, momentum: 0,
   thorns: 0, reach: 1, speedMult: 1, statusSeconds: 0, dotSpread: false, killMp: 0, killHaste: 0, dodgeHaste: 0,
   dodgeShield: 0, grudge: 0, guardGauge: 0, runSure: false, partyLeech: 0, echo: 0, echoAll: false, freeCast: 0, mpRegen: 0, cheatDeath: false,
-  variety: false, freeRoll: 0, pullMult: 1,
+  variety: false, freeRoll: 0, pullMult: 1, firstHit: 1, thornSlow: 0, walkMult: 1, healTaken: 1, pushMult: 1,
 });
 
 export function modsOf(combatant) {
   return combatant?.mods ?? NO_MODS;
 }
 
-/** A power-based effect's worth from this source, for the skill it is part of. */
+/** A power-based effect's worth from this source, for the skill it is part of: by its own stat, or one its source reads it by. */
 export function powerOf(effect, source, skillId) {
-  const stat = source?.stats?.[effect.stat] ?? 0;
-  return effect.power * (6 + 2 * stat + (source?.level ?? 1)) * (modsOf(source).potency[skillId] ?? 1);
+  const { potency, reads } = modsOf(source);
+  const stat = Math.max(source?.stats?.[effect.stat] ?? 0, source?.stats?.[reads?.[skillId]] ?? 0);
+  return effect.power * (6 + 2 * stat + (source?.level ?? 1)) * (potency[skillId] ?? 1);
 }
 
 /** What a heal effect gives: a fixed amount, or power that the healer's perks raise. */

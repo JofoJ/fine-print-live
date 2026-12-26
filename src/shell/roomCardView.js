@@ -12,20 +12,28 @@ import { foesInside } from '../game/roomCard.js';
 import { PARCELS } from '../game/content/index.js';
 import { firstAidOf, parcelOf } from '../game/season.js';
 import { el } from './dom.js';
+import { keyFor } from './panels/kit.js';
 
 const chips = (label, types, className) => (types.length === 0 ? [] : [
   el('span', { className: `chips ${className}` }, `${label} `,
     ...types.map((type) => el('b', { data: { type } }, type))),
 ]);
 
-function foeRow({ name, count, boss, weak, resist }) {
-  return el('li', { className: boss ? 'foe boss' : 'foe' },
+/** Which way the lever of a room is, in the words of the notice beside the first one. */
+const LEVER = Object.freeze({ light: 'down', heavy: 'up' });
+
+function foeRow({ recordId, name, count, boss, weak, resist, softer = null, rider = null }, i, foes) {
+  // One with a Rider comes first, and others of its kind below. What the kind is weak to is said once.
+  const said = foes.slice(0, i).some((other) => other.recordId === recordId);
+  return el('li', { className: boss ? 'foe boss' : rider ? 'foe rider' : 'foe' },
     el('span', { className: 'count' }, boss ? '★' : `${count}×`),
     el('div', {},
       el('strong', {}, name),
-      el('div', { className: 'facts' },
+      ...(rider ? [el('p', { className: 'terms' }, el('b', {}, rider.name), ` ${rider.does}`)] : []),
+      ...(said ? [] : [el('div', { className: 'facts' },
         ...chips('Weak to', weak, 'weak'), ...chips('Resists', resist, 'resist'),
-        ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))));
+        ...(softer ? [el('span', { className: 'chips lever' }, 'Hurt more: switch ', el('b', {}, LEVER[softer]))] : []),
+        ...(weak.length + resist.length === 0 ? [el('span', { className: 'chips' }, 'Nothing on file')] : []))])));
 }
 
 /** What a contract pays, and for what: `room` is the name of the next one. Fine print raises it. */
@@ -89,7 +97,7 @@ export function createRoomCardView(parent) {
   return {
     /**
      * `card` is roomCard's, or null. `title` is the room's name, if it has one. A season's card is
-     * { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, rematch, crowd, room, key } }, with the key that signs it.
+     * { foes, contract: { reward, premium, venture, clause, later, goal, price, rated, rematch, crowd, room } }.
      */
     sync(card, title = null) {
       const key = JSON.stringify([card, title]);
@@ -104,7 +112,7 @@ export function createRoomCardView(parent) {
           ...asks(card.contract),
           ...finePrint(card.contract),
           el('ul', {}, ...card.foes.map(foeRow)),
-          el('p', { className: 'tip' }, el('kbd', {}, card.contract.key), card.contract.reward.kind === 'rest' || card.contract.reward.kind === 'release' ? ' Go on' : ' Sign'),
+          el('p', { className: 'tip' }, keyFor('interact'), card.contract.reward.kind === 'rest' || card.contract.reward.kind === 'release' ? ' Go on' : ' Sign'),
         );
         return;
       }
@@ -117,11 +125,11 @@ export function createRoomCardView(parent) {
         ...(card.placed.length === 0 ? [] : [el('p', { className: 'placed' },
           `Yours, inside: ${card.placed.map(({ name, count }) => (count > 1 ? `${name} ×${count}` : name)).join(', ')}`)]),
         ...(card.noEscape ? [el('p', { className: 'no-escape' }, 'No early exit from this room.')] : []),
-        el('p', { className: 'tip' }, el('kbd', {}, 'Tab'), ' Prepare'),
+        el('p', { className: 'tip' }, keyFor('prep'), ' Prepare'),
       );
     },
     /** What it says, a string for each piece of text; nothing while it is away. */
-    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .chips, .hazards li, .placed, .no-escape, .price, .goal, .fine-print')]
+    text: () => (root.hidden ? [] : [...root.querySelectorAll('h2, strong, .terms, .chips, .hazards li, .placed, .no-escape, .price, .goal, .fine-print')]
       .map((node) => node.textContent)),
   };
 }

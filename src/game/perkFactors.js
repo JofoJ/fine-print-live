@@ -44,15 +44,16 @@ export function pullOf({ pulled, time }, source, target) {
  */
 export function strikeOf(combat, source, target, { crit = false, swung = false } = {}) {
   const {
-    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, execute = 1, swing = false,
+    crit: chance = 0, critMult = 1.5, perStatus = 0, opener = 1, firstHit = 1, execute = 1, swing = false,
   } = modsOf(source);
   const { rng, openings, time } = combat;
   const critical = crit || Boolean(chance > 0 && rng?.chance(chance));
   let factor = critical ? critMult : 1;
   if (perStatus > 0) factor *= 1 + perStatus * ailmentsOf(target);
-  if (opener !== 1) {
+  if (opener !== 1 || firstHit !== 1) {
     const key = `${source.id} ${target.id}`;
     if (!(time - openings[key] < FORGET_SECONDS)) factor *= opener;
+    if (!(key in openings)) factor *= firstHit;
     openings[key] = time;
   }
   if (execute !== 1 && target.hp < target.maxHp * EXECUTE_BELOW) factor *= execute;

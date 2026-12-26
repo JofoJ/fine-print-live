@@ -1,11 +1,9 @@
 // Embedded 5x7 bitmap pixel font. Every glyph is drawn as integer-sized
 // rectangles so HUD text stays crisp at any integer scale with no web font.
 
+import { stamp } from './stamps.js';
+
 export const PIXEL_FONT = Object.freeze({
-  '←': ['00000', '00100', '01000', '11111', '01000', '00100', '00000'],
-  '→': ['00000', '00100', '00010', '11111', '00010', '00100', '00000'],
-  '↑': ['00100', '01110', '10101', '00100', '00100', '00100', '00000'],
-  '↓': ['00000', '00100', '00100', '00100', '10101', '01110', '00100'],
   A: ['01110', '10001', '10001', '11111', '10001', '10001', '10001'],
   B: ['11110', '10001', '10001', '11110', '10001', '10001', '11110'],
   C: ['01110', '10001', '10000', '10000', '10000', '10001', '01110'],
@@ -52,6 +50,18 @@ export const PIXEL_FONT = Object.freeze({
   '%': ['11000', '11001', '00010', '00100', '01000', '10011', '00011'],
   '/': ['00001', '00010', '00010', '00100', '01000', '01000', '10000'],
   "'": ['00100', '00100', '00000', '00000', '00000', '00000', '00000'],
+  '[': ['01110', '01000', '01000', '01000', '01000', '01000', '01110'],
+  ']': ['01110', '00010', '00010', '00010', '00010', '00010', '01110'],
+  '\\': ['10000', '01000', '01000', '00100', '00010', '00010', '00001'],
+  ';': ['00000', '00110', '00110', '00000', '00110', '00110', '01100'],
+  '`': ['01000', '00100', '00000', '00000', '00000', '00000', '00000'],
+  '=': ['00000', '00000', '11111', '00000', '11111', '00000', '00000'],
+  '<': ['00010', '00100', '01000', '10000', '01000', '00100', '00010'],
+  '*': ['00000', '10101', '01110', '11111', '01110', '10101', '00000'],
+  '\u2191': ['00100', '01110', '10101', '00100', '00100', '00100', '00100'],
+  '\u2193': ['00100', '00100', '00100', '00100', '10101', '01110', '00100'],
+  '\u2190': ['00000', '00100', '01000', '11111', '01000', '00100', '00000'],
+  '\u2192': ['00000', '00100', '00010', '11111', '00010', '00100', '00000'],
   ' ': ['00000', '00000', '00000', '00000', '00000', '00000', '00000'],
 });
 
@@ -85,6 +95,9 @@ function drawPass(ctx, text, x, y, scale, color) {
   }
 }
 
+/** A colour that hides what it is drawn on, as `#rrggbb` always does. */
+const isSolid = (color) => /^#[0-9a-f]{6}$/i.test(color);
+
 export function drawPixelText(ctx, text, x, y, {
   scale = 2,
   color = '#f0e6d2',
@@ -100,6 +113,16 @@ export function drawPixelText(ctx, text, x, y, {
   else if (align === 'right') drawX = x - width;
   drawX = Math.round(drawX);
   const drawY = Math.round(y);
+  const letters = value.toUpperCase();
+  const reach = shadow ? 1 : 0; // the shadow falls a dot further right and down
+  if (alpha === 1 && isSolid(color) && stamp(
+    ctx, `${color} ${shadow} ${letters}`, drawX, drawY,
+    [...letters].length * PIXEL_FONT_ADVANCE - 1 + reach, PIXEL_FONT_ROWS + reach, scale,
+    (dots) => {
+      if (shadow) drawPass(dots, value, 1, 1, 1, shadow);
+      drawPass(dots, value, 0, 0, 1, color);
+    },
+  )) return;
   const previousAlpha = ctx.globalAlpha;
   ctx.globalAlpha = previousAlpha * alpha;
   ctx.imageSmoothingEnabled = false;

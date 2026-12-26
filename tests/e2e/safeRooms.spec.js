@@ -1,5 +1,5 @@
 import { test, expect as baseExpect } from 'playwright/test';
-import { assertClean, openFile } from './helpers.js';
+import { assertClean, fakePad, openFile } from './helpers.js';
 
 const expect = baseExpect.configure({ timeout: 15_000 });
 test.describe.configure({ timeout: 90_000 });
@@ -63,21 +63,21 @@ test('the bank takes gold and gives it back', async ({ page }) => {
 });
 
 test('the shop says what gear would change, sells it, buys it back, and refuses what is too dear', async ({ page }) => {
-  const diag = await at(page, 'shop', { gold: 100, gear: { starter_club: 1, targeting_visor: 1 }, equipped: { weapon: 'starter_club', head: 'targeting_visor' } });
+  const diag = await at(page, 'shop', { gold: 500, gear: { starter_club: 1, targeting_visor: 1 }, equipped: { weapon: 'starter_club', head: 'targeting_visor' } });
   const shop = panel(page, 'shop');
-  await expect(shop.locator('[data-buy="rental_helm"]')).toContainText('Grit');
-  await expect(shop.locator('[data-buy="rental_helm"] .up').first()).toBeVisible();
-  await shop.locator('[data-buy="rental_helm"]').click();
-  await expect.poll(async () => (await sheet(page)).gear.rental_helm).toBe(1);
+  await expect(shop.locator('[data-buy="loud_crown"]')).toContainText('Reflex');
+  await expect(shop.locator('[data-buy="loud_crown"] .up').first()).toBeVisible();
+  await shop.locator('[data-buy="loud_crown"]').click();
+  await expect.poll(async () => (await sheet(page)).gear.loud_crown).toBe(1);
   const { gold } = await sheet(page);
-  expect(gold).toBeLessThan(100);
-  await shop.locator('[data-buy="ogre_helm"]').click();
+  expect(gold).toBeLessThan(500);
+  await shop.locator('[data-buy="thunder_sandals"]').click();
   await expect(shop.locator('[data-ui="message"]')).not.toBeEmpty();
   expect((await sheet(page)).gold).toBe(gold);
 
   await shop.locator('[data-tab="sell"]').click();
   await expect(shop.locator('[data-sell="starter_club"]')).toHaveCount(0); // It is worn.
-  await shop.locator('[data-sell="rental_helm"]').click();
+  await shop.locator('[data-sell="loud_crown"]').click();
   await expect.poll(async () => (await sheet(page)).gold).toBeGreaterThan(gold);
   assertClean(diag);
 });
@@ -94,6 +94,16 @@ test('the locker keeps, gives back, and plays a video that teaches its skill', a
   const after = await sheet(page);
   expect(after.skills).toHaveProperty('phase_step');
   expect(after.items.video_phase_step ?? 0).toBe(0);
+  assertClean(diag);
+});
+
+test('a pile of Parcels too tall for its panel scrolls, and none is squashed under its own words', async ({ page }) => {
+  const parcels = Array.from({ length: 16 }, (_, i) => ({ id: `p${i}`, tier: 'standard', from: 'rated' }));
+  const diag = await at(page, 'mail', { parcels, parcelsGiven: parcels.length });
+  await expect.poll(() => panel(page, 'mail').locator('.pile-of').evaluate((node) => ({
+    squashed: [...node.querySelectorAll('.row')].filter((row) => row.scrollHeight > row.clientHeight + 1).length,
+    scrolls: node.scrollHeight > node.clientHeight,
+  }))).toEqual({ squashed: 0, scrolls: true });
   assertClean(diag);
 });
 
@@ -145,7 +155,8 @@ test('a better piece forgotten in the pack is named, and the next Tab opens on t
   assertClean(diag);
 });
 
-test('from an open door, a click past the Curtain lobs what was picked', async ({ page }) => {
+/** At the open door of a room on hold, with two pieces of chalk in the pack. */
+async function atOpenDoor(page) {
   const diag = await openFile(page, { query: '?seed=lob', map: 'office' });
   await page.evaluate(() => {
     const { act, telemetry, state } = window.__game;
@@ -160,6 +171,11 @@ test('from an open door, a click past the Curtain lobs what was picked', async (
   });
   await page.keyboard.press('KeyE');
   await expect(page.locator('#room-card')).toBeVisible();
+  return diag;
+}
+
+test('from an open door, a click past the Curtain lobs what was picked', async ({ page }) => {
+  const diag = await atOpenDoor(page);
   await page.keyboard.press('Tab');
   await panel(page, 'prep').locator('[data-tab="belt"]').click();
   await panel(page, 'prep').locator('[data-lob="warding_chalk"]').click();
@@ -168,6 +184,59 @@ test('from an open door, a click past the Curtain lobs what was picked', async (
   await page.mouse.click(spot.x * 1280, (1 - spot.y) * 720); // It comes as parts of the screen, from the bottom left.
   await expect.poll(async () => (await sheet(page)).items.warding_chalk).toBe(1);
   // It is on the card at the door, with the monsters.
+  await expect(page.locator('#room-card')).toContainText('Warding Chalk');
+  assertClean(diag);
+});
+
+test('a lob needs no mouse: the keys aim it and throw it, and so does a pad', async ({ page }) => {
+  const pad = await fakePad(page);
+  const diag = await atOpenDoor(page);
+  const chalk = async () => (await sheet(page)).items.warding_chalk ?? 0;
+  const me = () => page.evaluate(() => { const { x, z, attack } = window.__game.state().contestants[0]; return { x, z, attack }; });
+  const spot = () => page.evaluate(() => window.__game.telemetry().aimedLob);
+  const lobbing = page.locator('.lobbing');
+  const pick = async () => {
+    await panel(page, 'prep').locator('[data-tab="belt"]').click();
+    await panel(page, 'prep').locator('[data-lob="warding_chalk"]').focus();
+  };
+  await page.keyboard.press('Tab');
+  await pick();
+  const stood = await me();
+
+  await page.keyboard.press('Enter');
+  await expect(lobbing).toBeVisible();
+  const first = await spot();
+  await page.keyboard.down('KeyA');
+  await expect.poll(async () => { const { x, z } = await spot(); return Math.hypot(x - first.x, z - first.z); }).toBeGreaterThan(0.3);
+  await page.keyboard.up('KeyA');
+  await page.keyboard.press('Escape');
+  await expect(lobbing).toHaveCount(0);
+  await expect(panel(page, 'prep')).toBeVisible();
+  expect(await chalk()).toBe(2);
+  await pick();
+  await page.keyboard.press('Enter');
+  await expect(lobbing).toBeVisible();
+  await page.keyboard.press('KeyJ');
+  await expect.poll(chalk).toBe(1);
+  await expect(lobbing).toHaveCount(0);
+
+  await pick();
+  await pad.tap(0);
+  await expect(lobbing).toContainText('Left stick Aim');
+  const second = await spot();
+  await pad.tilt(-1, 0, 0, 0);
+  await expect.poll(async () => { const { x, z } = await spot(); return Math.hypot(x - second.x, z - second.z); }).toBeGreaterThan(0.3);
+  await pad.tilt(0, 0, 0, 0);
+  await pad.tap(1);
+  await expect(lobbing).toHaveCount(0);
+  expect(await chalk()).toBe(1);
+  await pick();
+  await pad.tap(0);
+  await expect(lobbing).toBeVisible();
+  await pad.tap(0);
+  await expect.poll(chalk).toBe(0);
+  await pad.frames(10);
+  expect(await me(), 'nobody walked or swung meanwhile').toEqual(stood);
   await expect(page.locator('#room-card')).toContainText('Warding Chalk');
   assertClean(diag);
 });

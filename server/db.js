@@ -14,6 +14,20 @@ const MIGRATIONS = [
     name TEXT NOT NULL, race TEXT NOT NULL, look TEXT NOT NULL, created_at INTEGER NOT NULL,
     data TEXT NOT NULL DEFAULT '{}');
   CREATE INDEX contestants_by_account ON contestants(account_id);`,
+  // `save` is the World as JSON. `visit_accounts` is a JSON list of the accounts in the visit.
+  `CREATE TABLE worlds (id INTEGER PRIMARY KEY, code TEXT NOT NULL UNIQUE, save TEXT NOT NULL,
+    saves INTEGER NOT NULL, created_at INTEGER NOT NULL, played_at INTEGER NOT NULL,
+    visit_key TEXT, visit_accounts TEXT, visit_until INTEGER);
+  CREATE TABLE world_members (world_id INTEGER NOT NULL REFERENCES worlds(id) ON DELETE CASCADE,
+    account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    contestant_id INTEGER NOT NULL REFERENCES contestants(id),
+    number INTEGER NOT NULL, sheet TEXT, joined_at INTEGER NOT NULL,
+    PRIMARY KEY (world_id, number), UNIQUE (world_id, account_id));
+  CREATE INDEX world_members_by_account ON world_members(account_id);`,
+  // A reset ends an account's sign-ins, and a start drops the lapsed ones. `IF NOT EXISTS`, as the
+  // reset script may be bringing the same file up to date.
+  `CREATE INDEX IF NOT EXISTS sessions_by_account ON sessions(account_id);
+  CREATE INDEX IF NOT EXISTS sessions_by_expiry ON sessions(expires_at);`,
 ];
 
 function migrate(db) {

@@ -2,12 +2,16 @@
 // shut by Esc, by walking off and by whatever makes them unlawful. A panel reads state and
 // sends commands; it never changes state. The clock runs on behind it.
 
+import { actionOf, nameFor } from '../../input/keys.js';
 import { el } from '../dom.js';
-import { ARROWS, isSlider, isTyping, moveFocus } from '../focusMoves.js';
+import { ARROWS, moveFocus } from '../moveFocus.js';
 
 /** How far a contestant may stand from a station before its panel shuts, in metres. */
 const STATION_REACH = 2.5;
-const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
+const MOVES = Object.freeze(['up', 'left', 'down', 'right']);
+const AIMS = Object.freeze([...MOVES, 'attack', 'interact', 'dodge']);
+
+const isTyping = (node) => node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement;
 
 /**
  * `makers` is by name: a function of what a panel is given, that returns
@@ -18,6 +22,7 @@ const MOVE_KEYS = Object.freeze(['KeyW', 'KeyA', 'KeyS', 'KeyD']);
  *   modal           true to hold every key and cover the floor
  *   escape()        optional: true if it had something of its own to back out of
  *   key(event)      optional: true if it used the key
+ *   aiming()        optional: true while the controls aim something over the floor (see InputController.aimWith)
  *   onDone, onRefused   optional: a command of the local contestant's was carried out, or was not
  *   step(seconds)   optional, every frame
  *   close()         optional
@@ -31,6 +36,7 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   let refused = null; // what the last refused command says
   let gearNews = null; // the piece that came to the pack since the last look at it, the last or one better than what is worn
   let gearBetter = false;
+  let skillNews = null; // a skill just learned that no key was free for
 
   const me = () => game.local();
   /** Whether a panel may be open here and now. */
@@ -52,14 +58,13 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     open = null;
     panel.close?.();
     frame.remove();
-    input.onFloorClick(null);
     if (!quiet) play('close');
   }
 
   function draw(force = false) {
     const { panel, body } = open;
     const data = panel.data();
-    const key = JSON.stringify([data, refused]);
+    const key = JSON.stringify([data, refused, nameFor('prep')]);
     // A press that has begun must end on the button it began on.
     if (!force && (key === open.shown || pointerDown)) return;
     open.shown = key;
@@ -80,7 +85,8 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
     close({ quiet: true });
     refused = null;
     pointerDown = false;
-    if (name === 'prep') [gearNews, gearBetter] = [null, false];
+    if (name === 'prep' && given.skill) skillNews = null;
+    else if (name === 'prep') [gearNews, gearBetter] = [null, false];
     const panel = makers[name]({ sim, game, me, send, close, station, refresh: () => { if (open) open.shown = null; }, play, input, ...given });
     const body = el('div', { className: 'panel-body' });
     const frame = el('section', {
@@ -98,28 +104,31 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   function onKeyDown(event) {
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const { code } = event;
+    const action = actionOf(code);
     if (!open) {
-      if (code !== 'Tab' || game.mode !== 'player' || game.gameState !== 'playing') return;
+      // On the pause card that is Tab, which goes from button to button.
+      if (action !== 'prep' || parent.querySelector('#pause:not([hidden])') || game.mode !== 'player' || game.gameState !== 'playing') return;
       event.preventDefault();
       event.stopPropagation();
-      if (!event.repeat) show('prep', gearNews ? { tab: 'gear', piece: gearNews } : {});
+      if (!event.repeat) show('prep', skillNews ? { tab: 'skills', skill: skillNews } : gearNews ? { tab: 'gear', piece: gearNews } : {});
       return;
     }
-    const typing = isTyping(event.target) || (isSlider(event.target) && ARROWS[code]?.[0] !== 0);
-    if (!open.panel.modal && !typing && MOVE_KEYS.includes(code)) return;
+    const typing = isTyping(event.target);
+    if (open.panel.aiming?.() && AIMS.includes(action)) return;
+    if (!open.panel.modal && !typing && !ARROWS[code] && MOVES.includes(action)) return;
     event.stopPropagation();
     if (open.panel.key?.(event)) {
       event.preventDefault();
       return;
     }
-    // In a season E chooses, as it does on every other screen of one. On the show's floors it shuts what it opened.
+    // In a season interact chooses, as it does on every other screen of one. On the show's floors it shuts what it opened.
     const chosen = document.activeElement;
-    if (code === 'KeyE' && game.season && !typing && chosen?.tagName === 'BUTTON' && open.body.contains(chosen)) {
+    if (action === 'interact' && game.season && !typing && chosen?.tagName === 'BUTTON' && open.body.contains(chosen)) {
       event.preventDefault();
       if (!event.repeat) chosen.click();
       return;
     }
-    if (code === 'Escape' || (!typing && !event.repeat && (code === 'Tab' || code === 'KeyE'))) {
+    if (code === 'Escape' || (!typing && !event.repeat && (action === 'prep' || action === 'interact'))) {
       event.preventDefault();
       if (!open.panel.escape?.()) close();
       return;
@@ -140,13 +149,19 @@ export function createPanelHost({ parent, sim, input, makers, toast, play = () =
   // The click comes after the pointer is up, so the hold ends a moment later.
   for (const type of ['pointerup', 'pointercancel']) window.addEventListener(type, () => setTimeout(() => { pointerDown = false; }));
 
-  // A piece waits in the pack: the next Tab opens on it, once. A better one comes before any other.
+  // A piece waits in the pack: the next look opens on it, once. A better one comes before any other.
   const waits = ({ id, gearId, worn = false, over }) => {
     if (id !== game.localId || worn || (gearBetter && !over)) return;
     [gearNews, gearBetter] = [gearId, Boolean(over)];
   };
   game.events.on('gearGained', waits);
   game.events.on('gearAdvice', waits);
+
+  // A skill without a key is in hand at the next look, before any gear: a number puts it on one.
+  const keyed = ({ loadout, spare }, id) => loadout.includes(id) || spare.includes(id);
+  game.events.on('skillLearned', ({ id, skillId }) => {
+    if (id === game.localId && !keyed(me().sheet, skillId)) skillNews = skillId;
+  });
 
   const mine = (handler) => (event) => {
     if (open && event.id === game.localId) handler(event);

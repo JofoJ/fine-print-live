@@ -2,7 +2,7 @@
 // draws these areas and the bot steps out of them, so both know what a player knows.
 
 import { HELPING, moveOf } from './content/live/monsters.js';
-import { inArc, inCircle, inLine, linesOf, marksOf, pointAhead } from './shapes.js';
+import { inArc, inCircle, inLine, linesOf, marksOf, pointAhead, stripOf } from './shapes.js';
 
 /** The move a monster is making or made last, with the shape it has borrowed for it, or null. */
 export function moveNow(enemy) {
@@ -19,6 +19,12 @@ export function loopOf({ least, most }, from, aim) {
 
 function hazardAreas({ path, radius }, { fit }, aim) {
   if (path === 'orbit') return [{ kind: 'donut', band: true, ...aim, inner: Math.max(0, fit - radius), radius: fit + radius }];
+  if (path === 'shelves') {
+    // The end of the room they come in at, from wall to wall.
+    const { alongX, from, dir, least, most } = fit;
+    const at = from + dir * 0.8;
+    return [{ kind: 'strip', ...(alongX ? { x: at, z: least, facing: 0 } : { x: least, z: at, facing: Math.PI / 2 }), length: most - least, width: 1.6 }];
+  }
   return [{ kind: 'disc', ...aim, radius: path === 'train' ? radius * 1.6 : radius }];
 }
 
@@ -52,6 +58,13 @@ function areasOf(move, enemy) {
     }
     case 'summon':
       return [{ kind: 'disc', x, z, radius: enemy.radius + 0.9 }];
+    case 'claim': {
+      const lot = enemy.lots?.[enemy.fit];
+      return lot ? [{ kind: 'strip', ...stripOf(lot) }] : [];
+    }
+    case 'dim': // Itself, and each lamp it has its eye on.
+      return [{ x, z, radius: enemy.radius + 0.6 }, ...(Array.isArray(enemy.fit) ? enemy.fit : []).map((lamp) => ({ x: lamp.x, z: lamp.z, radius: 1.1 }))]
+        .map((disc) => ({ kind: 'disc', ...disc }));
     case 'hazard':
       return hazardAreas(shape, enemy, aim);
     default:

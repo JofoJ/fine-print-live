@@ -304,7 +304,7 @@ export function seasonContestant({ name, race, look, cls, file = newFile() }) {
 
 /**
  * The sheet a season is begun with: two of the class's skills and no others, and what the Retainer brings. A level
- * teaches nothing here, which `coached` says; skills come from Coaching. `addenda` has { id, rarity } by slot.
+ * teaches nothing here, which `coached` says; skills come from Coaching, four at most, so there is no other bar. `addenda` has { id, rarity } by slot.
  */
 export function seasonSheet(sheet, file = newFile()) {
   const { skills: known, less } = startOf(file, sheet.cls);
@@ -314,7 +314,7 @@ export function seasonSheet(sheet, file = newFile()) {
   const change = (held, id, by) => ({ ...held, [id]: Math.max(0, Math.min(MAX_CARRIED, (held[id] ?? 0) + by)) });
   const packed = Object.entries(less).reduce((held, [id, fewer]) => change(held, id, -fewer), sheet.items);
   const carried = Object.entries(items).reduce((held, [id, more]) => change(held, id, more), packed);
-  return { ...sheet, addenda: {}, retainer, gold: sheet.gold + gold, items: carried, coached: true, skills: Object.fromEntries(known.map((id) => [id, 0])), loadout };
+  return { ...sheet, addenda: {}, retainer, gold: sheet.gold + gold, items: carried, coached: true, skills: Object.fromEntries(known.map((id) => [id, 0])), loadout, spare: Array(SKILL_SLOTS).fill(null), bar: 0 };
 }
 
 /** The sheet with its points on the stat its class goes by: there is no stat screen in a season. */

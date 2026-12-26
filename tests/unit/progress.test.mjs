@@ -55,7 +55,7 @@ test('a contestant is a sheet and what follows from it', () => {
 test('each starter race starts with the bars of its stats', () => {
   const rows = {
     human: [70, 36, 36],
-    mallrat: [58, 32, 28],
+    mallrat: [49, 32, 28],
     gargoyle: [88, 32, 48],
     mothfolk: [58, 44, 28],
     bog_goblin: [76, 40, 40],
@@ -94,12 +94,12 @@ test('a perk reaches the body', () => {
 test('createSim refuses what it cannot make', () => {
   const make = (picked) => () => practiceSim({ contestant: { name: 'Ok', race: 'human', look: LOOK, ...picked } });
   const refused = [
-    { race: 'animatronic' }, { cls: 'dog_walker' }, { cls: 'constructor' }, { cls: ['electrician'] },
-    { level: 0 }, { level: 51 }, { level: 1.5 }, { level: '3' }, { level: null },
+    { race: 'roadside_possum' }, { cls: 'dog_walker' }, { cls: 'constructor' }, { cls: ['electrician'] },
+    { level: 0 }, { level: 100 }, { level: 1.5 }, { level: '3' }, { level: null },
     { gear: 'support_rock' }, { gear: null }, { gear: { support_rock: 1 } },
   ];
   for (const picked of refused) assert.throws(make(picked), TypeError, JSON.stringify(picked));
-  assert.equal(local(make({ level: 50 })()).sheet.level, 50);
+  assert.equal(local(make({ level: 99 })()).sheet.level, 99);
   assert.deepEqual(local(make({ gear: ['nothing', '__proto__', ['support_rock'], 'support_rock'] })()).sheet.gear,
     { support_rock: 1 });
 });

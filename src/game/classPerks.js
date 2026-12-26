@@ -6,7 +6,7 @@
 import { resolveAttack } from './attacks.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateDecoys } from './decoys.js';
-import { hasten } from './pace.js';
+import { hasten, slow } from './pace.js';
 import { modsOf } from './power.js';
 import { skillById } from './skills.js';
 import { HASTE_SECONDS, TURN_SECONDS } from './content/convert.js';
@@ -26,10 +26,10 @@ const ECHO_RADIUS = 1.6;
 /** The shapes that move their caster. */
 export const CARRYING = Object.freeze(['dash', 'leap', 'blink', 'shadow', 'self']);
 
-/** A skill's record at half strength, for its echo. */
-function halved(record) {
+/** A skill's record at a share of its strength, for its echo. */
+function shared(record, share) {
   const effects = record.effects.filter(({ to, when }) => to !== 'self' && !when)
-    .map((effect) => (effect.kind === 'damage' ? { ...effect, power: effect.power * ECHO_SHARE } : effect));
+    .map((effect) => (effect.kind === 'damage' ? { ...effect, power: effect.power * share } : effect));
   // What carried its caster off is said again where that caster is now.
   const shape = CARRYING.includes(record.shape.kind) ? { kind: 'circle', range: 0, radius: record.shape.radius ?? ECHO_RADIUS } : record.shape;
   return { ...record, shape, effects, strikes: null, also: null };
@@ -85,7 +85,7 @@ export class ClassPerks {
     const contestant = this.#contestant(id);
     const { body } = contestant;
     if (dot || !body.alive) return;
-    const { thorns, guardGauge, grudge, freeRoll } = modsOf(body);
+    const { thorns, thornSlow, guardGauge, grudge, freeRoll } = modsOf(body);
     if (grudge > 0) body.grudge = true;
     if (freeRoll > 0) Object.assign(body, { freeRoll, dodgeCooldown: 0 });
     if (hasStatus(body, 'shielded')) {
@@ -95,6 +95,10 @@ export class ClassPerks {
     const attacker = this.ctx.combat.byId(sourceId);
     if (!(thorns > 0) || !attacker || attacker.side === body.side) return;
     if (Math.hypot(attacker.x - body.x, attacker.z - body.z) > THORNS_REACH + attacker.radius) return;
+    if (thornSlow > 0 && attacker.alive) {
+      slow(attacker, thornSlow);
+      this.ctx.events.emit('slowed', { targetId: attacker.id, seconds: thornSlow });
+    }
     this.ctx.combat.hurt(attacker, {
       amount: damage * thorns * THORNS_FACTOR, type: 'blunt', source: body, x: body.x, z: body.z, knockback: 3,
       bypassGuard: true, spread: true,
@@ -150,7 +154,7 @@ export class ClassPerks {
     return 1 / body.maxHp;
   }
 
-  /** Repeat a skill at half strength a moment after it was cast. */
+  /** Repeat a skill a moment after it was cast, at half strength, or at the `share` its echo has. */
   #echo(contestant, dt) {
     const { echo, body } = contestant;
     if (!echo) return;
@@ -161,7 +165,7 @@ export class ClassPerks {
     if (!record || !body.alive) return;
     this.ctx.events.emit('echoed', { id: contestant.id, skillId: record.id, x: body.x, z: body.z });
     resolveAttack(this.ctx, {
-      source: body, record: halved(record), origin: { x: body.x, z: body.z }, facing: echo.facing, aim: echo.aim,
+      source: body, record: shared(record, echo.share ?? ECHO_SHARE), origin: { x: body.x, z: body.z }, facing: echo.facing, aim: echo.aim,
     });
   }
 

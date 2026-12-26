@@ -9,7 +9,6 @@ import { fullLook } from '../game/looks.js';
 import { SEASON_CLASSES, seasonContestant } from '../game/season.js';
 import { sheetAtLevel } from '../game/sheet.js';
 import { TERM_SECONDS } from '../game/term.js';
-import { keyNames } from '../input/keyNames.js';
 import { ADDENDA } from '../game/content/live/addenda.js';
 import { RETAINERS } from '../game/content/live/retainers.js';
 import { pickRerun, startOf } from '../game/seasonFile.js';
@@ -17,7 +16,7 @@ import { button, el, heading, pressOnly } from './dom.js';
 import { drawFile } from './fileScreen.js';
 import { createSeasonFileStore } from './seasonFileStore.js';
 import { createModelPreview } from './modelPreview.js';
-import { crestIcon, itemIcon, key, nameOf, skillIcon } from './panels/kit.js';
+import { crestIcon, itemIcon, key, keyFor, nameOf, skillIcon } from './panels/kit.js';
 
 const MODEL = Object.freeze({ width: 270, height: 370 });
 /** Who goes on when this browser remembers nobody. */
@@ -65,7 +64,6 @@ function portraits(contestants) {
  */
 export function runBackstage({ root, storage = null, last = null, seed = null, onBack }) {
   return new Promise((resolve) => {
-    const names = keyNames({ season: true });
     const { name, race, look } = last ?? STAND_IN;
     const files = createSeasonFileStore(storage);
     let file = files.read();
@@ -85,12 +83,12 @@ export function runBackstage({ root, storage = null, last = null, seed = null, o
       const cards = cast.map((contestant, i) => {
         const { cls, gear: [weapon] } = contestant;
         const { name: title, plays, color } = CLASSES[cls];
-        const keyed = (code, icon, what) => el('span', { className: 'keyed' }, key(code), icon, el('span', {}, what));
+        const keyed = (action, icon, what) => el('span', { className: 'keyed' }, keyFor(action), icon, el('span', {}, what));
         const card = el('button', { type: 'button', className: 'role', 'aria-pressed': String(contestant === chosen), data: { ui: `play-${cls}` } },
           pictures[i] ? el('img', { src: pictures[i], alt: '' }) : null,
           el('strong', {}, title), el('small', {}, plays),
-          keyed('J', itemIcon(weapon), nameOf(weapon)),
-          ...startOf(file, cls).skills.map((id, slot) => keyed(names.skills[slot], skillIcon(id), SKILLS[id].name)));
+          keyed('attack', itemIcon(weapon), nameOf(weapon)),
+          ...startOf(file, cls).skills.map((id, slot) => keyed(`skill${slot + 1}`, skillIcon(id), SKILLS[id].name)));
         card.style.setProperty('--on-air', color);
         card.addEventListener('focus', () => {
           chosen = contestant;

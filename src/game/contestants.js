@@ -37,8 +37,11 @@ export function createContestant({ id, body, name = null, look = null, sheet = n
     derived,
     cooldowns: {},
     cast: null,
+    countersign: null, // the glow the last skill of a contract left, { cls, time }: see countersign.js
     held: null, // a press that came too early: see heldPress.js
+    swapWaiting: false, // a swap that lets such a press go first: see skillBars.js
     downTime: 0, // seconds down with nobody fighting: see downed.js
+    cotRoomId: null, // the room of the last cot they used on this floor, where a death wakes them
     audience: createAudience(),
     encore: { charge: derived.startEncore, act: null },
     file,
