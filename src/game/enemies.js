@@ -8,6 +8,7 @@ import { RIDER_TUNING } from './content/live/riders.js';
 import { decoysOf } from './decoyTargets.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
+import { goUnder, holdFast, makeRoom, rootsOf, stepUnder, waitInBed } from './perennial.js';
 import { goesHome, stepPossession } from './possession.js';
 import { giveBack, mannersOf, soughtBy, stepManners } from './removers.js';
 import { paceOf } from './pace.js';
@@ -219,6 +220,7 @@ export class EnemySystem {
       moveToward: (...args) => this.#moveToward(...args),
       sendIn: (enemy, kind, side) => this.#sendIn(enemy, kind, side),
       sendTo: (enemy, kind, spot, more) => this.#sendTo(enemy, kind, spot, more),
+      beds: () => this.dungeon?.beds ?? [],
     };
     this.eventCounts = {
       enemyAggro: 0,
@@ -440,10 +442,11 @@ export class EnemySystem {
         slipIn: 0,
       });
       if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
-      Object.assign(target, mannersOf(live));
+      Object.assign(target, mannersOf(live), rootsOf(live, spawn));
       if (post) target.post = post; // The lot it minds, and for whom: possession.js.
       if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
+      if (live.perennial) target.onLethal = () => goUnder(this.den, target);
     }
 
     if (enemyKind === 'skeleton' || live?.armoured) {
@@ -1451,7 +1454,7 @@ export class EnemySystem {
 
   getBossInfo() {
     for (const enemy of this.enemies.values()) {
-      if (enemy.boss && enemy.alive && (!enemy.held || enemy.ebbed)) { // One that is out with the tide has not lost.
+      if (enemy.boss && enemy.alive && (!enemy.held || enemy.ebbed)) { // One that is out with the tide, or under in its bed, has not lost.
         return {
           id: enemy.id,
           kind: enemy.kind,
@@ -1533,6 +1536,11 @@ export class EnemySystem {
         this.#push(enemy, dx * push, dz * push);
       }
     }
+    for (const enemy of living) {
+      if (!LIVE_MONSTERS[enemy.kind]?.perennial) continue;
+      holdFast(enemy);
+      makeRoom(this.ctx, enemy, this.contestants);
+    }
   }
 
   update(dt, time) {
@@ -1557,6 +1565,7 @@ export class EnemySystem {
 
     const all = [...this.enemies.values()];
     for (const enemy of all) {
+      if (enemy.held && LIVE_MONSTERS[enemy.kind]?.perennial) (enemy.ebbed ? stepUnder : waitInBed)(this.den, enemy, step);
       if (enemy.held) continue;
       if (!enemy.alive) {
         if (enemy.state !== 'dead') {

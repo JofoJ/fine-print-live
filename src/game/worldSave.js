@@ -63,6 +63,7 @@ export function newWorld(seed) {
     revolves: [], // { id, at, phase, clock }: see revolve.js
     tide: null, // { phase, clock }, or null on a floor with none: see tide.js
     gravity: [], // { id, light }, which way each switch of the floor was left: see gravity.js
+    growth: [], // the names of the lamps that are lit in the floor's halls: see growth.js
     slain: 0,
     deaths: 0,
     beaten: [], // { floor, name }
@@ -374,6 +375,7 @@ export function readSave(raw) {
       revolves: record.revolves === undefined ? [] : list(revolve)(record.revolves), // Version 2 had none at first.
       tide: nullOr(tide)(record.tide ?? null), // Nor this: low water.
       gravity: record.gravity === undefined ? [] : list(lever)(record.gravity), // Nor this: every switch as it was drawn.
+      growth: record.growth === undefined ? [] : texts(record.growth), // Nor this: no lamp of the halls lit.
       slain: count(record.slain),
       deaths: count(record.deaths),
       beaten: list(beaten)(record.beaten),
@@ -461,6 +463,7 @@ function floorRecord(sim, placeOf) {
     revolves: sim.revolves.record(),
     tide: sim.tide.record(),
     gravity: sim.gravity.record(),
+    growth: sim.growth.record(),
   };
 }
 

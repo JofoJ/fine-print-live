@@ -158,6 +158,8 @@ test('the vote is asked until it is decided, once for everybody, and each side i
     assert.equal(give(me, choice), null);
     assert.ok(me.sheet.items[item] > had);
     assert.equal(give(partner, 1 - choice), 'gone', 'a partner with the question still open is too late');
+    assert.notEqual(interactables.reading.c2?.group, 'f12_vote', 'and is told how things stand, not left with a dead question');
+    assert.equal(interactables.questionFor('c2')?.answers.some(({ choice: which }) => which === 1 - choice) ?? false, false);
     assert.deepEqual(sim.game.record.filter((entry) => entry.startsWith('f12:told:')), [writes]);
     const after = town({ record: [writes] });
     assert.ok(!after.all('haven_gateguard').includes('f12_vote'));

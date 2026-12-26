@@ -5,7 +5,7 @@ import { roomAtWorld } from '../world/dungeon.js';
 import { hasStatus } from './statuses.js';
 
 /** How far off Interact works on each kind of thing, to its centre. */
-const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, switch: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2, find: 1.6 });
+const REACH = Object.freeze({ door: 2.2, chest: 1.7, station: 2.0, switch: 2.0, lamp: 2.0, person: 1.8, sign: 1.6, offer: 1.5, 'sign-up': 2.2, find: 1.6 });
 /** How much further off than that a contestant may drift before a speaker stops. */
 const EARSHOT = 0.6;
 const DOOR_SECONDS = 0.35;
@@ -25,10 +25,11 @@ export function doorBox({ x, z, orientation, width, edge = false }) {
 }
 
 export class InteractableSystem {
-  /** `people` is the PeopleSystem, for a person whose words depend on something. */
-  constructor({ dungeon, collision, events, plans, people = null }) {
+  /** `people` is the PeopleSystem, for a person whose words depend on something, and `growth` knows which lamps are out. */
+  constructor({ dungeon, collision, events, plans, people = null, growth = null }) {
     this.dungeon = dungeon;
     this.people = people;
+    this.growth = growth;
     this.collision = collision;
     this.events = events;
     this.fixture = !dungeon;
@@ -233,6 +234,7 @@ export class InteractableSystem {
       ...this.chests.filter(({ opened }) => !opened),
       ...this.stations.filter((station) => station.roomId === roomId && !station.closed),
       ...this.switches.filter((each) => each.roomId === roomId),
+      ...this.#lampsBy(x, z),
       ...this.speakers.filter((speaker) => !this.people || this.people.mayTalk(body, speaker)),
       ...this.finds.filter(({ forIds }) => forIds.includes(body.id)),
       ...this.offers.filter((offer) => this.mayTake(offer.roomId, body.id)),
@@ -246,6 +248,11 @@ export class InteractableSystem {
       gap = distance;
     }
     return nearest;
+  }
+
+  /** The lamps that are out where a body stands: in its room, or in the halls. */
+  #lampsBy(x, z) {
+    return this.growth?.growth && this.dungeon ? this.growth.within(roomAtWorld(this.dungeon, x, z)?.id ?? null) : [];
   }
 
   /** Whatever a press from this body would act on now, or null. */
@@ -400,6 +407,7 @@ export class InteractableSystem {
       if (thing?.kind === 'find') this.people.pickUp(id, thing);
       if (thing?.kind === 'station') this.#emit('stationUsed', { id, roomId: thing.roomId, station: thing.station });
       if (thing?.kind === 'switch') this.#emit('switchUsed', { id, roomId: thing.roomId, switchId: thing.id });
+      if (thing?.kind === 'lamp') this.#emit('lampUsed', { id, roomId: thing.roomId, lampId: thing.id });
     }
     // Two at once start it once: it is over for the second, or asked again.
     for (const { id, thing } of targets) if (thing?.kind === 'sign-up') this.#emit('segmentChosen', { id, roomId: thing.roomId });
@@ -409,7 +417,7 @@ export class InteractableSystem {
       this.#emit('offerTaken', { id, roomId: thing.roomId, gearId: thing.gearId });
     }
     for (const thing of new Set(targets.map(({ thing: target }) => target))) {
-      if (thing && !thing.lines && !['station', 'switch', 'offer', 'sign-up', 'find'].includes(thing.kind)) this.#use(thing, { hasKey });
+      if (thing && !thing.lines && !['station', 'switch', 'lamp', 'offer', 'sign-up', 'find'].includes(thing.kind)) this.#use(thing, { hasKey });
     }
     this.#dropLines(contestants);
 
@@ -451,7 +459,7 @@ export class InteractableSystem {
 
   /** Doors, chests and stairs as plain data; a collider becomes `blocking`. */
   snapshot() {
-    const { dungeon, collision, events, people, doors, chests, ...state } = this;
+    const { dungeon, collision, events, people, growth, doors, chests, ...state } = this;
     const plain = ({ collider, ...entity }) => ({ ...entity, blocking: Boolean(collider) });
     return structuredClone({ ...state, doors: doors.map(plain), chests: chests.map(plain) });
   }

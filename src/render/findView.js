@@ -2,6 +2,7 @@
 // a ring on the floor. A partner who was not asked sees nothing there, and could not take it.
 
 import * as THREE from 'three';
+import { GLASSHOUSE_THINGS } from './glasshousePeople.js';
 import { HAVEN_THINGS } from './havenFigures.js';
 import { requireIsHidden } from './hidden.js';
 import { glowMaterial, merged, solidMaterial } from './paint.js';
@@ -9,7 +10,7 @@ import { ORBIT_THINGS } from './orbitPeople.js';
 import { FOUND_THINGS } from './peopleFigures.js';
 
 const RING = 0x7fd4ff;
-export const THINGS = Object.freeze({ ...FOUND_THINGS, ...HAVEN_THINGS, ...ORBIT_THINGS });
+export const THINGS = Object.freeze({ ...FOUND_THINGS, ...HAVEN_THINGS, ...ORBIT_THINGS, ...GLASSHOUSE_THINGS });
 
 export class FindView {
   constructor({ interactables, scene, isHidden }) {

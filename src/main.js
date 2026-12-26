@@ -25,6 +25,7 @@ import { FloorLife } from './render/floorLife.js';
 import { GateView } from './render/gateView.js';
 import { Glimpses, lookOfRoom } from './render/glimpse.js';
 import { GravityView } from './render/gravityView.js';
+import { GrowthView } from './render/growthView.js';
 import { HoldingView } from './render/holdingView.js';
 import { HallLights } from './render/hallLights.js';
 import { MonsterView } from './render/monsterView.js';
@@ -42,6 +43,7 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { PerennialView } from './render/perennialView.js';
 import { PossessionView } from './render/possessionView.js';
 import { FindView } from './render/findView.js';
 import { OfferView } from './render/offerView.js';
@@ -237,8 +239,10 @@ let glimpses = null; // the rooms that have been made out through glass
 let revolveView = null;
 let tideView = null;
 let gravityView = null;
+let growthView = null;
 let possessionView = null;
 let holdingView = null;
+let perennialView = null;
 let shownHour = 0; // of the afternoon that is on the screen
 let walkwayView = null;
 let weatherView = null;
@@ -424,8 +428,10 @@ function clearFloorView() {
   revolveView.dispose();
   tideView.dispose();
   gravityView.dispose();
+  growthView.dispose();
   possessionView.dispose();
   holdingView.dispose();
+  perennialView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
   liveDropView.dispose();
@@ -449,6 +455,7 @@ function buildFixtureView({ layout }) {
     cutaway: null,
     stations: [],
     setRoomLook() {},
+    setDarkRoom() {},
     dispose: () => room.traverse((object) => object.geometry?.dispose()),
     roomScreenBounds: screenBounds,
     activeRoomIdsFor: () => ['test-room'],
@@ -473,6 +480,7 @@ function buildDungeonView({ dungeon, layout }) {
     cutaway: built.cutaway,
     stations: built.stations,
     setRoomLook: built.setRoomLook,
+    setDarkRoom: built.setDarkRoom,
     onDeck: built.onDeck,
     hiddenRooms: built.hiddenRooms,
     animate: built.animate,
@@ -536,7 +544,9 @@ function showFloor() {
     scene: pipeline.scene, dungeon: floor.dungeon, waterOf, groundOf: lowGroundOf, isHidden, events: game.events, recipes: vfx.impacts.recipes,
   });
   gravityView = new GravityView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden, events: game.events, recipes: vfx.impacts.recipes });
+  growthView = new GrowthView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden });
   possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
+  perennialView = new PerennialView({ scene: pipeline.scene, isHidden });
   holdingView = new HoldingView({
     scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
   });
@@ -605,6 +615,7 @@ function updateActiveLighting() {
     floorView.lastActiveRoomKey = key;
     lighting.setActiveRooms(ids);
     lighting.setDarkness(isDark ? 1 : 0);
+    floorView.setDarkRoom(isDark ? room.id : null);
   }
 }
 
@@ -790,6 +801,7 @@ game.setTelemetryProvider(() => ({
   navigation: floor.navGrid.getInfo(),
   world: worldTelemetry(),
   interactables: { ...floor.interactables.getInfo(), stations: floor.interactables.stations, offers: floor.interactables.offers },
+  lamps: (game.growth?.lamps ?? []).map(({ id, roomId, x, z, lit, bed }) => ({ id, roomId, x, z, lit, bed })),
   combat: combat.getInfo(),
   fields: fields.getInfo(),
   fieldView: fieldView.getInfo(),
@@ -1176,13 +1188,19 @@ function switchInReach(body) {
   return { kind: 'switch', id: `${thing.id}:${does}`, name: 'Gravity Switch', does };
 }
 
+/** A lamp that is out, when it is what E would take up. */
+function lampInReach(body) {
+  const thing = floor.interactables.thingInReach(body);
+  return thing?.kind === 'lamp' ? { kind: 'lamp', id: thing.id, name: 'Lamp, Unlit', does: 'light it' } : null;
+}
+
 /** Show the line the local contestant is on, or else the key that starts the speaker at hand. */
 function syncSpeech() {
   const { id, body, sheet } = game.local();
   const playing = game.gameState === 'playing';
   speech.sync(
     playing ? floor.interactables.readingOf(id) : null,
-    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) ?? switchInReach(body) : null,
+    playing ? floor.interactables.speakerInReach(body) ?? floor.interactables.offerInReach(body) ?? findInReach(body) ?? switchInReach(body) ?? lampInReach(body) : null,
     sheet,
   );
 }
@@ -1248,8 +1266,10 @@ function frame(now) {
   safely('revolveView', () => revolveView.sync(game.revolves, seconds));
   safely('tideView', () => tideView.sync(game.tide, floor.enemies.enemies, seconds));
   safely('gravityView', () => gravityView.sync({ game, enemies: floor.enemies.enemies, doors: floor.interactables.doors ?? [], rooms: game.rooms }, seconds));
+  safely('growthView', () => growthView.sync({ game }, seconds));
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
+  safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));
   safely('weatherView', () => weatherView.sync(cameraFollow.current, seconds, pipeline.targetHeight / pipeline.isoCamera.viewHeight));

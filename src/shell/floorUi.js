@@ -24,6 +24,7 @@ import { contractDue, deskFloor } from '../game/careers.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { countedOut, gravityLine } from './gravityLines.js';
+import { GROWTH_EVENTS, growthLine } from './growthLines.js';
 import { HOLDING_EVENTS, holdingLine } from './holdingLines.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
@@ -122,17 +123,18 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   // ---- What Clause has to say -------------------------------------------------
   const isMe = ({ id }) => id === game.localId;
   const bossIn = (roomId) => [...(sim.floor.enemies?.enemies.values() ?? [])].find((monster) => monster.boss && monster.roomId === roomId);
-  let bossRoom = null; // { roomId, monster } of the boss being fought
+  let bossRoom = null; // { roomId, kind, monster } of the boss being fought
   game.events.on('roomLive', ({ roomId }) => {
     const boss = bossIn(roomId);
-    bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
+    bossRoom = boss ? { roomId, kind: boss.kind, monster: boss.bossName ?? boss.name } : null;
     const rider = [...sim.floor.enemies.enemies.values()].find((monster) => monster.rider && monster.roomId === roomId)?.rider;
     const own = `bossLive.${boss?.kind}`;
     say(isFirstEased(game, roomId) ? 'hardshipLive' : boss ? (Object.hasOwn(CLAUSE_LINES, own) ? own : 'bossLive') : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
-    if (!blockOf(game.turf, roomId)) say(boss ? 'bossCleared' : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
+    const own = `bossCleared.${boss?.kind}`;
+    if (!blockOf(game.turf, roomId)) say(boss ? (Object.hasOwn(CLAUSE_LINES, own) ? own : 'bossCleared') : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
   });
   // On a floor that gangs hold, what changes hands.
   for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
@@ -167,6 +169,12 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   for (const type of ['switchThrown', 'switchHeld', 'slammed']) {
     game.events.on(type, (event) => {
       const line = gravityLine(type, event, game.contestants);
+      if (line) sayOnce(line.event, line.vars);
+    });
+  }
+  for (const type of GROWTH_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = growthLine(type, event, game.contestants);
       if (line) sayOnce(line.event, line.vars);
     });
   }

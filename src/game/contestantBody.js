@@ -726,7 +726,7 @@ export class ContestantBody {
     }
 
     // Accelerate toward the desired velocity, or brake to a stop.
-    const topSpeed = this.maxSpeed * paceOf(this);
+    const topSpeed = this.maxSpeed * paceOf(this, this.ctx?.growth?.paceAt(this));
     const targetVx = move.x * topSpeed;
     const targetVz = move.z * topSpeed;
     const deltaVx = targetVx - this.vx;

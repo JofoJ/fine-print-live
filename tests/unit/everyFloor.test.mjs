@@ -23,7 +23,6 @@ const SEEDS = Array.from({ length: 40 }, (_, i) => `every floor ${i}`);
 const GANGS = { 7: 'gangs hold the floor, and their war is its show' };
 const AS_YET = 'made for the first two floors, and for no other yet: without one, it is still';
 const FIRST_TWO = Object.fromEntries([3, 4, 5, 6, 7, 8, 9].map((floor) => [floor, AS_YET]));
-
 /**
  * What a table says of each floor. `ask(floor)` is true for an entry, false for none, or says what is
  * missing; one that throws is missing too. `except` has the floors that are to have none, and why.

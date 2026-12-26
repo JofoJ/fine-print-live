@@ -23,6 +23,7 @@ export const MONSTER_TUNING = deepFreeze({
     10: { health: 12.4, damage: 2.1, helps: 12.4, boss: { health: 1, damage: 2.45 } },
     11: { health: 14.4, damage: 2.4, helps: 14.4, boss: { health: 1, damage: 2 } },
     12: { health: 15.4, damage: 2.2, helps: 15.4, boss: { health: 1, damage: 2.05 } },
+    13: { health: 16.4, damage: 2.15, helps: 16.4, boss: { health: 1, damage: 2.05 } },
   },
   KINDS: {
     intern: 3,
@@ -88,6 +89,13 @@ export const MONSTER_TUNING = deepFreeze({
     next_in_line: 0.85, // There is always another one.
     second_in_possession: 24,
     the_receiver: 19,
+    delayed_bulb: 0.75, // They are planted in threes.
+    heavy_can: 0.8, // It is armoured, and two of them share a room.
+    full_snapdragon: 0.8, // The leaves take a quarter of what is meant for these three.
+    the_climber: 0.85,
+    nodding_poppy: 0.85,
+    head_gardener: 26,
+    the_perennial: 12.5, // It has 2.05 times this, unless its beds are lit.
   },
 });
 

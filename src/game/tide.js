@@ -14,6 +14,9 @@
 //
 // The bot's grid has a causeway shut from the moment the water starts to rise.
 //
+// A floor with no tide may have `pools`, { roomId, x, z, width, depth, leaves }: water that is always in. Whoever
+// is in one and on none of its `leaves`, { x, z, radius }, is Soaked. `game.tide` stays null for them.
+//
 // Then there is a boss that `ebbs`, who comes and goes with the water: { low, high, most, share, leaves }.
 // While her room is live the tide keeps her times, `low` and `high`, and unless the water is high she is
 // out: `ebbed`, and `held` as in a room that nobody has opened, so she does nothing and nothing reaches
@@ -75,6 +78,7 @@ export class TideSystem {
   constructor(ctx) {
     this.ctx = ctx;
     this.tidal = [];
+    this.pools = []; // the water that is always in
     this.navGrid = null;
     this.riding = []; // who is being carried, so that the start of a ride is news and the rest of it is not
   }
@@ -82,6 +86,7 @@ export class TideSystem {
   /** Start on a floor, at low water with all of it to come. */
   load(dungeon) {
     this.tidal = dungeon?.tidal ?? [];
+    this.pools = dungeon?.pools ?? [];
     this.navGrid = null;
     this.riding = [];
     this.ctx.game.tide = this.tidal.length > 0 ? { phase: 'low', clock: TIDE.low } : null;
@@ -122,6 +127,7 @@ export class TideSystem {
 
   update(dt) {
     const { tide } = this.ctx.game;
+    if (this.pools.length > 0) this.#soakIn((target) => this.pools.some((pool) => isIn(pool, target) && !pool.leaves.some((leaf) => gapBetween(leaf, target) <= leaf.radius)));
     if (!tide) return;
     const boss = this.#bossOfTheTide();
     const seconds = boss ? { ...TIDE, low: ebbsOf(boss).low, high: ebbsOf(boss).high } : TIDE;
@@ -179,10 +185,14 @@ export class TideSystem {
 
   /** Whoever stands in a pool is Soaked, and again a second later. */
   #soakAll() {
-    const { combat } = this.ctx;
     const pools = this.tidal.filter(({ flow }) => !flow).map((pool) => lowGroundOf(pool, this.#monsters.values()));
+    this.#soakIn((target) => pools.some((pool) => isIn(pool, target)));
+  }
+
+  #soakIn(isWet) {
+    const { combat } = this.ctx;
     for (const target of combat.combatants()) {
-      if (target.held || !pools.some((pool) => isIn(pool, target))) continue;
+      if (target.held || !isWet(target)) continue;
       if (!(target.statuses.soaked?.time > SOAK_SECONDS - SOAK_AGAIN)) combat.applyStatus(target, 'soaked', SOAK_SECONDS);
     }
   }

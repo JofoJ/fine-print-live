@@ -23,6 +23,9 @@ const WALK = Object.freeze({ wait: 6, speed: 2.7, unseen: 15, step: 0.3 });
 /** How much floor each thing keeps to itself when somebody looks for a place to stand. */
 const STAND = Object.freeze({ step: 0.5, reach: 5, free: 0.45, station: 1.4, door: 1.9, speaker: 1.3, chest: 1.3, contestant: 1, offer: 1.7 });
 
+/** Where in its room a thing to be fetched lies, as shares of the room from its middle, unless its favour says with `lies`. */
+const LIES = Object.freeze({ x: 0.22, z: 0.2 });
+
 const gapBetween = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const newTalk = () => ({ times: 0, said: [], last: null });
 const onlyThose = (table, test) => Object.fromEntries(Object.entries(table).filter(([id]) => test(id)));
@@ -35,6 +38,7 @@ export class PeopleSystem {
     this.slain = {}; // how many of each kind have died since the floor began
     this.fights = {}; // room id -> { since, downed } of the fight going on in it
     this.time = 0;
+    this.came = { floor: null, deaths: 0 }; // the floor, and how often everyone had gone down when they came to it
     const { events } = ctx;
     events.on('kill', ({ kind }) => {
       if (kind !== 'dummy') this.slain[kind] = (this.slain[kind] ?? 0) + 1;
@@ -56,6 +60,8 @@ export class PeopleSystem {
 
   /** Start on a floor, before anything on it is put back as it was. */
   load({ dungeon, interactables, navGrid }) {
+    const { floorNumber, deaths } = this.ctx.game;
+    if (this.came.floor !== floorNumber || deaths < this.came.deaths) this.came = { floor: floorNumber, deaths };
     this.floor = { dungeon, interactables, navGrid };
     this.slain = {};
     this.fights = {};
@@ -164,6 +170,8 @@ export class PeopleSystem {
       greenOf: (machine) => this.#greenOf(machine),
       floor: game.floorNumber,
       deaths: game.deaths,
+      fell: game.deaths - this.came.deaths,
+      lamps: (game.growth?.lamps ?? []).filter(({ lit }) => lit).length,
       company: game.contestants.length > 1,
       race: sheet.race,
       cls: sheet.cls,
@@ -258,8 +266,11 @@ export class PeopleSystem {
     const speaker = interactables.speakers.find(({ id }) => id === speakerId);
     const person = this.personOf(speaker);
     const answer = person.groups.find(({ id }) => id === asked.group).answers[choice];
-    // Asked again now: since the question, a partner may have made it too late.
-    if (!mayGive(answer, this.#facts(speaker, contestant))) return 'gone';
+    // Asked again now: since the question, a partner may have made it too late. Then they hear how things stand, and the old question goes.
+    if (!mayGive(answer, this.#facts(speaker, contestant))) {
+      interactables.reply(contestant.id, speaker, this.begin(contestant.id, speaker));
+      return 'gone';
+    }
     if (answer.spends) applySheet(this.ctx, contestant, spendItem(contestant.sheet, answer.spends));
     this.#doAs(contestant, speaker, answer);
     if (answer.takes) this.#take(contestant, answer.takes);
@@ -348,9 +359,9 @@ export class PeopleSystem {
         find.forIds = forIds;
         continue;
       }
-      const { thing, look } = FAVOURS[favourId];
+      const { thing, look, lies = LIES } = FAVOURS[favourId];
       const room = this.#roomNamed(FAVOURS[favourId].room);
-      const want = { x: room.cx + room.width * 0.22, z: room.cz + room.depth * 0.2 };
+      const want = { x: room.cx + room.width * lies.x, z: room.cz + room.depth * lies.z };
       interactables.finds.push({ id: `find-${favourId}`, kind: 'find', favourId, name: thing, look, roomId: room.id, ...this.#spotNear(want, room.id), forIds });
     }
   }
@@ -506,7 +517,7 @@ export class PeopleSystem {
   }
 
   snapshot() {
-    return structuredClone({ slain: this.slain, fights: this.fights, time: this.time });
+    return structuredClone({ slain: this.slain, fights: this.fights, time: this.time, came: this.came });
   }
 }
 

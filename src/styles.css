@@ -1268,6 +1268,7 @@ body {
 #screens .reel-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 270px 400px;
+  grid-template-rows: minmax(0, 1fr);
   gap: 10px;
   height: 432px;
   margin: 6px 0 8px;
@@ -1276,13 +1277,14 @@ body {
 #screens .builds {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
+  grid-auto-rows: minmax(0, 1fr);
+  gap: 4px 6px;
 }
 
 #screens .builds button {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-height: 0;
   padding: 0 8px 0 0;
   border-left: 5px solid var(--on-air);
@@ -1295,25 +1297,33 @@ body {
 
 #screens .builds img {
   flex: none;
-  width: 52px;
-  height: 52px;
+  align-self: stretch;
+  width: 46px;
+  height: auto;
+  min-height: 0;
+  object-fit: cover;
   background: radial-gradient(circle at 50% 45%, #5d5a68, #2a2832);
 }
 
-/* Seven rows of these stand in the height of the rundown, some with a title of two lines. */
+/* As many rows as there are share the height of the rundown: ten at the most, with a build for each of eighteen floors and two over. */
 #screens .builds strong {
   display: block;
   font-size: 14px;
   line-height: 1.15;
 }
 
+#screens .builds button > :last-child {
+  line-height: 14px;
+  white-space: nowrap;
+}
+
 #screens .builds small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 
 #screens .builds .cls {
-  margin-right: 8px;
+  margin-right: 7px;
   color: var(--on-air);
 }
 
@@ -1494,6 +1504,7 @@ body {
 @media (max-width: 1100px) {
   #screens .reel-body {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
     height: auto;
   }
 

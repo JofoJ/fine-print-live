@@ -12,6 +12,8 @@ const LOOKS = {
   lido: { color: 0xffc27a, dim: 0.36, stutters: 0 },
   undertow: { color: 0xffc888, dim: 0.34, stutters: 0 },
   orbit: { color: 0xc4d8ff, dim: 0.32, stutters: 0.18 },
+  // Starlight, through the roof. Gold on a floor here is a lamp's, and says that nothing grows there.
+  glasshouse: { color: 0xa8d8e8, dim: 0.17, stutters: 0 },
 };
 
 /** Where they hang: `{ x, z, width, depth, color, roomId }`, the room being the nearest that can be won, or null. */

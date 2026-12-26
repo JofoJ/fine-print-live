@@ -24,5 +24,7 @@ export const lattice = (cells, step, radius, more) => ({ kind: 'lattice', range:
 export const summon = (acts, times, most) => ({ kind: 'summon', acts, times, most });
 /** Takes possession of a lot of the room: see possession.js. */
 export const claim = () => ({ kind: 'claim' });
+/** Puts out a lamp within `range`, or with `all` every one of its room: see gardeners.js. */
+export const dim = (range, more) => ({ kind: 'dim', range, ...more });
 /** Sets something moving that hurts to touch: see hazards.js. */
 export const hazard = (path, more) => ({ kind: 'hazard', path, ...more });

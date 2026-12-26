@@ -46,7 +46,7 @@ test('notes and chords are read as written', () => {
 });
 
 test('every floor has a tune, a faster layer, a boss and more boss, of notes that can be played', () => {
-  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+  assert.deepEqual(SONG_FLOORS, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]);
   for (const floor of SONG_FLOORS) {
     const songs = songsOf(floor);
     for (const { piece, layers } of Object.values(PARTS)) for (const layer of layers) assert.ok(songs[piece].layers[layer], `${floor} ${piece} ${layer}`);
@@ -222,6 +222,22 @@ test('Low Orbit has a piece for what it breathes by, and one for whoever is coun
   assert.ok(apart > 1 && apart < 1.05, `nearly a second, and not one: ${apart}`);
 });
 
+test('the Glasshouse has a tune that ends and comes up again higher, and a dance for its gardener', () => {
+  const songs = songsOf(13);
+  assert.deepEqual(Object.keys(songs), ['floor', 'boss', 'head_gardener']);
+  for (const layer of PARTS.last.layers) assert.ok(songs.head_gardener.layers[layer], layer);
+  assert.ok(songs.head_gardener.bpm > songs.floor.bpm * 1.2);
+  const { bpm, beats, layers: { boss: { notes } } } = songs.boss;
+  const bar = (beats * 60) / bpm;
+  const bedOf = ({ start }) => Math.floor(start / (bar * 8) + 1e-6);
+  const beds = [0, 1, 2].map((bed) => notes.filter((note) => note.voice === 'brass' && bedOf(note) === bed).map(({ midi }) => midi));
+  assert.ok(beds[0].length > 20);
+  assert.deepEqual(beds.slice(1), [3, 6].map((up) => beds[0].map((midi) => midi + up)));
+  // Once the last bar of each has begun, only the roots go on, and what stirs in the next bed.
+  const after = notes.filter(({ start }) => (start / bar + 1e-6) % 8 > 7.01);
+  assert.deepEqual([...new Set(after.map(({ voice, drum }) => voice ?? drum))].sort(), ['bass', 'glock']);
+});
+
 test('the music is told by the rooms, the bosses and who is down', () => {
   const body = { alive: true };
   const enemies = new Map([['b', { boss: true, alive: true, roomId: 2, phase: 1 }]]);
@@ -288,12 +304,13 @@ test('every boss of every floor has the floor\u2019s boss music, and calm comes 
         for (const monster of monstersIn(sim, id)) sim.combat.hurt(monster, { amount: 1e6, type: 'blunt', source: me, x: 0, z: 0, bypassGuard: true, flat: true });
         stepFor(sim, 1);
       };
-      // One who is out with the tide is beaten once she is back, and has her music all the while.
-      for (let i = 0; i < 30 && boss.ebbed; i += 1) {
-        assert.equal(musicScene(sim).part, 'boss', boss.kind);
+      // One who is out with the tide is beaten once she is back, and one that comes up in another bed as often as it does. Each has its music all the while.
+      const isToCome = () => boss.ebbed || (boss.alive && boss.ups !== undefined);
+      for (let i = 0; i < 60 && isToCome(); i += 1) {
+        assert.ok(['boss', 'last'].includes(musicScene(sim).part), `${boss.kind}: ${musicScene(sim).part}`);
         beat();
       }
-      beat();
+      if (boss.alive) beat();
       assert.equal(musicScene(sim).part, 'calm', `after ${boss.kind}`);
     }
   }

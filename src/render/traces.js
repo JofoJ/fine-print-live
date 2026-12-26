@@ -122,17 +122,26 @@ const MESSES = {
     box(rng.pick([PAPER, 0xe0702a, 0xd8cfb8]), [0.16, 0.008, 0.08], [x, 0.014, z], [0, rng.float(0, 6.28), 0]),
     rng.chance(0.4) ? box(rng.pick([0x8a4a4a, 0x4a6a8a, 0xc8a03c]), [0.09, 0.03, 0.26], [x + 0.2, 0.02, z + 0.1], [0, rng.float(0, 6.28), 0]) : ball(rng.pick([0xd8402c, 0x6a9a4a, 0xb8c0c8]), 0.035, [x + rng.float(-0.4, 0.4), 0.03, z + rng.float(-0.4, 0.4)]),
   ],
+  // Leaves, and a petal or two that is no longer anybody's.
+  leaves: (rng, x, z) => Array.from({ length: 3 }, () => box(rng.pick([0x5c8a44, 0x86a04c, 0xb8803c, 0xe8a0b8]), [0.13, 0.008, 0.07], [
+    x + rng.float(-0.4, 0.4), 0.014, z + rng.float(-0.4, 0.4),
+  ], [0, rng.float(0, 6.28), 0])),
   // What the last tide left: weed, and shells.
   wrack: (rng, x, z) => [
     box(rng.pick([0x4a6a44, 0x3a5a40, 0x6a7244]), [0.07, 0.008, rng.float(0.3, 0.7)], [x, 0.014, z], [0, rng.float(0, 6.28), 0]),
     ball(rng.pick([0xe8eee4, 0xd8b09a, 0xb8a88c]), 0.05, [x + rng.float(-0.4, 0.4), 0.015, z + rng.float(-0.4, 0.4)], [1.2, 0.2, 1]),
   ],
 };
+/** What has come down off everything, and will be swept up. */
+const GARDEN = { mess: 'leaves', light: 0x5c7278 }; // Starlight: gold on this floor is a lamp's.
 /** One look has names for its rooms that another has used, and means something else by them. */
 const STYLES_OF = {
   orbit: {
     galley: { ...STATION, light: 0xffe6c0 }, garden: { ...STATION, light: 0xffd8ec }, gym: STATION, window: { ...STATION, light: 0xb4d4ff }, laundry: STATION, unlit: STATION,
     breathing: { ...STATION, light: 0xc0f0f0 }, board: STATION,
+  },
+  glasshouse: {
+    seeds: GARDEN, border: GARDEN, mushrooms: GARDEN, orchard: GARDEN, grafting: GARDEN, lilies: GARDEN, compost: GARDEN, tools: GARDEN, night: GARDEN,
   },
 };
 const PIECES_OF_MESS = 12;

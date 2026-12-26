@@ -73,6 +73,7 @@ The frame is the contract, not the office. It is the same on every floor.
 | 10 | Undertow | A temple town the sea moved into, lit by candles that do not mind | Whoever stayed: acolytes, a hermit in somebody else's font, a bell rope that is an eel. Mini-boss: the Diving Oracle. Boss: the High Tide, who is only in for half of it. |
 | 11 | Low Orbit | The show's own space station, a wheel over a small blue world, that nobody has been up to look at in some time | What was left running: suits with nobody in them, dinners that got loose, a night shift that was never relieved. Mini-boss: Life Support. Boss: Mission Control, who is always counting down. |
 | 12 | Holding Over | Lesser Haven again. The lease ran out and nobody left; the towns have put the show's machines to work, and a Receiver has been appointed | Movers, polite and with paperwork (Floor 9's until its own are in). Mini-boss: the Second-in-Possession. Boss: the Receiver. |
+| 13 | The Glasshouse | The garden of a starship, the *Long Way Round*, four hundred years out and lit by whichever lamps still are | Plants grown past what was meant, and what was built to tend them: a snapdragon at full size, a bulb that is late, a robot that saves electricity. Mini-boss: the Head Gardener. Boss: the Perennial, who dies and comes up again. |
 
 A floor's theme is used on that floor only. It does not leak into what the
 contestant carries or into the show's own screens.
@@ -488,6 +489,19 @@ where the detail lives.
   **hands**. The machines are The Weather, Second-Hand, The Follow Spot and The Big Crane. The new town is
   Makeshift, and its places are named for what they were: The Flats, Crate Row, The Rig House, Prompt
   Corner. Rooms are the village's own (The Lit Beans, The Lost Flock, The Show Castle, Let). Claude's calls.
+- 2026-12-25. Floor 13's gear is amounts of time that can be carried: an Hour, Stolen, a Yesterday, Worn
+  Twice, a Moment's Notice, a Nap, a Hundred Years, a Thousand Years, Folded. None of it is of the garden.
+  Its weapon is the Scythe, Fashionably Late: what it cuts, it cuts again a moment after. Claude's calls.
+- 2026-12-25. Floor 13's people are eight who are awake aboard ten thousand who are not: the Gardener
+  Emeritus, who retired and cannot stop, the New Undergardener, ninety-one years in, Passenger 4,418, who
+  got up for a glass of water, the Breakfast Cook, the Scarecrow, Trying, the Bee, Singular, the ship, and
+  A Fern, as Far as We Know. The fern is never explained, and nobody says that it is only a fern. The ship
+  got there ninety years ago and did not like to wake anybody. Whether to is asked once, of whoever is
+  asked first, and nobody is told that there is a right answer. The Head Gardener is sorry and not wicked.
+  What the old gardener gives is a Thumb, Green, Honorary. Claude's calls.
+- 2026-12-25. On Floor 13 what comes in from the walls is the garden, or growth, a light is a lamp, and what
+  the Perennial comes up in is a bed. Clause has the garden down as a party to the contract. The line under
+  the title is "Please keep to the path. There was a path." Claude's calls.
 
 ## Sources
 

@@ -8,6 +8,7 @@ import { suitsRace } from './arms.js';
 import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
+import { lampWorth } from './botLamp.js';
 import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -128,6 +129,9 @@ export class AIController {
     this.blockOrder = null;
     /** How it plays a gravity switch: botSwitch.js. */
     this.switchWay = 'weigh';
+    /** What it does about the lamps of a room that is grown over: 'use', or 'never'. botLamp.js. */
+    this.lampWay = 'use';
+    this.plantKinds = null; // for a test, those that are to count as plants
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -474,6 +478,14 @@ export class AIController {
       };
     }
 
+    const lamp = currentRoom && lampWorth(game.growth, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.lampWay, this.plantKinds);
+    if (lamp && !this.#isBlacklisted(`lamp:${lamp.id}`, time)) {
+      return {
+        goal: 'clear', reason: 'growth', key: `lamp:${lamp.id}`,
+        target: { kind: 'lamp', id: lamp.id, x: lamp.x, z: lamp.z, stop: 1.7, interact: true },
+      };
+    }
+
     if (threats.length > 0) {
       const candidates = threats.filter((enemy) => {
         const key = `enemy:${enemy.id}`;
@@ -531,8 +543,8 @@ export class AIController {
       };
     }
 
-    // Whoever it is shut in with is out with the tide, and has left nobody: she will be back.
-    if (game.tide && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
+    // Whoever it is shut in with is out with the tide, or under in its bed, and has left nobody: it will be back.
+    if ((game.tide || game.growth) && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
       return { goal: 'idle', reason: 'ebbed', key: 'idle', target: null };
     }
 

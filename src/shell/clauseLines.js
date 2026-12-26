@@ -100,9 +100,25 @@ export const CLAUSE_LINES = Object.freeze({
   ],
   // Where the rooms have gravity switches, the first time of each: gravityLines.js.
   switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
+  // Floor 13, whose garden closes over whatever is not lit, the first time of each: growthLines.js.
+  lampLit: ['{name} has put a light on. What it reaches is yours for as long as it is lit. The rest belongs to the leaves.'],
+  lampOut: ['There is power for one lamp a head, {name}. The older one has been let go, without notice.'],
+  hallGrown: ['The hall behind you has grown over, {name}. It is still a way through. It is no longer in any hurry.'],
+  'lampLit.bed': ['That bed is lit, {name}, and is therefore taken. There are others. The Perennial is aware of the others.'],
+  'lampOut.put': ['A lamp has been put out. It was not you, {name}. Somebody here is saving electricity, and has been for centuries.'],
+  leavesTook: ['The leaves look after their own, {name}. They take a third of every blow. In the light there is no such arrangement.'],
+  plantsDazzled: ['Nothing here has seen a lamp in four hundred years. It cannot see {name} now either. This will not last.'],
+  growthCut: ['{name} has cleared some of the garden by fire. It will grow back. It has asked Clause to write down your name.'],
+  'bossLive.head_gardener': ['{monster} is ever so sorry about this, {name}. It has ten thousand people to look after, and has you down as a weed.'],
+  'bossCleared.head_gardener': ['{monster} has been put down gently, {name}, or that is what we will be telling the garden. It was only looking after them.'],
+  'bossCleared.the_perennial': ['{monster} is over, {name}. Clause has looked in all five beds, and then, for its own peace of mind, again.'],
   // Floor 12, whose towns are held or lost: holdingLines.js has which is said when.
   'bossLive.second_in_possession': ['{monster} will see you now, {name}. It has the key, the list and the better chair.'],
   'bossLive.the_receiver': ['{monster} thanks you for coming, {name}. It will be taking the room, a little at a time. Do keep what you can.'],
+  // Floor 13, whose last boss comes up again: perennial.js.
+  'bossLive.the_perennial': ['{monster} is in flower, {name}. It has five beds and only needs one. The lamps are over there.'],
+  bossWilted: ['{monster} has died, {name}, as it does each year. It has reserved another bed. It cannot use one with a light on.'],
+  bossRegrown: ['{monster} is back. This is what the word means, {name}. Clause did look it up.'],
   noticeServed: [
     'Notice of Possession: {green} and {other}. Objections are made in person, and so in one place at a time.',
     'Possession is sought of {green} and {other}. Objections are heard standing up, on the grass.',
@@ -149,6 +165,7 @@ export const CLAUSE_LINES = Object.freeze({
   toll_house: ['The Toll House will see you now. You were expected in ones and twos, and you have come in numbers.'],
   pass_door: ['The Pass Door is open. Art may now mingle with the public, at its own risk.'],
   sluice: ['The Sluice is open, and will stay open. The Oracle saw it coming and still did not duck.'],
+  tool_room: ['The Tool Room is open. The Head Gardener was going to come out and thank you, and has thought better of it.'],
   crew_stairs: ['The Crew Stairs are open. They are quicker, and were never mentioned.'],
   inner_hatch: ['The Inner Hatch is open. It is the shortest way back, and the only thing up here that is straight.'],
   floorHalfWon: [
