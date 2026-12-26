@@ -4,7 +4,11 @@
 
 import * as THREE from 'three';
 import { tileKey } from '../world/dungeon.js';
-import { ball, box, cone, merged, rod } from './paint.js';
+import { box, cone, merged, paint } from './paint.js';
+
+/** They are small, there are twenty of them and each throws a shadow, so they are made of less than furniture is. */
+const ball = (color, radius, at, scale = [1, 1, 1]) => paint(new THREE.SphereGeometry(radius, 7, 5).scale(...scale), color, at);
+const rod = (color, radius, height, at) => paint(new THREE.CylinderGeometry(radius, radius, height, 5), color, at);
 
 const KINDS = Object.freeze({
   hens: {

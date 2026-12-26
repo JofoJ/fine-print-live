@@ -218,7 +218,7 @@ export class HoldingView {
       mesh.name = 'Wires';
       this.group.add(mesh);
     }
-    this.globes = new THREE.InstancedMesh(own(new THREE.SphereGeometry(0.085, 7, 5)), own(new THREE.MeshBasicMaterial({ toneMapped: false })), Math.max(1, this.bulbs.length));
+    this.globes = new THREE.InstancedMesh(own(new THREE.IcosahedronGeometry(0.095)), own(new THREE.MeshBasicMaterial({ toneMapped: false })), Math.max(1, this.bulbs.length));
     this.globes.count = this.bulbs.length;
     this.globes.frustumCulled = false;
     this.bulbs.forEach(({ x, y, z }, i) => {
