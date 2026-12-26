@@ -118,7 +118,7 @@ export function beltSlotOf(id) {
 export function perkFact(id) {
   const { does, text, drawback } = PERKS[id];
   if (drawback) return text.replace(/\.$/, ''); // a race's has no joke in it
-  const sentences = text.match(/[^.]+\.(?=\s|$)/g) ?? [text];
+  const sentences = text.match(/(?:[^.]|\.(?!\s|$))+\.(?=\s|$)/g) ?? [text]; // The point in "1.6 seconds" ends none.
   return does ?? (sentences.length > 1 ? sentences.slice(0, -1).join('') : text).trim().replace(/\.$/, '');
 }
 
