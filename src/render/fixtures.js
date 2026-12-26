@@ -136,6 +136,13 @@ const DOORS = {
     ]),
     glow: leaves(width, (x) => (x > 0 ? [] : faces((z, way) => box(0xffd890, [0.09, 0.09, 0.008], [x, 1.28, z + way * 0.014])))),
   }),
+  // Two cushions that meet in the middle. There is no handle, as nobody at No Strings has ever wanted one.
+  booked: (width) => ({
+    solid: leaves(width, (x, w) => [
+      box(0xfff0ea, [w - 0.02, 2, THICK], [x, 1, 0]), ...[0.36, 1, 1.64].flatMap((y) => faces((z) => ball(0xf07ab4, 0.3, [x, y, z], [w * 1.4, 0.95, 0.16]))), ...[0.36, 1, 1.64].flatMap((y) => faces((z, way) => ball(0xc84a8e, 0.045, [x, y, z + way * 0.05]))),
+    ]),
+    glow: leaves(width, (x, w) => faces((z, way) => box(0x9afff6, [w * 0.7, 0.04, 0.01], [x, 1.92, z + way * 0.014]))),
+  }),
 };
 
 /** Dropped by the show, so the same on every floor. */
@@ -293,6 +300,14 @@ const STAIRS = {
       ...[-1, 1].flatMap((s) => [box(0xe2507e, [0.5, 0.11, 0.02], [s * 0.72, 0.66, 0.92], [0, 0, s * 0.3]), box(0xe2507e, [0.1, 0.36, 0.02], [s * 0.5, 0.4, 0.93], [0, 0, s * 0.16])]),
     ],
     glow: [box(0xffb45a, [1.7, 0.24, 0.02], [0, 2.02, -0.87]), box(0x3a2418, [0.05, 0.16, 0.012], [0, 2.05, -0.855]), ...[-1, 1].map((s) => box(0x3a2418, [0.05, 0.14, 0.012], [s * 0.05, 1.98, -0.855], [0, 0, -s * 0.8]))],
+  }),
+  // Down through the middle of their stage, by a stair with a padded rail. A balloon has been let go of at the top of it.
+  booked: () => ({
+    solid: [
+      ...well(0xe0a8c4, 0xc890b4), ...[-0.95, 0.95].flatMap((x) => [box(0xfff0ea, [0.14, 0.9, 0.14], [x, 0.45, -0.95]), ball(0xf07ab4, 0.16, [x, 0.98, -0.95]), box(0xfff0ea, [0.14, 0.7, 0.14], [x, 0.35, 0.9]), ball(0x3cc8c0, 0.16, [x, 0.78, 0.9])]),
+      ball(0xf07ab4, 0.46, [0, 2.1, -0.95], [1, 1.18, 1]), ball(0xc84a8e, 0.06, [0, 1.54, -0.95]),
+    ],
+    glow: [box(0x9afff6, [1.9, 0.06, 0.06], [0, 0.94, -0.95]), ...[-0.95, 0.95].map((x) => box(0xffb0dc, [0.05, 0.05, 1.7], [x, 0.78, 0]))],
   }),
 };
 

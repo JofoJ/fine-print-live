@@ -37,6 +37,11 @@ export const SKIES = Object.freeze({
     sky: ['#2a2c5e', '#8c4a78', '#f8a25c'], stars: 0.45, light: '#ffe0a0', halo: '255, 170, 100', size: 30, up: 0.19,
     hills: [['#8a5074', '#945a74'], ['#4a3a66', '#6a4870'], ['#33305a', '#2a2a48']], mist: 0x2a2a48, fade: '42, 42, 72', keep: ['#2a2044', '#4a3458'], strung: false,
   }),
+  /** Night again, and not a dark one: what has landed lights the mist from under, pink on the one hand and turquoise on the other. */
+  landed: Object.freeze({
+    sky: ['#141234', '#3a2a66', '#8a4a86'], stars: 0.8, light: '#fff0f4', halo: '255, 190, 224', size: 19, up: 0.12,
+    hills: [['#4a3474', '#5a4082'], ['#24244e', '#3a3468'], ['#1c2a4a', '#182440']], mist: 0x1c2848, fade: '28, 40, 72', keep: ['#120f28', '#3a2c4e'], strung: true,
+  }),
 });
 
 function hills(ctx, rng, { y, rise, color, foot }) {

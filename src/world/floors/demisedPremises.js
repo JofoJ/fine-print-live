@@ -416,7 +416,7 @@ export const PREMISES = Object.freeze({
     { id: 'cliff_door', kind: 'cliffDoor', x: 102, z: 76.5, facing: Math.PI / 2, variants: [{ from: 15, kind: 'hillDoor', x: 101.9 }] }, // Behind fallen rock, until somebody on the other side has tidied up. It is Floor 18's.
     // Floor 15's: somebody out in the far field keeps it swept.
     { id: 'landing_light', kind: 'landingLight', x: 118, z: 158, gone: true, variants: [{ from: 12, gone: false }, { from: 15, kind: 'landingLamp' }] },
-    from(15, { id: 'mown_rings', kind: 'mownRings', x: 141, z: 158 }),
+    from(15, { id: 'stage_round', kind: 'stageRound', x: 141.5, z: 164 }),
     { id: 'sold_sign', kind: 'soldSign', x: 109.6, z: 126.4, variants: [{ from: 6, gone: true }] },
   ],
 

@@ -383,7 +383,7 @@ export const VISIT = Object.freeze({
   patches: [
     { kind: 'field', x: 133, z: 90, width: 18, depth: 12 }, { kind: 'field', x: 171, z: 108, width: 12, depth: 11 },
     { kind: 'field', x: 67, z: 79, width: 13, depth: 13 },
-    { kind: 'green', x: 140, z: 157, rx: 25, rz: 18 }, { kind: 'dirt', x: 141.5, z: 164, rx: 11, rz: 7.6 },
+    { kind: 'green', x: 138.5, z: 152, rings: 30, wide: 2.2 }, // the Far Field, mown round and round the ship
   ],
 });
 

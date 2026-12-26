@@ -10,6 +10,7 @@ import { RNG } from '../core/rng.js';
 import { tileKey } from '../world/dungeon.js';
 import { GROUND, isLeased } from '../world/worldFloor.js';
 import { SKIES, buildBackdrop } from './backdrop.js';
+import { wingParts } from './bookedCountry.js';
 import { bulb } from './buildingBits.js';
 import {
   SIGHTS, bigTopParts, bridgeParts, buildingParts, funhouseParts,
@@ -251,7 +252,7 @@ class Thinning {
 // ---- All of it --------------------------------------------------------------
 
 /** What is over an indoor room, by its style. */
-const COVERS = Object.freeze({ bigTop: bigTopParts, funhouse: funhouseParts, castle: castleParts, hall: hallParts, crypt: cryptParts });
+const COVERS = Object.freeze({ bigTop: bigTopParts, funhouse: funhouseParts, castle: castleParts, hall: hallParts, crypt: cryptParts, wing: wingParts });
 
 const FLIES = 46;
 
@@ -361,8 +362,9 @@ export function buildCountryside({ dungeon, materials }) {
   addAbout({ solid: wires.solid, glow: wires.glow.filter((_, i) => i % 2), other: wires.glow.filter((_, i) => i % 2 === 0) }, 'Lights');
 
   // The last of the survey was on Floor 9. Whoever lives here has marked the edge of it for themselves since.
-  const tape = dungeon.theme.look === 'holding' ? buntingLine(world) : { solid: [], glow: [] };
-  if (dungeon.theme.look !== 'holding') survey(world, land, tape);
+  const isTheirs = ['holding', 'booked'].includes(dungeon.theme.look);
+  const tape = isTheirs ? buntingLine(world) : { solid: [], glow: [] };
+  if (!isTheirs) survey(world, land, tape);
   addAbout(tape, 'SurveyLine');
   for (const bridge of world.bridges) add(bridgeParts(bridge), `Bridge:${bridge.id}`);
   for (const { id, kind, x, z, facing = 0 } of world.sights) {

@@ -52,7 +52,8 @@ function adviceFor(game, dungeon, { rooms, enemies }) {
 export function objectiveFacts(sim, contestantId = sim.game.localId) {
   const { game, floor, rooms, pickups } = sim;
   const { dungeon, interactables, enemies } = floor;
-  const shut = sim.shortcuts?.shortcuts.find(({ roomId, open }) => roomId !== undefined && !open) ?? null;
+  // What is round the last room opens with the key room, and is nothing to count.
+  const shut = sim.shortcuts?.shortcuts.find(({ roomId, open }) => roomId !== undefined && roomId !== dungeon.exitRoomId && !open) ?? null;
   return {
     playing: game.gameState === 'playing' && !game.sandbox && Boolean(dungeon),
     hasKey: game.hasKey,

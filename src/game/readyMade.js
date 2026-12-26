@@ -92,6 +92,7 @@ export function openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holdin
   const way = wayBetween(dungeon, dungeon.startRoomId, targetId);
   for (const id of way.slice(0, -1)) openCleared(rooms.byId(id), floor);
   shortcuts.openRound(dungeon.keyRoomId);
+  if (startAt === 'boss') shortcuts.openRound(dungeon.exitRoomId);
   game.hasKey = startAt === 'boss' && dungeon.keyRoomId !== null;
   if (startAt === 'boss' && game.turf) turf.winForStart();
   if (startAt === 'boss' && game.holding) holding.winForStart();
