@@ -54,7 +54,12 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
         expect(Math.hypot(x - board.x, z - board.z)).toBeLessThan(board.radius + 1.5);
       }
       await saveScreenshot(pages[0], `kitchen-put-back-${classes.length}.png`);
-      await soonTogether(pages, { finish: true });
+      // One of these may come apart into two smaller ones when it is beaten.
+      const isWon = async (id) => (await stateOf(pages[0])).rooms.find((room) => room.id === id).state === 'cleared';
+      for (let tries = 0; tries < 3 && !(await isWon(sink.id)); tries += 1) {
+        await soonTogether(pages, { finish: true });
+        await pages[0].waitForTimeout(1500);
+      }
       for (const page of pages) await roomIs(page, sink.id, 'cleared');
       expect((await cookOf(pages[0])).fight, 'she only comes to a fight').toBeNull();
 
@@ -63,8 +68,7 @@ for (const [who, classes] of [['somebody alone', ['lifeguard']], ['two together'
       await soonTogether(pages, { places: places([{ x: table.x, z: table.z + 4 }, { x: table.x + 1, z: table.z + 4 }]) });
       for (const page of pages) await roomIs(page, exitRoomId, 'live');
       let ends = 0;
-      const isOver = async () => (await stateOf(pages[0])).rooms.find(({ id }) => id === exitRoomId).state === 'cleared';
-      while (ends < 4 && !(await isOver())) {
+      while (ends < 4 && !(await isWon(exitRoomId))) {
         await soonTogether(pages, { finish: true });
         ends += 1;
         await saveScreenshot(pages[0], `kitchen-helping-${ends}-${classes.length}.png`);
