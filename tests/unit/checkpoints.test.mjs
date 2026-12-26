@@ -558,14 +558,18 @@ const ODD_PERKS = {
   still: 'let go', // how long each has stood, which is a second at most
   paid: 'let go', // seconds left of a bonus that a cast bought
   rolled: 'let go', // who the roll under way has hit
-  waits: 'let go', // seconds until a dodge does its trick again
+  waits: 'let go', // seconds until a dodge does its trick again, or the Nick of Time does
   joined: 'let go', shares: 'let go', // monsters of a live room
   covered: 'let go', // asked anew every step
   school: 'let go', changed: 'let go', // which class the last skill was of, and seconds left of a bonus for another
+  last: 'let go', swung: 'let go', // the last skill, and whether the swing under way has left its late cut
+  owed: 'let go', // four seconds of a hit that was put off
+  was: 'let go', // the Health of the last four seconds
 };
 const PEOPLE = {
   slain: 'rebuilt', // counted from the rooms
   fights: 'let go', time: 'let go', // of a favour to be done in one go, which is begun again
+  came: 'let go', // nobody who comes back to a world is asked about a fall before it
 };
 const INTERACTABLES = {
   offers: 'saved', // but for the rack, which is laid again for each whose sheet says it is due

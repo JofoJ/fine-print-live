@@ -28,6 +28,7 @@
 //                      'new', 'held' or 'lost' (holding.js). On a floor with no greens none is in any state
 //   notice             a machine whose green the Notice of Possession that is out now names
 //   manned             a machine whose green has the hands to be held by itself, by that notice
+//   lamps              the least number of lamps that are lit on this floor (growth.js). With none of them it is 0
 //   floor              the floor's number
 //   race, cls, holds   an id, or a list of which one will do; `cls: null` is nobody's class yet.
 //   second             the same of a second class: `second: null` is whoever has signed for one or none
@@ -38,6 +39,7 @@
 //   moved              whether the person has gone somewhere else since
 //   company            whether there is more than one contestant
 //   deaths             the least number of times everyone has gone down in this run
+//   fell               the least number of times they have on this floor, since the show was last put on
 //   not, any           a condition that must not hold; a list of which one must
 
 import { hasId } from './content/index.js';
@@ -53,6 +55,7 @@ const TESTS = Object.freeze({
   green: (wanted, { greenOf }) => Object.entries(wanted).every(([machine, states]) => list(states).includes(greenOf(machine)?.state)),
   notice: (machine, { greenOf }) => greenOf(machine)?.named === true,
   manned: (machine, { greenOf }) => greenOf(machine)?.manned === true,
+  lamps: (least, { lamps }) => lamps >= least,
   floor: (floors, { floor }) => list(floors).includes(floor),
   race: (ids, { race }) => list(ids).includes(race),
   cls: (ids, { cls }) => list(ids).includes(cls),
@@ -64,6 +67,7 @@ const TESTS = Object.freeze({
   moved: (is, { moved }) => moved === is,
   company: (is, { company }) => company === is,
   deaths: (least, { deaths }) => deaths >= least,
+  fell: (least, { fell }) => fell >= least,
   not: (when, facts) => !holds(when, facts),
   any: (whens, facts) => whens.some((when) => holds(when, facts)),
 });

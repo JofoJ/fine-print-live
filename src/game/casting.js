@@ -181,9 +181,12 @@ function payFor(ctx, contestant, record) {
   cooldowns[record.id] = record.cooldown;
 }
 
-/** Whether a skill may be said twice: one aimed at a single enemy, that does not carry its caster off. */
+/** Whether a skill can be done over where it is: one that is done to enemies, and does not carry its caster off. */
+export const canRepeat = (record) => record.hits === 'foes' && !CARRYING.includes(record.shape.kind);
+
+/** Whether a skill may be said twice: such a one, aimed at a single enemy. */
 function mayEcho(record) {
-  return !record.aoe && record.hits === 'foes' && !CARRYING.includes(record.shape.kind);
+  return !record.aoe && canRepeat(record);
 }
 
 function tryCast(ctx, contestant, slot, dt) {

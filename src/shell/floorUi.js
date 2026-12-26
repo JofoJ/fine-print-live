@@ -24,6 +24,7 @@ import { contractDue, deskFloor } from '../game/careers.js';
 import { createFairCall } from './fairCall.js';
 import { createFloorTitle } from './floorTitle.js';
 import { countedOut, gravityLine } from './gravityLines.js';
+import { GROWTH_EVENTS, growthLine } from './growthLines.js';
 import { HOLDING_EVENTS, holdingLine } from './holdingLines.js';
 import { createHudStrip } from './hudStrip.js';
 import { createLobAim } from './lobAim.js';
@@ -122,17 +123,18 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   // ---- What Clause has to say -------------------------------------------------
   const isMe = ({ id }) => id === game.localId;
   const bossIn = (roomId) => [...(sim.floor.enemies?.enemies.values() ?? [])].find((monster) => monster.boss && monster.roomId === roomId);
-  let bossRoom = null; // { roomId, monster } of the boss being fought
+  let bossRoom = null; // { roomId, kind, monster } of the boss being fought
   game.events.on('roomLive', ({ roomId }) => {
     const boss = bossIn(roomId);
-    bossRoom = boss ? { roomId, monster: boss.bossName ?? boss.name } : null;
+    bossRoom = boss ? { roomId, kind: boss.kind, monster: boss.bossName ?? boss.name } : null;
     const rider = [...sim.floor.enemies.enemies.values()].find((monster) => monster.rider && monster.roomId === roomId)?.rider;
     const own = `bossLive.${boss?.kind}`;
     say(isFirstEased(game, roomId) ? 'hardshipLive' : boss ? (Object.hasOwn(CLAUSE_LINES, own) ? own : 'bossLive') : rider ? 'riderLive' : 'roomLive', { monster: bossRoom?.monster ?? RIDERS[rider]?.name });
   });
   game.events.on('roomCleared', ({ roomId }) => {
     const boss = bossRoom?.roomId === roomId ? bossRoom : null;
-    if (!blockOf(game.turf, roomId)) say(boss ? 'bossCleared' : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
+    const own = `bossCleared.${boss?.kind}`;
+    if (!blockOf(game.turf, roomId)) say(boss ? (Object.hasOwn(CLAUSE_LINES, own) ? own : 'bossCleared') : milestoneOf(tallyOf(game.rooms)) ?? 'roomCleared', { monster: boss?.monster });
   });
   // On a floor that gangs hold, what changes hands.
   for (const type of ['blockTaken', 'gangBroken', 'towerUnsealed', 'raidCalled', 'raidWon', 'blockLost']) {
@@ -162,7 +164,6 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
   for (const type of ['bossEbbed', 'bossReturned', 'bossStayed']) {
     game.events.on(type, ({ kind, first }) => { if (!first) sayOnce(type, { monster: LIVE_MONSTERS[kind].name }); }); // As she first comes in she is not back.
   }
-  for (const type of ['bossWilted', 'bossRegrown']) game.events.on(type, ({ kind }) => sayOnce(type, { name: game.local().name, monster: LIVE_MONSTERS[kind].name }));
   game.events.on('tagged', (event) => { if (isMe(event)) sayOnce('tagged'); });
   game.events.on('turnedOver', ({ kind }) => sayOnce('turnedOver', { monster: LIVE_MONSTERS[kind].name }));
   for (const type of ['switchThrown', 'switchHeld', 'slammed']) {
@@ -171,12 +172,12 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
       if (line) sayOnce(line.event, line.vars);
     });
   }
-  game.events.on('lampLit', ({ by }) => {
-    const lighter = game.contestants.find(({ id }) => id === by);
-    if (lighter) sayOnce('lampLit', { name: lighter.name });
-  });
-  game.events.on('lampOut', ({ why }) => { if (why === 'power') sayOnce('lampOut'); });
-  game.events.on('hallGrown', () => sayOnce('hallGrown'));
+  for (const type of GROWTH_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = growthLine(type, event, game.contestants);
+      if (line) sayOnce(line.event, line.vars);
+    });
+  }
   game.events.on('neighbourCame', (event) => say(`neighbour.${event.does}`, { ...cameFor(event, game.contestants), monster: bossRoom?.monster }));
   game.events.on('segmentOffered', () => say('segmentOffered'));
   game.events.on('segmentStarted', ({ segment }) => say(Object.hasOwn(PLAYS, segment) ? `segmentStarted.${segment}` : 'segmentStarted'));

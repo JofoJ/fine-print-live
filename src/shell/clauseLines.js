@@ -100,15 +100,20 @@ export const CLAUSE_LINES = Object.freeze({
   ],
   // Where the rooms have gravity switches, the first time of each: gravityLines.js.
   switchThrown: ['{name} has waived gravity in this room, on behalf of everybody in it. It can be reinstated the same way.'],
-  // Where the floor has lamps, the first time of each: growth.js.
+  // Floor 13, whose garden closes over whatever is not lit, the first time of each: growthLines.js.
   lampLit: ['{name} has put a light on. What it reaches is yours for as long as it is lit. The rest belongs to the leaves.'],
   lampOut: ['There is power for one lamp a head, {name}. The older one has been let go, without notice.'],
   hallGrown: ['The hall behind you has grown over, {name}. It is still a way through. It is no longer in any hurry.'],
+  'lampLit.bed': ['That bed is lit, {name}, and is therefore taken. There are others. She is aware of the others.'],
+  'lampOut.put': ['A lamp has been put out. It was not you, {name}. Somebody here is saving electricity, and has been for centuries.'],
+  growthCut: ['{name} has cleared some of the garden by fire. It will grow back. It has asked Clause to write down your name.'],
+  'bossLive.head_gardener': ['{monster} is ever so sorry about this, {name}. It has ten thousand people to look after, and has you down as a weed.'],
+  'bossCleared.head_gardener': ['{monster} has been put down gently, {name}, or that is what we will be telling the garden. It was only looking after them.'],
+  'bossCleared.the_perennial': ['{monster} is over, {name}. Clause has looked in all five beds, and then, for its own peace of mind, again.'],
   // Floor 12, whose towns are held or lost: holdingLines.js has which is said when.
   'bossLive.second_in_possession': ['{monster} will see you now, {name}. It has the key, the list and the better chair.'],
   'bossLive.the_receiver': ['{monster} thanks you for coming, {name}. It will be taking the room, a little at a time. Do keep what you can.'],
   // Floor 13, whose last boss comes up again: perennial.js.
-  'bossLive.head_gardener': ['{monster} has put down the watering, {name}. It would like a word about where you have been standing.'],
   'bossLive.the_perennial': ['{monster} is in flower, {name}. It has five beds and only needs one. The lamps are over there.'],
   bossWilted: ['{monster} has died, {name}, as it does each year. It has reserved another bed. It cannot use one with a light on.'],
   bossRegrown: ['{monster} is back. This is what the word means, {name}. Clause did look it up.'],

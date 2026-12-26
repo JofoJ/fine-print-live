@@ -25,10 +25,10 @@ const POISON_JUMP = 6;
 export const ECHO_SECONDS = 0.3;
 const ECHO_SHARE = 0.5;
 
-/** A skill's record at half strength, for its echo. */
-function halved(record) {
+/** A skill's record at a share of its strength, for its echo. */
+function shared(record, share) {
   const effects = record.effects.filter(({ to, when }) => to !== 'self' && !when)
-    .map((effect) => (effect.kind === 'damage' ? { ...effect, power: effect.power * ECHO_SHARE } : effect));
+    .map((effect) => (effect.kind === 'damage' ? { ...effect, power: effect.power * share } : effect));
   return { ...record, effects, strikes: null };
 }
 
@@ -148,7 +148,7 @@ export class ClassPerks {
     return 1 / body.maxHp;
   }
 
-  /** Repeat a skill at half strength a moment after it was cast. */
+  /** Repeat a skill a moment after it was cast, at half strength, or at the `share` its echo has. */
   #echo(contestant, dt) {
     const { echo, body } = contestant;
     if (!echo) return;
@@ -159,7 +159,7 @@ export class ClassPerks {
     if (!record || !body.alive) return;
     this.ctx.events.emit('echoed', { id: contestant.id, skillId: record.id, x: body.x, z: body.z });
     resolveAttack(this.ctx, {
-      source: body, record: halved(record), origin: { x: body.x, z: body.z }, facing: echo.facing, aim: echo.aim,
+      source: body, record: shared(record, echo.share ?? ECHO_SHARE), origin: { x: body.x, z: body.z }, facing: echo.facing, aim: echo.aim,
     });
   }
 
