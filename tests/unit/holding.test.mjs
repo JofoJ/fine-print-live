@@ -227,6 +227,20 @@ test('two hands hold a green with nobody there, and one does not', () => {
   }
 });
 
+test('the last notice asks for three, which is somebody helped on the floors before, and whoever wins the country first has that one at once', () => {
+  const { record } = HELD_TOWNS.keepside.hands[0];
+  for (const helped of [false, true]) {
+    const { sim, green, goTo, win, finish, holding } = haven({ record: helped ? [record] : [] });
+    win(...Object.values(COUNTRY).flat(), LOWER, KEEPSIDE);
+    assert.deepEqual([holding().served, green(KEEPSIDE).hands], [3, helped ? 3 : 2]);
+    goTo(LOWER);
+    stepFor(sim, stand + 0.2);
+    finish(LOWER);
+    assert.deepEqual([green(LOWER).state, green(KEEPSIDE).state], ['held', helped ? 'held' : 'lost']);
+    assert.equal(holding().due, false);
+  }
+});
+
 test('a notice nobody answers is settled by the hands at both', () => {
   const { sim, told, green, idOf } = served({ hands: [2, 1] });
   stepFor(sim, seconds + 0.2);

@@ -155,7 +155,7 @@ export const HOLDING_WORDS = {
         when: { favour: { haven_register: 'taken' } },
         lines: ['For the register? Spot. It was painted on the side when I found it. I thought, well. Somebody was fond of you, then.'],
       },
-      { id: 'f12_come', when: { notice: 'spot', hands: { spot: [2] } }, lines: ['They have named us. Go to the other one, we are enough here. The girls have blocked the lane. Nobody asked them.'] },
+      { id: 'f12_come', when: { notice: 'spot', manned: 'spot' }, lines: ['They have named us. Go to the other one, we are enough here. The girls have blocked the lane. Nobody asked them.'] },
       { id: 'f12_few', when: { notice: 'spot' }, lines: ['That is us on the notice, and there is me and two horses. I am not asking. I am only saying who there is.'] },
       ...greeting(OATS, {
         lines: [
@@ -191,7 +191,7 @@ export const HOLDING_WORDS = {
   },
   haven_post: {
     groups: [
-      { id: 'f12_come', when: { notice: 'crane', hands: { crane: [2] } }, lines: ['Letter for all of us! It says they are coming here. We know. Go to the other one, I have got the whole street out.'] },
+      { id: 'f12_come', when: { notice: 'crane', manned: 'crane' }, lines: ['Letter for all of us! It says they are coming here. We know. Go to the other one, I have got the whole street out.'] },
       { id: 'f12_few', when: { notice: 'crane' }, lines: ['It is Makeshift they have named, and everybody here is up a ladder. I knocked. Nobody can get DOWN in time.'] },
       ...greeting(LETTERS, {
         lines: [
@@ -228,7 +228,7 @@ export const HOLDING_WORDS = {
   },
   haven_bridgewarden: {
     groups: [
-      { id: 'f12_come', when: { notice: 'weather', hands: { weather: [2] } }, lines: ['It is the Lower Town on that notice. We are enough. Go where you are not. That sounded better in my head.'] },
+      { id: 'f12_come', when: { notice: 'weather', manned: 'weather' }, lines: ['It is the Lower Town on that notice. We are enough. Go where you are not. That sounded better in my head.'] },
       { id: 'f12_few', when: { notice: 'weather' }, lines: ['The Lower Town is on that notice. I can hold a bridge, but it is a green they want. I am one troll. I have checked.'] },
       ...greeting(TOLL, {
         lines: [
@@ -271,7 +271,7 @@ export const HOLDING_WORDS = {
   },
   haven_gateguard: {
     groups: [
-      { id: 'f12_come', when: { notice: 'spot', hands: { spot: [2] } }, lines: ['They have named Keepside, and I have the numbers here. Take the other green, contestant. That is not an order. I do ask.'] },
+      { id: 'f12_come', when: { notice: 'spot', manned: 'spot' }, lines: ['They have named Keepside, and I have the numbers here. Take the other green, contestant. That is not an order. I do ask.'] },
       { id: 'f12_few', when: { notice: 'spot' }, lines: ['Keepside is on the notice, and I cannot hold it with good manners. I need boots on that green. Yours are nearest.'] },
       ...greeting(PAGE, {
         lines: [
@@ -427,7 +427,7 @@ export const HOLDING_WORDS = {
         when: { favour: { haven_register: 'taken' } },
         lines: ['Vesper wants its name? It is Patience. That is not a description. It is more in the way of advice.'],
       },
-      { id: 'f12_come', when: { notice: 'weather', hands: { weather: [2] } }, lines: ['It is us they want. We have the hands. Go and stand on the other one, and do not fret. I have brewed something.'] },
+      { id: 'f12_come', when: { notice: 'weather', manned: 'weather' }, lines: ['It is us they want. We have the hands. Go and stand on the other one, and do not fret. I have brewed something.'] },
       { id: 'f12_few', when: { notice: 'weather' }, lines: ['It is us they want, and there are not enough of us to make a circle. A line, perhaps. A short one.'] },
       ...greeting(PETITION, {
         lines: [
@@ -702,7 +702,7 @@ export const HOLDING_SIGNS = deepFreeze([
     id: 'f12_sign_notice',
     name: 'How a Notice Works',
     where: 'the way out of Lesser Haven, on the road',
-    lines: ['He names two greens. Stand on one. The other is held by whoever lives there, if there are two of them.', 'Below, smaller: BE NICE TO PEOPLE. IT COMES UP.'],
+    lines: ['He names two greens. Stand on one. The other needs two who live there, and at the last, three.', 'Below, smaller: BE NICE TO PEOPLE. IT COMES UP.'],
   },
   { id: 'f12_sign_lower', name: 'The Lower Green', where: 'the edge of the_lower_green', lines: ['BEANS. Rain at four. If it is raining and it is not four, somebody has upset it.'] },
   { id: 'f12_sign_keepside', name: 'Keepside Green', where: 'the edge of keepside_green', lines: ['The light is looking for sheep. If it finds you, kindly wait. It will realise.'] },

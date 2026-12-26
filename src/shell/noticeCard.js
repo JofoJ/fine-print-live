@@ -1,17 +1,18 @@
 // The Notice of Possession, on the screen for as long as one is served: the two greens that it names, the hands
 // at each, what they come to without the contestants, and the clock. How each went stays up for a moment after.
 
+import { handsNeeded } from '../game/holding.js';
 import { isNamed } from '../render/holdingState.js';
 import { el } from './dom.js';
 
 const HANDS = 3; // the most there can be at a green
-const ENOUGH = 2; // that hold one by themselves
 const HURRY = 15; // seconds
 const STAYS = 5; // seconds that the outcome is up
 
 const idOf = (named) => named?.roomId ?? named;
 const SAID = Object.freeze({ contestants: 'Held. By you.', neighbours: 'Held. Without you.', lost: 'Received, with thanks.' });
-const without = (hands) => (hands >= ENOUGH ? 'Holds by itself.' : hands === ENOUGH - 1 ? 'One hand short.' : 'Two hands short.');
+const COUNT = Object.freeze(['No', 'One', 'Two', 'Three']);
+const without = (short) => (short <= 0 ? 'Holds by itself.' : `${COUNT[short]} hand${short === 1 ? '' : 's'} short.`);
 
 /**
  * What the card says, or null: `{ clock, share, hurry, rows: [{ roomId, name, hands, says, look }], foot }`.
@@ -20,21 +21,22 @@ const without = (hands) => (hands >= ENOUGH ? 'Holds by itself.' : hands === ENO
 export function noticeCard({ holding, dungeon, seconds = 75, answered = null, ends = new Map() }) {
   const notice = holding?.notice;
   if (!notice) return null;
+  const needed = handsNeeded(holding);
   const rows = notice.greens.map((named) => {
     const roomId = idOf(named);
     const green = holding.greens.find((each) => each.roomId === roomId);
     const hands = Math.max(0, Math.min(HANDS, green?.hands ?? 0));
     const end = ends.get(roomId);
-    const look = end ? (end === 'lost' ? 'lost' : 'held') : answered === roomId ? 'answered' : hands >= ENOUGH ? 'holds' : 'short';
+    const look = end ? (end === 'lost' ? 'lost' : 'held') : answered === roomId ? 'answered' : hands >= needed ? 'holds' : 'short';
     return {
       roomId, name: dungeon.rooms[roomId]?.name ?? '', hands,
-      says: end ? SAID[end] : answered === roomId ? 'You are answering here.' : without(hands), look,
+      says: end ? SAID[end] : answered === roomId ? 'You are answering here.' : without(needed - hands), look,
     };
   });
   const left = Math.max(0, notice.left ?? 0);
   return {
     clock: `${Math.ceil(left)} s`, share: Math.min(1, left / seconds), hurry: answered === null && left <= HURRY, rows,
-    foot: answered === null ? 'Attend one. The other answers for itself.' : 'The other is answering for itself.',
+    foot: answered === null ? `Attend one. The other needs ${COUNT[needed].toLowerCase()} hands.` : 'The other is answering for itself.',
   };
 }
 

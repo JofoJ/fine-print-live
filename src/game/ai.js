@@ -833,7 +833,7 @@ export class AIController {
     const notice = game.holding?.notice;
     if (!notice || this.noticeWay === 'never' || game.rooms.some(({ state }) => state === 'live')) return null;
     if (notice.at !== null) return dungeon.rooms[notice.at];
-    const wanted = notice.greens.filter((roomId) => this.noticeWay === 'always' || !isManned(greenAt(game.holding, roomId))).map((roomId) => dungeon.rooms[roomId]);
+    const wanted = notice.greens.filter((roomId) => this.noticeWay === 'always' || !isManned(game.holding, greenAt(game.holding, roomId))).map((roomId) => dungeon.rooms[roomId]);
     if (wanted.length < 2) return wanted[0] ?? null;
     const up = game.contestants.filter((contestant) => contestant.body.alive);
     const first = up[0]?.body ?? body;

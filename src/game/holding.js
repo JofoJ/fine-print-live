@@ -9,7 +9,8 @@
 //             `greens` are the two rooms it names and `left` the seconds to answer it in. `stood` is how long
 //             somebody has been on each of them. `at` is the one the movers have come to, or null, `both`
 //             whether the other was stood on as they came, and `posts` where they came to
-//   served    how many there have been
+//   served    which notice was the last, of the three: the next is the one that is owed by then, so that
+//             whoever wins the country first goes without those before it
 //   due       whether something has been won since the last one: that is what brings the next
 //   refreshed the ids of those who have slept in dry weather and not fought since
 //   last      what the machines have done yet in the last fight, while it is on: machines.js
@@ -39,8 +40,11 @@ export function newHolding(dungeon) {
 
 export const greenAt = (holding, roomId) => holding?.greens.find((green) => green.roomId === roomId) ?? null;
 
+/** How many hands hold a green by themselves, for the notice that is out, or was last. */
+export const handsNeeded = ({ served }) => HOLDING_TUNING.needed[Math.max(1, served) - 1];
+
 /** Whether the neighbours would hold a green by themselves. */
-export const isManned = ({ hands }) => hands >= HOLDING_TUNING.needed;
+export const isManned = (holding, { hands }) => hands >= handsNeeded(holding);
 
 /** Whose a machine is: 'contestants', 'receiver', or null for one that nobody has started. */
 export function sideOfMachine(holding, machine) {
@@ -70,7 +74,7 @@ export function noticeCard({ holding }, dungeon) {
     greens: greens.map((roomId) => {
       const green = greenAt(holding, roomId);
       return {
-        roomId, name: dungeon.rooms[roomId].name, town: HELD_TOWNS[green.town].name, machine: green.machine, hands: green.hands, manned: isManned(green), at: at === roomId,
+        roomId, name: dungeon.rooms[roomId].name, town: HELD_TOWNS[green.town].name, machine: green.machine, hands: green.hands, manned: isManned(holding, green), at: at === roomId,
       };
     }),
   };
@@ -173,7 +177,8 @@ export class HoldingSystem {
     const { holding, ctx: { events, game, rooms } } = this;
     const { after, seconds } = HOLDING_TUNING;
     const won = this.#dungeon.rooms.filter(({ id, helps }) => helps && rooms.byId(id).state === 'cleared').length;
-    if (holding.served >= after.filter((count) => won >= count).length) {
+    const owed = after.filter((count) => won >= count).length;
+    if (holding.served >= owed) {
       holding.due = false;
       return;
     }
@@ -183,7 +188,7 @@ export class HoldingSystem {
     const rng = new RNG(deriveSeed(game.runSeed, 'notice', game.floorNumber, holding.served));
     const spared = open.length > 2 ? rng.pick(open) : null;
     const greens = open.filter((roomId) => roomId !== spared);
-    Object.assign(holding, { served: holding.served + 1, due: false });
+    Object.assign(holding, { served: owed, due: false });
     this.#putOut(greens);
     events.emit('noticeServed', { greens: [...greens], seconds });
   }
@@ -235,7 +240,7 @@ export class HoldingSystem {
     Object.assign(holding, { notice: null, due: false });
     for (const green of greens.map((roomId) => greenAt(holding, roomId))) {
       const { roomId } = green;
-      const holder = roomId === at ? by : at !== null && both ? 'contestants' : isManned(green) ? 'neighbours' : 'movers';
+      const holder = roomId === at ? by : at !== null && both ? 'contestants' : isManned(holding, green) ? 'neighbours' : 'movers';
       if (holder !== 'movers') {
         events.emit('greenHeld', { roomId, by: holder });
         continue;

@@ -63,7 +63,7 @@ const clear = (sim, name) => clearRoom(sim, roomNamed(sim, name).id);
 
 const FACTS = {
   record: ['f1:cleared:copy_room'], isCleared: (name) => name === 'Copy Room', isLight: (name) => name === 'Break Room',
-  greenOf: (machine) => ({ spot: { state: 'held', hands: 2, named: true }, crane: { state: 'lost', hands: 0, named: false } }[machine] ?? null), second: null, floor: 1, race: 'human', cls: null, held: ['stale_bagel'], health: 0.5, talked: 1, moved: false,
+  greenOf: (machine) => ({ spot: { state: 'held', manned: true, named: true }, crane: { state: 'lost', manned: false, named: false } }[machine] ?? null), second: null, floor: 1, race: 'human', cls: null, held: ['stale_bagel'], health: 0.5, talked: 1, moved: false,
   company: false, deaths: 0, favourState: () => 'open',
 };
 
@@ -81,10 +81,10 @@ test('a condition holds when every part of it does', () => {
 test('a condition can ask how a green stands, who a notice names, what hands there are, and after a second class', () => {
   assert.ok(holds({ green: { spot: 'held', crane: ['new', 'lost'] } }, FACTS) && !holds({ green: { spot: 'held', crane: 'held' } }, FACTS));
   assert.ok(holds({ notice: 'spot' }, FACTS) && !holds({ notice: 'crane' }, FACTS));
-  assert.ok(holds({ hands: { spot: [2], crane: [0, 1] } }, FACTS) && !holds({ hands: { spot: [0, 1] } }, FACTS) && !holds({ hands: { crane: [1] } }, FACTS));
+  assert.ok(holds({ manned: 'spot' }, FACTS) && !holds({ manned: 'crane' }, FACTS));
   assert.ok(holds({ second: null }, FACTS) && !holds({ not: { second: null } }, FACTS) && holds({ second: ['bard', 'x'] }, { ...FACTS, second: 'x' }));
   // Where there is no such green, nothing holds of it.
-  for (const when of [{ green: { weather: ['new', 'held', 'lost'] } }, { notice: 'weather' }, { hands: { weather: [0] } }]) assert.ok(!holds(when, FACTS), JSON.stringify(when));
+  for (const when of [{ green: { weather: ['new', 'held', 'lost'] } }, { notice: 'weather' }, { manned: 'weather' }]) assert.ok(!holds(when, FACTS), JSON.stringify(when));
 });
 
 test('the first group that holds is said, a reply never by itself, and nothing twice running', () => {

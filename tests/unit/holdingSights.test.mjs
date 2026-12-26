@@ -174,7 +174,9 @@ test('the notice on the screen has both greens, their hands, and what those come
   const holding = holdingOf('held held new', [LOWER, KEEPSIDE]);
   const card = noticeCard({ holding, dungeon });
   assert.deepEqual(card.rows.map(({ name, hands, says }) => [name, hands, says]), [[LOWER, 2, 'Holds by itself.'], [KEEPSIDE, 1, 'One hand short.']]);
-  assert.deepEqual([card.clock, card.hurry], ['40 s', false]);
+  assert.deepEqual([card.clock, card.hurry, card.foot], ['40 s', false, 'Attend one. The other needs two hands.']);
+  const third = noticeCard({ holding: { ...holding, served: 3 }, dungeon });
+  assert.deepEqual([...third.rows.map(({ says }) => says), third.foot], ['One hand short.', 'Two hands short.', 'Attend one. The other needs three hands.']);
   const after = noticeCard({ holding, dungeon, answered: idOf(KEEPSIDE), ends: new Map([[idOf(LOWER), 'neighbours']]) });
   assert.deepEqual(after.rows.map(({ look }) => look), ['held', 'answered']);
 });

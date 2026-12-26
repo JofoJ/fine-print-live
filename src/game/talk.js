@@ -27,7 +27,7 @@
 //   green              { machine: state } or { machine: [states] }, of the green that machine stands on:
 //                      'new', 'held' or 'lost' (holding.js). On a floor with no greens none is in any state
 //   notice             a machine whose green the Notice of Possession that is out now names
-//   hands              { machine: [least, most] } neighbours there are to hold its green
+//   manned             a machine whose green has the hands to be held by itself, by that notice
 //   floor              the floor's number
 //   race, cls, holds   an id, or a list of which one will do; `cls: null` is nobody's class yet.
 //   second             the same of a second class: `second: null` is whoever has signed for one or none
@@ -52,10 +52,7 @@ const TESTS = Object.freeze({
   light: (name, { isLight }) => isLight(name),
   green: (wanted, { greenOf }) => Object.entries(wanted).every(([machine, states]) => list(states).includes(greenOf(machine)?.state)),
   notice: (machine, { greenOf }) => greenOf(machine)?.named === true,
-  hands: (wanted, { greenOf }) => Object.entries(wanted).every(([machine, [least, most = Infinity]]) => {
-    const hands = greenOf(machine)?.hands;
-    return hands >= least && hands <= most;
-  }),
+  manned: (machine, { greenOf }) => greenOf(machine)?.manned === true,
   floor: (floors, { floor }) => list(floors).includes(floor),
   race: (ids, { race }) => list(ids).includes(race),
   cls: (ids, { cls }) => list(ids).includes(cls),

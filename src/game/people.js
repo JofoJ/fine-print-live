@@ -12,6 +12,7 @@ import { FAVOURS, PEOPLE } from './content/live/people/index.js';
 import { hasId } from './content/index.js';
 import { OWED, favourLines, handOver, payFavour, setFavour, stateOfFavour } from './favours.js';
 import { isDown } from './gravity.js';
+import { isManned } from './holding.js';
 import { spendItem } from './pack.js';
 import { clearedEntry, noteDown, writeRecord } from './record.js';
 import { countFor } from './shortcuts.js';
@@ -129,11 +130,11 @@ export class PeopleSystem {
     return (this.ctx.game.gravity?.switches ?? []).some((each) => each.roomId === room?.id && isDown(each));
   }
 
-  /** The green a machine stands on, and whether a notice that is out now names it; null where there is none. */
+  /** The green a machine stands on, whether a notice that is out now names it and whether its hands would hold it; null where there is none. */
   #greenOf(machine) {
     const { holding } = this.ctx.game;
     const green = holding?.greens.find((each) => each.machine === machine);
-    return green ? { ...green, named: Boolean(holding.notice?.greens.includes(green.roomId)) } : null;
+    return green ? { ...green, named: Boolean(holding.notice?.greens.includes(green.roomId)), manned: isManned(holding, green) } : null;
   }
 
   /** `f12:kept:spot` is a green the neighbours held alone, and `f12:lost:spot` one that was taken. */

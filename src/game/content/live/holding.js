@@ -56,9 +56,10 @@ export const MACHINES = deepFreeze({
  * `after` is the country rooms won that each notice comes after. One is answered within `seconds`, of
  * which none pass while anybody is in a fight. The movers come to a green once everybody has stood on one
  * for `stand` seconds, or somebody has for `wait`. Whoever backs out of that has at least `grace` seconds
- * to go back in. It takes `needed` hands to hold a green, and none has more than `most`.
+ * to go back in. `needed` is how many hands hold a green by themselves, for each notice: the last asks for
+ * one more than the rooms of a town give. None has more than `most`.
  */
-export const HOLDING_TUNING = deepFreeze({ after: [2, 4, 5], seconds: 75, stand: 2.5, wait: 20, grace: 20, needed: 2, most: 3 });
+export const HOLDING_TUNING = deepFreeze({ after: [2, 4, 5], seconds: 75, stand: 2.5, wait: 20, grace: 20, needed: [2, 2, 3], most: 3 });
 
 const work = (id, shape, effects) => ({
   id, name: MACHINES[id].name, hits: 'foes', heavy: false, hitPause: 0, shake: 0, shape: { kind: 'circle', range: 0, ...shape }, effects,
