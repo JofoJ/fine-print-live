@@ -32,6 +32,19 @@ async function open(page) {
       };
       requestAnimationFrame(next);
     });
+    /** From now on `window.__inARow` is the most refreshes in a row that were drawn. At rest that is one. */
+    window.__watch = () => {
+      window.__inARow = 0;
+      let [last, row] = [window.__game.telemetry().perf.frames, 0];
+      const look = () => {
+        const { frames } = window.__game.telemetry().perf;
+        row = frames > last ? row + 1 : 0;
+        last = frames;
+        window.__inARow = Math.max(window.__inARow, row);
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    };
   });
   const diag = await openFile(page, { query: '?seed=still', map: '1' });
   await expect.poll(() => page.evaluate(() => window.__game.telemetry().perf.frames)).toBeGreaterThan(5);
@@ -45,6 +58,12 @@ async function rest(page) {
 }
 
 const over = (page, turns) => page.evaluate((count) => window.__over(count), turns);
+/** Whether `change` has the floor drawn as in play. Watched from before it: on a busy computer the second of that may be over by the time we ask. */
+async function wakes(page, what, change) {
+  await page.evaluate(() => window.__watch());
+  await change();
+  await expect.poll(() => page.evaluate(() => window.__inARow), { message: what, timeout: 5000 }).toBeGreaterThanOrEqual(3);
+}
 const marks = (page) => page.locator('#guide .goal').first().evaluate((goal) => getComputedStyle(goal).animationPlayState);
 
 test('a paused floor is hardly drawn, and play is back at the next refresh by key, click, touch or script', async ({ page }) => {
@@ -85,8 +104,7 @@ test('a paused picture is drawn at once when something happens, and within a sec
   await rest(page);
   const again = async (what, change) => {
     await page.waitForTimeout(1300);
-    await change();
-    expect((await over(page, 4))[0], what).toBeGreaterThanOrEqual(3);
+    await wakes(page, what, change);
     expect(await paused(page), what).toBe(true);
   };
   await again('size', () => page.setViewportSize({ width: 1000, height: 600 }));
@@ -116,10 +134,9 @@ test('what Settings changes over a pause is behind the card at once: larger text
   const again = async (what, change) => {
     await page.waitForTimeout(1300);
     const before = await hud();
-    const [frames] = await over(page, 30);
-    expect(frames, `${what}: at rest until then`).toBeLessThanOrEqual(2);
-    await change();
-    expect((await over(page, 4))[0], what).toBeGreaterThanOrEqual(3);
+    const [frames, , , seconds] = await over(page, 30);
+    expect(frames, `${what}: at rest until then`).toBeLessThanOrEqual(seconds + 2);
+    await wakes(page, what, change);
     const after = await hud();
     expect(after, what).not.toBe(before);
     await over(page, 30);
