@@ -38,6 +38,7 @@
 //   possesses  it takes the room it is in, a lot at a time, and has each minded: possession.js
 //   plant      it is one: a heavy can waters it (`plants` of an `aid`), and it mends in the growth
 //   perennial  beaten, it comes up in another bed, as long as one is dark: perennial.js
+//   scuttles   it runs for cover when the Cook is heard, and `boarded` is how long being put back on the board stuns it, boss or not: cook.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
