@@ -38,6 +38,12 @@
 //   possesses  it takes the room it is in, a lot at a time, and has each minded: possession.js
 //   plant      it is one: a heavy can waters it (`plants` of an `aid`), and it mends in the growth
 //   perennial  beaten, it comes up in another bed, as long as one is dark: perennial.js
+//   drawn      it goes to whatever is burning, and `pace` is how much faster: larder.js, as are the next four
+//   sentOn     beaten by a contestant, it is knocked on among the others and goes off there, for a `share` of its own Health
+//   sets       chilled, it is set for so many seconds: what it resists then is what it is weak to
+//   deflects   nothing from within `half` radians of its front hurts it while it has somebody to stand before, and it only turns at `turn` radians a second
+//   crumbles   `at` each of these shares of its Health a piece comes off it, which it throws by that `move`, and it is so much `quicker`
+//   helpings   it comes to pieces, which have to be cleared, and what is left gets up once: helpings.js
 //   scuttles   it runs for cover when the Cook is heard, and `boarded` is how long being put back on the board stuns it, boss or not: cook.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
@@ -64,6 +70,7 @@ import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
 import { FAIR_KINDS } from './fairMonsters.js';
 import { GLASSHOUSE_KINDS, GLASSHOUSE_RECORDS } from './glasshouseMonsters.js';
 import { HOLDING_KINDS, HOLDING_RECORDS } from './holdingMonsters.js';
+import { KITCHEN_KINDS, KITCHEN_RECORDS } from './kitchenMonsters.js';
 import { tuningOf } from './monsterTuning.js';
 import { aid, arc, around, bolt, charge, circle, cone, line, wave } from './moveShapes.js';
 import { ORBIT_KINDS, ORBIT_RECORDS } from './orbitMonsters.js';
@@ -71,7 +78,7 @@ import { SHIP_KINDS } from './shipMonsters.js';
 import { UNDERTOW_KINDS, UNDERTOW_RECORDS } from './undertowMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS, ...GLASSHOUSE_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS, ...GLASSHOUSE_RECORDS, ...KITCHEN_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -234,7 +241,7 @@ function joinMove(id, { share, trail = null, leaves = null, force = null, name =
       .map((effect) => (effect.kind === 'heal' ? { ...effect, power: effect.power * (move.hits === 'self' ? tuning.health : tuning.helps) } : effect)),
   };
   if (record.effects.some(({ kind }) => kind === 'damage')) {
-    record.effects.push({ kind: 'knockback', force: force ?? (['charge', 'wave', 'loop'].includes(move.shape.kind) ? 5 : 3) });
+    record.effects.push({ kind: 'knockback', force: force ?? (['charge', 'wave', 'loop', 'whirl'].includes(move.shape.kind) ? 5 : 3) });
   }
   if (trail) {
     const { share: trailShare, ...shape } = trail;
@@ -268,7 +275,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS, GLASSHOUSE_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS, GLASSHOUSE_KINDS, KITCHEN_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {

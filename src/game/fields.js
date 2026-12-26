@@ -6,6 +6,7 @@
 import { foesOf, targetsFor } from './attacks.js';
 import { applyEffects, castLanded, landedOn } from './effects.js';
 import { hazardIsOver, layOut, stepHazard } from './hazards.js';
+import { sweepUp } from './helpings.js';
 import { modsOf, settle } from './power.js';
 import { canReach, directionTo, inCircle, travel } from './shapes.js';
 import { dealtFactor } from './statuses.js';
@@ -269,6 +270,7 @@ export class FieldSystem {
     const path = travel(from, { x: projectile.dirX, z: projectile.dirZ }, length, { radius: radius / 2, collision: this.collision });
     Object.assign(projectile, { x: path.x, z: path.z });
     projectile.left -= path.distance;
+    this.#sweep(ctx, projectile, from, path);
     const met = this.#targetsOf(projectile, (target) => !projectile.struck.includes(target.id) && inCircle(projectile, radius, target));
     projectile.struck.push(...met.map(({ id }) => id));
     if (met.length > 0) this.#land(ctx, projectile, met);
@@ -303,6 +305,7 @@ export class FieldSystem {
     projectile.x = path.x;
     projectile.z = path.z;
     projectile.left -= path.distance;
+    this.#sweep(ctx, projectile, { x, z }, path);
     if (pierce) this.#runThrough(ctx, projectile);
     if (!path.touched && !path.blocked && projectile.left > EPSILON) return;
     this.projectiles.splice(this.projectiles.indexOf(projectile), 1);
@@ -314,6 +317,11 @@ export class FieldSystem {
     if (pierce) return;
     this.#land(ctx, projectile, this.#targetsOf(projectile, (target) => inCircle(projectile, burst, target), path.touched));
     this.#settle(this.projectiles, projectile);
+  }
+
+  /** Clear what lies under a projectile as it passes: helpings.js. */
+  #sweep(ctx, projectile, from, to) {
+    sweepUp(ctx, { source: { id: projectile.sourceId, side: projectile.side }, record: projectile, from, to, reach: projectile.radius });
   }
 
   /** Hit whoever a piercing projectile is on that it has not hit yet, from behind it, so that it carries them along. */

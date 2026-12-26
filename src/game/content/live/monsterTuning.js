@@ -24,7 +24,7 @@ export const MONSTER_TUNING = deepFreeze({
     11: { health: 14.4, damage: 2.4, helps: 14.4, boss: { health: 1, damage: 2 } },
     12: { health: 15.4, damage: 2.2, helps: 15.4, boss: { health: 1, damage: 2.05 } },
     13: { health: 16.4, damage: 2.15, helps: 16.4, boss: { health: 1, damage: 2.05 } },
-    14: { health: 17.4, damage: 2.15, helps: 17.4, boss: { health: 1, damage: 2.1 } },
+    14: { health: 18.4, damage: 2.8, helps: 18.4, boss: { health: 1, damage: 2.1 } },
   },
   KINDS: {
     intern: 3,
@@ -97,6 +97,11 @@ export const MONSTER_TUNING = deepFreeze({
     nodding_poppy: 0.85,
     head_gardener: 26,
     the_perennial: 12.5, // It has 2.05 times this, unless its beds are lit.
+    loose_peppercorn: 0.75, // There are four of them, and each takes some off the rest.
+    unattached_lid: 0.8, // Half of what is meant for it is turned.
+    unset_jelly: 0.9,
+    resident_mouse: 31, // He lies on the board for four seconds in twenty, if somebody knows how.
+    second_helping: 17, // What gets up has a third of this again, and with every piece still there more than two.
   },
 });
 

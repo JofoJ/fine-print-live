@@ -149,6 +149,15 @@ export function circleVsCircle(x, z, radius, circle) {
   };
 }
 
+/**
+ * Whether a circle is too far from a collider to overlap it, told from the collider's reach alone. Most of a floor is.
+ * With no reach to go by it is not a number, and nothing is ruled out.
+ */
+function isFar(x, z, radius, collider) {
+  const near = (collider.reach ?? collider.radius) + radius + 1e-6;
+  return Math.abs(x - collider.x) > near || Math.abs(z - collider.z) > near;
+}
+
 function overlapOf(x, z, radius, collider) {
   return collider.type === 'circle' ? circleVsCircle(x, z, radius, collider) : circleVsBox(x, z, radius, collider);
 }
@@ -273,7 +282,7 @@ export class CollisionWorld {
     const near = new CollisionWorld();
     near.bounds = this.bounds;
     near.ground = this.ground;
-    near.colliders.push(...this.colliders.filter((collider) => overlapOf(x, z, reach, collider)));
+    near.colliders.push(...this.colliders.filter((collider) => !isFar(x, z, reach, collider) && overlapOf(x, z, reach, collider)));
     return near;
   }
 
@@ -297,6 +306,7 @@ export class CollisionWorld {
   resolveCircle(x, z, radius, { maxIterations = 5, as = null, also = null, from = null } = {}) {
     const stoodIn = new Map(); // collider -> what it overlapped at `from`
     for (const collider of also && from ? this.colliders : []) {
+      if (isFar(from.x, from.z, radius, collider)) continue;
       if (isSolidTo(collider, as) || !isSolidTo(collider, also)) continue;
       const before = overlapOf(from.x, from.z, radius, collider);
       if (before?.depth > TOUCHING) stoodIn.set(collider, before);
@@ -334,6 +344,8 @@ export class CollisionWorld {
       }
 
       for (const collider of this.colliders) {
+        // One that was stood in is asked wherever the circle is now.
+        if (isFar(px, pz, radius, collider) && !stoodIn.has(collider)) continue;
         if (!isSolidTo(collider, as) && !(also && isSolidTo(collider, also))) continue;
         const before = stoodIn.get(collider);
         const hit = before
@@ -369,6 +381,7 @@ export class CollisionWorld {
   #deepest(x, z, radius, as) {
     let deepest = 0;
     for (const collider of this.colliders) {
+      if (isFar(x, z, radius, collider)) continue;
       if (isSolidTo(collider, as)) deepest = Math.max(deepest, overlapOf(x, z, radius, collider)?.depth ?? 0);
     }
     return deepest;
@@ -427,14 +440,14 @@ export class CollisionWorld {
       if (x - radius < this.bounds.minX || x + radius > this.bounds.maxX) return false;
       if (z - radius < this.bounds.minZ || z + radius > this.bounds.maxZ) return false;
     }
-    const overlap = (collider, at) => overlapOf(at.x, at.z, radius, collider);
     for (const collider of this.colliders) {
+      if (isFar(x, z, radius, collider)) continue;
       if (!isSolidTo(collider, as)) continue;
-      const hit = overlap(collider, { x, z });
+      const hit = overlapOf(x, z, radius, collider);
       // Exact surface contact (zero depth) counts as free.
       if (!hit || hit.depth <= 1e-7) continue;
       // Every collider is convex: a way that starts out of one never turns back in.
-      const before = from && overlap(collider, from);
+      const before = from && overlapOf(from.x, from.z, radius, collider);
       if (!before || (x - from.x) * before.nx + (z - from.z) * before.nz < -1e-9) return false;
     }
     return true;

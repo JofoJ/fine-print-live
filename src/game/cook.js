@@ -18,7 +18,8 @@
 // there for longer, and every blow does them more until they wake. That is what it is worth to be under something.
 //
 // A cover is no wall. Whoever has their middle inside its circle is under it. One monster fits under one, or two
-// contestants: a monster does not go where a contestant is, and gives up a cover that somebody comes to.
+// contestants: a monster does not go where a contestant is, and gives up a cover that somebody comes to. One that
+// stands at somebody who is under something is not under it itself, however near it is.
 //
 // No fight is ever saved, so a save holds nothing of it.
 
@@ -180,11 +181,13 @@ export class CookSystem {
   /** The door opens: everybody in the open is put back on the board. */
   #lookIn(roomId) {
     const { cook, ctx } = this;
-    const isSeen = ({ x, z }) => !isCovered(cook, roomId, x, z);
     const [contestants, monsters] = [this.#contestantsIn(roomId), this.#monstersIn(roomId)];
+    const coverOf = ({ x, z }) => coverAt(cook, roomId, x, z)?.id ?? null;
+    const theirs = contestants.map(({ body }) => coverOf(body));
+    const isOut = (monster) => coverOf(monster) === null || theirs.includes(coverOf(monster));
     const caught = [
-      ...contestants.filter(({ body }) => isSeen(body)).map((contestant) => ({ contestant, body: contestant.body })),
-      ...monsters.filter((monster) => isSeen(monster) && this.#canBeMoved(monster)).map((monster) => ({ body: monster })),
+      ...contestants.filter(({ body }) => coverOf(body) === null).map((contestant) => ({ contestant, body: contestant.body })),
+      ...monsters.filter((monster) => isOut(monster) && this.#canBeMoved(monster)).map((monster) => ({ body: monster })),
     ];
     // Whatever they were doing is over before anybody is moved: a leap comes down where it was.
     for (const { contestant, body } of caught) {

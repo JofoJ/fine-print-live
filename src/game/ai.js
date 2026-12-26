@@ -11,6 +11,7 @@ import { chooseSkill } from './botSkills.js';
 import { lampWorth } from './botLamp.js';
 import { placeToPlay } from './botBill.js';
 import { coverWorth } from './botCook.js';
+import { PIECE_STOP, pieceWorth } from './botPlate.js';
 import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -138,6 +139,8 @@ export class AIController {
     this.cookWay = 'hide';
     /** Which place it plays next where two shows have booked them: 'near', 'race' or 'away'. botBill.js. */
     this.billWay = 'near';
+    /** What it does about the pieces of a pie: 'clear', or 'never'. botPlate.js. */
+    this.plateWay = 'clear';
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -483,6 +486,11 @@ export class AIController {
       };
     }
 
+    const piece = currentRoom && pieceWorth(game.cook, currentRoom.id, body, [...(floor.enemies?.enemies.values() ?? [])], this.plateWay);
+    if (piece && !this.#isBlacklisted(`piece:${piece.id}`, time)) {
+      return { goal: 'clear', reason: 'plate', key: `piece:${piece.id}`, target: { kind: 'piece', id: piece.id, x: piece.x, z: piece.z, stop: PIECE_STOP } };
+    }
+
     const lever = currentRoom && switchWorth(game.gravity, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.switchWay);
     if (lever && !this.#isBlacklisted(`switch:${lever.id}`, time)) {
       return {
@@ -556,8 +564,8 @@ export class AIController {
       };
     }
 
-    // Whoever it is shut in with is out with the tide, or under in its bed, and has left nobody: it will be back.
-    if ((game.tide || game.growth) && currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
+    // Whoever it is shut in with is out with the tide, or under in its bed, or about to be a second helping, and has left nobody: it will be back.
+    if (currentRoom && [...floor.enemies.enemies.values()].some((enemy) => enemy.ebbed && enemy.roomId === currentRoom.id)) {
       return { goal: 'idle', reason: 'ebbed', key: 'idle', target: null };
     }
 
@@ -1677,6 +1685,15 @@ export class AIController {
       }
       if (wantAttack && this.person) this.attackCooldown = Math.max(this.attackCooldown, this.person.who.swingPause);
       if (wantAttack) this.attackPresses += 1;
+    } else if (inRange && target.kind === 'piece') {
+      // A swing goes where it walks.
+      this.lastBranch = 'plate';
+      moveX = dx / Math.max(1e-6, dist);
+      moveZ = dz / Math.max(1e-6, dist);
+      if (this.attackCooldown <= 0 && !body.busy) {
+        wantAttack = true;
+        this.attackCooldown = this.person?.who.swingPause ?? 0.07;
+      }
     } else if (inRange) {
       this.lastBranch = `nav:${target.kind}`;
       // A press goes to whatever is nearest: with a sign beside what it came for, it has to come nearer.
@@ -1828,7 +1845,7 @@ export class AIController {
   /** The bot's whole plan as plain data. A monster it targets is kept by id. */
   snapshot() {
     const {
-      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay, billWay,
+      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay, billWay, plateWay,
       enabled, rng, target, blacklist, visitedRooms, ...state
     } = this;
     const { enemy, ...plainTarget } = target ?? {};

@@ -86,17 +86,29 @@ function stirIn(den, enemy, bed) {
   tell(den.ctx, 'bossStirs', enemy, { lampId: bed.id, ...enemy.nextAt });
 }
 
+/** Put a boss under for so many seconds, in place of its death: out of reach, and done with whatever it was at. */
+export function putUnder({ ctx }, enemy, seconds) {
+  ctx.combat.clearStatuses(enemy);
+  Object.assign(enemy, {
+    ebbed: true, held: true, under: seconds, state: 'chase', stateTime: 0, move: null, attack: null, telegraph: 0, telegraphRadius: 0,
+    swingProgress: 0, charge: null, sweep: null, queued: null, braced: false, breakAt: null, guarding: false, moveSpeed: 0, vx: 0, vz: 0, stagger: 0,
+  });
+}
+
+/** And have it up again with a share of its Health. It does nothing for so many seconds: it is seen first. */
+export function bringUp({ ctx }, enemy, share, wait) {
+  ctx.combat.clearStatuses(enemy); // What was on the blow that beat it.
+  Object.assign(enemy, { ebbed: false, held: false, under: 0, hp: Math.max(1, Math.round(enemy.maxHp * share)), attackCooldown: wait, stagger: 0, slowed: 0 });
+}
+
 /** Go under in place of dying. False for one that has nowhere to come up, or has done so as often as it may. */
 export function goUnder(den, enemy) {
   const { times, after } = ruleOf(enemy);
   if (enemy.wilts || enemy.ups >= times) return false;
   const bed = chooseBed(den, enemy);
   if (!bed) return false;
-  den.ctx.combat.clearStatuses(enemy);
-  Object.assign(enemy, {
-    ebbed: true, held: true, under: after, sunk: 0, state: 'chase', stateTime: 0, move: null, attack: null, telegraph: 0, telegraphRadius: 0,
-    swingProgress: 0, charge: null, sweep: null, queued: null, braced: false, breakAt: null, guarding: false, moveSpeed: 0, vx: 0, vz: 0, stagger: 0,
-  });
+  putUnder(den, enemy, after);
+  enemy.sunk = 0;
   tell(den.ctx, 'bossWilted', enemy, { x: enemy.x, z: enemy.z, seconds: after, ups: enemy.ups });
   stirIn(den, enemy, bed);
   return true;
@@ -113,11 +125,9 @@ function wither({ ctx }, enemy) {
 function comeUp(den, enemy, bed) {
   const { ctx } = den;
   const { share, times } = ruleOf(enemy);
-  ctx.combat.clearStatuses(enemy); // What was on the blow that beat it.
   plantIn(den, enemy, bed);
-  Object.assign(enemy, {
-    ebbed: false, held: false, nextBed: null, nextAt: null, under: 0, ups: enemy.ups + 1, hp: Math.max(1, Math.round(enemy.maxHp * share)), attackCooldown: UP_SECONDS, stagger: 0, slowed: 0,
-  });
+  bringUp(den, enemy, share, UP_SECONDS);
+  Object.assign(enemy, { nextBed: null, nextAt: null, ups: enemy.ups + 1 });
   tell(ctx, 'bossRegrown', enemy, { lampId: bed.id, x: enemy.x, z: enemy.z, ups: enemy.ups, left: times - enemy.ups });
 }
 

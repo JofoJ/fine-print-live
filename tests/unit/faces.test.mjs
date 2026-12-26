@@ -11,7 +11,7 @@ globalThis.document = {
   }),
 };
 globalThis.requestAnimationFrame = (then) => frames.push(then);
-const { faceOf } = await import('../../src/shell/faces.js');
+const { NOT_YET, faceOf } = await import('../../src/shell/faces.js');
 
 async function frame() {
   const due = frames;
@@ -79,6 +79,29 @@ test('a screen that has gone has no more of its faces drawn, and the next one as
   const next = faceOf({ look, race: 'mimic' }, draw);
   await frame();
   assert.deepEqual([gone[1].src, gone[2].src, next.src, count], [undefined, undefined, 'picture 2', 2]);
+});
+
+test('a face asked for too early keeps its turn, and is asked for again a frame later', async () => {
+  let ready = false;
+  let asks = 0;
+  const early = () => {
+    asks += 1;
+    return ready ? draw() : NOT_YET;
+  };
+  const images = ['human', 'mothfolk'].map((race) => faceOf({ look, race }, early));
+  for (let i = 0; i < 5; i += 1) await frame();
+  assert.deepEqual([asks, count, images[0].src, images[0].removed], [5, 0, undefined, false]);
+  ready = true;
+  await settle();
+  assert.deepEqual([images[0].src, images[1].src], ['picture 1', 'picture 2']);
+});
+
+test('nobody goes on asking for the faces of a screen that was left before they were ready', async () => {
+  const images = ['human', 'mothfolk'].map((race) => faceOf({ look, race }, () => NOT_YET));
+  await frame();
+  for (const image of images) image.isConnected = false;
+  await frame();
+  assert.equal(frames.length, 0);
 });
 
 test('a face that cannot be drawn goes, one that cannot be drawn now stays empty, and neither is kept', async () => {

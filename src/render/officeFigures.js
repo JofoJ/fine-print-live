@@ -272,13 +272,14 @@ export const OFFICE_FIGURES = {
   }),
 };
 
-/** A figure with its shapes merged: { solid, glow, arm: { at, solid } | null, folded, hovers, spins, rocks }. */
-export function buildFrom({ solid, glow, arm: limb = null, folded = null, hovers = false, spins = false, rocks = false }) {
+/** A figure with its shapes merged: { solid, glow, arm: { at, solid } | null, folded, bits, hovers, spins, rocks }. `bits` are shapes that come off it, the first first. */
+export function buildFrom({ solid, glow, arm: limb = null, folded = null, bits = null, hovers = false, spins = false, rocks = false }) {
   return {
     solid: merged(solid),
     glow: glow.length ? merged(glow) : null,
     arm: limb && { at: limb.at, solid: merged(limb.solid) },
     folded: folded && merged(folded),
+    bits: bits && bits.map(merged),
     hovers,
     spins,
     rocks,

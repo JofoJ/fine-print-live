@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
+import { monstersOfFloor } from '../../src/game/content/live/monsters.js';
 import { RINGS } from '../../src/game/hobRings.js';
 import { createSim } from '../../src/game/sim.js';
 import { buildDungeonWorld } from '../../src/render/dungeonRenderer.js';
@@ -17,7 +17,7 @@ import { BASIC_DEFINITIONS, MESH_DEFINITIONS } from '../../src/render/materials.
 import { RingView } from '../../src/render/ringView.js';
 import { corridorAtWorld, roomAtWorld, tileKey } from '../../src/world/dungeon.js';
 import { FLOORS } from '../../src/world/floors/index.js';
-import { LIDS, STAND_INS } from '../../src/world/floors/theGiantsKitchen.js';
+import { LIDS } from '../../src/world/floors/theGiantsKitchen.js';
 import { local, openPermits } from './helpers.mjs';
 
 const floor = FLOORS[14].build({ seed: 'kitchen' });
@@ -261,13 +261,13 @@ test('the puddles of the Draining Board soak whoever is in them, and not on a li
 
 // ---- Who is there --------------------------------------------------------------------
 
-test('its monsters are stand-ins from one table, and all its kinds are met before the last room', () => {
-  const kinds = Object.values(STAND_INS);
+test('its monsters are its own, and all its kinds are met before the last room', () => {
+  const kinds = monstersOfFloor(14).map(({ id }) => id);
   for (const { monsters, role, name } of rooms) {
-    for (const kind of monsters) assert.ok(kinds.includes(kind) && LIVE_MONSTERS[kind], `${name}: ${kind}`);
-    if (role === 'combat') assert.ok(monsters.length >= 4 && monsters.length <= 6, name);
+    for (const kind of monsters) assert.ok(kinds.includes(kind), `${name}: ${kind}`);
+    if (role === 'combat') assert.equal(monsters.length, 4, name); // Floor 13 had five or six, and its rooms went on for half as long again as Floor 12's.
   }
-  assert.equal(Object.keys(STAND_INS).length, new Set(rooms.flatMap(({ monsters }) => monsters)).size);
+  assert.deepEqual([...new Set(rooms.flatMap(({ monsters }) => monsters))].sort(), kinds.sort());
 });
 
 test('eight people and the signs have places of their own that one can walk up to', () => {

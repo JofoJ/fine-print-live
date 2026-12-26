@@ -46,31 +46,13 @@ import { personMark } from '../../game/content/live/people/index.js';
 import { KITCHEN_THEME } from '../themes.js';
 import { drawnFloor } from './drawnFloor.js';
 
-/**
- * STAND-INS. The kitchen's own monsters are made in another part (kitchenMonsters.js). Until they are here each
- * has somebody of Floor 13's in its place. To let the real ones in, make this table empty: nothing else here
- * names a monster of another floor.
- */
-export const STAND_INS = Object.freeze({
-  knighted_silverfish: 'the_pruner',
-  larder_moth: 'the_dimmer',
-  loose_peppercorn: 'delayed_bulb',
-  unset_jelly: 'heavy_can',
-  unattached_lid: 'full_snapdragon',
-  bitter_gingerbread: 'nodding_poppy',
-  overworked_whisk: 'the_climber',
-  resident_mouse: 'head_gardener',
-  second_helping: 'the_perennial',
-});
-const served = (...kinds) => kinds.map((kind) => STAND_INS[kind] ?? kind);
-
 const ROOMS = Object.freeze([
   {
     name: 'The Bread Bin', x: 9, z: 82, role: 'start', style: 'bread',
     rows: [
-      '1b.T.$....L.P..l',
+      '.b.T.$....L.P..l',
       '................',
-      '................',
+      '1...............',
       '................',
       '................',
       '.......:_.......',
@@ -83,7 +65,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Spice Rack', x: 7, z: 62, style: 'spice',
-    monsters: served('loose_peppercorn', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn', 'knighted_silverfish', 'loose_peppercorn'),
+    monsters: ['loose_peppercorn', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn'],
     loot: { gold: 440, items: { healing_potion: 1, frag_grenade: 1 }, gear: ['palm_dragon'] },
     rows: [
       'l............q_.....',
@@ -108,7 +90,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Cutlery Drawer', x: 7, z: 46, style: 'drawer', dark: true,
-    monsters: served('knighted_silverfish', 'overworked_whisk', 'larder_moth', 'knighted_silverfish', 'unattached_lid'),
+    monsters: ['knighted_silverfish', 'overworked_whisk', 'larder_moth', 'knighted_silverfish'],
     loot: { gold: 440, items: { stim_injector: 1, healing_potion: 1 }, gear: ['giant_medal'] },
     rows: [
       '.v___.........v___..',
@@ -129,7 +111,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Cookery Books', x: 7, z: 26, style: 'books',
-    monsters: served('larder_moth', 'knighted_silverfish', 'bitter_gingerbread', 'larder_moth', 'knighted_silverfish'),
+    monsters: ['larder_moth', 'knighted_silverfish', 'bitter_gingerbread', 'larder_moth'],
     loot: { gold: 460, items: { panacea: 1, explosive_rune: 1 }, gear: ['fine_print_lens'] },
     rows: [
       'Q__Q__.......Q__Q__l',
@@ -154,7 +136,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Draining Board', x: 34, z: 26, style: 'sink',
-    monsters: served('unset_jelly', 'unattached_lid', 'knighted_silverfish', 'overworked_whisk', 'larder_moth'),
+    monsters: ['unset_jelly', 'unattached_lid', 'knighted_silverfish', 'overworked_whisk'],
     loot: { gold: 480, items: { panacea: 1, stim_injector: 1 }, gear: ['pixie_slippers'] },
     rows: [
       'l....................l',
@@ -179,7 +161,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Hob', x: 57, z: 26, style: 'hob', rank: 1,
-    monsters: served('overworked_whisk', 'unset_jelly', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn', 'bitter_gingerbread'),
+    monsters: ['overworked_whisk', 'loose_peppercorn', 'unattached_lid', 'loose_peppercorn'],
     loot: { gold: 540, items: { phoenix_feather: 1, pocket_storm: 1 }, gear: ['drawn_thunder'] },
     rows: [
       'l....................l',
@@ -204,7 +186,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Fruit Bowl', x: 86, z: 26, style: 'bowl',
-    monsters: served('larder_moth', 'unset_jelly', 'bitter_gingerbread', 'larder_moth', 'overworked_whisk'),
+    monsters: ['larder_moth', 'unset_jelly', 'bitter_gingerbread', 'overworked_whisk'],
     loot: { gold: 460, items: { travel_meteor: 1, healing_potion: 1 }, gear: ['scale_crown'] },
     rows: [
       '###.....g__......###',
@@ -229,7 +211,7 @@ const ROOMS = Object.freeze([
   },
   {
     name: 'The Cold Shelf', x: 86, z: 48, style: 'cold',
-    monsters: served('unset_jelly', 'bitter_gingerbread', 'knighted_silverfish', 'unset_jelly', 'larder_moth'),
+    monsters: ['unset_jelly', 'bitter_gingerbread', 'knighted_silverfish', 'unset_jelly'],
     loot: { gold: 460, items: { stasis_plate: 1, stim_injector: 1 }, gear: ['ogre_coat'] },
     rows: [
       'l...........m_.....X',
@@ -253,9 +235,9 @@ const ROOMS = Object.freeze([
   {
     name: 'The Tea Caddy', x: 88, z: 67, role: 'safe', style: 'caddy',
     rows: [
-      '3b.T.....$.L.P.l',
+      '.b.T.....$.L.P.l',
       '................',
-      '................',
+      '3...............',
       '................',
       '................',
       '................',
@@ -267,7 +249,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Dresser, Top Shelf', x: 10, z: 2, role: 'key', style: 'dresser', monsters: served('resident_mouse'),
+    name: 'The Dresser, Top Shelf', x: 10, z: 2, role: 'key', style: 'dresser', monsters: ['resident_mouse'],
     loot: { gold: 700, items: { phoenix_feather: 1 } },
     rows: [
       '.F__.F__.F__.F__.l',
@@ -289,7 +271,7 @@ const ROOMS = Object.freeze([
     ],
   },
   {
-    name: 'The Dinner Table', x: 42, z: 55, role: 'exit', style: 'table', monsters: served('second_helping'),
+    name: 'The Dinner Table', x: 42, z: 55, role: 'exit', style: 'table', monsters: ['second_helping'],
     loot: { gold: 1020, items: {} },
     rows: [
       '#................."__......#',

@@ -45,6 +45,7 @@ import { createMaterialLibrary } from './render/materials.js';
 import { RenderPipeline } from './render/pipeline.js';
 import { Hud } from './render/hud.js';
 import { PlacedView } from './render/placedView.js';
+import { HelpingsView } from './render/helpingsView.js';
 import { PerennialView } from './render/perennialView.js';
 import { PossessionView } from './render/possessionView.js';
 import { FindView } from './render/findView.js';
@@ -250,6 +251,7 @@ let cookView = null;
 let possessionView = null;
 let holdingView = null;
 let billingView = null;
+let helpingsView = null;
 let perennialView = null;
 let shownHour = 0; // of the afternoon that is on the screen
 let walkwayView = null;
@@ -443,6 +445,7 @@ function clearFloorView() {
   possessionView.dispose();
   holdingView.dispose();
   billingView.dispose();
+  helpingsView.dispose();
   perennialView.dispose();
   walkwayView.dispose();
   weatherView.dispose();
@@ -561,6 +564,7 @@ function showFloor() {
   growthView = new GrowthView({ scene: pipeline.scene, dungeon: floor.dungeon, isHidden });
   cookView = new CookView({ scene: pipeline.scene, dungeon: floor.dungeon, covers: floorView.covers, isHidden, events: game.events, recipes: vfx.impacts.recipes });
   possessionView = new PossessionView({ scene: pipeline.scene, isHidden });
+  helpingsView = new HelpingsView({ scene: pipeline.scene, isHidden, recipes: vfx.impacts.recipes });
   perennialView = new PerennialView({ scene: pipeline.scene, isHidden });
   holdingView = new HoldingView({
     scene: pipeline.scene, dungeon: floor.dungeon, holding: game.holding, stations: floorView.stations, materials, isHidden, events: game.events,
@@ -1289,6 +1293,7 @@ function frame(now) {
   safely('possessionView', () => possessionView.sync({ contestants: game.contestants, enemies: floor.enemies.enemies }, seconds));
   safely('holdingView', () => holdingView.sync(game.holding, { bodies: game.contestants.map(({ body: each }) => each), pointScale: pipeline.targetHeight / pipeline.isoCamera.viewHeight }, seconds, dt));
   safely('billingView', () => billingView.sync(game.billing, floor.enemies.enemies, seconds));
+  safely('helpingsView', () => helpingsView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('perennialView', () => perennialView.sync({ enemies: floor.enemies.enemies }, seconds));
   safely('hour', () => showHour());
   safely('walkwayView', () => walkwayView.sync(floor.time));

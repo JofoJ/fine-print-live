@@ -7,6 +7,7 @@ import { ITEMS, hasId } from './content/index.js';
 import { contestantOf } from './contestants.js';
 import { spawnDecoys } from './decoys.js';
 import { interruptWindup } from './enemies.js';
+import { clearPiece } from './helpings.js';
 import { hasten, slow } from './pace.js';
 import { levy } from './levy.js';
 import { AILMENTS, conditionOf } from './perkFactors.js';
@@ -141,6 +142,7 @@ export function applyEffects(ctx, {
   source, target, record, from, comboStep = null, effects = onTargets(record),
 }) {
   const { game, combat, events } = ctx;
+  if (target.piece) return clearPiece(ctx, { source, target, effects });
   if (target.held) return null;
   const skillId = record.skillId ?? record.id;
   const potency = modsOf(source).potency[skillId] ?? 1;
