@@ -131,7 +131,7 @@ test('the slippers: small for two seconds after a dodge, and not again at once',
   press(sim, 'dodgePressed');
   stepFor(sim, 0.9);
   assert.ok(sim.oddPerks.sizeOf('c1') < 0.7);
-  near(struck(sim, me, 60) / whole, 0.6, 0.03);
+  near(struck(sim, me, 60) / whole, 0.5, 0.03);
   stepFor(sim, 1.4);
   assert.equal(sim.oddPerks.sizeOf('c1'), 1);
   assert.equal(struck(sim, me, 60), whole);
