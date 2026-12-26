@@ -39,10 +39,10 @@ const listOf = (value, test) => (Array.isArray(value) ? [...new Set(value.filter
 const entriesOf = (value) => (value !== null && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : []);
 const counts = (value, record) => Object.fromEntries(entriesOf(value).filter(([key, times]) => has(record, key) && isCount(times)));
 
-/** What may be a class's first skill as a run begins: its usual one, and those it has been taught. The second is always the same. */
+/** What may be a class's first skill as a run begins: its usual one, and those it has been taught, but for any it may never be. The second is always the same. */
 export function firstSkills({ learned }, cls) {
-  const [usual, second] = SEASON_CLASSES[cls].skills;
-  return [...new Set([usual, ...(learned[cls] ?? [])])].filter((id) => id !== second);
+  const { skills: [usual, second], never } = SEASON_CLASSES[cls];
+  return [...new Set([usual, ...(learned[cls] ?? [])])].filter((id) => id !== second && !never.includes(id));
 }
 
 const skillOf = (file, cls, id) => (firstSkills(file, cls).includes(id) ? id : null);

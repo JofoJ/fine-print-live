@@ -130,6 +130,8 @@ test('another way to start is what the run starts with, once it has been bought'
   assert.deepEqual(me.sheet.loadout, ['stonewall', 'ward_of_warding', null, null]);
   assert.equal(setStart(file, 'bouncer', { skill: 'ward_of_warding' }).starts.bouncer.skill, null, 'the second is not the first as well');
   assert.equal(setStart(file, 'bouncer', { skill: 'banish' }).starts.bouncer.skill, null, 'one it was never taught');
+  const healer = { ...newFile(), royalties: 15, learned: { stunt_double: ['transfusion'] } };
+  assert.equal(whyNotBuy(healer, 'skill_stunt_double'), 'untaught', 'both skills may not give Health back');
 });
 
 test('a Retainer brings what it says, in the first run and in the next', () => {
@@ -157,7 +159,7 @@ test('Stunt Insurance pays out once a run', () => {
   const { body } = sim.me;
   const blow = () => sim.combat.hurt(body, { amount: 9999, type: 'blunt', source: monstersIn(sim, 0)[0], x: 0, z: 0, bypassGuard: true });
   blow();
-  assert.deepEqual([body.alive, body.hp], [true, Math.round(body.maxHp * 0.2)]);
+  assert.deepEqual([body.alive, body.hp], [true, Math.round(body.maxHp * 0.1)]);
   body.hurtInvuln = 0;
   blow();
   assert.equal(body.alive, false);

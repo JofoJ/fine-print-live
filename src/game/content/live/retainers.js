@@ -14,6 +14,6 @@ export const RETAINERS = deepFreeze(Object.fromEntries([
     { perk: { startEncore: 0.5 } }),
   retainer('second_reading', 'Second Reading', 20, 'Once a run, swap the Addenda on offer for three from another sponsor',
     'Nobody has ever asked for a second one before.', { perk: { redraws: 1 } }),
-  retainer('stunt_insurance', 'Stunt Insurance', 25, 'Once a run, stand up at 20% Health instead of going down',
-    'The excess is everything you own.', { perk: { standUp: 0.2 } }),
+  retainer('stunt_insurance', 'Stunt Insurance', 25, 'Once a run, stand up at 10% Health instead of going down',
+    'The excess is everything you own.', { perk: { standUp: 0.1 } }),
 ]));

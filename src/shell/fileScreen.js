@@ -83,7 +83,7 @@ export function drawFile({ root, file: first, change, onBack }) {
         },
       })
       : ware(skill.id, {
-        icon: skillIcon(first), name: 'Pick the first skill', text: `${beside}. Coaching has taught ${open.length - 1} so far`, price: skill.price,
+        icon: skillIcon(first), name: 'Pick the first skill', text: `${beside}. ${open.length - 1} more to pick from so far`, price: skill.price,
         press: () => ask(skill, `Press it again to change the ${title}’s first skill.`),
       });
     return el('div', { className: 'start', role: 'group', 'aria-label': title }, el('h2', {}, title), arms, taught);

@@ -90,8 +90,8 @@ Two kinds of thing, and both are choices. Nothing you can use today gets locked.
 | Class | Other weapon | Another first skill |
 | --- | --- | --- |
 | Bouncer | Low-Tide Staff: reach, for less damage | Any that Coaching has taught you. The second stays: Ward of Warding |
-| Pyromancer | Arc Lance, Recalled: shock, up close | The same, beside Scatterflame |
-| Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same, beside Scar Tissue |
+| Pyromancer | Stun Baton, Unlicensed: shock, up close | The same, beside Scatterflame |
+| Stunt Double | Dagger, Pre-Dulled: fast and sharp | The same, beside Scar Tissue. Not Transfusion |
 
 **A Retainer.** You can own them all and **bring one**. That is the cap on strength: run 100 has one, and so may run 2.
 
@@ -101,7 +101,7 @@ Two kinds of thing, and both are choices. Nothing you can use today gets locked.
 | Petty Cash | Start with 60 gold, the price of an early door | 10 |
 | Warm-Up Act | Start with your Encore half full | 15 |
 | Second Reading | Once a run, swap the Addenda on offer for three from another sponsor | 20 |
-| Stunt Insurance | Once a run, stand up at 20% Health instead of going down | 25 |
+| Stunt Insurance | Once a run, stand up at 10% Health instead of going down | 25 |
 
 It all comes to 170: about 8 runs at a bot's pace, and perhaps 15 for somebody who mostly falls at the mini-boss. The
 second figure is a guess. After that Royalties have nothing to buy until **Additional Terms** and more sponsors
