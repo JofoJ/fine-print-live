@@ -101,6 +101,22 @@ function addShip(builder, { size, halos }, { deck, side, y }) {
   for (const at of halos) addHalo(builder, { ...at, halo: { ground: LOWER_DECK + 0.5, pool: 6 } });
 }
 
+/** The floor of a room as far as its walls and no further, row by row of tiles, with its picture lying where it would on the whole. */
+function addFittedFloor(builder, material, room, floorMap) {
+  const isIts = (x, z) => { const tile = floorMap.get(tileKey(x, z)); return tile?.type === 'room' && tile.id === room.id; };
+  for (let z = room.z; z < room.z + room.depth; z += 1) {
+    for (let x = room.x; x < room.x + room.width; x += 1) {
+      if (!isIts(x, z) || isIts(x - 1, z)) continue;
+      let width = 1;
+      while (isIts(x + width, z)) width += 1;
+      const strip = new THREE.PlaneGeometry(width, 1);
+      const uv = strip.getAttribute('uv');
+      for (let i = 0; i < uv.count; i += 1) uv.setXY(i, (x + uv.getX(i) * width) / 4, (uv.getY(i) - z) / 4);
+      builder.add(material, strip, { position: [x + width / 2, 0, z + 0.5], rotation: [-Math.PI / 2, 0, 0], castShadow: false, receiveShadow: true });
+    }
+  }
+}
+
 function addWallGeometry(builder, wall, palette) {
   // Every wall has a low, always-visible base. The tall extension on far walls
   // belongs to the cut-away controller.
@@ -159,6 +175,10 @@ export function buildDungeonWorld({ dungeon, layout, materials }) {
 
   // Floor slabs for every room and corridor.
   for (const room of world ? dungeon.rooms.filter(({ indoors }) => indoors) : dungeon.rooms) {
+    if (palette.fitted) {
+      addFittedFloor(builderFor([room.id]), styles[room.id].floor, room, dungeon.floorMap);
+      continue;
+    }
     builderFor([room.id]).addBox(styles[room.id].floor, [room.width, 0.5, room.depth], [room.cx, -0.25, room.cz], {
       uvScale: [room.width / 4, room.depth / 4],
       castShadow: false,

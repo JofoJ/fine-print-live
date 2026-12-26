@@ -12,6 +12,7 @@ const LOOKS = {
   lido: { color: 0xffc27a, dim: 0.36, stutters: 0 },
   undertow: { color: 0xffc888, dim: 0.34, stutters: 0 },
   orbit: { color: 0xc4d8ff, dim: 0.32, stutters: 0.18 },
+  glasshouse: { color: 0xffd48a, dim: 0.22, stutters: 0 },
 };
 
 /** Where they hang: `{ x, z, width, depth, color, roomId }`, the room being the nearest that can be won, or null. */
