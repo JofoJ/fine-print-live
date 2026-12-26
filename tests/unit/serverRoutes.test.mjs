@@ -14,6 +14,8 @@ import { inspect } from 'node:util';
 import { SESSION_TTL_MS, login, register } from '../../server/accounts.js';
 import { STATUS_OF, createApp } from '../../server/app.js';
 import { openDb } from '../../server/db.js';
+import { createPage } from '../../server/page.js';
+import { hashPassword } from '../../server/passwords.js';
 import { createThrottle } from '../../server/throttle.js';
 import { contentMark } from '../../src/game/contentMark.js';
 
@@ -372,6 +374,18 @@ test('the page is read once for everybody, until there is a new one', async (t) 
   assertAnswer(await call('GET', '/'), 200, '<p>one</p>');
   utimesSync(pagePath, when, new Date());
   assertAnswer(await call('GET', '/'), 200, '<p>two</p>');
+});
+
+test('the page does not wait for the passwords being hashed', async (t) => {
+  const pagePath = join(tempFolder(t), 'page.html');
+  writeFileSync(pagePath, '<p>hi</p>');
+  const page = createPage(pagePath);
+  let hashed = 0;
+  // More than there are threads for it. Whatever waits on a promise of a file is behind them.
+  const hashes = Array.from({ length: 8 }, () => hashPassword('correct horse').then(() => { hashed += 1; }));
+  const [status, html] = await page({ headers: {} });
+  assert.deepEqual([status, String(html), hashed], [200, '<p>hi</p>', 0]);
+  await Promise.all(hashes);
 });
 
 test('a page that could not be read is read again the next time', async (t) => {

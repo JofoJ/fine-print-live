@@ -33,9 +33,11 @@ export function originAllowed({ origin, host }) {
   }
 }
 
-/** Whether a message gives a code. Input and hashes, which come many times a second, are not JSON and not parsed. */
+/** Input and hashes, which come many times a second and are not JSON. */
+const isPlay = (text) => text[0] === 'I' || text[0] === 'H';
+
+/** Whether a message gives a code. */
 function givesCode(text) {
-  if (text[0] === 'I' || text[0] === 'H') return false;
   try {
     return WITH_CODE.has(JSON.parse(text)?.t);
   } catch {
@@ -50,9 +52,9 @@ function addressOf(req) {
 /** Answer upgrades on an HTTP server. Gives { rooms, close() }. `worlds` is as `createRooms` takes it. */
 export function attachPlay(server, {
   now = Date.now, limits: asked = {}, worlds = null, rooms = createRooms({ now, worlds }),
+  wrongCodes = createThrottle({ limit: asked.wrongCodes ?? PLAY_LIMITS.wrongCodes }),
 } = {}) {
   const limits = { ...PLAY_LIMITS, ...asked };
-  const wrongCodes = createThrottle({ limit: limits.wrongCodes });
   const open = new Map(); // connection -> address
 
   function onUpgrade(req, socket, head) {
@@ -78,7 +80,8 @@ export function attachPlay(server, {
         return;
       }
       try {
-        if (wrongCodes.blocked(address, at) && givesCode(text)) {
+        // `blocked` looks through every address with a wrong code, so not for each tick of play.
+        if (!isPlay(text) && wrongCodes.blocked(address, at) && givesCode(text)) {
           throw new Refused('rate_limited', 'Too many wrong codes. Try again in a minute.');
         }
         rooms.receive(connection, text);
