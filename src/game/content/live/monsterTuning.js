@@ -97,11 +97,11 @@ export const MONSTER_TUNING = deepFreeze({
     nodding_poppy: 0.85,
     head_gardener: 26,
     the_perennial: 12.5, // It has 2.05 times this, unless its beds are lit.
-    loose_peppercorn: 0.5, // There are four of them, and each takes some off the rest.
+    loose_peppercorn: 0.75, // There are four of them, and each takes some off the rest.
     unattached_lid: 0.8, // Half of what is meant for it is turned.
     unset_jelly: 0.9,
-    resident_mouse: 24,
-    second_helping: 17, // It has a third again of this at the least, and up to half as much again if nobody clears up.
+    resident_mouse: 28, // He lies on the board for four seconds in twenty, if somebody knows how.
+    second_helping: 14.5, // What gets up has a third of this again, and with every piece still there more than two.
   },
 });
 

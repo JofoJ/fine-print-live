@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveAttack } from '../../src/game/attacks.js';
+import { pieceWorth } from '../../src/game/botPlate.js';
 import { LIVE_MONSTERS } from '../../src/game/content/live/monsters.js';
 import { PIECE_RADIUS } from '../../src/game/helpings.js';
 import { hashSim } from '../../src/game/stateHash.js';
@@ -346,4 +347,15 @@ test('it is in the hash, and the same fight twice is the same fight', () => {
   const [one, two, other] = [run(false), run(false), run(true)];
   assert.deepEqual(one, two);
   assert.notEqual(one[0], other[0]);
+});
+
+test('the bot clears up what is near it, and more of it with the Cook on her way or the pie down', () => {
+  const pieces = [{ id: 1, x: 0, z: 2.5 }, { id: 2, x: 0, z: -5 }];
+  const at = (more, cook = null, way) => pieceWorth(cook, 4, { x: 0, z: 0 }, [{ id: 'pie', alive: true, roomId: 4, ebbed: false, cloth: pieces, ...more }], way)?.id ?? null;
+  const steps = { covers: [], fight: { roomId: 4, left: 3 } };
+  assert.equal(at({}), 'pie:1');
+  assert.equal(at({ cloth: [pieces[1]] }), null);
+  assert.equal(at({ cloth: [pieces[1]] }, steps), 'pie:2');
+  assert.equal(at({ cloth: [pieces[1]], ebbed: true }), 'pie:2');
+  assert.deepEqual([at({}, null, 'never'), at({ alive: false }), at({ roomId: 5 })], [null, null, null]);
 });

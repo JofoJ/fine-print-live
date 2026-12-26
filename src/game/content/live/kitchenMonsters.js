@@ -133,24 +133,24 @@ export const KITCHEN_KINDS = {
   // ---- Bosses ----------------------------------------------------------------
   // There is one thimble, one fork, and a place to hide for one.
   resident_mouse: {
-    radius: 0.7, speed: 2.5, rest: 1.15, boss: true, scale: 1.6, color: 0xc89a6a, enrage: 1.2, scuttles: true, boarded: 4,
+    radius: 0.7, speed: 2.5, rest: 1, boss: true, scale: 1.6, color: 0xc89a6a, enrage: 1.2, scuttles: true, boarded: 4,
     signature: 'rest_of_the_set', opens: 'forked_tongue', potionChance: 1,
     moves: {
-      forked_tongue: { name: 'Forked Tongue', shape: line(5.6, 1.1), windup: 0.85, recovery: 0.1, cooldown: 3, to: 5.2, force: 2, effects: [damage('sharp', 0.5, 'brawn')], then: { move: 'twice_forked' } },
-      twice_forked: { name: 'Twice Forked', shape: line(5.6, 1.1), windup: 0.6, recovery: 0.1, to: 0, force: 2, effects: [damage('sharp', 0.5, 'brawn')], then: { move: 'thrice_with_feeling' } },
-      thrice_with_feeling: { name: 'Thrice, With Feeling', shape: line(7.2, 1.3), windup: 0.75, recovery: 1.4, to: 0, force: 7, effects: [damage('sharp', 0.66, 'brawn')] },
+      forked_tongue: { name: 'Forked Tongue', shape: line(5.6, 1.1), windup: 0.85, recovery: 0.1, cooldown: 3, to: 5.2, force: 2, effects: [damage('sharp', 0.64, 'brawn')], then: { move: 'twice_forked' } },
+      twice_forked: { name: 'Twice Forked', shape: line(5.6, 1.1), windup: 0.6, recovery: 0.1, to: 0, force: 2, effects: [damage('sharp', 0.64, 'brawn')], then: { move: 'thrice_with_feeling' } },
+      thrice_with_feeling: { name: 'Thrice, With Feeling', shape: line(7.2, 1.3), windup: 0.75, recovery: 1.4, to: 0, force: 7, effects: [damage('sharp', 0.82, 'brawn')] },
       best_china: {
         name: 'Best China', hint: 'Stand between two plates', shape: hazard('lanes', { looks: 'plate', count: 2, more: 1, radius: 0.55, speed: 4.6, step: 2.9, life: 20 }), windup: 1.2, recovery: 0.9, cooldown: 13,
-        effects: [damage('blunt', 0.6, 'smarts')],
+        effects: [damage('blunt', 0.76, 'smarts')],
       },
       under_glass: {
-        name: 'Under Glass', shape: circle(15, 1.7, { delay: 1.05 }), windup: 0.6, recovery: 0.7, cooldown: 6, from: 2, to: 15, force: 0, effects: [damage('blunt', 0.62, 'smarts'), status('stunned', 0.8)],
+        name: 'Under Glass', shape: circle(15, 1.7, { delay: 1.05 }), windup: 0.6, recovery: 0.7, cooldown: 6, from: 2, to: 15, force: 0, effects: [damage('blunt', 0.78, 'smarts'), status('stunned', 0.8)],
       },
-      mind_the_tail: { name: 'Mind the Tail', shape: around(2.9), windup: 0.85, recovery: 0.9, cooldown: 2.5, to: 2.5, force: 8, effects: [damage('blunt', 0.7, 'brawn')] },
+      mind_the_tail: { name: 'Mind the Tail', shape: around(2.9), windup: 0.85, recovery: 0.9, cooldown: 2.5, to: 2.5, force: 8, effects: [damage('blunt', 0.88, 'brawn')] },
       arise_sir_fish: { name: 'Arise, Sir Fish', shape: summon([['knighted_silverfish']], 2, 1), windup: 1.3, recovery: 0.8, cooldown: 26 },
       rest_of_the_set: {
         name: 'The Rest of the Set', hint: 'Keep going: they land where you were', phase: 2, shape: circle(15, 1.6, { delay: 1, marks: 5, spread: 2.7, gap: 0.24 }), windup: 0.9, recovery: 1.4, cooldown: 17, to: 15,
-        force: 0, effects: [damage('blunt', 0.6, 'smarts'), status('stunned', 0.8)],
+        force: 0, effects: [damage('blunt', 0.76, 'smarts'), status('stunned', 0.8)],
       },
     },
   },
@@ -165,7 +165,7 @@ export const KITCHEN_KINDS = {
         then: { move: 'and_down_both_sides', phase: 2 },
       },
       and_down_both_sides: { name: 'And Down Both Sides', still: true, shape: line(13, 1.3, { angles: [-0.42, 0.42] }), windup: 0.8, recovery: 0.9, to: 0, effects: [damage('blunt', 0.62, 'brawn'), slow(1.2)] },
-      lets_off_steam: { name: 'Lets Off Steam', hint: 'Roll through it as it comes', shape: wave(9.5, 5.2, 0.9), windup: 1.1, recovery: 1, cooldown: 8, to: 8.5, effects: [damage('fire', 0.62, 'smarts'), status('burning', 3)] },
+      lets_off_steam: { name: 'Lets Off Steam', hint: 'Roll through it as it comes', shape: wave(9.5, 5.2, 0.9), windup: 1.1, recovery: 1, cooldown: 8, to: 8.5, effects: [damage('fire', 0.55, 'smarts'), status('burning', 3)] },
       four_of_the_twenty: {
         name: 'Four of the Twenty', shape: bolt(5, 15, 0.32, 0.75, { angles: [-2.1, -0.75, 0.75, 2.1], turn: 1.35 }), windup: 1, recovery: 0.9, cooldown: 9, from: 1.5, to: 14, effects: [damage('sharp', 0.5, 'smarts')],
       },
