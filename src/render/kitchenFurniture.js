@@ -90,9 +90,19 @@ export const KITCHEN_SHAPES = {
   // Pale, and a little hollow in the middle from three hundred years of onions.
   choppingBoard: () => ({
     solid: [
-      sheet(0xa87c4c, [5.3, 4.9], [0, 0.006, 0]), sheet(0xe2c698, [5.1, 4.7], [0, 0.01, 0]), ...upTo(5, (i) => [sheet(0xd4b484, [5.1, 0.045], [0, 0.013, -1.88 + i * 0.94])]),
-      ...upTo(9, (i) => [sheet(0xc6a474, [0.5 + some(i, 2) * 0.9, 0.03], [(some(i, 5) - 0.5) * 3.4, 0.015, (some(i, 7) - 0.5) * 3.2], some(i, 1) * 3)]),
-      paint(new THREE.RingGeometry(2.24, 2.32, 40), 0xbe9862, [0, 0.016, 0], FLAT), flat(0x7a5230, 0.17, [2.22, 0.018, -2.02], 14),
+      sheet(0x7c5a3a, [5.36, 4.96], [0, 0.01, 0]), sheet(0xb09674, [5.06, 4.66], [0, 0.013, 0]), ...upTo(5, (i) => [sheet(0x9c8262, [5.06, 0.05], [0, 0.015, -1.88 + i * 0.94])]),
+      ...upTo(9, (i) => [sheet(0x94795a, [0.5 + some(i, 2) * 0.9, 0.03], [(some(i, 5) - 0.5) * 3.4, 0.016, (some(i, 7) - 0.5) * 3.2], some(i, 1) * 3)]),
+      paint(new THREE.RingGeometry(2.24, 2.32, 40), 0x86684a, [0, 0.017, 0], FLAT), flat(0x4a3422, 0.17, [2.22, 0.018, -2.02], 14),
+    ],
+    glow: [],
+  }),
+  // A plate that a pond would fit in, and a fork and a knife, for one. It is what the last fight is fought on.
+  placeSetting: () => ({
+    solid: [
+      flat(0xb4b0a8, 5.16, [0, 0.003, 0.05], 48), flat(0xd8d6ce, 5.1, [0, 0.004, 0], 48), ...[[4.5, 4.86, BLUE], [4.2, 4.28, 0x6c90c4], [3.36, 3.42, 0x9ab0cc]].map(([from, to, color]) => paint(new THREE.RingGeometry(from, to, 48), color, [0, 0.006, 0], FLAT)),
+      ...upTo(16, (i) => [paint(new THREE.CircleGeometry(0.2, 10).scale(1, 1.7, 1), 0x6c90c4, [Math.sin(i * 0.3927) * 3.8, 0.006, Math.cos(i * 0.3927) * 3.8], [-Math.PI / 2, 0, i * 0.3927])]),
+      ...upTo(4, (i) => [sheet(0xa4acb2, [0.26, 2.9], [-8.22 + i * 0.48, 0.006, -3.9])]), sheet(0xa4acb2, [1.7, 1.5], [-7.5, 0.006, -1.9]), sheet(0xa4acb2, [0.52, 5], [-7.5, 0.007, 1.2]), flat(0xa4acb2, 0.74, [-7.5, 0.008, 4.2], 16),
+      sheet(0xa4acb2, [1.1, 5.4], [7.4, 0.006, -2.8]), sheet(0xc4ccd0, [0.24, 5.4], [6.96, 0.008, -2.8]), sheet(0xb8a888, [0.86, 4.6], [7.4, 0.007, 2.3]),
     ],
     glow: [],
   }),
@@ -218,17 +228,16 @@ export const KITCHEN_SHAPES = {
   // The one enormous window, over the sink, with the sun going down in it, and the taps.
   sinkWindow: () => ({
     solid: [
-      box(CHINA, [17.4, 0.5, 2], [0, 5.2, 0.4]), box(CHINA, [0.7, 10.6, 0.6], [-8.2, 10.6, -0.4]), box(CHINA, [0.7, 10.6, 0.6], [8.2, 10.6, -0.4]), box(CHINA, [17.1, 0.7, 0.6], [0, 15.8, -0.4]), box(CHINA, [0.42, 10, 0.4], [0, 10.6, -0.4]), box(CHINA, [16, 0.42, 0.4], [0, 10.4, -0.4]), box(0xb8b4a4, [17, 5.2, 0.2], [0, 2.5, -0.5]),
-      ...upTo(10, (i) => [box(i % 2 ? 0xf0ece0 : 0xd8e2ec, [1.56, 4.6, 0.04], [-7.3 + i * 1.62, 2.5, -0.38])]),
-      ...each([-9.2, 9.2], (x) => upTo(3, (i) => [box(i % 2 ? 0xc84a3a : 0xe8e0cc, [0.9, 10.8, 0.24], [x + (i - 1) * 0.8, 10.4, 0.1 + (i % 2) * 0.16])])), rod(COPPER, 0.13, 21, [0, 16.2, 0.4], ACROSS),
+      box(CHINA, [17.4, 0.5, 1.5], [0, 0.66, 0]), box(0xb8b4a4, [17, 0.6, 0.2], [0, 0.2, -0.3]), ...[-8.2, 8.2].map((x) => box(CHINA, [0.7, 12, 0.6], [x, 6.6, -0.4])), box(CHINA, [17.1, 0.7, 0.6], [0, 12.4, -0.4]), ...[-2.7, 2.7].map((x) => box(CHINA, [0.36, 11.4, 0.4], [x, 6.6, -0.4])), box(CHINA, [16, 0.36, 0.4], [0, 4.5, -0.4]), box(CHINA, [16, 0.36, 0.4], [0, 8.4, -0.4]),
+      ...each([-9.1, 9.1], (x) => upTo(3, (i) => [box(i % 2 ? 0xc84a3a : 0xe8e0cc, [0.8, 11.4, 0.24], [x + (i - 1) * 0.7, 6.8, 0.1 + (i % 2) * 0.16])])), rod(COPPER, 0.13, 20.6, [0, 12.8, 0.4], ACROSS),
       // Two pots of herbs on the sill, and the tap.
-      ...each([-5, 5.4], (x) => [disc(0xb8683c, 0.9, 0.66, 1.5, [x, 6.2, 0.5]), ...upTo(6, (i) => [ball(i % 2 ? GREEN : 0x7aa850, 0.6, [x + Math.sin(i * 1.05) * 0.6, 7.4 + (i % 3) * 0.36, 0.5 + Math.cos(i * 1.05) * 0.5])])]),
-      tube(COPPER, 0.36, [[0, 0, 0.9], [0, 3.2, 0.9], [0, 4.4, 1.4], [0, 4.2, 2.6], [0, 3.4, 3]], 16, 8), ...each([-2, 2], (x) => [rod(COPPER_DARK, 0.26, 1.3, [x, 0.65, 0.9]), box(CHINA, [1.3, 0.28, 0.28], [x, 1.44, 0.9]), box(CHINA, [0.28, 0.28, 1.3], [x, 1.44, 0.9])]),
+      ...each([-6.6, 6.7], (x) => [disc(0xb8683c, 0.6, 0.46, 1.1, [x, 1.4, 0.1]), ...upTo(6, (i) => [ball(i % 2 ? GREEN : 0x7aa850, 0.44, [x + Math.sin(i * 1.05) * 0.42, 2.3 + (i % 3) * 0.26, 0.1 + Math.cos(i * 1.05) * 0.34])])]),
+      tube(COPPER, 0.3, [[0, 0, 0.9], [0, 2.4, 0.9], [0, 3.4, 1.2], [0, 3.2, 1.9], [0, 2.7, 2.1]], 16, 8), ...each([-1.6, 1.6], (x) => [rod(COPPER_DARK, 0.2, 1, [x, 0.5, 0.9]), box(CHINA, [1, 0.22, 0.22], [x, 1.1, 0.9]), box(CHINA, [0.22, 0.22, 1], [x, 1.1, 0.9])]),
     ],
-    // The sky a while before eight, from the hills up. The sun is behind the left of the bars.
+    // The sky a while before eight, from the hills up. The sun is low, and is going down behind the tap.
     glow: [
-      ...[[0xf8a860, 0, 1.9], [0xf8bc78, 1.9, 2.4], [0xf6cf9a, 4.3, 2.6], [0xd8d4c0, 6.9, 3.3]].map(([color, y, tall]) => paint(new THREE.PlaneGeometry(15.8, tall), color, [0, 5.4 + y + tall / 2, -0.62])),
-      paint(new THREE.CircleGeometry(1.5, 28), 0xfff0c0, [-4.2, 8.3, -0.6]), ...[[-5, 5, 1.2], [0.6, 6.4, 1.5], [6, 4.4, 1]].map(([x, wide, tall]) => paint(new THREE.CircleGeometry(1, 20, 0, Math.PI).scale(wide * 0.6, tall, 1), 0x8a7a6c, [x * 0.86, 5.44, -0.58])),
+      ...[[0xf8a058, 0, 1.6], [0xf8b670, 1.6, 1.7], [0xf6ca90, 3.3, 2.4], [0xdcd2b8, 5.7, 5.6]].map(([color, y, tall]) => paint(new THREE.PlaneGeometry(15.8, tall), color, [0, 0.9 + y + tall / 2, -0.62])),
+      paint(new THREE.CircleGeometry(1.15, 28), 0xfff4d0, [-4.4, 3.3, -0.6]), ...[[-5, 5, 1.1], [0.6, 6.4, 1.4], [6, 4.4, 0.9]].map(([x, wide, tall], i) => paint(new THREE.CircleGeometry(1, 20, 0, Math.PI).scale(wide * 0.6, tall, 1), i === 1 ? 0x7a6e78 : 0x9a7a6c, [x * 0.86, 0.94, -0.58 + i * 0.004])),
     ],
   }),
   // On the back ring, and nearly there.

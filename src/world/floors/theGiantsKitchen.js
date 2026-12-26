@@ -784,7 +784,7 @@ const LANDMARKS = Object.freeze([
   { type: 'tableLamp', x: 49.4, z: 60 },
   { type: 'tuckedChair', x: 37.6, z: 66 },
   { type: 'tuckedChair', x: 75, z: 66 },
-  ...[[30.5, 40], [30.5, 62], [31, 79], [40, 47], [56, 47.5], [73, 47], [82.5, 41], [82.5, 64], [50, 81], [70, 81], [48, 23.5], [17, 23.5], [97, 23.5], [4.5, 57], [108.5, 60]].map(([x, z]) => sun(x, z)),
+  ...[[29.5, 40], [29.5, 62], [29, 78], [40, 45.5], [57, 46], [73, 45.5], [82.5, 41], [82.5, 64], [48, 23.5], [17, 23.5], [97, 23.5], [4.5, 57], [108.5, 60]].map(([x, z]) => sun(x, z)),
 ].map(Object.freeze));
 
 /** The whole floor. The seed only says which posts the monsters start at. */
@@ -793,6 +793,9 @@ export function buildTheGiantsKitchen(options) {
   const spot = ({ id: roomId }, { x, z }) => ({ roomId, x, z });
   // A cover is no furniture, as a lamp of the Glasshouse is none: src/render/kitchenCovers.js draws each on its own.
   const plans = new Map([...dungeon.plans].map(([id, plan]) => [id, { ...plan, props: plan.props.filter((prop) => !prop.cover) }]));
+  // One place, laid, round the board of the last room. It is all as flat as a cloth to whoever walks on it.
+  const [middle] = plans.get(dungeon.exitRoomId).props.filter(({ board }) => board);
+  plans.get(dungeon.exitRoomId).props.push({ type: 'placeSetting', x: middle.x, z: middle.z, width: 20, depth: 12 });
   return {
     ...dungeon,
     plans,

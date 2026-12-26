@@ -149,7 +149,7 @@ export const KITCHEN_THEME = Object.freeze({
   id: 'giants_kitchen',
   name: 'The Giant\'s Kitchen',
   look: 'kitchen',
-  ambientTint: 0xffe4c0,
+  ambientTint: 0xf6ead8,
   ambientScale: 1.2,
   coldTint: 0xa8ccff,
 });

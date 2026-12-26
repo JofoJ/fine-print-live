@@ -322,7 +322,7 @@ const LOOKS = Object.freeze({
     around: { material: 'quarryTiles', y: -18, across: 30 },
     glow: 'lampGlow',
     fitted: true,
-    light: { key: 0xffd8a4, power: 0.86 },
+    light: { key: 0xffe2bc, power: 0.84 },
     styles: {
       bread: { floor: 'binBoards' },
       spice: { wall: 'rackWall', cap: 'copperTrim', floor: 'rackBoards' },

@@ -41,36 +41,44 @@ const SHAPES = {
   // Upside down to dry, on three lumps of sugar.
   upturnedCup: (n) => [
     turned(CHINA, [[1.5, 1], [1.54, 1.06], [1.44, 1.5], [1.22, 2.3], [0.86, 2.86], [0.72, 2.92]]), disc(CHINA, 0.7, 0.72, 0.1, [0, 2.95, 0]), ring(CHINA, 0.66, 0.07, [0, 3.02, 0]), ring(BLUE, 1.5, 0.05, [0, 1.2, 0]), ring(BLUE, 1.29, 0.035, [0, 2.1, 0]),
-    ...upTo(8, (i) => { const turn = i * 0.785 + n; return [ball(BLUE, 0.17, [Math.sin(turn) * 1.4, 1.66, Math.cos(turn) * 1.4], [1, 1, 1])]; }),
+    ...upTo(8, (i) => { const turn = i * 0.785 + n; return [ball(BLUE, 0.2, [Math.sin(turn) * 1.27, 1.66, Math.cos(turn) * 1.27])]; }),
     ring(CHINA, 0.46, 0.12, [1.24, 1.9, 0.3], [0, -0.25, -1.45], 3.1, 14), ...props(1.3, (x, z, i) => [box(SUGAR, [0.44, 0.98, 0.44], [x, 0.49, z], [0, i * 0.7, 0])]),
   ],
   colander: () => [
     turned(COPPER, [[1.58, 1], [1.6, 1.08], [1.46, 1.5], [1.14, 2.2], [0.62, 2.66], [0.02, 2.78]]), ring(COPPER_DARK, 1.58, 0.075, [0, 1.05, 0]), ring(COPPER_DARK, 0.6, 0.09, [0, 2.76, 0]),
-    ...[[1.5, 1.4, 14], [1.32, 1.86, 12], [1.02, 2.32, 9]].flatMap(([far, y, count]) => upTo(count, (i) => { const turn = (i / count) * Math.PI * 2 + y; return [ball(SHADE, 0.085, [Math.sin(turn) * far, y, Math.cos(turn) * far])]; })),
+    // Holes, lying on the slope of it.
+    ...[[1.53, 1.4, 16, 0.24], [1.34, 1.9, 13, 0.5], [0.94, 2.45, 9, 0.86]].flatMap(([far, y, count, tilt]) => upTo(count, (i) => { const turn = (i / count) * Math.PI * 2 + y; return [paint(new THREE.CircleGeometry(0.1, 7), SHADE, [0, 0, 0], [-tilt, 0, 0]).rotateY(turn).translate(Math.sin(turn) * far, y, Math.cos(turn) * far)]; })),
     ...props(1.34, (x, z) => [disc(COPPER_DARK, 0.1, 0.15, 1, [x, 0.5, z], undefined, 8)]), ...[-1, 1].flatMap((side) => [ring(COPPER_DARK, 0.2, 0.06, [side * 1.58, 1.1, 0], LYING, undefined, 10)]),
   ],
   // One leaf, fallen on its face. It holds itself up by its own ribs.
   lettuceLeaf: (n) => {
-    const leaf = new THREE.PlaneGeometry(3.3, 3.4, 10, 10);
+    // Every face is one colour: ribs, then green, then a darker frill.
+    const leaf = new THREE.PlaneGeometry(3.3, 3.4, 14, 14).toNonIndexed();
     const at = leaf.getAttribute('position');
     const colors = new Float32Array(at.count * 3);
     const [dark, mid, pale] = [LEAF_DARK, LEAF, LEAF_PALE].map((each) => new THREE.Color(each));
-    for (let i = 0; i < at.count; i += 1) {
-      const [u, v] = [at.getX(i) / 1.65, at.getY(i) / 1.7];
-      const far = Math.min(1.12, Math.hypot(u, v));
-      const turn = Math.atan2(v, u);
-      const reach = far > 0 ? Math.min(1, 1 / Math.max(Math.abs(Math.cos(turn)), Math.abs(Math.sin(turn))) / 1.02) : 1;
-      const [x, z] = [u * 1.65 * reach, v * 1.7 * reach];
-      const frill = far > 0.7 ? Math.sin(turn * 9 + n) * 0.17 : 0;
-      at.setXYZ(i, x, 2.5 - far * far * 1.62 + frill + Math.abs(u) * 0.12, z);
-      const vein = Math.abs(u) < 0.12 || Math.abs(Math.abs(u) - Math.abs(v + 0.2) * 0.8) < 0.07;
-      const color = vein ? pale : far > 0.75 ? dark : mid;
-      colors.set([color.r, color.g, color.b], i * 3);
+    for (let i = 0; i < at.count; i += 3) {
+      const middle = [0, 0];
+      for (let k = i; k < i + 3; k += 1) {
+        const [u, v] = [at.getX(k) / 1.65, at.getY(k) / 1.7];
+        middle[0] += u / 3;
+        middle[1] += v / 3;
+        // The square drawn in to a round, with a frill to it.
+        const [far, turn] = [Math.max(Math.abs(u), Math.abs(v)), Math.atan2(v, u)];
+        const frill = far > 0.7 ? Math.sin(turn * 10 + n) * 0.2 * (far - 0.55) : 0;
+        const reach = far * (1 + frill * 0.12);
+        at.setXYZ(k, Math.cos(turn) * reach * 1.68, 2.5 - reach * reach * 1.45 + frill + Math.abs(Math.cos(turn)) * far * 0.16, Math.sin(turn) * reach * 1.72);
+      }
+      const [u, v] = middle;
+      const rib = Math.abs(u) < 0.07 || Math.abs(((v + Math.abs(u) * 0.8 + 2) % 0.44) - 0.1) < 0.045;
+      const color = rib ? pale : Math.max(Math.abs(u), Math.abs(v)) > 0.76 ? dark : mid;
+      for (let k = i; k < i + 3; k += 1) colors.set([color.r, color.g, color.b], k * 3);
+      // Wound the other way about, as its face is now up.
+      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
+      at.setXYZ(i, at.getX(i + 2), at.getY(i + 2), at.getZ(i + 2));
+      at.setXYZ(i + 2, x, y, z);
     }
     leaf.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    // Wound the other way about, as its face is now up.
-    const index = leaf.getIndex();
-    for (let i = 0; i < index.count; i += 3) { const [a, c] = [index.getX(i), index.getX(i + 2)]; index.setX(i, c); index.setX(i + 2, a); }
     leaf.computeVertexNormals();
     return [leaf, tube(LEAF_PALE, 0.1, [[0, 2.5, 0.1], [0, 2.36, -0.7], [0, 1.6, -1.3], [0, 0.9, -1.62]], 10), ...[[1.3, 0.5], [-1.3, 0.4], [0.5, 1.4], [-0.6, 1.36]].map(([x, z]) => tube(LEAF_DARK, 0.07, [[x * 0.8, 1.7, z * 0.8], [x * 1.02, 0.9, z * 1.02], [x * 1.08, 0, z * 1.08]], 6))];
   },
@@ -80,7 +88,7 @@ const SHAPES = {
   ],
   cheeseDish: () => [
     turned(CHINA, [[1.54, 1], [1.56, 1.08], [1.46, 1.8], [1.2, 2.3], [0.6, 2.62], [0.02, 2.68]]), disc(CHINA, 0.2, 0.12, 0.3, [0, 2.82, 0], undefined, 10), ball(BLUE, 0.25, [0, 3.04, 0]), ring(BLUE, 1.55, 0.055, [0, 1.12, 0]), ring(BLUE, 1.36, 0.04, [0, 2.02, 0]),
-    ...upTo(6, (i) => [ball(BLUE, 0.2, [Math.sin(i * 1.047) * 1.46, 1.56, Math.cos(i * 1.047) * 1.46], [1, 0.7, 1])]), ...props(1.32, (x, z, i) => [box(0xeebe4c, [0.5, 1, 0.42], [x, 0.5, z], [0, i, 0])]),
+    ...upTo(6, (i) => [ball(BLUE, 0.24, [Math.sin(i * 1.047) * 1.33, 1.56, Math.cos(i * 1.047) * 1.33])]), ...props(1.32, (x, z, i) => [box(0xeebe4c, [0.5, 1, 0.42], [x, 0.5, z], [0, i, 0])]),
   ],
   foldedNapkin: () => [-1, 1].flatMap((side) => [
     box(0xf4f0e6, [3.1, 0.07, 2.86], [0, 1.42, side * 0.82], [side * 1.08, 0, 0]), ...[-1.2, -1.02, 1.02, 1.2].map((x) => box(RED, [0.07, 0.075, 2.84], [x, 1.425, side * 0.835], [side * 1.08, 0, 0])),
