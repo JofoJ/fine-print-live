@@ -674,7 +674,7 @@ export const HOLDING_MOVES = deepFreeze({
   haven_post: 'makeshift_lane',
   haven_gateguard: 'keep_gate',
   haven_hedgewitch: 'lower_well',
-  haven_child: 'crane_foot',
+  haven_child: 'washing_line',
   haven_baker: 'high_street_west',
 });
 export const HOLDING_NAMES = Object.freeze({ haven_child: 'Pim, No Longer Nine' });
