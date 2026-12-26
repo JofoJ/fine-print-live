@@ -16,6 +16,7 @@ import { covers, telegraphOf } from '../game/telegraph.js';
 import { SKILLS } from '../game/content/index.js';
 import { FLOORS } from '../world/floors/index.js';
 import { milestoneOf, tallyOf } from '../render/boardView.js';
+import { BILLING_EVENTS, createBillingTeller } from './billingLines.js';
 import { createBossHint, hintFor } from './bossHint.js';
 import { CLAUSE_LINES } from './clauseLines.js';
 import { createClauseStrip } from './clauseStrip.js';
@@ -183,6 +184,14 @@ export function createFloorUi({ sim, input, hud, sound, settingsCard, two = fals
     game.events.on(type, (event) => {
       const line = cookLines(type, event, game.contestants).find(({ event: about }) => !heard.has(about));
       if (line) sayOnce(line.event, line.vars);
+    });
+  }
+  // Whose place is whose, on the floor that two shows have booked.
+  const billingLine = createBillingTeller();
+  for (const type of BILLING_EVENTS) {
+    game.events.on(type, (event) => {
+      const line = billingLine(type, event, { billing: game.billing, rooms: sim.floor.dungeon.rooms, bossName: bossRoom?.monster });
+      (line.once ? sayOnce : say)(line.event, line.vars);
     });
   }
   game.events.on('neighbourCame', (event) => say(`neighbour.${event.does}`, { ...cameFor(event, game.contestants), monster: bossRoom?.monster }));

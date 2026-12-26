@@ -5,7 +5,7 @@
 // on a tile of floor. Their figure is in src/render/peopleFigures.js, by the same id, or in
 // havenFigures.js for the residents of Lesser Haven, who stand at spots of their world instead.
 
-import { BOOKED_FAVOURS, BOOKED_NAMES, BOOKED_PEOPLE, BOOKED_PLACES, withBooked } from './doubleBooked.js';
+import { BOOKED_FAVOURS, BOOKED_LOOKS, BOOKED_NAMES, BOOKED_PEOPLE, BOOKED_PLACES, withBooked } from './doubleBooked.js';
 import { FLOOR1_FAVOURS, FLOOR1_PEOPLE } from './floor1.js';
 import { FLOOR10_FAVOURS, FLOOR10_PEOPLE } from './floor10.js';
 import { FLOOR11_FAVOURS, FLOOR11_PEOPLE } from './floor11.js';
@@ -30,17 +30,17 @@ export function personMark(id, { facing = 0 } = {}) {
   return Object.freeze({ kind: 'person', id, name, facing, ...(fixed && { fixed }), ...(girth && { girth }) });
 }
 
-/** Who else is met on a visit to Lesser Haven, and what the ten go by there, by its floor. */
+/** Who else is met on a visit to Lesser Haven, what the ten go by there, and whoever has a figure of their own on it, by its floor. */
 const VISITS = Object.freeze({
   12: Object.freeze({ places: HOLDING_PLACES, names: HOLDING_NAMES }),
-  15: Object.freeze({ places: BOOKED_PLACES, names: BOOKED_NAMES }),
+  15: Object.freeze({ places: BOOKED_PLACES, names: BOOKED_NAMES, looks: BOOKED_LOOKS }),
 });
 
 /** The `residents` of a visit to Lesser Haven, on its floor: each with the spot they stand at, which says how they face. */
 export function residentsOn(floor) {
-  const { places = {}, names = {} } = VISITS[floor] ?? {};
+  const { places = {}, names = {}, looks = {} } = VISITS[floor] ?? {};
   return Object.entries({ ...HAVEN_PLACES, ...places }).map(([id, { spot, moved = {} }]) => {
     const { facing, ...person } = personMark(id);
-    return { ...person, ...(names[id] && { name: names[id] }), spot: moved[floor] ?? spot };
+    return { ...person, ...(names[id] && { name: names[id] }), ...(looks[id] && { figure: looks[id] }), spot: moved[floor] ?? spot };
   });
 }

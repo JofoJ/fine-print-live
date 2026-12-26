@@ -832,6 +832,8 @@ export const BOOKED_MOVES = deepFreeze({
   haven_child: 'stage_side',
 });
 export const BOOKED_NAMES = Object.freeze({ haven_child: 'Pim, Having Fourteen' });
+/** And who is not drawn as they were. */
+export const BOOKED_LOOKS = Object.freeze({ haven_child: 'f15_pim' });
 /** Whoever else is met here, as HAVEN_PLACES has the ten. */
 export const BOOKED_PLACES = deepFreeze({
   haven_desk: { spot: 'career_desk', where: 'by the desk of the Career Fair' },

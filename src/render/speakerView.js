@@ -27,7 +27,7 @@ export class SpeakerView {
   }
 
   #build(speaker) {
-    const figure = buildPerson(speaker.kind === 'sign' ? 'sign' : speaker.id);
+    const figure = buildPerson(speaker.kind === 'sign' ? 'sign' : speaker.figure ?? speaker.id);
     const root = new THREE.Group();
     root.name = `Speaker:${speaker.id}`;
     root.position.set(speaker.x, 0, speaker.z);

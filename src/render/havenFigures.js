@@ -1,6 +1,6 @@
 // The residents of Lesser Haven, as painted shapes like those of floorPeople.js. They live in
 // a small old realm: wool, leather, lantern light, and nothing from an office. Each stands at
-// the origin and faces +z, and looks the same on every visit.
+// the origin and faces +z, and looks the same on every visit, but for Pim on Floor 15: bookedPeople.js.
 
 import { arm, eyes, worker } from './officeFigures.js';
 import { ball, box, cone, rod } from './paint.js';
