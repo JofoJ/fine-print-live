@@ -7,11 +7,10 @@ import { deepFreeze } from '../../../core/freeze.js';
 /**
  * Who comes with them. This is the only list that says so. Each place has one of the `stars`, one after the
  * other as they are drawn, who walks on if it is double booked and settles in if it is theirs; `crew` is who else is there then.
- * STAND-INS from Floor 12, until bookedMonsters.js has their own.
  */
 export const BOOKED_CREW = deepFreeze({
-  stars: ['loose_ribbon', 'the_autocue'],
-  crew: ['next_in_line', 'deputized_goose', 'next_in_line'],
+  stars: ['nightly_hoofer', 'unabridged_soprano'],
+  crew: ['goody_bag', 'balloon_man', 'fond_mascot'],
 });
 
 /** The three that have something to do in the last fight, by act: what each is called, and what it does, in so many words. */

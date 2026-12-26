@@ -12,6 +12,7 @@ import { lampWorth } from './botLamp.js';
 import { placeToPlay } from './botBill.js';
 import { coverWorth } from './botCook.js';
 import { PIECE_STOP, pieceWorth } from './botPlate.js';
+import { PROP_STOP, hugOf, openOnes, propWorth } from './botShow.js';
 import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -141,6 +142,8 @@ export class AIController {
     this.billWay = 'near';
     /** What it does about the pieces of a pie: 'clear', or 'never'. botPlate.js. */
     this.plateWay = 'clear';
+    /** What it does about what flies, lies and turns on Floor 15: 'play', or 'never'. botShow.js. */
+    this.showWay = 'play';
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -397,6 +400,7 @@ export class AIController {
     if (enemy.boss) score -= 2.2;
     if (enemy.unpaid) score -= 3.4; // Whoever a boss sends in goes first.
     if (enemy.keyGuardian) score -= 1.8;
+    if (enemy.beat !== undefined) score -= 2.4; // Whoever counts the rest in, first.
     if (enemy.kind === 'skeleton') {
       if (enemy.guardBrokenTimer > 0) score -= 1.4;
       else if (enemy.state === 'recover') score -= 1.0;
@@ -455,7 +459,7 @@ export class AIController {
       ? enemy.roomId === currentRoom.id
       : !isBeyond(enemy.roomId) && (!(game.turf || block) || !enemy.held || enemy.roomId === block?.id)));
 
-    const threats = accessibleEnemies.filter((enemy) => {
+    const threats = openOnes(floor.enemies, accessibleEnemies).filter((enemy) => {
       const d = dist(enemy.x, enemy.z);
       return fixture || enemy.aggro || d < threatRadius || (currentRoom && enemy.roomId === currentRoom.id);
     });
@@ -489,6 +493,11 @@ export class AIController {
     const piece = currentRoom && pieceWorth(game.cook, currentRoom.id, body, [...(floor.enemies?.enemies.values() ?? [])], this.plateWay);
     if (piece && !this.#isBlacklisted(`piece:${piece.id}`, time)) {
       return { goal: 'clear', reason: 'plate', key: `piece:${piece.id}`, target: { kind: 'piece', id: piece.id, x: piece.x, z: piece.z, stop: PIECE_STOP } };
+    }
+
+    const prop = propWorth(currentRoom?.id ?? null, body, [...(floor.enemies?.enemies.values() ?? [])], this.showWay);
+    if (prop && !this.#isBlacklisted(`piece:${prop.id}`, time)) {
+      return { goal: 'clear', reason: 'show', key: `piece:${prop.id}`, target: { kind: 'piece', id: prop.id, x: prop.x, z: prop.z, stop: PROP_STOP } };
     }
 
     const lever = currentRoom && switchWorth(game.gravity, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.switchWay);
@@ -1015,6 +1024,8 @@ export class AIController {
       const left = zone.delay - zone.time;
       if (zone.side !== body.side && left < 0.3 && covers({ ...zone, kind: 'disc' }, body)) consider(zone, 'zone', 5);
     }
+    const hug = hugOf(floor.enemies, body);
+    if (hug) consider(hug, 'hug', 9, `hug:${hug.id}`);
     const moving = movingDanger(body, enemies, this.fields);
     if (moving) consider(moving, 'moving', 8);
     const spot = safeSpot(body, enemies, this.fields);
@@ -1845,7 +1856,7 @@ export class AIController {
   /** The bot's whole plan as plain data. A monster it targets is kept by id. */
   snapshot() {
     const {
-      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay, billWay, plateWay,
+      game, getFloor, pickups, collision, fields, _onProgress, _onGuardBroken, _onFloorChanged, _onRunStarted, _onRunSeed, cookWay, billWay, plateWay, showWay,
       enabled, rng, target, blacklist, visitedRooms, ...state
     } = this;
     const { enemy, ...plainTarget } = target ?? {};

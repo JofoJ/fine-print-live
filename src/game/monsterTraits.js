@@ -3,9 +3,12 @@
 // and each is one rule here.
 
 import { LIVE_MONSTERS } from './content/live/monsters.js';
+import { hearAct } from './doubleAct.js';
 import { hearHelpings } from './helpings.js';
 import { sendOn } from './larder.js';
 import { levy } from './levy.js';
+import { hearCrew } from './noStrings.js';
+import { hearShow } from './otherHost.js';
 import { hearManners } from './removers.js';
 
 /** Listen for what the traits answer to. Returns what stops it. */
@@ -42,7 +45,7 @@ export function installTraits({ events, enemies, interrupt, lastSkills, ctx }) {
       lastSkills[id] = skillId;
     },
   };
-  const listening = [heard, hearManners({ ctx, enemies }), hearHelpings({ ctx, enemies })].flatMap(Object.entries);
+  const listening = [heard, hearManners({ ctx, enemies }), hearHelpings({ ctx, enemies }), hearCrew({ ctx, enemies }), hearAct({ ctx, enemies }), hearShow({ ctx, enemies })].flatMap(Object.entries);
   for (const [name, hear] of listening) events.on(name, hear);
   return () => {
     for (const [name, hear] of listening) events.off(name, hear);

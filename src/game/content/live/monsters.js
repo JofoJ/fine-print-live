@@ -45,12 +45,20 @@
 //   crumbles   `at` each of these shares of its Health a piece comes off it, which it throws by that `move`, and it is so much `quicker`
 //   helpings   it comes to pieces, which have to be cleared, and what is left gets up once: helpings.js
 //   scuttles   it runs for cover when the Cook is heard, and `boarded` is how long being put back on the board stuns it, boss or not: cook.js
+//   holds      whoever it reaches by its move `by` it has in its arms for so many seconds, until they roll or a friend hits it: noStrings.js, as are the next three
+//   keepsTime  it counts, `every` so many seconds, and the others of its room only start on its count; beaten, they are out of step
+//   wards      it stands before whoever was hit last, if it is `between`
+//   louder     each of its moves that `grows` is `wider` and `harder` for each one before that nobody stopped, up to `most`
+//   act        it is one of two who have a microphone and one bar of Health between them: doubleAct.js
+//   hosts      it has a crowd, a Wheel and the lights: otherHost.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,
 // `leads` aims so many seconds ahead of a runner, `leaves` puts a puddle where it lands,
 // `still` keeps the facing of the move before it,
 // `borrows` takes the shape of its foe's last skill, `breakable` can be stopped by damage,
 // `echo` lands its circles again so many seconds later, `spent` is the last thing it does,
+// `cued` is only made when something calls for it, `sentBack` can be knocked back to who threw it before it goes off, for a `share` of its Health, `gives` hands
+// an ally a balloon for so many seconds, `mic` is only for whoever has the microphone, or has not, `spins` the Wheel and `darkens` the stage,
 // `prop` is the boss it was taken from, and it is only made if that is out (propKit.js), `cues`
 // starts the revolve of its room, `dims` puts out a lamp of its room and `digs` goes under the floor to where it lands (gardeners.js), `hint` says in a few words what to do about a boss's move, while
 // it winds up, `when` is 'light' or 'heavy' for one that is only made while its room is so, `throws`
@@ -64,6 +72,7 @@ import { SKILLS } from '../copied/skills.js';
 import { ARCHIVE_KINDS, ARCHIVE_RECORDS } from './archiveMonsters.js';
 import { BACKSTAGE_KINDS, BACKSTAGE_RECORDS } from './backstageMonsters.js';
 import { BLOCKS_KINDS, BLOCKS_RECORDS } from './blocksMonsters.js';
+import { BOOKED_KINDS, BOOKED_RECORDS } from './bookedMonsters.js';
 import { DEPARTURES_KINDS, DEPARTURES_RECORDS } from './departuresMonsters.js';
 import { ESTATE_KINDS, ESTATE_RECORDS } from './estateMonsters.js';
 import { EVICTION_KINDS, EVICTION_RECORDS } from './evictionMonsters.js';
@@ -78,7 +87,7 @@ import { SHIP_KINDS } from './shipMonsters.js';
 import { UNDERTOW_KINDS, UNDERTOW_RECORDS } from './undertowMonsters.js';
 
 /** The monsters that are in no copied table: their names, Health and the rest are Live's own. */
-export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS, ...GLASSHOUSE_RECORDS, ...KITCHEN_RECORDS });
+export const LIVE_RECORDS = Object.freeze({ ...ARCHIVE_RECORDS, ...DEPARTURES_RECORDS, ...ESTATE_RECORDS, ...BLOCKS_RECORDS, ...BACKSTAGE_RECORDS, ...EVICTION_RECORDS, ...UNDERTOW_RECORDS, ...ORBIT_RECORDS, ...HOLDING_RECORDS, ...GLASSHOUSE_RECORDS, ...KITCHEN_RECORDS, ...BOOKED_RECORDS });
 const MONSTERS = { ...copiedMonsters, ...LIVE_RECORDS };
 
 const OFFICE_KINDS = {
@@ -275,7 +284,7 @@ const joinKind = (floor) => ([kind, { moves, spills = null, bursts = null, ...bo
 };
 
 export const LIVE_MONSTERS = deepFreeze(structuredClone(Object.fromEntries(
-  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS, GLASSHOUSE_KINDS, KITCHEN_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
+  [OFFICE_KINDS, SHIP_KINDS, FAIR_KINDS, ARCHIVE_KINDS, DEPARTURES_KINDS, ESTATE_KINDS, BLOCKS_KINDS, BACKSTAGE_KINDS, EVICTION_KINDS, UNDERTOW_KINDS, ORBIT_KINDS, HOLDING_KINDS, GLASSHOUSE_KINDS, KITCHEN_KINDS, BOOKED_KINDS].flatMap((kinds, i) => Object.entries(kinds).map(joinKind(i + 1))),
 )));
 
 export function moveOf(kind, moveId) {

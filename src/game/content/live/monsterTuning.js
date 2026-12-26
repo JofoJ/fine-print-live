@@ -25,6 +25,7 @@ export const MONSTER_TUNING = deepFreeze({
     12: { health: 15.4, damage: 2.2, helps: 15.4, boss: { health: 1, damage: 2.05 } },
     13: { health: 16.4, damage: 2.15, helps: 16.4, boss: { health: 1, damage: 2.05 } },
     14: { health: 18.4, damage: 2.8, helps: 18.4, boss: { health: 1, damage: 2.1 } },
+    15: { health: 18.4, damage: 2.5, helps: 18.4, boss: { health: 1, damage: 2 } },
   },
   KINDS: {
     intern: 3,
@@ -102,8 +103,15 @@ export const MONSTER_TUNING = deepFreeze({
     unset_jelly: 0.9,
     resident_mouse: 31, // He lies on the board for four seconds in twenty, if somebody knows how.
     second_helping: 17, // What gets up has a third of this again, and with every piece still there more than two.
+    load_bearing_letter: 0.85, // It is in the way of whatever is meant for somebody else.
+    the_warm_up: 26, // There are two of them, and one of them cannot be hit.
+    rest_of_the_act: 26,
+    the_other_host: 26,
   },
 });
+
+/** How much harder somebody with a balloon hits, and how many times as far they are thrown: noStrings.js. */
+export const BALLOON = Object.freeze({ hits: 1.25, thrown: 2 });
 
 /** The Health and damage multipliers of a kind, and that of what it heals others by. */
 export function tuningOf(kind, floor, boss) {

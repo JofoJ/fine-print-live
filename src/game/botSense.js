@@ -7,6 +7,7 @@ import { covers, sweepsOf, telegraphOf } from './telegraph.js';
 
 const SWEEP_NEAR = 0.38; // Radians before a sweep reaches it.
 const HAZARD_NEAR = 0.75;
+const DANCE_NEAR = 2.6;
 const PROJECTILE_SECONDS = 0.26;
 const DWELT_SHARE = 0.4;
 const GAP_NEAR = 7; // Metres off that a wall of shelves is walked round.
@@ -29,6 +30,16 @@ function fromSweep(body, enemy) {
   });
   if (!comes) return null;
   return { x: enemy.x, z: enemy.z, dirs: [{ x: -dir * Math.cos(angle), z: dir * Math.sin(angle) }] };
+}
+
+/** Out of the way of somebody who dances: across the leg they are on, as they come. */
+function fromDance(body, enemy) {
+  if (enemy.state !== 'swing' || enemy.charge?.leg === undefined) return null;
+  const leg = sweepsOf(enemy)[0];
+  if (!leg || !covers({ ...leg, x: enemy.x, z: enemy.z, length: Math.min(leg.length, DANCE_NEAR) }, body)) return null;
+  const across = { x: Math.cos(leg.facing), z: -Math.sin(leg.facing) };
+  const isAside = (body.x - enemy.x) * across.x + (body.z - enemy.z) * across.z >= 0;
+  return { x: enemy.x, z: enemy.z, dirs: isAside ? [across, reversed(across)] : [reversed(across), across] };
 }
 
 function fromHazard(body, hazard) {
@@ -58,7 +69,7 @@ function fromProjectile(body, { x, z, dirX, dirZ, speed, radius, burst = 0 }) {
 export function movingDanger(body, enemies, fields) {
   const theirs = (list = []) => list.filter(({ side }) => side !== body.side);
   for (const enemy of enemies) {
-    const danger = fromSweep(body, enemy);
+    const danger = fromSweep(body, enemy) ?? fromDance(body, enemy);
     if (danger) return danger;
   }
   for (const hazard of theirs(fields?.hazards)) {

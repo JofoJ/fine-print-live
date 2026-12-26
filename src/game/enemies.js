@@ -6,11 +6,14 @@ import { RNG, deriveSeed } from '../core/rng.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { RIDER_TUNING } from './content/live/riders.js';
 import { decoysOf } from './decoyTargets.js';
+import { actOf, stepAct, waveOff } from './doubleAct.js';
 import { fallIn, helpingsOf, stepFallen, stepHelpings } from './helpings.js';
 import { larderOf, stepLarder, turnAside } from './larder.js';
 import { updateMonster } from './monsterBrain.js';
 import { installTraits } from './monsterTraits.js';
 import { goUnder, holdFast, makeRoom, rootsOf, stepUnder, waitInBed } from './perennial.js';
+import { propsOf, stepCrew } from './noStrings.js';
+import { showOf, stepShow } from './otherHost.js';
 import { goesHome, stepPossession } from './possession.js';
 import { giveBack, mannersOf, soughtBy, stepManners } from './removers.js';
 import { paceOf } from './pace.js';
@@ -445,13 +448,14 @@ export class EnemySystem {
         slipIn: 0,
       });
       if (live.ebbs) Object.assign(target, { ebbed: false, met: false, cameIn: 0, outs: 0, stays: false }); // Whether it is out with the tide, whether it has been in yet, its Health as it came in, how often it has left others behind, and whether it goes no more.
-      Object.assign(target, mannersOf(live), rootsOf(live, spawn), larderOf(live), helpingsOf(live));
+      Object.assign(target, mannersOf(live), rootsOf(live, spawn), larderOf(live), helpingsOf(live), propsOf(live), actOf(live), showOf(live, spawn));
       if (post) target.post = post; // The lot it minds, and for whom: possession.js.
       if (live.possesses) Object.assign(target, { lots: null, billIn: 0, claimIn: live.possesses.every });
       if (live.rises) target.onLethal = () => this.#goDown(target, live.rises);
       if (live.perennial) target.onLethal = () => goUnder(this.den, target);
       if (live.helpings) target.onLethal = () => fallIn(this.den, target);
       if (live.deflects) target.onIncomingHit = (hit) => turnAside(this.den, target, hit);
+      if (live.act) target.onIncomingHit = () => waveOff(this.den, target);
     }
 
     if (enemyKind === 'skeleton' || live?.armoured) {
@@ -1476,6 +1480,7 @@ export class EnemySystem {
           telegraphRadius: enemy.telegraphRadius,
           x: enemy.x,
           z: enemy.z,
+          ...(enemy.show && { applause: enemy.show.applause }),
         };
       }
     }
@@ -1599,6 +1604,9 @@ export class EnemySystem {
       if (LIVE_MONSTERS[enemy.kind] && enemy.aggro) stepManners(this.den, enemy, step);
       if (LIVE_MONSTERS[enemy.kind]) stepLarder(this.den, enemy, step);
       if (enemy.cloth) stepHelpings(this.den, enemy);
+      if (LIVE_MONSTERS[enemy.kind]) stepCrew(this.den, enemy, step);
+      if (enemy.mic) stepAct(this.den, enemy, step);
+      if (enemy.show) stepShow(this.den, enemy, step);
       if (enemy.lots !== undefined) stepPossession(this.den, enemy, step);
       if (enemy.canSplit && LIVE_MONSTERS[enemy.kind] && enemy.hp < enemy.maxHp) this.#splitSwarm(enemy);
 

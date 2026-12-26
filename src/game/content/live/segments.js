@@ -101,6 +101,7 @@ export const SEGMENT_TUNING = deepFreeze({
     12: ['distressed_chair', 'distressed_chair', 'flat_packed', 'bailiff'], // Floor 9's, until Floor 12 has its own.
     13: ['delayed_bulb', 'delayed_bulb', 'the_pruner', 'nodding_poppy'],
     14: ['loose_peppercorn', 'loose_peppercorn', 'knighted_silverfish', 'bitter_gingerbread'],
+    15: ['goody_bag', 'goody_bag', 'fond_mascot', 'balloon_man'],
   },
   wager: { count: { 1: 3, 2: 4, 5: 5 }, seconds: { 1: 30, 2: 35, 5: 40 }, stake: { 1: 15, 2: 40, 3: 60, 4: 80, 5: 100, 6: 120, 8: 160, 9: 180, 10: 200, 11: 220, 12: 240, 13: 260, 14: 280 }, back: 3 },
   marks: {

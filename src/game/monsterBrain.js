@@ -10,11 +10,14 @@ import { borrowShape, reachOf } from './borrow.js';
 import { HELPING, LIVE_MONSTERS, moveOf } from './content/live/monsters.js';
 import { applyEffects } from './effects.js';
 import { dim, lampsToDim, reachLamp } from './gardeners.js';
+import { hasMic } from './doubleAct.js';
 import { stepCount } from './gravity.js';
 import { crossingOf, fittingOrbit, lanesOf } from './hazards.js';
 import { secondPace } from './helpings.js';
 import { lightFor, quickerBy } from './larder.js';
 import { isWatched } from './monsterTraits.js';
+import { danceFrom, grownShape, handOut, isOnBeat, runDance, startDance, sungOut, wardOf } from './noStrings.js';
+import { giveLights, spin } from './otherHost.js';
 import { paceOf } from './pace.js';
 import { lotToTake, takeLot } from './possession.js';
 import { hasOut } from './propKit.js';
@@ -62,7 +65,7 @@ function helped(den, enemy, { shape }) {
   return alliesOf(den, enemy)
     .filter((other) => (!shape.only || other.kind === shape.only)
       && (!shape.plants || (LIVE_MONSTERS[other.kind]?.plant && !other.boss))
-      && (shape.unless ? !hasStatus(other, shape.unless) : other.hp < other.maxHp * HURT_SHARE))
+      && (shape.lacks ? !(other[shape.lacks] > 0) : shape.unless ? !hasStatus(other, shape.unless) : other.hp < other.maxHp * HURT_SHARE))
     .reduce((worst, other) => (worst && worst.hp / worst.maxHp <= other.hp / other.maxHp ? worst : other), null);
 }
 
@@ -85,6 +88,7 @@ function isForThisWeight({ gravity }, { roomId }, move) {
 function isUsable(den, enemy, target, distance, move) {
   if ((enemy.cooldowns[move.id] ?? 0) > 0 || (move.phase ?? 1) > enemy.phase || !hasOut(den.ctx.game, enemy, move)) return false;
   if (!isForThisWeight(den.ctx, enemy, move)) return false;
+  if (move.cued || (move.mic !== undefined && move.mic !== hasMic(den.enemies, enemy)) || (move.spins && enemy.show.wheel.phase !== 'rest')) return false;
   if (move.shape.kind === 'aid') return helped(den, enemy, move) !== null || maySendIn(den, enemy, move);
   if (move.shape.kind === 'summon') {
     return enemy.sentIn < move.shape.times && alliesOf(den, enemy).filter(({ unpaid }) => unpaid).length < move.shape.most;
@@ -152,6 +156,7 @@ function joinIn(den, enemy, move) {
 function fitOf(den, enemy, target, mark, shape) {
   if (shape.kind === 'claim') return lotToTake(den, enemy, target);
   if (shape.kind === 'dim') return lampsToDim(den, enemy, { shape });
+  if (shape.kind === 'dance') return danceFrom(den, enemy, target, shape);
   const { ctx, rng } = den;
   const { roomId } = enemy;
   if (shape.path === 'orbit') return fittingOrbit(ctx.collision, mark, shape.orbit, shape.radius);
@@ -187,7 +192,7 @@ function startMove(den, enemy, move, target) {
     guarding: false,
     moveSpeed: 0,
     follows: false,
-    borrowed: move.borrows ? borrowedFor(den, target) : null,
+    borrowed: move.borrows ? borrowedFor(den, target) : grownShape(enemy, move),
     fit,
     breakAt: move.breakable ? Math.max(0, enemy.hp - move.breakable.share * enemy.maxHp) : null,
   });
@@ -203,6 +208,10 @@ function takeAim(enemy, target, step, move) {
   const { shape } = move;
   if (move.dims) {
     turnTo(enemy, facingTo(enemy, { x: enemy.aimX, z: enemy.aimZ }), step * 2);
+    return;
+  }
+  if (shape.kind === 'dance') {
+    turnTo(enemy, facingTo(enemy, enemy.fit[1]), step * 2);
     return;
   }
   const behind = shape.kind === 'sweep' ? -SWEEP_LEAD * enemy.circleDir : 0;
@@ -252,6 +261,7 @@ function giveAid(den, enemy, move) {
   const ally = den.enemies.get(enemy.allyId);
   if (ally?.alive) {
     applyEffects(den.ctx, { source: enemy, target: ally, record: move, from: enemy });
+    if (move.gives) handOut(den, enemy, ally, move.gives);
     return;
   }
   if (!maySendIn(den, enemy, move)) return;
@@ -270,6 +280,8 @@ function startRunning(enemy, { shape }, aim) {
   } else if (shape.kind === 'whirl') {
     const whole = shape.turns * Math.PI * 2;
     enemy.charge = { x: enemy.x, z: enemy.z, left: whole, whole, angle: enemy.facing, round: 0 };
+  } else if (shape.kind === 'dance') {
+    enemy.charge = startDance(enemy.fit);
   } else if (shape.kind === 'sweep') {
     enemy.sweep = { left: shape.seconds, dir: enemy.circleDir, hold: 0, turned: false };
   } else return false;
@@ -295,6 +307,8 @@ function release(den, enemy, move) {
   if (move.cues) ctx.revolves?.cue(enemy.roomId);
   if (move.throws) ctx.gravity.cue(enemy.roomId, move.throws, enemy.id);
   if (move.recoils) ctx.gravity.recoil(enemy, move.recoils);
+  if (move.spins) spin(den, enemy);
+  if (move.darkens) giveLights(den, enemy);
   if (startRunning(enemy, move, aim)) return;
   switch (move.shape.kind) {
     case 'aid':
@@ -399,6 +413,14 @@ function runWhirl(den, enemy, move, step) {
   return true;
 }
 
+/** Go on down the line of a dance. True when it is over. */
+function runLegs(den, enemy, move, step) {
+  return runDance(den, enemy, move, step, (from, reaches) => strikeMet(den, enemy, move, from, reaches));
+}
+
+/** Who runs a move that goes somewhere, by its shape. */
+const RUNS = Object.freeze({ charge: runCharge, loop: runCharge, whirl: runWhirl, dance: runLegs });
+
 /** Turn a sweep on, hitting each body its strips pass once each way. True when it is over. */
 function runSweep(den, enemy, move, step) {
   const { sweep } = enemy;
@@ -428,7 +450,7 @@ function strideOf(den, enemy) {
 
 /** Stand between a foe and the nearest ally. False when there is nobody to stand before. */
 function standBetween(den, enemy, target, pace, step) {
-  const ward = alliesOf(den, enemy).reduce((best, other) => (
+  const ward = wardOf(den, enemy) ?? alliesOf(den, enemy).reduce((best, other) => (
     best && gapBetween(best, target) <= gapBetween(other, target) ? best : other), null);
   if (!ward) return false;
   const spot = clampToRange(ward, target, Math.max(0, Math.min(1.6, gapBetween(ward, target) - 1)));
@@ -540,8 +562,8 @@ function reachAlly(den, enemy, move, step) {
 }
 
 function checkRage({ ctx }, enemy) {
-  const { enrage, name, signature } = LIVE_MONSTERS[enemy.kind];
-  if (!enrage || enemy.enraged || enemy.hp > enemy.maxHp / 2) return;
+  const { enrage, name, signature, act } = LIVE_MONSTERS[enemy.kind];
+  if (!enrage || act?.second || enemy.enraged || enemy.hp > enemy.maxHp / 2) return;
   enemy.enraged = true;
   enemy.phase = ENRAGED_PHASE;
   if (signature) enemy.queued = { move: signature, wait: 0, near: false };
@@ -611,7 +633,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.stateTime += step;
       let over;
       if (enemy.charge) {
-        over = (move.shape.kind === 'whirl' ? runWhirl : runCharge)(den, enemy, move, step);
+        over = RUNS[move.shape.kind](den, enemy, move, step);
         enemy.swingProgress = 1 - Math.max(0, enemy.charge.left) / (enemy.charge.whole ?? move.shape.distance);
       } else if (enemy.sweep) {
         over = runSweep(den, enemy, move, step);
@@ -632,6 +654,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       enemy.stateTime += step * haste;
       enemy.swingProgress = 0;
       if (enemy.stateTime < move.recovery) break;
+      if (move.grows) sungOut(den, enemy);
       setState(enemy, 'chase');
       enemy.attackCooldown = Math.max(enemy.attackCooldown, live.rest * den.rng.float(0.8, 1.2) / haste);
       enemy.attack = null;
@@ -650,7 +673,7 @@ export function updateMonster(den, enemy, target, distance, step) {
       if (scuttle(den, enemy, target, step)) break;
       if (live.slips && enemy.slipIn <= 0 && distance < live.slips.near && slip(den, enemy, target, live.slips)) break;
       const opening = enemy.lastMove === null && enemy.queued !== null; // A boss's first move is the one it promised.
-      const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening;
+      const ready = enemy.attackCooldown <= 0 && enemy.hushed <= 0 && !opening && isOnBeat(den, enemy);
       const next = takeQueued(enemy, distance, step) ?? (ready ? pickMove(den, enemy, target, distance) : null);
       if (!next) stand(den, enemy, target, distance, step);
       else if (isInPlace(den, enemy, next, step)) startMove(den, enemy, next, target);

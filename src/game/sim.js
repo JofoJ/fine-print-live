@@ -54,6 +54,8 @@ import { installHardship } from './hardship.js';
 import { watchLastItem } from './lastItem.js';
 import { PlacedSystem } from './placed.js';
 import { installRecord } from './record.js';
+import { crewFactor } from './noStrings.js';
+import { crowdFactor } from './otherHost.js';
 import { mannersFactor } from './removers.js';
 import { RevolveSystem } from './revolve.js';
 import { RoomSystem } from './rooms.js';
@@ -357,6 +359,7 @@ export function createSim({
   combat.terms.push((source, target) => gravity.softenedBy(target));
   combat.terms.push((source, target) => cook.softerOf(target));
   combat.terms.push((source, target) => mannersFactor(combat, source, target));
+  combat.terms.push((source, target) => crewFactor(combat, source) * crowdFactor(target));
   installHardship(ctx);
   const neighbours = new NeighbourSystem(ctx);
   ctx.neighbours = neighbours;

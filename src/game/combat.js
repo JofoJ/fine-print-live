@@ -6,6 +6,7 @@ import { impactOf, lastPush } from './impact.js';
 import { tickPace } from './pace.js';
 import { strikeOf } from './perkFactors.js';
 import { canReach, moverOf } from './shapes.js';
+import { BALLOON } from './content/live/monsterTuning.js';
 import {
   DAMAGE_TYPES, KEPT_BY_CLEANSE, applyStatus, clearStatuses, dealtFactor, hasStatus, removeStatus, takenFactor,
   tickStatuses, typeFactor,
@@ -279,6 +280,7 @@ export class CombatSystem {
     }
 
     knockback *= source?.mods?.pushMult ?? 1; // Whoever it is, and wherever: a push goes as far as it is fast.
+    if (target.balloon > 0) knockback *= BALLOON.thrown;
     const direction = this.#pushDirection(target, source, x, z);
     const result = {
       targetId: target.id,
