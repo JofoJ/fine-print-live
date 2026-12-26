@@ -411,6 +411,7 @@ export function resolveAttack(ctx, {
     default: // The rest land now.
   }
 
+  if (shape.kind === 'cone') ctx.growth?.underCone(record, origin, facing);
   const effects = strike === null ? undefined : strikeEffects(record, strike);
   const given = { source, record, origin, facing, aim: point, effects, state };
   let met;

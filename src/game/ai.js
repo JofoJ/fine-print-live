@@ -8,6 +8,7 @@ import { suitsRace } from './arms.js';
 import { PLAYERS, PersonHabits, SWAP } from './botPerson.js';
 import { movingDanger, safeSpot } from './botSense.js';
 import { chooseSkill } from './botSkills.js';
+import { lampWorth } from './botLamp.js';
 import { switchWorth } from './botSwitch.js';
 import { LIVE_MONSTERS } from './content/live/monsters.js';
 import { itemById } from './items.js';
@@ -128,6 +129,8 @@ export class AIController {
     this.blockOrder = null;
     /** How it plays a gravity switch: botSwitch.js. */
     this.switchWay = 'weigh';
+    /** What it does about the lamps of a room that is grown over: 'use', or 'never'. botLamp.js. */
+    this.lampWay = 'use';
     /** What it does about a Notice of Possession: 'weigh' goes to the green that the neighbours cannot hold, 'always' to the nearer, and 'never' to neither. */
     this.noticeWay = 'weigh';
     this.person = person ? new PersonHabits(new RNG(deriveSeed(game.runSeed, 'person')), PLAYERS[person]) : null;
@@ -471,6 +474,14 @@ export class AIController {
       return {
         goal: 'clear', reason: 'gravity', key: `switch:${lever.id}`,
         target: { kind: 'switch', id: lever.id, x: lever.x, z: lever.z, stop: 1.7, interact: true },
+      };
+    }
+
+    const lamp = currentRoom && lampWorth(game.growth, currentRoom.id, body, accessibleEnemies.filter(({ roomId, held }) => roomId === currentRoom.id && !held), this.lampWay);
+    if (lamp && !this.#isBlacklisted(`lamp:${lamp.id}`, time)) {
+      return {
+        goal: 'clear', reason: 'growth', key: `lamp:${lamp.id}`,
+        target: { kind: 'lamp', id: lamp.id, x: lamp.x, z: lamp.z, stop: 1.7, interact: true },
       };
     }
 

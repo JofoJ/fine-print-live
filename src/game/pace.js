@@ -25,9 +25,9 @@ export function slow(target, seconds) {
   target.slowed = Math.max(target.slowed, seconds);
 }
 
-/** The share of its pace a combatant moves at, and a monster winds up at. */
-export function paceOf(target) {
-  return (target.slowed > 0 ? SLOW_PACE : 1) * (target.rush > 0 ? RUSH_PACE : 1)
+/** The share of its pace a combatant moves at, and a monster winds up at. `ground` is what it stands in lets it: of that and a Slow only the lower counts. */
+export function paceOf(target, ground = 1) {
+  return Math.min(target.slowed > 0 ? SLOW_PACE : 1, ground) * (target.rush > 0 ? RUSH_PACE : 1)
     * modsOf(target).speedMult * modsOf(target).walkMult;
 }
 

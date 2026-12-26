@@ -41,6 +41,7 @@ import { MachineSystem } from './machines.js';
 import { NeighbourSystem } from './neighbours.js';
 import { OddPerks } from './oddPerks.js';
 import { GravitySystem } from './gravity.js';
+import { GrowthSystem } from './growth.js';
 import { PeopleSystem } from './people.js';
 import { PerkRules } from './perkRules.js';
 import { PickupSystem } from './pickups.js';
@@ -343,6 +344,8 @@ export function createSim({
   const gravity = new GravitySystem(ctx);
   ctx.gravity = gravity;
   combat.gravity = gravity;
+  const growth = new GrowthSystem(ctx);
+  ctx.growth = growth;
   combat.terms.push((source, target) => gravity.softenedBy(target));
   combat.terms.push((source, target) => mannersFactor(combat, source, target));
   installHardship(ctx);
@@ -441,10 +444,11 @@ export function createSim({
     revolves.load(dungeon);
     tide.load(dungeon);
     gravity.load(dungeon);
+    growth.load(dungeon);
     const navGrid = buildNavGrid(collision, layout.bounds, dungeon);
     shortcuts.load({ dungeon, navGrid });
 
-    const interactables = new InteractableSystem({ dungeon, collision, events, plans, people });
+    const interactables = new InteractableSystem({ dungeon, collision, events, plans, people, growth });
     revolves.useFloor(navGrid, interactables);
     tide.useFloor(navGrid);
     const chestCells = new Map();
@@ -509,7 +513,8 @@ export function createSim({
     const start = startAt === 'entrance' || map !== 'office' || game.floorNumber !== firstFloor ? layout.start
       : openWayTo(startAt, { game, rooms, floor, shortcuts, turf, holding });
     for (const contestant of game.contestants) contestant.cotRoomId = null; // Room ids are the floor's own.
-    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity });
+    if (world) restoreFloor(world, { game, rooms, floor, pickups, gearDrops, turf, holding, revolves, tide, gravity, growth });
+    growth.tend();
     placeContestants(() => start, start.facing ?? 0);
     events.emit('floorChanged', {
       floor: game.floorNumber, ...(fixture ? { fixture: true } : { floorSeed, theme: dungeon.theme.id }),
@@ -646,6 +651,7 @@ export function createSim({
     useStation(ctx, game.contestants.find((contestant) => contestant.id === id), { station, roomId });
   });
   events.on('switchUsed', ({ id, switchId }) => gravity.press(id, switchId));
+  events.on('lampUsed', ({ id, lampId }) => growth.light(lampId, id));
   events.on('contestantLeft', () => {
     const count = game.contestants.length;
     resizeMonsters(floor.enemies.enemies.values(), count + 1, count);
@@ -725,6 +731,7 @@ export function createSim({
     revolves.update(dt);
     tide.update(dt);
     gravity.update(dt);
+    growth.update(dt);
   });
 
   game.addSystem((dt, time) => {
@@ -892,6 +899,7 @@ export function createSim({
     revolves,
     tide,
     gravity,
+    growth,
     /** What has been lobbed into a room, as [{ itemId }]. */
     placedIn: (roomId) => placed.inRoom(roomId).map(({ itemId }) => ({ itemId })),
     loot,

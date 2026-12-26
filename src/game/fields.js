@@ -172,6 +172,7 @@ export class FieldSystem {
   /** Land a zone once. What that settles for its cast is settled for the rest of its volley. */
   #landZone(ctx, zone) {
     if (zone.harmless) return;
+    ctx.growth?.underField(zone);
     this.#land(ctx, zone, this.#targetsOf(zone, (target) => inCircle(zone, zone.radius, target)));
     this.#settle(this.zones, zone);
   }
