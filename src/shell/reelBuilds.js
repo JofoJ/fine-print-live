@@ -9,6 +9,7 @@ import { fullLook } from '../game/looks.js';
 import { readySheet } from '../game/readyMade.js';
 import { sheetAtLevel } from '../game/sheet.js';
 import { FLOORS } from '../world/floors/index.js';
+import { outlineOf } from '../world/floors/outline.js';
 
 export const REEL_BUILDS = Object.freeze([
   {
@@ -157,8 +158,9 @@ export const classNameOf = ({ cls }) => (cls ? CLASSES[cls].name : 'Unsigned');
 
 /** Every place there is to start: { floor, startAt, floorName, name }, and what the keeper is there as, its `kind`. A door goes by the name of who is behind it. */
 export function reelPlaces() {
-  return Object.values(FLOORS).flatMap(({ number, name, build }) => {
-    const { rooms, startRoomId, keyRoomId, exitRoomId } = build({ seed: 'reel' });
+  return Object.values(FLOORS).flatMap((floor) => {
+    const { number, name } = floor;
+    const { rooms, startRoomId, keyRoomId, exitRoomId } = outlineOf(floor);
     const bossOf = (id) => {
       const boss = rooms[id].monsters.map((kind) => LIVE_MONSTERS[kind]).find((monster) => monster?.boss);
       return boss?.bossName ?? boss?.name ?? rooms[id].name;

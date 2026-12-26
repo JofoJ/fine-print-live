@@ -67,6 +67,7 @@ import { createBossCard } from './shell/bossCard.js';
 import { createFloorGuide } from './shell/floorGuide.js';
 import { createFloorUi } from './shell/floorUi.js';
 import { isNew } from './shell/prompts.js';
+import { createPauseRest } from './shell/pauseRest.js';
 import { createDuo } from './shell/duo.js';
 import { createDuoBot, installTestAtTick } from './shell/duoBot.js';
 import { createWorldKeeper } from './shell/worldKeeper.js';
@@ -353,6 +354,9 @@ const audio = new AudioSystem({ game, settings: boot.sound, scene: (page) => mus
 const keeper = boot.world && createWorldKeeper({
   api: boot.api, code: boot.world.code, key: boot.world.key, onChange: (state) => floorUi.world.show(state),
 });
+const pauseRest = createPauseRest(); // Before the screens, so that it hears the keys they keep.
+boot.settings.onChange(pauseRest.stir); // Settings opens over a pause, and keeps its keys to itself.
+boot.padMenu.onNames(pauseRest.stir);
 const floorUi = createFloorUi({
   sim, input, hud, two: Boolean(boot.two), again: boot.again, toReel: boot.toReel, arrived: Boolean(boot.start || boot.world), sound: boot.sound, settingsCard: boot.settingsCard, play: (sound) => audio.ui(sound),
   teach: boot.world ? isNew(game.local().sheet) : !boot.known, visit: keeper && { keeper, code: boot.world.code },
@@ -524,6 +528,7 @@ function showFloor() {
   floorView.cutaway?.update(body.x, body.z, 0, { snap: true });
   darkReady = false;
   fightReady = false;
+  pipeline.shelf.floorUp();
   updateActiveLighting();
 }
 
@@ -1157,8 +1162,16 @@ let lastTime = performance.now();
 function frame(now) {
   const deltaSeconds = (now - lastTime) / 1000;
   lastTime = now;
+  // The results card stands until somebody reads it, over a floor where nothing happens any more.
+  const drawFor = pauseRest.turn(floorUi.paused || game.gameState === 'results', now); // `now` in play, always
+  if (drawFor === null) {
+    advance(deltaSeconds); // the way on from the results is a step of the rules
+    syncPage();
+    requestAnimationFrame(frame);
+    return;
+  }
   const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
-  const seconds = now / 1000;
+  const seconds = drawFor / 1000;
 
   // Real frame-time monitor with a conservative adaptive fallback. Tests and
   // short interactions stay on the full-quality path; sustained slow frames on
@@ -1178,9 +1191,7 @@ function frame(now) {
     }
   }
 
-  // Two cannot stop the clock for each other.
-  if (duo) duo.advance(deltaSeconds);
-  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+  advance(deltaSeconds);
   safely('glimpses', () => glimpses.look(game.local().body));
   safely('showSeenRooms', () => showSeenRooms());
   safely('interactableView', () => interactableView.sync());
@@ -1251,11 +1262,22 @@ function frame(now) {
     safely('picture', () => pipeline.render(seconds));
     safely('hud', () => hud.render());
   }
+  syncPage();
+  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
+  requestAnimationFrame(frame);
+}
+
+/** Two cannot stop the clock for each other. */
+function advance(deltaSeconds) {
+  if (duo) duo.advance(deltaSeconds);
+  else if (!floorUi.paused) accumulator.advance(deltaSeconds, () => game.step());
+}
+
+/** What stands beside the picture. It goes on at every refresh, also while a paused floor is not drawn. */
+function syncPage() {
   safely('floorUi', () => floorUi.sync());
   safely('guide', () => guide.sync());
   safely('audio', () => audio.sync({ paused: floorUi.paused && !duo }));
-  safely('partnerBars', () => partnerView.drawBars(hud.ctx, { left: 16, top: Math.max(170, Math.round(hudCanvas.clientHeight * 0.28), hud.dialBottom + 6), scale: 2 }));
-  requestAnimationFrame(frame);
 }
 
 document.addEventListener('visibilitychange', () => {

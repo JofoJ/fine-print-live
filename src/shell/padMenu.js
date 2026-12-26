@@ -34,6 +34,7 @@ export function createPadMenu({ nav = navigator } = {}) {
   let flick = null; // the right stick is over: whether that still may be a flick
   let using = null; // the names of the pad that was used last
   let whileOpen = () => {};
+  let renamed = () => {};
 
   function show(names) {
     if (names === using) return;
@@ -41,6 +42,7 @@ export function createPadMenu({ nav = navigator } = {}) {
     usePad(names);
     document.documentElement.classList.toggle('by-pad', Boolean(names));
     relabelKeys();
+    renamed();
   }
 
   /** The way that is pressed at this look, once for each press and then again and again. */
@@ -128,5 +130,7 @@ export function createPadMenu({ nav = navigator } = {}) {
   return {
     /** `fn` is called every frame that a menu has the pad. */
     onMenu(fn) { whileOpen = fn; },
+    /** `fn` is called when what is written on the keys changes: to a pad's buttons, or back. */
+    onNames(fn) { renamed = fn; },
   };
 }

@@ -138,8 +138,10 @@ test('shaders that cannot be asked for ahead are asked for as they are drawn', a
   await page.addInitScript(watchShaders, { fail: true });
   const diag = await openFile(page, { map: 'office' });
   await framesDrawn(page, 2);
+  await page.waitForFunction(() => window.__game.telemetry().render.shadersAhead === 0);
+  await page.waitForTimeout(500); // and nobody goes on asking
   const { early, late } = await shaders(page);
-  expect(early).toBe(1);
+  expect(early).toBe(2); // once for the floor, and once for what comes on in a fight
   expect(late.length).toBeGreaterThan(5);
   assertClean(diag);
 });

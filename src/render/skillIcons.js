@@ -720,13 +720,13 @@ function drawWipe(ctx, x, y, cell, cooling, joined) {
 
 /**
  * Draw a skill's icon as a square of `ICON_SIZE * cell` pixels. Returns false, having
- * drawn nothing, when the skill has no icon.
+ * drawn nothing, when the skill has no icon. `once` is for a picture that is kept: it needs no stamp.
  */
-export function drawSkillIcon(ctx, id, x, y, cell, { grey: greyed = false, cooling = 0 } = {}) {
+export function drawSkillIcon(ctx, id, x, y, cell, { grey: greyed = false, cooling = 0, once = false } = {}) {
   const found = iconFor(id);
   if (!found) return false;
   const tint = greyed ? grey : (color) => color;
-  const stamped = stamp(ctx, `icon ${id} ${greyed}`, x, y, ICON_SIZE, ICON_SIZE, cell, (cells) => drawCells(cells, found, 0, 0, 1, tint));
+  const stamped = !once && stamp(ctx, `icon ${id} ${greyed}`, x, y, ICON_SIZE, ICON_SIZE, cell, (cells) => drawCells(cells, found, 0, 0, 1, tint));
   if (!stamped) drawCells(ctx, found, x, y, cell, tint);
   if (cooling > 0) drawWipe(ctx, x, y, cell, cooling, stamped);
   return true;

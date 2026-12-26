@@ -4,6 +4,7 @@
 import { CLASSES, SKILLS } from '../game/content/index.js';
 import { RACES } from '../game/races.js';
 import { button, el, heading, pressOnly } from './dom.js';
+import { faceOf } from './faces.js';
 import { createModelPreview } from './modelPreview.js';
 import { itemIcon, keyFor, nameOf, skillIcon, wordsWithKeys } from './panels/kit.js';
 import { REEL_BUILDS, classNameOf, reelContestant, reelPlaces, wearingOf } from './reelBuilds.js';
@@ -62,9 +63,8 @@ export function runReel({ root, onBack }) {
     const details = el('div', { className: 'panel rundown', 'aria-live': 'polite', data: { ui: 'rundown' } });
     const cards = REEL_BUILDS.map((each) => {
       const contestant = reelContestant(each);
-      const picture = portraitOf(preview, { ...contestant, wearing: wearingOf(each) });
       const card = el('button', { type: 'button', 'aria-pressed': 'false', data: { build: each.id } },
-        picture ? el('img', { src: picture, alt: '' }) : null,
+        preview ? faceOf({ ...contestant, wearing: wearingOf(each) }, (who) => portraitOf(preview, who)) : null,
         el('span', {}, el('strong', {}, each.title), el('small', { className: 'cls' }, classNameOf(each)), el('small', {}, `Level ${each.level}`)));
       card.style.setProperty('--on-air', colorOf(each));
       card.addEventListener('click', () => pick(each));
