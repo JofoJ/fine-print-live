@@ -34,6 +34,7 @@
 //   queues     as many of its kind come forward as there are contestants, and the rest wait, `softer` times as soft
 //   bows       it takes `softer` times as much while it recovers from this move
 //   turns      it can be turned to fight for the contestants for a while: turnOver in removers.js
+//   perExtra   what each contestant after the first adds to its Health, as a share of it, if not what party.js says
 //   possesses  it takes the room it is in, a lot at a time, and has each minded: possession.js
 //   signature  the move a boss makes at half Health, and `opens` its first
 // And a move: `phase` 2 is only for the second half of a boss, `then` follows it at once,

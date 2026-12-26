@@ -302,7 +302,7 @@ export class EnemySystem {
       ?? (enemyKind === 'rat' ? RAT_CONFIG : enemyKind === 'slime' ? SLIME_CONFIG[slimeSize] : SKELETON_CONFIG);
     const hasHp = hp !== null && hp !== undefined && Number.isFinite(Number(hp));
     const maxHp = Math.max(1, hasHp ? Number(hp)
-      : Math.round(Math.round(cfg.hp * (rider ? RIDER_TUNING.health : 1)) * healthFactor(this.contestants.length)));
+      : Math.round(Math.round(cfg.hp * (rider ? RIDER_TUNING.health : 1)) * healthFactor(this.contestants.length, enemyKind)));
     const id = `${enemyKind}-${this.nextId}`;
     this.nextId += 1;
     // Never spawn inside a prop or wall: resolve the spawn point first.

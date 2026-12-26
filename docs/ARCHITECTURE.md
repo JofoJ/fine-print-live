@@ -279,7 +279,7 @@ All of it follows from `game.holding` each frame, so a saved floor is drawn as i
 - **The greens.** `holdingView.js` stands lamps along a green's edges. Held: lamps up and lit, bunting hoisted, the machine going. Lost: lamps drooped and dark, a ribbon crossed round it with a bow on each length, the stations of its town done up. Yet to be won: neither. `holdingMachines.js` moves the machines; each finds its prop by type (`MACHINE_PROPS`), so a map only has to place one in the plan of a room or a hall. A town is matched to a green by the id or the name of one in `dungeon.world.towns`.
 - **The hour** is `hourOf`, the share of greens ever won. The view glides to it, and `main.js` hands it to `lightAt` and to the country's `setHour`. The mood of the world has to be `'afternoon'`. A look with no `late` has the light it always had.
 - **On the screen.** `noticeCard.js` is the paper; `floorMap.js` has the marks and the hands. The sounds are in `sounds.js` by the names of the events, and a held green hums in `scene.js`.
-- **To see it** without the rule or the map: `node scripts/show-holding.mjs <folder>` puts a stand-in where Floor 9 is and takes pictures of made-up states. `scripts/holding/standIn.js` has what each piece of the furniture blocks.
+- **What each piece of the furniture blocks** is in `HOLDING_FURNITURE`, in `world/floors/holdingOver.js`.
 
 `holdingSights.test.mjs` asks the shapes, the states, the count of meshes and the card; `holdingSounds.test.mjs` the events and the hum. Neither can say whether a lost green is told from a held one at a glance: look at the pictures.
 
@@ -569,7 +569,7 @@ Two browsers each run the whole simulation from the same seed and the same two c
 - **The first delay.** How many ticks that is at the start comes from the quickest of the lobby's pings, 15 at most. If it proves too long after a second, it comes down within a few more. A line nobody has measured starts at 4.
 - **Coming apart.** Once a second the pages compare a hash of the state (`net/digest.js`). If they differ, the game stops and says so, and the console names the first tick and the part of the state that differs.
 - **Leaving.** The relay names the tick at which one who left stands down, and `game.removeContestant` takes them out. The other plays on.
-- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health. The stairs need every living contestant on them. Nothing pauses: the card on Escape says so, and it and the panels shut when their owner's room is being fought in.
+- **The rules.** `game/party.js` has what depends on the count: each contestant after the first adds 60% to a monster's Health, unless its kind has a `perExtra` of its own, as the Receiver has. The stairs need every living contestant on them. Nothing pauses: the card on Escape says so, and it and the panels shut when their owner's room is being fought in.
 - **Testing it.** `?ai=1` with either address lets a bot play that page's contestant, through its Intent. A test may not change one page alone. `testAtTick` (`shell/duoBot.js`), called on both pages with the same coming tick, makes the same change in both. `node tests/engines/network.mjs`, run by hand, plays two real pages over a slow, uneven or broken line on this computer, one of them in WebKit if asked.
 
 A new Intent field must be added to `net/wire.js`. `wire.test.mjs` fails until it is.

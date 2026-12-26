@@ -1,12 +1,12 @@
-// What is heard of Holding Over: its six events, and the machines that go while a green is held.
+// What is heard of Holding Over: its six events, what the Receiver's people do, and the machines that go while a green is held.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildTheEviction as standIn } from '../../scripts/holding/standIn.js';
 import { placeScene } from '../../src/audio/scene.js';
 import { SOUNDS } from '../../src/audio/sounds.js';
+import { FLOORS } from '../../src/world/floors/index.js';
 
-const dungeon = standIn({ seed: 'sounds' });
+const dungeon = FLOORS[12].build({ seed: 'sounds' });
 const green = dungeon.rooms.find(({ name }) => name === 'The Lower Green');
 
 function at({ x, z }, state) {
@@ -26,6 +26,7 @@ test('each of its events has a sound, and those that mean different things do no
   const played = [
     SOUNDS.noticeServed({}), SOUNDS.noticeAnswered({}), SOUNDS.greenHeld({ by: 'contestants' }), SOUNDS.greenHeld({ by: 'neighbours' }), SOUNDS.greenLost({}), SOUNDS.greenRetaken({}),
     ...['weather', 'spot', 'crane', 'another'].map((machine) => SOUNDS.machineStarted({ machine })),
+    ...['tagged', 'tagLost', 'carriedOff', 'putDown', 'turnedOver', 'turnedBack', 'lotTaken', 'lotRetaken'].map((type) => SOUNDS[type]()),
   ];
   for (const layers of played) for (const { gain, duration } of layers) assert.ok(gain > 0 && gain < 0.4 && duration > 0 && duration < 3);
   assert.equal(new Set(played.map((layers) => JSON.stringify(layers))).size, played.length);

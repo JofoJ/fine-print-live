@@ -18,6 +18,15 @@ test('monsters have more Health for two, and less again when one leaves', () => 
   assert.ok(Math.abs(monster.hp / monster.maxHp - 0.5) < 0.05);
 });
 
+test('a kind may have a Health of its own for two, and keeps to it when one leaves', () => {
+  const [one, two] = [1, 2].map((count) => simFor(count, { floor: 12 }));
+  const [alone, together] = [one, two].map((sim) => [...sim.floor.enemies.enemies.values()].find(({ kind }) => kind === 'the_receiver'));
+  assert.ok(healthFactor(2, 'the_receiver') > healthFactor(2));
+  assert.equal(together.maxHp, Math.round(alone.maxHp * healthFactor(2, 'the_receiver')));
+  two.game.removeContestant('c2');
+  assert.ok(Math.abs(together.maxHp - alone.maxHp) <= 1);
+});
+
 test('a hit stops the clock for one alone and not for two', () => {
   const [one, two] = [simFor(1, { fixture: true }), simFor(2, { fixture: true })];
   for (const { game } of [one, two]) game.triggerHitPause(0.05);

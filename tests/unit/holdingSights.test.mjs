@@ -1,10 +1,8 @@
-// All that is seen of Holding Over, on the stand-in for its map that scripts/show-holding.mjs shows it on, and
-// for a state of its greens that is made up here.
+// All that is seen of Holding Over, for a state of its greens that is made up here.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import { HOLDING_FURNITURE, buildTheEviction as standIn } from '../../scripts/holding/standIn.js';
 import { buildingParts } from '../../src/render/countryBuildings.js';
 import { fixturesOf } from '../../src/render/fixtures.js';
 import { FloorLife } from '../../src/render/floorLife.js';
@@ -16,10 +14,11 @@ import { hourOf, isNamed, roundOf } from '../../src/render/holdingState.js';
 import { HoldingView } from '../../src/render/holdingView.js';
 import { mapOf } from '../../src/render/hud/floorMap.js';
 import { noticeCard } from '../../src/shell/noticeCard.js';
+import { HOLDING_FURNITURE } from '../../src/world/floors/holdingOver.js';
 import { FLOORS } from '../../src/world/floors/index.js';
 import { HOLDING_THEME } from '../../src/world/themes.js';
 
-const dungeon = standIn({ seed: 'sights' });
+const dungeon = FLOORS[12].build({ seed: 'sights' });
 const idOf = (name) => dungeon.rooms.find((room) => room.name === name).id;
 const GREENS = [['The Lower Green', 'lower_town', 'weather'], ['Keepside Green', 'keepside', 'spot'], ['Makeshift Green', 'makeshift', 'crane']];
 /** `new new new`, or such; two hands at each. */
@@ -181,10 +180,9 @@ test('the notice on the screen has both greens, their hands, and what those come
 });
 
 test('on the map of the floor each green has its own machine on it and lamps round it, and a lost one shuts stations of its town', () => {
-  const real = FLOORS[12].build({ seed: 'sights' });
-  const greens = real.rooms.filter(({ holds }) => holds).map(({ id, holds }) => ({ roomId: id, ...holds, state: 'lost', hands: 0 }));
-  const stations = [...real.plans.values()].flatMap((plan) => plan.stations);
-  const view = new HoldingView({ scene: new THREE.Scene(), dungeon: real, holding: { greens, notice: null, served: 0 }, stations, materials: { getBasic: () => new THREE.MeshBasicMaterial() }, isHidden: () => false });
+  const greens = dungeon.rooms.filter(({ holds }) => holds).map(({ id, holds }) => ({ roomId: id, ...holds, state: 'lost', hands: 0 }));
+  const stations = [...dungeon.plans.values()].flatMap((plan) => plan.stations);
+  const view = new HoldingView({ scene: new THREE.Scene(), dungeon, holding: { greens, notice: null, served: 0 }, stations, materials: { getBasic: () => new THREE.MeshBasicMaterial() }, isHidden: () => false });
   for (let i = 0; i < 90; i += 1) view.sync({ greens, notice: null, served: 0 }, { bodies: [] }, i / 30, 1 / 30);
   const info = view.getInfo();
   assert.deepEqual(info.greens.map(({ machine }) => machine), greens.map(({ machine }) => machine));

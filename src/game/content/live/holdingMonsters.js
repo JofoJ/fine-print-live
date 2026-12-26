@@ -174,6 +174,7 @@ export const HOLDING_KINDS = {
   // Every lot it has is one fewer to stand on. Whoever minds a lot can be beaten for it.
   the_receiver: {
     radius: 0.78, speed: 2, rest: 1.1, boss: true, scale: 1.8, color: 0xd8485a, enrage: 1.2,
+    perExtra: 1.3, // Two do more than 1.6 times the harm of one, and would have beaten it before it holds three lots.
     possesses: { claim: 'possession_is_taken', every: 9, most: [1, 2, 3], below: [0.75, 0.45], minder: 'next_in_line', health: 0.35, share: 0.012, gold: 8 },
     signature: 'every_hand_there_is', opens: 'possession_is_taken', potionChance: 1,
     moves: {

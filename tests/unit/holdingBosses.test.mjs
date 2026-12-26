@@ -1,4 +1,4 @@
-// The bot fights the two bosses of Holding Over, in the last room of Floor 9 for want of their own, with its own Health and
+// The bot fights the two bosses of Holding Over, both in the Deed Hall, with its own Health and
 // three potions: with one class, with two, and as two contestants. In a file of its own, as it is slow.
 
 import test from 'node:test';
@@ -24,7 +24,7 @@ function contestantOf(spec, i) {
 }
 
 function fight(kind, builds, seed) {
-  const sim = createSim({ seed, floor: 9, contestants: builds.map(contestantOf), local: 0 });
+  const sim = createSim({ seed, floor: 12, contestants: builds.map(contestantOf), local: 0 });
   sim.game.hasKey = true;
   const { contestants: all } = sim.game;
   const { dungeon, enemies } = sim.floor;

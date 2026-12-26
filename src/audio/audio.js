@@ -79,6 +79,7 @@ const THROTTLES = Object.freeze({
   ringsOn: 0.16,
   switchHeld: 0.25,
   slammed: 0.06,
+  tagged: 0.3,
   combo: 0.12,
   roomLive: 1,
 });
@@ -179,11 +180,12 @@ export class AudioSystem {
       'revolveWarned', 'revolveTurning', 'revolveSet', 'tideTurning', 'bossEbbed', 'bossReturned',
       'switchThrown', 'gravitySet', 'switchHeld', 'slammed',
       'noticeServed', 'noticeAnswered', 'greenHeld', 'greenLost', 'greenRetaken', 'machineStarted',
+      'putDown', 'turnedOver', 'turnedBack', 'lotTaken', 'lotRetaken',
       'boxTaken', 'boxDropped', 'boxDelivered', 'rowsLit', 'rowsLanded', 'runnerCaught', 'plateLit', 'plateRight', 'plateWrong',
     );
     this.#hearLocal(
       'contestantHit', 'contestantDied', 'levelUp', 'milestoneReached', 'sponsorOffer', 'sponsorSigned',
-      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken',
+      'sponsorDelivery', 'parcelGranted', 'parcelOpened', 'liveDropTaken', 'tagged', 'tagLost', 'carriedOff',
     );
 
     // ---- A fight ---------------------------------------------------------------

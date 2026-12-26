@@ -334,6 +334,18 @@ export const SOUNDS = Object.freeze({
     // A ratchet, and a motor that has been asked to lift something.
     crane: [...[0, 0.09, 0.18, 0.27, 0.36, 0.45].map((delay) => noise('bandpass', 1500, { q: 4, duration: 0.035, gain: 0.17, delay })), { type: 'sawtooth', freq: 48, endFreq: 92, duration: 1.7, gain: 0.12, attack: 0.3, delay: 0.4 }, { type: 'triangle', freq: 310, endFreq: 196, duration: 0.4, gain: 0.07, attack: 0.1, delay: 1.7 }],
   }[machine] ?? [noise('lowpass', 900, { endFreq: 130, duration: 0.16, gain: 0.3 })]),
+  // What the Receiver's people do. A ticket gun, and a string drawn tight; and the string gone.
+  tagged: () => [noise('highpass', 3200, { duration: 0.03, gain: 0.24 }), noise('lowpass', 900, { endFreq: 200, duration: 0.08, gain: 0.24, delay: 0.05 }), { type: 'triangle', freq: 392, endFreq: 830, duration: 0.24, gain: 0.12, delay: 0.09 }],
+  tagLost: () => [noise('highpass', 4200, { duration: 0.04, gain: 0.16 }), { type: 'triangle', freq: 784, endFreq: 523, duration: 0.16, gain: 0.1, delay: 0.03 }],
+  // Up and under an arm, and set down with care.
+  carriedOff: () => [noise('bandpass', 620, { endFreq: 1500, q: 1, duration: 0.16, gain: 0.2 }), { type: 'triangle', freq: 494, endFreq: 330, duration: 0.3, gain: 0.13, delay: 0.1 }],
+  putDown: () => [noise('lowpass', 640, { endFreq: 150, duration: 0.14, gain: 0.24 }), ...notes([330, 494], { gap: 0.08, gain: 0.09, hold: 0.2 })],
+  // A board spun round on its stand, one way and the other.
+  turnedOver: () => [...[0, 0.05, 0.11, 0.19].map((delay) => noise('bandpass', 1800, { q: 3, duration: 0.03, gain: 0.16, delay })), ...notes([523, 784], { gap: 0.1, gain: 0.1, hold: 0.25 })],
+  turnedBack: () => [...[0, 0.08, 0.14, 0.18].map((delay) => noise('bandpass', 1300, { q: 3, duration: 0.03, gain: 0.14, delay })), ...notes([523, 392], { gap: 0.1, gain: 0.09, hold: 0.25 })],
+  // A mallet on a stake, and a stake drawn.
+  lotTaken: () => [0, 0.13].flatMap((delay) => [noise('lowpass', 1300, { endFreq: 190, duration: 0.08, gain: 0.26, delay }), { type: 'triangle', freq: 233, endFreq: 175, duration: 0.12, gain: 0.13, delay }]),
+  lotRetaken: () => [noise('bandpass', 500, { endFreq: 1700, q: 1.2, duration: 0.16, gain: 0.2 }), ...notes([392, 523, 659], { gap: 0.06, gain: 0.11, hold: 0.25 })],
   // Mission Control's count, on a radio: a syllable for each number, by its own two notes, and at nothing a long low one.
   countSaid: ({ number = 1, loud } = {}) => {
     const by = loud ? 1 : 0.22;
